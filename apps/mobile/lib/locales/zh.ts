@@ -775,6 +775,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   Knowledge: "知识",
   Memory: "记忆",
   "No files yet": "尚无文件",
+  "Nothing yet": "暂无内容",
   "Nothing remembered yet": "暂无记忆",
   Settings: "设置",
   "{size} KB": "{size} KB",

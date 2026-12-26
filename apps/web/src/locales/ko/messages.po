@@ -3296,9 +3296,12 @@ msgstr "급한 일 없어요."
 
 #: src/pages/bot-page/KnowledgeTab.tsx:46
 #: src/pages/bot-page/KnowledgeTab.tsx:58
-#: src/pages/KnowledgeSection.tsx:42
 msgid "Nothing remembered yet"
 msgstr "아직 기억한 내용이 없습니다"
+
+#: src/pages/AccountMemory.tsx:134
+msgid "Nothing yet"
+msgstr "아직 없음"
 
 #: src/pages/bot-page/SettingsTab.tsx:140
 #: src/pages/bot-page/SettingsTab.tsx:144
@@ -4192,7 +4195,7 @@ msgstr "이전 항목 보기"
 msgid "Show key"
 msgstr ""
 
-#: src/pages/AccountMemory.tsx:186
+#: src/pages/AccountMemory.tsx:181
 msgid "Show all {count}"
 msgstr "{count}개 모두 보기"
 

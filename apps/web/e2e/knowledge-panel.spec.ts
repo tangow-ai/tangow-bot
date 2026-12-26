@@ -22,7 +22,7 @@ test("the memory search model persists and can return to each bot's own", async 
   await openUserSettings(page, "memory");
   const picker = page.getByRole("combobox", { name: "Search model", exact: true });
   await expect(picker).toContainText("Each bot's own");
-  await expect(page.getByText("Nothing remembered yet")).toBeVisible();
+  await expect(page.getByText("Nothing yet")).toBeVisible();
   await captureBothThemes(page, testInfo, "memory-empty-desktop");
   await page.setViewportSize({ width: 390, height: 844 });
   await captureBothThemes(page, testInfo, "memory-empty-phone");
@@ -134,13 +134,25 @@ test("account memory expands independently and opens a message in another space"
     page.getByTestId("message-user-bubble").filter({ hasText: "Planning starts on Mondays." }),
   ).toBeInViewport();
 
-  // Simulate a missing endpoint on an older server. This final read does not need HTTP caching.
+  // Simulate an older server and a refused delete. These RPCs do not depend on HTTP caching.
   await page.route("**/rpc/memory/account", (route) =>
     route.fulfill({ status: 404, contentType: "text/plain", body: "404 Not Found" }),
   );
   await openUserSettings(page, "memory");
   await expect(memory.getByText("Planning starts on Mondays.")).toBeVisible();
   await expect(memory.getByText("About Studio")).toHaveCount(0);
+  await settings.getByTestId("settings-space-switcher").click();
+  await page.getByRole("menuitemradio", { name: "Studio" }).click();
+  const studioLine = memory.getByText("Designs are reviewed on Friday.");
+  await expect(studioLine).toBeVisible();
+  await expect(memory.getByText("Planning starts on Mondays.")).toHaveCount(0);
+
+  await page.route("**/rpc/memory/delete", (route) => route.fulfill({ status: 404 }));
+  await studioLine.click();
+  await memory.getByRole("button", { name: /^Delete Designs/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(memory.getByRole("alert")).toHaveText("Could not delete memory");
+  await expect(studioLine).toBeVisible();
 });
 
 test("memory and skills are readable and editable in the app", async ({ page }, testInfo) => {

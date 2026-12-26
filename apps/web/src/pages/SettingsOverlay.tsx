@@ -316,7 +316,7 @@ export function SettingsOverlay({
 
             <div
               // Space panels load once on mount, so a space switch remounts them for the new space.
-              key={section === "memory" ? "memory" : currentSpaceId}
+              key={currentSpaceId}
               className={`min-h-0 flex-1 ${
                 section === "providers" || section === "models" || section === "voice"
                   ? "flex flex-col overflow-hidden"

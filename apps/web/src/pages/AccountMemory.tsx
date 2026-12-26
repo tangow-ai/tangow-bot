@@ -77,12 +77,7 @@ export function AccountMemory({ onSource }: { onSource: (source: MemorySource) =
   }
 
   async function remove(id: string) {
-    try {
-      await rpc.memory.delete({ id, account: true });
-    } catch (error) {
-      setGroups(await loadGroups());
-      throw error;
-    }
+    await rpc.memory.delete({ id, account: true });
     setGroups((groups) =>
       groups
         .map((group) => ({
@@ -136,7 +131,7 @@ export function AccountMemory({ onSource }: { onSource: (source: MemorySource) =
             {!count ? (
               <SettingRow
                 phoneRows
-                label={<span className="text-muted-foreground">{t`Nothing remembered yet`}</span>}
+                label={<span className="text-muted-foreground">{t`Nothing yet`}</span>}
               />
             ) : null}
             {visible.map((line) =>

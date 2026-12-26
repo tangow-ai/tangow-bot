@@ -98,7 +98,7 @@ test("settings shell is two-pane and deep-links Connections Models Memory Voice 
   await settings.getByTestId("settings-nav-memory").click();
   await expect(settings).toHaveAttribute("data-settings-section", "memory");
   await expect(settings.getByRole("heading", { name: "Memory", exact: true })).toBeVisible();
-  await expect(settings.getByTestId("account-memory")).toContainText("Nothing remembered yet");
+  await expect(settings.getByTestId("account-memory")).toContainText("Nothing yet");
   await captureScreenshot(page, testInfo, "settings-shell-memory");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(settings.getByTestId("account-memory")).toBeInViewport();

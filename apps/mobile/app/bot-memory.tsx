@@ -5,7 +5,7 @@ import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { LoadFailed } from "../components/bot-page/kit";
-import { accountMemory } from "../components/bot-page/memory-groups";
+import { accountMemory } from "../lib/account-memory";
 import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
 import { useBotPageContext } from "../lib/bot-page";

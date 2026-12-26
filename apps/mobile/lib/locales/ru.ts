@@ -792,6 +792,7 @@ export const RU_MESSAGES: Record<string, string> = {
   Knowledge: "Знания",
   Memory: "Память",
   "No files yet": "Пока нет файлов",
+  "Nothing yet": "Пока ничего нет",
   "Nothing remembered yet": "Пока ничего не запомнено",
   Settings: "Настройки",
   "{size} KB": "{size} КБ",

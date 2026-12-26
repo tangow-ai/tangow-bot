@@ -116,11 +116,13 @@ export function GroupAction({
   onPress,
   accessibilityLabel,
   disabled,
+  destructive,
 }: {
   label: string;
   onPress: () => void;
   accessibilityLabel?: string;
   disabled?: boolean;
+  destructive?: boolean;
 }) {
   const styles = useThemedStyles(createKitStyles);
   return (
@@ -132,7 +134,11 @@ export function GroupAction({
       hitSlop={10}
       onPress={onPress}
     >
-      <Text style={[styles.groupAction, disabled && styles.dimmed]}>{label}</Text>
+      <Text
+        style={[styles.groupAction, destructive && styles.destructive, disabled && styles.dimmed]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -193,7 +199,7 @@ export function Row({
         </Text>
         {subline ? (
           <Text
-            style={[styles.subline, sublineTone === "destructive" && styles.sublineDestructive]}
+            style={[styles.subline, sublineTone === "destructive" && styles.destructive]}
             numberOfLines={sublineLines}
           >
             {subline}
@@ -492,7 +498,7 @@ function createKitStyles() {
     rowLabel: { color: tokens.foreground, ...nativeTextStyle("composer") },
     dimmed: { opacity: 0.45 },
     subline: { color: tokens.mutedForeground, ...nativeTextStyle("meta", { size: 14 }) },
-    sublineDestructive: { color: tokens.destructive },
+    destructive: { color: tokens.destructive },
     // Capped so the label keeps room for its longest word and never breaks inside it.
     value: {
       flexShrink: 1,

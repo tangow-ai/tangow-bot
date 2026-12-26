@@ -1,33 +1,13 @@
-import type {
-  AccountMemoryGroup,
-  BotSharing,
-  MemoryDocument,
-  MemoryRecord,
-} from "@tangow/contracts";
-import { legacyMemoryGroups, memoryGroupLines, showsTeamMemory } from "@tangow/core";
+import type { BotSharing, MemoryDocument, MemoryRecord } from "@tangow/contracts";
+import { memoryGroupLines, showsTeamMemory } from "@tangow/core";
 import { useNavigation, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert } from "react-native";
-import type { MobileSpaceNavigation } from "../../lib/api";
+import { accountMemory, deleteAccountMemory } from "../../lib/account-memory";
 import { rpc } from "../../lib/api";
 import { dateLocaleForUi, useI18n } from "../../lib/i18n";
 import { openChat } from "../../lib/tab-navigation";
 import { Group, GroupAction, LoadFailed, LoadingRows, QuietLine, Row, useFocusedRead } from "./kit";
-
-export async function accountMemory() {
-  try {
-    return await rpc<AccountMemoryGroup[]>("memory/account");
-  } catch (error) {
-    // Older servers answer an unknown route with a plain-text 404.
-    if (!(error instanceof SyntaxError)) throw error;
-    const [spaces, records, notes] = await Promise.all([
-      rpc<MobileSpaceNavigation>("spaces/list"),
-      rpc<MemoryRecord[]>("memory/listRecords", {}).catch(() => []),
-      rpc<MemoryDocument[]>("memory/list", { scope: "user" }),
-    ]);
-    return legacyMemoryGroups(spaces.current, records, notes);
-  }
-}
 
 export function MemoryGroups({
   botId,
@@ -67,7 +47,7 @@ export function MemoryGroups({
         style: "destructive",
         onPress: () => {
           const settle = write();
-          rpc("memory/delete", botId ? { id } : { id, account: true })
+          (botId ? rpc("memory/delete", { id }) : deleteAccountMemory(id))
             .then(() => {
               if (!botId) {
                 if (navigation.isFocused()) router.back();
@@ -122,6 +102,7 @@ export function MemoryGroups({
           canDelete ? (
             <GroupAction
               label={t("Delete")}
+              destructive={!botId}
               accessibilityLabel={t("Delete {name}", { name: text })}
               onPress={() => forget(id)}
             />
@@ -148,9 +129,7 @@ export function MemoryGroups({
     const { groups } = read.value;
     if (recordId) {
       const row = groups.flatMap((group) => group.records).find((record) => record.id === recordId);
-      return (
-        <Group>{row ? detail(row) : <QuietLine>{t("Nothing remembered yet")}</QuietLine>}</Group>
-      );
+      return <Group>{row ? detail(row) : <QuietLine>{t("Nothing yet")}</QuietLine>}</Group>;
     }
     return groups.map((group) => {
       const { spaceId, spaceName } = group;
@@ -160,7 +139,7 @@ export function MemoryGroups({
           key={spaceId ?? "user"}
           label={spaceName === null ? t("About you") : t("About {spaceName}", { spaceName })}
         >
-          {!count ? <Row muted label={t("Nothing remembered yet")} /> : null}
+          {!count ? <Row muted label={t("Nothing yet")} /> : null}
           {visible.map((line) =>
             "text" in line ? (
               <Row

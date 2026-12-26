@@ -564,6 +564,7 @@ export const FR_MESSAGES: Record<string, string> = {
   "Activity, last run failed": "Activité, dernière exécution échouée",
   "Saved {time}": "Enregistré {time}",
   "Could not save · Retry": "Échec de l'enregistrement · Réessayer",
+  "Nothing yet": "Rien pour l’instant",
   "Nothing remembered yet": "Rien en mémoire pour l'instant",
   "Team memory": "Mémoire d'équipe",
   "Add skill": "Ajouter une compétence",
