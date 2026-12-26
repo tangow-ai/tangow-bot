@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Fixed
 
+- Bots now wait for your confirmation before remembering a decision another bot reported.
 - In group chats, bots no longer use your memory, the team's memory or your scratchpad, and for now they save nothing from the group to memory.
 - Mobile notifications reach all your signed-in phones and tablets, and signing out on one leaves the others connected.
 
