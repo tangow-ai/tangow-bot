@@ -3,7 +3,6 @@ import {
   addScratchpadItemFromTool,
   completeScratchpadItemFromTool,
   listScratchpadItems,
-  listScratchpadItemsFromTool,
   removeScratchpadItemFromTool,
   updateScratchpadItemFromTool,
 } from "./scratchpad-tools.js";
@@ -149,15 +148,6 @@ describe("scratchpad tools store", () => {
         },
       ),
     ).resolves.toEqual({ error: "Scratchpad item not found." });
-  });
-
-  it("lists via tool wrapper", async () => {
-    const findMany = vi.fn(async () => [row({ id: "1", title: "Open", status: "open" })]);
-    const result = await listScratchpadItemsFromTool(
-      { prisma: { scratchpadItem: { findMany } } as never },
-      { spaceId: "ws", botId: "bot", userId: "user" },
-    );
-    expect(result.items).toHaveLength(1);
   });
 });
 

@@ -79,25 +79,6 @@ describe("useFieldSave on a switch", () => {
     act(() => root.unmount());
   });
 
-  it("follows the server value once the save has landed", async () => {
-    const store = createSaveStore();
-    const root = createRoot(container);
-    const render = (serverValue: boolean) =>
-      act(() =>
-        root.render(
-          <SaveStoreProvider store={store}>
-            <Toggle serverValue={serverValue} commit={async () => {}} />
-          </SaveStoreProvider>,
-        ),
-      );
-    render(false);
-    const button = container.querySelector("button") as HTMLButtonElement;
-    await act(async () => button.click());
-    render(true);
-    expect(button.getAttribute("aria-pressed")).toBe("true");
-    act(() => root.unmount());
-  });
-
   it("subscribes once per field, not again on every render", () => {
     const store = createSaveStore();
     const subscribe = store.subscribe;

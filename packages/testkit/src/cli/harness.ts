@@ -45,6 +45,35 @@ if (sandboxProvider === "e2b" && !process.env.E2B_API_KEY) {
   throw new Error("E2B_API_KEY is required when --sandbox=e2b");
 }
 
+/** Started first, so none of them runs alone at the end. */
+const LONGEST_SUITES = [
+  "packages/testkit/src/authorization.postgres.test.ts",
+  "packages/testkit/src/journeys.postgres.test.ts",
+  "packages/testkit/src/outbound-draft-journey.postgres.test.ts",
+  "packages/testkit/src/outbound-draft-history.postgres.test.ts",
+  "packages/testkit/src/executor-lifecycle.postgres.test.ts",
+  "packages/testkit/src/messaging.postgres.test.ts",
+  "packages/testkit/src/executor-worker-helper.test.ts",
+  "packages/testkit/src/worker-skills.test.ts",
+];
+
+/**
+ * Every test file that skips tests without VERIFY_DATABASE, and every one the unit shards leave out
+ * by its name: a hand-kept list left some never run.
+ */
+function databaseSuites(): string[] {
+  const list = (command: string) =>
+    execSync(command, { encoding: "utf8" }).split("\n").filter(Boolean);
+  const found = [
+    ...new Set([
+      ...list('git grep --untracked -lE "VERIFY_DATABASE (===|!==|&&)" -- "*.test.ts"'),
+      ...list('git ls-files -co --exclude-standard -- "*.postgres.test.ts"'),
+    ]),
+  ];
+  const longest = LONGEST_SUITES.filter((suite) => found.includes(suite));
+  return [...longest, ...found.filter((suite) => !longest.includes(suite))];
+}
+
 async function main() {
   const mode = integration ? "integration" : "e2e";
   const reportDir = path.resolve("test-report", mode);
@@ -87,35 +116,7 @@ async function main() {
     });
 
     if (integration) {
-      // The longest suites start first so none of them runs alone at the end.
-      const suites = [
-        "packages/testkit/src/authorization.test.ts",
-        "packages/testkit/src/journeys.test.ts",
-        "packages/testkit/src/executor-lifecycle.test.ts",
-        "packages/testkit/src/executor-worker-helper.test.ts",
-        "packages/testkit/src/worker-skills.test.ts",
-        "packages/testkit/src/eval-history.postgres.test.ts",
-        "packages/testkit/src/attachments.test.ts",
-        "packages/testkit/src/voice.test.ts",
-        "packages/testkit/src/search.test.ts",
-        "packages/testkit/src/connections.test.ts",
-        "packages/testkit/src/tangow-setup.postgres.test.ts",
-        "packages/testkit/src/bot-secrets.test.ts",
-        "apps/api/src/model-routing.postgres.test.ts",
-        "apps/api/src/background-tasks.postgres.test.ts",
-        "apps/api/src/library.postgres.test.ts",
-        "packages/db/src/sessions.postgres.test.ts",
-        "packages/db/src/drop-messages.postgres.test.ts",
-        "packages/db/src/messaging.postgres.test.ts",
-        "packages/db/src/transaction-retry.postgres.test.ts",
-        "packages/memory/src/commit.postgres.test.ts",
-        "packages/adapters/src/wakeup.postgres.test.ts",
-        "packages/adapters/src/realtime.postgres.test.ts",
-        "packages/adapters/src/job-reconciler.postgres.test.ts",
-        "packages/adapters/src/executor-run-log.postgres.test.ts",
-        "packages/adapters/src/skill-lock.postgres.test.ts",
-        "packages/adapters/src/worker-lifecycle.postgres.test.ts",
-      ];
+      const suites = databaseSuites();
       // Each app reconciles all durable work in its database, including intentionally
       // unfinished fixture runs. Clone the pristine migrated schema so one suite
       // cannot execute another suite's backlog or wait for it during shutdown.

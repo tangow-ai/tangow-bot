@@ -43,6 +43,14 @@ describeMessaging("messaging surface journeys", () => {
     prisma.messagingIdentity.findUnique({
       where: { provider_address: { provider: "sendblue", address } },
     });
+  /** Makes another bot the person's primary one: a primary bot refuses every team chat. */
+  const letBotJoinTeamChats = async (address: string) => {
+    const { spaceId, userId } = await findIdentity(address);
+    const primary = await prisma.bot.create({
+      data: { spaceId, userId, name: "Primary", color: "#00C46A" },
+    });
+    await prisma.user.update({ where: { id: userId }, data: { primaryBotId: primary.id } });
+  };
 
   beforeAll(async () => {
     const { createApp } = await import("../../../apps/api/src/app.ts");
@@ -147,6 +155,7 @@ describeMessaging("messaging surface journeys", () => {
   });
 
   it("runs the channel loop: discovery, invite, intro, YES, fan-out, attributed post", async () => {
+    await letBotJoinTeamChats(sender);
     const stranger = uniqueNumber();
     const groupId = `grp-${stamp}`;
     const threadId = groupThreadId(groupId);
@@ -327,6 +336,7 @@ describeMessaging("messaging surface journeys", () => {
     );
     expect(provision.status).toBe(200);
     await waitForDatabase(async () => findIdentity(owner));
+    await letBotJoinTeamChats(owner);
 
     const discovery = await app.request(
       emulator.buildInboundRequest({

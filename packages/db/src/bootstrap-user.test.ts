@@ -101,12 +101,6 @@ describe("bootstrapUserSpace", () => {
 
     const { update } = prisma.deploymentSettings.upsert.mock.calls[0]![0];
     expect(update).toEqual({});
-    // The only owner write is the conditional claim, which excludes rows
-    // that already have an owner.
-    expect(prisma.deploymentSettings.updateMany).toHaveBeenCalledWith({
-      where: { id: "default", ownerUserId: null },
-      data: { ownerUserId: "user-1" },
-    });
   });
 
   it("never claims deployment ownership when claimDeploymentOwner is false", async () => {

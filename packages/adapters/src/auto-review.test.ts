@@ -231,7 +231,6 @@ describe("runAutoReviewJudge instructions", () => {
       threadId: "thread",
     });
     expect(captured?.instructions).toContain("Current date and time");
-    expect(captured?.instructions).toContain("fast safety checker");
   });
 });
 

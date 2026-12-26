@@ -1,14 +1,15 @@
 import { readFileSync } from "node:fs";
-import type { ProductEvent, ThreadEntry } from "@tangow/contracts";
+import type { EntryId, ProductEvent, ThreadEntry, ThreadItem } from "@tangow/contracts";
 import { SessionEntrySchema, toThreadEntry } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
 import { isToolActivityBlock } from "../tool-activity.js";
 import { linkEntries } from "./fixtures/read-fixture.js";
-import type { ProgressLayer, ThreadEntries } from "./project-thread-view.js";
+import type { ProgressLayer, ThreadEntries, ThreadRow } from "./project-thread-view.js";
 import {
   appendedEntries,
   applyEntryEvent,
   drawsNothing,
+  keepUnchangedRows,
   mergeEntries,
   projectThreadView,
   reduceProgressLayer,
@@ -1470,3 +1471,30 @@ function detached(by: number) {
       parentId: `held-${entry.seq + by - 1}`,
     });
 }
+
+describe("the rows a client drew before", () => {
+  it("keeps each unchanged row, or else its unchanged item, as the object drawn before", () => {
+    const item = (text: string): ThreadItem => ({
+      kind: "message",
+      role: "user",
+      id: "entry-0" as EntryId,
+      ts: "2026-10-11T09:00:00.000Z",
+      blocks: [{ kind: "text", text }],
+      source: "app",
+    });
+    const row = (text: string, lastOfGroup = true): ThreadRow => ({
+      item: item(text),
+      firstOfGroup: true,
+      lastOfGroup,
+      reactions: [],
+    });
+    const drawn = row("Hi");
+    const previous = new Map([["entry-0", drawn]]);
+
+    expect(keepUnchangedRows(previous, [row("Hi")])[0]).toBe(drawn);
+    const regrouped = keepUnchangedRows(previous, [row("Hi", false)])[0];
+    expect(regrouped?.item).toBe(drawn.item);
+    expect(regrouped?.lastOfGroup).toBe(false);
+    expect(keepUnchangedRows(previous, [row("Hello")])[0]?.item).toEqual(item("Hello"));
+  });
+});

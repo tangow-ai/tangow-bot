@@ -41,10 +41,10 @@ export function useShellOverlays(sessionUser: unknown, spaceId: string | undefin
       { replace: true },
     );
   }, [params, setParams]);
-  function openCustomize(section?: CustomizeSection) {
+  const openCustomize = useCallback((section?: CustomizeSection) => {
     setCustomizeSection(section);
     setCustomizeOpen(true);
-  }
+  }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
   const [settingsAccount, setSettingsAccount] = useState<MissingModelAccount | null>(null);

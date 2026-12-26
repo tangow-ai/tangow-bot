@@ -252,23 +252,6 @@ describe("remote MCP URL policy", () => {
     }
   });
 
-  it("does not pass the package Agent to a mock fetch", async () => {
-    let leakedDispatcher = false;
-    const mock: typeof globalThis.fetch = async (_input, init) => {
-      leakedDispatcher = Boolean(init && "dispatcher" in init);
-      return new Response(null, { status: 204 });
-    };
-    const safeFetch = createSafeRemoteFetch(mock, publicResolver);
-    try {
-      await expect(safeFetch("https://connectors.example.test/mcp")).resolves.toMatchObject({
-        status: 204,
-      });
-      expect(leakedDispatcher).toBe(false);
-    } finally {
-      await safeFetch.close();
-    }
-  });
-
   it("pins an injected fetch to the validated address so DNS cannot rebind", async () => {
     const seen: {
       href?: string;

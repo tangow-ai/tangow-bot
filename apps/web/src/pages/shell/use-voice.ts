@@ -12,17 +12,6 @@ import type { Panel } from "./layout";
 import type { Roster } from "./use-roster";
 import { isWorking } from "./use-thread-view";
 
-/** Bound Settings leave so a hung voice status refresh cannot block dismissal. */
-const VOICE_STATUS_REFRESH_TIMEOUT_MS = 10_000;
-
-function voiceStatusRefreshTimeout(): Promise<never> {
-  return new Promise((_, reject) => {
-    AbortSignal.timeout(VOICE_STATUS_REFRESH_TIMEOUT_MS).addEventListener("abort", () => {
-      reject(new DOMException("Voice status refresh timed out", "TimeoutError"));
-    });
-  });
-}
-
 /** The bot's voice: readiness, the call view, and reading replies aloud. */
 export function useVoice({
   roster,
@@ -40,6 +29,8 @@ export function useVoice({
   const voiceButtonRef = useRef<HTMLButtonElement>(null);
   const wasCallOpen = useRef(false);
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus | null>(null);
+  /** The latest refresh still in flight: until it answers, `voiceStatus` may be out of date. */
+  const voiceStatusRefresh = useRef<Promise<VoiceStatus> | null>(null);
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
   const autoSpoken = useRef<string | null>(null);
   const autoSpokenBotId = useRef<string | null>(null);
@@ -116,12 +107,13 @@ export function useVoice({
   }, []);
 
   async function refreshVoiceStatus() {
-    try {
-      setVoiceStatus(await Promise.race([rpc.voice.status(), voiceStatusRefreshTimeout()]));
-    } catch {
-      // Prefer reopening Voice settings over CallView with stale readiness.
-      setVoiceStatus(null);
-    }
+    const refresh = rpc.voice.status();
+    voiceStatusRefresh.current = refresh;
+    // Prefer reopening Voice settings over CallView with stale readiness.
+    const status = await refresh.catch(() => null);
+    if (voiceStatusRefresh.current !== refresh) return;
+    voiceStatusRefresh.current = null;
+    setVoiceStatus(status);
   }
 
   return {
@@ -129,6 +121,7 @@ export function useVoice({
     setCallOpen,
     voiceButtonRef,
     voiceStatus,
+    voiceStatusRefresh,
     refreshVoiceStatus,
     speakingMessageId,
     speakMessage,

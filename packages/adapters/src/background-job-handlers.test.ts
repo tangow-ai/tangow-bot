@@ -22,7 +22,7 @@ vi.mock("./history-compaction.js", () => ({ compactHistory: vi.fn(async () => un
 vi.mock("./link-preview/job.js", () => ({ runLinkPreviewJob: vi.fn(async () => undefined) }));
 vi.mock("./messaging-delivery.js", () => ({
   deliverMessagingOutbound: vi.fn(async () => undefined),
-  mirrorMessagingOutbound: vi.fn(async () => undefined),
+  mirrorMessagingOutbound: vi.fn(async () => true),
 }));
 
 describe("createBackgroundJobHandlers", () => {

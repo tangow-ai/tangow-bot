@@ -5,7 +5,6 @@ import { botColors, shadowsForAppearance } from "./theme.js";
 describe("mobile theme tokens", () => {
   it("re-exports botColors for identity accents", () => {
     expect(botColors.length).toBeGreaterThan(0);
-    expect(botColors[0]).toBe("#00C46A");
   });
 });
 

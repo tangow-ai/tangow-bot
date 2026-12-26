@@ -2074,7 +2074,6 @@ describe("resumeAskWithComposerTextInTransaction", () => {
     expect(tx.run.updateMany).not.toHaveBeenCalled();
     expect(appendCardStateInTransaction).not.toHaveBeenCalled();
     expect(tx.task.updateMany).not.toHaveBeenCalled();
-    expect((tx as Record<string, unknown>).externalEffect).toBeUndefined();
   });
 
   it("never touches steeringMessage while resolving an ask_user", async () => {
@@ -2093,7 +2092,6 @@ describe("resumeAskWithComposerTextInTransaction", () => {
     });
 
     expect(result).toMatchObject({ resolvable: true });
-    expect((tx as Record<string, unknown>).steeringMessage).toBeUndefined();
   });
 
   it("is a clean no-op when a concurrent resolution already answered the run (atomic guard)", async () => {

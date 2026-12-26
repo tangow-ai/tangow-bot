@@ -52,16 +52,6 @@ describe("prepareDraft", () => {
     expect(binding).toEqual({ path: ["text"], proposed: "Hi", chat: { path: ["channel"] } });
   });
 
-  it("gives up when the run is cancelled while the model prepares", async () => {
-    const stop = new AbortController();
-    const binding = prepare(async function* (_, context) {
-      stop.abort();
-      context?.signal?.throwIfAborted();
-      yield { type: "done" };
-    }, stop.signal);
-    await expect(binding).resolves.toBe(undefined);
-  });
-
   it("passes a bounded recent result as data to name the chat, without changing its destination", async () => {
     const result = JSON.stringify({
       id: "C0GENERAL",

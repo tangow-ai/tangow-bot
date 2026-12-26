@@ -11,7 +11,7 @@ import {
   sessionEntryFromRow,
   sharedWithFilter,
 } from "@tangow/db";
-import { withoutHiddenPeerRuns } from "./thread-message-pages.js";
+import { threadEntriesForViewer } from "./thread-message-pages.js";
 import { userFileArtifact } from "./user-file-artifact.js";
 
 const LIBRARY_PAGE_SIZE = 100;
@@ -43,14 +43,24 @@ function ownBotThread(sharedBotIds: string[]) {
 }
 
 /** The rows the thread shows, by the rule its own view follows: a hidden peer run stays out. */
-async function shownRows<R extends EntryColumns>(prisma: PrismaClient, rows: R[]): Promise<R[]> {
+async function shownRows<R extends EntryColumns>(
+  prisma: PrismaClient,
+  rows: R[],
+  viewerId?: string,
+): Promise<R[]> {
   const entries = rows.map(({ entryBotId, ...row }) =>
     toThreadEntry(sessionEntryFromRow({ ...row, botId: entryBotId })),
   );
-  const shown = new Set<string>(
-    (await withoutHiddenPeerRuns(prisma, entries)).map((entry) => entry.id),
+  const shown = new Map<string, unknown>(
+    (await threadEntriesForViewer(prisma, entries, viewerId)).map((entry) => [
+      entry.id,
+      entry.payload,
+    ]),
   );
-  return rows.filter((row) => shown.has(row.id));
+  return rows.flatMap((row) => {
+    if (!shown.has(row.id)) return [];
+    return viewerId === undefined ? [row] : [{ ...row, payload: shown.get(row.id) }];
+  });
 }
 
 /**
@@ -60,11 +70,16 @@ async function shownRows<R extends EntryColumns>(prisma: PrismaClient, rows: R[]
 async function shownMatches<R extends EntryColumns>(
   prisma: PrismaClient,
   page: (offset: number) => Promise<R[]>,
+  group?: { viewerId: string; query: string },
 ): Promise<R[]> {
   const shown: R[] = [];
   for (let offset = 0; shown.length < SEARCH_LIMIT; offset += SEARCH_LIMIT) {
     const rows = await page(offset);
-    shown.push(...(await shownRows(prisma, rows)));
+    for (const row of await shownRows(prisma, rows, group?.viewerId)) {
+      // Only a match in the viewer's blocks counts towards the page limit.
+      if (!group || matchesSearchQuery(group.query, JSON.stringify(blocksOfRow(row))))
+        shown.push(row);
+    }
     if (rows.length < SEARCH_LIMIT) break;
   }
   return shown.slice(0, SEARCH_LIMIT);
@@ -88,29 +103,38 @@ async function findArtifactMessages(
     target === "bot"
       ? Prisma.sql`t."userId" = ${actor.userId}`
       : groupPersonSql(actor.userId, Prisma.sql`t."groupId"`);
-  const candidates = Prisma.join(
-    artifacts.map(({ id, targetId }) => Prisma.sql`(${id}, ${targetId})`),
-  );
+  const ids = artifacts.map(({ id }) => id);
+  const targetIds = artifacts.map(({ targetId }) => targetId);
+  // One read of each of these threads, however many files are looked up. OFFSET 0 keeps the chain
+  // check, the costly part, for the few messages that hold one of the files.
   const rows = await prisma.$queryRaw<Array<EntryColumns & { artifactId: string }>>(
     Prisma.sql`
-      SELECT candidate."artifactId", message.*
-      FROM (VALUES ${candidates}) AS candidate("artifactId", "targetId")
-      CROSS JOIN LATERAL (
-        SELECT ${ENTRY_COLUMNS}
-        FROM session_entries e
-        INNER JOIN sessions s ON s.id = e."sessionId" AND s.kind = 'thread'
-        INNER JOIN threads t ON t.id = s."threadId"
+      SELECT * FROM (
+        SELECT e.*, row_number() OVER (PARTITION BY e."artifactId" ORDER BY e.seq DESC) AS nth
+        FROM threads t
+        INNER JOIN sessions s ON s."threadId" = t.id AND s.kind = 'thread'
+        CROSS JOIN LATERAL (
+          SELECT file."artifactId", ${ENTRY_COLUMNS}
+          FROM session_entries e
+          CROSS JOIN LATERAL (
+            SELECT DISTINCT id #>> '{}' AS "artifactId"
+            FROM jsonb_path_query(e.payload, '$.blocks[*].artifactId') id
+          ) file
+          WHERE e."sessionId" = s.id
+            AND e.type IN ${MESSAGE_ENTRY_TYPES}
+            AND e.payload @? '$.blocks[*].artifactId'
+            AND ${targetColumn} =
+              (${targetIds}::text[])[array_position(${ids}::text[], file."artifactId")]
+          OFFSET 0
+        ) e
         WHERE t."spaceId" = ${actor.spaceId}
           AND ${threadOwner}
-          AND ${targetColumn} = candidate."targetId"
+          AND ${targetColumn} = ANY(${targetIds}::text[])
           AND ${ownBotThread(sharedBotIds)}
-          AND e.type IN ${MESSAGE_ENTRY_TYPES}
-          AND (e.payload -> 'blocks')::text ILIKE ('%' || candidate."artifactId" || '%')
           AND ${ENTRY_ON_CHAIN}
-        ORDER BY e.seq DESC
-        LIMIT ${SEARCH_LIMIT}
       ) message
-      ORDER BY candidate."artifactId", message.seq DESC
+      WHERE nth <= ${SEARCH_LIMIT}
+      ORDER BY "artifactId", seq DESC
     `,
   );
   // Each file's newest message the thread shows: one a hidden peer run wrote does not count.
@@ -472,6 +496,7 @@ export async function querySpaceSearch(
     ORDER BY e."createdAt" DESC, e.id
     LIMIT ${SEARCH_LIMIT} OFFSET ${offset}
   `,
+    { viewerId: actor.userId, query },
   );
 
   for (const row of groupMessageRows) {

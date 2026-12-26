@@ -2,7 +2,7 @@ import type { ThreadEntry, ThreadItem } from "@tangow/contracts";
 import { projectThreadItems } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
 
-export { DestinationEmulator, McpEmulator } from "@tangow/adapters";
+export { DestinationEmulator } from "@tangow/adapters";
 
 export function sessionCookieHeader(response: Response) {
   const cookies = response.headers.getSetCookie?.() ?? [];

@@ -61,6 +61,7 @@ function App() {
   return (
     <main className="mx-auto flex h-screen max-w-2xl flex-col bg-background px-3.5 text-foreground">
       <Transcript
+        today={new Date().toDateString()}
         scrollRef={scrollRef}
         followingRef={followingRef}
         artifactTarget={{ botId: "bot_pixel" }}

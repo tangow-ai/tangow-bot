@@ -573,5 +573,5 @@ test("silencing a group dims its name until notifications resume", async ({ page
   await captureScreenshot(page, testInfo, "group-resume-menu");
   await resumeItem.click();
   await expect(name).toHaveClass(/text-foreground/);
-  await expect(name).not.toHaveClass(/text-muted-foreground/);
+  await expect(name).not.toHaveClass(/text-foreground-subtle/);
 });
