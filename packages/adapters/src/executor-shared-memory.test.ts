@@ -49,13 +49,14 @@ function fixture(options: {
   };
   const people = options.people?.map((id) => ({ user: { id, name: id, image: null } }));
   const prisma = {
-    steeringMessage: { findMany: async () => [] },
+    steeringMessage: { findFirst: async () => null, findMany: async () => [] },
     sessionEntry: {
       ...log.sessionEntry,
       findUnique: async () =>
         run.sourceMessageId
           ? {
               type: "user.message",
+              seq: 1,
               payload: {
                 source: options.source ?? "channel",
                 blocks: [channelPost || { kind: "text", text: "Remember" }],

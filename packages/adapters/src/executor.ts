@@ -2422,13 +2422,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
                     (entry.payload.source === "app" || entry.payload.source === "card"),
                 )),
         };
-        // A webhook also arrives as user.message. Only a person's own follow-up counts.
-        const source = (sourceMessage?.payload as { source?: unknown } | null)?.source;
-        const personalStart =
-          userInitiated && (run.trigger !== "follow_up" || source === "app" || source === "card");
-        const userParticipated = !backgroundHelper && (personalStart || memoryAccess.userReplied);
-        // The selected model is fixed for this attempt and resolved again on resume.
-        const userRemember = userParticipated && !localMemoryOnly(runtimeModel);
+        const userParticipated = !backgroundHelper && (userInitiated || memoryAccess.userReplied);
+        // Tools are fixed for the attempt. Later steering is checked again on each call.
+        const userRemember = userParticipated && !steeredByOthers && !localMemoryOnly(runtimeModel);
         const builtins = [
           ...selectBuiltinToolsForRun({
             graphicalToolsAllowed,
