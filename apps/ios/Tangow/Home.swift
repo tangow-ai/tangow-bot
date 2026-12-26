@@ -19,6 +19,7 @@ struct Home: View {
   let bar: () -> Bar
   @State private var path = NavigationPath()
   @State private var bot: Chat?
+  @State private var route = FilingRoute()
   @State private var creating: GroupForm?
   @State private var progress = PageProgress()
   @State private var width: CGFloat = 0
@@ -32,18 +33,19 @@ struct Home: View {
         if session.pages.isEmpty {
           Color.clear
         } else if session.pages.count == 1, let page = session.pages.first {
-          SpaceList(page: page, session: session, today: today, taps: taps, active: path.isEmpty, bot: $bot)
+          SpaceList(
+            page: page, session: session, today: today, taps: taps, active: path.isEmpty, bot: $bot)
         } else {
           ScrollView(.horizontal) {
             // Not lazy: iOS 27 sends a page that was let go back to its top.
             HStack(spacing: 0) {
-              ForEach(session.pages) { page in
+              ForEach(session.homePages, id: \.self) { id in
                 SpaceList(
-                  page: page, session: session, today: today,
+                  page: session.pages.first { $0.id == id }, session: session, today: today,
                   taps: taps, active: path.isEmpty, bot: $bot
                 )
                 .containerRelativeFrame(.horizontal)
-                .accessibilityHidden(page.id != session.selected)
+                .accessibilityHidden(id != session.homeID)
               }
             }.scrollTargetLayout()
           }
@@ -62,19 +64,24 @@ struct Home: View {
             if phase == .idle, !settings, path.isEmpty, context.geometry.containerSize.width > 0 {
               let g = context.geometry
               let index = Int((g.contentOffset.x / max(1, g.containerSize.width)).rounded())
-              if session.pages.indices.contains(index) { session.select(session.pages[index].id) }
+              if session.homePages.indices.contains(index) {
+                session.chooseHome(session.homePages[index])
+              }
             }
           }
-          .onChange(of: session.selected) { _, selected in
+          .onChange(of: session.homeID) { _, selected in
             if let selected, target.viewID(type: String.self) != selected {
               target.scrollTo(id: selected, anchor: .leading)
             }
           }
-          .onChange(of: session.pages.map(\.id), initial: true) {
-            if let selected = session.selected { target.scrollTo(id: selected, anchor: .leading) }
+          .onChange(of: session.homePages, initial: true) {
+            if let selected = session.homeID { target.scrollTo(id: selected, anchor: .leading) }
           }
         }
       }
+      .environment(route)
+      .sheet(item: $route.draft) { SectionEditor(session: session, draft: $0) }
+      .navigationDestination(item: $route.organizing) { OrganizePage(session: session, space: $0) }
       .onGeometryChange(for: CGFloat.self) {
         $0.size.width
       } action: {
@@ -113,7 +120,9 @@ struct Home: View {
       .navigationDestination(item: $bot) { chat in
         if chat.isGroup, let space = chat.spaceId {
           GroupPage(session, session.form(.edit(chat.id), in: space))
-        } else { BotPage(session, chat, settings: true) }
+        } else {
+          BotPage(session, chat, settings: true)
+        }
       }
       .navigationDestination(isPresented: $settings) {
         Settings(session: session) { source in
@@ -126,6 +135,11 @@ struct Home: View {
       }
       .navigationDestination(for: Chat.self) { chat in
         ThreadView(conversation: session.conversation(with: chat))
+          .onAppear {
+            if let space = chat.spaceId, session.homeID == session.pages.first?.allKey {
+              session.select(space)
+            }
+          }
       }
 
       .navigationTitle(session.space ?? "").navigationBarTitleDisplayMode(.inline)
@@ -136,7 +150,7 @@ struct Home: View {
               session: session, progress: progress,
               width: max(0, width - 2 * (Measure.margin + 44 + 8))
             ) { id in
-              session.select(id)
+              session.chooseHome(id)
               withAnimation(reduced ? nil : .smooth) { target.scrollTo(id: id, anchor: .leading) }
             }
           }
@@ -148,21 +162,29 @@ struct Home: View {
                 let draft = session.form(.bot, in: space)
                 Task {
                   await draft.create(session) { chat in
-                    if path.isEmpty && !settings && bot == nil && creating == nil { path.append(chat) }
+                    if path.isEmpty && !settings && bot == nil && creating == nil {
+                      path.append(chat)
+                    }
                   }
-                  if session.selected == space, session.forms[draft.key] === draft, let error = draft.error {
+                  if session.selected == space, session.forms[draft.key] === draft,
+                    let error = draft.error
+                  {
                     session.updateError = error
                   }
                 }
               }.disabled(session.forms[FormKey(kind: .bot, space: space)]?.busy == true)
               Button(t("New group")) { creating = session.form(.group, in: space) }
               Button(t("New space")) { creating = session.form(.space, in: space) }
-            } label: { Label(t("Create"), systemImage: "plus") }
+              Button(t("New section")) { route.draft = session.filing.editor(space) }
+            } label: {
+              Label(t("Create"), systemImage: "plus")
+            }
             .disabled(session.removingSpace)
           }
         }
         ToolbarItem(placement: .topBarLeading) {
-          AccountButton(photo: session.account.photo, initials: session.initials, action: { settings = true })
+          AccountButton(
+            photo: session.account.photo, initials: session.initials, action: { settings = true })
         }
       }
     }
@@ -185,9 +207,10 @@ private struct StartingPage: ViewModifier {
   @State private var anchor: UnitPoint
 
   init(session: Session) {
-    let index = session.pages.firstIndex { $0.id == session.selected } ?? 0
+    let index = session.homePages.firstIndex { $0 == session.homeID } ?? 0
     _anchor = State(
-      initialValue: UnitPoint(x: CGFloat(index) / CGFloat(max(1, session.pages.count - 1)), y: 0))
+      initialValue: UnitPoint(
+        x: CGFloat(index) / CGFloat(max(1, session.homePages.count - 1)), y: 0))
   }
 
   func body(content: Content) -> some View {
@@ -209,52 +232,60 @@ private struct SpaceMenu: View {
   @State private var removing: SpacePage?
   var body: some View {
     let pages = session.pages
-    let index = min(max(0, Int(progress.value.rounded())), pages.count - 1)
-    if pages.indices.contains(index) {
+    let ids = session.homePages
+    let index = min(max(0, Int(progress.value.rounded())), ids.count - 1)
+    if ids.indices.contains(index) {
+      let page = pages.first { $0.id == ids[index] }
       Menu {
-        Picker(t("Space"), selection: Binding(get: { session.selected ?? "" }, set: choose)) {
+        Picker(t("Space"), selection: Binding(get: { session.homeID ?? "" }, set: choose)) {
           ForEach(pages) { page in
-            let news = page.id != session.selected && page.unread
+            let news = page.id != session.homeID && page.unread
             Text((news ? "● " : "") + page.name)
               .accessibilityLabel(news ? t("{name}, unread", ["name": page.name]) : page.name)
               .tag(page.id)
           }
+          if let key = pages.first?.allKey { Text(t("All spaces")).tag(key) }
         }.pickerStyle(.inline)
-        if pages[index].canDelete, pages[index].id == session.selected {
-          Button(t("Delete space"), role: .destructive) { removing = pages[index] }
+        if let page, page.canDelete, page.id == session.homeID {
+          Button(t("Delete space"), role: .destructive) { removing = page }
             .disabled(session.removingSpace)
         }
       } label: {
         VStack(spacing: 3) {
-          Text(pages[index].name).font(.headline).lineLimit(1).frame(maxWidth: width)
+          Text(page?.name ?? t("All spaces")).font(.headline).lineLimit(1).frame(maxWidth: width)
           HStack(spacing: 6) {
-            ForEach(pages.indices, id: \.self) { i in
+            ForEach(ids.indices, id: \.self) { i in
               let amount = max(0, 1 - abs(progress.value - CGFloat(i)))
               Capsule().frame(width: 6 + 10 * amount, height: 6).opacity(0.22 + 0.78 * amount)
             }
           }.accessibilityHidden(true)
         }.frame(width: width).foregroundStyle(Tokens.foreground)
-      }.alert(t("Delete {name}?", ["name": removing?.name ?? ""]),
+      }.alert(
+        t("Delete {name}?", ["name": removing?.name ?? ""]),
         isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-        presenting: removing) { page in
+        presenting: removing
+      ) { page in
         Button(t("Cancel"), role: .cancel) {}
         Button(t("Delete"), role: .destructive) {
           Task {
-            do { try await session.removeSpace(page.id) }
-            catch is CancellationError {} catch {
+            do { try await session.removeSpace(page.id) } catch is CancellationError {} catch {
               session.updateError = settingsFailure(error, t("Could not delete space"))
             }
           }
         }
-      } message: { _ in Text(t("This removes the empty space for everyone.")) }
+      } message: { _ in
+        Text(t("This removes the empty space for everyone."))
+      }
       .sensoryFeedback(trigger: index) { progress.swiped ? .selection : nil }
-        .accessibilityValue(t("Space {index} of {count}", ["index": index+1, "count": pages.count]))
+      .accessibilityValue(
+        page == nil
+          ? "" : t("Space {index} of {count}", ["index": index + 1, "count": pages.count]))
     }
   }
 }
 
 private struct SpaceList: View {
-  let page: SpacePage
+  let page: SpacePage?
   let session: Session
   let today: Date
   let taps: Int
@@ -265,35 +296,65 @@ private struct SpaceList: View {
 
   var body: some View {
     ScrollView {
-      LazyVStack(spacing: 0) {
-        ForEach(page.sections) {
-          SectionBlock(bot: $bot, section: $0, today: today, session: session)
+      LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
+        if let page {
+          blocks(page)
+        } else {
+          ForEach(session.pages) { space in
+            Section {
+              if !space.folded { blocks(space) }
+            } header: {
+              Button {
+                Task { await session.fold(space.foldKey) }
+              } label: {
+                HStack {
+                  Text(space.name).font(.title2.bold())
+                  Spacer()
+                  if space.foldNews { Circle().frame(width: 10, height: 10) }
+                  Image(systemName: space.folded ? "chevron.forward" : "chevron.down")
+                    .foregroundStyle(Tokens.mutedForeground)
+                }.padding(.horizontal, Measure.margin).frame(minHeight: Measure.row)
+                  .background(Tokens.background).contentShape(.rect)
+              }.buttonStyle(.plain).accessibilityAddTraits(.isHeader)
+                .accessibilityValue(
+                  space.folded
+                    ? space.foldNews ? t("Collapsed, unread") : t("Collapsed") : t("Expanded"))
+            }
+          }
         }
       }
       .padding(.bottom, Measure.section + 12)
-      .animation(reduced ? nil : .smooth(duration: 0.25), value: page.sections.map(\.folded))
+      .animation(reduced ? nil : .smooth(duration: 0.25), value: page?.sections.map(\.folded))
     }
     .scrollPosition($position)
     .refreshable { await session.refresh() }
     .onChange(of: taps) { old, new in
-      if active && session.selected == page.id && new > old {
+      if active && session.homeID == (page?.id ?? session.pages.first?.allKey) && new > old {
         withAnimation(reduced ? nil : .default) { position.scrollTo(edge: .top) }
       }
     }
     .overlay {
-      if page.sections.isEmpty && session.error == nil {
+      if page?.sections.isEmpty == true && session.error == nil {
         Text(t("Tap + to create a bot")).foregroundStyle(.secondary)
       }
+    }
+  }
+
+  func blocks(_ page: SpacePage) -> some View {
+    ForEach(page.sections) {
+      SectionBlock(bot: $bot, section: $0, today: today, session: session, page: page)
     }
   }
 }
 
 /// A section: its header, over the card of its rows.
 private struct SectionBlock: View {
+  @Environment(FilingRoute.self) private var route
   @Binding var bot: Chat?
   let section: ChatSection
   let today: Date
   let session: Session
+  let page: SpacePage
 
   var body: some View {
     VStack(spacing: 0) {
@@ -304,9 +365,29 @@ private struct SectionBlock: View {
           SectionHeader(section: section, title: title)
         }
         .buttonStyle(.plain)
+        .contextMenu {
+          if page.id == session.selected, section.namedID != nil || section.direct != nil {
+            if let id = section.namedID {
+              Button(t("Edit section"), systemImage: "pencil") {
+                route.draft = session.filing.editor(page.id, section: id)
+              }
+            }
+            Button(t("Organize"), systemImage: "list.bullet") { route.organizing = page.id }
+            if let action = section.direct {
+              Button(action == "hide" ? t("Hide direct messages") : t("Show direct messages")) {
+                Task {
+                  await session.filing.submit(
+                    ["hidden": String(action == "hide"), "row": section.id], space: page.id,
+                    session: session)
+                }
+              }
+            }
+          }
+        }
         .accessibilityLabel(title).accessibilityValue(section.state)
         .accessibilityAddTraits(.isHeader)
       }
+      FilingFailure(session: session, space: page.id, row: section.id)
       if !section.rows.isEmpty { card.transition(.opacity) }
     }
     .padding(.top, Measure.section)
@@ -320,17 +401,21 @@ private struct SectionBlock: View {
         NavigationLink(value: chat) { ChatRow(chat: chat, today: today) }
           .buttonStyle(Dimming(opacity: 0.55))
           .contextMenu {
-            if chat.isGroup {
+            if page.id == session.selected, chat.isGroup {
               Button(t("Group settings"), systemImage: "gearshape") { bot = chat }
-            } else if chat.shared != true {
+            } else if page.id == session.selected, chat.shared != true {
               Button(t("Bot settings"), systemImage: "gearshape") { bot = chat }
             }
-            if chat.isGroup, let pinned = chat.pinned {
+            if chat.shared != true && page.id == session.selected {
+              FilingMenu(session: session, page: page, chat: chat, route: route)
+              Button(t("Organize"), systemImage: "list.bullet") { route.organizing = page.id }
+            }
+            if page.id == session.selected, chat.isGroup, let pinned = chat.pinned {
               Button(pinned ? t("Unpin") : t("Pin"), systemImage: pinned ? "pin.slash" : "pin") {
                 Task { await session.organize(chat, pin: true) }
               }
             }
-            if chat.canMute == true {
+            if page.id == session.selected, chat.canMute == true {
               Button(
                 chat.muted ? t("Resume notifications") : t("Silence notifications"),
                 systemImage: chat.muted ? "bell" : "bell.slash"
@@ -345,6 +430,7 @@ private struct SectionBlock: View {
                 .padding(.leading, Measure.margin + Measure.mark + Measure.gap)
             }
           }
+        FilingFailure(session: session, space: page.id, row: chat.id)
       }
     }
     .clipShape(shape)
@@ -401,7 +487,8 @@ extension ChatSection {
   let key = locale.identifier + template
   let formatter = timeFormats[key] ?? DateFormatter()
   if timeFormats[key] == nil || formatter.calendar.identifier != calendar.identifier
-    || formatter.timeZone != calendar.timeZone {
+    || formatter.timeZone != calendar.timeZone
+  {
     formatter.locale = locale
     formatter.calendar = calendar
     formatter.timeZone = calendar.timeZone

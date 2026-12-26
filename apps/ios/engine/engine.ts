@@ -12,6 +12,11 @@ import {
   spaceInboxItems,
   yourTurnItems,
 } from "@tangow/core";
+import { ALL_SPACES_VIEW_KEY, spaceFold, spaceFoldKey } from "expo-all-spaces";
+import { acknowledgeMoves, preview } from "./filing.js";
+
+export * from "./filing.js";
+
 import { present } from "./cards.js";
 import { botSpeaker } from "./conversation.js";
 import type { Bot, Group } from "./roster.js";
@@ -35,7 +40,7 @@ export function request<K extends keyof Reads>(name: K, input: Reads[K]) {
 }
 
 /** Reads the inbox, with the sections this device `folded`. */
-export function inbox(raw: string, profile: string, folded: string[]) {
+export function inbox(raw: string, profile: string, folded: string[], version = 0) {
   const me = unwrap<Outputs["me"]>(profile);
   const { current, spaces } = unwrap<Outputs["spaces"]["list"]>(raw);
   const space = spaces.find((s) => s.id === me.spaceId);
@@ -48,6 +53,7 @@ export function inbox(raw: string, profile: string, folded: string[]) {
       groups: source.groups.map((group) => ({ ...group, spaceId: space.id })),
     };
   });
+  acknowledgeMoves(version);
   const bots: Bot[] = all.flatMap((s) => s.bots);
   const groups: Group[] = all.flatMap((s) => s.groups);
   const primary = bots.find((bot) => bot.id === me.primaryBotId);
@@ -55,17 +61,63 @@ export function inbox(raw: string, profile: string, folded: string[]) {
   roster.bots = new Map(bots.map((bot) => [bot.id, bot]));
   roster.groups = new Map(groups.map((group) => [group.id, group]));
   waiting = yourTurnItems(spaces);
-  arrange = () =>
+  arrange = (folded) =>
     all.map((source) => {
-      const space = {
+      const space = preview({
         ...source,
         groups: source.groups.map((g) => ({ ...g, ...changes.get(g.id) })),
         bots: source.bots.map((b) => ({ ...b, ...changes.get(b.id) })),
-      };
+      });
+      const fold = spaceFold(space, folded, me.primaryBotId);
+      const direct = space.directMessages;
+      const layout = space.botSections.length
+        ? spaceInboxItems(
+            { ...space, directMessages: direct && { ...direct, hidden: false } },
+            me.primaryBotId,
+          )
+        : [];
       return {
+        allKey: ALL_SPACES_VIEW_KEY,
+        foldKey: spaceFoldKey(space.id),
+        folded: fold.folded,
+        foldNews: fold.news,
+        hidden: direct?.hidden,
+        named: space.botSections,
+        layout: layout.map((item) => {
+          if (item.type !== "heading") {
+            const chat = item.type === "bot" ? botRow(item.bot) : groupRow(item.group);
+            return {
+              id: chat.id,
+              name: chat.name,
+              chat,
+              key: JSON.stringify({ type: item.type, [item.type]: { id: chat.id } }),
+            };
+          }
+          const { section, key, title } = item;
+          return {
+            id: key,
+            sectionId: section.id,
+            zone: section.zone,
+            name:
+              section.zone === "bots"
+                ? t("Direct messages")
+                : section.zone === "unassigned"
+                  ? t("Other")
+                  : section.zone === "pinned"
+                    ? t("Pinned")
+                    : title,
+            icon:
+              section.zone === "bots"
+                ? BOTS_SECTION_ICON
+                : section.id
+                  ? sectionIconOrDefault(section.icon)
+                  : undefined,
+            key: JSON.stringify({ type: "heading", key, section }),
+          };
+        }),
         id: space.id,
         name: space.name,
-        canRename: space.canRename === true,
+        canRename: source.canRename === true,
         canDelete: spaces.length > 1 && canDeleteInboxSpace(space),
         unread: spaceHasUnread(space, me.primaryBotId),
         items: spaceInboxItems(space, me.primaryBotId),
@@ -129,7 +181,7 @@ export function translatedTurns() {
 }
 
 const changes = new Map<string, { pinned?: boolean; muted?: boolean; notifyOnFinish?: boolean }>();
-let arrange: () => {
+let arrange: (folded: Set<string>) => {
   id: string;
   name: string;
   unread: boolean;
@@ -151,7 +203,10 @@ export function organize(id: string, group: boolean, action: string, value: bool
   return wire("bots/update", { botId: id, notifyOnFinish: !value });
 }
 function arrangedPages(folded: string[]) {
-  return arrange().map(({ items, ...page }) => ({ ...page, sections: arranged(folded, items) }));
+  return arrange(new Set(folded)).map(({ items, ...page }) => ({
+    ...page,
+    sections: arranged(folded, items),
+  }));
 }
 export function refold(folded: string[]) {
   return JSON.stringify(arrangedPages(folded));
@@ -160,6 +215,9 @@ function arranged(folded: string[], rowsInSpace: InboxSpaceItem<Bot, Group>[]) {
   return inboxBlocks(applyCollapsedSections(rowsInSpace, new Set(folded))).map(
     ({ key, heading, rows }) => ({
       id: key,
+      namedID: heading?.section.id,
+      direct: heading?.section.directMessages,
+
       title:
         heading?.section.zone === "unassigned"
           ? t("Other")
@@ -181,10 +239,14 @@ function arranged(folded: string[], rowsInSpace: InboxSpaceItem<Bot, Group>[]) {
   );
 }
 
-function chatRow({ spaceId, id, name, preview, unread, updatedAt }: Bot | Group, fallback = "") {
+function chatRow(
+  { spaceId, id, name, preview, unread, updatedAt, sectionId }: Bot | Group,
+  fallback = "",
+) {
   const snippet = preview.trim().split(/\s+/).slice(0, 40).join(" ");
   return {
     spaceId,
+    sectionId,
     id,
     name,
     preview: snippet || fallback || t("No messages yet"),

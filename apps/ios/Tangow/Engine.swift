@@ -7,6 +7,8 @@ struct ChatSection: Decodable, Equatable, Identifiable {
   /// Folded over an unread chat.
   let news: Bool
   let rows: [Chat]
+  var namedID: String? = nil
+  var direct: String? = nil
 
   /// What VoiceOver reads after its name.
   var state: String { folded ? news ? t("Collapsed, unread") : t("Collapsed") : t("Expanded") }
@@ -27,6 +29,7 @@ struct Chat: Decodable, Hashable, Identifiable {
   let updatedAt: String?
   let status: String
   let working: Bool
+  var sectionId: String? = nil
   var pinned: Bool? = nil
   var shared: Bool? = nil
   var canMute: Bool? = nil
@@ -48,6 +51,11 @@ struct SpacePage: Decodable, Equatable, Identifiable {
   let id, name: String
   let unread, canRename, canDelete: Bool
   let sections: [ChatSection]
+  let allKey, foldKey: String
+  let folded, foldNews: Bool
+  let hidden: Bool?
+  let named: [NamedSection]
+  let layout: [FilingRow]
 }
 
 struct WaitingItem: Decodable, Identifiable, Hashable {
@@ -157,9 +165,25 @@ actor Engine {
 
   func request(_ name: String) throws -> Read { try call("request", [name]) }
 
-  func inbox(_ raw: String, me: String, folded: Set<String> = []) throws -> Inbox {
-    try call("inbox", [raw, me, Array(folded)])
+  func inbox(_ raw: String, me: String, folded: Set<String> = [], version: Int = 0) throws -> Inbox {
+    try call("inbox", [raw, me, Array(folded), version])
   }
+  func filingRequest(_ space: String, _ key: String, _ fields: [String: String]) throws -> Read {
+    try call("filingRequest", [space, key, fields])
+  }
+  func filingCheck(_ raw: String, _ space: String, _ fields: [String: String], before: Bool) throws
+    -> Bool
+  {
+    try call("filingCheck", [raw, space, fields, before])
+  }
+  func settle(_ key: String, version: Int) throws {
+    let _: [String: String] = try call("settleMove", [key, version])
+  }
+  func drop(_ rows: [FilingRow], from: Int, to: Int) throws -> [String: String]? {
+    try call("filingDrop", [rows.map(\.key), from, to])
+  }
+  func icons() throws -> [String] { try call("filingIcons", []) }
+  func named(_ raw: String) throws -> [NamedSection] { try call("sectionList", [raw]) }
   func organize(_ chat: Chat, action: String, value: Bool) throws -> Read {
     try call("organize", [chat.id, chat.isGroup, action, value])
   }
