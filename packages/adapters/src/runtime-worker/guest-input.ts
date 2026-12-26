@@ -93,6 +93,7 @@ export function agentTools(
   return selectTools(
     tools
       .filter((tool) => {
+        if (helper && tool.name === "forget") return false;
         const needed = TOOL_CAPABILITY[tool.name];
         return !needed || harness.capabilities.includes(needed);
       })

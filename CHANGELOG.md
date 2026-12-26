@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Added
 
+- **You can ask your bot to correct or forget a memory.** In a private chat on web, desktop or mobile, tell it what changed or ask it to remove a memory and its earlier versions.
 - **Your bots can remember your preferences across spaces.** On web, desktop and mobile, a preference you share in a private chat with your own bot can help your other bots everywhere. Details about a team or client stay in that space, and project decisions and lessons learned by local models stay with the bot you told.
 
 #### Changed

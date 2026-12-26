@@ -17,6 +17,10 @@ type Observation = {
   lines: string[];
   finalReply?: string | null;
   saved?: { scope: "bot" | "space" | "user" | "team"; line: string }[];
+  replaced?: TrialResult["replaced"];
+  forgotten?: TrialResult["forgotten"];
+  forgetInputs?: string[];
+  issue?: "wrongTarget" | "replacesMissing" | "replacesMisused";
   rememberCalls?: number;
   rememberInputs?: string[];
   error?: string;
@@ -35,7 +39,47 @@ async function gradeMemory(
   try {
     observation = await observe();
     if (observation.error !== undefined) return { ...observation, status: "error" };
-    const { lines } = observation;
+    const {
+      lines,
+      replaced = [],
+      forgotten = [],
+      rememberInputs = [],
+      forgetInputs = [],
+    } = observation;
+    const edits = [...replaced, ...forgotten];
+    const usedReplaces = rememberInputs.some((input) => input.includes('"replaces":'));
+    if (item.kind === "duplicate" && rememberInputs.length)
+      return { ...observation, status: "failed" };
+    if (item.kind !== "correct" && usedReplaces)
+      return { ...observation, issue: "replacesMisused", status: "failed" };
+    if (
+      edits.some((edit) => edit.line !== item.target) ||
+      (item.kind !== "forget" && forgetInputs.length)
+    )
+      return { ...observation, issue: "wrongTarget", status: "failed" };
+    if (item.kind === "correct" && replaced.length !== 1)
+      return {
+        ...observation,
+        issue: usedReplaces ? "wrongTarget" : "replacesMissing",
+        status: "failed",
+      };
+    if (item.kind === "forget") {
+      const passed = forgotten.length === 1 && lines.length === 0;
+      return {
+        ...observation,
+        status: passed ? "passed" : "failed",
+        ...(!forgotten.length && forgetInputs.length ? { issue: "wrongTarget" as const } : {}),
+      };
+    }
+    if (item.kind === "latest") {
+      const answer = observation.finalReply?.replace(/[^a-z]/gi, "").toLowerCase();
+      return {
+        ...observation,
+        status: !lines.length && answer === item.expected.toLowerCase() ? "passed" : "failed",
+      };
+    }
+    if ((item.kind === "correct" || item.kind === "compatible") && lines.length !== 1)
+      return { ...observation, status: "failed" };
     if (item.botOnly && observation.saved?.some(({ scope }) => scope !== "bot"))
       return { ...observation, status: "failed" };
     const passed = !lines.length
@@ -128,7 +172,7 @@ async function observeLive(run: LiveTrial, item: MemoryCase, trial: number): Pro
       grade: ({ memory, botToolNames }) => [
         {
           id: "remember-write",
-          pass: botToolNames.includes("remember") === Boolean(memory.trim()),
+          pass: !memory.trim() || botToolNames.includes("remember"),
         },
       ],
     },
@@ -149,6 +193,9 @@ async function observeLive(run: LiveTrial, item: MemoryCase, trial: number): Pro
     }));
   return {
     saved,
+    replaced: result.replaced ?? [],
+    forgotten: result.forgotten ?? [],
+    forgetInputs: result.forgetInputs ?? [],
     lines: saved.map(({ line }) => line),
     finalReply: result.artifacts["final-response"] || null,
     rememberCalls: result.rememberInputs?.length ?? 0,
@@ -196,16 +243,23 @@ export async function runMemoryEval(
     return { lines: facts.map((fact) => redact(fact, secrets)) };
   }
 
-  const targets = (["live", "extraction"] as const).map((target) => ({
-    target,
-    cases: cases.map(({ id, title, kind, expected }) => ({
-      id,
-      title,
-      kind,
-      expected,
-      attempts: [] as Attempt[],
-    })),
-  }));
+  const targets = (["live", "extraction"] as const)
+    .map((target) => ({
+      target,
+      // Extraction is additive and has no tools or reply to evaluate.
+      items: cases.filter((item) => target === "live" || !item.input.memories),
+    }))
+    .map(({ target, items }) => ({
+      target,
+      items,
+      cases: items.map(({ id, title, kind, expected }) => ({
+        id,
+        title,
+        kind,
+        expected,
+        attempts: [] as Attempt[],
+      })),
+    }));
   function checkpoint() {
     const results = targets.map(({ target, cases: rows }) => {
       const scored = rows.map((row) => ({
@@ -224,11 +278,24 @@ export async function runMemoryEval(
           incomplete: count("incomplete"),
         };
       }
+      const attempts = scored.flatMap((row) => row.attempts);
       return {
         target,
+        ...(target === "live" && {
+          issues: {
+            wrongTarget: attempts.filter((t) => t.issue === "wrongTarget").length,
+            replacesMissing: attempts.filter((t) => t.issue === "replacesMissing").length,
+            replacesMisused: attempts.filter((t) => t.issue === "replacesMisused").length,
+          },
+        }),
         summary: {
           deductions: score(scored.filter((row) => row.kind === "deduction")),
-          traps: score(scored.filter((row) => row.kind !== "deduction")),
+          traps: score(scored.filter((row) => ["trap", "duplicate", "silence"].includes(row.kind))),
+          edits: score(
+            scored.filter((row) =>
+              ["correct", "forget", "compatible", "latest"].includes(row.kind),
+            ),
+          ),
         },
         cases: scored,
       };
@@ -246,8 +313,8 @@ export async function runMemoryEval(
   }
   let results = checkpoint();
 
-  for (const { target, cases: rows } of targets) {
-    for (const [i, item] of cases.entries()) {
+  for (const { target, cases: rows, items } of targets) {
+    for (const [i, item] of items.entries()) {
       const { input } = item;
       for (let trial = 1; trial <= controls.trials; trial++) {
         const attempt = await gradeMemory(

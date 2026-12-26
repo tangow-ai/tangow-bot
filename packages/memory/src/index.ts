@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import type {
   AdapterContext,
   MemoryCommitRequest,
+  MemoryEdit,
   MemoryExportRequest,
   MemoryReadRequest,
   MemoryRevision,
@@ -12,9 +13,15 @@ import type {
   PortableFile,
   SaveMemoryRequest,
 } from "@tangow/adapter-kit";
-import { ABOUT_YOU, MemoryConflictError } from "@tangow/adapter-kit";
+import { ABOUT_YOU, MemoryConflictError, MemoryEditError } from "@tangow/adapter-kit";
 import type { PrismaClient } from "@tangow/db";
-import { activeMemories, Prisma, withTransactionRetry } from "@tangow/db";
+import {
+  activeMemories,
+  deleteActiveMemory,
+  memoryLevel,
+  Prisma,
+  withTransactionRetry,
+} from "@tangow/db";
 
 function memoryLocation(request: MemoryReadRequest, context: AdapterContext) {
   if (request.acrossSpaces) {
@@ -33,6 +40,78 @@ function memoryLocation(request: MemoryReadRequest, context: AdapterContext) {
     botId: request.botId,
     path: request.path,
   };
+}
+
+// Follow stale ids for an actionable error, checking the stored audience at every hop.
+async function editableMemory(
+  tx: Prisma.TransactionClient,
+  context: AdapterContext,
+  edit: MemoryEdit,
+) {
+  let id = edit.id;
+  for (;;) {
+    const row = await tx.memory.findUnique({ where: { id } });
+    if (!row) throw new MemoryEditError();
+    const level = memoryLevel(row);
+    if (
+      (row.botId !== null && row.botId !== edit.botId) ||
+      (row.spaceId !== null && row.spaceId !== context.spaceId) ||
+      (row.userId !== null && row.userId !== context.userId) ||
+      (level === "team" && !edit.team) ||
+      (level === "user" && edit.personal !== "user") ||
+      (level === "space" && !edit.personal)
+    )
+      throw new MemoryEditError();
+    if (row.replacedById) {
+      id = row.replacedById;
+      continue;
+    }
+    if (id !== edit.id) throw new MemoryEditError({ id, text: row.text });
+    return row;
+  }
+}
+
+function factKey(
+  {
+    userId,
+    spaceId,
+    botId,
+  }: Pick<ReturnType<typeof activeMemories>, "userId" | "spaceId" | "botId">,
+  text: string,
+) {
+  return { userId, spaceId, botId, replacedById: null, text };
+}
+
+async function saveFact(
+  tx: Prisma.TransactionClient,
+  key: ReturnType<typeof activeMemories> & { text: string },
+  { sourceThreadId, sourceMessageId }: SaveMemoryRequest,
+) {
+  const existing = await tx.memory.findFirst({ where: key });
+  // An API deletion can race the lookup. Keep a reused destination alive through commit.
+  if (
+    existing &&
+    (await tx.$queryRaw<unknown[]>`SELECT id FROM memories WHERE id = ${existing.id} FOR UPDATE`)
+      .length
+  ) {
+    // Only a new message confirms a fact again. Compaction may rediscover an old fact.
+    if (!sourceMessageId || existing.sourceMessageId === sourceMessageId) return existing;
+    return tx.memory.update({
+      where: { id: existing.id },
+      data: { createdAt: new Date(), sourceMessageId, sourceThreadId },
+    });
+  }
+  // The primary key is the only unique constraint. Retry a short id collision.
+  for (;;) {
+    const id = randomInt(36 ** 8)
+      .toString(36)
+      .padStart(8, "0");
+    const [saved] = await tx.memory.createManyAndReturn({
+      data: [{ ...key, id, sourceThreadId, sourceMessageId }],
+      skipDuplicates: true,
+    });
+    if (saved) return saved;
+  }
 }
 
 export class MarkdownMemoryStore implements MemoryStore {
@@ -62,7 +141,7 @@ export class MarkdownMemoryStore implements MemoryStore {
       target
         ? this.prisma.memory.findMany({
             where: activeMemories(context, target),
-            select: { text: true, createdAt: true },
+            select: { id: true, text: true, createdAt: true },
             orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           })
         : [],
@@ -102,32 +181,46 @@ export class MarkdownMemoryStore implements MemoryStore {
   }
 
   async save(request: SaveMemoryRequest, context: AdapterContext) {
-    const { text, sourceThreadId, sourceMessageId } = request;
-    const key = { ...activeMemories(context, request), text };
     return this.prisma.$transaction(async (tx) => {
-      // Serialize only identical facts at the same level. Different facts can be saved in parallel.
-      const lock = `memory:${JSON.stringify(key)}`;
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lock}, 0))`;
-      const existing = await tx.memory.findFirst({ where: key });
-      if (existing) {
-        // Only another message from the person confirms the fact again. A
-        // compaction pass can rediscover an older fact in the same transcript.
-        if (!sourceMessageId || existing.sourceMessageId === sourceMessageId) return existing;
-        return tx.memory.update({
-          where: { id: existing.id },
-          data: { createdAt: new Date(), sourceMessageId, sourceThreadId },
-        });
+      const { replaces, text } = request;
+      const old = replaces ? await editableMemory(tx, context, replaces) : undefined;
+      const target = old && replaces?.keepLevel ? old : activeMemories(context, request);
+      const key = factKey(target, text);
+      // Lock both texts in a stable order: two corrections can target each other.
+      const locks = [JSON.stringify(key)];
+      if (old) locks.push(JSON.stringify(factKey(old, old.text)));
+      for (const value of new Set(locks.sort())) {
+        const lock = `memory:${value}`;
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lock}, 0))`;
       }
-      // The primary key is the only unique constraint. Retry a short id collision.
-      for (;;) {
-        const id = randomInt(36 ** 8)
-          .toString(36)
-          .padStart(8, "0");
-        const [saved] = await tx.memory.createManyAndReturn({
-          data: [{ ...key, id, sourceThreadId, sourceMessageId }],
-          skipDuplicates: true,
-        });
-        if (saved) return saved;
+      const saved = await saveFact(tx, key, request);
+      const scope = memoryLevel(key);
+      if (!old || !replaces) return { id: saved.id, scope } as const;
+      if (old.id !== saved.id) {
+        // Only versions at the same level share a history. Moving also requires delete rights.
+        const { count } =
+          scope === memoryLevel(old)
+            ? await tx.memory.updateMany({
+                where: { id: old.id, replacedById: null },
+                data: { replacedById: saved.id },
+              })
+            : await deleteActiveMemory(tx, context, old.id);
+        if (!count) {
+          await editableMemory(tx, context, replaces);
+          throw new MemoryEditError();
+        }
+      }
+      return { id: saved.id, scope, replaced: old.text } as const;
+    });
+  }
+
+  async forget(request: MemoryEdit, context: AdapterContext) {
+    await this.prisma.$transaction(async (tx) => {
+      await editableMemory(tx, context, request);
+      const { count } = await deleteActiveMemory(tx, context, request.id);
+      if (!count) {
+        await editableMemory(tx, context, request);
+        throw new MemoryEditError();
       }
     });
   }

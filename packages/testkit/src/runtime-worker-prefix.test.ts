@@ -54,6 +54,9 @@ describe("prompt bytes at the provider boundary", () => {
             : [],
       }),
       search: async () => [],
+      forget: async () => {
+        throw new Error("Unexpected memory deletion");
+      },
       save: async () => {
         throw new Error("Unexpected memory write");
       },

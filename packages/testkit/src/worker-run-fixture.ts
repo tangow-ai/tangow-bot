@@ -91,6 +91,9 @@ export const emptyMemory: MemoryStore = {
   }),
   read: async () => ({ documents: [] }),
   search: async () => [],
+  forget: async () => {
+    throw new Error("Unexpected memory deletion");
+  },
   save: async () => {
     throw new Error("Unexpected memory write");
   },

@@ -20,7 +20,7 @@ import type { createDb } from "@tangow/db";
 import { runMessages } from "@tangow/db";
 import { sessionCookieHeader } from "../index.js";
 import type { EvalCase, Evidence } from "./cases.js";
-import { replayConversation } from "./memory/conversation.js";
+import { memorySeed, replayConversation } from "./memory/conversation.js";
 import type { FailureCategory, TrialResult } from "./report.js";
 import { emptyTrial, redact } from "./report.js";
 import { EvalServices } from "./services.js";
@@ -68,7 +68,11 @@ export async function runTrial(
 ): Promise<TrialResult> {
   const result = emptyTrial(scenario.id, trial);
   const replay = scenario.steps.find((step) => "replay" in step)?.replay;
-  if (replay) result.rememberInputs = [];
+  const seed = replay ? memorySeed(replay) : [];
+  if (replay) {
+    result.rememberInputs = [];
+    result.forgetInputs = [];
+  }
   const started = Date.now();
   const deadline = started + options.timeoutMs;
   const services = new EvalServices();
@@ -85,7 +89,25 @@ export async function runTrial(
       rpc<MemoryRecord[]>(app, cookie, "memory/listRecords", {}),
       rpc<MemoryRecord[]>(app, cookie, "memory/listRecords", { botId }),
     ]);
-    return [...personal, ...bot]
+    const active = [...personal, ...bot];
+    if (seed.length) {
+      // A move removes the seed from its old level, just like forgetting it.
+      const removed = seed.filter((row) => !active.some((item) => item.id === row.id));
+      result.replaced = [];
+      result.forgotten = [];
+      for (const { id, scope, text } of removed) {
+        const replaced = result.rememberInputs?.some((input) =>
+          input.includes(`"replaces":"${id}"`),
+        );
+        (replaced ? result.replaced : result.forgotten).push({
+          id,
+          scope,
+          line: redact(text, secrets),
+        });
+      }
+    }
+    return active
+      .filter((row) => !seed.some((entry) => entry.id === row.id))
       .map(({ scope, text }) => `[${scope}] ${text.replaceAll(/\s+/g, " ")}`)
       .join("\n");
   };
@@ -130,6 +152,8 @@ export async function runTrial(
       seenTools.set(call.id, { name: redact(name ?? "unknown", secrets), botId: call.botId });
       if (call.botId === botId && name === "remember")
         result.rememberInputs?.push(redact(input ?? "", secrets));
+      if (call.botId === botId && name === "forget")
+        result.forgetInputs?.push(redact(input ?? "", secrets));
     }
     return seenTools.size;
   };
@@ -255,7 +279,7 @@ export async function runTrial(
       if ("ask" in step || "replay" in step) {
         const message =
           "replay" in step
-            ? await replayConversation(handles, actors.at(-1)!, step.replay)
+            ? await replayConversation(handles, actors.at(-1)!, step.replay, seed)
             : { text: step.ask };
         runId =
           "runId" in message && message.runId
@@ -459,6 +483,7 @@ export async function runTrial(
         files[path] = null;
       }
     }
+    await captureTools();
     const memory = await readMemory(handles.app);
     const routines = await handles.prisma.routine.findMany({
       where: { botId },
@@ -469,7 +494,6 @@ export async function runTrial(
       orderBy: { createdAt: "asc" },
       select: { kind: true, status: true, request: true, result: true },
     });
-    await captureTools();
     const teammateRuns = (
       await prisma.run.findMany({
         where: { botId: { in: [...teammates.keys()] } },
@@ -573,7 +597,10 @@ export async function runTrial(
       }
       // A model can fail after a successful write. Keep that evidence on interrupted turns.
       await captureTools().catch(() => undefined);
-      if (result.rememberInputs?.length && result.artifacts["memory-snapshot"] === undefined) {
+      if (
+        (result.rememberInputs?.length || result.forgetInputs?.length) &&
+        result.artifacts["memory-snapshot"] === undefined
+      ) {
         result.artifacts["memory-snapshot"] = redact(
           await readMemory(handles.app).catch(() => ""),
           secrets,

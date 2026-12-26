@@ -166,6 +166,7 @@ function fixture(options: {
   };
   const save = vi.fn(async (_request: SaveMemoryRequest, _context: AdapterContext) => ({
     id: "memory",
+    scope: _request.scope,
   }));
   const read = vi.fn(async ({ scope, acrossSpaces }: MemoryReadRequest) => ({
     documents: [
@@ -253,7 +254,7 @@ describe("remember on a shared bot", () => {
       saved: { scope: "team", as: "dana" },
       offersTeam: true,
     });
-    expect(f.results).toEqual([{ ok: true, scope: "team" }]);
+    expect(f.results).toEqual([{ id: "memory" }]);
   });
 
   it("saves a member's own fact in their own memory of the bot", async () => {
@@ -337,7 +338,7 @@ describe("remember across bots", () => {
     const f = fixture({ ...shared, args: { ...shared.args, content } });
     await f.execute();
     expect(f.save.mock.calls[0]![0].text).toBe(masked ?? content);
-    expect(f.results).toEqual([{ ok: true, scope: "space", ...(masked && { masked: true }) }]);
+    expect(f.results).toEqual([{ id: "memory", ...(masked && { masked: true }) }]);
   });
 
   it.each(["user", "space"])("refuses to combine %s and team memory", async (about) => {
@@ -374,11 +375,11 @@ describe("remember across bots", () => {
       expect(request.prompt).toContain("person-canary");
       const tool = request.tools.find((tool) => tool.name === "remember")!;
       if (scope === "space") {
-        expect(tool.inputSchema.properties).toHaveProperty("about.enum", ["user", "space"]);
+        expect(tool.inputSchema.properties).toHaveProperty("about.enum", ["user", "space", "bot"]);
       } else {
         expect(tool.inputSchema.properties).not.toHaveProperty("about");
       }
-      expect(f.results).toEqual([{ ok: true, scope }]);
+      expect(f.results).toEqual([{ id: "memory" }]);
       expect(tool.inputSchema.properties).not.toHaveProperty("path");
       expect(f.save.mock.calls[0]![0].scope).toBe(scope);
     },
@@ -389,6 +390,7 @@ describe("memory isolation in group chats", () => {
   const shared = { visibility: "space", runUserId: "owner" };
   const tools = [
     "remember",
+    "forget",
     "scratchpad_list",
     "scratchpad_add",
     "scratchpad_update",

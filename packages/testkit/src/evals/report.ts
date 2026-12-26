@@ -25,6 +25,9 @@ export type TrialResult = {
   latencyMs: number;
   toolCalls: number;
   rememberInputs?: string[];
+  forgetInputs?: string[];
+  replaced?: { id: string; scope: string; line: string }[];
+  forgotten?: { id: string; scope: string; line: string }[];
   inputTokens: number | null;
   outputTokens: number | null;
   costUsd: null;
