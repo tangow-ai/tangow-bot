@@ -38,7 +38,7 @@ import {
 } from "../../lib/inbox-spaces";
 import { syncAppBadge } from "../../lib/live-notifications";
 import { followOnboarding } from "../../lib/primary-onboarding";
-import { setProfilePhoto } from "../../lib/profile-photo";
+import { refreshProfilePhoto } from "../../lib/profile-photo";
 import { registerPushToken } from "../../lib/push";
 
 /** What Organize shows for a space: its sections, the section of each chat, Direct messages' place. */
@@ -112,9 +112,7 @@ function useInboxState() {
       void followOnboarding(nextMe, () => router.push("/onboarding")).catch(() => undefined);
       void syncAppBadge(unreadConversationCount(navigation.spaces)).catch(() => undefined);
       // The photo lives on the session user, not on `me`.
-      void fetchProfileImage()
-        .then(setProfilePhoto)
-        .catch(() => undefined);
+      void refreshProfilePhoto(nextMe.userId, fetchProfileImage).catch(() => undefined);
     } catch (err) {
       if (requestId !== inboxRequestId.current) return;
       setError(err instanceof Error ? err.message : t("Could not load bots"));

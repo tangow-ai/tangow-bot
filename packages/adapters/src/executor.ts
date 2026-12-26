@@ -166,6 +166,7 @@ import {
   routineCardSizeError,
   routineConfirmationBlock,
   routineStateBlock,
+  runAnswersPeople,
   runStartedByUser,
   sandboxCommandTimeoutMs,
   secretRedactor,
@@ -212,6 +213,7 @@ import {
   effectiveMemoryScope,
   findModelCredential,
   groupMembershipFilter,
+  helperWakeAnswersPeople,
   historyGeneration,
   InvalidSpaceNameError,
   IsolationError,
@@ -361,6 +363,7 @@ import { prepareDraft } from "./draft-preparation.js";
 import { feedbackFromTool } from "./feedback.js";
 import { FILE_TOOL_NAMES, runFileTool } from "./file-tools.js";
 import { handoffToGroupBot, loadGroupContext } from "./group-handoff.js";
+import { groupHistory } from "./group-history.js";
 import {
   agentModelIssue,
   agentModelSetup,
@@ -1885,6 +1888,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               if (!(await ownerRunLoad)) {
                 entries = await withoutWakes(deps.prisma, run.botId, entries);
               }
+              if (loaded.groupId) entries = await groupHistory(deps.prisma, run.userId, entries);
               historyMs = performance.now() - historyStartedAt;
               return entries;
             }),
@@ -2021,7 +2025,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const userInitiated = runStartedByUser({ trigger: run.trigger, sourceRole });
         // A helper's final text is its report to its parent.
         const messageUserExposed =
-          !routineRun && !backgroundHelper && (bot.parentBotId == null || userInitiated);
+          !routineRun &&
+          !backgroundHelper &&
+          (bot.parentBotId == null ||
+            runAnswersPeople({ trigger: run.trigger, sourceType: sourceMessage?.type }) ||
+            (run.trigger === "follow_up" &&
+              !run.sourceMessageId &&
+              (await helperWakeAnswersPeople(deps.prisma, runId))));
         const publishRecoveryNotice = messageUserExposed && run.trigger !== "bot_message";
         // A follow_up with no message_user ends in the session it ran in, which opening its log
         // moves out of the thread: read where it is now.
@@ -2091,11 +2101,17 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const projectStartedAt = performance.now();
         const [first] = historyEntries;
         const compaction = first?.type === "compaction" ? first : undefined;
-        const outside = await readEntriesOffChain(
+        const groupViewerId = thread.groupId ? run.userId : undefined;
+        const offChain = await readEntriesOffChain(
           deps.sessionLog,
           sessionId,
           historyEntries,
           run.sourceMessageId,
+        );
+        const outside = new Map<string, SessionEntry>(
+          (groupViewerId ? await groupHistory(deps.prisma, groupViewerId, offChain) : offChain).map(
+            (entry) => [entry.id, entry],
+          ),
         );
         const freshHarness = Boolean(nativeLoop) && !declaration?.capabilities.includes("resume");
         const projectHistory = (entries: readonly SessionEntry[]) => {
@@ -6066,7 +6082,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
           (request) => redactSecrets(JSON.stringify(request), runSecrets),
           { exposedToolNames: new Set(tools.map((tool) => tool.name)) },
         );
-        const replyContext = await loadReplyContext(deps.prisma, thread.id, run.sourceMessageId);
+        const replyContext = await loadReplyContext(
+          deps.prisma,
+          thread.id,
+          run.sourceMessageId,
+          groupViewerId,
+        );
         // What changes between turns goes in the turn prompt, so the instructions, the tool schemas
         // and the history before this turn stay byte-identical and the provider can cache them.
         const clock = formatCurrentTimeInstruction(new Date(), personTime.timezone);
@@ -6712,7 +6733,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
                             ? item.text
                             : buildSteeringMessageText(
                                 [
-                                  await loadReplyContext(deps.prisma, thread.id, item.messageId),
+                                  await loadReplyContext(
+                                    deps.prisma,
+                                    thread.id,
+                                    item.messageId,
+                                    groupViewerId,
+                                  ),
                                   item.text,
                                 ]
                                   .filter(Boolean)
@@ -7742,7 +7768,7 @@ async function readEntriesOffChain(
   sessionId: SessionId,
   entries: readonly SessionEntry[],
   sourceMessageId: string | null,
-): Promise<Map<string, SessionEntry>> {
+): Promise<SessionEntry[]> {
   const held = new Set<string>(entries.map((entry) => entry.id));
   const wanted = new Set<string>(
     entries.flatMap((entry) =>
@@ -7755,7 +7781,7 @@ async function readEntriesOffChain(
       .filter((id) => !held.has(id))
       .map((id) => log.readEntry(sessionId, EntryId.parse(id))),
   );
-  return new Map(read.flatMap((entry) => (entry ? [[entry.id, entry] as const] : [])));
+  return read.filter((entry) => entry !== undefined);
 }
 
 export function completionMessageSegments(

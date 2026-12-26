@@ -69,7 +69,7 @@ function wholeQueries(pglite: PGlite): PGlite {
  * longer than loading this, so it is kept on disk under a hash of what it was made from.
  */
 async function readSnapshot(): Promise<Blob> {
-  const hash = createHash("sha256");
+  const hash = createHash("sha256").update("without templates");
   // pnpm puts the package's version in this path.
   hash.update(createRequire(import.meta.url).resolve("@electric-sql/pglite"));
   for (const name of await migrationNames()) hash.update(`\0${name}\0${await migrationSql(name)}`);
@@ -78,6 +78,10 @@ async function readSnapshot(): Promise<Blob> {
   if (saved) return new Blob([gunzipSync(saved)]);
   const pglite = await PGlite.create();
   for (const name of await migrationNames()) await applyMigration(pglite, name);
+  // Nearly half the files each test would load are the templates Postgres copies new databases from.
+  await pglite.exec("UPDATE pg_database SET datistemplate = false");
+  for (const name of ["template0", "template1"]) await pglite.exec(`DROP DATABASE ${name}`);
+  await pglite.exec("CHECKPOINT");
   const dump = await pglite.dumpDataDir("none");
   await pglite.close();
   // Test files run in parallel processes: a rename never shows another one half a file.

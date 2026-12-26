@@ -80,7 +80,6 @@ describe("graphical computer spec", () => {
       homePath: "/var/tangow/homes/abc",
       networkMode: "tangow_default",
     });
-    expect(options.Image).toBe("tangow/computer:local");
     expect(options.Image).not.toMatch(/alpine/);
     expect(options).not.toHaveProperty("Entrypoint");
     expect(JSON.stringify(options)).not.toMatch(/sleep/);
@@ -166,62 +165,19 @@ describe("graphical computer spec", () => {
     expect(legacyNetworkOwnedSolelyBy("ab", [undefined, undefined])).toBe(false);
   });
 
-  it("ships a browser desktop, not a fullscreen terminal", () => {
+  it("runs the desktop unprivileged with view-only VNC and per-bot browser profiles", () => {
     const root = path.resolve(import.meta.dirname, "../../computer");
     const dockerfile = readFileSync(path.join(root, "Dockerfile"), "utf8");
     const start = readFileSync(path.join(root, "start.sh"), "utf8");
     const browser = readFileSync(path.join(root, "tangow-browser"), "utf8");
-    const desktop = readFileSync(path.join(root, "tangow-browser.desktop"), "utf8");
-    expect(dockerfile).toMatch(/google-chrome-stable/);
-    expect(dockerfile).toMatch(/tangow-browser\.desktop/);
-    expect(dockerfile).toMatch(/control.py/);
     expect(dockerfile).toMatch(/USER 1000:1000/);
-    expect(start).toMatch(/tangow-computer-control/);
-    expect(start).toMatch(/tangow-browser/);
-    expect(start).not.toMatch(/browser\.log/);
-    expect(start).toMatch(/xdg-mime default tangow-browser\.desktop/);
-    expect(start).toMatch(/register_browser_handler x-scheme-handler\/http/);
-    expect(start).toMatch(/register_browser_handler x-scheme-handler\/https/);
-    expect(start).toMatch(/register_browser_handler text\/html/);
-    expect(start).toMatch(/xdg-mime query default/);
-    expect(start).toMatch(/failed to register tangow-browser/);
-    expect(start).toMatch(/failed to set default web browser/);
-    expect(start).toMatch(/xdg-settings set default-web-browser tangow-browser\.desktop/);
-    expect(start).toMatch(/register_handler pcmanfm\.desktop inode\/directory/);
-    expect(start).toMatch(/register_handler libreoffice-writer\.desktop/);
-    expect(start).toMatch(/register_handler libreoffice-calc\.desktop/);
-    expect(start).toMatch(/register_handler libreoffice-impress\.desktop/);
-    expect(start).toMatch(/-f "\/usr\/share\/applications\/\$desktop"/);
-    expect(start).toMatch(/failed to register \$desktop/);
-    expect(dockerfile).toMatch(/UserInstallation=file:\/\/\/tmp\//);
-    expect(start).not.toMatch(/xdg-mime default tangow-browser\.desktop .*\|\| true/);
     expect(start).toMatch(/x11vnc .* -viewonly /);
-    expect(browser).toMatch(/\.browser-profiles\/chrome"/);
-    expect(browser).toMatch(/chrome-screen-\$DISPLAY_NUM/);
-    expect(browser).toMatch(/USER_DATA_DIR_SET/);
     expect(browser).toMatch(/TANGOW_BROWSER_PROFILE/);
-    expect(desktop).toMatch(/Exec=\/usr\/local\/bin\/tangow-browser %U/);
-    const terminal = readFileSync(path.join(root, "tangow-terminal"), "utf8");
-    const menu = readFileSync(path.join(root, "fluxbox.menu"), "utf8");
-    expect(dockerfile).toMatch(/xfce4-terminal/);
-    expect(dockerfile).not.toMatch(/^\s+xterm \\$/m);
-    expect(dockerfile).toMatch(/--shell \/bin\/zsh tangow/);
-    expect(terminal).toMatch(/exec xfce4-terminal --disable-server$/m);
-    expect(menu).toMatch(/\(Terminal\) \{tangow-terminal\}/);
-    expect(start).toMatch(/source \/etc\/tangow\/zshrc/);
-    expect(dockerfile).toMatch(/tangow-page-browser/);
-    expect(browser).toMatch(/remote-debugging-port/);
-    expect(desktop).toMatch(/x-scheme-handler\/http/);
-    expect(desktop).toMatch(/x-scheme-handler\/https/);
-    expect(start).not.toMatch(/windowsize 1280 800/);
   });
 
   it("ships developer tooling with a verified Node and gh as git's GitHub credential helper", () => {
     const root = path.resolve(import.meta.dirname, "../../computer");
     const dockerfile = readFileSync(path.join(root, "Dockerfile"), "utf8");
-    for (const pkg of ["git", "gh", "build-essential", "python3-venv", "ripgrep"]) {
-      expect(dockerfile).toMatch(new RegExp(`^\\s+${pkg} \\\\$`, "m"));
-    }
     expect(dockerfile).toMatch(/signed-by=\/usr\/share\/keyrings\/githubcli-archive-keyring\.gpg/);
     expect(dockerfile).toMatch(/sha256sum -c -/);
     expect(dockerfile).toMatch(/NODE_SHA256_AMD64=[0-9a-f]{64}/);

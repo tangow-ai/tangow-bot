@@ -407,8 +407,8 @@ describe("Dictation recorder fallback", () => {
     expect(dictation.state.error).toMatch(/stop talking/i);
   });
 
-  it("stops an endpoint recording after silence", async () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  it.each(["empty audio", "blank transcription"])("resumes after %s", async (noise) => {
+    vi.useFakeTimers();
     const level = { current: 0.6 };
     class FakeAnalyser {
       fftSize = 2048;
@@ -441,9 +441,11 @@ describe("Dictation recorder fallback", () => {
       language: "en-US",
     });
     const fetchMock = vi.fn(async () => Response.json({ text: "hello" }));
+    if (noise === "blank transcription")
+      fetchMock.mockResolvedValueOnce(Response.json({ text: "  " }));
     vi.stubGlobal("fetch", fetchMock);
 
-    const onFinal = vi.fn();
+    let emptyAudio = noise === "empty audio";
     class FakeRecorder {
       state = "inactive";
       ondataavailable: ((event: { data: Blob }) => void) | null = null;
@@ -453,25 +455,33 @@ describe("Dictation recorder fallback", () => {
       }
       stop() {
         this.state = "inactive";
-        this.ondataavailable?.({ data: new Blob(["audio"], { type: "audio/webm" }) });
+        if (!emptyAudio)
+          this.ondataavailable?.({ data: new Blob(["audio"], { type: "audio/webm" }) });
         this.onstop?.();
       }
     }
     vi.stubGlobal("MediaRecorder", FakeRecorder);
 
     const dictation = new Dictation();
-    await dictation.listen({
-      mode: "endpoint",
-      transcribe: true,
-      endpointMs: 240,
-      onFinal,
+    const onFinal = vi.fn((text: string) => {
+      if (!text) void listen();
     });
-    expect(dictation.state.status).toBe("listening");
-    await vi.advanceTimersByTimeAsync(80);
-    level.current = 0;
-    await vi.advanceTimersByTimeAsync(240);
-    await vi.waitFor(() => expect(onFinal).toHaveBeenCalledWith("hello"));
-    vi.useRealTimers();
+    const listen = () =>
+      dictation.listen({ mode: "endpoint", transcribe: true, endpointMs: 240, onFinal });
+    await listen();
+    for (const expected of ["", "hello"]) {
+      level.current = 0.6;
+      expect(dictation.state.hearing).toBeFalsy();
+      await vi.advanceTimersByTimeAsync(80);
+      expect(dictation.state.hearing).toBe(true);
+      level.current = 0;
+      await vi.advanceTimersByTimeAsync(240);
+      if (emptyAudio) expect(onFinal).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(onFinal).toHaveBeenLastCalledWith(expected);
+      emptyAudio = false;
+    }
+    expect(onFinal).toHaveBeenCalledTimes(2);
   });
 
   it("does not let a replaced recorder tear down the new silence detector", async () => {
@@ -558,6 +568,7 @@ describe("Dictation recorder fallback", () => {
 
 describe("Dictation web speech", () => {
   it("restarts endpoint recognition after a quiet end", async () => {
+    vi.useFakeTimers();
     const instances: FakeRecognition[] = [];
     class FakeRecognition {
       continuous = false;
@@ -580,6 +591,8 @@ describe("Dictation web speech", () => {
     await dictation.listen({ mode: "endpoint", onFinal: () => undefined });
     const rec = instances[0];
     expect(rec?.start).toHaveBeenCalledOnce();
+    rec?.onresult?.({ results: [[{ transcript: " " }]] });
+    await vi.advanceTimersByTimeAsync(1000);
     rec?.onend?.();
     expect(rec?.start).toHaveBeenCalledTimes(2);
     expect(dictation.state.status).toBe("listening");

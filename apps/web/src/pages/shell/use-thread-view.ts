@@ -1,10 +1,11 @@
 import type { GroupPerson, Run } from "@tangow/contracts";
-import type { ThreadView } from "@tangow/core";
+import type { ThreadRow, ThreadView } from "@tangow/core";
 import {
   answersPendingQuestion,
   drawsNothing,
   groupLeadBotId,
   isActive,
+  keepUnchangedRows,
   latestTakeoverItemId,
   projectThreadView,
   waitingAskBlock,
@@ -19,6 +20,7 @@ import { copyableMessageText } from "../../lib/message-text";
 import type { ThreadState } from "../../lib/thread-events";
 import { activeThreadRuns } from "../../lib/thread-events";
 import type { CardAnswerTarget, MessageItem } from "../../lib/thread-items";
+import { useUnchanged } from "../../lib/use-unchanged";
 import type { CallThread } from "../CallView";
 import { memberName } from "../GroupPanel";
 import type { Roster } from "./use-roster";
@@ -75,17 +77,19 @@ export function useThreadView(snapshot: ThreadState | null, roster: Roster) {
       ),
     [currentRuns, viewerId],
   );
-  const view = useMemo(
-    () =>
-      projectThreadView(activeEntries ?? [], {
-        rendersNothing: (item) =>
-          drawsNothing(item, (blocks) => hasRenderableBlock(blocks, showSteps)),
-        progress: activeLayer,
-        imageStacks: true,
-        othersRun: (runId) => othersRuns.has(runId),
-      }),
-    [activeEntries, activeLayer, showSteps, othersRuns],
-  );
+  const drawnRows = useRef<ReadonlyMap<string, ThreadRow>>(new Map());
+  const view = useMemo((): ThreadView => {
+    const projected = projectThreadView(activeEntries ?? [], {
+      rendersNothing: (item) =>
+        drawsNothing(item, (blocks) => hasRenderableBlock(blocks, showSteps)),
+      progress: activeLayer,
+      imageStacks: true,
+      othersRun: (runId) => othersRuns.has(runId),
+    });
+    const rows = keepUnchangedRows(drawnRows.current, projected.rows);
+    drawnRows.current = new Map(rows.map((row) => [row.item.id, row]));
+    return { ...projected, rows };
+  }, [activeEntries, activeLayer, showSteps, othersRuns]);
   const viewRef = useRef(view);
   viewRef.current = view;
   // A message that joins a stack of images draws no row: it stands at its host's.
@@ -146,16 +150,20 @@ export function useThreadView(snapshot: ThreadState | null, roster: Roster) {
   }, [view, messageItems, activeSnapshot?.run, transcriptArtifactTarget]);
   const transcriptMembers = activeSnapshot?.members ?? activeGroup?.members;
   const authorBots = activeSnapshot?.authorBots;
+  // Only what a row draws of a bot: its status and latest message change while the thread is read.
+  const faces = useUnchanged(
+    bots.map(({ id, name, avatarCharacter }) => ({ id, name, avatarCharacter })),
+  );
   const resolveTranscriptBot = useCallback(
     (botId: string) => {
-      const bot = bots.find((candidate) => candidate.id === botId);
+      const bot = faces.find((candidate) => candidate.id === botId);
       if (bot) return bot;
       return (
         transcriptMembers?.find((member) => member.botId === botId) ??
         authorBots?.find((author) => author.botId === botId)
       );
     },
-    [bots, transcriptMembers, authorBots],
+    [faces, transcriptMembers, authorBots],
   );
   // A send without a mention goes to the bot, or to a group's lead.
   const sendsTo = inGroup
@@ -185,7 +193,7 @@ export function useThreadView(snapshot: ThreadState | null, roster: Roster) {
       : undefined;
   // The snapshot names everyone who ever wrote, the live group whoever joined since it was taken.
   const snapshotPeople = activeSnapshot?.people;
-  const groupPeople = activeGroup?.people;
+  const groupPeople = useUnchanged(activeGroup?.people);
   // A message naming no author is the creator's.
   const creatorId = activeGroup?.creatorId;
   const personOf = useCallback(
@@ -205,7 +213,7 @@ export function useThreadView(snapshot: ThreadState | null, roster: Roster) {
     [inGroup, creatorId, viewerId, snapshotPeople, groupPeople],
   );
   // The cards other people's runs wait on, each with the name of who answers it.
-  const waitingOn = useMemo(() => {
+  const currentWaitingOn = useMemo(() => {
     const nameOf = (userId: string) =>
       snapshotPeople?.find((person) => person.userId === userId)?.name ??
       groupPeople?.find((person) => person.userId === userId)?.name ??
@@ -224,6 +232,7 @@ export function useThreadView(snapshot: ThreadState | null, roster: Roster) {
       }),
     ]);
   }, [view.open, view.rows, currentRuns, othersRuns, snapshotPeople, groupPeople]);
+  const waitingOn = useUnchanged(currentWaitingOn);
   const resolveTranscriptMemberName = useCallback(
     (botId: string | undefined) => memberName(transcriptMembers, botId),
     [transcriptMembers],

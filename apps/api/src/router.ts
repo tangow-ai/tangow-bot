@@ -268,6 +268,7 @@ import {
   UpdaterProxyError,
 } from "./server-update.js";
 import { assertTeachingSendAllowed, createTaughtSkillsService } from "./taught-skills.js";
+import type { ThreadRunCache } from "./thread-message-pages.js";
 import {
   forwardedThreadEvent,
   loadChain,
@@ -1873,7 +1874,15 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       messages: authed.threads.messages.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
         const sessionId = await threadSessionId(deps.prisma, target.threadId);
-        return loadEntryPage(deps, { threadId: target.threadId, sessionId }, input);
+        return loadEntryPage(
+          deps,
+          {
+            threadId: target.threadId,
+            sessionId,
+            viewerId: target.kind === "group" ? target.viewerId : undefined,
+          },
+          input,
+        );
       }),
       peerMessages: authed.threads.peerMessages.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, {
@@ -1884,7 +1893,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       subscribe: authed.threads.subscribe.handler(async function* ({ context, input }) {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
-        const peerRuns = new Map<string, Promise<boolean>>();
+        const runs: ThreadRunCache = new Map();
         // A person removed from a group, or who left it, stops seeing it at once.
         const allowed =
           target.kind === "group"
@@ -1902,7 +1911,12 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           context.signal,
           allowed,
         )) {
-          const forwarded = await forwardedThreadEvent(deps.prisma, event, peerRuns);
+          const forwarded = await forwardedThreadEvent(
+            deps.prisma,
+            event,
+            runs,
+            target.kind === "group" ? target.viewerId : undefined,
+          );
           if (forwarded) yield forwarded;
         }
       }),
@@ -3026,7 +3040,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
     },
     routines: {
       list: authed.routines.list.handler(async ({ context, input }) => {
-        await repos.getBot(context.actor, input.botId);
+        if (input.botId !== undefined) await repos.getBot(context.actor, input.botId);
         return listRoutinesDto(deps, context.actor, input.botId);
       }),
       create: authed.routines.create.handler(async ({ context, input }) => {
@@ -3521,6 +3535,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             const nextEndpoint = "endpoint" in config ? config.endpoint : null;
             const update = buildMcpUpdateMaterial(existingMaterial, config, {
               clearOAuth: existing.endpoint !== nextEndpoint,
+              resetMaps:
+                existing.transport !== config.transport ||
+                (config.transport === "stdio" &&
+                  (existing.command !== config.command ||
+                    JSON.stringify(existing.args) !== JSON.stringify(config.args))),
             });
             const stored =
               update.action === "store" && Object.keys(update.material).length > 0
@@ -3551,12 +3570,14 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
                 endpoint: nextEndpoint,
                 command: "command" in config ? config.command : null,
                 args: ("args" in config ? config.args : []) as Prisma.InputJsonValue,
-                env: ("env" in config
-                  ? Object.fromEntries(Object.keys(config.env).map((key) => [key, true]))
-                  : {}) as Prisma.InputJsonValue,
-                headers: ("headers" in config
-                  ? Object.fromEntries(Object.keys(config.headers).map((key) => [key, true]))
-                  : {}) as Prisma.InputJsonValue,
+                ...(update.action === "store" && {
+                  env: Object.fromEntries(
+                    Object.keys(update.material.env ?? {}).map((key) => [key, true]),
+                  ),
+                  headers: Object.fromEntries(
+                    Object.keys(update.material.headers ?? {}).map((key) => [key, true]),
+                  ),
+                }),
                 enabled: config.enabled,
                 revision: { increment: 1 },
                 ...(stored ? { secretId: stored.id } : clearing ? { secretId: null } : {}),
@@ -5975,10 +5996,19 @@ function mapRoutine(
   };
 }
 
-/** The actor's routines on their bot: those of the people it is shared with stay theirs. */
-async function listRoutinesDto(deps: RouterDeps, actor: Actor, botId: string) {
+/**
+ * The actor's routines on their bot: those of the people it is shared with stay theirs. Without a
+ * bot, on every bot `repos.getBot` would let them read.
+ */
+async function listRoutinesDto(deps: RouterDeps, actor: Actor, botId?: string) {
+  const { spaceId, userId } = actor;
   const rows = await deps.prisma.routine.findMany({
-    where: { botId, spaceId: actor.spaceId, userId: actor.userId, internal: null },
+    where: {
+      ...(botId === undefined ? { bot: { spaceId, userId, archivedAt: null } } : { botId }),
+      spaceId,
+      userId,
+      internal: null,
+    },
   });
   const lastRuns = await lastRunsByRoutine(
     deps.prisma,

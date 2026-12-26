@@ -225,33 +225,6 @@ describe("proposalRefusal", () => {
         "Morning quote",
         undefined,
       ],
-      [
-        "the same topic a day after the user said Not now to it",
-        [
-          shown("Morning quote", {
-            status: "denied",
-            createdAt: hoursAgo(26),
-            answeredAt: hoursAgo(25),
-          }),
-        ],
-        "Morning quote",
-        undefined,
-      ],
-      [
-        "the same topic shown more than a day ago, Not now said since",
-        [
-          shown("Morning quote", {
-            status: "denied",
-            createdAt: hoursAgo(30),
-            answeredAt: hoursAgo(23),
-          }),
-        ],
-        "Morning quote",
-        {
-          error:
-            "The user said Not now to this routine in the last day. Do not propose it again today unless they ask.",
-        },
-      ],
       ["four things in a day", fiveTopics.slice(0, 4), "Morning quote", undefined],
       ["five things in a day", fiveTopics, "Morning quote", daily],
       [

@@ -34,7 +34,9 @@ export function createComputerUpdates(client: {
         clearTimeout(timer);
         timer = setTimeout(
           () => void poll(epoch),
-          state.updates.some((update) => update.status !== "completed") ? 1500 : 15000,
+          state.updates.some((update) => update.status === "queued" || update.status === "running")
+            ? 1500
+            : 15000,
         );
       }
     }

@@ -21,6 +21,37 @@ How to write an entry:
 
 - **You can [build an experimental native iPhone app from source](apps/ios/README.md).** It opens chats, searches and answers cards. The experiment has not been released. The released app is unchanged.
 
+#### Changed
+
+- Model pickers now offer the newest models from each provider and no longer list retired ones such as OpenAI o3, GPT-5 and Claude Sonnet 4.5, so a bot set to a retired model needs a new one.
+- On the web, opening Tangow for the first time downloads about 18% less code before the app appears.
+- On the web and desktop, a bot's computer you left open in a hidden tab or window now goes to sleep when idle, once any control you took has ended; open it again to wake it.
+- On the web and desktop, Settings now closes at once instead of waiting for the server to answer.
+- With your own Anthropic API key, continuing a long conversation within a few minutes costs less, because Anthropic charges the earlier messages at its lower cached price instead of as new text.
+- Bots with many connector tools find and run one faster, because they no longer ask every connected MCP server for its tools again at each step.
+- With many bots, opening the app, switching spaces and, on the iPhone and Android, opening a chat or getting a reply no longer hold up everything else while every bot's routines load for `@`.
+- On the web and desktop, a conversation you had open shows what you missed much faster when your connection comes back after many replies.
+- On the web and desktop, typing and scrolling stay smooth while a bot writes its reply, even in a long conversation or with hundreds of bots.
+
+#### Fixed
+
+- A bot you hand a task to in a channel, or one that finishes work it started in the background for you, now posts its answer in the conversation instead of staying silent.
+- If a saved model is no longer listed by its provider, the run now stops instead of sending that provider’s API key to OpenRouter.
+- When you ask a bot a follow-up in a group chat, it uses the shared conversation and the details of its earlier work for you.
+- In a group chat, everyone can follow the conversation and see approval cards, while detailed steps and approval arguments stay with the person who asked the bot.
+- With Auto on and no model assigned to a category, bots start answering up to five seconds sooner, because they no longer ask the Decision Model a question that could not change the model used.
+- Bots running on Claude Code can now see and click their computer's screen, so a form field the page tools cannot fill no longer stops them.
+- When a message to a linked chat such as Slack or WhatsApp fails to send, another conversation or routine finishing in the app no longer replaces its retry, which could delay the message by up to 30 seconds.
+- On web and desktop calls, Tangow keeps listening after a cough or other background noise so you can keep talking without muting and unmuting.
+- On web and desktop calls, every reply is now read aloud in turn, including one that arrives after your microphone has reopened, and waits if you are talking.
+- A bot can now search inside one of its long past runs, even one with hundreds of tool results, which used to fail after five seconds and held up any message you sent meanwhile.
+- On the web and desktop, an open conversation no longer stutters every few seconds on a slower computer while nothing in the sidebar changes.
+- On the web and desktop, renaming a custom app no longer erases its saved credentials when you leave the access token blank.
+- Opening a long conversation while its bot works is faster, and no longer times out on a server whose database was just restored.
+- The Library opens much faster when your conversations are long and hold many files, and a file always leads to the message that shows it, not to a later one that only mentions its id.
+- Making a shared bot private while it is finishing a reply to someone no longer fails with an error.
+- On a self-hosted server, `pnpm compose:down` now stops Tangow without deleting its database.
+
 ### 2026-12-24
 
 #### Changed
@@ -75,6 +106,7 @@ How to write an entry:
 
 #### Changed
 
+- Bots in a channel now follow its description as guidance for how the team works, on every surface, instead of reading it only as background.
 - On iPhone, Direct messages sits where you placed it among your sections, moves like a section on the Organize screen, and hides or shows from a heading's menu or its switch on Organize.
 
 #### Fixed

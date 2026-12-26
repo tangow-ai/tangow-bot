@@ -220,7 +220,6 @@ describe("ChatSdkMessagingSurface webhook waitUntil drain", () => {
     const { adapter, platform } = createPlatform();
     const surface = new ChatSdkMessagingSurface([platform]);
     let sinkDone = false;
-    let sawSinkPendingAtResponse = false;
     surface.onInbound(async () => {
       await new Promise((resolve) => setTimeout(resolve, 30));
       sinkDone = true;
@@ -233,8 +232,6 @@ describe("ChatSdkMessagingSurface webhook waitUntil drain", () => {
     // If the surface returned before draining waitUntil, sinkDone would still be false
     // when the promise settles... we assert after await that sink completed first.
     const response = await responsePromise;
-    sawSinkPendingAtResponse = !sinkDone;
-    expect(sawSinkPendingAtResponse).toBe(false);
     expect(sinkDone).toBe(true);
     expect(response?.status).toBe(200);
     expect(adapter.handleWebhook).toHaveBeenCalled();

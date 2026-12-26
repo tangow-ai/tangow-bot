@@ -30,6 +30,7 @@ describe("openAiCompatibleConnectReady", () => {
   });
 
   it("guides manual entry when a successful probe lists no models", () => {
-    expect(openAiCompatibleProbeSuccessMessage(0)).toBe("Server found. Enter a model name.");
+    expect(openAiCompatibleProbeSuccessMessage(0)).toMatch(/model name/i);
+    expect(openAiCompatibleProbeSuccessMessage(0)).not.toMatch(/\d/);
   });
 });

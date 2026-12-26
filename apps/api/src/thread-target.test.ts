@@ -602,45 +602,6 @@ describe("threadSnapshot", () => {
 
     expect(snapshot.run).toBeNull();
   });
-
-  it("does not return a cancelled or completed run", async () => {
-    const findFirstRun = botRunFindFirst([]);
-    const tx = {
-      $queryRaw: vi.fn().mockResolvedValue([]),
-      thread: { findUniqueOrThrow: vi.fn().mockResolvedValue({ sessionId: "session-1" }) },
-      event: {
-        findFirst: vi.fn().mockResolvedValue(null),
-      },
-      run: { findFirst: findFirstRun, findMany: vi.fn().mockResolvedValue([]) },
-    };
-    const prisma = {
-      $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
-    } as unknown as PrismaClient;
-    const target = {
-      kind: "bot",
-      botId: "bot-1",
-      threadId: "thread-1",
-      bot: { computer: null },
-    } as ThreadTarget;
-
-    const snapshot = await threadSnapshot({ prisma, sessionLog: tailOf([]) }, target);
-
-    expect(findFirstRun).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          OR: [
-            {
-              status: {
-                in: ["queued", "leased", "running", "waiting_input", "waiting_takeover"],
-              },
-            },
-            { trigger: { not: "bot_message" }, status: "failed" },
-          ],
-        }),
-      }),
-    );
-    expect(snapshot.run).toBeNull();
-  });
   it("returns a group's latest failed run so a refresh keeps its error", async () => {
     const run = {
       id: "run-failed",
@@ -731,23 +692,8 @@ describe("threadSnapshot", () => {
     expect(snapshot.activeRuns).toEqual([
       expect.objectContaining({ id: "run-peer-active", status: "running" }),
     ]);
-    expect(snapshot.run).toEqual(expect.objectContaining({ id: "run-peer-active" }));
     // ...but the peer's failure belongs to the bot that ordered the work, not to this user.
-    expect(findManyRuns).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          status: { in: ["queued", "leased", "running", "waiting_input", "waiting_takeover"] },
-        }),
-      }),
-    );
-    expect(findManyRuns).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          trigger: { not: "bot_message" },
-          status: { in: ["failed", "completed", "cancelled"] },
-        }),
-      }),
-    );
+    expect(snapshot.run).toEqual(expect.objectContaining({ id: "run-peer-active" }));
   });
 
   it("keeps a peer run parked on ask_user answerable without leaking its live events", async () => {
@@ -805,11 +751,16 @@ describe("threadSnapshot", () => {
     ];
     const prisma = {
       ...groupPrisma(groupRunFindMany({})),
-      run: {
-        findMany: vi.fn(async () => [
-          { id: "run-peer", bot: { parentBotId: "bot-chief" }, sourceMessage: null },
-        ]),
-      },
+      user: { findMany: vi.fn(async () => []) },
+      $queryRaw: vi.fn().mockResolvedValue([
+        {
+          id: "run-peer",
+          trigger: "bot_message",
+          own: true,
+          parentBotId: "bot-chief",
+          sourceMessageId: null,
+        },
+      ]),
     } as unknown as PrismaClient;
 
     const snapshot = await threadSnapshot({ sessionLog: tailOf(page), prisma }, groupTarget());
@@ -1232,6 +1183,7 @@ function tailOf(entries: SessionEntry[]) {
 function groupTarget() {
   return {
     kind: "group",
+    viewerId: "user-1",
     groupId: "group-1",
     groupName: "Group",
     members: [],
@@ -1820,6 +1772,7 @@ describe("sendThreadMessage", () => {
     const actor = { spaceId: "workspace-1", userId: "user-1" } as Actor;
     const target = {
       kind: "group",
+      viewerId: "user-1",
       groupId: "group-1",
       groupName: "Group",
       threadId: "thread-1",
@@ -1908,6 +1861,7 @@ describe("sendThreadMessage", () => {
     const actor = { spaceId: "workspace-1", userId: "user-1" } as Actor;
     const target = {
       kind: "group",
+      viewerId: "user-1",
       groupId: "group-1",
       groupName: "Group",
       threadId: "thread-1",
@@ -2397,6 +2351,7 @@ describe("sendThreadMessage", () => {
     const actor = { spaceId: "workspace-1", userId: "user-1" } as Actor;
     const target = {
       kind: "group",
+      viewerId: "user-1",
       groupId: "group-1",
       groupName: "Group",
       threadId: "thread-1",
@@ -2432,6 +2387,7 @@ describe("a group send runs as its sender", () => {
   const actor = { spaceId: "workspace-1", userId: "ana" } as Actor;
   const target = {
     kind: "group",
+    viewerId: actor.userId,
     groupId: "group-1",
     groupName: "Group",
     threadId: "thread-1",
@@ -2640,6 +2596,7 @@ describe("stopThreadRuns", () => {
     } as Actor;
     const target = {
       kind: "group",
+      viewerId: "user-1",
       groupId: "group-1",
       groupName: "Test group",
       threadId: "thread-1",
@@ -2793,6 +2750,7 @@ describe("stopThreadRuns", () => {
     } as Actor;
     const target = {
       kind: "group",
+      viewerId: "user-1",
       groupId: "group-1",
       groupName: "Test group",
       threadId: "thread-1",
@@ -3045,6 +3003,7 @@ describe("sendThreadMessage while a proposal card waits", () => {
       { spaceId: "workspace-1", userId: "user-1" } as Actor,
       {
         kind: "group",
+        viewerId: "user-1",
         groupId: "group-1",
         groupName: "Group",
         threadId: "thread-1",
@@ -3119,6 +3078,7 @@ describe("sendThreadMessage while a proposal card waits", () => {
         { spaceId: "workspace-1", userId: "user-1" } as Actor,
         {
           kind: "group",
+          viewerId: "user-1",
           groupId: "group-1",
           groupName: "Group",
           threadId: "thread-1",

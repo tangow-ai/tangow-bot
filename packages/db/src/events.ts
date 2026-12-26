@@ -28,6 +28,7 @@ import {
   messagingChannelId,
   normalizeSpawnBotArgs,
   readDraft,
+  runAnswersPeople,
   runStartedByUser,
   spawnBotApprovalBlock,
   spawnBotToolArgs,
@@ -41,7 +42,8 @@ import { appendBackgroundTasksInTransaction } from "./background-tasks.js";
 import { activeBotNames } from "./bot-names.js";
 import type { BrowserApprovalCheckpoint } from "./browser-approval-checkpoint.js";
 import { cancelRunsInTransaction } from "./cancel-runs.js";
-import type { Prisma, PrismaClient, Run } from "./client.js";
+import type { PrismaClient, Run } from "./client.js";
+import { Prisma } from "./client.js";
 import { expireComputerExecutionLeases } from "./computers.js";
 import type { AppendEventInput } from "./event-append.js";
 import { appendEventInTransaction } from "./event-append.js";
@@ -2473,19 +2475,70 @@ async function hasUnreadHelperEntry(
   input: WakeScope,
   userId: string,
 ) {
-  const [report] = await tx.$queryRaw<Array<{ seq: number }>>`
-    SELECT e.seq FROM session_entries e
-    JOIN sessions s ON s.id = e."sessionId"
-    JOIN runs helper ON helper.id = e.payload ->> 'helperId'
-    WHERE e."botId" = ${input.botId} AND e.type IN ('helper.report', 'helper.question')
-      AND s."threadId" = ${input.threadId} AND s.kind = 'thread' AND helper."userId" = ${userId}
-    ORDER BY e.seq DESC LIMIT 1`;
+  const report = await newestHelperEntry(tx, input, userId);
   if (!report) return false;
   const { _max: read } = await tx.run.aggregate({
     where: { threadId: input.threadId, botId: input.botId, userId, ...conversationRunFilter },
     _max: { historyThroughSeq: true },
   });
   return read.historyThroughSeq == null || report.seq >= read.historyThroughSeq;
+}
+
+async function newestHelperEntry(
+  tx: Prisma.TransactionClient | PrismaClient,
+  scope: { threadId: string; botId: string },
+  userId: string,
+  { createdAtOrBefore }: { createdAtOrBefore?: Date } = {},
+): Promise<{ seq: number; helperId: string } | undefined> {
+  const [entry] = await tx.$queryRaw<Array<{ seq: number; helperId: string }>>`
+    SELECT e.seq, helper.id AS "helperId" FROM session_entries e
+    JOIN sessions s ON s.id = e."sessionId"
+    JOIN runs helper ON helper.id = e.payload ->> 'helperId'
+    WHERE e."botId" = ${scope.botId} AND e.type IN ('helper.report', 'helper.question')
+      AND s."threadId" = ${scope.threadId} AND s.kind = 'thread' AND helper."userId" = ${userId}
+      ${createdAtOrBefore ? Prisma.sql`AND e."createdAt" <= ${createdAtOrBefore}` : Prisma.empty}
+    ORDER BY e.seq DESC LIMIT 1`;
+  return entry;
+}
+
+/**
+ * Whether a follow_up its helper woke answers the people in the thread: it continues the run that
+ * started the helper, followed back through earlier wakes, so it answers whoever started that run.
+ * Each hop goes back in time; a chain longer than the cap answers nobody.
+ */
+export async function helperWakeAnswersPeople(
+  prisma: PrismaClient,
+  runId: string,
+): Promise<boolean> {
+  const select = {
+    threadId: true,
+    botId: true,
+    userId: true,
+    createdAt: true,
+    trigger: true,
+    sourceMessage: { select: { type: true } },
+  } as const;
+  let wake = await prisma.run.findUniqueOrThrow({ where: { id: runId }, select });
+  for (let hop = 0; hop < 8; hop++) {
+    const entry = await newestHelperEntry(
+      prisma,
+      { threadId: wake.threadId, botId: wake.botId },
+      wake.userId,
+      { createdAtOrBefore: wake.createdAt },
+    );
+    if (!entry) return false;
+    const helper = await prisma.run.findUnique({
+      where: { id: entry.helperId },
+      select: { parentRun: { select } },
+    });
+    const origin = helper?.parentRun;
+    if (!origin) return false;
+    if (origin.trigger !== "follow_up" || origin.sourceMessage) {
+      return runAnswersPeople({ trigger: origin.trigger, sourceType: origin.sourceMessage?.type });
+    }
+    wake = origin;
+  }
+  return false;
 }
 
 async function notifyRealtime(
@@ -2512,7 +2565,10 @@ export async function eventsAfter(
 /**
  * A run's progress since the newest of its entries that replaced its live line, as the client's
  * `reduceProgressLayer` does: the tool calls and results it logs as it works keep the line on.
- * A feed event's `runId` is only its first entry's, so each entry is matched.
+ * A feed event's `runId` is only its first entry's, so each entry is matched. An entry older than
+ * the run's first progress cuts nothing: without that bound, a run yet to speak reads every entry
+ * event of the thread. Left inline, the cutoff can be searched again for every progress row, which
+ * Postgres picks when it has no statistics on the table, as after a restore.
  */
 export async function progressSinceLastEntry(
   prisma: PrismaClient | Prisma.TransactionClient,
@@ -2521,10 +2577,12 @@ export async function progressSinceLastEntry(
 ): Promise<ProductEvent[]> {
   if (runIds.length === 0) return [];
   const rows = await prisma.$queryRaw<Parameters<typeof mapProductEvent>[0][]>`
-    WITH cutoff AS (
+    WITH cutoff AS MATERIALIZED (
       SELECT r.id AS "runId", COALESCE((
         SELECT max(a.seq) FROM events a
         WHERE a."threadId" = ${threadId} AND a.type = 'session.entry.appended'
+          AND a.seq > (
+            SELECT min(p.seq) FROM events p WHERE p."runId" = r.id AND p.type = 'thread.progress')
           AND EXISTS (
             SELECT 1 FROM jsonb_array_elements(a.payload -> 'entries') x
             WHERE x ->> 'runId' = r.id AND x ->> 'type' <> ALL(${[...RUN_WORK_TYPES]}::text[]))

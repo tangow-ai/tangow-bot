@@ -19,6 +19,7 @@ import type { ItemReactions } from "../message-reactions.js";
 import { foldItemReactions } from "../message-reactions.js";
 import type { RoutineRole } from "../routine-roles.js";
 import { routineRoles } from "../routine-roles.js";
+import { sameJson } from "../same-json.js";
 import { isSameLocalDay, showsTimeMarker } from "../thread-time-markers.js";
 import { latestActivityLabel } from "../tool-activity.js";
 import type { WaitingCard } from "./project-ui.js";
@@ -195,6 +196,19 @@ export function projectThreadView(
     open: projected.open,
     rowOf,
   };
+}
+
+/** The rows as the objects drawn before wherever nothing changed, so a client can skip drawing them again. */
+export function keepUnchangedRows(
+  previous: ReadonlyMap<string, ThreadRow>,
+  rows: readonly ThreadRow[],
+): ThreadRow[] {
+  return rows.map((row) => {
+    const kept = previous.get(row.item.id);
+    if (!kept) return row;
+    if (sameJson(kept, row)) return kept;
+    return sameJson(kept.item, row.item) ? { ...row, item: kept.item } : row;
+  });
 }
 
 /**

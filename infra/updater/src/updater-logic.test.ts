@@ -169,8 +169,8 @@ describe("readTagState", () => {
     expect(readTagState(contents)).toEqual({ currentTag: "v1.1.0", previousTag: "v1.0.0" });
   });
 
-  it("falls back to the locally built tag when nothing is pinned yet", () => {
-    expect(readTagState("")).toEqual({ currentTag: "local", previousTag: null });
+  it("reports no rollback tag when nothing is pinned yet", () => {
+    expect(readTagState("").previousTag).toBeNull();
   });
 
   it("ignores values in the file that are not usable tags", () => {

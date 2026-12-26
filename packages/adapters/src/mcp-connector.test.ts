@@ -5,7 +5,10 @@ import type { McpOAuthBroker } from "./mcp-oauth.js";
 import { StoredMcpOAuthProvider } from "./mcp-oauth.js";
 import { EncryptedSecretStore } from "./secrets.js";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 const SERVER = {
   id: "server-1",
@@ -55,6 +58,7 @@ function mcpFetch(
       annotations?: { readOnlyHint?: boolean };
     }>;
     calls?: string[];
+    lists?: number;
     toolError?: boolean;
   },
   expectedUrl = "https://mcp.example.test/mcp",
@@ -84,6 +88,7 @@ function mcpFetch(
       });
     }
     if (message.method === "tools/list") {
+      state.lists = (state.lists ?? 0) + 1;
       return Response.json({
         jsonrpc: "2.0",
         id: message.id,
@@ -105,6 +110,20 @@ function mcpFetch(
     }
     return new Response(null, { status: 202 });
   });
+}
+
+/** What a run's catalog search finds, as `group: names`. */
+async function searchedTools(connector: McpConnector, context: never) {
+  const route = { connectorId: "mcp", toolName: "__catalog_search" };
+  const events: unknown[] = [];
+  for await (const event of connector.execute(
+    { tool: "mcp_search_tools", args: {}, executionId: "search", route },
+    context,
+  )) {
+    events.push(event);
+  }
+  const [{ data }] = events as [{ data: { index: Array<{ group: string; names: string[] }> } }];
+  return Object.fromEntries(data.index.map(({ group, names }) => [group, names]));
 }
 
 describe("MCP connector session cache", () => {
@@ -684,36 +703,139 @@ describe("MCP connector session cache", () => {
     await connector.close();
   });
 
-  it("does not reuse one session across workspaces", async () => {
-    const state = { failNext: false, initializations: 0 };
-    vi.stubGlobal("fetch", mcpFetch(state));
+  it("keeps sessions and tool lists apart per person, space and server revision", async () => {
+    const state = { failNext: false, initializations: 0, tools: [] as { name: string }[] };
+    vi.stubGlobal("fetch", mcpFetch(state as never));
+    let revision = 1;
     // Each space has its own row of the server, as the store keeps them.
     const prisma = {
       botMcpServer: {
         findMany: vi.fn(async ({ where }: { where: { spaceId: string } }) => [
-          { ...ASSIGNMENT, server: { ...ASSIGNMENT.server, spaceId: where.spaceId } },
+          { ...ASSIGNMENT, server: { ...ASSIGNMENT.server, spaceId: where.spaceId, revision } },
         ]),
       },
     };
     const connector = new McpConnector(prisma as never, {} as never, {
       network: TEST_NETWORK,
     });
-    const contextFor = (spaceId: string, userId: string) =>
-      ({ spaceId, userId, botId: "bot-1", signal: new AbortController().signal }) as never;
+    const search = async (spaceId: string, userId: string, offered: string) => {
+      state.tools = [{ name: offered, inputSchema: { type: "object" } } as never];
+      const context = { spaceId, userId, botId: "bot-1", signal: new AbortController().signal };
+      return (await searchedTools(connector, context as never)).demo;
+    };
 
-    await connector.discoverTools(contextFor("w1", "u1"));
-    expect(state.initializations).toBe(1);
-
-    await connector.discoverTools(contextFor("w1", "u2"));
-    expect(state.initializations).toBe(2);
-
-    await connector.discoverTools(contextFor("w2", "u1"));
+    expect(await search("w1", "u1", "first")).toEqual(["first"]);
+    expect(await search("w1", "u2", "other_person")).toEqual(["other_person"]);
+    expect(await search("w2", "u1", "other_space")).toEqual(["other_space"]);
     expect(state.initializations).toBe(3);
 
-    await connector.discoverTools(contextFor("w1", "u1"));
+    expect(await search("w1", "u1", "ignored")).toEqual(["first"]);
     expect(state.initializations).toBe(3);
+
+    revision = 2;
+    expect(await search("w1", "u1", "new_revision")).toEqual(["new_revision"]);
+    expect(state.initializations).toBe(4);
 
     await connector.close();
+  });
+
+  describe("tool lists of five servers", () => {
+    const signal = new AbortController().signal;
+    const context = { spaceId: "w1", userId: "u1", botId: "bot-1", signal } as never;
+
+    function fiveServers() {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const servers = Array.from({ length: 5 }, (_, index) => {
+        const slug = `s${index}`;
+        const endpoint = `https://${slug}.example.test/mcp`;
+        const state = {
+          failNext: false,
+          initializations: 0,
+          lists: 0,
+          calls: [] as string[],
+          tools: Array.from({ length: 6 }, (_, tool) => ({
+            name: `${slug}_tool_${tool}`,
+            inputSchema: { type: "object" },
+          })),
+        };
+        const server = { ...SERVER, id: slug, slug, endpoint };
+        return {
+          state,
+          fetch: mcpFetch(state, endpoint),
+          assignment: { ...ASSIGNMENT, serverId: slug, server },
+        };
+      });
+      vi.stubGlobal("fetch", (input: string | URL | Request, init?: RequestInit) => {
+        const slug = new URL(logicalHref(input, init)).hostname.split(".")[0];
+        return servers.find(({ assignment }) => assignment.serverId === slug)!.fetch(input, init);
+      });
+      const findMany = vi.fn(async ({ where }: { where: { serverId?: string } }) =>
+        servers
+          .map(({ assignment }) => assignment)
+          .filter(({ serverId }) => !where.serverId || serverId === where.serverId),
+      );
+      const connector = new McpConnector({ botMcpServer: { findMany } } as never, {} as never, {
+        network: TEST_NETWORK,
+      });
+      return { servers, connector, lists: () => servers.map(({ state }) => state.lists) };
+    }
+
+    it("asks each server once for a search, a load and an execute, then again after 60 seconds", async () => {
+      const { servers, connector, lists } = fiveServers();
+      const id = "s4:s4_tool_5";
+      const control = (toolName: string, args: Record<string, unknown>) => ({
+        tool: toolName,
+        args,
+        executionId: toolName,
+        route: { connectorId: "mcp", toolName },
+      });
+
+      await searchedTools(connector, context);
+      for await (const event of connector.execute(control("__catalog_load", { id }), context)) {
+        expect(event).toMatchObject({ type: "result", data: { name: "mcp__s4__s4_tool_5" } });
+      }
+      const resolved = await connector.resolveCall(
+        control("__catalog_execute", { id, arguments: {} }),
+        context,
+      );
+      for await (const event of connector.execute(resolved!.call, context)) {
+        expect(event).toMatchObject({ type: "result" });
+      }
+      expect(servers[4]!.state.calls).toEqual(["s4_tool_5"]);
+      expect(lists()).toEqual([1, 1, 1, 1, 1]);
+
+      // A run's own discovery never settles for a stored list, and refreshes it for its lookups.
+      servers[0]!.state.tools = [{ name: "added", inputSchema: { type: "object" } }];
+      await connector.discoverTools(context);
+      expect(lists()).toEqual([2, 2, 2, 2, 2]);
+      expect((await searchedTools(connector, context)).s0).toEqual(["added"]);
+      vi.advanceTimersByTime(59_999);
+      await searchedTools(connector, context);
+      expect(lists()).toEqual([2, 2, 2, 2, 2]);
+
+      vi.advanceTimersByTime(1);
+      await searchedTools(connector, context);
+      expect(lists()).toEqual([3, 3, 3, 3, 3]);
+      await connector.close();
+    });
+
+    it("hides only a failing server, and neither stores its failure nor falls back to its old list", async () => {
+      const { servers, connector, lists } = fiveServers();
+      const failing = servers[2]!.state;
+      const groups = async () => Object.keys(await searchedTools(connector, context));
+
+      failing.failNext = true;
+      expect(await groups()).toEqual(["s0", "s1", "s3", "s4"]);
+      failing.failNext = false;
+      expect(await groups()).toEqual(["s0", "s1", "s2", "s3", "s4"]);
+      expect(lists()).toEqual([1, 1, 1, 1, 1]);
+
+      vi.advanceTimersByTime(60_000);
+      failing.failNext = true;
+      expect(await groups()).toEqual(["s0", "s1", "s3", "s4"]);
+      expect(await groups()).toEqual(["s0", "s1", "s3", "s4"]);
+      await connector.close();
+    });
   });
 });
 
@@ -756,14 +878,13 @@ describe("MCP servers on a shared bot", () => {
         where: { id: bot.id },
         data: { connectors: serverIds.map((serverId) => ({ kind: "mcp", serverId })) },
       });
-    vi.stubGlobal(
-      "fetch",
-      mcpFetch({
-        failNext: false,
-        initializations: 0,
-        tools: offered.map((name) => ({ name, inputSchema: { type: "object" } })),
-      }),
-    );
+    const state = {
+      failNext: false,
+      initializations: 0,
+      lists: 0,
+      tools: offered.map((name) => ({ name, inputSchema: { type: "object" } })),
+    };
+    vi.stubGlobal("fetch", mcpFetch(state));
     const connector = new McpConnector(prisma, {} as never, { network: TEST_NETWORK });
     const context = (userId: string) =>
       ({
@@ -779,7 +900,7 @@ describe("MCP servers on a shared bot", () => {
       await connector.close();
       await database.close();
     };
-    return { prisma, linear, copy, declare, connector, context, tools, close };
+    return { prisma, linear, copy, declare, connector, context, tools, state, close };
   }
 
   it("gives a member's run only their own copies of the servers still declared", async () => {
@@ -823,6 +944,44 @@ describe("MCP servers on a shared bot", () => {
     await prisma.mcpServer.update({ where: { id: linear.server.id }, data: { enabled: true } });
     await prisma.botMcpServer.delete({ where: { id: linear.assignment.id } });
     expect(await tools("member")).toEqual([]);
+    await close();
+  });
+
+  it("applies the owner's changes to the next lookup of a member's stored list", async () => {
+    const { prisma, declare, linear, connector, context, state, close } = await sharedBot([
+      "echo",
+      "upper",
+    ]);
+    const { id } = linear.assignment;
+    const search = () => searchedTools(connector, context("member"));
+    await declare([linear.server.id]);
+    expect(await search()).toEqual({ linear: ["echo", "upper"] });
+
+    await prisma.botMcpServer.update({
+      where: { id },
+      data: { allowAllTools: false, allowedTools: ["echo"] },
+    });
+    expect(await search()).toEqual({ linear: ["echo"] });
+    await expect(
+      connector.resolveCall(
+        {
+          tool: "mcp_execute_tool",
+          args: { id: "mcp__linear__upper", arguments: {} },
+          executionId: "execute",
+          route: { connectorId: "mcp", toolName: "__catalog_execute" },
+        },
+        context("member"),
+      ),
+    ).rejects.toThrow("unknown or not authorized");
+
+    await prisma.mcpServer.update({ where: { id: linear.server.id }, data: { enabled: false } });
+    expect(await search()).toEqual({});
+    await prisma.mcpServer.update({ where: { id: linear.server.id }, data: { enabled: true } });
+    expect(await search()).toEqual({ linear: ["echo"] });
+
+    await prisma.botMcpServer.delete({ where: { id } });
+    expect(await search()).toEqual({});
+    expect(state.lists).toBe(1);
     await close();
   });
 });

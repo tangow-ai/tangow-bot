@@ -1,6 +1,5 @@
 import { DEFAULT_OPENROUTER_MODEL_ID } from "./deployment-model.js";
 import { catalogModel } from "./model-catalog.js";
-import { OPENAI_COMPATIBLE_PROVIDER_ID } from "./pi-openai-compatible-provider.js";
 
 /** Computer tools whose results include screenshots for the model. */
 export const IMAGE_RETURNING_COMPUTER_TOOLS = new Set([
@@ -65,8 +64,8 @@ export function resolveModelRefForVisionCheck(
  * Whether the selected model accepts image input, per the Pi model catalog's
  * declared `input` modalities. Unknown models are treated as text-only.
  * The `scripted` placeholder is resolved the same way Pi does (env default /
- * GPT-5.6 Luna fallback) before the catalog check. An explicit connection capability
- * override is honored for OpenAI-compatible models.
+ * GPT-5.6 Luna fallback) before the catalog check. `acceptsImages` is what the connection or the
+ * harness declares: it can add vision to a model the catalog does not know, never remove it.
  */
 export function modelAcceptsImageInput(
   provider: string,
@@ -75,7 +74,7 @@ export function modelAcceptsImageInput(
 ): boolean {
   const resolved = resolveModelRefForVisionCheck(provider, modelId);
   if (!resolved.provider || !resolved.id) return false;
-  if (acceptsImages && resolved.provider === OPENAI_COMPATIBLE_PROVIDER_ID) return true;
+  if (acceptsImages) return true;
 
   return Boolean(catalogModel(resolved.provider, resolved.id)?.input.includes("image"));
 }

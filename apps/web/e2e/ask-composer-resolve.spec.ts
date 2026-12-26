@@ -47,9 +47,6 @@ test("resolves a pending ask from the main composer", async ({ page }, testInfo)
   await composer.fill("Go with the northern one.");
   await page.keyboard.press("Enter");
 
-  // The old hostile guard must be gone: no error strip.
-  await expect(page.getByText("Answer the pending ask first.", { exact: true })).toHaveCount(0);
-
   // The user's own words appear as a message bubble.
   await expect(page.getByText("Go with the northern one.", { exact: true })).toBeVisible({
     timeout: 30_000,

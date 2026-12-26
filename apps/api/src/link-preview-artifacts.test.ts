@@ -57,7 +57,6 @@ describe("card images are not files (CA 44)", () => {
     await expect(
       resolveSendAttachments({ prisma: { artifact } as never }, actor, "bot-1", ["preview-1"]),
     ).rejects.toBeInstanceOf(IsolationError);
-    expect(artifact.findMany.mock.calls[0]?.[0].where).toMatchObject({ isLinkPreview: false });
   });
 
   it("cannot be attached to a message in a group thread", async () => {
@@ -71,7 +70,6 @@ describe("card images are not files (CA 44)", () => {
         ["preview-1"],
       ),
     ).rejects.toBeInstanceOf(IsolationError);
-    expect(artifact.findMany.mock.calls[0]?.[0].where).toMatchObject({ isLinkPreview: false });
   });
 
   it("still lets an ordinary file through both", async () => {

@@ -116,6 +116,11 @@ export function runStartedByUser(run: { trigger: string; sourceRole?: string | n
   return starter === "user" || (starter === "source_message" && run.sourceRole === "user");
 }
 
+export function runAnswersPeople(run: { trigger: string; sourceType?: string | null }): boolean {
+  const sourceRole = run.sourceType === "user.message" ? "user" : undefined;
+  return runStartedByUser({ trigger: run.trigger, sourceRole }) || run.sourceType === "handoff";
+}
+
 export const PROPOSE_IN_DIRECT_ERROR =
   "Propose a routine only in your direct conversation with the user, while they are in it.";
 
