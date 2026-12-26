@@ -32,7 +32,31 @@ struct Created: Decodable {
 struct GroupLimits: Decodable { let min, max, description: Int }
 struct MemberOption: Decodable, Identifiable {
   let id, name: String
-  let avatar, initials, image, status: String?
+  let avatar, status: String?
+  let person: BotShare.Person?
+
+  init(_ person: BotShare.Person) {
+    id = person.userId
+    name = person.name
+    self.person = person
+    avatar = nil
+    status = nil
+  }
+
+  init(from decoder: Decoder) throws {
+    struct Option: Decodable {
+      let id, name: String
+      let avatar, status, image: String?
+    }
+    let row = try Option(from: decoder)
+    id = row.id
+    name = row.name
+    avatar = row.avatar
+    status = row.status
+    person =
+      avatar == nil
+      ? BotShare.Person(userId: id, name: name, photo: row.image.flatMap(AccountState.decode)) : nil
+  }
 }
 struct GroupDetails: Decodable {
   let id, name, description, snapshot: String
@@ -264,8 +288,11 @@ struct GroupDetails: Decodable {
   private func loadPeople(_ session: Session, _ ticket: Int) async {
     do {
       let viewer: BotShare.Viewer = try await read(session, "me")
-      let rows: [MemberOption] = try await read(session, "spaces/members", id: viewer.userId)
-      guard generation == ticket else { return }
+      let reply = try await raw(session, "spaces/members")
+      let rows = try await Task.detached {
+        try BotShare.members(reply, excluding: viewer.userId).map(MemberOption.init)
+      }.value
+      guard generation == ticket, session.forms[key] === self else { return }
       availablePeople = rows
       peopleError = nil
     } catch is CancellationError {} catch {

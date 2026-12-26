@@ -4,7 +4,11 @@ struct Settings: View {
   @State private var model: SettingsModel
   @Environment(\.dynamicTypeSize) private var size
 
-  init(session: Session) { _model = State(initialValue: SettingsModel(session)) }
+  let open: (MemoryRecord.Source) -> Void
+  init(session: Session, open: @escaping (MemoryRecord.Source) -> Void) {
+    _model = State(initialValue: SettingsModel(session))
+    self.open = open
+  }
 
   var body: some View {
     @Bindable var session = model.session
@@ -82,6 +86,7 @@ struct Settings: View {
           Integrations(session: session, owner: model.profile?.isDeploymentOwner == true)
         }
         NavigationLink(t("Custom apps")) { CustomApps(session: session) }
+        NavigationLink(t("Memory")) { PersonalMemory(session: session, open: open) }
         NavigationLink(t("Skills")) { Skills(api: Services(session)) }
         NavigationLink(t("Usage")) { Usage(api: Services(session)) }
       }

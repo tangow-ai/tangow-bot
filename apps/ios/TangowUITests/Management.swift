@@ -46,7 +46,9 @@ import XCTest
       XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5))
       shot("rename")
       app.alerts.buttons[french ? "Annuler" : "Cancel"].tap()
-      tap(french ? "Compétences" : "Skills")
+      let skills = french ? "Compétences" : "Skills"
+      if !button(skills).isHittable { app.swipeUp(velocity: .slow) }
+      tap(skills)
       XCTAssertTrue(button("draft-reply").waitForExistence(timeout: 6))
       shot("skills")
       if !french {
@@ -66,6 +68,7 @@ import XCTest
       shot("editor")
       back()
       back()
+      app.swipeDown()
       tap(french ? "Ordinateur" : "Computer")
       let reset = french ? "Réinitialiser l'ordinateur" : "Reset computer"
       XCTAssertTrue(button(reset).waitForExistence(timeout: 6))

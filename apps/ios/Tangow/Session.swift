@@ -174,6 +174,7 @@ import SwiftUI
     await refresh(again: true)
   }
 
+  private(set) var roster = [String: Chat]()
   private(set) var pages = [SpacePage]()
   private(set) var selected: String?
   private var choiceKey: String?
@@ -501,12 +502,12 @@ import SwiftUI
       showTurns(inbox.turns)
       primary = inbox.primary
       initials = inbox.initials
-      let listed = Dictionary(inbox.roster.map { ($0.id, $0) }) { first, _ in first }
-      for form in forms.values where !form.kind.id.isEmpty && listed[form.kind.id] == nil {
+      roster = Dictionary(inbox.roster.map { ($0.id, $0) }) { first, _ in first }
+      for form in forms.values where !form.kind.id.isEmpty && roster[form.kind.id] == nil {
         Task { await form.checkMissing(self) }
       }
       for (id, talk) in conversations {
-        guard let chat = listed[id], talk.chat.spaceId == nil || chat.spaceId == talk.chat.spaceId,
+        guard let chat = roster[id], talk.chat.spaceId == nil || chat.spaceId == talk.chat.spaceId,
           chat.isGroup == talk.chat.isGroup
         else {
           if let space = talk.chat.spaceId, !pages.contains(where: { $0.id == space }) {
@@ -577,6 +578,7 @@ import SwiftUI
     updateError = nil
     receipts = [:]
     search.edit("", in: self)
+    roster = [:]
     pages = []
     selected = nil
     folds = []

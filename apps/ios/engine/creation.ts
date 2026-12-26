@@ -7,7 +7,6 @@ import {
   normalizeCreateBotProfile,
 } from "@tangow/contracts";
 import { applyPicks, groupLeadBotId } from "@tangow/core";
-import { initials } from "./roster.js";
 import { unwrap, wire } from "./wire.js";
 
 type Input = InferContractRouterInputs<typeof appContract>;
@@ -15,7 +14,7 @@ type Output = InferContractRouterOutputs<typeof appContract>;
 type Fields = Record<string, string>;
 
 function person(p: GroupPerson) {
-  return { id: p.userId, name: p.name, image: p.image, initials: initials(p.name) };
+  return { id: p.userId, name: p.name, image: p.image };
 }
 
 function details(g: Group) {
@@ -138,12 +137,6 @@ export function creationReply(path: string, raw: string, id: string) {
             avatar: b.avatarCharacter ?? "scout",
             status: b.status,
           })),
-      );
-    case "spaces/members":
-      return JSON.stringify(
-        unwrap<Output["spaces"]["members"]>(raw)
-          .members.filter((p) => p.userId !== id)
-          .map(person),
       );
     case "groups/archive":
     case "groups/leave":

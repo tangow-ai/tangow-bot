@@ -212,12 +212,8 @@ private struct MemberLabel: View {
     HStack {
       if let avatar = row.avatar {
         Portrait(character: avatar, status: row.status ?? "", working: false)
-      } else if let image = row.image.flatMap(AccountState.decode) {
-        Image(uiImage: image).resizable().scaledToFill().frame(width: 40, height: 40).clipShape(
-          .circle)
-      } else {
-        Text(row.initials ?? "").frame(width: 40, height: 40).background(.quaternary, in: Circle())
-          .accessibilityHidden(true)
+      } else if let person = row.person {
+        BotShare.PersonPhoto(person: person)
       }
       Text(row.name).foregroundStyle(.primary)
     }.frame(minHeight: 44)

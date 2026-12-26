@@ -17,7 +17,7 @@ struct Home: View {
   @Binding var settings: Bool
   /// The tab bar, for Home's page to carry while Settings slides over it, as in Expo.
   let bar: () -> Bar
-  @State private var path: [Chat] = []
+  @State private var path = NavigationPath()
   @State private var bot: Chat?
   @State private var creating: GroupForm?
   @State private var progress = PageProgress()
@@ -102,7 +102,7 @@ struct Home: View {
       .sheet(item: $creating) { form in
         NavigationStack {
           GroupPage(session, form) { chat in
-            if creating === form { path = [chat] }
+            if creating === form { path.append(chat) }
           }.toolbar {
             ToolbarItem(placement: .cancellationAction) {
               Button(t("Cancel")) { creating = nil }
@@ -116,7 +116,13 @@ struct Home: View {
         } else { BotPage(session, chat, settings: true) }
       }
       .navigationDestination(isPresented: $settings) {
-        Settings(session: session).id(session.selected)
+        Settings(session: session) { source in
+          settings = false
+          path.append(source)
+        }.id(session.selected)
+      }
+      .navigationDestination(for: MemoryRecord.Source.self) { source in
+        MemoryChat(session: session, source: source)
       }
       .navigationDestination(for: Chat.self) { chat in
         ThreadView(conversation: session.conversation(with: chat))
@@ -142,7 +148,7 @@ struct Home: View {
                 let draft = session.form(.bot, in: space)
                 Task {
                   await draft.create(session) { chat in
-                    if path.isEmpty && !settings && bot == nil && creating == nil { path = [chat] }
+                    if path.isEmpty && !settings && bot == nil && creating == nil { path.append(chat) }
                   }
                   if session.selected == space, session.forms[draft.key] === draft, let error = draft.error {
                     session.updateError = error
@@ -166,7 +172,7 @@ struct Home: View {
         get: { session.updateError != nil }, set: { if !$0 { session.updateError = nil } }
       )
     ) {}
-    .onChange(of: taps) { path = [] }
+    .onChange(of: taps) { path = NavigationPath() }
     // Midnight, or another time zone, changes what a time reads as.
     .onReceive(
       NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)

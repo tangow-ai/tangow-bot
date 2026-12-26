@@ -206,7 +206,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Out · Known limit — If the primary bot’s tab appears or goes while the person types in another chat, the field drops behind the keyboard.
 - Out · Latest page only — Land on a message from a notification.
 - Out · Latest page only — Table and message previews on their own page.
-- Out · Initials only — Other people’s photos: they are remote images, which this app never loads.
+- Out · Initials only — Other people’s remote photos in chats. Share supports inline photos.
 - Out · No push — Clear a conversation’s notifications when it opens.
 - Out · No agent view — Steps, reasoning and debug details.
 
@@ -639,10 +639,20 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S15b · Manual — Warn about files and browser sign-ins while shared. Offer only eligible skills, connected apps, assigned servers and existing declarations.
 - S15b · Manual — Do not restore an audience changed elsewhere when changing an app.
 - S15b · testWorkspaceAccessibilityChunks — Split large files into selectable accessibility elements without losing text.
-- Out · Opening the space skill library awaits the account and space slice.
 - S15b · testChangingModelReplacesSlowRead — Only offer thinking levels for the saved model.
 - S15b · testLostShareResponse — Recheck an uncertain share before showing switches.
 - S15b · testVoiceFailureAfterBackAndNameInsertion — Preserve the end of full fields and retry refusals after Back.
+
+## S14d Dated memories
+
+- Search model offers each bot’s own model or a connected model when available. Keep the saved choice after a refused change (Writer.testSettings).
+- Settings opens Memory before Skills. Show About you and About the current space when populated, followed by personal notes.
+- Knowledge shows bot then team memories, each followed by its notes. Keep a shared bot’s empty team group and retained team notes.
+- Show Nothing remembered yet for empty groups, never for a failed read. Retry records independently of notes.
+- Show the full selectable text and local date. Open in chat goes to the message or chat, with an error for a missing chat.
+- Only server-authorized rows offer Delete. Cancel keeps the memory. Confirm once and check uncertain results against a fresh list.
+- Reopen a personal note from the server, edit and save with its original revision. Keep a refused draft until discarded.
+- Editable bots open the space Skills library from Add. Share shows members’ inline photos or initials.
 
 ## S15c Routines
 
