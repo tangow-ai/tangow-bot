@@ -6,6 +6,8 @@ import { approvalEffectKey } from "@tangow/core/node/approval-effect-key";
 import { createThreadEvents, createThreadMessage } from "@tangow/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { createApp } from "../../../apps/api/src/app.ts";
+import { MEMORY_CASES } from "./evals/memory/cases.js";
+import { memorySeed } from "./evals/memory/conversation.js";
 
 process.env.WAKEUP_DRIVER = "memory";
 process.env.SANDBOX_PROVIDER = "fake";
@@ -262,6 +264,112 @@ describeIntegration("run executor lifecycle", () => {
     expect(await handles.prisma.sessionEntry.count({ where: { runId: seeded.run.id } })).toBe(0);
     expect(await handles.prisma.event.count({ where: { runId: seeded.run.id } })).toBe(0);
   });
+
+  it.each([
+    { about: "bot", overflow: false },
+    { about: "bot", overflow: true },
+    { about: "space", overflow: true },
+  ])(
+    "suggests only omitted memories at the saved level ($about, overflow $overflow)",
+    async ({ about, overflow }) => {
+      const { me, bot, run, cookie } = await seedRun(
+        `similar-${about}-${overflow}`,
+        "Change the review room",
+      );
+      await rpc(cookie, "models/connect", {
+        provider: "scripted",
+        modelId: "scripted",
+        apiKey: "fake-model-key",
+      });
+      const { prisma, executor } = handles;
+      const item = MEMORY_CASES.find(({ id }) => id === "E6FR")!;
+      const target = item.target!;
+      const content = "Amandier — La revue du mardi se tient en salle 24.";
+      const rows = memorySeed({
+        ...item.input,
+        memories: [
+          { scope: "bot", text: "Amandier — Le budget est suivi en euros." },
+          { scope: "bot", text: "Amandier — La revue du mardi se tient en salle 8." },
+          ...(overflow ? item.input.memories! : [{ scope: "bot" as const, text: target }]),
+          { scope: "bot", text: "Amandier — La revue du lundi se tient en salle 12." },
+        ],
+      });
+      const stale = rows[1]!;
+      const old = rows.find((row) => row.text === target)!;
+      const visible = rows.at(-1)!;
+      const level = {
+        userId: me.userId,
+        spaceId: me.spaceId,
+        botId: about === "bot" ? bot.id : null,
+      };
+      await prisma.memory.createMany({
+        data: [
+          ...rows.map(({ id, text, createdAt }) => ({ ...level, id, text, createdAt })),
+          {
+            spaceId: me.spaceId,
+            botId: bot.id,
+            id: overflow ? `t-${about}` : "t-fits",
+            text: target,
+          },
+        ],
+      });
+      const descriptor = handles.runtime.describe();
+      const describe = vi.spyOn(handles.runtime, "describe").mockReturnValue({
+        ...descriptor,
+        capabilities: { ...descriptor.capabilities, scripted: false, streaming: false },
+      });
+      let prompt = "";
+      const results: unknown[] = [];
+      const runtime = vi
+        .spyOn(handles.runtime, "run")
+        .mockImplementation(async function* (request): AsyncIterable<AgentRuntimeEvent> {
+          prompt = request.prompt;
+          await prisma.memory.update({
+            where: { id: stale.id },
+            data: { replacedById: visible.id },
+          });
+          const first = (await request.executeTool!("remember", { content, about }, "save")) as {
+            similar?: { id: string }[];
+          };
+          results.push(first);
+          const match = first.similar?.[0];
+          if (match)
+            results.push(
+              await request.executeTool!("remember", { content, replaces: match.id }, "replace"),
+            );
+          yield { type: "done", text: "Done" };
+        });
+      try {
+        await executor.continueRun(run.id, "worker");
+      } finally {
+        runtime.mockRestore();
+        describe.mockRestore();
+      }
+      expect(prompt).toContain(visible.text);
+      const saved = await prisma.memory.findMany({
+        where: { ...level, text: content, replacedById: null },
+      });
+      expect(saved).toHaveLength(1);
+      const id = saved[0]!.id;
+      if (!overflow) {
+        expect(prompt).toContain(target);
+        expect(results).toEqual([{ id }]);
+        return;
+      }
+      expect(prompt).not.toContain(target);
+      expect(results).toEqual([
+        {
+          id,
+          similar: [{ id: old.id, date: "2026-01-01", text: target }],
+          hint: expect.stringContaining("replaces"),
+        },
+        { id, replaced: target },
+      ]);
+      expect(await prisma.memory.findUniqueOrThrow({ where: { id: old.id } })).toMatchObject({
+        replacedById: id,
+      });
+    },
+  );
 
   it.each(["card", "composer"])("sources a memory after a %s reply", async (via) => {
     const { me, bot, thread, run, cookie } = await seedRun(`source-${via}`, "Start");
