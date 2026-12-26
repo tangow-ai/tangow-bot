@@ -147,6 +147,7 @@ struct RowView: View {
                 ImagePile(images: images, author: who, mine: mine)
               }
             }
+            if let widget = row.widget { WidgetCard(file: widget) }
             if let card = row.card { CardView(card: card, author: who, share: share) }
           }
           .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
@@ -402,6 +403,7 @@ struct BlockView: View, Equatable {
         }.font(.subheadline).fixedSize()
       }
       .scrollIndicators(.hidden)
+    case .image(let url, let alt): MarkdownPicture(url: url, alt: alt).id(url)
     case .rule: Tokens.border.frame(height: 1)
     }
   }

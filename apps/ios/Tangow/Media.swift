@@ -115,7 +115,36 @@ actor Media {
   }
 
   private static func draw(_ place: URL, _ size: CGSize, _ fit: Fit) -> UIImage? {
-    guard let source = CGImageSourceCreateWithURL(place as CFURL, nil),
+    guard let source = CGImageSourceCreateWithURL(place as CFURL, nil) else { return nil }
+    return draw(source, size, fit)
+  }
+
+  @MainActor private static var pictures = pictureCache()
+
+  @MainActor private static func pictureCache() -> NSCache<NSURL, UIImage> {
+    let cache = NSCache<NSURL, UIImage>()
+    cache.totalCostLimit = 32 << 20
+    cache.countLimit = 64
+    return cache
+  }
+  @MainActor static func forgetPictures() { pictures = pictureCache() }
+
+  @MainActor static func remote(_ url: URL) async throws -> UIImage? {
+    let cache = pictures
+    if let image = cache.object(forKey: url as NSURL) { return image }
+    guard let image = try await downloadPicture(url), let pixels = image.cgImage else { return nil }
+    cache.setObject(image, forKey: url as NSURL, cost: pixels.bytesPerRow * pixels.height)
+    return image
+  }
+
+  private static func downloadPicture(_ url: URL) async throws -> UIImage? {
+    let data = try await HTTP.image(url)
+    guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+    return draw(source, CGSize(width: 1200, height: 1200), .whole)
+  }
+
+  private static func draw(_ source: CGImageSource, _ size: CGSize, _ fit: Fit) -> UIImage? {
+    guard
       let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
       var width = facts[kCGImagePropertyPixelWidth] as? Double,
       var height = facts[kCGImagePropertyPixelHeight] as? Double,

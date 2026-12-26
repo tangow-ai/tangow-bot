@@ -17,6 +17,7 @@ struct Artifact: Decodable, Hashable, Identifiable {
   let size: Int?
   /// The day it came.
   let when: String?
+  var kind: String? = nil
 }
 
 /// The preview of a page a message links to.
@@ -58,6 +59,8 @@ struct Row: Decodable, Equatable, Identifiable {
   /// Oldest first: the newest is on top of the pile.
   var images: [Artifact]?
   var files: [Artifact]?
+  var routineResult: Bool?
+  var widget: Artifact?
   var prompt: Prompt?
   var questionLine: String?
   var card: LinkCard?
@@ -73,7 +76,7 @@ struct Row: Decodable, Equatable, Identifiable {
 
   private enum CodingKeys: CodingKey {
     case id, kind, text, gap, marker, title, quote, count, reactions, speaker, named, faced
-    case copyText, target, images, files, card, share, prompt, questionLine
+    case copyText, target, images, files, widget, routineResult, card, share, prompt, questionLine
   }
 }
 

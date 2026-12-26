@@ -179,6 +179,10 @@ import SwiftUI
   private(set) var pages = [SpacePage]()
   private(set) var selected: String?
   private var choiceKey: String?
+  var libraryFilter: String {
+    get { choiceKey.flatMap { device.string(forKey: $0 + ".library") } ?? "all" }
+    set { if let choiceKey { device.set(newValue, forKey: choiceKey + ".library") } }
+  }
   private(set) var revision = 0
   private func lastBotStore(_ selected: String?) -> Vault? {
     guard let choiceKey, let selected else { return nil }
@@ -562,6 +566,7 @@ import SwiftUI
     defer { busy = false }
     pending?.cancel()
     pending = nil
+    Media.forgetPictures()
     for page in pages { try? lastBotStore(page.id)?.clear() }
     engine = nil
     lastContext = nil

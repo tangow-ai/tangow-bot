@@ -1,12 +1,13 @@
 import SwiftUI
 
 enum Place: Hashable {
-  case primary, home, turns, search
+  case primary, home, turns, library, search
 
   /// The capsule's tabs, in order. The primary bot has a button of its own beside them.
   static var tabs: [(place: Place, name: String, icon: String, chosen: String)] { [
     (.home, t("Home"), "house", "house.fill"),
     (.turns, t("Your turn"), "tray", "tray.fill"),
+    (.library, t("Library"), "books.vertical", "books.vertical.fill"),
     (.search, t("Search"), "magnifyingglass", "magnifyingglass"),
   ] }
 }

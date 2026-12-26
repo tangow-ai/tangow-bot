@@ -1,6 +1,7 @@
 import { cp, writeFile } from "node:fs/promises";
 import { MESSAGE_REACTIONS } from "@tangow/contracts";
 import { AUTH_ERROR_TEXT, IMAGE_STACK } from "@tangow/core";
+import { buildWidgetDocument, WIDGET_LAYOUT_WIDTH } from "@tangow/core/widget";
 import {
   ambient,
   darkShadows,
@@ -52,6 +53,7 @@ await build({
   target: "safari18",
   // Expo's locale rules share a file with its recognizer, which stays out.
   alias: {
+    "expo-library": "../mobile/lib/library.ts",
     "expo-bot-activity": "../mobile/lib/bot-activity.ts",
     "expo-routine-copy": "../mobile/lib/routine-copy.ts",
     "expo-app-connect": "../mobile/lib/app-connect.ts",
@@ -61,6 +63,17 @@ await build({
   },
   external: ["react-native", "expo-speech-recognition"],
 });
+// Only the trusted shell is built here. Downloaded HTML stays out of JavaScriptCore.
+await writeFile(
+  "Tangow/widget-shells.json",
+  JSON.stringify(
+    [false, true].flatMap((preview) =>
+      (["light", "dark"] as const).map((theme) =>
+        buildWidgetDocument({ html: "<!--artifact-->", theme, preview }).split("<!--artifact-->"),
+      ),
+    ),
+  ),
+);
 const slots = [
   "background",
   "border",
@@ -79,6 +92,10 @@ const slots = [
   "muted",
   "mutedForeground",
   "overlay",
+  "paper",
+  "paperInk",
+  "paperText",
+  "paperRule",
   "pressed",
   "primary",
   "primaryForeground",
@@ -97,6 +114,9 @@ const lengths = {
   attachmentThumb: sizes.composerAttachmentThumb,
   attachmentTile: sizes.composerAttachmentTile,
   attachmentRemove: sizes.composerRemove,
+  libraryCard: sizes.libraryCard,
+  libraryPreview: sizes.libraryPreview,
+  widgetWidth: WIDGET_LAYOUT_WIDTH,
   mobileStack: sizes.mobileStack,
   mobileAction: sizes.mobileAction,
   capsule: sizes.capsule,

@@ -13,6 +13,7 @@ final class Prose: XCTestCase {
     case .code(let code): code
     case .table(let rows): rows.map { $0.map { String($0.characters) }.joined(separator: "|") }
       .joined(separator: "/")
+    case .image(let url, _): url.absoluteString
     case .rule: "—"
     }
   }
@@ -86,6 +87,11 @@ final class Prose: XCTestCase {
       links(line.text),
       ["https://a.test/x", "mailto:x@a.test", "tel:1", "https://b.test/y", "https://www.c.test"])
     XCTAssertTrue(line.text.runs.allSatisfy { $0.imageURL == nil })
+    let images = try await blocks("![one](https://example.org/a) ![two](example.org/b) ![no](file:///a)")
+    XCTAssertEqual(images.compactMap { if case .image(let url, _) = $0 { url.absoluteString } else { nil } },
+      ["https://example.org/a", "https://example.org/b"])
+    let report = await engine.reportBlocks("![one](https://example.org/a)")
+    XCTAssertTrue(report.isEmpty)
     let mine = try await engine.open(
       "c", Sample.snapshot([Sample.user(1, "**as is** https://a.test/x, ok")])
     ).rows[0]
