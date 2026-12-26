@@ -16,7 +16,7 @@ export default function MemoryScreen() {
   const { t } = useI18n();
   const router = useRouter();
   const navigation = useNavigation();
-  const { view } = useLocalSearchParams<{ view?: string }>();
+  const { view, recordId } = useLocalSearchParams<{ view?: string; recordId?: string }>();
   const settings = useModelProviders();
   const { me, error, setError } = settings;
   const signedIn = useHarnessSignedIn(me?.userId ?? "", harnessAuth);
@@ -42,7 +42,9 @@ export default function MemoryScreen() {
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
-        {view === "model" ? (
+        {recordId ? (
+          <MemoryGroups recordId={recordId} />
+        ) : view === "model" ? (
           <>
             <Stack.Screen options={{ title: t("Search model") }} />
             {choices ? (
@@ -86,6 +88,6 @@ export default function MemoryScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { padding: 20, gap: 20 },
+    content: { padding: 20, gap: 24 },
   });
 }

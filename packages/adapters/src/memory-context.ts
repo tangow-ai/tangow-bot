@@ -2,7 +2,7 @@ import type { AdapterContext, MemorySnapshot, MemoryStore } from "@tangow/adapte
 import { ABOUT_YOU } from "@tangow/adapter-kit";
 import { escapePromptData } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
-import { memoryLine } from "@tangow/db";
+import { isMemoryStarter, memoryLine } from "@tangow/db";
 
 const MAX_AGENT_MEMORY_BYTES = 32 * 1024;
 
@@ -21,7 +21,7 @@ export type OmittedMemories = Partial<Record<keyof typeof headings, string[]>>;
 
 export async function loadAgentMemoryContext(
   memory: MemoryStore,
-  bot: { id: string; userId: string },
+  bot: { id: string; userId: string; name?: string },
   context: AdapterContext,
   {
     personal,
@@ -46,8 +46,13 @@ export async function loadAgentMemoryContext(
   ];
   const main = (doc: ScopedMemoryDocument) => doc.scope === "user" || doc.path === "MEMORY.md";
   documents.sort((a, b) => Number(main(b)) - Number(main(a)));
+  const ownedBotName = context.userId === bot.userId ? bot.name : undefined;
   return formatAgentMemoryContext(
-    documents,
+    documents.filter(
+      (doc) =>
+        doc.content.trim() &&
+        (doc.path !== "MEMORY.md" || !isMemoryStarter(doc.content, doc.scope, ownedBotName)),
+    ),
     maxBytes,
     {
       user: person?.memories,

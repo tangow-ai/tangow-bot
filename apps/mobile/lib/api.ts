@@ -625,6 +625,9 @@ export async function deleteAccount(password: string) {
   await clearSpace();
 }
 
+/** An older server responds to an unknown procedure with a plain-text 404. */
+export class MissingRpcRoute extends Error {}
+
 export async function rpc<T>(
   proc: string,
   body: unknown = {},
@@ -658,6 +661,9 @@ export async function rpc<T>(
       body: JSON.stringify({ json: body }),
       signal: controller.signal,
     });
+    if (res.status === 404 && res.headers.get("content-type")?.startsWith("text/plain")) {
+      throw new MissingRpcRoute(proc);
+    }
     const parsed = await readBoundedJsonResponse<{ json?: T; error?: { message?: string } }>(
       res,
       MAX_MOBILE_RPC_RESPONSE_BYTES,

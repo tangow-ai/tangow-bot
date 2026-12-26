@@ -1,4 +1,3 @@
-import { randomInt } from "node:crypto";
 import type {
   AdapterContext,
   MemoryCommitRequest,
@@ -21,6 +20,7 @@ import {
   Prisma,
   withTransactionRetry,
 } from "@tangow/db";
+import { factKey, lockFacts, saveFact } from "./facts.js";
 
 function memoryLocation(request: MemoryReadRequest, context: AdapterContext) {
   if (request.acrossSpaces) {
@@ -67,49 +67,6 @@ async function editableMemory(
     }
     if (id !== edit.id) throw new MemoryEditError({ id, text: row.text });
     return row;
-  }
-}
-
-function factKey(
-  {
-    userId,
-    spaceId,
-    botId,
-  }: Pick<ReturnType<typeof activeMemories>, "userId" | "spaceId" | "botId">,
-  text: string,
-) {
-  return { userId, spaceId, botId, replacedById: null, text };
-}
-
-async function saveFact(
-  tx: Prisma.TransactionClient,
-  key: ReturnType<typeof activeMemories> & { text: string },
-  { sourceThreadId, sourceMessageId }: SaveMemoryRequest,
-) {
-  const existing = await tx.memory.findFirst({ where: key });
-  // An API deletion can race the lookup. Keep a reused destination alive through commit.
-  if (
-    existing &&
-    (await tx.$queryRaw<unknown[]>`SELECT id FROM memories WHERE id = ${existing.id} FOR UPDATE`)
-      .length
-  ) {
-    // Only a new message confirms a fact again. Compaction may rediscover an old fact.
-    if (!sourceMessageId || existing.sourceMessageId === sourceMessageId) return existing;
-    return tx.memory.update({
-      where: { id: existing.id },
-      data: { createdAt: new Date(), sourceMessageId, sourceThreadId },
-    });
-  }
-  // The primary key is the only unique constraint. Retry a short id collision.
-  for (;;) {
-    const id = randomInt(36 ** 8)
-      .toString(36)
-      .padStart(8, "0");
-    const [saved] = await tx.memory.createManyAndReturn({
-      data: [{ ...key, id, sourceThreadId, sourceMessageId }],
-      skipDuplicates: true,
-    });
-    if (saved) return saved;
   }
 }
 
@@ -185,13 +142,7 @@ export class MarkdownMemoryStore implements MemoryStore {
       const old = replaces ? await editableMemory(tx, context, replaces) : undefined;
       const target = old && replaces?.keepLevel ? old : activeMemories(context, request);
       const key = factKey(target, text);
-      // Lock both texts in a stable order: two corrections can target each other.
-      const locks = [JSON.stringify(key)];
-      if (old) locks.push(JSON.stringify(factKey(old, old.text)));
-      for (const value of new Set(locks.sort())) {
-        const lock = `memory:${value}`;
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lock}, 0))`;
-      }
+      await lockFacts(tx, old ? [key, factKey(old, old.text)] : [key]);
       const saved = await saveFact(tx, key, request);
       const scope = memoryLevel(key);
       if (!old || !replaces) return { id: saved.id, scope } as const;

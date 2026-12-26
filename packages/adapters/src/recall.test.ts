@@ -183,7 +183,7 @@ beforeAll(async () => {
     data: [
       { id: "global", userId, text },
       { id: "space", userId, spaceId, text },
-      { id: "current", userId, spaceId, botId, text },
+      { id: "current", userId, spaceId, botId, text, createdAt: stamp(2) },
       { id: "team", spaceId, botId, text },
       { id: "foreign", userId: "other", spaceId, botId, text },
       { id: "work", userId, spaceId: "work", text },
@@ -332,7 +332,7 @@ function run(
   return { result, billed };
 }
 
-it("runs the CLI with only the search tools and copies the cited excerpt from the read", async () => {
+it("quotes the message and a dated memory without a source conversation in CLI recall", async () => {
   const { result, billed } = run(true, async function* (request) {
     expect(request.tools.map((tool) => tool.name).sort()).toEqual(["memory_grep", "memory_read"]);
     const matches = await request.executeTool!(
@@ -342,10 +342,11 @@ it("runs the CLI with only the search tools and copies the cited excerpt from th
     );
     expect(matches).toMatchObject({ lines: [{ id: "later" }] });
     await request.executeTool!("memory_read", { id: "later" }, "2");
+    await request.executeTool!("memory_read", { id: "current", context: 2 }, "3");
     yield usage;
     yield {
       type: "done",
-      text: '```json\n{"answer":"Changed","sources":["unknown","later"]}\n```',
+      text: '```json\n{"answer":"Changed","sources":["unknown","later","current"]}\n```',
     };
   });
   expect(await result).toEqual({
@@ -357,6 +358,7 @@ it("runs the CLI with only the search tools and copies the cited excerpt from th
         author: "person (main)",
         excerpt: "sample changed",
       },
+      { id: "current", at: stamp(2).toISOString(), author: "memory", excerpt: "sample" },
     ],
   });
   expect(billed).toHaveBeenCalledWith(usage, undefined);
