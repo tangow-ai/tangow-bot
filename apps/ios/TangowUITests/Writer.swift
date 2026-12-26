@@ -111,7 +111,22 @@ import XCTest
       memories.tap()
       let preferences = button("Preferences")
       XCTAssertTrue(preferences.waitForExistence(timeout: 5))
+      let searchModel = button(french ? "Modèle de recherche" : "Search model")
+      XCTAssertTrue(searchModel.waitForExistence(timeout: 5))
       capture("memories")
+      searchModel.tap()
+      XCTAssertTrue(button("Swift").waitForExistence(timeout: 5))
+      capture("search-model")
+      if french {
+        XCTAssertTrue(button("Swift").isSelected)
+        button("Celui de chaque bot").tap()
+      } else {
+        button("Summit").tap()
+        XCTAssertTrue(app.staticTexts["Could not save"].waitForExistence(timeout: 5))
+        XCTAssertTrue(button("Each bot's own").isSelected)
+        button("Swift").tap()
+      }
+      XCTAssertTrue(preferences.waitForExistence(timeout: 5))
       preferences.tap()
       let note = app.textViews.firstMatch
       XCTAssertTrue(note.waitForExistence(timeout: 5))

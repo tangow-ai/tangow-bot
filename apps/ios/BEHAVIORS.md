@@ -647,6 +647,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 
 ## S14d Dated memories
 
+- Search model offers each bot’s own model or a connected model when available. Keep the saved choice after a refused change (Writer.testSettings).
 - Settings opens Memory before Skills. Show About you and About the current space when populated, followed by personal notes.
 - Knowledge shows bot then team memories, each followed by its notes. Keep a shared bot’s empty team group and retained team notes.
 - Show Nothing remembered yet for empty groups, never for a failed read. Retry records independently of notes.

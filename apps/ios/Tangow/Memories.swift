@@ -76,7 +76,6 @@ struct MemoryRecord: Decodable, Identifiable {
       recordRead += 1
       records?.removeAll { $0.id == id }
     } catch {
-
       guard page.current else { return }
       pending = id
       refusal = settingsFailure(error, t("Could not delete memory"))
@@ -90,14 +89,34 @@ struct PersonalMemory: View {
   @State private var page: BotModel
   @State private var document: MemoryDoc?
   @Environment(\.dismiss) private var dismiss
+  @State private var models: ModelStore
+  @State private var saved: ModelChoice?
   let open: (MemoryRecord.Source) -> Void
   init(session: Session, open: @escaping (MemoryRecord.Source) -> Void) {
     _page = State(initialValue: BotModel(session, id: ""))
+    _models = State(initialValue: ModelStore(session))
     self.open = open
   }
   var body: some View {
     List {
-      if page.current { MemoryGroups(page: page, document: $document) }
+      if page.current {
+        if let memory = models.data?.memory {
+          Section {
+            NavigationLink {
+              ModelPicker(
+                title: t("Search model"), options: memory.options,
+                selection: saved?.value ?? memory.value
+              ) { key in
+                _ = try await models.api.raw("preferences/update", ["memoryModel": key])
+                saved = memory.options.first { $0.value == key }
+              }
+            } label: {
+              LabeledContent(t("Search model"), value: saved?.label ?? memory.label)
+            }
+          }
+        }
+        MemoryGroups(page: page, document: $document)
+      }
     }.aboveBar().navigationTitle(t("Memory"))
       .onChange(of: page.current) {
         if !page.current {
@@ -108,6 +127,7 @@ struct PersonalMemory: View {
       .onChange(of: page.memories.source) {
         if page.current, let source = page.memories.source { open(source) }
       }
+      .task { if models.data == nil { await models.refresh() } }
       .task(id: page.memoryVersion) { await page.memories.load(page) }
       .sheet(item: $document, onDismiss: { page.memoryVersion += 1 }) {
         FreshMemory(page: page, id: $0.id)

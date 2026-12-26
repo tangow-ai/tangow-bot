@@ -16,6 +16,7 @@ import {
   anthropicKeyConnection,
   featuredModelProviders,
   isPiProvider,
+  memoryModelChoices,
   missingModelAccount,
   modelChoiceGroups,
   modelProviderGroups,
@@ -157,6 +158,10 @@ export function models(raw: Fields) {
     setup: !!raw["decision/providerConfig"] && !!unwrap(raw["decision/providerConfig"]),
     categories,
     levels: (["minimal", "low", "medium", "high", "xhigh", "max"] as const).map(level),
+    memory: memoryModelChoices(data, signedIn, {
+      own: t("Each bot's own"),
+      unavailable: t("Unavailable"),
+    }),
     value: choices.value,
     label: choices.label ?? t("Deployment default"),
     options: choices.options,
@@ -201,6 +206,10 @@ export function modelRequest(path: string, v: Fields, secret: string) {
   const category = v.category as ModelCategory,
     thinkingLevel = (v.thinking || null) as ThinkingLevel | null;
   switch (path) {
+    case "preferences/update":
+      return wire(path, {
+        memoryModel: parseModelOptionKey(v.memoryModel!),
+      } satisfies Input["preferences"]["update"]);
     case "voice/catalog":
     case "voice/status":
     case "voice/credentials":

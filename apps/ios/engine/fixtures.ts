@@ -15,6 +15,7 @@ let memory = {
   revision: 1,
   updatedAt: "2026-01-01T00:00:00Z",
 };
+let recall: { provider: string; modelId: string } | null = null;
 let personal = { ...memory, id: "personal", scope: "user", path: "Preferences" };
 const records = [
   {
@@ -959,11 +960,18 @@ const server = createServer(async (req, res) => {
     return reply({
       json: [{ botId: "a", serverId: "one", allowAllTools: true, allowedTools: [] }],
     });
+  if (req.url === "/rpc/preferences/update") {
+    const { memoryModel } = JSON.parse(body).json;
+    if (memoryModel?.modelId === "large") return res.writeHead(503).end();
+    if (memoryModel !== undefined) recall = memoryModel;
+    return reply({ json: { ok: true } });
+  }
   if (req.url === "/rpc/me")
     return reply({
       json: {
         userId: "me",
         name: "Example Workspace Account",
+        memoryModel: recall,
         isDeploymentOwner: showApps,
         email: "workspace-account@example.invalid",
         spaceId: "home",
