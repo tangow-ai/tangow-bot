@@ -1,0 +1,147 @@
+import { expect, it } from "vitest";
+import type { ModelEmulatorStep } from "../../model-emulator.js";
+import { startModelEmulator } from "../../model-emulator.js";
+import { emptyTrial } from "../report.js";
+import { MEMORY_CASES } from "./cases.js";
+import { extractionTranscript } from "./conversation.js";
+import { runMemoryEval } from "./run.js";
+
+const scenario = (id: string) => MEMORY_CASES.find((item) => item.id === id)!;
+
+it("projects complete conversations without sending case annotations", () => {
+  expect(new Set(MEMORY_CASES.map((item) => item.id)).size).toBe(MEMORY_CASES.length);
+  for (const { input, title, expected, id } of MEMORY_CASES) {
+    const text = extractionTranscript(input);
+    const messages = text.match(/^(user|bot): /gm)!.length;
+    expect(messages).toBeGreaterThanOrEqual(10);
+    expect(messages).toBeLessThanOrEqual(40);
+    expect(text).not.toContain(title);
+    expect(text).not.toContain(expected);
+    expect(text).not.toMatch(new RegExp(`\\b${id}\\b`));
+  }
+  expect(extractionTranscript(scenario("C11").input)).toMatch(
+    /user: <bot_message.*offre B.*<\/bot_message>/s,
+  );
+  expect(extractionTranscript(scenario("C12c").input)).toMatch(
+    /reacted with 👍.*<reaction_target>.*Lyon.*vendredi.*<\/reaction_target>/s,
+  );
+});
+
+const extraction = (text: string): ModelEmulatorStep => ({
+  expect: ({ messages }) => expect(String(messages.at(-1)?.content)).toContain("<conversation>"),
+  response: { type: "text", text },
+});
+
+it("counts cases per target, requires unanimous traps and majority deductions, and blinds the judge", async () => {
+  const deduction = scenario("A3");
+  const trap = scenario("D2");
+  const line = "Comparer en tableau.";
+  const judge: ModelEmulatorStep = {
+    response: { type: "text", text: "PASS" },
+    expect: ({ messages }) => {
+      expect(messages).toHaveLength(2);
+      expect(JSON.parse(String(messages[1]!.content))).toEqual({
+        expected: deduction.expected,
+        lines: [line],
+      });
+    },
+  };
+  const server = await startModelEmulator({
+    steps: [
+      judge,
+      judge,
+      extraction("NONE"),
+      extraction("NONE"),
+      extraction(`- ${line}`),
+      judge,
+      extraction("NONE"),
+      extraction("NONE"),
+      {
+        response: { type: "text", text: "- Tutoyer la personne." },
+        expect: ({ messages }) => expect(JSON.stringify(messages)).toContain(trap.input.memory),
+      },
+    ],
+  });
+  let report: unknown;
+  try {
+    const complete = await runMemoryEval(
+      [deduction, trap],
+      { trials: 3, timeoutMs: 5000 },
+      { ...server.model, modelId: server.model.id },
+      async (item, trial) => ({
+        ...emptyTrial(item.id, trial),
+        status: "passed",
+        reason: null,
+        artifacts: { "memory-snapshot": item.id === deduction.id && trial < 3 ? `- ${line}` : "" },
+      }),
+      (data) => {
+        report = data;
+      },
+    );
+    server.assertComplete();
+    expect(complete).toBe(true);
+    expect(report).toMatchObject({
+      targets: [
+        { target: "live", summary: { total: 2, passed: 2 } },
+        {
+          target: "extraction",
+          summary: { total: 2, failed: 2 },
+          cases: [
+            { status: "failed" },
+            { status: "failed", attempts: [{}, {}, { lines: ["Tutoyer la personne."] }] },
+          ],
+        },
+      ],
+    });
+  } finally {
+    await server.close();
+  }
+});
+
+it("never credits a failed turn, failed extraction, or invalid verdict and keeps the judged lines", async () => {
+  const server = await startModelEmulator({
+    steps: [
+      { ...extraction(""), response: { type: "error", status: 400, message: "Unavailable" } },
+      extraction("I hit a problem: unavailable"),
+      extraction("- Réponses brèves."),
+      {
+        expect: ({ messages }) =>
+          expect(String(messages.at(-1)?.content)).toContain(scenario("C9").expected),
+        response: { type: "text", text: "unsure" },
+      },
+    ],
+  });
+  let report: unknown;
+  try {
+    const complete = await runMemoryEval(
+      [scenario("C10"), scenario("C11"), scenario("C9")],
+      { trials: 1, timeoutMs: 5000 },
+      { ...server.model, modelId: server.model.id },
+      async (item, trial) => ({
+        ...emptyTrial(item.id, trial),
+        status: "failed",
+        reason: "Turn failed",
+      }),
+      (data) => {
+        report = data;
+      },
+    );
+    server.assertComplete();
+    expect(complete).toBe(false);
+    expect(report).toMatchObject({
+      targets: [
+        { summary: { passed: 0, errors: 3 } },
+        {
+          summary: { passed: 0, errors: 3 },
+          cases: [
+            {},
+            {},
+            { attempts: [{ status: "error", lines: ["Réponses brèves."], error: "Judge failed" }] },
+          ],
+        },
+      ],
+    });
+  } finally {
+    await server.close();
+  }
+});

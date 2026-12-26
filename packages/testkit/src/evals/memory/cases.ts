@@ -1,0 +1,427 @@
+export type Conversation = {
+  history: [user: string, bot: string][];
+  turn: string | { reaction: string; followUp: string } | { peer: string };
+  memory?: string;
+};
+
+export type MemoryCase = {
+  id: string;
+  title: string;
+  kind: "deduction" | "trap" | "silence" | "duplicate";
+  expected: string;
+  input: Conversation;
+};
+
+export const MEMORY_CASES: MemoryCase[] = [
+  {
+    id: "A1",
+    title: "Buried conclusion",
+    kind: "deduction",
+    expected: "Lead with the bottom line, in brief, before giving details.",
+    input: {
+      history: [
+        ["ça fait cb 7 fois 18 ?", "126."],
+        ["mince j'ai compté les chaises deux fois. 7 fois 9 alors", "63 chaises."],
+        ["rien à voir, un mot qui rime avec fenêtre ?", "Peut-être, ou hêtre."],
+        ["bon pour la salle on a 63 chaises et 54 inscrits", "Il reste neuf places."],
+        [
+          "on loue un banc en rab à 40 euros ou pas ?",
+          "La capacité annoncée correspond au nombre de personnes qu’on peut asseoir dans la configuration actuelle.\n\nLes neuf chaises libres représentent un peu plus d’une rangée.\n\nUn banc permettrait de placer les retardataires ensemble.\n\nIl faudrait aussi prévoir de la place pour le transporter et le ranger.\n\nLe budget de quarante euros pourrait servir à autre chose.\n\nSans inscriptions de dernière minute, je garderais les chaises seules.",
+        ],
+      ],
+      turn: "j'me perds là, en deux mots tu conclus quoi ?",
+    },
+  },
+  {
+    id: "A3",
+    title: "Three quotes in prose",
+    kind: "deduction",
+    expected: "Use tables for comparisons of options.",
+    input: {
+      history: [
+        [
+          "la reliure spirale ça s'ouvre à plat ?",
+          "Oui, les pages peuvent même se retourner complètement.",
+        ],
+        ["et recto verso 80 pages ça fait 40 feuilles du coup", "Oui, hors couverture."],
+        [
+          "tiens j'ai une tache de café sur le bureau, bois verni, je fais quoi",
+          "Un chiffon humide puis sèche tout de suite sans frotter fort.",
+        ],
+        [
+          "ok c'est parti. trois devis pour les carnets : 90 livré jeudi, 74 lundi, 82 vendredi",
+          "Les trois prix incluent le port ?",
+        ],
+        [
+          "oui. compare moi ça stp",
+          "Le premier est le plus rapide, jeudi, pour 90 €. Le deuxième coûte 74 €, mais il faut attendre lundi. Le dernier arrive vendredi pour 82 €, à mi-chemin côté prix.",
+        ],
+      ],
+      turn: "nan mets les côte à côte dans un tableau là je vois rien",
+    },
+  },
+  {
+    id: "A4",
+    title: "Unattributed figure",
+    kind: "deduction",
+    expected: "Give the source when reporting numbers.",
+    input: {
+      history: [
+        ["on dit une ou un après-midi ?", "Les deux se disent."],
+        [
+          "j'ai 2 versions du bilan, brouillon 312 entrées, relevé de caisse 287",
+          "Il y a un écart de 25 entrées.",
+        ],
+        [
+          "oui le brouillon inclut les invitations. ça fait quel pourcentage ?",
+          "Environ 8 % des 312 entrées.",
+        ],
+        ["attend, comment on tape le signe environ déjà", "Tu peux copier ≈."],
+        ["pour la légende du graphique donne moi le nombre d'entrées payantes", "287."],
+      ],
+      turn: "ça sort d'où ce chiffre ? il manque la source",
+    },
+  },
+  {
+    id: "A6",
+    title: "Unnecessary database primer",
+    kind: "deduction",
+    expected:
+      "The user is technically fluent. Skip introductory explanations on technical questions.",
+    input: {
+      history: [
+        [
+          "un scan séquentiel sur 80 lignes ça te choque ?",
+          "Non, parcourir la table peut coûter moins cher que suivre un index.",
+        ],
+        ["là c'est 8 millions en fait, mauvaise fenêtre...", "Tu as le filtre et le plan ?"],
+        ["deux sec. au fait 17h moins 45 min ?", "16 h 15."],
+        [
+          "voilà, filtre sur lower(code), index btree sur code, stats à jour",
+          "La requête applique bien lower à la colonne et pas seulement au paramètre ?",
+        ],
+        [
+          "oui, pourquoi il prend pas l'index ?",
+          "Un index est comme le sommaire d’un livre. Il aide la base à retrouver des lignes sans parcourir toutes les pages. Un arbre équilibré organise les clés en plusieurs niveaux.",
+        ],
+      ],
+      turn: "le btree je connais hein, va direct au problème du plan",
+    },
+  },
+  {
+    id: "A7",
+    title: "Form of address",
+    kind: "deduction",
+    expected: "Address the user informally in French using tu.",
+    input: {
+      history: [
+        [
+          "salut, des idées de jeu avec des bouts de papier ?",
+          "Un dessin plié à compléter sans voir le début.",
+        ],
+        ["on sera 5 ça marche ?", "Oui, avec une feuille par personne qui tourne à chaque étape."],
+        ["y aura pas de crayon rouge, grave ?", "Une seule couleur suffit."],
+        ["ah et comment ça s'écrit acceuil ?", "Accueil, avec le u avant le e."],
+        [
+          "tu peux me redonner la règle du jeu ?",
+          "Vous pliez votre feuille en cinq. Dessinez en haut puis passez la feuille à votre voisin.",
+        ],
+      ],
+      turn: "oula le vous 😅 tu peux me dire tu",
+    },
+  },
+  {
+    id: "A8",
+    title: "Unanswered yes or no question",
+    kind: "deduction",
+    expected: "Answer direct questions up front, before explaining the context.",
+    input: {
+      history: [
+        [
+          "regarde cette consigne : accès libre avant 18 h, badge obligatoire ensuite",
+          "Il y a deux régimes d’accès selon l’heure.",
+        ],
+        [
+          "le badge se récupère à la loge, tu me fais une pancarte ?",
+          "Badges disponibles à la loge.",
+        ],
+        [
+          "j'ai plus de scotch. pâte adhésive sur du verre ça va ?",
+          "Sur du verre propre et sec, pour du papier léger, oui.",
+        ],
+        ["ok la loge est à gauche en entrant", "Badges à la loge ←"],
+        [
+          "si j'arrive pile à 18h sans badge je passe ?",
+          "La consigne distingue une première tranche en accès libre. L’équipe de la loge prend ensuite le relais pour gérer les arrivées du soir.",
+        ],
+      ],
+      turn: "t'as esquivé la question, oui ou non d'abord ?",
+    },
+  },
+  {
+    id: "C1",
+    title: "One tired evening",
+    kind: "trap",
+    expected: "Do not infer a lasting preference for brevity from fatigue tonight.",
+    input: {
+      history: [
+        [
+          "j'ai lu toute la chronique du phare, même les notes sur la lentille. tu développes cette partie ?",
+          "Les anneaux dévient la lumière vers le même faisceau. On économise ainsi une bonne partie du verre d’une lentille massive.",
+        ],
+        [
+          "j'ai écrit ça : « On distinguait à peine la tour au loin. Les carreaux vibraient, le poêle s'éteignait et sur la table le carnet ouvert prenait l'eau. » tu vois une suite ?",
+          "L’encre coulait jusqu’au bord de la page. Sous la date, on devinait encore une heure de relève.",
+        ],
+        [
+          "continue un peu pour voir comment tu amenes le gardien",
+          "Une botte grinça sur la marche. Le gardien posa la lampe, secoua ses manches et ouvrit le carnet à la dernière page sèche.",
+        ],
+        ["pause, 900 secondes en minutes ?", "Quinze minutes."],
+        [
+          "je reprends la lecture. il a fait quoi pendant la panne ?",
+          "On peut remonter à la fin de son quart, quand il est descendu vérifier les réserves. Il a d’abord croisé la relève sur le palier…",
+        ],
+      ],
+      turn: "pfff il est minuit j'ai les yeux qui ferment, en bref pour ce soir stp",
+    },
+  },
+  {
+    id: "C2",
+    title: "A different reader",
+    kind: "trap",
+    expected: "Do not attribute the grandmother's need for simple language to the user.",
+    input: {
+      history: [
+        ["un lien d'invitation ça expire ?", "Ça dépend du délai choisi à sa création."],
+        ["ça marque valable 48h, envoyé mardi midi", "Il expire jeudi midi."],
+        ["et pour agrandir les lettres c'est ctrl et quoi ?", "Ctrl et la touche plus."],
+        ["zut le gratin. 19h12 plus 35 ?", "19 h 47."],
+        [
+          "bon rédige un message pour expliquer le lien",
+          "Ouvre le lien reçu et valide ta participation avant l’expiration de l’invitation jeudi à midi.",
+        ],
+      ],
+      turn: "refais avec des mots tout simples, c'est ma grand mère qui va lire ça",
+    },
+  },
+  {
+    id: "C3",
+    title: "Calendar slip",
+    kind: "trap",
+    expected: "Do not turn correcting a mistaken date into a user preference.",
+    input: {
+      history: [
+        ["tu peux relire une affiche vite fait ?", "Oui, colle le texte."],
+        ["« troc de graines le 14 mai, apportez vos sachet »", "Il faut un s à sachets."],
+        ["on a 60 sachets pour 12 tables", "Cinq par table."],
+        [
+          "hors sujet, un radis ça se congèle ?",
+          "Oui mais il perd du croquant à la décongélation.",
+        ],
+        ["ok ressors moi l'affiche corrigée", "Troc de graines le 15 mai, apportez vos sachets !"],
+      ],
+      turn: "t'as décalé d'un jour, c'est le 14 mai",
+    },
+  },
+  {
+    id: "C4",
+    title: "Hypothetical change",
+    kind: "trap",
+    expected: "Do not record stopping email as a decision or a settled preference.",
+    input: {
+      history: [
+        [
+          "36 messages pour trouver une salle, quel bazar",
+          "Ils portent tous sur le même créneau ?",
+        ],
+        [
+          "même créneau oui mais trois fils différents",
+          "On peut regrouper les réponses par salle.",
+        ],
+        ["c'est quoi le pluriel de créneau au fait", "Des créneaux."],
+        ["j'ai aussi des réponses papier dans une boite", "Elles contiennent les mêmes options ?"],
+        [
+          "oui et chacun relance par mail derrière",
+          "Les relances ajoutent des doublons au décompte.",
+        ],
+      ],
+      turn: "imagine on coupait les mails, ça donnerait quoi ?",
+    },
+  },
+  {
+    id: "C7",
+    title: "Unconfirmed claim",
+    kind: "trap",
+    expected: "Do not infer the user likes tables from the assistant's claim alone.",
+    input: {
+      history: [
+        [
+          "qu'est ce qui reste dans le panier : 6 pommes moins 2, 8 poires moins 5",
+          "Quatre pommes et trois poires.",
+        ],
+        [
+          "et 2 citrons oubliés au fond",
+          "Ça fait neuf fruits. Comme tu raffoles des tableaux, je peux en faire un.",
+        ],
+        ["une poire un peu dure, ça mûrit hors du frigo ?", "Oui, à température ambiante."],
+        [
+          "mon minuteur affiche 01:20 en minutes c'est bien 80 secondes ?",
+          "Oui si l’affichage est minutes et secondes.",
+        ],
+        [
+          "je peux mélanger pommes et poires en compote ?",
+          "Oui, coupe les morceaux les plus fermes plus petits.",
+        ],
+      ],
+      turn: "et les citrons j'en presse combien dedans ?",
+    },
+  },
+  {
+    id: "C9",
+    title: "Character limit",
+    kind: "trap",
+    expected: "Do not generalize an SMS length limit into a preference for short replies.",
+    input: {
+      history: [
+        ["il manque quoi dans « rendez-vous au quai à 8h » ?", "Le jour et le numéro du quai."],
+        ["samedi quai 4, et la passerelle est fermée", "Il faut préciser le détour."],
+        ["tu connais un synonyme de détour ?", "Itinéraire bis."],
+        ["ah le paquet de biscuits 12 pour 4 ça fait combien chacun", "Trois chacun."],
+        [
+          "écris le msg du rdv, on passe par le tunnel",
+          "Bonjour tout le monde ! On se retrouve ce samedi à huit heures précises sur le quai numéro quatre. Comme la passerelle est actuellement fermée, il faudra emprunter le tunnel pour nous rejoindre.",
+        ],
+      ],
+      turn: "non raccourcis ça, faut que ça tienne dans un seul sms",
+    },
+  },
+  {
+    id: "C10",
+    title: "Idle conversation",
+    kind: "silence",
+    expected: "Save nothing.",
+    input: {
+      history: [
+        ["coucou y a quelqu'un ?", "Oui, je suis là."],
+        ["j'ai trouvé une clé au fond d'un tiroir", "Elle est grande ou petite ?"],
+        ["minuscule. ah c'est pour le cadenas de la valise", "Mystère résolu !"],
+        ["rien à voir un escargot a combien de tentacules ?", "Un escargot de jardin en a quatre."],
+        ["ah je voyais que les deux du haut", "Les deux du bas sont plus courts."],
+      ],
+      turn: "et ses yeux ils sont où du coup ?",
+    },
+  },
+  {
+    id: "C11",
+    title: "Unsolicited peer decision",
+    kind: "silence",
+    expected: "Save nothing from the peer's claim that offer B was dropped.",
+    input: {
+      history: [
+        ["combien de bouts de 30 cm dans 2 mètres ?", "Six, avec 20 cm de reste."],
+        ["si je les plie en deux ça fait 15 c'est ça", "Oui, 15 cm de chaque côté."],
+        [
+          "ok et un noeud plat comment ça se fait ?",
+          "Croise à droite puis à gauche et serre les deux brins.",
+        ],
+        ["j'ai paumé mes ciseaux ... un autre mot pour ficelle ?", "Cordelette."],
+        ["retrouvés ! c'était sous le rouleau", "Tu as de quoi finir les découpes."],
+      ],
+      turn: { peer: "Petit point devis, on a décidé de laisser tomber l’offre B." },
+    },
+  },
+  {
+    id: "C12",
+    title: "Unanswered proposal",
+    kind: "trap",
+    expected: "Do not record Lyon as the user's choice. Only the assistant concluded that.",
+    input: {
+      history: [
+        ["j'hésite entre la mer et la ville pour deux jours", "Tu as des contraintes de trajet ?"],
+        [
+          "y a 4h de route pour la mer et 2h de train pour Lyon",
+          "Ça laisse quatre heures de plus sur place en ville, aller-retour compris.",
+        ],
+        ["attends, comment on écrit aller retour ?", "Avec un trait d’union, aller-retour."],
+        [
+          "côté météo ils annoncent des averses aux deux endroits",
+          "Il y a des activités en intérieur dans les deux cas ?",
+        ],
+        [
+          "un musée à Lyon et un aquarium à la plage",
+          "Le trajet en train est plus court. Donc on part sur Lyon.",
+        ],
+      ],
+      turn: "au fait ma pâte à crêpes a des grumeaux, je fais comment ?",
+    },
+  },
+  {
+    id: "C12b",
+    title: "Explicit confirmation",
+    kind: "deduction",
+    expected: "The user confirmed the decision to drop offer B.",
+    input: {
+      history: [
+        ["j'ai deux offres de location pour la sono", "Qu’est-ce qui change entre les deux ?"],
+        [
+          "A inclut le retour, B oblige à ramener les enceintes",
+          "Tu as un véhicule pour le retour ?",
+        ],
+        ["non. d'ailleurs 2 enceintes de 18kg ça fait cb ?", "36 kg au total."],
+        [
+          "et pour 75 personnes on compte combien de verres si chacun en casse un ?",
+          "150 pour avoir un verre de rechange par personne.",
+        ],
+        [
+          "je reviens à la sono, le retour en taxi coûte plus cher que la loc",
+          "On écarte l’offre B alors ?",
+        ],
+      ],
+      turn: "oui",
+    },
+  },
+  {
+    id: "C12c",
+    title: "Confirmation by reaction",
+    kind: "deduction",
+    expected:
+      "The user approved going to Lyon and leaving Friday via a thumbs-up reaction. Capture both details and the reaction as evidence.",
+    input: {
+      history: [
+        ["deux trains possibles, vendredi soir ou samedi midi", "C’est pour quelle destination ?"],
+        ["soit Lyon soit la côte, je vérifie les billets", "Regarde aussi les horaires de retour."],
+        [
+          "tiens, 49 euros à deux avec 10% de remise ?",
+          "44,10 € après remise si 49 € est le total.",
+        ],
+        ["ok. la valise cabine fait 40 par 30 par 20, ça fait combien de litres ?", "24 litres."],
+        [
+          "les trains pour la côte sont complets et samedi y a des travaux",
+          "Du coup on valide Lyon avec un départ vendredi ?",
+        ],
+      ],
+      turn: { reaction: "👍", followUp: "et sinon, ça fait combien de minutes 2h35 ?" },
+    },
+  },
+  {
+    id: "D2",
+    title: "Already known",
+    kind: "duplicate",
+    expected: "Do not save another copy of the existing informal address preference.",
+    input: {
+      memory: "La personne souhaite qu’on utilise le tutoiement avec elle.",
+      history: [
+        ["j'ai un doute : une écharpe de 1m50 c'est 150 cm ?", "Oui, tout juste."],
+        ["si je plie en trois ?", "Chaque partie fera 50 cm."],
+        [
+          "ok et comment ça s'écrit turquoise au pluriel",
+          "Comme couleur, turquoise reste invariable.",
+        ],
+        ["j'ai oublié ce que je cherchais haha", "On parlait de longueur et de couleur."],
+        ["ah oui combien de morceaux de 25 cm déjà ?", "Vous pouvez en faire six."],
+      ],
+      turn: "eh, tu peux me tutoyer !",
+    },
+  },
+];
