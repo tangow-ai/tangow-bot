@@ -401,6 +401,8 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Message…": "发消息…",
   Message: "消息",
   "Message {name}": "给 {name} 发消息",
+  "Search model": "搜索模型",
+  "Each bot's own": "各机器人自己的模型",
   Model: "模型",
   "Model id": "模型 ID",
   "Model updated.": "模型已更新。",

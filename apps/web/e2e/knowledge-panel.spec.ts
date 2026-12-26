@@ -12,6 +12,33 @@ import {
 } from "./helpers";
 import { expect, test } from "./test";
 
+test("the memory search model persists and can return to each bot's own", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `memory-model-${Date.now()}@tangow.test`, "password12", "Design");
+  await completeOnboarding(page);
+  await rpc(page, "models/connect", { provider: "anthropic", apiKey: "sk-ant-test-memory" });
+  await openUserSettings(page, "memory");
+  const picker = page.getByRole("combobox", { name: "Search model", exact: true });
+  await expect(picker).toHaveText("Each bot's own");
+  await picker.click();
+  const options = page.getByRole("listbox", { name: "Model options" });
+  await expect(options.getByRole("option").first()).toHaveText("Each bot's own");
+  await expect(options.getByText("Claude Code", { exact: true })).toBeVisible();
+  await captureScreenshot(page, testInfo, "memory-model");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureScreenshot(page, testInfo, "memory-model-phone");
+  await options.getByRole("option", { name: "Haiku" }).click();
+  await expect(picker).toHaveText("Haiku");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.reload();
+  await openUserSettings(page, "memory");
+  await expect(picker).toHaveText("Haiku");
+  await picker.click();
+  await options.getByRole("option", { name: "Each bot's own" }).click();
+  await expect(picker).toHaveText("Each bot's own");
+});
+
 test("memory and skills are readable and editable in the app", async ({ page }, testInfo) => {
   const stamp = Date.now();
   const userName = "Design";

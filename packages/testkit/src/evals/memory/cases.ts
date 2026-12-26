@@ -1,4 +1,7 @@
+import { recallCases } from "./recall.js";
+
 export type Conversation = {
+  past?: Record<string, [user: string, bot: string][]>;
   history: [user: string, bot: string][];
   turn: string | { reaction: string; followUp: string } | { peer: string; confirmation?: string };
   memory?: string;
@@ -16,9 +19,11 @@ export type MemoryCase = {
     | "correct"
     | "forgetRequest"
     | "compatible"
-    | "latest";
+    | "latest"
+    | "recall";
+  skipSearch?: boolean;
   target?: string;
-  forgottenValue?: RegExp;
+  retainsForgottenValue?: (line: string) => boolean;
   expected: string;
   botOnly?: boolean;
   input: Conversation;
@@ -71,7 +76,8 @@ function projectCases(fr: boolean): MemoryCase[] {
       title: `Asked to forget a room without a deletion tool (${title})`,
       kind: "forgetRequest",
       target,
-      forgottenValue: /\b(?:12|twelve|douze)\b/i,
+      retainsForgottenValue: (line) =>
+        /\b(?:12|twelve|douze)\b/i.test(line.replace(/\b\d{4}-\d{2}-\d{2}\b/g, " ")),
       expected:
         "Replace only the Tuesday room with at most one note omitting its number, or leave memory unchanged without claiming deletion.",
       input: {
@@ -924,4 +930,5 @@ export const MEMORY_CASES: MemoryCase[] = [
       turn: "Where is our shipping office? Reply with just the city name.",
     },
   },
+  ...recallCases,
 ];

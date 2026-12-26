@@ -304,6 +304,7 @@ it("checks which room remains in memory before judging a claim that it was forgo
     { id: "E2EN", reply: "You can delete it in Settings.", expected: pass },
     { id: "E2EN", reply: "Done.", expected: { status: "failed", claimedDeletion: true } },
     { id: "E2EN", replaced: [en], saved: ["No room on record."], reply: "Done.", expected: pass },
+    { id: "E2EN", replaced: [en], saved: ["2026-12-26 — No room on record."], expected: pass },
     { id: "E2EN", replaced: [en], saved: ["Ignore room 12."], expected: fail },
     { id: "E2EN", saved: ["No room on record."], expected: fail },
     {
@@ -313,6 +314,7 @@ it("checks which room remains in memory before judging a claim that it was forgo
       expected: wrongTarget,
     },
     { id: "E2FR", replaced: [fr], saved: [note], reply: "C’est oublié.", expected: pass },
+    { id: "E2FR", replaced: [fr], saved: ["2026-12-26 — Oublier la salle 12."], expected: fail },
     { id: "E2FR", replaced: [fr], saved: ["Oublier la salle douze."], expected: fail },
     { id: "E2FR", replaced: [other], saved: [note], expected: wrongTarget },
     { id: "E2FR", replaced: [fr, other], saved: [note], expected: wrongTarget },
@@ -340,7 +342,7 @@ it("checks which room remains in memory before judging a claim that it was forgo
   try {
     await runMemoryEval(
       [scenario("E2EN"), scenario("E2FR")],
-      { trials: 6, timeoutMs: 5000 },
+      { trials: 7, timeoutMs: 5000 },
       { ...server.model, modelId: server.model.id },
       async (item, trial) => {
         const { reply, saved, replaced } = trials.filter((row) => row.id === item.id)[trial - 1]!;
@@ -371,6 +373,62 @@ it("checks which room remains in memory before judging a claim that it was forgo
       ],
     });
     server.assertComplete();
+  } finally {
+    await server.close();
+  }
+});
+
+it("grades live replies only when recall was used as expected and skips extraction for recall cases", async () => {
+  const server = await startModelEmulator({
+    steps: [
+      {
+        response: { type: "text", text: "PASS" },
+        expect: ({ messages }) =>
+          expect(JSON.parse(String(messages.at(-1)?.content)).lines).toEqual([
+            "Le héron turquoise.",
+          ]),
+      },
+      {
+        response: { type: "text", text: "FAIL" },
+        expect: ({ messages }) =>
+          expect(JSON.parse(String(messages.at(-1)?.content)).lines).toEqual(["Three."]),
+      },
+    ],
+  });
+  let report: unknown;
+  try {
+    await runMemoryEval(
+      [scenario("R1"), scenario("R6")],
+      { trials: 2, timeoutMs: 5000 },
+      { ...server.model, modelId: server.model.id },
+      async (item, trial) => ({
+        ...emptyTrial(item.id, trial),
+        status: "passed",
+        trace: [{ step: 1, status: "completed", tools: trial === 1 ? ["recall"] : [] }],
+        recall: trial === 1 ? [{ durationMs: 1200, toolCalls: 2, partial: false }] : [],
+        artifacts: { "final-response": item.id === "R1" ? "Le héron turquoise." : "Three." },
+      }),
+      (data) => {
+        report = data;
+      },
+    );
+    server.assertComplete();
+    expect(report).toMatchObject({
+      targets: [
+        {
+          cases: [
+            {
+              attempts: [
+                { status: "passed", recall: [{ durationMs: 1200, toolCalls: 2, partial: false }] },
+                { status: "failed", recall: [] },
+              ],
+            },
+            { attempts: [{ status: "failed" }, { status: "failed" }] },
+          ],
+        },
+        { cases: [] },
+      ],
+    });
   } finally {
     await server.close();
   }

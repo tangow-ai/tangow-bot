@@ -25,6 +25,7 @@ export * from "./primary-bot.js";
 export * from "./repos.js";
 export * from "./run-snapshots.js";
 export * from "./scope.js";
+export * from "./search.js";
 export * from "./sessions.js";
 export * from "./spaces.js";
 export * from "./transaction-retry.js";

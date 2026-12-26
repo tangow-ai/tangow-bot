@@ -19,6 +19,8 @@ How to write an entry:
 
 #### Added
 
+- **Choose which model searches your memory.** In Settings → Memory on web, desktop and mobile, pick a connected model or leave each bot on its own. Local bots always search locally.
+- **Your bot can look up past decisions in a private chat.** On web, desktop and mobile, it can check saved memories, notes and earlier messages before answering. Your primary bot can also check your conversations with your other bots across spaces, except those using local models.
 - **Your bot can correct what it remembers.** When a meeting moves, tell your bot the new room in a web, desktop or mobile chat. It can update the saved location instead of keeping both rooms.
 - **You can open the conversation behind a memory and delete individual memories.** On web, desktop and mobile, find dated personal and space memories in Settings and bot and team memories in Knowledge. Existing notes stay editable.
 - **Your bots can remember your preferences across spaces.** On web, desktop and mobile, a preference you share in a private chat with your own bot can help your other bots everywhere. Details about a team or client stay in that space, and project decisions and lessons learned by local models stay with the bot you told.
