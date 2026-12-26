@@ -20,14 +20,6 @@ import { unwrap, wire } from "./wire.js";
 
 export function botRequest(path: string, botId: string, args: Record<string, string>) {
   switch (path) {
-    case "memory/providerConfig":
-      return wire(path, {});
-    case "bots/update":
-      return wire(path, {
-        botId,
-        ...args,
-        ...(args.memoryScope === "" ? { memoryScope: null } : {}),
-      });
     case "bots/activity":
       return wire(path, { botId, cursor: args.cursor ? JSON.parse(args.cursor) : undefined });
     case "scratchpad/remove":
@@ -67,7 +59,6 @@ function run(row: RunActivityRow) {
 }
 
 export function botReply(path: string, raw: string, context: Record<string, string>) {
-  if (path === "memory/providerConfig") return JSON.stringify(unwrap(raw) != null);
   if (path === "bots/get" || path === "bots/update") {
     const bot = unwrap<Bot>(raw);
     return JSON.stringify({
@@ -76,7 +67,6 @@ export function botReply(path: string, raw: string, context: Record<string, stri
         title: BOT_TITLE_MAX_LENGTH,
         description: BOT_DESCRIPTION_MAX_LENGTH,
       },
-      memoryScope: bot.memoryScope ?? "",
       name: bot.name,
       title: bot.title ?? "",
       description: bot.description ?? "",

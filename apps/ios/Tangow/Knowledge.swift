@@ -25,7 +25,6 @@ private struct Memories: View {
   @Binding var document: MemoryDoc?
   @State private var docs: [MemoryDoc]?
   @State private var show = false
-  @State private var provider = false
   @State private var failed = false
   @State private var attempt = 0
 
@@ -50,24 +49,6 @@ private struct Memories: View {
             }.frame(minHeight: 44).contentShape(Rectangle())
           }.buttonStyle(.plain)
         }
-        if provider {
-          Picker(
-            t("Memory scope"),
-            selection: Binding(
-              get: { page.value("memoryScope") },
-              set: { value in
-                page.edit("memoryScope", value)
-                Task { await page.save("memoryScope") }
-              })
-          ) {
-            Text(t("Inherit default")).tag("")
-            Text(t("Isolated")).tag("isolated")
-            Text(t("Shared")).tag("shared")
-          }.disabled(page.locked || page.saving.contains("memoryScope"))
-          if page.errors.contains("memoryScope") {
-            Button(t("Try again.")) { Task { await page.save("memoryScope") } }
-          }
-        }
       } else if failed {
         Button(t("Try again.")) { attempt += 1 }
       } else {
@@ -86,7 +67,6 @@ private struct Memories: View {
           show = sharing.visibility != "private"
         }
         docs = list
-        if !team { provider = (try? await page.rpc("memory/providerConfig")) ?? false }
       } catch {
         failed = !team
         if team { docs = [] }

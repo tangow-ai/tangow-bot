@@ -569,7 +569,6 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S15a · Manual — A background task or archived bot offers no chat jump.
 - S15a · testBotPage — List memory by path and date and open a document.
 - S15a · testBotPage — Read team memory for shared bots and show retained team documents. Re-read memory before editing and close if the document disappeared.
-- S15a · Manual — Show memory scope when a provider exists.
 - S15a · Manual — Save memory explicitly, confirm discarding a draft and keep it after failure.
 - S15a · testBotPage — List folders before files, descend into a folder, read selectable text and return.
 - S15a · Manual — Expand a root listing beyond five entries and collapse it again. Show a refusal when supplied. A binary file may return a server error with retry.

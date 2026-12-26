@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct BotProfile: Decodable {
-  var name, title, description, memoryScope: String
+  var name, title, description: String
   let avatar, status: String
   let working, readOnly: Bool
   let limits: [String: Int]
@@ -121,7 +121,6 @@ struct BotActivity: Decodable {
     switch field {
     case "name": profile?.name ?? ""
     case "title": profile?.title ?? ""
-    case "memoryScope": profile?.memoryScope ?? ""
     default: profile?.description ?? ""
     }
   }
@@ -159,8 +158,7 @@ struct BotActivity: Decodable {
       switch field {
       case "name": profile?.name = updated.name
       case "title": profile?.title = updated.title
-      case "description": profile?.description = updated.description
-      default: profile?.memoryScope = updated.memoryScope
+      default: profile?.description = updated.description
       }
       if edits[field] == draft { edits[field] = nil }
       Task { await session.refresh(again: true) }
