@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ABOUT_YOU } from "@tangow/adapter-kit";
 import type { MemoryDocument, Prisma, PrismaClient } from "@tangow/db";
-import { isMemoryStarter, memoryLevel, withTransactionRetry } from "@tangow/db";
+import { databaseErrorCodes, isMemoryStarter, memoryLevel, withTransactionRetry } from "@tangow/db";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import { gfm } from "micromark-extension-gfm";
@@ -10,7 +10,20 @@ import { factKey, lockFacts, saveFact } from "./facts.js";
 
 const conversionPrefix = "converted:";
 
-export class MemoryConversionError extends Error {}
+export class MemoryConversionError extends Error {
+  constructor(id: string, error: unknown) {
+    // The CLI prints this diagnostic. Never include a driver message, query or note text.
+    const name =
+      error instanceof Error && /^[A-Za-z][A-Za-z0-9]*$/.test(error.name)
+        ? error.name
+        : "UnknownError";
+    const { code, databaseCode } = databaseErrorCodes(error);
+    const codes = [code, databaseCode].filter(
+      (value) => typeof value === "string" && /^[A-Z0-9]{5}$/.test(value),
+    );
+    super(`Memory conversion stopped at document ${id} (${[name, ...codes].join(" ")}).`);
+  }
+}
 
 function splitNote(content: string, level: ReturnType<typeof memoryLevel>, ownedBotName?: string) {
   const tree = fromMarkdown(content, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] });
@@ -174,8 +187,8 @@ export async function convertMemories(prisma: PrismaClient, mode: "dry-run" | "a
   for (const { id } of documents) {
     const result = await withTransactionRetry(() =>
       prisma.$transaction((tx) => convertDocument(tx, id, preview), { timeout: 60_000 }),
-    ).catch(() => {
-      throw new MemoryConversionError(`Memory conversion stopped at document ${id}.`);
+    ).catch((error: unknown) => {
+      throw new MemoryConversionError(id, error);
     });
     if (!result) continue;
     const total = totals[result.level];

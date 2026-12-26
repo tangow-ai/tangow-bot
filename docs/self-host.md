@@ -662,8 +662,9 @@ under a descriptive heading and preview again. When satisfied, run
 pnpm exec tsx scripts/convert-memories.ts --apply
 ```
 
-Each document commits separately. If a document fails, the command reports its ID
-without printing its contents. If interrupted, fix the failure, preview again and
+Each document commits separately. If a document fails, `--apply` reports its ID, the error
+class and any available Prisma and PostgreSQL codes. It omits the original error message
+because it can contain note text. If interrupted, fix the failure, preview again and
 repeat `--apply`. A later write can add new bullets, so check the final preview before
 resuming service. A rerun also converts newly added qualifying bullets. The command
 keeps the previous revision history, including copies of converted facts, even if a

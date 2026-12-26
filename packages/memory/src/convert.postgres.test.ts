@@ -249,9 +249,10 @@ postgres("legacy memory conversion", () => {
         revisions: { create: { revision: 2, content: "conflict" } },
       },
     });
-    await expect(convertMemories(prisma, "apply")).rejects.toThrow(
-      "Memory conversion stopped at document b.",
-    );
+    await expect(convertMemories(prisma, "apply")).rejects.toMatchObject({
+      message:
+        "Memory conversion stopped at document b (PrismaClientKnownRequestError P2002 23505).",
+    });
     expect(await prisma.memoryDocument.findUnique({ where: { id: "b" } })).toMatchObject({
       revision: 1,
       content: "- Retry",
