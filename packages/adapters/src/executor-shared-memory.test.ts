@@ -306,12 +306,28 @@ describe("remember across bots", () => {
     expect(f.commit).not.toHaveBeenCalled();
   });
 
-  it("keeps contact details and ordinary words while reporting masked credentials", async () => {
-    const text = "Send invoices to billing@example.com. Design tokens: use kebab-case names.";
-    const f = fixture({ ...shared, args: { ...shared.args, content: `${text} token=fixture` } });
+  it.each([
+    ["password: example42", "password: [Redacted]"],
+    ["API_KEY: demo-123", "API_KEY: [Redacted]"],
+    ["Authorization: Basic ZGVtbw==", "Authorization: Basic [Redacted]"],
+    ["Authorization: Bearer example", "Authorization: Bearer [Redacted]"],
+    ["AWS_SECRET_ACCESS_KEY=fixture", "AWS_SECRET_ACCESS_KEY=[Redacted]"],
+    ["secret_key=fixture", "secret_key=[Redacted]"],
+    [
+      "https://example.test/?token=fixture&lang=fr#help",
+      "https://example.test/?token=[Redacted]&lang=fr#help",
+    ],
+    ["https://example.test/?token=&next=2", null],
+    ["password: ask the office", null],
+    ["Design tokens: use kebab-case names.", null],
+    ["Bearer of bad news", null],
+    ["Design tokens: team42@example.com", null],
+    ["Design tokens: https://example.test/docs/tokens?page=2", null],
+  ])("reports any credentials masked when saving %s", async (content, masked) => {
+    const f = fixture({ ...shared, args: { ...shared.args, content } });
     await f.execute();
-    expect(f.commit.mock.calls[0]![0].content).toBe(`- ${text} token=[Redacted]`);
-    expect(f.results).toEqual([{ ok: true, scope: "user", masked: true }]);
+    expect(f.commit.mock.calls[0]![0].content).toBe(`- ${masked ?? content}`);
+    expect(f.results).toEqual([{ ok: true, scope: "user", ...(masked && { masked: true }) }]);
   });
 
   it("refuses to combine personal and team memory", async () => {

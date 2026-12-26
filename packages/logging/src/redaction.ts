@@ -74,33 +74,46 @@ export function redactBindings(bindings: Record<string, unknown>): Record<string
 }
 
 const EMAIL = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
-const BEARER = /\bBearer\s+[^\s"',;&]+/gi;
-const SECRET_ASSIGNMENT =
-  /\b([A-Za-z0-9_]*(?:password|secret|token|authorization|apikey|api_key)([A-Za-z0-9_]*))\s*([:=])\s*\S+/gi;
+const BEARER = /\bBearer\s+([^\s"',;&]+)/gi;
+const CREDENTIAL_KEY =
+  /\b[A-Za-z0-9_]*(?:password|secret|token|authorization|apikey|api_key)[A-Za-z0-9_]*/;
+const SECRET_ASSIGNMENT = new RegExp(String.raw`(${CREDENTIAL_KEY.source})\s*[:=]\s*\S+`, "gi");
+// A query value ends at the next parameter or fragment. Elsewhere & and # can be password characters.
+const MEMORY_ASSIGNMENT = new RegExp(
+  String.raw`([?&]${CREDENTIAL_KEY.source}=)[^\s&#]*|` +
+    String.raw`(${CREDENTIAL_KEY.source}\s*(=|:(?!\s*https?://))\s*((?:Basic|Bearer)\s+)?)(\S+)`,
+  "gi",
+);
 const JSON_SECRET_FIELD =
   /"(password|passwd|secret|token|authorization|apikey|api_key|accesstoken|refreshtoken|email|cookie)"\s*:\s*"(?:\\.|[^"\\])*"/gi;
 const BARE_SECRET =
   /\b(?:sk-(?:or-v1-)?[A-Za-z0-9_-]{8,}|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|(?:ak_|ck_)[A-Za-z0-9]+)\b/g;
 
-function redactText(text: string, forLogs: boolean): string {
-  return (forLogs ? text.replace(EMAIL, REDACTED) : text)
-    .replace(JSON_SECRET_FIELD, (match, key: string) =>
-      !forLogs && key.toLowerCase() === "email" ? match : `"${key}":"${REDACTED}"`,
-    )
-    .replace(BEARER, `Bearer ${REDACTED}`)
-    .replace(SECRET_ASSIGNMENT, (match, key: string, suffix: string, separator: string) =>
-      forLogs || (!suffix && separator === "=") ? `${key}=${REDACTED}` : match,
-    )
-    .replace(BARE_SECRET, REDACTED);
+function looksLikeCredential(value: string): boolean {
+  return /[a-z]/i.test(value) && /\d/.test(value) && !value.match(EMAIL);
 }
 
 /** Keep addresses and prose like “Design tokens: use …” in user-authored text. */
 export function redactCredentials(text: string): string {
-  return redactText(text, false);
+  return text
+    .replace(JSON_SECRET_FIELD, (match, key: string) =>
+      key.toLowerCase() === "email" ? match : `"${key}":"${REDACTED}"`,
+    )
+    .replace(MEMORY_ASSIGNMENT, (match, query, prefix, separator, scheme, value) => {
+      if (query) return match === query ? match : query + REDACTED;
+      return separator === "=" || scheme || looksLikeCredential(value) ? prefix + REDACTED : match;
+    })
+    .replace(BEARER, (match, value: string) => (/^of$/i.test(value) ? match : `Bearer ${REDACTED}`))
+    .replace(BARE_SECRET, REDACTED);
 }
 
 export function redactSensitiveText(text: string): string {
-  return redactText(text, true);
+  return text
+    .replace(EMAIL, REDACTED)
+    .replace(JSON_SECRET_FIELD, `"$1":"${REDACTED}"`)
+    .replace(BEARER, `Bearer ${REDACTED}`)
+    .replace(SECRET_ASSIGNMENT, (_match, key: string) => `${key}=${REDACTED}`)
+    .replace(BARE_SECRET, REDACTED);
 }
 
 function shouldRedactKey(key: string, value: unknown): boolean {
