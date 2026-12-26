@@ -414,14 +414,30 @@ export async function destroyBot(
       });
       if (!options.deleteMemories) {
         const directory = archivedMemoryDirectory(bot.name, bot.id);
+        // A member may have saved facts without ever having a bot note. Keep the
+        // timestamp of an existing note, or the newest fact's date for a new one.
+        await tx.$executeRaw`
+          WITH archived AS (
+            INSERT INTO memory_documents (id, "userId", "spaceId", "botId", scope, path, content, "updatedAt")
+            SELECT gen_random_uuid()::text, "userId", "spaceId", "botId", 'bot', 'MEMORY.md',
+                   string_agg('- ' || to_char("createdAt", 'YYYY-MM-DD') || ' ' || text,
+                              chr(10) ORDER BY "createdAt" DESC, id DESC), max("createdAt")
+            FROM memories
+            WHERE "botId" = ${bot.id} AND "userId" IS NOT NULL AND "replacedById" IS NULL
+            GROUP BY "userId", "spaceId", "botId"
+            ON CONFLICT ("spaceId", scope, "botId", "userId", path) DO UPDATE SET
+              content = concat_ws(chr(10), nullif(memory_documents.content, ''), excluded.content),
+              revision = memory_documents.revision + 1
+            RETURNING id, content, revision
+          )
+          INSERT INTO memory_revisions (id, "documentId", content, revision)
+          SELECT gen_random_uuid()::text, id, content, revision FROM archived
+        `;
+        // Leave team notes attached so deletion cascades to them and their revisions.
         await tx.$executeRaw`
           UPDATE "memory_documents"
-          SET "botId" = NULL,
-              "scope" = 'user',
-              -- A shared bot's team memory keeps its own folder beside the owner's bot memory.
-              "path" = ${directory} || CASE WHEN "scope" = 'team' THEN '/team/' ELSE '/' END || "path",
-              "updatedAt" = CURRENT_TIMESTAMP
-          WHERE "botId" = ${bot.id}
+          SET "botId" = NULL, "scope" = 'user', "path" = ${directory} || '/' || "path"
+          WHERE "botId" = ${bot.id} AND "scope" = 'bot'
         `;
       }
       await tx.botDeletion.create({

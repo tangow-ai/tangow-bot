@@ -19,9 +19,13 @@ import {
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { formatBytes } from "../components/ArtifactFileCard";
 import { downloadArtifactBytes } from "../lib/artifact-open";
 import { rpc } from "../lib/rpc";
+import type { MemorySource } from "./MemoryLines";
+import { MemoryLines, useMemoryRecords } from "./MemoryLines";
+import { threadJumpLocation } from "./shell/layout";
 
 const fieldClass =
   "mt-2 w-full rounded-[11px] border border-border bg-transparent px-3.5 py-3 font-mono text-[13px] leading-relaxed text-foreground";
@@ -31,11 +35,25 @@ function rowClass(open: boolean): string {
 }
 
 /** The person's private documents, shown in Settings. */
-export function SpaceMemorySection() {
+export function SpaceMemorySection({
+  spaceName,
+  onClose,
+}: {
+  spaceName: string;
+  onClose: () => void;
+}) {
+  const navigate = useNavigate();
+  const memories = useMemoryRecords();
   return (
     <div data-testid="space-memory-documents">
       <MemoryDocumentList
         load={() => rpc.memory.list({ scope: "user" })}
+        memories={memories}
+        spaceName={spaceName}
+        onSource={(source) => {
+          onClose();
+          navigate(threadJumpLocation(source));
+        }}
         exportFilename="space-memory.md"
         emptyLabel={<Trans>Nothing remembered yet</Trans>}
         testId="space-memory-list"
@@ -49,6 +67,10 @@ export function SpaceMemorySection() {
  * With `onOpen` a row hands its document to the caller instead of expanding.
  */
 export function MemoryDocumentList({
+  memories,
+  onSource,
+  spaceName,
+  scope,
   load,
   epoch,
   exportFilename,
@@ -56,6 +78,10 @@ export function MemoryDocumentList({
   testId,
   onOpen,
 }: {
+  memories: ReturnType<typeof useMemoryRecords>;
+  onSource: (source: MemorySource) => void;
+  spaceName?: string;
+  scope?: "bot" | "team";
   load: () => Promise<MemoryDocument[]>;
   /** A change reads the list again, keeping the rows shown until it answers. */
   epoch?: number;
@@ -65,6 +91,7 @@ export function MemoryDocumentList({
   onOpen?: (doc: MemoryDocument) => void;
 }) {
   const { t } = useLingui();
+  const records = memories.records.filter((row) => !scope || row.scope === scope);
   const [docs, setDocs] = useState<MemoryDocument[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -109,10 +136,24 @@ export function MemoryDocumentList({
     try {
       // Re-fetch through the section's own loader so the file is current,
       // then sync the list so the export matches what is displayed.
-      const fresh = await loadRef.current();
+      const [fresh, saved] = await Promise.all([loadRef.current(), memories.refresh()]);
       generation.current += 1;
       setDocs(fresh);
-      const markdown = fresh.map((doc) => `# ${doc.path}\n\n${doc.content}`).join("\n\n");
+      const headings = {
+        user: t`About you`,
+        space: t`About ${spaceName}`,
+        bot: t`Memory`,
+        team: t`Team memory`,
+      };
+      const markdown = [
+        ...(scope ? [scope] : (["user", "space"] as const)).flatMap((level) => {
+          const lines = saved
+            .filter((row) => row.scope === level)
+            .map((row) => `- ${row.createdAt.slice(0, 10)} ${row.text}`);
+          return lines.length ? [`# ${headings[level]}\n\n${lines.join("\n")}`] : [];
+        }),
+        ...fresh.map((doc) => `# ${doc.path}\n\n${doc.content}`),
+      ].join("\n\n");
       downloadArtifactBytes(exportFilename, "text/markdown", new TextEncoder().encode(markdown));
     } catch {
       setError(t`Could not load`);
@@ -124,7 +165,22 @@ export function MemoryDocumentList({
   return (
     <div data-testid={testId}>
       {error ? <div className="px-2.5 pb-2 text-[13px] text-destructive">{error}</div> : null}
-      {docs.length === 0 && !error ? (
+      {memories.error ? (
+        <p role="alert" className="text-meta text-destructive">
+          {memories.error}
+        </p>
+      ) : null}
+      {records.length ? (
+        <div className={spaceName ? "flex flex-col gap-5 mb-4" : undefined}>
+          <MemoryLines
+            records={records}
+            remove={memories.remove}
+            spaceName={spaceName}
+            onSource={onSource}
+          />
+        </div>
+      ) : null}
+      {docs.length === 0 && !records.length && !memories.error && !error ? (
         <div className="px-2.5 py-1 text-[13.5px] text-muted-foreground/80">{emptyLabel}</div>
       ) : null}
       {docs.map((doc) => (
@@ -161,7 +217,7 @@ export function MemoryDocumentList({
           ) : null}
         </div>
       ))}
-      {docs.length ? (
+      {docs.length || records.length ? (
         <button
           type="button"
           disabled={busy}

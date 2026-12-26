@@ -144,6 +144,7 @@ export function GroupAction({
  */
 export function Row({
   label,
+  labelLines = 2,
   subline,
   sublineTone = "muted",
   sublineLines = 1,
@@ -159,6 +160,7 @@ export function Row({
   accessibilityLabel,
 }: {
   label: string;
+  labelLines?: number;
   subline?: string | null;
   sublineTone?: "muted" | "destructive";
   sublineLines?: number;
@@ -181,7 +183,7 @@ export function Row({
     <>
       {leading}
       <View style={styles.rowText}>
-        <Text style={[styles.rowLabel, disabled && styles.dimmed]} numberOfLines={2}>
+        <Text style={[styles.rowLabel, disabled && styles.dimmed]} numberOfLines={labelLines}>
           {label}
         </Text>
         {subline ? (

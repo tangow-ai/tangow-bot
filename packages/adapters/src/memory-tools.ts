@@ -65,7 +65,7 @@ export function rememberForRun(
       type: "string",
       enum: ["user", "space"],
       description:
-        'Use "user" for the person everywhere or "space" for their bots in this space only. Omit for this bot. Ignores path.' +
+        'Use "user" for the person everywhere or "space" for their bots in this space only. Omit for this bot.' +
         (options.teamRemember ? " Cannot be combined with team." : ""),
     };
   }

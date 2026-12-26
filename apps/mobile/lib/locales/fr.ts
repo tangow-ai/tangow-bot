@@ -1,4 +1,8 @@
 export const FR_MESSAGES: Record<string, string> = {
+  "About you": "À propos de vous",
+  "About {spaceName}": "À propos de {spaceName}",
+  "Delete this memory?": "Supprimer ce souvenir ?",
+  "Could not delete memory": "Impossible de supprimer ce souvenir",
   "Configure a plugin catalog on the server to connect apps.":
     "Configurez un catalogue de plugins sur le serveur pour connecter des apps.",
   "Paste the OpenAI-compatible address from your server. Tangow adds /v1 if needed.":

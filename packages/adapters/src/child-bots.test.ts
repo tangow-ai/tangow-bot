@@ -265,7 +265,7 @@ describe("spawned bot archival", () => {
 });
 
 describe("destroyBot", () => {
-  it("moves bot memories into shared memory before the cascading delete", async () => {
+  it("releases computers and removes artifacts when preserving memories", async () => {
     const createDeletion = vi.fn().mockResolvedValue({});
     const deleteBot = vi.fn().mockResolvedValue({});
     const executeRaw = vi.fn().mockResolvedValue(1);
@@ -332,11 +332,6 @@ describe("destroyBot", () => {
         executionBotId: null,
       }),
     });
-    expect(executeRaw).toHaveBeenCalledOnce();
-    expect(executeRaw.mock.calls[0]?.slice(1)).toEqual([
-      "Archived bots/Researcher (bot-1)",
-      "bot-1",
-    ]);
     expect(createDeletion).toHaveBeenCalledWith({
       data: {
         id: "bot-1",

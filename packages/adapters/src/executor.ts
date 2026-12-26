@@ -28,7 +28,6 @@ import type {
   WebProvider,
 } from "@tangow/adapter-kit";
 import {
-  ABOUT_YOU,
   AgentRuntimeBusyError,
   AgentRuntimeUnavailableError,
   historyCompactJob,
@@ -120,9 +119,11 @@ import {
   hasHiddenText,
   humanizeToolName,
   inferAttachmentMimeType,
+  isApprovalAskBlock,
   isDismissedEffectResult,
   isMessagingChannelRun,
   isOneShotRoutineCrons,
+  isSecretAskBlock,
   isTerminal,
   isUserOpenedTrigger,
   isWakeKind,
@@ -225,6 +226,7 @@ import {
   parseComputerMode,
   personRepliedSince,
   personSpaces,
+  privateHelperWake,
   RunHistoryWriteError,
   readsWakes,
   runPersistence,
@@ -2088,22 +2090,35 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const trustedRoutine = run.trigger === "routine" && routine?.untrustedPrompt === false;
         // History can include steering before the runtime first asks for it. Keep previously
         // claimed messages on resume, and distinguish them from posts still waiting on a card.
-        const outsideIds = historyEntries.flatMap((entry) =>
-          entry.type === "user.message" && entry.payload.source === "channel" ? [entry.id] : [],
+        const receivedIds = historyEntries.flatMap((entry) =>
+          entry.type === "user.message" ? [entry.id] : [],
         );
         const batchEnd = run.trigger === "follow_up" ? sourceMessage?.seq : undefined;
-        const outsideSteering = await deps.prisma.steeringMessage.findMany({
+        const receivedSteering = await deps.prisma.steeringMessage.findMany({
           where: {
             runId,
-            untrusted: true,
             OR: [
               { claimedAt: { not: null } },
-              { messageId: { in: outsideIds } },
+              { messageId: { in: receivedIds } },
               ...(batchEnd != null ? [{ message: { seq: { lte: batchEnd } } }] : []),
             ],
           },
-          select: { claimedAt: true, message: { select: { seq: true } } },
+          select: {
+            messageId: true,
+            untrusted: true,
+            claimedAt: true,
+            message: { select: { seq: true } },
+          },
+          orderBy: { message: { seq: "desc" } },
         });
+        const outsideSteering = receivedSteering.filter((item) => item.untrusted);
+        // Claimed messages survive a pause, even when compaction removed them from history.
+        const latest = receivedSteering[0];
+        const answer = latestQuestionAnswer(historyEntries, run, thread.userId);
+        let memorySource = userInitiated ? run.sourceMessageId : null;
+        if (latest) memorySource = latest.untrusted ? null : latest.messageId;
+        if (answer && (!latest || answer.seq > latest.message.seq)) memorySource = answer.id;
+        if (backgroundHelper) memorySource = null;
         let steeredByOthers = outsideSteering.length > 0;
         const steeredBeforePause = outsideSteering.some(
           ({ claimedAt, message }) => claimedAt || message.seq < (run.historyThroughSeq ?? 0),
@@ -2202,13 +2217,23 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ? `Update from ${peerMessage.fromBotName}: ${peerMessage.text}`
             : "The delegated bot completed its turn without a written summary."
           : undefined;
+        // A helper's report wakes the original conversation without a new source message.
+        const personalMemory =
+          ownerRun ||
+          Boolean(
+            !memoryDisabled &&
+              !backgroundHelper &&
+              origin &&
+              !steeredByOthers &&
+              (await privateHelperWake(deps.prisma, sessionId, origin)),
+          );
         const [discovered, currentTurnImages, memoryContext, scratchpadContext] = await Promise.all(
           [
             discoveredPromise,
             loadCurrentTurnImages(deps, turnBlocks, context),
             memoryDisabled
               ? Promise.resolve("")
-              : loadAgentMemoryContext(deps.memory, bot, context, { personal: ownerRun }),
+              : loadAgentMemoryContext(deps.memory, bot, context, { personal: personalMemory }),
             memoryDisabled
               ? Promise.resolve("")
               : loadAgentScratchpadContext(deps, {
@@ -4824,31 +4849,28 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (name === "remember") {
             const fact = typeof args.content === "string" ? args.content.trim() : "";
             if (!fact) return finish({ error: "remember needs a fact to store." });
-            // Any person's run on a shared bot may save for the team, stored under the owner.
             const team = teamRemember && args.team === true;
-            // Someone else's bot can use this person's space memory, never their other spaces.
-            const scope = personal && userRemember ? "user" : team ? "team" : "bot";
-            const aboutYou =
-              scope === "user" && args.about === "user" && bot.userId === context.userId;
-            const masked =
-              args.content !== originalArgs.content ||
-              (!personal && args.path !== originalArgs.path);
-            await deps.memory.commit(
+            const destination =
+              personal && userRemember
+                ? args.about === "user" && bot.userId === context.userId
+                  ? "user"
+                  : "space"
+                : team
+                  ? "team"
+                  : "bot";
+            const masked = args.content !== originalArgs.content;
+            await deps.memory.save(
               {
-                scope,
-                botId: scope === "user" ? undefined : bot.id,
-                path: personal ? "MEMORY.md" : String(args.path ?? "MEMORY.md"),
-                ...(aboutYou && ABOUT_YOU),
-                // One bullet per fact; the store adds the separator and keeps what is there.
-                content: fact.startsWith("- ") ? fact : `- ${fact}`,
-                mode: "append",
-                sourceRunId: runId,
-                sourceThreadId: thread.id,
+                ...(destination === "bot" || destination === "team"
+                  ? { scope: destination, botId: bot.id }
+                  : { scope: destination }),
+                text: fact,
+                sourceMessageId: memorySource,
+                sourceThreadId: memorySource ? thread.id : null,
               },
-              team ? { ...context, userId: bot.userId } : context,
+              context,
             );
             if (team) teamFacts.push(fact);
-            const destination = scope === "user" && !aboutYou ? "space" : scope;
             return finish({ ok: true, scope: destination, ...(masked && { masked: true }) });
           }
           if (name === "web_search") {
@@ -6398,7 +6420,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           });
           const opened = await openRunLog(
             deps,
-            run,
+            { ...run, readsWakes: ownerRun },
             runLog,
             { provider: runModelProvider, id: runModelId },
             effort,
@@ -6692,6 +6714,15 @@ export function createRunExecutor(deps: ExecutorDeps) {
                       trustedOnly: wakeRun,
                     });
                     if (steering.some((item) => item.untrusted)) steeredByOthers = true;
+                    const newest = steering.at(-1);
+                    // On resume the runtime can reclaim messages we already compared with the answer.
+                    if (
+                      newest &&
+                      !backgroundHelper &&
+                      !receivedSteering.some((row) => row.messageId === newest.messageId)
+                    ) {
+                      memorySource = newest.untrusted ? null : newest.messageId;
+                    }
                     return Promise.all(
                       steering.map(async (item) => {
                         const artifacts = deps.artifacts;
@@ -7022,28 +7053,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 },
                 context,
               );
-            }
-            if (memoryToolUnavailable("remember", memoryAccess)) continue;
-            for (const mem of turn.memory ?? []) {
-              await deps.memory.commit(
-                {
-                  scope: mem.scope,
-                  botId: mem.scope === "bot" ? bot.id : undefined,
-                  path: mem.path,
-                  content: mem.content,
-                  sourceRunId: runId,
-                  sourceThreadId: thread.id,
-                },
-                context,
-              );
-              await deps.events.append({
-                spaceId: run.spaceId,
-                threadId: thread.id,
-                botId: bot.id,
-                type: "memory.revised",
-                runId,
-                payload: { path: mem.path, scope: mem.scope },
-              });
             }
           }
 
@@ -7674,6 +7683,53 @@ async function activeInteractiveHistory(
   ];
 }
 
+/** A card records its own reply. A composer send can answer several asks in one
+ * transaction, chaining their card.answered entries back to the same message. */
+function latestQuestionAnswer(
+  entries: SessionEntry[],
+  run: { id: string; userId: string },
+  threadUserId: string,
+) {
+  const ask = entries.findLast(
+    (entry) =>
+      entry.runId === run.id &&
+      entry.type === "assistant.ask" &&
+      !isApprovalAskBlock(entry.payload.block) &&
+      !isSecretAskBlock(entry.payload.block),
+  );
+  if (!ask) return;
+  const state = entries.findLast(
+    (entry) => entry.type === "card.answered" && entry.payload.target === ask.id,
+  );
+  if (state?.type !== "card.answered") return { seq: ask.seq, id: null };
+  if (state.payload.dismissed) return;
+  let reply: SessionEntry | undefined;
+  if (state.payload.answer !== undefined || state.payload.answers !== undefined) {
+    reply = entries.findLast(
+      (entry) =>
+        entry.type === "user.message" &&
+        entry.payload.source === "card" &&
+        entry.payload.replyTo?.entryId === ask.id,
+    );
+  } else {
+    const byId = new Map(entries.map((entry) => [entry.id, entry]));
+    let parent = state.parentId;
+    while (parent) {
+      reply = byId.get(parent);
+      if (reply?.type !== "card.answered") break;
+      parent = reply.parentId;
+    }
+    if (reply?.type !== "user.message" || reply.payload.source !== "app") reply = undefined;
+  }
+  return {
+    seq: reply?.seq ?? state.seq,
+    id:
+      reply?.type === "user.message" && (reply.payload.authorId ?? threadUserId) === run.userId
+        ? reply.id
+        : null,
+  };
+}
+
 async function readRunHistory(
   log: SessionLog<Prisma.TransactionClient>,
   run: { id: string; sessionId: string; routineId: string | null },
@@ -8190,7 +8246,7 @@ type RunLogFacts = {
  */
 export async function openRunLog(
   deps: Pick<ExecutorDeps, "prisma" | "sessionLog">,
-  run: RunTriggerSource & { spaceId: string; threadId: string },
+  run: RunTriggerSource & { spaceId: string; threadId: string; readsWakes?: boolean },
   log: RunLog,
   model: { provider: string; id: string },
   effort: SessionEntryOf<"run.started">["payload"]["effort"],
@@ -8262,6 +8318,7 @@ export async function openRunLog(
               routineId: trigger.routineId,
               name: facts.routineName ?? "",
               trigger: trigger.kind,
+              ...(run.readsWakes ? { readsWakes: true as const } : {}),
               scheduledAt: run.createdAt.toISOString(),
               model,
               ...(facts.routineNotify ? { notify: true as const } : {}),
@@ -8429,7 +8486,7 @@ export async function settleCancelledRunCards(
 }
 
 const BOT_TEXT_ARGS: Record<string, readonly string[]> = {
-  remember: ["content", "path"],
+  remember: ["content"],
   spawn_bot: ["name", "title", "instructions", "prompt"],
   update_bot: ["name", "title", "description"],
   schedule_create: ["name", "prompt", "question"],
