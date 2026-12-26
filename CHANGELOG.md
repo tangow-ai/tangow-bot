@@ -36,6 +36,8 @@ How to write an entry:
 
 #### Fixed
 
+- Your bot can now correct an older memory even when it has too many memories to read them all at once.
+- Bots are less likely to save a one-off request as a lasting preference or save a preference they already know.
 - In a private chat, your bot now remembers your preferences and space details when it picks up where a background helper left off.
 - When your bot catches up on messages, it now respects which requests came from you when saving skills, setting up routines and offering to create a bot.
 - On web, desktop and mobile, saving an older memory draft now keeps your edits open and warns you if a bot or another editor has saved changes since you opened it.
