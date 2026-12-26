@@ -21,6 +21,10 @@ How to write an entry:
 
 - **Your bots can remember your preferences across spaces.** On web, desktop and mobile, a preference you share in a private chat with your own bot can help your other bots everywhere. Details about a team or client stay in that space, and project decisions and lessons learned by local models stay with the bot you told.
 
+#### Changed
+
+- Bots answering another bot, a linked phone or a team chat no longer read the private memories you keep for a space.
+
 #### Reverted
 
 - Tangow now saves memories only in its own database. Upgrading deletes your saved Supermemory and Serenity keys, and bots stop reading facts from those services. To delete data held by either service, remove it from your account there.

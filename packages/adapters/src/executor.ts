@@ -1822,7 +1822,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             )?.primaryBotId === loaded.id,
         );
         // A run that answers its person alone: their own message, reaction, skill or routine, or a
-        // wake. Only such a run reads what the wakes found.
+        // wake. Only such a run reads personal memory and what the wakes found.
         const ownerRunLoad =
           run.trigger === "follow_up"
             ? Promise.resolve(sourceRole === "user")
@@ -1932,7 +1932,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
         // Even a group with one person can gain members later.
         // A queued channel post wakes a follow_up instead of a messaging run.
         const memoryDisabled = Boolean(channelId) || thread.groupId != null;
-        const teamRemember = bot.visibility !== "private";
         const agentEnvironment = decryptAgentEnvironment(agentSecretRows, deps.secretStore);
         runSecrets.push(...Object.values(agentEnvironment));
         const agentEnvironmentInstruction = formatAgentEnvironmentInstruction(agentEnvironment);
@@ -1971,7 +1970,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
           runConnections,
           connectedComposio.map((connection) => connection.provider),
         );
-        const [primaryBot, allSpaces] = await Promise.all([primaryBotLoad, allSpacesLoad]);
+        const [primaryBot, allSpaces, ownerRun] = await Promise.all([
+          primaryBotLoad,
+          allSpacesLoad,
+          ownerRunLoad,
+        ]);
         // Wakes report in the primary bot's own thread, so a group never offers or describes them.
         const schedulesWakes = primaryBot && !thread.groupId;
         // The one place a channel may be proposed: the tool, its rule and the call's own check.
@@ -2205,7 +2208,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             loadCurrentTurnImages(deps, turnBlocks, context),
             memoryDisabled
               ? Promise.resolve("")
-              : loadAgentMemoryContext(deps.memory, bot, context),
+              : loadAgentMemoryContext(deps.memory, bot, context, { personal: ownerRun }),
             memoryDisabled
               ? Promise.resolve("")
               : loadAgentScratchpadContext(deps, {
@@ -2423,9 +2426,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
                     (entry.payload.source === "app" || entry.payload.source === "card"),
                 )),
         };
-        const userParticipated = !backgroundHelper && (userInitiated || memoryAccess.userReplied);
+        // Confirming a peer's message permits a bot note, not a wider save.
+        const teamRemember = bot.visibility !== "private" && originTrigger !== "bot_message";
         // Tools are fixed for the attempt. Later steering is checked again on each call.
-        const userRemember = userParticipated && !steeredByOthers && !localMemoryOnly(runtimeModel);
+        const userRemember = userInitiated && !steeredByOthers && !localMemoryOnly(runtimeModel);
         const builtins = [
           ...selectBuiltinToolsForRun({
             graphicalToolsAllowed,
@@ -3810,7 +3814,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (personal) {
             if (args.team === true) return { error: "Choose either personal or team memory." };
             // A synchronous helper has its own run and model, even inside a person's turn.
-            if (callLog?.runId !== runId || !userParticipated || steeredByOthers) {
+            if (callLog?.runId !== runId || !userInitiated || steeredByOthers) {
               return { error: "Personal memory requires a direct conversation with the user." };
             }
           }

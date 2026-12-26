@@ -136,9 +136,6 @@ export class MarkdownMemoryStore implements MemoryStore {
       { scope: request.scope === "all" ? "user" : request.scope, botId: request.botId },
       context,
     );
-    if (request.scope !== "bot" && !request.botId) {
-      snapshot.documents.push(...(await this.read(ABOUT_YOU, context)).documents);
-    }
     for (const doc of snapshot.documents) {
       yield { path: doc.path, content: new TextEncoder().encode(doc.content) };
     }

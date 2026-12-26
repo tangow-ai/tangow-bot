@@ -281,8 +281,12 @@ describe("remember on a shared bot", () => {
 describe("remember across bots", () => {
   const shared = { visibility: "space", runUserId: "member", args: { about: "user" } };
 
-  it.each(["routine", "webhook"])("keeps %s writes with the bot", async (trigger) => {
-    const f = fixture({ ...shared, trigger });
+  it.each([
+    ["routine", "user"],
+    ["webhook", "user"],
+    ["messaging", "space"],
+  ])("keeps %s writes with the bot", async (trigger, about) => {
+    const f = fixture({ ...shared, trigger, args: { about } });
     const request = await f.execute();
     const tool = request.tools.find((tool) => tool.name === "remember")!;
     expect(tool.inputSchema.properties).not.toHaveProperty("about");

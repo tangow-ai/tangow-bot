@@ -19,22 +19,24 @@ export async function loadAgentMemoryContext(
   memory: MemoryStore,
   bot: { id: string; userId: string },
   context: AdapterContext,
-  maxBytes = MAX_AGENT_MEMORY_BYTES,
+  { personal, maxBytes }: { personal: boolean; maxBytes?: number },
 ): Promise<string | undefined> {
   const [person, space, own, team] = await Promise.all([
     // Another owner controls a shared bot's instructions.
-    bot.userId === context.userId ? memory.read(ABOUT_YOU, context) : undefined,
-    memory.read({ scope: "user" }, context),
+    personal && bot.userId === context.userId ? memory.read(ABOUT_YOU, context) : undefined,
+    personal ? memory.read({ scope: "user" }, context) : undefined,
     memory.read({ scope: "bot", botId: bot.id }, context),
     memory.read({ scope: "team", botId: bot.id }, { ...context, userId: bot.userId }),
   ]);
-  // Each read is newest first. Budget the whole block in order of scope.
+  // Keep the main files ahead of archives and other notes, even if those changed more recently.
   const documents: ScopedMemoryDocument[] = [
     ...(person?.documents ?? []).map((document) => ({ ...document, scope: "user" as const })),
-    ...space.documents.map((document) => ({ ...document, scope: "space" as const })),
+    ...(space?.documents ?? []).map((document) => ({ ...document, scope: "space" as const })),
     ...own.documents.map((document) => ({ ...document, scope: "bot" as const })),
     ...team.documents.map((document) => ({ ...document, scope: "team" as const })),
   ];
+  const main = (doc: ScopedMemoryDocument) => doc.scope === "user" || doc.path === "MEMORY.md";
+  documents.sort((a, b) => Number(main(b)) - Number(main(a)));
   return formatAgentMemoryContext(documents, maxBytes);
 }
 

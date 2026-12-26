@@ -34,16 +34,11 @@ it("keeps duplicate legacy documents in their space and only About you after del
 
     await store.commit({ ...ABOUT_YOU, content: "Use metric units" }, context);
     await prisma.space.delete({ where: { id: "one" } });
-    const files = [];
-    for await (const file of store.exportMarkdown(
-      { scope: "user" },
-      { ...context, spaceId: "two" },
-    )) {
-      files.push(file);
-    }
-    expect(files).toEqual([
-      { path: "About you.md", content: new TextEncoder().encode("Use metric units") },
+    const remaining = await store.read(ABOUT_YOU, { ...context, spaceId: "two" });
+    expect(remaining.documents).toMatchObject([
+      { path: "About you.md", content: "Use metric units" },
     ]);
+    expect((await store.read({ scope: "user" }, context)).documents).toEqual([]);
   } finally {
     await database.close();
   }
