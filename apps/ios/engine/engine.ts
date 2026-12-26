@@ -19,6 +19,7 @@ import { t } from "./text.js";
 import { unwrap, wire } from "./wire.js";
 
 export * from "./bot.js";
+export * from "./connectors.js";
 export * from "./conversation.js";
 export * from "./face.js";
 export * from "./mentions.js";
@@ -249,8 +250,8 @@ export function settingsRequest(path: string, id: string, value: boolean) {
 
 export function settingsReply(path: string, raw: string) {
   if (path === "me") {
-    const { name, email } = unwrap<Outputs["me"]>(raw);
-    return JSON.stringify({ name, email, initials: initials(name) });
+    const { name, email, isDeploymentOwner } = unwrap<Outputs["me"]>(raw);
+    return JSON.stringify({ name, email, isDeploymentOwner, initials: initials(name) });
   }
   if (path === "spaces/list") {
     const { current, spaces } = unwrap<Outputs["spaces"]["list"]>(raw);

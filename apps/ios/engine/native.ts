@@ -1,5 +1,7 @@
 // English key, then French, Russian and Simplified Chinese.
 export const native = [
+  ["Composio", "Composio", "Composio", "Composio"],
+  ["Executor", "Executor", "Executor", "Executor"],
   ["Enter a bot name.", "Saisissez un nom de bot.", "Введите имя бота.", "请输入机器人名称。"],
   [
     "Use at most {count} characters for the name.",

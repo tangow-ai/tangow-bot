@@ -10,6 +10,7 @@ struct Archived: Decodable, Identifiable {
 @MainActor @Observable final class SettingsModel {
   struct Profile: Decodable {
     let name, email: String?
+    let isDeploymentOwner: Bool?
     let initials: String
     var displayName: String {
       guard let name, !name.isEmpty else { return t("Your account") }
