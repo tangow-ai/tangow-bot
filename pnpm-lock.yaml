@@ -153,6 +153,25 @@ importers:
         specifier: 4.1.11
         version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.5.0)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.7(@types/node@26.5.0)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.50.0)(tsx@4.23.13)(yaml@2.9.0))
 
+  apps/ios:
+    dependencies:
+      '@orpc/contract':
+        specifier: 1.15.0
+        version: 1.15.0(@opentelemetry/api@1.9.1)
+      '@tangow/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@tangow/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@tangow/ui-tokens':
+        specifier: workspace:*
+        version: link:../../packages/ui-tokens
+    devDependencies:
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+
   apps/mobile:
     dependencies:
       '@expo/metro-runtime':

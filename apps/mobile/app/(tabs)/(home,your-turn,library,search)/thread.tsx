@@ -66,6 +66,7 @@ import {
   threadEntriesOf,
   threadTimeMarkerLabel,
   truncateSlashDescription,
+  unreadConversationCount,
   unshownRunReport,
   waitingAnswerTarget,
 } from "@tangow/core";
@@ -221,7 +222,6 @@ import {
   useThreadHeldByImageViewer,
 } from "../../../lib/image-viewer";
 import { userInitials } from "../../../lib/inbox";
-import { unreadConversationCount } from "../../../lib/inbox-spaces";
 import { useKeyboardSlide } from "../../../lib/keyboard-slide";
 import { saveLastBotId } from "../../../lib/last-bot";
 import {

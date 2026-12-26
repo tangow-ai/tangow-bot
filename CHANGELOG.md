@@ -49,6 +49,10 @@ How to write an entry:
 
 ### 2026-12-25
 
+#### Added
+
+- **You can [build an experimental native iPhone app from source](apps/ios/README.md).** It opens chats, searches and answers cards. The experiment has not been released. The released app is unchanged.
+
 #### Changed
 
 - Model pickers now offer the newest models from each provider and no longer list retired ones such as OpenAI o3, GPT-5 and Claude Sonnet 4.5, so a bot set to a retired model needs a new one.

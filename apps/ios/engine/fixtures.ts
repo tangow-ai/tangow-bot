@@ -1,0 +1,1659 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { writeFile } from "node:fs/promises";
+import type { ServerResponse } from "node:http";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { setTimeout } from "node:timers/promises";
+import { crc32, deflateSync } from "node:zlib";
+
+let memory = {
+  id: "doc",
+  scope: "bot",
+  path: "Writing style",
+  content: "Use short sentences and concrete examples.",
+  revision: 1,
+  updatedAt: "2026-01-01T00:00:00Z",
+};
+let recall: { provider: string; modelId: string } | null = null;
+let personal = { ...memory, id: "personal", scope: "user", path: "Preferences" };
+const records = [
+  {
+    id: "brief",
+    text: "Keep summaries short and use examples.",
+    scope: "user",
+    source: { botId: "1", messageId: "e185" },
+    canDelete: true,
+  },
+  {
+    id: "review",
+    text: "We review drafts on Fridays.",
+    scope: "space",
+    source: { botId: "1", messageId: null },
+    canDelete: false,
+  },
+  {
+    id: "outline",
+    text: "Start each draft with an outline.",
+    scope: "bot",
+    source: { botId: "1", messageId: "e185" },
+    canDelete: true,
+  },
+  { id: "team", text: "Use the shared glossary.", scope: "team", source: null, canDelete: false },
+].map((row) => ({ ...row, createdAt: "2026-03-12T12:00:00Z" }));
+let chosen = false;
+let staleKey = false;
+const prompts: object[] = [];
+function promptEntry(type: string, payload: object) {
+  const seq = prompts.length + 1;
+  prompts.push({
+    id: `p${seq}`,
+    sessionId: "cards",
+    seq,
+    parentId: seq === 1 ? null : `p${seq - 1}`,
+    ts: new Date().toISOString(),
+    botId: "extra1",
+    runId: "plan",
+    type,
+    payload,
+  });
+}
+promptEntry("run.started", {
+  trigger: { kind: "direct" },
+  model: { provider: "p", id: "m" },
+  effort: null,
+});
+const city = {
+  kind: "ask",
+  text: "Which city?",
+  actions: [
+    { id: "paris", label: "Paris" },
+    { id: "rome", label: "Rome" },
+  ],
+};
+promptEntry("assistant.ask", { block: city });
+const travel: object[] = [];
+function travelEntry(type: string, payload: object) {
+  const seq = travel.length + 1;
+  travel.push({
+    id: `s${seq}`,
+    sessionId: "travel",
+    seq,
+    parentId: seq === 1 ? null : `s${seq - 1}`,
+    ts: new Date(start + seq * 1000).toISOString(),
+    botId: "extra2",
+    runId: "travel",
+    type,
+    payload,
+  });
+}
+let reads = 0;
+let multiple = false;
+let showCity = false;
+let showApps = false;
+let maintenance = false;
+let recovering = false;
+let authorized = false;
+let checks = 0;
+let pendingApp = "";
+const mail = {
+  kind: "app_connect",
+  connectorId: "composio",
+  provider: "gmail",
+  name: "Gmail",
+  description: "Search and draft email.",
+  status: "pending",
+};
+let locatedCity = false;
+const empty = (name: string) => ({ id: name, name, bots: [], groups: [], botSections: [] });
+let searches = 0;
+let created = false;
+/** Bots whose conversation was opened. */
+const seen = new Set<string>();
+const sends: { text: string; clientNonce: string }[] = [];
+let refused = 0;
+let opened = false;
+let asked = 0;
+const start = Date.parse("2026-01-05T09:00:00.000Z");
+for (let i = 0; i < 32; i++)
+  travelEntry("assistant.text", {
+    blocks: [{ kind: "text", text: `Stop ${i + 1} on the route.` }],
+  });
+travelEntry("run.started", {
+  trigger: { kind: "direct" },
+  model: { provider: "p", id: "m" },
+  effort: null,
+});
+travelEntry("assistant.ask", {
+  block: {
+    kind: "ask",
+    text: "Plan the trip",
+    questions: [
+      {
+        id: "route",
+        header: "Route",
+        question: "Which **cities**?",
+        multiSelect: true,
+        options: [
+          { id: "paris", label: "Paris", recommended: true, description: "Two nights" },
+          { id: "rome", label: "Rome" },
+        ],
+      },
+      { id: "date", header: "Dates", question: "When?", required: false },
+    ],
+  },
+});
+const entries: object[] = [];
+function say(type: "user.message" | "assistant.text", text: string, runId?: string) {
+  const seq = entries.length + 1;
+  const entry = {
+    id: `e${seq}`,
+    sessionId: "s",
+    seq,
+    parentId: seq === 1 ? null : `e${seq - 1}`,
+    ts: new Date(start + seq * 60_000).toISOString(),
+    type,
+    payload: {
+      blocks: [{ kind: "text", text }],
+      ...(type === "user.message" && { source: "app" }),
+    },
+    ...(runId && { runId, botId: "0" }),
+  };
+  entries.push(entry);
+  return entry;
+}
+for (let n = 1; n <= 200; n++) {
+  if (n % 2) say("user.message", `Question ${n}`);
+  else
+    say("assistant.text", `Answer ${n}\n\n${"The notes are ready to read. ".repeat(6)}`, `r${n}`);
+}
+let cursor = 1;
+let run: { id: string; botId: string; status: string; error: null } | null = null;
+let written = "";
+const streams = new Set<ServerResponse>();
+function emit(type: string, payload: object) {
+  cursor++;
+  const event = {
+    id: `v${cursor}`,
+    spaceId: "home",
+    threadId: "t",
+    botId: "0",
+    runId: "run",
+    seq: cursor,
+    type,
+    createdAt: new Date().toISOString(),
+    payload,
+  };
+  for (const stream of streams)
+    stream.write(`event: message\ndata: ${JSON.stringify({ json: event })}\n\n`);
+}
+/** Thinks, writes a word at a time, loses the connection halfway, and finishes. */
+async function answer() {
+  run = { id: "run", botId: "0", status: "running", error: null };
+  emit("run.started", {});
+  await setTimeout(2500);
+  for (let word = 1; word <= 30; word++) {
+    written += `word${word} `;
+    emit("thread.progress", { delta: `word${word} ` });
+    if (word === 15) for (const stream of streams) stream.destroy();
+    await setTimeout(80);
+  }
+  const entry = say("assistant.text", written, "run");
+  written = "";
+  emit("session.entry.appended", { entries: [entry] });
+  run = null;
+  emit("run.completed", {});
+}
+
+/** A group of four bots and two people. Its creator is not the one signed in. */
+const crew = {
+  id: "crew",
+  name: "Launch crew for the spring release and its partners",
+  unread: true,
+  muted: false,
+  pinned: false,
+  sectionId: "work",
+  creatorId: "noor",
+  leadBotId: null,
+  preview: "The venue is booked.",
+  updatedAt: "2025-01-03T11:00:00.123Z",
+  members: [
+    {
+      botId: "0",
+      name: "Researcher for product launches and interviews",
+      avatarCharacter: "atlas",
+    },
+    { botId: "1", name: "Writer", avatarCharacter: "ivy" },
+    { botId: "2", name: "Planner", avatarCharacter: "scout" },
+    { botId: "3", name: "Release notes", avatarCharacter: "genie" },
+  ],
+  people: [
+    { userId: "me", name: "Example Workspace Account", image: null },
+    { userId: "noor", name: "Noor Haddad", image: null },
+  ],
+};
+const planning = {
+  ...crew,
+  id: "planning",
+  name: "Planning",
+  canManage: true,
+  creatorId: "me",
+  members: crew.members.slice(1, 3),
+  description: "Organize the next release.",
+  people: [crew.people[0]],
+  leadBotId: "1",
+  preview: "",
+};
+const quick = {
+  id: "quick",
+  name: "New Bot",
+  preview: "",
+  avatarCharacter: "scout",
+  isOwner: true,
+};
+let quickCreated = false;
+let editorial: typeof planning | undefined;
+let creating = false;
+let left = false;
+const talk: object[] = [];
+const speaking = new Map<string, { botId: string; text: string }>();
+const listeners = new Set<ServerResponse>();
+let count = 1;
+function post(
+  from: { authorId: string } | { botId: string; runId: string },
+  text: string,
+  answer?: object,
+) {
+  const seq = talk.length + 1;
+  const entry = {
+    id: `c${seq}`,
+    sessionId: "c",
+    seq,
+    parentId: seq === 1 ? null : `c${seq - 1}`,
+    ts: new Date(start + seq * 60_000).toISOString(),
+    type: "runId" in from ? "assistant.text" : "user.message",
+    payload: {
+      blocks: [{ kind: "text", text }],
+      ...("authorId" in from && { source: "app", authorId: from.authorId, ...answer }),
+    },
+    ...("runId" in from && from),
+  };
+  talk.push(entry);
+  return entry;
+}
+post({ authorId: "noor" }, "Where are we on the launch?");
+post({ authorId: "noor" }, "I can book the venue today.");
+post({ botId: "0", runId: "c0" }, "**Three** interviews are left.");
+post({ botId: "0", runId: "c1" }, "The last one is on Friday.");
+post({ botId: "1", runId: "c2" }, "The announcement is ready to read.");
+post({ authorId: "me" }, "Thank you both.");
+post({ authorId: "noor" }, "The venue is booked.");
+function tell(type: string, payload: object, botId = "0", runId?: string) {
+  count++;
+  const event = { id: `w${count}`, spaceId: "home", threadId: "crew", botId, runId, seq: count };
+  const frame = { json: { ...event, type, createdAt: new Date().toISOString(), payload } };
+  for (const listener of listeners)
+    listener.write(`event: message\ndata: ${JSON.stringify(frame)}\n\n`);
+}
+/** Works for a while, then writes `length` words. */
+async function speak(botId: string, length: number) {
+  const runId = `crew${botId}`;
+  speaking.set(runId, { botId, text: "" });
+  tell("run.started", {}, botId, runId);
+  await setTimeout(3000);
+  for (let word = 1; word <= length; word++) {
+    const delta = `${botId === "0" ? "launch" : "draft"}${word} `;
+    speaking.get(runId)!.text += delta;
+    tell("thread.progress", { delta }, botId, runId);
+    await setTimeout(150);
+  }
+  const entry = post({ botId, runId }, speaking.get(runId)!.text);
+  speaking.delete(runId);
+  tell("session.entry.appended", { entries: [entry] }, botId, runId);
+  tell("run.completed", {}, botId, runId);
+}
+type Sent = {
+  text?: string;
+  reaction?: string;
+  messageId?: string;
+  replyToMessageId?: string;
+  clientNonce?: string;
+  mentions?: { kind: string; id: string }[];
+};
+/** What a message says besides its words. A reaction is a reply that holds only an emoji. */
+const answering = ({ messageId, replyToMessageId, clientNonce }: Sent) => ({
+  clientNonce,
+  ...((messageId ?? replyToMessageId) && { replyTo: { entryId: messageId ?? replyToMessageId } }),
+});
+/** What the second helper and the person said. It takes replies and reactions, and never answers. */
+const notes: object[] = [];
+const readers = new Set<ServerResponse>();
+function note(text: string, runId?: string, answer?: object) {
+  const seq = notes.length + 1;
+  const entry = {
+    id: `n${seq}`,
+    sessionId: "n",
+    seq,
+    parentId: seq === 1 ? null : `n${seq - 1}`,
+    ts: new Date(start + seq * 60_000).toISOString(),
+    type: runId ? "assistant.text" : "user.message",
+    payload: { blocks: [{ kind: "text", text }], ...(!runId && { source: "app", ...answer }) },
+    ...(runId && { runId, botId: "extra3" }),
+  };
+  notes.push(entry);
+  return entry;
+}
+for (let n = 1; n <= 12; n++) {
+  note(`Is stop ${n} booked?`);
+  note(`Stop ${n} is booked. The guide knows when you arrive.`, `n${n}`);
+}
+let replies = 0;
+function noted(call: string, sent: Sent, res: ServerResponse) {
+  const reply = (json: unknown) => res.end(JSON.stringify({ json }));
+  if (call === "subscribe") {
+    res.writeHead(200, { "Content-Type": "text/event-stream" }).flushHeaders();
+    readers.add(res);
+    res.on("close", () => readers.delete(res));
+    return;
+  }
+  if (call === "get")
+    return reply({
+      threadId: "extra3",
+      cursor: notes.length,
+      entries: notes,
+      olderCursor: null,
+      progress: [],
+      run: null,
+      activeRuns: [],
+    });
+  // One reaction is refused, and the first message sent is lost.
+  if (sent.reaction === "😮") {
+    res.statusCode = 404;
+    return reply({ message: "Resource not found" });
+  }
+  if (call === "send" && !replies++) return res.writeHead(503).end();
+  if (call === "send" || call === "react") {
+    const entry = note(sent.reaction ?? sent.text ?? "", undefined, answering(sent));
+    const event = {
+      id: `n${notes.length}`,
+      spaceId: "home",
+      threadId: "extra3",
+      botId: "extra3",
+      seq: notes.length,
+      type: "session.entry.appended",
+      createdAt: new Date().toISOString(),
+      payload: { entries: [entry] },
+    };
+    for (const reader of readers)
+      reader.write(`event: message\ndata: ${JSON.stringify({ json: event })}\n\n`);
+  }
+  return reply({ ok: true });
+}
+/** Answers a call about the group. */
+async function gather(call: string, sent: Sent, res: ServerResponse) {
+  const { text } = sent;
+  const reply = (json: unknown) => res.end(JSON.stringify({ json }));
+  if (left) {
+    res.statusCode = 404;
+    return reply({ message: "Resource not found" });
+  }
+  if (call === "markRead") crew.unread = false;
+  if (call === "subscribe") {
+    res.writeHead(200, { "Content-Type": "text/event-stream" }).flushHeaders();
+    listeners.add(res);
+    res.on("close", () => listeners.delete(res));
+    return;
+  }
+  if (call === "react")
+    tell("session.entry.appended", {
+      entries: [post({ authorId: "me" }, sent.reaction ?? "", answering(sent))],
+    });
+  if (call === "send") {
+    // A name picked from the list comes with its bot.
+    if (text?.includes("@Writer") && sent.mentions?.[0]?.id !== "1")
+      return res.writeHead(400).end();
+    left = text === "Goodbye";
+    tell("session.entry.appended", {
+      entries: [post({ authorId: "me" }, text ?? "", answering(sent))],
+    });
+    if (!left)
+      for (const [bot, words] of [
+        ["0", 40],
+        ["1", 20],
+      ] as const)
+        void speak(bot, words);
+  }
+  if (call !== "get") return reply({ ok: true });
+  const runs = [...speaking].map(([id, { botId }]) => ({
+    id,
+    botId,
+    userId: "me",
+    status: "running",
+  }));
+  return reply({
+    threadId: "crew",
+    groupId: "crew",
+    groupName: crew.name,
+    members: crew.members,
+    people: crew.people,
+    cursor: count,
+    entries: talk,
+    olderCursor: null,
+    progress: [...speaking].flatMap(([runId, { botId, text }]) =>
+      text
+        ? [
+            {
+              id: runId,
+              spaceId: "home",
+              threadId: "crew",
+              botId,
+              runId,
+              seq: count,
+              type: "thread.progress",
+              createdAt: new Date().toISOString(),
+              payload: { text },
+            },
+          ]
+        : [],
+    ),
+    run: runs[0] ?? null,
+    activeRuns: runs,
+  });
+}
+/** A made-up landscape: a sky, a sun and hills. */
+function landscape(width: number, height: number, hue: number) {
+  const rows = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const hill = height * (0.62 + 0.08 * Math.sin((x / width) * 6 + hue));
+      const sun = Math.hypot(x - width * 0.7, y - height * 0.32) < width * 0.08;
+      const shade = y > hill ? 0.35 + (0.3 * (y - hill)) / height : 0.6 + (0.4 * y) / height;
+      for (let c = 0; c < 3; c++)
+        rows[y * (width * 3 + 1) + 1 + x * 3 + c] = sun
+          ? 250
+          : 255 * shade * (0.7 + 0.3 * Math.sin(hue + c * 2.1));
+    }
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const [length, sum] = [Buffer.alloc(4), Buffer.alloc(4)];
+    length.writeUInt32BE(data.length);
+    sum.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, sum]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2], 8);
+  return Buffer.concat([
+    Buffer.from("\x89PNG\r\n\x1a\n", "latin1"),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(rows)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+const artifacts: Record<string, Buffer> = {
+  plan: Buffer.from(
+    "# Spring exhibition\n\n## Opening day\n\nDoors open at **10 am**. Meet at the east entrance.\n\n- Hang the prints\n- Check the lighting\n- Welcome the artists",
+  ),
+  earlier: Buffer.from("# Winter exhibition\n\nFirst draft"),
+  costs: Buffer.from("Item,Qty,Cost\nFrames,12,240\nPrints,24,120\nLights,6,180"),
+  chart: Buffer.from(
+    '<table data-kit="chart" hidden><thead><tr><th>Day</th><th>Visitors</th></tr></thead><tbody><tr><td>Fri</td><td>120</td></tr><tr><td>Sat</td><td>240</td></tr></tbody></table><a href="https://localhost:8443/[day]|{}^%">Details</a>',
+  ),
+  notes: Buffer.from("Venue, travel and printing.\n"),
+  flaky: landscape(640, 480, 4),
+  page: landscape(640, 335, 1),
+  ...Object.fromEntries([0, 1, 2, 3, 4].map((n) => [`shot${n}`, landscape(800, 600, n * 1.5)])),
+};
+const tries = new Map<string, number>();
+const picture = (artifactId: string, name = "photo.png") => ({
+  kind: "image",
+  artifactId,
+  mimeType: "image/png",
+  name,
+});
+const preview = (host: string, more: object) => [
+  { kind: "text", text: `https://${host}/plan` },
+  { kind: "link_preview", url: `https://${host}/plan`, ...more },
+];
+/** What the first helper and the person sent each other. */
+const gallery = [
+  [
+    "user.message",
+    { kind: "text", text: "Five views of the venue" },
+    ...[0, 1, 2, 3, 4].map((n) => picture(`shot${n}`, `View ${n}.png`)),
+  ],
+  [
+    "assistant.text",
+    { kind: "text", text: "Here are the budget notes." },
+    {
+      kind: "file",
+      artifactId: "notes",
+      mimeType: "text/plain",
+      name: "Budget notes.txt",
+      size: 28,
+    },
+  ],
+  [
+    "assistant.text",
+    ...preview("www.example.com", {
+      format: "large",
+      title: "The spring plan, week by week",
+      image: { artifactId: "page", width: 640, height: 335 },
+    }),
+  ],
+  [
+    "user.message",
+    ...preview("tickets.example.org", { format: "compact", title: "Tickets for the opening" }),
+  ],
+  ["assistant.text", picture("flaky")],
+].map(([type, ...blocks], n) => ({
+  id: `g${n}`,
+  sessionId: "g",
+  seq: n + 1,
+  parentId: n ? `g${n - 1}` : null,
+  ts: new Date(start + n * 60_000).toISOString(),
+  type,
+  payload: { blocks, ...(type === "user.message" && { source: "app" }) },
+  ...(type === "assistant.text" && { runId: `g${n}`, botId: "extra0" }),
+}));
+
+const server = createServer(async (req, res) => {
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  const reply = (value: unknown) => res.end(JSON.stringify(value));
+  if (req.headers.cookie || req.headers.origin !== "tangow://") return res.writeHead(403).end();
+  if (req.url === "/api/auth/sign-in/email") {
+    const { password } = JSON.parse(body);
+    if (password.endsWith("redirect")) return res.writeHead(307, { Location: "/redirect" }).end();
+    if (password === "wrong") {
+      res.statusCode = 401;
+      return reply({ code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" });
+    }
+    res.setHeader("Set-Cookie", "ignored=yes; Path=/");
+    tries.clear();
+    multiple = password === "spaces";
+    showCity = password === "turns";
+    maintenance = password === "manage";
+    recovering = false;
+    creating = password === "creation";
+    quickCreated = false;
+    editorial = undefined;
+    showApps = password === "apps" || maintenance || creating;
+    authorized = false;
+    checks = 0;
+    pendingApp = "";
+    locatedCity = false;
+    created = false;
+    return reply({ token: "fixture" });
+  }
+
+  if (req.url === "/redirect") return reply({ token: "fixture" });
+  if (req.headers.authorization !== "Bearer fixture") return res.writeHead(401).end();
+  if (req.url === "/rpc/bots/remove" && JSON.parse(body).json.deleteMemories === true)
+    return reply({ json: { ok: true } });
+  if (req.url === "/api/auth/get-session") return reply({ user: { image: null } });
+  if (req.url === "/rpc/computer/list")
+    return reply({
+      json: maintenance
+        ? [
+            {
+              botId: "a",
+              bots: [{ name: "Writer" }, { name: "Planner" }],
+              browserProxy: null,
+              status: {
+                mode: "team",
+                state: "running",
+                controlHolder: "none",
+                canUpdate: true,
+                updateAvailable: true,
+              },
+            },
+          ]
+        : [],
+    });
+  const operation = {
+    id: "one",
+    action: "recover",
+    name: "Writer",
+    botId: "a",
+    mode: "team",
+    status: "running",
+    stage: "recreating",
+  };
+  if (req.url === "/rpc/computer/recover") {
+    recovering = true;
+    return reply({ json: operation });
+  }
+  if (req.url === "/rpc/computer/updates") return reply({ json: recovering ? [operation] : [] });
+  const skill = {
+    id: "draft",
+    name: "draft-reply",
+    description: "Write a reply using the conversation history.",
+    readOnly: false,
+    source: "user",
+    availability: "selected",
+    visibleBotIds: ["a"],
+  };
+  if (maintenance && req.url === "/rpc/agentSkills/list") return reply({ json: [skill] });
+  if (maintenance && req.url === "/rpc/agentSkills/get")
+    return reply({
+      json: {
+        ...skill,
+        content:
+          "---\nname: draft-reply\ndescription: Write a reply using the conversation history.\n---\n\nRead the conversation before drafting a response.",
+      },
+    });
+  if (req.url === "/rpc/autoReview/get")
+    return reply({ json: { enabled: false, checkerAvailable: true } });
+  if (req.url === "/rpc/agentSkills/list")
+    return reply({
+      json: [
+        {
+          id: "summary",
+          name: "Summarize",
+          description: "Write a short summary",
+          availability: "all",
+          readOnly: false,
+          source: "user",
+          visibleBotIds: [],
+        },
+      ],
+    });
+  if (req.url === "/rpc/agentSkills/get")
+    return reply({
+      json: {
+        id: "summary",
+        name: "Summarize",
+        content:
+          "---\nname: summarize\ndescription: Write a short summary\n---\nUse short sentences.",
+        readOnly: false,
+      },
+    });
+  if (req.url === "/rpc/spaces/members")
+    return reply({
+      json: {
+        members: [
+          { userId: "me", name: "Owner" },
+          { userId: "reader", name: "Guest Reader" },
+          {
+            userId: "other",
+            name: "Editor",
+            image: `data:image/png;base64,${landscape(48, 48, 30).toString("base64")}`,
+          },
+        ],
+      },
+    });
+  if (req.url === "/rpc/mcp/assignments/list") return reply({ json: [] });
+  if (req.url === "/rpc/bots/get")
+    return reply({
+      json: {
+        name: "Writer",
+        spaceId: "home",
+        title: "Drafts notes and replies",
+        description: "Prepares weekly updates and customer replies for review.",
+        status: "idle",
+        avatarCharacter: "ivy",
+        isOwner: true,
+      },
+    });
+  const createdAt = "2026-01-05T10:30:00.000Z";
+  if (req.url === "/rpc/messaging/status") return reply({ json: { providers: ["slack"] } });
+  if (req.url === "/rpc/routines/list") {
+    const weekly = {
+      id: "weekly",
+      botId: "1",
+      name: "Weekly digest",
+      prompt: "Summarize this week’s notes and list the next steps.",
+      active: true,
+      notify: true,
+      requireToolApproval: true,
+      webhookEnabled: false,
+      githubEnabled: false,
+      messageProvider: null,
+      crons: ["0 9 * * 1"],
+      timezone: "Europe/Paris",
+      nextRunAt: null,
+      lastRunAt: null,
+      lastRunStatus: null,
+      lastRunFailureKind: null,
+      createdAt,
+    };
+    return reply({
+      json: [
+        weekly,
+        { ...weekly, id: "draft", name: "Review drafts", active: false, crons: ["0 14 * * 1-5"] },
+        {
+          ...weekly,
+          id: "brief",
+          name: "Morning brief",
+          lastRunStatus: "failed",
+          lastRunFailureKind: "provider",
+        },
+      ],
+    });
+  }
+  if (req.url === "/rpc/bots/activity")
+    return reply({
+      json: {
+        items: [
+          {
+            kind: "routine_run",
+            run: {
+              runId: "task",
+              trigger: "helper",
+              helperName: "Review notes",
+              status: "running",
+              routineId: null,
+              createdAt,
+            },
+          },
+          {
+            kind: "routine_run",
+            run: {
+              runId: "digest",
+              trigger: "routine",
+              routineName: "Weekly digest",
+              status: "completed",
+              routineId: "weekly",
+              createdAt,
+            },
+          },
+          { kind: "bot_created", botName: "Writer", botId: "1", createdAt },
+        ],
+        nextCursor: null,
+      },
+    });
+  if (req.url === "/rpc/runs/recap")
+    return reply({
+      json: {
+        text: "## Weekly digest\n\nThe **draft** is ready.\n\n- Review the [outline](https://example.invalid/outline)\n- Schedule two interviews",
+        messageId: null,
+      },
+    });
+  if (req.url === "/rpc/memory/listRecords") {
+    const { botId } = JSON.parse(body).json;
+    return reply({
+      json: records.filter((row) => ["bot", "team"].includes(row.scope) === Boolean(botId)),
+    });
+  }
+  if (req.url === "/rpc/memory/delete") {
+    const { id } = JSON.parse(body).json;
+    const index = records.findIndex((row) => row.id === id && row.canDelete);
+    if (index >= 0) records.splice(index, 1);
+    return reply({ json: { ok: true } });
+  }
+  if (req.url === "/rpc/memory/list") {
+    const { scope } = JSON.parse(body).json;
+    const team = { ...memory, scope: "team", id: "team", path: "Team notes", content: "Notes" };
+    return reply({ json: scope === "user" ? [personal] : [memory, team] });
+  }
+  if (req.url === "/rpc/memory/update") {
+    const { revision, content, documentId } = JSON.parse(body).json;
+    if (documentId === personal.id && revision === personal.revision) {
+      personal = { ...personal, content, revision: revision + 1 };
+      return reply({ json: personal });
+    }
+    if (memory.revision === 1) memory = { ...memory, revision: 2, content: "New note" };
+    if (documentId !== memory.id || revision !== memory.revision) {
+      res.statusCode = 409;
+      return reply({
+        json: { code: "CONFLICT", message: "Memory changed elsewhere. Your edits weren’t saved." },
+      });
+    }
+    memory = { ...memory, content, revision: revision + 1 };
+    return reply({ json: memory });
+  }
+  if (req.url === "/rpc/bots/sharing")
+    return reply({ json: { visibility: "people", userIds: ["other"], connectors: [] } });
+  if (req.url === "/rpc/computer/files")
+    return reply({
+      json: JSON.parse(body).json.path
+        ? [{ kind: "file", path: "Drafts/Notes.txt", size: 78 }]
+        : [{ kind: "dir", path: "Drafts", size: 0 }],
+    });
+  if (req.url === "/rpc/computer/readFile")
+    return reply({
+      json: { content: "Draft notes\n\nReview the interview outline before Friday." },
+    });
+  if (req.url === "/rpc/scratchpad/list")
+    return reply({ json: [{ id: "note", title: "Check interview outline", status: "open" }] });
+  if (req.url === "/rpc/bots/listArchived")
+    return reply({ json: [{ id: "draft", name: "Draft helper" }] });
+  if (req.url === "/rpc/groups/listArchived")
+    return reply({
+      json: [
+        { id: "team", name: "Planning", canManage: true },
+        { id: "notes", name: "Notes", canManage: false },
+      ],
+    });
+  if (req.url === "/rpc/integrationSetup/get")
+    return reply({ json: { canConfigure: true, webUrl: "http://127.0.0.1", providers: [] } });
+  if (req.url === "/rpc/models/list")
+    return reply({
+      json: [
+        {
+          provider: "demo",
+          providerName: "Example AI",
+          id: "small",
+          label: "Swift",
+          auth: "api-key",
+          thinkingLevels: ["low", "high"],
+        },
+        {
+          provider: "demo",
+          providerName: "Example AI",
+          id: "large",
+          label: "Summit",
+          auth: "api-key",
+        },
+        {
+          provider: "openai-compatible",
+          providerName: "OpenAI compatible",
+          id: "custom",
+          label: "Custom",
+          auth: "api-key",
+          placeholder: true,
+        },
+      ],
+    });
+  if (req.url === "/rpc/models/credentials")
+    return reply({ json: [{ provider: "demo", modelId: "small", label: "Example AI" }] });
+  if (req.url === "/rpc/models/routing")
+    return reply({
+      json: {
+        auto: true,
+        categories: [
+          { category: "fast", provider: "demo", modelId: "small", thinkingLevel: "low" },
+        ],
+      },
+    });
+  if (req.url === "/rpc/models/harnessAuth") return reply({ json: { status: "disconnected" } });
+  if (req.url === "/rpc/voice/catalog")
+    return reply({ json: [{ id: "studio", name: "Studio", transcribe: true }] });
+  if (req.url === "/rpc/voice/credentials")
+    return reply({ json: [{ provider: "studio", voiceId: "one" }] });
+  if (req.url === "/rpc/voice/status") return reply({ json: { ready: true, provider: "studio" } });
+  if (req.url === "/rpc/voice/voices")
+    return reply({
+      json: [
+        { id: "one", label: "Breeze" },
+        { id: "two", label: "River" },
+      ],
+    });
+  if (req.url === "/rpc/usage/breakdown")
+    return reply({
+      json:
+        JSON.parse(body).json.period === "7d"
+          ? []
+          : ["Writer", "Researcher"].map((name, i) => ({
+              bot: { id: name, name, deleted: false, avatarCharacter: i ? "atlas" : "ivy" },
+              provider: "demo",
+              model: i ? "Summit" : "Swift",
+              category: i ? "complex" : "fast",
+              hasRun: true,
+              runs: 4 - i,
+              compactions: 0,
+              inputTokens: 12670 - i * 5300,
+              outputTokens: 3200 - i * 1400,
+            })),
+    });
+  if (req.url === "/rpc/connections/catalog")
+    return reply({
+      json: [
+        "Gmail",
+        "Slack",
+        "Notion",
+        "Calendar",
+        "Drive",
+        "GitHub",
+        "Dropbox",
+        "Linear",
+        "Notes",
+      ].map((name) => ({
+        connectorId: "composio",
+        slug: name.toLowerCase(),
+        name,
+        connected: name === "Gmail",
+      })),
+    });
+  if (req.url === "/rpc/connections/list")
+    return reply({
+      json: [
+        ...(pendingApp
+          ? [
+              {
+                id: pendingApp,
+                displayName: pendingApp,
+                connectorId: "composio",
+                provider: pendingApp,
+                status: "pending",
+              },
+            ]
+          : []),
+        ...["Studio", "Personal"].map((displayName, i) => ({
+          id: String(i),
+          displayName,
+          connectorId: "composio",
+          provider: "gmail",
+          status: "connected",
+        })),
+      ],
+    });
+  if (req.url === "/rpc/connections/tools")
+    return reply({
+      json: [
+        { name: "search_messages", description: "Find messages by sender or subject." },
+        { name: "draft_email", description: "Prepare an email for review." },
+      ],
+    });
+  if (
+    req.url === "/rpc/connections/begin" &&
+    ["slack", "notion"].includes(JSON.parse(body).json.provider)
+  ) {
+    pendingApp = JSON.parse(body).json.provider;
+    return reply({ json: { connectionId: pendingApp, authorizationUrl: null } });
+  }
+  if (req.url === "/rpc/connections/complete" && JSON.parse(body).json.connectionId === pendingApp)
+    return reply({ json: { status: "pending" } });
+  if (req.url === "/rpc/connections/begin")
+    return reply({ json: { connectionId: "new", authorizationUrl: null } });
+  if (req.url === "/rpc/connections/complete")
+    return reply({ json: { status: ++checks < 4 ? "pending" : "connected" } });
+  if (req.url === "/rpc/onboarding/appConnected") {
+    const { botId, connectorId, provider } = JSON.parse(body).json;
+    if (botId !== "extra4" || connectorId !== "composio" || provider !== "gmail")
+      return res.writeHead(400).end();
+    authorized = true;
+    return reply({ json: { ok: true } });
+  }
+  if (req.url === "/rpc/mcp/servers/list")
+    return reply({
+      json: [
+        {
+          id: "one",
+          name: "Notebook",
+          slug: "notebook",
+          description: "",
+          enabled: true,
+          endpoint: "https://notes.example.test/mcp",
+          transport: "streamable_http",
+          oauthStatus: "connected",
+        },
+      ],
+    });
+  if (creating && req.url === "/rpc/bots/create") {
+    quickCreated = true;
+    return reply({ json: quick });
+  }
+  if (creating && req.url === "/rpc/groups/create") {
+    const input = JSON.parse(body).json;
+    editorial = {
+      ...planning,
+      id: "editorial",
+      name: input.name,
+      description: input.description,
+      members: planning.members.filter((m) => input.botIds.includes(m.botId)),
+    };
+    return reply({ json: editorial });
+  }
+  if (req.url === "/rpc/groups/list")
+    return reply({
+      json: [planning, { ...crew, canManage: false }, ...(editorial ? [editorial] : [])],
+    });
+  if (creating && req.url === "/rpc/bots/list")
+    return reply({ json: crew.members.slice(1, 3).map((m) => ({ ...m, id: m.botId })) });
+  if (req.url === "/rpc/bots/list")
+    return reply({
+      json: [
+        { id: "a", name: "Writer", isOwner: true },
+        { id: "b", name: "Planner", isOwner: true },
+      ],
+    });
+  if (req.url === "/rpc/mcp/assignments/all")
+    return reply({
+      json: [{ botId: "a", serverId: "one", allowAllTools: true, allowedTools: [] }],
+    });
+  if (req.url === "/rpc/preferences/update") {
+    const { memoryModel } = JSON.parse(body).json;
+    if (memoryModel?.modelId === "large") return res.writeHead(503).end();
+    if (memoryModel !== undefined) recall = memoryModel;
+    return reply({ json: { ok: true } });
+  }
+  if (req.url === "/rpc/me")
+    return reply({
+      json: {
+        userId: "me",
+        name: "Example Workspace Account",
+        memoryModel: recall,
+        isDeploymentOwner: showApps,
+        email: "workspace-account@example.invalid",
+        spaceId: "home",
+        primarySpaceId: "home",
+        primaryBotId: created ? "archive" : reads > 0 ? "main" : null,
+      },
+    });
+  if (req.url === "/rpc/spaces/list") {
+    if (!showApps) reads++;
+    if (!showApps && reads === 3) return res.writeHead(503).end();
+    if (!showApps && reads === 1) {
+      return reply({
+        json: {
+          current: { id: "home", bots: [], groups: [] },
+          spaces: [{ id: "home", name: "Personal", botSections: [] }],
+        },
+      });
+    }
+    const bots = [
+      {
+        name: "Researcher for product launches and customer interviews",
+        preview: "The interview notes are ready.",
+        avatarCharacter: "atlas",
+        unread: true,
+        notifyOnFinish: true,
+      },
+      {
+        name: "Writer",
+        preview: "Draft the reply to the refund request.",
+        avatarCharacter: "ivy",
+        unread: true,
+        notifyOnFinish: false,
+      },
+      {
+        name: "Planner",
+        preview: "",
+        title: "Weekly planning",
+        avatarCharacter: "scout",
+        isOwner: false,
+        notifyOnFinish: false,
+      },
+      // Enough chats for Home to scroll.
+      ...Array.from({ length: 12 }, (_, n) => ({
+        id: `extra${n}`,
+        name: `Helper ${n}`,
+        preview: "",
+        avatarCharacter: "punk",
+        notifyOnFinish: true,
+      })),
+      {
+        id: "3",
+        name: "Release notes",
+        preview: "",
+        avatarCharacter: "genie",
+        notifyOnFinish: false,
+      },
+      { id: "main", name: "Main bot", preview: "", avatarCharacter: "punk", notifyOnFinish: true },
+      ...(created
+        ? [
+            {
+              id: "archive",
+              name: "Archivist",
+              preview: "",
+              avatarCharacter: "ivy",
+              notifyOnFinish: true,
+            },
+          ]
+        : []),
+    ].map((bot, index) => ({
+      id: String(index),
+      isOwner: true,
+      ...(index < 2 && { sectionId: "work" }),
+      updatedAt: "2025-01-03T11:00:00.123Z",
+      ...bot,
+      status: index === 0 && run ? run.status : "completed",
+      ...(seen.has(String(index)) && { unread: false }),
+    }));
+    return reply({
+      json: {
+        current: {
+          id: "home",
+          bots: [
+            ...bots.filter((b) => !showCity || b.id !== "extra1"),
+            ...(quickCreated ? [quick] : []),
+          ],
+          groups: creating
+            ? [planning, crew, ...(editorial ? [editorial] : [])]
+            : left
+              ? []
+              : [crew],
+        },
+        spaces: [
+          ...(multiple ? [empty("Lab")] : []),
+          {
+            id: "home",
+            name: "Personal",
+            canRename: maintenance,
+            botSections: [{ id: "work", name: "Projects", icon: "briefcase" }],
+          },
+          ...(showCity
+            ? [
+                {
+                  ...empty("Lab"),
+                  bots: bots.filter((b) => b.id === "extra1"),
+                  pending:
+                    prompts.length === 2
+                      ? [
+                          {
+                            entryId: "p2",
+                            runId: "plan",
+                            botId: "extra1",
+                            botName: "Helper 1",
+                            groupId: null,
+                            groupName: null,
+                            avatarCharacter: "punk",
+                            card: city,
+                            createdAt: new Date(start).toISOString(),
+                          },
+                        ]
+                      : [],
+                },
+              ]
+            : []),
+          ...(multiple ? ["Studio 1", "Studio 2", "Studio 3", "Studio 4"].map(empty) : []),
+        ],
+      },
+    });
+  }
+  if (req.url === "/rpc/search/query") {
+    const { q } = JSON.parse(body).json;
+    if (q === "x") {
+      created = true;
+      await setTimeout(2000);
+    }
+    if (q === "notes" && !searches++) return res.writeHead(503).end();
+    const hits = [
+      { kind: "conversation", botId: "archive", title: "Archive", snippet: "Saved notes" },
+      {
+        kind: "message",
+        botId: "1",
+        title: "Interview notes",
+        snippet: "Draft the reply.",
+        messageId: "first",
+      },
+      {
+        kind: "message",
+        groupId: "crew",
+        title: "Venue notes",
+        snippet: "The venue is booked.",
+        messageId: "c7",
+      },
+      { kind: "message", botId: "1", title: "Reading", snippet: "Line 185", messageId: "e185" },
+      { kind: "file", botId: "2", title: "Launch notes.pdf", snippet: "Schedule for next week" },
+      {
+        kind: "conversation",
+        botId: "3",
+        title: "Release notes",
+        snippet: "Changes in this release",
+      },
+      // Enough results to scroll.
+      ...Array.from({ length: 12 }, (_, n) => ({
+        kind: "message",
+        botId: "1",
+        title: `Older notes ${n}`,
+        snippet: "Kept for later.",
+        messageId: `older${n}`,
+      })),
+    ];
+    return reply({ json: { hits: q === "notes" ? hits : [] } });
+  }
+  if (req.url === "/rpc/artifacts/list") {
+    if (req.headers["x-tangow-space-id"] !== "home") return reply({ json: [] });
+    const version = (id: string, n = 1) => ({
+      id,
+      messageId: `g${n}`,
+      createdAt: new Date(start + n * 60000).toISOString(),
+      size: artifacts[id]!.length,
+    });
+    return reply({
+      json: [
+        ["plan", "Schedule.md", "text/markdown"],
+        ["costs", "Budget.csv", "text/csv"],
+        ["chart", "Attendance", "text/html"],
+        ["shot3", "Venue.png", "image/png"],
+      ].map(([id, name, mimeType]) => ({
+        ...version(id!),
+        botId: "extra0",
+        groupId: null,
+        botName: "Helper 0",
+        name,
+        mimeType,
+        isWidget: id === "chart",
+        versions: id === "plan" ? [version(id), version("earlier", 0)] : [version(id!)],
+      })),
+    });
+  }
+  if (req.url === "/rpc/artifacts/get") {
+    const { artifactId, botId } = JSON.parse(body).json;
+    const bytes = botId === "extra0" && artifacts[artifactId];
+    const tried = tries.get(artifactId) ?? 0;
+    tries.set(artifactId, tried + 1);
+    // One fails at first. Another is no picture, for its thumbnail then for its page. A third is slow.
+    if (!bytes || (artifactId === "flaky" && tried < 1)) return res.writeHead(503).end();
+    const sent = artifactId === "shot0" && tried < 2 ? Buffer.from("not a picture") : bytes;
+    if (artifactId === "shot1") await setTimeout(8000);
+    return reply({ json: { id: artifactId, contentBase64: sent.toString("base64") } });
+  }
+  if (req.url === "/rpc/onboarding/choose") {
+    const { json } = JSON.parse(body);
+    if (json.botId !== "extra4" || json.optionId !== "week") return res.writeHead(400).end();
+    chosen = true;
+    return reply({ json: { ok: true } });
+  }
+  if (req.url?.startsWith("/rpc/threads/")) {
+    if (JSON.parse(body).json.botId === "extra4" && req.url.endsWith("/react"))
+      return reply({ json: { ok: true } });
+    if (JSON.parse(body).json.botId === "extra4" && req.url.endsWith("/get")) {
+      const entry = {
+        id: "focus",
+        sessionId: "focus",
+        seq: 1,
+        parentId: null,
+        ts: new Date().toISOString(),
+        type: "bot.text",
+        payload: {
+          blocks: showApps
+            ? [{ ...mail, status: authorized ? "connected" : "pending" }]
+            : [
+                chosen
+                  ? { kind: "text", text: "Week selected" }
+                  : {
+                      kind: "choice",
+                      question: "What first?",
+                      options: [
+                        { id: "mail", letter: "A", label: "Emails" },
+                        { id: "week", letter: "B", label: "Plan my week" },
+                      ],
+                    },
+              ],
+        },
+      };
+      return reply({
+        json: {
+          threadId: "extra4",
+          entries: showApps
+            ? [
+                ...Array.from({ length: 32 }, (_, i) => ({
+                  ...entry,
+                  id: `note${i}`,
+                  seq: i + 1,
+                  payload: { blocks: [{ kind: "text", text: `Message ${i + 1}` }] },
+                })),
+                { ...entry, seq: 33 },
+              ]
+            : [entry],
+          cursor: showApps ? 33 : chosen ? 2 : 1,
+          olderCursor: null,
+          run: null,
+          activeRuns: [],
+          progress: [],
+        },
+      });
+    }
+    const { json } = JSON.parse(body);
+    if ((json.botId === "quick" || json.groupId === "editorial") && req.url.endsWith("/get"))
+      return reply({
+        json: {
+          threadId: json.botId ?? json.groupId,
+          entries: [],
+          cursor: 0,
+          run: null,
+          activeRuns: [],
+          progress: [],
+          olderCursor: null,
+        },
+      });
+    if (json.groupId === "crew") return gather(req.url.slice(13), json, res);
+    if (json.botId === "extra3") return noted(req.url.slice(13), json, res);
+    if (req.url.endsWith("/markRead")) {
+      seen.add(json.botId);
+      return reply({ json: { ok: true } });
+    }
+    if (json.botId === "extra2" && req.url.endsWith("/get")) {
+      const run = {
+        id: "travel",
+        botId: "extra2",
+        status: travel.length > 36 ? "queued" : "waiting_input",
+        error: null,
+      };
+      return reply({
+        json: {
+          threadId: "travel",
+          entries: travel,
+          cursor: travel.length,
+          progress: [],
+          olderCursor: null,
+          run,
+          activeRuns: [run],
+        },
+      });
+    }
+    if (json.botId === "extra2" && req.url.endsWith("/answer")) {
+      if (json.runId !== "travel" || json.messageId !== `s${travel.length}`)
+        return res.writeHead(409).end();
+      if (json.answer === "deny") {
+        await setTimeout(4000);
+        res.statusCode = 400;
+        return reply({ json: { message: "Discard refused" } });
+      }
+      if (travel.length === 34) {
+        const { answers } = JSON.parse(json.answer);
+        if (
+          answers.route.selected?.join() !== "rome" ||
+          answers.route.other !== "Lyon" ||
+          !answers.date.skipped
+        )
+          return res.writeHead(400).end();
+        travelEntry("card.answered", { target: "s34", answers });
+        const draft = {
+          app: { name: "Mail", logo: null, account: "travel@example.invalid" },
+          recipients: [{ role: "to", address: "team@example.invalid" }],
+          subject: "Trip",
+          fields: { to: null, subject: true },
+          body: "Here is the route.",
+        };
+        travelEntry("effect.requested", {
+          effectId: "send",
+          effectKind: "send_mail",
+          proposal: { body: draft.body },
+          card: {
+            kind: "ask",
+            approvalEffectId: "send",
+            text: "Send?",
+            draft,
+            actions: [
+              { id: "allow", label: "Send" },
+              { id: "deny", label: "Discard" },
+            ],
+          },
+        });
+      } else {
+        if (json.answer !== "allow" || json.edits?.text !== "Here is the route. Enjoy!")
+          return res.writeHead(400).end();
+        travelEntry("effect.resolved", {
+          effectId: "send",
+          decision: "approved",
+          answerId: "allow",
+        });
+        travelEntry("effect.applied", {
+          target: "s36",
+          sent: { at: new Date().toISOString(), edited: true },
+        });
+      }
+      return reply({ json: { ok: true } });
+    }
+    if (json.botId === "extra1" && req.url.endsWith("/answer")) {
+      if (!locatedCity || req.headers["x-tangow-space-id"] !== "Lab")
+        return res.writeHead(400).end();
+      if (prompts.length === 6 && json.messageId === "p6" && json.runId === "plan") {
+        if (json.answer !== "example") {
+          res.statusCode = 400;
+          return reply({ json: { message: "sample" } });
+        }
+        staleKey = true;
+        promptEntry("card.answered", { target: "p6" });
+        promptEntry("effect.requested", {
+          effectId: "digest",
+          effectKind: "create_routine",
+          proposal: { name: "Digest" },
+          card: {
+            kind: "ask",
+            text: "Create routine?",
+            approvalEffectId: "digest",
+            proposal: "routine",
+            routine: {
+              name: "Digest",
+              schedule: "Daily",
+              prompt: "Summarize upcoming trips.",
+              notify: true,
+            },
+            actions: [
+              { id: "allow", label: "Create routine" },
+              { id: "deny", label: "Not now", outcome: "cancelled" },
+            ],
+          },
+        });
+        return reply({ json: { ok: true } });
+      }
+      if (
+        prompts.length === 8 &&
+        json.messageId === "p8" &&
+        json.answer === "deny" &&
+        json.runId === "plan"
+      ) {
+        promptEntry("effect.resolved", {
+          effectId: "digest",
+          decision: "denied",
+          answerId: "deny",
+        });
+        promptEntry("effect.requested", {
+          effectId: "bot",
+          effectKind: "spawn_bot",
+          proposal: { name: "Scout" },
+          card: {
+            kind: "ask",
+            text: "Create bot “Scout”?",
+            detail: "Instructions: Research trips",
+            approvalEffectId: "bot",
+            spawnBot: {
+              name: "Scout",
+              title: "Research",
+              instructions: "Research trips",
+              prompt: "Find routes",
+              computerMode: "",
+            },
+            actions: [
+              { id: "allow", label: "Create bot", outcome: "created" },
+              { id: "deny", label: "Cancel", outcome: "cancelled" },
+            ],
+          },
+        });
+        return reply({ json: { ok: true } });
+      }
+      if (
+        prompts.length === 10 &&
+        json.messageId === "p10" &&
+        json.runId === "plan" &&
+        json.answer === "allow" &&
+        json.edits?.name === "Scout Pro"
+      ) {
+        promptEntry("effect.resolved", {
+          effectId: "bot",
+          decision: "approved",
+          answerId: "allow",
+        });
+        return reply({ json: { ok: true } });
+      }
+      const first = prompts.length === 2;
+      if (
+        json.runId !== "plan" ||
+        json.messageId !== (first ? "p2" : "p4") ||
+        json.answer !== (first ? "paris" : "always") ||
+        prompts.length > 4
+      )
+        return res.writeHead(409).end();
+      if (first) promptEntry("card.answered", { target: json.messageId, answer: json.answer });
+      else
+        promptEntry("effect.resolved", {
+          effectId: "publish",
+          decision: "approved",
+          answerId: json.answer,
+        });
+      if (!first)
+        promptEntry("assistant.ask", {
+          block: { kind: "ask", text: "Save the key?", input: "secret", purpose: "api_key" },
+        });
+      if (first)
+        promptEntry("effect.requested", {
+          effectId: "publish",
+          effectKind: "chat_post",
+          proposal: { channel: "travel", text: "Paris itinerary" },
+          card: {
+            kind: "ask",
+            text: "Publish the itinerary?",
+            detail: "Post the Paris itinerary to the travel channel.",
+            approvalEffectId: "publish",
+            actions: ["allow", "always", "deny"].map((id) => ({ id, label: id })),
+          },
+        });
+      return reply({ json: { ok: true } });
+    }
+    if (json.botId === "extra1" && (req.url.endsWith("/get") || json.around?.entryId === "p2")) {
+      if (json.around?.entryId === "p2") locatedCity = true;
+      const stale = staleKey;
+      staleKey = false;
+      const run = {
+        id: "plan",
+        botId: "extra1",
+        status: prompts.length === 11 ? "queued" : "waiting_input",
+        error: null,
+      };
+      return reply({
+        json: {
+          threadId: "cards",
+          entries: stale ? prompts.slice(0, 6) : prompts,
+          progress: [],
+          cursor: stale ? 6 : prompts.length,
+          olderCursor: null,
+          run,
+          activeRuns: [run],
+        },
+      });
+    }
+    if (json.botId !== "0") {
+      if (req.url.endsWith("/subscribe")) return res.writeHead(200).flushHeaders();
+      if (json.before === "first") {
+        await setTimeout(2000);
+        return reply({
+          json: { threadId: json.botId, olderCursor: null, entries: entries.slice(0, 2) },
+        });
+      }
+      if (json.around?.entryId === "first") {
+        return reply({
+          json: {
+            threadId: json.botId,
+            olderCursor: "first",
+            entries: [
+              {
+                ...(entries[2] as object),
+                id: "first",
+                payload: { blocks: [{ kind: "text", text: "Draft the reply." }] },
+              },
+            ],
+          },
+        });
+      }
+      const messages =
+        json.botId === "1"
+          ? entries.map((entry, i) => ({
+              ...entry,
+              type: "user.message",
+              payload: {
+                source: "app",
+                blocks: [{ kind: "text", text: i === 199 ? "Latest reply" : `Line ${i + 1}` }],
+              },
+            }))
+          : json.botId === "extra0"
+            ? multiple
+              ? gallery.map((entry, i) =>
+                  i === 1
+                    ? {
+                        ...entry,
+                        payload: {
+                          blocks: [
+                            { kind: "text", text: "Here is the spring exhibition plan." },
+                            {
+                              kind: "file",
+                              artifactId: "plan",
+                              name: "Schedule.md",
+                              mimeType: "text/markdown",
+                              size: artifacts.plan!.length,
+                            },
+                            { kind: "widget", artifactId: "chart", title: "Attendance" },
+                          ],
+                        },
+                      }
+                    : entry,
+                )
+              : gallery
+            : [];
+      if (json.around?.entryId === "e185") {
+        return reply({
+          json: { threadId: json.botId, olderCursor: null, entries: messages.slice(84, 190) },
+        });
+      }
+      const page = {
+        entries: messages,
+        olderCursor: null,
+        progress: [],
+        run: json.botId === "1" ? { id: "work", botId: "1", status: "running" } : null,
+        activeRuns: [],
+      };
+      return reply({ json: { threadId: json.botId, cursor: messages.length, ...page } });
+    }
+    if (req.url.endsWith("/get")) {
+      // After the fifth failure the app waits 4 s or more between its own tries. Only a request that
+      // comes sooner is answered, so nothing but the retry button can open the conversation.
+      opened ||= refused >= 5 && Date.now() - asked < 3500;
+      asked = Date.now();
+      if (!opened) {
+        refused++;
+        return res.writeHead(503).end();
+      }
+      const progress = written
+        ? [
+            {
+              id: "p",
+              spaceId: "home",
+              threadId: "t",
+              botId: "0",
+              runId: "run",
+              seq: cursor,
+              type: "thread.progress",
+              createdAt: new Date().toISOString(),
+              payload: { text: written },
+            },
+          ]
+        : [];
+      return reply({
+        json: {
+          threadId: "t",
+          cursor,
+          entries: entries.slice(-200),
+          olderCursor: null,
+          progress,
+          run,
+          activeRuns: run ? [run] : [],
+        },
+      });
+    }
+    if (req.url.endsWith("/subscribe")) {
+      res.writeHead(200, { "Content-Type": "text/event-stream" }).flushHeaders();
+      streams.add(res);
+      res.on("close", () => streams.delete(res));
+      return;
+    }
+    if (req.url.endsWith("/send")) {
+      sends.push(json);
+      // The first attempt fails; its retry is only taken with the same nonce.
+      if (sends.length === 1) return res.writeHead(503).end();
+      if (json.clientNonce !== sends[0]?.clientNonce) {
+        res.statusCode = 400;
+        return reply({ json: { message: "A retry must keep its nonce" } });
+      }
+      const entry = say("user.message", json.text);
+      emit("session.entry.appended", { entries: [entry] });
+      void answer();
+      return reply({ json: { ok: true } });
+    }
+  }
+  if (req.url === "/api/auth/sign-out") return reply({});
+  res.writeHead(404).end();
+});
+server.listen(0, "127.0.0.1");
+await once(server, "listening");
+const { port } = server.address() as AddressInfo;
+await writeFile("TangowUITests/Fixture.swift", `let port = ${port}\n`);
+const child = spawn("bash", ["verify.sh", ...process.argv.slice(2)], { stdio: "inherit" });
+const [code] = await once(child, "exit");
+server.close();
+process.exitCode = code ?? 1;

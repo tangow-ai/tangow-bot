@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "Tangow uses the camera so you can attach photos to a bot message.";
+"NSPhotoLibraryAddUsageDescription" = "Tangow uses your photo library so you can save images from a conversation.";
+"NSMicrophoneUsageDescription" = "Tangow uses the microphone to turn your voice into text in the message field.";
+"NSSpeechRecognitionUsageDescription" = "Tangow turns your voice into text on this device.";

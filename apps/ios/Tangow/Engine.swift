@@ -1,0 +1,385 @@
+import JavaScriptCore
+
+struct ChatSection: Decodable, Equatable, Identifiable {
+  let id: String
+  let title, icon: String?
+  let folded: Bool
+  /// Folded over an unread chat.
+  let news: Bool
+  let rows: [Chat]
+
+  /// What VoiceOver reads after its name.
+  var state: String { folded ? news ? t("Collapsed, unread") : t("Collapsed") : t("Expanded") }
+}
+
+/// A bot, or another person of a group, as their messages are signed.
+struct Speaker: Decodable, Hashable, Identifiable {
+  let id, name: String
+  /// A bot's character; a person has initials instead.
+  let avatar, initials: String?
+}
+
+struct Chat: Decodable, Hashable, Identifiable {
+  let id, name, preview: String
+  let unread, muted: Bool
+  var fresh: Bool { unread && !muted }
+  let avatar: String
+  let updatedAt: String?
+  let status: String
+  let working: Bool
+  var pinned: Bool? = nil
+  var shared: Bool? = nil
+  var canMute: Bool? = nil
+  var spaceId: String? = nil
+  /// The bots of a group; none for a chat with one bot.
+  var members: [Speaker]? = nil
+  var isGroup: Bool { members != nil }
+
+  /// What VoiceOver reads for its row in the list.
+  func spoken(at time: String?) -> String {
+    [
+      name, working ? t("Working") : nil, muted ? t("notifications silenced") : nil,
+      unread ? t("unread") : nil, time, preview,
+    ].compactMap { $0 }.joined(separator: ", ")
+  }
+}
+
+struct SpacePage: Decodable, Equatable, Identifiable {
+  let id, name: String
+  let unread, canRename, canDelete: Bool
+  let sections: [ChatSection]
+}
+
+struct WaitingItem: Decodable, Identifiable, Hashable {
+  let id, entryId, name, avatar, space, time: String
+  let group: String?
+  var sender: String { group.map { name + " · #" + $0 } ?? name }
+  let chat: Chat
+  let prompt: Prompt?
+}
+
+struct Inbox: Decodable {
+  let turns: [WaitingItem]
+  let viewer: String?
+  let current: String
+  var pages: [SpacePage]
+  /// Every bot and group across spaces, folded away or not.
+  let roster: [Chat]
+  let primary: Chat?
+  let initials: String
+}
+
+/// Where a chosen name goes, and how it is written there.
+struct Spot: Decodable {
+  let start, end: Int
+  let words: String
+}
+/// What a draft becomes when it leaves: the routines it runs, then its words, if any are left.
+struct Plan: Decodable {
+  let text, mentions: String
+  let sends: Bool
+  let runs: [Read]
+}
+
+/// A request to send, as the engine words it.
+struct Read: Decodable {
+  let path, body: String
+}
+
+private struct Segment: Decodable {
+  let text: String
+  let href: String?
+}
+
+actor Engine {
+  func creationRequest(_ path: String, _ fields: [String:String], _ bots: [String], _ people: [String]) throws -> Read? {
+    try call("creationRequest", [path, fields, bots, people])
+  }
+
+  func creationReply<T: Decodable>(_ path: String, _ raw: String, _ id: String) throws -> T {
+    try call("creationReply", [path, raw, id])
+  }
+
+  func limits() throws -> GroupLimits { try call("groupLimits", []) }
+  func candidates(_ path: String, _ raw: String, _ name: String) throws -> [Candidate] {
+    try call("candidates", [path, raw, name])
+  }
+  func created(_ path: String, _ raw: String, _ space: String) throws -> Created {
+    try call("created", [path, raw, space])
+  }
+
+  private var context: JSContext?
+
+  private func call<T: Decodable>(_ name: String, _ arguments: [Any]) throws -> T {
+    if context == nil {
+      guard let js = JSContext(),
+        let url = Bundle.main.url(forResource: "engine", withExtension: "js")
+      else { throw CocoaError(.fileNoSuchFile) }
+      let parts: @convention(block) (String) -> [String: String]? = Self.parts
+      js.setObject(parts, forKeyedSubscript: "urlParts" as NSString)
+      let translate: @convention(block) (String, [String: Any]) -> String = t
+      let language: @convention(block) () -> String = { Language.shared.code }
+      js.setObject(translate, forKeyedSubscript: "translate" as NSString)
+      js.setObject(language, forKeyedSubscript: "language" as NSString)
+      js.evaluateScript(try String(contentsOf: url, encoding: .utf8))
+      guard js.exception == nil else { throw CocoaError(.coderInvalidValue) }
+      context = js
+    }
+    context?.exception = nil
+    guard let js = context,
+      let value = js.objectForKeyedSubscript("engine")?.invokeMethod(
+        name, withArguments: arguments),
+      js.exception == nil, value.isString, let string = value.toString()
+    else { throw CocoaError(.coderInvalidValue) }
+    return try JSONDecoder().decode(T.self, from: Data(string.utf8))
+  }
+
+  /// An address as the browser's `URL` words it.
+  private static func parts(_ text: String) -> [String: String]? {
+    guard let url = URL(string: text),
+      let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+      let scheme = parts.scheme, let host = parts.encodedHost, !host.isEmpty
+    else { return nil }
+    return [
+      "href": url.absoluteString, "pathname": parts.percentEncodedPath,
+      "host": host + (parts.port.map { ":\($0)" } ?? ""),
+      "protocol": scheme.lowercased() + ":", "username": parts.user ?? "",
+      "password": parts.password ?? "", "hostname": host.lowercased(),
+    ]
+  }
+
+  func library(_ filter: String, _ results: [String: String]) throws -> LibraryPage {
+    try call("library", [filter, results])
+  }
+
+  func search(_ q: String) throws -> Read { try call("search", [q]) }
+  func results(_ raw: String) throws -> [Match] { try call("results", [raw]) }
+
+  func preference(_ locale: String, me: String = "", zone: String = "") throws -> Read? {
+    try call("preference", [locale, me, zone])
+  }
+
+  func request(_ name: String) throws -> Read { try call("request", [name]) }
+
+  func inbox(_ raw: String, me: String, folded: Set<String> = []) throws -> Inbox {
+    try call("inbox", [raw, me, Array(folded)])
+  }
+  func organize(_ chat: Chat, action: String, value: Bool) throws -> Read {
+    try call("organize", [chat.id, chat.isGroup, action, value])
+  }
+  func restore(_ chat: Chat) throws {
+    let _: [String: String] = try call("organize", [chat.id, chat.isGroup, "", false])
+  }
+  func receipt(_ key: String, _ body: String) throws -> Prompt {
+    try call("receipt", [key, body])
+  }
+  func translatedTurns() throws -> [WaitingItem] { try call("translatedTurns", []) }
+  func refold(_ folded: Set<String>) throws -> [SpacePage] {
+    try call("refold", [Array(folded)])
+  }
+  func read(_ chat: Chat) throws -> Read { try call("read", [chat.id, chat.isGroup]) }
+  func history(_ chat: Chat, before: String, around: String) throws -> Read {
+    try call("history", [chat.id, chat.isGroup, before, around])
+  }
+  func page(_ id: String, _ raw: String, around: String, before: String, pinned: Bool) throws
+    -> Change
+  {
+    laidOut(try call("pageOf", [id, raw, around, before, pinned]))
+  }
+  func editError(_ key: String, fields: [String: String]) throws -> String {
+    try call("editError", [key, fields])
+  }
+  func question(_ chat: Chat, row: String, key: String, intent: String, value: String) throws
+    -> QuestionView
+  {
+    var view: QuestionView = try call("question", [chat.id, chat.isGroup, row, key, intent, value])
+    if let text = view.text { view.markdown = blocks(of: text, link: address) }
+    return view
+  }
+  func finishQuestion(_ chat: Chat, row: String, key: String, error: String) throws {
+    let _: Bool = try call("finishQuestion", [chat.id, chat.isGroup, row, key, error])
+  }
+  func closeCards(_ id: String) throws {
+    let _: Bool = try call("closeCards", [id])
+  }
+  func answer(_ chat: Chat, row: String, key: String, input: String, secret: String) throws -> Read
+  {
+    try call("answer", [chat.id, chat.isGroup, row, key, input, secret])
+  }
+  func stop(_ chat: Chat) throws -> Read { try call("stop", [chat.id, chat.isGroup]) }
+  func markRead(_ chat: Chat) throws -> Read { try call("markRead", [chat.id, chat.isGroup]) }
+  func subscribe(_ chat: Chat) throws -> Read { try call("subscribe", [chat.id, chat.isGroup]) }
+  func filterFile(_ count: Int, _ name: String, _ type: String, _ size: Int) throws -> FileRule {
+    try call("filterFile", [count, name, type, size, Int(Date.now.timeIntervalSince1970 * 1000)])
+  }
+  func upload(_ chat: Chat, _ name: String, _ type: String) throws -> Read {
+    try call("upload", [chat.id, chat.isGroup, name, type])
+  }
+  func uploaded(_ raw: String, _ name: String, _ type: String) throws -> Artifact {
+    try call("uploaded", [raw, name, type])
+  }
+  func outgoing(
+    _ nonce: String, _ group: Bool, _ text: String, _ quote: String, _ files: [[String: Any]]
+  ) throws -> [Row] {
+    var rows: [Row] = try call("outgoing", [nonce, group, text, quote, files])
+    layOut(&rows)
+    return rows
+  }
+  /// What a draft that names these becomes when it leaves.
+  func plan(_ text: String, naming picks: [Pick], attached: Bool) throws -> Plan {
+    let runs = picks.map(\.run.uuidString)
+    return try call("plan", [text, try worded(picks.map(\.mention)), runs, attached])
+  }
+  func send(_ chat: Chat, _ plan: Plan, nonce: String, to target: Target?, files: [String])
+    throws -> Read
+  {
+    try call(
+      "send",
+      [
+        chat.id, chat.isGroup, plan.text, nonce, target?.id ?? "", target?.quote ?? "",
+        plan.mentions, files,
+      ])
+  }
+  func reaction(_ chat: Chat, _ emoji: String, to entry: String, nonce: String) throws -> Read {
+    try call("reaction", [chat.id, chat.isGroup, entry, emoji, nonce])
+  }
+  /// Shows a reaction before the server takes it; without an `emoji` it takes back a refused one.
+  func react(_ id: String, _ emoji: String?, to entry: String, nonce: String) throws -> Change {
+    laidOut(try call("react", [id, nonce, entry, emoji ?? ""]))
+  }
+  /// Takes a page in; `whole` returns all of it, for a conversation that holds no row yet.
+  func open(_ id: String, _ raw: String, whole: Bool = false) throws -> Change {
+    laidOut(try call("open", [id, raw, whole]))
+  }
+  /// What the latest list changes in a conversation, or nil when none of it was read.
+  func again(_ id: String) throws -> Change? {
+    let change: Change? = try call("again", [id])
+    return change.map(laidOut)
+  }
+  func events(_ id: String, _ frames: [String]) throws -> Change {
+    laidOut(try call("events", [id, frames]))
+  }
+
+  func artifact(_ chat: Chat, _ id: String) throws -> Read {
+    try call("artifact", [chat.id, chat.isGroup, id])
+  }
+
+  func face(_ character: String, status: String, before: String, reduced: Bool) -> Face? {
+    try? call("face", [character, status, before, reduced])
+  }
+
+  private func laidOut(_ change: Change) -> Change {
+    var change = change
+    layOut(&change.rows)
+    if change.found != nil { layOut(&change.found!) }
+    return change
+  }
+  private func layOut(_ rows: inout [Row]) {
+    for index in rows.indices {
+      let row = rows[index]
+      switch row.kind {
+      case .bot:
+        rows[index].blocks = blocks(of: row.text, images: row.routineResult != true, link: address)
+      case .user, .person:
+        guard !row.text.isEmpty else { continue }
+        rows[index].blocks = [.text(.init(text: linked(AttributedString(row.text))))]
+      default: break
+      }
+    }
+  }
+
+  func reportBlocks(_ text: String) -> [Block] { blocks(of: text, link: address) }
+
+  /// The address a link may open, or nil for one that stays text.
+  private func address(_ link: String) -> URL? {
+    let safe: String? = try? call("address", [link])
+    return safe.flatMap(URL.init(string:))
+  }
+
+  /// Turns the web addresses written in plain words into links.
+  private func linked(_ words: AttributedString) -> AttributedString {
+    let text = String(words.characters)
+    guard text.contains("://") || text.localizedCaseInsensitiveContains("www."),
+      let parts: [Segment] = try? call("segments", [text])
+    else { return words }
+    var words = words
+    var start = words.startIndex
+    for part in parts {
+      let end = words.index(start, offsetByCharacters: part.text.count)
+      if let href = part.href {
+        words[start..<end].link = URL(string: href)
+        words[start..<end].swiftUI.underlineStyle = .single
+      }
+      start = end
+    }
+    return words
+  }
+}
+
+extension Engine {
+  func usage(_ raw: String, _ dimension: String, _ key: String) throws -> [UsageReport] {
+    try call("usage", [raw, dimension, key])
+  }
+  func modelError(_ fields: [String: String]) throws -> String? {
+    try call("modelError", [fields])
+  }
+  func models(_ raw: [String: String]) throws -> ModelSettings {
+    try call("models", [raw])
+  }
+
+  func skillIssue(_ text:String) throws -> String? {
+    try call("skillIssue",[text])
+  }
+
+  func botRequest(_ path: String, _ id: String, _ args: [String: String]) throws -> Read {
+    try call("botRequest", [path, id, args])
+  }
+
+  func botReply<T: Decodable>(_ path: String, _ raw: String, _ context: [String:String]) throws -> T {
+    try call("botReply", [path, raw, context])
+  }
+
+  func skills(_ raw: String, _ query: String, _ filter: String) throws -> SkillList {
+    try call("skills", [raw, query, filter])
+  }
+  func skillBots(_ raw: String) throws -> [SkillList.Bot] { try call("skillBots", [raw]) }
+  func connectorRequest(
+    _ path: String, _ values: [String: String], _ ids: [String], _ secret: String
+  ) throws -> Read {
+    try call("connectorRequest", [path, values, ids, secret])
+  }
+  func connectorReply<T: Decodable>(_ path: String, _ raw: String) throws -> T {
+    try call("connectorReply", [path, raw])
+  }
+  func catalog(_ items: String, _ rows: String, query: String, pages: Int) throws -> Catalog {
+    try call("catalog", [items, rows, query, pages])
+  }
+  func setting(_ path: String, _ id: String, _ value: Bool) throws -> Read {
+    try call("settingsRequest", [path, id, value])
+  }
+
+  func reply<T: Decodable>(_ path: String, _ raw: String) throws -> T {
+    try call("settingsReply", [path, raw])
+  }
+}
+
+extension Engine {
+  private func worded(_ value: some Encodable) throws -> String {
+    String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
+  }
+  /// The names to offer for the one typed at the caret, unless it is one of those picked, which
+  /// start at `past`.
+  func mentions(_ chat: Chat, _ draft: String, caret: Int, past: [Int]) throws -> [Mention] {
+    try call("mentions", [chat.id, chat.isGroup, draft, caret, past])
+  }
+  func mention(_ draft: String, caret: Int, _ chosen: Mention) throws -> Spot? {
+    try call("mention", [draft, caret, try worded(chosen)])
+  }
+  func sources(_ chat: Chat) throws -> [Read] { try call("sources", [chat.id, chat.isGroup]) }
+  func stock(_ chat: Chat, _ answers: [String]) throws {
+    let _: Bool = try call("stock", [chat.id, answers])
+  }
+  func spokenIn(_ id: String, draft: String, supported: [String]) throws -> [String] {
+    try call("spokenIn", [id, draft, supported])
+  }
+}
