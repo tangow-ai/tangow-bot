@@ -788,6 +788,7 @@ export type MobileMe = Pick<
   | "spaceId"
   | "defaultProvider"
   | "defaultModel"
+  | "memoryModel"
   | "needsModel"
   | "isDeploymentOwner"
   | "timezone"

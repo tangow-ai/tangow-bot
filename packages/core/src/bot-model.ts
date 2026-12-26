@@ -31,7 +31,7 @@ export type ModelCatalog = {
   routing?: ModelRouting;
   credentials: ModelCredential[];
   catalog: ModelCatalogEntry[];
-  me: Pick<Me, "defaultProvider" | "defaultModel"> | null;
+  me: Pick<Me, "defaultProvider" | "defaultModel" | "memoryModel"> | null;
 };
 
 function modelOptionKey(provider: string, modelId: string): string {
@@ -167,17 +167,44 @@ export function spaceModelChoices(catalog: ModelCatalog, signedIn: boolean, auto
   return { value, label, options, categoryOptions };
 }
 
+/** Recall pins one model, never a routing mode. Keep a stale pick visible only on the row. */
+export function memoryModelChoices(
+  catalog: ModelCatalog,
+  signedIn: boolean | undefined,
+  labels: { own: string; unavailable: string },
+) {
+  const credentials = catalog.credentials
+    .filter((credential) => !credential.needsReconnect)
+    .map((credential) =>
+      credential.provider === OPENAI_COMPATIBLE_PROVIDER_ID
+        ? credential
+        : { ...credential, modelId: undefined },
+    );
+  const available = { ...catalog, credentials };
+  const options = connectedChoices(available, signedIn, null, piOptions(available));
+  options.unshift({ value: "", group: "", label: labels.own });
+  const saved = catalog.me?.memoryModel;
+  const value = saved ? modelOptionKey(saved.provider, saved.modelId) : "";
+  const selected = options.find((option) => option.value === value);
+  const label =
+    selected?.label ??
+    (signedIn === undefined && saved?.provider === CLAUDE_CODE_PROVIDER
+      ? saved.modelId
+      : `${labels.unavailable} · ${saved?.modelId}`);
+  return { value, label, options };
+}
+
 function connectedChoices(
   catalog: ModelCatalog,
   signedIn: boolean | undefined,
-  autoLabel: string,
+  autoLabel: string | null,
   connected: ModelOption[],
 ): ModelChoice[] {
   const choices: ModelChoice[] = [];
   const harnesses = catalog.routing?.harnesses ?? [];
   for (const { id, label: group, models, auto } of harnesses) {
     if (models.kind !== "managed" || !managedVisible(id, catalog.credentials, signedIn)) continue;
-    if (auto === "available") {
+    if (autoLabel && auto === "available") {
       choices.push({ value: modelOptionKey(id, "auto"), group, label: autoLabel });
     }
     for (const model of models.options) {

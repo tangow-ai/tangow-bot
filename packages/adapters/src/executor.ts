@@ -5309,6 +5309,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 threadId: thread.id,
                 primary: allSpaces,
                 model: runtimeModel,
+                bindRun,
                 cli: transport.kind === "controller",
                 runtime: transport.kind === "controller" ? transport.runtime : deps.runtime,
                 secrets: runSecrets,

@@ -21,7 +21,7 @@ export type ModelCredential = Awaited<ReturnType<typeof findDefaultModelCredenti
 
 export function isCatalogModelChoice(provider: string, modelId: string) {
   return [...listPiCatalog(), scriptedCatalogEntry].some(
-    (item) => item.provider === provider && item.id === modelId,
+    (item) => !item.placeholder && item.provider === provider && item.id === modelId,
   );
 }
 
@@ -31,23 +31,22 @@ export async function validateConnectedModelChoice(
   provider: string,
   modelId: string,
 ) {
-  const credential = await findModelCredential(prisma, actor, provider);
-  if (!credential) return MODEL_PROVIDER_NOT_CONNECTED_MESSAGE;
-  if (isCatalogModelChoice(provider, modelId)) return undefined;
-  // Free-form saved IDs only resolve at runtime for openai-compatible connections.
-  if (provider !== OPENAI_COMPATIBLE_PROVIDER_ID) {
-    return UNKNOWN_MODEL_MESSAGE;
-  }
-  const savedChoice = await prisma.spaceModelPreference.findFirst({
-    where: {
-      spaceId: actor.spaceId,
-      userId: actor.userId,
-      modelId,
-      credential: { userId: actor.userId, provider },
-    },
-    select: { id: true },
-  });
-  return savedChoice ? undefined : UNKNOWN_MODEL_MESSAGE;
+  const credential = await findModelCredential(prisma, actor, provider, modelId);
+  return connectedModelIssue(credential, provider, modelId);
+}
+
+export function connectedModelIssue(
+  credential: ModelCredential,
+  provider: string,
+  modelId: string,
+) {
+  if (!credential || credential.authFailedAt) return MODEL_PROVIDER_NOT_CONNECTED_MESSAGE;
+  // A custom server only advertises the model saved with this connection.
+  const available =
+    provider === OPENAI_COMPATIBLE_PROVIDER_ID
+      ? credential.defaultModel === modelId
+      : isCatalogModelChoice(provider, modelId);
+  return available ? undefined : UNKNOWN_MODEL_MESSAGE;
 }
 
 export type ModelRouteClassification =

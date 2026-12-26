@@ -1,14 +1,82 @@
+import { useHarnessSignedIn } from "@tangow/chat-ui/harness-auth";
+import { memoryModelChoices, parseModelOptionKey } from "@tangow/core";
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { useState } from "react";
 import { ScrollView, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ChoiceSections, Group, Row } from "../components/bot-page/kit";
 import { MemoryGroups } from "../components/bot-page/memory-groups";
+import { useModelProviders } from "../components/providers/use-model-providers";
+import { harnessAuth, rpc } from "../lib/api";
+import { useI18n } from "../lib/i18n";
 import { native, useThemedStyles } from "../lib/native";
 
 export default function MemoryScreen() {
   const styles = useThemedStyles(createStyles);
+  const { t } = useI18n();
+  const router = useRouter();
+  const navigation = useNavigation();
+  const { view } = useLocalSearchParams<{ view?: string }>();
+  const settings = useModelProviders();
+  const { me, error, setError } = settings;
+  const signedIn = useHarnessSignedIn(me?.userId ?? "", harnessAuth);
+  const [saving, setSaving] = useState(false);
+  const choices = memoryModelChoices(settings, signedIn, {
+    own: t("Each bot's own"),
+    unavailable: t("Unavailable"),
+  });
+
+  async function choose(key: string) {
+    setSaving(true);
+    setError(null);
+    try {
+      if (key !== choices.value)
+        await rpc("preferences/update", { memoryModel: parseModelOptionKey(key) });
+      if (navigation.isFocused()) router.back();
+    } catch {
+      setError(t("Could not save"));
+    } finally {
+      setSaving(false);
+    }
+  }
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
-        <MemoryGroups />
+        {view === "model" ? (
+          <>
+            <Stack.Screen options={{ title: t("Search model") }} />
+            {me ? (
+              <ChoiceSections
+                options={choices.options.map(({ value, group, label }) => ({
+                  id: value,
+                  group,
+                  label,
+                }))}
+                selected={choices.value}
+                disabled={saving}
+                onChoose={choose}
+              />
+            ) : null}
+          </>
+        ) : (
+          <>
+            <Group>
+              <Row
+                label={t("Search model")}
+                value={me ? choices.label : null}
+                chevron
+                disabled={!me}
+                onPress={() => router.push({ pathname: "/memory", params: { view: "model" } })}
+              />
+            </Group>
+            <MemoryGroups />
+          </>
+        )}
+        {error ? (
+          <Group>
+            <Row label={error} />
+          </Group>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );

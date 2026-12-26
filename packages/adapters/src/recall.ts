@@ -9,10 +9,10 @@ import { TANGOW_TOOL_PREFIX } from "@tangow/adapter-kit";
 import { secretRedactor } from "@tangow/core";
 import { getLogger } from "@tangow/logging";
 import { z } from "zod";
-import type { ModelAccess } from "./harness-registry.js";
+import type { bindHarnesses, ModelAccess } from "./harness-registry.js";
 import type { MemorySource } from "./memory-search.js";
 import { memorySearchTools, searchMemory } from "./memory-search.js";
-import { recallScope } from "./recall-scope.js";
+import { recallModel, recallScope } from "./recall-scope.js";
 import { withAbort } from "./web-ssrf.js";
 
 // Leave time for the parent harness to receive the tool result.
@@ -37,6 +37,7 @@ type Recall = Pick<AgentRunRequest, "botId" | "threadId" | "model"> & {
   ownerId: string;
   primary: boolean;
   runtime: AgentRuntime;
+  bindRun: ReturnType<typeof bindHarnesses>;
   cli: boolean;
   secrets: string[];
   allowed(): boolean;
@@ -54,13 +55,11 @@ export async function recall(
   if (typeof question !== "string" || !question.trim() || question.length > 2000)
     return { error: "Ask a question of up to 2000 characters." };
 
-  const { runtime, cli, model, botId, threadId, secrets } = input;
+  const { botId, threadId, secrets } = input;
   const startedAt = Date.now();
   const signal = AbortSignal.any([context.signal, AbortSignal.timeout(45_000)]);
   const read = new Map<string, MemorySource>();
   const hits = new Map<string, string>();
-  const clean = secretRedactor(secrets);
-  const cleanExcerpt = secretRedactor(secrets, "excerpt");
   let calls = 0;
   let incomplete = false;
   function partial() {
@@ -77,6 +76,25 @@ export async function recall(
       { id: botId, userId: input.ownerId },
       input.primary,
     );
+    const selected = await recallModel(deps, context, input.model, input.bindRun, secrets).catch(
+      () => undefined,
+    );
+    if (selected) {
+      try {
+        return await ask(scope, selected);
+      } catch (error) {
+        // A server can retire a model before its catalog changes. Never replay a search.
+        if (signal.aborted || calls) throw error;
+      }
+    }
+    return ask(scope, input);
+  }
+  async function ask(
+    scope: Awaited<ReturnType<typeof recallScope>>,
+    { model, runtime, cli }: Pick<Recall, "model" | "runtime" | "cli">,
+  ) {
+    const clean = secretRedactor(secrets);
+    const cleanExcerpt = secretRedactor(secrets, "excerpt");
     async function executeTool(name: string, args: Record<string, unknown>) {
       signal.throwIfAborted();
       if (!input.allowed()) return unavailable;

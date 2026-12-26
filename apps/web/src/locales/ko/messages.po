@@ -13,6 +13,15 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#: src/pages/model-settings/memory-model-setting.tsx:16
+msgid "Each bot's own"
+msgstr "각 봇의 자체 모델"
+
+#: src/pages/model-settings/memory-model-setting.tsx:36
+#: src/pages/model-settings/memory-model-setting.tsx:38
+msgid "Search model"
+msgstr "검색 모델"
+
 #: src/pages/MemoryLines.tsx:56
 msgid "About you"
 msgstr "나에 대해"

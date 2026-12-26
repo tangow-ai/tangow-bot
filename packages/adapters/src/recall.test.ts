@@ -1,8 +1,9 @@
-import type { AgentRuntime } from "@tangow/adapter-kit";
+import type { AgentRunModel, AgentRuntime } from "@tangow/adapter-kit";
 import type { Prisma, PrismaClient } from "@tangow/db";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { createLogger, createTestSink, getLogger, installLogger } from "@tangow/logging";
 import { afterAll, beforeAll, expect, it, onTestFinished, vi } from "vitest";
+import { bindHarnesses } from "./harness-registry.js";
 import { searchMemory } from "./memory-search.js";
 import { recall } from "./recall.js";
 import { recallScope } from "./recall-scope.js";
@@ -315,6 +316,7 @@ function run(
     { ...context, signal },
     {
       runtime,
+      bindRun: bindHarnesses({ ...deps(), runtime }),
       cli,
       usage: billed,
       allowed,
@@ -567,4 +569,71 @@ it("masks both cut ends of excerpts before returning them to either model", asyn
       { id: "edges", excerpt: expect.stringMatching(/^\[redacted\] +marker +\[redacted\]$/) },
     ],
   });
+});
+
+it("uses the author's connection on a shared bot, keeps local runs local and falls back when the model disappears", async () => {
+  const where = { id: context.userId };
+  const secret = await secretStore.put("fixture-model-key", context);
+  await prisma.secret.create({ data: { ...secret, userId: context.userId, kind: "model" } });
+  const credential = await prisma.userModelCredential.create({
+    data: { userId: context.userId, provider: "scripted", label: "Test", secretId: secret.id },
+  });
+  const select = (memoryModelId: string | null) =>
+    prisma.user.update({
+      where,
+      data: { memoryModelProvider: memoryModelId ? "scripted" : null, memoryModelId },
+    });
+  onTestFinished(async () => {
+    await select(null);
+  });
+  await select("scripted");
+  const runtime = new ScriptedAgentRuntime();
+  const seen: AgentRunModel[] = [];
+  runtime.run = async function* ({ model }) {
+    seen.push(model);
+    yield { ...usage, provider: model.provider, model: model.id };
+    yield { type: "done", answer: { name: "finish", value: { answer: "Found", sources: [] } } };
+  };
+  const billed = vi.fn(async () => {});
+  const parent = { provider: "test", id: "parent" };
+  async function search(model: AgentRunModel = parent) {
+    const result = await recall(
+      deps(),
+      context,
+      {
+        runtime,
+        bindRun: bindHarnesses({ ...deps(), runtime }),
+        cli: false,
+        model,
+        usage: billed,
+        allowed: () => true,
+        secrets: [],
+        threadId: "member",
+        botId: "shared",
+        ownerId: "other",
+        primary: false,
+      },
+      "What changed?",
+    );
+    expect(result).toMatchObject({ answer: "Found" });
+    return seen.pop();
+  }
+  expect(await search()).toMatchObject({
+    provider: "scripted",
+    id: "scripted",
+    apiKey: "fixture-model-key",
+  });
+  expect(billed).toHaveBeenCalledWith(
+    expect.objectContaining({ provider: "scripted", model: "scripted" }),
+  );
+  for (const local of [
+    { provider: "local", id: "local" },
+    { provider: "openai-compatible", id: "custom", baseUrl: "http://127.0.0.1" },
+  ])
+    expect(await search(local)).toEqual(local);
+  await select("retired");
+  expect(await search()).toEqual(parent);
+  await select("scripted");
+  await prisma.userModelCredential.delete({ where: { id: credential.id } });
+  expect(await search()).toEqual(parent);
 });

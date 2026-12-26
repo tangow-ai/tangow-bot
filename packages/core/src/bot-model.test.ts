@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   connectedModelOptions,
   defaultModelLabel,
+  memoryModelChoices,
   missingModelAccount,
   modelChoiceGroups,
   parseModelOptionKey,
@@ -112,6 +113,22 @@ describe("bot model choices", () => {
       expect(spaceModelChoices(settings, false, "Auto").options).toEqual([autoChoice, local]);
     },
   );
+
+  it("shows a retired memory model as unavailable while offering its provider's current models", () => {
+    const provider = "test";
+    const memoryModel = { provider, modelId: "retired" };
+    const choices = memoryModelChoices(
+      {
+        me: { memoryModel, defaultModel: null, defaultProvider: null },
+        credentials: [credential(memoryModel)],
+        catalog: [{ provider, id: "current", label: "Current", billing: "" }],
+      },
+      false,
+      { own: "Own", unavailable: "Unavailable" },
+    );
+    expect(choices.label).toContain("Unavailable");
+    expect(choices.options.map((option) => option.label)).toEqual(["Own", "Current"]);
+  });
 
   it("moves ChatGPT models to Codex only on a server with that harness, keeping them in space Auto", () => {
     const codex: HarnessDescriptor = {

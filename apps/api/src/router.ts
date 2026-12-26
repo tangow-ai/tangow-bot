@@ -725,9 +725,39 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
     }),
     preferences: {
       update: authed.preferences.update.handler(async ({ context, input }): Promise<Me> => {
+        const { memoryModel } = input;
+        if (memoryModel) {
+          const { provider, modelId } = memoryModel;
+          const harness = managedHarness(provider);
+          if (harness) {
+            const choice = managedModel(harness, modelId);
+            const { models } = harnessRegistry[harness];
+            if (choice?.mode !== "fixed" || models.kind !== "managed")
+              throw new ORPCError("BAD_REQUEST", { message: UNKNOWN_MODEL_MESSAGE });
+            const access = await models.access(
+              { ...deps, secretStore: deps.secrets },
+              context.actor,
+              choice,
+            );
+            if (access.error) throw new ORPCError("BAD_REQUEST", { message: access.error });
+          } else {
+            assertPiProvider(provider);
+            const error = await validateConnectedModelChoice(
+              deps.prisma,
+              context.actor,
+              provider,
+              modelId,
+            );
+            if (error) throw new ORPCError("BAD_REQUEST", { message: error });
+          }
+        }
         await deps.prisma.user.update({
           where: { id: context.actor.userId },
           data: {
+            ...(memoryModel !== undefined && {
+              memoryModelProvider: memoryModel?.provider ?? null,
+              memoryModelId: memoryModel?.modelId ?? null,
+            }),
             avatarStyle: input.avatarStyle,
             timezone:
               input.timezone && isValidTimezone(input.timezone) ? input.timezone : undefined,
@@ -5383,6 +5413,10 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
         : (setup.credential?.defaultModel ??
           setup.settings?.defaultModelId ??
           deps.env.defaultModel),
+    memoryModel:
+      user.memoryModelProvider && user.memoryModelId
+        ? { provider: user.memoryModelProvider, modelId: user.memoryModelId }
+        : null,
     sandboxProvider: deps.env.sandboxProvider,
     avatarStyle: user.avatarStyle === "robot" ? "robot" : "organic",
     timezone: user.timezone,
