@@ -321,10 +321,10 @@ export function created(path: string, raw: string, spaceId: string) {
 export function candidates(path: string, raw: string, name: string) {
   const rows =
     path === "spaces/create"
-      ? unwrap<Outputs["spaces"]["list"]>(raw).spaces
+      ? unwrap<Outputs["spaces"]["list"]>(raw).spaces.filter((s) => s.canRename === true)
       : path === "groups/create"
-        ? unwrap<Outputs["groups"]["list"]>(raw).filter((g) => g.canManage !== false)
-        : unwrap<Outputs["bots"]["list"]>(raw).filter((b) => b.isOwner !== false && !b.archivedAt);
+        ? unwrap<Outputs["groups"]["list"]>(raw).filter((g) => g.canManage === true)
+        : unwrap<Outputs["bots"]["list"]>(raw).filter((b) => b.isOwner === true && !b.archivedAt);
   return JSON.stringify(
     rows.map((row) => ({
       id: row.id,

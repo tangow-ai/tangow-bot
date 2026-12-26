@@ -678,11 +678,11 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S16a · CreationTests — Create a normalized team bot with notifications, open its thread and start onboarding. Prompt for focus only after start succeeds. Both failures are silent.
 - S16a · CreationTests — Send once while busy. Check fresh IDs after a lost reply. Report uncertainty before another attempt.
 - S16a · CreationTests — Keep requests in their original space. A switch cancels navigation and signing out clears drafts.
-- S16a · Manual — Keep failed or unfinished forms across Back. Trim names, limit insertions and keep refusals beside the action.
+- S16a · Creating, CreationTests — Keep failed or unfinished forms across Back. Trim names, limit insertions and keep refusals beside the action.
 - S16a · Manual — Create a named space on Return or Create space. Select it or report “Space created” if it cannot open.
 - S16a · Creating, CreationTests — Name and describe a group, pick active bots including shared bots, optionally add other space members. Require one to six bots. Open the group with the first selected bot leading.
-- S16a · Creating — Open Group settings from the Home context menu or the conversation title.
+- S16a · Creating — Open Group settings from the Home context menu or the conversation title or gear.
 - S16a · Creating, CreationTests — Members see the name, description, people and bots and can confirm leaving.
-- S16a · Manual — Creators edit text and membership, including removing unavailable bots and former space members. Choose a lead only with multiple bots.
+- S16a · CreationTests — Creators edit text and membership, including removing unavailable bots and former space members. Choose a lead only with multiple bots.
 - S16a · CreationTests — Apply membership changes to the latest group without restoring departed people. Fall back to a remaining lead.
-- S16a · Manual — Creators can archive or confirm deletion while keeping bots and solo chats. Losing the group closes its page and conversation.
+- S16a · CreationTests — Creators can archive or confirm deletion while keeping bots and solo chats. Losing the group closes its page and conversation.

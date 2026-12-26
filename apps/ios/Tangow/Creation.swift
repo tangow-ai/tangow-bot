@@ -85,9 +85,15 @@ struct GroupDetails: Decodable {
   var peopleError: String?
   private var generation = 0
   // A retry first checks for a late arrival against the original list.
-  private var previous: (name: String, ids: Set<String>)?
-  private var uncertain: Set<String>?
-  var checking: Bool { uncertain != nil }
+  private struct Attempt {
+    let name, description: String
+    let bots, people: [String]
+    let ids: Set<String>?
+    let expires = ContinuousClock.now.advanced(by: .seconds(60))
+  }
+  private var attempt: Attempt?
+  var checking = false
+  var failedAction = ""
 
   init(_ key: FormKey) { self.key = key }
 
@@ -153,50 +159,83 @@ struct GroupDetails: Decodable {
       let engine = try engine(session)
       var result: Created?
       let expected = kind == .bot ? "New Bot" : name.trimmingCharacters(in: .whitespacesAndNewlines)
-      if uncertain == nil {
-        let before = try await candidates(session, path, expected)
-        guard session.revision == revision else { return }
-        if let previous, previous.name == expected,
-          before.contains(where: {
-            $0.raw != nil && !previous.ids.contains($0.id)
-          })
-        {
-          uncertain = previous.ids
-        } else {
-          uncertain = Set(before.map(\.id))
-          do {
-            let reply = try await raw(session, path)
-            result = try await engine.created(path, reply, key.space)
-          } catch Failure.rejected(let reason) {
-            uncertain = nil
-            throw Failure.rejected(reason)
-          } catch is CancellationError { return } catch {}
-        }
+      let unknown = t("The request timed out. Check the result before trying again.")
+      if let pending = attempt, pending.expires <= .now {
+        attempt = nil
+        checking = false
       }
-      if result == nil, let before = uncertain {
-        let rows = try await candidates(session, path, expected)
-        let matches = rows.filter { !before.contains($0.id) && $0.raw != nil }
-        if matches.count == 1, let match = matches.first?.raw {
-          result = try await engine.created(path, match, key.space)
-        } else {
-          previous = matches.isEmpty ? (expected, before) : nil
-          uncertain = nil
-          error = t("The request timed out. Check the result before trying again.")
+      func reconcile(_ pending: Attempt) async throws -> Created? {
+        let rows = try await candidates(session, path, pending.name)
+        guard pending.expires > .now, let ids = pending.ids else {
+          attempt = nil
+          throw Failure.rejected(unknown)
+        }
+        let matches = rows.filter { !ids.contains($0.id) }.compactMap(\.raw)
+        guard !matches.isEmpty else { return nil }
+        guard matches.count == 1 else {
+          attempt = nil
+          throw Failure.rejected(unknown)
+        }
+        guard expected == pending.name, description == pending.description,
+          bots == pending.bots, people == pending.people
+        else {
+          attempt = nil
           Task { await session.refresh(again: true) }
-          return
+          throw Failure.rejected(
+            t(
+              "A matching item appeared. Your edits are still here. Check Home before creating another."
+            ))
+        }
+        return try await engine.created(path, matches[0], key.space)
+      }
+      if let pending = attempt {
+        let onlyCheck = checking
+        checking = true
+        result = try await reconcile(pending)
+        checking = false
+        if result == nil && onlyCheck { throw Failure.rejected(unknown) }
+      }
+      if result == nil {
+        let recent = session.rosterDate.map { $0.duration(to: .now) < .seconds(60) } ?? false
+        let ids = kind == .space ? Set(session.pages.map(\.id)) : Set(session.roster.keys)
+        let pending = Attempt(
+          name: expected, description: description, bots: bots, people: people,
+          ids: recent ? ids : nil)
+        attempt = nil
+        do {
+          let reply = try await raw(session, path)
+          result = try await engine.created(path, reply, key.space)
+        } catch Failure.rejected(let reason) {
+          throw Failure.rejected(reason)
+        } catch is CancellationError { return } catch {
+          attempt = pending
+          checking = true
+          result = try await reconcile(pending)
+          checking = false
+          guard result != nil else { throw Failure.rejected(unknown) }
         }
       }
       guard let result, session.engine === engine else { return }
-      uncertain = nil
+      attempt = nil
       finished = true
+      session.forms[key] = nil
       if let chat = result.chat {
         if session.revision == revision { open(chat) }
         Task { await session.refresh(again: true) }
         if kind == .bot {
-          do {
-            _ = try await raw(session, "onboarding/start", id: chat.id)
-            _ = try await raw(session, "onboarding/promptFocus", id: chat.id)
-          } catch {}
+          for step in ["onboarding/start", "onboarding/promptFocus"] {
+            guard session.engine === engine else { break }
+            do {
+              _ = try await session.ask(
+                for: chat,
+                { api in
+                  guard let request = try await api.creationRequest(step, ["id": chat.id], [], [])
+                  else { throw Failure.invalid }
+                  return request
+                }
+              ) { _, _ in () }
+            } catch { break }
+          }
         }
       } else {
         await session.refresh(again: true)
@@ -208,8 +247,8 @@ struct GroupDetails: Decodable {
           }
         }
       }
-      if session.forms[key] === self { session.forms[key] = nil }
     } catch is CancellationError {} catch {
+      checking = checking && attempt != nil
       self.error =
         checking
         ? t("The request timed out. Check the result before trying again.")
@@ -305,6 +344,7 @@ struct GroupDetails: Decodable {
     busy = true
     defer { busy = false }
     error = nil
+    failedAction = "save"
     do {
       guard let latest: GroupDetails = try await read(session, "groups/list", id: kind.id) else {
         close(session)
@@ -313,7 +353,11 @@ struct GroupDetails: Decodable {
       do {
         _ = try await raw(session, "groups/update", id: kind.id, latest: latest.snapshot)
       } catch Failure.rejected(let reason) { throw Failure.rejected(reason) } catch {
-        guard let now: GroupDetails = try await read(session, "groups/list", id: kind.id) else {
+        let checked: GroupDetails?
+        do { checked = try await read(session, "groups/list", id: kind.id) } catch {
+          throw Failure.rejected(t("The request timed out. Check the result before trying again."))
+        }
+        guard let now = checked else {
           close(session)
           return
         }
@@ -339,6 +383,7 @@ struct GroupDetails: Decodable {
     busy = true
     defer { busy = false }
     error = nil
+    failedAction = path
     do {
       let _: Bool = try await read(session, path, id: kind.id)
       close(session)

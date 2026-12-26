@@ -19,8 +19,22 @@ struct GroupPage: View {
   private var space: Bool { form.kind == .space }
 
   var body: some View {
+    ScrollViewReader { reader in
+      content.onChange(of: form.error, initial: true) {
+        if form.error != nil { reader.scrollTo("failure", anchor: .center) }
+      }
+    }
+  }
+
+  @ViewBuilder private func failure(_ action: String) -> some View {
+    if let error = form.error, form.failedAction == action {
+      SettingsError(message: error).id("failure")
+    }
+  }
+
+  private var content: some View {
     Form {
-      if let error = form.error { SettingsError(message: error) }
+      failure("save")
       if editing && form.original == nil {
         if form.loadError == nil { ProgressView() }
       } else if let group = form.original, !group.manage {
@@ -29,6 +43,7 @@ struct GroupPage: View {
           if !group.description.isEmpty { Text(group.description).textSelection(.enabled) }
         }
         members(group.people, group.bots, editable: false)
+        failure("groups/leave")
         Button(t("Leave group"), role: .destructive) { confirm = true }
       } else {
         fields.disabled(form.checking)
@@ -41,16 +56,23 @@ struct GroupPage: View {
         }
         if !editing {
           Section {
+            failure("")
             Button(action: submit) {
-              Text(action).foregroundStyle(Tokens.primaryForeground).frame(maxWidth: .infinity)
-            }.controlSize(.large).buttonStyle(.borderedProminent).disabled(!form.valid)
+              Text(action).foregroundStyle(
+                form.valid ? Tokens.primaryForeground : Tokens.foreground
+              ).frame(maxWidth: .infinity)
+            }.controlSize(.large).buttonStyle(.borderedProminent).tint(
+              form.valid ? Tokens.primary : Tokens.mutedForeground
+            ).disabled(!form.valid)
           }.listRowBackground(Color.clear)
         }
         if editing {
           Section {
+            failure("groups/archive")
             Button(t("Archive group")) {
               Task { await form.remove(session, path: "groups/archive") }
             }
+            failure("groups/remove")
             Button(t("Delete group"), role: .destructive) { confirm = true }
           }
         }
@@ -162,8 +184,13 @@ struct GroupPage: View {
       let lead =
         [form.lead, form.original?.lead ?? ""].first(where: form.bots.contains) ?? form.bots.first
         ?? ""
-      Picker(t("Lead bot"), selection: Binding(get: { lead }, set: { form.lead = $0 })) {
-        ForEach(selected) { row in Text(row.name).tag(row.id) }
+      HStack {
+        if let row = selected.first(where: { $0.id == lead }), let avatar = row.avatar {
+          Portrait(character: avatar, status: row.status ?? "", working: false, size: 28)
+        }
+        Picker(t("Lead bot"), selection: Binding(get: { lead }, set: { form.lead = $0 })) {
+          ForEach(selected) { row in Text(row.name).tag(row.id) }
+        }
       }
     }
   }

@@ -20,7 +20,7 @@ import XCTest
 
   func testLostBotReplyAndDoubleTap() async throws {
     let draft = session.form(.bot, in: "s")
-    server.answers["bots/list"] = { #"{"json":[]}"# }
+    server.answers["bots/list"] = { throw URLError(.timedOut) }
     server.answers["bots/create"] = { [self] in
       await draft.create(session) { _ in XCTFail("Second tap opened another chat") }
       server.answers["bots/list"] = {
@@ -43,7 +43,7 @@ import XCTest
   }
 
   func testSwitchWhileCreating() async {
-    server.answers["bots/list"] = { #"{"json":[]}"# }
+    server.answers["bots/list"] = { throw URLError(.timedOut) }
     server.answers["bots/create"] = { [self] in
       session.select("t")
       return #"{"json":{"id":"new","name":"New Bot","preview":""}}"#
@@ -99,7 +99,7 @@ import XCTest
     XCTAssertNotNil(form.error)
     XCTAssertEqual(session.form(.space, in: "s").name, "  Studio  ")
     server.answers["spaces/list"] = {
-      #"{"json":{"current":{"id":"s","bots":[],"groups":[]},"spaces":[{"id":"s","name":"One","botSections":[]},{"id":"new","name":"Studio","bots":[],"groups":[],"botSections":[]}]}}"#
+      #"{"json":{"current":{"id":"s","bots":[],"groups":[]},"spaces":[{"id":"s","name":"One","botSections":[]},{"id":"new","canRename":true,"name":"Studio","bots":[],"groups":[],"botSections":[]}]}}"#
     }
     await form.create(session) { _ in XCTFail() }
     XCTAssertEqual(session.selected, "new")
@@ -183,10 +183,74 @@ import XCTest
     await form.create(session) { _ in XCTFail() }
     XCTAssertNotNil(form.error)
     server.answers["spaces/list"] = {
-      #"{"json":{"current":{"id":"s","bots":[],"groups":[]},"spaces":[{"id":"s","name":"One","botSections":[]},{"id":"new","name":"Archive","bots":[],"groups":[],"botSections":[]}]}}"#
+      #"{"json":{"current":{"id":"s","bots":[],"groups":[]},"spaces":[{"id":"s","name":"One","botSections":[]},{"id":"new","canRename":true,"name":"Archive","bots":[],"groups":[],"botSections":[]}]}}"#
     }
     await form.create(session) { _ in XCTFail() }
     XCTAssertEqual(session.selected, "new")
     XCTAssertEqual(server.bodies["spaces/create"]?.count, 1)
+  }
+
+  func testJoinedSpaceIsNotAReceipt() async {
+    let form = session.form(.space, in: "s")
+    form.name = "Lab"
+    server.answers["spaces/create"] = { [self] in
+      server.answers["spaces/list"] = {
+        #"{"json":{"spaces":[{"id":"other","name":"Lab","canRename":false}]}}"#
+      }
+      throw URLError(.timedOut)
+    }
+    await form.create(session) { _ in XCTFail() }
+    XCTAssertNotNil(form.error)
+    XCTAssertFalse(form.finished)
+  }
+
+  func testOwnerWritesAndLostUpdate() async throws {
+    let list =
+      #"{"json":[{"id":"g","name":"Team","canManage":true,"members":[{"botId":"a","name":"A"},{"botId":"b","name":"B"}],"people":[]}]}"#
+    server.answers["groups/list"] = { list }
+    let form = session.form(.edit("g"), in: "s")
+    await form.load(session)
+    form.name = " Studio "
+    form.description = " Releases "
+    form.lead = "b"
+    server.answers["groups/update"] = { [self] in
+      server.answers["groups/list"] = { throw URLError(.timedOut) }
+      throw URLError(.timedOut)
+    }
+    await form.save(session)
+    XCTAssertEqual(form.error, t("The request timed out. Check the result before trying again."))
+    server.answers["groups/list"] = { list }
+    server.answers["groups/update"] = { #"{"json":{"id":"g"}}"# }
+    await form.save(session)
+    XCTAssertTrue(form.finished)
+    let change = try XCTUnwrap(server.bodies["groups/update"]?.last)
+    XCTAssertEqual(change["name"] as? String, "Studio")
+    XCTAssertEqual(change["description"] as? String, "Releases")
+    XCTAssertEqual(change["leadBotId"] as? String, "b")
+    for path in ["groups/archive", "groups/remove"] {
+      let owner = session.form(.edit("g"), in: "s")
+      await owner.load(session)
+      await owner.remove(session, path: path)
+      XCTAssertTrue(owner.finished)
+      XCTAssertEqual(server.bodies[path]?.first?["groupId"] as? String, "g")
+    }
+  }
+
+  func testLateGroupKeepsNewEdits() async {
+    let draft = session.form(.group, in: "s")
+    await draft.load(session)
+    draft.name = "Team"
+    draft.bots = ["a"]
+    server.answers["groups/create"] = { throw URLError(.timedOut) }
+    server.answers["groups/list"] = { #"{"json":[]}"# }
+    await draft.create(session) { _ in XCTFail() }
+    draft.description = "Edited after timeout"
+    server.answers["groups/list"] = {
+      #"{"json":[{"id":"g","name":"Team","canManage":true,"members":[],"preview":""}]}"#
+    }
+    await draft.create(session) { _ in XCTFail() }
+    XCTAssertEqual(session.form(.group, in: "s").description, "Edited after timeout")
+    XCTAssertNotNil(draft.error)
+    XCTAssertEqual(server.bodies["groups/create"]?.count, 1)
   }
 }

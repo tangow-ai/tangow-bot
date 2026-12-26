@@ -40,6 +40,13 @@ import XCTest
       back()
       let create = french ? "Créer" : "Create"
       let cancel = french ? "Annuler" : "Cancel"
+      tap("Launch crew")
+      XCTAssertTrue(
+        app.navigationBars.buttons[french ? "Réglages du groupe" : "Group settings"]
+          .waitForExistence(timeout: 5))
+      XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 5))
+      shot("thread")
+      back()
       tap(create)
       XCTAssertTrue(button(french ? "Nouveau bot" : "New bot").waitForExistence(timeout: 4))
       shot("create")
@@ -63,7 +70,7 @@ import XCTest
           NSPredicate(format: "label BEGINSWITH 'Editorial'")
         ).firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 6))
-        title.tap()
+        tap("Réglages du groupe")
         XCTAssertTrue(app.navigationBars["Réglages du groupe"].waitForExistence(timeout: 4))
         back()
         back()
@@ -84,6 +91,7 @@ import XCTest
         row.press(forDuration: 1)
         tap(french ? "Réglages du groupe" : "Group settings")
         XCTAssertTrue(button(action).waitForExistence(timeout: 5))
+        app.swipeUp(velocity: .slow)
         shot(name)
         back()
       }

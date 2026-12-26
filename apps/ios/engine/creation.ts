@@ -31,6 +31,7 @@ function details(g: Group) {
       id: m.botId,
       name: m.name,
       avatar: m.avatarCharacter ?? "scout",
+      status: m.status,
     })),
     people: people.filter((p) => !manage || p.userId !== creator).map(person),
   };

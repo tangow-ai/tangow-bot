@@ -35,6 +35,11 @@ struct ThreadView: View {
       .navigationTitle(chat.name)
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
+        if chat.isGroup {
+          ToolbarItem(placement: .topBarTrailing) {
+            Button(t("Group settings"), systemImage:"gearshape") { bot = true }.tint(Tokens.foreground)
+          }
+        }
         ToolbarItem(placement: .principal) {
           if chat.isGroup {
             Button { bot = true } label: { heading(chat).frame(minHeight: 44) }

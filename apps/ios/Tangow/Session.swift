@@ -174,6 +174,7 @@ import SwiftUI
     await refresh(again: true)
   }
 
+  private(set) var rosterDate: ContinuousClock.Instant?
   private(set) var roster = [String: Chat]()
   private(set) var pages = [SpacePage]()
   private(set) var selected: String?
@@ -502,6 +503,7 @@ import SwiftUI
       showTurns(inbox.turns)
       primary = inbox.primary
       initials = inbox.initials
+      rosterDate = .now
       roster = Dictionary(inbox.roster.map { ($0.id, $0) }) { first, _ in first }
       for form in forms.values where !form.kind.id.isEmpty && roster[form.kind.id] == nil {
         Task { await form.checkMissing(self) }
@@ -578,6 +580,7 @@ import SwiftUI
     updateError = nil
     receipts = [:]
     search.edit("", in: self)
+    rosterDate = nil
     roster = [:]
     pages = []
     selected = nil
