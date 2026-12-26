@@ -3,6 +3,7 @@ import type {
   ComputerListItem,
   SpaceDecisionConfig,
 } from "@tangow/contracts";
+import { radii } from "@tangow/ui-tokens";
 import type { Href } from "expo-router";
 import { useRouter } from "expo-router";
 import { Fragment, useCallback, useEffect, useState } from "react";
@@ -17,7 +18,7 @@ import { UserAvatar } from "../components/user-avatar";
 import type { MobileBot, MobileGroup, MobileMe, MobileSpaceNavigation } from "../lib/api";
 import { currentApiBase, loadSessionToken, rpc, selectedSpaceId } from "../lib/api";
 import { formatUpdateLabel, getAppVersionInfo } from "../lib/app-version";
-import { mobileTokens } from "../lib/appearance";
+import { mobileTokens, resolveMobileAppearance } from "../lib/appearance";
 import { confirmDeleteBot } from "../lib/bot-lifecycle";
 import { useI18n } from "../lib/i18n";
 import { userInitials } from "../lib/inbox";
@@ -34,6 +35,7 @@ import {
 import { native, useMobileTokens, useThemedStyles } from "../lib/native";
 import { useProfilePhoto } from "../lib/profile-photo";
 import { registerPushToken } from "../lib/push";
+import { shadowsForAppearance } from "../lib/theme";
 
 /** Settings: the account first, then what belongs to the current space. */
 export default function Account() {
@@ -75,12 +77,11 @@ export default function Account() {
     { label: t("Computer"), href: "/computer-settings" },
     { label: t("Integrations"), href: "/integrations" },
     { label: t("Custom apps"), href: "/custom-apps" },
-    { label: t("Memory"), href: "/memory" },
     { label: t("Skills"), href: "/skills" },
     { label: t("Usage"), href: "/usage" },
   ];
 
-  // Everything below the profile belongs to the selected space, so a switch reloads it all.
+  // A space switch reloads the space settings.
   const load = useCallback(async () => {
     await Promise.all([
       rpc<MobileMe>("me")
@@ -286,6 +287,7 @@ export default function Account() {
             style={({ pressed }) => [styles.profileRow, pressed && styles.pressed]}
           >
             <UserAvatar
+              quiet
               initials={userInitials(me?.name ?? "")}
               image={photo}
               size={56}
@@ -310,6 +312,15 @@ export default function Account() {
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           >
             <Text style={styles.rowLabel}>{t("Connections")}</Text>
+            <Chevron />
+          </Pressable>
+          <View style={styles.separator} />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push("/memory")}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+          >
+            <Text style={styles.rowLabel}>{t("Memory")}</Text>
             <Chevron />
           </Pressable>
         </View>
@@ -562,7 +573,7 @@ function Chevron() {
       ios="chevron.right"
       android="chevron-forward"
       size={13}
-      color={native.tertiaryLabel}
+      color={native.secondaryLabel}
     />
   );
 }
@@ -580,12 +591,13 @@ function createAccountStyles() {
       gap: 20,
     },
     group: {
-      borderRadius: 16,
-      backgroundColor: native.fill,
+      borderRadius: radii.mobileGroup,
+      boxShadow: shadowsForAppearance(resolveMobileAppearance()).group,
+      backgroundColor: tokens.group,
       overflow: "hidden",
     },
     row: {
-      minHeight: 50,
+      minHeight: 52,
       paddingHorizontal: 16,
       flexDirection: "row",
       alignItems: "center",
@@ -598,8 +610,8 @@ function createAccountStyles() {
     },
     separator: {
       height: StyleSheet.hairlineWidth,
-      marginLeft: 16,
-      backgroundColor: native.tertiaryLabel,
+      marginStart: 16,
+      backgroundColor: tokens.border,
     },
     profileRow: {
       paddingHorizontal: 16,
