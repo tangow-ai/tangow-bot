@@ -412,7 +412,11 @@ export async function runTrial(
       const snap = await rpc<ThreadSnapshot>(app, cookie, "threads/get", { botId });
       const items = projectThreadItems(snap.entries);
       const botBlocks = items.flatMap((item) =>
-        item.kind === "message" && item.role === "bot" ? item.blocks : [],
+        item.kind === "message" &&
+        item.role === "bot" &&
+        (!("replay" in step) || item.runId === runId)
+          ? item.blocks
+          : [],
       );
       const approvalIds = [
         ...botBlocks,
@@ -430,7 +434,9 @@ export async function runTrial(
           })
         : null;
       lastText = botBlocks
-        .flatMap((block) => (block.kind === "text" ? [block.text] : []))
+        .flatMap((block) =>
+          block.kind === "text" || ("replay" in step && block.kind === "ask") ? [block.text] : [],
+        )
         .join("\n");
     }
     const files: Evidence["files"] = {};
