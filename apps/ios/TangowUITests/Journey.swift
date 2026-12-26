@@ -80,6 +80,7 @@ final class Journey: XCTestCase {
     XCTAssertTrue(first.waitForExistence(timeout: 2))
     app.buttons["Settings"].tap()
     let delete = app.buttons["Delete Draft helper"]
+    if !delete.isHittable { app.swipeUp() }
     XCTAssertTrue(delete.waitForExistence(timeout: 5))
     if !app.buttons["Leave Notes"].isHittable { app.swipeUp() }
     XCTAssertTrue(app.buttons["Leave Notes"].exists)
