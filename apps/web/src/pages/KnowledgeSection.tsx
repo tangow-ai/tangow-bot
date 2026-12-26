@@ -18,11 +18,10 @@ import {
 } from "@tangow/ui-web";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { formatBytes } from "../components/ArtifactFileCard";
 import { downloadArtifactBytes } from "../lib/artifact-open";
 import { rpc } from "../lib/rpc";
-import { saveFailureReason } from "../lib/save-store";
 
 const fieldClass =
   "mt-2 w-full rounded-[11px] border border-border bg-transparent px-3.5 py-3 font-mono text-[13px] leading-relaxed text-foreground";
@@ -77,24 +76,25 @@ export function MemoryDocumentList({
   const loadRef = useRef(load);
   loadRef.current = load;
 
-  useEffect(() => {
+  const refresh = useCallback(async () => {
     const current = ++generation.current;
-    void loadRef
-      .current()
-      .then((list) => {
-        if (current !== generation.current) return;
-        setDocs(list);
-        setError(null);
-      })
-      .catch(() => {
-        if (current !== generation.current) return;
-        setDocs([]);
-        setError(t`Could not load`);
-      });
+    try {
+      const list = await loadRef.current();
+      if (current !== generation.current) return;
+      setDocs(list);
+      setError(null);
+    } catch {
+      // Keep the rows mounted so a failed refresh cannot discard an open draft.
+      if (current === generation.current) setError(t`Could not load`);
+    }
+  }, [t]);
+
+  useEffect(() => {
+    void refresh();
     return () => {
       generation.current += 1;
     };
-  }, [t, epoch]);
+  }, [refresh, epoch]);
 
   function openDoc(doc: MemoryDocument) {
     if (onOpen) {
@@ -152,6 +152,7 @@ export function MemoryDocumentList({
             <MemoryDocumentEditor
               doc={doc}
               onSaving={setBusy}
+              onConflict={refresh}
               onSaved={(updated) => {
                 setDocs((current) =>
                   current.map((entry) => (entry.id === updated.id ? updated : entry)),
@@ -184,17 +185,19 @@ export function MemoryDocumentList({
 export function MemoryDocumentEditor({
   doc: initialDoc,
   onSaving,
+  onConflict,
   onSaved,
   onCancel,
 }: {
   doc: MemoryDocument;
   /** Tells a list around the editor to hold its other rows while the save runs. */
   onSaving?: (saving: boolean) => void;
+  onConflict?: () => Promise<void>;
   onSaved: (updated: MemoryDocument) => void;
   onCancel: () => void;
 }) {
   const { t } = useLingui();
-  // Export can refresh the list while this draft is open. Keep its original revision.
+  // List refreshes must not advance the revision of an open draft.
   const [doc] = useState(initialDoc);
   const [draft, setDraft] = useState(doc.content);
   const [busy, setBusy] = useState(false);
@@ -210,12 +213,13 @@ export function MemoryDocumentEditor({
         await rpc.memory.update({ documentId: doc.id, content: draft, revision: doc.revision }),
       );
     } catch (failure) {
-      setError(
-        failure instanceof ORPCError && failure.code === "CONFLICT"
-          ? t`Memory changed elsewhere. Your edits weren’t saved.`
-          : saveFailureReason(failure) || t`Could not save`,
-      );
       setBusy(false);
+      if (failure instanceof ORPCError && failure.code === "CONFLICT") {
+        setError(t`Memory changed elsewhere. Your edits weren’t saved.`);
+        await onConflict?.();
+      } else {
+        setError(t`Could not save`);
+      }
     } finally {
       onSaving?.(false);
     }
