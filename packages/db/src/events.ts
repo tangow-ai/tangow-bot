@@ -2537,12 +2537,18 @@ export async function privateHelperWake(
     source.sessionId !== sessionId
   )
     return false;
+  // A routine that was already running could still have messaged the helper.
+  const from = trigger === "follow_up" ? 0 : source.seq;
   const outside = await prisma.$queryRaw<{ seq: number }[]>`
     SELECT e.seq FROM session_entries e
-    WHERE e."sessionId" = ${sessionId} AND e.seq >= ${trigger === "follow_up" ? 0 : source.seq}
+    WHERE e."sessionId" = ${sessionId} AND (e.seq >= ${from} OR e.type = 'routine.started')
       AND (e.type IN ('bot.message.received', 'handoff')
         OR (e.type = 'user.message' AND COALESCE(e.payload ->> 'source', '') NOT IN ('app', 'card'))
-        OR (e.type = 'routine.started' AND e.payload ->> 'trigger' = 'webhook')
+        OR (e.type = 'routine.started' AND e.payload ->> 'readsWakes' IS DISTINCT FROM 'true'
+          AND NOT EXISTS (
+            SELECT 1 FROM session_entries f WHERE f."runId" = e."runId"
+              AND f."sessionId" = e."sessionId" AND f.type = 'routine.finished' AND f.seq < ${from}
+          ))
         OR (e.type IN ('helper.report', 'helper.question') AND NOT EXISTS (
           SELECT 1 FROM runs helper WHERE helper.id = e.payload ->> 'helperId'
             AND helper."parentRunId" IN (${Prisma.join(parentIds)})

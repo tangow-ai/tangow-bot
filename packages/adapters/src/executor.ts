@@ -6409,7 +6409,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           });
           const opened = await openRunLog(
             deps,
-            run,
+            { ...run, readsWakes: ownerRun },
             runLog,
             { provider: runModelProvider, id: runModelId },
             effort,
@@ -8201,7 +8201,7 @@ type RunLogFacts = {
  */
 export async function openRunLog(
   deps: Pick<ExecutorDeps, "prisma" | "sessionLog">,
-  run: RunTriggerSource & { spaceId: string; threadId: string },
+  run: RunTriggerSource & { spaceId: string; threadId: string; readsWakes?: boolean },
   log: RunLog,
   model: { provider: string; id: string },
   effort: SessionEntryOf<"run.started">["payload"]["effort"],
@@ -8273,6 +8273,7 @@ export async function openRunLog(
               routineId: trigger.routineId,
               name: facts.routineName ?? "",
               trigger: trigger.kind,
+              ...(run.readsWakes ? { readsWakes: true as const } : {}),
               scheduledAt: run.createdAt.toISOString(),
               model,
               ...(facts.routineNotify ? { notify: true as const } : {}),

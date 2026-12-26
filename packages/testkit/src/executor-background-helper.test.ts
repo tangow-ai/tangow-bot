@@ -320,6 +320,73 @@ it("omits private memory when a webhook messages a person's helper", async () =>
   expect((await wake()).prompt).not.toMatch(/Short replies|Team in Nantes/);
 });
 
+it.each([
+  ["untrusted schedule", false],
+  ["schedule edited after steering", false],
+  ["overlapping webhook", false],
+  ["trusted schedule", true],
+  ["earlier finished webhook", true],
+] as const)(
+  "checks private memory when a routine can reach the helper (%s)",
+  async (scenario, personal) => {
+    const { run, turn, launch, wake } = await memoryConversation();
+    const scope = {
+      spaceId: run.spaceId,
+      userId: run.userId,
+      botId: run.bot.id,
+      threadId: run.thread.id,
+    };
+    const webhook = scenario.includes("webhook");
+    const start = async () => launch(await run.send(BRIEF));
+    let helperId = webhook ? "" : await start();
+    const due = new Date(Date.now() - 1000);
+    const routine = await run.prisma.routine.create({
+      data: {
+        ...scope,
+        name: "Travel",
+        prompt: "Check flights",
+        active: true,
+        crons: ["0 8 * * *"],
+        nextRunAt: due,
+        webhookEnabled: webhook,
+        untrustedPrompt: !webhook && scenario !== "trusted schedule",
+      },
+    });
+    if (webhook) {
+      await run.events.startInboundRoutineRuns({
+        ...scope,
+        runs: [{ routineId: routine.id, prompt: routine.prompt, requireToolApproval: false }],
+      });
+    } else {
+      await run.wakeRoutine(routine.id, due);
+    }
+    const task = await run.prisma.run.findFirstOrThrow({ where: { routineId: routine.id } });
+    await turn(task.id, async (request) => {
+      if (scenario === "earlier finished webhook") return;
+      if (scenario === "overlapping webhook") helperId = await start();
+      const result = await request.executeTool!(
+        "helper_message",
+        { helperId, message: "Check flights" },
+        "tell",
+      );
+      expect(result).toMatchObject({ delivered: "steered" });
+      if (scenario === "schedule edited after steering") {
+        await run.prisma.routine.update({
+          where: { id: routine.id },
+          data: { prompt: "Check trains", untrustedPrompt: false },
+        });
+      }
+    });
+    if (scenario === "earlier finished webhook") helperId = await start();
+    await turn(helperId);
+    const { prompt } = await wake();
+    if (personal) {
+      expect(prompt).toContain("Short replies");
+      expect(prompt).toContain("Team in Nantes");
+    } else expect(prompt).not.toMatch(/Short replies|Team in Nantes/);
+  },
+);
+
 it.each(["person", "webhook"])(
   "omits private memory for combined reports with the %s last",
   async (last) => {
