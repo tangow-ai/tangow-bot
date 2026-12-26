@@ -25,6 +25,11 @@ struct ModelSettings: Decodable {
     let provider, reason: String
     let name: String?
   }
+  struct Memory: Decodable {
+    let value, label: String
+    let options: [ModelChoice]
+  }
+  let memory: Memory?
   let missing: Account?
   let botOptions, botLevels: [ModelChoice]
   let fallback: String
@@ -110,7 +115,9 @@ struct ModelPicker: View {
   let title: String
   let options: [ModelChoice]
   let selection: String
-  let choose: (String) -> Void
+  let choose: (String) async throws -> Void
+  @State private var saving = false
+  @State private var failed = false
   @State private var search = ""
   @Environment(\.dismiss) private var dismiss
   var body: some View {
@@ -120,6 +127,7 @@ struct ModelPicker: View {
     }
     let groups = Dictionary(grouping: filtered) { $0.group ?? "" }
     List {
+      if failed { SettingsError(message: t("Could not save")) }
       ForEach(
         filtered.compactMap { item in
           groups[item.group ?? ""]?.first?.id == item.id ? item.group ?? "" : nil
@@ -128,8 +136,17 @@ struct ModelPicker: View {
         Section(name) {
           ForEach(groups[name] ?? []) { item in
             Button {
-              dismiss()
-              if selection != item.value { choose(item.value) }
+              guard selection != item.value else { dismiss(); return }
+              saving = true
+              failed = false
+              Task {
+                defer { saving = false }
+                do {
+                  try await choose(item.value)
+                  dismiss()
+                } catch is CancellationError {
+                } catch { failed = true }
+              }
             } label: {
               HStack {
                 Text(item.label).foregroundStyle(.primary)
@@ -142,7 +159,7 @@ struct ModelPicker: View {
           }
         }
       }
-    }.navigationTitle(title).searchable(
+    }.disabled(saving).navigationTitle(title).searchable(
       text: $search, placement: .navigationBarDrawer(displayMode: .always))
   }
 }

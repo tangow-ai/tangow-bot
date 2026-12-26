@@ -83,7 +83,7 @@ struct BotActivity: Decodable {
   var stopping = Set<String>()
   var busy = false
   var selectedSkill: BotSkills.Skill?
-  var teamMemory: [MemoryDoc]?
+  let memories = MemoryList()
   var memoryVersion = 0
   var scratchDraft = ""
 

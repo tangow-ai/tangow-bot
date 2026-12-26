@@ -17,7 +17,7 @@ struct Home: View {
   @Binding var settings: Bool
   /// The tab bar, for Home's page to carry while Settings slides over it, as in Expo.
   let bar: () -> Bar
-  @State private var path: [Chat] = []
+  @State private var path = NavigationPath()
   @State private var bot: Chat?
   @State private var progress = PageProgress()
   @State private var width: CGFloat = 0
@@ -100,7 +100,13 @@ struct Home: View {
       .overlay { if settings { bar() } }
       .navigationDestination(item: $bot) { BotPage(session, $0, settings: true) }
       .navigationDestination(isPresented: $settings) {
-        Settings(session: session).id(session.selected)
+        Settings(session: session) { source in
+          settings = false
+          path.append(source)
+        }.id(session.selected)
+      }
+      .navigationDestination(for: MemoryRecord.Source.self) { source in
+        MemoryChat(session: session, source: source)
       }
       .navigationDestination(for: Chat.self) { chat in
         ThreadView(conversation: session.conversation(with: chat))
@@ -130,7 +136,7 @@ struct Home: View {
         get: { session.updateError != nil }, set: { if !$0 { session.updateError = nil } }
       )
     ) {}
-    .onChange(of: taps) { path = [] }
+    .onChange(of: taps) { path = NavigationPath() }
     // Midnight, or another time zone, changes what a time reads as.
     .onReceive(
       NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)

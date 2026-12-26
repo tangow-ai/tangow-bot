@@ -22,7 +22,7 @@ import SwiftUI
     } catch {}
   }
 
-  static func decode(_ value: String) -> UIImage? {
+  nonisolated static func decode(_ value: String) -> UIImage? {
     guard value.utf8.count <= 32768,
       let prefix = ["jpeg", "webp", "png"].map({ "data:image/" + $0 + ";base64," }).first(
         where: value.hasPrefix),

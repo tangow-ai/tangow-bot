@@ -9,11 +9,38 @@ import { crc32, deflateSync } from "node:zlib";
 
 let memory = {
   id: "doc",
+  scope: "bot",
   path: "Writing style",
   content: "Use short sentences and concrete examples.",
   revision: 1,
   updatedAt: "2026-01-01T00:00:00Z",
 };
+let recall: { provider: string; modelId: string } | null = null;
+let personal = { ...memory, id: "personal", scope: "user", path: "Preferences" };
+const records = [
+  {
+    id: "brief",
+    text: "Keep summaries short and use examples.",
+    scope: "user",
+    source: { botId: "1", messageId: "e185" },
+    canDelete: true,
+  },
+  {
+    id: "review",
+    text: "We review drafts on Fridays.",
+    scope: "space",
+    source: { botId: "1", messageId: null },
+    canDelete: false,
+  },
+  {
+    id: "outline",
+    text: "Start each draft with an outline.",
+    scope: "bot",
+    source: { botId: "1", messageId: "e185" },
+    canDelete: true,
+  },
+  { id: "team", text: "Use the shared glossary.", scope: "team", source: null, canDelete: false },
+].map((row) => ({ ...row, createdAt: "2026-03-12T12:00:00Z" }));
 let chosen = false;
 let staleKey = false;
 const prompts: object[] = [];
@@ -593,6 +620,8 @@ const server = createServer(async (req, res) => {
           id: "summary",
           name: "Summarize",
           description: "Write a short summary",
+          availability: "all",
+          readOnly: false,
           source: "user",
           visibleBotIds: [],
         },
@@ -613,7 +642,12 @@ const server = createServer(async (req, res) => {
       json: {
         members: [
           { userId: "me", name: "Owner" },
-          { userId: "other", name: "Editor" },
+          { userId: "reader", name: "Guest Reader" },
+          {
+            userId: "other",
+            name: "Editor",
+            image: `data:image/png;base64,${landscape(48, 48, 30).toString("base64")}`,
+          },
         ],
       },
     });
@@ -704,13 +738,29 @@ const server = createServer(async (req, res) => {
         messageId: null,
       },
     });
+  if (req.url === "/rpc/memory/listRecords") {
+    const { botId } = JSON.parse(body).json;
+    return reply({
+      json: records.filter((row) => ["bot", "team"].includes(row.scope) === Boolean(botId)),
+    });
+  }
+  if (req.url === "/rpc/memory/delete") {
+    const { id } = JSON.parse(body).json;
+    const index = records.findIndex((row) => row.id === id && row.canDelete);
+    if (index >= 0) records.splice(index, 1);
+    return reply({ json: { ok: true } });
+  }
   if (req.url === "/rpc/memory/list") {
     const { scope } = JSON.parse(body).json;
-    const team = { ...memory, id: "team", path: "Team notes", content: "Notes" };
-    return reply({ json: scope === "team" ? [team] : scope ? [memory] : [memory, team] });
+    const team = { ...memory, scope: "team", id: "team", path: "Team notes", content: "Notes" };
+    return reply({ json: scope === "user" ? [personal] : [memory, team] });
   }
   if (req.url === "/rpc/memory/update") {
     const { revision, content, documentId } = JSON.parse(body).json;
+    if (documentId === personal.id && revision === personal.revision) {
+      personal = { ...personal, content, revision: revision + 1 };
+      return reply({ json: personal });
+    }
     if (memory.revision === 1) memory = { ...memory, revision: 2, content: "New note" };
     if (documentId !== memory.id || revision !== memory.revision) {
       res.statusCode = 409;
@@ -910,11 +960,18 @@ const server = createServer(async (req, res) => {
     return reply({
       json: [{ botId: "a", serverId: "one", allowAllTools: true, allowedTools: [] }],
     });
+  if (req.url === "/rpc/preferences/update") {
+    const { memoryModel } = JSON.parse(body).json;
+    if (memoryModel?.modelId === "large") return res.writeHead(503).end();
+    if (memoryModel !== undefined) recall = memoryModel;
+    return reply({ json: { ok: true } });
+  }
   if (req.url === "/rpc/me")
     return reply({
       json: {
         userId: "me",
         name: "Example Workspace Account",
+        memoryModel: recall,
         isDeploymentOwner: showApps,
         email: "workspace-account@example.invalid",
         spaceId: "home",

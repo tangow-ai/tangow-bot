@@ -44,6 +44,22 @@ import XCTest
     XCTAssertEqual(report.first?.totals.inputTokens, 1200)
   }
 
+  func testMemoryModelPreference() async throws {
+    let engine = Engine()
+    for key in ["demo::small", ""] {
+      let request = try await engine.connectorRequest(
+        "preferences/update", ["memoryModel": key], [], "")
+      let body =
+        try JSONSerialization.jsonObject(with: Data(request.body.utf8)) as? [String: [String: Any]]
+      let saved = body?["json"]?["memoryModel"]
+      if key.isEmpty {
+        XCTAssertTrue(saved is NSNull)
+      } else {
+        XCTAssertEqual(saved as? [String: String], ["provider": "demo", "modelId": "small"])
+      }
+    }
+  }
+
   func testProviderSecrets() async throws {
     let engine = Engine()
     let secret = UUID().uuidString

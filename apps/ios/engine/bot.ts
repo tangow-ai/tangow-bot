@@ -33,6 +33,7 @@ import {
   shareableApps,
   shareWithPerson,
   shareWithSpace,
+  showsTeamMemory,
 } from "@tangow/core";
 import { canStopTask, failureReason, isBackgroundTask, stateWord } from "expo-bot-activity";
 import { routineReply } from "./routines.js";
@@ -87,6 +88,12 @@ export function botRequest(path: string, botId: string, args: Record<string, str
       }
       return wire(path, { botId, ...args });
     }
+    case "memory/list":
+      return wire(path, botId ? { botId } : { scope: "user" });
+    case "memory/listRecords":
+      return wire(path, botId ? { botId } : {});
+    case "memory/delete":
+      return wire(path, { id: args.id });
     case "memory/update": {
       const revision = Number(args.revision);
       if (!Number.isSafeInteger(revision) || revision < 1) throw Error();
@@ -157,6 +164,7 @@ export function botReply(path: string, raw: string, context: Record<string, stri
     const state = unwrap<BotSharing>(raw);
     return JSON.stringify({
       visibility: state.visibility,
+      showEmptyTeam: showsTeamMemory(state, []),
       userIds: state.userIds,
       keys: state.connectors.map(connectorKey),
       snapshot: JSON.stringify(state),

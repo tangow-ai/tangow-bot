@@ -57,7 +57,17 @@ struct BotSkills: View {
       }
     } header: {
       if sharing == nil || skills?.isEmpty == false {
-        Text(sharing == nil ? t("Skills") : t("Skills this bot can use"))
+        HStack {
+          Text(sharing == nil ? t("Skills") : t("Skills this bot can use"))
+          if sharing == nil && !page.locked {
+            Spacer()
+            NavigationLink {
+              Skills(api: Services(page.session))
+            } label: {
+              Text(t("Add")).frame(minHeight: 44).accessibilityLabel(t("Add skill"))
+            }.tint(Tokens.primary)
+          }
+        }
       }
     }.task(id: attempt) {
       error = nil
