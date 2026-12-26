@@ -5,6 +5,7 @@ import { formatCompactionTranscript } from "@tangow/adapters";
 import type { SessionEntry } from "@tangow/contracts";
 import { EntryId, SessionId } from "@tangow/contracts";
 import { buildBotMessageWakePrompt, projectInferenceTurns } from "@tangow/core";
+import type { Prisma } from "@tangow/db";
 import { appendSessionEntryInTransaction } from "@tangow/db";
 import type { EvalActor, EvalApp } from "../runner.js";
 import type { Conversation } from "./cases.js";
@@ -90,19 +91,32 @@ export async function replayConversation(
       });
     if (input.past) {
       await tx.user.update({ where: { id: userId }, data: { primaryBotId: botId } });
-      const other = await tx.bot.create({
-        data: { userId, spaceId, name: "Workshop", color: "blue" },
-      });
-      const past = await tx.thread.create({ data: { userId, spaceId, botId: other.id } });
-      const previous = drafts(
-        { history: input.past, turn: "" },
-        other.id,
-        SessionId.parse(past.sessionId),
-      );
-      for (const [index, entry] of previous.history.entries()) {
-        await appendSessionEntryInTransaction(tx, {
-          ...entry,
-          ts: new Date(Date.UTC(2023, 0, index + 1)).toISOString(),
+      const threads = Object.entries(input.past);
+      for (const [offset, [name, exchanges]] of threads.entries()) {
+        const other = await tx.bot.create({ data: { userId, spaceId, name, color: "blue" } });
+        const past = await tx.thread.create({ data: { userId, spaceId, botId: other.id } });
+        const previous = drafts(
+          { history: exchanges, turn: "" },
+          other.id,
+          SessionId.parse(past.sessionId),
+        );
+        // A past thread has no live subscribers. Seed its validated chain in one batch
+        // instead of rewriting a growing feed event hundreds of times.
+        const entries: SessionEntry[] = [];
+        for (const [index, draft] of previous.history.entries()) {
+          const ts = new Date(Date.UTC(2023, 0, index + 1, offset)).toISOString();
+          entries.push(nextSessionEntry({ ...draft, ts }, index, entries.at(-1) ?? null));
+        }
+        await tx.sessionEntry.createMany({
+          data: entries.map(({ ts, payload, ...entry }) => ({
+            ...entry,
+            createdAt: new Date(ts),
+            payload: payload as Prisma.InputJsonValue,
+          })),
+        });
+        await tx.conversationSession.update({
+          where: { id: past.sessionId },
+          data: { nextEntrySeq: entries.length, headEntryId: entries.at(-1)?.id },
         });
       }
     }

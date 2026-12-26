@@ -1,7 +1,7 @@
 import { recallCases } from "./recall.js";
 
 export type Conversation = {
-  past?: [user: string, bot: string][];
+  past?: Record<string, [user: string, bot: string][]>;
   history: [user: string, bot: string][];
   turn: string | { reaction: string; followUp: string } | { peer: string; confirmation?: string };
   memory?: string;

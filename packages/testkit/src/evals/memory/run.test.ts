@@ -265,6 +265,7 @@ it("grades live replies only when recall was used as expected and skips extracti
         ...emptyTrial(item.id, trial),
         status: "passed",
         trace: [{ step: 1, status: "completed", tools: trial === 1 ? ["recall"] : [] }],
+        recall: trial === 1 ? [{ durationMs: 1200, toolCalls: 2, partial: false }] : [],
         artifacts: { "final-response": item.id === "R1" ? "Le héron turquoise." : "Three." },
       }),
       (data) => {
@@ -276,7 +277,12 @@ it("grades live replies only when recall was used as expected and skips extracti
       targets: [
         {
           cases: [
-            { attempts: [{ status: "passed" }, { status: "failed" }] },
+            {
+              attempts: [
+                { status: "passed", recall: [{ durationMs: 1200, toolCalls: 2, partial: false }] },
+                { status: "failed", recall: [] },
+              ],
+            },
             { attempts: [{ status: "failed" }, { status: "failed" }] },
           ],
         },

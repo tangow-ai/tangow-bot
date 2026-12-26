@@ -18,6 +18,7 @@ type Observation = {
   finalReply?: string | null;
   saved?: { scope: "bot" | "space" | "user" | "team"; line: string }[];
   recallCalls?: number;
+  recall?: TrialResult["recall"];
   rememberCalls?: number;
   rememberInputs?: string[];
   error?: string;
@@ -158,6 +159,7 @@ async function observeLive(run: LiveTrial, item: MemoryCase, trial: number): Pro
     }));
   return {
     saved,
+    recall: result.recall,
     recallCalls: result.trace.flatMap((step) => step.tools).filter((name) => name === "recall")
       .length,
     lines: saved.map(({ line }) => line),

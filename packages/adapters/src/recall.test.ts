@@ -1,7 +1,8 @@
 import type { AgentRuntime } from "@tangow/adapter-kit";
 import type { PrismaClient } from "@tangow/db";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { createLogger, createTestSink, getLogger, installLogger } from "@tangow/logging";
+import { afterAll, beforeAll, expect, it, onTestFinished, vi } from "vitest";
 import { searchMemory } from "./memory-search.js";
 import { recall } from "./recall.js";
 import { recallScope } from "./recall-scope.js";
@@ -253,7 +254,12 @@ const usage = {
   inputTokens: 7,
   outputTokens: 2,
 } as const;
-function run(cli: boolean, script: AgentRuntime["run"], allowed = () => true) {
+function run(
+  cli: boolean,
+  script: AgentRuntime["run"],
+  allowed = () => true,
+  secrets: string[] = [],
+) {
   const runtime = new ScriptedAgentRuntime();
   runtime.run = script;
   const billed = vi.fn(async () => {});
@@ -266,7 +272,7 @@ function run(cli: boolean, script: AgentRuntime["run"], allowed = () => true) {
       usage: billed,
       allowed,
       model: { provider: "test", id: "small" },
-      secrets: [],
+      secrets,
       threadId: "main",
       botId: "main",
       ownerId: "person",
@@ -288,7 +294,10 @@ it("runs the CLI with only the search tools and copies the cited excerpt from th
     expect(matches).toMatchObject({ lines: [{ id: "later" }] });
     await request.executeTool!("memory_read", { id: "later" }, "2");
     yield usage;
-    yield { type: "done", text: JSON.stringify({ answer: "Changed", sources: ["later"] }) };
+    yield {
+      type: "done",
+      text: JSON.stringify({ answer: "Changed", sources: ["unknown", "later"] }),
+    };
   });
   expect(await result).toEqual({
     answer: "Changed",
@@ -316,17 +325,29 @@ it("passes each result to the next schema call and rejects a citation seen only 
     yield usage;
     yield { type: "done", answer: action };
   });
-  expect(await result).toEqual({ error: expect.stringContaining("unread") });
+  expect(await result).toEqual({ answer: expect.stringMatching(/incomplete/i), sources: [] });
   expect(billed).toHaveBeenCalledTimes(2);
 });
 
 it("returns read evidence at the turn limit even when the model keeps searching", async () => {
+  const logger = getLogger();
+  const sink = createTestSink();
+  installLogger(createLogger({ service: "test", sinks: [sink] }));
+  onTestFinished(() => installLogger(logger));
   const { result, billed } = run(false, async function* () {
     yield usage;
     yield { type: "done", answer: { name: "memory_read", value: { id: "current" } } };
   });
   expect(await result).toMatchObject({ sources: [{ id: "current", excerpt: "sample" }] });
   expect(billed).toHaveBeenCalledTimes(8);
+  expect(sink.events).toContainEqual(
+    expect.objectContaining({
+      message: "agent.recall.completed",
+      durationMs: expect.any(Number),
+      toolCalls: 7,
+      partial: true,
+    }),
+  );
 });
 
 it("returns the evidence already read if the CLI hits its deadline", async () => {
@@ -387,4 +408,26 @@ it("withholds the result and refuses new reads if outside steering arrives durin
   );
   expect(await result).toEqual({ error: expect.stringContaining("unavailable") });
   expect(later).toEqual({ error: expect.stringContaining("unavailable") });
+});
+
+it("masks known secrets in the model answer and the server's copy of the excerpt", async () => {
+  const { result } = run(
+    false,
+    async function* (request) {
+      const { history } = JSON.parse(request.prompt);
+      if (history.length) expect(history[0].result.sources[0].excerpt).not.toContain("changed");
+      yield {
+        type: "done",
+        answer: history.length
+          ? { name: "finish", value: { answer: "It changed", sources: ["later"] } }
+          : { name: "memory_read", value: { id: "later" } },
+      };
+    },
+    undefined,
+    ["changed"],
+  );
+  expect(await result).toMatchObject({
+    answer: "It [redacted]",
+    sources: [{ id: "later", excerpt: "sample [redacted]" }],
+  });
 });

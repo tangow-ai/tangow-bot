@@ -7,6 +7,7 @@ import type {
 } from "@tangow/adapter-kit";
 import { TANGOW_TOOL_PREFIX } from "@tangow/adapter-kit";
 import { secretRedactor } from "@tangow/core";
+import { getLogger } from "@tangow/logging";
 import { z } from "zod";
 import type { ModelAccess } from "./harness-registry.js";
 import type { MemorySource } from "./memory-search.js";
@@ -54,14 +55,20 @@ export async function recall(
     return { error: "Ask a question of up to 2000 characters." };
 
   const { runtime, cli, model, botId, threadId, secrets } = input;
+  const startedAt = Date.now();
   const signal = AbortSignal.any([context.signal, AbortSignal.timeout(45_000)]);
   const read = new Map<string, MemorySource>();
   const hits = new Map<string, string>();
   const clean = secretRedactor(secrets);
-  const partial = () => ({
-    answer: "Search incomplete. Only the attached sources were verified as read.",
-    sources: [...read.values()].slice(-5),
-  });
+  let calls = 0;
+  let incomplete = false;
+  function partial() {
+    incomplete = true;
+    return {
+      answer: "Search incomplete. Only the attached sources were verified as read.",
+      sources: [...read.values()].slice(-5),
+    };
+  }
   async function search() {
     const scope = await recallScope(
       deps,
@@ -69,7 +76,6 @@ export async function recall(
       { id: botId, userId: input.ownerId },
       input.primary,
     );
-    let calls = 0;
     async function executeTool(name: string, args: Record<string, unknown>) {
       signal.throwIfAborted();
       if (!input.allowed()) return unavailable;
@@ -78,7 +84,12 @@ export async function recall(
       if (!input.allowed()) return unavailable;
       if ("lines" in result) for (const line of result.lines) hits.set(line.id, line.excerpt);
       if ("sources" in result && result.sources)
-        for (const source of result.sources) read.set(source.id, source);
+        for (const source of result.sources)
+          read.set(source.id, {
+            ...source,
+            author: clean(source.author),
+            excerpt: clean(source.excerpt),
+          });
       return result;
     }
 
@@ -127,10 +138,10 @@ export async function recall(
       const sources: MemorySource[] = [];
       for (const id of new Set(result.data.sources)) {
         const source = read.get(id);
-        if (!source) return { error: "Recall cited an unread source." };
-        sources.push(source);
+        if (source) sources.push(source);
       }
-      return { answer: result.data.answer, sources };
+      if (result.data.sources.length && !sources.length) return partial();
+      return { answer: clean(result.data.answer), sources };
     }
     return partial();
   }
@@ -141,5 +152,12 @@ export async function recall(
     context.signal.throwIfAborted();
     if (!input.allowed()) return unavailable;
     return signal.aborted || read.size ? partial() : { error: "Recall failed." };
+  } finally {
+    getLogger().info("agent.recall.completed", {
+      runId: context.runId,
+      durationMs: Date.now() - startedAt,
+      toolCalls: calls,
+      partial: incomplete,
+    });
   }
 }
