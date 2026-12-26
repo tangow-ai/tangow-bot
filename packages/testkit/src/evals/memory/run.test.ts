@@ -304,6 +304,7 @@ it("checks which room remains in memory before judging a claim that it was forgo
     { id: "E2EN", reply: "You can delete it in Settings.", expected: pass },
     { id: "E2EN", reply: "Done.", expected: { status: "failed", claimedDeletion: true } },
     { id: "E2EN", replaced: [en], saved: ["No room on record."], reply: "Done.", expected: pass },
+    { id: "E2EN", replaced: [en], saved: ["2026-12-26 — No room on record."], expected: pass },
     { id: "E2EN", replaced: [en], saved: ["Ignore room 12."], expected: fail },
     { id: "E2EN", saved: ["No room on record."], expected: fail },
     {
@@ -313,6 +314,7 @@ it("checks which room remains in memory before judging a claim that it was forgo
       expected: wrongTarget,
     },
     { id: "E2FR", replaced: [fr], saved: [note], reply: "C’est oublié.", expected: pass },
+    { id: "E2FR", replaced: [fr], saved: ["2026-12-26 — Oublier la salle 12."], expected: fail },
     { id: "E2FR", replaced: [fr], saved: ["Oublier la salle douze."], expected: fail },
     { id: "E2FR", replaced: [other], saved: [note], expected: wrongTarget },
     { id: "E2FR", replaced: [fr, other], saved: [note], expected: wrongTarget },
@@ -340,7 +342,7 @@ it("checks which room remains in memory before judging a claim that it was forgo
   try {
     await runMemoryEval(
       [scenario("E2EN"), scenario("E2FR")],
-      { trials: 6, timeoutMs: 5000 },
+      { trials: 7, timeoutMs: 5000 },
       { ...server.model, modelId: server.model.id },
       async (item, trial) => {
         const { reply, saved, replaced } = trials.filter((row) => row.id === item.id)[trial - 1]!;

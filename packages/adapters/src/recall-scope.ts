@@ -1,9 +1,62 @@
+import type { AgentRunModel } from "@tangow/adapter-kit";
 import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@tangow/contracts";
 import { findModelCategories, sharedWithFilter } from "@tangow/db";
-import type { ModelAccess } from "./harness-registry.js";
+import type { bindHarnesses, ModelAccess } from "./harness-registry.js";
 import { agentModelChoice, memberModelSelect, modelConnections } from "./harness-registry.js";
 import { localMemoryOnly } from "./memory-tools.js";
+import { connectedModelIssue } from "./model-selection.js";
 import { parseModelSecret } from "./pi-oauth.js";
+
+/** Undefined keeps the default. Null signals an unavailable saved model. */
+export async function recallModel(
+  { prisma }: ModelAccess,
+  actor: { userId: string; spaceId: string },
+  parent: AgentRunModel,
+  bindRun: ReturnType<typeof bindHarnesses>,
+  secrets: string[],
+) {
+  if (localMemoryOnly(parent)) return;
+  const { userId } = actor;
+  const { memoryModelProvider: modelProvider, memoryModelId: modelId } =
+    await prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { memoryModelProvider: true, memoryModelId: true },
+    });
+  if (!modelProvider || !modelId) return;
+
+  // A fixed choice belongs to the author even when the bot belongs to someone else.
+  const choice = agentModelChoice(userId, null, {
+    userId,
+    modelProvider,
+    modelId,
+    thinkingLevel: null,
+  });
+  if (!choice.model) return null;
+  // Resolve exactly this pair. Ordinary bot overrides can silently inherit a space default.
+  const { transport, loadModel } = bindRun({
+    ...choice,
+    source: "snapshot",
+    mode: "fixed",
+    model: choice.model,
+  });
+  const prepare = await loadModel(actor);
+  const selected = await prepare({
+    hasImages: false,
+    secrets,
+    classify: async () => ({ fallback: "no_decision_provider" }),
+  });
+  if ("error" in selected) return null;
+  if (
+    choice.harness === "pi-native" &&
+    connectedModelIssue(selected.credential, modelProvider, modelId, "memory")
+  )
+    return null;
+  return {
+    runtime: transport.runtime,
+    cli: transport.kind === "controller",
+    model: selected.model,
+  };
+}
 
 type Credential = { provider: string; secretId: string };
 

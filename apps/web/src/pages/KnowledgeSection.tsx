@@ -25,6 +25,7 @@ import { downloadArtifactBytes } from "../lib/artifact-open";
 import { rpc } from "../lib/rpc";
 import type { MemorySource } from "./MemoryLines";
 import { MemoryLines, useMemoryRecords } from "./MemoryLines";
+import { MemoryModelSetting } from "./model-settings/memory-model-setting";
 import { threadJumpLocation } from "./shell/layout";
 
 const fieldClass =
@@ -46,6 +47,7 @@ export function SpaceMemorySection({
   const memories = useMemoryRecords();
   return (
     <div data-testid="space-memory-documents">
+      <MemoryModelSetting />
       <MemoryDocumentList
         load={() => rpc.memory.list({ scope: "user" })}
         memories={memories}
