@@ -115,7 +115,7 @@ describePostgres("memory commits (PostgreSQL)", () => {
     expect(await prisma.memory.findUnique({ where: { id: first.id } })).toBeNull();
   });
 
-  it("clears lost sources without widening a space memory when the space is deleted", async () => {
+  it("dates a reconfirmed fact from its message, not compaction, and clears deleted sources", async () => {
     const space = await prisma.space.create({
       data: { id: "memory-temporary", organizationId: context.spaceId, name: "Temporary" },
     });
@@ -134,11 +134,24 @@ describePostgres("memory commits (PostgreSQL)", () => {
         payload: {},
       },
     });
-    const { id } = await store.save(
-      { scope: "space", text: "Budget", sourceThreadId: thread.id, sourceMessageId: message.id },
-      { ...context, spaceId: space.id },
-    );
-    const read = () => prisma.memory.findUnique({ where: { id } });
+    const here = { ...context, spaceId: space.id };
+    const keys = { spaceId: space.id, userId: context.userId };
+    await prisma.memory.createMany({
+      data: [
+        { ...keys, id: "older001", text: "Metric", createdAt: new Date("2026-06-01") },
+        { ...keys, id: "newer001", text: "Imperial", createdAt: new Date("2026-06-02") },
+      ],
+    });
+    const target = { scope: "space", text: "Metric", sourceThreadId: thread.id } as const;
+    const confirmed = await store.save({ ...target, sourceMessageId: message.id }, here);
+    expect(confirmed.id).toBe("older001");
+    const read = () => prisma.memory.findUnique({ where: { id: confirmed.id } });
+    expect(await read()).toMatchObject({ sourceMessageId: message.id, sourceThreadId: thread.id });
+    expect((await store.read({ scope: "user" }, here)).memories?.map((row) => row.text)).toEqual([
+      "Metric",
+      "Imperial",
+    ]);
+    expect(await store.save({ ...target, sourceMessageId: null }, here)).toEqual(confirmed);
     await prisma.sessionEntry.delete({ where: { id: message.id } });
     expect(await read()).toMatchObject({ sourceMessageId: null, sourceThreadId: thread.id });
     await prisma.thread.delete({ where: { id: thread.id } });

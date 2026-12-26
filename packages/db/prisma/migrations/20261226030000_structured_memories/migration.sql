@@ -16,3 +16,11 @@ CREATE TABLE "memories" (
 
 CREATE INDEX "memories_active_idx" ON "memories" ("userId", "spaceId", "botId", "createdAt" DESC)
   WHERE "replacedById" IS NULL;
+
+-- Cascades and source cleanup also visit superseded rows.
+CREATE INDEX "memories_userId_idx" ON "memories" ("userId");
+CREATE INDEX "memories_spaceId_idx" ON "memories" ("spaceId");
+CREATE INDEX "memories_botId_idx" ON "memories" ("botId");
+CREATE INDEX "memories_sourceMessageId_idx" ON "memories" ("sourceMessageId");
+CREATE INDEX "memories_sourceThreadId_idx" ON "memories" ("sourceThreadId");
+CREATE INDEX "memories_replacedById_idx" ON "memories" ("replacedById");

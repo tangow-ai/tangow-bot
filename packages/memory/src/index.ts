@@ -108,7 +108,15 @@ export class MarkdownMemoryStore implements MemoryStore {
       this.prisma.$transaction(
         async (tx) => {
           const existing = await tx.memory.findFirst({ where: key });
-          if (existing) return existing;
+          if (existing) {
+            // Only another message from the person confirms the fact again. A
+            // compaction pass can rediscover an older fact in the same transcript.
+            if (!sourceMessageId || existing.sourceMessageId === sourceMessageId) return existing;
+            return tx.memory.update({
+              where: { id: existing.id },
+              data: { createdAt: new Date(), sourceMessageId, sourceThreadId },
+            });
+          }
           // The primary key is the only unique constraint. Retry a short id collision.
           for (;;) {
             const id = randomInt(36 ** 8)

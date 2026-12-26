@@ -1020,6 +1020,12 @@ model Memory {
   replaces        Memory[]      @relation("MemoryHistory")
   createdAt       DateTime      @default(now())
 
+  @@index([userId])
+  @@index([spaceId])
+  @@index([botId])
+  @@index([sourceMessageId])
+  @@index([sourceThreadId])
+  @@index([replacedById])
   @@map("memories")
 }
 
