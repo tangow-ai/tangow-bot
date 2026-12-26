@@ -281,6 +281,8 @@ it("holds the other memory rows while an inline save runs", async () => {
   );
   const view = await mount(
     <MemoryDocumentList
+      memories={{ records: [], refresh: vi.fn(), remove: vi.fn(), error: undefined }}
+      onSource={vi.fn()}
       load={async () => [doc("doc-1", "MEMORY.md"), doc("doc-2", "people.md")]}
       exportFilename="memory.md"
       emptyLabel="Nothing remembered yet"
