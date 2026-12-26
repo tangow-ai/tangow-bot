@@ -71,7 +71,7 @@ export function formatAgentMemoryContext(
     for (const row of memories[scope] ?? []) {
       const line = prefix + escapePromptData(memoryLine(row));
       const size = byteLength(line);
-      if (size > remainingBytes) break;
+      if (size > remainingBytes) continue;
       sections.push(line);
       remainingBytes -= size;
       prefix = "\n";

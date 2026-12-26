@@ -2,9 +2,11 @@ import type { Actor, MemoryRecord } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import {
   activeMemories,
+  ENTRY_ON_CHAIN,
   IsolationError,
   memoryLevel,
   memoryLine,
+  Prisma,
   sharedWithFilter,
 } from "@tangow/db";
 
@@ -46,19 +48,36 @@ export async function listMemories(
             { memberBot: sharedWithFilter(userId, spaceId) },
           ],
         },
-        select: { id: true, botId: true, memberBotId: true },
+        select: { id: true, sessionId: true, botId: true, memberBotId: true },
       })
     : [];
-  const sources = new Map(threads.map((t) => [t.id, t.botId ?? t.memberBotId]));
+  const sources = new Map(threads.map((thread) => [thread.id, thread]));
+  const messages = rows.flatMap((row) =>
+    row.sourceMessageId && row.sourceThreadId && sources.has(row.sourceThreadId)
+      ? [row.sourceMessageId]
+      : [],
+  );
+  // A clear or rewind leaves entries in the log, outside the visible conversation.
+  const visible = messages.length
+    ? await db.$queryRaw<{ id: string; sessionId: string }[]>`
+        SELECT e.id, e."sessionId" FROM session_entries e
+        WHERE e.id IN (${Prisma.join(messages)}) AND ${ENTRY_ON_CHAIN}`
+    : [];
+  const sessions = new Map(visible.map((entry) => [entry.id, entry.sessionId]));
   return rows.map((row) => {
-    const sourceBotId = row.sourceThreadId && sources.get(row.sourceThreadId);
+    const thread = row.sourceThreadId ? sources.get(row.sourceThreadId) : undefined;
+    const sourceBotId = thread?.botId ?? thread?.memberBotId;
+    const messageId =
+      row.sourceMessageId && thread && sessions.get(row.sourceMessageId) === thread.sessionId
+        ? row.sourceMessageId
+        : null;
     return {
       id: row.id,
       scope: memoryLevel(row),
       text: row.text,
       createdAt: row.createdAt.toISOString(),
       canDelete: row.userId === userId || row.bot?.userId === userId,
-      source: sourceBotId ? { botId: sourceBotId, messageId: row.sourceMessageId } : null,
+      source: sourceBotId ? { botId: sourceBotId, messageId } : null,
     };
   });
 }

@@ -263,8 +263,8 @@ describeIntegration("run executor lifecycle", () => {
     expect(await handles.prisma.event.count({ where: { runId: seeded.run.id } })).toBe(0);
   });
 
-  it("sources memories from the latest claimed person message through a pause", async () => {
-    const { me, bot, thread, run, cookie } = await seedRun("source", "Start");
+  it.each(["card", "composer"])("sources a memory after a %s reply", async (via) => {
+    const { me, bot, thread, run, cookie } = await seedRun(`source-${via}`, "Start");
     await rpc(cookie, "models/connect", {
       provider: "scripted",
       modelId: "scripted",
@@ -298,16 +298,24 @@ describeIntegration("run executor lifecycle", () => {
               blocks: [{ kind: "text", text }],
             });
           latest = (await send("Use metric", "user")).messageId;
+          const first = await request.claimSteering!([]);
+          await request.executeTool!(
+            "remember",
+            { content: "Units", sourceMessageId: original.id },
+            "trusted",
+          );
           await send("Outside", "webhook");
-          await request.claimSteering!([]);
+          await request.claimSteering!(first.map((item) => item.id));
           await request.executeTool!(
             "remember",
             { content: "Metric", sourceMessageId: original.id },
             "first",
           );
-          yield { type: "ask", text: "Continue?", actions: [{ id: "yes", label: "Yes" }] };
+          yield { type: "ask", text: "Which length unit?" };
           return;
         }
+        // A resumed runtime starts with an empty set of seen steering ids.
+        await request.claimSteering!([]);
         await request.executeTool!("remember", { content: "Metres" }, "second");
         yield { type: "done", text: "Done" };
       });
@@ -322,27 +330,45 @@ describeIntegration("run executor lifecycle", () => {
       const ask = await prisma.sessionEntry.findFirstOrThrow({
         where: { runId: run.id, type: "assistant.ask" },
       });
-      await events.answerRunInput({
-        spaceId: me.spaceId,
-        threadId: thread.id,
-        runId: run.id,
-        messageId: ask.id,
-        answeredByUserId: me.userId,
-        answer: "yes",
+      if (via === "card") {
+        await events.answerRunInput({
+          spaceId: me.spaceId,
+          threadId: thread.id,
+          runId: run.id,
+          messageId: ask.id,
+          answeredByUserId: me.userId,
+          answer: "Metres",
+        });
+      } else {
+        await rpc(cookie, "threads/send", {
+          botId: bot.id,
+          text: "Metres",
+          clientNonce: "reply-metres",
+        });
+      }
+      const answer = await prisma.sessionEntry.findFirstOrThrow({
+        where: { sessionId: thread.sessionId, type: "user.message", seq: { gt: ask.seq } },
       });
-      await executor.continueRun(run.id, "worker");
+      if (via === "card") await executor.continueRun(run.id, "worker");
+      // A composer send schedules its own continuation.
+      await vi.waitFor(
+        async () => {
+          expect((await prisma.run.findUniqueOrThrow({ where: { id: run.id } })).status).toBe(
+            "completed",
+          );
+        },
+        { timeout: 10000 },
+      );
       const rows = await prisma.memory.findMany({
         where: { botId: bot.id },
         orderBy: { text: "asc" },
       });
       expect(latest).toBeTruthy();
-      expect(rows).toMatchObject(
-        ["Metres", "Metric"].map((text) => ({
-          text,
-          sourceThreadId: thread.id,
-          sourceMessageId: latest,
-        })),
-      );
+      expect(rows).toMatchObject([
+        { text: "Metres", sourceMessageId: answer.id, sourceThreadId: thread.id },
+        { text: "Metric", sourceMessageId: null, sourceThreadId: null },
+        { text: "Units", sourceMessageId: latest, sourceThreadId: thread.id },
+      ]);
     } finally {
       runtime.mockRestore();
       describe.mockRestore();

@@ -104,34 +104,32 @@ export class MarkdownMemoryStore implements MemoryStore {
   async save(request: SaveMemoryRequest, context: AdapterContext) {
     const { text, sourceThreadId, sourceMessageId } = request;
     const key = { ...activeMemories(context, request), text };
-    return withTransactionRetry(() =>
-      this.prisma.$transaction(
-        async (tx) => {
-          const existing = await tx.memory.findFirst({ where: key });
-          if (existing) {
-            // Only another message from the person confirms the fact again. A
-            // compaction pass can rediscover an older fact in the same transcript.
-            if (!sourceMessageId || existing.sourceMessageId === sourceMessageId) return existing;
-            return tx.memory.update({
-              where: { id: existing.id },
-              data: { createdAt: new Date(), sourceMessageId, sourceThreadId },
-            });
-          }
-          // The primary key is the only unique constraint. Retry a short id collision.
-          for (;;) {
-            const id = randomInt(36 ** 8)
-              .toString(36)
-              .padStart(8, "0");
-            const [saved] = await tx.memory.createManyAndReturn({
-              data: [{ ...key, id, sourceThreadId, sourceMessageId }],
-              skipDuplicates: true,
-            });
-            if (saved) return saved;
-          }
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-      ),
-    );
+    return this.prisma.$transaction(async (tx) => {
+      // Serialize only identical facts at the same level. Different facts can be saved in parallel.
+      const lock = `memory:${JSON.stringify(key)}`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lock}, 0))`;
+      const existing = await tx.memory.findFirst({ where: key });
+      if (existing) {
+        // Only another message from the person confirms the fact again. A
+        // compaction pass can rediscover an older fact in the same transcript.
+        if (!sourceMessageId || existing.sourceMessageId === sourceMessageId) return existing;
+        return tx.memory.update({
+          where: { id: existing.id },
+          data: { createdAt: new Date(), sourceMessageId, sourceThreadId },
+        });
+      }
+      // The primary key is the only unique constraint. Retry a short id collision.
+      for (;;) {
+        const id = randomInt(36 ** 8)
+          .toString(36)
+          .padStart(8, "0");
+        const [saved] = await tx.memory.createManyAndReturn({
+          data: [{ ...key, id, sourceThreadId, sourceMessageId }],
+          skipDuplicates: true,
+        });
+        if (saved) return saved;
+      }
+    });
   }
 
   async commit(request: MemoryCommitRequest, context: AdapterContext): Promise<MemoryRevision> {

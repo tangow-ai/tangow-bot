@@ -93,6 +93,38 @@ describePostgres("memory commits (PostgreSQL)", () => {
     },
   );
 
+  it.each([1, 4])(
+    "saves parallel batches for %i people without dropping or duplicating facts",
+    async (people) => {
+      const users = Array.from({ length: people }, (_, i) => `batch-${people}-${i}`);
+      await prisma.user.createMany({
+        data: users.map((id) => ({ id, name: "Test", email: `${id}@example.test` })),
+      });
+      try {
+        const facts = Array.from({ length: 10 }, (_, i) => `Fact ${i}`);
+        await Promise.all(
+          users.flatMap((userId) =>
+            [...facts, ...facts].map((text) =>
+              store.save(
+                { scope: "user", text, sourceThreadId: null, sourceMessageId: null },
+                { ...context, userId },
+              ),
+            ),
+          ),
+        );
+        for (const userId of users) {
+          const result = await store.read(
+            { scope: "user", acrossSpaces: true },
+            { ...context, userId },
+          );
+          expect(result.memories?.map((row) => row.text).sort()).toEqual(facts);
+        }
+      } finally {
+        await prisma.user.deleteMany({ where: { id: { in: users } } });
+      }
+    },
+  );
+
   it("reuses an active fact under contention while older workers can still append notes", async () => {
     const target = { scope: "bot", botId: "memory-commit-bot" } as const;
     const save = (text: string) =>
