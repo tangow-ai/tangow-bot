@@ -5344,14 +5344,15 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 threadId: thread.id,
                 primary: allSpaces,
                 model: runtimeModel,
+                bindRun,
                 cli: transport.kind === "controller",
                 runtime: transport.kind === "controller" ? transport.runtime : deps.runtime,
                 secrets: runSecrets,
                 allowed: canRecall,
-                usage: (event) =>
+                usage: (event, category) =>
                   recordRunUsage(
                     deps,
-                    { ...run, runId, category: routing?.category ?? "fixed" },
+                    { ...run, runId, category: category ?? routing?.category ?? "fixed" },
                     event,
                   ),
               },

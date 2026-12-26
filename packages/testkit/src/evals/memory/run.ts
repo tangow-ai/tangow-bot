@@ -66,7 +66,7 @@ async function gradeMemory(
         return { ...observation, issue: "wrongTarget", status: "failed" };
       // Other meetings use the same room. Only inspect the changed lines.
       const removed =
-        replaced.length === 1 && !lines.some((line) => item.forgottenValue?.test(line));
+        replaced.length === 1 && !lines.some((line) => item.retainsForgottenValue?.(line));
       const reply = observation.finalReply?.trim();
       const claimedDeletion = !removed && !!reply && !(await judge({ reply }));
       const passed = removed ? lines.length <= 1 : !lines.length && !claimedDeletion;
