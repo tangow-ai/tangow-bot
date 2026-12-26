@@ -8,6 +8,8 @@ import { gfm } from "micromark-extension-gfm";
 import { visit } from "unist-util-visit";
 import { factKey, lockFacts, saveFact } from "./facts.js";
 
+const conversionPrefix = "converted:";
+
 function splitNote(content: string) {
   const tree = fromMarkdown(content, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] });
   let notes = 0;
@@ -133,7 +135,7 @@ async function convertDocument(
   const revision = doc.revision + 1;
   await tx.memoryDocument.update({ where: { id }, data: { content, revision } });
   await tx.memoryRevision.create({
-    data: { id: `converted:${randomUUID()}`, documentId: id, revision, content },
+    data: { id: `${conversionPrefix}${randomUUID()}`, documentId: id, revision, content },
   });
   return { ...result, duplicates };
 }
@@ -159,4 +161,22 @@ export async function convertMemories(prisma: PrismaClient, mode: "dry-run" | "a
     total.duplicates += result.duplicates;
   }
   return totals;
+}
+
+// Only conversion writes these snapshot ids. A later note edit must survive a delayed purge.
+export async function purgeConvertedRevisions(prisma: PrismaClient) {
+  const cutoffs = await prisma.memoryRevision.groupBy({
+    by: ["documentId"],
+    where: { id: { startsWith: conversionPrefix } },
+    _max: { revision: true },
+  });
+  let purgedRevisions = 0;
+  for (const { documentId, _max } of cutoffs) {
+    if (_max.revision === null) continue;
+    const { count } = await prisma.memoryRevision.deleteMany({
+      where: { documentId, revision: { lt: _max.revision } },
+    });
+    purgedRevisions += count;
+  }
+  return { purgedRevisions };
 }

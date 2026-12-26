@@ -2,7 +2,7 @@ import { ABOUT_YOU } from "@tangow/adapter-kit";
 import type { PrismaClient } from "@tangow/db";
 import { createDb } from "@tangow/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { convertMemories } from "./convert.js";
+import { convertMemories, purgeConvertedRevisions } from "./convert.js";
 import { MarkdownMemoryStore } from "./index.js";
 
 const url = process.env.DATABASE_URL;
@@ -245,6 +245,39 @@ postgres("legacy memory conversion", () => {
       revision: 2,
       content: "",
     });
+  });
+
+  it("purges only history before the latest conversion, even after edits and deletion", async () => {
+    const member = { ...context, userId: "member" };
+    const note = { scope: "user", path: "other.md" } as const;
+    const untouched = await store.commit({ ...note, content: "- Keep history" }, member);
+    await store.commit({ ...note, content: "Edited note" }, member);
+    const original = await store.commit({ ...ABOUT_YOU, content: "Old prose" }, member);
+    await store.commit({ ...ABOUT_YOU, content: "- First fact" }, member);
+    await convertMemories(prisma, "apply");
+    await store.commit({ ...ABOUT_YOU, content: "Current prose\n\n- Later fact" }, member);
+    await convertMemories(prisma, "apply");
+    await store.commit({ ...ABOUT_YOU, content: "Edited after conversion" }, member);
+    await prisma.memory.deleteMany({ where: { userId: member.userId, text: "Later fact" } });
+    const history = (documentId: string) =>
+      prisma.memoryRevision.findMany({
+        where: { documentId },
+        orderBy: { revision: "asc" },
+        select: { content: true, revision: true },
+      });
+    const before = await history(untouched.id);
+    expect(await history(original.id)).toHaveLength(6);
+    await purgeConvertedRevisions(prisma);
+    expect(await history(original.id)).toEqual([
+      { revision: 5, content: "Current prose\n\n" },
+      { revision: 6, content: "Edited after conversion" },
+    ]);
+    expect(await history(untouched.id)).toEqual(before);
+    expect(await store.read(ABOUT_YOU, member)).toMatchObject({
+      documents: [{ content: "Edited after conversion" }],
+      memories: [{ text: "First fact" }],
+    });
+    expect(await purgeConvertedRevisions(prisma)).toEqual({ purgedRevisions: 0 });
   });
 
   it("preserves an append that read the document before conversion committed", async () => {

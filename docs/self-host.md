@@ -657,6 +657,25 @@ restore into an isolated database first and reconcile subsequent changes, includ
 deletions, before cutover. Reverting the code cannot undo the data changes. Old revisions
 alone cannot identify which facts already existed or recover a missing first snapshot.
 
+#### Purging old memory revisions
+
+Only after separately approving the loss of history and verifying the conversion, run
+
+```bash
+pnpm exec tsx scripts/convert-memories.ts --purge-revisions
+```
+
+For each converted document this deletes **every revision before its latest conversion
+snapshot**, including earlier conversions, revisions containing only prose, and the old
+timestamps and source references. The live database can no longer restore those versions,
+their original formatting and bullet order, or facts available only in those revisions.
+This includes documents whose bullets were all duplicates.
+
+The latest conversion snapshot, later edits, current documents, structured memories and
+unconverted documents' history remain. If interrupted, rerun the same purge command.
+Backups and independent copies are unaffected. Apply the deployment's retention policy
+to them and account for subsequent deletions before restoring any backup.
+
 ### Session log migration
 
 This release moves every conversation into the session log and drops the `messages` table.
