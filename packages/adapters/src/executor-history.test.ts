@@ -153,7 +153,6 @@ function fixture(
     sandbox?: Record<string, unknown>;
     database?: PrismaClient;
     dataDir?: string;
-    allowedConnector?: string;
     secrets?: string[];
     parentBotId?: string;
     helperBrief?: string;
@@ -302,12 +301,7 @@ function fixture(
     skillSetting: { findMany: vi.fn(async () => []) },
     botSkill: { findMany: vi.fn(async () => []) },
     scratchpadItem: { findMany: vi.fn(async () => []) },
-    actionApprovalRule: {
-      findMany: async () =>
-        options.allowedConnector
-          ? [{ effect: "always_allow", matchKind: "tool", matchValue: options.allowedConnector }]
-          : [],
-    },
+    actionApprovalRule: { findMany: vi.fn(async () => []) },
     actionAutoReviewPreference: { findUnique: vi.fn(async () => ({ enabled: false })) },
     externalEffect: {
       findMany: vi.fn(async () => []),
@@ -352,22 +346,7 @@ function fixture(
     yield { type: "done" as const, text: "Done" };
   });
   const jobs = { enqueue: vi.fn(async (_job: unknown) => undefined) };
-  const discoverTools = vi.fn(async (_context: { allSpaces?: boolean }) => {
-    const name = options.allowedConnector;
-    return name
-      ? [
-          {
-            name,
-            description: name,
-            inputSchema: { type: "object" },
-            route: { connectorId: "demo", toolName: name },
-          },
-        ]
-      : [];
-  });
-  const execute = vi.fn(async function* () {
-    yield { type: "result", data: { ok: true } };
-  });
+  const discoverTools = vi.fn(async (_context: { allSpaces?: boolean }) => []);
   let finalized: unknown;
   const executor = createRunExecutor({
     sessionLog: options.database
@@ -387,7 +366,7 @@ function fixture(
     secretStore: { load: (ciphertext: string) => ciphertext },
     artifacts: { get: vi.fn(async () => new Uint8Array([1, 2])) },
     prisma,
-    connector: options.primary || options.allowedConnector ? { discoverTools, execute } : undefined,
+    connector: options.primary ? { discoverTools } : undefined,
     runtime: {
       describe: () => ({
         capabilities: { scripted: false, compaction: options.compaction ?? false },
@@ -414,7 +393,6 @@ function fixture(
     log,
     jobs,
     allSpaces: () => discoverTools.mock.calls[0]![0].allSpaces === true,
-    connectorExecute: execute,
     async execute() {
       await executor.continueRun(run.id, "worker-1");
       return { runtimeRun, finalized, run, log };
@@ -1328,7 +1306,7 @@ describe("interactive executor sessions with durable history", () => {
     });
   });
 
-  async function conversation(trigger: "user" | "follow_up" | "webhook" = "user") {
+  async function conversation(trigger: "user" | "follow_up" = "user") {
     const { prisma } = database;
     const thread = await prisma.thread.create({
       data: { spaceId: "space-1", userId: "user-1", botId: BOT },
@@ -2260,17 +2238,36 @@ describe("interactive executor sessions with durable history", () => {
   }
 
   it.each([
+    { messages: ["webhook"], untrusted: true },
     { messages: ["messaging"], untrusted: true },
     { messages: ["messaging", "user"], untrusted: true },
     { messages: ["user", "messaging"], untrusted: true },
     { messages: ["user"], untrusted: false },
-    { messages: ["messaging"], untrusted: true, queuedRun: true },
-  ] as const)("keeps the authority of queued messages before claiming steering %j", async (row) => {
+    { messages: ["messaging"], untrusted: true, userRun: "queued" },
+    { messages: ["messaging"], untrusted: true, userRun: "compacted" },
+  ] as const)("respects message origin at the start of an attempt %j", async (row) => {
     const { messages, untrusted } = row;
-    const queuedRun = "queuedRun" in row;
-    const c = queuedRun ? await conversation() : await queued(messages);
-    if (queuedRun) await send(c, "messaging");
+    const userRun = "userRun" in row ? row.userRun : undefined;
+    const c = userRun ? await conversation() : await queued(messages);
     const { prisma, thread, run } = c;
+    if (userRun) {
+      const post = await send(c, messages[0]);
+      if (userRun === "compacted") {
+        await prisma.steeringMessage.updateMany({
+          where: { runId: run.id },
+          data: { claimedAt: new Date() },
+        });
+        await prisma.$transaction((tx) =>
+          c.log.append(tx, {
+            sessionId: thread.sessionId as SessionId,
+            type: "compaction",
+            parentId: EntryId.parse(post.messageId),
+            feedBotId: BOT,
+            payload: { summary: "Coffee", coveredUpToSeq: EntrySeq.parse(post.seq) },
+          }),
+        );
+      }
+    }
     const dataDir = await mkdtemp(join(tmpdir(), "tangow-follow-up-"));
     onTestFinished(() => rm(dataDir, { recursive: true, force: true }));
     let skill: unknown;
@@ -2289,7 +2286,7 @@ describe("interactive executor sessions with durable history", () => {
         yield { type: "done", text: "Done" };
       },
     });
-    const ownStart = queuedRun || !untrusted;
+    const ownStart = Boolean(userRun) || !untrusted;
     expect(await readsWakes(prisma, run)).toBe(ownStart);
     await f.request();
     expect(f.allSpaces()).toBe(ownStart);
@@ -2303,21 +2300,6 @@ describe("interactive executor sessions with durable history", () => {
     );
   });
 
-  async function approve(
-    prisma: Conversation["prisma"],
-    run: Conversation["run"],
-    messageId: string,
-  ) {
-    await createThreadEvents(prisma).answerRunInput({
-      spaceId: run.spaceId,
-      threadId: run.threadId,
-      runId: run.id,
-      messageId: messageId,
-      answeredByUserId: run.userId,
-      answer: "allow",
-    });
-  }
-
   it("keeps a personal follow-up and its approved proposal personal across a pause", async () => {
     const c = await conversation("follow_up");
     const { prisma, run, log } = c;
@@ -2329,7 +2311,14 @@ describe("interactive executor sessions with durable history", () => {
     const ask = (await log.readRun(run.id)).find((entry) => entry.type === "effect.requested");
     expect(ask).toBeDefined();
     await send(c, "messaging");
-    await approve(prisma, run, ask!.id);
+    await createThreadEvents(prisma).answerRunInput({
+      spaceId: run.spaceId,
+      threadId: run.threadId,
+      runId: run.id,
+      messageId: ask!.id,
+      answeredByUserId: run.userId,
+      answer: "allow",
+    });
     const resumed = fixture({ database: prisma, run, primary: true, call });
     expect.soft(await readsWakes(prisma, run)).toBe(true);
     await resumed.request();
@@ -2337,84 +2326,6 @@ describe("interactive executor sessions with durable history", () => {
     expect(
       await prisma.routine.findFirstOrThrow({ where: { threadId: run.threadId } }),
     ).toMatchObject({ untrustedPrompt: false });
-  });
-
-  it.each([
-    ["immediate", []],
-    ["queued", ["webhook"]],
-    ["mixed", ["webhook", "user"]],
-  ] as const)("asks before scheduling for a %s webhook", async (_case, messages) => {
-    const { prisma, run, log } = messages.length
-      ? await queued(messages)
-      : await conversation("webhook");
-    const call = { name: "schedule_create", args: schedule };
-    await fixture({ database: prisma, run, call }).request();
-    const ask = (await log.readRun(run.id)).find((entry) => entry.type === "effect.requested");
-    expect(ask?.payload).toMatchObject({ effectKind: "schedule_create", card: { kind: "ask" } });
-    const where = { threadId: run.threadId };
-    expect(await prisma.routine.count({ where })).toBe(0);
-    await approve(prisma, run, ask!.id);
-    await fixture({ database: prisma, run, call }).request();
-    expect(await prisma.routine.findFirstOrThrow({ where })).toMatchObject({
-      untrustedPrompt: true,
-    });
-  });
-
-  it("asks before an allowed connector write after claiming a webhook", async () => {
-    const c = await conversation();
-    const name = "demo_create_note";
-    const f = fixture({
-      database: c.prisma,
-      run: c.run,
-      allowedConnector: name,
-      runtime: async function* (request) {
-        await send(c, "webhook");
-        await request.claimSteering!([]);
-        await request.executeTool!(name, {}, "write");
-        yield { type: "done", text: "Done" };
-      },
-    });
-    await f.request();
-    expect(f.connectorExecute).not.toHaveBeenCalled();
-    expect(await c.log.readRun(c.run.id)).toContainEqual(
-      expect.objectContaining({ type: "effect.requested" }),
-    );
-  });
-
-  it("keeps the webhook approval requirement in a background helper", async () => {
-    const { prisma, run } = await queued(["webhook", "user"]);
-    await fixture({
-      database: prisma,
-      run,
-      runtime: async function* (request) {
-        await request.startHelper!({
-          callId: "helper",
-          name: "Planner",
-          task: "Plan",
-          args: { task: "Plan" },
-          model: request.model,
-          modelDecision: {
-            mode: "fixed",
-            provider: request.model.provider,
-            modelId: request.model.id,
-          },
-        });
-        yield { type: "done", text: "Done" };
-      },
-    }).request();
-    const helper = await prisma.run.findFirstOrThrow({ where: { parentRunId: run.id } });
-    let result: unknown;
-    await fixture({
-      database: prisma,
-      run: helper,
-      runtime: async function* (request) {
-        result = await request.executeTool!("schedule_create", schedule, "schedule");
-        yield { type: "done", text: "Done" };
-      },
-    }).request();
-    expect(result).toMatchObject({
-      error: expect.stringContaining("background helper cannot ask"),
-    });
   });
 
   it("publishes a trusted recovery notice for a child bot's queued human follow-up", async () => {

@@ -9,7 +9,7 @@ import type { SessionId } from "@tangow/contracts";
 import type { SkillSourceBlock } from "@tangow/core";
 import { asSkillAvailability, runStartedByUser, userSkillKey } from "@tangow/core";
 import type { Prisma, PrismaClient, ThreadEvents } from "@tangow/db";
-import { followUpSourceRole, threadEventSeq } from "@tangow/db";
+import { threadEventSeq } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 
 const FINISHED = ["completed", "failed", "cancelled"];
@@ -120,14 +120,14 @@ export async function writeSkillLines(deps: SkillLineDeps, runId: string): Promi
       trigger: true,
       status: true,
       skillLinesAt: true,
-      sourceMessageId: true,
+      sourceMessage: { select: { type: true } },
     },
   });
   if (!run || !FINISHED.includes(run.status) || run.skillLinesAt) return;
   const all = (await skillLinesByRun(deps.prisma, [run.id])).get(run.id) ?? [];
   const startedByUser = runStartedByUser({
     trigger: run.trigger,
-    sourceRole: await followUpSourceRole(deps.prisma, run),
+    sourceRole: run.sourceMessage && (run.sourceMessage.type === "user.message" ? "user" : "bot"),
   });
   const lineOnlyThread = !deps.lineOnlyMessages
     ? undefined

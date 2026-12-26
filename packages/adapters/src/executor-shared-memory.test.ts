@@ -44,6 +44,7 @@ function fixture(options: {
   };
   const people = options.people?.map((id) => ({ user: { id, name: id, image: null } }));
   const prisma = {
+    steeringMessage: { findMany: async () => [] },
     sessionEntry: {
       ...log.sessionEntry,
       findUnique: async () =>

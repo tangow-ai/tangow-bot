@@ -155,8 +155,6 @@ const UserMessagePayload = z.object({
    * `parent`: what a bot sent the background helper it started, kept in the helper's session.
    */
   source: z.enum(["app", "steering", "channel", "routine", "card", "parent"]),
-  /** An inbound request whose side effects need the owner's approval. */
-  webhookApproval: z.literal(true).optional(),
   /** The person who wrote it in a group; absent, the thread's own person. */
   authorId: z.string().min(1).optional(),
 });

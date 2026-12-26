@@ -200,7 +200,7 @@ function fixture({
     sessionEntry: { ...log.sessionEntry, findUnique: vi.fn(async () => source ?? null) },
     $queryRaw: log.queryRaw,
     $transaction: async (work: (tx: unknown) => unknown) => work(prisma),
-    steeringMessage: { findFirst: vi.fn(async () => null) },
+    steeringMessage: { findFirst: vi.fn(async () => null), findMany: async () => [] },
     run: {
       findUnique: vi.fn(async () => run),
       findUniqueOrThrow: vi.fn(async () => run),

@@ -2080,27 +2080,18 @@ export function createRunExecutor(deps: ExecutorDeps) {
           entry.type === "user.message" && entry.payload.source === "channel" ? [entry.id] : [],
         );
         const batchEnd = run.trigger === "follow_up" ? sourceMessage?.seq : undefined;
-        const outsideSteering =
-          outsideIds.length || run.resumeRequired || batchEnd != null
-            ? await deps.prisma.steeringMessage.findMany({
-                where: {
-                  runId,
-                  untrusted: true,
-                  OR: [
-                    { claimedAt: { not: null } },
-                    { messageId: { in: outsideIds } },
-                    ...(batchEnd != null ? [{ message: { seq: { lte: batchEnd } } }] : []),
-                  ],
-                },
-                select: { claimedAt: true, message: { select: { seq: true, payload: true } } },
-              })
-            : [];
-        let webhookApproval =
-          ((run.trigger === "webhook" || backgroundHelper) && run.requireToolApproval) ||
-          origin?.webhookApproval === true ||
-          outsideSteering.some(
-            ({ message }) => valueAt(message.payload, ["webhookApproval"]) === true,
-          );
+        const outsideSteering = await deps.prisma.steeringMessage.findMany({
+          where: {
+            runId,
+            untrusted: true,
+            OR: [
+              { claimedAt: { not: null } },
+              { messageId: { in: outsideIds } },
+              ...(batchEnd != null ? [{ message: { seq: { lte: batchEnd } } }] : []),
+            ],
+          },
+          select: { claimedAt: true, message: { select: { seq: true } } },
+        });
         let steeredByOthers = outsideSteering.length > 0;
         const steeredBeforePause = outsideSteering.some(
           ({ claimedAt, message }) => claimedAt || message.seq < (run.historyThroughSeq ?? 0),
@@ -2895,7 +2886,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
               userId: run.userId,
               status,
               trigger: background ? "helper" : "subagent",
-              requireToolApproval: webhookApproval,
               sessionId,
               parentRunId: runId,
               agentHarness: harness,
@@ -3804,11 +3794,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           const unattendedApprovalFor = (effect?: ToolEffect) =>
             unattendedTriggerToolRequiresApproval(
-              {
-                trigger: run.trigger,
-                requireToolApproval: run.requireToolApproval,
-                webhookApproval,
-              },
+              run,
               name,
               viaConnector,
               localTools.get(name),
@@ -6670,7 +6656,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
                       trustedOnly: wakeRun,
                     });
                     if (steering.some((item) => item.untrusted)) steeredByOthers = true;
-                    webhookApproval ||= steering.some((item) => item.webhookApproval);
                     return Promise.all(
                       steering.map(async (item) => {
                         const artifacts = deps.artifacts;

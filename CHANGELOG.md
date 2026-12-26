@@ -24,7 +24,6 @@ How to write an entry:
 #### Fixed
 
 - When your bot catches up on messages, it now respects which requests came from you when saving skills, setting up routines and offering to create a bot.
-- Webhook actions now follow the same approval rules even when your bot is busy.
 - On web, desktop and mobile, saving an older memory draft now keeps your edits open and warns you if a bot or another editor has saved changes since you opened it.
 - Bots now wait for your confirmation before remembering a decision another bot reported.
 - In group chats, bots no longer use your memory, the team's memory or your scratchpad, and for now they save nothing from the group to memory.
