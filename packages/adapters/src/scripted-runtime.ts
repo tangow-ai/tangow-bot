@@ -531,6 +531,13 @@ export function inferScript(
       },
     ];
   }
+  if (lower.includes("remember about me that ")) {
+    const content = prompt.replace(/^.*remember about me that /i, "").trim();
+    return [
+      { toolCalls: [{ name: "remember", args: { content, about: "user" } }] },
+      { assistant: "noted.", complete: true },
+    ];
+  }
   if (lower.includes("remember for the team")) {
     const fact = prompt.replace(/^.*remember for the team( that)?\s*/i, "").trim() || prompt;
     return [

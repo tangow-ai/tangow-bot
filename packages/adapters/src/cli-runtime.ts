@@ -391,7 +391,7 @@ async function execute<Auth>(
       },
     );
     const rule = agent.profile ?? rootRule;
-    const offered = agentTools(request.tools, cli.declaration, rule).filter(
+    const offered = agentTools(request.tools, cli.declaration, rule, helper).filter(
       (tool) => !helper || (request.helper ? isBackgroundHelperTool : isHelperTool)(tool.name),
     );
     // Whoever may search Tangow's way searches the CLI's way instead.
