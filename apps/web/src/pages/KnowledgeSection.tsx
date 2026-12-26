@@ -1,4 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import { ORPCError } from "@orpc/client";
 import type {
   AgentSkill,
   AgentSkillCatalogEntry,
@@ -17,7 +18,7 @@ import {
 } from "@tangow/ui-web";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { formatBytes } from "../components/ArtifactFileCard";
 import { downloadArtifactBytes } from "../lib/artifact-open";
 import { rpc } from "../lib/rpc";
@@ -29,10 +30,10 @@ function rowClass(open: boolean): string {
   return `w-full rounded-[11px] px-2.5 py-2.5 text-start ${open ? "bg-muted" : "hover:bg-muted"}`;
 }
 
-/** The space's shared memory documents, mounted in the Memory settings overlay. */
+/** The space's shared memory documents, shown in Settings. */
 export function SpaceMemorySection() {
   return (
-    <div className="mt-6" data-testid="space-memory-documents">
+    <div data-testid="space-memory-documents">
       <div className="mb-2 text-[12.5px] uppercase tracking-[0.08em] text-muted-foreground/80">
         <Trans>Shared documents</Trans>
       </div>
@@ -75,24 +76,25 @@ export function MemoryDocumentList({
   const loadRef = useRef(load);
   loadRef.current = load;
 
-  useEffect(() => {
+  const refresh = useCallback(async () => {
     const current = ++generation.current;
-    void loadRef
-      .current()
-      .then((list) => {
-        if (current !== generation.current) return;
-        setDocs(list);
-        setError(null);
-      })
-      .catch(() => {
-        if (current !== generation.current) return;
-        setDocs([]);
-        setError(t`Could not load`);
-      });
+    try {
+      const list = await loadRef.current();
+      if (current !== generation.current) return;
+      setDocs(list);
+      setError(null);
+    } catch {
+      // Keep the rows mounted so a failed refresh cannot discard an open draft.
+      if (current === generation.current) setError(t`Could not load`);
+    }
+  }, [t]);
+
+  useEffect(() => {
+    void refresh();
     return () => {
       generation.current += 1;
     };
-  }, [t, epoch]);
+  }, [refresh, epoch]);
 
   function openDoc(doc: MemoryDocument) {
     if (onOpen) {
@@ -150,6 +152,7 @@ export function MemoryDocumentList({
             <MemoryDocumentEditor
               doc={doc}
               onSaving={setBusy}
+              onConflict={refresh}
               onSaved={(updated) => {
                 setDocs((current) =>
                   current.map((entry) => (entry.id === updated.id ? updated : entry)),
@@ -180,18 +183,22 @@ export function MemoryDocumentList({
  * after an accidental clear would wipe the bot's memory with no history.
  */
 export function MemoryDocumentEditor({
-  doc,
+  doc: initialDoc,
   onSaving,
+  onConflict,
   onSaved,
   onCancel,
 }: {
   doc: MemoryDocument;
   /** Tells a list around the editor to hold its other rows while the save runs. */
   onSaving?: (saving: boolean) => void;
+  onConflict?: () => Promise<void>;
   onSaved: (updated: MemoryDocument) => void;
   onCancel: () => void;
 }) {
   const { t } = useLingui();
+  // List refreshes must not advance the revision of an open draft.
+  const [doc] = useState(initialDoc);
   const [draft, setDraft] = useState(doc.content);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -202,10 +209,17 @@ export function MemoryDocumentEditor({
     onSaving?.(true);
     setError(null);
     try {
-      onSaved(await rpc.memory.update({ documentId: doc.id, content: draft }));
-    } catch {
-      setError(t`Could not save`);
+      onSaved(
+        await rpc.memory.update({ documentId: doc.id, content: draft, revision: doc.revision }),
+      );
+    } catch (failure) {
       setBusy(false);
+      if (failure instanceof ORPCError && failure.code === "CONFLICT") {
+        setError(t`Memory changed elsewhere. Your edits weren’t saved.`);
+        await onConflict?.();
+      } else {
+        setError(t`Could not save`);
+      }
     } finally {
       onSaving?.(false);
     }
@@ -213,7 +227,11 @@ export function MemoryDocumentEditor({
 
   return (
     <div className="px-2.5 pb-2">
-      {error ? <div className="pt-2 text-[13px] text-destructive">{error}</div> : null}
+      {error ? (
+        <div role="alert" className="pt-2 text-[13px] text-destructive">
+          {error}
+        </div>
+      ) : null}
       <textarea
         value={draft}
         disabled={busy}

@@ -24,6 +24,7 @@ model User {
   primaryBotId                String?                      @unique
   primaryBot                  Bot?                         @relation("UserPrimaryBot", fields: [primaryBotId], references: [id], onDelete: SetNull)
   sessions                    Session[]
+  pushRegistrations           PushRegistration[]
   accounts                    Account[]
   members                     Member[]
   invitations                 Invitation[]
@@ -56,10 +57,24 @@ model Session {
   userId               String
   user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   activeOrganizationId String?
+  pushRegistration     PushRegistration?
 
   @@unique([token])
   @@index([userId])
   @@map("session")
+}
+
+model PushRegistration {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Only registrations imported from disk predate session tracking.
+  sessionId String?  @unique
+  session   Session? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  token     String   @unique
+
+  @@index([userId, id])
+  @@map("push_registrations")
 }
 
 model Account {
@@ -196,7 +211,6 @@ model Space {
   messagingIdentities         MessagingIdentity[]
   actionApprovalRules         ActionApprovalRule[]
   actionAutoReviewPreferences ActionAutoReviewPreference[]
-  memoryConfig                SpaceMemoryConfig?
   decisionConfig              SpaceDecisionConfig?
   secrets                     Secret[]
   chatGroups                  ChatGroup[]
@@ -280,6 +294,7 @@ model DeploymentSettings {
   signupsEnabled                  Boolean  @default(true)
   signupAllowlist                 String   @default("")
   signupPolicyInitialized         Boolean  @default(false)
+  pushTokensImported              Boolean  @default(false)
   defaultModelProvider            String?
   defaultModelId                  String?
   deploymentModelCredentialCipher String?
@@ -399,7 +414,6 @@ model Bot {
   archivedAt             DateTime?
   parentBotId            String?
   spawnKey               String?
-  memoryScope            String?
   parent                 Bot?              @relation("BotChildren", fields: [parentBotId], references: [id], onDelete: SetNull)
   children               Bot[]             @relation("BotChildren")
   createdAt              DateTime          @default(now())
@@ -1286,22 +1300,6 @@ model NotificationPreference {
   @@map("notification_preferences")
 }
 
-model SpaceMemoryConfig {
-  id                 String   @id @default(cuid())
-  spaceId            String   @unique
-  space              Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  userId             String
-  provider           String
-  settings           Json
-  secretId           String   @unique
-  secret             Secret   @relation(fields: [secretId], references: [id], onDelete: Cascade)
-  defaultMemoryScope String   @default("isolated")
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
-
-  @@map("space_memory_configs")
-}
-
 /// Optional decision provider for a Space (typed choices over page state).
 model SpaceDecisionConfig {
   id        String   @id @default(cuid())
@@ -1328,7 +1326,6 @@ model Secret {
   ciphertext          String
   createdAt           DateTime             @default(now())
   mcpServers          McpServer[]
-  spaceMemoryConfig   SpaceMemoryConfig?
   spaceDecisionConfig SpaceDecisionConfig?
   agentSecret         AgentSecret?
 

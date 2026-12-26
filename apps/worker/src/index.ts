@@ -45,7 +45,6 @@ import {
   resolveSandboxProvider,
   resolveWorkerProvider,
   SpaceDecisionProviderResolver,
-  SpaceMemoryProviderResolver,
 } from "@tangow/adapters";
 import { parseSkillLearningMode, resolveEncryptionKey, resolveSupervisorToken } from "@tangow/core";
 import {
@@ -124,7 +123,6 @@ async function main() {
   await connector.start();
   integrationSettings.warmDirectories();
   const memory = new MarkdownMemoryStore(prisma);
-  const memoryProviders = new SpaceMemoryProviderResolver(prisma, secrets);
   const decisionProviders = new SpaceDecisionProviderResolver(prisma, secrets);
   const home = new LocalAgentHomeStore(dataDir);
   const artifacts = new LocalArtifactStore(dataDir);
@@ -179,7 +177,6 @@ async function main() {
     trace,
     sandbox,
     memory,
-    memoryProviders,
     decisionProviders,
     home,
     artifacts,
@@ -204,7 +201,7 @@ async function main() {
     secretStore: secrets,
     deploymentModelKey,
     dataDir,
-    notifications: new ExpoPushProvider(dataDir),
+    notifications: new ExpoPushProvider(prisma),
     jobs,
     events,
     messaging: messaging ? createMessagingContextLoader(prisma) : undefined,
@@ -227,7 +224,6 @@ async function main() {
     runtime,
     secretStore: secrets,
     memory,
-    memoryProviders,
     deploymentModelKey,
     messaging,
     artifacts,

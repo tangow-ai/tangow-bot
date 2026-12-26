@@ -1,4 +1,4 @@
-import type { Bot, BotSection, Group, Space, SpaceMemoryConfig } from "@tangow/contracts";
+import type { Bot, BotSection, Group, Space } from "@tangow/contracts";
 import type { MissingModelAccount } from "@tangow/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -24,7 +24,7 @@ export type SectionMenu = {
  * What opens over the shell: context menus, confirmations, the command palette
  * and the settings overlays, with the account data those overlays show.
  */
-export function useShellOverlays(sessionUser: unknown, spaceId: string | undefined) {
+export function useShellOverlays(sessionUser: unknown) {
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [params, setParams] = useSearchParams();
   const [customizeSection, setCustomizeSection] = useState<CustomizeSection>();
@@ -51,10 +51,6 @@ export function useShellOverlays(sessionUser: unknown, spaceId: string | undefin
   const [messagingSettingsOpen, setMessagingSettingsOpen] = useState(false);
   const [messagingSurfaceEnabled, setMessagingSurfaceEnabled] = useState(false);
   const [messagingProviders, setMessagingProviders] = useState<string[]>([]);
-  const [memoryProviderConfig, setMemoryProviderConfig] = useState<
-    SpaceMemoryConfig | null | undefined
-  >(undefined);
-  const memoryProviderConfigRevision = useRef(0);
   const [peerConversation, setPeerConversation] = useState<{
     peerBotId: string;
     peerBotName: string;
@@ -119,27 +115,6 @@ export function useShellOverlays(sessionUser: unknown, spaceId: string | undefin
   }, [sessionUser]);
 
   useEffect(() => {
-    let cancelled = false;
-    const providerConfigRevision = memoryProviderConfigRevision.current;
-    void rpc.memory
-      .providerConfig()
-      .then((providerConfig) => {
-        if (!cancelled && memoryProviderConfigRevision.current === providerConfigRevision) {
-          setMemoryProviderConfig(providerConfig);
-        }
-      })
-      .catch(() => {
-        if (!cancelled && memoryProviderConfigRevision.current === providerConfigRevision) {
-          setMemoryProviderConfig(null);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-    // The memory provider belongs to the space, so a space switch reloads it.
-  }, [spaceId]);
-
-  useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (!isCommandPaletteHotkey(event)) return;
       event.preventDefault();
@@ -159,11 +134,6 @@ export function useShellOverlays(sessionUser: unknown, spaceId: string | undefin
     setSettingsOpen(true);
   }
 
-  function changeMemoryConfig(config: SpaceMemoryConfig | null) {
-    memoryProviderConfigRevision.current += 1;
-    setMemoryProviderConfig(config);
-  }
-
   return {
     customizeOpen,
     setCustomizeOpen,
@@ -179,8 +149,6 @@ export function useShellOverlays(sessionUser: unknown, spaceId: string | undefin
     setMessagingSettingsOpen,
     messagingSurfaceEnabled,
     messagingProviders,
-    memoryProviderConfig,
-    changeMemoryConfig,
     peerConversation,
     setPeerConversation,
     runView,

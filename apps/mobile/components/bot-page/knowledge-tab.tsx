@@ -1,14 +1,8 @@
-import type {
-  AgentSkillCatalogEntry,
-  BotSharing,
-  MemoryDocument,
-  SpaceMemoryConfig,
-} from "@tangow/contracts";
+import type { AgentSkillCatalogEntry, BotSharing, MemoryDocument } from "@tangow/contracts";
 import { filterSkillList, showsTeamMemory } from "@tangow/core";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { rpc } from "../../lib/api";
-import { useMemoryScopeChoice } from "../../lib/bot-choices";
 import type { BotPageContext } from "../../lib/bot-page";
 import { useBotField } from "../../lib/bot-page";
 import { dateLocaleForUi, useI18n } from "../../lib/i18n";
@@ -40,7 +34,7 @@ export function KnowledgeTab({
   const { t } = useI18n();
   return (
     <>
-      <MemoryGroup page={page} epoch={epoch} />
+      <MemoryGroup botId={page.bot.id} epoch={epoch} />
       <TeamMemoryGroup botId={page.bot.id} epoch={epoch} />
       <Group label={t("Files")}>
         <FileList botId={page.bot.id} path="" shown={5} epoch={epoch} />
@@ -57,18 +51,12 @@ export function KnowledgeTab({
 }
 
 /** `epoch` changes when a run ends: the bot may have written to its memory. */
-function MemoryGroup({ page, epoch }: { page: BotPageContext; epoch: number }) {
+function MemoryGroup({ botId, epoch }: { botId: string; epoch: number }) {
   const { t } = useI18n();
   const router = useRouter();
-  const botId = page.bot.id;
   const { read, retry } = useFocusedRead(
     () => rpc<MemoryDocument[]>("memory/list", { botId, scope: "bot" }),
     [botId, epoch],
-  );
-  // A bot has a memory scope only when its space has a memory provider.
-  const provider = useFocusedRead(
-    () => rpc<SpaceMemoryConfig | null>("memory/providerConfig"),
-    [page.bot.spaceId],
   );
   const date = new Intl.DateTimeFormat(dateLocaleForUi(), { day: "numeric", month: "short" });
   return (
@@ -92,9 +80,6 @@ function MemoryGroup({ page, epoch }: { page: BotPageContext; epoch: number }) {
           />
         ))
       )}
-      {provider.read.kind === "ready" && provider.read.value ? (
-        <MemoryScopeRow page={page} />
-      ) : null}
     </Group>
   );
 }
@@ -134,26 +119,6 @@ function TeamMemoryGroup({ botId, epoch }: { botId: string; epoch: number }) {
         ))
       )}
     </Group>
-  );
-}
-
-function MemoryScopeRow({ page }: { page: BotPageContext }) {
-  const router = useRouter();
-  const choice = useMemoryScopeChoice(page);
-  return (
-    <Row
-      label={choice.title}
-      meta={<SaveMeta state={choice.save.state} onRetry={() => void choice.save.retry()} />}
-      value={choice.selected?.label}
-      chevron
-      disabled={choice.disabled}
-      onPress={() =>
-        router.push({
-          pathname: "/bot-choice",
-          params: { botId: page.bot.id, kind: "memoryScope" },
-        })
-      }
-    />
   );
 }
 

@@ -319,8 +319,16 @@ export interface MemoryCommitRequest {
    * document inside the same transaction, so concurrent writers cannot lose a fact.
    */
   mode?: "replace" | "append";
+  /** Refuse the edit if the document has changed since the caller read it. */
+  expectedRevision?: number;
   sourceRunId?: string;
   sourceThreadId?: string;
+}
+
+export class MemoryConflictError extends Error {
+  constructor() {
+    super("Memory changed elsewhere. Your edits weren’t saved.");
+  }
 }
 
 export interface MemoryRevision {
@@ -340,65 +348,6 @@ export interface MemoryCapabilities {
   revisions: boolean;
   markdownPortable: boolean;
 }
-
-export type DurableMemoryScope = "isolated" | "shared";
-
-export interface SemanticMemoryCapabilities {
-  recall: true;
-  save: true;
-  purgeHistory: true;
-  sharedScope: true;
-}
-
-export interface SemanticMemoryResult {
-  memory: string;
-  score: number;
-  updatedAt?: string;
-  /** Stable provider id when the backend supports citation / forget. */
-  id?: string;
-  /** Attribution string preserved from the memory backend. */
-  provenance?: string;
-  /** Provider entity/namespace the fact was recalled from, when scoped. */
-  entity?: string;
-}
-
-export interface SemanticMemoryForgetRequest {
-  id: string;
-  reason?: string;
-  /** Entity/namespace from a prior recall citation, when the backend scopes deletes. */
-  entity?: string;
-}
-
-export type SemanticMemoryResponse<T = void> =
-  | { ok: true; value: T }
-  | { ok: false; error: string };
-
-export interface SemanticMemoryRecallRequest {
-  query: string;
-  scope: DurableMemoryScope;
-  botId: string;
-  /** Omit until a thread has compacted history; the provider can then skip that namespace. */
-  historyGeneration?: number;
-  limit: number;
-}
-
-export interface SemanticMemorySaveRequest {
-  content: string;
-  scope: DurableMemoryScope;
-  botId: string;
-  source: { kind: "durable" } | { kind: "history"; generation: number };
-}
-
-export interface SemanticMemoryPurgeHistoryRequest {
-  botId: string;
-  generations: number[];
-}
-
-export type SemanticMemoryForgetResponse = SemanticMemoryResponse<{
-  id: string;
-  expired: boolean;
-  reason: string | null;
-}>;
 
 export interface AgentInputImage {
   name: string;

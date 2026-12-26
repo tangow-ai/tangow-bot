@@ -32,6 +32,13 @@ export async function loadAgentMemoryContext(
     ...userMemory.documents.map((document) => ({ ...document, scope: "user" as const })),
     ...teamMemory.documents.map((document) => ({ ...document, scope: "team" as const })),
   ];
+  return formatAgentMemoryContext(documents, maxBytes);
+}
+
+export function formatAgentMemoryContext(
+  documents: ScopedMemoryDocument[],
+  maxBytes = MAX_AGENT_MEMORY_BYTES,
+): string | undefined {
   if (documents.length === 0) return undefined;
 
   documents.sort(

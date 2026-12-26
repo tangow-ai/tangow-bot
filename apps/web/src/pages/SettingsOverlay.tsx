@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import type { ComputerListItem, SpaceMemoryConfig } from "@tangow/contracts";
+import type { ComputerListItem } from "@tangow/contracts";
 import type { MissingModelAccount } from "@tangow/core";
 import {
   Button,
@@ -24,7 +24,7 @@ import { ProfileSettingsPanels, UpdatesSettingsPanel } from "./AccountSettingsOv
 import { BackCapsule } from "./BackCapsule";
 import { SettingsGroup } from "./bot-page/page-kit";
 import { ComputerSettingsPanel } from "./ComputerSettingsPanel";
-import { MemorySettingsOverlay } from "./MemorySettingsOverlay";
+import { SpaceMemorySection } from "./KnowledgeSection";
 import { ModelSettingsPanel } from "./ModelSettingsPanel";
 import type { ProviderDetail } from "./ProvidersSettings";
 import { ProvidersSettings, providerDetailOf } from "./ProvidersSettings";
@@ -59,8 +59,6 @@ export function SettingsOverlay({
   primaryBotName,
   messagingEnabled = false,
   onOpenMessaging,
-  memoryConfig,
-  onMemoryConfigChange,
   spaces,
   currentSpaceId,
   onSwitchSpace,
@@ -79,8 +77,6 @@ export function SettingsOverlay({
   primaryBotName?: string;
   messagingEnabled?: boolean;
   onOpenMessaging?: () => void;
-  memoryConfig: SpaceMemoryConfig | null | undefined;
-  onMemoryConfigChange: (config: SpaceMemoryConfig | null) => void;
   spaces: SettingsSpace[];
   currentSpaceId: string | undefined;
   onSwitchSpace: (spaceId: string) => void;
@@ -109,7 +105,6 @@ export function SettingsOverlay({
     setProviderDetail(null);
     setChosen(next);
   }
-  const [memoryBusy, setMemoryBusy] = useState(false);
   const [decisionModelBusy, setDecisionModelBusy] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [providersBusy, setProvidersBusy] = useState(false);
@@ -127,7 +122,7 @@ export function SettingsOverlay({
       active = false;
     };
   }, [computerOpen, currentSpaceId]);
-  const panelBusy = memoryBusy || decisionModelBusy || voiceBusy || providersBusy;
+  const panelBusy = decisionModelBusy || voiceBusy || providersBusy;
 
   useEffect(() => {
     if (section === "usage") {
@@ -293,10 +288,7 @@ export function SettingsOverlay({
               // Space panels load once on mount, so a space switch remounts them for the new space.
               key={currentSpaceId}
               className={`min-h-0 flex-1 ${
-                section === "providers" ||
-                section === "models" ||
-                section === "voice" ||
-                section === "memory"
+                section === "providers" || section === "models" || section === "voice"
                   ? "flex flex-col overflow-hidden"
                   : "rk-scroll overflow-y-auto overscroll-contain px-6 pb-6 pt-5 sm:px-8 sm:pb-8"
               }`}
@@ -350,15 +342,7 @@ export function SettingsOverlay({
               {section === "models" ? (
                 <ModelSettingsPanel isOwner={isOwner} onBusyChange={setDecisionModelBusy} />
               ) : null}
-              {section === "memory" ? (
-                <MemorySettingsOverlay
-                  embedded
-                  onClose={requestClose}
-                  config={memoryConfig}
-                  onConfigChange={onMemoryConfigChange}
-                  onBusyChange={setMemoryBusy}
-                />
-              ) : null}
+              {section === "memory" ? <SpaceMemorySection /> : null}
               {section === "voice" ? (
                 <VoiceSettingsOverlay
                   embedded

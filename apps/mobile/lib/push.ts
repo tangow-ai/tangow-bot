@@ -16,22 +16,11 @@ export async function registerPushToken() {
   if (!granted) return;
   const projectId = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
   if (!projectId) return;
-  let token: string;
   try {
-    token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
-  } catch (cause) {
-    // Expo's own message names the real cause — a project id the build was not signed
-    // for, missing push credentials, a simulator — so keep it rather than a generic one.
-    throw new Error(
-      t("Could not get a push token: {reason}", {
-        reason: cause instanceof Error ? cause.message : String(cause),
-      }),
-    );
+    const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
+    if (token) await rpc("notifications/registerPush", { token });
+  } catch {
+    // Registration errors can include the device address.
+    throw new Error(t("Could not update notifications"));
   }
-  if (!token) return;
-  await rpc("notifications/registerPush", { token });
-}
-
-export async function unregisterPushToken() {
-  await rpc("notifications/unregisterPush").catch(() => undefined);
 }

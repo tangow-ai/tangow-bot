@@ -47,6 +47,7 @@ import {
   InMemoryJobQueue,
   InMemoryRealtimeFanout,
   IntegrationProviderSettings,
+  importPushTokens,
   isComposioEnabled,
   isMessagingSurfaceEnabled,
   LocalAgentHomeStore,
@@ -62,7 +63,6 @@ import {
   removeUserSkillDirs,
   SmtpEmailProvider,
   SpaceDecisionProviderResolver,
-  SpaceMemoryProviderResolver,
   toTeamChatInbound,
 } from "@tangow/adapters";
 import type { GuestConnector } from "@tangow/adapters/runtime-worker";
@@ -188,6 +188,9 @@ export async function createApp(
     },
     update: {},
   });
+  if (!deploymentSettings.pushTokensImported) {
+    await importPushTokens(prisma, env.dataDir);
+  }
   if (!deploymentSettings.signupPolicyInitialized) {
     // Older versions created this row with schema defaults even though auth
     // still enforced the environment policy. Copy that effective policy once
@@ -231,7 +234,6 @@ export async function createApp(
       e2bApiKey: env.e2bApiKey,
     });
   const mcpOAuth = new McpOAuthBroker(prisma, secrets, remoteConnectors);
-  const memoryProviders = new SpaceMemoryProviderResolver(prisma, secrets);
   const decisionProviders = new SpaceDecisionProviderResolver(prisma, secrets);
   const oauthLogins = new PiOAuthLogins();
   const harnessLogins = new ClaudeCodeLogins(env.dataDir);
@@ -304,7 +306,7 @@ export async function createApp(
   const connector = stack.destination;
   await connector.start();
   integrationSettings.warmDirectories();
-  const notifications = new ExpoPushProvider(env.dataDir);
+  const notifications = new ExpoPushProvider(prisma);
   const auth = createAuth(prisma, {
     secret: env.authSecret,
     baseURL: env.authUrl,
@@ -393,7 +395,6 @@ export async function createApp(
     trace,
     sandbox,
     memory,
-    memoryProviders,
     decisionProviders,
     home,
     artifacts,
@@ -442,7 +443,6 @@ export async function createApp(
     runtime,
     secretStore: secrets,
     memory,
-    memoryProviders,
     deploymentModelKey: env.deploymentModelKey,
     messaging,
     artifacts,
@@ -481,7 +481,6 @@ export async function createApp(
     jobs,
     sandbox,
     memory,
-    memoryProviders,
     home,
     secrets,
     oauthLogins,
@@ -572,7 +571,7 @@ export async function createApp(
     }
     const { matched, response } = await rpc.handle(c.req.raw, {
       prefix: "/rpc",
-      context: { actor, signal: c.req.raw.signal },
+      context: { actor, authSessionId: session?.session.id, signal: c.req.raw.signal },
     });
     if (matched) return c.newResponse(response.body, response);
     await next();

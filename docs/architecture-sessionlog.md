@@ -6,7 +6,7 @@ A conversation is an append-only log of typed entries. A person's message, each 
 
 Two projections read the same entries, one for the turns the model reads and one for what a person sees, with the same code in `packages/core` on every surface.
 
-No hosted vendor is required to run the core product, since models, sandboxes, memory and integrations sit behind optional provider-neutral ports.
+No hosted vendor is required to run the core product, since models, sandboxes and integrations sit behind optional provider-neutral ports.
 
 This page describes the session log. Threads from before it were backfilled into their sessions, and the `messages` table and the message events are gone.
 

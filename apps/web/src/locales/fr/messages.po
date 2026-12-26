@@ -572,10 +572,6 @@ msgstr "Autoriser une fois"
 msgid "Allow purchase actions without asking"
 msgstr "Autoriser les achats sans demander"
 
-#: src/pages/memory-providers/SerenitySettingsForm.tsx:76
-msgid "Allow writing"
-msgstr "Autoriser l'écriture"
-
 #: src/components/AskCard.tsx:50
 msgid "Allowed once"
 msgstr "Autorisé une fois"
@@ -840,7 +836,6 @@ msgid "Back to sign in"
 msgstr "Retour à la connexion"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:146
-#: src/pages/memory-providers/SupermemorySettingsForm.tsx:47
 msgid "Base URL"
 msgstr "URL de base"
 
@@ -851,10 +846,6 @@ msgstr "Cci"
 #: src/components/section-icon.tsx:48
 msgid "Beanies"
 msgstr "Bonnets"
-
-#: src/pages/memory-providers/SerenitySettingsForm.tsx:48
-msgid "Bearer token"
-msgstr "Jeton Bearer"
 
 #: src/pages/model-settings/use-model-settings.ts:143
 msgid "Billed to your Anthropic account."
@@ -937,10 +928,6 @@ msgstr "Les bots travaillent"
 #: src/pages/ComputerSettingsPanel.tsx:117
 msgid "Bots: {0}"
 msgstr "Bots : {0}"
-
-#: src/pages/memory-providers/SerenitySettingsForm.tsx:63
-msgid "Brain label"
-msgstr "Libellé du cerveau"
 
 #: src/pages/usage-settings.tsx:151
 msgid "Breakdown"
@@ -1159,7 +1146,6 @@ msgstr "Fermer l'aperçu de l'image"
 msgid "Close integrations"
 msgstr "Fermer les intégrations"
 
-#: src/pages/MemorySettingsOverlay.tsx:168
 #: src/pages/SettingsOverlay.tsx:158
 msgid "Close memory settings"
 msgstr "Fermer les réglages de mémoire"
@@ -1193,10 +1179,6 @@ msgstr "Fermer les réglages utilisateur"
 #: src/pages/VoiceSettingsOverlay.tsx:141
 msgid "Close voice settings"
 msgstr "Fermer les réglages de voix"
-
-#: src/pages/memory-providers/SupermemorySettingsForm.tsx:39
-msgid "Cloud"
-msgstr "Cloud"
 
 #: src/components/AskCard.tsx:208
 msgid "Code"
@@ -1280,8 +1262,6 @@ msgstr "Confirmer le mot de passe"
 #: src/components/integrations/IntegrationSetup.tsx:175
 #: src/components/integrations/IntegrationSetup.tsx:207
 #: src/pages/DecisionModelSettingsPanel.tsx:178
-#: src/pages/memory-providers/SerenitySettingsForm.tsx:107
-#: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:118
 #: src/pages/onboarding-integrations.tsx:139
 #: src/pages/ProvidersSettings.tsx:318
@@ -1312,7 +1292,6 @@ msgstr "Connecter le serveur MCP « {name} »"
 #: src/components/integrations/IntegrationSetup.tsx:118
 #: src/pages/DecisionModelSettingsPanel.tsx:100
 #: src/pages/McpOAuthCallback.tsx:54
-#: src/pages/MemorySettingsOverlay.tsx:191
 #: src/pages/onboarding-integrations.tsx:135
 #: src/pages/ProvidersSettings.tsx:186
 #: src/pages/ProvidersSettings.tsx:222
@@ -1340,8 +1319,6 @@ msgstr "Connecté. Ses outils sont disponibles dès votre prochain message."
 #: src/components/integrations/IntegrationSetup.tsx:148
 #: src/components/integrations/IntegrationSetup.tsx:241
 #: src/pages/DecisionModelSettingsPanel.tsx:178
-#: src/pages/memory-providers/SerenitySettingsForm.tsx:107
-#: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:106
 #: src/pages/Onboarding.tsx:375
 #: src/pages/ProvidersSettings.tsx:314
@@ -1466,11 +1443,6 @@ msgstr "Impossible de terminer la mise à jour. Réessayez."
 msgid "Could not connect"
 msgstr "Impossible de se connecter"
 
-#. placeholder {0}: registration.name
-#: src/pages/MemorySettingsOverlay.tsx:119
-msgid "Could not connect {0}"
-msgstr "Impossible de connecter {0}"
-
 #: src/pages/DecisionModelSettingsPanel.tsx:68
 msgid "Could not connect OpenRouter"
 msgstr "Impossible de connecter OpenRouter"
@@ -1528,10 +1500,6 @@ msgstr "Impossible de supprimer la compétence"
 #: src/pages/shell/dialogs.tsx:555
 msgid "Could not delete space"
 msgstr "Impossible de supprimer l'espace"
-
-#: src/pages/MemorySettingsOverlay.tsx:133
-msgid "Could not disconnect memory provider"
-msgstr "Impossible de déconnecter le fournisseur de mémoire"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:82
 msgid "Could not disconnect OpenRouter"
@@ -1791,10 +1759,6 @@ msgstr "Impossible de mettre à jour les ordinateurs"
 msgid "Could not update reaction"
 msgstr "Impossible de mettre à jour la réaction"
 
-#: src/pages/MemorySettingsOverlay.tsx:147
-msgid "Could not update the default memory scope"
-msgstr "Impossible de mettre à jour la portée de mémoire par défaut"
-
 #: src/pages/AccountProfileSettings.tsx:59
 msgid "Could not update your photo"
 msgstr "Impossible de mettre à jour votre photo"
@@ -2005,10 +1969,6 @@ msgstr "Par défaut"
 msgid "Default ({0})"
 msgstr "Par défaut ({0})"
 
-#: src/pages/MemorySettingsOverlay.tsx:38
-msgid "Default scope"
-msgstr "Portée par défaut"
-
 #: src/pages/bot-page/BotPage.tsx:394
 #: src/pages/BotContextMenu.tsx:236
 #: src/pages/custom-apps/CustomApps.tsx:348
@@ -2132,14 +2092,12 @@ msgstr "Abandonné"
 
 #: src/pages/custom-apps/CustomApps.tsx:327
 #: src/pages/DecisionModelSettingsPanel.tsx:113
-#: src/pages/MemorySettingsOverlay.tsx:211
 #: src/pages/ProvidersSettings.tsx:331
 #: src/pages/ProvidersSettings.tsx:390
 msgid "Disconnect"
 msgstr "Déconnecter"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:113
-#: src/pages/MemorySettingsOverlay.tsx:211
 #: src/pages/ProvidersSettings.tsx:329
 msgid "Disconnecting…"
 msgstr "Déconnexion…"
@@ -2655,10 +2613,6 @@ msgstr "Améliorez la précision en configurant un modèle de décision."
 msgid "In progress"
 msgstr "En cours"
 
-#: src/pages/bot-page/KnowledgeTab.tsx:138
-msgid "Inherit default"
-msgstr "Hériter du réglage par défaut"
-
 #: src/components/AgentSteps.tsx:96
 msgid "Input"
 msgstr "Entrée"
@@ -2674,10 +2628,6 @@ msgstr "Insérer la dictée"
 #: src/pages/PluginsOverlay.tsx:168
 msgid "Installed integrations"
 msgstr "Intégrations installées"
-
-#: src/pages/memory-providers/SupermemorySettingsForm.tsx:61
-msgid "Instance API key"
-msgstr "Clé API de l'instance"
 
 #: src/pages/bot-page/RoutineCreateForm.tsx:92
 #: src/pages/bot-page/RoutineDetail.tsx:139
@@ -2715,11 +2665,6 @@ msgstr "Unité de l'intervalle"
 #: src/pages/SpaceGeneralSettings.tsx:300
 msgid "Invite"
 msgstr "Inviter"
-
-#: src/pages/bot-page/KnowledgeTab.tsx:139
-#: src/pages/MemorySettingsOverlay.tsx:49
-msgid "Isolated"
-msgstr "Isolée"
 
 #: src/pages/shell/dialogs.tsx:441
 msgid "Its conversation, files, and routines will be permanently deleted. Bots it created stay in your list."
@@ -2834,10 +2779,6 @@ msgstr "Charger les messages précédents"
 msgid "Loading integrations…"
 msgstr "Chargement des intégrations…"
 
-#: src/pages/MemorySettingsOverlay.tsx:186
-msgid "Loading memory settings…"
-msgstr "Chargement des réglages de mémoire…"
-
 #: src/pages/model-settings/model-detail.tsx:325
 #: src/pages/ModelSettingsPanel.tsx:30
 msgid "Loading model catalog…"
@@ -2867,10 +2808,6 @@ msgstr "Chargement des fournisseurs de voix…"
 msgid "Loading…"
 msgstr "Chargement…"
 
-#: src/pages/memory-providers/SupermemorySettingsForm.tsx:39
-msgid "Local"
-msgstr "Local"
-
 #: src/pages/shell/user-menu.tsx:95
 msgid "Log out"
 msgstr "Se déconnecter"
@@ -2891,11 +2828,6 @@ msgstr "Vérifiez que rien ne s'exécute encore sur cet ordinateur."
 #: src/pages/SpaceGeneralSettings.tsx:43
 msgid "Manage messaging settings"
 msgstr "Gérer les réglages de messagerie"
-
-#: src/pages/MemorySettingsOverlay.tsx:163
-#: src/pages/MemorySettingsOverlay.tsx:177
-msgid "Manage the Space semantic memory provider."
-msgstr "Gérez le fournisseur de mémoire sémantique de l'espace."
 
 #: src/pages/BotContextMenu.tsx:193
 #: src/pages/BotContextMenu.tsx:250
@@ -2920,10 +2852,6 @@ msgstr "Nombre maximal d'images par requête"
 msgid "Maximum output tokens"
 msgstr "Tokens de sortie maximum"
 
-#: src/pages/memory-providers/SerenitySettingsForm.tsx:34
-msgid "MCP endpoint"
-msgstr "Point de terminaison MCP"
-
 #: src/pages/bot-page/model-options.ts:21
 #: src/pages/model-settings/model-detail.tsx:179
 msgid "Medium"
@@ -2946,15 +2874,13 @@ msgid "Members (pick {GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX})"
 msgstr "Membres (choisir {GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX})"
 
 #: src/pages/bot-page/KnowledgeTab.tsx:40
-#: src/pages/MemorySettingsOverlay.tsx:159
 #: src/pages/settings-sections.ts:43
 msgid "Memory"
 msgstr "Mémoire"
 
-#: src/pages/bot-page/KnowledgeTab.tsx:129
-#: src/pages/bot-page/KnowledgeTab.tsx:133
-msgid "Memory scope"
-msgstr "Portée de la mémoire"
+#: src/pages/KnowledgeSection.tsx:215
+msgid "Memory changed elsewhere. Your edits weren’t saved."
+msgstr "La mémoire a été modifiée ailleurs. Vos modifications n’ont pas été enregistrées."
 
 #: src/pages/shell/composer-pickers.tsx:149
 msgid "Mentions"
@@ -3471,10 +3397,6 @@ msgstr "Ou connecter une clé API"
 msgid "Or paste an API key"
 msgstr "Ou coller une clé API"
 
-#: src/pages/memory-providers/SupermemorySettingsForm.tsx:61
-msgid "Organization API key"
-msgstr "Clé API de l'organisation"
-
 #: src/pages/shell/library.tsx:418
 msgid "Other"
 msgstr "Autre"
@@ -3609,7 +3531,6 @@ msgstr "Profil"
 msgid "Profile photo"
 msgstr "Photo de profil"
 
-#: src/pages/MemorySettingsOverlay.tsx:219
 #: src/pages/Onboarding.tsx:445
 msgid "Provider"
 msgstr "Fournisseur"
@@ -3649,14 +3570,6 @@ msgstr "lecture seule"
 #: src/pages/model-settings/routing-settings.tsx:120
 msgid "Reasoning effort"
 msgstr "Effort de raisonnement"
-
-#: src/pages/memory-providers/SerenitySettingsForm.tsx:94
-msgid "Recall and write"
-msgstr "Rappel et écriture"
-
-#: src/pages/memory-providers/SerenitySettingsForm.tsx:85
-msgid "Recall only"
-msgstr "Rappel uniquement"
 
 #: src/components/ask/QuestionCard.tsx:164
 msgid "Recommended"
@@ -4230,11 +4143,6 @@ msgstr "Partager"
 msgid "Share {0}"
 msgstr "Partager {0}"
 
-#: src/pages/bot-page/KnowledgeTab.tsx:140
-#: src/pages/MemorySettingsOverlay.tsx:49
-msgid "Shared"
-msgstr "Partagé"
-
 #: src/pages/shell/dialogs.tsx:137
 msgid "Shared chat with 2-6 bots. They all reply in the same thread."
 msgstr "Discussion partagée avec 2 à 6 bots. Ils répondent tous dans le même fil."
@@ -4528,10 +4436,6 @@ msgstr "Cette image est trop détaillée pour être stockée, essayez-en une plu
 #: src/components/SoftwareUpdateSection.tsx:212
 msgid "The API did not come back. Refresh this page."
 msgstr "L'API n'est pas revenue. Actualisez cette page."
-
-#: src/pages/MemorySettingsOverlay.tsx:245
-msgid "The selected memory provider is not available in this build."
-msgstr "Le fournisseur de mémoire sélectionné n'est pas disponible dans cette version."
 
 #: src/pages/bot-page/SettingDetails.tsx:189
 msgid "Thinking"

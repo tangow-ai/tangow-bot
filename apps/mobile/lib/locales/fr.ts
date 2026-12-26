@@ -82,6 +82,8 @@ export const FR_MESSAGES: Record<string, string> = {
   Restore: "Restaurer",
   Delete: "Supprimer",
   Retry: "Réessayer",
+  "Memory changed elsewhere. Your edits weren’t saved.":
+    "La mémoire a été modifiée ailleurs. Vos modifications n’ont pas été enregistrées.",
   "Could not save": "Impossible d'enregistrer",
   "Discard changes?": "Abandonner les modifications ?",
   "Keep editing": "Continuer à modifier",
@@ -753,10 +755,6 @@ export const FR_MESSAGES: Record<string, string> = {
   "Available when {name} is idle": "Disponible quand {name} est inactif",
   Thinking: "Réflexion",
   "Default ({level})": "Par défaut ({level})",
-  "Memory scope": "Portée de la mémoire",
-  "Inherit default": "Hériter du réglage par défaut",
-  Isolated: "Isolée",
-  Shared: "Partagé",
   "Could not delete bot": "Impossible de supprimer le bot",
   "Its conversation, files, and routines will be permanently deleted. What should happen to its memories?":
     "Sa conversation, ses fichiers et ses routines seront définitivement supprimés. Que faire de ses souvenirs ?",
@@ -792,7 +790,6 @@ export const FR_MESSAGES: Record<string, string> = {
   "Image, from {author}": "Image, de {author}",
   "Android blocked notifications.": "Android a bloqué les notifications.",
   "Saved for the team": "Enregistré pour l'équipe",
-  "Could not get a push token: {reason}": "Impossible d'obtenir un jeton push : {reason}",
   now: "maintenant",
   "in {count} min": "dans {count} min",
   "{count} min ago": "il y a {count} min",
