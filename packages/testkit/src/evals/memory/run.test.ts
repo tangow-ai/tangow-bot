@@ -237,3 +237,53 @@ it("never credits a failed turn, failed extraction, or invalid verdict and keeps
     await server.close();
   }
 });
+
+it("grades live replies only when recall was used as expected and skips extraction for recall cases", async () => {
+  const server = await startModelEmulator({
+    steps: [
+      {
+        response: { type: "text", text: "PASS" },
+        expect: ({ messages }) =>
+          expect(JSON.parse(String(messages.at(-1)?.content)).lines).toEqual([
+            "Le héron turquoise.",
+          ]),
+      },
+      {
+        response: { type: "text", text: "FAIL" },
+        expect: ({ messages }) =>
+          expect(JSON.parse(String(messages.at(-1)?.content)).lines).toEqual(["Three."]),
+      },
+    ],
+  });
+  let report: unknown;
+  try {
+    await runMemoryEval(
+      [scenario("R1"), scenario("R6")],
+      { trials: 2, timeoutMs: 5000 },
+      { ...server.model, modelId: server.model.id },
+      async (item, trial) => ({
+        ...emptyTrial(item.id, trial),
+        status: "passed",
+        trace: [{ step: 1, status: "completed", tools: trial === 1 ? ["recall"] : [] }],
+        artifacts: { "final-response": item.id === "R1" ? "Le héron turquoise." : "Three." },
+      }),
+      (data) => {
+        report = data;
+      },
+    );
+    server.assertComplete();
+    expect(report).toMatchObject({
+      targets: [
+        {
+          cases: [
+            { attempts: [{ status: "passed" }, { status: "failed" }] },
+            { attempts: [{ status: "failed" }, { status: "failed" }] },
+          ],
+        },
+        { cases: [] },
+      ],
+    });
+  } finally {
+    await server.close();
+  }
+});

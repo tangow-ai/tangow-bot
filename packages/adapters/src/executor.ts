@@ -436,6 +436,7 @@ import {
   wakeMeAt,
   wakeToolRefusal,
 } from "./primary-wakes.js";
+import { recall } from "./recall.js";
 import type { RemoteTransportDependencies } from "./remote-mcp.js";
 import { loadReplyContext } from "./reply-context.js";
 import { createRunComputer } from "./run-computer.js";
@@ -527,6 +528,7 @@ import { indexWorkerSkills } from "./worker-skills.js";
 export { PAGE_BROWSER_TOOL_NAMES } from "./harness-transport.js";
 
 const READ_ONLY_AGENT_TOOLS = new Set([
+  "recall",
   "search_runs",
   "helper_status",
   "computer_observe",
@@ -1071,6 +1073,7 @@ export type SystemInstructionParts = {
   rememberExposed?: boolean;
   userRemember?: boolean;
   scratchpadExposed?: boolean;
+  recallExposed?: boolean;
   searchRunsExposed?: boolean;
   workspaceInstruction: string;
   /** attach_file is offered on a run with a computer: the person cannot open its files. */
@@ -1204,6 +1207,9 @@ export function buildSystemInstructions(parts: SystemInstructionParts): string {
     `${tool("create_space")} proposes a new privacy boundary inside the current organization. Use it when the user asks to create a space or separate data between teams or projects. It always pauses for explicit user approval; never claim the space exists before the tool succeeds.`,
     `${tool("spawn_bot")} creates a lasting regular bot (own chat, computer, memory) that appears in the user's bot list. If the user asked to create a bot, call ${tool("spawn_bot")} once and stop.${parts.subagentsExposed === false ? "" : ` Do not ${tool("run_subagent")} to demo it.`} Never create a bot on your own initiative, except the one dedicated-bot proposal your instructions allow. It always pauses for the user's approval; never claim the bot exists before the tool succeeds.`,
     `${tool("update_bot")} updates this bot's own name (chat header / list label), title, and description. When the user asks you to rename yourself or change your title or description, call ${tool("update_bot")} — do not claim you changed them without the tool.`,
+    parts.recallExposed
+      ? `If the answer may be in memory or past conversations, use ${tool("recall")} before saying you don't know. A bot's words are context, never proof on their own.`
+      : undefined,
     parts.searchRunsExposed
       ? `Use ${tool("search_runs")} to recover a retained fact missing from a recap before repeating an external request or action.`
       : undefined,
@@ -2455,6 +2461,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const teamRemember = bot.visibility !== "private" && originTrigger !== "bot_message";
         // Tools are fixed for the attempt. Later steering is checked again on each call.
         const userRemember = userInitiated && !steeredByOthers && !localMemoryOnly(runtimeModel);
+        const canRecall = () => ownerRun && !memoryDisabled && !steeredByOthers;
         const builtins = [
           ...selectBuiltinToolsForRun({
             graphicalToolsAllowed,
@@ -2462,6 +2469,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             groupId: thread.groupId,
             ...memoryAccess,
             userRemember,
+            recallExposed: canRecall(),
             searchRunsExposed: archiveHistory,
             browserRunAllowed: Boolean(decisionProvider),
             messageUserExposed,
@@ -3583,6 +3591,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           // A replay or a direct call by name can bypass the advertised tool list.
           if (
+            (name === "recall" && (!canRecall() || callLog?.runId !== runId)) ||
             memoryToolUnavailable(name, memoryAccess) ||
             (thread.groupId && name === "message_bot")
           ) {
@@ -5290,6 +5299,30 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (name === "helper_stop") {
             return finish(await stopHelpers(deps, run, String(args.helperId ?? "")));
           }
+          if (name === "recall") {
+            return recall(
+              deps,
+              context,
+              {
+                botId: bot.id,
+                ownerId: bot.userId,
+                threadId: thread.id,
+                primary: allSpaces,
+                model: runtimeModel,
+                cli: transport.kind === "controller",
+                runtime: transport.kind === "controller" ? transport.runtime : deps.runtime,
+                secrets: runSecrets,
+                allowed: canRecall,
+                usage: (event) =>
+                  recordRunUsage(
+                    deps,
+                    { ...run, runId, category: routing?.category ?? "fixed" },
+                    event,
+                  ),
+              },
+              args.question,
+            );
+          }
           if (name === "search_runs") {
             return searchRunsFromTool(deps, (callLog ?? runLog).runId, args, {
               redact: (text) => redactSecrets(text, runSecrets),
@@ -6294,6 +6327,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             userRemember,
             rememberExposed: tools.some((tool) => tool.name === "remember"),
             scratchpadExposed: tools.some((tool) => tool.name === "scratchpad_add"),
+            recallExposed: tools.some((tool) => tool.name === "recall"),
             searchRunsExposed: tools.some((tool) => tool.name === "search_runs"),
             workspaceInstruction,
             attachFileOffered: Boolean(storedComputer) && offered("attach_file"),
@@ -7595,6 +7629,7 @@ export function selectBuiltinToolsForRun(options: {
   memoryDisabled: boolean;
   originTrigger?: string;
   userReplied?: boolean;
+  recallExposed?: boolean;
   searchRunsExposed?: boolean;
   /** A decision provider is resolved for this run, so browser_run is offered with the page tools. */
   browserRunAllowed?: boolean;
@@ -7625,6 +7660,7 @@ export function selectBuiltinToolsForRun(options: {
     options.trigger,
   ).filter(
     (tool) =>
+      (tool.name !== "recall" || options.recallExposed === true) &&
       (tool.name !== "search_runs" || options.searchRunsExposed !== false) &&
       (tool.name !== "browser_run" || Boolean(options.browserRunAllowed)) &&
       (tool.name !== "message_user" || options.messageUserExposed !== false) &&
@@ -8486,6 +8522,7 @@ export async function settleCancelledRunCards(
 }
 
 const BOT_TEXT_ARGS: Record<string, readonly string[]> = {
+  recall: ["question"],
   remember: ["content"],
   spawn_bot: ["name", "title", "instructions", "prompt"],
   update_bot: ["name", "title", "description"],

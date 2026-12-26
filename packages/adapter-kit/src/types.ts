@@ -418,6 +418,8 @@ export interface AgentRunAnswerSchema {
 }
 
 export interface AgentRunRequest {
+  /** Lower turn budget for a controller-hosted CLI call. */
+  maxTurns?: number;
   persistence?: RunPersistence;
   resumeEvent?: string;
   resumeEvents?: RunResumeEvent[];

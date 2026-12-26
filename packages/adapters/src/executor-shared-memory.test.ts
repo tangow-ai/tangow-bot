@@ -242,6 +242,7 @@ describe("remember on a shared bot", () => {
     const names = request.tools.map((tool) => tool.name);
     expect(request.prompt).toContain("bot-canary");
     expect(names).not.toContain("remember");
+    expect(names).not.toContain("recall");
     expect(f.results).toEqual([{ error: expect.stringContaining("unavailable") }]);
     expect(f.save).not.toHaveBeenCalled();
   });
@@ -388,6 +389,7 @@ describe("remember across bots", () => {
 describe("memory isolation in group chats", () => {
   const shared = { visibility: "space", runUserId: "owner" };
   const tools = [
+    "recall",
     "remember",
     "scratchpad_list",
     "scratchpad_add",
@@ -395,6 +397,18 @@ describe("memory isolation in group chats", () => {
     "scratchpad_complete",
     "scratchpad_remove",
   ];
+
+  it("blocks recall once outside steering arrives even though it was offered", async () => {
+    const f = fixture({
+      ...shared,
+      tools: ["recall"],
+      args: { question: "What changed?" },
+      untrustedSteering: true,
+    });
+    const request = await f.execute();
+    expect(request.tools.map((tool) => tool.name)).toContain("recall");
+    expect(f.results).toEqual([{ error: expect.stringContaining("unavailable") }]);
+  });
 
   it("keeps all memory sources and tools in a private conversation", async () => {
     const request = await fixture(shared).execute();
@@ -412,6 +426,7 @@ describe("memory isolation in group chats", () => {
       const request = await f.execute();
       expect(f.save).not.toHaveBeenCalled();
       expect(f.results).toEqual([{ error: expect.stringContaining("unavailable") }]);
+      expect(request.tools.map((tool) => tool.name)).not.toContain("recall");
       expect(JSON.stringify(request)).not.toContain("-canary");
     },
   );

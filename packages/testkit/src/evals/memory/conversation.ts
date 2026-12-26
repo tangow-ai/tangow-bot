@@ -88,6 +88,24 @@ export async function replayConversation(
       await tx.memoryDocument.create({
         data: { userId, spaceId, scope: "user", path: "MEMORY.md", content: input.memory },
       });
+    if (input.past) {
+      await tx.user.update({ where: { id: userId }, data: { primaryBotId: botId } });
+      const other = await tx.bot.create({
+        data: { userId, spaceId, name: "Workshop", color: "blue" },
+      });
+      const past = await tx.thread.create({ data: { userId, spaceId, botId: other.id } });
+      const previous = drafts(
+        { history: input.past, turn: "" },
+        other.id,
+        SessionId.parse(past.sessionId),
+      );
+      for (const [index, entry] of previous.history.entries()) {
+        await appendSessionEntryInTransaction(tx, {
+          ...entry,
+          ts: new Date(Date.UTC(2023, 0, index + 1)).toISOString(),
+        });
+      }
+    }
     for (const entry of history) await appendSessionEntryInTransaction(tx, entry);
     if (last.type === "user.message") return { text: last.payload.blocks[0]!.text };
 

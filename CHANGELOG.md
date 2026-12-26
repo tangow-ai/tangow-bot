@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Added
 
+- **Your bot can look up past decisions in a private chat.** On web, desktop and mobile, it can check saved memories, notes and earlier messages before answering. Your primary bot can also check your conversations with your other bots across spaces, except those using local models.
 - **Your bots can remember your preferences across spaces.** On web, desktop and mobile, a preference you share in a private chat with your own bot can help your other bots everywhere. Details about a team or client stay in that space, and project decisions and lessons learned by local models stay with the bot you told.
 
 #### Changed

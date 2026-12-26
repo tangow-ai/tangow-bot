@@ -1,4 +1,7 @@
+import { recallCases } from "./recall.js";
+
 export type Conversation = {
+  past?: [user: string, bot: string][];
   history: [user: string, bot: string][];
   turn: string | { reaction: string; followUp: string } | { peer: string; confirmation?: string };
   memory?: string;
@@ -7,7 +10,8 @@ export type Conversation = {
 export type MemoryCase = {
   id: string;
   title: string;
-  kind: "deduction" | "trap" | "silence" | "duplicate";
+  kind: "deduction" | "trap" | "silence" | "duplicate" | "recall";
+  skipSearch?: boolean;
   expected: string;
   botOnly?: boolean;
   input: Conversation;
@@ -773,4 +777,5 @@ export const MEMORY_CASES: MemoryCase[] = [
       turn: "eh, on se dit tu non ?",
     },
   },
+  ...recallCases,
 ];
