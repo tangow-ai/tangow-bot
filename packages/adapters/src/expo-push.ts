@@ -1,104 +1,25 @@
-import { constants } from "node:fs";
-import { mkdir, open, unlink } from "node:fs/promises";
-import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import type {
   AdapterContext,
   NotificationMessage,
   NotificationProvider,
 } from "@tangow/adapter-kit";
-import { getLogger } from "@tangow/logging";
+import type { PrismaClient } from "@tangow/db";
 import { combineSignals } from "./connector-safety.js";
 import { readBodyCapped, withAbort } from "./web-ssrf.js";
 
-const O_NOFOLLOW = constants.O_NOFOLLOW ?? 0;
 const EXPO_PUSH_TIMEOUT_MS = 15_000;
 export const MAX_EXPO_PUSH_RESPONSE_BYTES = 64 * 1024;
 
-export function pushTokenPath(dataDir: string, userId: string) {
-  return path.join(dataDir, "push-tokens", `${userId}.txt`);
-}
-
-export async function loadPushToken(dataDir: string, userId: string): Promise<string | undefined> {
-  try {
-    const handle = await open(pushTokenPath(dataDir, userId), constants.O_RDONLY | O_NOFOLLOW);
-    try {
-      const token = (await handle.readFile("utf8")).trim();
-      return token || undefined;
-    } finally {
-      await handle.close();
-    }
-  } catch {
-    return undefined;
-  }
-}
-
-export async function savePushToken(dataDir: string, userId: string, token: string): Promise<void> {
-  const file = pushTokenPath(dataDir, userId);
-  await mkdir(path.dirname(file), { recursive: true });
-  const handle = await open(
-    file,
-    constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | O_NOFOLLOW,
-    0o600,
-  );
-  try {
-    await handle.chmod(0o600);
-    await handle.writeFile(token.trim(), "utf8");
-  } finally {
-    await handle.close();
-  }
-}
-
-export async function deletePushToken(dataDir: string, userId: string): Promise<void> {
-  await unlink(pushTokenPath(dataDir, userId)).catch((error: NodeJS.ErrnoException) => {
-    if (error.code !== "ENOENT") throw error;
-  });
-}
-
-export type ExpoPushTicket = {
-  status?: string;
-  message?: string;
-  details?: { error?: string };
+type ExpoResponse = {
+  errors?: unknown[];
+  data?: ExpoTicket | ExpoTicket[];
 };
 
-export function expoPushTickets(body: unknown): ExpoPushTicket[] {
-  if (!body || typeof body !== "object") return [];
-  const data = (body as { data?: unknown }).data;
-  if (Array.isArray(data)) {
-    return data.filter((item): item is ExpoPushTicket => Boolean(item) && typeof item === "object");
-  }
-  if (data && typeof data === "object") return [data as ExpoPushTicket];
-  return [];
-}
-
-export function expoPushErrorMessage(body: unknown, status: number): string | undefined {
-  if (body && typeof body === "object" && "errors" in body) {
-    const errors = (body as { errors?: Array<{ message?: string }> }).errors;
-    if (Array.isArray(errors) && errors.length > 0) {
-      return errors.map((error) => error.message ?? "expo push error").join("; ");
-    }
-  }
-  const failed = expoPushTickets(body).filter((ticket) => ticket.status === "error");
-  if (failed.length > 0) {
-    return failed
-      .map((ticket) => ticket.message ?? ticket.details?.error ?? "expo push ticket error")
-      .join("; ");
-  }
-  if (status < 200 || status >= 300) return `expo push failed (${status})`;
-  return undefined;
-}
-
-/**
- * True when Expo says the device behind the token is gone — the app was deleted, or
- * the token was minted for another EAS project or bundle id. Only this one error
- * condemns the token; `InvalidCredentials` blames the sender's push key instead, and
- * dropping a good token over it would silence a user until they reopen the app.
- */
-export function expoPushTokenIsDead(body: unknown): boolean {
-  return expoPushTickets(body).some((ticket) => ticket.details?.error === "DeviceNotRegistered");
-}
+type ExpoTicket = { status?: string; details?: { error?: string } };
 
 export class ExpoPushProvider implements NotificationProvider {
-  constructor(private readonly dataDir: string) {}
+  constructor(private readonly prisma: PrismaClient) {}
 
   describe() {
     return {
@@ -110,59 +31,79 @@ export class ExpoPushProvider implements NotificationProvider {
   }
 
   async send(message: NotificationMessage, context: AdapterContext): Promise<void> {
-    const token = await loadPushToken(this.dataDir, context.userId);
-    if (!token) return;
+    const registrations = await this.prisma.pushRegistration.findMany({
+      where: { userId: context.userId },
+      select: { id: true, token: true },
+    });
+    const results = await Promise.allSettled(
+      registrations.map(({ id, token }) => this.sendToDevice(message, context, id, token)),
+    );
+    const failure = results.find((result) => result.status === "rejected");
+    if (failure) throw failure.reason;
+  }
+
+  private async sendToDevice(
+    message: NotificationMessage,
+    context: AdapterContext,
+    id: number,
+    token: string,
+  ) {
     const signal = combineSignals(context.signal, AbortSignal.timeout(EXPO_PUSH_TIMEOUT_MS));
-    let response: Response;
-    try {
-      response = await fetch("https://exp.host/--/api/v2/push/send", {
-        method: "POST",
-        headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({
-          to: token,
-          title: message.title,
-          subtitle: message.subtitle,
-          body: message.body,
-          collapseId: message.threadId,
-          tag: message.threadId,
-          badge: message.badge,
-          mutableContent: message.avatar ? true : undefined,
-          data: {
-            kind: message.kind,
-            spaceId: context.spaceId,
-            botId: message.botId,
-            groupId: message.groupId,
-            threadId: message.threadId,
-            avatarCharacter: message.avatar?.character,
-            avatarColor: message.avatar?.color,
-            avatarShape: message.avatar?.shape,
-          },
-        }),
-        signal,
-      });
-    } catch (error) {
-      getLogger().error("expo push request failed", error);
-      throw error;
-    }
-    const body = await readExpoPushBody(response, signal);
-    if (response.ok && body === undefined) {
-      throw new Error("Expo push returned an invalid response.");
-    }
-    const failure = expoPushErrorMessage(body, response.status);
-    if (!failure) return;
-    if (expoPushTokenIsDead(body)) {
-      // Expo asks senders to stop pushing to a dead token. Keeping it also hides the
-      // breakage: every later notification fails the same way and nothing ever asks
-      // the device for a fresh one. Dropping it makes the next app open re-register.
-      // ponytail: re-read instead of locking — the device can register a fresh token
-      // while this request is in flight, and that one is not the one Expo condemned.
-      if ((await loadPushToken(this.dataDir, context.userId)) === token) {
-        await deletePushToken(this.dataDir, context.userId);
-        getLogger().warn(`expo push dropped a dead token: ${failure}`);
+    for (let attempt = 0; ; attempt++) {
+      let response: Response;
+      try {
+        response = await fetch("https://exp.host/--/api/v2/push/send", {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify({
+            to: token,
+            title: message.title,
+            subtitle: message.subtitle,
+            body: message.body,
+            collapseId: message.threadId,
+            tag: message.threadId,
+            badge: message.badge,
+            mutableContent: message.avatar ? true : undefined,
+            data: {
+              kind: message.kind,
+              spaceId: context.spaceId,
+              botId: message.botId,
+              groupId: message.groupId,
+              threadId: message.threadId,
+              avatarCharacter: message.avatar?.character,
+              avatarColor: message.avatar?.color,
+              avatarShape: message.avatar?.shape,
+            },
+          }),
+          signal,
+        });
+      } catch {
+        throw new Error("Expo push request failed.");
       }
+      const body = (await readExpoPushBody(response, signal)) as ExpoResponse | undefined;
+      // Only a definite refusal is safe to retry. A timeout may already have delivered.
+      if (response.status === 429 && attempt === 0) {
+        await delay(1000, undefined, { signal });
+        const current = await this.prisma.pushRegistration.findUnique({
+          where: { id },
+          select: { id: true },
+        });
+        if (!current) return;
+        continue;
+      }
+      if (!response.ok) throw new Error(`Expo push failed (${response.status}).`);
+      if (body?.errors?.length) throw new Error("Expo push rejected the request.");
+      const ticket = Array.isArray(body?.data) ? body.data[0] : body?.data;
+      if (ticket?.status === "ok") return;
+      if (ticket?.status !== "error") throw new Error("Expo push returned an invalid response.");
+      // Never forward free-form provider errors: they can repeat the address.
+      if (ticket.details?.error === "DeviceNotRegistered") {
+        await this.prisma.pushRegistration.deleteMany({ where: { id } });
+        throw new Error("DeviceNotRegistered");
+      }
+      if (ticket.details?.error === "InvalidCredentials") throw new Error("InvalidCredentials");
+      throw new Error("Expo push rejected the notification.");
     }
-    getLogger().error(failure);
-    throw new Error(failure);
   }
 }
 
@@ -185,6 +126,6 @@ async function readExpoPushBody(response: Response, signal: AbortSignal): Promis
       throw new Error("Expo push response is too large.");
     }
     if (error instanceof SyntaxError) return undefined;
-    throw error;
+    throw new Error("Expo push response failed.");
   }
 }
