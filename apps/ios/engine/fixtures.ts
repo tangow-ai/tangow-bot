@@ -232,6 +232,28 @@ const crew = {
     { userId: "noor", name: "Noor Haddad", image: null },
   ],
 };
+const planning = {
+  ...crew,
+  id: "planning",
+  name: "Planning",
+  canManage: true,
+  creatorId: "me",
+  members: crew.members.slice(1, 3),
+  description: "Organize the next release.",
+  people: [crew.people[0]],
+  leadBotId: "1",
+  preview: "",
+};
+const quick = {
+  id: "quick",
+  name: "New Bot",
+  preview: "",
+  avatarCharacter: "scout",
+  isOwner: true,
+};
+let quickCreated = false;
+let editorial: typeof planning | undefined;
+let creating = false;
 let left = false;
 const talk: object[] = [];
 const speaking = new Map<string, { botId: string; text: string }>();
@@ -546,7 +568,10 @@ const server = createServer(async (req, res) => {
     showCity = password === "turns";
     maintenance = password === "manage";
     recovering = false;
-    showApps = password === "apps" || maintenance;
+    creating = password === "creation";
+    quickCreated = false;
+    editorial = undefined;
+    showApps = password === "apps" || maintenance || creating;
     authorized = false;
     checks = 0;
     pendingApp = "";
@@ -949,6 +974,27 @@ const server = createServer(async (req, res) => {
         },
       ],
     });
+  if (creating && req.url === "/rpc/bots/create") {
+    quickCreated = true;
+    return reply({ json: quick });
+  }
+  if (creating && req.url === "/rpc/groups/create") {
+    const input = JSON.parse(body).json;
+    editorial = {
+      ...planning,
+      id: "editorial",
+      name: input.name,
+      description: input.description,
+      members: planning.members.filter((m) => input.botIds.includes(m.botId)),
+    };
+    return reply({ json: editorial });
+  }
+  if (req.url === "/rpc/groups/list")
+    return reply({
+      json: [planning, { ...crew, canManage: false }, ...(editorial ? [editorial] : [])],
+    });
+  if (creating && req.url === "/rpc/bots/list")
+    return reply({ json: crew.members.slice(1, 3).map((m) => ({ ...m, id: m.botId })) });
   if (req.url === "/rpc/bots/list")
     return reply({
       json: [
@@ -1053,8 +1099,15 @@ const server = createServer(async (req, res) => {
       json: {
         current: {
           id: "home",
-          bots: bots.filter((b) => !showCity || b.id !== "extra1"),
-          groups: left ? [] : [crew],
+          bots: [
+            ...bots.filter((b) => !showCity || b.id !== "extra1"),
+            ...(quickCreated ? [quick] : []),
+          ],
+          groups: creating
+            ? [planning, crew, ...(editorial ? [editorial] : [])]
+            : left
+              ? []
+              : [crew],
         },
         spaces: [
           ...(multiple ? [empty("Lab")] : []),
@@ -1203,6 +1256,18 @@ const server = createServer(async (req, res) => {
       });
     }
     const { json } = JSON.parse(body);
+    if ((json.botId === "quick" || json.groupId === "editorial") && req.url.endsWith("/get"))
+      return reply({
+        json: {
+          threadId: json.botId ?? json.groupId,
+          entries: [],
+          cursor: 0,
+          run: null,
+          activeRuns: [],
+          progress: [],
+          olderCursor: null,
+        },
+      });
     if (json.groupId === "crew") return gather(req.url.slice(13), json, res);
     if (json.botId === "extra3") return noted(req.url.slice(13), json, res);
     if (req.url.endsWith("/markRead")) {

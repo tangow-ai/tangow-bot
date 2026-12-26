@@ -266,16 +266,26 @@ extension HomeLook {
     }
     try vertical().contentOffset.y = 500
     await rest()
-    scroll.setContentOffset(CGPoint(x: width, y: 0), animated: true)
-    await rest()
-    XCTAssertEqual(session.selected, "1")
-    for page in Array(2...7) + (0...6).reversed() {
-      scroll.setContentOffset(CGPoint(x: CGFloat(page) * width, y: 0), animated: true)
-      await rest()
+    func move(to page: Int) async {
+      let x = CGFloat(page) * width
+      scroll.setContentOffset(CGPoint(x:x,y:0),animated:true)
+      let deadline = ContinuousClock.now.advanced(by:.seconds(4))
+      var settled = 0
+      while ContinuousClock.now < deadline {
+        window.layoutIfNeeded()
+        if abs(scroll.contentOffset.x-x) < 1 && !scroll.isScrollAnimating && session.selected == String(page) {
+          settled += 1
+          if settled == 5 { return }
+        } else { settled = 0 }
+        try? await Task.sleep(for:.milliseconds(16))
+      }
+      XCTFail("Page \(page) did not settle, offset \(scroll.contentOffset.x / width), selected \(session.selected ?? "none")")
     }
+    await move(to:1)
+    XCTAssertEqual(session.selected, "1")
+    for page in Array(2...7) + (0...6).reversed() { await move(to:page) }
     XCTAssertEqual(try vertical().contentOffset.y, 500, accuracy: 2, "However far the person went")
-    scroll.setContentOffset(CGPoint(x: 2 * width, y: 0), animated: true)
-    await rest()
+    await move(to:2)
     XCTAssertEqual(session.selected, "2")
     server.answers["me"] = { #"{"json":{"userId":"me","spaceId":"2"}}"# }
     let raw = Sample.json(["json": ["current": places[2], "spaces": Array(places.dropFirst())]])

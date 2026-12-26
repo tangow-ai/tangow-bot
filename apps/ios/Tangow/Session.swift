@@ -6,6 +6,20 @@ import SwiftUI
   var computers = Computers()
   var account = AccountState()
   var skillDrafts = [[String]:SkillDraft]()
+  var forms = [FormKey: GroupForm]()
+  func form(_ kind: FormKind, in space: String) -> GroupForm {
+    let key = FormKey(kind: kind, space: space)
+    if let existing = forms[key] { return existing }
+    let form = GroupForm(key)
+    forms[key] = form
+    return form
+  }
+
+  func closeGroup(_ id: String) {
+    conversations[id]?.leave()
+    turns.removeAll { $0.chat.id == id }
+  }
+
   var spaceEdits = [String: SpaceEdit]()
   private(set) var removingSpace = false
 
@@ -29,6 +43,7 @@ import SwiftUI
     select(result.activeSpaceId)
     try? lastBotStore(id)?.clear()
     pages.removeAll { $0.id == id }
+    forms = forms.filter { $0.key.space != id }
     spaceEdits[id] = nil
     skillDrafts = skillDrafts.filter { $0.key.first != id }
     for talk in conversations.values where talk.chat.spaceId == id { talk.leave() }
@@ -159,6 +174,7 @@ import SwiftUI
     await refresh(again: true)
   }
 
+  private(set) var rosterDate: ContinuousClock.Instant?
   private(set) var roster = [String: Chat]()
   private(set) var pages = [SpacePage]()
   private(set) var selected: String?
@@ -284,15 +300,15 @@ import SwiftUI
 
   /// Makes one call as the signed-in person, and drops an answer that lands after they left.
   func ask<T>(
-    for chat: Chat? = nil, bytes: Data? = nil, _ wording: (Engine) async throws -> Read,
+    for chat: Chat? = nil, in fixedSpace: String? = nil, bytes: Data? = nil, _ wording: (Engine) async throws -> Read,
     then use: (Engine, String) async throws -> T
   ) async throws -> T {
     guard let credential, let engine else { throw CancellationError() }
-    let space = chat == nil ? selected : chat?.spaceId
+    let space = fixedSpace ?? (chat == nil ? selected : chat?.spaceId)
     let generation = revision
     func valid() -> Bool {
       self.engine === engine
-        && (chat == nil
+        && (chat == nil && fixedSpace == nil
           ? generation == revision : space == nil || pages.contains { $0.id == space })
     }
     let request = try await wording(engine)
@@ -479,6 +495,7 @@ import SwiftUI
         let surviving = Set(inbox.pages.map(\.id))
         for old in pages where !surviving.contains(old.id) { try? lastBotStore(old.id)?.clear() }
         skillDrafts = skillDrafts.filter { surviving.contains($0.key.first ?? "") }
+        forms = forms.filter { surviving.contains($0.key.space) }
         spaceEdits = spaceEdits.filter { surviving.contains($0.key) }
         pages = inbox.pages
       }
@@ -486,7 +503,11 @@ import SwiftUI
       showTurns(inbox.turns)
       primary = inbox.primary
       initials = inbox.initials
+      rosterDate = .now
       roster = Dictionary(inbox.roster.map { ($0.id, $0) }) { first, _ in first }
+      for form in forms.values where !form.kind.id.isEmpty && roster[form.kind.id] == nil {
+        Task { await form.checkMissing(self) }
+      }
       for (id, talk) in conversations {
         guard let chat = roster[id], talk.chat.spaceId == nil || chat.spaceId == talk.chat.spaceId,
           chat.isGroup == talk.chat.isGroup
@@ -549,6 +570,7 @@ import SwiftUI
     account = AccountState()
     spaceEdits.removeAll()
     skillDrafts.removeAll()
+    forms.removeAll()
     botDrafts.removeAll()
     for talk in conversations.values { talk.leave() }
     conversations = [:]
@@ -558,6 +580,7 @@ import SwiftUI
     updateError = nil
     receipts = [:]
     search.edit("", in: self)
+    rosterDate = nil
     roster = [:]
     pages = []
     selected = nil

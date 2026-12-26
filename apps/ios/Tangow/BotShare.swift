@@ -24,6 +24,20 @@ extension BotModel {
 }
 
 struct BotShare: View {
+  struct PersonPhoto: View {
+    let person: Person
+    var body: some View {
+      Group {
+        if let photo = person.photo {
+          Image(uiImage: photo).resizable().scaledToFill()
+        } else {
+          Text(person.initials).font(.caption).lineLimit(1).minimumScaleFactor(0.6)
+            .frame(width: 28, height: 28).background(Tokens.background, in: Circle())
+        }
+      }.frame(width: 28, height: 28).clipShape(Circle()).accessibilityHidden(true)
+    }
+  }
+
   struct Person {
     let userId, name: String
     let photo: UIImage?
@@ -74,14 +88,7 @@ struct BotShare: View {
             Section {
               ForEach(people, id: \.userId) { person in
                 HStack {
-                  Group {
-                    if let photo = person.photo {
-                      Image(uiImage: photo).resizable().scaledToFill()
-                    } else {
-                      Text(person.initials).font(.caption).lineLimit(1).minimumScaleFactor(0.6)
-                        .frame(width: 28, height: 28).background(Tokens.background, in: Circle())
-                    }
-                  }.frame(width: 28, height: 28).clipShape(Circle()).accessibilityHidden(true)
+                  PersonPhoto(person: person)
                   toggle(
                     person.name, sharing.userIds.contains(person.userId), ["person": person.userId])
                 }
