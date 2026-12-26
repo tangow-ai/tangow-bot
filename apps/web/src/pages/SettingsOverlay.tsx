@@ -342,7 +342,13 @@ export function SettingsOverlay({
               {section === "models" ? (
                 <ModelSettingsPanel isOwner={isOwner} onBusyChange={setDecisionModelBusy} />
               ) : null}
-              {section === "memory" ? <SpaceMemorySection /> : null}
+              {section === "memory" && currentSpace ? (
+                <SpaceMemorySection
+                  key={currentSpaceId}
+                  spaceName={currentSpace.name}
+                  onClose={requestClose}
+                />
+              ) : null}
               {section === "voice" ? (
                 <VoiceSettingsOverlay
                   embedded

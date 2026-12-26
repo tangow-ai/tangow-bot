@@ -290,7 +290,17 @@ export interface MemoryReadRequest {
   path?: string;
 }
 
+export type SaveMemoryRequest = (
+  | { scope: "user" | "space" }
+  | { scope: "bot" | "team"; botId: string }
+) & {
+  text: string;
+  sourceThreadId: string | null;
+  sourceMessageId: string | null;
+};
+
 export interface MemorySnapshot {
+  memories?: Array<{ text: string; createdAt: Date }>;
   documents: Array<{
     id: string;
     path: string;
@@ -569,7 +579,6 @@ export interface ScriptedTurn {
   };
   takeover?: { reason: string };
   files?: Array<{ path: string; content: string }>;
-  memory?: Array<{ scope: "bot" | "user"; path: string; content: string }>;
   complete?: boolean;
 }
 

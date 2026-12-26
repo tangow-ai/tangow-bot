@@ -482,19 +482,18 @@ async function learnDurableFacts(
       (event) => recordCompactionUsage(deps, thread, event),
     )) ?? [];
   if (facts.length > 0) {
-    // ponytail: no semantic dedup, the run is told what is already remembered and a duplicate
-    // that slips through is one line to delete in Knowledge. Add a merge pass if they pile up.
-    await deps.memory.commit(
-      {
-        scope: "bot",
-        botId: thread.botId,
-        path: "MEMORY.md",
-        content: `## Learned ${new Date().toISOString().slice(0, 10)}\n${facts.map((fact) => `- ${fact}`).join("\n")}`,
-        mode: "append",
-        sourceThreadId: thread.id,
-      },
-      options.context,
-    );
+    for (const text of facts) {
+      await deps.memory.save(
+        {
+          scope: "bot",
+          botId: thread.botId,
+          text,
+          sourceThreadId: thread.id,
+          sourceMessageId: null,
+        },
+        options.context,
+      );
+    }
     await deps.prisma.$transaction((tx) =>
       deps.sessionLog.append(tx, {
         type: "memory.revised",

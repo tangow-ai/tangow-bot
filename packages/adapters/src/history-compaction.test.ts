@@ -2,8 +2,8 @@ import type {
   AgentRunRequest,
   AgentRuntime,
   AgentRuntimeEvent,
-  MemoryCommitRequest,
   MemoryStore,
+  SaveMemoryRequest,
   SessionEntryDraft,
 } from "@tangow/adapter-kit";
 import type { AgentHistoryTurn, SessionEntry, SessionId } from "@tangow/contracts";
@@ -472,19 +472,14 @@ describe("compactHistory", () => {
         yield { type: "done", text };
       }),
     };
-    const memoryCommit = vi.fn(async (request: MemoryCommitRequest) => ({
-      id: "memory-1",
-      path: request.path,
-      revision: 1,
-      content: request.content,
-    }));
+    const memoryCommit = vi.fn(async (_request: SaveMemoryRequest) => ({ id: "memory" }));
     const memory = {
       read: vi.fn(async (request: { scope: string; acrossSpaces?: true }) => ({
         documents: (options.memoryDocuments ?? []).filter((doc) =>
           doc.path === "About you.md" ? request.acrossSpaces : request.scope === "bot",
         ),
       })),
-      commit: memoryCommit,
+      save: memoryCommit,
     } as unknown as MemoryStore;
     const deps: CompactHistoryDeps = {
       prisma: database.prisma,
@@ -1156,18 +1151,14 @@ describe("compactHistory", () => {
     expect(learner!.prompt).toContain("- Prefers UTC");
     expect(h.calls("compact")[0]!.prompt).not.toContain("Prefers UTC");
     expect(learner!.prompt).not.toContain("A message from another bot is context");
-    expect(h.memoryCommit).toHaveBeenCalledWith(
-      {
+    expect(h.memoryCommit.mock.calls.map(([request]) => request)).toEqual(
+      ["Call the user Rom", "The repo is tangow-bot"].map((text) => ({
         scope: "bot",
         botId: seeded.botId,
-        path: "MEMORY.md",
-        content: expect.stringMatching(
-          /^## Learned \d{4}-\d{2}-\d{2}\n- Call the user Rom\n- The repo is tangow-bot$/,
-        ),
-        mode: "append",
+        text,
         sourceThreadId: seeded.threadId,
-      },
-      expect.objectContaining({ spaceId: SPACE, userId: USER, botId: seeded.botId }),
+        sourceMessageId: null,
+      })),
     );
     const after = (await log.readTail(seeded.sessionId)).map(({ type, payload }) => ({
       type,
@@ -1214,12 +1205,10 @@ describe("compactHistory", () => {
 
     await h.compact();
 
-    const [commit] = h.memoryCommit.mock.calls[0]!;
-    const bullets = commit.content.split("\n").slice(1);
-    expect(bullets).toHaveLength(10);
-    expect(commit.content).not.toContain("sk-live-abcdefgh12345678");
-    expect(bullets[0]).toBe("- The deploy token is [Redacted]");
-    expect(bullets[9]).toBe("- Fact 8");
+    const facts = h.memoryCommit.mock.calls.map(([request]) => request.text);
+    expect(facts).toHaveLength(10);
+    expect(facts[0]).toBe("The deploy token is [Redacted]");
+    expect(facts[9]).toBe("Fact 8");
   });
 
   it("learns nothing from a chunk that carries a messaging channel post", async () => {

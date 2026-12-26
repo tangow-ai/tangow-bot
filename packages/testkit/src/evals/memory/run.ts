@@ -16,7 +16,7 @@ import { extractionTranscript } from "./conversation.js";
 type Observation = {
   lines: string[];
   finalReply?: string | null;
-  saved?: { scope: "bot" | "space" | "user"; line: string }[];
+  saved?: { scope: "bot" | "space" | "user" | "team"; line: string }[];
   rememberCalls?: number;
   rememberInputs?: string[];
   error?: string;
@@ -142,8 +142,10 @@ async function observeLive(run: LiveTrial, item: MemoryCase, trial: number): Pro
         ? ("user" as const)
         : line.startsWith("[space] ")
           ? ("space" as const)
-          : ("bot" as const),
-      line: line.replace(/^\[(user|space|bot)\] /, ""),
+          : line.startsWith("[team] ")
+            ? ("team" as const)
+            : ("bot" as const),
+      line: line.replace(/^\[(user|space|bot|team)\] /, ""),
     }));
   return {
     saved,

@@ -15,6 +15,7 @@ export * from "./events.js";
 export * from "./external-conversations.js";
 export * from "./groups.js";
 export * from "./link-preview.js";
+export * from "./memories.js";
 export * from "./messages.js";
 export * from "./messaging.js";
 export * from "./model-credentials.js";
