@@ -90,6 +90,7 @@ struct FilingError {
         try? await engine.settle(key, version: 0)
         guard session.engine === engine else { return false }
         await session.arrange()
+        shown()
         if latest[space]?[row] == key, !(error is CancellationError) {
           errors[space, default: [:]][row] = FilingError(
             retryable: retryable, uncertain: uncertain,

@@ -288,11 +288,7 @@ private struct SpaceList: View {
   @Binding var bot: Chat?
   @State private var position = ScrollPosition(edge: .top)
   @State private var tops = [String: CGFloat]()
-  @State private var offset: CGFloat = 0
-  private var stuck: String? {
-    guard offset > 2 else { return nil }
-    return session.pages.last { (tops[$0.id] ?? .infinity) <= offset + 4 }?.id
-  }
+  @State private var stuck: String?
   @Environment(\.accessibilityReduceMotion) private var reduced
 
   var body: some View {
@@ -346,8 +342,11 @@ private struct SpaceList: View {
     .scrollPosition($position)
     .onScrollGeometryChange(for: CGFloat.self) {
       page == nil ? $0.contentOffset.y + $0.contentInsets.top : 0
-    } action: { _, value in
-      offset = value
+    } action: { _, offset in
+      // Kept as a name, not an offset, so scrolling does not redraw the list.
+      let name =
+        offset > 2 ? session.pages.last { (tops[$0.id] ?? .infinity) <= offset + 4 }?.id : nil
+      if stuck != name { stuck = name }
     }
     .refreshable { await session.refresh() }
     .onChange(of: taps) { old, new in
