@@ -58,6 +58,7 @@ struct QuestionView: Decodable {
 /// A row can leave the collection while the answer remains in progress. Never keep
 /// a credential here. Only the protected field owns it.
 @MainActor @Observable final class Decision {
+  @ObservationIgnored lazy var authorization = Authorization()
   let prompt: Prompt
   let row: String
   let space: String?

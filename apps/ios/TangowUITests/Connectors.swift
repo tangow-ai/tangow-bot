@@ -27,8 +27,7 @@ import XCTest
     continueAfterFailure = false
     app.launch()
     signIn(app, password: "apps")
-    let tabs = app.bar.buttons
-    XCTAssertTrue(tabs["Your turn, things are waiting"].waitForExistence(timeout: 14))
+    XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 14))
     for french in [false, true] {
       let mode = french ? "dark-" : "light-"
       tap("Settings")
@@ -41,6 +40,14 @@ import XCTest
       let installed = french ? "Intégrations installées" : "Installed integrations"
       XCTAssertTrue(app.buttons[installed].waitForExistence(timeout: 5))
       shot(mode + "catalog")
+      if french {
+        let add = app.buttons["Ajouter Slack"]
+        add.tap()
+        XCTAssertTrue(app.buttons["Annuler"].waitForExistence(timeout: 4))
+        XCTAssertFalse(add.isEnabled)
+        tap("Annuler")
+        XCTAssertTrue(add.waitForNonExistence(timeout: 5))
+      }
       tap(french ? "Intégrations du serveur" : "Server integrations")
       XCTAssertTrue(app.secureTextFields.firstMatch.waitForExistence(timeout: 4))
       shot(mode + "setup")
@@ -54,27 +61,39 @@ import XCTest
       tap(french ? "Apps personnalisées" : "Custom apps")
       XCTAssertTrue(app.switches["Writer"].waitForExistence(timeout: 5))
       shot(mode + "custom")
-      tap("Notebook")
-      tap(french ? "Modifier" : "Edit")
-      XCTAssertTrue(app.secureTextFields.firstMatch.waitForExistence(timeout: 4))
-      shot(mode + "edit")
-      tap(french ? "Annuler" : "Cancel")
       back()
       back()
-      let turn = french ? "À toi, des choses t'attendent" : "Your turn, things are waiting"
-      tabs[turn].tap()
+      let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Helper 4,'")).firstMatch
+      XCTAssertTrue(row.waitForExistence(timeout: 6))
+      for _ in 0..<3 where row.frame.maxY > app.bar.frame.minY { app.swipeUp(velocity: .slow) }
+      row.tap()
       let authorize = french ? "Autoriser Gmail" : "Authorize Gmail"
-      XCTAssertTrue(app.buttons[authorize].waitForExistence(timeout: 5))
-      shot(mode + "turn")
-      tap(french ? "Ouvrir la conversation avec Helper 4" : "Open the conversation with Helper 4")
       XCTAssertTrue(app.buttons[authorize].waitForExistence(timeout: 5))
       shot(mode + "thread")
       if french {
         tap(authorize)
-        XCTAssertTrue(app.staticTexts["Connecté"].waitForExistence(timeout: 6))
+        app.swipeDown(velocity: .fast)
+        tap("Aller au plus récent")
+        XCTAssertTrue(app.staticTexts["Connecté"].waitForExistence(timeout: 12))
       }
       back()
-      tabs[french ? "Accueil" : "Home"].tap()
+      app.terminate()
+      app.launchArguments = [
+        "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+      ]
+      app.launch()
+      tap(french ? "Réglages" : "Settings")
+      for _ in 0..<3 where !app.buttons[catalog].isHittable { app.swipeUp(velocity: .slow) }
+      tap(catalog)
+      XCTAssertTrue(app.buttons[installed].waitForExistence(timeout: 6))
+      if !app.buttons.matching(NSPredicate(format: "label CONTAINS 'Gmail'")).firstMatch.isHittable
+      {
+        app.swipeUp(velocity: .slow)
+      }
+      shot(mode + "largest")
+      app.terminate()
+      app.launchArguments = []
+      app.launch()
     }
     tap("Réglages")
     choose("Apparence", "Système")

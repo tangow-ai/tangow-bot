@@ -505,7 +505,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Settings links to Integrations and Custom apps for the selected space.
 - Load, retry and refresh the catalog and accounts. Use local initials, never remote artwork.
 - Expand installed apps, show featured apps with missing entries disabled, search and page through all apps, distinguishing empty and no matches.
-- Add an app or another numbered account, open Safari and poll while active. Cancel on exit, replacement, sign-out or space change.
+- Add an app or another numbered account, open Safari and poll while active. Ignore repeat taps, reload pending accounts on cancel and cancel on exit, replacement, sign-out or space change.
 - Show a timeout or refusal and allow pending accounts to finish after relaunch.
 - Notify the last bot on success. Show connected and pending labels, rename, remove one or uninstall all with confirmation.
 - Expand humanized tools and descriptions, including loading and empty states.
@@ -514,8 +514,8 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Derive an app from its URL, reuse duplicates, give new apps to all eligible bots.
 - Request or retry a protected token, cancel and remove only a newly created pending app.
 - Hand authorization to the web app, refresh on return, reconnect, disconnect or confirm deletion.
-- Edit a remote app without replacing its stored token when the field is empty.
+- Reuse an existing URL to replace a requested token by ID without resending the app configuration.
 - Preserve other servers and tool restrictions when changing bot access.
 - Show connection cards with description, authorization, waiting, error, connected or MCP hint. Notify the requesting bot after success.
-- Your turn uses the same card if supplied. The current server contract admits only asks there, so this is fixture-only (Connectors.testApps).
+- Keep authorizing while the card scrolls offscreen. Cancel on conversation close. Your turn lists only asks.
 - ConnectorTests.testCatalog, testMcp, testCards, testDelayedCompletion, testResumePendingAccount and testSafari cover the engine and session boundaries. Live provider sign-in and refusal require a real service.

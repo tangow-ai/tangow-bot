@@ -79,17 +79,13 @@ export function catalog(items: string, rows: string, query: string, pages: numbe
 }
 
 function remote(s: Server) {
-  const { id, name, endpoint, command, oauthStatus, description, slug, enabled } = s;
+  const { id, name, endpoint, command, oauthStatus } = s;
   return {
     id,
     name,
     endpoint,
-    transport: s.transport,
     host: endpoint ? new URL(endpoint).host : command,
     oauthStatus,
-    description,
-    slug,
-    enabled,
   };
 }
 export function connectorReply(path: string, raw: string) {
@@ -168,23 +164,7 @@ export function connectorRequest(
         botIds: ids,
       } satisfies In["mcp"]["servers"]["create"]);
     case "mcp/servers/update":
-      return wire(
-        path,
-        endpoint
-          ? ({
-              id,
-              config: {
-                endpoint,
-                transport: values.transport === "sse" ? "sse" : "streamable_http",
-                name,
-                slug: values.slug ?? "",
-                description: values.description,
-                enabled: values.enabled === "true",
-                ...(secret.trim() && { secret }),
-              },
-            } satisfies In["mcp"]["servers"]["update"])
-          : ({ id, secret } satisfies In["mcp"]["servers"]["update"]),
-      );
+      return wire(path, { id, secret } satisfies In["mcp"]["servers"]["update"]);
     case "mcp/servers/remove":
       return wire(path, { id } satisfies In["mcp"]["servers"]["remove"]);
     case "mcp/oauth/begin":

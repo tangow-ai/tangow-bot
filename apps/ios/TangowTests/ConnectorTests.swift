@@ -26,12 +26,10 @@ import XCTest
     XCTAssertEqual(created["transport"] as? String, "sse")
     XCTAssertEqual(created["name"] as? String, "Example")
     XCTAssertEqual(created["endpoint"] as? String, endpoint)
-    let edit = try body(
+    let updateToken = try body(
       await engine.connectorRequest(
-        "mcp/servers/update", ["id": "a", "endpoint": endpoint, "name": "Notes", "slug": "notes"],
-        [], " "))
-    let config = try XCTUnwrap(edit["config"] as? [String: Any])
-    XCTAssertFalse(config.keys.contains("secret"))
+        "mcp/servers/update", ["id": "a", "endpoint": endpoint], [], UUID().uuidString))
+    XCTAssertEqual(Set(updateToken.keys), ["id", "secret"])
     let links =
       #"{"json":[{"botId":"b","serverId":"one","allowAllTools":false,"allowedTools":["search"]},{"botId":"b","serverId":"two"},{"botId":"c","serverId":"other"}]}"#
     let update = try body(
@@ -75,7 +73,7 @@ import XCTest
     }
     await session.refresh()
     session.select("s")
-    XCTAssertEqual(session.selected,"s")
+    XCTAssertEqual(session.selected, "s")
     let app = Connector(connectorId: "one", provider: "mail", name: "Mail", botId: "b")
     let attempt = Authorization()
     for change in ["replace", "switch", "logout"] {
@@ -98,7 +96,7 @@ import XCTest
         }
       } else if change == "switch" {
         session.select("other")
-        XCTAssertEqual(session.selected,"other")
+        XCTAssertEqual(session.selected, "other")
       } else {
         await session.logout(revoke: false)
       }
@@ -126,18 +124,18 @@ import XCTest
     let session = Session(store: store, transport: server.reply)
     await session.refresh()
     let attempt = Authorization()
-    attempt.active = false
     let completed = expectation(description: "Pending account finished in the foreground")
     server.answers["connections/complete"] = {
-      XCTAssertTrue(attempt.active)
       return #"{"json":{"status":"connected"}}"#
     }
     attempt.begin(
       Services(session), Connector(connectorId: "one", provider: "mail", name: "Mail", botId: nil),
       pending: "existing"
     ) { completed.fulfill() }
-    await Task.yield()
-    attempt.active = true
+    attempt.begin(
+      Services(session), Connector(connectorId: "one", provider: "mail", name: "Mail", botId: nil),
+      pending: "existing"
+    ) { XCTFail("Replaced a pending attempt for the same account") }
     await fulfillment(of: [completed], timeout: 5)
     XCTAssertEqual(
       server.bodies["connections/complete"]?.first?["connectionId"] as? String, "existing")
@@ -147,6 +145,12 @@ import XCTest
   }
 
   func testSafari() throws {
+    func setup(_ web: String) -> URL? {
+      ServiceSetup(canConfigure: true, configured: false, web: web).webURL
+    }
+    XCTAssertNil(setup("custom:123"))
+    XCTAssertNil(setup("http://example.test/setup"))
+    XCTAssertEqual(setup("http://127.0.0.1/setup")?.path, "/setup")
     for unsafe in [
       "javascript:alert(1)", "file:///example", "http://example.test", "https://name@example.test",
     ] { XCTAssertThrowsError(try serviceURL(unsafe)) }

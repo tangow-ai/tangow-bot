@@ -12,7 +12,6 @@ import {
   yourTurnItems,
 } from "@tangow/core";
 import { present } from "./cards.js";
-import { connectionPrompt } from "./connectors.js";
 import { botSpeaker } from "./conversation.js";
 import type { Bot, Group } from "./roster.js";
 import { initials, roster, waitingRows } from "./roster.js";
@@ -86,12 +85,7 @@ function renderTurns() {
     const id = groupId ?? botId;
     const row = JSON.stringify(["turn", item.spaceId, id, runId, entryId]);
     const entry = entryId as EntryId;
-    // Current servers send asks only. Recognize an inline app card from the same feed.
-    const block = card as import("@tangow/contracts").MessageBlock;
-    const prompt =
-      block.kind === "app_connect"
-        ? connectionPrompt(block, entry, botId)
-        : present(card, entry, { itemId: entry, entryId: entry, runId }, !!groupId);
+    const prompt = present(card, entry, { itemId: entry, entryId: entry, runId }, !!groupId);
     waitingRows.set(row, { id, group: !!groupId, key: prompt?.key ?? "" });
     const bot = roster.bots.get(botId);
     const group = groupId && roster.groups.get(groupId);

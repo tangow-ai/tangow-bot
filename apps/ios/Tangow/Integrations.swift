@@ -70,6 +70,7 @@ struct Integrations: View {
   @State private var directory: Directory
   @State private var attempt = Authorization()
   @State private var expanded = false
+  @Environment(\.dynamicTypeSize) private var size
   let owner: Bool
   init(session: Session, owner: Bool) {
     _directory = State(initialValue: Directory(session))
@@ -91,7 +92,18 @@ struct Integrations: View {
         NavigationLink(t("Server integrations")) { SetupForm(api: directory.api, setup: setup) }
       }
       if let catalog = directory.catalog {
-        DisclosureGroup(t("Installed integrations"), isExpanded: $expanded) {
+        Button {
+          expanded.toggle()
+        } label: {
+          HStack {
+            Text(t("Installed integrations")).foregroundStyle(Tokens.foreground)
+            Spacer()
+            Image(systemName: expanded ? "chevron.down" : "chevron.forward")
+              .font(.footnote.bold()).foregroundStyle(Color(uiColor: .tertiaryLabel))
+              .accessibilityHidden(true)
+          }
+        }.accessibilityValue(expanded ? t("Expanded") : t("Collapsed"))
+        if expanded {
           if catalog.installed.isEmpty { Text(t("No integrations installed yet.")) }
           ForEach(catalog.installed) { tile($0, $0.name) }
         }
@@ -102,10 +114,7 @@ struct Integrations: View {
               if let app = entry.app {
                 tile(app, entry.label)
               } else {
-                VStack(alignment: .leading) {
-                  Text(entry.label)
-                  Text(t("Not in the plugin catalog")).font(.footnote)
-                }.foregroundStyle(.secondary)
+                brand(entry.label, missing: true).foregroundStyle(.secondary)
               }
             }
           }
@@ -120,16 +129,25 @@ struct Integrations: View {
         }
       }
     }
+    .contentMargins(.top, 0, for: .scrollContent)
     .navigationTitle(t("Integrations"))
+    .onChange(of: directory.error) {
+      if let error = directory.error { AccessibilityNotification.Announcement(error).post() }
+    }
     .searchable(
       text: $directory.query, placement: .navigationBarDrawer(displayMode: .always),
       prompt: t("Search apps")
     )
-    .safeAreaInset(edge: .bottom) { AuthorizationState(attempt: attempt).background(.bar) }
+    .safeAreaInset(edge: .bottom) {
+      AuthorizationState(attempt: attempt) { Task { await directory.load() } }.padding(.horizontal)
+        .background(.bar)
+    }
+    .onDisappear { attempt.cancel() }
     .refreshable { await directory.load() }
     .task(id: owner) {
+      async let catalog: Void = self.directory.load()
       if owner { await directory.loadSetup() }
-      await directory.load()
+      await catalog
     }
     .task(id: directory.query) { await directory.filter() }
     .task(id: directory.pages) { await directory.filter() }
@@ -139,7 +157,7 @@ struct Integrations: View {
       NavigationLink {
         IntegrationDetail(directory: directory, original: app)
       } label: {
-        HStack {
+        layout {
           brand(label)
           Spacer()
           Text(app.connected ? t("Added") : t("Connection pending")).foregroundStyle(.secondary)
@@ -149,19 +167,28 @@ struct Integrations: View {
       Button {
         attempt.begin(directory.api, app.connector) { await directory.load() }
       } label: {
-        HStack {
+        layout {
           brand(label)
           Spacer()
-          Text(t("Add")).foregroundStyle(.tint)
+          Text(t("Add")).fontWeight(.semibold).foregroundStyle(Tokens.primary)
         }
-      }.accessibilityLabel(t("Add {name}", ["name": label]))
+      }.foregroundStyle(Tokens.foreground).disabled(attempt.connecting(app.connector))
+        .accessibilityLabel(t("Add {name}", ["name": label]))
     }
   }
-  private func brand(_ label: String) -> some View {
+  private var layout: AnyLayout {
+    size.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+  }
+  private func brand(_ label: String, missing: Bool = false) -> some View {
     HStack {
-      Text(label.prefix(1).uppercased()).bold().padding().background(Tokens.muted, in: Circle())
+      Text(label.prefix(1).uppercased()).font(.headline).minimumScaleFactor(0.4)
+        .frame(width: Tokens.capsule, height: Tokens.capsule).background(Tokens.muted, in: Circle())
         .accessibilityHidden(true)
-      Text(label)
+      VStack(alignment: .leading) {
+        Text(label)
+        if missing { Text(t("Not in the plugin catalog")).font(.footnote) }
+      }
     }
   }
 }
@@ -230,7 +257,11 @@ private struct IntegrationDetail: View {
       }
     }
     .disabled(busy || attempt.busy)
-    .safeAreaInset(edge: .bottom) { AuthorizationState(attempt: attempt).background(.bar) }
+    .safeAreaInset(edge: .bottom) {
+      AuthorizationState(attempt: attempt) { Task { await directory.load() } }.padding(.horizontal)
+        .background(.bar)
+    }
+    .onDisappear { attempt.cancel() }
     .navigationTitle(app.name)
     .task { await loadTools() }
     .confirmationDialog(removal?.name ?? app.name, isPresented: $confirm, titleVisibility: .visible)

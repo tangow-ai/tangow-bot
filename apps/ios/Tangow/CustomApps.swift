@@ -34,7 +34,9 @@ struct SetupForm: View {
         }
       } else {
         Text(t("Set up Executor on your server in the web app."))
-        if let url = try? serviceURL(setup.web) { Link(t("Open web app"), destination: url) }
+        if let url = setup.webURL {
+          Link(t("Open web app"), destination: url)
+        }
       }
       if failed {
         Text(t("Could not verify or save these credentials")).foregroundStyle(Tokens.destructive)
@@ -45,6 +47,7 @@ struct SetupForm: View {
           dismiss()
           return
         }
+        failed = false
         busy = true
         Task { [key] in
           self.key = ""
@@ -57,6 +60,12 @@ struct SetupForm: View {
       }.disabled(managed && !setup.configured && key.trimmed.isEmpty)
       Button(t("Skip")) { dismiss() }
     }.disabled(busy).navigationTitle(t("Server integrations"))
+      .onChange(of: failed) {
+        if failed {
+          AccessibilityNotification.Announcement(t("Could not verify or save these credentials"))
+            .post()
+        }
+      }
   }
 }
 
@@ -65,9 +74,8 @@ extension String {
 }
 
 private struct RemoteApp: Decodable, Identifiable {
-  let id, name, slug, description, oauthStatus, transport: String
+  let id, name, oauthStatus: String
   let endpoint, host: String?
-  let enabled: Bool
 }
 private struct Assignment: Decodable { let serverId, botId: String }
 private struct Agent: Decodable, Identifiable { let id, name: String }
@@ -84,7 +92,6 @@ struct CustomApps: View {
   @State private var pending: RemoteApp?
   @State private var created = false
   @State private var refused = false
-  @State private var editing: RemoteApp?
   @State private var removal: RemoteApp?
   @State private var disconnect = false
   @State private var webRequired: String?
@@ -140,7 +147,6 @@ struct CustomApps: View {
             }
             Spacer()
             Menu {
-              if server.endpoint != nil { Button(t("Edit")) { editing = server } }
               if server.oauthStatus != "none" {
                 Button(t("Disconnect")) {
                   disconnect = true
@@ -153,7 +159,7 @@ struct CustomApps: View {
               }
             } label: {
               Image(systemName: "ellipsis.circle").padding()
-            }.accessibilityLabel(server.name)
+            }.tint(Tokens.primary).accessibilityLabel(server.name)
           }
           if server.oauthStatus == "reconnect" {
             Button(t("Reconnect")) { run { try await connect(server, new: false) } }
@@ -178,12 +184,10 @@ struct CustomApps: View {
     }
     .disabled(busy)
     .navigationTitle(t("Custom apps"))
+    .onChange(of: error) { if let error { AccessibilityNotification.Announcement(error).post() } }
     .task(id: phase) {
       guard phase == .active, !busy else { return }
       do { try await load() } catch { if !Task.isCancelled { self.error = serviceError(error) } }
-    }
-    .sheet(item: $editing, onDismiss: { run { try await load() } }) {
-      EditApp(api: api, server: $0)
     }
     .alert(item: $removal) { server in
       Alert(
@@ -218,8 +222,8 @@ struct CustomApps: View {
       webRequired = nil
     }
     error = nil
-    web =
-      URL(string: "/app?customize=custom-apps", relativeTo: try serviceURL(setup.web))?.absoluteURL
+    guard let base = setup.webURL else { throw Failure.invalid }
+    web = URL(string: "/app?customize=custom-apps", relativeTo: base)?.absoluteURL
   }
   private func connect(_ server: RemoteApp, new: Bool, withToken: Bool = false) async throws {
     guard let web,
@@ -270,48 +274,4 @@ private func appEndpoint(_ text: String) throws -> String {
   if parts.port == (parts.scheme == "https" ? 443 : 80) { parts.port = nil }
   guard let address = parts.url?.absoluteString else { throw Failure.invalid }
   return address
-}
-
-private struct EditApp: View {
-  let api: Services
-  let server: RemoteApp
-  @Environment(\.dismiss) private var dismiss
-  @State private var name = ""
-  @State private var endpoint = ""
-  @State private var token = ""
-  @State private var busy = false
-  @State private var failed = false
-  var body: some View {
-    NavigationStack {
-      Form {
-        TextField(t("Name"), text: $name)
-        TextField(t("App URL"), text: $endpoint).keyboardType(.URL).autocorrectionDisabled()
-          .textInputAutocapitalization(.never)
-        CredentialField(label: t("Access token"), value: $token)
-        if failed { Text(t("Could not connect")).foregroundStyle(Tokens.destructive) }
-        Button(t("Save")) {
-          busy = true
-          Task { [token] in
-            self.token = ""
-            defer { busy = false }
-            do {
-              _ = try await api.raw(
-                "mcp/servers/update",
-                [
-                  "id": server.id, "endpoint": try appEndpoint(endpoint), "name": name.trimmed,
-                  "slug": server.slug, "description": server.description,
-                  "enabled": String(server.enabled), "transport": server.transport,
-                ], secret: token)
-              dismiss()
-            } catch { failed = true }
-          }
-        }.disabled(name.trimmed.isEmpty || endpoint.trimmed.isEmpty)
-        Button(t("Cancel")) { dismiss() }
-      }.disabled(busy).navigationTitle(t("Edit"))
-        .onAppear {
-          name = server.name
-          endpoint = server.endpoint ?? ""
-        }
-    }
-  }
 }

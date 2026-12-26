@@ -74,14 +74,14 @@ import SwiftUI
   private(set) var selected: String?
   private var choiceKey: String?
   private(set) var revision = 0
-  private var lastBotStore: Vault? {
+  private func lastBotStore(_ selected: String?) -> Vault? {
     guard let choiceKey, let selected else { return nil }
     return Vault(service: store.service, account: "\(choiceKey).\(selected).lastBot")
   }
-  var lastBotID: String? { lastBotStore?.value }
+  var lastBotID: String? { lastBotStore(selected)?.value }
   func remember(_ chat: Chat) {
     guard !chat.isGroup, chat.spaceId == selected else { return }
-    lastBotStore?.set(chat.id)
+    lastBotStore(selected)?.set(chat.id)
   }
   private var page: SpacePage? { pages.first { $0.id == selected } }
   var sections: [ChatSection]? { page?.sections }
@@ -423,7 +423,7 @@ import SwiftUI
     defer { busy = false }
     pending?.cancel()
     pending = nil
-    try? lastBotStore?.clear()
+    for page in pages { try? lastBotStore(page.id)?.clear() }
     engine = nil
     lastContext = nil
     for talk in conversations.values { talk.leave() }

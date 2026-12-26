@@ -9,6 +9,10 @@ struct Connector: Decodable, Hashable {
 struct ServiceSetup: Decodable {
   let canConfigure, configured: Bool
   let web: String
+  var webURL: URL? {
+    guard let url = URL(string: web), url.host != nil, (try? origin(web)) != nil else { return nil }
+    return url
+  }
 }
 
 func serviceURL(_ text: String) throws -> URL {
@@ -68,9 +72,11 @@ func serviceError(_ error: Error) -> String {
     let authorizationUrl: String?
   }
   private var job: Task<Void, Never>?
+  private var current: Connector?
+  private var account: String?
   var busy: Bool { job != nil }
+  func connecting(_ app: Connector) -> Bool { busy && current == app }
   var error: String?
-  var active = true
   var connected = false
   func cancel() {
     job?.cancel()
@@ -79,7 +85,10 @@ func serviceError(_ error: Error) -> String {
   func begin(
     _ api: Services, _ app: Connector, pending: String? = nil, done: @escaping () async -> Void
   ) {
+    guard !connecting(app) || pending != account else { return }
     cancel()
+    current = app
+    account = pending
     error = nil
     job = Task {
       defer { if !Task.isCancelled { job = nil } }
@@ -100,7 +109,7 @@ func serviceError(_ error: Error) -> String {
         var remaining = card ? 60 : 45
         while remaining > 0 {
           try api.check()
-          if active {
+          if UIApplication.shared.applicationState == .active {
             remaining -= 1
             let status: String?
             do {
@@ -141,27 +150,31 @@ func serviceError(_ error: Error) -> String {
 
 struct AuthorizationState: View {
   let attempt: Authorization
-  @Environment(\.scenePhase) private var phase
+  var onCancel: () -> Void = {}
   var body: some View {
     VStack(alignment: .leading) {
       if attempt.busy {
         HStack {
           ProgressView(t("Waiting…"))
           Spacer()
-          Button(t("Cancel")) { attempt.cancel() }.buttonStyle(.bordered)
+          Button(t("Cancel")) {
+            attempt.cancel()
+            onCancel()
+          }.buttonStyle(.bordered)
         }
       }
       if let error = attempt.error { Text(error).foregroundStyle(Tokens.destructive) }
     }
-    .onChange(of: phase, initial: true) { attempt.active = phase == .active }
-    .onDisappear { attempt.cancel() }
+    .onChange(of: attempt.error) {
+      if let error = attempt.error { AccessibilityNotification.Announcement(error).post() }
+    }
   }
 }
 
 struct AppAuthorization: View {
   let card: Decision
   let app: Connector
-  @State private var attempt = Authorization()
+  private var attempt: Authorization { card.authorization }
   var body: some View {
     VStack(alignment: .leading) {
       Text(app.name).font(.headline)

@@ -58,6 +58,8 @@ let multiple = false;
 let showCity = false;
 let showApps = false;
 let authorized = false;
+let checks = 0;
+let slackPending = false;
 const mail = {
   kind: "app_connect",
   connectorId: "composio",
@@ -508,6 +510,8 @@ const server = createServer(async (req, res) => {
     showCity = password === "turns";
     showApps = password === "apps";
     authorized = false;
+    checks = 0;
+    slackPending = false;
     locatedCity = false;
     created = false;
     return reply({ token: "fixture" });
@@ -529,7 +533,7 @@ const server = createServer(async (req, res) => {
       ],
     });
   if (req.url === "/rpc/integrationSetup/get")
-    return reply({ json: { canConfigure: true, webUrl: "https://example.test", providers: [] } });
+    return reply({ json: { canConfigure: true, webUrl: "http://127.0.0.1", providers: [] } });
   if (req.url === "/rpc/connections/catalog")
     return reply({
       json: [
@@ -551,13 +555,26 @@ const server = createServer(async (req, res) => {
     });
   if (req.url === "/rpc/connections/list")
     return reply({
-      json: ["Studio", "Personal"].map((displayName, i) => ({
-        id: String(i),
-        displayName,
-        connectorId: "composio",
-        provider: "gmail",
-        status: "connected",
-      })),
+      json: [
+        ...(slackPending
+          ? [
+              {
+                id: "slack",
+                displayName: "Slack",
+                connectorId: "composio",
+                provider: "slack",
+                status: "pending",
+              },
+            ]
+          : []),
+        ...["Studio", "Personal"].map((displayName, i) => ({
+          id: String(i),
+          displayName,
+          connectorId: "composio",
+          provider: "gmail",
+          status: "connected",
+        })),
+      ],
     });
   if (req.url === "/rpc/connections/tools")
     return reply({
@@ -566,9 +583,16 @@ const server = createServer(async (req, res) => {
         { name: "draft_email", description: "Prepare an email for review." },
       ],
     });
+  if (req.url === "/rpc/connections/begin" && JSON.parse(body).json.provider === "slack") {
+    slackPending = true;
+    return reply({ json: { connectionId: "slack", authorizationUrl: null } });
+  }
+  if (req.url === "/rpc/connections/complete" && JSON.parse(body).json.connectionId === "slack")
+    return reply({ json: { status: "pending" } });
   if (req.url === "/rpc/connections/begin")
     return reply({ json: { connectionId: "new", authorizationUrl: null } });
-  if (req.url === "/rpc/connections/complete") return reply({ json: { status: "connected" } });
+  if (req.url === "/rpc/connections/complete")
+    return reply({ json: { status: ++checks < 4 ? "pending" : "connected" } });
   if (req.url === "/rpc/onboarding/appConnected") {
     const { botId, connectorId, provider } = JSON.parse(body).json;
     if (botId !== "extra4" || connectorId !== "composio" || provider !== "gmail")
@@ -695,22 +719,6 @@ const server = createServer(async (req, res) => {
           {
             id: "home",
             name: "Personal",
-            ...(showApps &&
-              !authorized && {
-                pending: [
-                  {
-                    entryId: "focus",
-                    runId: "start",
-                    botId: "extra4",
-                    botName: "Helper 4",
-                    groupId: null,
-                    groupName: null,
-                    avatarCharacter: "punk",
-                    card: mail,
-                    createdAt: new Date(start).toISOString(),
-                  },
-                ],
-              }),
             botSections: [{ id: "work", name: "Projects", icon: "briefcase" }],
           },
           ...(showCity
@@ -832,8 +840,18 @@ const server = createServer(async (req, res) => {
       return reply({
         json: {
           threadId: "extra4",
-          entries: [entry],
-          cursor: chosen ? 2 : 1,
+          entries: showApps
+            ? [
+                ...Array.from({ length: 32 }, (_, i) => ({
+                  ...entry,
+                  id: `note${i}`,
+                  seq: i + 1,
+                  payload: { blocks: [{ kind: "text", text: `Message ${i + 1}` }] },
+                })),
+                { ...entry, seq: 33 },
+              ]
+            : [entry],
+          cursor: showApps ? 33 : chosen ? 2 : 1,
           olderCursor: null,
           run: null,
           activeRuns: [],
