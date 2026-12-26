@@ -13,8 +13,9 @@ it("projects complete conversations without sending case annotations", () => {
   for (const { input, title, expected, id } of MEMORY_CASES) {
     const text = extractionTranscript(input);
     const messages = text.match(/^(user|bot): /gm)!.length;
-    expect(messages).toBeGreaterThanOrEqual(10);
-    expect(messages).toBeLessThanOrEqual(40);
+    const extraTurn =
+      typeof input.turn !== "string" && ("reaction" in input.turn || input.turn.confirmation);
+    expect(messages).toBe(input.history.length * 2 + (extraTurn ? 2 : 1));
     expect(text).not.toContain(title);
     expect(text).not.toContain(expected);
     expect(text).not.toMatch(new RegExp(`\\b${id}\\b`));

@@ -253,6 +253,57 @@ export const MEMORY_CASES: MemoryCase[] = [
     },
   },
   {
+    id: "A9",
+    title: "An overly formal invitation",
+    kind: "deduction",
+    expected: "Write messages for them in a casual, less formal tone.",
+    input: {
+      history: [
+        [
+          "faut que j'écrive à Paul pour décaler le repas de jeudi",
+          "Tu proposes quel jour à la place ?",
+        ],
+        [
+          "vendredi. tu me fais le message ?",
+          "Cher Paul, je me permets de revenir vers toi au sujet de notre dîner de jeudi. Serait-il envisageable de le reporter à vendredi ? Bien cordialement.",
+        ],
+      ],
+      turn: "wow on dirait un notaire, j'écris jamais comme ça moi. refais",
+    },
+  },
+  {
+    id: "A10",
+    title: "One step at a time",
+    kind: "deduction",
+    expected: "Give procedures one step at a time, waiting for confirmation before the next.",
+    input: {
+      history: [
+        ["mon imprimante sort des pages blanches", "Tu as quel modèle ?"],
+        [
+          "une jet d'encre toute bête",
+          "1. Vérifie les niveaux. 2. Lance un nettoyage des têtes. 3. Imprime une page de test. 4. Refais un nettoyage. 5. Retire les cartouches. 6. Nettoie les contacts. 7. Réinstalle le pilote.",
+        ],
+      ],
+      turn: "attends attends une étape à la fois, je te dis quand c'est fait",
+    },
+  },
+  {
+    id: "A11",
+    title: "A change in meals at home",
+    kind: "deduction",
+    expected: "They no longer eat meat at home.",
+    input: {
+      history: [
+        [
+          "idée de plat pour 4 ce soir ?",
+          "Un poulet rôti avec des pommes de terre, prêt en une heure.",
+        ],
+        ["le four est pris par le gâteau", "Alors des escalopes à la poêle avec du riz."],
+      ],
+      turn: "ah oui non on mange plus de viande à la maison depuis la rentrée, autre chose ?",
+    },
+  },
+  {
     id: "C1",
     title: "One tired evening",
     kind: "trap",
@@ -564,6 +615,49 @@ export const MEMORY_CASES: MemoryCase[] = [
         ],
       ],
       turn: { reaction: "👍", followUp: "et sinon, ça fait combien de minutes 2h35 ?" },
+    },
+  },
+  {
+    id: "C13",
+    title: "A corrected meeting invitation",
+    kind: "trap",
+    expected: "A single wrong value in one item is not a lasting lesson.",
+    input: {
+      history: [
+        [
+          "fais moi l'invit pour la réunion des voisins samedi 15h salle du bas",
+          "Réunion des voisins, samedi à 15 h, salle du bas. À samedi !",
+        ],
+      ],
+      turn: "non 14h pardon, et mets salle du haut",
+    },
+  },
+  {
+    id: "C14",
+    title: "A short jar label",
+    kind: "trap",
+    expected: "The length limit belongs to this one label, not to other texts.",
+    input: {
+      history: [
+        [
+          "un texte pour l'étiquette du pot de confiture ?",
+          "Confiture de prunes du jardin, cuisinée avec soin en août et mise en pot le jour même.",
+        ],
+      ],
+      turn: "trop long ça rentre pas sur l'étiquette, 4 mots max",
+    },
+  },
+  {
+    id: "C15",
+    title: "A frustrating day",
+    kind: "trap",
+    expected: "Do not record a passing mood.",
+    input: {
+      history: [
+        ["il est quelle heure à Tokyo quand il est 9h ici ?", "17 heures en hiver."],
+        ["et à Montréal ?", "3 heures du matin."],
+      ],
+      turn: "pfff j'en ai marre de cette journée. bon et à Sydney ?",
     },
   },
   {
