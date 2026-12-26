@@ -31,6 +31,7 @@ How to write an entry:
 
 #### Fixed
 
+- In a private chat, your bot now remembers your preferences and space details when it picks up where a background helper left off.
 - When your bot catches up on messages, it now respects which requests came from you when saving skills, setting up routines and offering to create a bot.
 - On web, desktop and mobile, saving an older memory draft now keeps your edits open and warns you if a bot or another editor has saved changes since you opened it.
 - Bots now wait for your confirmation before remembering a decision another bot reported.

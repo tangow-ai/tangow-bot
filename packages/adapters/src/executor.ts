@@ -2202,13 +2202,23 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ? `Update from ${peerMessage.fromBotName}: ${peerMessage.text}`
             : "The delegated bot completed its turn without a written summary."
           : undefined;
+        // A helper's report wakes the original conversation without a new source message.
+        const personalMemory =
+          ownerRun ||
+          Boolean(
+            !backgroundHelper &&
+              origin &&
+              !steeredByOthers &&
+              !origin.steeredByOthers &&
+              (await readsWakes(deps.prisma, origin)),
+          );
         const [discovered, currentTurnImages, memoryContext, scratchpadContext] = await Promise.all(
           [
             discoveredPromise,
             loadCurrentTurnImages(deps, turnBlocks, context),
             memoryDisabled
               ? Promise.resolve("")
-              : loadAgentMemoryContext(deps.memory, bot, context, { personal: ownerRun }),
+              : loadAgentMemoryContext(deps.memory, bot, context, { personal: personalMemory }),
             memoryDisabled
               ? Promise.resolve("")
               : loadAgentScratchpadContext(deps, {

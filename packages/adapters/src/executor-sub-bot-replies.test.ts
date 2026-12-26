@@ -1,4 +1,4 @@
-import type { AgentRunRequest } from "@tangow/adapter-kit";
+import type { AgentRunRequest, MemoryReadRequest } from "@tangow/adapter-kit";
 import { EntryId, SessionId } from "@tangow/contracts";
 import {
   appendSessionEntryInTransaction,
@@ -117,7 +117,7 @@ describe("a sub-bot's follow-up in a thread", () => {
     return { subRun, handoff, helperWake, sessionId };
   }
 
-  async function toolsOf(run: { id: string }) {
+  async function requestOf(run: { id: string }) {
     const { prisma } = database;
     await prisma.run.update({ where: { id: run.id }, data: { status: "queued" } });
     const runtimeRun = vi.fn(async function* (_request: AgentRunRequest) {
@@ -148,15 +148,67 @@ describe("a sub-bot's follow-up in a thread", () => {
       secretStore: { load: (ciphertext: string) => ciphertext },
       runtime: { describe: () => ({ capabilities: { scripted: false } }), run: runtimeRun },
       sandbox: { describe: () => ({ capabilities: { graphical: false } }) },
-      memory: { read: async () => ({ documents: [] }) },
+      memory: {
+        read: async ({ scope, acrossSpaces }: MemoryReadRequest) => ({
+          documents:
+            scope === "user"
+              ? [
+                  {
+                    path: "MEMORY.md",
+                    revision: 1,
+                    content: acrossSpaces ? "Short replies" : "Team in Nantes",
+                  },
+                ]
+              : [],
+        }),
+      },
       events: createThreadEvents(prisma),
       jobs: { enqueue: async () => undefined },
       secrets: [],
     } as unknown as Parameters<typeof createRunExecutor>[0]);
     await executor.continueRun(run.id, "worker-1");
     const [request] = runtimeRun.mock.calls[0]!;
-    return request.tools.map((tool) => tool.name);
+    return request;
   }
+
+  async function toolsOf(run: { id: string }) {
+    return (await requestOf(run)).tools.map((tool) => tool.name);
+  }
+
+  it.each(["user", "webhook", "steered", "steered follow-up"])(
+    "keeps the original %s audience when a helper finishes",
+    async (trigger) => {
+      const { subRun, helperWake } = await thread();
+      const start = await subRun({ trigger: trigger.startsWith("steered") ? "user" : trigger });
+      const parent = trigger === "steered follow-up" ? await helperWake(start.id) : start;
+      if (trigger.startsWith("steered")) {
+        const message = await createThreadMessage(database.prisma, {
+          threadId: parent.threadId,
+          role: "user",
+          blocks: [{ kind: "text", text: "External update" }],
+        });
+        await database.prisma.steeringMessage.create({
+          data: {
+            runId: parent.id,
+            userId: parent.userId,
+            botId: SUB,
+            messageId: message.id,
+            untrusted: true,
+            claimedAt: new Date(),
+          },
+        });
+      }
+      const { prompt, tools } = await requestOf(await helperWake(parent.id));
+      if (trigger === "user") {
+        const remember = tools.find((tool) => tool.name === "remember")!;
+        expect(remember.inputSchema.properties).not.toHaveProperty("about");
+        expect(prompt).toContain("Short replies");
+        expect(prompt).toContain("Team in Nantes");
+      } else {
+        expect(prompt).not.toMatch(/Short replies|Team in Nantes/);
+      }
+    },
+  );
 
   it("answers the people when a bot handed the thread to it", async () => {
     const { subRun, handoff } = await thread();

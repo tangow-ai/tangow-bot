@@ -2494,6 +2494,10 @@ async function newestHelperEntry(
  */
 export async function helperOrigin(prisma: PrismaClient, runId: string) {
   const select = {
+    id: true,
+    routineId: true,
+    sourceMessageId: true,
+    steeringMessages: { where: { untrusted: true }, select: { id: true }, take: 1 },
     threadId: true,
     botId: true,
     userId: true,
@@ -2502,6 +2506,7 @@ export async function helperOrigin(prisma: PrismaClient, runId: string) {
     sourceMessage: { select: { type: true, sessionId: true, seq: true } },
   } as const;
   let origin = await prisma.run.findUniqueOrThrow({ where: { id: runId }, select });
+  let steeredByOthers = origin.steeringMessages.length > 0;
   for (let hop = 0; origin.trigger === "follow_up" && !origin.sourceMessage; hop++) {
     if (hop === 8) return undefined;
     const entry = await newestHelperEntry(prisma, origin, origin.userId, {
@@ -2514,8 +2519,9 @@ export async function helperOrigin(prisma: PrismaClient, runId: string) {
     });
     if (!helper?.parentRun) return undefined;
     origin = helper.parentRun;
+    steeredByOthers ||= origin.steeringMessages.length > 0;
   }
-  return origin;
+  return { ...origin, steeredByOthers };
 }
 
 // A helper reads only its own session and its wake may see a compacted thread.
