@@ -213,7 +213,7 @@ import {
   effectiveMemoryScope,
   findModelCredential,
   groupMembershipFilter,
-  helperWakeAnswersPeople,
+  helperOrigin,
   historyGeneration,
   InvalidSpaceNameError,
   IsolationError,
@@ -224,6 +224,7 @@ import {
   openRoutineSessionInTransaction,
   Prisma,
   parseComputerMode,
+  personRepliedSince,
   personSpaces,
   RunHistoryWriteError,
   readsWakes,
@@ -2031,15 +2032,22 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const routineRun =
           run.routineId != null && (run.trigger === "routine" || run.trigger === "webhook");
         const userInitiated = runStartedByUser({ trigger: run.trigger, sourceRole });
+        const originId = backgroundHelper
+          ? run.parentRunId
+          : run.trigger === "follow_up" && !run.sourceMessageId
+            ? runId
+            : null;
+        const origin = originId ? await helperOrigin(deps.prisma, originId) : undefined;
+        const originTrigger = origin?.trigger ?? run.trigger;
         // A helper's final text is its report to its parent.
         const messageUserExposed =
           !routineRun &&
           !backgroundHelper &&
           (bot.parentBotId == null ||
-            runAnswersPeople({ trigger: run.trigger, sourceType: sourceMessage?.type }) ||
-            (run.trigger === "follow_up" &&
-              !run.sourceMessageId &&
-              (await helperWakeAnswersPeople(deps.prisma, runId))));
+            runAnswersPeople({
+              trigger: originTrigger,
+              sourceType: origin?.sourceMessage?.type ?? sourceMessage?.type,
+            }));
         const publishRecoveryNotice = messageUserExposed && run.trigger !== "bot_message";
         // A follow_up with no message_user ends in the session it ran in, which opening its log
         // moves out of the thread: read where it is now.
@@ -2425,21 +2433,22 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const pageBrowserAllowed =
           graphical && browser.describe().capabilities.page && !heldForTakeover;
         // Tools are fixed for the attempt. On resume, count replies since this delivery only.
-        const peerIndex =
-          sourceEntry?.type === "bot.message.received" ? historyEntries.indexOf(sourceEntry) : -1;
+        const peer = origin?.sourceMessage ?? sourceEntry;
         const memoryAccess = {
           memoryDisabled,
           trigger: run.trigger,
+          originTrigger,
           userReplied:
-            peerIndex >= 0 &&
-            historyEntries.some(
-              (entry, index) =>
-                index > peerIndex &&
-                entry.type === "user.message" &&
-                (entry.payload.source === "app" ||
-                  entry.payload.source === "steering" ||
-                  entry.payload.source === "card"),
-            ),
+            peer?.type === "bot.message.received" &&
+            (origin
+              ? await personRepliedSince(deps.prisma, peer)
+              : historyEntries.some(
+                  (entry) =>
+                    entry.sessionId === peer.sessionId &&
+                    entry.seq > peer.seq &&
+                    entry.type === "user.message" &&
+                    (entry.payload.source === "app" || entry.payload.source === "card"),
+                )),
         };
         const builtins = [
           ...selectBuiltinToolsForRun({
@@ -7619,6 +7628,7 @@ export function selectBuiltinToolsForRun(options: {
   trigger: string;
   semanticMemoryEnabled: boolean;
   memoryDisabled: boolean;
+  originTrigger?: string;
   userReplied?: boolean;
   searchRunsExposed?: boolean;
   /** A decision provider is resolved for this run, so browser_run is offered with the page tools. */

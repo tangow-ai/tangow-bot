@@ -10,11 +10,11 @@ function isMemoryTool(name: string): boolean {
 
 export function memoryToolUnavailable(
   name: string,
-  run: { memoryDisabled: boolean; trigger: string; userReplied?: boolean },
+  run: { memoryDisabled: boolean; trigger: string; originTrigger?: string; userReplied?: boolean },
 ): boolean {
   if (run.memoryDisabled) return isMemoryTool(name);
   return (
-    run.trigger === "bot_message" &&
+    (run.originTrigger ?? run.trigger) === "bot_message" &&
     !run.userReplied &&
     (name === "remember" || name === "save_memory")
   );

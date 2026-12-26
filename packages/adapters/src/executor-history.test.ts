@@ -998,10 +998,12 @@ describe("the history a run reads from its session log", () => {
         exchangeId: "exchange",
       },
     };
+    const [before, sourceEntry] = chain(0, [said("Compare the offers."), peer]);
     const offered = async (...replies: ReturnType<typeof said>[]) => {
       const { tools } = await fixture({
         run: { trigger: "bot_message", sourceMessageId: "e-1" },
-        tail: chain(0, [said("Compare the offers."), peer, ...replies]),
+        sourceEntry,
+        tail: replies.length ? chain(2, replies) : [before!, sourceEntry!],
       }).request();
       return tools.map((tool) => tool.name);
     };

@@ -61,7 +61,8 @@ export function extractionTranscript(input: Conversation) {
   for (const draft of [...history, last])
     entries.push(nextSessionEntry(draft, entries.length, entries.at(-1) ?? null));
   return formatCompactionTranscript(
-    projectInferenceTurns(entries, { selfBotId: "bot", runHistory: {}, forCompaction: true }),
+    projectInferenceTurns(entries, { selfBotId: "bot", runHistory: {} }),
+    entries,
   );
 }
 

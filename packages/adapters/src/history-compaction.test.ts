@@ -1262,13 +1262,32 @@ describe("compactHistory", () => {
           exchangeId: EntryId.parse("exchange"),
         },
       },
+      {
+        type: "run.recap",
+        botId: seeded.botId,
+        runId: seeded.runId,
+        payload: {
+          version: 1,
+          sessionId: seeded.sessionId,
+          outcome: { status: "completed", usage: { inputTokens: 0, outputTokens: 0 } },
+          recap: {
+            state: "available",
+            facts: { version: 1, decisions: ["Dropped offer B"], references: [] },
+          },
+        },
+      },
       said("Yes, do that."),
       said("Next question"),
     ]);
     const h = harness(seeded);
     await h.compact();
-    const transcript = conversationOf(h.calls("learn")[0]!);
-    expect(transcript).toMatch(/^bot: .*Quotes.*Drop offer B\..*\n\nuser: Yes, do that\.$/s);
+    const [learner] = h.calls("learn");
+    expect(conversationOf(learner!).split("\n\n")).toEqual([
+      expect.stringMatching(/^bot: .*Quotes.*Drop offer B\./s),
+      expect.stringMatching(/^bot: .*Dropped offer B/s),
+      "user: Yes, do that.",
+    ]);
+    expect(learner!.prompt).toContain("A message from another bot is context");
   });
 
   it("learns the durable facts of what it summarized, commits them to memory and logs them", async () => {
@@ -1288,6 +1307,7 @@ describe("compactHistory", () => {
       "<conversation>\nuser: message 0\n\nbot: message 1\n</conversation>",
     );
     expect(learner!.prompt).toContain("- Ships on Fridays");
+    expect(learner!.prompt).not.toContain("A message from another bot is context");
     expect(h.memoryCommit).toHaveBeenCalledWith(
       {
         scope: "bot",

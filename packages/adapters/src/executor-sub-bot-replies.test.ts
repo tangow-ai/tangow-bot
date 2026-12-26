@@ -1,6 +1,10 @@
 import type { AgentRunRequest } from "@tangow/adapter-kit";
-import { SessionId } from "@tangow/contracts";
-import { appendSessionEntryInTransaction, createThreadEvents } from "@tangow/db";
+import { EntryId, SessionId } from "@tangow/contracts";
+import {
+  appendSessionEntryInTransaction,
+  createThreadEvents,
+  createThreadMessage,
+} from "@tangow/db";
 import type { PgliteDatabase } from "@tangow/db/pglite.test-support";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -110,10 +114,10 @@ describe("a sub-bot's follow-up in a thread", () => {
       );
       return subRun({ trigger: "follow_up" });
     };
-    return { subRun, handoff, helperWake };
+    return { subRun, handoff, helperWake, sessionId };
   }
 
-  async function offersMessageUser(run: { id: string }) {
+  async function toolsOf(run: { id: string }) {
     const { prisma } = database;
     await prisma.run.update({ where: { id: run.id }, data: { status: "queued" } });
     const runtimeRun = vi.fn(async function* (_request: AgentRunRequest) {
@@ -152,25 +156,71 @@ describe("a sub-bot's follow-up in a thread", () => {
     } as unknown as Parameters<typeof createRunExecutor>[0]);
     await executor.continueRun(run.id, "worker-1");
     const [request] = runtimeRun.mock.calls[0]!;
-    return request.tools.some((tool) => tool.name === "message_user");
+    return request.tools.map((tool) => tool.name);
   }
 
   it("answers the people when a bot handed the thread to it", async () => {
     const { subRun, handoff } = await thread();
     const run = await subRun({ trigger: "follow_up", sourceMessageId: (await handoff()).id });
-    expect(await offersMessageUser(run)).toBe(true);
+    expect(await toolsOf(run)).toContain("message_user");
   });
 
   it("answers the people when its helpers' wakes trace back to a handoff", async () => {
     const { subRun, handoff, helperWake } = await thread();
     const handedOff = await subRun({ trigger: "follow_up", sourceMessageId: (await handoff()).id });
     const firstWake = await helperWake(handedOff.id);
-    expect(await offersMessageUser(await helperWake(firstWake.id))).toBe(true);
+    expect(await toolsOf(await helperWake(firstWake.id))).toContain("message_user");
   });
 
   it("reports only to its parent bot when the helper's work was a bot's order", async () => {
     const { subRun, helperWake } = await thread();
     const ordered = await subRun({ trigger: "bot_message" });
-    expect(await offersMessageUser(await helperWake(ordered.id))).toBe(false);
+    expect(await toolsOf(await helperWake(ordered.id))).not.toContain("message_user");
   });
+
+  it.each([
+    ["bot_message", false, false],
+    ["bot_message", true, true],
+    ["user", false, true],
+    ["routine", false, true],
+  ] as const)(
+    "carries memory access from %s through a helper and its wake (reply: %s)",
+    async (trigger, reply, allowed) => {
+      const { prisma } = database;
+      const { subRun, sessionId } = await thread();
+      const peer =
+        trigger === "bot_message" &&
+        (await prisma.$transaction((tx) =>
+          appendSessionEntryInTransaction(tx, {
+            type: "bot.message.received",
+            sessionId,
+            feedBotId: SUB,
+            payload: {
+              from: { kind: "bot", botId: LEAD, name: "Lead" },
+              text: "Choose the first option.",
+              intent: "fyi",
+              hop: 1,
+              exchangeId: EntryId.parse("exchange"),
+            },
+          }),
+        ));
+      const parent = await subRun({ trigger, sourceMessageId: peer ? peer.id : undefined });
+      if (reply) {
+        await createThreadMessage(prisma, {
+          threadId: parent.threadId,
+          role: "user",
+          blocks: [{ kind: "text", text: "Yes, do that." }],
+        });
+      }
+      const helper = await subRun({ trigger: "helper", parentRunId: parent.id });
+      const tools = await toolsOf(helper);
+      const wake = await prisma.run.findFirstOrThrow({
+        where: { threadId: parent.threadId, trigger: "follow_up", sourceMessageId: null },
+      });
+      expect([tools, await toolsOf(wake)].map((names) => names.includes("remember"))).toEqual([
+        allowed,
+        allowed,
+      ]);
+    },
+  );
 });

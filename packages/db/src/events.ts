@@ -28,7 +28,6 @@ import {
   messagingChannelId,
   normalizeSpawnBotArgs,
   readDraft,
-  runAnswersPeople,
   runStartedByUser,
   spawnBotApprovalBlock,
   spawnBotToolArgs,
@@ -2502,43 +2501,47 @@ async function newestHelperEntry(
 }
 
 /**
- * Whether a follow_up its helper woke answers the people in the thread: it continues the run that
- * started the helper, followed back through earlier wakes, so it answers whoever started that run.
- * Each hop goes back in time; a chain longer than the cap answers nobody.
+ * The run that started a helper chain. Start with the helper's parent or the wake itself.
+ * Each hop goes back in time through the helper whose report or question caused the wake.
  */
-export async function helperWakeAnswersPeople(
-  prisma: PrismaClient,
-  runId: string,
-): Promise<boolean> {
+export async function helperOrigin(prisma: PrismaClient, runId: string) {
   const select = {
     threadId: true,
     botId: true,
     userId: true,
     createdAt: true,
     trigger: true,
-    sourceMessage: { select: { type: true } },
+    sourceMessage: { select: { type: true, sessionId: true, seq: true } },
   } as const;
-  let wake = await prisma.run.findUniqueOrThrow({ where: { id: runId }, select });
-  for (let hop = 0; hop < 8; hop++) {
-    const entry = await newestHelperEntry(
-      prisma,
-      { threadId: wake.threadId, botId: wake.botId },
-      wake.userId,
-      { createdAtOrBefore: wake.createdAt },
-    );
-    if (!entry) return false;
+  let origin = await prisma.run.findUniqueOrThrow({ where: { id: runId }, select });
+  for (let hop = 0; origin.trigger === "follow_up" && !origin.sourceMessage; hop++) {
+    if (hop === 8) return undefined;
+    const entry = await newestHelperEntry(prisma, origin, origin.userId, {
+      createdAtOrBefore: origin.createdAt,
+    });
+    if (!entry) return undefined;
     const helper = await prisma.run.findUnique({
       where: { id: entry.helperId },
       select: { parentRun: { select } },
     });
-    const origin = helper?.parentRun;
-    if (!origin) return false;
-    if (origin.trigger !== "follow_up" || origin.sourceMessage) {
-      return runAnswersPeople({ trigger: origin.trigger, sourceType: origin.sourceMessage?.type });
-    }
-    wake = origin;
+    if (!helper?.parentRun) return undefined;
+    origin = helper.parentRun;
   }
-  return false;
+  return origin;
+}
+
+// A helper reads only its own session and its wake may see a compacted thread.
+// Check for a reply in the original thread without loading any of its messages.
+export async function personRepliedSince(
+  prisma: PrismaClient,
+  peer: { sessionId: string; seq: number },
+) {
+  const replies = await prisma.$queryRaw<{ seq: number }[]>`
+    SELECT e.seq FROM session_entries e
+    WHERE e."sessionId" = ${peer.sessionId} AND e.seq > ${peer.seq}
+      AND e.type = 'user.message' AND e.payload ->> 'source' IN ('app', 'card')
+      AND ${ENTRY_ON_CHAIN} LIMIT 1`;
+  return replies.length > 0;
 }
 
 async function notifyRealtime(
