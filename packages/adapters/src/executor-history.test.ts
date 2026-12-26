@@ -7,6 +7,7 @@ import type {
   DecisionProvider,
   GuestBody,
   HarnessTranscriptEntry,
+  MemoryReadRequest,
   SessionLog,
 } from "@tangow/adapter-kit";
 import type { MessageBlock, SessionEntry, SessionId } from "@tangow/contracts";
@@ -125,6 +126,7 @@ const started = {
 
 function fixture(
   options: {
+    withMemory?: boolean;
     auto?: boolean;
     decision?: DecisionProvider;
     categories?: Array<{
@@ -221,7 +223,7 @@ function fixture(
     bot: {
       findFirst: vi.fn(async () => ({ visibility: "private" })),
       findUniqueOrThrow: vi.fn(async () => ({
-        id: BOT,
+        id: run.botId,
         userId: "user-1",
         parentBotId: options.parentBotId,
         name: "Assistant",
@@ -375,7 +377,20 @@ function fixture(
       run: runtimeRun,
     },
     sandbox: { describe: () => ({ capabilities: { graphical: false } }), ...options.sandbox },
-    memory: { read: async () => ({ documents: [] }), commit: memoryCommit },
+    memory: {
+      read: async ({ scope, acrossSpaces }: MemoryReadRequest) => ({
+        documents: options.withMemory
+          ? [
+              {
+                path: "MEMORY.md",
+                revision: 1,
+                content: `${acrossSpaces ? "person" : scope}-canary`,
+              },
+            ]
+          : [],
+      }),
+      commit: memoryCommit,
+    },
     events: options.database
       ? createThreadEvents(options.database)
       : {
@@ -939,29 +954,38 @@ describe("the history a run reads from its session log", () => {
     });
   });
 
-  it("only counts a person's reply after the peer message that started the run", async () => {
+  it("lets a confirmed agent request save bot memory without granting personal access", async () => {
     const peer = {
       type: "bot.message.received",
       payload: {
-        from: { kind: "bot", botId: "peer", name: "Quotes" },
+        from: { kind: "agent", address: "peer", name: "Quotes" },
         text: "Drop offer B.",
-        intent: "fyi",
+        intent: "request",
         hop: 1,
         exchangeId: "exchange",
       },
     };
     const [before, sourceEntry] = chain(0, [said("Compare the offers."), peer]);
     const offered = async (...replies: ReturnType<typeof said>[]) => {
-      const { tools } = await fixture({
+      const f = fixture({
+        withMemory: true,
+        call: { name: "remember", args: { about: "user", content: "Skip offer B" } },
         run: { trigger: "bot_message", sourceMessageId: "e-1" },
         sourceEntry,
         tail: replies.length ? chain(2, replies) : [before!, sourceEntry!],
-      }).request();
+      });
+      const { tools, prompt } = await f.request();
+      expect(prompt).toContain("bot-canary");
+      expect(prompt).not.toMatch(/(person|user)-canary/);
+      expect(f.memoryCommit).not.toHaveBeenCalled();
       return tools.find((tool) => tool.name === "remember");
     };
     expect(await offered()).toBeUndefined();
     expect(await offered(said("External message", { source: "channel" }))).toBeUndefined();
-    expect((await offered(said("Yes, do that.")))?.inputSchema.properties).toHaveProperty("about");
+    const confirmed = await offered(said("Yes, do that."));
+    expect(confirmed).toBeDefined();
+    expect(confirmed!.inputSchema.properties).not.toHaveProperty("about");
+    expect(confirmed!.inputSchema.properties).not.toHaveProperty("team");
   });
 
   it("starts a routine run blank, while a user's run in the same session reads its history", async () => {
@@ -1306,7 +1330,7 @@ describe("interactive executor sessions with durable history", () => {
     });
   });
 
-  async function conversation(trigger: "user" | "follow_up" = "user") {
+  async function conversation(trigger: "user" | "follow_up" | "messaging" = "user") {
     const { prisma } = database;
     const thread = await prisma.thread.create({
       data: { spaceId: "space-1", userId: "user-1", botId: BOT },
@@ -2113,6 +2137,35 @@ describe("interactive executor sessions with durable history", () => {
     ).toEqual([]);
   });
 
+  it("keeps personal memory out of a team chat and the bot it asks for help", async () => {
+    // The bridge sends plain text with the messaging trigger, without a channel block.
+    const { prisma, run } = await conversation("messaging");
+    const target = await prisma.thread.create({
+      data: { spaceId: run.spaceId, userId: run.userId, botId: "parent-1" },
+    });
+    const chat = await fixture({
+      database: prisma,
+      run,
+      withMemory: true,
+      call: { name: "message_bot", args: { bot_id: "parent-1", message: "Help", intent: "fyi" } },
+    }).request();
+    const delegatedRun = await prisma.run.findFirstOrThrow({
+      where: { threadId: target.id, trigger: "bot_message" },
+    });
+    const delegated = await fixture({
+      database: prisma,
+      run: delegatedRun,
+      withMemory: true,
+    }).request();
+    for (const request of [chat, delegated]) {
+      expect(request.prompt).toContain("bot-canary");
+      expect(request.prompt).toContain("team-canary");
+      expect(request.prompt).not.toMatch(/(person|user)-canary/);
+      const remember = request.tools.find((tool) => tool.name === "remember");
+      if (remember) expect(remember.inputSchema.properties).not.toHaveProperty("about");
+    }
+  });
+
   it.each(["routine", "bot_message"] as const)(
     "keeps %s final output private and returns delegated results to the parent",
     async (trigger) => {
@@ -2166,6 +2219,7 @@ describe("interactive executor sessions with durable history", () => {
         database: c.prisma,
         run,
         parentBotId: "parent-1",
+        withMemory: true,
         runtime: async function* () {
           yield { type: "text", text: "The delegated answer is 42." };
           yield {
@@ -2175,6 +2229,10 @@ describe("interactive executor sessions with durable history", () => {
           };
         },
       }).request();
+      if (trigger === "routine") {
+        expect(request.prompt).toContain("person-canary");
+        expect(request.prompt).toContain("user-canary");
+      }
       expect(request.tools.map((tool) => tool.name)).not.toContain("message_user");
       expect((await c.prisma.run.findUniqueOrThrow({ where: { id: run.id } })).status).toBe(
         "completed",

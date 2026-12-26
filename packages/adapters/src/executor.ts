@@ -28,6 +28,7 @@ import type {
   WebProvider,
 } from "@tangow/adapter-kit";
 import {
+  ABOUT_YOU,
   AgentRuntimeBusyError,
   AgentRuntimeUnavailableError,
   historyCompactJob,
@@ -1821,7 +1822,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             )?.primaryBotId === loaded.id,
         );
         // A run that answers its person alone: their own message, reaction, skill or routine, or a
-        // wake. Only such a run reads what the wakes found.
+        // wake. Only such a run reads personal memory and what the wakes found.
         const ownerRunLoad =
           run.trigger === "follow_up"
             ? Promise.resolve(sourceRole === "user")
@@ -1931,7 +1932,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
         // Even a group with one person can gain members later.
         // A queued channel post wakes a follow_up instead of a messaging run.
         const memoryDisabled = Boolean(channelId) || thread.groupId != null;
-        const teamRemember = bot.visibility !== "private";
         const agentEnvironment = decryptAgentEnvironment(agentSecretRows, deps.secretStore);
         runSecrets.push(...Object.values(agentEnvironment));
         const agentEnvironmentInstruction = formatAgentEnvironmentInstruction(agentEnvironment);
@@ -1970,7 +1970,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
           runConnections,
           connectedComposio.map((connection) => connection.provider),
         );
-        const [primaryBot, allSpaces] = await Promise.all([primaryBotLoad, allSpacesLoad]);
+        const [primaryBot, allSpaces, ownerRun] = await Promise.all([
+          primaryBotLoad,
+          allSpacesLoad,
+          ownerRunLoad,
+        ]);
         // Wakes report in the primary bot's own thread, so a group never offers or describes them.
         const schedulesWakes = primaryBot && !thread.groupId;
         // The one place a channel may be proposed: the tool, its rule and the call's own check.
@@ -2204,7 +2208,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             loadCurrentTurnImages(deps, turnBlocks, context),
             memoryDisabled
               ? Promise.resolve("")
-              : loadAgentMemoryContext(deps.memory, bot, context),
+              : loadAgentMemoryContext(deps.memory, bot, context, { personal: ownerRun }),
             memoryDisabled
               ? Promise.resolve("")
               : loadAgentScratchpadContext(deps, {
@@ -2422,9 +2426,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
                     (entry.payload.source === "app" || entry.payload.source === "card"),
                 )),
         };
-        const userParticipated = !backgroundHelper && (userInitiated || memoryAccess.userReplied);
+        // Confirming a peer's message permits a bot note, not a wider save.
+        const teamRemember = bot.visibility !== "private" && originTrigger !== "bot_message";
         // Tools are fixed for the attempt. Later steering is checked again on each call.
-        const userRemember = userParticipated && !steeredByOthers && !localMemoryOnly(runtimeModel);
+        const userRemember = userInitiated && !steeredByOthers && !localMemoryOnly(runtimeModel);
         const builtins = [
           ...selectBuiltinToolsForRun({
             graphicalToolsAllowed,
@@ -3805,10 +3810,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
               }
             }
           }
-          if (name === "remember" && args.about === "user") {
+          const personal = name === "remember" && (args.about === "user" || args.about === "space");
+          if (personal) {
             if (args.team === true) return { error: "Choose either personal or team memory." };
             // A synchronous helper has its own run and model, even inside a person's turn.
-            if (callLog?.runId !== runId || !userParticipated || steeredByOthers) {
+            if (callLog?.runId !== runId || !userInitiated || steeredByOthers) {
               return { error: "Personal memory requires a direct conversation with the user." };
             }
           }
@@ -4820,8 +4826,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
             if (!fact) return finish({ error: "remember needs a fact to store." });
             // Any person's run on a shared bot may save for the team, stored under the owner.
             const team = teamRemember && args.team === true;
-            const personal = args.about === "user";
+            // Someone else's bot can use this person's space memory, never their other spaces.
             const scope = personal && userRemember ? "user" : team ? "team" : "bot";
+            const aboutYou =
+              scope === "user" && args.about === "user" && bot.userId === context.userId;
             const masked =
               args.content !== originalArgs.content ||
               (!personal && args.path !== originalArgs.path);
@@ -4830,6 +4838,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 scope,
                 botId: scope === "user" ? undefined : bot.id,
                 path: personal ? "MEMORY.md" : String(args.path ?? "MEMORY.md"),
+                ...(aboutYou && ABOUT_YOU),
                 // One bullet per fact; the store adds the separator and keeps what is there.
                 content: fact.startsWith("- ") ? fact : `- ${fact}`,
                 mode: "append",
@@ -4839,7 +4848,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
               team ? { ...context, userId: bot.userId } : context,
             );
             if (team) teamFacts.push(fact);
-            return finish({ ok: true, scope, ...(masked && { masked: true }) });
+            const destination = scope === "user" && !aboutYou ? "space" : scope;
+            return finish({ ok: true, scope: destination, ...(masked && { masked: true }) });
           }
           if (name === "web_search") {
             return finish(await webSearchFromTool(web, context, args));

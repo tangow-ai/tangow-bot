@@ -12,6 +12,7 @@ import type {
   SessionLog,
 } from "@tangow/adapter-kit";
 import {
+  ABOUT_YOU,
   computerControlExpireJobKey,
   MemoryConflictError,
   messagingDeliverJob,
@@ -543,6 +544,13 @@ function mapSpaceLifecycleError(error: unknown): unknown {
     return new ORPCError("CONFLICT", { message: error.message });
   }
   return error;
+}
+
+function personalMemory({ userId, spaceId }: Actor) {
+  return {
+    userId,
+    OR: [{ spaceId }, { spaceId: null, scope: ABOUT_YOU.scope, path: ABOUT_YOU.path, botId: null }],
+  };
 }
 
 type RouterContext = { actor: Actor | null; authSessionId?: string; signal?: AbortSignal };
@@ -2886,8 +2894,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       list: authed.memory.list.handler(async ({ context, input }) => {
         const docs = await deps.prisma.memoryDocument.findMany({
           where: {
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
+            ...personalMemory(context.actor),
             ...(input.botId ? { botId: input.botId } : {}),
             ...(input.scope ? { scope: input.scope } : {}),
           },
@@ -2906,8 +2913,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         const doc = await deps.prisma.memoryDocument.findFirst({
           where: {
             id: input.documentId,
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
+            ...personalMemory(context.actor),
           },
         });
         if (!doc) throw new IsolationError();
@@ -2916,6 +2922,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             scope: doc.scope as MemoryScope,
             botId: doc.botId ?? undefined,
             path: doc.path,
+            ...(doc.spaceId === null && ABOUT_YOU),
             content: input.content,
             expectedRevision: input.revision,
           },
@@ -2942,8 +2949,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       exportMarkdown: authed.memory.exportMarkdown.handler(async ({ context, input }) => {
         const docs = await deps.prisma.memoryDocument.findMany({
           where: {
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
+            ...personalMemory(context.actor),
             ...(input.botId ? { botId: input.botId } : {}),
           },
         });

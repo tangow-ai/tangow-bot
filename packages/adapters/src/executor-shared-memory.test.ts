@@ -1,4 +1,9 @@
-import type { AdapterContext, AgentRunRequest, MemoryCommitRequest } from "@tangow/adapter-kit";
+import type {
+  AdapterContext,
+  AgentRunRequest,
+  MemoryCommitRequest,
+  MemoryReadRequest,
+} from "@tangow/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
 import type * as ComputerLifecycleModule from "./computer-lifecycle.js";
 import { createRunExecutor } from "./executor.js";
@@ -166,8 +171,10 @@ function fixture(options: {
     revision: 1,
     content: request.content,
   }));
-  const read = vi.fn(async ({ scope }: { scope: string }) => ({
-    documents: [{ path: "MEMORY.md", revision: 1, content: `${scope}-canary` }],
+  const read = vi.fn(async ({ scope, acrossSpaces }: MemoryReadRequest) => ({
+    documents: [
+      { path: "MEMORY.md", revision: 1, content: `${acrossSpaces ? "person" : scope}-canary` },
+    ],
   }));
   const finalizeRun = vi.fn(async () => ({ continuationRunId: null }));
   const results: unknown[] = [];
@@ -274,8 +281,12 @@ describe("remember on a shared bot", () => {
 describe("remember across bots", () => {
   const shared = { visibility: "space", runUserId: "member", args: { about: "user" } };
 
-  it.each(["routine", "webhook"])("keeps %s writes with the bot", async (trigger) => {
-    const f = fixture({ ...shared, trigger });
+  it.each([
+    ["routine", "user"],
+    ["webhook", "user"],
+    ["messaging", "space"],
+  ])("keeps %s writes with the bot", async (trigger, about) => {
+    const f = fixture({ ...shared, trigger, args: { about } });
     const request = await f.execute();
     const tool = request.tools.find((tool) => tool.name === "remember")!;
     expect(tool.inputSchema.properties).not.toHaveProperty("about");
@@ -298,15 +309,18 @@ describe("remember across bots", () => {
     });
   });
 
-  it("refuses personal writes after an outside message steers a person's run", async () => {
-    const f = fixture({ ...shared, untrustedSteering: true });
-    const request = await f.execute();
-    expect(
-      request.tools.find((tool) => tool.name === "remember")?.inputSchema.properties,
-    ).toHaveProperty("about");
-    expect(f.results).toEqual([{ error: expect.any(String) }]);
-    expect(f.commit).not.toHaveBeenCalled();
-  });
+  it.each(["user", "space"])(
+    "refuses %s writes after an outside message steers a person's run",
+    async (about) => {
+      const f = fixture({ ...shared, args: { about }, untrustedSteering: true });
+      const request = await f.execute();
+      expect(
+        request.tools.find((tool) => tool.name === "remember")?.inputSchema.properties,
+      ).toHaveProperty("about");
+      expect(f.results).toEqual([{ error: expect.any(String) }]);
+      expect(f.commit).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     ["password: example42", "password: [Redacted]"],
@@ -329,31 +343,50 @@ describe("remember across bots", () => {
     const f = fixture({ ...shared, args: { ...shared.args, content } });
     await f.execute();
     expect(f.commit.mock.calls[0]![0].content).toBe(`- ${masked ?? content}`);
-    expect(f.results).toEqual([{ ok: true, scope: "user", ...(masked && { masked: true }) }]);
+    expect(f.results).toEqual([{ ok: true, scope: "space", ...(masked && { masked: true }) }]);
   });
 
-  it("refuses to combine personal and team memory", async () => {
-    const f = fixture({ ...shared, args: { about: "user", team: true } });
+  it.each(["user", "space"])("refuses to combine %s and team memory", async (about) => {
+    const f = fixture({ ...shared, args: { about, team: true } });
     await f.execute();
     expect(f.results).toEqual([{ error: expect.any(String) }]);
     expect(f.commit).not.toHaveBeenCalled();
   });
 
   it.each([
-    { provider: "local", baseUrl: undefined, scope: "bot" },
-    { provider: "openai-compatible", baseUrl: "http://127.0.0.1:8080/v1", scope: "bot" },
-    { provider: "openai-compatible", baseUrl: "https://models.example.test/v1", scope: "user" },
+    { provider: "local", about: "user", scope: "bot" },
+    {
+      provider: "openai-compatible",
+      baseUrl: "http://127.0.0.1:8080/v1",
+      about: "space",
+      scope: "bot",
+    },
+    {
+      provider: "openai-compatible",
+      baseUrl: "https://models.example.test/v1",
+      about: "space",
+      scope: "space",
+    },
   ])(
-    "reads personal memory but saves to $scope on $provider at $baseUrl",
-    async ({ scope, ...model }) => {
-      const f = fixture({ ...shared, model });
+    "reports where it saved a $about fact on $provider at $baseUrl",
+    async ({ about, scope, ...model }) => {
+      const f = fixture({
+        ...shared,
+        runUserId: "owner",
+        args: { about, path: "ignored.md" },
+        model,
+      });
       const request = await f.execute();
-      expect(request.prompt).toContain("user-canary");
+      expect(request.prompt).toContain("person-canary");
       const tool = request.tools.find((tool) => tool.name === "remember")!;
-      expect(Object.hasOwn(tool.inputSchema.properties as object, "about")).toBe(scope === "user");
+      if (scope === "space") {
+        expect(tool.inputSchema.properties).toHaveProperty("about.enum", ["user", "space"]);
+      } else {
+        expect(tool.inputSchema.properties).not.toHaveProperty("about");
+      }
       expect(f.results).toEqual([{ ok: true, scope }]);
       expect(f.commit.mock.calls[0]![0]).toMatchObject({
-        scope,
+        scope: scope === "space" ? "user" : "bot",
         mode: "append",
         path: "MEMORY.md",
       });
@@ -374,7 +407,7 @@ describe("memory isolation in group chats", () => {
 
   it("keeps all memory sources and tools in a private conversation", async () => {
     const request = await fixture(shared).execute();
-    for (const source of ["user", "bot", "team", "scratchpad"]) {
+    for (const source of ["person", "user", "bot", "team", "scratchpad"]) {
       expect(request.prompt).toContain(`${source}-canary`);
     }
     expect(request.tools.map((tool) => tool.name)).toEqual(expect.arrayContaining(tools));

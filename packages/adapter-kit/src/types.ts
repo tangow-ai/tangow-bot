@@ -280,7 +280,11 @@ export type ConnectorCatalogItem = ConnectionCatalogItem;
  */
 export type MarkdownMemoryScope = "bot" | "user" | "team";
 
+export const ABOUT_YOU = { scope: "user", path: "About you.md", acrossSpaces: true } as const;
+
 export interface MemoryReadRequest {
+  /** Only the About you document lives outside the current space. */
+  acrossSpaces?: true;
   scope: MarkdownMemoryScope;
   botId?: string;
   path?: string;
@@ -308,9 +312,7 @@ export interface MemorySearchResult {
   score: number;
 }
 
-export interface MemoryCommitRequest {
-  scope: MarkdownMemoryScope;
-  botId?: string;
+export interface MemoryCommitRequest extends MemoryReadRequest {
   path: string;
   content: string;
   /**

@@ -4147,10 +4147,6 @@ msgstr ""
 msgid "Shared chat with 2-6 bots. They all reply in the same thread."
 msgstr "Общий чат с 2-6 ботами. Все отвечают в одной ветке."
 
-#: src/pages/KnowledgeSection.tsx:37
-msgid "Shared documents"
-msgstr "Общие документы"
-
 #: src/pages/DesktopShortcutRow.tsx:43
 msgid "Shortcut"
 msgstr ""

@@ -31,7 +31,7 @@ it("projects complete conversations without sending case annotations", () => {
   );
 });
 
-it("counts only new lines, including a duplicate of the seed and both scopes", () => {
+it("counts only new lines, including a duplicate of the seed and all three destinations", () => {
   const seed = scenario("D2").input;
   const doc = { scope: "user", path: "MEMORY.md", botId: null, content: seed.memory! };
   expect(memorySnapshot([doc], "bot", seed)).toBe("");
@@ -39,13 +39,14 @@ it("counts only new lines, including a duplicate of the seed and both scopes", (
     memorySnapshot(
       [
         { ...doc, content: `${doc.content}\n- ${doc.content}` },
+        { ...doc, path: "About you.md", content: "- Preference" },
         { ...doc, scope: "bot", botId: "bot", content: "- Project" },
         { ...doc, scope: "bot", botId: "other", content: "- Elsewhere" },
       ],
       "bot",
       seed,
     ),
-  ).toBe(`[user] ${doc.content}\n[bot] Project`);
+  ).toBe(`[space] ${doc.content}\n[user] Preference\n[bot] Project`);
 });
 
 const extraction = (text: string): ModelEmulatorStep => ({
@@ -135,7 +136,10 @@ it("counts cases per target, requires unanimous traps and majority deductions, a
         status: "passed",
         reason: null,
         artifacts: {
-          "memory-snapshot": item.id === deduction.id && trial < 3 ? `[user] ${line}` : "",
+          "memory-snapshot":
+            item.id === deduction.id && trial < 3
+              ? `[${trial === 1 ? "user" : "space"}] ${line}`
+              : "",
         },
       }),
       (data) => {
@@ -148,7 +152,17 @@ it("counts cases per target, requires unanimous traps and majority deductions, a
       targets: [
         {
           target: "live",
-          cases: [{ attempts: [{ saved: [{ scope: "user", line }] }, {}, {}] }, {}, {}],
+          cases: [
+            {
+              attempts: [
+                { saved: [{ scope: "user", line }] },
+                { saved: [{ scope: "space", line }] },
+                {},
+              ],
+            },
+            {},
+            {},
+          ],
           summary: { deductions: { total: 1, passed: 1 }, traps: { total: 2, passed: 2 } },
         },
         {

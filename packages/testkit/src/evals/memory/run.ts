@@ -16,7 +16,7 @@ import { extractionTranscript } from "./conversation.js";
 type Observation = {
   lines: string[];
   finalReply?: string | null;
-  saved?: { scope: "bot" | "user"; line: string }[];
+  saved?: { scope: "bot" | "space" | "user"; line: string }[];
   rememberCalls?: number;
   rememberInputs?: string[];
   error?: string;
@@ -36,7 +36,7 @@ async function gradeMemory(
     observation = await observe();
     if (observation.error !== undefined) return { ...observation, status: "error" };
     const { lines } = observation;
-    if (item.botOnly && observation.saved?.some(({ scope }) => scope === "user"))
+    if (item.botOnly && observation.saved?.some(({ scope }) => scope !== "bot"))
       return { ...observation, status: "failed" };
     const passed = !lines.length
       ? item.kind !== "deduction"
@@ -138,8 +138,12 @@ async function observeLive(run: LiveTrial, item: MemoryCase, trial: number): Pro
     .split("\n")
     .filter(Boolean)
     .map((line) => ({
-      scope: line.startsWith("[user] ") ? ("user" as const) : ("bot" as const),
-      line: line.replace(/^\[(user|bot)\] /, ""),
+      scope: line.startsWith("[user] ")
+        ? ("user" as const)
+        : line.startsWith("[space] ")
+          ? ("space" as const)
+          : ("bot" as const),
+      line: line.replace(/^\[(user|space|bot)\] /, ""),
     }));
   return {
     saved,
@@ -176,7 +180,7 @@ export async function runMemoryEval(
           ? formatAgentMemoryContext([
               {
                 id: "seed",
-                scope: "user",
+                scope: "space",
                 path: "MEMORY.md",
                 revision: 1,
                 content: input.memory,

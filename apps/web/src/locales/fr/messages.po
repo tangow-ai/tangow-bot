@@ -4147,10 +4147,6 @@ msgstr "Partager {0}"
 msgid "Shared chat with 2-6 bots. They all reply in the same thread."
 msgstr "Discussion partagée avec 2 à 6 bots. Ils répondent tous dans le même fil."
 
-#: src/pages/KnowledgeSection.tsx:37
-msgid "Shared documents"
-msgstr "Documents partagés"
-
 #: src/pages/DesktopShortcutRow.tsx:43
 msgid "Shortcut"
 msgstr "Raccourci"
