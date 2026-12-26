@@ -1,0 +1,333 @@
+import SwiftUI
+
+enum FormKind: Hashable {
+  case bot, space, group
+  case edit(String)
+  var id: String {
+    if case .edit(let id) = self { return id }
+    return ""
+  }
+  var title: String {
+    switch self {
+    case .bot: t("New bot")
+    case .space: t("New space")
+    case .group: t("New group")
+    case .edit: t("Group settings")
+    }
+  }
+}
+
+struct FormKey: Hashable {
+  let kind: FormKind
+  let space: String
+}
+struct Candidate: Decodable {
+  let id: String
+  let raw: String?
+}
+struct Created: Decodable {
+  let id, name: String
+  let chat: Chat?
+}
+struct GroupLimits: Decodable { let min, max, description: Int }
+struct MemberOption: Decodable, Identifiable {
+  let id, name: String
+  let avatar, initials, image, status: String?
+}
+struct GroupDetails: Decodable {
+  let id, name, description, snapshot: String
+  let manage: Bool
+  let lead: String?
+  let bots, people: [MemberOption]
+}
+
+@MainActor @Observable final class GroupForm: Identifiable {
+  let key: FormKey
+  var kind: FormKind { key.kind }
+  var name = ""
+  var description = ""
+  var bots = [String]()
+  var people = [String]()
+  var lead = ""
+  var original: GroupDetails?
+  var limits: GroupLimits?
+  var availableBots = [MemberOption]()
+  var availablePeople = [MemberOption]()
+  var busy = false
+  var finished = false
+  var error: String?
+  var loadError: String?
+  var botError: String?
+  var peopleError: String?
+  private var generation = 0
+  // A retry first checks for a late arrival against the original list.
+  private var previous: (name: String, ids: Set<String>)?
+  private var uncertain: Set<String>?
+  var checking: Bool { uncertain != nil }
+
+  init(_ key: FormKey) { self.key = key }
+
+  var valid: Bool {
+    guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+    if kind == .space { return true }
+    guard let limits else { return false }
+    return (limits.min...limits.max).contains(bots.count)
+  }
+
+  private func engine(_ session: Session) throws -> Engine {
+    guard let engine = session.engine, session.forms[key] === self else {
+      throw CancellationError()
+    }
+    return engine
+  }
+
+  private func fields(_ id: String, _ latest: String) -> [String: String] {
+    [
+      "id": id, "space": key.space, "name": name, "description": description,
+      "lead": lead, "original": original?.snapshot ?? "", "latest": latest,
+    ]
+  }
+
+  private func raw(_ session: Session, _ path: String, id: String = "", latest: String = "")
+    async throws -> String
+  {
+    let engine = try engine(session)
+    guard let request = try await engine.creationRequest(path, fields(id, latest), bots, people)
+    else {
+      return "{}"
+    }
+    guard session.engine === engine else { throw CancellationError() }
+    return try await session.ask(in: key.space, { _ in request }) { _, raw in raw }
+  }
+
+  private func read<T: Decodable & Sendable>(_ session: Session, _ path: String, id: String = "")
+    async throws -> T
+  {
+    let reply = try await raw(session, path, id: id)
+    return try await engine(session).creationReply(path, reply, id)
+  }
+
+  private func candidates(_ session: Session, _ path: String, _ expected: String) async throws
+    -> [Candidate]
+  {
+    let list = try await raw(session, path.replacingOccurrences(of: "/create", with: "/list"))
+    return try await engine(session).candidates(path, list, expected)
+  }
+
+  func create(_ session: Session, open: (Chat) -> Void) async {
+    guard !busy, !finished, session.selected == key.space, kind == .bot || valid else { return }
+    busy = true
+    defer { busy = false }
+    error = nil
+    let revision = session.revision
+    let path = kind == .bot ? "bots/create" : kind == .space ? "spaces/create" : "groups/create"
+    let fallback =
+      kind == .bot
+      ? t("Could not create bot")
+      : kind == .space ? t("Could not create space") : t("Could not create group")
+    do {
+      let engine = try engine(session)
+      var result: Created?
+      let expected = kind == .bot ? "New Bot" : name.trimmingCharacters(in: .whitespacesAndNewlines)
+      if uncertain == nil {
+        let before = try await candidates(session, path, expected)
+        guard session.revision == revision else { return }
+        if let previous, previous.name == expected,
+          before.contains(where: {
+            $0.raw != nil && !previous.ids.contains($0.id)
+          })
+        {
+          uncertain = previous.ids
+        } else {
+          uncertain = Set(before.map(\.id))
+          do {
+            let reply = try await raw(session, path)
+            result = try await engine.created(path, reply, key.space)
+          } catch Failure.rejected(let reason) {
+            uncertain = nil
+            throw Failure.rejected(reason)
+          } catch is CancellationError { return } catch {}
+        }
+      }
+      if result == nil, let before = uncertain {
+        let rows = try await candidates(session, path, expected)
+        let matches = rows.filter { !before.contains($0.id) && $0.raw != nil }
+        if matches.count == 1, let match = matches.first?.raw {
+          result = try await engine.created(path, match, key.space)
+        } else {
+          previous = matches.isEmpty ? (expected, before) : nil
+          uncertain = nil
+          error = t("The request timed out. Check the result before trying again.")
+          Task { await session.refresh(again: true) }
+          return
+        }
+      }
+      guard let result, session.engine === engine else { return }
+      uncertain = nil
+      finished = true
+      if let chat = result.chat {
+        if session.revision == revision { open(chat) }
+        Task { await session.refresh(again: true) }
+        if kind == .bot {
+          do {
+            _ = try await raw(session, "onboarding/start", id: chat.id)
+            _ = try await raw(session, "onboarding/promptFocus", id: chat.id)
+          } catch {}
+        }
+      } else {
+        await session.refresh(again: true)
+        if session.engine === engine, session.revision == revision {
+          session.select(result.id)
+          if session.selected != result.id {
+            session.updateError =
+              t("Space created") + "\n" + t("It could not be opened. Try again from the sidebar.")
+          }
+        }
+      }
+      if session.forms[key] === self { session.forms[key] = nil }
+    } catch is CancellationError {} catch {
+      self.error =
+        checking
+        ? t("The request timed out. Check the result before trying again.")
+        : settingsFailure(error, fallback)
+    }
+  }
+
+  func checkMissing(_ session: Session) async {
+    guard !busy, !finished, original != nil else { return }
+    let ticket = generation
+    do {
+      let group: GroupDetails? = try await read(session, "groups/list", id: kind.id)
+      if group == nil, !busy, ticket == generation { close(session) }
+    } catch {}
+  }
+
+  private func close(_ session: Session) {
+    finished = true
+    if session.forms[key] === self {
+      session.forms[key] = nil
+      session.closeGroup(kind.id)
+      Task { await session.refresh(again: true) }
+    }
+  }
+
+  private var unchanged: Bool {
+    guard let original else { return true }
+    return name == original.name && description == original.description
+      && bots == original.bots.map(\.id) && people == original.people.map(\.id)
+      && lead == (original.lead ?? "")
+  }
+
+  func load(_ session: Session) async {
+    guard !busy, !finished, kind != .space else { return }
+    generation += 1
+    let ticket = generation
+    loadError = nil
+    do {
+      limits = try await engine(session).limits()
+      if !kind.id.isEmpty {
+        let group: GroupDetails? = try await read(session, "groups/list", id: kind.id)
+        guard generation == ticket, !Task.isCancelled, !busy else { return }
+        guard let group else {
+          close(session)
+          return
+        }
+        if original == nil || !group.manage || original?.manage != group.manage || unchanged {
+          original = group
+          name = group.name
+          description = group.description
+          bots = group.bots.map(\.id)
+          people = group.people.map(\.id)
+          lead = group.lead ?? ""
+        }
+        if !group.manage { return }
+      }
+      async let choices: Void = loadBots(session, ticket)
+      await loadPeople(session, ticket)
+      await choices
+    } catch is CancellationError {} catch {
+      if generation == ticket { loadError = settingsFailure(error, t("Could not load group")) }
+    }
+  }
+
+  private func loadBots(_ session: Session, _ ticket: Int) async {
+    do {
+      let rows: [MemberOption] = try await read(session, "bots/list")
+      guard generation == ticket else { return }
+      availableBots = rows
+      botError = nil
+    } catch is CancellationError {} catch {
+      if generation == ticket { botError = settingsFailure(error, t("Try again.")) }
+    }
+  }
+
+  private func loadPeople(_ session: Session, _ ticket: Int) async {
+    do {
+      let viewer: BotShare.Viewer = try await read(session, "me")
+      let rows: [MemberOption] = try await read(session, "spaces/members", id: viewer.userId)
+      guard generation == ticket else { return }
+      availablePeople = rows
+      peopleError = nil
+    } catch is CancellationError {} catch {
+      if generation == ticket { peopleError = settingsFailure(error, t("Try again.")) }
+    }
+  }
+
+  func save(_ session: Session) async {
+    guard !busy, !finished, valid, original?.manage == true else { return }
+    busy = true
+    defer { busy = false }
+    error = nil
+    do {
+      guard let latest: GroupDetails = try await read(session, "groups/list", id: kind.id) else {
+        close(session)
+        return
+      }
+      do {
+        _ = try await raw(session, "groups/update", id: kind.id, latest: latest.snapshot)
+      } catch Failure.rejected(let reason) { throw Failure.rejected(reason) } catch {
+        guard let now: GroupDetails = try await read(session, "groups/list", id: kind.id) else {
+          close(session)
+          return
+        }
+        if try await engine(session).creationRequest(
+          "groups/update", fields(kind.id, now.snapshot), bots, people) != nil
+        {
+          throw Failure.rejected(t("The request timed out. Check the result before trying again."))
+        }
+      }
+      guard session.forms[key] === self else { return }
+      finished = true
+      session.forms[key] = nil
+      Task { await session.refresh(again: true) }
+    } catch is CancellationError {} catch {
+      self.error = settingsFailure(error, t("Could not save group"))
+    }
+  }
+
+  func remove(_ session: Session, path: String) async {
+    guard !busy, !finished, let original, original.manage == (path != "groups/leave") else {
+      return
+    }
+    busy = true
+    defer { busy = false }
+    error = nil
+    do {
+      let _: Bool = try await read(session, path, id: kind.id)
+      close(session)
+    } catch is CancellationError {} catch {
+      if case Failure.rejected = error {
+        self.error = settingsFailure(error, t("Try again."))
+      } else {
+        do {
+          let current: GroupDetails? = try await read(session, "groups/list", id: kind.id)
+          if current == nil {
+            close(session)
+            return
+          }
+        } catch {}
+        self.error = t("The request timed out. Check the result before trying again.")
+      }
+    }
+  }
+}

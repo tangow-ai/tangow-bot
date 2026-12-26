@@ -13,7 +13,7 @@ final class Spaces: XCTestCase {
     XCTAssertTrue(app.navigationBars.buttons["Lab"].waitForExistence(timeout: 4))
     // Other empty spaces say the same, off screen.
     XCTAssertTrue(
-      app.staticTexts.matching(identifier: "No conversations yet").allElementsBoundByIndex
+      app.staticTexts.matching(identifier: "Tap + to create a bot").allElementsBoundByIndex
         .contains(where: \.isHittable))
     app.navigationBars.buttons["Lab"].tap()
     XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == 'Lab'")).firstMatch.isSelected)

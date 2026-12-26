@@ -15,7 +15,6 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S1 · testInbox — Read out normalized previews, falling back to title then No messages yet. S4 took them off the row.
 - S1 · testInbox and manual visual check — Distinguish unread and silenced conversations. S4 replaced the dot and the bell with weight and fading.
 - S1 · testInbox and testDays — Show local time or date only with a preview.
-- S1 · testJourney — An empty inbox shows No conversations yet without a creation prompt.
 - S1 · testJourney and manual visual check — Truncate long names visually while preserving spoken text.
 - S1 · testJourney and manual VoiceOver listening — Expose labeled controls and one button per chat that reads its name, state, time and preview.
 - S1 · manual, increase Dynamic Type — Scale text without obscuring controls.
@@ -190,9 +189,8 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Out · Existing accounts only — Welcome, registration, verification, resend, recovery and onboarding.
 - Out · Single server form — Saved server picker, health probe, LAN HTTP and Access login.
 - Out · Space management — Aggregate, reorder, invite and recover spaces.
-- Out · Read-only list — Create bots, groups, spaces and sections or start onboarding from empty.
+- Out · New section awaits S16b and first-start onboarding awaits S20.
 - Out · Organizing — Move chats and edit section visibility. S11 added group pinning and notification controls.
-- Out · Groups are read and answered only — Create, rename, leave or delete a group from its row or its page, and see or change its members.
 - Out · No push — Device registration, badges and notification routing.
 - Out · System presentation — Custom transitions.
 - Out · Other tabs outside v1 — Library and Computer.
@@ -662,3 +660,19 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S15c · testMissingBotKeepsGroup — Keep the group open if its routine’s bot disappeared.
 - S15c · testOlderReadUsesNewerAnswer — Show the current list after overlapping reads.
 - S15c · testRejectedApprovalRevertsAndRunErrorSurvivesRefresh — Revert refused approval changes and keep test failures beside Test run.
+
+## S16a Creation and group settings
+
+- S16a · Journey, Spaces — Empty Home says “Tap + to create a bot”.
+- S16a · Creating — The trailing Create menu offers New bot, New group and New space in order. The old bot form has no Expo caller.
+- S16a · CreationTests — Create a normalized team bot with notifications, open its thread and start onboarding. Prompt for focus only after start succeeds. Both failures are silent.
+- S16a · CreationTests — Send once while busy. Check fresh IDs after a lost reply. Report uncertainty before another attempt.
+- S16a · CreationTests — Keep requests in their original space. A switch cancels navigation and signing out clears drafts.
+- S16a · Manual — Keep failed or unfinished forms across Back. Trim names, limit insertions and keep refusals beside the action.
+- S16a · Manual — Create a named space on Return or Create space. Select it or report “Space created” if it cannot open.
+- S16a · Creating, CreationTests — Name and describe a group, pick active bots including shared bots, optionally add other space members. Require one to six bots. Open the group with the first selected bot leading.
+- S16a · Creating — Open Group settings from the Home context menu or the conversation title.
+- S16a · Creating, CreationTests — Members see the name, description, people and bots and can confirm leaving.
+- S16a · Manual — Creators edit text and membership, including removing unavailable bots and former space members. Choose a lead only with multiple bots.
+- S16a · CreationTests — Apply membership changes to the latest group without restoring departed people. Fall back to a remaining lead.
+- S16a · Manual — Creators can archive or confirm deletion while keeping bots and solo chats. Losing the group closes its page and conversation.

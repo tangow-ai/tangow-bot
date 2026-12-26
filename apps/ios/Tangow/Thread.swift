@@ -36,7 +36,10 @@ struct ThreadView: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .principal) {
-          if chat.isGroup || chat.shared == true {
+          if chat.isGroup {
+            Button { bot = true } label: { heading(chat).frame(minHeight: 44) }
+              .buttonStyle(.plain).accessibilityHint(t("Group settings"))
+          } else if chat.shared == true {
             heading(chat)
           } else {
             Button {
@@ -59,7 +62,11 @@ struct ThreadView: View {
         }
       }
       .navigationDestination(isPresented: $bot) {
-        if let session = conversation.session { BotPage(session, chat, settings: settings, fromThread: true) }
+        if let session = conversation.session {
+          if chat.isGroup, let space = chat.spaceId {
+            GroupPage(session, session.form(.edit(chat.id), in: space))
+          } else { BotPage(session, chat, settings: settings, fromThread: true) }
+        }
       }
       .sensoryFeedback(.impact(weight: .light), trigger: conversation.sent)
       .sensoryFeedback(.success, trigger: conversation.reacted)

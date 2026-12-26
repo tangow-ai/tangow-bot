@@ -92,6 +92,22 @@ private struct Segment: Decodable {
 }
 
 actor Engine {
+  func creationRequest(_ path: String, _ fields: [String:String], _ bots: [String], _ people: [String]) throws -> Read? {
+    try call("creationRequest", [path, fields, bots, people])
+  }
+
+  func creationReply<T: Decodable>(_ path: String, _ raw: String, _ id: String) throws -> T {
+    try call("creationReply", [path, raw, id])
+  }
+
+  func limits() throws -> GroupLimits { try call("groupLimits", []) }
+  func candidates(_ path: String, _ raw: String, _ name: String) throws -> [Candidate] {
+    try call("candidates", [path, raw, name])
+  }
+  func created(_ path: String, _ raw: String, _ space: String) throws -> Created {
+    try call("created", [path, raw, space])
+  }
+
   private var context: JSContext?
 
   private func call<T: Decodable>(_ name: String, _ arguments: [Any]) throws -> T {

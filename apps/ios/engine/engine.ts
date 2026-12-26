@@ -300,4 +300,35 @@ export function preference(locale: string, profile: string, timezone: string) {
     : "null";
 }
 
+export * from "./creation.js";
 export { skillBots, skills } from "./maintenance.js";
+
+export function created(path: string, raw: string, spaceId: string) {
+  if (path === "spaces/create") {
+    const { id, name } = unwrap<Outputs["spaces"]["create"]>(raw);
+    return JSON.stringify({ id, name });
+  }
+  if (path === "groups/create") {
+    const group = { ...unwrap<Outputs["groups"]["create"]>(raw), spaceId };
+    roster.groups.set(group.id, group);
+    return JSON.stringify({ id: group.id, name: group.name, chat: groupRow(group) });
+  }
+  const bot = { ...unwrap<Outputs["bots"]["create"]>(raw), spaceId };
+  roster.bots.set(bot.id, bot);
+  return JSON.stringify({ id: bot.id, name: bot.name, chat: botRow(bot) });
+}
+
+export function candidates(path: string, raw: string, name: string) {
+  const rows =
+    path === "spaces/create"
+      ? unwrap<Outputs["spaces"]["list"]>(raw).spaces
+      : path === "groups/create"
+        ? unwrap<Outputs["groups"]["list"]>(raw).filter((g) => g.canManage !== false)
+        : unwrap<Outputs["bots"]["list"]>(raw).filter((b) => b.isOwner !== false && !b.archivedAt);
+  return JSON.stringify(
+    rows.map((row) => ({
+      id: row.id,
+      raw: row.name === name ? JSON.stringify({ json: row }) : undefined,
+    })),
+  );
+}
