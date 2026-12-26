@@ -44,7 +44,6 @@ export interface CreateThreadMessageInput {
   markUnread?: boolean;
   /** Where a person's message came from; a channel post is told by its block. */
   source?: SessionEntryOf<"user.message">["payload"]["source"];
-  webhookApproval?: boolean;
   /** The bot whose feed shows the entry, for a thread with no bot of its own. */
   feedBotId?: string;
   /** The bots a group send addresses, in the order it dispatches them. */
@@ -108,7 +107,6 @@ function threadMessageEntry(input: CreateThreadMessageInput) {
             },
           }
         : {}),
-      ...(input.webhookApproval ? { webhookApproval: true } : {}),
       ...(input.clientNonce ? { clientNonce: input.clientNonce } : {}),
       ...(input.targets ? { targets: input.targets } : {}),
       ...(input.authorId ? { authorId: input.authorId } : {}),
