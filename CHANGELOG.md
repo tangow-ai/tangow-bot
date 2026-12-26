@@ -17,6 +17,10 @@ How to write an entry:
 
 ### 2026-12-26
 
+#### Added
+
+- **A correction in a private chat can help your other bots in the same space.** On web, desktop and mobile, bots can remember preferences you reveal while working. Project details and lessons learned by local models stay with the bot you told.
+
 #### Reverted
 
 - Tangow now saves memories only in its own database. Upgrading deletes your saved Supermemory and Serenity keys, and bots stop reading facts from those services. To delete data held by either service, remove it from your account there.

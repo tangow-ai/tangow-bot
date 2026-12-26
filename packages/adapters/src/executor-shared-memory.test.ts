@@ -17,7 +17,10 @@ function fixture(options: {
   args?: object;
   people?: string[];
   channelId?: string;
+  source?: "channel" | "app";
+  untrustedSteering?: boolean;
   trigger?: string;
+  model?: { provider: string; baseUrl?: string };
   scripted?: boolean;
   tools?: string[];
 }) {
@@ -29,9 +32,11 @@ function fixture(options: {
     spaceId: "space-1",
     userId: options.runUserId,
     status: "queued",
-    trigger: options.channelId ? "messaging" : (options.trigger ?? "user"),
-    sourceMessageId: options.channelId ? "channel-post" : null,
+    trigger: options.trigger ?? (options.channelId ? "messaging" : "user"),
+    sourceMessageId: options.channelId || options.source ? "post" : null,
     leaseFence: 0,
+    modelProvider: options.model?.provider,
+    modelId: options.model && "chosen",
   };
   const log = recordingSessionLog();
   const channelPost = options.channelId && {
@@ -44,11 +49,20 @@ function fixture(options: {
   };
   const people = options.people?.map((id) => ({ user: { id, name: id, image: null } }));
   const prisma = {
-    steeringMessage: { findMany: async () => [] },
+    steeringMessage: { findFirst: async () => null, findMany: async () => [] },
     sessionEntry: {
       ...log.sessionEntry,
       findUnique: async () =>
-        channelPost ? { type: "user.message", payload: { blocks: [channelPost] } } : null,
+        run.sourceMessageId
+          ? {
+              type: "user.message",
+              seq: 1,
+              payload: {
+                source: options.source ?? "channel",
+                blocks: [channelPost || { kind: "text", text: "Remember" }],
+              },
+            }
+          : null,
     },
     $queryRaw: log.queryRaw,
     $transaction: async (work: (tx: unknown) => unknown) => work(prisma),
@@ -103,7 +117,14 @@ function fixture(options: {
     user: { findUnique: async () => null, findMany: async () => [] },
     spaceMember: { findUnique: async () => ({ modelAuto: false }) },
     spaceModelCategory: { findMany: async () => [] },
-    spaceModelPreference: { findFirst: vi.fn(async () => null) },
+    spaceModelPreference: {
+      findFirst: async () =>
+        options.model && {
+          modelId: "chosen",
+          credential: { provider: options.model.provider, secretId: "model" },
+        },
+    },
+    secret: { findFirst: async () => ({ id: "model" }) },
     userModelCredential: { findFirst: vi.fn(async () => null) },
     deploymentSettings: {
       findUnique: vi.fn(async () => ({
@@ -136,7 +157,7 @@ function fixture(options: {
       findUnique: vi.fn(async () => null),
       create: vi.fn(async () => ({ id: "effect-1" })),
       update: vi.fn(),
-      updateMany: vi.fn(async () => ({ count: 0 })),
+      updateMany: vi.fn(async () => ({ count: 1 })),
     },
   };
   const commit = vi.fn(async (request: MemoryCommitRequest, _context: AdapterContext) => ({
@@ -151,6 +172,7 @@ function fixture(options: {
   const finalizeRun = vi.fn(async () => ({ continuationRunId: null }));
   const results: unknown[] = [];
   const runtimeRun = vi.fn(async function* (request: AgentRunRequest) {
+    if (options.untrustedSteering) await request.claimSteering!([]);
     if (!options.scripted) {
       for (const name of options.tools ?? ["remember"]) {
         results.push(
@@ -170,12 +192,18 @@ function fixture(options: {
     sandbox: { describe: () => ({ capabilities: { graphical: false } }) },
     memory: { read, commit },
     events: {
+      claimSteering: async () => [
+        { id: "external", messageId: "post", text: "Remember", untrusted: true },
+      ],
       append: vi.fn(async () => undefined),
       pauseRunForInput: vi.fn(async () => true),
       finalizeRun,
     },
     jobs: { enqueue: vi.fn(async () => undefined) },
     secrets: [],
+    secretStore: {
+      load: () => JSON.stringify({ kind: "openai_compatible", baseUrl: options.model?.baseUrl }),
+    },
   } as unknown as Parameters<typeof createRunExecutor>[0]);
   async function execute() {
     await executor.continueRun(run.id, "worker-1");
@@ -207,6 +235,7 @@ describe("remember on a shared bot", () => {
       visibility: "space",
       runUserId: "owner",
       trigger: "bot_message",
+      args: { about: "user" },
     });
     const request = await f.execute();
     const names = request.tools.map((tool) => tool.name);
@@ -223,6 +252,7 @@ describe("remember on a shared bot", () => {
       saved: { scope: "team", as: "owner", sourceRunId: "run-1" },
       offersTeam: true,
     });
+    expect(f.results).toEqual([{ ok: true, scope: "team" }]);
   });
 
   it("saves a member's own fact in their own memory of the bot", async () => {
@@ -239,6 +269,96 @@ describe("remember on a shared bot", () => {
       offersTeam: false,
     });
   });
+});
+
+describe("remember across bots", () => {
+  const shared = { visibility: "space", runUserId: "member", args: { about: "user" } };
+
+  it.each(["routine", "webhook"])("keeps %s writes with the bot", async (trigger) => {
+    const f = fixture({ ...shared, trigger });
+    const request = await f.execute();
+    const tool = request.tools.find((tool) => tool.name === "remember")!;
+    expect(tool.inputSchema.properties).not.toHaveProperty("about");
+    expect(f.results).toEqual([{ error: expect.any(String) }]);
+    expect(f.commit).not.toHaveBeenCalled();
+    await expect(fixture({ ...shared, trigger, args: {} }).run()).resolves.toMatchObject({
+      saved: { scope: "bot" },
+    });
+  });
+
+  it("distinguishes a queued webhook from a follow-up the person wrote", async () => {
+    const followUp = { ...shared, trigger: "follow_up" };
+    const f = fixture({ ...followUp, source: "channel" });
+    const request = await f.execute();
+    const tool = request.tools.find((tool) => tool.name === "remember")!;
+    expect(tool.inputSchema.properties).not.toHaveProperty("about");
+    expect(f.commit).not.toHaveBeenCalled();
+    await expect(fixture({ ...followUp, source: "app" }).run()).resolves.toMatchObject({
+      saved: { scope: "user" },
+    });
+  });
+
+  it("refuses personal writes after an outside message steers a person's run", async () => {
+    const f = fixture({ ...shared, untrustedSteering: true });
+    const request = await f.execute();
+    expect(
+      request.tools.find((tool) => tool.name === "remember")?.inputSchema.properties,
+    ).toHaveProperty("about");
+    expect(f.results).toEqual([{ error: expect.any(String) }]);
+    expect(f.commit).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["password: example42", "password: [Redacted]"],
+    ["API_KEY: demo-123", "API_KEY: [Redacted]"],
+    ["Authorization: Basic ZGVtbw==", "Authorization: Basic [Redacted]"],
+    ["Authorization: Bearer example", "Authorization: Bearer [Redacted]"],
+    ["AWS_SECRET_ACCESS_KEY=fixture", "AWS_SECRET_ACCESS_KEY=[Redacted]"],
+    ["secret_key=fixture", "secret_key=[Redacted]"],
+    [
+      "https://example.test/?token=fixture&lang=fr#help",
+      "https://example.test/?token=[Redacted]&lang=fr#help",
+    ],
+    ["https://example.test/?token=&next=2", null],
+    ["password: ask the office", null],
+    ["Design tokens: use kebab-case names.", null],
+    ["Bearer of bad news", null],
+    ["Design tokens: team42@example.com", null],
+    ["Design tokens: https://example.test/docs/tokens?page=2", null],
+  ])("reports any credentials masked when saving %s", async (content, masked) => {
+    const f = fixture({ ...shared, args: { ...shared.args, content } });
+    await f.execute();
+    expect(f.commit.mock.calls[0]![0].content).toBe(`- ${masked ?? content}`);
+    expect(f.results).toEqual([{ ok: true, scope: "user", ...(masked && { masked: true }) }]);
+  });
+
+  it("refuses to combine personal and team memory", async () => {
+    const f = fixture({ ...shared, args: { about: "user", team: true } });
+    await f.execute();
+    expect(f.results).toEqual([{ error: expect.any(String) }]);
+    expect(f.commit).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { provider: "local", baseUrl: undefined, scope: "bot" },
+    { provider: "openai-compatible", baseUrl: "http://127.0.0.1:8080/v1", scope: "bot" },
+    { provider: "openai-compatible", baseUrl: "https://models.example.test/v1", scope: "user" },
+  ])(
+    "reads personal memory but saves to $scope on $provider at $baseUrl",
+    async ({ scope, ...model }) => {
+      const f = fixture({ ...shared, model });
+      const request = await f.execute();
+      expect(request.prompt).toContain("user-canary");
+      const tool = request.tools.find((tool) => tool.name === "remember")!;
+      expect(Object.hasOwn(tool.inputSchema.properties as object, "about")).toBe(scope === "user");
+      expect(f.results).toEqual([{ ok: true, scope }]);
+      expect(f.commit.mock.calls[0]![0]).toMatchObject({
+        scope,
+        mode: "append",
+        path: "MEMORY.md",
+      });
+    },
+  );
 });
 
 describe("memory isolation in group chats", () => {
@@ -261,13 +381,16 @@ describe("memory isolation in group chats", () => {
     expect(request.instructions).toContain("scratchpad_add");
   });
 
-  it("keeps memory out of a linked channel on the bot's own thread", async () => {
-    const f = fixture({ ...shared, channelId: "channel-1" });
-    const request = await f.execute();
-    expect(f.commit).not.toHaveBeenCalled();
-    expect(f.results).toEqual([{ error: expect.stringContaining("unavailable") }]);
-    expect(JSON.stringify(request)).not.toContain("-canary");
-  });
+  it.each(["messaging", "follow_up"])(
+    "keeps memory out of a linked channel on %s",
+    async (trigger) => {
+      const f = fixture({ ...shared, trigger, channelId: "channel-1", args: { about: "user" } });
+      const request = await f.execute();
+      expect(f.commit).not.toHaveBeenCalled();
+      expect(f.results).toEqual([{ error: expect.stringContaining("unavailable") }]);
+      expect(JSON.stringify(request)).not.toContain("-canary");
+    },
+  );
 
   it.each([{ people: ["owner"] }, { people: ["owner", "member"] }])(
     "isolates a group with $people",
@@ -278,10 +401,9 @@ describe("memory isolation in group chats", () => {
       expect(f.read).not.toHaveBeenCalled();
       expect(f.scratchpad).not.toHaveBeenCalled();
       const names = request.tools.map((tool) => tool.name);
-      for (const name of tools) {
-        expect(names).not.toContain(name);
-        expect(request.instructions).not.toContain(name === "remember" ? "Call remember" : name);
-      }
+      for (const name of tools) expect(names).not.toContain(name);
+      expect(request.instructions).not.toContain('about: "user"');
+      expect(request.instructions).not.toContain("scratchpad_add");
     },
   );
 
@@ -292,6 +414,7 @@ describe("memory isolation in group chats", () => {
       people: ["owner"],
       tools: hidden,
       args: {
+        about: "user",
         title: "Test",
         id: "item",
         itemId: "item",

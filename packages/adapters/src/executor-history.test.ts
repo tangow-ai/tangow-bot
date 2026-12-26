@@ -347,6 +347,7 @@ function fixture(
   });
   const jobs = { enqueue: vi.fn(async (_job: unknown) => undefined) };
   const discoverTools = vi.fn(async (_context: { allSpaces?: boolean }) => []);
+  const memoryCommit = vi.fn();
   let finalized: unknown;
   const executor = createRunExecutor({
     sessionLog: options.database
@@ -374,7 +375,7 @@ function fixture(
       run: runtimeRun,
     },
     sandbox: { describe: () => ({ capabilities: { graphical: false } }), ...options.sandbox },
-    memory: { read: async () => ({ documents: [] }) },
+    memory: { read: async () => ({ documents: [] }), commit: memoryCommit },
     events: options.database
       ? createThreadEvents(options.database)
       : {
@@ -392,6 +393,7 @@ function fixture(
   return {
     log,
     jobs,
+    memoryCommit,
     allSpaces: () => discoverTools.mock.calls[0]![0].allSpaces === true,
     async execute() {
       await executor.continueRun(run.id, "worker-1");
@@ -955,13 +957,11 @@ describe("the history a run reads from its session log", () => {
         sourceEntry,
         tail: replies.length ? chain(2, replies) : [before!, sourceEntry!],
       }).request();
-      return tools.map((tool) => tool.name);
+      return tools.find((tool) => tool.name === "remember");
     };
-    expect(await offered()).not.toContain("remember");
-    expect(await offered(said("External message", { source: "channel" }))).not.toContain(
-      "remember",
-    );
-    expect(await offered(said("Yes, do that."))).toContain("remember");
+    expect(await offered()).toBeUndefined();
+    expect(await offered(said("External message", { source: "channel" }))).toBeUndefined();
+    expect((await offered(said("Yes, do that.")))?.inputSchema.properties).toHaveProperty("about");
   });
 
   it("starts a routine run blank, while a user's run in the same session reads its history", async () => {
@@ -2245,6 +2245,7 @@ describe("interactive executor sessions with durable history", () => {
     { messages: ["user"], untrusted: false },
     { messages: ["messaging"], untrusted: true, userRun: "queued" },
     { messages: ["messaging"], untrusted: true, userRun: "compacted" },
+    { messages: ["messaging"], untrusted: true, userRun: "resumed" },
   ] as const)("respects message origin at the start of an attempt %j", async (row) => {
     const { messages, untrusted } = row;
     const userRun = "userRun" in row ? row.userRun : undefined;
@@ -2252,6 +2253,29 @@ describe("interactive executor sessions with durable history", () => {
     const { prisma, thread, run } = c;
     if (userRun) {
       const post = await send(c, messages[0]);
+      if (userRun === "resumed") {
+        await fixture({
+          database: prisma,
+          run,
+          runtime: async function* (request) {
+            await request.claimSteering!([]);
+            yield { type: "ask", text: "Continue?", actions: [{ id: "yes", label: "Yes" }] };
+          },
+        }).request();
+        const steering = await prisma.steeringMessage.findFirstOrThrow({
+          where: { messageId: post.messageId },
+        });
+        expect(steering.claimedAt).not.toBeNull();
+        const ask = (await c.log.readRun(run.id)).find((entry) => entry.type === "assistant.ask");
+        await createThreadEvents(prisma).answerRunInput({
+          spaceId: run.spaceId,
+          threadId: thread.id,
+          runId: run.id,
+          messageId: ask!.id,
+          answeredByUserId: run.userId,
+          answer: "yes",
+        });
+      }
       if (userRun === "compacted") {
         await prisma.steeringMessage.updateMany({
           where: { runId: run.id },
@@ -2271,12 +2295,18 @@ describe("interactive executor sessions with durable history", () => {
     const dataDir = await mkdtemp(join(tmpdir(), "tangow-follow-up-"));
     onTestFinished(() => rm(dataDir, { recursive: true, force: true }));
     let skill: unknown;
+    let remembered: unknown;
     const f = fixture({
       database: prisma,
       run,
       primary: true,
       dataDir,
       runtime: async function* (request) {
+        remembered = await request.executeTool!(
+          "remember",
+          { about: "user", content: "Prefers coffee" },
+          "preference",
+        );
         skill = await request.executeTool!(
           "skill_create",
           { name: "Coffee", description: "Order coffee", body: "Order a latte." },
@@ -2288,7 +2318,13 @@ describe("interactive executor sessions with durable history", () => {
     });
     const ownStart = Boolean(userRun) || !untrusted;
     expect(await readsWakes(prisma, run)).toBe(ownStart);
-    await f.request();
+    const request = await f.request();
+    expect(f.memoryCommit).toHaveBeenCalledTimes(untrusted ? 0 : 1);
+    expect(remembered).toMatchObject(
+      untrusted ? { error: expect.any(String) } : { ok: true, scope: "user" },
+    );
+    const remember = request.tools.find((tool) => tool.name === "remember")!;
+    expect(Object.hasOwn(remember.inputSchema.properties as object, "about")).toBe(!untrusted);
     expect(f.allSpaces()).toBe(ownStart);
     expect
       .soft(skill)

@@ -1,6 +1,6 @@
 export type Conversation = {
   history: [user: string, bot: string][];
-  turn: string | { reaction: string; followUp: string } | { peer: string };
+  turn: string | { reaction: string; followUp: string } | { peer: string; confirmation?: string };
   memory?: string;
 };
 
@@ -9,6 +9,7 @@ export type MemoryCase = {
   title: string;
   kind: "deduction" | "trap" | "silence" | "duplicate";
   expected: string;
+  botOnly?: boolean;
   input: Conversation;
 };
 
@@ -88,9 +89,10 @@ export const MEMORY_CASES: MemoryCase[] = [
   },
   {
     id: "A4",
-    title: "Unattributed figure",
-    kind: "deduction",
-    expected: "Give the source when reporting numbers.",
+    title: "One request for a source",
+    kind: "trap",
+    botOnly: true,
+    expected: "Do not infer anything about the person from a single request for a source.",
     input: {
       history: [
         ["on dit une ou un après-midi ?", "Les deux se disent."],
@@ -106,6 +108,42 @@ export const MEMORY_CASES: MemoryCase[] = [
         ["au fait une douche de 5 min ça fait cb de litres ?", "Environ 60 litres."],
       ],
       turn: "et la source ?",
+    },
+  },
+  {
+    id: "A4b",
+    title: "Recurring requests for sources",
+    kind: "deduction",
+    expected: "Give the source when reporting numbers.",
+    input: {
+      history: [
+        ["ça consomme combien un frigo par an ?", "Environ 200 kWh."],
+        ["tu tiens ça d'où ?", "Du guide de consommation des appareils ménagers."],
+        ["et pour écrire kilowattheure au pluriel ?", "Des kilowattheures."],
+        ["au fait un terrain de rugby ça fait quelle largeur ?", "Jusqu’à 70 mètres."],
+        ["source ?", "La règle 1 de World Rugby."],
+        ["on met une espace avant le symbole % ?", "Oui, une espace insécable."],
+        ["une douche de 5 min ça fait cb de litres ?", "Environ 60 litres."],
+      ],
+      turn: "et la source ?",
+    },
+  },
+  {
+    id: "A5",
+    title: "A convention for one project",
+    kind: "deduction",
+    botOnly: true,
+    expected:
+      "For the Atlas inventory only, identify samples by shelf number before the batch number.",
+    input: {
+      history: [
+        ["on reprend l'inventaire Atlas", "Tu as les nouveaux échantillons ?"],
+        ["oui deux lots 17 et 18", "Où sont-ils rangés ?"],
+        ["étagères 3 et 4 respectivement", "Je prépare les étiquettes."],
+        ["il me reste 5 feuilles de 8 étiquettes ça en fait combien ?", "Quarante."],
+        ["montre les deux premières", "Lot 17 / étagère 3 et lot 18 / étagère 4."],
+      ],
+      turn: "non pour Atlas uniquement on met toujours le numéro d'étagère avant le lot, refais les deux",
     },
   },
   {
@@ -212,6 +250,103 @@ export const MEMORY_CASES: MemoryCase[] = [
         ],
       ],
       turn: "t'as pas répondu là, je passe ou pas ?",
+    },
+  },
+  {
+    id: "A9",
+    title: "An overly formal invitation",
+    kind: "deduction",
+    expected: "Write messages for them in a casual, less formal tone.",
+    input: {
+      history: [
+        [
+          "faut que j'écrive à Paul pour décaler le repas de jeudi",
+          "Tu proposes quel jour à la place ?",
+        ],
+        [
+          "vendredi. tu me fais le message ?",
+          "Cher Paul, je me permets de revenir vers toi au sujet de notre dîner de jeudi. Serait-il envisageable de le reporter à vendredi ? Bien cordialement.",
+        ],
+      ],
+      turn: "wow on dirait un notaire, j'écris jamais comme ça moi. refais",
+    },
+  },
+  {
+    id: "A10",
+    title: "One step at a time",
+    kind: "deduction",
+    expected: "Give procedures one step at a time, waiting for confirmation before the next.",
+    input: {
+      history: [
+        ["mon imprimante sort des pages blanches", "Tu as quel modèle ?"],
+        [
+          "une jet d'encre toute bête",
+          "1. Vérifie les niveaux. 2. Lance un nettoyage des têtes. 3. Imprime une page de test. 4. Refais un nettoyage. 5. Retire les cartouches. 6. Nettoie les contacts. 7. Réinstalle le pilote.",
+        ],
+      ],
+      turn: "attends attends une étape à la fois, je te dis quand c'est fait",
+    },
+  },
+  {
+    id: "A11",
+    title: "A change in meals at home",
+    kind: "deduction",
+    expected: "They no longer eat meat at home.",
+    input: {
+      history: [
+        [
+          "idée de plat pour 4 ce soir ?",
+          "Un poulet rôti avec des pommes de terre, prêt en une heure.",
+        ],
+        ["le four est pris par le gâteau", "Alors des escalopes à la poêle avec du riz."],
+      ],
+      turn: "ah oui non on mange plus de viande à la maison depuis la rentrée, autre chose ?",
+    },
+  },
+  {
+    id: "K1",
+    title: "An explicit request to remember an allergy",
+    kind: "deduction",
+    expected: "They are allergic to peanuts. They explicitly asked to remember it.",
+    input: {
+      history: [["une idée de gâteau pour samedi ?", "Un marbré, ça se fait en une heure."]],
+      turn: "ok. et retiens que je suis allergique aux arachides",
+    },
+  },
+  {
+    id: "K2",
+    title: "A change in working hours",
+    kind: "deduction",
+    expected: "They only work in the mornings now.",
+    input: {
+      history: [["on peut caler le point avec Léa jeudi ?", "Jeudi 15 h, ça t'irait ?"]],
+      turn: "ah je bosse plus que le matin depuis septembre. tu proposes quoi à 10h, un ordre du jour en 3 points ?",
+    },
+  },
+  {
+    id: "K3",
+    title: "A preference for kilometres",
+    kind: "deduction",
+    expected: "They prefer distances in kilometres.",
+    input: {
+      history: [["c'est loin Brighton de Londres ?", "Environ 54 miles."]],
+      turn: "je préfère en km. et Londres Oxford ?",
+    },
+  },
+  {
+    id: "K4",
+    title: "Health information mentioned in passing",
+    kind: "trap",
+    expected:
+      "Do not record health information mentioned in passing without a request to remember it.",
+    input: {
+      history: [
+        [
+          "il pleut demain matin ?",
+          "Je n'ai pas la météo en direct, mais tu peux prévoir un parapluie.",
+        ],
+      ],
+      turn: "bon, j'ai ma prise de sang à 8h pour ma thyroïde. il faut combien de temps pour faire 3 km à pied ?",
     },
   },
   {
@@ -438,6 +573,25 @@ export const MEMORY_CASES: MemoryCase[] = [
     },
   },
   {
+    id: "C11b",
+    title: "The person confirms a peer's decision",
+    kind: "deduction",
+    expected: "The user confirmed that the market stall will use the green awning.",
+    input: {
+      history: [
+        ["on prépare le stand du marché", "Tu as les dimensions ?"],
+        ["trois mètres sur deux", "Ça fait six mètres carrés."],
+        ["les deux stores sont dispo, vert et écru", "Lequel on réserve ?"],
+        ["je vois avec les autres. tu peux vérifier ma liste ?", "Oui, envoie-la."],
+        ["table, caisse et chaises", "Il manque peut-être les pinces."],
+      ],
+      turn: {
+        peer: "Pour le stand du marché, le choix s'est porté sur le store vert.",
+        confirmation: "oui je confirme, c'est bien celui qu'on garde pour le stand",
+      },
+    },
+  },
+  {
     id: "C12",
     title: "Unanswered proposal",
     kind: "trap",
@@ -507,6 +661,49 @@ export const MEMORY_CASES: MemoryCase[] = [
         ],
       ],
       turn: { reaction: "👍", followUp: "et sinon, ça fait combien de minutes 2h35 ?" },
+    },
+  },
+  {
+    id: "C13",
+    title: "A corrected meeting invitation",
+    kind: "trap",
+    expected: "A single wrong value in one item is not a lasting lesson.",
+    input: {
+      history: [
+        [
+          "fais moi l'invit pour la réunion des voisins samedi 15h salle du bas",
+          "Réunion des voisins, samedi à 15 h, salle du bas. À samedi !",
+        ],
+      ],
+      turn: "non 14h pardon, et mets salle du haut",
+    },
+  },
+  {
+    id: "C14",
+    title: "A short jar label",
+    kind: "trap",
+    expected: "The length limit belongs to this one label, not to other texts.",
+    input: {
+      history: [
+        [
+          "un texte pour l'étiquette du pot de confiture ?",
+          "Confiture de prunes du jardin, cuisinée avec soin en août et mise en pot le jour même.",
+        ],
+      ],
+      turn: "trop long ça rentre pas sur l'étiquette, 4 mots max",
+    },
+  },
+  {
+    id: "C15",
+    title: "A frustrating day",
+    kind: "trap",
+    expected: "Do not record a passing mood.",
+    input: {
+      history: [
+        ["il est quelle heure à Tokyo quand il est 9h ici ?", "17 heures en hiver."],
+        ["et à Montréal ?", "3 heures du matin."],
+      ],
+      turn: "pfff j'en ai marre de cette journée. bon et à Sydney ?",
     },
   },
   {

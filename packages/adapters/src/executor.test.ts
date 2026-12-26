@@ -1742,7 +1742,6 @@ describe("buildSystemInstructions", () => {
         expect(instructions).not.toMatch(new RegExp(`(?<![A-Za-z0-9_])${name}\\b`));
       }
     }
-    expect(instructions).toContain("Call mcp__tangow__remember the moment");
     expect(instructions).toContain("remember that when you can");
     expect(instructions).toContain("Use native read, write, edit and bash");
     expect(instructions).not.toContain("mcp__tangow__bash");
@@ -1916,10 +1915,18 @@ describe("buildSystemInstructions", () => {
     expect(instructions.startsWith(parts.botInstructions)).toBe(true);
   });
 
-  it("promises remember only when the tool is exposed, and says when to call it", () => {
+  it("names the available memory tools for each runtime", () => {
     const exposed = buildSystemInstructions(parts);
-    expect(exposed).toContain("Call remember the moment the user states a preference");
-    expect(exposed).toContain("not at the end of the conversation");
+    expect(exposed).toContain("remember");
+    expect(exposed).not.toContain('about: "user"');
+    expect(buildSystemInstructions({ ...parts, scratchpadExposed: false })).not.toContain(
+      "scratchpad_add",
+    );
+    for (const harness of ["claude-code", "codex"] as const) {
+      const instructions = buildHarnessAddendum({ ...parts, userRemember: true }, harness);
+      expect(instructions).toContain("mcp__tangow__remember");
+      expect(instructions).toContain('about: "user"');
+    }
 
     expect(buildSystemInstructions({ ...parts, rememberExposed: false })).not.toContain("remember");
   });

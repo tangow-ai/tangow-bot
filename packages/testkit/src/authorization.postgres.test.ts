@@ -1,12 +1,14 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { AgentRuntimeEvent } from "@tangow/adapter-kit";
 import {
   agentModelIssue,
   agentModelSetup,
   ComposioEmulator,
   EncryptedSecretStore,
   PiOAuthLogins,
+  ScriptedAgentRuntime,
   ScriptedVoiceProvider,
 } from "@tangow/adapters";
 import type { appContract, Space, SpaceNavigation } from "@tangow/contracts";
@@ -1912,6 +1914,66 @@ describeWithDatabase("API authorization and resource isolation", () => {
     expect(await names(dana.cookie, space)).toEqual(["Dana's on their own bot"]);
     // Naming a space they are not in falls back to one of their own.
     expect(await names(dana.cookie, elsewhere.spaceId)).not.toContain("In another space");
+  });
+
+  it("carries a correction to another bot only in the same person's private chats in that space", async () => {
+    const { owner, space, dana, bot } = await sharedBotSpace("live-memory");
+    await rpc(app, owner, "bots/share", { botId: bot.id, visibility: "space", userIds: [] }, space);
+    const other = await rpc<SharedBot>(app, dana.cookie, "bots/create", botInput("Other"), space);
+    const elsewhere = await rpc<SharedBot>(app, dana.cookie, "bots/create", botInput("Elsewhere"));
+    const group = await rpc<{ id: string }>(
+      app,
+      owner,
+      "groups/create",
+      { name: "Crew", botIds: [bot.id], userIds: [dana.userId] },
+      space,
+    );
+    const prompts = new Map<string, string>();
+    const runtime = vi
+      .spyOn(ScriptedAgentRuntime.prototype, "run")
+      .mockImplementation(async function* (request): AsyncIterable<AgentRuntimeEvent> {
+        prompts.set(request.runId, request.prompt);
+        if (request.prompt.includes("Save my preference")) {
+          yield {
+            type: "tool",
+            name: "remember",
+            executionId: "save",
+            args: { about: "user", path: "other.md", content: "Use metric units. token=fixture" },
+          };
+        }
+        yield { type: "done", text: "Done" };
+      });
+    async function prompt(cookie: string, target: object, spaceId = space, text = "Hello") {
+      const { runId } = await rpc<{ runId: string }>(
+        app,
+        cookie,
+        "threads/send",
+        { ...target, text },
+        spaceId,
+      );
+      await vi.waitFor(
+        async () => {
+          const run = await handles.prisma.run.findUniqueOrThrow({ where: { id: runId } });
+          expect(run.status).toBe("completed");
+        },
+        { timeout: 10000 },
+      );
+      return prompts.get(runId)!;
+    }
+    try {
+      await prompt(dana.cookie, { botId: bot.id }, space, "Save my preference");
+      const next = await prompt(dana.cookie, { botId: other.id });
+      expect(next).toContain("## user: MEMORY.md");
+      expect(next).toContain("- Use metric units. token=[Redacted]");
+      expect(next).not.toContain("token=fixture");
+      expect(await prompt(owner, { botId: bot.id })).not.toContain("metric units");
+      expect(await prompt(dana.cookie, { botId: elsewhere.id }, elsewhere.spaceId)).not.toContain(
+        "metric units",
+      );
+      expect(await prompt(dana.cookie, { groupId: group.id })).not.toContain("metric units");
+    } finally {
+      runtime.mockRestore();
+    }
   });
 
   it("keeps each person's memory of a shared bot their own, and exports the owner's and the team's", async () => {

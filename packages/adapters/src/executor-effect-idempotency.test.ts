@@ -284,7 +284,7 @@ describe("mutating tool effect idempotency keys", () => {
       }),
     ]);
     expect(f.effects.every((effect) => effect.status === "completed")).toBe(true);
-    expect(f.results[0]).toEqual({ ok: true });
+    expect(f.results[0]).toMatchObject({ ok: true });
     expect(f.results[1]).toEqual(
       expect.objectContaining({
         item: expect.objectContaining({ title: "follow up with design" }),
@@ -326,7 +326,7 @@ describe("mutating tool effect idempotency keys", () => {
         content: "second bot note",
       }),
     ]);
-    expect(second.results[0]).toEqual({ ok: true });
+    expect(second.results[0]).toMatchObject({ ok: true });
   });
 
   it("replays a true retry of the same effect without re-executing", async () => {
@@ -359,7 +359,7 @@ describe("mutating tool effect idempotency keys", () => {
         content: "durable fact",
       }),
     );
-    expect(f.results[1]).toEqual({ ok: true });
+    expect(f.results[1]).toMatchObject({ ok: true });
   });
 
   it("replays the same logical effect when restart assigns a new tool-call id", async () => {
@@ -392,7 +392,7 @@ describe("mutating tool effect idempotency keys", () => {
         content: "durable fact",
       }),
     );
-    expect(f.results[1]).toEqual({ ok: true });
+    expect(f.results[1]).toMatchObject({ ok: true });
   });
 
   it("executes the same tool twice in one run when args differ but the provider id is reused", async () => {
@@ -415,7 +415,7 @@ describe("mutating tool effect idempotency keys", () => {
     expect(f.memoryCommit).toHaveBeenCalledTimes(2);
     expect(f.effects).toHaveLength(2);
     expect(f.effects[0]?.idempotencyKey).not.toBe(f.effects[1]?.idempotencyKey);
-    expect(f.results).toEqual([{ ok: true }, { ok: true }]);
+    expect(f.results).toMatchObject([{ ok: true }, { ok: true }]);
   });
 
   it("replays a legacy bare provider idempotency key for the same run and tool", async () => {
@@ -504,7 +504,7 @@ describe("mutating tool effect idempotency keys", () => {
         content: "new fact",
       }),
     );
-    expect(f.results[0]).toEqual({ ok: true });
+    expect(f.results[0]).toMatchObject({ ok: true });
   });
 
   it("executes two identical-args mutating calls in one live run", async () => {
@@ -525,7 +525,7 @@ describe("mutating tool effect idempotency keys", () => {
     expect(f.effects[1]?.idempotencyKey).toBe(
       toolEffectIdempotencyKey("run-live-repeat", "remember", args, 1),
     );
-    expect(f.results).toEqual([{ ok: true }, { ok: true }]);
+    expect(f.results).toMatchObject([{ ok: true }, { ok: true }]);
   });
 
   it("replays a legacy scoped key when restart assigns a new tool-call id", async () => {

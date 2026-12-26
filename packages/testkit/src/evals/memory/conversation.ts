@@ -52,6 +52,10 @@ function drafts(input: Conversation, botId: string, sessionId: SessionId) {
       exchangeId: EntryId.parse(randomUUID()),
     },
   };
+  if (turn.confirmation) {
+    history.push(last);
+    return { history, last: user(turn.confirmation) };
+  }
   return { history, last };
 }
 
@@ -103,4 +107,27 @@ export async function replayConversation(
   });
   if (result.runId) await jobs.enqueue(runContinueJob(result.runId));
   return result;
+}
+
+/** Remove the fixture once, so an appended duplicate still counts as a write. */
+export function memorySnapshot(
+  documents: { scope: string; botId: string | null; path: string; content: string }[],
+  botId: string,
+  replay?: Conversation,
+): string {
+  return documents
+    .flatMap(({ scope, botId: owner, path, content }) => {
+      if (scope !== "user" && (scope !== "bot" || owner !== botId)) return [];
+      if (!replay) return [content];
+      const seed = replay.memory;
+      const added =
+        scope === "user" && path === "MEMORY.md" && seed && content.startsWith(seed)
+          ? content.slice(seed.length)
+          : content;
+      return added.split("\n").flatMap((line) => {
+        const fact = line.replace(/^\s*[-*]\s+/, "").trim();
+        return fact ? [`[${scope}] ${fact}`] : [];
+      });
+    })
+    .join("\n");
 }
