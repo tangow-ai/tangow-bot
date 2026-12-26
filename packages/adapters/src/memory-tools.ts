@@ -13,12 +13,10 @@ export function memoryInstructions(
   tool: (name: string) => string,
   {
     rememberExposed,
-    forgetExposed,
     scratchpadExposed,
     userRemember,
   }: {
     rememberExposed?: boolean;
-    forgetExposed?: boolean;
     scratchpadExposed?: boolean;
     userRemember?: boolean;
   },
@@ -34,8 +32,6 @@ export function memoryInstructions(
     `When they push back on how you answered (its form, order, level, tone or completeness), the way they want it now is how they want it next time: call ${remember} first with the general rule, then do the work.`,
     `When they settle something, even with a plain yes or a reaction to what you proposed, call ${remember} with the decision itself.`,
     "Do it without being asked and without mentioning it, unless they asked you to remember it. Save only what your memory does not already say.",
-    "When a new fact makes a memory false, pass its id in replaces instead of adding a second one. Keep compatible memories separate.",
-    forgetExposed ? `Call ${tool("forget")} when they ask you to forget something.` : "",
     "One clear correction is enough; a mild question is only a hint, but the same kind of question coming back is a lesson.",
     "A change that comes from the item itself (its facts, its medium, the room it must fit in) is not a lesson.",
     userRemember
@@ -50,15 +46,8 @@ export function memoryInstructions(
 
 export function memoryToolUnavailable(
   name: string,
-  run: {
-    memoryDisabled: boolean;
-    canForget?: boolean;
-    trigger: string;
-    originTrigger?: string;
-    userReplied?: boolean;
-  },
+  run: { memoryDisabled: boolean; trigger: string; originTrigger?: string; userReplied?: boolean },
 ): boolean {
-  if (name === "forget") return run.memoryDisabled || !run.canForget;
   if (run.memoryDisabled) return name === "remember" || name.startsWith("scratchpad_");
   return (
     (run.originTrigger ?? run.trigger) === "bot_message" && !run.userReplied && name === "remember"
@@ -76,7 +65,7 @@ export function rememberForRun(
       type: "string",
       enum: ["user", "space", "bot"],
       description:
-        'Use "user" for the person everywhere or "space" for their bots in this space only. Use "bot" for this bot. Omit to keep the current level.' +
+        'Use "user" for the person everywhere or "space" for their bots in this space only. Omit for this bot, or to keep the level of the memory you replace.' +
         (options.teamRemember ? " Cannot be combined with team." : ""),
     };
   }

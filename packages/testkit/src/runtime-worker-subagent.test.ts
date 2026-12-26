@@ -189,7 +189,6 @@ describe("a helper the controller starts for a harness with its own loop", () =>
           ...tool("remember"),
           inputSchema: { type: "object", properties: { about: { type: "string" } } },
         },
-        tool("forget"),
         tool("run_subagent"),
         tool("message_user"),
       ],

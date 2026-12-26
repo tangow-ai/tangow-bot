@@ -1070,7 +1070,6 @@ export type SystemInstructionParts = {
   /** browser_run is offered: the Space has a decision provider. */
   browserRunAllowed?: boolean;
   rememberExposed?: boolean;
-  forgetExposed?: boolean;
   userRemember?: boolean;
   scratchpadExposed?: boolean;
   searchRunsExposed?: boolean;
@@ -2438,7 +2437,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
         // Tools are fixed for the attempt. On resume, count replies since this delivery only.
         const peer = origin?.sourceMessage ?? sourceEntry;
         const memoryAccess = {
-          canForget: userInitiated && !steeredByOthers,
           memoryDisabled,
           trigger: run.trigger,
           originTrigger,
@@ -3841,10 +3839,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
           const personal = name === "remember" && (args.about === "user" || args.about === "space");
           if (name === "remember" && args.about !== undefined && args.team === true)
             return { error: "Choose either personal or team memory." };
-          if (personal || name === "forget") {
+          if (personal) {
             // A synchronous helper has its own run and model, even inside a person's turn.
             if (callLog?.runId !== runId || !userInitiated || steeredByOthers) {
-              return { error: "This memory change requires a direct conversation with the user." };
+              return { error: "Personal memory requires a direct conversation with the user." };
             }
           }
           const unattendedApprovalFor = (effect?: ToolEffect) =>
@@ -4850,10 +4848,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 : { ok: true };
             }, finish);
           }
-          if (name === "remember" || name === "forget") {
-            const id = name === "forget" ? args.id : args.replaces;
-            const canEditPersonal =
-              (name === "forget" || userRemember) && !steeredByOthers && callLog?.runId === runId;
+          if (name === "remember") {
+            const id = args.replaces;
+            const canEditPersonal = userRemember && !steeredByOthers && callLog?.runId === runId;
             const access = {
               botId: bot.id,
               team:
@@ -4865,11 +4862,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 : (false as const),
             };
             try {
-              if (name === "forget") {
-                if (typeof id !== "string" || !id) throw new MemoryEditError();
-                await deps.memory.forget({ ...access, id }, context);
-                return finish({ ok: true });
-              }
               const fact = typeof args.content === "string" ? args.content.trim() : "";
               if (!fact) return finish({ error: "remember needs a fact to store." });
               if (id !== undefined && (typeof id !== "string" || !id)) throw new MemoryEditError();
@@ -6334,7 +6326,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
             pageBrowserAllowed: pageBrowserAllowed && offered("browser_navigate"),
             browserRunAllowed: tools.some((tool) => tool.name === "browser_run"),
             userRemember,
-            forgetExposed: tools.some((tool) => tool.name === "forget"),
             rememberExposed: tools.some((tool) => tool.name === "remember"),
             scratchpadExposed: tools.some((tool) => tool.name === "scratchpad_add"),
             searchRunsExposed: tools.some((tool) => tool.name === "search_runs"),
@@ -7636,7 +7627,6 @@ export function selectBuiltinToolsForRun(options: {
   groupId: string | null;
   trigger: string;
   memoryDisabled: boolean;
-  canForget?: boolean;
   originTrigger?: string;
   userReplied?: boolean;
   searchRunsExposed?: boolean;

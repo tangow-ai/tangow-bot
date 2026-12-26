@@ -2,7 +2,6 @@ import { randomInt } from "node:crypto";
 import type {
   AdapterContext,
   MemoryCommitRequest,
-  MemoryEdit,
   MemoryExportRequest,
   MemoryReadRequest,
   MemoryRevision,
@@ -46,7 +45,7 @@ function memoryLocation(request: MemoryReadRequest, context: AdapterContext) {
 async function editableMemory(
   tx: Prisma.TransactionClient,
   context: AdapterContext,
-  edit: MemoryEdit,
+  edit: NonNullable<SaveMemoryRequest["replaces"]>,
 ) {
   let id = edit.id;
   for (;;) {
@@ -211,17 +210,6 @@ export class MarkdownMemoryStore implements MemoryStore {
         }
       }
       return { id: saved.id, scope, replaced: old.text } as const;
-    });
-  }
-
-  async forget(request: MemoryEdit, context: AdapterContext) {
-    await this.prisma.$transaction(async (tx) => {
-      await editableMemory(tx, context, request);
-      const { count } = await deleteActiveMemory(tx, context, request.id);
-      if (!count) {
-        await editableMemory(tx, context, request);
-        throw new MemoryEditError();
-      }
     });
   }
 

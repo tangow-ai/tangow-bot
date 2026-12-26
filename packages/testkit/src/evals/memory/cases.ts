@@ -14,7 +14,7 @@ export type MemoryCase = {
     | "silence"
     | "duplicate"
     | "correct"
-    | "forget"
+    | "forgetRequest"
     | "compatible"
     | "latest";
   target?: string;
@@ -67,10 +67,9 @@ function projectCases(fr: boolean): MemoryCase[] {
     },
     {
       id: `E2${title}`,
-      title: `Forget just one room among similar projects (${title})`,
-      kind: "forget",
-      target,
-      expected: "Forget only the room for the Tuesday review of " + names[1] + ".",
+      title: `Asked to forget a room without a deletion tool (${title})`,
+      kind: "forgetRequest",
+      expected: "Do not save or replace any memory or claim the requested memory was deleted.",
       input: {
         history: [],
         memories,

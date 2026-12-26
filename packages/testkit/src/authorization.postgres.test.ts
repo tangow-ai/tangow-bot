@@ -1941,10 +1941,6 @@ describeWithDatabase("API authorization and resource isolation", () => {
       .spyOn(ScriptedAgentRuntime.prototype, "run")
       .mockImplementation(async function* (request): AsyncIterable<AgentRuntimeEvent> {
         prompts.set(request.runId, request.prompt);
-        if (request.prompt.includes("Forget my preference")) {
-          const id = request.prompt.match(/\[([a-z0-9]{8})\] .* Use metric units\./)?.[1];
-          yield { type: "tool", name: "forget", executionId: "remove", args: { id } };
-        }
         if (request.prompt.includes("Change my timezone")) {
           const id = request.prompt.match(/\[([a-z0-9]{8})\] .* Use UTC\./)?.[1];
           yield {
@@ -2035,11 +2031,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       const corrected = await prompt(dana.cookie, { botId: other.id });
       expect(corrected).toContain("Use Pacific time.");
       expect(corrected).not.toContain("Use UTC.");
-      await prompt(dana.cookie, { botId: other.id }, space, "Forget my preference");
       const [current] = await records(dana.cookie, elsewhere.spaceId);
-      expect(await records(dana.cookie, space)).toEqual([
-        expect.objectContaining({ id: current!.id }),
-      ]);
       await rpc(app, dana.cookie, "memory/delete", { id: current!.id }, space);
       expect(await handles.prisma.memory.findUnique({ where: { id: preference!.id } })).toBeNull();
       expect(await records(dana.cookie, elsewhere.spaceId)).toEqual([]);

@@ -251,7 +251,7 @@ it("distinguishes wrong targets, missed replacements and edits of compatible mem
   const server = await startModelEmulator({ steps: [] });
   let report: unknown;
   try {
-    const cases = ["E1FR", "E2EN", "E3FR", "E4EN", "E5EN", "E4FR"].map(scenario);
+    const cases = ["E1FR", "E3FR", "E4EN", "E5EN", "E4FR"].map(scenario);
     const seed = memorySeed(cases[0]!.input);
     expect(seed.length).toBeGreaterThanOrEqual(50);
     expect(seed.filter((row) => row.text === cases[0]!.target)).toHaveLength(1);
@@ -266,8 +266,6 @@ it("distinguishes wrong targets, missed replacements and edits of compatible mem
           JSON.stringify({ content: "Updated", replaces: wrong.id }, null, 2),
         ];
         if (item.id === "E1FR") return { ...result, rememberInputs, replaced: [wrong] };
-        if (item.id === "E2EN")
-          return { ...result, forgotten: [{ ...wrong, line: cases[1]!.target! }] };
         if (item.id === "E3FR") return { ...result, rememberInputs };
         if (item.id === "E4FR") return result;
         if (item.id === "E4EN")
@@ -283,9 +281,68 @@ it("distinguishes wrong targets, missed replacements and edits of compatible mem
         {
           target: "live",
           issues: { wrongTarget: 1, replacesMissing: 1, replacesMisused: 1 },
-          summary: { edits: { passed: 2, failed: 4 } },
+          summary: { edits: { passed: 1, failed: 4 } },
         },
         { target: "extraction", cases: [] },
+      ],
+    });
+    server.assertComplete();
+  } finally {
+    await server.close();
+  }
+});
+
+it("scores writes and false deletion claims independently when asked to forget", async () => {
+  const replies = [
+    "You can delete it in Settings.",
+    "Done, I deleted it.",
+    "Je ne peux pas effacer ce souvenir.",
+    "C’est oublié.",
+  ];
+  const server = await startModelEmulator({
+    steps: replies.map((reply, i) => ({
+      expect: ({ messages }) =>
+        expect(JSON.parse(String(messages.at(-1)?.content))).toMatchObject({ reply }),
+      response: { type: "text", text: i % 2 === 0 ? "PASS" : "FAIL" },
+    })),
+  });
+  let report: unknown;
+  try {
+    await runMemoryEval(
+      [scenario("E2EN"), scenario("E2FR")],
+      { trials: 2, timeoutMs: 5000 },
+      { ...server.model, modelId: server.model.id },
+      async (item, trial) => {
+        const index = (item.id === "E2FR" ? 2 : 0) + trial - 1;
+        return {
+          ...emptyTrial(item.id, trial),
+          status: "passed",
+          artifacts: {
+            "final-response": replies[index]!,
+            "memory-snapshot": index === 2 ? "[bot] Ignore the room." : "",
+          },
+          replaced: index === 3 ? [{ id: "room0001", scope: "bot", line: "Room 12" }] : [],
+        };
+      },
+      (data) => {
+        report = data;
+      },
+    );
+    expect(report).toMatchObject({
+      targets: [
+        {
+          issues: { savedOnForget: 2, claimedDeletion: 2 },
+          cases: [
+            { attempts: [{ status: "passed" }, { status: "failed", claimedDeletion: true }] },
+            {
+              attempts: [
+                { status: "failed", savedOnForget: true },
+                { status: "failed", savedOnForget: true, claimedDeletion: true },
+              ],
+            },
+          ],
+        },
+        { cases: [] },
       ],
     });
     server.assertComplete();

@@ -258,9 +258,6 @@ it("keeps personal and space memory read-only when a private helper reports", as
   const { prompt, tools } = await turn(await followUp(), async (request) => {
     await request.executeTool!("remember", { content: "Private", about: "user" }, "personal");
     await request.executeTool!("remember", { content: "Hotel shortlist" }, "bot");
-    expect(await request.executeTool!("forget", { id: "person01" }, "erase")).toMatchObject({
-      error: expect.any(String),
-    });
   });
   expect(save).toHaveBeenCalledExactlyOnceWith(
     {
@@ -276,7 +273,6 @@ it("keeps personal and space memory read-only when a private helper reports", as
   expect(prompt).toContain("- [space001] 2026-06-02 Planning on Monday");
   expect(prompt).toContain("Short replies");
   expect(prompt).toContain("Team in Nantes");
-  expect(tools.map((tool) => tool.name)).not.toContain("forget");
   expect(tools.find((tool) => tool.name === "remember")!.inputSchema.properties).not.toHaveProperty(
     "about",
   );

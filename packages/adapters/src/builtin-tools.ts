@@ -530,7 +530,7 @@ that merely narrate internal operations.`,
   {
     name: "remember",
     description:
-      "Save or correct one lasting lesson from the user's corrections, repeated requests, rewrites or decisions as soon as it becomes clear. Defaults to this bot.",
+      "Save one new, lasting lesson from the user's corrections, repeated requests, rewrites or decisions as soon as it becomes clear. Defaults to this bot.",
     inputSchema: {
       type: "object",
       properties: {
@@ -538,20 +538,10 @@ that merely narrate internal operations.`,
         replaces: {
           type: "string",
           description:
-            "Id in brackets of the memory to correct, without brackets. Keeps its level unless you choose another.",
+            "Only when this makes a saved memory false: that memory's id, without brackets. Compatible memories stay separate.",
         },
       },
       required: ["content"],
-    },
-  },
-  {
-    name: "forget",
-    description:
-      "Permanently remove a memory and its history only when the person asks you to forget it. Never use to tidy up.",
-    inputSchema: {
-      type: "object",
-      properties: { id: { type: "string", description: "Memory id without brackets." } },
-      required: ["id"],
     },
   },
   {

@@ -17,7 +17,6 @@ const APPROVAL_EXEMPT_TOOLS = new Set([
   "open_path",
   "launch_app",
   "remember",
-  "forget",
   "request_takeover",
   "request_secret",
   "run_subagent",

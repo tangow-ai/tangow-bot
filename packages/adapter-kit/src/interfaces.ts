@@ -34,7 +34,6 @@ import type {
   DecisionResponse,
   MemoryCapabilities,
   MemoryCommitRequest,
-  MemoryEdit,
   MemoryExportRequest,
   MemoryReadRequest,
   MemoryRevision,
@@ -218,7 +217,6 @@ export interface MemoryStore {
     request: SaveMemoryRequest,
     context: AdapterContext,
   ): Promise<{ id: string; scope: SaveMemoryRequest["scope"]; replaced?: string }>;
-  forget(request: MemoryEdit, context: AdapterContext): Promise<void>;
   commit(request: MemoryCommitRequest, context: AdapterContext): Promise<MemoryRevision>;
   exportMarkdown(
     request: MemoryExportRequest,

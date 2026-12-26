@@ -157,7 +157,7 @@ describePostgres("memory commits (PostgreSQL)", () => {
     );
 
   it.each(["user", "space", "bot", "team"] as const)(
-    "corrects a %s memory in place and forgets its entire history",
+    "corrects a %s memory in place and reports the latest version for stale ids",
     async (scope) => {
       const first = await store.save(
         {
@@ -175,9 +175,6 @@ describePostgres("memory commits (PostgreSQL)", () => {
         current: { id: last.id, text: "Room 36" },
       };
       await expect(correct(first.id, "Room 13")).rejects.toMatchObject(stale);
-      await expect(store.forget(access(first.id), context)).rejects.toMatchObject(stale);
-      await store.forget(access(last.id), context);
-      expect(await prisma.memory.count({ where: { text: { startsWith: "Room " } } })).toBe(0);
     },
   );
 
@@ -225,8 +222,9 @@ describePostgres("memory commits (PostgreSQL)", () => {
     const [left, right] = await Promise.all([correct(a.id, "Second"), correct(b.id, "First")]);
     expect(left.id === b.id || right.id === a.id).toBe(true);
     const rows = await prisma.memory.findMany({ where: { text: { in: ["First", "Second"] } } });
-    expect(rows.filter((row) => row.replacedById === null)).toHaveLength(1);
-    await store.forget(access(rows.find((row) => row.replacedById === null)!.id), context);
+    const current = rows.filter((row) => row.replacedById === null);
+    expect(current).toHaveLength(1);
+    await prisma.memory.delete({ where: { id: current[0]!.id } });
     expect(await prisma.memory.count({ where: { text: { in: ["First", "Second"] } } })).toBe(0);
   });
 
@@ -295,7 +293,7 @@ describePostgres("memory commits (PostgreSQL)", () => {
     ).toMatchObject([{ id: personal.id, userId: context.userId, replacedById: null }]);
   });
 
-  it("lets a member correct team facts but rolls back a move or deletion without ownership", async () => {
+  it("lets a member correct team facts but rolls back a move without ownership", async () => {
     const member = { ...context, userId: "memory-member" };
     await prisma.user.create({
       data: { id: member.userId, name: "Member", email: "member@example.test" },
@@ -316,7 +314,6 @@ describePostgres("memory commits (PostgreSQL)", () => {
         member,
       );
       const edit = { ...access(updated.id), personal: "space" as const };
-      await expect(store.forget(edit, member)).rejects.toThrow("Memory not found.");
       await expect(
         store.save(
           {
@@ -333,7 +330,6 @@ describePostgres("memory commits (PostgreSQL)", () => {
         text: "Team time Friday",
         replacedById: null,
       });
-      await store.forget(access(updated.id), context);
     } finally {
       await prisma.user.delete({ where: { id: member.userId } });
     }
@@ -356,7 +352,6 @@ describePostgres("memory commits (PostgreSQL)", () => {
       [{ ...access(team.id), team: false }, context],
     ] as const) {
       const error = { message: "Memory not found.", current: undefined };
-      await expect(store.forget(edit, actor)).rejects.toMatchObject(error);
       await expect(
         store.save(
           {
@@ -371,7 +366,6 @@ describePostgres("memory commits (PostgreSQL)", () => {
       ).rejects.toMatchObject(error);
     }
     expect(await prisma.memory.count({ where: { text: "Should never exist" } })).toBe(0);
-    for (const { id } of [row, local, bot, team]) await store.forget(access(id), context);
   });
 
   it("dates a reconfirmed fact from its message, not compaction, and clears deleted sources", async () => {
