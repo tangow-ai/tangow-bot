@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import type { MemoryDocument } from "@tangow/contracts";
 import {
   activeBotId,
+  captureBothThemes,
   captureScreenshot,
   completeOnboarding,
   openBotTab,
@@ -20,7 +21,12 @@ test("the memory search model persists and can return to each bot's own", async 
   await rpc(page, "models/connect", { provider: "anthropic", apiKey: "sk-ant-test-memory" });
   await openUserSettings(page, "memory");
   const picker = page.getByRole("combobox", { name: "Search model", exact: true });
-  await expect(picker).toHaveText("Each bot's own");
+  await expect(picker).toContainText("Each bot's own");
+  await expect(page.getByText("Nothing yet")).toBeVisible();
+  await captureBothThemes(page, testInfo, "memory-empty-desktop");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureBothThemes(page, testInfo, "memory-empty-phone");
+  await page.setViewportSize({ width: 1280, height: 960 });
   await picker.click();
   const options = page.getByRole("listbox", { name: "Model options" });
   await expect(options.getByRole("option").first()).toHaveText("Each bot's own");
@@ -29,14 +35,124 @@ test("the memory search model persists and can return to each bot's own", async 
   await page.setViewportSize({ width: 390, height: 844 });
   await captureScreenshot(page, testInfo, "memory-model-phone");
   await options.getByRole("option", { name: "Haiku" }).click();
-  await expect(picker).toHaveText("Haiku");
+  await expect(picker).toContainText("Haiku");
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.reload();
   await openUserSettings(page, "memory");
-  await expect(picker).toHaveText("Haiku");
+  await expect(picker).toContainText("Haiku");
   await picker.click();
   await options.getByRole("option", { name: "Each bot's own" }).click();
-  await expect(picker).toHaveText("Each bot's own");
+  await expect(picker).toContainText("Each bot's own");
+});
+
+test("account memory expands independently and opens a message in another space", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `memory-spaces-${Date.now()}@tangow.test`, "password12", "Taylor Reed");
+  await completeOnboarding(page);
+  await page.goto("/app");
+  await page.waitForURL(/\/app\/[^/]+$/);
+  const homeBot = activeBotId(page);
+  const composer = page.getByRole("combobox", { name: "Message Chief" });
+  const preferences = [
+    "I use metric units.",
+    "I read summaries first.",
+    "I like tables.",
+    "I prefer short replies.",
+  ];
+  for (const [index, fact] of [...preferences, "Planning starts on Mondays."].entries()) {
+    await composer.fill(
+      `Remember about ${index < preferences.length ? "me" : "this space"} that ${fact}`,
+    );
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByTestId("message-bot-bubble").getByText("noted.", { exact: true }),
+    ).toHaveCount(index + 1);
+  }
+
+  await rpc(page, "models/connect", { provider: "anthropic", apiKey: "sk-ant-test-memory" });
+  const desktop = { width: 1280, height: 960 };
+  const phone = { width: 390, height: 844 };
+  const settings = page.getByTestId("user-settings");
+  const memory = settings.getByTestId("account-memory");
+  async function capture(name: string) {
+    await captureBothThemes(page, testInfo, `${name}-desktop`);
+    await page.setViewportSize(phone);
+    await captureBothThemes(page, testInfo, `${name}-phone`);
+    await page.setViewportSize(desktop);
+  }
+
+  async function showSettings(name: string) {
+    await page.setViewportSize(desktop);
+    await openUserSettings(page, "memory");
+    await expect(memory.getByText("Planning starts on Mondays.")).toBeVisible();
+    await expect(memory.getByRole("combobox")).toBeVisible();
+    await expect(memory.getByText(preferences[0]!)).toHaveCount(0);
+    await capture(`memory-${name}`);
+    await page.setViewportSize(phone);
+    await settings.getByRole("button", { name: "Settings", exact: true }).click();
+    await captureBothThemes(page, testInfo, `settings-${name}-phone`);
+    await settings.getByTestId("settings-list-memory").click();
+    await page.setViewportSize(desktop);
+  }
+
+  await showSettings("one");
+  await page.getByLabel("Close memory settings").click();
+  const studio = await rpc<{ id: string }>(page, "spaces/create", { name: "Studio" });
+  const result = await page.request.post("/rpc/bots/create", {
+    headers: { "x-tangow-space-id": studio.id },
+    data: { json: { name: "Scout", title: "", description: "", notifyOnFinish: true } },
+  });
+  const { json: bot } = await result.json();
+  await page.goto(`/app/${bot.id}`);
+  const scout = page.getByRole("combobox", { name: "Message Scout" });
+  await scout.fill("Remember about this space that Designs are reviewed on Friday.");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByTestId("message-bot-bubble").getByText("noted.", { exact: true }),
+  ).toBeVisible();
+  await showSettings("two");
+  await expect(memory.getByText("Designs are reviewed on Friday.")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await memory.getByRole("button", { name: "Download as markdown" }).click();
+  const markdown = await readFile((await (await download).path())!, "utf8");
+  expect(markdown).toMatch(
+    /# About you.*I use metric units.*# About Personal.*Planning starts on Mondays.*# About Studio.*Designs are reviewed on Friday/s,
+  );
+  await memory.getByRole("button", { name: "Show all 4" }).click();
+  await expect(memory.getByText(preferences[0]!)).toBeVisible();
+  await capture("memory-expanded");
+  await memory.getByText("Planning starts on Mondays.").click();
+  await capture("memory-line");
+  // The thread consumes the message parameter as soon as the jump finishes.
+  await Promise.all([
+    page.waitForURL(new RegExp(`/app/${homeBot}[?]m=.+`)),
+    memory.getByRole("button", { name: /^Open in chat Planning/ }).click(),
+  ]);
+  await expect(page.getByTestId("space-switcher")).toHaveAccessibleName("Personal, switch space");
+  await expect(
+    page.getByTestId("message-user-bubble").filter({ hasText: "Planning starts on Mondays." }),
+  ).toBeInViewport();
+
+  // Simulate an older server and a refused delete. These RPCs do not depend on HTTP caching.
+  await page.route("**/rpc/memory/account", (route) =>
+    route.fulfill({ status: 404, contentType: "text/plain", body: "404 Not Found" }),
+  );
+  await openUserSettings(page, "memory");
+  await expect(memory.getByText("Planning starts on Mondays.")).toBeVisible();
+  await expect(memory.getByText("About Studio")).toHaveCount(0);
+  await settings.getByTestId("settings-space-switcher").click();
+  await page.getByRole("menuitemradio", { name: "Studio" }).click();
+  const studioLine = memory.getByText("Designs are reviewed on Friday.");
+  await expect(studioLine).toBeVisible();
+  await expect(memory.getByText("Planning starts on Mondays.")).toHaveCount(0);
+
+  await page.route("**/rpc/memory/delete", (route) => route.fulfill({ status: 404 }));
+  await studioLine.click();
+  await memory.getByRole("button", { name: /^Delete Designs/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(memory.getByRole("alert")).toHaveText("Could not delete memory");
+  await expect(studioLine).toBeVisible();
 });
 
 test("memory and skills are readable and editable in the app", async ({ page }, testInfo) => {
@@ -70,11 +186,14 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
     .fill(`write a file in your home called notes/result.csv that says ${fileMarker}`);
   await page.keyboard.press("Enter");
 
+  const [note] = await rpc<MemoryDocument[]>(page, "memory/list", { scope: "user" });
+  await rpc(page, "memory/update", { documentId: note!.id, content: "Household notes" });
+
   // Personal documents live in Settings → Memory. Open that before bot
   // settings so the Knowledge Memory tab cannot steal this click.
   await openUserSettings(page, "memory");
   await expect(page.getByLabel("Close memory settings")).toBeVisible();
-  const spaceDocs = page.getByTestId("space-memory-documents");
+  const spaceDocs = page.getByTestId("account-memory");
   const memoryRow = spaceDocs.getByRole("button", { name: /MEMORY\.md/ });
   await expect(memoryRow).toBeVisible();
   const docEditor = spaceDocs.locator("textarea");
@@ -86,8 +205,11 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   await page.setViewportSize({ width: 390, height: 844 });
   await captureScreenshot(page, testInfo, "82-about-you-phone");
   await page.setViewportSize(viewport);
-  await spaceDocs.getByRole("button", { name: "Open in chat I prefer short replies." }).click();
-  await expect(page).toHaveURL(/\?m=.+/);
+  await preference.click();
+  await Promise.all([
+    page.waitForURL(/\?m=.+/),
+    spaceDocs.getByRole("button", { name: "Open in chat I prefer short replies." }).click(),
+  ]);
   await expect(
     page
       .getByTestId("message-user-bubble")
@@ -119,7 +241,7 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   } finally {
     releaseSave();
   }
-  await expect(spaceDocs.getByText("rev 2")).toBeVisible();
+  await expect(docEditor).toHaveCount(0);
 
   // The save persisted: reopen the document and find the marker.
   await memoryRow.click();
@@ -127,7 +249,7 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   await captureScreenshot(page, testInfo, "84-space-memory-saved");
   const sharedDocuments = await rpc<MemoryDocument[]>(page, "memory/list", { scope: "user" });
   expect(sharedDocuments).toContainEqual(
-    expect.objectContaining({ content: `# Memory\n\n${marker}\n`, revision: 2 }),
+    expect.objectContaining({ content: `# Memory\n\n${marker}\n`, revision: 3 }),
   );
   // Another editor saves while this draft is open.
   const sharedDocument = sharedDocuments.find((doc) => doc.path === "MEMORY.md")!;
@@ -151,7 +273,7 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   await expect(docEditor).toHaveValue(newer);
   await docEditor.fill(`${newer} ${draft}`);
   await spaceDocs.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(spaceDocs.getByText("rev 4")).toBeVisible();
+  await expect(docEditor).toHaveCount(0);
 
   // Export must fetch fresh content and exclude the bot's private document.
   const latestMarker = `Latest shared memory ${stamp}`;
@@ -159,13 +281,14 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   const downloadPromise = page.waitForEvent("download");
   await spaceDocs.getByRole("button", { name: "Download as markdown" }).click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe("space-memory.md");
+  expect(download.suggestedFilename()).toBe("memory.md");
   const exported = await readFile((await download.path())!, "utf8");
   expect(exported).toContain(latestMarker);
   expect(exported).toContain("I prefer short replies.");
   expect(exported).toContain("Planning starts on Mondays.");
   expect(exported).not.toContain(draft);
-  expect(exported).not.toContain("# Chief");
+  expect(exported.match(/^## MEMORY\.md$/gm)).toHaveLength(1);
+  await preference.click();
   await spaceDocs
     .getByRole("button", { name: "Delete I prefer short replies.", exact: true })
     .click();
@@ -189,8 +312,7 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   const knowledge = botPage.getByTestId("bot-knowledge");
   await expect(knowledge).toBeVisible();
 
-  // Bot creation seeds MEMORY.md (`# Chief`). It opens in the wide panel with its
-  // own Save and Cancel: leaving the field saves nothing.
+  // The empty bot note opens in the wide panel. Leaving the field saves nothing.
   const panel = page.getByTestId("side-panel");
   const botMemory = knowledge.getByTestId("bot-knowledge-memory");
   const botMemoryRow = botMemory.getByRole("button", { name: /MEMORY\.md/ });
@@ -199,7 +321,7 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   await expect(panel).toHaveAttribute("data-detail", "memory");
   await expect(panel).toHaveAttribute("data-size", "wide");
   const botDocEditor = panel.locator("textarea");
-  await expect(botDocEditor).toHaveValue(/# Chief/);
+  await expect(botDocEditor).toHaveValue("");
   const botMarker = `Bot memory e2e ${stamp}`;
   await botDocEditor.fill(`# Chief\n\n${botMarker}\n`);
   await botDocEditor.blur();

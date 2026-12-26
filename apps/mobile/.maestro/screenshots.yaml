@@ -135,7 +135,11 @@ tags:
     visible: "About you"
     timeout: 10000
 - assertVisible: "Search model.*Each bot's own.*"
+- assertVisible: "About Studio"
 - takeScreenshot: "10b-memory"
+- tapOn: "Show all 4.*"
+- assertVisible: "I use metric units.*"
+- takeScreenshot: "10b-memory-expanded"
 - tapOn: "Search model.*"
 - extendedWaitUntil:
     visible: "Haiku.*"
@@ -145,6 +149,7 @@ tags:
 - extendedWaitUntil:
     visible: "Search model.*Haiku.*"
     timeout: 10000
+- tapOn: "I prefer short replies.*"
 - tapOn: "Open in chat I prefer short replies.*"
 - extendedWaitUntil:
     visible: "Designer search"

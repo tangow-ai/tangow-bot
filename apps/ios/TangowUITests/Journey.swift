@@ -32,7 +32,7 @@ final class Journey: XCTestCase {
       NSPredicate(
         format: "label CONTAINS %@", "Researcher for product launches and customer interviews")
     ).firstMatch
-    XCTAssertTrue(app.staticTexts["No conversations yet"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Tap + to create a bot"].waitForExistence(timeout: 5))
     XCTAssertTrue(first.waitForExistence(timeout: 9))
     XCTAssertTrue(app.navigationBars["Personal"].exists)
     XCTAssertFalse(app.navigationBars.buttons["Personal"].exists)

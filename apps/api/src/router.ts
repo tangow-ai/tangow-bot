@@ -240,7 +240,14 @@ import type { LinkPreviewApiDeps } from "./link-preview.js";
 import { previewLinkForComposer, removeMessageLinkPreview } from "./link-preview.js";
 import { buildMcpUpdateMaterial } from "./mcp-material.js";
 import { createMcpServer, mcpServerDto } from "./mcp-servers.js";
-import { deleteMemory, exportMemories, listMemories } from "./memories.js";
+import {
+  accountMemories,
+  deleteMemory,
+  documentDto,
+  exportMemories,
+  listMemories,
+  personalMemory,
+} from "./memories.js";
 import {
   chooseFocus,
   dismissFocus,
@@ -545,13 +552,6 @@ function mapSpaceLifecycleError(error: unknown): unknown {
     return new ORPCError("CONFLICT", { message: error.message });
   }
   return error;
-}
-
-function personalMemory({ userId, spaceId }: Actor) {
-  return {
-    userId,
-    OR: [{ spaceId }, { spaceId: null, scope: ABOUT_YOU.scope, path: ABOUT_YOU.path, botId: null }],
-  };
 }
 
 type RouterContext = { actor: Actor | null; authSessionId?: string; signal?: AbortSignal };
@@ -2928,11 +2928,14 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
     },
     memory: {
+      account: authed.memory.account.handler(({ context }) =>
+        accountMemories(deps.prisma, context.actor),
+      ),
       listRecords: authed.memory.listRecords.handler(({ context, input }) =>
         listMemories(deps.prisma, context.actor, input.botId),
       ),
       delete: authed.memory.delete.handler(({ context, input }) =>
-        deleteMemory(deps.prisma, context.actor, input.id),
+        deleteMemory(deps.prisma, context.actor, input.id, input.account),
       ),
       list: authed.memory.list.handler(async ({ context, input }) => {
         const docs = await deps.prisma.memoryDocument.findMany({
@@ -2942,21 +2945,13 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             ...(input.scope ? { scope: input.scope } : {}),
           },
         });
-        return docs.map((doc) => ({
-          id: doc.id,
-          scope: doc.scope as MemoryScope,
-          botId: doc.botId,
-          path: doc.path,
-          content: doc.content,
-          revision: doc.revision,
-          updatedAt: doc.updatedAt.toISOString(),
-        }));
+        return docs.map(documentDto);
       }),
       update: authed.memory.update.handler(async ({ context, input }) => {
         const doc = await deps.prisma.memoryDocument.findFirst({
           where: {
             id: input.documentId,
-            ...personalMemory(context.actor),
+            ...personalMemory(context.actor, input.account),
           },
         });
         if (!doc) throw new IsolationError();
@@ -2972,7 +2967,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           {
             operationId: "mem",
             traceId: "mem",
-            spaceId: context.actor.spaceId,
+            spaceId: doc.spaceId ?? context.actor.spaceId,
             userId: context.actor.userId,
             signal: new AbortController().signal,
           },

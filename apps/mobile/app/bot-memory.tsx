@@ -5,6 +5,7 @@ import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { LoadFailed } from "../components/bot-page/kit";
+import { accountMemory } from "../lib/account-memory";
 import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
 import { useBotPageContext } from "../lib/bot-page";
@@ -52,7 +53,10 @@ export default function BotMemoryScreen() {
 
   useEffect(() => {
     let cancelled = false;
-    rpc<MemoryDocument[]>("memory/list", botId ? { botId } : { scope: "user" })
+    (botId
+      ? rpc<MemoryDocument[]>("memory/list", { botId })
+      : accountMemory().then((groups) => groups.flatMap((group) => group.documents))
+    )
       .then((docs) => {
         if (cancelled) return;
         const doc = docs.find((item) => item.id === documentId);
@@ -81,6 +85,7 @@ export default function BotMemoryScreen() {
     try {
       await rpc<MemoryDocument>("memory/update", {
         documentId: doc.id,
+        ...(!botId && { account: true }),
         content: draft,
         revision: doc.revision,
       });

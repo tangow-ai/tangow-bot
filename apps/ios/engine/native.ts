@@ -1,6 +1,12 @@
 // English key, then French, Russian and Simplified Chinese.
 export const native = [
   [
+    "A matching item appeared. Your edits are still here. Check Home before creating another.",
+    "Un élément correspondant est apparu. Vos modifications sont conservées. Vérifiez l’accueil avant de créer un doublon.",
+    "Появился похожий элемент. Ваши правки сохранены. Проверьте главный экран перед повторным созданием.",
+    "出现了匹配的项目。你的修改仍在此处。再次创建前请先查看主页。",
+  ],
+  [
     "Check the routines list before creating another routine.",
     "Vérifiez la liste avant de créer une autre routine.",
     "Проверьте список перед созданием следующей задачи.",

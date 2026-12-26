@@ -3296,9 +3296,12 @@ msgstr "अभी कुछ बाकी नहीं।"
 
 #: src/pages/bot-page/KnowledgeTab.tsx:46
 #: src/pages/bot-page/KnowledgeTab.tsx:58
-#: src/pages/KnowledgeSection.tsx:42
 msgid "Nothing remembered yet"
 msgstr "अभी तक कुछ याद नहीं किया गया"
+
+#: src/pages/AccountMemory.tsx:134
+msgid "Nothing yet"
+msgstr "अभी कुछ नहीं"
 
 #: src/pages/bot-page/SettingsTab.tsx:140
 #: src/pages/bot-page/SettingsTab.tsx:144
@@ -4191,6 +4194,10 @@ msgstr "पहले के दिखाएँ"
 #: src/pages/bot-page/RoutineTriggers.tsx:376
 msgid "Show key"
 msgstr ""
+
+#: src/pages/AccountMemory.tsx:181
+msgid "Show all {count}"
+msgstr "सभी {count} दिखाएँ"
 
 #: src/pages/KnowledgeSection.tsx:893
 #: src/pages/shell/block-views.tsx:54

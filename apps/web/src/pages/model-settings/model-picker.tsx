@@ -10,9 +10,11 @@ export function ModelPicker({
   onChange,
   ariaLabel,
   selectedLabel,
+  rowLabel,
 }: {
   ariaLabel?: string;
   selectedLabel?: string;
+  rowLabel?: string;
   options: ModelCatalogEntry[];
   value: string;
   onChange: (value: string) => void;
@@ -187,7 +189,7 @@ export function ModelPicker({
   }
 
   return (
-    <div ref={rootRef} className="relative mt-2">
+    <div ref={rootRef} className={rowLabel ? "relative" : "relative mt-2"}>
       <button
         ref={triggerRef}
         type="button"
@@ -196,12 +198,24 @@ export function ModelPicker({
         aria-controls={listboxId}
         aria-expanded={open}
         aria-haspopup="listbox"
-        className="flex h-10 w-full items-center justify-between rounded-lg border border-input bg-transparent px-3 text-start text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+        className={
+          rowLabel
+            ? "flex min-h-12.5 w-full items-center gap-3 rounded-card bg-group py-2.5 ps-3.5 pe-3 text-start text-meta text-muted-foreground shadow-group hover:bg-accent max-md:min-h-13 max-md:rounded-mobile-group max-md:px-4 max-md:text-composer"
+            : "flex h-10 w-full items-center justify-between rounded-lg border border-input bg-transparent px-3 text-start text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+        }
         onClick={() => setOpen((current) => !current)}
         onKeyDown={onTriggerKeyDown}
       >
+        {rowLabel ? (
+          <span className="shrink-0 flex-1 text-row-name text-foreground max-md:text-composer">
+            {rowLabel}
+          </span>
+        ) : null}
         <span className="min-w-0 truncate">{selectedLabel ?? options[selectedIndex]?.label}</span>
-        <span className="ml-3 shrink-0 text-muted-foreground" aria-hidden="true">
+        <span
+          className={rowLabel ? "shrink-0" : "ms-3 shrink-0 text-muted-foreground"}
+          aria-hidden="true"
+        >
           <ChevronDown size={16} strokeWidth={1.8} />
         </span>
       </button>

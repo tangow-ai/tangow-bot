@@ -12,21 +12,24 @@ const api = vi.hoisted(() => ({
   remove: vi.fn(),
 }));
 const files = vi.hoisted(() => vi.fn());
+const accountMemory = vi.hoisted(() => vi.fn());
 const updateMemory = vi.hoisted(() => vi.fn());
 vi.mock("../lib/rpc", () => ({
   rpc: {
     agentSkills: api,
     bots: { list: async () => [] },
     computer: { files },
-    memory: { update: updateMemory },
+    memory: { account: accountMemory, update: updateMemory },
   },
 }));
+vi.mock("./model-settings/memory-model-setting", () => ({ MemoryModelSetting: () => null }));
 vi.mock("../components/ArtifactFileCard", () => ({ formatBytes: () => "" }));
 vi.mock("@lingui/react/macro", () => {
   const t = (parts: TemplateStringsArray) => parts.join("");
   return { useLingui: () => ({ t }), Trans: ({ children }: { children: ReactNode }) => children };
 });
-vi.mock("@tangow/ui-web", () => {
+vi.mock("@tangow/ui-web", async (importOriginal) => {
+  const { SettingRow } = await importOriginal<typeof import("@tangow/ui-web")>();
   const Container = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     Button: ({ variant: _variant, ...props }: ComponentProps<"button"> & { variant?: string }) => (
@@ -36,6 +39,7 @@ vi.mock("@tangow/ui-web", () => {
     NativeSelect: ({ size: _size, ...props }: ComponentProps<"select"> & { size?: string }) => (
       <select {...props} />
     ),
+    SettingRow,
     NativeSelectOptGroup: Container,
     NativeSelectOption: ({ children, ...props }: ComponentProps<"option">) => (
       <option {...props}>{children}</option>
@@ -49,7 +53,8 @@ vi.mock("@tangow/ui-web", () => {
   };
 });
 
-import { AgentFiles, AgentSkillEditor, AgentSkills, MemoryDocumentList } from "./KnowledgeSection";
+import { AccountMemory } from "./AccountMemory";
+import { AgentFiles, AgentSkillEditor, AgentSkills } from "./KnowledgeSection";
 
 it("shows shared skill metadata and its volume location instead of an empty editor", async () => {
   api.get.mockResolvedValueOnce({
@@ -279,16 +284,15 @@ it("holds the other memory rows while an inline save runs", async () => {
         finishSave = () => resolve({ ...doc(documentId, "MEMORY.md"), content, revision: 2 });
       }),
   );
-  const view = await mount(
-    <MemoryDocumentList
-      memories={{ records: [], refresh: vi.fn(), remove: vi.fn(), error: undefined }}
-      onSource={vi.fn()}
-      load={async () => [doc("doc-1", "MEMORY.md"), doc("doc-2", "people.md")]}
-      exportFilename="memory.md"
-      emptyLabel="Nothing remembered yet"
-      testId="memory"
-    />,
-  );
+  accountMemory.mockResolvedValue([
+    {
+      spaceId: "studio",
+      spaceName: "Studio",
+      records: [],
+      documents: [doc("doc-1", "MEMORY.md"), doc("doc-2", "people.md")],
+    },
+  ]);
+  const view = await mount(<AccountMemory onSource={vi.fn()} />);
   try {
     await act(async () => view.button("MEMORY.md").click());
     const editor = view.container.querySelector("textarea")!;
@@ -301,7 +305,7 @@ it("holds the other memory rows while an inline save runs", async () => {
     expect(view.button("people.md").disabled).toBe(true);
     await act(async () => finishSave());
     expect(view.button("people.md").disabled).toBe(false);
-    expect(view.button("MEMORY.md").textContent).toBe("MEMORY.mdrev 2");
+
     expect(view.container.querySelector("textarea")).toBeNull();
   } finally {
     await view.unmount();

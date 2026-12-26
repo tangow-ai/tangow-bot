@@ -19,6 +19,7 @@ struct Home: View {
   let bar: () -> Bar
   @State private var path = NavigationPath()
   @State private var bot: Chat?
+  @State private var creating: GroupForm?
   @State private var progress = PageProgress()
   @State private var width: CGFloat = 0
   @State private var target = ScrollPosition(idType: String.self)
@@ -98,7 +99,22 @@ struct Home: View {
       }
       .aboveBar()
       .overlay { if settings { bar() } }
-      .navigationDestination(item: $bot) { BotPage(session, $0, settings: true) }
+      .sheet(item: $creating) { form in
+        NavigationStack {
+          GroupPage(session, form) { chat in
+            if creating === form { path.append(chat) }
+          }.toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+              Button(t("Cancel")) { creating = nil }
+            }
+          }
+        }.tint(Tokens.primary)
+      }
+      .navigationDestination(item: $bot) { chat in
+        if chat.isGroup, let space = chat.spaceId {
+          GroupPage(session, session.form(.edit(chat.id), in: space))
+        } else { BotPage(session, chat, settings: true) }
+      }
       .navigationDestination(isPresented: $settings) {
         Settings(session: session) { source in
           settings = false
@@ -123,6 +139,26 @@ struct Home: View {
               session.select(id)
               withAnimation(reduced ? nil : .smooth) { target.scrollTo(id: id, anchor: .leading) }
             }
+          }
+        }
+        if let space = session.selected {
+          ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+              Button(t("New bot")) {
+                let draft = session.form(.bot, in: space)
+                Task {
+                  await draft.create(session) { chat in
+                    if path.isEmpty && !settings && bot == nil && creating == nil { path.append(chat) }
+                  }
+                  if session.selected == space, session.forms[draft.key] === draft, let error = draft.error {
+                    session.updateError = error
+                  }
+                }
+              }.disabled(session.forms[FormKey(kind: .bot, space: space)]?.busy == true)
+              Button(t("New group")) { creating = session.form(.group, in: space) }
+              Button(t("New space")) { creating = session.form(.space, in: space) }
+            } label: { Label(t("Create"), systemImage: "plus") }
+            .disabled(session.removingSpace)
           }
         }
         ToolbarItem(placement: .topBarLeading) {
@@ -246,7 +282,7 @@ private struct SpaceList: View {
     }
     .overlay {
       if page.sections.isEmpty && session.error == nil {
-        ContentUnavailableView(t("No conversations yet"), systemImage: "bubble.left.and.bubble.right")
+        Text(t("Tap + to create a bot")).foregroundStyle(.secondary)
       }
     }
   }
@@ -284,7 +320,9 @@ private struct SectionBlock: View {
         NavigationLink(value: chat) { ChatRow(chat: chat, today: today) }
           .buttonStyle(Dimming(opacity: 0.55))
           .contextMenu {
-            if !chat.isGroup && chat.shared != true {
+            if chat.isGroup {
+              Button(t("Group settings"), systemImage: "gearshape") { bot = chat }
+            } else if chat.shared != true {
               Button(t("Bot settings"), systemImage: "gearshape") { bot = chat }
             }
             if chat.isGroup, let pinned = chat.pinned {

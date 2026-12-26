@@ -27,6 +27,7 @@ How to write an entry:
 
 #### Changed
 
+- On web and desktop, you can review and delete individual facts from plain lists at the start of [converted memory notes](docs/self-host.md#converting-older-memory-notes).
 - When you delete a bot and keep memories, each person keeps their own notes and memories, and the bot’s team memory is deleted.
 - Bots answering another bot, a linked phone or a team chat no longer read the private memories you keep for a space.
 
@@ -36,6 +37,7 @@ How to write an entry:
 
 #### Fixed
 
+- On web, desktop and mobile, Memory now sits under your account in Settings and shows your personal memories from all your spaces together.
 - Your bot can now correct an older memory even when it has too many memories to read them all at once.
 - Bots are less likely to save a one-off request as a lasting preference or save a preference they already know.
 - In a private chat, your bot now remembers your preferences and space details when it picks up where a background helper left off.

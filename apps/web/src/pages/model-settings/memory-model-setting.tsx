@@ -34,9 +34,9 @@ export function MemoryModelSetting() {
   }
 
   return (
-    <fieldset disabled={saving} className="mb-5 min-w-0">
-      <div className="text-meta text-muted-foreground">{t`Search model`}</div>
+    <fieldset disabled={saving} className="min-w-0">
       <ModelPicker
+        rowLabel={t`Search model`}
         ariaLabel={t`Search model`}
         value={choices.value}
         selectedLabel={choices.label}

@@ -287,6 +287,8 @@ import SwiftUI
     cancelAuthorizations()
     dictation.cancel()
     gone = true
+    draft = ""
+    reply = nil
     drafts.removeAllObjects()
     feedCards = [:]
     outgoing = []
@@ -335,7 +337,7 @@ import SwiftUI
       unreachable = false
       return true
     } catch {
-      if unlisted, case Failure.rejected = error { gone = true }
+      if unlisted, case Failure.rejected = error { leave() }
       if wanted() { unreachable = lines == nil }
       return false
     }

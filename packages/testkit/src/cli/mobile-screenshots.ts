@@ -482,7 +482,7 @@ async function seedChannelCards(
 /** A question and a mail draft Scout still waits on, so Your turn lists more than a proposal. */
 async function seedWaitingCards(prisma: PrismaClient, scoutId: string) {
   const thread = await prisma.thread.findUniqueOrThrow({ where: { botId: scoutId } });
-  await seedExchange(prisma, thread, {
+  const sourceMessageId = await seedExchange(prisma, thread, {
     botId: scoutId,
     question: "Find references for the spring launch.",
     reply: "I found twelve references; before I narrow them down:",
@@ -500,6 +500,16 @@ async function seedWaitingCards(prisma: PrismaClient, scoutId: string) {
           ],
         },
       ],
+    },
+  });
+  await prisma.memory.create({
+    data: {
+      id: "launch01",
+      spaceId: thread.spaceId,
+      userId: thread.userId,
+      text: "The launch is in spring.",
+      sourceThreadId: thread.id,
+      sourceMessageId,
     },
   });
   await seedExchange(prisma, thread, {
@@ -715,7 +725,11 @@ async function seedSharedBots(app: App, cookie: string, prisma: PrismaClient, wr
   await prisma.memory.createMany({
     data: [
       { id: "personal", userId, text: "I prefer short replies.", sourceThreadId: thread.id },
+      { id: "metric01", userId, text: "I use metric units." },
+      { id: "summary1", userId, text: "I read summaries first." },
+      { id: "tables01", userId, text: "I like tables." },
       { id: "calendar", userId, spaceId, text: "Planning starts on Mondays." },
+      { id: "shopping", userId, spaceId, text: "Groceries arrive on Fridays." },
       {
         id: "briefing",
         userId,
@@ -895,7 +909,7 @@ async function seedExchange(
       where: { id: run.id },
       data: { status: "waiting_input", completedAt: null },
     });
-    return;
+    return question.id;
   }
   if (exchange.proposal) {
     const { card, groupId, spaceId } = exchange.proposal;
@@ -909,7 +923,7 @@ async function seedExchange(
         where: { id: run.id },
         data: { status: "waiting_input", completedAt: null },
       });
-      return;
+      return question.id;
     }
     await append({
       type: "effect.resolved",
@@ -924,6 +938,7 @@ async function seedExchange(
     type: "run.finished",
     payload: { status: "completed", usage: { inputTokens: 1840, outputTokens: 212 } },
   });
+  return question.id;
 }
 
 /** Screenshots and a road trip's photos as the stacks the mobile thread draws, a few seconds apart. */
