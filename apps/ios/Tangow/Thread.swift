@@ -277,6 +277,8 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
     let cell = UICollectionView.CellRegistration<ThreadCell, String> { [unowned self] cell, _, id in
       let line = lines[id]
       let arriving = new.remove(id) != nil
+      cell.suspended = nil
+      cell.widget = line?.row.widget != nil
       cell.contentConfiguration = UIHostingConfiguration {
         if id == Self.earlier {
           EarlierButton(conversation: conversation, search: search)
@@ -346,6 +348,21 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
     edge.scrollView = list
     edge.edge = .bottom
     composer.view.addInteraction(edge)
+  }
+
+  func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell,
+    forItemAt indexPath: IndexPath) {
+    guard let cell = cell as? ThreadCell, let suspended = cell.suspended else { return }
+    cell.contentConfiguration = suspended
+    cell.suspended = nil
+  }
+
+  func collectionView(_ collectionView: UICollectionView, didEndDisplaying cell: UICollectionViewCell,
+    forItemAt indexPath: IndexPath) {
+    // UIKit can keep a prepared cell mounted but stop delivering SwiftUI updates.
+    guard let cell = cell as? ThreadCell, cell.widget else { return }
+    cell.suspended = cell.contentConfiguration
+    cell.contentConfiguration = nil
   }
 
   // Something else takes the screen: nobody sees that the microphone is on.
@@ -560,6 +577,8 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
 
 /// Always as wide as the list, as tall as its words.
 private final class ThreadCell: UICollectionViewCell {
+  var widget = false
+  var suspended: UIContentConfiguration?
   override func preferredLayoutAttributesFitting(
     _ attributes: UICollectionViewLayoutAttributes
   ) -> UICollectionViewLayoutAttributes {

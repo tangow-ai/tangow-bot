@@ -470,6 +470,14 @@ function landscape(width: number, height: number, hue: number) {
   ]);
 }
 const artifacts: Record<string, Buffer> = {
+  plan: Buffer.from(
+    "# Spring exhibition\n\n## Opening day\n\nDoors open at **10 am**. Meet at the east entrance.\n\n- Hang the prints\n- Check the lighting\n- Welcome the artists",
+  ),
+  earlier: Buffer.from("# Winter exhibition\n\nFirst draft"),
+  costs: Buffer.from("Item,Qty,Cost\nFrames,12,240\nPrints,24,120\nLights,6,180"),
+  chart: Buffer.from(
+    '<table data-kit="chart" hidden><thead><tr><th>Day</th><th>Visitors</th></tr></thead><tbody><tr><td>Fri</td><td>120</td></tr><tr><td>Sat</td><td>240</td></tr></tbody></table>',
+  ),
   notes: Buffer.from("Venue, travel and printing.\n"),
   flaky: landscape(640, 480, 4),
   page: landscape(640, 335, 1),
@@ -1135,6 +1143,32 @@ const server = createServer(async (req, res) => {
     ];
     return reply({ json: { hits: q === "notes" ? hits : [] } });
   }
+  if (req.url === "/rpc/artifacts/list") {
+    if (req.headers["x-tangow-space-id"] !== "home") return reply({ json: [] });
+    const version = (id: string, n = 1) => ({
+      id,
+      messageId: `g${n}`,
+      createdAt: new Date(start + n * 60000).toISOString(),
+      size: artifacts[id]!.length,
+    });
+    return reply({
+      json: [
+        ["plan", "Schedule.md", "text/markdown"],
+        ["costs", "Budget.csv", "text/csv"],
+        ["chart", "Attendance", "text/html"],
+        ["shot3", "Venue.png", "image/png"],
+      ].map(([id, name, mimeType]) => ({
+        ...version(id!),
+        botId: "extra0",
+        groupId: null,
+        botName: "Helper 0",
+        name,
+        mimeType,
+        isWidget: id === "chart",
+        versions: id === "plan" ? [version(id), version("earlier", 0)] : [version(id!)],
+      })),
+    });
+  }
   if (req.url === "/rpc/artifacts/get") {
     const { artifactId, botId } = JSON.parse(body).json;
     const bytes = botId === "extra0" && artifacts[artifactId];
@@ -1454,7 +1488,28 @@ const server = createServer(async (req, res) => {
               },
             }))
           : json.botId === "extra0"
-            ? gallery
+            ? multiple
+              ? gallery.map((entry, i) =>
+                  i === 1
+                    ? {
+                        ...entry,
+                        payload: {
+                          blocks: [
+                            { kind: "text", text: "Here is the spring exhibition plan." },
+                            {
+                              kind: "file",
+                              artifactId: "plan",
+                              name: "Schedule.md",
+                              mimeType: "text/markdown",
+                              size: artifacts.plan!.length,
+                            },
+                            { kind: "widget", artifactId: "chart", title: "Attendance" },
+                          ],
+                        },
+                      }
+                    : entry,
+                )
+              : gallery
             : [];
       if (json.around?.entryId === "e185") {
         return reply({

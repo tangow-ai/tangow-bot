@@ -45,9 +45,17 @@ class HTTP: NSObject, URLSessionTaskDelegate {
 
   private static let audio = client(resourceTimeout: 70)
   static func sample(_ request: URLRequest) async throws -> Data {
+    try await bounded(request, client: audio, timeout: 70)
+  }
+
+  static func image(_ url: URL) async throws -> Data {
+    try await bounded(URLRequest(url: url), client: client, timeout: 8)
+  }
+
+  private static func bounded(_ request: URLRequest, client: URLSession, timeout: TimeInterval) async throws -> Data {
     var request = request
-    request.timeoutInterval = 70
-    let (bytes, response) = try await audio.bytes(for: request)
+    request.timeoutInterval = timeout
+    let (bytes, response) = try await client.bytes(for: request)
     guard let http = response as? HTTPURLResponse else { throw Failure.server }
     if http.statusCode == 401 { throw Failure.unauthorized }
     guard (200..<300).contains(http.statusCode) else { throw Failure.server }

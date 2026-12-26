@@ -163,6 +163,10 @@ import SwiftUI
   private(set) var pages = [SpacePage]()
   private(set) var selected: String?
   private var choiceKey: String?
+  var libraryFilter: String {
+    get { choiceKey.flatMap { device.string(forKey: $0 + ".library") } ?? "all" }
+    set { if let choiceKey { device.set(newValue, forKey: choiceKey + ".library") } }
+  }
   private(set) var revision = 0
   private func lastBotStore(_ selected: String?) -> Vault? {
     guard let choiceKey, let selected else { return nil }
@@ -284,15 +288,15 @@ import SwiftUI
 
   /// Makes one call as the signed-in person, and drops an answer that lands after they left.
   func ask<T>(
-    for chat: Chat? = nil, bytes: Data? = nil, _ wording: (Engine) async throws -> Read,
+    for chat: Chat? = nil, in requestedSpace: String? = nil, bytes: Data? = nil, _ wording: (Engine) async throws -> Read,
     then use: (Engine, String) async throws -> T
   ) async throws -> T {
     guard let credential, let engine else { throw CancellationError() }
-    let space = chat == nil ? selected : chat?.spaceId
+    let space = requestedSpace ?? (chat == nil ? selected : chat?.spaceId)
     let generation = revision
     func valid() -> Bool {
       self.engine === engine
-        && (chat == nil
+        && (chat == nil && requestedSpace == nil
           ? generation == revision : space == nil || pages.contains { $0.id == space })
     }
     let request = try await wording(engine)

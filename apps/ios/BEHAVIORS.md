@@ -89,7 +89,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S2 · testLinks and manual, tap a link — Web, mail and phone links open; bare addresses are links, all underlined; other schemes stay plain text.
 - S2 · testLinks and manual visual check — The person’s own messages show as typed, with web addresses as links.
 - S2 · testLong — A bot message over 60,000 characters is cut at the last line that fits, with “…” under it. The rest is only in Tangow.
-- S2 · testLinks — Images written in Markdown load nothing.
+- S2 · testLinks — Reports suppress images. Bot Markdown and Markdown files allow web images without credentials (S17).
 - S2 · testPrompt and testTalking — The field is labeled “Message” with the bot’s name; Return adds a line.
 - S2 · testTalking — The field grows to five lines, then scrolls.
 - S2 · testSend and testTalking — Send appears only when there is something to send, and only once per tap.
@@ -195,12 +195,11 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Out · Groups are read and answered only — Create, rename, leave or delete a group from its row or its page, and see or change its members.
 - Out · No push — Device registration, badges and notification routing.
 - Out · System presentation — Custom transitions.
-- Out · Other tabs outside v1 — Library and Computer.
+- Out · Other tabs outside v1 — Computer.
 - Out · No offline cache — Relaunch offline cannot show previous rows.
 - Out · Read and send only — Select, edit and resend, speak and share from a message’s long press, and reply by a swipe. S9b added Reply and reactions.
 - Out · Composer — Skills, slash commands, Smart Reply and previews while typing. S10 added attachments, dictation and mentions.
-- Out · Read and send only — Charts, widgets, computer views and helper bots; those open in Tangow.
-- Out · Read and send only — A viewer’s “Show in conversation” and versions, Markdown and CSV readers, and images written inside Markdown text.
+- Out · Read and send only — Computer views and helper bots; those open in Tangow.
 - Out · Read and send only — Open the live computer from the header (19b).
 - Out · Read and send only — Background tasks listed under a message.
 - Out · Simplified motion — The portrait’s glances, tremor and thought bubble; it only reads and blinks.
@@ -672,3 +671,28 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S15c · testMissingBotKeepsGroup — Keep the group open if its routine’s bot disappeared.
 - S15c · testOlderReadUsesNewerAnswer — Show the current list after overlapping reads.
 - S15c · testRejectedApprovalRevertsAndRunErrorSurvivesRefresh — Revert refused approval changes and keep test failures beside Test run.
+
+## S17 Library
+
+- Library sits between Your turn and Search. Tap it again to return to the shelves or their top.
+- Show a filter only for multiple spaces. Remember it independently of Home and fall back to All spaces.
+- Load each shown space on focus and pull. Keep its last good shelves if refresh fails.
+- Show loading before the inbox arrives, an empty explanation for no objects and Retry for a failed space or the whole list.
+- Keep space order, suppress duplicate artifacts and show section icons, names and counts over horizontal shelves.
+- Preview nearby photos, document headings and CSV rows. Show two lines of name, then versions, bot or date.
+- Long press to show the newest source message. The viewer can open the selected version’s message.
+- Open the existing chat with its draft intact. Use the thread’s missing-message handling and report missing chats.
+- Keep the opened pile across refresh. Switch between dated versions newest first, retry a failed download and share the displayed file.
+- Pinch and double tap photos. Preview PDFs with Quick Look and offer Open for other files.
+- Read Markdown and scroll CSV sideways in the Library and chat. Keep CSV cells literal and count rows beyond the first thousand.
+- Expo allows web images in Markdown files, suppresses them in reports and uses the caller’s policy in chat.
+- Widgets use static previews, a bounded pool of eight pages, live cards and full-screen pages with loading and failure states.
+- S17 · testShelvesAndVersions — A failed space leaves the other 400 entries readable. A selected space cannot show another space’s results.
+- S17 · testLibraryRefreshKeepsOpenVersion — Retry the selected ID after replacement or disappearance. Keep a draft in the source conversation.
+- S17 · testLiteralRecords and testLargeCSV — Quotes, line breaks, missing fields, extra columns and broken quotes remain data. Keep the header and 1,000 data rows, as in Expo.
+- S17 · testLibrary — Browse shelves, switch to an older version, open a table, chart and picture, jump from the card to its message and expand its chart.
+- S17 · testLinks — Only ordinary bot Markdown and Markdown files opt into web images. Use an unauthenticated request and the existing image decoder. Reports, personal messages and quotes do not load images.
+- S17 · testQueue and testLongWidgetThread — At most eight pages across the app. A full-screen page takes priority. Release chat pages offscreen and at logout.
+- S17 · testHostilePage and testBlockedProcess — No shared storage, popup or redirect. Ignore scripted clicks and bound inline height to 2,000 points and 24 changes. A stalled page gives way to Retry after six seconds.
+- S17 · Manual — Switch appearance, return from the background, tap external HTTPS links and try a non-web link. Library preview pages run no scripts. The shared widget kit draws charts from tables.
+- S17 · Difference — File bytes stay outside the engine. Swift reads the first 4,000 bytes for a card and 256 KiB for a static widget. A preview uses WebKit’s script and network restrictions instead of Expo’s HTML cleanup. Non-reader files use Open in the viewer.

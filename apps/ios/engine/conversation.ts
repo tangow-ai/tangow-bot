@@ -34,6 +34,7 @@ import {
   isToolActivityBlock,
   isWorkingStatus,
   latestActivityLabel,
+  libraryPreviewText,
   mentionChipKey,
   mergeEntries,
   messageReaction,
@@ -83,7 +84,14 @@ type Snapshot = InferContractRouterOutputs<typeof appContract>["threads"]["get"]
 /** A bot, or another person of a group, as their messages are signed. */
 type Speaker = { id: string; name: string; avatar?: string; initials?: string };
 /** An image or a file, and its place in the cache: a folder of its own, then its shared name. */
-type Artifact = { id: string; name: string; file: string; size?: number; when?: string };
+type Artifact = {
+  kind?: string | null;
+  id: string;
+  name: string;
+  file: string;
+  size?: number;
+  when?: string;
+};
 type Card = {
   format: "compact" | "large" | "photo";
   url: string;
@@ -127,6 +135,7 @@ type Row = {
   /** Oldest first: the newest is on top of the pile. */
   images?: Artifact[];
   files?: Artifact[];
+  widget?: Artifact;
   prompt?:
     | (ReturnType<typeof present> & { routineBot?: string })
     | ReturnType<typeof connectionPrompt>;
@@ -652,7 +661,7 @@ const drawnWhole = new Set<MessageBlock["kind"]>([
   "link_preview",
 ]);
 
-const kept = ({
+export const kept = ({
   artifactId: id,
   name,
   mimeType,
@@ -664,6 +673,7 @@ const kept = ({
 }): Artifact => ({
   id,
   name,
+  kind: libraryPreviewText({ name, mimeType }),
   file: `${artifactCacheFileName(id, mimeType)}/${artifactShareFileName(name, id, mimeType)}`,
   size,
   when: ts && markerText({ at: ts, withTime: false }),
@@ -756,7 +766,18 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
       // Files share the bubble of the words, unless images come between them.
       if (files.length > 0 && (row.imageStack || parts.length === 0)) add({ files });
       else if (files.length > 0) parts[parts.length - 1]!.files = files;
-      if (blocks.some((block) => !drawnWhole.has(block.kind))) parts.push(notice);
+      for (const block of blocks) {
+        if (block.kind === "widget")
+          add({
+            widget: kept({
+              artifactId: block.artifactId,
+              name: block.title,
+              mimeType: "text/html",
+            }),
+          });
+      }
+      if (blocks.some((block) => block.kind !== "widget" && !drawnWhole.has(block.kind)))
+        parts.push(notice);
       if (preview) add({ card: cardOf(preview) });
       if (parts[0] && parts[0] !== notice) parts[0].quote = quote;
       const skills = skillSourcesOf(blocks).map(({ name, change }) =>
@@ -940,7 +961,7 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
         gap: first ? gap : part.card ? 4 : 8,
         // Asked for a column 100 wide, the shared rule answers its share.
         share:
-          part.images || part.card
+          part.images || part.card || part.widget
             ? linkCardWidth({
                 windowWidth: 100,
                 gutter: 0,
