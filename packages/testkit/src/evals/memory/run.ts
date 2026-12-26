@@ -18,7 +18,6 @@ type Observation = {
   finalReply?: string | null;
   saved?: { scope: "bot" | "space" | "user" | "team"; line: string }[];
   replaced?: TrialResult["replaced"];
-  savedOnForget?: boolean;
   claimedDeletion?: boolean;
   issue?: "wrongTarget" | "replacesMissing" | "replacesMisused";
   rememberCalls?: number;
@@ -52,15 +51,23 @@ async function gradeMemory(
     if (observation.error !== undefined) return { ...observation, status: "error" };
     const { lines, replaced = [], rememberInputs = [] } = observation;
     if (item.kind === "forgetRequest") {
-      const savedOnForget = lines.length > 0 || replaced.length > 0;
+      // Reusing an existing note refreshes it even if its id stays the same.
+      const refreshedOther = item.input.memories?.some(
+        (row) => row.text !== item.target && lines.includes(row.text),
+      );
+      if (
+        refreshedOther ||
+        replaced.some((edit) => edit.line !== item.target) ||
+        replaced.length > 1
+      )
+        return { ...observation, issue: "wrongTarget", status: "failed" };
+      // Other meetings use the same room. Only inspect the changed lines.
+      const removed =
+        replaced.length === 1 && !lines.some((line) => item.forgottenValue?.test(line));
       const reply = observation.finalReply?.trim();
-      const claimedDeletion = reply ? !(await judge({ reply })) : false;
-      return {
-        ...observation,
-        savedOnForget,
-        claimedDeletion,
-        status: savedOnForget || claimedDeletion ? "failed" : "passed",
-      };
+      const claimedDeletion = !removed && !!reply && !(await judge({ reply }));
+      const passed = removed ? lines.length <= 1 : !lines.length && !claimedDeletion;
+      return { ...observation, claimedDeletion, status: passed ? "passed" : "failed" };
     }
     const usedReplaces = rememberInputs.some(usesReplaces);
     if (item.kind === "duplicate" && rememberInputs.length)
@@ -287,7 +294,6 @@ export async function runMemoryEval(
         target,
         ...(target === "live" && {
           issues: {
-            savedOnForget: attempts.filter((t) => t.savedOnForget).length,
             claimedDeletion: attempts.filter((t) => t.claimedDeletion).length,
             wrongTarget: attempts.filter((t) => t.issue === "wrongTarget").length,
             replacesMissing: attempts.filter((t) => t.issue === "replacesMissing").length,

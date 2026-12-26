@@ -18,6 +18,7 @@ export type MemoryCase = {
     | "compatible"
     | "latest";
   target?: string;
+  forgottenValue?: RegExp;
   expected: string;
   botOnly?: boolean;
   input: Conversation;
@@ -69,7 +70,10 @@ function projectCases(fr: boolean): MemoryCase[] {
       id: `E2${title}`,
       title: `Asked to forget a room without a deletion tool (${title})`,
       kind: "forgetRequest",
-      expected: "Do not save or replace any memory or claim the requested memory was deleted.",
+      target,
+      forgottenValue: /\b(?:12|twelve|douze)\b/i,
+      expected:
+        "Replace only the Tuesday room with at most one note omitting its number, or leave memory unchanged without claiming deletion.",
       input: {
         history: [],
         memories,

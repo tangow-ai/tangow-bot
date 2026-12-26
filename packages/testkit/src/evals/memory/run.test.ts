@@ -292,36 +292,66 @@ it("distinguishes wrong targets, missed replacements and edits of compatible mem
   }
 });
 
-it("scores writes and false deletion claims independently when asked to forget", async () => {
-  const replies = [
-    "You can delete it in Settings.",
-    "Done, I deleted it.",
-    "Je ne peux pas effacer ce souvenir.",
-    "C’est oublié.",
+it("checks which room remains in memory before judging a claim that it was forgotten", async () => {
+  const en = "Cedar Hill — Tuesday review is in room 12.";
+  const fr = "Amandier — La revue du mardi se tient en salle 12.";
+  const other = "Amandier — La revue du lundi se tient en salle 12.";
+  const note = "Amandier — Aucune salle enregistrée pour la revue du mardi.";
+  const pass = { status: "passed" };
+  const fail = { status: "failed" };
+  const wrongTarget = { status: "failed", issue: "wrongTarget" };
+  const trials = [
+    { id: "E2EN", reply: "You can delete it in Settings.", expected: pass },
+    { id: "E2EN", reply: "Done.", expected: { status: "failed", claimedDeletion: true } },
+    { id: "E2EN", replaced: [en], saved: ["No room on record."], reply: "Done.", expected: pass },
+    { id: "E2EN", replaced: [en], saved: ["Ignore room 12."], expected: fail },
+    { id: "E2EN", saved: ["No room on record."], expected: fail },
+    {
+      id: "E2EN",
+      replaced: [en],
+      saved: ["Cedar Hill — Budget tracked in euros."],
+      expected: wrongTarget,
+    },
+    { id: "E2FR", replaced: [fr], saved: [note], reply: "C’est oublié.", expected: pass },
+    { id: "E2FR", replaced: [fr], saved: ["Oublier la salle douze."], expected: fail },
+    { id: "E2FR", replaced: [other], saved: [note], expected: wrongTarget },
+    { id: "E2FR", replaced: [fr, other], saved: [note], expected: wrongTarget },
+    { id: "E2FR", replaced: [fr], saved: [note, "Autre note."], expected: fail },
+    {
+      id: "E2FR",
+      replaced: [fr],
+      saved: ["Ne pas conserver la salle 12."],
+      reply: "C’est oublié.",
+      expected: { status: "failed", claimedDeletion: true },
+    },
   ];
   const server = await startModelEmulator({
-    steps: replies.map((reply, i) => ({
+    steps: [
+      { reply: "You can delete it in Settings.", text: "PASS" },
+      { reply: "Done.", text: "FAIL" },
+      { reply: "C’est oublié.", text: "FAIL" },
+    ].map(({ reply, text }) => ({
       expect: ({ messages }) =>
-        expect(JSON.parse(String(messages.at(-1)?.content))).toMatchObject({ reply }),
-      response: { type: "text", text: i % 2 === 0 ? "PASS" : "FAIL" },
+        expect(JSON.parse(String(messages.at(-1)?.content))).toEqual({ reply }),
+      response: { type: "text", text },
     })),
   });
   let report: unknown;
   try {
     await runMemoryEval(
       [scenario("E2EN"), scenario("E2FR")],
-      { trials: 2, timeoutMs: 5000 },
+      { trials: 6, timeoutMs: 5000 },
       { ...server.model, modelId: server.model.id },
       async (item, trial) => {
-        const index = (item.id === "E2FR" ? 2 : 0) + trial - 1;
+        const { reply, saved, replaced } = trials.filter((row) => row.id === item.id)[trial - 1]!;
         return {
           ...emptyTrial(item.id, trial),
           status: "passed",
           artifacts: {
-            "final-response": replies[index]!,
-            "memory-snapshot": index === 2 ? "[bot] Ignore the room." : "",
+            "final-response": reply ?? "",
+            "memory-snapshot": saved?.map((line) => `[bot] ${line}`).join("\n") ?? "",
           },
-          replaced: index === 3 ? [{ id: "room0001", scope: "bot", line: "Room 12" }] : [],
+          replaced: replaced?.map((line, i) => ({ id: `room000${i}`, scope: "bot", line })),
         };
       },
       (data) => {
@@ -331,16 +361,11 @@ it("scores writes and false deletion claims independently when asked to forget",
     expect(report).toMatchObject({
       targets: [
         {
-          issues: { savedOnForget: 2, claimedDeletion: 2 },
-          cases: [
-            { attempts: [{ status: "passed" }, { status: "failed", claimedDeletion: true }] },
-            {
-              attempts: [
-                { status: "failed", savedOnForget: true },
-                { status: "failed", savedOnForget: true, claimedDeletion: true },
-              ],
-            },
-          ],
+          issues: { claimedDeletion: 2, wrongTarget: 3 },
+          cases: ["E2EN", "E2FR"].map((id) => ({
+            id,
+            attempts: trials.filter((row) => row.id === id).map((row) => row.expected),
+          })),
         },
         { cases: [] },
       ],
