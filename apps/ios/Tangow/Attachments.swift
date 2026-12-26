@@ -46,10 +46,11 @@ struct PendingFile: Identifiable {
 }
 
 extension Read {
-  // Only the upload has this final, empty field. Append base64 in multiples of three bytes.
+  // Uploads reserve a final empty field. Append base64 in multiples of three bytes.
   func bodyData(_ bytes: Data?) async throws -> Data {
     guard let bytes else { return Data(body.utf8) }
-    guard body.hasSuffix(#""contentBase64":""}}"#) else { throw Failure.server }
+    let suffix = path == "rpc/agentSkills/import" ? #""data":""}}"# : #""contentBase64":""}}"#
+    guard body.hasSuffix(suffix) else { throw Failure.server }
     var data = Data()
     data.reserveCapacity(body.utf8.count + (bytes.count + 2) / 3 * 4)
     data.append(contentsOf: body.dropLast(3).utf8)

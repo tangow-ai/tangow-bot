@@ -53,6 +53,13 @@ struct Vault {
     try insert(JSONEncoder().encode(credential))
   }
 
+  func replace(_ credential: Credential) throws {
+    let changes = [kSecValueData as String: try JSONEncoder().encode(credential)]
+    guard SecItemUpdate(query as CFDictionary, changes as CFDictionary) == errSecSuccess else {
+      throw Failure.storage
+    }
+  }
+
   private func insert(_ data: Data) throws {
     var item = query
     item[kSecValueData as String] = data

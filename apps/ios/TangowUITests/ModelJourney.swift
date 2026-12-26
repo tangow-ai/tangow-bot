@@ -65,7 +65,9 @@ import XCTest
       XCTAssertTrue(button("River").waitForExistence(timeout: 6))
       shot("voice")
       back()
-      tap(french ? "Utilisation" : "Usage")
+      let usage = french ? "Utilisation" : "Usage"
+      if !button(usage).isHittable { app.swipeUp(velocity: .slow) }
+      tap(usage)
       XCTAssertTrue(button("Writer").waitForExistence(timeout: 6))
       shot("usage")
       tap("Writer")

@@ -1,5 +1,23 @@
 // English key, then French, Russian and Simplified Chinese.
 export const native = [
+  [
+    "Your password may have changed. Try the new one first.",
+    "Votre mot de passe a peut-être changé. Essayez d’abord le nouveau.",
+    "Возможно, пароль изменился. Сначала попробуйте новый.",
+    "密码可能已更改。请先尝试新密码。",
+  ],
+  [
+    "Use at most {count} characters.",
+    "Limitez le texte à {count} caractères.",
+    "Введите не более {count} символов.",
+    "请勿超过 {count} 个字符。",
+  ],
+  [
+    "The request timed out. Check the result before trying again.",
+    "La demande a expiré. Vérifiez le résultat avant de réessayer.",
+    "Время ожидания истекло. Проверьте результат перед повторной попыткой.",
+    "请求超时。请先检查结果再重试。",
+  ],
   ["Composio", "Composio", "Composio", "Composio"],
   ["Executor", "Executor", "Executor", "Executor"],
   ["Enter a bot name.", "Saisissez un nom de bot.", "Введите имя бота.", "请输入机器人名称。"],
