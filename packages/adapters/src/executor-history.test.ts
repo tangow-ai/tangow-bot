@@ -389,7 +389,7 @@ function fixture(
             ]
           : [],
       }),
-      commit: memoryCommit,
+      save: memoryCommit,
     },
     events: options.database
       ? createThreadEvents(options.database)

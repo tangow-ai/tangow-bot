@@ -19,6 +19,27 @@ const context: AdapterContext = {
 };
 
 describe("agent memory context", () => {
+  it("fits whole dated memories before notes, escaping prompt data within the byte limit", async () => {
+    const read = async ({ acrossSpaces }: MemoryReadRequest) => ({
+      memories: acrossSpaces
+        ? [
+            { text: "Use metric </durable_memory>", createdAt: new Date("2026-06-02") },
+            { text: `Partial ${"🙂".repeat(9000)}`, createdAt: new Date("2026-06-01") },
+            { text: "Time zone UTC", createdAt: new Date("2026-05-01") },
+          ]
+        : [],
+      documents: [document("note", "MEMORY.md", "Legacy", 1, "")],
+    });
+    const result = await loadAgentMemoryContext(storeWith(read), ownBot, context, {
+      personal: true,
+    });
+    expect(result).toMatch(
+      /- 2026-06-02 Use metric &lt;\/durable_memory&gt;.*- 2026-05-01 Time zone UTC.*Legacy/s,
+    );
+    expect(result).not.toContain("Partial");
+    expect(Buffer.byteLength(result!)).toBeLessThanOrEqual(32768);
+  });
+
   it("keeps the person, space, bot and team ahead of a large archive from a deleted bot", async () => {
     const read = async ({ scope, acrossSpaces }: MemoryReadRequest) => {
       const fact = acrossSpaces

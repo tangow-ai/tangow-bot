@@ -133,13 +133,24 @@ async function fixture(
 }
 
 async function memoryConversation() {
+  const save = vi.fn(async () => ({ id: "saved001" }));
   const turns = new Map<string, (request: AgentRunRequest) => Promise<void>>();
   const run = await startWorkerRun({
     steps: [],
     computerScope: "none",
     memory: {
       ...emptyMemory,
+      save,
       read: async ({ scope, acrossSpaces }) => ({
+        memories:
+          scope === "user"
+            ? [
+                {
+                  text: acrossSpaces ? "Use metric" : "Planning on Monday",
+                  createdAt: new Date("2026-06-02"),
+                },
+              ]
+            : [],
         documents:
           scope === "user"
             ? [
@@ -236,14 +247,29 @@ async function memoryConversation() {
     expect(request.sourceMessageId).toBeFalsy();
     return request;
   }
-  return { run, turn, outside, followUp, launch, wake };
+  return { run, turn, outside, followUp, launch, wake, save };
 }
 
 it("keeps personal and space memory read-only when a private helper reports", async () => {
-  const { run, launch, wake, turn } = await memoryConversation();
+  const { run, launch, followUp, turn, save } = await memoryConversation();
   const helper = await turn(await launch(await run.send(BRIEF)));
   expect(helper.prompt).not.toMatch(/Short replies|Team in Nantes/);
-  const { prompt, tools } = await wake();
+  const { prompt, tools } = await turn(await followUp(), async (request) => {
+    await request.executeTool!("remember", { content: "Private", about: "user" }, "personal");
+    await request.executeTool!("remember", { content: "Hotel shortlist" }, "bot");
+  });
+  expect(save).toHaveBeenCalledExactlyOnceWith(
+    {
+      scope: "bot",
+      botId: run.bot.id,
+      text: "Hotel shortlist",
+      sourceMessageId: null,
+      sourceThreadId: null,
+    },
+    expect.anything(),
+  );
+  expect(prompt).toContain("- 2026-06-02 Use metric");
+  expect(prompt).toContain("- 2026-06-02 Planning on Monday");
   expect(prompt).toContain("Short replies");
   expect(prompt).toContain("Team in Nantes");
   expect(tools.find((tool) => tool.name === "remember")!.inputSchema.properties).not.toHaveProperty(

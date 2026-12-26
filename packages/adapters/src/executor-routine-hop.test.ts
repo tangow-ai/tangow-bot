@@ -207,7 +207,7 @@ function fixture(overrides: RunOverrides = {}, runId = "run-1") {
       describe: () => ({ capabilities: {} }),
       read: async () => ({ documents: [] }),
       search: async () => [],
-      commit: memoryCommit,
+      save: memoryCommit,
       exportMarkdown: async function* () {},
     },
     events: { append: vi.fn(async () => undefined), pauseRunForInput, finalizeRun },

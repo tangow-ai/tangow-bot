@@ -29,6 +29,9 @@ describePostgres("memory commits (PostgreSQL)", () => {
       await prisma.$disconnect();
       await db.pool.end();
     };
+    await prisma.user.create({
+      data: { id: context.userId, name: "Test", email: "memory@example.test" },
+    });
     await prisma.organization.create({
       data: {
         id: context.spaceId,
@@ -57,6 +60,7 @@ describePostgres("memory commits (PostgreSQL)", () => {
     if (!prisma) return;
     try {
       await prisma.memoryDocument.deleteMany({ where: { userId: context.userId, spaceId: null } });
+      await prisma.user.deleteMany({ where: { id: context.userId } });
       await prisma.organization.deleteMany({ where: { id: context.spaceId } });
     } finally {
       await close();
@@ -79,6 +83,114 @@ describePostgres("memory commits (PostgreSQL)", () => {
       include: { revisions: { orderBy: { revision: "asc" } } },
     });
   }
+
+  it.each([{ spaceId: context.spaceId }, { botId: "memory-commit-bot", userId: context.userId }])(
+    "rejects a memory without a valid level %j",
+    async (keys) => {
+      await expect(
+        prisma.memory.create({ data: { id: "invalid1", text: "invalid", ...keys } }),
+      ).rejects.toThrow(/memories_level_check/);
+    },
+  );
+
+  it.each([1, 4])(
+    "saves parallel batches for %i people without dropping or duplicating facts",
+    async (people) => {
+      const users = Array.from({ length: people }, (_, i) => `batch-${people}-${i}`);
+      await prisma.user.createMany({
+        data: users.map((id) => ({ id, name: "Test", email: `${id}@example.test` })),
+      });
+      try {
+        const facts = Array.from({ length: 10 }, (_, i) => `Fact ${i}`);
+        await Promise.all(
+          users.flatMap((userId) =>
+            [...facts, ...facts].map((text) =>
+              store.save(
+                { scope: "user", text, sourceThreadId: null, sourceMessageId: null },
+                { ...context, userId },
+              ),
+            ),
+          ),
+        );
+        for (const userId of users) {
+          const result = await store.read(
+            { scope: "user", acrossSpaces: true },
+            { ...context, userId },
+          );
+          expect(result.memories?.map((row) => row.text).sort()).toEqual(facts);
+        }
+      } finally {
+        await prisma.user.deleteMany({ where: { id: { in: users } } });
+      }
+    },
+  );
+
+  it("reuses an active fact under contention while older workers can still append notes", async () => {
+    const target = { scope: "bot", botId: "memory-commit-bot" } as const;
+    const save = (text: string) =>
+      store.save({ ...target, text, sourceThreadId: null, sourceMessageId: null }, context);
+    const [first, same, other] = await Promise.all([save("Metric"), save("Metric"), save("UTC")]);
+    expect(first.id).toMatch(/^[a-z0-9]{8}$/);
+    expect(first.id).toBe(same.id);
+    expect(other.id).not.toBe(first.id);
+    await store.commit(
+      { ...target, path: "MEMORY.md", mode: "append", content: "- Old worker" },
+      context,
+    );
+    const snapshot = await store.read(target, context);
+    expect(snapshot.documents.map((d) => d.content)).toContain("- Old worker");
+    expect(snapshot.memories?.map((m) => m.text).sort()).toEqual(["Metric", "UTC"]);
+    await prisma.memory.update({ where: { id: first.id }, data: { replacedById: other.id } });
+    expect((await store.read(target, context)).memories).toMatchObject([{ text: "UTC" }]);
+    expect((await save("Metric")).id).not.toBe(first.id);
+    await prisma.memory.delete({ where: { id: other.id } });
+    expect(await prisma.memory.findUnique({ where: { id: first.id } })).toBeNull();
+  });
+
+  it("dates a reconfirmed fact from its message, not compaction, and clears deleted sources", async () => {
+    const space = await prisma.space.create({
+      data: { id: "memory-temporary", organizationId: context.spaceId, name: "Temporary" },
+    });
+    const bot = await prisma.bot.create({
+      data: { spaceId: space.id, userId: context.userId, name: "Test", color: "ink" },
+    });
+    const thread = await prisma.thread.create({
+      data: { spaceId: space.id, botId: bot.id, userId: context.userId },
+    });
+    const message = await prisma.sessionEntry.create({
+      data: {
+        id: "source",
+        sessionId: thread.sessionId,
+        seq: 0,
+        type: "user.message",
+        payload: {},
+      },
+    });
+    const here = { ...context, spaceId: space.id };
+    const keys = { spaceId: space.id, userId: context.userId };
+    await prisma.memory.createMany({
+      data: [
+        { ...keys, id: "older001", text: "Metric", createdAt: new Date("2026-06-01") },
+        { ...keys, id: "newer001", text: "Imperial", createdAt: new Date("2026-06-02") },
+      ],
+    });
+    const target = { scope: "space", text: "Metric", sourceThreadId: thread.id } as const;
+    const confirmed = await store.save({ ...target, sourceMessageId: message.id }, here);
+    expect(confirmed.id).toBe("older001");
+    const read = () => prisma.memory.findUnique({ where: { id: confirmed.id } });
+    expect(await read()).toMatchObject({ sourceMessageId: message.id, sourceThreadId: thread.id });
+    expect((await store.read({ scope: "user" }, here)).memories?.map((row) => row.text)).toEqual([
+      "Metric",
+      "Imperial",
+    ]);
+    expect(await store.save({ ...target, sourceMessageId: null }, here)).toEqual(confirmed);
+    await prisma.sessionEntry.delete({ where: { id: message.id } });
+    expect(await read()).toMatchObject({ sourceMessageId: null, sourceThreadId: thread.id });
+    await prisma.thread.delete({ where: { id: thread.id } });
+    expect(await read()).toMatchObject({ sourceThreadId: null });
+    await prisma.space.delete({ where: { id: space.id } });
+    expect(await read()).toBeNull();
+  });
 
   // Force both transactions to read the same snapshot before either can write.
   function overlappingCommits() {

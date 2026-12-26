@@ -23,6 +23,7 @@ How to write an entry:
 
 #### Changed
 
+- When you delete a bot and keep memories, each person keeps their own notes and memories, and the bot’s team memory is deleted.
 - Bots answering another bot, a linked phone or a team chat no longer read the private memories you keep for a space.
 
 #### Reverted

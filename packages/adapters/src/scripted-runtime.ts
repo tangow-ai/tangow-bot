@@ -548,8 +548,10 @@ export function inferScript(
   if (lower.includes("remember")) {
     return [
       {
+        toolCalls: [{ name: "remember", args: { content: prompt } }],
+      },
+      {
         assistant: "noted — i will keep that in memory.",
-        memory: [{ scope: "bot", path: "MEMORY.md", content: `# Memory\n\n- ${prompt}\n` }],
         complete: true,
       },
     ];
