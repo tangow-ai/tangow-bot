@@ -211,7 +211,6 @@ model Space {
   messagingIdentities         MessagingIdentity[]
   actionApprovalRules         ActionApprovalRule[]
   actionAutoReviewPreferences ActionAutoReviewPreference[]
-  memoryConfig                SpaceMemoryConfig?
   decisionConfig              SpaceDecisionConfig?
   secrets                     Secret[]
   chatGroups                  ChatGroup[]
@@ -415,7 +414,6 @@ model Bot {
   archivedAt             DateTime?
   parentBotId            String?
   spawnKey               String?
-  memoryScope            String?
   parent                 Bot?              @relation("BotChildren", fields: [parentBotId], references: [id], onDelete: SetNull)
   children               Bot[]             @relation("BotChildren")
   createdAt              DateTime          @default(now())
@@ -1302,22 +1300,6 @@ model NotificationPreference {
   @@map("notification_preferences")
 }
 
-model SpaceMemoryConfig {
-  id                 String   @id @default(cuid())
-  spaceId            String   @unique
-  space              Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  userId             String
-  provider           String
-  settings           Json
-  secretId           String   @unique
-  secret             Secret   @relation(fields: [secretId], references: [id], onDelete: Cascade)
-  defaultMemoryScope String   @default("isolated")
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
-
-  @@map("space_memory_configs")
-}
-
 /// Optional decision provider for a Space (typed choices over page state).
 model SpaceDecisionConfig {
   id        String   @id @default(cuid())
@@ -1344,7 +1326,6 @@ model Secret {
   ciphertext          String
   createdAt           DateTime             @default(now())
   mcpServers          McpServer[]
-  spaceMemoryConfig   SpaceMemoryConfig?
   spaceDecisionConfig SpaceDecisionConfig?
   agentSecret         AgentSecret?
 

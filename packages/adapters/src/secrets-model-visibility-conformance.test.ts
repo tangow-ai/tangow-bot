@@ -445,7 +445,6 @@ describe("secrets model-visibility conformance", () => {
         },
         web,
         memory: { read: async () => ({ documents: [] }) },
-        memoryProviders: { resolve: async () => null },
         events: {
           append: async () => undefined,
           finalizeRun: async () => ({ continuationRunId: null }),

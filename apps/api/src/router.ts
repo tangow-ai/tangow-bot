@@ -27,7 +27,6 @@ import type {
   DecisionProviderResolver,
   EncryptedSecretStore,
   IntegrationProviderSettings,
-  MemoryProviderResolver,
   PiOAuthLogins,
   RemoteTransportDependencies,
   SkillOwnerLock,
@@ -67,7 +66,6 @@ import {
   managedModel,
   mapScratchpadItem,
   modelCredentialDto,
-  onOwnBot,
   parseModelSecret,
   planLiveConnectionSync,
   probeOpenAiCompatibleModels,
@@ -164,7 +162,6 @@ import {
   findModelCategories,
   findModelCredential,
   findSpaceDecisionConfig,
-  findSpaceMemoryConfig,
   formatMessagingLinkCode,
   GroupCreatorCannotLeaveError,
   getBotSharing,
@@ -242,12 +239,6 @@ import { previewLinkForComposer, removeMessageLinkPreview } from "./link-preview
 import { buildMcpUpdateMaterial } from "./mcp-material.js";
 import { createMcpServer, mcpServerDto } from "./mcp-servers.js";
 import {
-  disconnectMemoryProvider,
-  persistMemoryProviderConfig,
-  serializeSpaceMemoryConfig,
-  updateMemoryProviderDefaultScope,
-} from "./memory-provider-config.js";
-import {
   chooseFocus,
   dismissFocus,
   markAppConnected,
@@ -277,7 +268,6 @@ import {
   threadSessionId,
   withoutHiddenPeerRuns,
 } from "./thread-message-pages.js";
-import type { ThreadTarget } from "./thread-target.js";
 import {
   enqueueLinkPreview,
   groupSendBots,
@@ -416,45 +406,6 @@ function computerContext(
   };
 }
 
-/**
- * Durable memories remain in their Space-private containers. Truncating history only removes the
- * conversation-derived summaries filed under the generation it ended; a compaction still saving
- * under that generation purges it again once it sees a clear or a rewind moved the generation on.
- */
-async function purgeCompactedHistoryMemory(
-  deps: RouterDeps,
-  actor: Actor,
-  target: ThreadTarget,
-  generation: number,
-  reason: string,
-): Promise<void> {
-  if (target.kind !== "bot") return;
-  const configuredMemory = await onOwnBot(
-    { userId: actor.userId, botUserId: target.bot.userId },
-    () => deps.memoryProviders.resolve(actor.spaceId, actor.userId),
-  ).catch((error) => {
-    getLogger().error(`semantic memory resolution after ${reason} failed`, error);
-    return null;
-  });
-  if (!configuredMemory) return;
-  // Best effort: the conversation rows are already deleted, so failing the request here would
-  // help nothing — a failed purge only leaves stale summaries recallable.
-  try {
-    const purged = await configuredMemory.provider.purgeHistory(
-      {
-        botId: target.botId,
-        generations: [generation],
-      },
-      computerContext(actor, target.botId, `${reason}:${target.threadId}`),
-    );
-    if (!purged.ok) {
-      getLogger().error(`semantic memory purge after ${reason} failed`, purged.error);
-    }
-  } catch (error) {
-    getLogger().error(`semantic memory purge after ${reason} failed`, error);
-  }
-}
-
 function connectionContext(
   actor: Pick<Actor, "spaceId" | "userId">,
   operationId: string,
@@ -500,7 +451,6 @@ export interface RouterDeps {
   sandbox: SandboxProvider;
   workerLifecycle?: Pick<WorkerLifecycle, "releaseOwnerWorkers" | "sweepVolumes">;
   memory: MemoryStore;
-  memoryProviders: MemoryProviderResolver;
   home: AgentHomeStore;
   secrets: EncryptedSecretStore;
   oauthLogins: PiOAuthLogins;
@@ -1580,7 +1530,6 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             color: input.color,
             shapeSeed: input.shapeSeed,
             avatarCharacter: input.avatarCharacter,
-            memoryScope: input.memoryScope,
             sectionId: input.sectionId,
             voiceId: input.voiceId,
             autoSpeak: input.autoSpeak,
@@ -1987,7 +1936,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
         const contextBotId = target.kind === "bot" ? target.botId : target.memberBotIds[0];
         if (!contextBotId) throw new IsolationError();
-        const { cancelledRunIds, historyGeneration } = await deps.events
+        const { cancelledRunIds } = await deps.events
           .clearThread({
             spaceId: context.actor.spaceId,
             threadId: target.threadId,
@@ -2000,13 +1949,6 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           cancelledRunIds.map((runId) => deps.jobs.cancel(runJobKey(runId)).catch(() => undefined)),
         );
         await recoverBrowserApprovalScreens(deps, { runIds: cancelledRunIds });
-        await purgeCompactedHistoryMemory(
-          deps,
-          context.actor,
-          target,
-          historyGeneration,
-          "thread-clear",
-        );
         return { ok: true as const };
       }),
       rewind: authed.threads.rewind.handler(async ({ context, input }) => {
@@ -2038,15 +1980,6 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           ),
         );
         await recoverBrowserApprovalScreens(deps, { runIds: rewound.cancelledRunIds });
-        if (rewound.historyGeneration !== undefined) {
-          await purgeCompactedHistoryMemory(
-            deps,
-            context.actor,
-            target,
-            rewound.historyGeneration,
-            "thread-rewind",
-          );
-        }
         return { ok: true as const };
       }),
       followUp: authed.threads.followUp.handler(async ({ context, input }) => {
@@ -3002,6 +2935,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           updatedAt: new Date().toISOString(),
         };
       }),
+      // Installed mobile apps still check for a provider when opening Knowledge.
+      providerConfig: authed.memory.providerConfig.handler(() => null),
       exportMarkdown: authed.memory.exportMarkdown.handler(async ({ context, input }) => {
         const docs = await deps.prisma.memoryDocument.findMany({
           where: {
@@ -3012,19 +2947,6 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         });
         return docs.map((d) => `# ${d.path}\n\n${d.content}`).join("\n\n");
       }),
-      providerConfig: authed.memory.providerConfig.handler(async ({ context }) => {
-        const config = await findSpaceMemoryConfig(deps.prisma, context.actor.spaceId);
-        return config ? serializeSpaceMemoryConfig(config) : null;
-      }),
-      connectProvider: authed.memory.connectProvider.handler(async ({ context, input }) =>
-        persistMemoryProviderConfig(deps, context.actor, input),
-      ),
-      setDefaultScope: authed.memory.setDefaultScope.handler(async ({ context, input }) =>
-        updateMemoryProviderDefaultScope(deps, context.actor, input.defaultMemoryScope),
-      ),
-      disconnectProvider: authed.memory.disconnectProvider.handler(async ({ context }) =>
-        disconnectMemoryProvider(deps, context.actor),
-      ),
     },
     decision: {
       providerConfig: authed.decision.providerConfig.handler(async ({ context }) => {

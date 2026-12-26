@@ -423,7 +423,6 @@ function fixture({
     },
     sandbox: { describe: () => ({ capabilities: { graphical: false } }) },
     memory: { read: async () => ({ documents: [] }) },
-    memoryProviders: { resolve: async () => null },
     events,
     notifications: { send },
     jobs: { enqueue: vi.fn(async () => undefined) },

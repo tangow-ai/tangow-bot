@@ -43,7 +43,7 @@ async function pausedBrowser(
 ) {
   let effects = 0;
   const releases: AdapterContext[] = [];
-  const state = { failSetup: false, failRelease: false, pauseAfterApproval: false };
+  const state = { failRelease: false, pauseAfterApproval: false };
   class Computer extends E2BSandboxEmulator {
     async pageBrowser(computer: ComputerRef, request: PageBrowserCommand, context: AdapterContext) {
       await this.connectScreen(computer, {}, context);
@@ -74,12 +74,6 @@ async function pausedBrowser(
     databaseUrl: options.databaseUrl,
     computerScope: scope,
     sandbox,
-    memoryProviders: {
-      resolve: async () => {
-        if (state.failSetup) throw new Error("Synthetic setup failure");
-        return null;
-      },
-    },
     runtime: () => ({
       describe: () => ({
         id: "fixture",
@@ -193,7 +187,9 @@ it.each(["team", "dedicated"] as const)(
   async (scope) => {
     const fixture = await pausedBrowser(scope);
     expect(await fixture.answer("allow")).toBe(true);
-    fixture.state.failSetup = true;
+    vi.spyOn(fixture.run.prisma.taughtSkill, "findMany").mockRejectedValue(
+      new Error("Synthetic setup failure"),
+    );
     for (let index = 0; index < 3; index++)
       await fixture.run.continueRun(fixture.id).catch(() => undefined);
     expect(

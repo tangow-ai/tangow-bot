@@ -4,7 +4,6 @@ import type {
   DecisionProvider,
   GuestBody,
   HarnessTranscriptEntry,
-  SemanticMemoryRecallRequest,
   SessionLog,
 } from "@tangow/adapter-kit";
 import type { MessageBlock, SessionEntry, SessionId } from "@tangow/contracts";
@@ -35,7 +34,6 @@ import {
   estimateHistoryTokens,
   estimateTextTokens,
   estimateToolSchemaTokens,
-  formatRecalledMemory,
 } from "./history-compaction.js";
 import { MODEL_ROUTE_TIMEOUT_MS } from "./model-route-classification.js";
 import { manualLauncher, rawGuest, stillClock } from "./runtime-worker/raw-guest.test-support.js";
@@ -85,7 +83,6 @@ function nativeTranscript(
 
 const RUN = "run-1";
 const BOT = "bot-1";
-const remembered = [{ memory: "Ava decided to ship behind a feature flag.", score: 0.9 }];
 
 function chain(first: number, bodies: readonly object[]): SessionEntry[] {
   return bodies.map((body, index) => {
@@ -134,7 +131,6 @@ function fixture(
     tail?: SessionEntry[];
     prompt?: string;
     page?: SessionEntry[];
-    clearSeq?: number;
     run?: Record<string, unknown>;
     /** The entry that woke the run, as its type and payload. */
     source?: { type: string; payload: Record<string, unknown> };
@@ -183,9 +179,6 @@ function fixture(
     sessionEntry: {
       ...log.sessionEntry,
       findUnique: vi.fn(async () => options.source ?? null),
-      findFirst: vi.fn(async () =>
-        options.clearSeq === undefined ? null : { seq: options.clearSeq },
-      ),
     },
     $queryRaw: log.queryRaw,
     $transaction: async (work: (tx: unknown) => unknown) => work(prisma),
@@ -227,7 +220,6 @@ function fixture(
         name: "Assistant",
         title: "Assistant",
         description: "Test assistant",
-        memoryScope: "isolated",
         computerId: "computer-1",
         computer: { id: "computer-1", scope: "dedicated" },
         ...options.botModel,
@@ -333,10 +325,6 @@ function fixture(
     });
     Object.assign(prisma.bot, { findMany: db.bot.findMany });
   }
-  const recall = vi.fn(async (_request: SemanticMemoryRecallRequest) => ({
-    ok: true as const,
-    value: remembered,
-  }));
   const runtimeRun = vi.fn(async function* (request: AgentRunRequest) {
     if (options.runtime) {
       yield* options.runtime(request);
@@ -373,27 +361,6 @@ function fixture(
     },
     sandbox: { describe: () => ({ capabilities: { graphical: false } }), ...options.sandbox },
     memory: { read: async () => ({ documents: [] }) },
-    memoryProviders: {
-      resolve: async () => ({
-        defaultScope: "isolated" as const,
-        provider: {
-          describe: () => ({
-            id: "test-memory",
-            contractVersion: "1",
-            adapterVersion: "1",
-            capabilities: {
-              recall: true,
-              save: true,
-              purgeHistory: true,
-              sharedScope: true,
-            } as const,
-          }),
-          recall,
-          save: vi.fn(),
-          purgeHistory: vi.fn(),
-        },
-      }),
-    },
     events: options.database
       ? createThreadEvents(options.database)
       : {
@@ -410,7 +377,6 @@ function fixture(
   } as unknown as Parameters<typeof createRunExecutor>[0]);
   return {
     log,
-    recall,
     jobs,
     async execute() {
       await executor.continueRun(run.id, "worker-1");
@@ -658,15 +624,14 @@ describe("the history a run reads from its session log", () => {
   );
 
   it.each([
-    { model: { provider: "openai", id: "gpt-4o" }, recallChars: 245_000, olderChars: 0 },
-    { model: { provider: "local", id: "capacity-local" }, recallChars: 100_000, olderChars: 0 },
-    { model: { provider: "scripted", id: "scripted" }, recallChars: 245_000, olderChars: 0 },
-    { model: { provider: "openai", id: "gpt-4o" }, recallChars: 230_000, olderChars: 0 },
-    { model: { provider: "openai", id: "gpt-4o" }, recallChars: 120_000, olderChars: 200_000 },
-    { model: { provider: "scripted", id: "scripted" }, recallChars: 120_000, olderChars: 200_000 },
+    { model: { provider: "openai", id: "gpt-4o" }, olderChars: 0 },
+    { model: { provider: "local", id: "capacity-local" }, olderChars: 0 },
+    { model: { provider: "scripted", id: "scripted" }, olderChars: 0 },
+    { model: { provider: "openai", id: "gpt-4o" }, olderChars: 200_000 },
+    { model: { provider: "scripted", id: "scripted" }, olderChars: 200_000 },
   ])(
-    "bounds recall and summary without displacing finished turns, $model.id/$recallChars",
-    async ({ model, recallChars, olderChars }) => {
+    "fits the summary and recent turns in the history budget, $model.id/$olderChars",
+    async ({ model, olderChars }) => {
       const summary = `Summary survives. ${"s".repeat(20_000)}`;
       const tail = chain(1, [
         { type: "compaction", payload: { summary, coveredUpToSeq: 0 } },
@@ -676,19 +641,11 @@ describe("the history a run reads from its session log", () => {
         replied("Recent answer"),
       ]);
       const f = fixture({ tail, model });
-      const memories = [{ memory: "r".repeat(recallChars), score: 0.9 }];
-      f.recall.mockResolvedValue({
-        ok: true,
-        value: memories,
-      });
       const { runtimeRun, finalized } = await f.execute();
       expect(finalized).toMatchObject({ outcome: "completed" });
       expect(runtimeRun.mock.calls).toHaveLength(1);
       const request = runtimeRun.mock.calls[0]![0];
-      const recalled = formatRecalledMemory(memories);
-      if (olderChars) expect(request.prompt).not.toContain(recalled);
-      const recallTokens = request.prompt.includes(recalled) ? estimateTextTokens(recalled) : 0;
-      expect(estimateHistoryTokens(request.history) + recallTokens).toBeLessThanOrEqual(60_000);
+      expect(estimateHistoryTokens(request.history)).toBeLessThanOrEqual(60_000);
       expect(request.history[0]!.content).toContain("Summary survives.");
       expect(request.history.map((turn) => turn.content)).toContain("Recent question");
       expect(request.history.map((turn) => turn.content)).toContain("Recent answer");
@@ -703,26 +660,6 @@ describe("the history a run reads from its session log", () => {
       }
     },
   );
-
-  it("keeps the same finished-history prefix when recall grows or cannot fit", async () => {
-    const tail = chain(
-      0,
-      Array.from({ length: 30 }, (_, index) => said(`History ${index}: ${"h".repeat(10_000)}`)),
-    );
-    const histories = [];
-    for (const recallChars of [1, 8_000, 120_000, 245_000]) {
-      const f = fixture({ tail, model: { provider: "openai", id: "gpt-4o" } });
-      f.recall.mockResolvedValue({
-        ok: true,
-        value: [{ memory: "r".repeat(recallChars), score: 0.9 }],
-      });
-      const request = await f.request();
-      expect(request.history.length).toBeGreaterThan(0);
-      expect(request.history.length).toBeLessThan(30);
-      histories.push(request.history.map((turn) => turn.id));
-    }
-    for (const history of histories.slice(1)) expect(history).toEqual(histories[0]);
-  });
 
   it("rejects oversized active tool state before calling the model", async () => {
     const own = { botId: BOT, runId: RUN };
@@ -817,7 +754,7 @@ describe("the history a run reads from its session log", () => {
     expect(JSON.stringify(request.history)).not.toContain('"id":"pending"');
   });
 
-  it("opens with the compaction summary, then the turns after it, never an aside, and recalls into the turn prompt", async () => {
+  it("opens with the compaction summary, then the turns after it, never an aside", async () => {
     const [covered] = chain(3, [said("Earlier")]);
     const tail = chain(4, [
       {
@@ -831,7 +768,7 @@ describe("the history a run reads from its session log", () => {
     ]);
     const sink = createTestSink();
     installLogger(createLogger({ service: "tangow-worker", sinks: [sink] }));
-    const f = fixture({ tail, clearSeq: 2 });
+    const f = fixture({ tail });
 
     const request = await f.request();
     expect(request.history).toEqual([
@@ -844,8 +781,6 @@ describe("the history a run reads from its session log", () => {
       { id: "e-5", role: "user", content: "First question" },
       { id: "e-8", role: "assistant", content: "First answer" },
     ]);
-    expect(request.prompt).toContain(formatRecalledMemory(remembered));
-    expect(f.recall.mock.calls[0]![0]).toMatchObject({ historyGeneration: 2 });
     expect(
       sink.events.find((event: LogEvent) => event.message === "agent.run.context"),
     ).toMatchObject({
@@ -1024,7 +959,6 @@ describe("the history a run reads from its session log", () => {
 
     expect(await routine.history()).toEqual([]);
     expect(routine.log.sessionLog.readTail).not.toHaveBeenCalled();
-    expect(routine.recall).not.toHaveBeenCalled();
     expect(await user.history()).toEqual([
       { id: "e-0", role: "user", content: "Private question" },
     ]);

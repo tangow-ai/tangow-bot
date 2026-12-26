@@ -20,7 +20,6 @@ import type {
   NotificationMessage,
   NotificationProvider,
   SandboxProvider,
-  SemanticMemoryProvider,
   SessionEntryDraft,
   SessionLog,
   SubagentCall,
@@ -210,11 +209,9 @@ import {
   channelPlaces,
   createBotMessageInTransaction,
   createSpaceForMember,
-  effectiveMemoryScope,
   findModelCredential,
   groupMembershipFilter,
   helperOrigin,
-  historyGeneration,
   InvalidSpaceNameError,
   IsolationError,
   isTooManyDatabaseConnections,
@@ -358,6 +355,7 @@ import {
 } from "./connector-safety.js";
 import { formatCurrentTimeInstruction, readUserTimeContext } from "./current-time.js";
 import type { DecisionProviderResolver } from "./decision-provider-factory.js";
+import { onOwnBot } from "./decision-provider-factory.js";
 import { resolveDeploymentModel } from "./deployment-model.js";
 import { endedDraftOutcomes } from "./draft-outcome.js";
 import { prepareDraft } from "./draft-preparation.js";
@@ -387,11 +385,9 @@ import {
   estimateHistoryTokens,
   estimateTextTokens,
   estimateToolSchemaTokens,
-  formatRecalledMemory,
   HISTORY_COUNT_WINDOW,
   HISTORY_TOKEN_CEILING,
   historyBudgetTokens,
-  MAX_RECALLED_MEMORIES,
   selectHistoryWindow,
   shouldEnqueueCompaction,
 } from "./history-compaction.js";
@@ -409,9 +405,7 @@ import {
   parseMcpServerToolArgs,
 } from "./mcp-server-tool.js";
 import { loadAgentMemoryContext } from "./memory-context.js";
-import type { MemoryProviderResolver } from "./memory-provider-factory.js";
-import { onOwnBot } from "./memory-provider-factory.js";
-import { memoryToolUnavailable, selectMemoryTools } from "./memory-tools.js";
+import { memoryToolUnavailable } from "./memory-tools.js";
 import { resolveModelKey } from "./model-auth.js";
 import { classifyModelRoute } from "./model-route-classification.js";
 import {
@@ -532,7 +526,6 @@ const READ_ONLY_AGENT_TOOLS = new Set([
   "grep",
   "request_takeover",
   "run_subagent",
-  "recall_memory",
   "schedule_list",
   "scratchpad_list",
   "skill_read",
@@ -761,7 +754,6 @@ export interface ExecutorDeps {
   runtime: AgentRuntime;
   sandbox: SandboxProvider;
   memory: MemoryStore;
-  memoryProviders: MemoryProviderResolver;
   home: AgentHomeStore;
   artifacts?: ArtifactStore;
   connector?: ConnectorProvider;
@@ -1167,7 +1159,7 @@ function primaryBotRole(wakeMeAt: string): string {
 /**
  * Providers cache by prefix, so a fragment that moves between turns invalidates every
  * fragment behind it, the tool schemas and the whole history included. Nothing here changes
- * from one user turn to the next: the clock, durable memory, the scratchpad and recalled memory
+ * from one user turn to the next: the clock, durable memory and the scratchpad
  * are in the turn prompt, which is new every run anyway. The peer directory goes last because
  * it changes only when a teammate bot does.
  *
@@ -1810,10 +1802,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const historyStartedAt = performance.now();
         let historyMs = 0;
         const threadLoad = deps.prisma.thread.findUniqueOrThrow({ where: { id: run.threadId } });
-        // Even a group with one person can gain members later.
-        const memoryDisabledLoad = threadLoad.then(
-          (thread) => messagingChannelRun || thread.groupId != null,
-        );
         const botLoad = deps.prisma.bot.findUniqueOrThrow({
           where: { id: run.botId },
           include: { computer: true },
@@ -1851,8 +1839,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
           task,
           storedConnections,
           prepareModel,
-          memoryDisabled,
-          configuredMemory,
           savedSkills,
           agentSkills,
           agentSecretRows,
@@ -1904,14 +1890,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
           deps.prisma.task.findUniqueOrThrow({ where: { id: run.taskId } }),
           allSpacesLoad.then((allSpaces) => loadRunConnections(deps.prisma, run, allSpaces)),
           loadModel(run),
-          memoryDisabledLoad,
-          Promise.all([botLoad, memoryDisabledLoad]).then(([loaded, disabled]) =>
-            disabled
-              ? null
-              : onOwnBot({ userId: run.userId, botUserId: loaded.userId }, () =>
-                  deps.memoryProviders.resolve(run.spaceId, run.userId),
-                ),
-          ),
           deps.prisma.taughtSkill.findMany({
             where: { botId: run.botId, spaceId: run.spaceId, status: "saved" },
             orderBy: { id: "asc" },
@@ -1944,6 +1922,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
               ),
           readUserTimeContext(deps.prisma, run.userId),
         ]);
+        // Even a group with one person can gain members later.
+        const memoryDisabled = messagingChannelRun || thread.groupId != null;
+        const teamRemember = bot.visibility !== "private";
         const agentEnvironment = decryptAgentEnvironment(agentSecretRows, deps.secretStore);
         runSecrets.push(...Object.values(agentEnvironment));
         const agentEnvironmentInstruction = formatAgentEnvironmentInstruction(agentEnvironment);
@@ -2008,11 +1989,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
           })),
           connectedProviders: connectedComposio.map((row) => row.provider),
         };
-        const memoryScope = configuredMemory
-          ? effectiveMemoryScope(bot.memoryScope, configuredMemory.defaultScope)
-          : null;
-        const semanticMemory: SemanticMemoryProvider | null = configuredMemory?.provider ?? null;
-
         // A background helper is no turn of the thread: the person sees only its parent's words.
         if (!backgroundHelper) {
           await deps.events.append({
@@ -2175,18 +2151,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const { summaryTurn } = projected;
         let { uncompactedHistory, activeHistory, finishedHistory, resumesRequest } = projected;
         historyMs += performance.now() - projectStartedAt;
-        const recallRequest = async (query: string) => {
-          const generation = compaction
-            ? await historyGeneration(deps.prisma, sessionId)
-            : undefined;
-          return {
-            query,
-            scope: memoryScope!,
-            botId: bot.id,
-            ...(generation === undefined ? {} : { historyGeneration: generation }),
-            limit: MAX_RECALLED_MEMORIES,
-          };
-        };
         const sourceEntry = run.sourceMessageId
           ? (historyEntries.find((entry) => entry.id === run.sourceMessageId) ??
             outside.get(run.sourceMessageId))
@@ -2207,14 +2171,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ? `Update from ${peerMessage.fromBotName}: ${peerMessage.text}`
             : "The delegated bot completed its turn without a written summary."
           : undefined;
-        // Durable memories live outside the thread, so recall does not wait for a compaction.
-        // Same request shape as the recall_memory tool, which never carried that gate.
-        const recallPromise =
-          run.routineId == null && semanticMemory && memoryScope
-            ? recallRequest(task.prompt).then((request) => semanticMemory.recall(request, context))
-            : Promise.resolve(null);
-        const [discovered, currentTurnImages, memoryContext, scratchpadContext, recalled] =
-          await Promise.all([
+        const [discovered, currentTurnImages, memoryContext, scratchpadContext] = await Promise.all(
+          [
             discoveredPromise,
             loadCurrentTurnImages(deps, turnBlocks, context),
             memoryDisabled
@@ -2227,21 +2185,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   botId: bot.id,
                   userId: run.userId,
                 }),
-            recallPromise,
-          ]);
-        const semanticMemoryEnabled = Boolean(semanticMemory);
-        // How `remember` reaches a shared bot's team memory: a flag, or the tool's only job when
-        // the person's own facts go to semantic memory.
-        const teamRemember: TeamRemember | undefined =
-          bot.visibility === "private" ? undefined : semanticMemoryEnabled ? "only" : "flag";
-        let recalledMemory = "";
-        if (recalled) {
-          if (recalled.ok && recalled.value.length > 0) {
-            recalledMemory = formatRecalledMemory(recalled.value);
-          } else if (!recalled.ok) {
-            getLogger().error("semantic memory recall failed", recalled.error);
-          }
-        }
+          ],
+        );
         const hasImages = Boolean(turnBlocks?.some((block) => block.kind === "image"));
         const selection = await prepareModel({
           hasImages,
@@ -2456,7 +2401,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
             pageBrowserAllowed,
             groupId: thread.groupId,
             ...memoryAccess,
-            semanticMemoryEnabled,
             searchRunsExposed: archiveHistory,
             browserRunAllowed: Boolean(decisionProvider),
             messageUserExposed,
@@ -4836,7 +4780,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             const fact = String(args.content ?? "").trim();
             if (!fact) return finish({ error: "remember needs a fact to store." });
             // Any person's run on a shared bot may save for the team, stored under the owner.
-            const team = teamRemember === "only" || (teamRemember === "flag" && args.team === true);
+            const team = teamRemember && args.team === true;
             await deps.memory.commit(
               {
                 scope: team ? "team" : "bot",
@@ -5269,43 +5213,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
             return searchRunsFromTool(deps, (callLog ?? runLog).runId, args, {
               redact: (text) => redactSecrets(text, runSecrets),
             });
-          }
-          if (name === "recall_memory") {
-            return semanticMemory!.recall(await recallRequest(String(args.query ?? "")), context);
-          }
-          if (name === "save_memory") {
-            return finish(
-              await semanticMemory!.save(
-                {
-                  content: String(args.content ?? ""),
-                  scope: memoryScope!,
-                  botId: bot.id,
-                  source: { kind: "durable" },
-                },
-                context,
-              ),
-            );
-          }
-          if (name === "forget_memory") {
-            if (!semanticMemory?.forget) {
-              return finish({
-                error: "This memory provider does not support forgetting individual facts.",
-              });
-            }
-            return finish(
-              await semanticMemory.forget(
-                {
-                  id: String(args.id ?? ""),
-                  ...(typeof args.entity === "string" && args.entity.trim()
-                    ? { entity: args.entity.trim() }
-                    : {}),
-                  ...(typeof args.reason === "string" && args.reason.trim()
-                    ? { reason: args.reason.trim() }
-                    : {}),
-                },
-                context,
-              ),
-            );
           }
           if (name === "list_secrets") return listBotSecrets(deps.prisma, run);
           if (name === "forget_secret") {
@@ -6170,12 +6077,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
               : DRAFT_RESUME_NOTE
             : undefined,
         ];
-        const turnPrompt = (recall: string | undefined) =>
-          [clock, ...turnHead, recall, ...turnTail(resumesRequest)].filter(Boolean).join("\n\n");
         const summary = summaryTurn
           ? { ...summaryTurn, content: redactSecrets(summaryTurn.content, runSecrets) }
           : undefined;
-        const recall = recalledMemory ? redactSecrets(recalledMemory, promptSecrets) : undefined;
         // Without a roster a bot only knows the bots it spawned itself.
         const botDirectory = thread.groupId ? undefined : await loadBotDirectory(deps.prisma, run);
 
@@ -6306,9 +6210,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             takeoverExposed: tools.some((tool) => tool.name === "request_takeover"),
             pageBrowserAllowed: pageBrowserAllowed && offered("browser_navigate"),
             browserRunAllowed: tools.some((tool) => tool.name === "browser_run"),
-            // A team-only remember is not where the person's own preferences go.
-            rememberExposed:
-              teamRemember !== "only" && tools.some((tool) => tool.name === "remember"),
+            rememberExposed: tools.some((tool) => tool.name === "remember"),
             scratchpadExposed: tools.some((tool) => tool.name === "scratchpad_add"),
             searchRunsExposed: tools.some((tool) => tool.name === "search_runs"),
             workspaceInstruction,
@@ -6367,18 +6269,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
               activeTokens +
               Math.max(0, outputReserve - DEFAULT_COMPACTION_SETTINGS.reserveTokens)
             : requiredPromptTokens;
-          let historicalBudget =
+          const historicalBudget =
             historyBudgetTokens(runtimeModel.contextWindow, activeFixedTokens, policy) ??
             HISTORY_TOKEN_CEILING;
-          // Summary and recall are optional. Reserve active effects first and admit recall only
-          // after selecting history, so changing recall cannot move the cached history prefix.
-          const fits = (tokens: number) => {
-            if (archiveHistory && tokens > historicalBudget) return false;
-            historicalBudget -= tokens;
-            return true;
-          };
           const historicalContext =
-            summary && fits(estimateHistoryMessageTokens(summary)) ? [summary] : [];
+            summary &&
+            (!archiveHistory || estimateHistoryMessageTokens(summary) <= historicalBudget)
+              ? [summary]
+              : [];
           const historicalContextTokens = estimateHistoryTokens(historicalContext);
           const fixedTokens = activeFixedTokens + historicalContextTokens;
           const historyBudget = historyBudgetTokens(
@@ -6397,10 +6295,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
             protectToolExchange: false,
           });
           historyMs += performance.now() - windowStartedAt;
-          historicalBudget -= estimateHistoryTokens(window.messages);
-          const admittedRecall =
-            recall && fits(estimateTextTokens(recall) + 1) ? recall : undefined;
-          const prompt = turnPrompt(admittedRecall);
+          const prompt = [clock, ...turnHead, ...turnTail(resumesRequest)]
+            .filter(Boolean)
+            .join("\n\n");
           const promptTokens = instructionTokens + toolSchemaTokens + estimateTextTokens(prompt);
           const nonHistoryTokens = promptTokens + historicalContextTokens;
           const history = [...window.messages, ...activeHistory];
@@ -7626,7 +7523,6 @@ export function selectBuiltinToolsForRun(options: {
   pageBrowserAllowed?: boolean;
   groupId: string | null;
   trigger: string;
-  semanticMemoryEnabled: boolean;
   memoryDisabled: boolean;
   originTrigger?: string;
   userReplied?: boolean;
@@ -7638,7 +7534,7 @@ export function selectBuiltinToolsForRun(options: {
   /** The deployment has somewhere to file feedback. */
   feedbackAvailable?: boolean;
   /** On a shared bot, how `remember` saves for its team. */
-  teamRemember?: TeamRemember;
+  teamRemember?: boolean;
   /** The run is the primary bot's, for its owner, outside a group: it may schedule its own checks. */
   primaryBot?: boolean;
   /** The primary bot may propose a channel here (see proposeChannel). */
@@ -7648,19 +7544,15 @@ export function selectBuiltinToolsForRun(options: {
   /** The run is a recurring routine's, which keeps notes for its next run. */
   routineState?: boolean;
 }) {
-  const selected = selectMemoryTools(
-    filterBuiltinToolsForRun(
-      filterBuiltinToolsForThread(
-        filterPageBrowserTools(
-          filterImageReturningComputerTools(builtinAgentTools, options.graphicalToolsAllowed),
-          options.pageBrowserAllowed ?? options.graphicalToolsAllowed,
-        ),
-        options.groupId,
+  const selected = filterBuiltinToolsForRun(
+    filterBuiltinToolsForThread(
+      filterPageBrowserTools(
+        filterImageReturningComputerTools(builtinAgentTools, options.graphicalToolsAllowed),
+        options.pageBrowserAllowed ?? options.graphicalToolsAllowed,
       ),
-      options.trigger,
+      options.groupId,
     ),
-    options.semanticMemoryEnabled,
-    options.teamRemember === "only",
+    options.trigger,
   ).filter(
     (tool) =>
       (tool.name !== "search_runs" || options.searchRunsExposed !== false) &&
@@ -7675,26 +7567,12 @@ export function selectBuiltinToolsForRun(options: {
       (tool.name !== "ask_parent" || options.trigger === "helper") &&
       !memoryToolUnavailable(tool.name, options),
   );
-  const mode = options.teamRemember;
-  return mode ? selected.map((tool) => rememberForTeam(tool, mode)) : selected;
+  return options.teamRemember ? selected.map(rememberForTeam) : selected;
 }
 
-/**
- * "flag": the person's own memory of the bot, or with `team` the shared bot's team memory.
- * "only": the person's own facts go to semantic memory, so `remember` saves for the team only.
- */
-type TeamRemember = "flag" | "only";
-
 /** On a shared bot, `remember` can save a fact for everyone the bot is shared with. */
-function rememberForTeam(tool: ConnectorTool, mode: TeamRemember): ConnectorTool {
+function rememberForTeam(tool: ConnectorTool): ConnectorTool {
   if (tool.name !== "remember") return tool;
-  if (mode === "only") {
-    return {
-      ...tool,
-      description:
-        "Save a durable fact for everyone who uses this bot, in its team memory. Each call adds one line; nothing already stored is replaced. Only for what the whole team should know.",
-    };
-  }
   const schema = tool.inputSchema as { properties: Record<string, unknown> };
   return {
     ...tool,

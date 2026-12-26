@@ -225,8 +225,8 @@ describe("trackToolNameStreak", () => {
 
   it("resets the streak when a different tool is called", () => {
     const first = trackToolNameStreak({ name: undefined, count: 0 }, "shell");
-    expect(trackToolNameStreak(first, "recall_memory")).toEqual({
-      name: "recall_memory",
+    expect(trackToolNameStreak(first, "search_runs")).toEqual({
+      name: "search_runs",
       count: 1,
     });
   });

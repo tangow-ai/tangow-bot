@@ -753,10 +753,6 @@ export const FR_MESSAGES: Record<string, string> = {
   "Available when {name} is idle": "Disponible quand {name} est inactif",
   Thinking: "Réflexion",
   "Default ({level})": "Par défaut ({level})",
-  "Memory scope": "Portée de la mémoire",
-  "Inherit default": "Hériter du réglage par défaut",
-  Isolated: "Isolée",
-  Shared: "Partagé",
   "Could not delete bot": "Impossible de supprimer le bot",
   "Its conversation, files, and routines will be permanently deleted. What should happen to its memories?":
     "Sa conversation, ses fichiers et ses routines seront définitivement supprimés. Que faire de ses souvenirs ?",

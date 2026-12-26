@@ -1,12 +1,7 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type {
-  ConnectorProvider,
-  ConnectorTool,
-  MemoryStore,
-  SemanticMemoryProvider,
-} from "@tangow/adapter-kit";
+import type { ConnectorProvider, ConnectorTool, MemoryStore } from "@tangow/adapter-kit";
 import { createWorkerAgentRuntime, memoryChannelPair } from "@tangow/adapters/runtime-worker";
 import { HARNESSES, runGuest } from "@tangow/agent-run-worker";
 import { describe, expect, it, onTestFinished } from "vitest";
@@ -23,7 +18,6 @@ const SECRET = "<fake-secret>&";
 describe("prompt bytes at the provider boundary", () => {
   it("keeps the prefix and retained history stable while replacing scoped volatile context", async () => {
     let memory = `DURABLE_FIRST ${SECRET}`;
-    let recalled = `RECALL_FIRST ${SECRET}`;
     // Connector tools arrive in another order each run; they are declared sorted.
     let lookups = ["z_lookup", "a_lookup"];
     const tools: ConnectorProvider = {
@@ -67,17 +61,6 @@ describe("prompt bytes at the provider boundary", () => {
       importMarkdown: async () => {
         throw new Error("Unexpected import");
       },
-    };
-    const semantic: SemanticMemoryProvider = {
-      describe: () => ({
-        id: "fixture",
-        contractVersion: "1",
-        adapterVersion: "1",
-        capabilities: { recall: true, save: true, purgeHistory: true, sharedScope: true },
-      }),
-      recall: async () => ({ ok: true, value: [{ memory: recalled, score: 1 }] }),
-      save: async () => ({ ok: true, value: undefined }),
-      purgeHistory: async () => ({ ok: true, value: undefined }),
     };
     // A VM's absolute mount paths remain the same across attempts. The local volume fixture
     // otherwise embeds a different host directory in Pi's cwd and skill catalog each time.
@@ -145,9 +128,6 @@ describe("prompt bytes at the provider boundary", () => {
     const run = await startWorkerRun({
       steps: [...finishing, ...finishing, ...finishing, ...finishing],
       memory: store,
-      memoryProviders: {
-        resolve: async () => ({ provider: semantic, defaultScope: "isolated" }),
-      },
       tools,
       secrets: [SECRET],
       workers: (workers) => ({ ...workers, runtime: () => workerRuntime }),
@@ -197,7 +177,6 @@ describe("prompt bytes at the provider boundary", () => {
     });
     await run.continueRun(firstRun);
     memory = `DURABLE_SECOND ${SECRET}`;
-    recalled = `RECALL_SECOND ${SECRET}`;
     lookups = lookups.toReversed();
     await run.prisma.scratchpadItem.update({
       where: { id: item.id },
@@ -294,7 +273,6 @@ describe("prompt bytes at the provider boundary", () => {
       })),
     });
     memory = "DURABLE_OTHER";
-    recalled = "RECALL_OTHER";
     const sent = await run.events.sendUserMessage({
       spaceId: run.spaceId,
       userId: run.userId,
@@ -317,8 +295,8 @@ describe("prompt bytes at the provider boundary", () => {
       expect.objectContaining({ role: "assistant" }),
     ]);
     for (const [request, values] of [
-      [first!, ["DURABLE_FIRST", "RECALL_FIRST", "WORK_FIRST"]],
-      [second!, ["DURABLE_SECOND", "RECALL_SECOND", "WORK_SECOND"]],
+      [first!, ["DURABLE_FIRST", "WORK_FIRST"]],
+      [second!, ["DURABLE_SECOND", "WORK_SECOND"]],
     ] as const) {
       for (const value of values) {
         expect(text(request).split(value)).toHaveLength(2);
@@ -332,7 +310,7 @@ describe("prompt bytes at the provider boundary", () => {
     expect(first!.tools?.map((tool) => tool.function.name)).toEqual(
       expect.arrayContaining(["mcp__tangow__a_lookup", "mcp__tangow__z_lookup"]),
     );
-    for (const stale of ["DURABLE_FIRST", "RECALL_FIRST", "WORK_FIRST"]) {
+    for (const stale of ["DURABLE_FIRST", "WORK_FIRST"]) {
       expect(text(second!)).not.toContain(stale);
       expect(text(other!)).not.toContain(stale);
     }
@@ -341,7 +319,6 @@ describe("prompt bytes at the provider boundary", () => {
     expect(text(other!)).not.toContain("Plan the launch.");
     expect(text(other!)).not.toContain("And the deadline?");
     expect(tail(other!)).toContain("DURABLE_OTHER");
-    expect(tail(other!)).toContain("RECALL_OTHER");
     expect((await run.prisma.run.findUniqueOrThrow({ where: { id: secondRun } })).status).toBe(
       "completed",
     );

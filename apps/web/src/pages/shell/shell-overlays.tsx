@@ -600,8 +600,6 @@ export function ShellOverlays({
               overlays.setSettingsOpen(false);
               overlays.setMessagingSettingsOpen(true);
             }}
-            memoryConfig={overlays.memoryProviderConfig}
-            onMemoryConfigChange={overlays.changeMemoryConfig}
             spaces={spaces}
             currentSpaceId={bootstrapMe?.spaceId}
             onSwitchSpace={(spaceId) => openSpaceChat(spaceId, "/app")}

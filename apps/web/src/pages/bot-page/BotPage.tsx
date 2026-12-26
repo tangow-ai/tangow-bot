@@ -59,7 +59,6 @@ export interface BotPageProps {
   primary: boolean;
   /** `null` until this bot's routines are read. */
   routines: Routine[] | null;
-  memoryProviderConfigured: boolean;
   view: BotPageView;
   onView: (view: BotPageView) => void;
   onClose: () => void;
@@ -79,7 +78,6 @@ export function BotPage({
   userId,
   primary,
   routines,
-  memoryProviderConfigured,
   view,
   onView,
   onClose,
@@ -312,12 +310,7 @@ export function BotPage({
               </TabsContent>
               <TabsContent value="knowledge" className="px-4">
                 <Suspense fallback={null}>
-                  <KnowledgeTab
-                    page={page}
-                    memoryProviderConfigured={memoryProviderConfigured}
-                    epoch={knowledgeEpoch}
-                    onOpen={open}
-                  />
+                  <KnowledgeTab page={page} epoch={knowledgeEpoch} onOpen={open} />
                 </Suspense>
               </TabsContent>
               <TabsContent value="settings" className="px-4">

@@ -298,7 +298,6 @@ function fixture({
       },
     },
     memory: { read: async () => ({ documents: [] }) },
-    memoryProviders: { resolve: async () => null },
     events: {
       append,
       claimSteering: vi.fn(async () => steering.splice(0)),

@@ -33,7 +33,6 @@ const APPROVAL_REQUIRED_BUILTIN_TOOLS = new Set([
   "archive_bot",
   "secret_request",
   "forget_secret",
-  "forget_memory",
 ]);
 const EXPLICIT_APPROVAL_BUILTIN_TOOLS = new Set(["create_space", "spawn_bot", "create_channel"]);
 
@@ -45,7 +44,6 @@ const UNATTENDED_SAFE_BUILTIN_TOOLS = new Set([
   "list_secrets",
   "read_file",
   "grep",
-  "recall_memory",
   "request_takeover",
   "routine_state_save",
   "run_subagent",

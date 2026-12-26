@@ -418,7 +418,7 @@ describe("teammate routing graders", () => {
   it("credits a request handed to the teammate that owns it, with no helper or browsing", () => {
     const e = evidence();
     e.teammateRuns = [woken];
-    e.botToolNames = ["message_bot", "recall_memory"];
+    e.botToolNames = ["message_bot", "search_runs"];
     expect(grades("teammate-owns-request", e)).toEqual([
       { id: "teammate-woken", pass: true },
       { id: "no-helper-or-browsing", pass: true },

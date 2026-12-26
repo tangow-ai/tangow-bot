@@ -90,26 +90,6 @@ export function sessionEntryFromRow(row: SessionEntryRow): SessionEntry {
   throw new SessionEntryDecodeError(`Invalid session entry ${row.id}: ${issues}`);
 }
 
-/**
- * The epoch semantic memory files a session's compacted summaries under: the seq of its newest
- * clear or rewind that cut a summarized turn, 0 before any. Either leaves the summaries filed
- * before it unrecalled, and a summary saved while it landed fails the re-check.
- */
-export async function historyGeneration(
-  prisma: Pick<Prisma.TransactionClient, "sessionEntry">,
-  sessionId: string,
-): Promise<number> {
-  const cut = await prisma.sessionEntry.findFirst({
-    where: {
-      sessionId,
-      OR: [{ type: "clear" }, { type: "rewind", payload: { path: ["cutsSummary"], equals: true } }],
-    },
-    orderBy: { seq: "desc" },
-    select: { seq: true },
-  });
-  return cut?.seq ?? 0;
-}
-
 export async function createSessionInTransaction(
   tx: Prisma.TransactionClient,
   session: NewSession,
@@ -642,15 +622,14 @@ export async function appendRewindInTransaction(
     return;
   }
   const cutOff = await newestCompactionAfter(tx, sessionId, target.seq);
-  const cutsSummary = cutOff !== undefined && cutOff.payload.coveredUpToSeq >= target.seq;
   const rewind = await appendSessionEntryInTransaction(tx, {
     type: "rewind",
     sessionId,
     parentId: target.parentId as EntryId,
-    payload: cutsSummary ? { cutsSummary } : {},
+    payload: {},
     feedBotId,
   });
-  if (cutOff && !cutsSummary) {
+  if (cutOff && cutOff.payload.coveredUpToSeq < target.seq) {
     await appendSessionEntryInTransaction(tx, {
       type: "compaction",
       sessionId,
