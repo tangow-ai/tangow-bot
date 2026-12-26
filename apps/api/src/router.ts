@@ -594,7 +594,7 @@ function mapSpaceLifecycleError(error: unknown): unknown {
   return error;
 }
 
-type RouterContext = { actor: Actor | null; signal?: AbortSignal };
+type RouterContext = { actor: Actor | null; authSessionId?: string; signal?: AbortSignal };
 
 export function createRouter(deps: RouterDeps): Router<typeof appContract, RouterContext> {
   const os = implement(appContract)
@@ -5033,11 +5033,13 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
     },
     notifications: {
       registerPush: authed.notifications.registerPush.handler(async ({ context, input }) => {
-        await savePushToken(deps.dataDir, context.actor.userId, input.token);
+        if (!context.authSessionId) throw new ORPCError("UNAUTHORIZED");
+        await savePushToken(deps.prisma, context.actor.userId, context.authSessionId, input.token);
         return { ok: true as const };
       }),
       unregisterPush: authed.notifications.unregisterPush.handler(async ({ context }) => {
-        await deletePushToken(deps.dataDir, context.actor.userId);
+        if (!context.authSessionId) throw new ORPCError("UNAUTHORIZED");
+        await deletePushToken(deps.prisma, context.actor.userId, context.authSessionId);
         return { ok: true as const };
       }),
     },
