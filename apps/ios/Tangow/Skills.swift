@@ -244,7 +244,7 @@ struct SkillReader: View {
                 validation = t("Use at most {count} characters.", ["count": 100_000])
                 return
               }
-              let issue = try await api.session.engine?.skillError(draft.text)
+              let issue = try await api.session.engine?.skillIssue(draft.text)
               try api.check()
               validation = draft.text.isEmpty ? nil : issue
               valid = issue == nil && draft.text != draft.original

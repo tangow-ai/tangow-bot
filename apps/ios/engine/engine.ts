@@ -288,4 +288,4 @@ export function preference(locale: string, profile: string, timezone: string) {
     : "null";
 }
 
-export { skillBots, skillError, skills } from "./maintenance.js";
+export { skillBots, skills } from "./maintenance.js";

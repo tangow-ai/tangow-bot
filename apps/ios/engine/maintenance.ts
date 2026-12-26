@@ -1,12 +1,7 @@
 import type { InferContractRouterInputs, InferContractRouterOutputs } from "@orpc/contract";
 import type { appContract, ComputerUpdate } from "@tangow/contracts";
 import { parseBrowserProxy } from "@tangow/contracts";
-import {
-  computerUpdateNeedsAttention,
-  computerUpdateStages,
-  filterSkillList,
-  parseSkillMd,
-} from "@tangow/core";
+import { computerUpdateNeedsAttention, computerUpdateStages, filterSkillList } from "@tangow/core";
 import { t } from "./text.js";
 import { unwrap, wire } from "./wire.js";
 
@@ -152,8 +147,4 @@ export function skillBots(raw: string) {
       .filter((b) => !b.archivedAt)
       .map(({ id, name }) => ({ id, name })),
   );
-}
-export function skillError(content: string) {
-  const parsed = parseSkillMd(content);
-  return JSON.stringify("error" in parsed ? parsed.error : null);
 }

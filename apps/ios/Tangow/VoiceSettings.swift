@@ -160,11 +160,16 @@ struct VoiceSettings: View {
             Button {
               Task { await reload(service.id) }
             } label: {
-              LabeledContent(service.name, value: service.label)
+              HStack {
+                LabeledContent(service.name, value: service.label)
+                if voices.provider == service.id {
+                  Image(systemName: "checkmark").foregroundStyle(Tokens.primary)
+                }
+              }
             }.buttonStyle(.plain).accessibilityAddTraits(
               voices.provider == service.id ? .isSelected : []
             )
-            .listRowBackground(voices.provider == service.id ? Tokens.muted : Tokens.card)
+
           }
         }
         VoicePicker(options: voices.options, selected: voices.account?.voiceId ?? "") { id in

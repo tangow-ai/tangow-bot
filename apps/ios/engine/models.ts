@@ -16,6 +16,8 @@ import {
   anthropicKeyConnection,
   featuredModelProviders,
   isPiProvider,
+  missingModelAccount,
+  modelChoiceGroups,
   modelProviderGroups,
   parseModelOptionKey,
   pivotUsage,
@@ -126,11 +128,31 @@ export function models(raw: Fields) {
       levels: a ? thinkingChoices(data, value).levels.map(level) : [],
     };
   });
+  const model = raw.botModel;
+  const expired = auth?.status === "disconnected" && auth.expired === true;
+  const thinking = model !== undefined ? thinkingChoices(data, model) : undefined;
+  const missing =
+    model !== undefined
+      ? missingModelAccount(data, auth ? signedIn : undefined, model, expired)
+      : null;
   return JSON.stringify({
+    botOptions:
+      model !== undefined
+        ? modelChoiceGroups(data, auth ? signedIn : undefined, model, {
+            default: t("Default"),
+            auto: t("Auto"),
+            unavailable: t("Unavailable"),
+          })
+        : [],
+    botLevels: thinking?.levels.map(level) ?? [],
+    fallback: thinking?.fallback
+      ? t("Default ({level})", { level: thinkingLevelLabel(thinking.fallback) })
+      : t("Default"),
+    missing,
     providers: ordered,
     signedIn,
     allowsDefault: !me.defaultProvider || isPiProvider(me.defaultProvider, routing),
-    expired: auth?.status === "disconnected" && auth.expired === true,
+    expired,
     decision,
     setup: !!raw["decision/providerConfig"] && !!unwrap(raw["decision/providerConfig"]),
     categories,

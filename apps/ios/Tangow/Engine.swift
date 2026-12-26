@@ -307,6 +307,10 @@ extension Engine {
     try call("models", [raw])
   }
 
+  func skillIssue(_ text:String) throws -> String? {
+    try call("skillIssue",[text])
+  }
+
   func botRequest(_ path: String, _ id: String, _ args: [String: String]) throws -> Read {
     try call("botRequest", [path, id, args])
   }
@@ -319,7 +323,6 @@ extension Engine {
     try call("skills", [raw, query, filter])
   }
   func skillBots(_ raw: String) throws -> [SkillList.Bot] { try call("skillBots", [raw]) }
-  func skillError(_ text: String) throws -> String? { try call("skillError", [text]) }
   func connectorRequest(
     _ path: String, _ values: [String: String], _ ids: [String], _ secret: String
   ) throws -> Read {

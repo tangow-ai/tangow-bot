@@ -546,7 +546,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - ProviderTests.testBackDuringSave covers clearing a changed server’s key and completing a save after leaving.
 - ProviderTests.testVoiceFailure and testSampleTransport cover switching after an unavailable voice list and previewing in the selected space.
 - Keep the selected breakdown on Back. Show portraits for available bots. Decorative dots on non-bot rows are omitted in the native list.
-- Opening Connections on a particular provider follows with bot settings. Provider names supplied by the server retain their original language.
+- Provider names supplied by the server retain their original language.
 
 ## S15a A bot’s page
 
@@ -558,7 +558,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S15a · Manual — Revert an empty name and enforce the name, title and description limits.
 - S15a · testRemovalWhileEditing — The server reports an archived or removed bot as missing. Losing access closes the page.
 - S15a · testLateSaveAfterSpaceChangeOrLogout — A save from an old space or session cannot change the new one.
-- S15a · testBotPage — Switch between Activity, Knowledge and Settings. Open the description from Settings.
+- S15a · testBotPage and testSettings — Switch between Activity, Knowledge and Settings. Open the description from Settings.
 - S15a · Manual — Save the description explicitly. Confirm clearing it or discarding a change.
 - S15a · testBotPage — Show active runs first, followed by dated runs and creation events. Read a completed run’s report.
 - S15a · testStopOnlyActiveHelpersAndRefreshReport — Stop active background tasks, leave routines running and refresh the result.
@@ -575,9 +575,9 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S15a · Manual — Empty activity, memory, folders and open work have distinct empty states.
 - S15a · Manual — Archive a non-primary bot and restore it from Settings.
 - S15a · Manual — Cancel deletion, keep memories or delete them too. A primary bot offers neither archive nor delete.
-- Out · Appearance, instructions, sharing, skills, model and voice belong to 15b. Routine links, creation shortcuts and failure badges need 15c. The live computer belongs to 19b.
+- Out · Routine links, creation shortcuts and failure badges need 15c. The live computer belongs to 19b.
 - Out · The native app has no debug mode for listing every run.
-- Out · Changing the primary bot and clearing the conversation fall outside this slice’s archive and delete actions.
+- Out · Clearing the conversation falls outside this slice’s archive and delete actions.
 - S15a · testFailedEditSurvivesPollAndRetry — Retain unsaved fields and errors for this session, finish on Return and cut input to the field limit.
 - S15a · testNewSuccessKeepsGroupOpen — Keep expanded runs open across refreshes.
 - S15a · testDeleteMemoryChoicesAndPrimaryGuard — Send the chosen memory flag and block primary deletion.
@@ -620,3 +620,28 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - testSkillFailure and Management.testManage — Reopen or discard failed drafts from the list. Keep over-limit edits visible with Save disabled. A failed deletion does not create a draft.
 - testReleaseAndImport — Immediately check released jobs and send imported bytes in the skill upload field.
 - Management.testManage — Keep recovery progress clear of Back, the title, tabs and the composer with the keyboard open, including at the largest text size.
+
+## S15b Bot settings
+
+- S15b · testBotPage — Keep a refused memory draft and its warning editable, refresh the list and refuse the stale revision again.
+- S15b · testBotPage — Discard, reopen the latest text and save against its revision.
+- S15b · testSettings — Open Instructions, Description, Model, Voice and replies, Computer and Notifications in that order.
+- S15b · Manual — Tap the portrait to pick a character by shape. Keep the picker open and mark the selection.
+- S15b · Manual — Set an owned top-level personal bot as primary from its menu.
+- S15b · Manual — Re-read long text on open, offer restoring a conflicting draft, count and limit input, confirm clear or discard and retry failures.
+- S15b · Manual — Choose Team or Private only when idle. Show why the computer is unavailable.
+- S15b · Manual — Switch notifications, reading aloud and short replies independently.
+- S15b · Manual — Choose an account voice or inherit the default. Hide the picker without voices.
+- S15b · Manual — Choose a connected model or inherit the default. Keep unavailable choices visible, open the required connection and refresh on return.
+- S15b · testModelResetsEffortAndFailedChoiceSurvivesBack — Reset thinking with a model change and retry a rejected choice after Back.
+- S15b · Manual — Offer only supported thinking levels and the model’s default.
+- S15b · Manual — Show five skills first, switchable before managed. Open a skill and switch a user skill for this bot only.
+- S15b · Manual — Edit writable skill text, validate it and confirm discarding or deleting.
+- S15b · Manual — Share with other members or the whole space. Turning off everyone or the last person makes the bot private.
+- S15b · Manual — Warn about files and browser sign-ins while shared. Offer only eligible skills, connected apps, assigned servers and existing declarations.
+- S15b · Manual — Do not restore an audience changed elsewhere when changing an app.
+- S15b · testWorkspaceAccessibilityChunks — Split large files into selectable accessibility elements without losing text.
+- Out · Opening the space skill library awaits the account and space slice.
+- S15b · testChangingModelReplacesSlowRead — Only offer thinking levels for the saved model.
+- S15b · testLostShareResponse — Recheck an uncertain share before showing switches.
+- S15b · testVoiceFailureAfterBackAndNameInsertion — Preserve the end of full fields and retry refusals after Back.

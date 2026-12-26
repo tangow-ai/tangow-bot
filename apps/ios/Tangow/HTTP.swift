@@ -61,7 +61,8 @@ class HTTP: NSObject, URLSessionTaskDelegate {
 
   static func send(_ request: URLRequest) async throws -> Data {
     if request.url?.path == "/api/voice/speak" {return try await sample(request)}
-    let session = request.url?.path == "/rpc/artifacts/create" ? uploads : client
+    let session = ["/rpc/artifacts/create", "/rpc/bots/share"].contains(request.url?.path ?? "")
+      ? uploads : client
     let (data, response) = try await session.data(for: request)
     guard let http = response as? HTTPURLResponse else { throw Failure.server }
     if let path = request.url?.path,
@@ -101,7 +102,7 @@ class HTTP: NSObject, URLSessionTaskDelegate {
 func post(_ base: URL, _ path: String, body: Data, token: String? = nil, space: String? = nil)
   -> URLRequest
 {
-  let timeout: TimeInterval = path == "rpc/artifacts/create" ? 60 : 8
+  let timeout: TimeInterval = ["rpc/artifacts/create", "rpc/bots/share"].contains(path) ? 60 : 8
   var request = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: timeout)
   request.httpMethod = "POST"
   request.httpBody = body

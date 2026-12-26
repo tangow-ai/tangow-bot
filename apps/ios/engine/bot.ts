@@ -1,18 +1,38 @@
-import type { Bot, BotActivityOutput, RunActivityRow, RunRecap } from "@tangow/contracts";
+import type {
+  AgentSkillCatalogEntry,
+  Bot,
+  BotActivityOutput,
+  BotMcpServer,
+  BotSharing,
+  RunActivityRow,
+  RunRecap,
+} from "@tangow/contracts";
 import {
+  AVATAR_CHARACTERS,
   BOT_DESCRIPTION_MAX_LENGTH,
+  BOT_INSTRUCTIONS_MAX_LENGTH,
   BOT_NAME_MAX_LENGTH,
   BOT_TITLE_MAX_LENGTH,
   characterById,
 } from "@tangow/contracts";
 import type { ActivityRead } from "@tangow/core";
 import {
+  botModelKey,
+  connectorKey,
   dayMarkers,
+  declareApp,
+  filterSkillList,
   foldActivity,
+  givableSkills,
   isWorkingStatus,
+  parseModelOptionKey,
+  parseSkillMd,
   recapView,
   reduceActivity,
   runTitle,
+  shareableApps,
+  shareWithPerson,
+  shareWithSpace,
 } from "@tangow/core";
 import { canStopTask, failureReason, isBackgroundTask, stateWord } from "expo-bot-activity";
 import { t } from "./text.js";
@@ -20,11 +40,61 @@ import { unwrap, wire } from "./wire.js";
 
 export function botRequest(path: string, botId: string, args: Record<string, string>) {
   switch (path) {
+    case "bots/share": {
+      const current: BotSharing = JSON.parse(args.sharing!);
+      const enabled = args.enabled === "true";
+      const next = args.app
+        ? declareApp(current, JSON.parse(args.app), enabled)
+        : args.person
+          ? shareWithPerson(current, args.person, enabled)
+          : shareWithSpace(enabled);
+      return wire(path, { botId, ...next });
+    }
+    case "agentSkills/setAccess":
+      return wire(path, {
+        skillId: args.skillId,
+        bots: [{ botId, enabled: args.enabled === "true" }],
+      });
+    case "spaces/members":
+    case "agentSkills/get":
+    case "agentSkills/update":
+    case "agentSkills/remove":
+      return wire(path, args);
+    case "spaces/list":
+    case "connections/list":
+    case "connections/catalog":
+    case "mcp/servers/list":
+    case "me":
+    case "voice/voices":
+    case "agentSkills/list":
+      return wire(path, {});
+    case "bots/update": {
+      if ("model" in args) {
+        const pair = parseModelOptionKey(args.model!);
+        return wire(path, {
+          botId,
+          modelProvider: pair?.provider ?? null,
+          modelId: pair?.modelId ?? null,
+          thinkingLevel: null,
+        });
+      }
+      for (const field of ["autoSpeak", "chattyReplies", "notifyOnFinish"]) {
+        if (field in args) return wire(path, { botId, [field]: args[field] === "true" });
+      }
+      for (const field of ["voiceId", "thinkingLevel"]) {
+        if (field in args) return wire(path, { botId, [field]: args[field] || null });
+      }
+      return wire(path, { botId, ...args });
+    }
+    case "memory/update": {
+      const revision = Number(args.revision);
+      if (!Number.isSafeInteger(revision) || revision < 1) throw Error();
+      return wire(path, { documentId: args.documentId, content: args.content, revision });
+    }
     case "bots/activity":
       return wire(path, { botId, cursor: args.cursor ? JSON.parse(args.cursor) : undefined });
     case "scratchpad/remove":
     case "scratchpad/update":
-    case "memory/update":
     case "runs/stop":
     case "runs/recap":
       return wire(path, args);
@@ -59,14 +129,64 @@ function run(row: RunActivityRow) {
 }
 
 export function botReply(path: string, raw: string, context: Record<string, string>) {
-  if (path === "bots/get" || path === "bots/update") {
+  if (path === "agentSkills/list") {
+    const entries = unwrap<AgentSkillCatalogEntry[]>(raw);
+    const list = context.share
+      ? givableSkills(entries)
+      : filterSkillList(entries, { botId: context.botId! });
+    return JSON.stringify(
+      list.sort((a, b) => Number(a.source === "builtin") - Number(b.source === "builtin")),
+    );
+  }
+  if (path === "bots/share" || path === "bots/sharing") {
+    const state = unwrap<BotSharing>(raw);
+    return JSON.stringify({
+      visibility: state.visibility,
+      userIds: state.userIds,
+      keys: state.connectors.map(connectorKey),
+      snapshot: JSON.stringify(state),
+    });
+  }
+  if (path === "mcp/assignments/list") {
+    const given = new Set(unwrap<BotMcpServer[]>(raw).map((a) => a.serverId));
+    const state: BotSharing = JSON.parse(context.sharing!);
+    return JSON.stringify(
+      shareableApps(
+        JSON.parse(context.rows!),
+        JSON.parse(context.catalog!),
+        { all: JSON.parse(context.servers!), given },
+        state.connectors,
+        t("Deleted"),
+      ).map((app) => ({ id: app.key, name: app.name, value: JSON.stringify(app) })),
+    );
+  }
+  if (["connections/list", "connections/catalog", "mcp/servers/list"].includes(path))
+    return JSON.stringify(JSON.stringify(unwrap(raw)));
+  if (path === "bots/get" || path === "bots/update" || path === "bots/setComputer") {
     const bot = unwrap<Bot>(raw);
     return JSON.stringify({
       limits: {
         name: BOT_NAME_MAX_LENGTH,
         title: BOT_TITLE_MAX_LENGTH,
+        instructions: BOT_INSTRUCTIONS_MAX_LENGTH,
         description: BOT_DESCRIPTION_MAX_LENGTH,
       },
+      settings: {
+        instructions: bot.instructions ?? "",
+        model: botModelKey(bot),
+        thinkingLevel: bot.thinkingLevel ?? "",
+        voiceId: bot.voiceId ?? "",
+        autoSpeak: String(!!bot.autoSpeak),
+        chattyReplies: String(!!bot.chattyReplies),
+        notifyOnFinish: String(!!bot.notifyOnFinish),
+        computerMode: bot.computerMode ?? "team",
+        avatarCharacter: characterById(bot.avatarCharacter).id,
+      },
+      characters: ["ball", "capsule", "block"].flatMap((shape) =>
+        AVATAR_CHARACTERS.filter((c) => c.shape === shape).map(({ id, name }) => ({ id, name })),
+      ),
+      spaceId: bot.spaceId ?? "",
+      topLevel: bot.isOwner === true && !bot.parentBotId,
       name: bot.name,
       title: bot.title ?? "",
       description: bot.description ?? "",
@@ -137,4 +257,9 @@ export function botReply(path: string, raw: string, context: Record<string, stri
     });
   }
   return JSON.stringify(unwrap(raw));
+}
+
+export function skillIssue(text: string) {
+  const result = parseSkillMd(text);
+  return JSON.stringify("error" in result ? result.error : null);
 }
