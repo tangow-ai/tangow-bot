@@ -21,13 +21,15 @@ import SwiftUI
             Button(t("Try again.")) { Task { await session.logout() } }
           }
         } else if session.signedIn {
-          VStack(spacing: 0) {
-            Tabs(session: session).environment(\.faces, session.engine)
-            if session.selected != nil {
-              ComputerProgress(api: Services(session), model: session.computers)
-                .id(session.selected).fixedSize(horizontal: false, vertical: true)
+          Tabs(session: session).environment(\.faces, session.engine)
+            .overlay(alignment: .top) {
+              if session.selected != nil {
+                ComputerProgress(api: Services(session), model: session.computers)
+                  .id(session.selected)
+                  // Keep the inline navigation bar and Expo's gap clear.
+                  .padding(.top, 56 + 8)
+              }
             }
-          }
         } else {
           SignIn(session: session)
         }

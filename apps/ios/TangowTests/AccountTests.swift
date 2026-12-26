@@ -189,8 +189,19 @@ extension HomeTests {
   }
 
   func testLostPasswordReply() async throws {
+    for code in [URLError.notConnectedToInternet, .cannotFindHost, .cannotConnectToHost] {
+      let offline = Session(store: store, device: device, transport: { _ in throw URLError(code) })
+      await offline.account.submit(offline, current: UUID().uuidString, replacement: UUID().uuidString)
+      XCTAssertNil(offline.passwordNotice)
+    }
     let signed = Session(
       store: store, device: device, transport: { _ in throw URLError(.timedOut) })
+    await signed.account.submit(signed, current: UUID().uuidString, replacement: UUID().uuidString)
+    let working = Session(
+      store: store, device: device, transport: { _ in Data(#"{"user":{"image":null}}"#.utf8) })
+    XCTAssertNotNil(working.passwordNotice)
+    _ = try await working.auth(working.account, "get-session")
+    XCTAssertNil(working.passwordNotice)
     await signed.account.submit(signed, current: UUID().uuidString, replacement: UUID().uuidString)
     let restored = Session(
       store: store, device: device, transport: { _ in throw Failure.unauthorized })

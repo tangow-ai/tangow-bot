@@ -36,10 +36,15 @@ import SwiftUI
   }
 
   // Persist before sending. The server may revoke this credential even if no reply arrives.
-  private var passwordMarker: Vault { Vault(service:store.service, account:"passwordChange") }
+  private var passwordMarker: Vault { Vault(service: store.service, account: "passwordChange") }
+  // Only a request begun after this attempt can resolve its lost reply.
+  private var pendingChange: UUID?
   private var uncertainPassword: Bool {
     get { passwordMarker.value != nil }
-    set { if newValue { passwordMarker.set("1") } else { try? passwordMarker.clear() } }
+    set {
+      if newValue { passwordMarker.set("1") } else { try? passwordMarker.clear() }
+      pendingChange = newValue ? UUID() : nil
+    }
   }
   var passwordNotice: String? {
     uncertainPassword ? t("Your password may have changed. Try the new one first.") : nil
@@ -59,6 +64,13 @@ import SwiftUI
     let data: Data
     do { data = try await expiring(engine, credential) { try await transport(request) } }
     catch {
+      if changing, owner === account, let network = error as? URLError {
+        switch network.code {
+        case .notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed:
+          uncertainPassword = previous
+        default: break
+        }
+      }
       if changing, owner === account, let refusal = error as? Failure {
         switch refusal {
         case .wrongPassword, .rejected, .unauthorized: uncertainPassword = previous
@@ -207,6 +219,7 @@ import SwiftUI
   func restore() {
     do {
       credential = try store.load()
+      pendingChange = uncertainPassword ? UUID() : nil
       unreadable = false
       if !signedIn { error = passwordNotice }
       if signedIn { engine = Engine() } else { try? eraseMedia() }
@@ -345,7 +358,14 @@ import SwiftUI
 
   /// Signs the person out once the server refuses them, unless someone else signed in since.
   private func expiring<T>(_ engine: Engine, _ original: Credential, _ work: () async throws -> T) async throws -> T {
-    do { return try await work() } catch Failure.unauthorized {
+    let pending = account.changing ? nil : pendingChange
+    do {
+      let result = try await work()
+      if let pending, pending == pendingChange, self.engine === engine, original == credential {
+        uncertainPassword = false
+      }
+      return result
+    } catch Failure.unauthorized {
       if self.engine === engine, original == credential, !account.changing { await logout(revoke: false) }
       throw Failure.unauthorized
     }

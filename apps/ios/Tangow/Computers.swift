@@ -231,8 +231,8 @@ struct ComputerProgress: View {
   @Environment(\.scenePhase) private var phase
   @State private var release = false
 
-  var body: some View {
-    VStack {
+  private var pills: some View {
+    HStack {
       ForEach(model.jobs) { job in
         Button {
           model.error = nil
@@ -249,6 +249,18 @@ struct ComputerProgress: View {
             }
           }
         }.buttonStyle(.glass).lineLimit(1).dynamicTypeSize(...DynamicTypeSize.large)
+      }
+    }
+  }
+
+  var body: some View {
+    Group {
+      if model.jobs.count > 1 {
+        ScrollView(.horizontal) { pills.padding(.horizontal) }
+          .scrollClipDisabled().scrollIndicators(.hidden)
+          .fixedSize(horizontal: false, vertical: true)
+      } else {
+        pills
       }
     }
     .tint(Tokens.primary)
