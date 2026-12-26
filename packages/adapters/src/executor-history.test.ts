@@ -349,7 +349,7 @@ function fixture(
   });
   const jobs = { enqueue: vi.fn(async (_job: unknown) => undefined) };
   const discoverTools = vi.fn(async (_context: { allSpaces?: boolean }) => []);
-  const memoryCommit = vi.fn();
+  const memoryCommit = vi.fn(async () => ({ id: "coffee01", scope: "user" }));
   let finalized: unknown;
   const executor = createRunExecutor({
     sessionLog: options.database
@@ -2379,7 +2379,7 @@ describe("interactive executor sessions with durable history", () => {
     const request = await f.request();
     expect(f.memoryCommit).toHaveBeenCalledTimes(untrusted ? 0 : 1);
     expect(remembered).toMatchObject(
-      untrusted ? { error: expect.any(String) } : { ok: true, scope: "user" },
+      untrusted ? { error: expect.any(String) } : { id: "coffee01" },
     );
     const remember = request.tools.find((tool) => tool.name === "remember")!;
     expect(Object.hasOwn(remember.inputSchema.properties as object, "about")).toBe(!untrusted);

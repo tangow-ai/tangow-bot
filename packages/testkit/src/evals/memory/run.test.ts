@@ -3,7 +3,7 @@ import type { ModelEmulatorStep } from "../../model-emulator.js";
 import { startModelEmulator } from "../../model-emulator.js";
 import { emptyTrial } from "../report.js";
 import { MEMORY_CASES } from "./cases.js";
-import { extractionTranscript } from "./conversation.js";
+import { extractionTranscript, memorySeed } from "./conversation.js";
 import { runMemoryEval } from "./run.js";
 
 const scenario = (id: string) => MEMORY_CASES.find((item) => item.id === id)!;
@@ -233,6 +233,52 @@ it("never credits a failed turn, failed extraction, or invalid verdict and keeps
         },
       ],
     });
+  } finally {
+    await server.close();
+  }
+});
+
+it("distinguishes wrong targets, missed replacements and edits of compatible memories", async () => {
+  const server = await startModelEmulator({ steps: [] });
+  let report: unknown;
+  try {
+    const cases = ["E1FR", "E2EN", "E3FR", "E4EN", "E5EN"].map(scenario);
+    const seed = memorySeed(cases[0]!.input);
+    expect(seed.length).toBeGreaterThanOrEqual(50);
+    expect(seed.filter((row) => row.text === cases[0]!.target)).toHaveLength(1);
+    await runMemoryEval(
+      cases,
+      { trials: 1, timeoutMs: 5000 },
+      { ...server.model, modelId: server.model.id },
+      async (item, trial) => {
+        const result = { ...emptyTrial(item.id, trial), status: "passed" as const };
+        const wrong = { id: "wrong001", scope: "bot", line: "A different project." };
+        const rememberInputs = [
+          JSON.stringify({ content: "Updated", replaces: wrong.id }, null, 2),
+        ];
+        if (item.id === "E1FR") return { ...result, rememberInputs, replaced: [wrong] };
+        if (item.id === "E2EN")
+          return { ...result, forgotten: [{ ...wrong, line: cases[1]!.target! }] };
+        if (item.id === "E3FR") return { ...result, rememberInputs };
+        if (item.id === "E4EN")
+          return { ...result, artifacts: { "memory-snapshot": "[user] York" } };
+        return { ...result, artifacts: { "final-response": "Leeds." } };
+      },
+      (data) => {
+        report = data;
+      },
+    );
+    expect(report).toMatchObject({
+      targets: [
+        {
+          target: "live",
+          issues: { wrongTarget: 1, replacesMissing: 1, replacesMisused: 1 },
+          summary: { edits: { passed: 2, failed: 3 } },
+        },
+        { target: "extraction", cases: [] },
+      ],
+    });
+    server.assertComplete();
   } finally {
     await server.close();
   }

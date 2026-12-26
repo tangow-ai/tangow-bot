@@ -1923,8 +1923,12 @@ describe("buildSystemInstructions", () => {
       "scratchpad_add",
     );
     for (const harness of ["claude-code", "codex"] as const) {
-      const instructions = buildHarnessAddendum({ ...parts, userRemember: true }, harness);
+      const instructions = buildHarnessAddendum(
+        { ...parts, userRemember: true, forgetExposed: true },
+        harness,
+      );
       expect(instructions).toContain("mcp__tangow__remember");
+      expect(instructions).toContain("mcp__tangow__forget");
       expect(instructions).toContain('about: "user"');
     }
 

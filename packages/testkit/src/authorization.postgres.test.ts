@@ -1941,6 +1941,19 @@ describeWithDatabase("API authorization and resource isolation", () => {
       .spyOn(ScriptedAgentRuntime.prototype, "run")
       .mockImplementation(async function* (request): AsyncIterable<AgentRuntimeEvent> {
         prompts.set(request.runId, request.prompt);
+        if (request.prompt.includes("Forget my preference")) {
+          const id = request.prompt.match(/\[([a-z0-9]{8})\] .* Use metric units\./)?.[1];
+          yield { type: "tool", name: "forget", executionId: "remove", args: { id } };
+        }
+        if (request.prompt.includes("Change my timezone")) {
+          const id = request.prompt.match(/\[([a-z0-9]{8})\] .* Use UTC\./)?.[1];
+          yield {
+            type: "tool",
+            name: "remember",
+            executionId: "correct",
+            args: { replaces: id, content: "Use Pacific time." },
+          };
+        }
         if (request.prompt.includes("Save my timezone")) {
           yield {
             type: "tool",
@@ -1979,7 +1992,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
     try {
       await prompt(dana.cookie, { botId: other.id }, space, "Save my timezone");
       const secondSpace = await prompt(dana.cookie, { botId: elsewhere.id }, elsewhere.spaceId);
-      expect(secondSpace).toMatch(/- \d{4}-\d{2}-\d{2} Use UTC\./);
+      expect(secondSpace).toMatch(/- \[([a-z0-9]{8})\] \d{4}-\d{2}-\d{2} Use UTC\./);
       const shared = await prompt(dana.cookie, { botId: bot.id }, space, "Save my preference");
       expect(shared).not.toContain("Use UTC.");
       const next = await prompt(dana.cookie, { botId: other.id });
@@ -2018,7 +2031,17 @@ describeWithDatabase("API authorization and resource isolation", () => {
           source: { botId: other.id, messageId: null },
         }),
       );
-      await rpc(app, dana.cookie, "memory/delete", { id: preference!.id }, space);
+      await prompt(dana.cookie, { botId: elsewhere.id }, elsewhere.spaceId, "Change my timezone");
+      const corrected = await prompt(dana.cookie, { botId: other.id });
+      expect(corrected).toContain("Use Pacific time.");
+      expect(corrected).not.toContain("Use UTC.");
+      await prompt(dana.cookie, { botId: other.id }, space, "Forget my preference");
+      const [current] = await records(dana.cookie, elsewhere.spaceId);
+      expect(await records(dana.cookie, space)).toEqual([
+        expect.objectContaining({ id: current!.id }),
+      ]);
+      await rpc(app, dana.cookie, "memory/delete", { id: current!.id }, space);
+      expect(await handles.prisma.memory.findUnique({ where: { id: preference!.id } })).toBeNull();
       expect(await records(dana.cookie, elsewhere.spaceId)).toEqual([]);
 
       // An installed app can still edit an existing personal note.

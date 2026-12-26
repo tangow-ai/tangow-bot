@@ -4,6 +4,7 @@ import type {
   MemoryReadRequest,
   SaveMemoryRequest,
 } from "@tangow/adapter-kit";
+import { MemoryEditError } from "@tangow/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
 import type * as ComputerLifecycleModule from "./computer-lifecycle.js";
 import { createRunExecutor } from "./executor.js";
@@ -164,10 +165,16 @@ function fixture(options: {
       updateMany: vi.fn(async () => ({ count: 1 })),
     },
   };
-  const save = vi.fn(async (_request: SaveMemoryRequest, _context: AdapterContext) => ({
-    id: "memory",
-    scope: _request.scope,
-  }));
+  const save = vi.fn(
+    async (
+      _request: SaveMemoryRequest,
+      _context: AdapterContext,
+    ): Promise<{ id: string; scope: SaveMemoryRequest["scope"]; replaced?: string }> => ({
+      id: "memory",
+      scope: _request.scope,
+    }),
+  );
+  const forget = vi.fn(async () => {});
   const read = vi.fn(async ({ scope, acrossSpaces }: MemoryReadRequest) => ({
     documents: [
       { path: "MEMORY.md", revision: 1, content: `${acrossSpaces ? "person" : scope}-canary` },
@@ -192,7 +199,7 @@ function fixture(options: {
       run: runtimeRun,
     },
     sandbox: { describe: () => ({ capabilities: { graphical: false } }) },
-    memory: { read, save },
+    memory: { read, save, forget },
     events: {
       claimSteering: async () => [
         { id: "external", messageId: "post", text: "Remember", untrusted: true },
@@ -217,6 +224,7 @@ function fixture(options: {
     results,
     read,
     save,
+    forget,
     scratchpad: prisma.scratchpadItem.findMany,
     async run() {
       const remember = (await execute()).tools.find((tool) => tool.name === "remember")!;
@@ -246,6 +254,56 @@ describe("remember on a shared bot", () => {
     expect(f.results).toEqual([{ error: expect.stringContaining("unavailable") }]);
     expect(f.save).not.toHaveBeenCalled();
   });
+
+  it("returns the correction and the current version on a stale id", async () => {
+    const f = fixture({
+      visibility: "space",
+      runUserId: "owner",
+      args: { replaces: "previous", id: "previous" },
+      tools: ["remember", "forget"],
+    });
+    f.save.mockResolvedValueOnce({ id: "current1", scope: "bot", replaced: "Ship on Mondays" });
+    f.forget.mockRejectedValueOnce(
+      new MemoryEditError({ id: "current1", text: "Ship on Thursdays" }),
+    );
+    await f.execute();
+    expect(f.results).toEqual([
+      { id: "current1", replaced: "Ship on Mondays" },
+      { error: "Memory already replaced.", current: { id: "current1", text: "Ship on Thursdays" } },
+    ]);
+  });
+
+  it.each([
+    { runUserId: "owner", model: { provider: "local" }, personal: false },
+    { runUserId: "owner", untrustedSteering: true, personal: false },
+    { runUserId: "member", personal: "space" },
+    { runUserId: "owner", personal: "user" },
+  ])(
+    "restricts id-based edits without a declared level for $runUserId ($personal)",
+    async (options) => {
+      const f = fixture({
+        visibility: "space",
+        ...options,
+        args: { replaces: "previous", id: "previous" },
+        tools: ["remember", "forget"],
+      });
+      await f.execute();
+      expect(f.save.mock.calls[0]![0].replaces).toMatchObject({
+        id: "previous",
+        personal: options.personal,
+        keepLevel: true,
+      });
+      if ("untrustedSteering" in options) {
+        expect(f.forget).not.toHaveBeenCalled();
+        expect(f.results[1]).toMatchObject({ error: expect.any(String) });
+      } else {
+        expect(f.forget).toHaveBeenCalledWith(
+          expect.objectContaining({ id: "previous", personal: options.personal }),
+          expect.anything(),
+        );
+      }
+    },
+  );
 
   it("allows a member to save for the team", async () => {
     const f = fixture({ visibility: "space", runUserId: "dana", args: { team: true } });
