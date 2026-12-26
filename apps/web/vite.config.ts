@@ -1,3 +1,4 @@
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import net from "node:net";
 import path from "node:path";
@@ -7,7 +8,7 @@ import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import { stripSensitiveHandshakeHeaders } from "@tangow/core/node/screen-proxy-response";
 import react from "@vitejs/plugin-react";
-import type { PreviewServer, ViteDevServer } from "vite";
+import type { Manifest, PreviewServer, ViteDevServer } from "vite";
 import { defineConfig, loadEnv } from "vite";
 import { resolveScreenProxySecret } from "../../packages/core/src/secrets-guard.ts";
 import {
@@ -155,6 +156,37 @@ export default defineConfig(({ mode }) => {
       lingui(),
       tailwindcss(),
       {
+        name: "tangow-cache-built-assets",
+        configurePreviewServer({ config, middlewares }) {
+          const dist = path.resolve(config.root, config.build.outDir);
+          const manifestPath = path.join(dist, ".vite/manifest.json");
+          if (!existsSync(manifestPath)) return;
+          const manifest: Manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+          const assets = new Set(
+            Object.values(manifest).flatMap(({ file, css = [], assets = [] }) => [
+              file,
+              ...css,
+              ...assets,
+            ]),
+          );
+          middlewares.use((req, res, next) => {
+            const file = req.url?.split("?", 1)[0]?.slice(1);
+            if (
+              (req.method === "GET" || req.method === "HEAD") &&
+              !req.headers.range &&
+              file &&
+              /^assets\/[\w.-]+-[\w-]{8}\.(?!html?$)\w+$/.test(file) &&
+              assets.has(file) &&
+              // Vite can serve index.html if a previously emitted chunk disappears.
+              statSync(path.join(dist, file), { throwIfNoEntry: false })?.isFile()
+            ) {
+              res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+            }
+            next();
+          });
+        },
+      },
+      {
         name: "tangow-performance-asset-delay",
         configurePreviewServer(server) {
           if (!Number.isFinite(performanceAssetDelayMs) || performanceAssetDelayMs <= 0) return;
@@ -178,6 +210,7 @@ export default defineConfig(({ mode }) => {
       alias: [{ find: /^@novnc\/novnc\/core\//, replacement: `${novncCore}/` }],
     },
     build: {
+      manifest: true,
       rolldownOptions: {
         input: {
           index: path.resolve(import.meta.dirname, "index.html"),
