@@ -124,8 +124,11 @@ test("account memory expands independently and opens a message in another space"
   await capture("memory-expanded");
   await memory.getByText("Planning starts on Mondays.").click();
   await capture("memory-line");
-  await memory.getByRole("button", { name: /^Open in chat Planning/ }).click();
-  await expect(page).toHaveURL(new RegExp(`/app/${homeBot}[?]m=.+`));
+  // The thread consumes the message parameter as soon as the jump finishes.
+  await Promise.all([
+    page.waitForURL(new RegExp(`/app/${homeBot}[?]m=.+`)),
+    memory.getByRole("button", { name: /^Open in chat Planning/ }).click(),
+  ]);
   await expect(page.getByTestId("space-switcher")).toHaveAccessibleName("Personal, switch space");
   await expect(
     page.getByTestId("message-user-bubble").filter({ hasText: "Planning starts on Mondays." }),
@@ -191,8 +194,10 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   await captureScreenshot(page, testInfo, "82-about-you-phone");
   await page.setViewportSize(viewport);
   await preference.click();
-  await spaceDocs.getByRole("button", { name: "Open in chat I prefer short replies." }).click();
-  await expect(page).toHaveURL(/\?m=.+/);
+  await Promise.all([
+    page.waitForURL(/\?m=.+/),
+    spaceDocs.getByRole("button", { name: "Open in chat I prefer short replies." }).click(),
+  ]);
   await expect(
     page
       .getByTestId("message-user-bubble")
