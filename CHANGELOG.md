@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-26
+
+#### Fixed
+
+- Bots no longer use personal or team memories or private scratchpads in group chats, and for now they don’t remember anything new from those chats.
+
 ### 2026-12-25
 
 #### Changed

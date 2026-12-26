@@ -1,9 +1,4 @@
-import type {
-  AdapterContext,
-  AgentRunRequest,
-  ConnectorTool,
-  MemoryCommitRequest,
-} from "@tangow/adapter-kit";
+import type { AdapterContext, AgentRunRequest, MemoryCommitRequest } from "@tangow/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
 import type * as ComputerLifecycleModule from "./computer-lifecycle.js";
 import { createRunExecutor } from "./executor.js";
@@ -15,11 +10,14 @@ vi.mock("./computer-lifecycle.js", async (importOriginal) => ({
   provisionComputer: async () => ({ id: "computer-1", kind: "docker" }),
 }));
 
-/** A run of `runUserId` on the owner's bot that calls `remember` once with `args`. */
+/** A run on the owner's bot, with a default call to remember. */
 function fixture(options: {
   visibility: string;
   runUserId: string;
-  args: object;
+  args?: object;
+  people?: string[];
+  scripted?: boolean;
+  tools?: string[];
   /** The person set up semantic memory, so their own facts go to `save_memory`. */
   semantic?: boolean;
 }) {
@@ -35,6 +33,7 @@ function fixture(options: {
     leaseFence: 0,
   };
   const log = recordingSessionLog();
+  const people = options.people?.map((id) => ({ user: { id, name: id, image: null } }));
   const prisma = {
     sessionEntry: log.sessionEntry,
     $queryRaw: log.queryRaw,
@@ -71,11 +70,23 @@ function fixture(options: {
       updateMany: vi.fn(async () => ({ count: 1 })),
     },
     thread: {
-      findUniqueOrThrow: vi.fn(async () => ({ id: run.threadId, groupId: null })),
+      findUniqueOrThrow: vi.fn(async () => ({
+        id: run.threadId,
+        groupId: people ? "group-1" : null,
+      })),
     },
+    chatGroup: {
+      findUnique: async () => ({
+        name: "Group",
+        userId: "owner",
+        members: [],
+        people: people?.map(({ user }) => ({ userId: user.id })),
+      }),
+    },
+    chatGroupPerson: { findMany: async () => people },
     task: { findUniqueOrThrow: vi.fn(async () => ({ id: run.taskId, prompt: "Remember" })) },
     connection: { findMany: vi.fn(async () => []) },
-    user: { findUnique: async () => null },
+    user: { findUnique: async () => null, findMany: async () => [] },
     spaceMember: { findUnique: async () => ({ modelAuto: false }) },
     spaceModelCategory: { findMany: async () => [] },
     spaceModelPreference: { findFirst: vi.fn(async () => null) },
@@ -92,7 +103,18 @@ function fixture(options: {
     skillSetting: { findMany: vi.fn(async () => []) },
     botSkill: { findMany: vi.fn(async () => []) },
     botMcpServer: { findMany: vi.fn(async () => []) },
-    scratchpadItem: { findMany: vi.fn(async () => []) },
+    scratchpadItem: {
+      findMany: vi.fn(async () => [
+        {
+          id: "item",
+          title: "scratchpad-canary",
+          notes: "",
+          status: "open",
+          createdAt: new Date(0),
+          updatedAt: new Date(0),
+        },
+      ]),
+    },
     actionApprovalRule: { findMany: vi.fn(async () => []) },
     actionAutoReviewPreference: { findUnique: vi.fn(async () => ({ enabled: false })) },
     externalEffect: {
@@ -109,18 +131,34 @@ function fixture(options: {
     revision: 1,
     content: request.content,
   }));
-  let remember: ConnectorTool | undefined;
+  const read = vi.fn(async ({ scope }: { scope: string }) => ({
+    documents: [{ path: "MEMORY.md", revision: 1, content: `${scope}-canary` }],
+  }));
+  const recall = vi.fn(async () => ({
+    ok: true,
+    value: [{ memory: "semantic-canary", score: 1 }],
+  }));
+  const finalizeRun = vi.fn(async () => ({ continuationRunId: null }));
+  const results: unknown[] = [];
   const runtimeRun = vi.fn(async function* (request: AgentRunRequest) {
-    remember = request.tools.find((tool) => tool.name === "remember");
-    await request.executeTool!("remember", { content: "Ship on Thursdays", ...options.args }, "c1");
+    if (!options.scripted) {
+      for (const name of options.tools ?? ["remember"]) {
+        results.push(
+          await request.executeTool!(name, { content: "Ship on Thursdays", ...options.args }, name),
+        );
+      }
+    }
     yield { type: "done" as const, text: "Noted." };
   });
   const executor = createRunExecutor({
     sessionLog: log.sessionLog,
     prisma,
-    runtime: { describe: () => ({ capabilities: { scripted: false } }), run: runtimeRun },
+    runtime: {
+      describe: () => ({ capabilities: { scripted: options.scripted ?? false } }),
+      run: runtimeRun,
+    },
     sandbox: { describe: () => ({ capabilities: { graphical: false } }) },
-    memory: { read: async () => ({ documents: [] }), commit },
+    memory: { read, commit },
     memoryProviders: {
       resolve: async () =>
         options.semantic
@@ -128,7 +166,7 @@ function fixture(options: {
               defaultScope: "isolated" as const,
               provider: {
                 describe: () => ({ capabilities: { recall: true, save: true } }),
-                recall: async () => ({ ok: true as const, value: [] }),
+                recall,
                 save: vi.fn(),
                 purgeHistory: vi.fn(),
               },
@@ -138,22 +176,32 @@ function fixture(options: {
     events: {
       append: vi.fn(async () => undefined),
       pauseRunForInput: vi.fn(async () => true),
-      finalizeRun: vi.fn(async () => ({ continuationRunId: null })),
+      finalizeRun,
     },
     jobs: { enqueue: vi.fn(async () => undefined) },
     secrets: [],
   } as unknown as Parameters<typeof createRunExecutor>[0]);
+  async function execute() {
+    await executor.continueRun(run.id, "worker-1");
+    expect(finalizeRun).toHaveBeenCalledWith(expect.objectContaining({ outcome: "completed" }));
+    return runtimeRun.mock.calls[0]![0];
+  }
   return {
+    execute,
+    results,
+    read,
+    recall,
+    commit,
+    scratchpad: prisma.scratchpadItem.findMany,
     async run() {
-      await executor.continueRun(run.id, "worker-1");
-      expect(runtimeRun).toHaveBeenCalled();
+      const remember = (await execute()).tools.find((tool) => tool.name === "remember")!;
       const [[request, context]] = commit.mock.calls as [[MemoryCommitRequest, AdapterContext]];
       return {
         saved: { scope: request.scope, as: context.userId, sourceRunId: request.sourceRunId },
         offersTeam: Boolean(
-          (remember!.inputSchema as { properties: Record<string, unknown> }).properties.team,
+          (remember.inputSchema as { properties: Record<string, unknown> }).properties.team,
         ),
-        description: remember!.description,
+        description: remember.description,
       };
     },
   };
@@ -192,5 +240,74 @@ describe("remember on a shared bot", () => {
       offersTeam: false,
       description: expect.stringContaining("everyone who uses this bot"),
     });
+  });
+});
+
+describe("memory isolation in group chats", () => {
+  const shared = { visibility: "space", runUserId: "owner", semantic: true };
+  const tools = [
+    "remember",
+    "recall_memory",
+    "save_memory",
+    "forget_memory",
+    "scratchpad_list",
+    "scratchpad_add",
+    "scratchpad_update",
+    "scratchpad_complete",
+    "scratchpad_remove",
+  ];
+
+  it("keeps all memory sources and tools in a private conversation", async () => {
+    const request = await fixture(shared).execute();
+    for (const source of ["user", "bot", "team", "scratchpad", "semantic"]) {
+      expect(request.prompt).toContain(`${source}-canary`);
+    }
+    expect(request.tools.map((tool) => tool.name)).toEqual(expect.arrayContaining(tools));
+    expect(request.instructions).toContain("scratchpad_add");
+  });
+
+  it.each([{ people: ["owner"] }, { people: ["owner", "member"] }])(
+    "isolates a group with $people",
+    async ({ people }) => {
+      const f = fixture({ ...shared, people, tools: [] });
+      const request = await f.execute();
+      expect(JSON.stringify(request)).not.toContain("-canary");
+      expect(f.read).not.toHaveBeenCalled();
+      expect(f.scratchpad).not.toHaveBeenCalled();
+      expect(f.recall).not.toHaveBeenCalled();
+      const names = request.tools.map((tool) => tool.name);
+      for (const name of tools) {
+        expect(names).not.toContain(name);
+        expect(request.instructions).not.toContain(name === "remember" ? "Call remember" : name);
+      }
+    },
+  );
+
+  it("refuses direct calls to hidden tools before they can read or write", async () => {
+    const hidden = [...tools, "message_bot"];
+    const f = fixture({
+      ...shared,
+      people: ["owner"],
+      tools: hidden,
+      args: {
+        title: "Test",
+        id: "item",
+        itemId: "item",
+        query: "Test",
+        message: "Test",
+        bot_id: "bot-2",
+      },
+    });
+    await f.execute();
+    expect(f.commit).not.toHaveBeenCalled();
+    expect(f.results).toEqual(
+      hidden.map(() => ({ error: expect.stringContaining("unavailable") })),
+    );
+  });
+
+  it.each([false, true])("gates scripted memory writes (group: %s)", async (group) => {
+    const f = fixture({ ...shared, people: group ? ["owner"] : undefined, scripted: true });
+    await f.execute();
+    expect(f.commit).toHaveBeenCalledTimes(group ? 0 : 1);
   });
 });
