@@ -507,6 +507,83 @@ const server = createServer(async (req, res) => {
     return reply({ json: { ok: true } });
   if (req.url === "/rpc/autoReview/get")
     return reply({ json: { enabled: false, checkerAvailable: true } });
+  if (req.url === "/rpc/bots/get")
+    return reply({
+      json: {
+        name: "Writer",
+        title: "Drafts notes and replies",
+        description: "Prepares weekly updates and customer replies for review.",
+        status: "running",
+        avatarCharacter: "ivy",
+        isOwner: true,
+      },
+    });
+  const createdAt = "2026-01-05T10:30:00.000Z";
+  if (req.url === "/rpc/bots/activity")
+    return reply({
+      json: {
+        items: [
+          {
+            kind: "routine_run",
+            run: {
+              runId: "task",
+              trigger: "helper",
+              helperName: "Review notes",
+              status: "running",
+              routineId: null,
+              createdAt,
+            },
+          },
+          {
+            kind: "routine_run",
+            run: {
+              runId: "digest",
+              trigger: "routine",
+              routineName: "Weekly digest",
+              status: "completed",
+              routineId: "weekly",
+              createdAt,
+            },
+          },
+          { kind: "bot_created", botName: "Writer", botId: "1", createdAt },
+        ],
+        nextCursor: null,
+      },
+    });
+  if (req.url === "/rpc/runs/recap")
+    return reply({
+      json: {
+        text: "**Weekly digest**\n\nThe draft is ready. Two interviews are scheduled for next week.",
+        messageId: null,
+      },
+    });
+  if (req.url === "/rpc/memory/list")
+    return reply({
+      json:
+        JSON.parse(body).json.scope === "team"
+          ? []
+          : [
+              {
+                id: "doc",
+                path: "Writing style",
+                content: "Use short sentences and concrete examples.",
+                updatedAt: createdAt,
+              },
+            ],
+    });
+  if (req.url === "/rpc/bots/sharing") return reply({ json: { visibility: "private" } });
+  if (req.url === "/rpc/computer/files")
+    return reply({
+      json: JSON.parse(body).json.path
+        ? [{ kind: "file", path: "Drafts/Notes.txt", size: 78 }]
+        : [{ kind: "dir", path: "Drafts", size: 0 }],
+    });
+  if (req.url === "/rpc/computer/readFile")
+    return reply({
+      json: { content: "Draft notes\n\nReview the interview outline before Friday." },
+    });
+  if (req.url === "/rpc/scratchpad/list")
+    return reply({ json: [{ id: "note", title: "Check interview outline", status: "open" }] });
   if (req.url === "/rpc/bots/listArchived")
     return reply({ json: [{ id: "draft", name: "Draft helper" }] });
   if (req.url === "/rpc/groups/listArchived")

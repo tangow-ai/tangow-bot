@@ -73,7 +73,7 @@ import SwiftUI
   private(set) var pages = [SpacePage]()
   private(set) var selected: String?
   private var choiceKey: String?
-  private var revision = 0
+  private(set) var revision = 0
   private var page: SpacePage? { pages.first { $0.id == selected } }
   var sections: [ChatSection]? { page?.sections }
 

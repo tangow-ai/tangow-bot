@@ -204,7 +204,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Out · App connection cards — Open Tangow to connect an app. S9 added answers to approvals, choices, questions, secrets and drafts.
 - Out · Read and send only — Charts, widgets, computer views and helper bots; those open in Tangow.
 - Out · Read and send only — A viewer’s “Show in conversation” and versions, Markdown and CSV readers, and images written inside Markdown text.
-- Out · Read and send only — Open the bot’s page, its menu, its computer or its background tasks from the header.
+- Out · Read and send only — Open the live computer from the header (19b).
 - Out · Read and send only — Background tasks listed under a message.
 - Out · Simplified motion — The portrait’s glances, tremor and thought bubble; it only reads and blinks.
 - Out · Stream only — Read the open conversation again every 1.5 to 5 seconds. It is read again when a run ends, after each send, after each drop, including 20 silent seconds, and on return. An unreadable event of any other kind waits for the next of these.
@@ -501,3 +501,35 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S13a.8 · Manual — All four Expo languages read left to right, even on a right-to-left phone.
 - Out · A visible jump-to-latest button can keep its previous spoken label until its state changes.
 - Out · Switching languages can discard unsent edits to a proposed bot.
+
+## S15a A bot’s page
+
+- S15a · testBotPage — Tap the name or portrait in an owned conversation, then go back to that conversation.
+- S15a · Manual — Long press the conversation header or Home row for Bot settings. A group or a bot shared with you has no such action.
+- S15a · Manual — Scroll up in a streaming conversation, open the bot and return to the same position.
+- S15a · Manual — The portrait follows status while the page is active. Retry an initial failure and keep the last successful read during a network failure.
+- S15a · testFailedEditSurvivesPollAndRetry — Save the trimmed name and title on blur. Polling preserves drafts and failed edits can be retried.
+- S15a · Manual — Revert an empty name and enforce the name, title and description limits.
+- S15a · testArchiveAndRemovalWhileEditing — An archived bot becomes read-only. Losing access closes the page.
+- S15a · testLateSaveAfterSpaceChangeOrLogout — A save from an old space or session cannot change the new one.
+- S15a · testBotPage — Switch between Activity, Knowledge and Settings. Open the description from Settings.
+- S15a · Manual — Save the description explicitly. Confirm clearing it or discarding a change.
+- S15a · testBotPage — Show active runs first, followed by dated runs and creation events. Read a completed run’s report.
+- S15a · testStopOnlyActiveHelpersAndRefreshReport — Stop active background tasks, leave routines running and refresh the result.
+- S15a · Manual — Refresh active work, expand consecutive successes, request earlier entries and retry failed reads.
+- S15a · Manual — Show waiting and failed runs, failure reasons, empty reports and a jump to the source message when available.
+- S15a · Manual — A background task or archived bot offers no chat jump.
+- S15a · testBotPage — List memory by path and date and open a document.
+- S15a · Manual — Show team memory when shared or retained and memory scope when a provider exists.
+- S15a · Manual — Save memory explicitly, confirm discarding a draft and keep it after failure.
+- S15a · testBotPage — List folders before files, descend into a folder, read selectable text and return.
+- S15a · Manual — Expand a root listing beyond five entries and collapse it again. Show the server’s refusal for binary or oversized files.
+- S15a · Manual — Workspace text stays in the signed-in view. No file response enters the engine or a persistent cache.
+- S15a · Manual — Add an open item, park, reopen, complete or remove it. Failed additions restore the text if no newer draft exists.
+- S15a · Manual — Empty activity, memory, folders and open work have distinct empty states.
+- S15a · Manual — Archive a non-primary bot and restore it from Settings.
+- S15a · Manual — Cancel deletion, keep memories or delete them too. A primary bot offers neither archive nor delete.
+- Out · Appearance, instructions, sharing, skills, model and voice belong to 15b. Routine links, creation shortcuts and failure badges need 15c. The live computer belongs to 19b.
+- Out · The native app has no debug mode for listing every run. Report text supports inline Markdown only.
+- Out · Changing the primary bot and clearing the conversation fall outside this slice’s archive and delete actions.
+- Out · Description drafts last for the editor’s lifetime. Expo also restores drafts across visits and offers conflict recovery.

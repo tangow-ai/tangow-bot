@@ -28,6 +28,7 @@ struct Chat: Decodable, Hashable, Identifiable {
   let status: String
   let working: Bool
   var pinned: Bool? = nil
+  var shared: Bool? = nil
   var canMute: Bool? = nil
   var spaceId: String? = nil
   /// The bots of a group; none for a chat with one bot.
@@ -292,6 +293,14 @@ actor Engine {
 }
 
 extension Engine {
+  func botRequest(_ path: String, _ id: String, _ args: [String: String]) throws -> Read {
+    try call("botRequest", [path, id, args])
+  }
+
+  func botReply<T: Decodable>(_ path: String, _ raw: String, _ context: [String:String]) throws -> T {
+    try call("botReply", [path, raw, context])
+  }
+
   func setting(_ path: String, _ id: String, _ value: Bool) throws -> Read {
     try call("settingsRequest", [path, id, value])
   }

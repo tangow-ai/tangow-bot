@@ -6,6 +6,8 @@ struct ThreadView: View {
   var entry: String?
   @Environment(\.scenePhase) private var phase
   @Environment(\.dismiss) private var dismiss
+  @State private var bot = false
+  @State private var settings = false
   @State private var opened = false
   @State private var attempt = 0
 
@@ -34,29 +36,25 @@ struct ThreadView: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .principal) {
-          HStack(spacing: 8) {
-            if let members = chat.members {
-              Members(bots: members)
-            } else {
-              Portrait(
-                character: chat.avatar, status: conversation.status ?? chat.status,
-                working: conversation.working, size: 32, live: true)
-            }
-            Text(chat.name).font(.headline).lineLimit(1)
-            if chat.muted {
-              Image(systemName: "bell.slash").font(.footnote).foregroundStyle(.secondary)
-            }
+          if chat.isGroup || chat.shared == true {
+            heading(chat)
+          } else {
+            Button {
+              settings = false
+              bot = true
+            } label: { heading(chat).frame(minHeight: 44) }
+            .buttonStyle(.plain)
+              .contextMenu {
+                Button(t("Bot settings"), systemImage: "gearshape") {
+                  settings = true
+                  bot = true
+                }
+              }
           }
-          .accessibilityElement()
-          .accessibilityLabel(
-            [
-              chat.name, chat.members?.map(\.name).joined(separator: ", "),
-              conversation.working ? t("Working") : nil,
-              chat.muted ? t("notifications silenced") : nil,
-            ].compactMap { $0 }.joined(separator: ", ")
-          )
-          .accessibilityAddTraits(.isHeader)
         }
+      }
+      .navigationDestination(isPresented: $bot) {
+        if let session = conversation.session { BotPage(session, chat, settings: settings) }
       }
       .sensoryFeedback(.impact(weight: .light), trigger: conversation.sent)
       .sensoryFeedback(.success, trigger: conversation.reacted)
@@ -70,6 +68,31 @@ struct ThreadView: View {
       .task(id: Life(active: phase == .active, attempt: attempt)) {
         if phase == .active { await conversation.follow() }
       }
+  }
+
+  private func heading(_ chat: Chat) -> some View {
+    HStack(spacing: 8) {
+      if let members = chat.members {
+        Members(bots: members)
+      } else {
+        Portrait(
+          character: chat.avatar, status: conversation.status ?? chat.status,
+          working: conversation.working, size: 32, live: true)
+      }
+      Text(chat.name).font(.headline).lineLimit(1)
+      if chat.muted {
+        Image(systemName: "bell.slash").font(.footnote).foregroundStyle(.secondary)
+      }
+    }
+    .accessibilityElement()
+    .accessibilityLabel(
+      [
+        chat.name, chat.members?.map(\.name).joined(separator: ", "),
+        conversation.working ? t("Working") : nil,
+        chat.muted ? t("notifications silenced") : nil,
+      ].compactMap { $0 }.joined(separator: ", ")
+    )
+    .accessibilityAddTraits(.isHeader)
   }
 }
 
