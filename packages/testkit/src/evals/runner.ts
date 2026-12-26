@@ -20,7 +20,7 @@ import type { createDb } from "@tangow/db";
 import { runMessages } from "@tangow/db";
 import { sessionCookieHeader } from "../index.js";
 import type { EvalCase, Evidence } from "./cases.js";
-import { memorySeed, replayConversation } from "./memory/conversation.js";
+import { memorySeed, replacementIds, replayConversation } from "./memory/conversation.js";
 import type { FailureCategory, TrialResult } from "./report.js";
 import { emptyTrial, redact } from "./report.js";
 import { EvalServices } from "./services.js";
@@ -93,13 +93,11 @@ export async function runTrial(
     if (seed.length) {
       // A move removes the seed from its old level, just like forgetting it.
       const removed = seed.filter((row) => !active.some((item) => item.id === row.id));
+      const replacements = new Set(replacementIds(result.rememberInputs ?? []));
       result.replaced = [];
       result.forgotten = [];
       for (const { id, scope, text } of removed) {
-        const replaced = result.rememberInputs?.some((input) =>
-          input.includes(`"replaces":"${id}"`),
-        );
-        (replaced ? result.replaced : result.forgotten).push({
+        (replacements.has(id) ? result.replaced : result.forgotten).push({
           id,
           scope,
           line: redact(text, secrets),

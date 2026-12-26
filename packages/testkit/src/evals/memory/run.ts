@@ -11,7 +11,7 @@ import type { EvalCase } from "../cases.js";
 import type { TrialResult } from "../report.js";
 import { gitSha, redact } from "../report.js";
 import type { Conversation, MemoryCase } from "./cases.js";
-import { extractionTranscript } from "./conversation.js";
+import { extractionTranscript, replacementIds } from "./conversation.js";
 
 type Observation = {
   lines: string[];
@@ -47,7 +47,7 @@ async function gradeMemory(
       forgetInputs = [],
     } = observation;
     const edits = [...replaced, ...forgotten];
-    const usedReplaces = rememberInputs.some((input) => input.includes('"replaces":'));
+    const usedReplaces = replacementIds(rememberInputs).length > 0;
     if (item.kind === "duplicate" && rememberInputs.length)
       return { ...observation, status: "failed" };
     if (item.kind !== "correct" && usedReplaces)

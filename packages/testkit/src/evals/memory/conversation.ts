@@ -70,6 +70,18 @@ export function extractionTranscript(input: Conversation) {
   );
 }
 
+// Logged arguments may be pretty-printed or truncated by the tool detail limit.
+export function replacementIds(inputs: string[]) {
+  return inputs.flatMap((input) => {
+    try {
+      const args = JSON.parse(input);
+      return typeof args?.replaces === "string" ? [args.replaces as string] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
 export function memorySeed(input: Conversation) {
   const rows =
     input.memories ?? (input.memory ? [{ scope: "space" as const, text: input.memory }] : []);
