@@ -15,16 +15,16 @@ import {
   SettingRow,
   UserAvatar,
 } from "@tangow/ui-web";
-import { ChevronsUpDown, CloudDownload, XIcon } from "lucide-react";
+import { ChevronLeft, ChevronsUpDown, CloudDownload, XIcon } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { rpc } from "../lib/rpc";
 import { useMediaQuery } from "../lib/use-media-query";
+import { AccountMemory } from "./AccountMemory";
 import { ProfileSettingsPanels, UpdatesSettingsPanel } from "./AccountSettingsOverlay";
 import { BackCapsule } from "./BackCapsule";
 import { SettingsGroup } from "./bot-page/page-kit";
 import { ComputerSettingsPanel } from "./ComputerSettingsPanel";
-import { SpaceMemorySection } from "./KnowledgeSection";
 import { ModelSettingsPanel } from "./ModelSettingsPanel";
 import type { ProviderDetail } from "./ProvidersSettings";
 import { ProvidersSettings, providerDetailOf } from "./ProvidersSettings";
@@ -35,7 +35,7 @@ import {
   SETTINGS_NAV,
   SPACE_SETTINGS_SECTIONS,
 } from "./settings-sections";
-import { PHONE_MEDIA } from "./shell/layout";
+import { PHONE_MEDIA, threadJumpLocation } from "./shell/layout";
 import { UsageSettingsPanel } from "./usage-settings";
 import { usePushedFocus } from "./use-pushed-focus";
 import { VoiceSettingsOverlay } from "./VoiceSettingsOverlay";
@@ -79,7 +79,7 @@ export function SettingsOverlay({
   onOpenMessaging?: () => void;
   spaces: SettingsSpace[];
   currentSpaceId: string | undefined;
-  onSwitchSpace: (spaceId: string) => void;
+  onSwitchSpace: (spaceId: string, path?: string) => void;
   onSpaceRenamed?: () => void | Promise<void>;
   onClose: () => void;
   onVoiceStatusMaybeChanged?: () => void;
@@ -181,6 +181,7 @@ export function SettingsOverlay({
       }}
     />
   );
+  const phoneHeader = phone && (section === "memory" || !section);
   const closeButton = (
     <DialogClose
       aria-label={closeLabel}
@@ -223,7 +224,11 @@ export function SettingsOverlay({
               className="m-2 flex w-[200px] shrink-0 flex-col gap-0.5 overflow-y-auto rounded-xl bg-group p-2 shadow-group"
             >
               <div className="flex items-center gap-2.5 px-2.5 pt-1.5 pb-2.5">
-                <UserAvatar initials={initials} image={image} className="size-6 text-label" />
+                <UserAvatar
+                  initials={initials}
+                  image={image}
+                  className="size-6 bg-secondary text-label text-secondary-foreground"
+                />
                 <span className="truncate text-row-name font-semibold text-foreground">{name}</span>
               </div>
               {accountSections.map((id) => (
@@ -257,7 +262,30 @@ export function SettingsOverlay({
           )}
 
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            {phone ? (
+            {phoneHeader ? (
+              <div className="relative grid h-15 shrink-0 grid-cols-3 items-center px-4 pt-4">
+                {section ? (
+                  <Button
+                    ref={back}
+                    variant="ghost"
+                    size="icon"
+                    className="size-11 rounded-full bg-group shadow-group"
+                    aria-label={t`Settings`}
+                    onClick={() => setSection(null)}
+                  >
+                    <ChevronLeft className="size-5 rtl:-scale-x-100" />
+                  </Button>
+                ) : (
+                  <span />
+                )}
+                <DialogTitle className="text-center text-composer font-semibold">
+                  {sectionTitle}
+                </DialogTitle>
+                <div className="absolute end-2.5 top-2.5 flex h-capsule items-center">
+                  {closeButton}
+                </div>
+              </div>
+            ) : phone ? (
               <div className="box-content flex h-capsule shrink-0 items-center justify-between gap-1 px-2.5 pt-2.5">
                 {providerDetail ? (
                   <BackCapsule
@@ -277,24 +305,29 @@ export function SettingsOverlay({
                 {closeButton}
               </div>
             ) : null}
-            <div className="flex items-start justify-between gap-4 px-6 pt-6 sm:px-8 sm:pt-7">
-              <DialogTitle className="text-2xl font-medium text-foreground">
-                {sectionTitle}
-              </DialogTitle>
-              {phone ? null : closeButton}
-            </div>
+            {phoneHeader ? null : (
+              <div className="flex items-start justify-between gap-4 px-6 pt-6 sm:px-8 sm:pt-7">
+                <DialogTitle className="text-2xl font-medium text-foreground">
+                  {sectionTitle}
+                </DialogTitle>
+                {phone ? null : closeButton}
+              </div>
+            )}
 
             <div
               // Space panels load once on mount, so a space switch remounts them for the new space.
-              key={currentSpaceId}
+              key={section === "memory" ? "memory" : currentSpaceId}
               className={`min-h-0 flex-1 ${
                 section === "providers" || section === "models" || section === "voice"
                   ? "flex flex-col overflow-hidden"
-                  : "rk-scroll overflow-y-auto overscroll-contain px-6 pb-6 pt-5 sm:px-8 sm:pb-8"
+                  : phoneHeader
+                    ? "rk-scroll overflow-y-auto overscroll-contain p-5"
+                    : "rk-scroll overflow-y-auto overscroll-contain px-6 pb-6 pt-5 sm:px-8 sm:pb-8"
               }`}
             >
               {section === null ? (
                 <SettingsList
+                  profile={{ name, email, initials, image }}
                   navItem={navItem}
                   accountSections={accountSections}
                   disabled={panelBusy}
@@ -342,11 +375,15 @@ export function SettingsOverlay({
               {section === "models" ? (
                 <ModelSettingsPanel isOwner={isOwner} onBusyChange={setDecisionModelBusy} />
               ) : null}
-              {section === "memory" && currentSpace ? (
-                <SpaceMemorySection
-                  key={currentSpaceId}
-                  spaceName={currentSpace.name}
-                  onClose={requestClose}
+              {section === "memory" ? (
+                <AccountMemory
+                  onSource={(source) => {
+                    const spaceId = source.spaceId ?? currentSpaceId;
+                    if (!spaceId) return;
+                    const { pathname, search } = threadJumpLocation(source);
+                    requestClose();
+                    onSwitchSpace(spaceId, pathname + (search ?? ""));
+                  }}
                 />
               ) : null}
               {section === "voice" ? (
@@ -410,6 +447,7 @@ function UpdateAvailableIcon() {
 
 /** At phone width the sections are a list the person picks from, grouped as the window's nav. */
 function SettingsList({
+  profile,
   navItem,
   accountSections,
   disabled,
@@ -417,6 +455,7 @@ function SettingsList({
   spaceLabelId,
   onSelect,
 }: {
+  profile: { name: string; email?: string | null; initials: string; image: string | null };
   navItem: (id: SettingsSection) => NavItem;
   accountSections: readonly SettingsSection[];
   disabled: boolean;
@@ -426,31 +465,53 @@ function SettingsList({
 }) {
   const rows = (ids: readonly SettingsSection[]) =>
     ids.map((id) => {
-      const { label, icon: Icon, updateAvailable } = navItem(id);
+      const { label, updateAvailable } = navItem(id);
+      const account = id === "profile";
       return (
         <SettingRow
           key={id}
           data-testid={`settings-list-${id}`}
           data-opens={id}
-          leading={<Icon className="size-4 text-muted-foreground" strokeWidth={1.75} />}
-          label={label}
+          phoneRows
+          leading={
+            account ? (
+              <UserAvatar
+                initials={profile.initials}
+                image={profile.image}
+                className="size-14 bg-secondary text-xl text-secondary-foreground"
+              />
+            ) : undefined
+          }
+          aria-label={account ? label : undefined}
+          label={
+            account ? (
+              <span className="block truncate text-xl font-semibold">{profile.name}</span>
+            ) : (
+              label
+            )
+          }
+          subline={
+            account && profile.email ? (
+              <span className="block truncate text-body">{profile.email}</span>
+            ) : undefined
+          }
           value={updateAvailable ? <UpdateAvailableIcon /> : undefined}
           chevron
           disabled={disabled}
-          className="disabled:pointer-events-none disabled:opacity-50"
+          className="py-3 disabled:pointer-events-none disabled:opacity-50"
           onClick={() => onSelect(id)}
         />
       );
     });
   return (
-    <div className="flex flex-col gap-6">
-      <SettingsGroup>{rows(accountSections)}</SettingsGroup>
-      <div className="flex flex-col gap-1.5">
-        {spaceSwitcher}
-        <fieldset aria-labelledby={spaceLabelId} className="contents">
-          <SettingsGroup>{rows(SPACE_SETTINGS_SECTIONS)}</SettingsGroup>
-        </fieldset>
-      </div>
+    <div className="flex flex-col gap-5">
+      <SettingsGroup phoneRows>{rows(accountSections)}</SettingsGroup>
+      <fieldset aria-labelledby={spaceLabelId} className="contents">
+        <SettingsGroup phoneRows>
+          {spaceSwitcher}
+          {rows(SPACE_SETTINGS_SECTIONS)}
+        </SettingsGroup>
+      </fieldset>
     </div>
   );
 }
@@ -459,7 +520,7 @@ function SpaceTile({ name, current }: { name: string; current: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className={`grid size-5.5 shrink-0 place-items-center rounded-chip text-label ${
+      className={`grid size-5.5 shrink-0 place-items-center rounded-chip text-label max-md:size-8 max-md:rounded-row max-md:text-title ${
         current ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
       }`}
     >
@@ -488,7 +549,10 @@ function SpaceSwitcher({
   const label = (
     <>
       <SpaceTile name={current.name} current />
-      <span id={labelId} className="min-w-0 flex-1 truncate text-start text-row-name font-semibold">
+      <span
+        id={labelId}
+        className="min-w-0 flex-1 truncate text-start text-row-name font-semibold max-md:text-composer max-md:font-semibold"
+      >
         {current.name}
       </span>
     </>
@@ -497,7 +561,7 @@ function SpaceSwitcher({
     return (
       <div
         data-testid="settings-space-label"
-        className="flex shrink-0 items-center gap-2.5 px-2.5 py-2 text-foreground"
+        className="flex shrink-0 items-center gap-2.5 px-2.5 py-2 text-foreground max-md:min-h-14 max-md:px-4"
       >
         {label}
       </div>
@@ -509,7 +573,7 @@ function SpaceSwitcher({
         data-testid="settings-space-switcher"
         aria-label={t`Switch space`}
         disabled={disabled}
-        className="flex shrink-0 items-center gap-2.5 rounded-row bg-muted px-2.5 py-2 text-foreground transition-colors hover:bg-sidebar-accent disabled:pointer-events-none disabled:opacity-50 data-popup-open:bg-sidebar-accent md:mb-1"
+        className="flex shrink-0 items-center gap-2.5 rounded-row bg-muted px-2.5 py-2 text-foreground transition-colors hover:bg-sidebar-accent disabled:pointer-events-none disabled:opacity-50 data-popup-open:bg-sidebar-accent md:mb-1 max-md:min-h-14 max-md:w-full max-md:bg-transparent max-md:px-4"
       >
         {label}
         <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={2} />

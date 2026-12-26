@@ -4192,6 +4192,10 @@ msgstr "Frühere anzeigen"
 msgid "Show key"
 msgstr ""
 
+#: src/pages/AccountMemory.tsx:186
+msgid "Show all {count}"
+msgstr "Alle {count} anzeigen"
+
 #: src/pages/KnowledgeSection.tsx:893
 #: src/pages/shell/block-views.tsx:54
 msgid "Show less"

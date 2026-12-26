@@ -1,10 +1,12 @@
-import type { Actor, MemoryRecord } from "@tangow/contracts";
-import type { PrismaClient } from "@tangow/db";
+import { ABOUT_YOU } from "@tangow/adapter-kit";
+import type { AccountMemoryGroup, Actor, MemoryRecord, MemoryScope } from "@tangow/contracts";
+import type { Memory, MemoryDocument, PrismaClient } from "@tangow/db";
 import {
   activeMemories,
   deleteActiveMemory,
   ENTRY_ON_CHAIN,
   IsolationError,
+  isMemoryStarter,
   memoryLevel,
   memoryLine,
   Prisma,
@@ -25,6 +27,74 @@ function botLevels(actor: Actor, botId: string) {
   ];
 }
 
+export function personalMemory({ userId, spaceId }: Actor, account = false) {
+  return {
+    userId,
+    ...(account && { scope: "user", botId: null }),
+    OR: [
+      account ? { space: { memberships: { some: { userId } } } } : { spaceId },
+      { spaceId: null, scope: ABOUT_YOU.scope, path: ABOUT_YOU.path, botId: null },
+    ],
+  };
+}
+
+export function documentDto(doc: MemoryDocument) {
+  return {
+    id: doc.id,
+    scope: doc.scope as MemoryScope,
+    botId: doc.botId,
+    path: doc.path,
+    content: doc.content,
+    revision: doc.revision,
+    updatedAt: doc.updatedAt.toISOString(),
+  };
+}
+
+function accountRecords(actor: Actor) {
+  const { spaceId: _, ...personal } = activeMemories(actor, { scope: "user" });
+  return {
+    ...personal,
+    OR: [{ spaceId: null }, { space: { memberships: { some: { userId: actor.userId } } } }],
+  };
+}
+
+export async function accountMemories(db: PrismaClient, actor: Actor) {
+  const [memberships, rows, documents] = await Promise.all([
+    db.spaceMember.findMany({
+      where: { userId: actor.userId },
+      select: { spaceId: true, space: { select: { name: true } } },
+      orderBy: [{ createdAt: "asc" }, { spaceId: "asc" }],
+    }),
+    db.memory.findMany({
+      where: accountRecords(actor),
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    }),
+    db.memoryDocument.findMany({
+      where: personalMemory(actor, true),
+      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+    }),
+  ]);
+  const groups = new Map<string | null, AccountMemoryGroup>();
+  groups.set(null, { spaceId: null, spaceName: null, records: [], documents: [] });
+  for (const { spaceId, space } of memberships) {
+    groups.set(spaceId, { spaceId, spaceName: space.name, records: [], documents: [] });
+  }
+  const records = await memoryRecords(
+    db,
+    actor,
+    rows,
+    memberships.map((member) => member.spaceId),
+  );
+  for (const [index, row] of rows.entries()) groups.get(row.spaceId)?.records.push(records[index]!);
+  for (const doc of documents) {
+    if (!doc.content.trim() || isMemoryStarter(doc.content, "space")) continue;
+    groups.get(doc.spaceId)?.documents.push(documentDto(doc));
+  }
+  return [...groups.values()].filter(
+    (group) => group.spaceId === null || group.records.length || group.documents.length,
+  );
+}
+
 export async function listMemories(
   db: PrismaClient,
   actor: Actor,
@@ -35,7 +105,17 @@ export async function listMemories(
     include: { bot: { select: { userId: true } } },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
-  const { spaceId, userId } = actor;
+  return memoryRecords(db, actor, rows);
+}
+
+async function memoryRecords(
+  db: PrismaClient,
+  actor: Actor,
+  rows: (Memory & { bot?: { userId: string } | null })[],
+  spaces?: string[],
+): Promise<MemoryRecord[]> {
+  const { userId } = actor;
+  const spaceId = spaces ? { in: spaces } : actor.spaceId;
   const ids = rows.flatMap((row) => (row.sourceThreadId ? [row.sourceThreadId] : []));
   // A member's private thread with a bot is distinct from the owner's.
   const threads = ids.length
@@ -49,7 +129,15 @@ export async function listMemories(
             { memberBot: sharedWithFilter(userId, spaceId) },
           ],
         },
-        select: { id: true, sessionId: true, botId: true, memberBotId: true },
+        select: {
+          id: true,
+          sessionId: true,
+          spaceId: true,
+          botId: true,
+          memberBotId: true,
+          bot: { select: { name: true } },
+          memberBot: { select: { name: true } },
+        },
       })
     : [];
   const sources = new Map(threads.map((thread) => [thread.id, thread]));
@@ -78,13 +166,25 @@ export async function listMemories(
       text: row.text,
       createdAt: row.createdAt.toISOString(),
       canDelete: row.userId === userId || row.bot?.userId === userId,
-      source: sourceBotId ? { botId: sourceBotId, messageId } : null,
+      source:
+        sourceBotId && thread
+          ? {
+              botId: sourceBotId,
+              messageId,
+              ...(spaces && {
+                spaceId: thread.spaceId,
+                botName: thread.bot?.name ?? thread.memberBot?.name,
+              }),
+            }
+          : null,
     };
   });
 }
 
-export async function deleteMemory(db: PrismaClient, actor: Actor, id: string) {
-  const { count } = await deleteActiveMemory(db, actor, id);
+export async function deleteMemory(db: PrismaClient, actor: Actor, id: string, account = false) {
+  const { count } = account
+    ? await db.memory.deleteMany({ where: { id, ...accountRecords(actor) } })
+    : await deleteActiveMemory(db, actor, id);
   if (!count) throw new IsolationError();
   return { ok: true as const };
 }

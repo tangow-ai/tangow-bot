@@ -19,14 +19,11 @@ import {
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { formatBytes } from "../components/ArtifactFileCard";
 import { downloadArtifactBytes } from "../lib/artifact-open";
 import { rpc } from "../lib/rpc";
-import type { MemorySource } from "./MemoryLines";
-import { MemoryLines, useMemoryRecords } from "./MemoryLines";
-import { MemoryModelSetting } from "./model-settings/memory-model-setting";
-import { threadJumpLocation } from "./shell/layout";
+import type { MemorySource, useMemoryRecords } from "./MemoryLines";
+import { MemoryLine } from "./MemoryLines";
 
 const fieldClass =
   "mt-2 w-full rounded-[11px] border border-border bg-transparent px-3.5 py-3 font-mono text-[13px] leading-relaxed text-foreground";
@@ -35,43 +32,10 @@ function rowClass(open: boolean): string {
   return `w-full rounded-[11px] px-2.5 py-2.5 text-start ${open ? "bg-muted" : "hover:bg-muted"}`;
 }
 
-/** The person's private documents, shown in Settings. */
-export function SpaceMemorySection({
-  spaceName,
-  onClose,
-}: {
-  spaceName: string;
-  onClose: () => void;
-}) {
-  const navigate = useNavigate();
-  const memories = useMemoryRecords();
-  return (
-    <div data-testid="space-memory-documents">
-      <MemoryModelSetting />
-      <MemoryDocumentList
-        load={() => rpc.memory.list({ scope: "user" })}
-        memories={memories}
-        spaceName={spaceName}
-        onSource={(source) => {
-          onClose();
-          navigate(threadJumpLocation(source));
-        }}
-        exportFilename="space-memory.md"
-        emptyLabel={<Trans>Nothing remembered yet</Trans>}
-        testId="space-memory-list"
-      />
-    </div>
-  );
-}
-
-/**
- * Memory documents with their own editor: Save and Cancel, never a save on blur.
- * With `onOpen` a row hands its document to the caller instead of expanding.
- */
+/** The bot and team lists open their notes in the bot page's wide editor. */
 export function MemoryDocumentList({
   memories,
   onSource,
-  spaceName,
   scope,
   load,
   epoch,
@@ -82,20 +46,18 @@ export function MemoryDocumentList({
 }: {
   memories: ReturnType<typeof useMemoryRecords>;
   onSource: (source: MemorySource) => void;
-  spaceName?: string;
-  scope?: "bot" | "team";
+  scope: "bot" | "team";
   load: () => Promise<MemoryDocument[]>;
   /** A change reads the list again, keeping the rows shown until it answers. */
   epoch?: number;
   exportFilename: string;
   emptyLabel: ReactNode;
   testId: string;
-  onOpen?: (doc: MemoryDocument) => void;
+  onOpen: (doc: MemoryDocument) => void;
 }) {
   const { t } = useLingui();
-  const records = memories.records.filter((row) => !scope || row.scope === scope);
+  const records = memories.records.filter((row) => row.scope === scope);
   const [docs, setDocs] = useState<MemoryDocument[]>([]);
-  const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const generation = useRef(0);
@@ -122,15 +84,6 @@ export function MemoryDocumentList({
     };
   }, [refresh, epoch]);
 
-  function openDoc(doc: MemoryDocument) {
-    if (onOpen) {
-      onOpen(doc);
-      return;
-    }
-    setOpenId(openId === doc.id ? null : doc.id);
-    setError(null);
-  }
-
   async function exportMarkdown() {
     if (busy) return;
     setBusy(true);
@@ -141,19 +94,13 @@ export function MemoryDocumentList({
       const [fresh, saved] = await Promise.all([loadRef.current(), memories.refresh()]);
       generation.current += 1;
       setDocs(fresh);
-      const headings = {
-        user: t`About you`,
-        space: t`About ${spaceName}`,
-        bot: t`Memory`,
-        team: t`Team memory`,
-      };
+      const lines = saved
+        .filter((row) => row.scope === scope)
+        .map((row) => `- ${row.createdAt.slice(0, 10)} ${row.text}`);
       const markdown = [
-        ...(scope ? [scope] : (["user", "space"] as const)).flatMap((level) => {
-          const lines = saved
-            .filter((row) => row.scope === level)
-            .map((row) => `- ${row.createdAt.slice(0, 10)} ${row.text}`);
-          return lines.length ? [`# ${headings[level]}\n\n${lines.join("\n")}`] : [];
-        }),
+        ...(lines.length
+          ? [`# ${scope === "bot" ? t`Memory` : t`Team memory`}\n\n${lines.join("\n")}`]
+          : []),
         ...fresh.map((doc) => `# ${doc.path}\n\n${doc.content}`),
       ].join("\n\n");
       downloadArtifactBytes(exportFilename, "text/markdown", new TextEncoder().encode(markdown));
@@ -172,16 +119,9 @@ export function MemoryDocumentList({
           {memories.error}
         </p>
       ) : null}
-      {records.length ? (
-        <div className={spaceName ? "flex flex-col gap-5 mb-4" : undefined}>
-          <MemoryLines
-            records={records}
-            remove={memories.remove}
-            spaceName={spaceName}
-            onSource={onSource}
-          />
-        </div>
-      ) : null}
+      {records.map((record) => (
+        <MemoryLine key={record.id} record={record} remove={memories.remove} onSource={onSource} />
+      ))}
       {docs.length === 0 && !records.length && !memories.error && !error ? (
         <div className="px-2.5 py-1 text-[13.5px] text-muted-foreground/80">{emptyLabel}</div>
       ) : null}
@@ -191,8 +131,8 @@ export function MemoryDocumentList({
             type="button"
             disabled={busy}
             data-opens={`memory:${doc.id}`}
-            onClick={() => openDoc(doc)}
-            className={rowClass(openId === doc.id)}
+            onClick={() => onOpen(doc)}
+            className={rowClass(false)}
           >
             <span className="flex items-baseline justify-between gap-3">
               <span className="min-w-0 truncate text-[14px] text-foreground" dir="auto">
@@ -203,20 +143,6 @@ export function MemoryDocumentList({
               </span>
             </span>
           </button>
-          {openId === doc.id ? (
-            <MemoryDocumentEditor
-              doc={doc}
-              onSaving={setBusy}
-              onConflict={refresh}
-              onSaved={(updated) => {
-                setDocs((current) =>
-                  current.map((entry) => (entry.id === updated.id ? updated : entry)),
-                );
-                setOpenId(null);
-              }}
-              onCancel={() => setOpenId(null)}
-            />
-          ) : null}
         </div>
       ))}
       {docs.length || records.length ? (
@@ -239,16 +165,18 @@ export function MemoryDocumentList({
  */
 export function MemoryDocumentEditor({
   doc: initialDoc,
+  account,
   onSaving,
   onConflict,
   onSaved,
   onCancel,
 }: {
   doc: MemoryDocument;
+  account?: true;
   /** Tells a list around the editor to hold its other rows while the save runs. */
   onSaving?: (saving: boolean) => void;
   onConflict?: () => Promise<void>;
-  onSaved: (updated: MemoryDocument) => void;
+  onSaved: (updated: MemoryDocument) => void | Promise<void>;
   onCancel: () => void;
 }) {
   const { t } = useLingui();
@@ -264,8 +192,13 @@ export function MemoryDocumentEditor({
     onSaving?.(true);
     setError(null);
     try {
-      onSaved(
-        await rpc.memory.update({ documentId: doc.id, content: draft, revision: doc.revision }),
+      await onSaved(
+        await rpc.memory.update({
+          ...(account && { account }),
+          documentId: doc.id,
+          content: draft,
+          revision: doc.revision,
+        }),
       );
     } catch (failure) {
       setBusy(false);

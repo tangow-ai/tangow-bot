@@ -1,4 +1,5 @@
 export const FR_MESSAGES: Record<string, string> = {
+  "Show all {count}": "Tout afficher ({count})",
   "About you": "À propos de vous",
   "About {spaceName}": "À propos de {spaceName}",
   "Delete this memory?": "Supprimer ce souvenir ?",

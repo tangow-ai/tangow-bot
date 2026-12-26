@@ -4192,6 +4192,10 @@ msgstr "이전 항목 보기"
 msgid "Show key"
 msgstr ""
 
+#: src/pages/AccountMemory.tsx:186
+msgid "Show all {count}"
+msgstr "{count}개 모두 보기"
+
 #: src/pages/KnowledgeSection.tsx:893
 #: src/pages/shell/block-views.tsx:54
 msgid "Show less"

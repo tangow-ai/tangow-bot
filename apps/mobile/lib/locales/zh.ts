@@ -1,4 +1,5 @@
 export const ZH_MESSAGES: Record<string, string> = {
+  "Show all {count}": "显示全部 {count} 条",
   "About you": "关于你",
   "About {spaceName}": "关于{spaceName}",
   "Delete this memory?": "删除这条记忆？",

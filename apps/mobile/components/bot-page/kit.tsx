@@ -145,6 +145,7 @@ export function GroupAction({
 export function Row({
   label,
   labelLines = 2,
+  muted,
   subline,
   sublineTone = "muted",
   sublineLines = 1,
@@ -161,6 +162,7 @@ export function Row({
 }: {
   label: string;
   labelLines?: number;
+  muted?: boolean;
   subline?: string | null;
   sublineTone?: "muted" | "destructive";
   sublineLines?: number;
@@ -183,7 +185,10 @@ export function Row({
     <>
       {leading}
       <View style={styles.rowText}>
-        <Text style={[styles.rowLabel, disabled && styles.dimmed]} numberOfLines={labelLines}>
+        <Text
+          style={[styles.rowLabel, muted && styles.muted, disabled && styles.dimmed]}
+          numberOfLines={labelLines}
+        >
           {label}
         </Text>
         {subline ? (
@@ -483,6 +488,7 @@ function createKitStyles() {
     // Drawn over the row's bottom padding, so a meta that renders nothing adds no height.
     metaBelow: { marginTop: -12, paddingHorizontal: 16, paddingBottom: 12 },
     rowText: { flex: 1, minWidth: 0, gap: 3 },
+    muted: { color: tokens.mutedForeground },
     rowLabel: { color: tokens.foreground, ...nativeTextStyle("composer") },
     dimmed: { opacity: 0.45 },
     subline: { color: tokens.mutedForeground, ...nativeTextStyle("meta", { size: 14 }) },

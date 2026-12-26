@@ -1,4 +1,5 @@
 export const RU_MESSAGES: Record<string, string> = {
+  "Show all {count}": "Показать все ({count})",
   "About you": "О вас",
   "About {spaceName}": "О пространстве «{spaceName}»",
   "Delete this memory?": "Удалить это воспоминание?",

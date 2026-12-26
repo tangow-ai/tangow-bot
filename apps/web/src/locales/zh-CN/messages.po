@@ -4192,6 +4192,10 @@ msgstr "显示更早的"
 msgid "Show key"
 msgstr ""
 
+#: src/pages/AccountMemory.tsx:186
+msgid "Show all {count}"
+msgstr "显示全部 {count} 条"
+
 #: src/pages/KnowledgeSection.tsx:893
 #: src/pages/shell/block-views.tsx:54
 msgid "Show less"
