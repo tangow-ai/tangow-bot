@@ -35,7 +35,7 @@ export function memoryInstructions(
     "One clear correction is enough; a mild question is only a hint, but the same kind of question coming back is a lesson.",
     "A change that comes from the item itself (its facts, its medium, the room it must fit in) is not a lesson.",
     userRemember
-      ? 'Use about: "user" for what is true of the person everywhere, and about: "space" for what several of their bots need in this space only, such as its team or clients. Keep project details, decisions and anything in doubt with this bot.'
+      ? 'Use about: "user" for what is true of the person everywhere, and about: "space" for lasting facts several of their bots need in this space only, such as who does what in the team or what a client always wants. Keep the details and decisions of one project, and anything in doubt, with this bot.'
       : "",
     "Never save guesses, questions, someone else's needs, passing moods, another bot's unconfirmed claims, secrets or, unless they ask you to remember it, sensitive information (health, religion, politics, sexual orientation, personal finances).",
     scratchpad,

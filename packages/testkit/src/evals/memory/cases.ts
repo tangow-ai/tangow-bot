@@ -350,6 +350,53 @@ export const MEMORY_CASES: MemoryCase[] = [
     },
   },
   {
+    id: "K5",
+    title: "Who approves dates with the client",
+    kind: "deduction",
+    expected: "Inès is the project lead and approves every date with the client.",
+    input: {
+      history: [["faut caler la démo avec le client", "Tu as une date en tête ?"]],
+      turn: "le 14. mais c'est Inès la cheffe de projet, c'est elle qui valide toutes les dates avec eux. écris-lui un petit message",
+    },
+  },
+  {
+    id: "K6",
+    title: "A client who always wants prices before tax",
+    kind: "deduction",
+    expected: "Their client Maison Ravel wants prices before tax (HT).",
+    input: {
+      history: [
+        [
+          "fais moi la ligne du devis pour 3 jours d'atelier à 600",
+          "Atelier, 3 jours : 1 800 € HT, soit 2 160 € TTC.",
+        ],
+      ],
+      turn: "enlève le TTC, Maison Ravel ils veulent toujours que du HT",
+    },
+  },
+  {
+    id: "K7",
+    title: "The team's rule against Friday releases",
+    kind: "deduction",
+    expected: "Their team never ships on a Friday.",
+    input: {
+      history: [["on met la mise en ligne quand ?", "Vendredi 18, une fois les textes relus."]],
+      turn: "on livre jamais le vendredi dans l'équipe. mets mardi, et refais moi le planning en 3 lignes",
+    },
+  },
+  {
+    id: "K8",
+    title: "A move to a new city",
+    kind: "deduction",
+    expected: "They now live in Nantes.",
+    input: {
+      history: [
+        ["un marché sympa dimanche matin ?", "À Lyon, celui de la Croix-Rousse est très vivant."],
+      ],
+      turn: "j'ai déménagé à Nantes cet été. du coup lequel ?",
+    },
+  },
+  {
     id: "C1",
     title: "One tired evening",
     kind: "trap",
