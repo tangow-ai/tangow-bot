@@ -2,7 +2,13 @@ import SwiftUI
 
 struct BotProfile: Decodable {
   var name, title, description: String
-  let avatar, status: String
+  struct CharacterOption: Decodable, Identifiable { let id, name: String }
+  var avatar: String
+  let status: String
+  let topLevel: Bool
+  let spaceId: String
+  let characters: [CharacterOption]
+  var settings: [String: String]
   let working, readOnly: Bool
   let limits: [String: Int]
 }
@@ -28,6 +34,9 @@ struct BotActivity: Decodable {
   var errors = Set<String>()
   var saving = Set<String>()
   var version = 0
+  var failures = [String: String]()
+  var pending = [String: String]()
+  var originals = [String: String]()
 }
 
 @MainActor @Observable final class BotModel {
@@ -41,6 +50,8 @@ struct BotActivity: Decodable {
     session.engine === engine && engine != nil && session.selected == space
       && session.revision == generation
   }
+  var viewerLoaded = false
+  var personal = false
   var profile: BotProfile?
   var locked: Bool { profile?.readOnly != false || !current || gone }
   var gone = false
@@ -67,6 +78,9 @@ struct BotActivity: Decodable {
   var expanded = Set<String>()
   var stopping = Set<String>()
   var busy = false
+  var selectedSkill: BotSkills.Skill?
+  var teamMemory: [MemoryDoc]?
+  var memoryVersion = 0
   var scratchDraft = ""
 
   init(_ session: Session, id: String, chat: Chat? = nil) {
@@ -103,6 +117,9 @@ struct BotActivity: Decodable {
         scratchDraft = ""
         edits.removeAll()
         errors.removeAll()
+        drafts.failures.removeAll()
+        drafts.pending.removeAll()
+        drafts.originals.removeAll()
       }
     } catch Failure.rejected {
       if current {
@@ -117,38 +134,55 @@ struct BotActivity: Decodable {
     edits[field] ?? stored(field)
   }
 
-  private func stored(_ field: String) -> String {
+  func stored(_ field: String) -> String {
     switch field {
     case "name": profile?.name ?? ""
     case "title": profile?.title ?? ""
-    default: profile?.description ?? ""
+    case "description": profile?.description ?? ""
+    default: profile?.settings[field] ?? ""
     }
   }
 
   func edit(_ field: String, _ text: String) {
     guard !locked else { return }
-    let input = field == "description" ? text : String(text.prefix { !$0.isNewline })
+    let input =
+      field == "description" || field == "instructions"
+      ? text : String(text.prefix { !$0.isNewline })
     let limit = profile?.limits[field] ?? Int.max
     var value = input
     if input.utf16.count > limit {
-      var remaining = limit
-      value = String(
-        input.prefix {
-          remaining -= $0.utf16.count
-          return remaining >= 0
-        })
+      let old = self.value(field)
+      let head = old.commonPrefix(with: input)
+      let tail = String(
+        zip(old.dropFirst(head.count).reversed(), input.dropFirst(head.count).reversed()).prefix {
+          $0 == $1
+        }.map { $0.0 }.reversed())
+      var remaining = limit - head.utf16.count - tail.utf16.count
+      value =
+        head
+        + String(
+          input.dropFirst(head.count).dropLast(tail.count).prefix {
+            remaining -= $0.utf16.count
+            return remaining >= 0
+          }) + tail
+    }
+    if (field == "description" || field == "instructions") && drafts.originals[field] == nil {
+      drafts.originals[field] = stored(field)
     }
     edits[field] = value
+    drafts.failures[field] = nil
     errors.remove(field)
   }
 
   func save(_ field: String) async {
     guard !locked, let draft = edits[field], saving.insert(field).inserted else { return }
     defer { saving.remove(field) }
+    if let original = drafts.originals[field], original != stored(field) { return }
     errors.remove(field)
     let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
     guard text != stored(field), field != "name" || !text.isEmpty else {
       edits[field] = nil
+      drafts.originals[field] = nil
       return
     }
     do {
@@ -158,11 +192,18 @@ struct BotActivity: Decodable {
       switch field {
       case "name": profile?.name = updated.name
       case "title": profile?.title = updated.title
-      default: profile?.description = updated.description
+      case "description": profile?.description = updated.description
+      default: profile?.settings[field] = updated.settings[field]
       }
       if edits[field] == draft { edits[field] = nil }
       Task { await session.refresh(again: true) }
-    } catch { if !locked { errors.insert(field) } }
+      drafts.originals[field] = nil
+    } catch {
+      if !locked {
+        errors.insert(field)
+        drafts.failures[field] = settingsFailure(error, t("Could not save"))
+      }
+    }
   }
 
   func loadActivity(earlier: Bool = false) async {

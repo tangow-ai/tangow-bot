@@ -142,3 +142,95 @@ import XCTest
     }
   }
 }
+
+extension ProviderTests {
+  func testChangingModelReplacesSlowRead() async throws {
+    try await fixture { session, server in
+      let entered = self.expectation(description: "Old catalog")
+      var resume: CheckedContinuation<Void, Never>?
+      server.answers["models/list"] = {
+        await withCheckedContinuation {
+          resume = $0
+          entered.fulfill()
+        }
+        throw URLError(.cancelled)
+      }
+      let store = ModelStore(session)
+      store.botModel = "demo::old"
+      let first = Task { await store.refresh() }
+      await self.fulfillment(of: [entered], timeout: 3)
+      server.answers["models/list"] = { #"{"json":[]}"# }
+      server.answers["models/credentials"] = { #"{"json":[]}"# }
+      server.answers["models/routing"] = { #"{"json":{"auto":false,"categories":[]}}"# }
+      server.answers["models/harnessAuth"] = { #"{"json":{"status":"connected"}}"# }
+      server.answers["decision/providerConfig"] = { #"{"json":null}"# }
+      store.botModel = "demo::qwen:7b"
+      await store.refresh()
+      resume?.resume()
+      await first.value
+      XCTAssertNil(store.error)
+      XCTAssertTrue(store.data?.botOptions.contains { $0.value == "demo::qwen:7b" } == true)
+    }
+  }
+
+  func testVoiceFailureAfterBackAndNameInsertion() async throws {
+    try await fixture { session, server in
+      server.answers["bots/get"] = { #"{"json":{"name":"Writer","isOwner":true}}"# }
+      server.answers["bots/update"] = { throw Failure.rejected("Unavailable") }
+      let page = BotModel(session, id: "b")
+      await page.read()
+      let full = String(repeating: "a", count: 79) + "Z"
+      page.edit("name", full)
+      page.edit("name", "ab" + full.dropFirst())
+      XCTAssertEqual(page.value("name"), full)
+      let save = Task { await page.choose("voiceId", "river") }
+      let reopened = BotModel(session, id: "b")
+      await save.value
+      XCTAssertEqual(reopened.drafts.failures["voiceId"], "Unavailable")
+    }
+  }
+
+  func testLostShareResponse() async throws {
+    try await fixture { session, server in
+      var shared = false
+      server.answers["bots/get"] = { #"{"json":{"name":"Writer","isOwner":true}}"# }
+      server.answers["bots/sharing"] = {
+        shared
+          ? #"{"json":{"visibility":"space","userIds":[],"connectors":[]}}"#
+          : #"{"json":{"visibility":"private","userIds":[],"connectors":[]}}"#
+      }
+      server.answers["bots/share"] = {
+        shared = true
+        throw URLError(.timedOut)
+      }
+      let page = BotModel(session, id: "b")
+      await page.read()
+      let shown: BotSharing = try await page.rpc("bots/sharing")
+      let latest = try await page.changeSharing(shown, ["enabled": "true"])
+      XCTAssertEqual(latest.visibility, "space")
+    }
+  }
+}
+
+extension ProviderTests {
+  func testSaveAfterSkillRename() async throws {
+    try await fixture { session, server in
+      server.answers["bots/get"] = { #"{"json":{"name":"Writer","isOwner":true}}"# }
+      server.answers["agentSkills/get"] = {
+        #"{"json":{"id":"first","name":"First","content":"alpha","readOnly":false}}"#
+      }
+      server.answers["agentSkills/update"] = {
+        #"{"json":{"id":"second","name":"Second","content":"beta","readOnly":false}}"#
+      }
+      let page = BotModel(session, id: "b")
+      await page.read()
+      let first: BotSkillEditor.Document = try await page.rpc(
+        "agentSkills/get", ["skillId": "first"])
+      let second = try await first.save("beta", page: page)
+      _ = try await second.save("gamma", page: page)
+      XCTAssertEqual(
+        server.bodies["agentSkills/update"]?.compactMap { $0["skillId"] as? String },
+        ["first", "second"])
+    }
+  }
+}

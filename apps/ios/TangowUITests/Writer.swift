@@ -42,6 +42,29 @@ import XCTest
     XCTAssertEqual(
       app.textViews.firstMatch.value as? String, "Use short sentences and concrete examples.")
     shot("Memory")
+    let editor = app.textViews.firstMatch
+    editor.tap()
+    editor.typeText("draft")
+    for _ in 0..<2 {
+      app.buttons["Save"].tap()
+      XCTAssertTrue(
+        app.staticTexts["Memory changed elsewhere. Your edits weren’t saved."].waitForExistence(
+          timeout: 4))
+      XCTAssertTrue((editor.value as? String)?.contains("draft") == true)
+      editor.typeText("more")
+    }
+    app.buttons["Cancel"].tap()
+    app.buttons["Discard"].tap()
+    memory.tap()
+    XCTAssertTrue(editor.waitForExistence(timeout: 4))
+    XCTAssertEqual(editor.value as? String, "New note")
+    editor.tap()
+    editor.typeText("added")
+    app.buttons["Save"].tap()
+    XCTAssertTrue(editor.waitForNonExistence(timeout: 4))
+    memory.tap()
+    XCTAssertTrue(editor.waitForExistence(timeout: 4))
+    XCTAssertTrue((editor.value as? String)?.contains("added") == true)
     app.buttons["Cancel"].tap()
     app.buttons["Drafts/"].tap()
     let file = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Notes.txt'")).firstMatch
@@ -53,16 +76,129 @@ import XCTest
         .waitForExistence(timeout: 3))
     shot("File")
     for _ in 0..<2 { app.navigationBars.buttons.firstMatch.tap() }
-    app.buttons["Settings"].firstMatch.tap()
-    shot("Settings")
-    app.buttons.matching(NSPredicate(format: "label CONTAINS 'Prepares weekly'")).firstMatch.tap()
-    XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 3))
-    shot("Description")
-    app.buttons["Cancel"].tap()
     app.navigationBars.buttons.firstMatch.tap()
-    XCTAssertTrue(title.waitForExistence(timeout: 4))
     app.navigationBars.buttons.firstMatch.tap()
     app.buttons["Settings"].tap()
     signOut(app)
+  }
+
+  private func button(_ name: String) -> XCUIElement {
+    app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+  }
+  private func back() { app.navigationBars.buttons.firstMatch.tap() }
+
+  func testSettings() {
+    continueAfterFailure = false
+    app.launch()
+    signIn(app)
+    for french in [false, true] {
+      let settings = french ? "Réglages" : "Settings"
+      let cancel = french ? "Annuler" : "Cancel"
+      let done = french ? "Terminé" : "Done"
+      let model = french ? "Modèle" : "Model"
+      let appearance = french ? "Apparence" : "Appearance"
+      func capture(_ name: String) { shot((french ? "dark-" : "light-") + name) }
+      XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 15))
+      app.buttons["Settings"].tap()
+      button("Appearance").tap()
+      app.buttons[french ? "Dark" : "Light"].firstMatch.tap()
+      if french {
+        button("Language").tap()
+        app.buttons["Français"].firstMatch.tap()
+      }
+      back()
+      XCTAssertTrue(button("Writer").waitForExistence(timeout: 10))
+      button("Writer").tap()
+      let title = app.navigationBars.buttons.matching(
+        NSPredicate(format: "label BEGINSWITH 'Writer'")
+      ).firstMatch
+      XCTAssertTrue(title.waitForExistence(timeout: 5))
+      title.tap()
+      XCTAssertTrue(app.buttons[settings].firstMatch.waitForExistence(timeout: 5))
+      app.buttons[settings].firstMatch.tap()
+      XCTAssertTrue(button("Instructions").waitForExistence(timeout: 4))
+      capture("settings")
+      for field in ["Instructions", "Description"] {
+        button(field).tap()
+        XCTAssertTrue(app.buttons[done].waitForExistence(timeout: 5))
+        capture(field.lowercased())
+        app.buttons[cancel].tap()
+      }
+      button(model).tap()
+      XCTAssertTrue(app.navigationBars[model].waitForExistence(timeout: 4))
+      capture("model")
+      button(model).tap()
+      XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 4))
+      capture("models")
+      back()
+      back()
+      button(french ? "Voix et réponses" : "Voice and replies").tap()
+      XCTAssertTrue(app.switches.firstMatch.waitForExistence(timeout: 4))
+      capture("voice")
+      button(french ? "Voix," : "Voice,").tap()
+      XCTAssertTrue(app.buttons["Breeze"].waitForExistence(timeout: 4))
+      capture("voices")
+      back()
+      back()
+      app.buttons[appearance].firstMatch.tap()
+      XCTAssertTrue(button("Windsor").waitForExistence(timeout: 4))
+      capture("appearance")
+      app.buttons[done].tap()
+      let computer = button(french ? "Ordinateur" : "Computer")
+      if !computer.isHittable { app.swipeUp() }
+      computer.tap()
+      XCTAssertTrue(button(french ? "Privé" : "Private").waitForExistence(timeout: 4))
+      capture("computer")
+      back()
+      button(french ? "Actions pour" : "Actions for").tap()
+      app.buttons[french ? "Partager" : "Share"].tap()
+      XCTAssertTrue(app.switches["Editor"].waitForExistence(timeout: 5))
+      capture("share")
+      app.buttons[done].tap()
+      app.buttons[french ? "Connaissances" : "Knowledge"].tap()
+      XCTAssertTrue(button("Summarize").waitForExistence(timeout: 4))
+      if !button("Summarize").isHittable { app.swipeUp() }
+      capture("skills")
+      button("Summarize").tap()
+      XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 4))
+      capture("skill")
+      app.buttons[french ? "Fermer" : "Close"].tap()
+      back()
+      back()
+      if french {
+        app.terminate()
+        app.launchArguments = [
+          "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ]
+        app.launch()
+        XCTAssertTrue(button("Writer").waitForExistence(timeout: 12))
+        if !button("Writer").isHittable { app.swipeUp() }
+        button("Writer").press(forDuration: 1)
+        app.buttons["Réglages du bot"].firstMatch.tap()
+        XCTAssertTrue(button("Instructions").waitForExistence(timeout: 6))
+        if !button("Instructions").isHittable { app.swipeUp(velocity: .slow) }
+        button("Instructions").tap()
+        XCTAssertTrue(app.buttons[done].waitForExistence(timeout: 5))
+        shot("largest-instructions")
+        app.buttons[cancel].tap()
+        app.swipeUp()
+        app.swipeUp()
+        shot("largest-settings")
+        button("Actions pour").tap()
+        app.buttons["Partager"].tap()
+        XCTAssertTrue(app.switches["Editor"].waitForExistence(timeout: 5))
+        shot("largest-share")
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(app.buttons[settings].waitForExistence(timeout: 10))
+        app.buttons[settings].tap()
+        button("Apparence").tap()
+        app.buttons["Système"].firstMatch.tap()
+        button("Langue").tap()
+        app.buttons["English"].firstMatch.tap()
+        signOut(app)
+      }
+    }
   }
 }

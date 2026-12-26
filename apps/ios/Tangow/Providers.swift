@@ -41,7 +41,7 @@ struct Providers: View {
 
 private struct Probe: Decodable { let models: [String] }
 
-private struct ProviderForm: View {
+struct ProviderForm: View {
   let store: ModelStore
   let provider: Provider?
   @State private var fields: [String: String]

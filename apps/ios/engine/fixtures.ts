@@ -7,6 +7,13 @@ import type { AddressInfo } from "node:net";
 import { setTimeout } from "node:timers/promises";
 import { crc32, deflateSync } from "node:zlib";
 
+let memory = {
+  id: "doc",
+  path: "Writing style",
+  content: "Use short sentences and concrete examples.",
+  revision: 1,
+  updatedAt: "2026-01-01T00:00:00Z",
+};
 let chosen = false;
 let staleKey = false;
 const prompts: object[] = [];
@@ -523,13 +530,46 @@ const server = createServer(async (req, res) => {
     return reply({ json: { ok: true } });
   if (req.url === "/rpc/autoReview/get")
     return reply({ json: { enabled: false, checkerAvailable: true } });
+  if (req.url === "/rpc/agentSkills/list")
+    return reply({
+      json: [
+        {
+          id: "summary",
+          name: "Summarize",
+          description: "Write a short summary",
+          source: "user",
+          visibleBotIds: [],
+        },
+      ],
+    });
+  if (req.url === "/rpc/agentSkills/get")
+    return reply({
+      json: {
+        id: "summary",
+        name: "Summarize",
+        content:
+          "---\nname: summarize\ndescription: Write a short summary\n---\nUse short sentences.",
+        readOnly: false,
+      },
+    });
+  if (req.url === "/rpc/spaces/members")
+    return reply({
+      json: {
+        members: [
+          { userId: "me", name: "Owner" },
+          { userId: "other", name: "Editor" },
+        ],
+      },
+    });
+  if (req.url === "/rpc/mcp/assignments/list") return reply({ json: [] });
   if (req.url === "/rpc/bots/get")
     return reply({
       json: {
         name: "Writer",
+        spaceId: "home",
         title: "Drafts notes and replies",
         description: "Prepares weekly updates and customer replies for review.",
-        status: "running",
+        status: "idle",
         avatarCharacter: "ivy",
         isOwner: true,
       },
@@ -573,23 +613,25 @@ const server = createServer(async (req, res) => {
         messageId: null,
       },
     });
-  if (req.url === "/rpc/memory/list")
-    return reply({
-      json:
-        JSON.parse(body).json.scope === "team"
-          ? [{ id: "team", path: "Team notes", content: "Notes", updatedAt: createdAt }]
-          : [
-              {
-                id: "doc",
-                path: "Writing style",
-                content: JSON.parse(body).json.scope
-                  ? "Earlier draft"
-                  : "Use short sentences and concrete examples.",
-                updatedAt: createdAt,
-              },
-            ],
-    });
-  if (req.url === "/rpc/bots/sharing") return reply({ json: { visibility: "people" } });
+  if (req.url === "/rpc/memory/list") {
+    const { scope } = JSON.parse(body).json;
+    const team = { ...memory, id: "team", path: "Team notes", content: "Notes" };
+    return reply({ json: scope === "team" ? [team] : scope ? [memory] : [memory, team] });
+  }
+  if (req.url === "/rpc/memory/update") {
+    const { revision, content, documentId } = JSON.parse(body).json;
+    if (memory.revision === 1) memory = { ...memory, revision: 2, content: "New note" };
+    if (documentId !== memory.id || revision !== memory.revision) {
+      res.statusCode = 409;
+      return reply({
+        json: { code: "CONFLICT", message: "Memory changed elsewhere. Your edits weren’t saved." },
+      });
+    }
+    memory = { ...memory, content, revision: revision + 1 };
+    return reply({ json: memory });
+  }
+  if (req.url === "/rpc/bots/sharing")
+    return reply({ json: { visibility: "people", userIds: ["other"], connectors: [] } });
   if (req.url === "/rpc/computer/files")
     return reply({
       json: JSON.parse(body).json.path
@@ -785,6 +827,7 @@ const server = createServer(async (req, res) => {
         isDeploymentOwner: showApps,
         email: "workspace-account@example.invalid",
         spaceId: "home",
+        primarySpaceId: "home",
         primaryBotId: created ? "archive" : reads > 0 ? "main" : null,
       },
     });

@@ -21,6 +21,13 @@ struct ModelSettings: Decodable {
     let id, label, name, value, thinking: String
     let levels: [ModelChoice]
   }
+  struct Account: Decodable {
+    let provider, reason: String
+    let name: String?
+  }
+  let missing: Account?
+  let botOptions, botLevels: [ModelChoice]
+  let fallback: String
   let providers: [Provider]
   let signedIn, expired, setup, allowsDefault: Bool
   let decision: String?
@@ -34,14 +41,19 @@ struct ModelSettings: Decodable {
   var data: ModelSettings?
   var error: String?
   var busy = false
-  init(_ session: Session) { api = Services(session) }
+  var botModel: String?
+  init(_ session: Session, chat: Chat? = nil) { api = Services(session, chat: chat) }
 
+  private var generation = 0
+  private(set) var loadedModel: String?
   private var extra: Task<Void, Never>?
   func load() async throws {
     extra?.cancel()
+    let started = generation
     try api.check()
     guard let engine = api.session.engine else { throw CancellationError() }
     var raw = [String: String]()
+    raw["botModel"] = botModel
     for path in ["me", "models/list", "models/credentials", "models/routing"] {
       raw[path] = try await api.raw(path)
     }
@@ -50,6 +62,8 @@ struct ModelSettings: Decodable {
     }
     let next = try await engine.models(raw)
     try api.check()
+    guard started == generation else { throw CancellationError() }
+    loadedModel = raw["botModel"]
     data = next
     extra = Task {
       do {
@@ -72,14 +86,17 @@ struct ModelSettings: Decodable {
   }
 
   func refresh(_ path: String? = nil, _ fields: [String: String] = [:]) async {
-    guard !busy else { return }
+    guard !busy || (path == nil && botModel != nil) else { return }
+    generation += 1
+    let started = generation
     busy = true
-    defer { busy = false }
+    defer { if started == generation { busy = false } }
     error = nil
     do {
       if let path { _ = try await api.raw(path, fields) }
       try await load()
-    } catch is CancellationError {} catch {
+    } catch is CancellationError {} catch URLError.cancelled {} catch {
+      guard started == generation, !Task.isCancelled else { return }
       self.error =
         settingsFailure(
           error,
@@ -133,9 +150,11 @@ struct ModelPicker: View {
 struct Effort: View {
   let levels: [ModelChoice]
   @Binding var value: String
+  var title = t("Reasoning effort")
+  var fallback = t("Default")
   var body: some View {
-    Picker(t("Reasoning effort"), selection: $value) {
-      Text(t("Default")).tag("")
+    Picker(title, selection: $value) {
+      Text(fallback).tag("")
       ForEach(levels) { Text($0.label).tag($0.value) }
     }
   }

@@ -1,0 +1,140 @@
+import SwiftUI
+
+struct BotSharing: Decodable {
+  let visibility, snapshot: String
+  let keys, userIds: [String]
+}
+
+private struct UnknownSharing: Error {}
+
+extension BotModel {
+  func changeSharing(_ shown: BotSharing, _ fields: [String: String]) async throws -> BotSharing {
+    guard !locked else { throw CancellationError() }
+    let current: BotSharing = try await rpc("bots/sharing")
+    guard current.snapshot == shown.snapshot, !locked else { return current }
+    var args = fields
+    args["sharing"] = current.snapshot
+    do { return try await rpc("bots/share", args) } catch let refusal as Failure {
+      if case .rejected = refusal { throw refusal }
+    } catch {}
+    guard let latest: BotSharing = try? await rpc("bots/sharing") else { throw UnknownSharing() }
+    guard latest.snapshot != shown.snapshot else { throw Failure.rejected(t("Could not save")) }
+    return latest
+  }
+}
+
+struct BotShare: View {
+  struct Person: Decodable { let userId, name: String }
+  struct Members: Decodable { let members: [Person] }
+  struct Viewer: Decodable { let userId: String }
+  struct Named: Decodable, Identifiable {
+    let id, name: String
+    let value: String?
+  }
+  struct Spaces: Decodable { let spaces: [Named] }
+  let page: BotModel
+  @Environment(\.dynamicTypeSize) private var size
+  @State private var sharing: BotSharing?
+  @State private var people: [Person] = []
+  @State private var apps: [Named] = []
+  @State private var space = ""
+  @State private var error: String?
+  @State private var busy = false
+  @State private var attempt = 0
+  @Environment(\.dismiss) private var dismiss
+  var body: some View {
+    NavigationStack {
+      Form {
+        if busy {
+          ProgressView(t("Saving…"))
+        } else if let sharing {
+          Section {
+            toggle(t("Everyone in {space}", ["space": space]), sharing.visibility == "space", [:])
+          }
+          if sharing.visibility != "space" {
+            Section {
+              ForEach(people, id: \.userId) { person in
+                toggle(
+                  person.name, sharing.userIds.contains(person.userId), ["person": person.userId])
+              }
+            }
+          }
+          if sharing.visibility != "private" {
+            BotSkills(page: page, sharing: sharing, changed: { self.sharing = $0 }).id(
+              sharing.snapshot)
+            if !apps.isEmpty {
+              Section(t("Apps this bot can use")) {
+                ForEach(apps) { app in
+                  if let value = app.value {
+                    toggle(app.name, sharing.keys.contains(app.id), ["app": value])
+                  }
+                }
+              }
+            }
+            Text(t("Everyone who uses this bot can see its files and browser sign-ins."))
+              .foregroundStyle(.secondary)
+          }
+        } else if error == nil {
+          ProgressView()
+        }
+        if let error {
+          SettingsError(message: error)
+          Button(t("Retry")) { attempt += 1 }.tint(Tokens.primary)
+        }
+      }.disabled(busy || page.locked).navigationTitle(
+        t("Share {name}", ["name": page.value("name")])
+      )
+      .navigationBarTitleDisplayMode(size.isAccessibilitySize ? .inline : .automatic)
+      .toolbar { Button(t("Done")) { dismiss() } }
+      .task(id: attempt) { await load() }
+    }
+  }
+
+  func toggle(_ name: String, _ on: Bool, _ args: [String: String]) -> some View {
+    Toggle(
+      name,
+      isOn: Binding(
+        get: { on },
+        set: { enabled in
+          guard !busy, !page.locked, let sharing else { return }
+          busy = true
+          error = nil
+          Task {
+            defer { busy = false }
+            do {
+              var fields = args
+              fields["enabled"] = String(enabled)
+              self.sharing = try await page.changeSharing(sharing, fields)
+              page.memoryVersion += 1
+            } catch {
+              if error is UnknownSharing { self.sharing = nil }
+              self.error = settingsFailure(error, t("Could not save"))
+            }
+          }
+        }))
+  }
+
+  func load() async {
+    error = nil
+    do {
+      let bot: BotProfile = try await page.rpc("bots/get")
+      guard !bot.readOnly else {
+        dismiss()
+        return
+      }
+      let viewer: Viewer = try await page.rpc("me")
+      let members: Members = try await page.rpc("spaces/members", ["spaceId": bot.spaceId])
+      people = members.members.filter { $0.userId != viewer.userId }
+      let state: BotSharing = try await page.rpc("bots/sharing")
+      sharing = state
+      let spaces: Spaces? = try? await page.rpc("spaces/list")
+      space = spaces?.spaces.first { $0.id == bot.spaceId }?.name ?? ""
+      let rows: String = try await page.rpc("connections/list")
+      let catalog: String = (try? await page.rpc("connections/catalog")) ?? "[]"
+      let servers: String = try await page.rpc("mcp/servers/list")
+      apps = try await page.rpc(
+        "mcp/assignments/list",
+        context: ["sharing": state.snapshot, "rows": rows, "catalog": catalog, "servers": servers])
+    } catch { self.error = settingsFailure(error, t("Try again.")) }
+  }
+}
