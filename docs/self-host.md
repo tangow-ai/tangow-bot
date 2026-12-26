@@ -630,22 +630,40 @@ service runs it automatically. Both formats remain readable. Use the same applic
 version and database as the API. Take a verified backup before applying. For a clean
 rollback, stop writers from backup through verification.
 
+Converted facts disappear from the original notes. They won't be visible in the native
+iOS app until the installed version displays structured memories. Confirm that people
+can review them on web or desktop before proceeding.
+
 From the checkout with `DATABASE_URL` set, run the preview first. Under Compose, prefix
 each command with `docker compose … run --rm --no-deps migrate`.
 
 ```bash
 pnpm exec tsx scripts/convert-memories.ts --dry-run
-pnpm exec tsx scripts/convert-memories.ts --apply
 ```
 
 The preview makes no writes. Each level reports eligible main documents, convertible
 bullets, unordered list items left as notes and duplicates. Subtract duplicates from
-convertible bullets to get new memories. Code samples and table cells aren't list items.
-Only single-line, unindented plain text items starting with `- `, `* ` or `+ ` qualify.
-Other files, archived bots and ambiguous audiences are skipped. The date comes from
-the first matching revision or the document's creation date. There is no chat link.
+convertible bullets to get new memories. The `keptForContext` count is the subset of
+`notes` that would qualify on their own but follow a heading, introduction or other block.
 
-Each document commits separately. If interrupted, fix the failure, preview again and
+Only plain, unindented, single-line bullets in opening lists qualify. The converter
+recognizes the original space and user templates and the owner's bot name heading.
+It stops at the first other block. Other files, archived bots and ambiguous audiences
+are skipped. The date comes from the first revision with a matching bullet line or
+the document's creation date. Matching ignores the bullet marker and trailing whitespace.
+Converted facts have no chat link.
+
+**Before applying, read a few actual notes you have permission to inspect.** Check
+that each opening bullet would still mean the same thing on its own. Counts can't
+show whether a fact depends on a project name or a warning. If it does, keep the list
+under a descriptive heading and preview again. When satisfied, run
+
+```bash
+pnpm exec tsx scripts/convert-memories.ts --apply
+```
+
+Each document commits separately. If a document fails, the command reports its ID
+without printing its contents. If interrupted, fix the failure, preview again and
 repeat `--apply`. A later write can add new bullets, so check the final preview before
 resuming service. A rerun also converts newly added qualifying bullets. The command
 keeps the previous revision history, including copies of converted facts, even if a
