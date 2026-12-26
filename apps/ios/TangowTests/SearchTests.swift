@@ -53,16 +53,18 @@ import XCTest
     ].enumerated().map { i, kind in
       [
         i == 7 ? "groupId" : "botId": ["b", "b", "b", "b", "b", "s", "other", "g", "b"][i],
-        "kind": kind,
+        "kind": kind, "routineId": "r",
         "title": "Title \(i)", "snippet": "Excerpt",
       ]
     }
     let rows = try await engine.results(Sample.json(["json": ["hits": hits]]))
     XCTAssertEqual(
-      rows.map(\.title), ["Title 0", "Title 1", "Title 2", "Title 3", "Title 5", "Title 7"])
+      rows.map(\.title), ["Title 0", "Title 1", "Title 2", "Title 3", "Title 4", "Title 5", "Title 7"])
     XCTAssertEqual(
-      rows.map(\.kind), ["conversation", "message", "file", "link", "routine", "message"])
-    XCTAssertEqual(rows[4].chat.name, "Planner")
+      rows.map(\.kind), ["conversation", "message", "file", "link", "routine", "routine", "message"])
+    XCTAssertEqual(rows[4].routineId, "r")
+    XCTAssertNil(rows[5].routineId)
+    XCTAssertEqual(rows[5].chat.name, "Planner")
     let group = try XCTUnwrap(rows.last).chat
     XCTAssertEqual([group.id, group.name], ["g", "Launch"])
     XCTAssertTrue(group.isGroup)

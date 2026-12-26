@@ -118,7 +118,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S2 · testUnreadable and manual visual check — A session that stays unreadable offers Sign out, which removes it and returns to Sign in.
 - S2 · testUnreadable — If that removal fails too, the retry of the failed removal shows.
 - S3 · testSearch — The Search tab opens the system field and keyboard on the first visit.
-- S3 · testSearch — The empty prompt says “Search conversations and files” because owned routines are unavailable.
+- S3 · testSearch — The empty prompt says “Search conversations, files, and routines”.
 - S3 · manual, type lowercase words — The system field has no autocorrection or automatic capitalization.
 - S3 · manual, press Search — The keyboard closes without changing the query.
 - S3 · testSearch — Clear text removes the previous query.
@@ -136,7 +136,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S3 · testFailureRecovery — Failure removes stale results.
 - S3 · testSearch — A failed search offers a large retry button that repeats the query.
 - S3 · testFailureRecovery — A successful retry clears the error.
-- S3 · testDestinations — Keep server order for conversations, messages, files, links and shared bots’ routines.
+- S3 · testDestinations — Keep server order for conversations, messages, files, links and routines. Shared routines open the bot’s conversation.
 - S3 · testDestinations — Unknown kinds do not hide supported results.
 - S3 · testIdentity — A match keeps its identity when its position changes.
 - S3 · manual, compare rows with Home — Each row adds the bot portrait to Expo’s title, kind, bot name and snippet.
@@ -186,7 +186,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S4 · manual, count redraws with one changed chat — A refresh redraws only the rows that changed. No test counts redraws.
 - S4 · manual, scroll 60 rows — Scrolling misses no frame.
 - S4 · manual, leave Home open past midnight — Times become Yesterday without a new message.
-- Out · Chats only — Omit owned routines, and bots and groups absent from the roster. No routine navigation in v1.
+- Out · Chats only — Omit bots and groups absent from the roster.
 - Out · Existing accounts only — Welcome, registration, verification, resend, recovery and onboarding.
 - Out · Single server form — Saved server picker, health probe, LAN HTTP and Access login.
 - Out · Space management — Aggregate, reorder, rename, delete, invite and recover spaces.
@@ -577,7 +577,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S15a · Manual — Empty activity, memory, folders and open work have distinct empty states.
 - S15a · Manual — Archive a non-primary bot and restore it from Settings.
 - S15a · Manual — Cancel deletion, keep memories or delete them too. A primary bot offers neither archive nor delete.
-- Out · Routine links, creation shortcuts and failure badges need 15c. The live computer belongs to 19b.
+- Out · The live computer belongs to 19b.
 - Out · The native app has no debug mode for listing every run.
 - Out · Clearing the conversation falls outside this slice’s archive and delete actions.
 - S15a · testFailedEditSurvivesPollAndRetry — Retain unsaved fields and errors for this session, finish on Return and cut input to the field limit.
@@ -609,3 +609,16 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S15b · testChangingModelReplacesSlowRead — Only offer thinking levels for the saved model.
 - S15b · testLostShareResponse — Recheck an uncertain share before showing switches.
 - S15b · testVoiceFailureAfterBackAndNameInsertion — Preserve the end of full fields and retry refusals after Back.
+
+## S15c Routines
+
+- S15c · Writer — Open Activity by default or Settings by request, with Routines second and a failure indicator.
+- S15c · Writer — See a count, next run, cadence, pause or failure, open a row separately from its switch and create from the empty or populated list.
+- S15c · RoutineTests — Save name and instruction on blur, restore conflicting drafts and retry failed changes after Back.
+- S15c · RoutineTests — Save active, inbound approval and notifications separately. Shared and archived bots are read-only.
+- S15c · Writer — Create once from one form with defaults and the phone zone, then open the result.
+- S15c · Writer — Choose a frequency, clock, interval or cron, arm a pending one-shot and refuse the last removal.
+- S15c · Writer — Test once, inspect recent runs and confirm deletion. Show a missing routine after removal elsewhere.
+- S15c · testDestinations — Open owned routines from search and creation events from Activity.
+- S15c · Inbound — Offer available message providers, Git and webhook only off the primary bot. Confirm inbound removal.
+- S15c · Inbound — Read on opening, mask, reveal, copy and confirm rotation for a saved routine. Forget on background or dismissal.

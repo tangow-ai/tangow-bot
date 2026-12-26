@@ -16,6 +16,8 @@ const technical = new Set([
   "Content-Type",
   "Authorization",
   "Bearer ",
+  "Authorization: Bearer ",
+  "X-Hub-Signature-256: sha256=…",
 ]);
 
 export async function checkText(french: Record<string, string>) {

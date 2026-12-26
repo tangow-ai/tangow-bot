@@ -59,7 +59,13 @@ struct BotHistory: View {
   }
 
   @ViewBuilder private func line(_ row: BotActivity.Item) -> some View {
-    if row.state != nil && row.state != "running" && row.stop != true {
+    if let id = row.routineId, page.profile?.archived == false {
+      NavigationLink {
+        RoutineScreen(page, id)
+      } label: {
+        content(row)
+      }
+    } else if row.state != nil && row.state != "running" && row.stop != true {
       Button {
         report = row
       } label: {

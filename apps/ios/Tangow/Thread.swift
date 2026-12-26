@@ -53,6 +53,11 @@ struct ThreadView: View {
           }
         }
       }
+      .navigationDestination(item: Binding(get: { conversation.routineLink }, set: { conversation.routineLink = $0 })) { link in
+        if let session = conversation.session {
+          RoutineScreen(BotModel(session, id: link.bot, chat: chat), link.id)
+        }
+      }
       .navigationDestination(isPresented: $bot) {
         if let session = conversation.session { BotPage(session, chat, settings: settings, fromThread: true) }
       }

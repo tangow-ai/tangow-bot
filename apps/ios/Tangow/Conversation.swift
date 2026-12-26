@@ -15,6 +15,8 @@ import SwiftUI
 /// One conversation: what it shows, what is being typed, and the stream that keeps it live.
 @MainActor @Observable final class Conversation: Identifiable {
   /// The bot or group as the list last described it.
+  struct RoutineLink: Hashable { let bot, id: String }
+  var routineLink: RoutineLink?
   private(set) var chat: Chat
   nonisolated let id: String
   var name: String { chat.name }

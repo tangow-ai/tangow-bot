@@ -575,6 +575,41 @@ const server = createServer(async (req, res) => {
       },
     });
   const createdAt = "2026-01-05T10:30:00.000Z";
+  if (req.url === "/rpc/messaging/status") return reply({ json: { providers: ["slack"] } });
+  if (req.url === "/rpc/routines/list") {
+    const weekly = {
+      id: "weekly",
+      botId: "1",
+      name: "Weekly digest",
+      prompt: "Summarize this week’s notes and list the next steps.",
+      active: true,
+      notify: true,
+      requireToolApproval: true,
+      webhookEnabled: false,
+      githubEnabled: false,
+      messageProvider: null,
+      crons: ["0 9 * * 1"],
+      timezone: "Europe/Paris",
+      nextRunAt: null,
+      lastRunAt: null,
+      lastRunStatus: null,
+      lastRunFailureKind: null,
+      createdAt,
+    };
+    return reply({
+      json: [
+        weekly,
+        { ...weekly, id: "draft", name: "Review drafts", active: false, crons: ["0 14 * * 1-5"] },
+        {
+          ...weekly,
+          id: "brief",
+          name: "Morning brief",
+          lastRunStatus: "failed",
+          lastRunFailureKind: "provider",
+        },
+      ],
+    });
+  }
   if (req.url === "/rpc/bots/activity")
     return reply({
       json: {

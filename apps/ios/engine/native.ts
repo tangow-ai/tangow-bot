@@ -1,5 +1,11 @@
 // English key, then French, Russian and Simplified Chinese.
 export const native = [
+  [
+    "Check the routines list before creating another routine.",
+    "Vérifiez la liste avant de créer une autre routine.",
+    "Проверьте список перед созданием следующей задачи.",
+    "创建另一个例行任务前请检查列表。",
+  ],
   ["Composio", "Composio", "Composio", "Composio"],
   ["Executor", "Executor", "Executor", "Executor"],
   ["Enter a bot name.", "Saisissez un nom de bot.", "Введите имя бота.", "请输入机器人名称。"],
@@ -82,12 +88,6 @@ export const native = [
     "打开 Tangow 查看",
   ],
   ["React {emoji}", "Réagir avec {emoji}", "Реакция {emoji}", "回应 {emoji}"],
-  [
-    "Search conversations and files",
-    "Rechercher dans les discussions et les fichiers",
-    "Поиск по чатам и файлам",
-    "搜索对话和文件",
-  ],
   ["Sent to {name}", "Envoyé à {name}", "Отправлено: {name}", "已发送给 {name}"],
   ["conversation", "discussion", "чат", "对话"],
   ["message", "message", "сообщение", "消息"],
