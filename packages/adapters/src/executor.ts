@@ -225,6 +225,7 @@ import {
   parseComputerMode,
   personRepliedSince,
   personSpaces,
+  privateHelperWake,
   RunHistoryWriteError,
   readsWakes,
   runPersistence,
@@ -2206,11 +2207,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const personalMemory =
           ownerRun ||
           Boolean(
-            !backgroundHelper &&
+            !memoryDisabled &&
+              !backgroundHelper &&
               origin &&
               !steeredByOthers &&
-              !origin.steeredByOthers &&
-              (await readsWakes(deps.prisma, origin)),
+              (await privateHelperWake(deps.prisma, sessionId, origin)),
           );
         const [discovered, currentTurnImages, memoryContext, scratchpadContext] = await Promise.all(
           [
