@@ -1,6 +1,6 @@
 import { cp, writeFile } from "node:fs/promises";
 import { MESSAGE_REACTIONS } from "@tangow/contracts";
-import { IMAGE_STACK } from "@tangow/core";
+import { AUTH_ERROR_TEXT, IMAGE_STACK } from "@tangow/core";
 import {
   ambient,
   darkShadows,
@@ -211,11 +211,15 @@ for (const [key, fr, ru, zh] of native) {
   catalogs.ru[key] ??= ru;
   catalogs["zh-CN"][key] ??= zh;
 }
+for (const key of Object.values(AUTH_ERROR_TEXT)) {
+  if (!catalogs.fr[key]) throw Error(key);
+}
 await checkText(catalogs.fr);
 await writeFile(
   "Tangow/Messages.json",
   JSON.stringify({
     catalogs,
+    auth: AUTH_ERROR_TEXT,
     choices: ACCOUNT_UI_LOCALES,
     labels: UI_LOCALE_LABELS,
     fallback: process.env.EXPO_PUBLIC_DEFAULT_UI_LOCALE,

@@ -1,5 +1,48 @@
 // English key, then French, Russian and Simplified Chinese.
 export const native = [
+  ["Enter a bot name.", "Saisissez un nom de bot.", "Введите имя бота.", "请输入机器人名称。"],
+  [
+    "Use at most {count} characters for the name.",
+    "Le nom est limité à {count} caractères.",
+    "В имени допускается не более {count} символов.",
+    "名称不能超过 {count} 个字符。",
+  ],
+  [
+    "Use at most {count} characters for instructions.",
+    "Les instructions sont limitées à {count} caractères.",
+    "В инструкциях допускается не более {count} символов.",
+    "指令不能超过 {count} 个字符。",
+  ],
+  [
+    "Remove invisible or control characters from the instructions.",
+    "Retirez les caractères invisibles ou de contrôle des instructions.",
+    "Удалите из инструкций невидимые и управляющие символы.",
+    "请移除指令中的不可见字符或控制字符。",
+  ],
+  [
+    "Use one line of visible text without brackets or web addresses for the name.",
+    "Saisissez le nom sur une ligne, sans caractères invisibles, crochets, chevrons ni adresse web.",
+    "Введите имя в одну строку без невидимых символов, скобок и веб-адресов.",
+    "名称请使用单行可见文字，不含括号或网址。",
+  ],
+  [
+    "This subject is longer than {count} characters.",
+    "L’objet dépasse {count} caractères.",
+    "В теме больше {count} символов.",
+    "主题超过 {count} 个字符。",
+  ],
+  [
+    "A subject fits on one line.",
+    "L’objet doit tenir sur une ligne.",
+    "Тема должна быть в одну строку.",
+    "主题只能有一行。",
+  ],
+  [
+    "Check the recipient addresses.",
+    "Vérifiez les adresses des destinataires.",
+    "Проверьте адреса получателей.",
+    "请检查收件人地址。",
+  ],
   ["System", "Système", "Системная", "跟随系统"],
   ["Light", "Clair", "Светлая", "浅色"],
   ["Dark", "Sombre", "Тёмная", "深色"],

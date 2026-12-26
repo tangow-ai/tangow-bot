@@ -4,6 +4,7 @@ import Synchronization
 private struct Messages: Decodable {
   let catalogs: [String: [String: String]]
   let labels: [String: String]
+  let auth: [String: String]
   let choices: [String]
   let fallback: String?
 }
@@ -44,6 +45,8 @@ private struct Messages: Decodable {
     if tag == "fr" || tag.hasPrefix("fr-") { return "fr" }
     return "en"
   }
+
+  func authError(_ code: String) -> String? { messages.auth[code].map(template) }
 
   func template(_ key: String) -> String { messages.catalogs[code]?[key] ?? key }
 }

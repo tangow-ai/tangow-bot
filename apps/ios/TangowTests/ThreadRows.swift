@@ -496,6 +496,15 @@ final class ThreadRows: XCTestCase {
     let page = try await open([request], run: Sample.run("waiting_input"))
     let key = try XCTUnwrap(page.rows.first?.prompt?.key)
     let chat = Sample.chat("b", "Scout")
+    let language = Language.shared
+    let previous = language.code
+    defer { language.activate(previous) }
+    language.activate("fr")
+    let reason = try await engine.editError(key, fields: [
+      "text": "Hi", "subject": String(repeating: "a", count: 1001), "to": "team@example.invalid"
+    ])
+    XCTAssertTrue(reason.hasPrefix("L’objet dépasse"), reason)
+    language.activate(previous)
     func send(_ address: String) async throws -> Read {
       let input = Sample.json([
         "action": "allow", "fields": ["text": "Hi", "subject": "Trip", "to": address],

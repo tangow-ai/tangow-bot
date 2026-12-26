@@ -22,7 +22,7 @@ final class Journey: XCTestCase {
     let password = app.secureTextFields["Password"]
     password.tap()
     password.typeText("wrong\n")
-    XCTAssertTrue(app.staticTexts["Incorrect password."].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["Wrong email or password."].waitForExistence(timeout: 5))
     password.tap()
     password.typeText("redirect\n")
     XCTAssertTrue(app.staticTexts["Could not continue"].waitForExistence(timeout: 5))

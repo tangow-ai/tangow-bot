@@ -78,6 +78,33 @@ import XCTest
     XCTAssertEqual(writes?.first?["timezone"] as? String, TimeZone.current.identifier)
   }
 
+  func testSwitchWhileOffline() async {
+    let choice = Vault.preference("tangow.uiLocale")
+    let saved = choice.value
+    let previous = Language.shared.code
+    defer {
+      Language.shared.activate(previous)
+      if let saved { choice.set(saved) } else { try? choice.clear() }
+    }
+    server.answers["me"] = {
+      Sample.json(["json": ["spaceId": "s", "locale": "en", "timezone": TimeZone.current.identifier]])
+    }
+    let retry = expectation(description: "Home retries the failed change with device context")
+    server.answers["preferences/update"] = { [server] in
+      if server.bodies["preferences/update"]?.last?["timezone"] != nil { retry.fulfill() }
+      throw Failure.server
+    }
+    await session.refresh()
+    XCTAssertEqual(session.sections?.last?.title, "Direct messages")
+    await session.choose("fr")
+    XCTAssertEqual(session.sections?.last?.title, "Messages directs")
+    XCTAssertEqual(session.sections?.last?.rows.first?.preview, "Aucun message pour l'instant")
+    await session.refresh()
+    await fulfillment(of: [retry], timeout: 3)
+    await session.refresh()
+    XCTAssertEqual(server.bodies["preferences/update"]?.compactMap { $0["locale"] as? String }, ["fr", "fr"])
+  }
+
   func testSections() async {
     await session.refresh()
     XCTAssertEqual(session.sections?.map(\.title), ["Work", "Newer", "Direct messages"])

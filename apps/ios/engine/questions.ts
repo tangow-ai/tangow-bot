@@ -113,7 +113,7 @@ function open(key: string, block: AskCardBlock) {
         selected: step?.selected ?? [],
         field: step?.field,
         skip: step?.skip ?? false,
-        fieldAction: step?.left == null ? t("Send") : t("Next"),
+        fieldAction: step?.left == null ? "send" : "next",
         primary: view.primary === "next" ? t("Next") : view.primary ? t("Send") : undefined,
         busy: view.busy,
         error: view.error,

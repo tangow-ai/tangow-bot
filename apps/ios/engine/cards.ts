@@ -1,5 +1,11 @@
 import type { MessageBlock } from "@tangow/contracts";
-import { ASK_DRAFT_TEXT_MAX_LENGTH, CHOICE_DISMISSED_ANSWER_ID } from "@tangow/contracts";
+import {
+  ASK_DRAFT_SUBJECT_MAX_LENGTH,
+  ASK_DRAFT_TEXT_MAX_LENGTH,
+  BOT_NAME_MAX_LENGTH,
+  CHOICE_DISMISSED_ANSWER_ID,
+  SPAWN_BOT_INSTRUCTIONS_MAX_LENGTH,
+} from "@tangow/contracts";
 import type { AskCardBlock, ThreadView } from "@tangow/core";
 import {
   askFormOf,
@@ -274,7 +280,24 @@ function edited(b: AskCardBlock, fields: Input["fields"]) {
     const next = { name: fields.name, instructions: fields.instructions! };
     if (!canEditSpawnBotCard(b.spawnBot, roster.viewer)) throw Error();
     const reason = validateSpawnBotArgs({ ...next }, []);
-    if (reason) return { reason };
+    if (reason) {
+      if (!next.name.trim()) return { reason: t("Enter a bot name.") };
+      if (next.name.trim().length > BOT_NAME_MAX_LENGTH)
+        return {
+          reason: t("Use at most {count} characters for the name.", { count: BOT_NAME_MAX_LENGTH }),
+        };
+      if (next.instructions.trim().length > SPAWN_BOT_INSTRUCTIONS_MAX_LENGTH)
+        return {
+          reason: t("Use at most {count} characters for instructions.", {
+            count: SPAWN_BOT_INSTRUCTIONS_MAX_LENGTH,
+          }),
+        };
+      return {
+        reason: reason.startsWith("instructions")
+          ? t("Remove invisible or control characters from the instructions.")
+          : t("Use one line of visible text without brackets or web addresses for the name."),
+      };
+    }
     edits = spawnBotEdits(b.spawnBot, next);
   }
   const d = b.draft;
@@ -301,7 +324,16 @@ function edited(b: AskCardBlock, fields: Input["fields"]) {
       };
     if (!recipients.some((r) => r.role === "to")) return { reason: t("Add a To address.") };
     const reason = draftFieldsError(d.fields, changes);
-    if (reason) return { reason };
+    if (reason) {
+      if (/^This subject/.test(reason))
+        return {
+          reason: t("This subject is longer than {count} characters.", {
+            count: ASK_DRAFT_SUBJECT_MAX_LENGTH,
+          }),
+        };
+      if (/^A subject/.test(reason)) return { reason: t("A subject fits on one line.") };
+      return { reason: t("Check the recipient addresses.") };
+    }
     if (Object.keys(changes).length) edits = changes;
   }
   return { edits };

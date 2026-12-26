@@ -490,7 +490,7 @@ const server = createServer(async (req, res) => {
     if (password.endsWith("redirect")) return res.writeHead(307, { Location: "/redirect" }).end();
     if (password === "wrong") {
       res.statusCode = 401;
-      return reply({ message: "Incorrect password." });
+      return reply({ code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" });
     }
     res.setHeader("Set-Cookie", "ignored=yes; Path=/");
     tries.clear();

@@ -215,7 +215,7 @@ private struct Questions: View {
           }
         }
         if let field = q.field {
-          AnswerField(card: card, field: field, other: !q.options.isEmpty, label: q.fieldAction).id(
+          AnswerField(card: card, field: field, other: !q.options.isEmpty, action: q.fieldAction).id(
             q.id)
         } else if q.id != nil {
           Tile(label: t("Other…"), other: true) { act("openOther") }
@@ -250,7 +250,7 @@ private struct AnswerField: View {
   let card: Decision
   let field: QuestionView.Field
   let other: Bool
-  let label: String
+  let action: QuestionView.FieldAction
   @FocusState private var focused: Bool
   @State private var typed: String?
   var body: some View {
@@ -269,17 +269,17 @@ private struct AnswerField: View {
       )
       .accessibilityLabel(other ? t("Other answer") : t("Answer"))
       .focused($focused)
-      .submitLabel(label == t("Send") ? .send : .next)
+      .submitLabel(action == .send ? .send : .next)
       .onSubmit { Task { await card.intent("confirm") } }
       Button {
         Task { await card.intent("confirm") }
       } label: {
-        Image(systemName: label == t("Next") ? "checkmark" : "arrow.up").cardType(14, .semibold).frame(
+        Image(systemName: action == .next ? "checkmark" : "arrow.up").cardType(14, .semibold).frame(
           width: 32, height: 32
         ).foregroundStyle(
           Tokens.primaryForeground
         ).background(Tokens.primary, in: Circle())
-      }.accessibilityLabel(label).opacity(field.canSend ? 1 : 0.3).disabled(!field.canSend)
+      }.accessibilityLabel(action == .send ? t("Send") : t("Next")).opacity(field.canSend ? 1 : 0.3).disabled(!field.canSend)
     }.padding(.leading, 16).padding(8)
       .overlay(
         RoundedRectangle(cornerRadius: Tokens.linkRadius).strokeBorder(
@@ -405,10 +405,10 @@ private struct Mail: View {
       }
     }.font(.caption.weight(.semibold)).foregroundStyle(Tokens.mutedForeground)
     VStack(alignment: .leading, spacing: 8) {
-      MailLine(label: t("From"), value: p.account ?? "", owner: p.owner ?? "")
+      MailLine(role: "from", label: t("From"), value: p.account ?? "", owner: p.owner ?? "")
       ForEach(p.fields) { field in
         let value = card.fields[field.id] ?? field.value
-        if field.id != "text" && !value.isEmpty { MailLine(label: field.label, value: value) }
+        if field.id != "text" && !value.isEmpty { MailLine(role: field.id, label: field.label, value: value) }
       }
     }
     Button {
@@ -451,7 +451,7 @@ private struct Mail: View {
   }
 }
 private struct MailLine: View {
-  let label, value: String
+  let role, label, value: String
   var owner: String?
   @Environment(\.dynamicTypeSize) private var size
   var body: some View {
@@ -474,8 +474,8 @@ private struct MailLine: View {
             verbatim: value.contains("@")
               ? value.map(String.init).joined(separator: "\u{200B}") : value
           )
-          .fontWeight(label == t("To") ? .medium : nil)
-          .foregroundStyle(label == t("From") ? Tokens.mutedForeground : Tokens.foreground)
+          .fontWeight(role == "to" ? .medium : nil)
+          .foregroundStyle(role == "from" ? Tokens.mutedForeground : Tokens.foreground)
           .accessibilityLabel(value)
         }
       }
@@ -567,7 +567,8 @@ private struct EditDecision: View {
                 }
                 saving = false
               }
-            }.disabled(saving)
+            }.disabled(saving || (card.prompt.kind == "bot"
+              && (card.fields["name"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
           }
         }
     }.onAppear { opening = card.fields }

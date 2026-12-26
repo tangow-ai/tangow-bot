@@ -499,3 +499,5 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S13a.6 · testLanguage — Send a changed language to preferences/update. On Home send differing device time zone and language once per pair. A failed write leaves the local choice in effect.
 - S13a.7 · Manual — On first use, iOS asks for camera, photo saving, microphone and speech access in the system-selected app language.
 - S13a.8 · Manual — All four Expo languages read left to right, even on a right-to-left phone.
+- Out · A visible jump-to-latest button can keep its previous spoken label until its state changes.
+- Out · Switching languages can discard unsent edits to a proposed bot.

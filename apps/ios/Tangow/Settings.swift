@@ -36,7 +36,7 @@ struct Settings: View {
         })) {
           ForEach(language.choices, id: \.self) { code in Text(language.label(code)).tag(code) }
           if !language.choices.contains(language.code) {
-            Text(language.label(language.code)).tag(language.code).hidden()
+            Text(language.label(language.code)).tag(language.code)
           }
         }.disabled(session.changingLanguage)
         Picker(t("Appearance"), selection: $session.appearance) {

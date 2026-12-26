@@ -316,7 +316,9 @@ extension ChatSection {
   var object: UIImage? { icon.flatMap { UIImage(named: $0 + ".webp") } }
 }
 
-func threadTime(_ raw: String, now: Date, calendar: Calendar) -> String? {
+@MainActor private var timeFormats: [String: DateFormatter] = [:]
+
+@MainActor func threadTime(_ raw: String, now: Date, calendar: Calendar) -> String? {
   guard
     let date = try? Date(raw, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
   else { return nil }
@@ -324,13 +326,21 @@ func threadTime(_ raw: String, now: Date, calendar: Calendar) -> String? {
   let day = calendar.startOfDay(for: date)
   let difference = calendar.dateComponents([.day], from: day, to: today).day ?? 0
   if difference == 1 { return t("Yesterday") }
-  let formatter = DateFormatter()
-  formatter.locale = Language.shared.locale
-  formatter.calendar = calendar
-  formatter.timeZone = calendar.timeZone
   let yearAgo = calendar.date(byAdding: .year, value: -1, to: today) ?? today
-  formatter.setLocalizedDateFormatFromTemplate(difference <= 0 ? "jm" : difference < 7 ? "EEE" : day < yearAgo ? "yMMMd" : "MMMd")
-  return formatter.string(from: date)
+  let template = difference <= 0 ? "jm" : difference < 7 ? "EEE" : day < yearAgo ? "yMMMd" : "MMMd"
+  let locale = Language.shared.locale
+  let key = locale.identifier + template
+  let formatter = timeFormats[key] ?? DateFormatter()
+  if timeFormats[key] == nil || formatter.calendar.identifier != calendar.identifier
+    || formatter.timeZone != calendar.timeZone {
+    formatter.locale = locale
+    formatter.calendar = calendar
+    formatter.timeZone = calendar.timeZone
+    formatter.setLocalizedDateFormatFromTemplate(template)
+    timeFormats[key] = formatter
+  }
+  let text = formatter.string(from: date)
+  return text.prefix(1).uppercased(with: locale) + text.dropFirst()
 }
 
 /// What stands for a chat in a list: a bot's portrait, or a group's `#`.

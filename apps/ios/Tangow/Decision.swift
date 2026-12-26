@@ -37,7 +37,9 @@ struct QuestionView: Decodable {
   struct Timer: Decodable { let id, delay: Int }
   let lines: [Line]
   let heading, progress: String?
-  let header, fieldAction: String
+  enum FieldAction: String, Decodable { case send, next }
+  let header: String
+  let fieldAction: FieldAction
   let id, text, primary, error: String?
   let options: [Prompt.Option]
   let selected: [String]

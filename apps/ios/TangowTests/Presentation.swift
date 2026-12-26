@@ -24,6 +24,7 @@ import XCTest
     XCTAssertEqual(label("2026-03-08T21:59:00.000Z"), "Hier")
     XCTAssertEqual(label("2026-03-08T22:00:00.000Z"), "00:00")
     XCTAssertEqual(label("2026-03-02T21:59:00.000Z"), "2 mars")
+    XCTAssertEqual(label("2026-03-02T22:00:00.000Z"), "Mar.")
   }
   func testQuiet() throws {
     let chat = try JSONDecoder().decode(
