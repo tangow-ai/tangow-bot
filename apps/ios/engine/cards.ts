@@ -231,6 +231,7 @@ export function present(
       (b.routine ? !!b.created : b.answer === "allow" || b.answer === "always"),
     kind: bot ? "bot" : r ? "routine" : "approval",
     created: b.created?.label,
+    routineId: b.created?.kind === "routine" ? b.created.id : undefined,
     routine: key ? r : undefined,
     status: key ? "" : result(b),
     actions: (b.actions ?? []).map((a) => ({ id: a.id, label: askActionLabel(a, t) })),

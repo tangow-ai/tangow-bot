@@ -21,7 +21,7 @@ struct Prompt: Decodable, Hashable {
     secret == nil ? request.body : #"{"json":{}}"#
   }
   let secret, sentTo, sentAt, account, app, sentLine, readonly: String?
-  let owner, created: String?
+  let owner, created, routineId, routineBot: String?
   let chat, checked, settled: Bool?
   let undo: Int?
   let routine: Routine?

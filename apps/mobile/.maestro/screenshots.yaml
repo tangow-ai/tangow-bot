@@ -134,7 +134,17 @@ tags:
 - extendedWaitUntil:
     visible: "About you"
     timeout: 10000
+- assertVisible: "Search model.*Each bot's own.*"
 - takeScreenshot: "10b-memory"
+- tapOn: "Search model.*"
+- extendedWaitUntil:
+    visible: "Haiku.*"
+    timeout: 10000
+- takeScreenshot: "10c-memory-model"
+- tapOn: "Haiku.*"
+- extendedWaitUntil:
+    visible: "Search model.*Haiku.*"
+    timeout: 10000
 - tapOn: "Open in chat I prefer short replies.*"
 - extendedWaitUntil:
     visible: "Designer search"

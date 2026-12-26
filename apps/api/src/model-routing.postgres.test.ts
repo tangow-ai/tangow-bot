@@ -100,6 +100,12 @@ describePostgres("model category settings (PostgreSQL)", () => {
       createRouter({
         prisma,
         secrets,
+        env: {
+          agentRuntime: "scripted",
+          sandboxProvider: "fake",
+          defaultProvider: "scripted",
+          defaultModel: "scripted",
+        },
         decisionProviders: { resolve: async () => null },
       } as RouterDeps),
     );
@@ -114,7 +120,7 @@ describePostgres("model category settings (PostgreSQL)", () => {
 
   async function rpc(method: string, input?: unknown, caller: Actor | null = actor) {
     const { response } = await handler.handle(
-      new Request(`http://localhost/rpc/models/${method}`, {
+      new Request(`http://localhost/rpc/${method.includes("/") ? method : `models/${method}`}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ json: input }),
@@ -123,6 +129,63 @@ describePostgres("model category settings (PostgreSQL)", () => {
     );
     return { status: response!.status, body: await response!.json() };
   }
+
+  it("saves a complete memory model only for the signed-in person across spaces", async () => {
+    const model = { provider: "scripted", modelId: "scripted" };
+    const update = (input: unknown, caller: Actor | null = actor) =>
+      rpc("preferences/update", input, caller);
+    const other = { ...actor, userId: otherUserId };
+    expect((await update({ memoryModel: model }, null)).status).toBe(401);
+    expect((await update({ memoryModel: model }, other)).status).toBe(400);
+    expect((await update({ memoryModel: { provider: "scripted" } })).status).toBe(400);
+    expect((await update({ memoryModel: { ...model, modelId: "gone" } })).status).toBe(400);
+    expect(
+      (await update({ memoryModel: { provider: "codex", modelId: "gpt-6-sol" } })).status,
+    ).toBe(400);
+    expect(
+      (await update({ memoryModel: model, userId: otherUserId })).body.json.memoryModel,
+    ).toEqual(model);
+    expect(
+      (await update({ locale: "en" }, { ...actor, spaceId: otherSpaceId })).body.json.memoryModel,
+    ).toEqual(model);
+    expect((await update({}, other)).body.json.memoryModel).toBeNull();
+    await expect(
+      prisma.user.update({ where: { id: userId }, data: { memoryModelId: null } }),
+    ).rejects.toThrow("user_memory_model_pair");
+    expect((await update({ memoryModel: null })).body.json.memoryModel).toBeNull();
+  });
+
+  it("requires a working connection for memory while keeping Auto assignments editable", async () => {
+    const model = { provider: "scripted", modelId: "scripted" };
+    const where = { id: credentialId };
+    await prisma.userModelCredential.update({ where, data: { authFailedAt: new Date() } });
+    try {
+      expect((await rpc("preferences/update", { memoryModel: model })).status).toBe(400);
+      expect((await rpc("setCategory", { category: "fast", ...model })).status).toBe(200);
+    } finally {
+      await prisma.userModelCredential.update({ where, data: { authFailedAt: null } });
+      await rpc("clearCategory", { category: "fast" });
+    }
+  });
+
+  it("accepts only a custom model saved on the caller's connection in this space", async () => {
+    const memoryModel = { provider: "openai-compatible", modelId: "private-model" };
+    const custom = await prisma.userModelCredential.create({
+      data: { userId, provider: memoryModel.provider, label: "Test", secretId: "fake-custom" },
+    });
+    await prisma.spaceModelPreference.create({
+      data: { userId, spaceId, credentialId: custom.id, modelId: memoryModel.modelId },
+    });
+    expect((await rpc("preferences/update", { memoryModel })).status).toBe(200);
+    expect(
+      (await rpc("preferences/update", { memoryModel }, { ...actor, spaceId: otherSpaceId }))
+        .status,
+    ).toBe(400);
+    expect(
+      (await rpc("preferences/update", { memoryModel: { ...memoryModel, modelId: "unknown" } }))
+        .status,
+    ).toBe(400);
+  });
 
   it("hides an old Pi OAuth login until the member replaces it with an Anthropic key", async () => {
     const caller = { ...actor, userId: otherUserId };

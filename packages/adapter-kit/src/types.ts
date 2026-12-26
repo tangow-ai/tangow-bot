@@ -290,17 +290,30 @@ export interface MemoryReadRequest {
   path?: string;
 }
 
+export class MemoryEditError extends Error {
+  constructor(readonly current?: { id: string; text: string }) {
+    super(current ? "Memory already replaced." : "Memory not found.");
+  }
+}
+
 export type SaveMemoryRequest = (
   | { scope: "user" | "space" }
   | { scope: "bot" | "team"; botId: string }
 ) & {
+  replaces?: {
+    id: string;
+    botId: string;
+    personal: "user" | "space" | false;
+    team: boolean;
+    keepLevel: boolean;
+  };
   text: string;
   sourceThreadId: string | null;
   sourceMessageId: string | null;
 };
 
 export interface MemorySnapshot {
-  memories?: Array<{ text: string; createdAt: Date }>;
+  memories?: Array<{ id: string; text: string; createdAt: Date }>;
   documents: Array<{
     id: string;
     path: string;
@@ -418,6 +431,8 @@ export interface AgentRunAnswerSchema {
 }
 
 export interface AgentRunRequest {
+  /** Lower turn budget for a controller-hosted CLI call. */
+  maxTurns?: number;
   persistence?: RunPersistence;
   resumeEvent?: string;
   resumeEvents?: RunResumeEvent[];

@@ -35,6 +35,8 @@ export const FR_MESSAGES: Record<string, string> = {
   "Group settings": "Réglages du groupe",
   Chat: "Discussion",
   "New routine": "Nouvelle routine",
+  "Search model": "Modèle de recherche",
+  "Each bot's own": "Celui de chaque bot",
   Model: "Modèle",
   "Voice and replies": "Voix et réponses",
   Appearance: "Apparence",

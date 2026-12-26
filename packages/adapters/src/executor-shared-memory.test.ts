@@ -4,9 +4,11 @@ import type {
   MemoryReadRequest,
   SaveMemoryRequest,
 } from "@tangow/adapter-kit";
-import { describe, expect, it, vi } from "vitest";
+import { MemoryEditError } from "@tangow/adapter-kit";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type * as ComputerLifecycleModule from "./computer-lifecycle.js";
 import { createRunExecutor } from "./executor.js";
+import * as memorySearch from "./memory-search.js";
 import { recordingSessionLog } from "./session-log/recording.test-support.js";
 
 vi.mock("./computer-lifecycle.js", async (importOriginal) => ({
@@ -27,6 +29,8 @@ function fixture(options: {
   trigger?: string;
   model?: { provider: string; baseUrl?: string };
   tools?: string[];
+  primary?: boolean;
+  helper?: boolean;
 }) {
   const run = {
     id: "run-1",
@@ -70,7 +74,9 @@ function fixture(options: {
     },
     $queryRaw: log.queryRaw,
     $transaction: async (work: (tx: unknown) => unknown) => work(prisma),
+    usageRecord: { create: vi.fn() },
     run: {
+      createManyAndReturn: async () => [{ id: "helper-run" }],
       findMany: vi.fn(async () => []),
       findUnique: vi.fn(async () => run),
       findUniqueOrThrow: vi.fn(async () => run),
@@ -92,7 +98,18 @@ function fixture(options: {
         computerId: "computer-1",
         computer: { id: "computer-1", scope: "dedicated" },
       })),
-      findMany: vi.fn(async () => []),
+      findMany: vi.fn(async ({ select }: { select?: { modelProvider?: boolean } }) =>
+        select?.modelProvider
+          ? [
+              {
+                id: "other",
+                spaceId: run.spaceId,
+                userId: "owner",
+                space: { memberships: [{ modelAuto: false }] },
+              },
+            ]
+          : [],
+      ),
     },
     attempt: {
       count: vi.fn(async () => 0),
@@ -103,10 +120,13 @@ function fixture(options: {
     thread: {
       findUniqueOrThrow: vi.fn(async () => ({
         id: run.threadId,
+        botId: run.userId === "owner" ? run.botId : null,
         groupId: people ? "group-1" : null,
       })),
     },
+    botSection: { findMany: async () => [] },
     chatGroup: {
+      findMany: async () => [],
       findUnique: async () => ({
         name: "Group",
         userId: "owner",
@@ -116,10 +136,20 @@ function fixture(options: {
     },
     chatGroupPerson: { findMany: async () => people },
     routine: { findFirst: async () => null },
-    task: { findUniqueOrThrow: vi.fn(async () => ({ id: run.taskId, prompt: "Remember" })) },
+    task: {
+      create: async () => ({ id: "helper-task" }),
+      findUniqueOrThrow: vi.fn(async () => ({ id: run.taskId, prompt: "Remember" })),
+    },
     connection: { findMany: vi.fn(async () => []) },
-    user: { findUnique: async () => null, findMany: async () => [] },
-    spaceMember: { findUnique: async () => ({ modelAuto: false }) },
+    user: {
+      findUnique: async () => (options.primary ? { primaryBotId: run.botId } : null),
+      findMany: async () => [],
+    },
+    spaceMember: {
+      findMany: async () => [],
+      findFirst: async () => null,
+      findUnique: async () => ({ modelAuto: false }),
+    },
     spaceModelCategory: { findMany: async () => [] },
     spaceModelPreference: {
       findFirst: async () =>
@@ -164,9 +194,15 @@ function fixture(options: {
       updateMany: vi.fn(async () => ({ count: 1 })),
     },
   };
-  const save = vi.fn(async (_request: SaveMemoryRequest, _context: AdapterContext) => ({
-    id: "memory",
-  }));
+  const save = vi.fn(
+    async (
+      _request: SaveMemoryRequest,
+      _context: AdapterContext,
+    ): Promise<{ id: string; scope: SaveMemoryRequest["scope"]; replaced?: string }> => ({
+      id: "memory",
+      scope: _request.scope,
+    }),
+  );
   const read = vi.fn(async ({ scope, acrossSpaces }: MemoryReadRequest) => ({
     documents: [
       { path: "MEMORY.md", revision: 1, content: `${acrossSpaces ? "person" : scope}-canary` },
@@ -175,10 +211,37 @@ function fixture(options: {
   const finalizeRun = vi.fn(async () => ({ continuationRunId: null }));
   const results: unknown[] = [];
   const runtimeRun = vi.fn(async function* (request: AgentRunRequest) {
+    if (request.answer) {
+      const { history } = JSON.parse(request.prompt);
+      yield {
+        type: "usage" as const,
+        model: "small",
+        provider: "test",
+        inputTokens: 9,
+        outputTokens: 3,
+      };
+      yield {
+        type: "done" as const,
+        answer: history.length
+          ? { name: "finish", value: { answer: "Found", sources: ["source"] } }
+          : { name: "memory_read", value: { id: "source" } },
+      };
+      return;
+    }
+    const agent = options.helper
+      ? await request.startSubagent!({
+          callId: "helper",
+          name: "test",
+          task: "Find",
+          args: {},
+          model: { provider: "test", id: "small" },
+          modelDecision: { mode: "fixed", provider: "test", modelId: "small" },
+        })
+      : request;
     if (options.untrustedSteering) await request.claimSteering!([]);
     for (const name of options.tools ?? ["remember"]) {
       results.push(
-        await request.executeTool!(name, { content: "Ship on Thursdays", ...options.args }, name),
+        await agent.executeTool!(name, { content: "Ship on Thursdays", ...options.args }, name),
       );
     }
     yield { type: "done" as const, text: "Noted." };
@@ -214,6 +277,7 @@ function fixture(options: {
   return {
     execute,
     results,
+    usage: prisma.usageRecord.create,
     read,
     save,
     scratchpad: prisma.scratchpadItem.findMany,
@@ -242,8 +306,61 @@ describe("remember on a shared bot", () => {
     const names = request.tools.map((tool) => tool.name);
     expect(request.prompt).toContain("bot-canary");
     expect(names).not.toContain("remember");
+    expect(names).not.toContain("recall");
     expect(f.results).toEqual([{ error: expect.stringContaining("unavailable") }]);
     expect(f.save).not.toHaveBeenCalled();
+  });
+
+  it("returns the correction and the current version on a stale id", async () => {
+    const f = fixture({
+      visibility: "space",
+      runUserId: "owner",
+      args: { replaces: "previous" },
+      tools: ["remember", "remember"],
+    });
+    f.save.mockResolvedValueOnce({ id: "current1", scope: "bot", replaced: "Ship on Mondays" });
+    f.save.mockRejectedValueOnce(
+      new MemoryEditError({ id: "current1", text: "Ship on Thursdays" }),
+    );
+    await f.execute();
+    expect(f.results).toEqual([
+      { id: "current1", replaced: "Ship on Mondays" },
+      { error: "Memory already replaced.", current: { id: "current1", text: "Ship on Thursdays" } },
+    ]);
+  });
+
+  it.each([
+    { runUserId: "owner", model: { provider: "local" }, personal: false },
+    { runUserId: "owner", untrustedSteering: true, personal: false },
+    { runUserId: "member", personal: "space" },
+    { runUserId: "owner", personal: "user" },
+  ])(
+    "restricts id-based edits without a declared level for $runUserId ($personal)",
+    async (options) => {
+      const f = fixture({
+        visibility: "space",
+        ...options,
+        args: { replaces: "previous" },
+      });
+      await f.execute();
+      expect(f.save.mock.calls[0]![0].replaces).toMatchObject({
+        id: "previous",
+        personal: options.personal,
+        keepLevel: true,
+      });
+    },
+  );
+
+  it("allows the owner to edit existing team memories after making a bot private", async () => {
+    const f = fixture({
+      visibility: "private",
+      runUserId: "owner",
+      args: { replaces: "previous" },
+    });
+    const request = await f.execute();
+    const tool = request.tools.find((tool) => tool.name === "remember")!;
+    expect(tool.inputSchema.properties).not.toHaveProperty("team");
+    expect(f.save.mock.calls[0]![0].replaces).toMatchObject({ team: true, keepLevel: true });
   });
 
   it("allows a member to save for the team", async () => {
@@ -253,7 +370,7 @@ describe("remember on a shared bot", () => {
       saved: { scope: "team", as: "dana" },
       offersTeam: true,
     });
-    expect(f.results).toEqual([{ ok: true, scope: "team" }]);
+    expect(f.results).toEqual([{ id: "memory" }]);
   });
 
   it("saves a member's own fact in their own memory of the bot", async () => {
@@ -337,7 +454,7 @@ describe("remember across bots", () => {
     const f = fixture({ ...shared, args: { ...shared.args, content } });
     await f.execute();
     expect(f.save.mock.calls[0]![0].text).toBe(masked ?? content);
-    expect(f.results).toEqual([{ ok: true, scope: "space", ...(masked && { masked: true }) }]);
+    expect(f.results).toEqual([{ id: "memory", ...(masked && { masked: true }) }]);
   });
 
   it.each(["user", "space"])("refuses to combine %s and team memory", async (about) => {
@@ -374,11 +491,11 @@ describe("remember across bots", () => {
       expect(request.prompt).toContain("person-canary");
       const tool = request.tools.find((tool) => tool.name === "remember")!;
       if (scope === "space") {
-        expect(tool.inputSchema.properties).toHaveProperty("about.enum", ["user", "space"]);
+        expect(tool.inputSchema.properties).toHaveProperty("about.enum", ["user", "space", "bot"]);
       } else {
         expect(tool.inputSchema.properties).not.toHaveProperty("about");
       }
-      expect(f.results).toEqual([{ ok: true, scope }]);
+      expect(f.results).toEqual([{ id: "memory" }]);
       expect(tool.inputSchema.properties).not.toHaveProperty("path");
       expect(f.save.mock.calls[0]![0].scope).toBe(scope);
     },
@@ -388,6 +505,7 @@ describe("remember across bots", () => {
 describe("memory isolation in group chats", () => {
   const shared = { visibility: "space", runUserId: "owner" };
   const tools = [
+    "recall",
     "remember",
     "scratchpad_list",
     "scratchpad_add",
@@ -395,6 +513,18 @@ describe("memory isolation in group chats", () => {
     "scratchpad_complete",
     "scratchpad_remove",
   ];
+
+  it("blocks recall once outside steering arrives even though it was offered", async () => {
+    const f = fixture({
+      ...shared,
+      tools: ["recall"],
+      args: { question: "What changed?" },
+      untrustedSteering: true,
+    });
+    const request = await f.execute();
+    expect(request.tools.map((tool) => tool.name)).toContain("recall");
+    expect(f.results).toEqual([{ error: expect.stringContaining("unavailable") }]);
+  });
 
   it("keeps all memory sources and tools in a private conversation", async () => {
     const request = await fixture(shared).execute();
@@ -412,6 +542,7 @@ describe("memory isolation in group chats", () => {
       const request = await f.execute();
       expect(f.save).not.toHaveBeenCalled();
       expect(f.results).toEqual([{ error: expect.stringContaining("unavailable") }]);
+      expect(request.tools.map((tool) => tool.name)).not.toContain("recall");
       expect(JSON.stringify(request)).not.toContain("-canary");
     },
   );
@@ -428,6 +559,7 @@ describe("memory isolation in group chats", () => {
       for (const name of tools) expect(names).not.toContain(name);
       expect(request.instructions).not.toContain('about: "user"');
       expect(request.instructions).not.toContain("scratchpad_add");
+      expect(request.prompt).not.toContain("call remember first.");
     },
   );
 
@@ -453,4 +585,44 @@ describe("memory isolation in group chats", () => {
       hidden.map(() => ({ error: expect.stringContaining("unavailable") })),
     );
   });
+});
+
+it.each([
+  { primary: true, runUserId: "owner", bots: ["bot-1", "other"] },
+  { primary: false, runUserId: "owner", bots: ["bot-1"] },
+  { primary: false, runUserId: "member", bots: ["bot-1"] },
+])(
+  "scopes recall and bills both calls for $runUserId, primary=$primary",
+  async ({ primary, runUserId, bots }) => {
+    const search = vi.spyOn(memorySearch, "searchMemory").mockResolvedValue({
+      sources: [{ id: "source", author: "person", at: "2025-01-01", excerpt: "Evidence" }],
+    });
+    onTestFinished(() => {
+      search.mockRestore();
+    });
+    const f = fixture({
+      primary,
+      runUserId,
+      visibility: "space",
+      tools: ["recall"],
+      args: { question: "What changed?" },
+    });
+    await f.execute();
+    expect(f.results).toMatchObject([{ answer: "Found", sources: [{ id: "source" }] }]);
+    expect(search.mock.calls[0]?.[1]).toMatchObject({ userId: runUserId, botIds: bots });
+    expect(f.usage.mock.calls.map(([row]) => row.data.userId)).toEqual([runUserId, runUserId]);
+  },
+);
+
+it("refuses direct recall from a synchronous helper in the person's own run", async () => {
+  const f = fixture({
+    helper: true,
+    runUserId: "owner",
+    visibility: "private",
+    tools: ["recall"],
+    args: { question: "What changed?" },
+  });
+  await f.execute();
+  expect(f.results).toEqual([{ error: expect.stringContaining("unavailable") }]);
+  expect(f.usage).not.toHaveBeenCalled();
 });

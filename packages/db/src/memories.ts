@@ -1,10 +1,29 @@
-import type { Memory } from "./client.js";
+import type { Memory, Prisma } from "./client.js";
 
 type Keys = Pick<Memory, "userId" | "spaceId" | "botId">;
 
 export function memoryLevel({ userId, spaceId, botId }: Keys) {
   if (botId !== null) return userId === null ? "team" : "bot";
   return spaceId === null ? "user" : "space";
+}
+
+export function deleteActiveMemory(
+  db: Prisma.TransactionClient,
+  actor: { userId: string; spaceId: string },
+  id: string,
+) {
+  const { spaceId, userId } = actor;
+  return db.memory.deleteMany({
+    where: {
+      id,
+      replacedById: null,
+      OR: [
+        { userId, spaceId: null },
+        { userId, spaceId },
+        { userId: null, spaceId, bot: { userId, spaceId } },
+      ],
+    },
+  });
 }
 
 export function activeMemories(
@@ -19,6 +38,6 @@ export function activeMemories(
   };
 }
 
-export function memoryLine({ text, createdAt }: Pick<Memory, "text" | "createdAt">) {
-  return `- ${createdAt.toISOString().slice(0, 10)} ${text}`;
+export function memoryLine({ text, createdAt }: Pick<Memory, "text" | "createdAt">, id?: string) {
+  return `- ${id ? `[${id}] ` : ""}${createdAt.toISOString().slice(0, 10)} ${text}`;
 }

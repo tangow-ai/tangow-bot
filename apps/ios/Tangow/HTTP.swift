@@ -84,6 +84,10 @@ class HTTP: NSObject, URLSessionTaskDelegate {
       throw Failure.rejected(message)
     }
     if http.statusCode == 401 { throw Failure.unauthorized }
+    if !(200..<300).contains(http.statusCode),
+      ["webhookSecret", "rotateWebhookSecret"].contains(request.url?.lastPathComponent ?? "") {
+      throw Failure.server
+    }
     if (400..<500).contains(http.statusCode), let message = refusal(data) {
       throw Failure.rejected(message)
     }

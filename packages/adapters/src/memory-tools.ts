@@ -9,6 +9,10 @@ export function localMemoryOnly(model: AgentRunModel): boolean {
   );
 }
 
+export function rememberReminder(remember: string): string {
+  return `Before replying, check whether this message says how the person wants things done from now on, beyond this one item. If it does and your memory does not already say it, call ${remember} first.`;
+}
+
 export function memoryInstructions(
   tool: (name: string) => string,
   {
@@ -63,9 +67,9 @@ export function rememberForRun(
   if (options.userRemember) {
     properties.about = {
       type: "string",
-      enum: ["user", "space"],
+      enum: ["user", "space", "bot"],
       description:
-        'Use "user" for the person everywhere or "space" for their bots in this space only. Omit for this bot.' +
+        'Use "user" for the person everywhere or "space" for their bots in this space only. Omit for this bot, or to keep the level of the memory you replace.' +
         (options.teamRemember ? " Cannot be combined with team." : ""),
     };
   }

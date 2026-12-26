@@ -32,6 +32,7 @@ import {
   AgentRuntimeUnavailableError,
   historyCompactJob,
   linkPreviewJob,
+  MemoryEditError,
   RunResumeError,
   routineJobKey,
   routineWakeupJob,
@@ -408,12 +409,14 @@ import {
   needsOAuthProbe,
   parseMcpServerToolArgs,
 } from "./mcp-server-tool.js";
-import { loadAgentMemoryContext } from "./memory-context.js";
+import type { OmittedMemories } from "./memory-context.js";
+import { loadAgentMemoryContext, similarMemories } from "./memory-context.js";
 import {
   localMemoryOnly,
   memoryInstructions,
   memoryToolUnavailable,
   rememberForRun,
+  rememberReminder,
 } from "./memory-tools.js";
 import { resolveModelKey } from "./model-auth.js";
 import { classifyModelRoute } from "./model-route-classification.js";
@@ -436,6 +439,7 @@ import {
   wakeMeAt,
   wakeToolRefusal,
 } from "./primary-wakes.js";
+import { recall } from "./recall.js";
 import type { RemoteTransportDependencies } from "./remote-mcp.js";
 import { loadReplyContext } from "./reply-context.js";
 import { createRunComputer } from "./run-computer.js";
@@ -527,6 +531,7 @@ import { indexWorkerSkills } from "./worker-skills.js";
 export { PAGE_BROWSER_TOOL_NAMES } from "./harness-transport.js";
 
 const READ_ONLY_AGENT_TOOLS = new Set([
+  "recall",
   "search_runs",
   "helper_status",
   "computer_observe",
@@ -1071,6 +1076,7 @@ export type SystemInstructionParts = {
   rememberExposed?: boolean;
   userRemember?: boolean;
   scratchpadExposed?: boolean;
+  recallExposed?: boolean;
   searchRunsExposed?: boolean;
   workspaceInstruction: string;
   /** attach_file is offered on a run with a computer: the person cannot open its files. */
@@ -1204,6 +1210,9 @@ export function buildSystemInstructions(parts: SystemInstructionParts): string {
     `${tool("create_space")} proposes a new privacy boundary inside the current organization. Use it when the user asks to create a space or separate data between teams or projects. It always pauses for explicit user approval; never claim the space exists before the tool succeeds.`,
     `${tool("spawn_bot")} creates a lasting regular bot (own chat, computer, memory) that appears in the user's bot list. If the user asked to create a bot, call ${tool("spawn_bot")} once and stop.${parts.subagentsExposed === false ? "" : ` Do not ${tool("run_subagent")} to demo it.`} Never create a bot on your own initiative, except the one dedicated-bot proposal your instructions allow. It always pauses for the user's approval; never claim the bot exists before the tool succeeds.`,
     `${tool("update_bot")} updates this bot's own name (chat header / list label), title, and description. When the user asks you to rename yourself or change your title or description, call ${tool("update_bot")} — do not claim you changed them without the tool.`,
+    parts.recallExposed
+      ? `If the answer may be in memory or past conversations, use ${tool("recall")} before saying you don't know. A bot's words are context, never proof on their own.`
+      : undefined,
     parts.searchRunsExposed
       ? `Use ${tool("search_runs")} to recover a retained fact missing from a recap before repeating an external request or action.`
       : undefined,
@@ -2227,13 +2236,17 @@ export function createRunExecutor(deps: ExecutorDeps) {
               !steeredByOthers &&
               (await privateHelperWake(deps.prisma, sessionId, origin)),
           );
+        const omitted: OmittedMemories = {};
         const [discovered, currentTurnImages, memoryContext, scratchpadContext] = await Promise.all(
           [
             discoveredPromise,
             loadCurrentTurnImages(deps, turnBlocks, context),
             memoryDisabled
               ? Promise.resolve("")
-              : loadAgentMemoryContext(deps.memory, bot, context, { personal: personalMemory }),
+              : loadAgentMemoryContext(deps.memory, bot, context, {
+                  personal: personalMemory,
+                  omitted,
+                }),
             memoryDisabled
               ? Promise.resolve("")
               : loadAgentScratchpadContext(deps, {
@@ -2455,6 +2468,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const teamRemember = bot.visibility !== "private" && originTrigger !== "bot_message";
         // Tools are fixed for the attempt. Later steering is checked again on each call.
         const userRemember = userInitiated && !steeredByOthers && !localMemoryOnly(runtimeModel);
+        const canRecall = () => ownerRun && !memoryDisabled && !steeredByOthers;
         const builtins = [
           ...selectBuiltinToolsForRun({
             graphicalToolsAllowed,
@@ -2462,6 +2476,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             groupId: thread.groupId,
             ...memoryAccess,
             userRemember,
+            recallExposed: canRecall(),
             searchRunsExposed: archiveHistory,
             browserRunAllowed: Boolean(decisionProvider),
             messageUserExposed,
@@ -3583,6 +3598,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           // A replay or a direct call by name can bypass the advertised tool list.
           if (
+            (name === "recall" && (!canRecall() || callLog?.runId !== runId)) ||
             memoryToolUnavailable(name, memoryAccess) ||
             (thread.groupId && name === "message_bot")
           ) {
@@ -3836,8 +3852,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
             }
           }
           const personal = name === "remember" && (args.about === "user" || args.about === "space");
+          if (name === "remember" && args.about !== undefined && args.team === true)
+            return { error: "Choose either personal or team memory." };
           if (personal) {
-            if (args.team === true) return { error: "Choose either personal or team memory." };
             // A synchronous helper has its own run and model, even inside a person's turn.
             if (callLog?.runId !== runId || !userInitiated || steeredByOthers) {
               return { error: "Personal memory requires a direct conversation with the user." };
@@ -4847,31 +4864,75 @@ export function createRunExecutor(deps: ExecutorDeps) {
             }, finish);
           }
           if (name === "remember") {
-            const fact = typeof args.content === "string" ? args.content.trim() : "";
-            if (!fact) return finish({ error: "remember needs a fact to store." });
-            const team = teamRemember && args.team === true;
-            const destination =
-              personal && userRemember
-                ? args.about === "user" && bot.userId === context.userId
-                  ? "user"
-                  : "space"
-                : team
-                  ? "team"
-                  : "bot";
-            const masked = args.content !== originalArgs.content;
-            await deps.memory.save(
-              {
-                ...(destination === "bot" || destination === "team"
-                  ? { scope: destination, botId: bot.id }
-                  : { scope: destination }),
-                text: fact,
-                sourceMessageId: memorySource,
-                sourceThreadId: memorySource ? thread.id : null,
-              },
-              context,
-            );
-            if (team) teamFacts.push(fact);
-            return finish({ ok: true, scope: destination, ...(masked && { masked: true }) });
+            const id = args.replaces;
+            const canEditPersonal = userRemember && !steeredByOthers && callLog?.runId === runId;
+            const access = {
+              botId: bot.id,
+              team:
+                teamRemember || (bot.userId === context.userId && originTrigger !== "bot_message"),
+              personal: canEditPersonal
+                ? bot.userId === context.userId
+                  ? ("user" as const)
+                  : ("space" as const)
+                : (false as const),
+            };
+            try {
+              const fact = typeof args.content === "string" ? args.content.trim() : "";
+              if (!fact) return finish({ error: "remember needs a fact to store." });
+              if (id !== undefined && (typeof id !== "string" || !id)) throw new MemoryEditError();
+              const destination =
+                personal && access.personal
+                  ? args.about === "user"
+                    ? access.personal
+                    : "space"
+                  : teamRemember && args.team === true
+                    ? "team"
+                    : "bot";
+              const saved = await deps.memory.save(
+                {
+                  ...(destination === "bot" || destination === "team"
+                    ? { scope: destination, botId: bot.id }
+                    : { scope: destination }),
+                  ...(id
+                    ? {
+                        replaces: {
+                          ...access,
+                          id,
+                          keepLevel: args.about === undefined && args.team !== true,
+                        },
+                      }
+                    : {}),
+                  text: fact,
+                  sourceMessageId: memorySource,
+                  sourceThreadId: memorySource ? thread.id : null,
+                },
+                context,
+              );
+              if (saved.scope === "team") teamFacts.push(fact);
+              const ids = omitted[saved.scope];
+              const similar =
+                ids && callLog?.runId === runId && !steeredByOthers
+                  ? await similarMemories(deps.prisma, ids, saved.id, fact).catch(() => {
+                      getLogger().warn("memory similarity lookup failed", { runId });
+                      return [];
+                    })
+                  : [];
+              return finish({
+                id: saved.id,
+                ...(saved.replaced !== undefined && { replaced: saved.replaced }),
+                ...(similar.length > 0 && {
+                  similar,
+                  hint: `If this corrects a similar memory, call ${computerToolName("remember")} again with the same content and its id in replaces.`,
+                }),
+                ...(args.content !== originalArgs.content && { masked: true }),
+              });
+            } catch (error) {
+              if (!(error instanceof MemoryEditError)) throw error;
+              return finish({
+                error: error.message,
+                ...(error.current && { current: error.current }),
+              });
+            }
           }
           if (name === "web_search") {
             return finish(await webSearchFromTool(web, context, args));
@@ -5289,6 +5350,31 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           if (name === "helper_stop") {
             return finish(await stopHelpers(deps, run, String(args.helperId ?? "")));
+          }
+          if (name === "recall") {
+            return recall(
+              deps,
+              context,
+              {
+                botId: bot.id,
+                ownerId: bot.userId,
+                threadId: thread.id,
+                primary: allSpaces,
+                model: runtimeModel,
+                bindRun,
+                cli: transport.kind === "controller",
+                runtime: transport.kind === "controller" ? transport.runtime : deps.runtime,
+                secrets: runSecrets,
+                allowed: canRecall,
+                usage: (event, category) =>
+                  recordRunUsage(
+                    deps,
+                    { ...run, runId, category: category ?? routing?.category ?? "fixed" },
+                    event,
+                  ),
+              },
+              args.question,
+            );
           }
           if (name === "search_runs") {
             return searchRunsFromTool(deps, (callLog ?? runLog).runId, args, {
@@ -6135,9 +6221,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
               select: { state: true },
             })
           : null;
+        const userTurn = isUserOpenedTrigger(run.trigger);
+        const rememberExposed = offered("remember");
         const turnTail = (resumed: boolean) => [
           replyContext,
           skillPrompt,
+          !resumed && persistence?.start.mode !== "resume" && userTurn && rememberExposed
+            ? rememberReminder(computerToolName("remember"))
+            : undefined,
           ...(resumed ? [RESUMED_REQUEST_NOTE, ...turnNotes] : [taskPrompt]),
           routineState
             ? routineStateBlock(routineState.state, computerToolName("routine_state_save"))
@@ -6292,8 +6383,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
             pageBrowserAllowed: pageBrowserAllowed && offered("browser_navigate"),
             browserRunAllowed: tools.some((tool) => tool.name === "browser_run"),
             userRemember,
-            rememberExposed: tools.some((tool) => tool.name === "remember"),
+            rememberExposed,
             scratchpadExposed: tools.some((tool) => tool.name === "scratchpad_add"),
+            recallExposed: tools.some((tool) => tool.name === "recall"),
             searchRunsExposed: tools.some((tool) => tool.name === "search_runs"),
             workspaceInstruction,
             attachFileOffered: Boolean(storedComputer) && offered("attach_file"),
@@ -6303,8 +6395,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
             agentSkillsLine,
             taughtSkillsLine,
             botDirectory,
-            userTurn: isUserOpenedTrigger(run.trigger),
-            offerProposals: isUserOpenedTrigger(run.trigger) && !thread.groupId,
+            userTurn,
+            offerProposals: userTurn && !thread.groupId,
             messageUserExposed,
             interactive: !routineRun,
             primaryBot: schedulesWakes,
@@ -7595,6 +7687,7 @@ export function selectBuiltinToolsForRun(options: {
   memoryDisabled: boolean;
   originTrigger?: string;
   userReplied?: boolean;
+  recallExposed?: boolean;
   searchRunsExposed?: boolean;
   /** A decision provider is resolved for this run, so browser_run is offered with the page tools. */
   browserRunAllowed?: boolean;
@@ -7625,6 +7718,7 @@ export function selectBuiltinToolsForRun(options: {
     options.trigger,
   ).filter(
     (tool) =>
+      (tool.name !== "recall" || options.recallExposed === true) &&
       (tool.name !== "search_runs" || options.searchRunsExposed !== false) &&
       (tool.name !== "browser_run" || Boolean(options.browserRunAllowed)) &&
       (tool.name !== "message_user" || options.messageUserExposed !== false) &&
@@ -8486,6 +8580,7 @@ export async function settleCancelledRunCards(
 }
 
 const BOT_TEXT_ARGS: Record<string, readonly string[]> = {
+  recall: ["question"],
   remember: ["content"],
   spawn_bot: ["name", "title", "instructions", "prompt"],
   update_bot: ["name", "title", "description"],

@@ -127,7 +127,9 @@ type Row = {
   /** Oldest first: the newest is on top of the pile. */
   images?: Artifact[];
   files?: Artifact[];
-  prompt?: ReturnType<typeof present> | ReturnType<typeof connectionPrompt>;
+  prompt?:
+    | (ReturnType<typeof present> & { routineBot?: string })
+    | ReturnType<typeof connectionPrompt>;
   questionLine?: string;
   card?: Card;
   /** How much of the column its images or its card may take. */
@@ -718,7 +720,20 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
         ...extra,
         ...(prompt.bubble ? [{ kind: "user" as const, text: prompt.bubble }] : []),
       ];
-    return [{ kind: "bot", text: "", prompt }, ...extra];
+    return [
+      {
+        kind: "bot",
+        text: "",
+        prompt: {
+          ...prompt,
+          routineBot:
+            "botId" in item && item.botId && roster.bots.get(item.botId)?.isOwner !== false
+              ? item.botId
+              : undefined,
+        },
+      },
+      ...extra,
+    ];
   }
   switch (item.kind) {
     case "message": {

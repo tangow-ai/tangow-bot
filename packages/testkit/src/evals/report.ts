@@ -24,7 +24,9 @@ export type TrialResult = {
   cleanupFailed: boolean;
   latencyMs: number;
   toolCalls: number;
+  recall?: Array<{ durationMs: number; toolCalls: number; partial: boolean }>;
   rememberInputs?: string[];
+  replaced?: { id: string; scope: string; line: string }[];
   inputTokens: number | null;
   outputTokens: number | null;
   costUsd: null;

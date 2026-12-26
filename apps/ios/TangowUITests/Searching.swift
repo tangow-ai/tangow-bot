@@ -29,7 +29,7 @@ final class Searching: XCTestCase {
         forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
         withVelocity: .fast, thenHoldForDuration: 0)
     }
-    let empty = app.staticTexts["Search conversations and files"]
+    let empty = app.staticTexts["Search conversations, files, and routines"]
     XCTAssertTrue(empty.exists)
     XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
     shot("Prompt")

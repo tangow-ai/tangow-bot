@@ -36,6 +36,7 @@ import {
   showsTeamMemory,
 } from "@tangow/core";
 import { canStopTask, failureReason, isBackgroundTask, stateWord } from "expo-bot-activity";
+import { routineReply } from "./routines.js";
 import { t } from "./text.js";
 import { unwrap, wire } from "./wire.js";
 
@@ -98,8 +99,21 @@ export function botRequest(path: string, botId: string, args: Record<string, str
       if (!Number.isSafeInteger(revision) || revision < 1) throw Error();
       return wire(path, { documentId: args.documentId, content: args.content, revision });
     }
+    case "messaging/status":
+      return wire(path, {});
+    case "routines/create":
+      return wire(path, { botId, timezone: args.zone, ...JSON.parse(args.patch!) });
+    case "routines/update":
+      return wire(path, { routineId: args.routineId, ...JSON.parse(args.patch!) });
+    case "routines/remove":
+    case "routines/testRun":
+      return wire(path, args);
     case "bots/activity":
-      return wire(path, { botId, cursor: args.cursor ? JSON.parse(args.cursor) : undefined });
+      return wire(path, {
+        botId,
+        routineId: args.routineId,
+        cursor: args.cursor ? JSON.parse(args.cursor) : undefined,
+      });
     case "scratchpad/remove":
     case "scratchpad/update":
     case "runs/stop":
@@ -136,6 +150,7 @@ function run(row: RunActivityRow) {
 }
 
 export function botReply(path: string, raw: string, context: Record<string, string>) {
+  if (path.startsWith("routines/")) return JSON.stringify(routineReply(path, raw, context));
   if (path === "agentSkills/list") {
     const entries = unwrap<AgentSkillCatalogEntry[]>(raw);
     const list = context.share
@@ -194,6 +209,8 @@ export function botReply(path: string, raw: string, context: Record<string, stri
         AVATAR_CHARACTERS.filter((c) => c.shape === shape).map(({ id, name }) => ({ id, name })),
       ),
       spaceId: bot.spaceId ?? "",
+      configured: !!bot.webhookConfigured,
+      archived: !!bot.archivedAt,
       topLevel: bot.isOwner === true && !bot.parentBotId,
       name: bot.name,
       title: bot.title ?? "",
@@ -212,37 +229,40 @@ export function botReply(path: string, raw: string, context: Record<string, stri
       page: unwrap<BotActivityOutput>(raw),
     });
     if (!zone || read.kind !== "ready") throw Error();
-    const days = dayMarkers(foldActivity(read.entries), zone).map((day) => ({
-      id: day.day ?? "",
-      time: day.at,
-      rows: day.items.map((item) => {
-        switch (item.kind) {
-          case "run":
-            return run(item.row);
-          case "folded":
-            return {
-              id: `fold-${item.runs.at(-1)?.runId}`,
-              title: item.name ?? t("Routine"),
-              runs: item.runs.map(run),
-            };
-          case "bot_created":
-            return {
-              id: `bot-${item.botId}`,
-              time: item.createdAt,
-              title: t("{name} created", { name: item.botName }),
-            };
-          default:
-            return {
-              id: `routine-${item.routineId}`,
-              time: item.createdAt,
-              title: item.routineName,
-              detail: item.byBotName
-                ? t("Routine created by {by}", { by: item.byBotName })
-                : t("Routine created"),
-            };
-        }
+    const days = dayMarkers(foldActivity(read.entries, { fold: !context.routineId }), zone).map(
+      (day) => ({
+        id: day.day ?? "",
+        time: day.at,
+        rows: day.items.map((item) => {
+          switch (item.kind) {
+            case "run":
+              return run(item.row);
+            case "folded":
+              return {
+                id: `fold-${item.runs.at(-1)?.runId}`,
+                title: item.name ?? t("Routine"),
+                runs: item.runs.map(run),
+              };
+            case "bot_created":
+              return {
+                id: `bot-${item.botId}`,
+                time: item.createdAt,
+                title: t("{name} created", { name: item.botName }),
+              };
+            default:
+              return {
+                id: `routine-${item.routineId}`,
+                time: item.createdAt,
+                title: item.routineName,
+                routineId: item.routineId,
+                detail: item.byBotName
+                  ? t("Routine created by {by}", { by: item.byBotName })
+                  : t("Routine created"),
+              };
+          }
+        }),
       }),
-    }));
+    );
     return JSON.stringify({
       days,
       previous: JSON.stringify(read),

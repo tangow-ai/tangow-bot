@@ -28,7 +28,7 @@ export const DELEGATION_TOOL_NAMES = new Set([
 
 /** A helper reports to the bot that ran it, never to the user, and delegates nothing further. */
 export const isHelperTool = (name: string) =>
-  !DELEGATION_TOOL_NAMES.has(name) && name !== "message_user";
+  !DELEGATION_TOOL_NAMES.has(name) && name !== "message_user" && name !== "recall";
 
 /** A background helper runs with nobody watching it: no tool may wait on the person. */
 export const isBackgroundHelperTool = (name: string) =>
@@ -92,6 +92,18 @@ export function helperInstructions(name: string, ...extra: Array<string | undefi
 }
 
 export const builtinAgentTools: ConnectorTool[] = [
+  {
+    name: "recall",
+    description:
+      "Look up a question in saved memories, notes and past conversations. Returns an answer with dated source excerpts.",
+    readOnly: true,
+    inputSchema: {
+      type: "object",
+      properties: { question: { type: "string", minLength: 1, maxLength: 2000 } },
+      required: ["question"],
+      additionalProperties: false,
+    },
+  },
   {
     name: "search_runs",
     description:
@@ -535,6 +547,11 @@ that merely narrate internal operations.`,
       type: "object",
       properties: {
         content: { type: "string" },
+        replaces: {
+          type: "string",
+          description:
+            "Only when this makes a saved memory false: that memory's id, without brackets. Compatible memories stay separate.",
+        },
       },
       required: ["content"],
     },
