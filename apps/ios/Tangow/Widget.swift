@@ -4,7 +4,6 @@ import WebKit
 struct WidgetCard: View {
   let file: Artifact
   @Environment(\.shelf) private var shelf
-  @State private var expanded = false
 
   var body: some View {
     if let shelf, let media = shelf.media {
@@ -13,27 +12,16 @@ struct WidgetCard: View {
           Text(file.name).font(.headline).lineLimit(1)
           Spacer()
           Button {
-            expanded = true
+            shelf.expand(file)
           } label: {
             Image(systemName: "arrow.up.left.and.arrow.down.right").frame(width: 44, height: 44)
           }.accessibilityLabel(t("Open in full screen")).tint(Tokens.primary)
         }.padding(.horizontal)
-        Widget(file: file, chat: shelf.chat, media: media, mode: .inline,
-          displayed: !expanded).id(file.id)
+        Widget(file: file, chat: shelf.chat, media: media, mode: .inline).id(file.id)
       }
       .background(Tokens.chatBot, in: .rect(cornerRadius: Tokens.bubble))
       .clipShape(.rect(cornerRadius: Tokens.bubble))
-      .fullScreenCover(isPresented: $expanded) {
-        NavigationStack {
-          Widget(file: file, chat: shelf.chat, media: media, mode: .full)
-            .navigationTitle(file.name).navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-              ToolbarItem(placement: .cancellationAction) {
-                Button(t("Close"), systemImage: "xmark") { expanded = false }
-              }
-            }
-        }.tint(Tokens.primary)
-      }
+
     }
   }
 }
@@ -55,7 +43,6 @@ struct Widget: View {
   let chat: Chat
   let media: Media
   let mode: Mode
-  var displayed = true
   // A UIKit-hosted chat cell can inherit .background even in an active window.
   @State private var foreground = UIApplication.shared.applicationState != .background
   @Environment(\.colorScheme) private var scheme
@@ -66,7 +53,7 @@ struct Widget: View {
   @State private var ready = false
   @State private var visible = false
   private let slots = WidgetSlots.shared
-  private var active: Bool { visible && foreground && displayed }
+  private var active: Bool { visible && foreground }
 
   var body: some View {
     ZStack {
@@ -93,7 +80,7 @@ struct Widget: View {
             } else {
               failed = true
             }
-          }.id(scheme).opacity(ready ? 1 : 0)
+          }.opacity(ready ? 1 : 0)
         }
       }
     }
@@ -155,6 +142,12 @@ struct WebPage: UIViewRepresentable {
     [[String]].self,
     from: Data(contentsOf: Bundle.main.url(forResource: "widget-shells", withExtension: "json")!))
 
+  private static let previewRules = Task { @MainActor in
+    try await WKContentRuleListStore.default()!.compileContentRuleList(
+      forIdentifier: "preview",
+      encodedContentRuleList: #"[{"trigger":{"url-filter":".*"},"action":{"type":"block"}}]"#)!
+  }
+
   func makeCoordinator() -> Guard { Guard(update: update) }
   func makeUIView(context: Context) -> WKWebView { page(context.coordinator) }
   func page(_ coordinator: Guard) -> WKWebView {
@@ -164,10 +157,18 @@ struct WebPage: UIViewRepresentable {
     config.defaultWebpagePreferences.allowsContentJavaScript = !preview
     config.preferences.javaScriptCanOpenWindowsAutomatically = false
     config.mediaTypesRequiringUserActionForPlayback = .all
+    config.allowsInlineMediaPlayback = true
     config.allowsAirPlayForMediaPlayback = false
     config.allowsPictureInPictureMediaPlayback = false
     // Scripts cannot reach the isolated world. Only a genuine click can follow an anchor.
     if !preview {
+      config.userContentController.addUserScript(
+        WKUserScript(
+          source: """
+            for (const key of ["RTCPeerConnection", "webkitRTCPeerConnection"]) {
+              Object.defineProperty(window, key, { value: undefined, configurable: false });
+            }
+            """, injectionTime: .atDocumentStart, forMainFrameOnly: false))
       let script = WKUserScript(
         source: """
           let tapped;
@@ -177,8 +178,10 @@ struct WebPage: UIViewRepresentable {
             const a = event.composedPath().find(node => node instanceof HTMLAnchorElement);
             if (a && !a.hasAttribute("download")) tapped = a.href;
           }, true);
+          // WebKit escapes these characters when it builds the navigation request.
+          const normalized = value => value.replace(/[\\[\\]|{}^]|%(?![0-9a-f]{2})/gi, encodeURIComponent);
           window.consumeTap = href => {
-            const matches = tapped === href;
+            const matches = !!tapped && normalized(tapped) === normalized(href);
             tapped = undefined;
             return matches;
           };
@@ -194,12 +197,27 @@ struct WebPage: UIViewRepresentable {
     web.scrollView.bounces = false
     web.isOpaque = false
     let shell = Self.shells[(preview ? 2 : 0) + (dark ? 1 : 0)]
-    web.loadHTMLString(shell[0] + html + shell[1], baseURL: nil)
+    if preview {
+      // Resource hints can bypass CSP. Neutralize the tag opener even in broken markup.
+      let safe = html.replacingOccurrences(of: "<link", with: "<x-link", options: .caseInsensitive)
+      Task { @MainActor [weak web, weak coordinator] in
+        do {
+          let rules = try await Self.previewRules.value
+          guard let web, web.navigationDelegate != nil else { return }
+          web.configuration.userContentController.add(rules)
+          web.loadHTMLString(shell[0] + safe + shell[1], baseURL: nil)
+        } catch { coordinator?.fail() }
+      }
+    } else {
+      web.loadHTMLString(shell[0] + html + shell[1], baseURL: nil)
+    }
     coordinator.watch(web, preview: preview)
     return web
   }
 
-  func updateUIView(_ web: WKWebView, context: Context) {}
+  func updateUIView(_ web: WKWebView, context: Context) {
+    context.coordinator.theme(web, dark)
+  }
   static func dismantleUIView(_ web: WKWebView, coordinator: Guard) {
     coordinator.stop()
     web.navigationDelegate = nil
@@ -213,7 +231,21 @@ struct WebPage: UIViewRepresentable {
     private var committed = false
     private var watchdog: Task<Void, Never>?
     private var last = ContinuousClock.now
-    private var changes = 0
+    private var dark: Bool?
+    func theme(_ web: WKWebView, _ value: Bool) {
+      guard dark != value else { return }
+      dark = value
+      if committed { applyTheme(web) }
+    }
+    private func applyTheme(_ web: WKWebView) {
+      guard let dark, web.configuration.defaultWebpagePreferences.allowsContentJavaScript else {
+        return
+      }
+      web.callAsyncJavaScript(
+        "document.documentElement.dataset.theme=theme",
+        arguments: ["theme": dark ? "dark" : "light"], in: nil, in: .defaultClient,
+        completionHandler: nil)
+    }
     private var previous: CGFloat = 0
 
     private let open: @MainActor (URL) -> Void
@@ -228,7 +260,7 @@ struct WebPage: UIViewRepresentable {
       watchdog?.cancel()
       update = nil
     }
-    private func fail() {
+    fileprivate func fail() {
       update?(nil)
       stop()
     }
@@ -250,13 +282,12 @@ struct WebPage: UIViewRepresentable {
             in: .defaultClient
           ) { [weak self] result in
             guard let self, case .success(let value) = result,
-              let size = value as? Double, size.isFinite, size > 0
+              let size = value as? Double, size.isFinite
             else { return }
             self.last = .now
-            let bounded = min(ceil(size), 2000)
-            guard self.previous != bounded, self.changes < 24 else { return }
+            let bounded = size > 0 ? min(ceil(size), 20000) : 192
+            guard self.previous != bounded else { return }
             self.previous = bounded
-            self.changes += 1
             self.update?(bounded)
           }
         }
@@ -268,9 +299,20 @@ struct WebPage: UIViewRepresentable {
     }
 
     func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) {
+      applyTheme(web)
       if !web.configuration.defaultWebpagePreferences.allowsContentJavaScript {
         watchdog?.cancel()
-        update?(192)
+        web.evaluateJavaScript(
+          """
+          Boolean(document.body.innerText.trim() || document.querySelector("svg, img, table"))
+          """, in: nil, in: .defaultClient
+        ) { [weak self] result in
+          guard case .success(let value) = result, value as? Bool == true else {
+            self?.fail()
+            return
+          }
+          self?.update?(192)
+        }
       }
     }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { fail() }

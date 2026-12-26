@@ -59,6 +59,7 @@ struct Row: Decodable, Equatable, Identifiable {
   /// Oldest first: the newest is on top of the pile.
   var images: [Artifact]?
   var files: [Artifact]?
+  var routineResult: Bool?
   var widget: Artifact?
   var prompt: Prompt?
   var questionLine: String?
@@ -75,7 +76,7 @@ struct Row: Decodable, Equatable, Identifiable {
 
   private enum CodingKeys: CodingKey {
     case id, kind, text, gap, marker, title, quote, count, reactions, speaker, named, faced
-    case copyText, target, images, files, widget, card, share, prompt, questionLine
+    case copyText, target, images, files, widget, routineResult, card, share, prompt, questionLine
   }
 }
 

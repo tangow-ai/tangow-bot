@@ -13,12 +13,25 @@ enum Document: Sendable {
       return CSV(text, limit: 6).rows.map { Array($0.prefix(3)) }
     }
     let lines = text.split(whereSeparator: \.isNewline)
-    let heading = kind == "markdown" ? lines.first { $0.hasPrefix("#") } : nil
-    let trim = CharacterSet(charactersIn: "# *")
-    let title =
-      heading?.trimmingCharacters(in: trim) ?? url.deletingPathExtension().lastPathComponent
-    return [[title]]
-      + lines.filter { $0 != heading }.prefix(8).map { [$0.trimmingCharacters(in: trim)] }
+    if kind == "markdown" {
+      let content = blocks(of: text) { _ in nil }
+      var title = url.deletingPathExtension().lastPathComponent
+      var found = false
+      var excerpt = [[String]]()
+      for block in content {
+        if case .text(let line) = block {
+          let words = String(line.text.characters)
+          if line.level != nil && !found {
+            title = words
+            found = true
+          } else {
+            excerpt += words.split(whereSeparator: \.isNewline).map { [String($0)] }
+          }
+        }
+      }
+      return [[title]] + excerpt.prefix(8)
+    }
+    return [[url.deletingPathExtension().lastPathComponent]] + lines.prefix(8).map { [String($0)] }
   }
 
   static func read(_ url: URL, _ kind: String?) async throws -> Document {
@@ -31,7 +44,22 @@ enum Document: Sendable {
           let scheme = url.scheme, ["https", "http", "mailto", "tel"].contains(scheme.lowercased())
         else { return nil }
         return url
-      })
+      }.flatMap(chunks))
+  }
+
+  private static func chunks(_ block: Block) -> [Block] {
+    guard case .code(let text) = block, text.utf8.count > 2048 else { return [block] }
+    var parts = [Block]()
+    var piece = ""
+    for character in text {
+      piece.append(character)
+      if piece.utf8.count >= 2048 || (character.isNewline && piece.utf8.count >= 1024) {
+        parts.append(.code(piece))
+        piece = ""
+      }
+    }
+    if !piece.isEmpty { parts.append(.code(piece)) }
+    return parts
   }
 }
 
@@ -57,14 +85,13 @@ struct LibraryViewer: View {
           ToolbarItem(placement: .cancellationAction) {
             Button(t("Close"), systemImage: "xmark") { close(nil) }
           }
-          if let version {
+          if let version, let pile {
             ToolbarItem(placement: .primaryAction) {
               Menu {
                 if versions.count > 1 {
                   Menu(t("Versions")) {
                     ForEach(versions.indices, id: \.self) { i in
-                      let title =
-                        t("v{n}", ["n": versions.count - i]) + " · " + (versions[i].file.when ?? "")
+                      let title = pile.label(i)
                       Button {
                         index = i
                       } label: {
@@ -126,14 +153,7 @@ private struct FilePage: View {
       } else if let document {
         switch document {
         case .quickLook:
-          if family == "pdf" {
-            QuickLookPage(url: media.place(file))
-          } else {
-            ShareLink(item: media.place(file)) {
-              Label(t("Open"), systemImage: "square.and.arrow.up")
-            }
-            .buttonStyle(.glass).controlSize(.large)
-          }
+          QuickLookPage(url: media.place(file))
         case .markdown(let content):
           ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {

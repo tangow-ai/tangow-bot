@@ -263,7 +263,7 @@ actor Engine {
       let row = rows[index]
       switch row.kind {
       case .bot:
-        rows[index].blocks = blocks(of: row.text, images: true, link: address)
+        rows[index].blocks = blocks(of: row.text, images: row.routineResult != true, link: address)
       case .user, .person:
         guard !row.text.isEmpty else { continue }
         rows[index].blocks = [.text(.init(text: linked(AttributedString(row.text))))]

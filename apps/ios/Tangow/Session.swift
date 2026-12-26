@@ -545,6 +545,7 @@ import SwiftUI
     defer { busy = false }
     pending?.cancel()
     pending = nil
+    Media.forgetPictures()
     for page in pages { try? lastBotStore(page.id)?.clear() }
     engine = nil
     lastContext = nil

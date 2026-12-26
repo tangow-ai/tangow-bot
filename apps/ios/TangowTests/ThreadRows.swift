@@ -69,6 +69,13 @@ final class ThreadRows: XCTestCase {
           seq + 1, "routine.finished", ["usage": usage, "result": ""].merging(end) { $1 }, run: run),
       ]
     }
+    let hostile = try await open(
+      routine(
+        1, "unsafe", ["status": "completed", "result": "![private](https://example.invalid/data)"]))
+    XCTAssertFalse(
+      try XCTUnwrap(hostile.rows.first).blocks.contains {
+        if case .image = $0 { true } else { false }
+      })
     let rows = try await open(
       routine(1, "a", ["status": "completed", "result": "Three things today."])
         + routine(3, "b", ["status": "failed", "error": "x"])
@@ -108,8 +115,8 @@ final class ThreadRows: XCTestCase {
       ["Here it is", "", "", "Mine", "", notice, "Which city? · No longer active", ""])
     XCTAssertEqual(rows.filter { $0.kind == .unsupported }.count, 1)
     XCTAssertEqual(rows.compactMap(\.widget).map(\.name), ["Sales", "Sales", "Sales"])
-    let mixed = try await open([Sample.bot(1,[question,widget])])
-    XCTAssertEqual(mixed.rows.last?.kind,.unsupported)
+    let mixed = try await open([Sample.bot(1, [question, widget])])
+    XCTAssertEqual(mixed.rows.last?.widget?.id, "a")
   }
 
   func testImages() async throws {

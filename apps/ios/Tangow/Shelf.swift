@@ -15,15 +15,34 @@ import SwiftUI
     self.stage = stage
   }
 
+  func expand(_ file: Artifact) {
+    guard let media else { return }
+    let viewer = UIHostingController(
+      rootView: NavigationStack {
+        Widget(file: file, chat: chat, media: media, mode: .full)
+          .navigationTitle(file.name).navigationBarTitleDisplayMode(.inline)
+          .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+              Button(t("Close"), systemImage: "xmark") { [weak stage] in
+                stage?.dismiss(animated: true)
+              }
+            }
+          }
+      }.tint(Tokens.primary))
+    viewer.modalPresentationStyle = .fullScreen
+    present(viewer)
+  }
+
   func open(_ file: Artifact) async {
     guard opening == nil, let media else { return }
     opening = file.id
     defer { opening = nil }
     do {
       if file.kind == "markdown" || file.kind == "csv" {
-        let reader = UIHostingController(rootView: LibraryViewer(
-          pile: nil, chat: chat, media: media, attachment: file
-        ) { [weak stage] _ in stage?.dismiss(animated: true) })
+        let reader = UIHostingController(
+          rootView: LibraryViewer(
+            pile: nil, chat: chat, media: media, attachment: file
+          ) { [weak stage] _ in stage?.dismiss(animated: true) })
         reader.modalPresentationStyle = .fullScreen
         present(reader)
       } else {

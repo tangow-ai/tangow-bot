@@ -86,7 +86,13 @@ export function inbox(raw: string, profile: string, folded: string[]) {
                 pdf: isPreviewablePdf(entry),
                 versions: entry.versions.map((v) => ({
                   message: v.messageId,
-                  file: kept({ ...entry, artifactId: v.id, size: v.size, ts: v.createdAt }),
+                  file: kept({
+                    ...entry,
+                    artifactId: v.id,
+                    size: v.size,
+                    ts: v.createdAt,
+                    withTime: true,
+                  }),
                 })),
               })),
             }

@@ -15,6 +15,8 @@ const technical = new Set([
   "GET",
   "INVALID_PASSWORD",
   "Origin",
+  "Location",
+  "RTCPeerConnection",
   "Content-Type",
   "Authorization",
   "Bearer ",

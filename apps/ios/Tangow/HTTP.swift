@@ -48,15 +48,26 @@ class HTTP: NSObject, URLSessionTaskDelegate {
     try await bounded(request, client: audio, timeout: 70)
   }
 
-  static func image(_ url: URL) async throws -> Data {
-    try await bounded(URLRequest(url: url), client: client, timeout: 8)
+  static func image(_ url: URL, using client: URLSession = client) async throws -> Data {
+    try await bounded(URLRequest(url: url), client: client, timeout: 8, redirects: 4)
   }
 
-  private static func bounded(_ request: URLRequest, client: URLSession, timeout: TimeInterval) async throws -> Data {
+  private static func bounded(
+    _ request: URLRequest, client: URLSession, timeout: TimeInterval, redirects: Int = 0
+  ) async throws -> Data {
     var request = request
     request.timeoutInterval = timeout
     let (bytes, response) = try await client.bytes(for: request)
     guard let http = response as? HTTPURLResponse else { throw Failure.server }
+    if redirects > 0, [301, 302, 303, 307, 308].contains(http.statusCode),
+      let location = http.value(forHTTPHeaderField: "Location"),
+      let url = URL(string: location, relativeTo: request.url)?.absoluteURL,
+      url.scheme?.lowercased() == "https", url.host != nil, url.user == nil, url.password == nil
+    {
+      // Start from scratch. No headers from the original request cross the redirect.
+      return try await bounded(
+        URLRequest(url: url), client: client, timeout: timeout, redirects: redirects - 1)
+    }
     if http.statusCode == 401 { throw Failure.unauthorized }
     guard (200..<300).contains(http.statusCode) else { throw Failure.server }
     var data = Data()

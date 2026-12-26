@@ -1,3 +1,4 @@
+import Network
 import WebKit
 import XCTest
 
@@ -79,7 +80,7 @@ extension WidgetTests {
     var links = [URL]()
     let page = WebPage(
       html: """
-        <style>body { height: 9000px !important; }</style><div>Large</div>
+        <style>body { height: 90000px !important; }</style><div>Large</div>
         <a id="link" href="https://example.invalid">Go</a>
         <script>
         document.getElementById("link").click();
@@ -88,7 +89,7 @@ extension WidgetTests {
         </script>
         """, mode: .inline, dark: false
     ) { height in
-      XCTAssertEqual(height, 2000)
+      XCTAssertEqual(height, 20000)
       measured.fulfill()
     }
     let guardrail = WebPage.Guard(update: page.update, open: { links.append($0) })
@@ -187,5 +188,150 @@ extension Screen {
     await session.logout(revoke: false)
     await rest(200)
     XCTAssertTrue(pages(window).isEmpty)
+  }
+}
+
+extension WidgetTests {
+  func testPreviewCannotConnect() async throws {
+    let listener = try NWListener(using: .tcp)
+    let ready = expectation(description: "Listening")
+    let connected = expectation(description: "No connection")
+    connected.isInverted = true
+    listener.stateUpdateHandler = { if case .ready = $0 { ready.fulfill() } }
+    listener.newConnectionHandler = { connection in
+      connected.fulfill()
+      connection.cancel()
+    }
+    listener.start(queue: .main)
+    defer { listener.cancel() }
+    await fulfillment(of: [ready], timeout: 3)
+    let host = "https://127.0.0.1:\(try XCTUnwrap(listener.port).rawValue)"
+    let loaded = expectation(description: "Preview rendered")
+    let page = WebPage(
+      html: """
+        <LINK REL=preconnect href=\(host)><link rel=dns-prefetch href=\(host)>
+        <link/rel=preconnect href="\(host)"><p>Visible</p>
+        """, mode: .preview, dark: false
+    ) { _ in loaded.fulfill() }
+    let guardrail = page.makeCoordinator()
+    let web = page.page(guardrail)
+    defer { WebPage.dismantleUIView(web, coordinator: guardrail) }
+    await fulfillment(of: [loaded], timeout: 6)
+    await fulfillment(of: [connected], timeout: 1)
+  }
+}
+
+extension Pictures {
+  func testBoundedCode() async throws {
+    let source =
+      String(repeating: "abcdefghij\n", count: 20000) + String(repeating: "x", count: 1_000_000)
+    server.artifacts["code"] = Data(("~~~\n" + source + "\n~~~").utf8)
+    let url = try await XCTUnwrap(session.media).file(image("code"), in: bot)
+    guard case .markdown(let content) = try await Document.read(url, "markdown") else {
+      return XCTFail()
+    }
+    let code = content.compactMap { if case .code(let text) = $0 { text } else { nil } }
+    XCTAssertTrue(code.allSatisfy { $0.utf8.count <= 4096 })
+    XCTAssertEqual(code.joined().count, source.count)
+  }
+}
+
+extension WidgetTests {
+  func testZeroHeightAndNewFrame() async throws {
+    let measured = expectation(description: "Running")
+    let page = WebPage(
+      html: """
+        <style>body{height:0!important;padding:0!important}</style>
+        <script>
+        window.frame = document.body.appendChild(document.createElement('iframe'));
+        window.rtc = [window,frame.contentWindow].some(w=> w && (w.RTCPeerConnection || w.webkitRTCPeerConnection));
+        </script>
+        """, mode: .inline, dark: false
+    ) { height in
+      XCTAssertEqual(height, 192)
+      measured.fulfill()
+    }
+    let guardrail = page.makeCoordinator()
+    let web = page.page(guardrail)
+    defer { WebPage.dismantleUIView(web, coordinator: guardrail) }
+    await fulfillment(of: [measured], timeout: 8)
+    let rtc = try await web.evaluateJavaScript("window.rtc")
+    XCTAssertEqual(rtc as? Bool, false)
+  }
+}
+extension Screen {
+  func testExpandedWidgetSurvivesIncomingRows() async throws {
+    await session.refresh()
+    server.artifacts["form"] = Data("<input>".utf8)
+    let row = Sample.bot(1, [["kind": "widget", "title": "Form", "artifactId": "form"]])
+    await show([row])
+    screen.shelf.expand(try XCTUnwrap(talk.rows?.first?.widget))
+    let viewer: UIViewController = try await opened()
+    await show([row] + (2...6).map { Sample.bot($0, String(repeating: Self.long, count: 5)) })
+    await rest(600)
+    XCTAssertTrue(screen.presentedViewController === viewer)
+    XCTAssertFalse(viewer.isBeingDismissed)
+  }
+}
+
+private final class ImageRoute: URLProtocol {
+  override class func canInit(with request: URLRequest) -> Bool { true }
+  override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+  override func stopLoading() {}
+  override func startLoading() {
+    let url = request.url!
+    let target: String?
+    switch url.path {
+    case "/start": target = "https://cdn.invalid/done"
+    case "/loop": target = "/loop"
+    case "/insecure": target = "http://cdn.invalid/done"
+    default: target = nil
+    }
+    let response = HTTPURLResponse(
+      url: url, statusCode: target == nil ? 200 : 302, httpVersion: nil,
+      headerFields: target.map { ["Location": $0, "Set-Cookie": "sample=value"] })!
+    client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+    if target == nil {
+      let clean = ["Cookie", "Authorization", "Access"].allSatisfy {
+        request.value(forHTTPHeaderField: $0) == nil
+      }
+      if clean { client?.urlProtocol(self, didLoad: Data(url.absoluteString.utf8)) }
+    }
+    client?.urlProtocolDidFinishLoading(self)
+  }
+}
+
+extension LibraryTests {
+  func testImageRedirects() async throws {
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [ImageRoute.self]
+    let client = URLSession(configuration: configuration)
+    defer { client.invalidateAndCancel() }
+    let root = URL(string: "https://example.invalid")!
+    let data = try await HTTP.image(root.appending(path: "start"), using: client)
+    XCTAssertEqual(String(decoding: data, as: UTF8.self), "https://cdn.invalid/done")
+    for path in ["loop", "insecure"] {
+      do {
+        _ = try await HTTP.image(root.appending(path: path), using: client)
+        XCTFail()
+      } catch Failure.server {}
+    }
+  }
+}
+
+extension WidgetTests {
+  func testScriptOnlyPreview() async {
+    let fallback = expectation(description: "Use icon")
+    let page = WebPage(
+      html: "<canvas></canvas><script>document.write('content')</script>", mode: .preview,
+      dark: false
+    ) { size in
+      XCTAssertNil(size)
+      fallback.fulfill()
+    }
+    let guardrail = page.makeCoordinator()
+    let web = page.page(guardrail)
+    defer { WebPage.dismantleUIView(web, coordinator: guardrail) }
+    await fulfillment(of: [fallback], timeout: 8)
   }
 }

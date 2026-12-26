@@ -136,6 +136,7 @@ type Row = {
   images?: Artifact[];
   files?: Artifact[];
   widget?: Artifact;
+  routineResult?: boolean;
   prompt?:
     | (ReturnType<typeof present> & { routineBot?: string })
     | ReturnType<typeof connectionPrompt>;
@@ -667,16 +668,18 @@ export const kept = ({
   mimeType,
   size,
   ts,
+  withTime = false,
 }: Pick<StackImage, "artifactId" | "name" | "mimeType"> & {
   size?: number;
   ts?: string;
+  withTime?: boolean;
 }): Artifact => ({
   id,
   name,
   kind: libraryPreviewText({ name, mimeType }),
   file: `${artifactCacheFileName(id, mimeType)}/${artifactShareFileName(name, id, mimeType)}`,
   size,
-  when: ts && markerText({ at: ts, withTime: false }),
+  when: ts && markerText({ at: ts, withTime }),
 });
 
 function cardOf(preview: NonNullable<ReturnType<typeof linkPreviewCardOf>>): Card {
@@ -712,18 +715,34 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
             : [],
         )
       : [];
+  const widgets: Part[] =
+    item.kind === "message"
+      ? visible(item.blocks).flatMap((b) =>
+          b.kind === "widget"
+            ? [
+                {
+                  kind: item.role,
+                  text: "",
+                  widget: kept({ artifactId: b.artifactId, name: b.title, mimeType: "text/html" }),
+                },
+              ]
+            : [],
+        )
+      : [];
   if (block) {
-    const extra =
+    const extra: Part[] =
       item.kind === "message" &&
-      visible(item.blocks).some((other) => other !== block && !drawnWhole.has(other.kind))
+      visible(item.blocks).some(
+        (other) => other !== block && other.kind !== "widget" && !drawnWhole.has(other.kind),
+      )
         ? [notice]
         : [];
     const waiting = view.waiting;
     const owned =
       !state.groupId || (!!roster.viewer && owner(state, waiting?.runId) === roster.viewer);
     const prompt = present(block, item.id, owned ? waiting : null, !!state.groupId);
-    extra.push(...apps);
-    if (!prompt) return [notice, ...apps];
+    extra.push(...widgets, ...apps);
+    if (!prompt) return [notice, ...widgets, ...apps];
     if ("line" in prompt)
       return [
         { ...line(prompt.line), questionLine: prompt.inactive ? "stop.circle" : "checkmark" },
@@ -766,16 +785,7 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
       // Files share the bubble of the words, unless images come between them.
       if (files.length > 0 && (row.imageStack || parts.length === 0)) add({ files });
       else if (files.length > 0) parts[parts.length - 1]!.files = files;
-      for (const block of blocks) {
-        if (block.kind === "widget")
-          add({
-            widget: kept({
-              artifactId: block.artifactId,
-              name: block.title,
-              mimeType: "text/html",
-            }),
-          });
-      }
+      parts.push(...widgets);
       if (blocks.some((block) => block.kind !== "widget" && !drawnWhole.has(block.kind)))
         parts.push(notice);
       if (preview) add({ card: cardOf(preview) });
@@ -789,7 +799,9 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
       return [notice];
     case "routine": {
       if (routine?.kind === "message")
-        return [{ kind: "bot", text: markdown(routine.text), title: item.name }];
+        return [
+          { kind: "bot", text: markdown(routine.text), routineResult: true, title: item.name },
+        ];
       if (routine?.kind !== "failures") return [];
       const { count, since } = routine;
       return [

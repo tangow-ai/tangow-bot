@@ -21,6 +21,10 @@ struct LibraryPile: Decodable, Identifiable {
   let group, pdf: Bool
   let versions: [Version]
 
+  func label(_ index: Int) -> String {
+    t("v{n}", ["n": versions.count - index]) + " · " + (versions[index].file.when ?? "")
+  }
+
   @MainActor func chat(in session: Session) -> Chat? {
     guard let target, let chat = session.roster[target], chat.spaceId == space,
       chat.isGroup == group
@@ -129,10 +133,27 @@ struct LibraryTab: View {
                   LazyHStack(alignment: .top, spacing: 14) {
                     ForEach(entries) { pile in
                       if let latest = pile.versions.first {
-                        Button {
-                          if pile.chat(in: session) == nil { missing = true } else { opened = pile }
-                        } label: {
-                          LibraryCard(session: session, pile: pile, file: latest.file)
+                        let card = LibraryCard(session: session, pile: pile, file: latest.file)
+                        Group {
+                          if pile.pdf || ["photo", "widget"].contains(pile.family)
+                            || latest.file.kind == "markdown" || latest.file.kind == "csv"
+                          {
+                            Button {
+                              if pile.chat(in: session) == nil {
+                                missing = true
+                              } else {
+                                opened = pile
+                              }
+                            } label: {
+                              card
+                            }
+                          } else {
+                            FileMenu(session: session, pile: pile, latest: latest.file) {
+                              jump(pile, latest.message)
+                            } label: {
+                              card
+                            }
+                          }
                         }
                         .buttonStyle(.plain)
                         .contextMenu {
@@ -305,4 +326,59 @@ private struct LibraryCard: View {
       }
     }
   }
+}
+
+private struct FileMenu<Label: View>: View {
+  let session: Session
+  let pile: LibraryPile
+  let latest: Artifact
+  let jump: () -> Void
+  @ViewBuilder let label: () -> Label
+  @State private var choice: Artifact?
+  @State private var share: Artifact?
+  @State private var failed = false
+
+  var body: some View {
+    Menu {
+      Button(t("Open")) { choice = latest }
+      if pile.versions.count > 1 {
+        Menu(t("Versions")) {
+          ForEach(pile.versions.indices, id: \.self) { i in
+            Button(pile.label(i)) { choice = pile.versions[i].file }
+          }
+        }
+      }
+      Button(t("Show in conversation"), action: jump)
+    } label: {
+      label()
+    }
+    .overlay { if choice != nil { ProgressView() } }
+    .task(id: choice) {
+      guard let choice else { return }
+      do {
+        guard let media = session.media, let chat = pile.chat(in: session) else {
+          throw Failure.invalid
+        }
+        _ = try await media.file(choice, in: chat)
+        try Task.checkCancellation()
+        share = choice
+      } catch {
+        if Task.isCancelled { return }
+        failed = true
+      }
+      self.choice = nil
+    }
+    .sheet(item: $share) { file in
+      if let media = session.media { ShareFile(url: media.place(file)) }
+    }
+    .alert(t("Could not open file"), isPresented: $failed) { Button(t("OK")) {} }
+  }
+}
+
+private struct ShareFile: UIViewControllerRepresentable {
+  let url: URL
+  func makeUIViewController(context: Context) -> UIActivityViewController {
+    UIActivityViewController(activityItems: [url], applicationActivities: nil)
+  }
+  func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }

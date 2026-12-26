@@ -81,6 +81,13 @@ import XCTest
       shot(mode + "-thread")
       expand.tap()
       XCTAssertTrue(app.navigationBars["Attendance"].waitForExistence(timeout: 5))
+      if !french {
+        let link = app.webViews.links["Details"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 8))
+        link.tap()
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 8))
+        app.activate()
+      }
       close.tap()
       app.navigationBars.buttons.firstMatch.tap()
       tabs[french ? "Accueil" : "Home"].tap()

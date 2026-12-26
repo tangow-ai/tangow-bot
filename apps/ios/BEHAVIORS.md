@@ -691,8 +691,11 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S17 · testLibraryRefreshKeepsOpenVersion — Retry the selected ID after replacement or disappearance. Keep a draft in the source conversation.
 - S17 · testLiteralRecords and testLargeCSV — Quotes, line breaks, missing fields, extra columns and broken quotes remain data. Keep the header and 1,000 data rows, as in Expo.
 - S17 · testLibrary — Browse shelves, switch to an older version, open a table, chart and picture, jump from the card to its message and expand its chart.
-- S17 · testLinks — Only ordinary bot Markdown and Markdown files opt into web images. Use an unauthenticated request and the existing image decoder. Reports, personal messages and quotes do not load images.
+- S17 · testLinks — Only ordinary bot Markdown and Markdown files opt into web images. Use an unauthenticated request and the existing image decoder. Reports, routine results, personal messages and quotes do not load images. Redirects require HTTPS and stop after four hops. Logout drops the memory cache.
 - S17 · testQueue and testLongWidgetThread — At most eight pages across the app. A full-screen page takes priority. Release chat pages offscreen and at logout.
-- S17 · testHostilePage and testBlockedProcess — No shared storage, popup or redirect. Ignore scripted clicks and bound inline height to 2,000 points and 24 changes. A stalled page gives way to Retry after six seconds.
-- S17 · Manual — Switch appearance, return from the background, tap external HTTPS links and try a non-web link. Library preview pages run no scripts. The shared widget kit draws charts from tables.
-- S17 · Difference — File bytes stay outside the engine. Swift reads the first 4,000 bytes for a card and 256 KiB for a static widget. A preview uses WebKit’s script and network restrictions instead of Expo’s HTML cleanup. Non-reader files use Open in the viewer.
+- S17 · testHostilePage and testBlockedProcess — No shared storage, popup or redirect. Ignore scripted clicks and bound inline height to 20,000 points with at most two measurements per second. A stalled page gives way to Retry after six seconds.
+- S17 · testPreviewCannotConnect and testScriptOnlyPreview — A card cannot preconnect or execute widget code. An empty preview keeps the icon.
+- S17 · testExpandedWidgetSurvivesIncomingRows and testZeroHeightAndNewFrame — The viewer outlives its row. A zero-height body stays alive. WebRTC is unavailable in the document and its frames.
+- S17 · testBoundedCode — Lazy code chunks also split a single very long line. Selection stays within a chunk.
+- S17 · Manual — Switch appearance, return from the background and try a non-web link. Library preview pages run no scripts. The shared widget kit draws charts from tables.
+- S17 · Difference — File bytes stay outside the engine. Swift reads the first 4,000 bytes for a card and 256 KiB for a static widget. A preview neutralizes link hints and blocks network loads and page scripts. Generic files offer Open, Versions and Show in conversation before the share sheet.
