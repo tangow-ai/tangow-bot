@@ -410,7 +410,7 @@ import {
 import { loadAgentMemoryContext } from "./memory-context.js";
 import type { MemoryProviderResolver } from "./memory-provider-factory.js";
 import { onOwnBot } from "./memory-provider-factory.js";
-import { isMemoryTool, selectMemoryTools } from "./memory-tools.js";
+import { memoryToolUnavailable, selectMemoryTools } from "./memory-tools.js";
 import { resolveModelKey } from "./model-auth.js";
 import { classifyModelRoute } from "./model-route-classification.js";
 import {
@@ -2424,14 +2424,30 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const graphicalToolsAllowed = graphical && acceptsImages && !heldForTakeover;
         const pageBrowserAllowed =
           graphical && browser.describe().capabilities.page && !heldForTakeover;
+        // Tools are fixed for the attempt. On resume, count replies since this delivery only.
+        const peerIndex =
+          sourceEntry?.type === "bot.message.received" ? historyEntries.indexOf(sourceEntry) : -1;
+        const memoryAccess = {
+          memoryDisabled,
+          trigger: run.trigger,
+          userReplied:
+            peerIndex >= 0 &&
+            historyEntries.some(
+              (entry, index) =>
+                index > peerIndex &&
+                entry.type === "user.message" &&
+                (entry.payload.source === "app" ||
+                  entry.payload.source === "steering" ||
+                  entry.payload.source === "card"),
+            ),
+        };
         const builtins = [
           ...selectBuiltinToolsForRun({
             graphicalToolsAllowed,
             pageBrowserAllowed,
             groupId: thread.groupId,
-            trigger: run.trigger,
+            ...memoryAccess,
             semanticMemoryEnabled,
-            memoryDisabled,
             searchRunsExposed: archiveHistory,
             browserRunAllowed: Boolean(decisionProvider),
             messageUserExposed,
@@ -3553,7 +3569,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           // A replay or a direct call by name can bypass the advertised tool list.
           if (
-            (memoryDisabled && isMemoryTool(name)) ||
+            memoryToolUnavailable(name, memoryAccess) ||
             (thread.groupId && name === "message_bot")
           ) {
             return { error: `${name} is unavailable in this conversation.` };
@@ -7041,7 +7057,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 context,
               );
             }
-            if (memoryDisabled) continue;
+            if (memoryToolUnavailable("remember", memoryAccess)) continue;
             for (const mem of turn.memory ?? []) {
               await deps.memory.commit(
                 {
@@ -7603,6 +7619,7 @@ export function selectBuiltinToolsForRun(options: {
   trigger: string;
   semanticMemoryEnabled: boolean;
   memoryDisabled: boolean;
+  userReplied?: boolean;
   searchRunsExposed?: boolean;
   /** A decision provider is resolved for this run, so browser_run is offered with the page tools. */
   browserRunAllowed?: boolean;
@@ -7646,7 +7663,7 @@ export function selectBuiltinToolsForRun(options: {
       !(options.wake && WAKE_HIDDEN_TOOLS.has(tool.name)) &&
       // Only a background helper has a parent free to answer: a sync one's waits on its result.
       (tool.name !== "ask_parent" || options.trigger === "helper") &&
-      (!options.memoryDisabled || !isMemoryTool(tool.name)),
+      !memoryToolUnavailable(tool.name, options),
   );
   const mode = options.teamRemember;
   return mode ? selected.map((tool) => rememberForTeam(tool, mode)) : selected;

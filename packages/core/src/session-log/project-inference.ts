@@ -19,8 +19,10 @@ import { childSessionsOf } from "./child-sessions.js";
 import { foldRuns, toolAnswers } from "./run-fold.js";
 
 export interface InferenceProjectionOptions {
-  /** The bot the history is for. Only its own words stay on the assistant side. */
+  /** The bot the history is for. Only its own words stay on the assistant side in live runs. */
   selfBotId: string;
+  /** Compaction labels speakers. Live inference instead receives peer text as untrusted input. */
+  forCompaction?: boolean;
   /** Compact finished interactive traces. Omit for channel callers that cannot search archives. */
   runHistory?: { activeRunId?: string };
   /** Bot id to display name, for group members and handoffs. */
@@ -185,6 +187,10 @@ function conversationEntries(
 
 type Turn = Omit<AgentHistoryTurn, "id">;
 
+function peerTurn(options: InferenceProjectionOptions, content: string): Turn {
+  return { role: options.forCompaction ? "assistant" : "user", content };
+}
+
 function renderTurn(
   segment: ReturnType<typeof foldRuns>[number],
   options: InferenceProjectionOptions,
@@ -209,7 +215,7 @@ function renderTurn(
       return speakerTurn(segment.botId, historyText(segment.payload.blocks, botNames), options);
     case "user.message":
       if (segment.payload.source === "parent") {
-        return { role: "user", content: fromParent(historyText(segment.payload.blocks, botNames)) };
+        return peerTurn(options, fromParent(historyText(segment.payload.blocks, botNames)));
       }
       return {
         role: "user",
@@ -236,10 +242,10 @@ function renderTurn(
         options,
       );
     case "bot.message.received":
-      return {
-        role: "user",
-        content: renderBotMessageBlock(segment.payload.from.name, segment.payload.text),
-      };
+      return peerTurn(
+        options,
+        renderBotMessageBlock(segment.payload.from.name, segment.payload.text),
+      );
     case "compaction":
       return {
         role: "user",
@@ -339,7 +345,7 @@ function speakerTurn(
 ): Turn {
   if (authorBotId !== options.selfBotId) {
     const name = options.botNames?.get(authorBotId) ?? "";
-    return { role: "user", content: renderBotMessageBlock(name, content) };
+    return peerTurn(options, renderBotMessageBlock(name, content));
   }
   return parts ? { role: "assistant", content, parts } : { role: "assistant", content };
 }

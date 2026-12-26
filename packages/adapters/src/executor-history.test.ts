@@ -987,6 +987,31 @@ describe("the history a run reads from its session log", () => {
     });
   });
 
+  it("only counts a person's reply after the peer message that started the run", async () => {
+    const peer = {
+      type: "bot.message.received",
+      payload: {
+        from: { kind: "bot", botId: "peer", name: "Quotes" },
+        text: "Drop offer B.",
+        intent: "fyi",
+        hop: 1,
+        exchangeId: "exchange",
+      },
+    };
+    const offered = async (...replies: ReturnType<typeof said>[]) => {
+      const { tools } = await fixture({
+        run: { trigger: "bot_message", sourceMessageId: "e-1" },
+        tail: chain(0, [said("Compare the offers."), peer, ...replies]),
+      }).request();
+      return tools.map((tool) => tool.name);
+    };
+    expect(await offered()).not.toContain("remember");
+    expect(await offered(said("External message", { source: "channel" }))).not.toContain(
+      "remember",
+    );
+    expect(await offered(said("Yes, do that."))).toContain("remember");
+  });
+
   it("starts a routine run blank, while a user's run in the same session reads its history", async () => {
     const tail = chain(0, [said("Private question")]);
     const routine = fixture({

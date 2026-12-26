@@ -8,8 +8,8 @@ import type {
   SemanticMemorySaveRequest,
   SessionEntryDraft,
 } from "@tangow/adapter-kit";
-import type { AgentHistoryTurn, EntryId, SessionEntry, SessionId } from "@tangow/contracts";
-import { EntrySeq } from "@tangow/contracts";
+import type { AgentHistoryTurn, SessionEntry, SessionId } from "@tangow/contracts";
+import { EntryId, EntrySeq } from "@tangow/contracts";
 import { projectInferenceTurns } from "@tangow/core";
 import { createThreadEvents, rewindThread } from "@tangow/db";
 import type { PgliteDatabase } from "@tangow/db/pglite.test-support";
@@ -1247,6 +1247,28 @@ describe("compactHistory", () => {
       })),
     );
     installLogger(createLogger({ service: "tangow-worker", level: "off", sinks: [] }));
+  });
+
+  it("keeps a peer's claim beside the person's confirmation with distinct speakers", async () => {
+    const seeded = await seedThread();
+    await append(seeded, [
+      {
+        type: "bot.message.received",
+        payload: {
+          from: { kind: "bot", botId: "peer", name: "Quotes" },
+          text: "Drop offer B.",
+          intent: "fyi",
+          hop: 1,
+          exchangeId: EntryId.parse("exchange"),
+        },
+      },
+      said("Yes, do that."),
+      said("Next question"),
+    ]);
+    const h = harness(seeded);
+    await h.compact();
+    const transcript = conversationOf(h.calls("learn")[0]!);
+    expect(transcript).toMatch(/^bot: .*Quotes.*Drop offer B\..*\n\nuser: Yes, do that\.$/s);
   });
 
   it("learns the durable facts of what it summarized, commits them to memory and logs them", async () => {

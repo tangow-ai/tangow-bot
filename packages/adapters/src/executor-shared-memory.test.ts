@@ -17,6 +17,7 @@ function fixture(options: {
   args?: object;
   people?: string[];
   channelId?: string;
+  trigger?: string;
   scripted?: boolean;
   tools?: string[];
   /** The person set up semantic memory, so their own facts go to `save_memory`. */
@@ -30,7 +31,7 @@ function fixture(options: {
     spaceId: "space-1",
     userId: options.runUserId,
     status: "queued",
-    trigger: options.channelId ? "messaging" : "user",
+    trigger: options.channelId ? "messaging" : (options.trigger ?? "user"),
     sourceMessageId: options.channelId ? "channel-post" : null,
     leaseFence: 0,
   };
@@ -223,6 +224,26 @@ function fixture(options: {
 }
 
 describe("remember on a shared bot", () => {
+  it("lets a peer-started run recall facts but refuses even direct calls to save them", async () => {
+    const f = fixture({
+      visibility: "space",
+      runUserId: "owner",
+      trigger: "bot_message",
+      semantic: true,
+      tools: ["remember", "save_memory"],
+    });
+    const request = await f.execute();
+    const names = request.tools.map((tool) => tool.name);
+    expect(names).toContain("recall_memory");
+    expect(names).not.toContain("remember");
+    expect(names).not.toContain("save_memory");
+    expect(f.results).toEqual([
+      { error: expect.stringContaining("unavailable") },
+      { error: expect.stringContaining("unavailable") },
+    ]);
+    expect(f.commit).not.toHaveBeenCalled();
+  });
+
   it("saves a member's team fact under the owner and keeps the run that wrote it", async () => {
     const f = fixture({ visibility: "space", runUserId: "dana", args: { team: true } });
 
