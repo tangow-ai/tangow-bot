@@ -1237,6 +1237,7 @@ description: Prepare standup notes
           },
     );
     const prisma = {
+      steeringMessage: { findMany: async () => [] },
       run: {
         findUnique: vi.fn(async () => run),
         findUniqueOrThrow: vi.fn(async () => ({ status: "leased", startedAt: null })),

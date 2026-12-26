@@ -372,6 +372,7 @@ describe("secrets model-visibility conformance", () => {
       };
       const log = recordingSessionLog();
       const prisma = {
+        steeringMessage: { findMany: async () => [] },
         sessionEntry: log.sessionEntry,
         $queryRaw: log.queryRaw,
         $transaction: async (work: (tx: unknown) => unknown) => work(prisma),

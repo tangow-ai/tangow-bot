@@ -1,3 +1,6 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type {
   AgentRunRequest,
   AgentRuntimeEvent,
@@ -19,12 +22,13 @@ import {
   appendSessionEntryInTransaction,
   createThreadEvents,
   createThreadMessage,
+  readsWakes,
 } from "@tangow/db";
 import type { PgliteDatabase } from "@tangow/db/pglite.test-support";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import type { LogEvent } from "@tangow/logging";
 import { createLogger, createTestSink, installLogger } from "@tangow/logging";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { appendBotMessageInTransaction } from "./bot-messages.js";
 import type * as ChildBotsModule from "./child-bots.js";
 import type * as ComputerLifecycleModule from "./computer-lifecycle.js";
@@ -41,6 +45,7 @@ import { createWorkerAgentRuntime } from "./runtime-worker/runtime.js";
 import { transcriptIngest } from "./runtime-worker/transcript.js";
 import { PostgresSessionLog } from "./session-log/postgres.js";
 import { recordingSessionLog } from "./session-log/recording.test-support.js";
+import { createInMemorySkillLock } from "./skill-lock.js";
 
 vi.mock("./child-bots.js", async (importOriginal) => ({
   ...(await importOriginal<typeof ChildBotsModule>()),
@@ -147,6 +152,7 @@ function fixture(
     call?: { name: string; args: Record<string, unknown> };
     sandbox?: Record<string, unknown>;
     database?: PrismaClient;
+    dataDir?: string;
     secrets?: string[];
     parentBotId?: string;
     helperBrief?: string;
@@ -180,6 +186,7 @@ function fixture(
       ...log.sessionEntry,
       findUnique: vi.fn(async () => options.source ?? null),
     },
+    steeringMessage: { findMany: async () => [] },
     $queryRaw: log.queryRaw,
     $transaction: async (work: (tx: unknown) => unknown) => work(prisma),
     run: {
@@ -317,6 +324,9 @@ function fixture(
       attempt: db.attempt,
       thread: db.thread,
       routine: db.routine,
+      steeringMessage: db.steeringMessage,
+      skillSetting: db.skillSetting,
+      botSkill: db.botSkill,
       sessionEntry: db.sessionEntry,
       usageRecord: db.usageRecord,
       externalEffect: db.externalEffect,
@@ -336,6 +346,7 @@ function fixture(
     yield { type: "done" as const, text: "Done" };
   });
   const jobs = { enqueue: vi.fn(async (_job: unknown) => undefined) };
+  const discoverTools = vi.fn(async (_context: { allSpaces?: boolean }) => []);
   let finalized: unknown;
   const executor = createRunExecutor({
     sessionLog: options.database
@@ -350,9 +361,12 @@ function fixture(
         : log.sessionLog,
     decisionProviders: { resolve: async () => options.decision ?? null },
     skillLearning: "off",
+    dataDir: options.dataDir,
+    skillLock: createInMemorySkillLock(),
     secretStore: { load: (ciphertext: string) => ciphertext },
     artifacts: { get: vi.fn(async () => new Uint8Array([1, 2])) },
     prisma,
+    connector: options.primary ? { discoverTools } : undefined,
     runtime: {
       describe: () => ({
         capabilities: { scripted: false, compaction: options.compaction ?? false },
@@ -378,6 +392,7 @@ function fixture(
   return {
     log,
     jobs,
+    allSpaces: () => discoverTools.mock.calls[0]![0].allSpaces === true,
     async execute() {
       await executor.continueRun(run.id, "worker-1");
       return { runtimeRun, finalized, run, log };
@@ -2191,6 +2206,124 @@ describe("interactive executor sessions with durable history", () => {
       },
     }).execute();
     expect(finalized).toMatchObject({ outcome: "completed", blocks: [], result: "" });
+  });
+
+  type Conversation = Awaited<ReturnType<typeof conversation>>;
+  const schedule = { name: "Coffee", prompt: "Order coffee", every: 1, unit: "hours" };
+
+  function send(c: Conversation, trigger: "user" | "webhook" | "messaging") {
+    return createThreadEvents(c.prisma).sendUserMessage({
+      spaceId: c.run.spaceId,
+      threadId: c.thread.id,
+      botId: BOT,
+      userId: c.run.userId,
+      blocks: [{ kind: "text", text: "Coffee" }],
+      prompt: "Coffee",
+      trigger,
+    });
+  }
+
+  async function queued(messages: readonly ("user" | "webhook" | "messaging")[]) {
+    const c = await conversation();
+    let newest: { messageId: string } | undefined;
+    for (const trigger of messages) newest = await send(c, trigger);
+    await fixture({ database: c.prisma, run: c.run }).request();
+    const run = await c.prisma.run.findFirstOrThrow({
+      where: { threadId: c.thread.id, trigger: "follow_up" },
+    });
+    expect(run.sourceMessageId).toBe(newest?.messageId);
+    return { ...c, run };
+  }
+
+  it.each([
+    { messages: ["webhook"], untrusted: true },
+    { messages: ["messaging"], untrusted: true },
+    { messages: ["messaging", "user"], untrusted: true },
+    { messages: ["user", "messaging"], untrusted: true },
+    { messages: ["user"], untrusted: false },
+    { messages: ["messaging"], untrusted: true, userRun: "queued" },
+    { messages: ["messaging"], untrusted: true, userRun: "compacted" },
+  ] as const)("respects message origin at the start of an attempt %j", async (row) => {
+    const { messages, untrusted } = row;
+    const userRun = "userRun" in row ? row.userRun : undefined;
+    const c = userRun ? await conversation() : await queued(messages);
+    const { prisma, thread, run } = c;
+    if (userRun) {
+      const post = await send(c, messages[0]);
+      if (userRun === "compacted") {
+        await prisma.steeringMessage.updateMany({
+          where: { runId: run.id },
+          data: { claimedAt: new Date() },
+        });
+        await prisma.$transaction((tx) =>
+          c.log.append(tx, {
+            sessionId: thread.sessionId as SessionId,
+            type: "compaction",
+            parentId: EntryId.parse(post.messageId),
+            feedBotId: BOT,
+            payload: { summary: "Coffee", coveredUpToSeq: EntrySeq.parse(post.seq) },
+          }),
+        );
+      }
+    }
+    const dataDir = await mkdtemp(join(tmpdir(), "tangow-follow-up-"));
+    onTestFinished(() => rm(dataDir, { recursive: true, force: true }));
+    let skill: unknown;
+    const f = fixture({
+      database: prisma,
+      run,
+      primary: true,
+      dataDir,
+      runtime: async function* (request) {
+        skill = await request.executeTool!(
+          "skill_create",
+          { name: "Coffee", description: "Order coffee", body: "Order a latte." },
+          "save",
+        );
+        await request.executeTool!("schedule_create", schedule, "schedule");
+        yield { type: "done", text: "Done" };
+      },
+    });
+    const ownStart = Boolean(userRun) || !untrusted;
+    expect(await readsWakes(prisma, run)).toBe(ownStart);
+    await f.request();
+    expect(f.allSpaces()).toBe(ownStart);
+    expect
+      .soft(skill)
+      .toMatchObject(
+        untrusted ? { error: expect.stringContaining("Skills can't be saved") } : { ok: true },
+      );
+    expect(await prisma.routine.findFirstOrThrow({ where: { threadId: thread.id } })).toMatchObject(
+      { untrustedPrompt: untrusted },
+    );
+  });
+
+  it("keeps a personal follow-up and its approved proposal personal across a pause", async () => {
+    const c = await conversation("follow_up");
+    const { prisma, run, log } = c;
+    const call = {
+      name: "schedule_create",
+      args: { ...schedule, proposed: true, question: "Order coffee?" },
+    };
+    await fixture({ database: prisma, run, call }).request();
+    const ask = (await log.readRun(run.id)).find((entry) => entry.type === "effect.requested");
+    expect(ask).toBeDefined();
+    await send(c, "messaging");
+    await createThreadEvents(prisma).answerRunInput({
+      spaceId: run.spaceId,
+      threadId: run.threadId,
+      runId: run.id,
+      messageId: ask!.id,
+      answeredByUserId: run.userId,
+      answer: "allow",
+    });
+    const resumed = fixture({ database: prisma, run, primary: true, call });
+    expect.soft(await readsWakes(prisma, run)).toBe(true);
+    await resumed.request();
+    expect.soft(resumed.allSpaces()).toBe(true);
+    expect(
+      await prisma.routine.findFirstOrThrow({ where: { threadId: run.threadId } }),
+    ).toMatchObject({ untrustedPrompt: false });
   });
 
   it("publishes a trusted recovery notice for a child bot's queued human follow-up", async () => {
