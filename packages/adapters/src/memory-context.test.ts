@@ -157,6 +157,46 @@ describe("agent memory context", () => {
     expect(await paths("owner")).toEqual(["owner-bot.md", "owner-user.md", "team.md"]);
   });
 
+  it("omits empty and starter notes without hiding real headings or archived notes", async () => {
+    const read = async ({ scope, acrossSpaces }: MemoryReadRequest) =>
+      snapshot([
+        document(
+          "note",
+          acrossSpaces ? "About you.md" : "MEMORY.md",
+          acrossSpaces
+            ? "  "
+            : {
+                user: "# Space memory\n\nPreferences and context kept within this space live here.\n",
+                bot: "# Guide\n\n",
+                team: "",
+              }[scope],
+          2,
+          "",
+        ),
+      ]);
+    const bot = { ...ownBot, name: "Guide" };
+    await expect(
+      loadAgentMemoryContext(storeWith(read), bot, context, { personal: true }),
+    ).resolves.toBeUndefined();
+    const result = await loadAgentMemoryContext(
+      storeWith(async ({ scope }) =>
+        snapshot(
+          scope === "bot"
+            ? [
+                document("heading", "MEMORY.md", "# Plans", 2, ""),
+                document("archive", "Archived bots/Guide/MEMORY.md", "# Guide", 2, ""),
+              ]
+            : [],
+        ),
+      ),
+      bot,
+      context,
+      { personal: false },
+    );
+    expect(result).toContain("# Plans");
+    expect(result).toContain("# Guide");
+  });
+
   it("omits the memory block when no scope has documents", async () => {
     const read = vi.fn(async () => snapshot([]));
 
