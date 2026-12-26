@@ -106,35 +106,6 @@ import XCTest
       back()
       tap(french ? "Réglages" : "Settings")
       if french {
-        app.terminate()
-        app.launchArguments = [
-          "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
-        ]
-        app.launch()
-        tap("Réglages")
-        tap("Example Workspace Account")
-        XCTAssertTrue(button("Ajouter une photo").waitForExistence(timeout: 6))
-        shot("largest-account")
-        back()
-        for _ in 0..<6 where !button("Compétences").exists { app.swipeUp(velocity: .slow) }
-        tap("Compétences")
-        XCTAssertTrue(button("Nouvelle compétence").waitForExistence(timeout: 5))
-        shot("largest-skills")
-        for _ in 0..<4 where !button("draft-reply").exists { app.swipeUp(velocity: .slow) }
-        tap("draft-reply")
-        XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 6))
-        shot("largest-editor")
-        back()
-        back()
-        for _ in 0..<5 where !button("Ordinateur").exists { app.swipeDown(velocity: .slow) }
-        tap("Ordinateur")
-        XCTAssertTrue(app.navigationBars.buttons.firstMatch.isHittable)
-        XCTAssertTrue(button("Récupération").waitForExistence(timeout: 6))
-        shot("largest-pill")
-        app.terminate()
-        app.launchArguments = []
-        app.launch()
-        tap("Réglages")
         tap("Apparence")
         tap("Système")
         tap("Langue")

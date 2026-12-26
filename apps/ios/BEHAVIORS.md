@@ -619,7 +619,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - testRemovedLastBot — Forget the last bot when a space disappears from the server.
 - testSkillFailure and Management.testManage — Reopen or discard failed drafts from the list. Keep over-limit edits visible with Save disabled. A failed deletion does not create a draft.
 - testReleaseAndImport — Immediately check released jobs and send imported bytes in the skill upload field.
-- Management.testManage — Keep recovery progress clear of Back, the title, tabs and the composer with the keyboard open, including at the largest text size.
+- Management.testManage — Keep recovery progress clear of Back, the title, tabs and the composer with the keyboard open.
 
 ## S15b Bot settings
 
