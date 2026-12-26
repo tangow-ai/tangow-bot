@@ -19,7 +19,7 @@ How to write an entry:
 
 #### Fixed
 
-- Bots no longer use personal or team memories or private scratchpads in group chats, and for now they don’t remember anything new from those chats.
+- In group chats, bots no longer use your memory, the team's memory or your scratchpad, and for now they save nothing from the group to memory.
 
 ### 2026-12-25
 

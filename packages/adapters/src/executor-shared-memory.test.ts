@@ -16,6 +16,7 @@ function fixture(options: {
   runUserId: string;
   args?: object;
   people?: string[];
+  channelId?: string;
   scripted?: boolean;
   tools?: string[];
   /** The person set up semantic memory, so their own facts go to `save_memory`. */
@@ -29,13 +30,26 @@ function fixture(options: {
     spaceId: "space-1",
     userId: options.runUserId,
     status: "queued",
-    trigger: "user",
+    trigger: options.channelId ? "messaging" : "user",
+    sourceMessageId: options.channelId ? "channel-post" : null,
     leaseFence: 0,
   };
   const log = recordingSessionLog();
+  const channelPost = options.channelId && {
+    kind: "channel_message",
+    provider: "test",
+    channelId: options.channelId,
+    fromAddress: "sender",
+    fromLabel: "Member",
+    text: "Remember",
+  };
   const people = options.people?.map((id) => ({ user: { id, name: id, image: null } }));
   const prisma = {
-    sessionEntry: log.sessionEntry,
+    sessionEntry: {
+      ...log.sessionEntry,
+      findUnique: async () =>
+        channelPost ? { type: "user.message", payload: { blocks: [channelPost] } } : null,
+    },
     $queryRaw: log.queryRaw,
     $transaction: async (work: (tx: unknown) => unknown) => work(prisma),
     run: {
@@ -84,6 +98,7 @@ function fixture(options: {
       }),
     },
     chatGroupPerson: { findMany: async () => people },
+    routine: { findFirst: async () => null },
     task: { findUniqueOrThrow: vi.fn(async () => ({ id: run.taskId, prompt: "Remember" })) },
     connection: { findMany: vi.fn(async () => []) },
     user: { findUnique: async () => null, findMany: async () => [] },
@@ -264,6 +279,11 @@ describe("memory isolation in group chats", () => {
     }
     expect(request.tools.map((tool) => tool.name)).toEqual(expect.arrayContaining(tools));
     expect(request.instructions).toContain("scratchpad_add");
+  });
+
+  it("keeps memory out of a linked channel on the bot's own thread", async () => {
+    const request = await fixture({ ...shared, channelId: "channel-1", tools: [] }).execute();
+    expect(JSON.stringify(request)).not.toContain("-canary");
   });
 
   it.each([{ people: ["owner"] }, { people: ["owner", "member"] }])(
