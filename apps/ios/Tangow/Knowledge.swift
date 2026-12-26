@@ -39,7 +39,12 @@ struct FreshMemory: View {
     }.task(id: attempt) {
       failed = false
       do {
-        let docs: [MemoryDoc] = try await page.rpc("memory/list")
+        let docs: [MemoryDoc]
+        if page.id.isEmpty {
+          docs = try await page.accountGroups().flatMap { $0.lines.compactMap(\.note) }
+        } else {
+          docs = try await page.rpc("memory/list")
+        }
         guard let latest = docs.first(where: { $0.id == id }) else {
           dismiss()
           return
@@ -258,6 +263,13 @@ struct BotEditor: View {
         }
         dismiss()
       } catch {
+        if let doc, page.id.isEmpty, let network = error as? URLError, network.code == .timedOut,
+          let groups = try? await page.accountGroups(),
+          groups.contains(where: { $0.lines.contains { $0.note?.id == doc.id && $0.note?.content == draft } })
+        {
+          dismiss()
+          return
+        }
         warning = Language.shared.template(settingsFailure(error, t("Could not save")))
         page.memoryVersion += 1
       }

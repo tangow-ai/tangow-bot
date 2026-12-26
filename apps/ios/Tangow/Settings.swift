@@ -44,6 +44,7 @@ struct Settings: View {
       }
       Section {
         NavigationLink(t("Connections")) { Models(session: session, connections: true) }
+        NavigationLink(t("Memory")) { PersonalMemory(session: session, open: open) }
         Picker(t("Language"), selection: Binding(get: { language.code }, set: { code in
           Task { await session.choose(code) }
         })) {
@@ -86,7 +87,6 @@ struct Settings: View {
           Integrations(session: session, owner: model.profile?.isDeploymentOwner == true)
         }
         NavigationLink(t("Custom apps")) { CustomApps(session: session) }
-        NavigationLink(t("Memory")) { PersonalMemory(session: session, open: open) }
         NavigationLink(t("Skills")) { Skills(api: Services(session)) }
         NavigationLink(t("Usage")) { Usage(api: Services(session)) }
       }

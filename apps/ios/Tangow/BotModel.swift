@@ -49,8 +49,7 @@ struct BotActivity: Decodable {
   private let space: String?
   private let generation: Int
   var current: Bool {
-    session.engine === engine && engine != nil && session.selected == space
-      && session.revision == generation
+    session.engine === engine && engine != nil && (id.isEmpty || (session.selected == space && session.revision == generation))
   }
   var viewerLoaded = false
   var viewerPrimary: String?
@@ -104,7 +103,7 @@ struct BotActivity: Decodable {
   ) async throws -> T {
     guard current, !gone else { throw CancellationError() }
     let result: T = try await session.ask(
-      for: chat, { try await $0.botRequest(path, id, args) },
+      for: chat, accountOnly: id.isEmpty, { try await $0.botRequest(path, id, args) },
       then: { try await $0.botReply(path, $1, context) })
     guard current, !gone else { throw CancellationError() }
     return result

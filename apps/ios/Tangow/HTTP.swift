@@ -1,7 +1,7 @@
 import Foundation
 
 enum Failure: Error {
-  case unauthorized, wrongPassword, storage, invalid, server
+  case missingRoute, unauthorized, wrongPassword, storage, invalid, server
   case rejected(String)
 }
 
@@ -107,6 +107,9 @@ class HTTP: NSObject, URLSessionTaskDelegate {
       ["webhookSecret", "rotateWebhookSecret"].contains(request.url?.lastPathComponent ?? "") {
       throw Failure.server
     }
+    if http.statusCode == 404, http.mimeType == "text/plain",
+      ["/rpc/memory/account", "/rpc/memory/listRecords"].contains(request.url?.path ?? "")
+    { throw Failure.missingRoute }
     if (400..<500).contains(http.statusCode), let message = refusal(data) {
       throw Failure.rejected(message)
     }

@@ -3,7 +3,7 @@ import SwiftUI
 struct MemoryRecord: Decodable, Identifiable {
   struct Source: Decodable, Hashable {
     let botId: String
-    let messageId: String?
+    let messageId, spaceId, botName: String?
   }
   let id, text, scope, createdAt: String
   let source: Source?
@@ -88,13 +88,17 @@ struct MemoryRecord: Decodable, Identifiable {
 struct PersonalMemory: View {
   @State private var page: BotModel
   @State private var document: MemoryDoc?
+  @State private var expanded = Set<String?>()
+  let list: AccountMemory
+  @State private var detail: String?
   @Environment(\.dismiss) private var dismiss
   @State private var models: ModelStore
   @State private var saved: ModelChoice?
   let open: (MemoryRecord.Source) -> Void
   init(session: Session, open: @escaping (MemoryRecord.Source) -> Void) {
+    list = session.account.memories
     _page = State(initialValue: BotModel(session, id: ""))
-    _models = State(initialValue: ModelStore(session))
+    _models = State(initialValue: ModelStore(session, accountOnly: true))
     self.open = open
   }
   var body: some View {
@@ -115,23 +119,100 @@ struct PersonalMemory: View {
             }
           }
         }
-        MemoryGroups(page: page, document: $document)
+        if let error = models.error { SettingsError(message: error) }
+        if list.failed {
+          Button(t("Retry")) { Task { await list.load(page) } }
+        } else if list.groups == nil {
+          ProgressView(t("Loading…"))
+        }
+        ForEach(list.groups ?? []) { group in
+          Section(group.spaceName.map { t("About {spaceName}", ["spaceName": $0]) } ?? t("About you")) {
+            let count = group.lines.count
+            let limit = expanded.contains(group.id) ? count : group.preview
+            if count == 0 { Text(t("Nothing yet")).foregroundStyle(.secondary) }
+            ForEach(group.lines.prefix(limit)) { line in
+              Button {
+                if let row = line.record { detail = row.id } else { document = line.note }
+              } label: {
+                HStack {
+                  VStack(alignment: .leading) {
+                    Text(verbatim: line.record?.text ?? line.note?.path ?? "")
+                      .fixedSize(horizontal: false, vertical: true)
+                    if let reason = list.errors[line.id] { SettingsError(message: reason) }
+                  }
+                  Spacer()
+                  Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
+                }.frame(minHeight: 44).contentShape(Rectangle())
+              }.buttonStyle(.plain)
+            }
+            if limit < count {
+              Button(t("Show all {count}", ["count": String(count)])) { expanded.insert(group.id) }
+            }
+          }
+        }
       }
-    }.aboveBar().navigationTitle(t("Memory"))
+    }.aboveBar().navigationTitle(t("Memory")).tint(Tokens.primary)
+      .navigationDestination(item: $detail) { id in
+        MemoryDetail(page: page, list: list, id: id, open: open)
+      }
       .onChange(of: page.current) {
         if !page.current {
           document = nil
           dismiss()
         }
       }
-      .onChange(of: page.memories.source) {
-        if page.current, let source = page.memories.source { open(source) }
-      }
       .task { if models.data == nil { await models.refresh() } }
-      .task(id: page.memoryVersion) { await page.memories.load(page) }
+      .task(id: page.memoryVersion) { await list.load(page) }
       .sheet(item: $document, onDismiss: { page.memoryVersion += 1 }) {
         FreshMemory(page: page, id: $0.id)
       }
+  }
+}
+
+private struct MemoryDetail: View {
+  let page: BotModel
+  let list: AccountMemory
+  let id: String
+  let open: (MemoryRecord.Source) -> Void
+  @Environment(\.dismiss) private var dismiss
+  @State private var confirm = false
+
+  var body: some View {
+    List {
+      if list.failed {
+        Button(t("Retry")) { Task { await list.load(page) } }
+      }
+      if let row = list.record(id) {
+        Section {
+          VStack(alignment: .leading) {
+            Text(verbatim: row.text).textSelection(.enabled)
+            if let name = row.source?.botName { Text(verbatim: name).font(.footnote).foregroundStyle(.secondary) }
+            memoryDate(row.createdAt)
+          }
+          if let source = row.source {
+            Button(t("Open in chat")) {
+              open(source)
+              if let space = source.spaceId { page.session.select(space) }
+            }.accessibilityLabel(t("Open in chat") + " " + row.text)
+          }
+          if row.canDelete {
+            Button(t("Delete"), role: .destructive) { confirm = true }
+              .disabled(list.deleting)
+              .accessibilityLabel(t("Delete {name}", ["name": row.text]))
+              .alert(t("Delete this memory?"), isPresented: $confirm) {
+                Button(t("Cancel"), role: .cancel) {}
+                Button(t("Delete"), role: .destructive) {
+                  Task { await list.forget(id, on: page) }
+                  dismiss()
+                }
+              }
+          }
+        }
+      } else if !list.failed {
+        Text(t("Nothing yet")).foregroundStyle(.secondary)
+      }
+    }.aboveBar().navigationTitle(t("Memory")).tint(Tokens.primary)
+      .task { await list.load(page) }
   }
 }
 
@@ -151,16 +232,8 @@ struct MemoryGroups: View {
       ProgressView(t("Loading…"))
     }
     if let error = list.error { SettingsError(message: error) }
-    if page.id.isEmpty {
-      section("user", t("About you"))
-      if let name = page.session.space {
-        section("space", t("About {spaceName}", ["spaceName": name]))
-      }
-      section("", t("Memory"), notes: list.notes ?? [], empty: list.records?.isEmpty == true)
-    } else {
-      section("bot", t("Memory"), notes: notes("bot"), empty: true)
-      section("team", t("Team memory"), notes: notes("team"), empty: list.emptyTeam)
-    }
+    section("bot", t("Memory"), notes: notes("bot"), empty: true)
+    section("team", t("Team memory"), notes: notes("team"), empty: list.emptyTeam)
   }
 
   private func notes(_ scope: String) -> [MemoryDoc] {
@@ -256,7 +329,7 @@ struct MemoryChat: View {
   let session: Session
   let source: MemoryRecord.Source
   var body: some View {
-    if let chat = session.roster[source.botId], !chat.isGroup, chat.spaceId == session.selected {
+    if let chat = session.roster[source.botId], !chat.isGroup, chat.spaceId == (source.spaceId ?? session.selected) {
       ThreadView(conversation: session.conversation(with: chat), entry: source.messageId)
     } else {
       Text(t("Could not load this chat"))

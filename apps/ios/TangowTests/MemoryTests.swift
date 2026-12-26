@@ -8,7 +8,9 @@ import XCTest
     try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
     defer { try? store.clear() }
     var reads = 0
-    var writes = 0
+    let deleting = expectation(description: "Delete started")
+    var finish: CheckedContinuation<Void, Never>?
+    var removed = false
     let started = expectation(description: "Old read started")
     var pause: CheckedContinuation<Void, Never>?
     let rows = (0..<400).map { index in
@@ -22,22 +24,23 @@ import XCTest
       store: store,
       transport: { request in
         let input =
-          try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: [String: String]]
+          try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: [String: Any]]
         switch request.url?.path {
-        case "/rpc/memory/list":
-          XCTAssertEqual(input?["json"], ["scope": "user"])
-          return Data(
-            #"{"json":[{"id":"doc","path":"Draft","scope":"user","revision":2,"content":"Notes","updatedAt":"2026-01-01T00:00:00Z"}]}"#
-              .utf8)
         case "/rpc/memory/delete":
-          writes += 1
-          XCTAssertEqual(input?["json"], ["id": "0"])
+          XCTAssertEqual(input?["json"]?["id"] as? String, "0")
+          await withCheckedContinuation {
+            finish = $0
+            deleting.fulfill()
+          }
+          removed = true
+          XCTAssertEqual(input?["json"]?["account"] as? Bool, true)
           throw URLError(.timedOut)
         default:
-          XCTAssertEqual(input?["json"], [:])
+          XCTAssertEqual(input?["json"]?.count, 0)
           reads += 1
           let read = reads
           if read == 1 { throw Failure.server }
+          let snapshot = Array(rows.dropFirst(removed ? 1 : 0))
           if read == 3 {
             await withCheckedContinuation {
               pause = $0
@@ -45,26 +48,34 @@ import XCTest
             }
           }
           return try JSONSerialization.data(withJSONObject: [
-            "json": Array(rows.dropFirst(read > 3 ? 1 : 0))
+            "json": [["spaceId": "s", "spaceName": "Work", "documents": [],
+              "records": snapshot],
+              ["spaceId": "empty", "spaceName": "Empty", "records": [], "documents": []]]
           ])
         }
       })
     let page = BotModel(session, id: "")
-    let list = page.memories
+    let list = session.account.memories
     await list.load(page)
     XCTAssertTrue(list.failed)
-    XCTAssertEqual(list.notes?.first?.path, "Draft")
-    await list.readRecords(page)
-    XCTAssertEqual(list.records?.first?.text.count, 32768)
-    let stale = Task { await list.readRecords(page) }
+    XCTAssertNil(list.groups)
+    await list.load(page)
+    XCTAssertEqual(list.record("0")?.text.count, 32768)
+    XCTAssertEqual(list.groups?.first?.preview, 3)
+    XCTAssertEqual(list.groups?.last?.lines.count, 0)
+    let stale = Task { await list.load(page) }
     await fulfillment(of: [started], timeout: 3)
-    await list.forget("0", on: page)
+    let delete = Task { await list.forget("0", on: page) }
+    await fulfillment(of: [deleting], timeout: 3)
+    await list.load(BotModel(session, id: ""))
+    XCTAssertNil(list.record("0"))
+    finish?.resume()
+    await delete.value
     pause?.resume()
     await stale.value
-    XCTAssertEqual(writes, 1)
-    XCTAssertEqual(list.records?.count, 399)
-    XCTAssertEqual(list.records?.first?.id, "1")
-    XCTAssertNil(list.error)
+    XCTAssertEqual(list.groups?.first?.lines.count, 399)
+    XCTAssertEqual(list.groups?.first?.lines.first?.id, "1")
+    XCTAssertNil(list.errors["0"])
   }
 
   func testChangingSpaceDuringReadAndDelete() async throws {
@@ -84,6 +95,10 @@ import XCTest
             return Data(
               #"{"json":{"current":{"id":"s","groups":[],"bots":[]},"spaces":[{"id":"s","name":"One","botSections":[]},{"id":"other","name":"Two","botSections":[],"groups":[],"bots":[]}]}}"#
                 .utf8)
+          case "/rpc/memory/account":
+            XCTAssertNil(request.value(forHTTPHeaderField: "x-tangow-space-id"))
+            session.select("other")
+            return Data(#"{"json":[{"spaceId":null,"spaceName":null,"records":[],"documents":[]}]}"#.utf8)
           case "/rpc/memory/listRecords":
             reads += 1
             if !duringDelete { session.select("other") }
@@ -108,6 +123,17 @@ import XCTest
         XCTAssertFalse(page.memories.failed)
       }
       XCTAssertEqual(session.selected, "other")
+      if duringDelete {
+        session.select("s")
+        let personal = BotModel(session, id: "")
+        let list = session.account.memories
+        await list.load(personal)
+        XCTAssertEqual(session.selected, "other")
+        XCTAssertEqual(list.groups?.count, 1)
+        await session.logout(revoke: false)
+        XCTAssertFalse(personal.current)
+        XCTAssertNil(session.account.memories.groups)
+      }
       XCTAssertEqual(reads, 1)
       XCTAssertNil(page.memories.error)
     }
@@ -119,17 +145,24 @@ import XCTest
     defer { try? store.clear() }
     var offline = false
     var gone = false
+    var old = false
+    var missing = false
     let session = Session(
       store: store,
       transport: { request in
         if offline { throw Failure.server }
         switch request.url?.path {
+        case "/rpc/memory/account": throw Failure.missingRoute
+        case "/rpc/spaces/list":
+          return Data(#"{"json":{"current":{"id":"s","name":"Work"}}}"#.utf8)
         case "/rpc/memory/list":
           return Data(
             #"{"json":[{"id":"doc","path":"Draft","scope":"user","revision":2,"content":"Notes","updatedAt":"2026-01-01T00:00:00Z"}]}"#
               .utf8)
         case "/rpc/memory/delete": throw Failure.rejected("Refused")
         default:
+          if old { throw Failure.missingRoute }
+          if missing { throw Failure.server }
           if gone { return Data(#"{"json":[]}"#.utf8) }
           return Data(
             #"{"json":[{"id":"a","text":"Note","scope":"user","createdAt":"2026-01-01T00:00:00Z","canDelete":true}]}"#
@@ -137,17 +170,26 @@ import XCTest
         }
       })
     let page = BotModel(session, id: "")
-    let list = page.memories
+    let list = session.account.memories
     await list.load(page)
     await list.forget("a", on: page)
-    XCTAssertEqual(list.error, "Refused")
+    XCTAssertEqual(list.errors["a"], "Refused")
     offline = true
     await list.load(page)
-    XCTAssertEqual(list.records?.first?.id, "a")
-    XCTAssertEqual(list.notes?.first?.id, "doc")
+    XCTAssertEqual(list.record("a")?.id, "a")
+    XCTAssertEqual(list.groups?.last?.lines.first?.note?.id, "doc")
     offline = false
     gone = true
     await list.load(page)
-    XCTAssertNil(list.error)
+    XCTAssertNil(list.record("a"))
+    XCTAssertNil(list.errors["a"])
+    missing = true
+    await list.load(page)
+    XCTAssertTrue(list.failed)
+    old = true
+    await list.load(page)
+    XCTAssertFalse(list.failed)
+    XCTAssertEqual(list.groups?.last?.spaceName, "Work")
+    XCTAssertEqual(list.groups?.last?.lines.first?.note?.path, "Draft")
   }
 }

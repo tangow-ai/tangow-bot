@@ -28,7 +28,9 @@ func serviceURL(_ text: String) throws -> URL {
   let chat: Chat?
   private let revision: Int
   private let engine: Engine?
-  init(_ session: Session, chat: Chat? = nil) {
+  let accountOnly: Bool
+  init(_ session: Session, chat: Chat? = nil, accountOnly: Bool = false) {
+    self.accountOnly = accountOnly
     self.session = session
     self.chat = chat
     revision = session.revision
@@ -36,7 +38,7 @@ func serviceURL(_ text: String) throws -> URL {
   }
   func check() throws {
     try Task.checkCancellation()
-    guard session.engine === engine, engine != nil, revision == session.revision else {
+    guard session.engine === engine, engine != nil, accountOnly || revision == session.revision else {
       throw CancellationError()
     }
   }
@@ -45,7 +47,7 @@ func serviceURL(_ text: String) throws -> URL {
   ) async throws -> String {
     try check()
     let result = try await session.ask(
-      for: chat, { try await $0.connectorRequest(path, values, ids, secret) },
+      for: chat, accountOnly: accountOnly, { try await $0.connectorRequest(path, values, ids, secret) },
       then: { _, raw in raw })
     try check()
     return result

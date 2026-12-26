@@ -1,6 +1,7 @@
 import SwiftUI
 
 @MainActor @Observable final class AccountState {
+  let memories = AccountMemory()
   var photo: UIImage?
   var photoError: String?
   var saving = false
