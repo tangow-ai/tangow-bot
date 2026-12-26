@@ -61,7 +61,7 @@ import SwiftUI
     latest()
     let mine = request
     if live == nil, !(await load()) {
-      if request == mine && !Task.isCancelled { refusal = "Could not open message" }
+      if request == mine && !Task.isCancelled { refusal = t("Could not open message") }
       return
     }
     guard request == mine else { return }
@@ -90,7 +90,7 @@ import SwiftUI
       }
     } catch {
       guard !Task.isCancelled, !pinned || request == mine else { return }
-      refusal = around.isEmpty ? "Could not load earlier messages" : "Could not open message"
+      refusal = around.isEmpty ? t("Could not load earlier messages") : t("Could not open message")
     }
   }
 
@@ -177,7 +177,7 @@ import SwiftUI
       await load()
     } catch {
       if case Failure.rejected(let reason) = error { refusal = reason }
-      else { refusal = "Failed to stop work" }
+      else { refusal = t("Failed to stop work") }
     }
   }
   var rows: [Row]? { lines?.map(\.row) }
@@ -260,7 +260,7 @@ import SwiftUI
   }
 
   /// What the empty field asks for.
-  var prompt: String { answering ? "Answer \(asker ?? name)…" : "Message \(name)" }
+  var prompt: String { answering ? t("Answer {name}…", ["name": asker ?? name]) : t("Message {name}", ["name": name]) }
   func meet(_ chat: Chat) {
     if self.chat.spaceId != chat.spaceId { pending = []; skips = [] }
     set(\.chat, chat)
@@ -454,7 +454,7 @@ import SwiftUI
       if case Failure.rejected(let reason) = error {
         refusal = reason
       } else {
-        refusal = "Failed to send message"
+        refusal = t("Failed to send message")
       }
       sending = false
       return
@@ -498,7 +498,7 @@ import SwiftUI
       if case Failure.rejected(let reason) = error {
         refusal = reason
       } else {
-        refusal = "Could not update reaction"
+        refusal = t("Could not update reaction")
       }
     }
   }

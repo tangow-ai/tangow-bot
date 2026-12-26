@@ -9,7 +9,7 @@ struct ChatSection: Decodable, Equatable, Identifiable {
   let rows: [Chat]
 
   /// What VoiceOver reads after its name.
-  var state: String { folded ? news ? "Collapsed, unread" : "Collapsed" : "Expanded" }
+  var state: String { folded ? news ? t("Collapsed, unread") : t("Collapsed") : t("Expanded") }
 }
 
 /// A bot, or another person of a group, as their messages are signed.
@@ -37,8 +37,8 @@ struct Chat: Decodable, Hashable, Identifiable {
   /// What VoiceOver reads for its row in the list.
   func spoken(at time: String?) -> String {
     [
-      name, working ? "Working" : nil, muted ? "notifications silenced" : nil,
-      unread ? "unread" : nil, time, preview,
+      name, working ? t("Working") : nil, muted ? t("notifications silenced") : nil,
+      unread ? t("unread") : nil, time, preview,
     ].compactMap { $0 }.joined(separator: ", ")
   }
 }
@@ -100,6 +100,10 @@ actor Engine {
       else { throw CocoaError(.fileNoSuchFile) }
       let parts: @convention(block) (String) -> [String: String]? = Self.parts
       js.setObject(parts, forKeyedSubscript: "urlParts" as NSString)
+      let translate: @convention(block) (String, [String: Any]) -> String = t
+      let language: @convention(block) () -> String = { Language.shared.code }
+      js.setObject(translate, forKeyedSubscript: "translate" as NSString)
+      js.setObject(language, forKeyedSubscript: "language" as NSString)
       js.evaluateScript(try String(contentsOf: url, encoding: .utf8))
       guard js.exception == nil else { throw CocoaError(.coderInvalidValue) }
       context = js
@@ -128,6 +132,10 @@ actor Engine {
   func search(_ q: String) throws -> Read { try call("search", [q]) }
   func results(_ raw: String) throws -> [Match] { try call("results", [raw]) }
 
+  func preference(_ locale: String, me: String = "", zone: String = "") throws -> Read? {
+    try call("preference", [locale, me, zone])
+  }
+
   func request(_ name: String) throws -> Read { try call("request", [name]) }
 
   func inbox(_ raw: String, me: String, folded: Set<String> = []) throws -> Inbox {
@@ -142,6 +150,7 @@ actor Engine {
   func receipt(_ key: String, _ body: String) throws -> Prompt {
     try call("receipt", [key, body])
   }
+  func translatedTurns() throws -> [WaitingItem] { try call("translatedTurns", []) }
   func refold(_ folded: Set<String>) throws -> [SpacePage] {
     try call("refold", [Array(folded)])
   }

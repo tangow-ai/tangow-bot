@@ -1,6 +1,7 @@
 import type { AskCardBlock, OptionId, QuestionId, SendResult } from "@tangow/core";
 import { askFormOf, createAskCard } from "@tangow/core";
 import { optionDetail } from "../../mobile/lib/ask-card.js";
+import { t } from "./text.js";
 
 type Timer = { id: number; delay: number; fire: () => void };
 let sequence = 0;
@@ -89,15 +90,15 @@ function open(key: string, block: AskCardBlock) {
         step?.left == null
           ? ""
           : step.left > 0
-            ? `${step.left} more`
+            ? t("{count} more", { count: step.left })
             : step.reopened
               ? ""
-              : "Last one";
+              : t("Last one");
       return JSON.stringify({
         lines: view.lines.map((l) => ({
           id: l.questionId,
           label: l.label,
-          value: l.value.kind === "skipped" ? "Skipped" : l.value.text,
+          value: l.value.kind === "skipped" ? t("Skipped") : l.value.text,
         })),
         heading: step?.left == null ? "" : (q?.header ?? ""),
         progress: mark && q?.header ? ` · ${mark}` : mark,
@@ -107,13 +108,13 @@ function open(key: string, block: AskCardBlock) {
         options:
           q?.options.map((o) => ({
             ...o,
-            detail: optionDetail(o, (s, v) => s.replace("{description}", String(v?.description))),
+            detail: optionDetail(o, t),
           })) ?? [],
         selected: step?.selected ?? [],
         field: step?.field,
         skip: step?.skip ?? false,
-        fieldAction: step?.left == null ? "Send" : "Next",
-        primary: view.primary === "next" ? "Next" : view.primary ? "Send" : undefined,
+        fieldAction: step?.left == null ? "send" : "next",
+        primary: view.primary === "next" ? t("Next") : view.primary ? t("Send") : undefined,
         busy: view.busy,
         error: view.error,
         timer: timer && { id: timer.id, delay: timer.delay },

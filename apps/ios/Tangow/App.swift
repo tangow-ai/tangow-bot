@@ -5,25 +5,30 @@ import SwiftUI
   @State private var session = Session()
   var body: some Scene {
     WindowGroup {
-      if session.unreadable {
-        ContentUnavailableView {
-          Text("Could not read the local session")
-        } actions: {
-          Button("Try again.") { session.restore() }
-          Button("Sign out", role: .destructive) { Task { await session.logout() } }
+      Group {
+        if session.unreadable {
+          ContentUnavailableView {
+            Text(t("Could not read the local session"))
+          } actions: {
+            Button(t("Try again.")) { session.restore() }
+            Button(t("Sign out"), role: .destructive) { Task { await session.logout() } }
+          }
+          .onChange(of: phase) { _, next in if next == .active { session.restore() } }
+        } else if session.needsRemoval {
+          ContentUnavailableView {
+            Text(t("Could not clear the local session"))
+          } actions: {
+            Button(t("Try again.")) { Task { await session.logout() } }
+          }
+        } else if session.signedIn {
+          Tabs(session: session).environment(\.faces, session.engine)
+        } else {
+          SignIn(session: session)
         }
-        .onChange(of: phase) { _, next in if next == .active { session.restore() } }
-      } else if session.needsRemoval {
-        ContentUnavailableView {
-          Text("Could not clear the local session")
-        } actions: {
-          Button("Try again.") { Task { await session.logout() } }
-        }
-      } else if session.signedIn {
-        Tabs(session: session).environment(\.faces, session.engine)
-      } else {
-        SignIn(session: session)
       }
+      .environment(\.locale, Language.shared.locale)
+      .environment(\.layoutDirection, .leftToRight)
+      .preferredColorScheme(session.scheme)
     }
   }
 }
@@ -103,11 +108,11 @@ struct SignIn: View {
     NavigationStack {
       Form {
         Section {
-          TextField("Server", text: $server).keyboardType(.URL).focused($focus, equals: .server)
+          TextField(t("Server"), text: $server).keyboardType(.URL).focused($focus, equals: .server)
             .submitLabel(.next).onSubmit { focus = .email }
-          TextField("Email", text: $email).textContentType(.username).keyboardType(.emailAddress)
+          TextField(t("Email"), text: $email).textContentType(.username).keyboardType(.emailAddress)
             .focused($focus, equals: .email).submitLabel(.next).onSubmit { focus = .password }
-          SecureField("Password", text: $password).textContentType(.password)
+          SecureField(t("Password"), text: $password).textContentType(.password)
             .focused($focus, equals: .password).submitLabel(.go).onSubmit(submit)
         } footer: {
           if let error = session.error { Text(error).foregroundStyle(Tokens.destructive) }
@@ -115,14 +120,14 @@ struct SignIn: View {
         Button(action: submit) {
           HStack {
             Spacer()
-            if session.busy { ProgressView() } else { Text("Sign in") }
+            if session.busy { ProgressView() } else { Text(t("Sign in")) }
             Spacer()
           }
         }.disabled(!ready)
       }
       .disabled(session.busy)
       .textInputAutocapitalization(.never).autocorrectionDisabled()
-      .navigationTitle("Tangow")
+      .navigationTitle(t("Tangow"))
     }
   }
 }
@@ -141,7 +146,7 @@ struct TurnFeed: View {
     NavigationStack(path: $path) {
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 20) {
-          Text("Your turn").font(.largeTitle).accessibilityAddTraits(.isHeader)
+          Text(t("Your turn")).font(.largeTitle).accessibilityAddTraits(.isHeader)
             .padding(.top, 12)
           ForEach(session.turns) { item in
             VStack(alignment: .leading, spacing: 8) {
@@ -173,7 +178,7 @@ struct TurnFeed: View {
                   Image(systemName: "chevron.right").foregroundStyle(Tokens.mutedForeground)
                 }.font(.caption).contentShape(Rectangle())
               }.buttonStyle(.plain)
-                .accessibilityLabel("Open the conversation with " + item.sender)
+                .accessibilityLabel(t("Open the conversation with {name}", ["name": item.sender]))
                 .accessibilityValue(item.space)
               content(item)
             }
@@ -191,7 +196,7 @@ struct TurnFeed: View {
           } else if !session.pages.isEmpty {
             VStack(spacing: 12) {
               Image(systemName: "tray").font(.system(size: 32))
-              Text("Nothing on your plate.")
+              Text(t("Nothing on your plate."))
             }
             .foregroundStyle(Tokens.mutedForeground).padding(.bottom, 104)
           }
@@ -238,7 +243,7 @@ struct TurnFeed: View {
         card: card,
         protectedValue: Binding(get: { secrets[item.id] ?? "" }, set: { secrets[item.id] = $0 }))
     } else {
-      Text("Open Tangow to see this")
+      Text(t("Open Tangow to see this"))
     }
   }
 }

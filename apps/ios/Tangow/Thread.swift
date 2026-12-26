@@ -22,12 +22,12 @@ struct ThreadView: View {
       .overlay {
         if conversation.unreachable {
           ContentUnavailableView {
-            Text("Could not load this chat")
+            Text(t("Could not load this chat"))
           } actions: {
-            Button("Try again.") { attempt += 1 }
+            Button(t("Try again.")) { attempt += 1 }
           }
         } else if conversation.lines == nil {
-          ProgressView("Loading…")
+          ProgressView(t("Loading…"))
         }
       }
       .navigationTitle(chat.name)
@@ -51,8 +51,8 @@ struct ThreadView: View {
           .accessibilityLabel(
             [
               chat.name, chat.members?.map(\.name).joined(separator: ", "),
-              conversation.working ? "Working" : nil,
-              chat.muted ? "notifications silenced" : nil,
+              conversation.working ? t("Working") : nil,
+              chat.muted ? t("notifications silenced") : nil,
             ].compactMap { $0 }.joined(separator: ", ")
           )
           .accessibilityAddTraits(.isHeader)
@@ -126,17 +126,17 @@ private struct TypingView: View {
 
   var body: some View {
     let workers = conversation.workers
-    let crowd = workers.count > 1 ? "\(workers.count) agents working" : nil
+    let crowd = workers.count > 1 ? t("{count} agents working", ["count": workers.count]) : nil
     if let worker = workers.first {
       Signed(name: Text(crowd ?? worker.name)) {
         if crowd == nil { SpeakerMark(speaker: worker, live: true) } else { Pile(bots: workers) }
       } content: {
         bubble.accessibilityLabel(
-          crowd ?? "\(worker.name), \(conversation.activity ?? "Working")")
+          crowd ?? "\(worker.name), \(conversation.activity ?? t("Working"))")
       }
       .padding(.horizontal, 14).padding(.top, 14)
     } else {
-      bubble.accessibilityLabel(conversation.activity ?? "Working")
+      bubble.accessibilityLabel(conversation.activity ?? t("Working"))
         .padding(.horizontal, 14).padding(.top, 8)
     }
   }
@@ -426,7 +426,7 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
 
   private func mark(waiting: Bool) {
     dot.isHidden = !waiting
-    jump.accessibilityLabel = waiting ? "Jump to latest, new messages" : "Jump to latest"
+    jump.accessibilityLabel = waiting ? t("Jump to latest, new messages") : t("Jump to latest")
   }
 
   private func toEnd() {
@@ -643,9 +643,12 @@ struct Composer: View {
       if dictation.on {
         DictationPreview(dictation: dictation).padding(.horizontal, 16).padding(.vertical, 11)
       } else if conversation.draft.isEmpty {
-        Text(conversation.prompt).foregroundStyle(Tokens.mutedForeground).lineLimit(1)
-          .padding(.vertical, 11)
-          .allowsHitTesting(false).accessibilityHidden(true)
+        ViewThatFits(in: .horizontal) {
+          Text(conversation.prompt).fixedSize()
+          Text(conversation.answering ? t("Answer") : t("Message")).font(.footnote)
+        }
+        .foregroundStyle(Tokens.mutedForeground).padding(.vertical, 11)
+        .allowsHitTesting(false).accessibilityHidden(true)
       }
     }
   }
@@ -656,7 +659,7 @@ struct Composer: View {
         HStack(spacing: 0) {
           Text(error).font(.footnote).foregroundStyle(Tokens.destructive)
             .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
-          Button("Dismiss error", systemImage: "xmark") { conversation.dismiss() }
+          Button(t("Dismiss error"), systemImage: "xmark") { conversation.dismiss() }
             .labelStyle(.iconOnly).font(.footnote).foregroundStyle(Tokens.mutedForeground)
             .frame(minWidth: 44, minHeight: 44).contentShape(.rect)
         }
@@ -667,13 +670,13 @@ struct Composer: View {
       if let reply = conversation.reply {
         HStack(spacing: 8) {
           VStack(alignment: .leading, spacing: 0) {
-            Text("Replying to").font(.caption).foregroundStyle(Tokens.mutedForeground)
+            Text(t("Replying to")).font(.caption).foregroundStyle(Tokens.mutedForeground)
             Text(reply.text).font(.footnote).foregroundStyle(Tokens.foreground)
           }
           .lineLimit(1).padding(.vertical, 10)
           .frame(maxWidth: .infinity, alignment: .leading)
           .accessibilityElement(children: .combine)
-          Button("Cancel reply", systemImage: "xmark") { conversation.answer(nil) }
+          Button(t("Cancel reply"), systemImage: "xmark") { conversation.answer(nil) }
             .labelStyle(.iconOnly).font(.footnote).foregroundStyle(Tokens.mutedForeground)
             .frame(minWidth: 44, minHeight: 44).contentShape(.rect)
         }
@@ -686,7 +689,7 @@ struct Composer: View {
             removal: .identity))
       }
       if !conversation.skips.isEmpty {
-        Text("Skipped " + conversation.skips.joined(separator: ", "))
+        Text(t("Skipped {items}", ["items": conversation.skips.joined(separator: ", ")]))
           .font(.footnote).foregroundStyle(Tokens.warning)
       }
       VStack(spacing: 0) {
@@ -705,7 +708,7 @@ struct Composer: View {
                   .frame(width: 36, height: 36).background(Tokens.primary, in: .circle)
                   .frame(width: 44, height: 44).contentShape(.rect)
               }
-              .buttonStyle(.plain).accessibilityLabel("Send").disabled(!conversation.canSend)
+              .buttonStyle(.plain).accessibilityLabel(t("Send")).disabled(!conversation.canSend)
             } else if conversation.stoppable {
               StopButton(conversation: conversation)
             }
@@ -764,7 +767,7 @@ private struct MessageMenu: ViewModifier {
       .accessibilityActions {
         copy
         ForEach(emoji.reversed(), id: \.self) { emoji in
-          Button("React \(emoji)") { react(emoji) }
+          Button(t("React {emoji}", ["emoji": emoji])) { react(emoji) }
         }
         reply
       }
@@ -775,13 +778,13 @@ private struct MessageMenu: ViewModifier {
 
   @ViewBuilder private var reply: some View {
     if let target = line.row.target {
-      Button("Reply", systemImage: "arrowshape.turn.up.left") { conversation.answer(target) }
+      Button(t("Reply"), systemImage: "arrowshape.turn.up.left") { conversation.answer(target) }
     }
   }
 
   @ViewBuilder private var copy: some View {
     if let text = line.copyText {
-      Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = text }
+      Button(t("Copy"), systemImage: "doc.on.doc") { UIPasteboard.general.string = text }
     }
   }
 
@@ -820,7 +823,7 @@ struct StopButton: View {
         }
         .frame(width: 44, height: 44)
     }
-    .buttonStyle(.plain).accessibilityLabel("Stop").disabled(conversation.sending)
+    .buttonStyle(.plain).accessibilityLabel(t("Stop")).disabled(conversation.sending)
     .sensoryFeedback(.impact(weight: .light), trigger: taps)
   }
 }
@@ -830,7 +833,7 @@ private struct EarlierButton: View {
   let search: Bool
 
   var body: some View {
-    Button(conversation.loadingEarlier ? "Loading…" : "Load earlier messages") {
+    Button(conversation.loadingEarlier ? t("Loading…") : t("Load earlier messages")) {
       Task { await conversation.earlier(search: search) }
     }
     .disabled(conversation.loadingEarlier).padding()
