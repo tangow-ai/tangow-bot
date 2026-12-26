@@ -13,7 +13,7 @@ import type { BotPageView } from "../shell/layout";
 const api = vi.hoisted(() => ({
   bots: { activity: vi.fn(), list: vi.fn(), sharing: vi.fn() },
   runs: { recap: vi.fn() },
-  memory: { list: vi.fn(), update: vi.fn() },
+  memory: { list: vi.fn(), listRecords: async () => [], update: vi.fn() },
   agentSkills: { list: vi.fn(), get: vi.fn(), update: vi.fn(), remove: vi.fn() },
   computer: { files: vi.fn() },
   scratchpad: { list: vi.fn() },

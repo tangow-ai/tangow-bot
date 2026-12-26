@@ -310,7 +310,12 @@ export function BotPage({
               </TabsContent>
               <TabsContent value="knowledge" className="px-4">
                 <Suspense fallback={null}>
-                  <KnowledgeTab page={page} epoch={knowledgeEpoch} onOpen={open} />
+                  <KnowledgeTab
+                    key={page.bot.id}
+                    page={page}
+                    epoch={knowledgeEpoch}
+                    onOpen={open}
+                  />
                 </Suspense>
               </TabsContent>
               <TabsContent value="settings" className="px-4">

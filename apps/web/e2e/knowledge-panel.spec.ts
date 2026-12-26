@@ -14,7 +14,7 @@ import { expect, test } from "./test";
 
 test("memory and skills are readable and editable in the app", async ({ page }, testInfo) => {
   const stamp = Date.now();
-  const userName = `Knowledge ${stamp}`;
+  const userName = "Design";
   await signup(page, `knowledge-${stamp}@tangow.test`, "password12", userName);
   await completeOnboarding(page);
   await page.goto("/app");
@@ -25,6 +25,14 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   await expect(
     page.getByTestId("message-bot-bubble").getByText("noted.", { exact: true }),
   ).toBeVisible();
+
+  await page
+    .getByPlaceholder(/Message/)
+    .fill("Remember about this space that Planning starts on Mondays.");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByTestId("message-bot-bubble").getByText("noted.", { exact: true }),
+  ).toHaveCount(2);
 
   // Ask the agent for a working file up front so the Files tab has something
   // real to show by the time memory and skills are done.
@@ -43,13 +51,18 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   const memoryRow = spaceDocs.getByRole("button", { name: /MEMORY\.md/ });
   await expect(memoryRow).toBeVisible();
   const docEditor = spaceDocs.locator("textarea");
-  await spaceDocs.getByRole("button", { name: /About you\.md/ }).click();
-  await expect(docEditor).toHaveValue("- I prefer short replies.");
+  const preference = spaceDocs.getByText("I prefer short replies.", { exact: true });
+  await expect(preference).toBeVisible();
+  await expect(spaceDocs.getByText("Planning starts on Mondays.")).toBeVisible();
   await captureScreenshot(page, testInfo, "82-about-you");
   const viewport = page.viewportSize()!;
   await page.setViewportSize({ width: 390, height: 844 });
   await captureScreenshot(page, testInfo, "82-about-you-phone");
   await page.setViewportSize(viewport);
+  await spaceDocs.getByRole("button", { name: "Open source" }).first().click();
+  await expect(page).toHaveURL(/\?m=.+/);
+  await expect(page.getByLabel("Close memory settings")).toHaveCount(0);
+  await openUserSettings(page, "memory");
   await memoryRow.click();
   const marker = `Edited in e2e ${stamp}`;
   await docEditor.fill(`# Memory\n\n${marker}\n`);
@@ -118,8 +131,12 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   const exported = await readFile((await download.path())!, "utf8");
   expect(exported).toContain(latestMarker);
   expect(exported).toContain("I prefer short replies.");
+  expect(exported).toContain("Planning starts on Mondays.");
   expect(exported).not.toContain(draft);
   expect(exported).not.toContain("# Chief");
+  await spaceDocs.getByRole("button", { name: "Delete", exact: true }).first().click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(preference).toHaveCount(0);
 
   await page.getByLabel("Close memory settings").click();
   await expect(page.getByLabel("Close memory settings")).toHaveCount(0);

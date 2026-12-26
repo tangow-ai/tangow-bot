@@ -127,6 +127,15 @@ tags:
     visible: "Integrations(, .*)?"
     timeout: 10000
 - takeScreenshot: "10-settings"
+- tapOn: "Memory(, .*)?"
+- extendedWaitUntil:
+    visible: "About you"
+    timeout: 10000
+- takeScreenshot: "10b-memory"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///account"
 - tapOn: "Usage(, .*)?"
 - extendedWaitUntil:
     visible: "Model spend uses your provider keys."
@@ -642,7 +651,7 @@ tags:
     timeout: 10000
 - tapOn: "Knowledge"
 - extendedWaitUntil:
-    visible: "Team memory"
+    visible: "Release notes go out on Thursdays.*"
     timeout: 10000
 - takeScreenshot: "34-team-memory"
 - tapOn:

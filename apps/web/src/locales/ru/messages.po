@@ -13,10 +13,30 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
+#: src/pages/MemoryLines.tsx:56
+msgid "About you"
+msgstr "О вас"
+
+#: src/pages/MemoryLines.tsx:57
+msgid "About {spaceName}"
+msgstr "О пространстве «{spaceName}»"
+
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:9
 msgid "Black belt in to-do lists."
 msgstr "Чёрный пояс по спискам дел."
+
+#: src/pages/MemoryLines.tsx:40
+msgid "Could not delete memory"
+msgstr "Не удалось удалить воспоминание"
+
+#: src/pages/MemoryLines.tsx:38
+msgid "Delete this memory?"
+msgstr "Удалить это воспоминание?"
+
+#: src/pages/MemoryLines.tsx:48
+msgid "Open source"
+msgstr "Открыть источник"
 
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10

@@ -1,4 +1,3 @@
-import type { MemoryDocument } from "@tangow/contracts";
 import {
   captureScreenshot,
   completeOnboarding,
@@ -10,18 +9,25 @@ import {
 } from "./helpers";
 import { expect, test } from "./test";
 
-test("a member's run saves for a shared bot's team, and its owner reads and edits it", async ({
+test("a member's run saves for a shared bot's team, and its owner reads and deletes it", async ({
   page,
   browser,
   baseURL,
 }, testInfo) => {
   const stamp = Date.now();
-  await signup(page, `team-memory-owner-${stamp}@tangow.test`, "password12", "Ada Owner");
+  await signup(page, `team-memory-owner-${stamp}@tangow.test`, "password12", "Studio");
   await completeOnboarding(page);
   const { spaceId } = await rpc<{ spaceId: string }>(page, "me", undefined);
   const guestEmail = `team-memory-guest-${stamp}@tangow.test`;
   const inviteUrl = await inviteToSpace(page, spaceId, guestEmail);
   const botId = await createNamedBot(page, "Release notes");
+  await page
+    .getByPlaceholder("Message Release notes")
+    .fill("Remember to start drafts with a one-line summary.");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByTestId("message-bot-bubble").getByText("noted — i will keep that in memory."),
+  ).toBeVisible();
   await rpc(page, "bots/share", { botId, visibility: "space", userIds: [] });
 
   const guestContext = await browser.newContext({ baseURL });
@@ -51,24 +57,18 @@ test("a member's run saves for a shared bot's team, and its owner reads and edit
   await captureScreenshot(guest, testInfo, "team-memory-thread-line-phone");
   await guestContext.close();
 
-  // The owner finds the save under Team memory, beside their own memory of the bot, and edits it.
+  // The owner finds the save under Team memory, beside their own memory of the bot, without access to the member’s conversation.
   await page.reload();
   const knowledge = (await openBotTab(page, "Knowledge")).getByTestId("bot-knowledge");
   const team = knowledge.getByTestId("bot-knowledge-team-memory");
-  const teamRow = team.getByRole("button", { name: /MEMORY\.md/ });
+  const teamRow = team.getByText("release notes go out on Thursdays");
   await expect(teamRow).toBeVisible();
+  await expect(team.getByRole("button", { name: "Open source" })).toHaveCount(0);
   await expect(knowledge.getByTestId("bot-knowledge-memory")).toContainText("MEMORY.md");
+  await expect(
+    knowledge.getByTestId("bot-knowledge-memory").getByRole("button", { name: "Open source" }),
+  ).toBeVisible();
   await captureScreenshot(page, testInfo, "team-memory-section");
-  await teamRow.click();
-  const panel = page.getByTestId("side-panel");
-  const editor = panel.locator("textarea");
-  await expect(editor).toHaveValue("- release notes go out on Thursdays");
-  await editor.fill("- Release notes go out on Thursdays at 10:00");
-  await panel.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(team.getByText("rev 2")).toBeVisible();
-  expect(await rpc<MemoryDocument[]>(page, "memory/list", { botId, scope: "team" })).toEqual([
-    expect.objectContaining({ content: "- Release notes go out on Thursdays at 10:00" }),
-  ]);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await openBotTab(page, "Knowledge");
@@ -80,6 +80,10 @@ test("a member's run saves for a shared bot's team, and its owner reads and edit
   await page.reload();
   await openBotTab(page, "Knowledge");
   await expect(teamRow).toBeVisible();
+
+  await team.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(team).toHaveCount(0);
 
   // A private bot that never had team memory shows no section for it.
   await createNamedBot(page, "Drafts");

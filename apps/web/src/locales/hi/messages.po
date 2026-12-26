@@ -13,10 +13,30 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#: src/pages/MemoryLines.tsx:56
+msgid "About you"
+msgstr "आपके बारे में"
+
+#: src/pages/MemoryLines.tsx:57
+msgid "About {spaceName}"
+msgstr "{spaceName} के बारे में"
+
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:9
 msgid "Black belt in to-do lists."
 msgstr "टू-डू लिस्ट में ब्लैक बेल्ट।"
+
+#: src/pages/MemoryLines.tsx:40
+msgid "Could not delete memory"
+msgstr "याद मिटाई नहीं जा सकी"
+
+#: src/pages/MemoryLines.tsx:38
+msgid "Delete this memory?"
+msgstr "यह याद मिटाएँ?"
+
+#: src/pages/MemoryLines.tsx:48
+msgid "Open source"
+msgstr "स्रोत खोलें"
 
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10
