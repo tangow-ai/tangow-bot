@@ -70,7 +70,7 @@ private struct Memories: View {
         }
       } else if failed {
         Button(t("Try again.")) { attempt += 1 }
-      } else if !team {
+      } else {
         ProgressView(t("Loading…"))
       }
     } header: {
@@ -87,7 +87,41 @@ private struct Memories: View {
         }
         docs = list
         if !team { provider = (try? await page.rpc("memory/providerConfig")) ?? false }
-      } catch { failed = !team }
+      } catch {
+        failed = !team
+        if team { docs = [] }
+      }
+    }
+  }
+}
+
+struct FreshMemory: View {
+  let page: BotModel
+  let id: String
+  @Environment(\.dismiss) private var dismiss
+  @State private var fresh: MemoryDoc?
+  @State private var failed = false
+  @State private var attempt = 0
+
+  var body: some View {
+    Group {
+      if let fresh {
+        BotEditor(page: page, doc: fresh)
+      } else if failed {
+        Button(t("Try again.")) { attempt += 1 }
+      } else {
+        ProgressView(t("Loading…"))
+      }
+    }.task(id: attempt) {
+      failed = false
+      do {
+        let docs: [MemoryDoc] = try await page.rpc("memory/list")
+        guard let latest = docs.first(where: { $0.id == id }) else {
+          dismiss()
+          return
+        }
+        fresh = latest
+      } catch { failed = true }
     }
   }
 }
@@ -102,17 +136,16 @@ struct BotEditor: View {
   @State private var discard = false
   @State private var failed = false
   @Environment(\.dismiss) private var dismiss
-  private var dirty: Bool { draft != nil && draft != original }
+  private var value: String { doc == nil ? page.value("description") : draft ?? original }
+  private var dirty: Bool { value != original }
 
   var body: some View {
     NavigationStack {
       TextEditor(
         text: Binding(
-          get: { draft ?? original },
+          get: { value },
           set: {
-            if doc != nil || $0.utf16.count <= (page.profile?.limits["description"] ?? 0) {
-              draft = $0
-            }
+            if doc != nil { draft = $0 } else { page.edit("description", $0) }
           })
       )
       .disabled(page.locked || busy).padding().navigationTitle(doc?.path ?? t("Description"))
@@ -127,7 +160,7 @@ struct BotEditor: View {
           ToolbarItem(placement: .confirmationAction) {
             Button(t("Save")) {
               if doc == nil
-                && draft?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true
+                && value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true
               {
                 clear = true
               } else {
@@ -143,14 +176,21 @@ struct BotEditor: View {
       }
       .alert(t("Discard changes?"), isPresented: $discard) {
         Button(t("Keep editing"), role: .cancel) {}
-        Button(t("Discard"), role: .destructive) { dismiss() }
+        Button(t("Discard"), role: .destructive) {
+          if doc == nil {
+            page.edits["description"] = nil
+            page.errors.remove("description")
+          }
+          dismiss()
+        }
       }
       .alert(t("Could not save"), isPresented: $failed) {}
     }.interactiveDismissDisabled(busy || dirty)
   }
 
   private func save() {
-    guard let draft, !busy, !page.locked else { return }
+    guard !busy, !page.locked else { return }
+    let draft = value
     busy = true
     Task {
       defer { busy = false }
@@ -173,6 +213,7 @@ struct BotEditor: View {
 }
 
 private struct Folder: View {
+  @Environment(\.dynamicTypeSize) private var size
   struct Entry: Decodable, Identifiable {
     let path, kind: String
     let size: Int
@@ -202,9 +243,12 @@ private struct Folder: View {
               WorkspaceFile(page: page, path: entry.path).navigationTitle(entry.name)
             }
           } label: {
-            HStack {
+            let layout =
+              size.isAccessibilitySize
+              ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+            layout {
               Text(entry.directory ? entry.name + "/" : entry.name)
-              Spacer()
+              if !size.isAccessibilitySize { Spacer() }
               if !entry.directory {
                 Text(Int64(entry.size), format: .byteCount(style: .file)).font(.footnote)
                   .foregroundStyle(
@@ -244,9 +288,9 @@ private struct WorkspaceFile: View {
   @State private var attempt = 0
 
   var body: some View {
-    ScrollView {
+    Group {
       if let text {
-        Text(text).font(.system(.body, design: .monospaced)).textSelection(.enabled).padding()
+        FileText(text: text).padding(.horizontal)
       } else if failed {
         Button(t("Try again.")) { attempt += 1 }
       } else {
@@ -264,4 +308,19 @@ private struct WorkspaceFile: View {
       } catch Failure.rejected(let reason) { text = reason } catch { failed = true }
     }
   }
+}
+
+private struct FileText: UIViewRepresentable {
+  let text: String
+  func makeUIView(context: Context) -> UITextView {
+    let view = UITextView()
+    view.isEditable = false
+    view.isSelectable = true
+    view.adjustsFontForContentSizeCategory = true
+    view.font = UIFontMetrics.default.scaledFont(
+      for: .monospacedSystemFont(ofSize: UIFont.systemFontSize, weight: .regular))
+    view.text = text
+    return view
+  }
+  func updateUIView(_ view: UITextView, context: Context) {}
 }

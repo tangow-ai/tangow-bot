@@ -1,10 +1,10 @@
 import SwiftUI
 
 struct BotProfile: Decodable {
-  let name, title, description, avatar, status: String
+  var name, title, description, memoryScope: String
+  let avatar, status: String
   let working, readOnly: Bool
   let limits: [String: Int]
-  let memoryScope: String
 }
 
 struct BotActivity: Decodable {
@@ -23,6 +23,13 @@ struct BotActivity: Decodable {
   let cursor: String?
 }
 
+@MainActor @Observable final class BotDrafts {
+  var edits = [String: String]()
+  var errors = Set<String>()
+  var saving = Set<String>()
+  var version = 0
+}
+
 @MainActor @Observable final class BotModel {
   let session: Session
   let id: String
@@ -39,13 +46,25 @@ struct BotActivity: Decodable {
   var gone = false
   var failed = false
   var issue: String?
-  var edits = [String: String]()
-  var errors = Set<String>()
-  var saving = Set<String>()
-  private var version = 0
+  let drafts: BotDrafts
+  var edits: [String: String] {
+    get { drafts.edits }
+    set { drafts.edits = newValue }
+  }
+  var errors: Set<String> {
+    get { drafts.errors }
+    set { drafts.errors = newValue }
+  }
+  var saving: Set<String> {
+    get { drafts.saving }
+    set { drafts.saving = newValue }
+  }
   var activity: BotActivity?
   var loading = false
+  var paging = false
   var activityFailed = false
+  var failedEarlier = false
+  var expanded = Set<String>()
   var stopping = Set<String>()
   var busy = false
   var scratchDraft = ""
@@ -53,6 +72,8 @@ struct BotActivity: Decodable {
   init(_ session: Session, id: String, chat: Chat? = nil) {
     self.session = session
     self.id = id
+    drafts = session.botDrafts[id] ?? BotDrafts()
+    session.botDrafts[id] = drafts
     self.chat = chat
     engine = session.engine
     space = session.selected
@@ -72,10 +93,10 @@ struct BotActivity: Decodable {
   }
 
   func read() async {
-    let start = version
+    let start = drafts.version
     do {
       let fresh: BotProfile = try await rpc("bots/get")
-      guard start == version else { return }
+      guard start == drafts.version || profile == nil else { return }
       profile = fresh
       failed = false
       if fresh.readOnly {
@@ -85,6 +106,7 @@ struct BotActivity: Decodable {
       }
     } catch Failure.rejected {
       if current {
+        session.botDrafts[id] = nil
         gone = true
         if let chat { session.conversation(with: chat).leave() }
       }
@@ -105,8 +127,19 @@ struct BotActivity: Decodable {
   }
 
   func edit(_ field: String, _ text: String) {
-    guard !locked, text.utf16.count <= (profile?.limits[field] ?? Int.max) else { return }
-    edits[field] = text
+    guard !locked else { return }
+    let input = field == "description" ? text : String(text.prefix { !$0.isNewline })
+    let limit = profile?.limits[field] ?? Int.max
+    var value = input
+    if input.utf16.count > limit {
+      var remaining = limit
+      value = String(
+        input.prefix {
+          remaining -= $0.utf16.count
+          return remaining >= 0
+        })
+    }
+    edits[field] = value
     errors.remove(field)
   }
 
@@ -121,18 +154,32 @@ struct BotActivity: Decodable {
     }
     do {
       let updated: BotProfile = try await rpc("bots/update", [field: text])
-      version += 1
+      drafts.version += 1
       guard !locked else { return }
-      profile = updated
+      switch field {
+      case "name": profile?.name = updated.name
+      case "title": profile?.title = updated.title
+      case "description": profile?.description = updated.description
+      default: profile?.memoryScope = updated.memoryScope
+      }
       if edits[field] == draft { edits[field] = nil }
-      await session.refresh(again: true)
+      Task { await session.refresh(again: true) }
     } catch { if !locked { errors.insert(field) } }
   }
 
   func loadActivity(earlier: Bool = false) async {
-    guard !loading else { return }
+    if loading {
+      if earlier { paging = true }
+      return
+    }
     loading = true
-    defer { loading = false }
+    paging = earlier
+    defer {
+      loading = false
+      let queued = paging && !earlier && activity?.cursor != nil
+      paging = false
+      if queued { Task { await loadActivity(earlier: true) } }
+    }
     do {
       let args = earlier ? ["cursor": activity?.cursor ?? ""] : [:]
       activity = try await rpc(
@@ -141,8 +188,16 @@ struct BotActivity: Decodable {
           "previous": activity?.previous ?? "", "zone": TimeZone.current.identifier,
           "earlier": earlier ? "1" : "",
         ])
-      activityFailed = false
-    } catch { if !Task.isCancelled { activityFailed = true } }
+      if earlier || !failedEarlier {
+        activityFailed = false
+        failedEarlier = false
+      }
+    } catch {
+      if !Task.isCancelled {
+        activityFailed = true
+        failedEarlier = earlier
+      }
+    }
   }
 
   func stop(_ item: BotActivity.Item) async {
@@ -168,6 +223,7 @@ struct BotActivity: Decodable {
         let _: [String: Bool] = try await rpc("bots/archive")
       }
       guard current else { return }
+      session.botDrafts[id] = nil
       gone = true
       if let chat { session.conversation(with: chat).leave() }
       await session.refresh(again: true)

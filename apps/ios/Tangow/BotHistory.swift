@@ -17,36 +17,45 @@ struct BotHistory: View {
           Section(label(day)) {
             ForEach(day.rows) { row in
               if let runs = row.runs {
-                DisclosureGroup {
+                DisclosureGroup(
+                  isExpanded: Binding(
+                    get: { page.expanded.contains(row.id) },
+                    set: { open in
+                      if open { page.expanded.insert(row.id) } else { page.expanded.remove(row.id) }
+                    })
+                ) {
                   ForEach(runs) { line($0) }
                 } label: {
-                  Text("\(row.title) (\(runs.count))")
-                }
+                  HStack {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).frame(
+                      minWidth: 26)
+                    Text("\(row.title) (\(runs.count))")
+                  }
+                }.tint(.secondary)
               } else {
                 line(row)
               }
             }
           }
         }
-        if activity.cursor != nil {
+        if activity.cursor != nil && !page.failedEarlier {
           Button(t("Show earlier")) { Task { await page.loadActivity(earlier: true) } }
-            .disabled(page.loading)
+            .disabled(page.paging)
         }
       } else if page.loading {
         ProgressView(t("Loading…"))
       }
       if page.activityFailed {
-        Button(t("Try again.")) { Task { await page.loadActivity() } }
+        Button(t("Try again.")) { Task { await page.loadActivity(earlier: page.failedEarlier) } }
       }
     }
-
   }
 
   private func label(_ day: BotActivity.Day) -> String {
     guard !day.id.isEmpty, let date = botDate(day.time) else { return t("In progress") }
     if Calendar.current.isDateInToday(date) { return t("Today") }
     if Calendar.current.isDateInYesterday(date) { return t("Yesterday") }
-    return date.formatted(date: .abbreviated, time: .omitted)
+    return date.formatted(.dateTime.day().month().year().locale(Language.shared.locale))
   }
 
   @ViewBuilder private func line(_ row: BotActivity.Item) -> some View {
@@ -93,15 +102,20 @@ struct BotHistory: View {
   }
 }
 
-private func meta(_ row: BotActivity.Item) -> String {
-  [row.time.flatMap(botDate)?.formatted(date: .omitted, time: .shortened), row.detail]
-    .compactMap { $0 }.joined(separator: " · ")
+@MainActor private func meta(_ row: BotActivity.Item) -> String {
+  [
+    row.time.flatMap(botDate)?.formatted(.dateTime.hour().minute().locale(Language.shared.locale)),
+    row.detail,
+  ]
+  .compactMap { $0 }.joined(separator: " · ")
 }
 
 struct RunReport: View {
   struct Report: Decodable { let text, jump: String? }
   let page: BotModel
   let item: BotActivity.Item
+  let open: (Chat, String) -> Void
+  @State private var content: [Block] = []
   @State private var report: Report?
   @State private var failed = false
   @State private var attempt = 0
@@ -119,19 +133,10 @@ struct RunReport: View {
               page.session.pages.flatMap(\.sections).flatMap(\.rows).first { $0.id == id }
             }) ?? page.chat
           {
-            NavigationLink(t("Open in chat")) {
-              ThreadView(conversation: page.session.conversation(with: chat), entry: jump)
-            }
+            Button(t("Open in chat")) { open(chat, jump) }
           }
-          if let report {
-            if let text = report.text {
-              Text(
-                (try? AttributedString(
-                  markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-                )) ?? AttributedString(text)
-              )
-              .textSelection(.enabled).environment(\.openURL, OpenURLAction { _ in .discarded })
-            }
+          if report != nil {
+            ForEach(content.indices, id: \.self) { BlockView(block: content[$0]) }
           } else if failed {
             Button(t("Try again.")) { attempt += 1 }
           } else {
@@ -143,9 +148,11 @@ struct RunReport: View {
       .task(id: attempt) {
         failed = false
         do {
-          report = try await page.rpc(
+          let result: Report = try await page.rpc(
             "runs/recap", ["runId": item.id],
             context: ["source": item.source ?? "", "state": item.state ?? ""])
+          content = await page.session.engine?.reportBlocks(result.text ?? "") ?? []
+          report = result
         } catch { failed = true }
       }
     }

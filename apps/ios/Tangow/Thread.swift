@@ -54,7 +54,7 @@ struct ThreadView: View {
         }
       }
       .navigationDestination(isPresented: $bot) {
-        if let session = conversation.session { BotPage(session, chat, settings: settings) }
+        if let session = conversation.session { BotPage(session, chat, settings: settings, fromThread: true) }
       }
       .sensoryFeedback(.impact(weight: .light), trigger: conversation.sent)
       .sensoryFeedback(.success, trigger: conversation.reacted)

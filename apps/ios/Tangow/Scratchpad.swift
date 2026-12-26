@@ -36,7 +36,7 @@ struct Scratchpad: View {
                   Button(t("Park")) { change(item, "parked") }
                 }
                 Button(t("Remove"), role: .destructive) { change(item, "") }
-              }.labelStyle(.iconOnly).disabled(busy)
+              }.labelStyle(.iconOnly).tint(Tokens.primary).disabled(busy)
             }
           }
         }

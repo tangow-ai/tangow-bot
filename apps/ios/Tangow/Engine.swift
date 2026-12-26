@@ -268,6 +268,8 @@ actor Engine {
     }
   }
 
+  func reportBlocks(_ text: String) -> [Block] { blocks(of: text, link: address) }
+
   /// The address a link may open, or nil for one that stays text.
   private func address(_ link: String) -> URL? {
     let safe: String? = try? call("address", [link])

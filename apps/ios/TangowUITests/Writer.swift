@@ -33,9 +33,14 @@ import XCTest
     let memory = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Writing style'"))
       .firstMatch
     XCTAssertTrue(memory.waitForExistence(timeout: 5))
+    XCTAssertTrue(
+      app.buttons.matching(NSPredicate(format: "label CONTAINS 'Team notes'")).firstMatch
+        .waitForExistence(timeout: 4))
     shot("Knowledge")
     memory.tap()
     XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 3))
+    XCTAssertEqual(
+      app.textViews.firstMatch.value as? String, "Use short sentences and concrete examples.")
     shot("Memory")
     app.buttons["Cancel"].tap()
     app.buttons["Drafts/"].tap()
@@ -44,7 +49,7 @@ import XCTest
     shot("Folder")
     file.tap()
     XCTAssertTrue(
-      app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'interview outline'")).firstMatch
+      app.textViews.matching(NSPredicate(format: "value CONTAINS 'interview outline'")).firstMatch
         .waitForExistence(timeout: 3))
     shot("File")
     for _ in 0..<2 { app.navigationBars.buttons.firstMatch.tap() }

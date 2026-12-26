@@ -569,7 +569,7 @@ const server = createServer(async (req, res) => {
   if (req.url === "/rpc/runs/recap")
     return reply({
       json: {
-        text: "**Weekly digest**\n\nThe draft is ready. Two interviews are scheduled for next week.",
+        text: "## Weekly digest\n\nThe **draft** is ready.\n\n- Review the [outline](https://example.invalid/outline)\n- Schedule two interviews",
         messageId: null,
       },
     });
@@ -577,17 +577,19 @@ const server = createServer(async (req, res) => {
     return reply({
       json:
         JSON.parse(body).json.scope === "team"
-          ? []
+          ? [{ id: "team", path: "Team notes", content: "Notes", updatedAt: createdAt }]
           : [
               {
                 id: "doc",
                 path: "Writing style",
-                content: "Use short sentences and concrete examples.",
+                content: JSON.parse(body).json.scope
+                  ? "Earlier draft"
+                  : "Use short sentences and concrete examples.",
                 updatedAt: createdAt,
               },
             ],
     });
-  if (req.url === "/rpc/bots/sharing") return reply({ json: { visibility: "private" } });
+  if (req.url === "/rpc/bots/sharing") return reply({ json: { visibility: "people" } });
   if (req.url === "/rpc/computer/files")
     return reply({
       json: JSON.parse(body).json.path

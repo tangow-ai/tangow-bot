@@ -103,7 +103,7 @@ export function botReply(path: string, raw: string, context: Record<string, stri
             return run(item.row);
           case "folded":
             return {
-              id: `fold-${item.runs[0]?.runId}`,
+              id: `fold-${item.runs.at(-1)?.runId}`,
               title: item.name ?? t("Routine"),
               runs: item.runs.map(run),
             };

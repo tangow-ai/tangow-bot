@@ -4,6 +4,10 @@ struct BotPage: View {
   enum Tab { case activity, knowledge, settings }
   @State private var page: BotModel
   @State private var tab: Tab
+  private let fromThread: Bool
+  @State private var destination: Chat?
+  @State private var pending: Chat?
+  @State private var jump = ""
   @State private var report: BotActivity.Item?
   @State private var descriptionOpen = false
   @State private var document: MemoryDoc?
@@ -14,7 +18,8 @@ struct BotPage: View {
   @Environment(\.scenePhase) private var phase
   @Environment(\.dynamicTypeSize) private var size
 
-  init(_ session: Session, _ chat: Chat, settings: Bool = false) {
+  init(_ session: Session, _ chat: Chat, settings: Bool = false, fromThread: Bool = false) {
+    self.fromThread = fromThread
     _page = State(initialValue: BotModel(session, id: chat.id, chat: chat))
     _tab = State(initialValue: settings ? .settings : .activity)
   }
@@ -28,9 +33,9 @@ struct BotPage: View {
           edit("name", t("Name")).font(.title2.bold())
           edit("title", t("What it does, in one line")).foregroundStyle(.secondary)
           if size.isAccessibilitySize {
-            tabs.pickerStyle(.menu).labelsHidden()
+            tabs.pickerStyle(.menu).labelsHidden().tint(Tokens.primary)
           } else {
-            tabs.pickerStyle(.segmented).padding(.top)
+            tabs.pickerStyle(.segmented).padding(.horizontal, 8).padding(.top)
           }
         }
         .multilineTextAlignment(.center)
@@ -45,11 +50,16 @@ struct BotPage: View {
               descriptionOpen = true
             } label: {
               HStack {
-                Text(bot.description.isEmpty ? t("Description") : bot.description).lineLimit(4)
+                Text(
+                  page.value("description").isEmpty ? t("Description") : page.value("description")
+                ).lineLimit(4)
                 Spacer()
                 Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
               }.contentShape(Rectangle())
             }.buttonStyle(.plain)
+            if page.errors.contains("description") {
+              Button(t("Try again.")) { Task { await page.save("description") } }
+            }
           }
         }
       } else if page.failed {
@@ -78,17 +88,48 @@ struct BotPage: View {
     }
     .task(id: phase) {
       guard phase == .active else { return }
+      var first = true
+      var tick = false
       while !Task.isCancelled {
-        let working = page.profile?.working
+        let status = page.profile?.status
         await page.read()
-        if working == true && page.profile?.working == false { revision += 1 }
-        if tab == .activity && page.profile != nil { await page.loadActivity() }
+        let changed = status != page.profile?.status
+        if changed && status != nil { revision += 1 }
+        let active = page.profile?.working == true || page.activity?.days.first?.id == ""
+        if tab == .activity && page.profile != nil && (first || changed || (tick && active)) {
+          await page.loadActivity()
+          tick = false
+        } else {
+          tick.toggle()
+        }
+        first = false
         do { try await Task.sleep(for: .seconds(5)) } catch { return }
       }
     }
     .sheet(isPresented: $descriptionOpen) { BotEditor(page: page, doc: nil) }
-    .sheet(item: $report) { RunReport(page: page, item: $0) }
-    .sheet(item: $document, onDismiss: { revision += 1 }) { BotEditor(page: page, doc: $0) }
+    .navigationDestination(item: $destination) { chat in
+      ThreadView(conversation: page.session.conversation(with: chat), entry: jump)
+    }
+    .sheet(
+      item: $report,
+      onDismiss: {
+        guard let chat = pending, page.current, !page.gone else { return }
+        pending = nil
+        if fromThread && chat.id == page.id {
+          dismiss()
+          Task { await page.session.conversation(with: chat).locate(jump) }
+        } else {
+          destination = chat
+        }
+      }
+    ) { item in
+      RunReport(page: page, item: item) { chat, entry in
+        pending = chat
+        jump = entry
+        report = nil
+      }
+    }
+    .sheet(item: $document, onDismiss: { revision += 1 }) { FreshMemory(page: page, id: $0.id) }
     .toolbar {
       if !page.locked, page.session.primary?.id != page.id {
         Menu(t("Actions for {name}", ["name": page.value("name")]), systemImage: "ellipsis") {
@@ -130,9 +171,16 @@ struct BotPage: View {
       Text(page.value(key))
     } else {
       TextField(
-        prompt, text: Binding(get: { page.value(key) }, set: { page.edit(key, $0) }),
+        prompt,
+        text: Binding(
+          get: { page.value(key) },
+          set: {
+            page.edit(key, $0)
+            if $0.contains(where: \.isNewline) { field = nil }
+          }),
         axis: .vertical
       )
+      .submitLabel(.done).onSubmit { field = nil }
       .focused($field, equals: key)
       .disabled(page.saving.contains(key))
       .frame(minHeight: 44)
