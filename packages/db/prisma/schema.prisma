@@ -999,8 +999,9 @@ model CapabilityInstall {
 
 model MemoryDocument {
   id        String           @id @default(cuid())
-  spaceId   String
-  space     Space            @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  /// Null only for the person's About you document across all spaces.
+  spaceId   String?
+  space     Space?           @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   userId    String
   botId     String?
   bot       Bot?             @relation(fields: [botId], references: [id], onDelete: Cascade)

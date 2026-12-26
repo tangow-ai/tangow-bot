@@ -35,7 +35,7 @@ export function memoryInstructions(
     "One clear correction is enough; a mild question is only a hint, but the same kind of question coming back is a lesson.",
     "A change that comes from the item itself (its facts, its medium, the room it must fit in) is not a lesson.",
     userRemember
-      ? 'Use about: "user" for lessons useful to all their bots. Keep project details, decisions and anything in doubt with this bot.'
+      ? 'Use about: "user" for what is true of the person everywhere, and about: "space" for what several of their bots need in this space only, such as its team or clients. Keep project details, decisions and anything in doubt with this bot.'
       : "",
     "Never save guesses, questions, someone else's needs, passing moods, another bot's unconfirmed claims, secrets or, unless they ask you to remember it, sensitive information (health, religion, politics, sexual orientation, personal finances).",
     scratchpad,
@@ -63,9 +63,9 @@ export function rememberForRun(
   if (options.userRemember) {
     properties.about = {
       type: "string",
-      enum: ["user"],
+      enum: ["user", "space"],
       description:
-        'Use "user" for a lesson about the person that will help all their bots in this space. Omit for this bot. Ignores path.' +
+        'Use "user" for the person everywhere or "space" for their bots in this space only. Omit for this bot. Ignores path.' +
         (options.teamRemember ? " Cannot be combined with team." : ""),
     };
   }

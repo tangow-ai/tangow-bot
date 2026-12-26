@@ -28,6 +28,7 @@ import type {
   WebProvider,
 } from "@tangow/adapter-kit";
 import {
+  ABOUT_YOU,
   AgentRuntimeBusyError,
   AgentRuntimeUnavailableError,
   historyCompactJob,
@@ -3805,7 +3806,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
               }
             }
           }
-          if (name === "remember" && args.about === "user") {
+          const personal = name === "remember" && (args.about === "user" || args.about === "space");
+          if (personal) {
             if (args.team === true) return { error: "Choose either personal or team memory." };
             // A synchronous helper has its own run and model, even inside a person's turn.
             if (callLog?.runId !== runId || !userParticipated || steeredByOthers) {
@@ -4820,8 +4822,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
             if (!fact) return finish({ error: "remember needs a fact to store." });
             // Any person's run on a shared bot may save for the team, stored under the owner.
             const team = teamRemember && args.team === true;
-            const personal = args.about === "user";
+            // Someone else's bot can use this person's space memory, never their other spaces.
             const scope = personal && userRemember ? "user" : team ? "team" : "bot";
+            const aboutYou =
+              scope === "user" && args.about === "user" && bot.userId === context.userId;
             const masked =
               args.content !== originalArgs.content ||
               (!personal && args.path !== originalArgs.path);
@@ -4830,6 +4834,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 scope,
                 botId: scope === "user" ? undefined : bot.id,
                 path: personal ? "MEMORY.md" : String(args.path ?? "MEMORY.md"),
+                ...(aboutYou && ABOUT_YOU),
                 // One bullet per fact; the store adds the separator and keeps what is there.
                 content: fact.startsWith("- ") ? fact : `- ${fact}`,
                 mode: "append",
@@ -4839,7 +4844,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
               team ? { ...context, userId: bot.userId } : context,
             );
             if (team) teamFacts.push(fact);
-            return finish({ ok: true, scope, ...(masked && { masked: true }) });
+            const destination = scope === "user" && !aboutYou ? "space" : scope;
+            return finish({ ok: true, scope: destination, ...(masked && { masked: true }) });
           }
           if (name === "web_search") {
             return finish(await webSearchFromTool(web, context, args));

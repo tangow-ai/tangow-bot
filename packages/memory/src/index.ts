@@ -10,9 +10,28 @@ import type {
   MemoryStore,
   PortableFile,
 } from "@tangow/adapter-kit";
-import { MemoryConflictError } from "@tangow/adapter-kit";
+import { ABOUT_YOU, MemoryConflictError } from "@tangow/adapter-kit";
 import type { PrismaClient } from "@tangow/db";
 import { Prisma, withTransactionRetry } from "@tangow/db";
+
+function memoryLocation(request: MemoryReadRequest, context: AdapterContext) {
+  if (request.acrossSpaces) {
+    return {
+      userId: context.userId,
+      spaceId: null,
+      botId: null,
+      scope: ABOUT_YOU.scope,
+      path: ABOUT_YOU.path,
+    };
+  }
+  return {
+    userId: context.userId,
+    spaceId: context.spaceId,
+    scope: request.scope,
+    botId: request.botId,
+    path: request.path,
+  };
+}
 
 export class MarkdownMemoryStore implements MemoryStore {
   constructor(private readonly prisma: PrismaClient) {}
@@ -28,13 +47,7 @@ export class MarkdownMemoryStore implements MemoryStore {
 
   async read(request: MemoryReadRequest, context: AdapterContext): Promise<MemorySnapshot> {
     const documents = await this.prisma.memoryDocument.findMany({
-      where: {
-        spaceId: context.spaceId,
-        userId: context.userId,
-        scope: request.scope,
-        ...(request.botId ? { botId: request.botId } : {}),
-        ...(request.path ? { path: request.path } : {}),
-      },
+      where: memoryLocation(request, context),
       orderBy: [{ updatedAt: "desc" }, { path: "asc" }],
     });
     return {
@@ -71,6 +84,8 @@ export class MarkdownMemoryStore implements MemoryStore {
   }
 
   async commit(request: MemoryCommitRequest, context: AdapterContext): Promise<MemoryRevision> {
+    const location = memoryLocation(request, context);
+    const key = { ...location, botId: location.botId ?? null, path: location.path ?? request.path };
     // A save replaces the current content and appends its history atomically.
     // Conflicts retry the whole transaction so revision numbers use fresh state.
     // An append resolves its content from the same fresh read, so a retried attempt adds
@@ -78,15 +93,7 @@ export class MarkdownMemoryStore implements MemoryStore {
     return withTransactionRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
-          const existing = await tx.memoryDocument.findFirst({
-            where: {
-              spaceId: context.spaceId,
-              userId: context.userId,
-              scope: request.scope,
-              botId: request.botId ?? null,
-              path: request.path,
-            },
-          });
+          const existing = await tx.memoryDocument.findFirst({ where: key });
           if (
             request.expectedRevision !== undefined &&
             request.expectedRevision !== existing?.revision
@@ -103,14 +110,7 @@ export class MarkdownMemoryStore implements MemoryStore {
                 data: { content, revision: existing.revision + 1 },
               })
             : await tx.memoryDocument.create({
-                data: {
-                  spaceId: context.spaceId,
-                  userId: context.userId,
-                  botId: request.botId,
-                  scope: request.scope,
-                  path: request.path,
-                  content,
-                },
+                data: { ...key, content },
               });
           await tx.memoryRevision.create({
             data: {
@@ -136,6 +136,9 @@ export class MarkdownMemoryStore implements MemoryStore {
       { scope: request.scope === "all" ? "user" : request.scope, botId: request.botId },
       context,
     );
+    if (request.scope !== "bot" && !request.botId) {
+      snapshot.documents.push(...(await this.read(ABOUT_YOU, context)).documents);
+    }
     for (const doc of snapshot.documents) {
       yield { path: doc.path, content: new TextEncoder().encode(doc.content) };
     }
