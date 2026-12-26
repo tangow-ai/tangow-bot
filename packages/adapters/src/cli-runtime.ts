@@ -518,7 +518,7 @@ async function execute<Auth>(
           model: request.model,
           maxTurns: helper
             ? WORKER_LIMITS.modelRequestsPerHelper
-            : WORKER_LIMITS.modelRequestsPerAttempt,
+            : Math.min(request.maxTurns ?? Infinity, WORKER_LIMITS.modelRequestsPerAttempt),
           webSearch,
           signal,
         },

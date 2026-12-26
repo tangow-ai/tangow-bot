@@ -1,0 +1,235 @@
+import type { ConnectorTool } from "@tangow/adapter-kit";
+import { ABOUT_YOU } from "@tangow/adapter-kit";
+import type { PrismaClient } from "@tangow/db";
+import { botMessages, ENTRY_ON_CHAIN, hiddenPeerRunIds, Prisma } from "@tangow/db";
+import { z } from "zod";
+
+export type MemorySearchScope = {
+  userId: string;
+  spaceId: string;
+  botId: string;
+  ownerId: string;
+  sharedBotIds: string[];
+  botIds: string[];
+};
+
+const date = z.union([z.iso.date(), z.iso.datetime({ offset: true })]);
+const grep = z.strictObject({
+  pattern: z.string().min(1).max(256),
+  in: z.enum(["conversations", "memories", "notes", "all"]),
+  from: z.enum(["person", "bot"]).optional(),
+  bot: z.string().min(1).max(200).optional(),
+  after: date.optional(),
+  before: date.optional(),
+  limit: z.int().min(1).max(20).optional(),
+});
+const read = z.strictObject({
+  id: z.string().min(1).max(200),
+  context: z.int().min(0).max(3).optional(),
+});
+
+export const memorySearchTools: ConnectorTool[] = [
+  {
+    name: "memory_grep",
+    description:
+      "Search lines newest first. Case-insensitive Postgres regex with \\b and \\B, ^ and $ per line. Accents matter, e.g. [eé]. Use from or exact bot name for conversations. Dates are exclusive. When more, use before to go back.",
+    inputSchema: z.toJSONSchema(grep),
+    readOnly: true,
+  },
+  {
+    name: "memory_read",
+    description: "Read a source by id, optionally with up to three messages on each side.",
+    inputSchema: z.toJSONSchema(read),
+    readOnly: true,
+  },
+];
+
+class PatternError extends Error {}
+
+// Consume escaped pairs together so a literal backslash before b stays literal.
+function postgresPattern(pattern: string) {
+  return pattern.replace(/\\.|\(\?(?:P?<(?!=|!)|')/gs, (part) => {
+    if (part === "\\b") return "\\y";
+    if (part === "\\B") return "\\Y";
+    if (part === "\\p" || part === "\\P")
+      throw new PatternError("Unicode properties are unsupported. Use [[:alpha:]] for letters.");
+    if (part.startsWith("("))
+      throw new PatternError("Named groups are unsupported. Use (...) instead.");
+    return part;
+  });
+}
+
+export type MemorySource = { id: string; at: string; author: string; excerpt: string };
+type Row = {
+  id: string;
+  at: Date;
+  author: string;
+  excerpt: string;
+  runId: string | null;
+  sessionId: string | null;
+  seq: number | null;
+};
+type Filter = Partial<z.infer<typeof grep>> & {
+  id?: string;
+  match?: string;
+  near?: { sessionId: string; seq: number; earlier: boolean };
+};
+
+function records(scope: MemorySearchScope, filter: Filter) {
+  const { userId, spaceId, botId, ownerId } = scope;
+  const queries: Prisma.Sql[] = [];
+  const all = !filter.in || filter.in === "all";
+  const personal = userId === ownerId;
+  if (!filter.near && !filter.from && !filter.bot) {
+    if (all || filter.in === "memories")
+      queries.push(Prisma.sql`
+      SELECT id, "createdAt" AS at, 'memory' AS author, text AS body,
+        NULL::text AS "runId", NULL::text AS "sessionId", NULL::int AS seq
+      FROM memories
+      WHERE "replacedById" IS NULL AND (
+        ("userId" = ${userId} AND "botId" IS NULL AND
+          ("spaceId" = ${spaceId} OR (${personal} AND "spaceId" IS NULL)))
+        OR ("spaceId" = ${spaceId} AND "botId" = ${botId} AND ("userId" = ${userId} OR "userId" IS NULL))
+      )`);
+    if (all || filter.in === "notes")
+      queries.push(Prisma.sql`
+      SELECT id, "updatedAt" AS at, 'note: ' || path AS author, content AS body,
+        NULL::text AS "runId", NULL::text AS "sessionId", NULL::int AS seq
+      FROM memory_documents WHERE
+        ("userId" = ${userId} AND scope = 'user' AND "botId" IS NULL AND
+          ("spaceId" = ${spaceId} OR (${personal} AND "spaceId" IS NULL AND path = ${ABOUT_YOU.path})))
+        OR ("spaceId" = ${spaceId} AND "botId" = ${botId} AND
+          ((scope = 'bot' AND "userId" = ${userId}) OR (scope = 'team' AND "userId" = ${ownerId})))`);
+  }
+  if (all || filter.in === "conversations") {
+    const near = filter.near;
+    // Keep the expensive chain test outside the text filter, including for a broad search.
+    queries.push(Prisma.sql`
+      SELECT id, at, sender || ' (' || name || ')' AS author, body, "runId", "sessionId", seq FROM (
+        SELECT * FROM (
+          SELECT e.id, e."createdAt" AS at, e."sessionId", e.seq,
+            CASE WHEN e.type = 'assistant.text' AND e.payload->>'toPerson' = 'true'
+              THEN NULL ELSE e."runId" END AS "runId",
+            (CASE WHEN e.type <> 'user.message' THEN 'bot'
+              WHEN e.payload->>'source' IN ('app', 'card', 'steering') THEN 'person'
+              ELSE 'external' END) AS sender, b.name,
+            array_to_string(ARRAY(
+              SELECT block->>'text' FROM jsonb_array_elements(e.payload->'blocks') block
+              WHERE block->>'kind' = 'text'
+            ), chr(10)) AS body
+          ${botMessages(userId, scope.sharedBotIds)}
+            AND t."spaceId" = b."spaceId"
+            AND b.id = ANY(${scope.botIds}::text[])
+            ${filter.after ? Prisma.sql`AND e."createdAt" > ${new Date(filter.after)}` : Prisma.empty}
+            ${filter.before ? Prisma.sql`AND e."createdAt" < ${new Date(filter.before)}` : Prisma.empty}
+            ${filter.id ? Prisma.sql`AND e.id = ${filter.id}` : Prisma.empty}
+            ${filter.bot ? Prisma.sql`AND lower(b.name) = lower(${filter.bot})` : Prisma.empty}
+            ${near ? Prisma.sql`AND e."sessionId" = ${near.sessionId} AND e.seq ${near.earlier ? Prisma.sql`<` : Prisma.sql`>`} ${near.seq}` : Prisma.empty}
+          OFFSET 0
+        ) msg
+        WHERE body <> ''
+          ${filter.from ? Prisma.sql`AND sender = ${filter.from}` : Prisma.empty}
+          ${filter.pattern ? Prisma.sql`AND regexp_like(body, ${filter.pattern}, 'in')` : Prisma.empty}
+        OFFSET 0
+      ) e WHERE ${ENTRY_ON_CHAIN}`);
+  }
+  if (!queries.length) throw new PatternError("Use from and bot only with conversations.");
+  return Prisma.join(queries, " UNION ALL ");
+}
+
+async function visible(
+  tx: Prisma.TransactionClient,
+  scope: MemorySearchScope,
+  filter: Filter,
+  count: number,
+) {
+  const { pattern, near } = filter;
+  const query = records(scope, filter);
+  // Center long reads around the actual line found, including in notes longer than the prompt.
+  const excerpt = pattern
+    ? Prisma.sql`substring(line FROM greatest(1, regexp_instr(line, ${pattern}, 1, 1, 0, 'i') - 160) FOR 600)`
+    : filter.match
+      ? Prisma.sql`substring(body FROM greatest(1, strpos(body, ${filter.match}) - 1500) FOR 4000)`
+      : Prisma.sql`left(body, 4000)`;
+  const rows: Row[] = [];
+  // Many consecutive matches can belong to hidden peer runs.
+  const pageSize = Math.max(count, 100);
+  for (let offset = 0; rows.length < count; offset += pageSize) {
+    const page = await tx.$queryRaw<Row[]>`
+      SELECT id, at, author, "runId", "sessionId", seq, ${excerpt} AS excerpt
+      FROM (
+        SELECT id, at, author, "runId", "sessionId", seq, ${pattern ? Prisma.sql`line` : Prisma.sql`body`}
+        FROM (${query}) sources
+        ${pattern ? Prisma.sql`CROSS JOIN LATERAL string_to_table(body, chr(10)) WITH ORDINALITY AS lines(line, n)` : Prisma.empty}
+        WHERE true
+          ${pattern ? Prisma.sql`AND line ~* ${pattern}` : Prisma.empty}
+          ${filter.id ? Prisma.sql`AND id = ${filter.id}` : Prisma.empty}
+          ${filter.after ? Prisma.sql`AND at > ${new Date(filter.after)}` : Prisma.empty}
+          ${filter.before ? Prisma.sql`AND at < ${new Date(filter.before)}` : Prisma.empty}
+        ORDER BY ${near ? (near.earlier ? Prisma.sql`seq DESC` : Prisma.sql`seq ASC`) : Prisma.sql`at DESC, id`}
+          ${pattern ? Prisma.sql`, n` : Prisma.empty}
+        LIMIT ${pageSize} OFFSET ${offset}
+      ) page`;
+    const hidden = await hiddenPeerRunIds(
+      tx,
+      page.flatMap((row) => row.runId ?? []),
+    );
+    rows.push(...page.filter((row) => !row.runId || !hidden.has(row.runId)));
+    if (page.length < pageSize) break;
+  }
+  return rows.slice(0, count);
+}
+
+function source({ id, at, author, excerpt }: Row): MemorySource {
+  return { id, at: at.toISOString(), author, excerpt };
+}
+
+export async function searchMemory(
+  prisma: PrismaClient,
+  scope: MemorySearchScope,
+  name: string,
+  args: unknown,
+  hits?: ReadonlyMap<string, string>,
+) {
+  try {
+    if (name === "memory_grep") {
+      const parsed = grep.safeParse(args);
+      if (!parsed.success) return { error: z.prettifyError(parsed.error) };
+      const filter = { ...parsed.data, pattern: postgresPattern(parsed.data.pattern) };
+      const limit = filter.limit ?? 8;
+      const matches = await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SET LOCAL statement_timeout = '2s'`;
+        return visible(tx, scope, filter, limit + 1);
+      });
+      return { lines: matches.slice(0, limit).map(source), more: matches.length > limit };
+    }
+    if (name !== "memory_read") return { error: "Unknown tool." };
+    const parsed = read.safeParse(args);
+    if (!parsed.success) return { error: z.prettifyError(parsed.error) };
+    const { id, context } = parsed.data;
+    return await prisma.$transaction(async (tx) => {
+      const [row] = await visible(tx, scope, { id, match: hits?.get(id) }, 1);
+      if (!row) return { error: "Source not found." };
+      if (!context || !row.sessionId || row.seq === null) return { sources: [source(row)] };
+      const anchor = { sessionId: row.sessionId, seq: row.seq };
+      const neighbours = (earlier: boolean) =>
+        visible(tx, scope, { near: { ...anchor, earlier } }, context);
+      return {
+        sources: [...(await neighbours(true)).reverse(), row, ...(await neighbours(false))].map(
+          source,
+        ),
+      };
+    });
+  } catch (error) {
+    if (error instanceof PatternError) return { error: error.message };
+    const code = (
+      error as { meta?: { driverAdapterError?: { cause?: { originalCode?: string } } } }
+    ).meta?.driverAdapterError?.cause?.originalCode;
+    if (code === "2201B") return { error: "Invalid regex. Check the pattern syntax." };
+    if (code === "57014")
+      return {
+        error: "Search timed out. Narrow the dates with after or before, or simplify the pattern.",
+      };
+    return { error: "Memory search failed." };
+  }
+}
