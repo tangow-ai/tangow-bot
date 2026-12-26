@@ -3,6 +3,93 @@ import SwiftUI
 
 @MainActor @Observable final class Session {
   let search = Search()
+  var computers = Computers()
+  var account = AccountState()
+  var skillDrafts = [[String]:SkillDraft]()
+  var spaceEdits = [String: SpaceEdit]()
+  private(set) var removingSpace = false
+
+  func removeSpace(_ id: String) async throws {
+    guard !removingSpace, selected == id, page?.canDelete == true else { return }
+    removingSpace = true
+    defer { removingSpace = false }
+    struct Removed: Decodable { let ok: Bool; let activeSpaceId: String }
+    let api = Services(self)
+    let result: Removed
+    do { result = try await api.read("spaces/remove", ["id": id]) }
+    catch let error as URLError where error.code == .timedOut {
+      try api.check()
+      await refresh(again: true)
+      if pages.contains(where: { $0.id == id }) {
+        throw Failure.rejected(t("The request timed out. Check the result before trying again."))
+      }
+      return
+    }
+    guard result.ok else { throw Failure.server }
+    select(result.activeSpaceId)
+    try? lastBotStore(id)?.clear()
+    pages.removeAll { $0.id == id }
+    spaceEdits[id] = nil
+    skillDrafts = skillDrafts.filter { $0.key.first != id }
+    for talk in conversations.values where talk.chat.spaceId == id { talk.leave() }
+    await refresh(again: true)
+  }
+
+  // Persist before sending. The server may revoke this credential even if no reply arrives.
+  private var passwordMarker: Vault { Vault(service: store.service, account: "passwordChange") }
+  // Only a request begun after this attempt can resolve its lost reply.
+  private var pendingChange: UUID?
+  private var uncertainPassword: Bool {
+    get { passwordMarker.value != nil }
+    set {
+      if newValue { passwordMarker.set("1") } else { try? passwordMarker.clear() }
+      pendingChange = newValue ? UUID() : nil
+    }
+  }
+  var passwordNotice: String? {
+    uncertainPassword ? t("Your password may have changed. Try the new one first.") : nil
+  }
+
+  func auth(_ owner: AccountState, _ action: String, _ body: [String: Any]? = nil) async throws -> Data {
+    guard owner === account, let credential, let engine else { throw CancellationError() }
+    var request = post(credential.origin, "api/auth/" + action, body: Data(), token: credential.token)
+    if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body) }
+    else { request.httpMethod = "GET"; request.httpBody = nil }
+    let changing = action == "change-password"
+    let previous = uncertainPassword
+    if changing {
+      uncertainPassword = true
+      guard uncertainPassword else { throw Failure.storage }
+    }
+    let data: Data
+    do { data = try await expiring(engine, credential) { try await transport(request) } }
+    catch {
+      if changing, owner === account, let network = error as? URLError {
+        switch network.code {
+        case .notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed:
+          uncertainPassword = previous
+        default: break
+        }
+      }
+      if changing, owner === account, let refusal = error as? Failure {
+        switch refusal {
+        case .wrongPassword, .rejected, .unauthorized: uncertainPassword = previous
+        default: break
+        }
+      }
+      throw error
+    }
+    guard owner === account, engine === self.engine else { throw CancellationError() }
+    if action == "change-password" {
+      guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+        let token = result["token"] as? String, !token.isEmpty else { throw Failure.server }
+      let next = Credential(origin: credential.origin, token: token)
+      do { try store.replace(next) } catch { await logout(revoke: false); throw error }
+      self.credential = next
+      uncertainPassword = false
+    }
+    return data
+  }
   @ObservationIgnored var botDrafts = [String: BotDrafts]()
   var appearance = Vault.preference("tangow.uiAppearance").value ?? "system" {
     didSet { Vault.preference("tangow.uiAppearance").set(appearance) }
@@ -92,6 +179,7 @@ import SwiftUI
     guard selected != id, pages.contains(where: { $0.id == id }) else { return }
     if selected != nil { search.switchSpace(in: self) }
     revision += 1
+    computers = Computers()
     selected = id
     if let choiceKey { device.set(id, forKey: choiceKey) }
   }
@@ -131,7 +219,9 @@ import SwiftUI
   func restore() {
     do {
       credential = try store.load()
+      pendingChange = uncertainPassword ? UUID() : nil
       unreadable = false
+      if !signedIn { error = passwordNotice }
       if signedIn { engine = Engine() } else { try? eraseMedia() }
     } catch { unreadable = true }
   }
@@ -153,6 +243,7 @@ import SwiftUI
       let value = Credential(origin: base, token: token)
       try store.save(value)
       credential = value
+      uncertainPassword = false
       engine = Engine()
     } catch Failure.rejected(let message) { self.error = message } catch Failure.invalid {
       self.error = t("Invalid server URL")
@@ -187,7 +278,7 @@ import SwiftUI
     let body = try JSONEncoder().encode(["text": text])
     let request = post(
       credential.origin, "api/voice/speak", body: body, token: credential.token, space: selected)
-    return try await expiring(engine) { try await transport(request) }
+    return try await expiring(engine, credential) { try await transport(request) }
   }
 
   /// Makes one call as the signed-in person, and drops an answer that lands after they left.
@@ -206,7 +297,7 @@ import SwiftUI
     let request = try await wording(engine)
     let body = try await request.bodyData(bytes)
     guard valid() else { throw CancellationError() }
-    return try await expiring(engine) {
+    return try await expiring(engine, credential) {
       let data = try await transport(
         post(
           credential.origin, request.path, body: body, token: credential.token,
@@ -236,7 +327,7 @@ import SwiftUI
     guard self.engine === engine, space == nil || pages.contains(where: { $0.id == space }) else {
       throw CancellationError()
     }
-    return try await expiring(engine) {
+    return try await expiring(engine, credential) {
       try await use(
         engine,
         post(
@@ -266,9 +357,16 @@ import SwiftUI
   }
 
   /// Signs the person out once the server refuses them, unless someone else signed in since.
-  private func expiring<T>(_ engine: Engine, _ work: () async throws -> T) async throws -> T {
-    do { return try await work() } catch Failure.unauthorized {
-      if self.engine === engine { await logout(revoke: false) }
+  private func expiring<T>(_ engine: Engine, _ original: Credential, _ work: () async throws -> T) async throws -> T {
+    let pending = account.changing ? nil : pendingChange
+    do {
+      let result = try await work()
+      if let pending, pending == pendingChange, self.engine === engine, original == credential {
+        uncertainPassword = false
+      }
+      return result
+    } catch Failure.unauthorized {
+      if self.engine === engine, original == credential, !account.changing { await logout(revoke: false) }
       throw Failure.unauthorized
     }
   }
@@ -327,6 +425,7 @@ import SwiftUI
     guard let arranged = try? await engine.refold(folded),
       self.engine === engine, folds == folded
     else { return }
+    guard arranged.map(\.id) == pages.map(\.id) else { return }
     if pages != arranged { pages = arranged }
   }
 
@@ -360,6 +459,7 @@ import SwiftUI
       let me = try await read("me")
       try Task.checkCancellation()
       let list = try await read("spaces/list")
+      guard generation == revision else { throw CancellationError() }
       // Read only now: a fold made while the list was loading counts.
       var inbox = try await engine.inbox(list, me: me, folded: folds)
       guard self.engine === engine else { return }
@@ -374,7 +474,13 @@ import SwiftUI
         }
       }
       let preferred = selected ?? choiceKey.flatMap { device.string(forKey: $0) }
-      if pages != inbox.pages { pages = inbox.pages }
+      if pages != inbox.pages {
+        let surviving = Set(inbox.pages.map(\.id))
+        for old in pages where !surviving.contains(old.id) { try? lastBotStore(old.id)?.clear() }
+        skillDrafts = skillDrafts.filter { surviving.contains($0.key.first ?? "") }
+        spaceEdits = spaceEdits.filter { surviving.contains($0.key) }
+        pages = inbox.pages
+      }
       select(pages.first { $0.id == preferred }?.id ?? inbox.current)
       showTurns(inbox.turns)
       primary = inbox.primary
@@ -404,7 +510,7 @@ import SwiftUI
         return
       }
     } catch Failure.unauthorized {
-      if self.engine === engine { await logout(revoke: false) }
+      if self.engine === engine, self.credential == credential, !account.changing { await logout(revoke: false) }
     } catch {
       if self.engine === engine { self.error = t("Could not load bots") }
     }
@@ -437,6 +543,11 @@ import SwiftUI
     for page in pages { try? lastBotStore(page.id)?.clear() }
     engine = nil
     lastContext = nil
+    account.photo = nil
+    computers = Computers()
+    account = AccountState()
+    spaceEdits.removeAll()
+    skillDrafts.removeAll()
     botDrafts.removeAll()
     for talk in conversations.values { talk.leave() }
     conversations = [:]
@@ -466,6 +577,7 @@ import SwiftUI
     }
     let previous = credential
     credential = nil
+    error = passwordNotice
     if revoke, let previous {
       Task { [transport] in
         _ = try? await transport(

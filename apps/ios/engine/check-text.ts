@@ -12,6 +12,8 @@ const technical = new Set([
   "Accept",
   "SiriSpeechErrorDomain",
   "POST",
+  "GET",
+  "INVALID_PASSWORD",
   "Origin",
   "Content-Type",
   "Authorization",

@@ -149,7 +149,7 @@ import XCTest
     await show(
       NavigationStack {
         Color.clear.toolbar {
-          ToolbarItem(placement: .topBarLeading) { AccountButton(initials: "MM") {} }
+          ToolbarItem(placement: .topBarLeading) { AccountButton(photo: nil, initials: "MM") {} }
         }
       })
     let button = CGRect(x: 26, y: window.safeAreaInsets.top + 9, width: 24, height: 26)

@@ -120,7 +120,7 @@ struct Home: View {
           }
         }
         ToolbarItem(placement: .topBarLeading) {
-          AccountButton(initials: session.initials, action: { settings = true })
+          AccountButton(photo: session.account.photo, initials: session.initials, action: { settings = true })
         }
       }
     }
@@ -164,6 +164,7 @@ private struct SpaceMenu: View {
   let progress: PageProgress
   let width: CGFloat
   let choose: (String) -> Void
+  @State private var removing: SpacePage?
   var body: some View {
     let pages = session.pages
     let index = min(max(0, Int(progress.value.rounded())), pages.count - 1)
@@ -177,6 +178,10 @@ private struct SpaceMenu: View {
               .tag(page.id)
           }
         }.pickerStyle(.inline)
+        if pages[index].canDelete, pages[index].id == session.selected {
+          Button(t("Delete space"), role: .destructive) { removing = pages[index] }
+            .disabled(session.removingSpace)
+        }
       } label: {
         VStack(spacing: 3) {
           Text(pages[index].name).font(.headline).lineLimit(1).frame(maxWidth: width)
@@ -187,7 +192,20 @@ private struct SpaceMenu: View {
             }
           }.accessibilityHidden(true)
         }.frame(width: width).foregroundStyle(Tokens.foreground)
-      }.sensoryFeedback(trigger: index) { progress.swiped ? .selection : nil }
+      }.alert(t("Delete {name}?", ["name": removing?.name ?? ""]),
+        isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+        presenting: removing) { page in
+        Button(t("Cancel"), role: .cancel) {}
+        Button(t("Delete"), role: .destructive) {
+          Task {
+            do { try await session.removeSpace(page.id) }
+            catch is CancellationError {} catch {
+              session.updateError = settingsFailure(error, t("Could not delete space"))
+            }
+          }
+        }
+      } message: { _ in Text(t("This removes the empty space for everyone.")) }
+      .sensoryFeedback(trigger: index) { progress.swiped ? .selection : nil }
         .accessibilityValue(t("Space {index} of {count}", ["index": index+1, "count": pages.count]))
     }
   }

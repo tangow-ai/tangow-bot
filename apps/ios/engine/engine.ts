@@ -4,6 +4,7 @@ import { BOTS_SECTION_ICON, characterById, sectionIconOrDefault } from "@tangow/
 import type { InboxSpaceItem } from "@tangow/core";
 import {
   applyCollapsedSections,
+  canDeleteInboxSpace,
   deviceContextUpdate,
   inboxBlocks,
   isWorkingStatus,
@@ -64,6 +65,8 @@ export function inbox(raw: string, profile: string, folded: string[]) {
       return {
         id: space.id,
         name: space.name,
+        canRename: space.canRename === true,
+        canDelete: spaces.length > 1 && canDeleteInboxSpace(space),
         unread: spaceHasUnread(space, me.primaryBotId),
         items: spaceInboxItems(space, me.primaryBotId),
       };
@@ -296,3 +299,5 @@ export function preference(locale: string, profile: string, timezone: string) {
     ? wire("preferences/update", update satisfies Inputs["preferences"]["update"])
     : "null";
 }
+
+export { skillBots, skills } from "./maintenance.js";

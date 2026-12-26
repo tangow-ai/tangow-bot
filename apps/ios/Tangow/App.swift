@@ -22,6 +22,14 @@ import SwiftUI
           }
         } else if session.signedIn {
           Tabs(session: session).environment(\.faces, session.engine)
+            .overlay(alignment: .top) {
+              if session.selected != nil {
+                ComputerProgress(api: Services(session), model: session.computers)
+                  .id(session.selected)
+                  // Keep the inline navigation bar and Expo's gap clear.
+                  .padding(.top, 56 + 8)
+              }
+            }
         } else {
           SignIn(session: session)
         }
@@ -74,6 +82,13 @@ struct Tabs: View {
       }
     }
     .overlay { if !settings { bar } }
+    .task(id: phase) {
+      guard phase == .active else { return }
+      while !Task.isCancelled {
+        await session.account.load(session)
+        do { try await Task.sleep(for: .seconds(300)) } catch { return }
+      }
+    }
     .task(id: phase) { await session.poll(active: phase == .active) }
     .onChange(of: session.primary?.id) {
       if place == .primary && session.primary == nil { place = .home }

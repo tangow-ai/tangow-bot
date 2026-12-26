@@ -64,6 +64,8 @@ let reads = 0;
 let multiple = false;
 let showCity = false;
 let showApps = false;
+let maintenance = false;
+let recovering = false;
 let authorized = false;
 let checks = 0;
 let pendingApp = "";
@@ -515,7 +517,9 @@ const server = createServer(async (req, res) => {
     tries.clear();
     multiple = password === "spaces";
     showCity = password === "turns";
-    showApps = password === "apps";
+    maintenance = password === "manage";
+    recovering = false;
+    showApps = password === "apps" || maintenance;
     authorized = false;
     checks = 0;
     pendingApp = "";
@@ -528,6 +532,58 @@ const server = createServer(async (req, res) => {
   if (req.headers.authorization !== "Bearer fixture") return res.writeHead(401).end();
   if (req.url === "/rpc/bots/remove" && JSON.parse(body).json.deleteMemories === true)
     return reply({ json: { ok: true } });
+  if (req.url === "/api/auth/get-session") return reply({ user: { image: null } });
+  if (req.url === "/rpc/computer/list")
+    return reply({
+      json: maintenance
+        ? [
+            {
+              botId: "a",
+              bots: [{ name: "Writer" }, { name: "Planner" }],
+              browserProxy: null,
+              status: {
+                mode: "team",
+                state: "running",
+                controlHolder: "none",
+                canUpdate: true,
+                updateAvailable: true,
+              },
+            },
+          ]
+        : [],
+    });
+  const operation = {
+    id: "one",
+    action: "recover",
+    name: "Writer",
+    botId: "a",
+    mode: "team",
+    status: "running",
+    stage: "recreating",
+  };
+  if (req.url === "/rpc/computer/recover") {
+    recovering = true;
+    return reply({ json: operation });
+  }
+  if (req.url === "/rpc/computer/updates") return reply({ json: recovering ? [operation] : [] });
+  const skill = {
+    id: "draft",
+    name: "draft-reply",
+    description: "Write a reply using the conversation history.",
+    readOnly: false,
+    source: "user",
+    availability: "selected",
+    visibleBotIds: ["a"],
+  };
+  if (maintenance && req.url === "/rpc/agentSkills/list") return reply({ json: [skill] });
+  if (maintenance && req.url === "/rpc/agentSkills/get")
+    return reply({
+      json: {
+        ...skill,
+        content:
+          "---\nname: draft-reply\ndescription: Write a reply using the conversation history.\n---\n\nRead the conversation before drafting a response.",
+      },
+    });
   if (req.url === "/rpc/autoReview/get")
     return reply({ json: { enabled: false, checkerAvailable: true } });
   if (req.url === "/rpc/agentSkills/list")
@@ -948,6 +1004,7 @@ const server = createServer(async (req, res) => {
           {
             id: "home",
             name: "Personal",
+            canRename: maintenance,
             botSections: [{ id: "work", name: "Projects", icon: "briefcase" }],
           },
           ...(showCity
