@@ -117,11 +117,15 @@ describe("expo push", () => {
       await symlink(path.join(dir, "target"), path.join(legacy, "user-4.txt"));
       await prisma.deploymentSettings.create({ data: { id: "default" } });
       await importPushTokens(prisma, dir);
+      expect(await prisma.pushRegistration.count()).toBe(1);
+      await register("new-phone", 2);
       await deletePushToken(prisma, "user-1", "session-2");
       expect(await addresses()).toEqual(["first-device"]);
-      expect(await prisma.pushRegistration.count()).toBe(1);
-      await register("first-device");
+      // The old app can sign out without having reopened since the upgrade.
+      await register("new-tablet", 3);
       await deletePushToken(prisma, "user-1", "session-1");
+      expect(await addresses()).toEqual(["new-tablet"]);
+      await deletePushToken(prisma, "user-1", "session-3");
       await importPushTokens(prisma, dir);
       expect(await addresses()).toEqual([]);
     } finally {

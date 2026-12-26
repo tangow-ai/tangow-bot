@@ -1,7 +1,8 @@
 import { constants } from "node:fs";
-import { open, readdir } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import type { PrismaClient } from "@tangow/db";
+import { getLogger } from "@tangow/logging";
 
 // Bound fan-out even when a phone is repeatedly reinstalled without signing out.
 const MAX_DEVICES = 10;
@@ -13,25 +14,25 @@ export function pushTokenPath(dataDir: string, userId: string) {
 export async function importPushTokens(prisma: PrismaClient, dataDir: string) {
   const files = await readdir(path.join(dataDir, "push-tokens"), { withFileTypes: true }).catch(
     (error: NodeJS.ErrnoException) => {
-      if (error.code === "ENOENT") return [];
-      throw error;
+      if (error.code !== "ENOENT") getLogger().warn("Could not read legacy push registrations.");
+      return [];
     },
   );
   const owners = new Map<string, string | null>();
   for (const file of files) {
     if (!file.isFile() || !file.name.endsWith(".txt")) continue;
     const userId = file.name.slice(0, -4);
-    const handle = await open(
-      pushTokenPath(dataDir, userId),
-      constants.O_RDONLY | constants.O_NOFOLLOW,
-    );
-    try {
-      const token = (await handle.readFile("utf8")).trim();
-      // A shared legacy address has no provable owner until the phone registers again.
-      if (token) owners.set(token, owners.has(token) ? null : userId);
-    } finally {
-      await handle.close();
-    }
+    const token = await readFile(pushTokenPath(dataDir, userId), {
+      encoding: "utf8",
+      flag: constants.O_RDONLY | constants.O_NOFOLLOW,
+    })
+      .then((text) => text.trim())
+      .catch(() => {
+        getLogger().warn("Skipped an unreadable legacy push registration.");
+        return "";
+      });
+    // A shared legacy address has no provable owner until the phone registers again.
+    if (token && !token.includes("\0")) owners.set(token, owners.has(token) ? null : userId);
   }
   await prisma
     .$transaction(async (tx) => {
@@ -88,7 +89,14 @@ export async function savePushToken(
 
 // Older apps already unregister with the device's authenticated session.
 export async function deletePushToken(prisma: PrismaClient, userId: string, sessionId: string) {
-  await prisma.pushRegistration
-    .deleteMany({ where: { userId, sessionId } })
+  await prisma
+    .$transaction(async (tx) => {
+      const removed = await tx.pushRegistration.deleteMany({ where: { userId, sessionId } });
+      // An app left open across the upgrade can sign out before re-registering.
+      // Stop the unclaimed legacy push rather than send private messages after logout.
+      if (!removed.count) {
+        await tx.pushRegistration.deleteMany({ where: { userId, sessionId: null } });
+      }
+    })
     .catch(registrationError);
 }
