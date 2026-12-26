@@ -76,19 +76,31 @@ export function redactBindings(bindings: Record<string, unknown>): Record<string
 const EMAIL = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 const BEARER = /\bBearer\s+[^\s"',;&]+/gi;
 const SECRET_ASSIGNMENT =
-  /\b([A-Za-z0-9_]*(?:password|secret|token|authorization|apikey|api_key)[A-Za-z0-9_]*)\s*[:=]\s*\S+/gi;
+  /\b([A-Za-z0-9_]*(?:password|secret|token|authorization|apikey|api_key)([A-Za-z0-9_]*))\s*([:=])\s*\S+/gi;
 const JSON_SECRET_FIELD =
   /"(password|passwd|secret|token|authorization|apikey|api_key|accesstoken|refreshtoken|email|cookie)"\s*:\s*"(?:\\.|[^"\\])*"/gi;
 const BARE_SECRET =
   /\b(?:sk-(?:or-v1-)?[A-Za-z0-9_-]{8,}|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|(?:ak_|ck_)[A-Za-z0-9]+)\b/g;
 
-export function redactSensitiveText(text: string): string {
-  return text
-    .replace(EMAIL, REDACTED)
-    .replace(JSON_SECRET_FIELD, `"$1":"${REDACTED}"`)
+function redactText(text: string, forLogs: boolean): string {
+  return (forLogs ? text.replace(EMAIL, REDACTED) : text)
+    .replace(JSON_SECRET_FIELD, (match, key: string) =>
+      !forLogs && key.toLowerCase() === "email" ? match : `"${key}":"${REDACTED}"`,
+    )
     .replace(BEARER, `Bearer ${REDACTED}`)
-    .replace(SECRET_ASSIGNMENT, (_match, key: string) => `${key}=${REDACTED}`)
+    .replace(SECRET_ASSIGNMENT, (match, key: string, suffix: string, separator: string) =>
+      forLogs || (!suffix && separator === "=") ? `${key}=${REDACTED}` : match,
+    )
     .replace(BARE_SECRET, REDACTED);
+}
+
+/** Keep addresses and prose like “Design tokens: use …” in user-authored text. */
+export function redactCredentials(text: string): string {
+  return redactText(text, false);
+}
+
+export function redactSensitiveText(text: string): string {
+  return redactText(text, true);
 }
 
 function shouldRedactKey(key: string, value: unknown): boolean {

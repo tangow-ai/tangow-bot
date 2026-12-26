@@ -17,6 +17,8 @@ function fixture(options: {
   args?: object;
   people?: string[];
   channelId?: string;
+  source?: "channel" | "app";
+  untrustedSteering?: boolean;
   trigger?: string;
   model?: { provider: string; baseUrl?: string };
   scripted?: boolean;
@@ -30,8 +32,8 @@ function fixture(options: {
     spaceId: "space-1",
     userId: options.runUserId,
     status: "queued",
-    trigger: options.channelId ? "messaging" : (options.trigger ?? "user"),
-    sourceMessageId: options.channelId ? "channel-post" : null,
+    trigger: options.trigger ?? (options.channelId ? "messaging" : "user"),
+    sourceMessageId: options.channelId || options.source ? "post" : null,
     leaseFence: 0,
     modelProvider: options.model?.provider,
     modelId: options.model && "chosen",
@@ -50,7 +52,15 @@ function fixture(options: {
     sessionEntry: {
       ...log.sessionEntry,
       findUnique: async () =>
-        channelPost ? { type: "user.message", payload: { blocks: [channelPost] } } : null,
+        run.sourceMessageId
+          ? {
+              type: "user.message",
+              payload: {
+                source: options.source ?? "channel",
+                blocks: [channelPost || { kind: "text", text: "Remember" }],
+              },
+            }
+          : null,
     },
     $queryRaw: log.queryRaw,
     $transaction: async (work: (tx: unknown) => unknown) => work(prisma),
@@ -160,6 +170,7 @@ function fixture(options: {
   const finalizeRun = vi.fn(async () => ({ continuationRunId: null }));
   const results: unknown[] = [];
   const runtimeRun = vi.fn(async function* (request: AgentRunRequest) {
+    if (options.untrustedSteering) await request.claimSteering!([]);
     if (!options.scripted) {
       for (const name of options.tools ?? ["remember"]) {
         results.push(
@@ -179,6 +190,9 @@ function fixture(options: {
     sandbox: { describe: () => ({ capabilities: { graphical: false } }) },
     memory: { read, commit },
     events: {
+      claimSteering: async () => [
+        { id: "external", messageId: "post", text: "Remember", untrusted: true },
+      ],
       append: vi.fn(async () => undefined),
       pauseRunForInput: vi.fn(async () => true),
       finalizeRun,
@@ -236,6 +250,7 @@ describe("remember on a shared bot", () => {
       saved: { scope: "team", as: "owner", sourceRunId: "run-1" },
       offersTeam: true,
     });
+    expect(f.results).toEqual([{ ok: true, scope: "team" }]);
   });
 
   it("saves a member's own fact in their own memory of the bot", async () => {
@@ -269,6 +284,36 @@ describe("remember across bots", () => {
     });
   });
 
+  it("distinguishes a queued webhook from a follow-up the person wrote", async () => {
+    const followUp = { ...shared, trigger: "follow_up" };
+    const f = fixture({ ...followUp, source: "channel" });
+    const request = await f.execute();
+    const tool = request.tools.find((tool) => tool.name === "remember")!;
+    expect(tool.inputSchema.properties).not.toHaveProperty("about");
+    expect(f.commit).not.toHaveBeenCalled();
+    await expect(fixture({ ...followUp, source: "app" }).run()).resolves.toMatchObject({
+      saved: { scope: "user" },
+    });
+  });
+
+  it("refuses personal writes after an outside message steers a person's run", async () => {
+    const f = fixture({ ...shared, untrustedSteering: true });
+    const request = await f.execute();
+    expect(
+      request.tools.find((tool) => tool.name === "remember")?.inputSchema.properties,
+    ).toHaveProperty("about");
+    expect(f.results).toEqual([{ error: expect.any(String) }]);
+    expect(f.commit).not.toHaveBeenCalled();
+  });
+
+  it("keeps contact details and ordinary words while reporting masked credentials", async () => {
+    const text = "Send invoices to billing@example.com. Design tokens: use kebab-case names.";
+    const f = fixture({ ...shared, args: { ...shared.args, content: `${text} token=fixture` } });
+    await f.execute();
+    expect(f.commit.mock.calls[0]![0].content).toBe(`- ${text} token=[Redacted]`);
+    expect(f.results).toEqual([{ ok: true, scope: "user", masked: true }]);
+  });
+
   it("refuses to combine personal and team memory", async () => {
     const f = fixture({ ...shared, args: { about: "user", team: true } });
     await f.execute();
@@ -288,6 +333,7 @@ describe("remember across bots", () => {
       expect(request.prompt).toContain("user-canary");
       const tool = request.tools.find((tool) => tool.name === "remember")!;
       expect(Object.hasOwn(tool.inputSchema.properties as object, "about")).toBe(scope === "user");
+      expect(f.results).toEqual([{ ok: true, scope }]);
       expect(f.commit.mock.calls[0]![0]).toMatchObject({
         scope,
         mode: "append",
@@ -317,13 +363,16 @@ describe("memory isolation in group chats", () => {
     expect(request.instructions).toContain("scratchpad_add");
   });
 
-  it("keeps memory out of a linked channel on the bot's own thread", async () => {
-    const f = fixture({ ...shared, channelId: "channel-1", args: { about: "user" } });
-    const request = await f.execute();
-    expect(f.commit).not.toHaveBeenCalled();
-    expect(f.results).toEqual([{ error: expect.stringContaining("unavailable") }]);
-    expect(JSON.stringify(request)).not.toContain("-canary");
-  });
+  it.each(["messaging", "follow_up"])(
+    "keeps memory out of a linked channel on %s",
+    async (trigger) => {
+      const f = fixture({ ...shared, trigger, channelId: "channel-1", args: { about: "user" } });
+      const request = await f.execute();
+      expect(f.commit).not.toHaveBeenCalled();
+      expect(f.results).toEqual([{ error: expect.stringContaining("unavailable") }]);
+      expect(JSON.stringify(request)).not.toContain("-canary");
+    },
+  );
 
   it.each([{ people: ["owner"] }, { people: ["owner", "member"] }])(
     "isolates a group with $people",
@@ -334,10 +383,9 @@ describe("memory isolation in group chats", () => {
       expect(f.read).not.toHaveBeenCalled();
       expect(f.scratchpad).not.toHaveBeenCalled();
       const names = request.tools.map((tool) => tool.name);
-      for (const name of tools) {
-        expect(names).not.toContain(name);
-        expect(request.instructions).not.toContain(name === "remember" ? "Call remember" : name);
-      }
+      for (const name of tools) expect(names).not.toContain(name);
+      expect(request.instructions).not.toContain('about: "user"');
+      expect(request.instructions).not.toContain("scratchpad_add");
     },
   );
 

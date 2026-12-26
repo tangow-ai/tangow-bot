@@ -233,7 +233,7 @@ import {
   usableBots,
   withoutWakes,
 } from "@tangow/db";
-import { getLogger, redactSensitiveText } from "@tangow/logging";
+import { getLogger, redactCredentials } from "@tangow/logging";
 import { parse as parseShellCommand } from "shell-quote";
 import {
   connectAgent,
@@ -1930,7 +1930,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
           readUserTimeContext(deps.prisma, run.userId),
         ]);
         // Even a group with one person can gain members later.
-        const memoryDisabled = messagingChannelRun || thread.groupId != null;
+        // A queued channel post wakes a follow_up instead of a messaging run.
+        const memoryDisabled = Boolean(channelId) || thread.groupId != null;
         const teamRemember = bot.visibility !== "private";
         const agentEnvironment = decryptAgentEnvironment(agentSecretRows, deps.secretStore);
         runSecrets.push(...Object.values(agentEnvironment));
@@ -2402,8 +2403,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
                     (entry.payload.source === "app" || entry.payload.source === "card"),
                 )),
         };
+        // A webhook also arrives as user.message. Only a person's own follow-up counts.
+        const source = (sourceMessage?.payload as { source?: unknown } | null)?.source;
+        const personalStart =
+          userInitiated && (run.trigger !== "follow_up" || source === "app" || source === "card");
+        const userParticipated = !backgroundHelper && (personalStart || memoryAccess.userReplied);
         // The selected model is fixed for this attempt and resolved again on resume.
-        const userParticipated = !backgroundHelper && (userInitiated || memoryAccess.userReplied);
         const userRemember = userParticipated && !localMemoryOnly(runtimeModel);
         const builtins = [
           ...selectBuiltinToolsForRun({
@@ -3541,6 +3546,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (name === "ask_parent") return askParent(String(args.question ?? ""));
           // Mask secrets before anything else derives from the arguments: the effect key, the
           // stored request, the approval card and the created bot all see the masked value.
+          const originalArgs = args;
           args = redactBotToolArgs(name, args, runSecrets);
           if (name === "spawn_bot") {
             const normalized = normalizeSpawnBotArgs(args);
@@ -3787,7 +3793,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (name === "remember" && args.about === "user") {
             if (args.team === true) return { error: "Choose either personal or team memory." };
             // A synchronous helper has its own run and model, even inside a person's turn.
-            if (callLog?.runId !== runId || !userParticipated) {
+            if (callLog?.runId !== runId || !userParticipated || steeredByOthers) {
               return { error: "Personal memory requires a direct conversation with the user." };
             }
           }
@@ -4795,19 +4801,20 @@ export function createRunExecutor(deps: ExecutorDeps) {
             }, finish);
           }
           if (name === "remember") {
-            const fact = redactSensitiveText(String(args.content ?? "").trim());
+            const fact = typeof args.content === "string" ? args.content.trim() : "";
             if (!fact) return finish({ error: "remember needs a fact to store." });
             // Any person's run on a shared bot may save for the team, stored under the owner.
             const team = teamRemember && args.team === true;
             const personal = args.about === "user";
-            const user = personal && userRemember;
+            const scope = personal && userRemember ? "user" : team ? "team" : "bot";
+            const masked =
+              args.content !== originalArgs.content ||
+              (!personal && args.path !== originalArgs.path);
             await deps.memory.commit(
               {
-                scope: user ? "user" : team ? "team" : "bot",
-                botId: user ? undefined : bot.id,
-                path: personal
-                  ? "MEMORY.md"
-                  : redactSensitiveText(String(args.path ?? "MEMORY.md")),
+                scope,
+                botId: scope === "user" ? undefined : bot.id,
+                path: personal ? "MEMORY.md" : String(args.path ?? "MEMORY.md"),
                 // One bullet per fact; the store adds the separator and keeps what is there.
                 content: fact.startsWith("- ") ? fact : `- ${fact}`,
                 mode: "append",
@@ -4817,7 +4824,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               team ? { ...context, userId: bot.userId } : context,
             );
             if (team) teamFacts.push(fact);
-            return finish({ ok: true });
+            return finish({ ok: true, scope, ...(masked && { masked: true }) });
           }
           if (name === "web_search") {
             return finish(await webSearchFromTool(web, context, args));
@@ -8410,7 +8417,9 @@ function redactBotToolArgs(
   const redacted = { ...args };
   for (const key of keys) {
     const value = redacted[key];
-    if (typeof value === "string") redacted[key] = redactSecrets(value, secrets);
+    if (typeof value !== "string") continue;
+    const safe = redactSecrets(value, secrets);
+    redacted[key] = toolName === "remember" && key === "content" ? redactCredentials(safe) : safe;
   }
   return redacted;
 }

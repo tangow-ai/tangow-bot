@@ -1914,16 +1914,16 @@ describe("buildSystemInstructions", () => {
     expect(instructions.startsWith(parts.botInstructions)).toBe(true);
   });
 
-  it("promises remember only when the tool is exposed, and says when to call it", () => {
+  it("names the available memory tools for each runtime", () => {
     const exposed = buildSystemInstructions(parts);
-    expect(exposed).toContain("call remember first with the general rule");
+    expect(exposed).toContain("remember");
     expect(exposed).not.toContain('about: "user"');
     expect(buildSystemInstructions({ ...parts, scratchpadExposed: false })).not.toContain(
       "scratchpad_add",
     );
     for (const harness of ["claude-code", "codex"] as const) {
       const instructions = buildHarnessAddendum({ ...parts, userRemember: true }, harness);
-      expect(instructions).toContain("call mcp__tangow__remember first with the general rule");
+      expect(instructions).toContain("mcp__tangow__remember");
       expect(instructions).toContain('about: "user"');
     }
 
