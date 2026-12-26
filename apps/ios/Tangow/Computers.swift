@@ -42,8 +42,12 @@ struct ComputerJob: Decodable, Identifiable, Equatable {
   }
 
   func poll(_ api: Services) async {
+    guard !busy else { return }
+    await refreshJobs(api)
+  }
+  private func refreshJobs(_ api: Services) async {
     let before = revision
-    guard !busy,
+    guard
       let next: [ComputerJob] = try? await api.read("computer/updates", ids: jobs.map(\.id)),
       before == revision, next != jobs
     else { return }
@@ -80,12 +84,18 @@ struct ComputerJob: Decodable, Identifiable, Equatable {
         return
       case "releaseInterrupted":
         _ = try await api.raw(path, ["id": id])
+        await refreshJobs(api)
+        return
       default:
         _ = try await api.raw(path, ["botId": id, "proxy": proxy])
       }
       jobs = accepted + jobs.filter { old in !accepted.contains { $0.id == old.id } }
       Task { await load(api) }
-    } catch is CancellationError {} catch {
+    } catch is CancellationError {} catch let failure as URLError where failure.code == .timedOut {
+      await load(api)
+      await refreshJobs(api)
+      error = t("The request timed out. Check the result before trying again.")
+    } catch {
       self.error = settingsFailure(
         error,
         action == "setBrowserProxy"
@@ -120,21 +130,20 @@ struct ComputerSettings: View {
             LabeledContent(t("Bots"), value: row.bots)
             Text(row.state)
             Button {
-              Task {
-                await model.load(api)
-                guard !model.failed, let current = model.rows?.first(where: { $0.id == row.id })
-                else { return }
-                address = current.proxy
-                invalid = false
-                proxy = current
-              }
+              model.error = nil
+              address = row.proxy
+              invalid = false
+              proxy = row
             } label: {
               LabeledContent(t("Browser proxy"), value: row.proxy.isEmpty ? t("Off") : row.proxy)
             }
             if row.available { Text(t("Update available")).foregroundStyle(.secondary) }
             Group {
               Button(t("Recover computer")) { Task { await model.run(api, "recover", row.id) } }
-              Button(t("Reset computer"), role: .destructive) { reset = row }
+              Button(t("Reset computer"), role: .destructive) {
+                model.error = nil
+                reset = row
+              }
               if row.canUpdate {
                 Button(t("Update computer")) { Task { await model.run(api, "update", row.id) } }
               }
@@ -226,6 +235,7 @@ struct ComputerProgress: View {
     VStack {
       ForEach(model.jobs) { job in
         Button {
+          model.error = nil
           model.open = job.id
         } label: {
           HStack {
@@ -238,7 +248,7 @@ struct ComputerProgress: View {
               ).font(.caption)
             }
           }
-        }.buttonStyle(.glass)
+        }.buttonStyle(.glass).lineLimit(1).dynamicTypeSize(...DynamicTypeSize.large)
       }
     }
     .tint(Tokens.primary)
@@ -275,15 +285,18 @@ struct ComputerProgress: View {
           } else {
             Text(t("Recovery is unavailable until the previous operation has stopped."))
             if job.canReleaseReservation == true {
-              Button(t("Release computer")) { release = true }
-                .alert(t("Release interrupted computer?"), isPresented: $release) {
-                  Button(t("Cancel"), role: .cancel) {}
-                  Button(t("Nothing is still running")) {
-                    Task { await model.run(api, "releaseInterrupted", job.id) }
-                  }
-                } message: {
-                  Text(t("Make sure nothing is still running on this computer."))
+              Button(t("Release computer")) {
+                model.error = nil
+                release = true
+              }
+              .alert(t("Release interrupted computer?"), isPresented: $release) {
+                Button(t("Cancel"), role: .cancel) {}
+                Button(t("Nothing is still running")) {
+                  Task { await model.run(api, "releaseInterrupted", job.id) }
                 }
+              } message: {
+                Text(t("Make sure nothing is still running on this computer."))
+              }
             }
           }
           if let error = model.error { Text(error).foregroundStyle(Tokens.destructive) }

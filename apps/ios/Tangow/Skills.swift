@@ -18,19 +18,25 @@ struct SkillList: Decodable {
 }
 
 @MainActor @Observable final class SkillDraft {
-  var text = ""
+  var text = "" { didSet { saved = false } }
+  var title = ""
+  var original: String?
   var error: String?
   var busy = false
   var saved = false
 
   func save(_ api: Services, id: String, remove: Bool) async {
-    guard !busy, !saved else { return }
+    guard !busy, remove || !saved, (try? api.check()) != nil else { return }
+    let key = [api.session.selected ?? "", id]
+    api.session.skillDrafts[key] = remove ? nil : self
+    saved = false
     busy = true
     defer { busy = false }
     do {
       let action = remove ? "remove" : id.isEmpty ? "create" : "update"
       _ = try await api.raw("agentSkills/" + action, ["id": id, "content": remove ? "" : text])
       error = nil
+      api.session.skillDrafts[key] = nil
       saved = true
     } catch {
       self.error = settingsFailure(
@@ -64,6 +70,19 @@ struct Skills: View {
 
   var body: some View {
     List {
+      ForEach(
+        api.session.skillDrafts.keys.filter { $0.first == api.session.selected }.sorted(by: {
+          $0.lexicographicallyPrecedes($1)
+        }), id: \.self
+      ) { key in
+        if let draft = api.session.skillDrafts[key], let message = draft.error, !draft.busy {
+          Section(draft.title.isEmpty ? t("New skill") : draft.title) {
+            Text(message).foregroundStyle(Tokens.destructive)
+            NavigationLink(t("Try again.")) { SkillReader(api: api, id: key.last ?? "") }
+            Button(t("Discard"), role: .destructive) { api.session.skillDrafts[key] = nil }
+          }
+        }
+      }
       if let message = error {
         Text(message).foregroundStyle(Tokens.destructive)
         Button(t("Try again.")) { Task { await load() } }
@@ -179,6 +198,9 @@ struct Skills: View {
       do {
         try await action()
         await load()
+      } catch let failure as URLError where failure.code == .timedOut {
+        await load()
+        error = t("The request timed out. Check the result before trying again.")
       } catch { self.error = settingsFailure(error, fallback) }
     }
   }
@@ -192,6 +214,7 @@ struct SkillReader: View {
   @State private var validation: String?
   @State private var valid = false
   @State private var confirm = false
+  @Environment(\.dynamicTypeSize) private var size
   @State private var failed = false
   @State private var ready = false
   @Environment(\.dismiss) private var dismiss
@@ -213,22 +236,30 @@ struct SkillReader: View {
           .body.monospaced()
         ).autocorrectionDisabled()
           .textInputAutocapitalization(.never).accessibilityLabel(t("Skill content"))
-          .onChange(of: draft.text) {
-            if draft.text.utf16.count > 100_000 {
-              draft.text = String(decoding: draft.text.utf16.prefix(100_000), as: UTF16.self)
-            }
-            valid = false
-          }
+          .onChange(of: draft.text) { valid = false }
           .task(id: draft.text) {
             do {
+              guard draft.text.utf16.count <= 100_000 else {
+                valid = false
+                validation = t("Use at most {count} characters.", ["count": 100_000])
+                return
+              }
               let issue = try await api.session.engine?.skillError(draft.text)
               try api.check()
               validation = draft.text.isEmpty ? nil : issue
-              valid = issue == nil && draft.text != file?.content
+              valid = issue == nil && draft.text != draft.original
             } catch {}
           }
         if let validation { Text(validation).foregroundStyle(Tokens.destructive) }
-        HStack {
+        let layout =
+          size.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
+        layout {
+          if draft.error != nil {
+            Button(t("Discard")) {
+              api.session.skillDrafts[[api.session.selected ?? "", id]] = nil
+              dismiss()
+            }
+          }
           if !id.isEmpty {
             Button(t("Delete"), role: .destructive) { confirm = true }
               .alert(t("Confirm delete"), isPresented: $confirm) {
@@ -236,12 +267,15 @@ struct SkillReader: View {
                 Button(t("Delete"), role: .destructive) { submit(true) }
               }
           }
-          Spacer()
-          Button(t("Save")) { submit(false) }.buttonStyle(.borderedProminent).disabled(!valid)
+          if !size.isAccessibilitySize { Spacer() }
+          Button(t("Save")) { submit(false) }.buttonStyle(.borderedProminent).disabled(
+            !valid || draft.text.utf16.count > 100_000)
         }
       }
     }.padding().disabled(draft.busy).tint(Tokens.primary)
-      .navigationTitle(file?.name ?? (id.isEmpty ? t("New skill") : t("Skills")))
+      .navigationTitle(
+        draft.title.isEmpty ? (id.isEmpty ? t("New skill") : t("Skills")) : draft.title
+      )
       .navigationBarTitleDisplayMode(.inline)
       .task { await load() }
   }
@@ -257,6 +291,8 @@ struct SkillReader: View {
         return
       }
       if !id.isEmpty { file = try await api.read("agentSkills/get", ["id": id]) }
+      draft.title = file?.name ?? ""
+      draft.original = file?.content
       draft.text =
         file?.content ?? """
           ---
@@ -276,13 +312,10 @@ struct SkillReader: View {
   }
   private func submit(_ remove: Bool) {
     guard (try? api.check()) != nil else { return }
-    let key = [api.session.selected ?? "", id]
-    api.session.skillDrafts[key] = draft
     Task {
       await draft.save(api, id: id, remove: remove)
       if draft.saved {
         guard (try? api.check()) != nil else { return }
-        api.session.skillDrafts[key] = nil
         dismiss()
       }
     }

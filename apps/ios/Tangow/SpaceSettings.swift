@@ -23,7 +23,6 @@ struct SpaceSettings: View {
   let session: Session
   let page: SpacePage
   @State private var editing = false
-  @State private var loading = false
   var body: some View {
     let edit = session.spaceEdits[page.id] ?? SpaceEdit()
     let api = Services(session)
@@ -36,19 +35,19 @@ struct SpaceSettings: View {
         }
         if page.canRename {
           Button(t("Rename space…"), systemImage: "pencil") {
-            begin(edit, api)
+            begin(edit)
           }
         }
       } label: {
         HStack {
           Text(page.name).foregroundStyle(Tokens.foreground).bold()
           Spacer()
-          Image(systemName: "chevron.down")
+          Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(.secondary)
         }.frame(minHeight: 44).contentShape(Rectangle())
       }
       .tint(Tokens.primary)
       .accessibilityIdentifier("space.menu")
-      .disabled(loading || edit.saving)
+      .disabled(edit.saving)
       .alert(t("Rename space"), isPresented: $editing) {
         TextField(
           t("Space"),
@@ -62,29 +61,16 @@ struct SpaceSettings: View {
       }
       if let error = edit.error {
         Text(error).foregroundStyle(Tokens.destructive)
-        Button(t("Try again.")) { begin(edit, api) }.disabled(edit.saving)
+        Button(t("Try again.")) { begin(edit) }.disabled(edit.saving)
       }
     } else {
       Text(page.name).bold()
     }
   }
 
-  private func begin(_ edit: SpaceEdit, _ api: Services) {
-    guard !loading else { return }
+  private func begin(_ edit: SpaceEdit) {
     session.spaceEdits[page.id] = edit
-    loading = true
-    Task {
-      defer { loading = false }
-      await session.refresh(again: true)
-      guard (try? api.check()) != nil,
-        let fresh = session.pages.first(where: { $0.id == page.id }), fresh.canRename
-      else { return }
-      if let error = session.error {
-        edit.error = error
-        return
-      }
-      if edit.error == nil || edit.name.isEmpty { edit.name = fresh.name }
-      editing = true
-    }
+    if edit.error == nil { edit.name = page.name }
+    editing = true
   }
 }

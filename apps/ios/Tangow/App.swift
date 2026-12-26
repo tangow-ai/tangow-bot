@@ -21,7 +21,13 @@ import SwiftUI
             Button(t("Try again.")) { Task { await session.logout() } }
           }
         } else if session.signedIn {
-          Tabs(session: session).environment(\.faces, session.engine)
+          VStack(spacing: 0) {
+            Tabs(session: session).environment(\.faces, session.engine)
+            if session.selected != nil {
+              ComputerProgress(api: Services(session), model: session.computers)
+                .id(session.selected).fixedSize(horizontal: false, vertical: true)
+            }
+          }
         } else {
           SignIn(session: session)
         }
@@ -71,11 +77,6 @@ struct Tabs: View {
         Bar.height(over: $0.safeAreaInsets.bottom)
       } action: {
         room = $0
-      }
-    }
-    .safeAreaInset(edge: .top, spacing: 0) {
-      if session.selected != nil {
-        ComputerProgress(api: Services(session), model: session.computers).id(session.selected)
       }
     }
     .overlay { if !settings { bar } }

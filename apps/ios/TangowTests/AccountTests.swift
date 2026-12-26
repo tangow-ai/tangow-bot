@@ -53,7 +53,10 @@ extension HomeTests {
         XCTAssertTrue(request.value(forHTTPHeaderField: "Authorization") == "Bearer replacement")
         if request.url?.path == "/api/auth/update-user" {
           let image = try XCTUnwrap(body["image"] as? String)
-          XCTAssertEqual(AccountState.decode(image)?.size.width, 128)
+          let bytes = try XCTUnwrap(Data(base64Encoded: String(image.split(separator: ",").last!)))
+          let cg = try XCTUnwrap(UIImage(data: bytes)?.cgImage)
+          XCTAssertEqual(cg.width, 128)
+          XCTAssertEqual(cg.height, 128)
           return Data("{}".utf8)
         }
         calls += 1
@@ -64,7 +67,7 @@ extension HomeTests {
     await state.submit(accountSession, current: UUID().uuidString, replacement: UUID().uuidString)
     XCTAssertTrue(state.updated)
     XCTAssertTrue(try store.load()?.token == "replacement")
-    let image = UIGraphicsImageRenderer(size: CGSize(width: 1200, height: 1200)).image { _ in }
+    let image = UIGraphicsImageRenderer(size: CGSize(width: 1800, height: 900)).image { _ in }
     await state.save(accountSession, image: image)
     XCTAssertNotNil(state.photo)
     await state.submit(accountSession, current: UUID().uuidString)
@@ -156,5 +159,79 @@ extension HomeTests {
     await draft.save(api, id: "guide", remove: false)
     XCTAssertEqual(draft.error, "Gone")
     XCTAssertTrue(draft.text.hasSuffix("Steps"))
+    XCTAssertTrue(session.skillDrafts[["s", "guide"]] === draft)
+    server.answers["agentSkills/update"] = { #"{"json":{}}"# }
+    await draft.save(api, id: "guide", remove: false)
+    draft.text += " again"
+    await draft.save(api, id: "guide", remove: false)
+    XCTAssertEqual(server.bodies["agentSkills/update"]?.last?["content"] as? String, draft.text)
+    server.answers["agentSkills/remove"] = { throw Failure.server }
+    await draft.save(api, id: "guide", remove: true)
+    XCTAssertNil(session.skillDrafts[["s", "guide"]])
+    XCTAssertFalse(draft.saved)
+  }
+
+  func testLateUnauthorized() async throws {
+    let signed = Session(
+      store: store,
+      transport: { req in
+        if req.url?.path == "/api/auth/change-password" { return Data(#"{"token":"new"}"#.utf8) }
+        throw Failure.unauthorized
+      })
+    _ = try? await signed.ask(
+      { engine in
+        await signed.account.submit(
+          signed, current: UUID().uuidString, replacement: UUID().uuidString)
+        return try await engine.request("me")
+      }, then: { _, _ in () })
+    XCTAssertTrue(signed.signedIn)
+    XCTAssertTrue(try store.load()?.token == "new")
+  }
+
+  func testLostPasswordReply() async throws {
+    let signed = Session(
+      store: store, device: device, transport: { _ in throw URLError(.timedOut) })
+    await signed.account.submit(signed, current: UUID().uuidString, replacement: UUID().uuidString)
+    let restored = Session(
+      store: store, device: device, transport: { _ in throw Failure.unauthorized })
+    await restored.refresh()
+    defer { try? Vault(service: store.service, account: "passwordChange").clear() }
+    XCTAssertFalse(restored.signedIn)
+    XCTAssertEqual(restored.error, t("Your password may have changed. Try the new one first."))
+    let next = Session(
+      store: store, device: device, transport: { _ in Data(#"{"token":"fresh"}"#.utf8) })
+    await next.login(server: "localhost", email: "", password: UUID().uuidString)
+    XCTAssertTrue(next.signedIn)
+    XCTAssertNil(next.passwordNotice)
+  }
+
+  func testReleaseAndImport() async throws {
+    await session.refresh()
+    let api = Services(session)
+    server.answers["computer/updates"] = { #"{"json":[]}"# }
+    await session.computers.run(api, "releaseInterrupted", "job")
+    XCTAssertEqual(server.asked.last, "computer/updates")
+    let bytes = Data("example".utf8)
+    _ = try await session.ask(
+      bytes: bytes, { try await $0.connectorRequest("agentSkills/import", [:], [], "") },
+      then: { _, _ in () })
+    XCTAssertEqual(
+      server.bodies["agentSkills/import"]?.first?["data"] as? String, bytes.base64EncodedString())
+  }
+
+  func testRemovedLastBot() async throws {
+    server.answers["me"] = { #"{"json":{"userId":"viewer","spaceId":"s"}}"# }
+    await session.refresh()
+    session.remember(try XCTUnwrap(session.sections?.flatMap(\.rows).first))
+    XCTAssertNotNil(session.lastBotID)
+    server.answers["me"] = { #"{"json":{"userId":"viewer","spaceId":"t"}}"# }
+    server.answers["spaces/list"] = {
+      #"{"json":{"current":{"id":"t","bots":[],"groups":[]},"spaces":[{"id":"t","name":"Other","botSections":[]}]}}"#
+    }
+    await session.refresh()
+    server.answers["me"] = { #"{"json":{"userId":"viewer","spaceId":"s"}}"# }
+    list()
+    await session.refresh()
+    XCTAssertNil(session.lastBotID)
   }
 }

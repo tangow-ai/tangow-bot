@@ -71,7 +71,9 @@ class HTTP: NSObject, URLSessionTaskDelegate {
       // Never forward server text from a request carrying a password or a photo.
       if let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
         body["code"] as? String == "INVALID_PASSWORD" { throw Failure.wrongPassword }
-      throw http.statusCode == 401 ? Failure.unauthorized : Failure.server
+      if http.statusCode == 401 { throw Failure.unauthorized }
+      if (400..<500).contains(http.statusCode), http.statusCode != 408 { throw Failure.rejected("") }
+      throw Failure.server
     }
     if request.url?.path == "/api/auth/sign-in/email", (400..<500).contains(http.statusCode),
       let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],

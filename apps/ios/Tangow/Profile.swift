@@ -48,9 +48,21 @@ import SwiftUI
     var value: Any = NSNull()
     var preview: UIImage?
     if let image {
-      guard let small = await image.byPreparingThumbnail(ofSize: CGSize(width: 128, height: 128)),
-        let data = small.jpegData(compressionQuality: 0.8)
-      else {
+      let side = min(image.size.width, image.size.height)
+      guard side > 0 else {
+        photoError = t("That image could not be read")
+        return
+      }
+      let scale = 128 / side
+      let format = UIGraphicsImageRendererFormat()
+      format.scale = 1
+      let small = UIGraphicsImageRenderer(size: CGSize(width: 128, height: 128), format: format)
+        .image { _ in
+          let w = image.size.width * scale
+          let h = image.size.height * scale
+          image.draw(in: CGRect(x: (128 - w) / 2, y: (128 - h) / 2, width: w, height: h))
+        }
+      guard let data = small.jpegData(compressionQuality: 0.8) else {
         photoError = t("That image could not be read")
         return
       }
@@ -98,7 +110,14 @@ import SwiftUI
     } catch Failure.unauthorized {
       if session.account === self { await session.logout(revoke: false) }
     } catch {
-      failure = changing ? t("Could not change password") : t("Could not delete account")
+      if changing, let notice = session.passwordNotice {
+        failure = notice
+      } else if deleting, (error as? URLError)?.code == .timedOut {
+        await session.refresh(again: true)
+        failure = t("The request timed out. Check the result before trying again.")
+      } else {
+        failure = changing ? t("Could not change password") : t("Could not delete account")
+      }
     }
   }
 }
@@ -107,6 +126,7 @@ struct ProfilePage: View {
   let session: Session
   let profile: SettingsModel.Profile
   let account: AccountState
+  @Environment(\.dynamicTypeSize) private var size
   @State private var picking = false
   @State private var changing = false
   @State private var showSuccess = false
@@ -116,9 +136,13 @@ struct ProfilePage: View {
   var body: some View {
     Form {
       Section(t("Profile photo")) {
-        HStack {
+        let layout =
+          size.isAccessibilitySize
+          ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+        layout {
           if let photo = account.photo {
-            Image(uiImage: photo).resizable().frame(width: 56, height: 56).clipShape(Circle())
+            Image(uiImage: photo).resizable().scaledToFill().frame(width: 56, height: 56).clipShape(
+              Circle())
           } else {
             Text(profile.initials).font(.headline).padding().background(
               Tokens.background, in: Circle())
@@ -147,6 +171,7 @@ struct ProfilePage: View {
         if !changing, let error = account.failure {
           Text(error).foregroundStyle(Tokens.destructive)
         }
+        if account.deleting { ProgressView() }
         Button(t("Delete account"), role: .destructive) { confirm = true }.disabled(
           password.isEmpty)
       }
@@ -160,11 +185,14 @@ struct ProfilePage: View {
         if let image { Task { await account.save(session, image: image) } }
       }
     }
-    .sheet(isPresented: $changing, onDismiss: {
-      account.failure = nil
-      showSuccess = account.updated
-      account.updated = false
-    }) { PasswordPage(session: session, account: account) }
+    .sheet(
+      isPresented: $changing,
+      onDismiss: {
+        account.failure = nil
+        showSuccess = account.updated
+        account.updated = false
+      }
+    ) { PasswordPage(session: session, account: account) }
     .alert(t("Password updated"), isPresented: $showSuccess) {}
     .alert(t("Delete your account?"), isPresented: $confirm) {
       Button(t("Cancel"), role: .cancel) {}
@@ -212,7 +240,9 @@ private struct PasswordPage: View {
           }
         }.disabled(current.isEmpty || next.utf16.count < 8 || confirmation.isEmpty)
       }
-      .tint(Tokens.primary).navigationTitle(t("Change password")).navigationBarTitleDisplayMode(.inline)
+      .tint(Tokens.primary).navigationTitle(t("Change password")).navigationBarTitleDisplayMode(
+        .inline
+      )
       .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Cancel")) { dismiss() } } }
       .disabled(account.changing)
     }.interactiveDismissDisabled(account.changing)

@@ -20,7 +20,7 @@ struct Settings: View {
           } label: {
             layout {
               if let photo = session.account.photo {
-                Image(uiImage: photo).resizable().frame(width: 50, height: 50).clipShape(Circle())
+                Image(uiImage: photo).resizable().scaledToFill().frame(width: 50, height: 50).clipShape(Circle())
               } else {
                 Text(profile.initials).font(.headline).padding().background(
                   Tokens.background, in: Circle()

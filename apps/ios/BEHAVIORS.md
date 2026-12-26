@@ -615,3 +615,8 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Import a file, change reach and seed specific agents from current visibility before toggling individual bots.
 - testMaintenanceAndAccess covers proxy validation and specific agent selection. testSkillFailure covers a 2 MB skill and a refused edit. Management.testManage opens the editor.
 - Out · Files over the contract’s 100,000 character write limit open read-only to avoid data loss.
+- testLateUnauthorized and testLostPasswordReply — Ignore expiry of a replaced credential. On an uncertain password change, explain which password to try even after relaunch.
+- testRemovedLastBot — Forget the last bot when a space disappears from the server.
+- testSkillFailure and Management.testManage — Reopen or discard failed drafts from the list. Keep over-limit edits visible with Save disabled. A failed deletion does not create a draft.
+- testReleaseAndImport — Immediately check released jobs and send imported bytes in the skill upload field.
+- Management.testManage — Keep recovery progress clear of Back and the title, including at the largest text size.

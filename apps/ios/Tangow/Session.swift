@@ -14,9 +14,20 @@ import SwiftUI
     removingSpace = true
     defer { removingSpace = false }
     struct Removed: Decodable { let ok: Bool; let activeSpaceId: String }
-    let result: Removed = try await Services(self).read("spaces/remove", ["id": id])
+    let api = Services(self)
+    let result: Removed
+    do { result = try await api.read("spaces/remove", ["id": id]) }
+    catch let error as URLError where error.code == .timedOut {
+      try api.check()
+      await refresh(again: true)
+      if pages.contains(where: { $0.id == id }) {
+        throw Failure.rejected(t("The request timed out. Check the result before trying again."))
+      }
+      return
+    }
     guard result.ok else { throw Failure.server }
     select(result.activeSpaceId)
+    try? lastBotStore(id)?.clear()
     pages.removeAll { $0.id == id }
     spaceEdits[id] = nil
     skillDrafts = skillDrafts.filter { $0.key.first != id }
@@ -24,12 +35,38 @@ import SwiftUI
     await refresh(again: true)
   }
 
+  // Persist before sending. The server may revoke this credential even if no reply arrives.
+  private var passwordMarker: Vault { Vault(service:store.service, account:"passwordChange") }
+  private var uncertainPassword: Bool {
+    get { passwordMarker.value != nil }
+    set { if newValue { passwordMarker.set("1") } else { try? passwordMarker.clear() } }
+  }
+  var passwordNotice: String? {
+    uncertainPassword ? t("Your password may have changed. Try the new one first.") : nil
+  }
+
   func auth(_ owner: AccountState, _ action: String, _ body: [String: Any]? = nil) async throws -> Data {
     guard owner === account, let credential, let engine else { throw CancellationError() }
     var request = post(credential.origin, "api/auth/" + action, body: Data(), token: credential.token)
     if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body) }
     else { request.httpMethod = "GET"; request.httpBody = nil }
-    let data = try await expiring(engine) { try await transport(request) }
+    let changing = action == "change-password"
+    let previous = uncertainPassword
+    if changing {
+      uncertainPassword = true
+      guard uncertainPassword else { throw Failure.storage }
+    }
+    let data: Data
+    do { data = try await expiring(engine, credential) { try await transport(request) } }
+    catch {
+      if changing, owner === account, let refusal = error as? Failure {
+        switch refusal {
+        case .wrongPassword, .rejected, .unauthorized: uncertainPassword = previous
+        default: break
+        }
+      }
+      throw error
+    }
     guard owner === account, engine === self.engine else { throw CancellationError() }
     if action == "change-password" {
       guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -37,6 +74,7 @@ import SwiftUI
       let next = Credential(origin: credential.origin, token: token)
       do { try store.replace(next) } catch { await logout(revoke: false); throw error }
       self.credential = next
+      uncertainPassword = false
     }
     return data
   }
@@ -170,6 +208,7 @@ import SwiftUI
     do {
       credential = try store.load()
       unreadable = false
+      if !signedIn { error = passwordNotice }
       if signedIn { engine = Engine() } else { try? eraseMedia() }
     } catch { unreadable = true }
   }
@@ -191,6 +230,7 @@ import SwiftUI
       let value = Credential(origin: base, token: token)
       try store.save(value)
       credential = value
+      uncertainPassword = false
       engine = Engine()
     } catch Failure.rejected(let message) { self.error = message } catch Failure.invalid {
       self.error = t("Invalid server URL")
@@ -225,7 +265,7 @@ import SwiftUI
     let body = try JSONEncoder().encode(["text": text])
     let request = post(
       credential.origin, "api/voice/speak", body: body, token: credential.token, space: selected)
-    return try await expiring(engine) { try await transport(request) }
+    return try await expiring(engine, credential) { try await transport(request) }
   }
 
   /// Makes one call as the signed-in person, and drops an answer that lands after they left.
@@ -244,7 +284,7 @@ import SwiftUI
     let request = try await wording(engine)
     let body = try await request.bodyData(bytes)
     guard valid() else { throw CancellationError() }
-    return try await expiring(engine) {
+    return try await expiring(engine, credential) {
       let data = try await transport(
         post(
           credential.origin, request.path, body: body, token: credential.token,
@@ -274,7 +314,7 @@ import SwiftUI
     guard self.engine === engine, space == nil || pages.contains(where: { $0.id == space }) else {
       throw CancellationError()
     }
-    return try await expiring(engine) {
+    return try await expiring(engine, credential) {
       try await use(
         engine,
         post(
@@ -304,8 +344,7 @@ import SwiftUI
   }
 
   /// Signs the person out once the server refuses them, unless someone else signed in since.
-  private func expiring<T>(_ engine: Engine, _ work: () async throws -> T) async throws -> T {
-    let original = credential
+  private func expiring<T>(_ engine: Engine, _ original: Credential, _ work: () async throws -> T) async throws -> T {
     do { return try await work() } catch Failure.unauthorized {
       if self.engine === engine, original == credential, !account.changing { await logout(revoke: false) }
       throw Failure.unauthorized
@@ -417,6 +456,7 @@ import SwiftUI
       let preferred = selected ?? choiceKey.flatMap { device.string(forKey: $0) }
       if pages != inbox.pages {
         let surviving = Set(inbox.pages.map(\.id))
+        for old in pages where !surviving.contains(old.id) { try? lastBotStore(old.id)?.clear() }
         skillDrafts = skillDrafts.filter { surviving.contains($0.key.first ?? "") }
         spaceEdits = spaceEdits.filter { surviving.contains($0.key) }
         pages = inbox.pages
@@ -517,6 +557,7 @@ import SwiftUI
     }
     let previous = credential
     credential = nil
+    error = passwordNotice
     if revoke, let previous {
       Task { [transport] in
         _ = try? await transport(
