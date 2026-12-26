@@ -1,7 +1,7 @@
 import type { AdapterContext, MemorySnapshot, MemoryStore } from "@tangow/adapter-kit";
 import { ABOUT_YOU } from "@tangow/adapter-kit";
 import { escapePromptData } from "@tangow/core";
-import { memoryLine } from "@tangow/db";
+import { isMemoryStarter, memoryLine } from "@tangow/db";
 
 const MAX_AGENT_MEMORY_BYTES = 32 * 1024;
 
@@ -42,20 +42,13 @@ export async function loadAgentMemoryContext(
   ];
   const main = (doc: ScopedMemoryDocument) => doc.scope === "user" || doc.path === "MEMORY.md";
   documents.sort((a, b) => Number(main(b)) - Number(main(a)));
+  const ownedBotName = context.userId === bot.userId ? bot.name : undefined;
   return formatAgentMemoryContext(
-    documents.filter((doc) => {
-      const content = doc.content.trimEnd().replaceAll("\r\n", "\n");
-      if (!content) return false;
-      if (doc.path !== "MEMORY.md") return true;
-      if (doc.scope === "bot" && context.userId === bot.userId && bot.name)
-        return content !== `# ${bot.name}`;
-      if (doc.scope !== "space") return true;
-      return (
-        content !== "# Space memory" &&
-        content !== "# Space memory\n\nPreferences and context kept within this space live here." &&
-        content !== "# User memory\n\nAccount-wide preferences live here."
-      );
-    }),
+    documents.filter(
+      (doc) =>
+        doc.content.trim() &&
+        (doc.path !== "MEMORY.md" || !isMemoryStarter(doc.content, doc.scope, ownedBotName)),
+    ),
     maxBytes,
     {
       user: person?.memories,

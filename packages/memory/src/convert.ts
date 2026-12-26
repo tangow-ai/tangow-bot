@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ABOUT_YOU } from "@tangow/adapter-kit";
 import type { MemoryDocument, Prisma, PrismaClient } from "@tangow/db";
-import { memoryLevel, withTransactionRetry } from "@tangow/db";
+import { isMemoryStarter, memoryLevel, withTransactionRetry } from "@tangow/db";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import { gfm } from "micromark-extension-gfm";
@@ -10,7 +10,9 @@ import { factKey, lockFacts, saveFact } from "./facts.js";
 
 const conversionPrefix = "converted:";
 
-function splitNote(content: string) {
+export class MemoryConversionError extends Error {}
+
+function splitNote(content: string, level: ReturnType<typeof memoryLevel>, ownedBotName?: string) {
   const tree = fromMarkdown(content, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] });
   let notes = 0;
   visit(tree, "list", (node) => {
@@ -21,35 +23,45 @@ function splitNote(content: string) {
   const bullets: string[] = [];
   let rest = "";
   let offset = 0;
-  // A leading delimiter could introduce YAML rather than a Markdown list.
-  if (!/^---[ \t]*(?:\r?\n|$)/.test(content)) {
-    for (const list of tree.children) {
-      if (list.type !== "list" || list.ordered) continue;
-      for (const item of list.children) {
-        const paragraph = item.children[0];
-        const position = item.position;
-        if (
-          position?.start.column !== 1 ||
-          position.start.line !== position.end.line ||
-          item.checked != null ||
-          paragraph?.type !== "paragraph" ||
-          paragraph.children.some((node) => node.type !== "text")
-        )
-          continue;
-        const start = position.start.offset!;
-        const end = position.end.offset!;
-        const line = content.slice(start, end);
-        // Markdown can parse a pipe-delimited row or a shallowly indented child as a peer.
-        if (!/^[-*+] \S/.test(line) || line.includes("|")) continue;
-        if (/^(?:\r\n|[\r\n])[ \t]+(?:[-*+]|\d+[.)])[ \t]/.test(content.slice(end))) continue;
-        bullets.push(line.slice(2));
-        notes--;
-        rest += content.slice(offset, start);
-        offset = end + (content.startsWith("\r\n", end) ? 2 : 1);
+  // A heading or lead-in can qualify every following bullet, even reversing its meaning.
+  const first = tree.children.findIndex((node) => node.type === "list");
+  if (first < 0) return { bullets, notes, keptForContext: 0, content };
+  const prefix = content.slice(0, tree.children[first]?.position?.start.offset);
+  let opening = !prefix.trim() || isMemoryStarter(prefix, level, ownedBotName);
+  let keptForContext = 0;
+  for (const list of tree.children.slice(first)) {
+    if (list.type !== "list" || list.ordered) {
+      opening = false;
+      continue;
+    }
+    for (const item of list.children) {
+      const paragraph = item.children[0];
+      const position = item.position;
+      if (
+        position?.start.column !== 1 ||
+        position.start.line !== position.end.line ||
+        item.checked != null ||
+        paragraph?.type !== "paragraph" ||
+        paragraph.children.some((node) => node.type !== "text")
+      )
+        continue;
+      const start = position.start.offset!;
+      const end = position.end.offset!;
+      const line = content.slice(start, end);
+      // Markdown can parse a pipe-delimited row or a shallowly indented child as a peer.
+      if (!/^[-*+] \S/.test(line) || line.includes("|")) continue;
+      if (/^(?:\r\n|[\r\n])[ \t]+(?:[-*+]|\d+[.)])[ \t]/.test(content.slice(end))) continue;
+      if (!opening) {
+        keptForContext++;
+        continue;
       }
+      bullets.push(line.slice(2).trimEnd());
+      notes--;
+      rest += content.slice(offset, start);
+      offset = end + (content.startsWith("\r\n", end) ? 2 : 1);
     }
   }
-  return { bullets, notes, content: rest + content.slice(offset) };
+  return { bullets, notes, keptForContext, content: rest + content.slice(offset) };
 }
 
 function audience(
@@ -71,7 +83,7 @@ function audience(
 }
 
 function counts() {
-  return { documents: 0, convertible: 0, notes: 0, duplicates: 0 };
+  return { documents: 0, convertible: 0, notes: 0, keptForContext: 0, duplicates: 0 };
 }
 
 async function convertDocument(
@@ -83,7 +95,7 @@ async function convertDocument(
   else await tx.$queryRaw`SELECT id FROM memory_documents WHERE id = ${id} FOR UPDATE`;
   const doc = await tx.memoryDocument.findUnique({
     where: { id },
-    include: { bot: { select: { userId: true, spaceId: true, archivedAt: true } } },
+    include: { bot: { select: { userId: true, spaceId: true, archivedAt: true, name: true } } },
   });
   if (!doc) return;
   const keys = audience(doc);
@@ -95,9 +107,14 @@ async function convertDocument(
   )
     return;
 
-  const { bullets, notes, content } = splitNote(doc.content);
+  const level = memoryLevel(keys);
+  const { bullets, notes, keptForContext, content } = splitNote(
+    doc.content,
+    level,
+    doc.bot?.userId === doc.userId ? doc.bot.name : undefined,
+  );
   const facts = [...new Set(bullets)].map((text) => factKey(keys, text));
-  const result = { level: memoryLevel(keys), convertible: bullets.length, notes } as const;
+  const result = { level, convertible: bullets.length, notes, keptForContext } as const;
   let duplicates = bullets.length - facts.length;
   if (!facts.length) return { ...result, duplicates };
   if (preview) {
@@ -116,10 +133,15 @@ async function convertDocument(
     orderBy: { revision: "asc" },
     select: { content: true, createdAt: true },
   });
+  // Only the current note needs Markdown parsing. Match whole lines in older snapshots.
+  const missing = new Set(bullets);
   for (const revision of revisions) {
-    for (const text of splitNote(revision.content).bullets) {
-      if (!dates.has(text)) dates.set(text, revision.createdAt);
+    for (const line of revision.content.split(/\r\n?|\n/)) {
+      if (!/^[-*+] /.test(line)) continue;
+      const text = line.slice(2).trimEnd();
+      if (missing.delete(text)) dates.set(text, revision.createdAt);
     }
+    if (!missing.size) break;
   }
   await lockFacts(tx, facts);
   for (const fact of facts) {
@@ -152,12 +174,15 @@ export async function convertMemories(prisma: PrismaClient, mode: "dry-run" | "a
   for (const { id } of documents) {
     const result = await withTransactionRetry(() =>
       prisma.$transaction((tx) => convertDocument(tx, id, preview), { timeout: 60_000 }),
-    );
+    ).catch(() => {
+      throw new MemoryConversionError(`Memory conversion stopped at document ${id}.`);
+    });
     if (!result) continue;
     const total = totals[result.level];
     total.documents++;
     total.convertible += result.convertible;
     total.notes += result.notes;
+    total.keptForContext += result.keptForContext;
     total.duplicates += result.duplicates;
   }
   return totals;

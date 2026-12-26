@@ -1,5 +1,9 @@
 import { createDb } from "../packages/db/src/client.js";
-import { convertMemories, purgeConvertedRevisions } from "../packages/memory/src/convert.js";
+import {
+  convertMemories,
+  MemoryConversionError,
+  purgeConvertedRevisions,
+} from "../packages/memory/src/convert.js";
 
 async function main() {
   const [mode, ...rest] = process.argv.slice(2);
@@ -24,9 +28,11 @@ async function main() {
 }
 
 // Database errors and invalid arguments can include private data.
-main().catch(() => {
+main().catch((error: unknown) => {
   console.error(
-    "Memory conversion stopped. Check DATABASE_URL, schema and mode (--dry-run, --apply or --purge-revisions).",
+    error instanceof MemoryConversionError && process.argv[2] === "--apply"
+      ? error.message
+      : "Memory conversion stopped. Check DATABASE_URL, schema and mode (--dry-run, --apply or --purge-revisions).",
   );
   process.exitCode = 1;
 });

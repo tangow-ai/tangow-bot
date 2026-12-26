@@ -7,6 +7,22 @@ export function memoryLevel({ userId, spaceId, botId }: Keys) {
   return spaceId === null ? "user" : "space";
 }
 
+/** Only these exact prefixes were seeded. The old user template lived in the space document. */
+export function isMemoryStarter(
+  content: string,
+  level: ReturnType<typeof memoryLevel>,
+  ownedBotName?: string,
+) {
+  const text = content.trimEnd().replaceAll("\r\n", "\n");
+  if (level === "bot" && ownedBotName) return text === `# ${ownedBotName}`;
+  return (
+    level === "space" &&
+    (text === "# Space memory" ||
+      text === "# Space memory\n\nPreferences and context kept within this space live here." ||
+      text === "# User memory\n\nAccount-wide preferences live here.")
+  );
+}
+
 export function deleteActiveMemory(
   db: Prisma.TransactionClient,
   actor: { userId: string; spaceId: string },

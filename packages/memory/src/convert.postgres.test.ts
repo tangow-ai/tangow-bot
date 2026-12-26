@@ -74,9 +74,6 @@ postgres("legacy memory conversion", () => {
     const first = new Date("2025-02-01");
     const later = new Date("2025-03-01");
     const notes = [
-      "# Notes",
-      "Prose.",
-      "",
       "- Parent",
       "  - Child",
       "- Wrapped",
@@ -100,8 +97,11 @@ postgres("legacy memory conversion", () => {
       "- code",
       "```",
       "",
+      "## Project Birch",
+      "- Uses MySQL",
+      "",
     ].join("\r\n");
-    const content = `- First  \r\n${notes}\r\n* Second\r\n+ Café 🫖`;
+    const content = `- First  \r\n* Second\r\n+ Café 🫖\r\n${notes}`;
     await prisma.memoryDocument.create({
       data: {
         ...personal,
@@ -114,7 +114,7 @@ postgres("legacy memory conversion", () => {
             { revision: 1, content: "First  \n- Second part", createdAt },
             {
               revision: 2,
-              content: "- First  \n- Second",
+              content: "- First\n- Second   ",
               createdAt: first,
               sourceThreadId: "unknown",
             },
@@ -131,10 +131,21 @@ postgres("legacy memory conversion", () => {
     });
     await prisma.memoryDocument.createMany({
       data: [
-        { ...main, content: "- Same\n- Existing\n- Same" },
-        { ...main, content: "- Same" },
-        { ...main, spaceId: "two", content: "- Same" },
-        { ...main, userId: "member", content: "- Same" },
+        { ...main, content: "- Same\n- Existing  \n- Same  " },
+        { ...main, content: "# Space memory\n\n- Same" },
+        {
+          ...main,
+          spaceId: "two",
+          content: "# User memory\n\nAccount-wide preferences live here.\n- Same",
+        },
+        {
+          ...main,
+          userId: "member",
+          content:
+            "# Space memory\r\n\r\nPreferences and context kept within this space live here.\r\n- Same",
+        },
+        { ...main, content: "## Never do this\n- Push straight to main" },
+        { ...main, content: "No longer true:\n- The office is in Lyon" },
         { ...bot, content: "# guide\n\n- Same" },
         { ...bot, userId: "member", content: "- Same" },
         { ...team, content: "- Same", createdAt },
@@ -160,10 +171,10 @@ postgres("legacy memory conversion", () => {
     });
     const preview = await convertMemories(prisma, "dry-run");
     expect(preview).toEqual({
-      user: { documents: 1, convertible: 3, notes: 10, duplicates: 0 },
-      space: { documents: 4, convertible: 6, notes: 0, duplicates: 3 },
-      bot: { documents: 2, convertible: 2, notes: 0, duplicates: 0 },
-      team: { documents: 2, convertible: 2, notes: 0, duplicates: 0 },
+      user: { documents: 1, convertible: 3, notes: 11, keptForContext: 1, duplicates: 0 },
+      space: { documents: 6, convertible: 6, notes: 2, keptForContext: 2, duplicates: 3 },
+      bot: { documents: 2, convertible: 2, notes: 0, keptForContext: 0, duplicates: 0 },
+      team: { documents: 2, convertible: 2, notes: 0, keptForContext: 0, duplicates: 0 },
     });
     expect(
       await prisma.memoryDocument.findMany({
@@ -200,7 +211,7 @@ postgres("legacy memory conversion", () => {
         .sort(),
     ).toEqual(
       [
-        ["First  ", first],
+        ["First", first],
         ["Second", first],
         ["Café 🫖", later],
       ].sort(),
@@ -208,10 +219,17 @@ postgres("legacy memory conversion", () => {
     expect(rows.every((row) => !row.sourceMessageId && !row.sourceThreadId)).toBe(true);
     expect(rows).toHaveLength(11);
     const person = await store.read(ABOUT_YOU, context);
-    expect(person.documents).toMatchObject([{ content: `${notes}\r\n`, revision: 4 }]);
+    expect(person.documents).toMatchObject([{ content: notes, revision: 4 }]);
     expect(
       await prisma.memoryDocument.count({ where: { content: "- Private", revision: 1 } }),
     ).toBe(excluded.length);
+    const space = await store.read({ scope: "user" }, context);
+    expect(space.documents.map((doc) => doc.content)).toEqual(
+      expect.arrayContaining([
+        "## Never do this\n- Push straight to main",
+        "No longer true:\n- The office is in Lyon",
+      ]),
+    );
     expect(await prisma.memoryRevision.count({ where: { documentId: "person" } })).toBe(4);
 
     await prisma.memory.delete({ where: { id: rows.find((row) => row.text === "Second")!.id } });
@@ -231,7 +249,9 @@ postgres("legacy memory conversion", () => {
         revisions: { create: { revision: 2, content: "conflict" } },
       },
     });
-    await expect(convertMemories(prisma, "apply")).rejects.toMatchObject({ code: "P2002" });
+    await expect(convertMemories(prisma, "apply")).rejects.toThrow(
+      "Memory conversion stopped at document b.",
+    );
     expect(await prisma.memoryDocument.findUnique({ where: { id: "b" } })).toMatchObject({
       revision: 1,
       content: "- Retry",
@@ -255,7 +275,7 @@ postgres("legacy memory conversion", () => {
     const original = await store.commit({ ...ABOUT_YOU, content: "Old prose" }, member);
     await store.commit({ ...ABOUT_YOU, content: "- First fact" }, member);
     await convertMemories(prisma, "apply");
-    await store.commit({ ...ABOUT_YOU, content: "Current prose\n\n- Later fact" }, member);
+    await store.commit({ ...ABOUT_YOU, content: "- Later fact\n\nCurrent prose" }, member);
     await convertMemories(prisma, "apply");
     await store.commit({ ...ABOUT_YOU, content: "Edited after conversion" }, member);
     await prisma.memory.deleteMany({ where: { userId: member.userId, text: "Later fact" } });
@@ -269,7 +289,7 @@ postgres("legacy memory conversion", () => {
     expect(await history(original.id)).toHaveLength(6);
     await purgeConvertedRevisions(prisma);
     expect(await history(original.id)).toEqual([
-      { revision: 5, content: "Current prose\n\n" },
+      { revision: 5, content: "\nCurrent prose" },
       { revision: 6, content: "Edited after conversion" },
     ]);
     expect(await history(untouched.id)).toEqual(before);
