@@ -14,6 +14,7 @@ struct Prompt: Decodable, Hashable {
     let notify: Bool
   }
   let kind, key, title, detail, status: String
+  var connector: Connector? = nil
   let line, bubble, reference: String?
   var requestID: String { reference ?? key }
   func receiptBody(_ request: Read) -> String {
@@ -57,6 +58,7 @@ struct QuestionView: Decodable {
 /// A row can leave the collection while the answer remains in progress. Never keep
 /// a credential here. Only the protected field owns it.
 @MainActor @Observable final class Decision {
+  @ObservationIgnored lazy var authorization = Authorization()
   let prompt: Prompt
   let row: String
   let space: String?
@@ -109,7 +111,7 @@ struct QuestionView: Decodable {
   var taps = 0
   var commits = 0
   @ObservationIgnored private var discardTask: Task<Void, Never>?
-  @ObservationIgnored private weak var conversation: Conversation?
+  @ObservationIgnored private(set) weak var conversation: Conversation?
   init(_ prompt: Prompt, row: String, in conversation: Conversation) {
     self.prompt = prompt
     self.row = row

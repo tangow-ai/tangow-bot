@@ -266,7 +266,13 @@ import SwiftUI
     set(\.chat, chat)
     unlisted = false
   }
+  private func cancelAuthorizations() {
+    for line in (live ?? []) + (found ?? []) where line.decision?.prompt.connector != nil {
+      line.decision?.authorization.cancel()
+    }
+  }
   func closeCards() async {
+    cancelAuthorizations()
     for line in live ?? [] {
       if let decision = line.decision {
         await decision.close()
@@ -276,6 +282,7 @@ import SwiftUI
     try? await session?.engine?.closeCards(id)
   }
   func leave() {
+    cancelAuthorizations()
     dictation.cancel()
     gone = true
     drafts.removeAllObjects()

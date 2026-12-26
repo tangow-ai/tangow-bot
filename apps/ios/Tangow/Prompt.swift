@@ -30,7 +30,9 @@ struct PromptView: View {
   }
   var body: some View {
     VStack(alignment: .leading, spacing: compact ? 4 : p.kind == "draft" ? 12 : 8) {
-      if pill {
+      if let app = p.connector {
+        AppAuthorization(card: card, app: app).id(p.key)
+      } else if pill {
         HStack(spacing: 6) {
           Image(systemName: p.chat == true ? "message" : "envelope").accessibilityHidden(true)
           Text(p.status.isEmpty ? t("Discarded") : p.status)
@@ -53,7 +55,7 @@ struct PromptView: View {
       } else {
         Approval(card: card, edit: $edit)
       }
-      if !pill && !p.status.isEmpty && p.sentTo == nil {
+      if p.connector == nil && !pill && !p.status.isEmpty && p.sentTo == nil {
         HStack(spacing: 6) {
           if p.checked == true { Image(systemName: "checkmark").accessibilityHidden(true) }
           if let name = p.created, p.status.hasSuffix(name) {

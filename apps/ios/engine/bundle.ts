@@ -28,6 +28,11 @@ await build({
       setup(builder) {
         builder.onResolve({ filter: /.*/ }, async (args) => {
           if (args.pluginData) return;
+          if (args.path === "./i18n" && args.importer.endsWith("/app-connect.ts"))
+            return builder.resolve("./text.ts", {
+              resolveDir: `${process.cwd()}/engine`,
+              kind: args.kind,
+            });
           const result = await builder.resolve(args.path, {
             resolveDir: args.resolveDir,
             kind: args.kind,
@@ -46,7 +51,10 @@ await build({
   outfile: "Tangow/engine.js",
   target: "safari18",
   // Expo's locale rules share a file with its recognizer, which stays out.
-  alias: { "expo-dictation": "../mobile/lib/dictation.ts" },
+  alias: {
+    "expo-app-connect": "../mobile/lib/app-connect.ts",
+    "expo-dictation": "../mobile/lib/dictation.ts",
+  },
   external: ["react-native", "expo-speech-recognition"],
 });
 const slots = [
