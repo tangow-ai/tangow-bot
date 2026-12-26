@@ -3,7 +3,14 @@ import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { GuestBody, GuestTool, ReplyFinal, WorkerStartV1 } from "@tangow/adapter-kit";
+import type {
+  GuestBody,
+  GuestImage,
+  GuestModel,
+  GuestTool,
+  ReplyFinal,
+  WorkerStartV1,
+} from "@tangow/adapter-kit";
 import type { FrameChannel } from "@tangow/adapters/runtime-worker";
 import {
   createCapabilityKey,
@@ -18,6 +25,7 @@ import {
 import { relayPiAiCall } from "@tangow/adapters/runtime-worker/pi-ai";
 import type { GuestHarness } from "@tangow/agent-run-worker";
 import { HARNESSES, runGuest } from "@tangow/agent-run-worker";
+import { PNG } from "pngjs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ModelEmulatorStep } from "./model-emulator.js";
 import { startModelEmulator } from "./model-emulator.js";
@@ -42,6 +50,8 @@ async function driveGuest(options: {
   steps: ModelEmulatorStep[];
   tools: GuestTool[];
   prompt: string;
+  images?: GuestImage[];
+  model?: Pick<GuestModel, "acceptsImages" | "maxImagesPerPrompt">;
   cwd: string;
   root?: string;
   harness?: GuestHarness;
@@ -50,6 +60,7 @@ async function driveGuest(options: {
 }) {
   const server = await startModelEmulator({ steps: options.steps });
   cleanups.push(() => server.close());
+  const model = { ...server.model, ...options.model };
   const key = createCapabilityKey();
   const pair = memoryChannelPair();
   const start: WorkerStartV1 = {
@@ -67,9 +78,9 @@ async function driveGuest(options: {
       prompt: options.prompt,
       instructions: "Use the tools.",
       history: [],
-      images: [],
+      images: options.images ?? [],
       tools: options.tools,
-      model: guestModelOf(server.model),
+      model: guestModelOf(model),
     },
   };
   const controllerCalls: string[] = [];
@@ -80,15 +91,10 @@ async function driveGuest(options: {
     if (replied) return replied;
     switch (body.type) {
       case "model.request":
-        await relayPiAiCall(
-          server.model,
-          body.call,
-          (event) => part({ type: "model.event", event }),
-          {
-            signal: new AbortController().signal,
-            conversation: { threadId: "thread_guest", botId: "bot_guest" },
-          },
-        );
+        await relayPiAiCall(model, body.call, (event) => part({ type: "model.event", event }), {
+          signal: new AbortController().signal,
+          conversation: { threadId: "thread_guest", botId: "bot_guest" },
+        });
         return { type: "model.end" };
       case "tool.call":
         controllerCalls.push(body.name);
@@ -202,6 +208,74 @@ describe("run channel conformance of the pi-native harness", () => {
     await mkdir(path.join(root, "workspace/bots/bot_guest"), { recursive: true });
     return root;
   };
+
+  const picture = (red: number): GuestImage => ({
+    name: `pixel-${red}.png`,
+    mimeType: "image/png",
+    data: PNG.sync
+      .write({ width: 1, height: 1, data: Buffer.from([red, 0, 0, 255]) })
+      .toString("base64"),
+  });
+
+  it("sends the user attachment and newest read within the model's image limit", async () => {
+    const root = await guestRoot();
+    const cwd = "/workspace/bots/bot_guest";
+    const attachment = picture(0);
+    const first = picture(1);
+    const second = picture(2);
+    const files = [first, second];
+    for (const { name, data } of files) await writeFile(path.join(root, cwd, name), data, "base64");
+    const { exit, frames } = await driveGuest({
+      root,
+      cwd,
+      prompt: "Compare the images.",
+      images: [attachment],
+      model: { acceptsImages: true, maxImagesPerPrompt: 2 },
+      tools: [
+        { name: "read", description: "Read", inputSchema: { type: "object" }, where: "guest" },
+      ],
+      steps: [
+        ...files.map(
+          ({ name }): ModelEmulatorStep => ({
+            expect() {},
+            response: { type: "tool", name: "read", id: name, arguments: { path: name } },
+          }),
+        ),
+        { expect() {}, response: { type: "text", text: "Done." } },
+      ],
+    });
+    expect(exit).toBe("done");
+    const requests = frames.flatMap(({ body }) =>
+      body.type === "model.request" ? [JSON.stringify(body.call.context.messages)] : [],
+    );
+    const images = [attachment.data, first.data, second.data];
+    expect(requests.map((request) => images.filter((data) => request.includes(data)))).toEqual([
+      [attachment.data],
+      [attachment.data, first.data],
+      [attachment.data, second.data],
+    ]);
+    const transcript = JSON.stringify(frames.filter(({ type }) => type === "transcript"));
+    for (const { data } of files) expect(transcript).toContain(data);
+  });
+
+  it("forwards excess user attachments so the controller reports the model limit", async () => {
+    const images = [picture(0), picture(1)];
+    const { frames } = await driveGuest({
+      root: await guestRoot(),
+      cwd: "/workspace/bots/bot_guest",
+      prompt: "Compare.",
+      images,
+      model: { acceptsImages: true, maxImagesPerPrompt: 1 },
+      tools: [],
+      steps: [],
+      reply: (body) => (body.type === "failed" ? { type: "stop", reason: "cancelled" } : undefined),
+    });
+    const request = frames.find(({ type }) => type === "model.request");
+    for (const { data } of images) expect(JSON.stringify(request?.body)).toContain(data);
+    expect(frames.find(({ type }) => type === "failed")?.body).toMatchObject({
+      message: "The configured model image limit is 1, but the prompt contains 2 attached images.",
+    });
+  });
 
   it.each(["success", "stop", "failure"] as const)(
     "unlinks attempt screenshots on %s without following links or removing other home files",
