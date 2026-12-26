@@ -13,14 +13,14 @@ import { appendRunBlocksInTransaction, appendSessionEntryInTransaction } from ".
 export async function followUpSourceRole(
   db: Prisma.TransactionClient,
   run: Pick<Run, "id" | "trigger" | "sourceMessageId">,
-  sourceMessage?: { type: string; payload: unknown } | null,
+  sourceMessage?: { type: string; payload: unknown; seq: number } | null,
 ): Promise<"user" | undefined> {
   if (run.trigger !== "follow_up" || !run.sourceMessageId) return undefined;
   const source =
     sourceMessage ??
     (await db.sessionEntry.findUnique({
       where: { id: run.sourceMessageId },
-      select: { type: true, payload: true },
+      select: { type: true, payload: true, seq: true },
     }));
   if (
     source?.type !== "user.message" ||
@@ -28,7 +28,7 @@ export async function followUpSourceRole(
   )
     return undefined;
   const outside = await db.steeringMessage.findFirst({
-    where: { runId: run.id, untrusted: true },
+    where: { runId: run.id, untrusted: true, message: { seq: { lte: source.seq } } },
     select: { id: true },
   });
   return outside ? undefined : "user";
@@ -44,6 +44,7 @@ export interface CreateThreadMessageInput {
   markUnread?: boolean;
   /** Where a person's message came from; a channel post is told by its block. */
   source?: SessionEntryOf<"user.message">["payload"]["source"];
+  webhookApproval?: boolean;
   /** The bot whose feed shows the entry, for a thread with no bot of its own. */
   feedBotId?: string;
   /** The bots a group send addresses, in the order it dispatches them. */
@@ -107,6 +108,7 @@ function threadMessageEntry(input: CreateThreadMessageInput) {
             },
           }
         : {}),
+      ...(input.webhookApproval ? { webhookApproval: true } : {}),
       ...(input.clientNonce ? { clientNonce: input.clientNonce } : {}),
       ...(input.targets ? { targets: input.targets } : {}),
       ...(input.authorId ? { authorId: input.authorId } : {}),

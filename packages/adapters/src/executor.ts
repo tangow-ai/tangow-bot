@@ -1784,7 +1784,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           (run.trigger === "messaging" || run.trigger === "follow_up") && run.sourceMessageId
             ? await deps.prisma.sessionEntry.findUnique({
                 where: { id: run.sourceMessageId },
-                select: { type: true, payload: true },
+                select: { type: true, payload: true, seq: true },
               })
             : null;
         const sourceRole = await followUpSourceRole(deps.prisma, run, sourceMessage);
@@ -2074,8 +2074,37 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const forceNotify = routine?.notify === true;
         // A routine's runs may save skills only while its prompt is the user's (skillWriteRefusal).
         const trustedRoutine = run.trigger === "routine" && routine?.untrustedPrompt === false;
-        // Set once the run reads a message someone other than the user sent into it.
-        let steeredByOthers = false;
+        // History can include steering before the runtime first asks for it. Keep previously
+        // claimed messages on resume, and distinguish them from posts still waiting on a card.
+        const outsideIds = historyEntries.flatMap((entry) =>
+          entry.type === "user.message" && entry.payload.source === "channel" ? [entry.id] : [],
+        );
+        const batchEnd = run.trigger === "follow_up" ? sourceMessage?.seq : undefined;
+        const outsideSteering =
+          outsideIds.length || run.resumeRequired || batchEnd != null
+            ? await deps.prisma.steeringMessage.findMany({
+                where: {
+                  runId,
+                  untrusted: true,
+                  OR: [
+                    { claimedAt: { not: null } },
+                    { messageId: { in: outsideIds } },
+                    ...(batchEnd != null ? [{ message: { seq: { lte: batchEnd } } }] : []),
+                  ],
+                },
+                select: { claimedAt: true, message: { select: { seq: true, payload: true } } },
+              })
+            : [];
+        let webhookApproval =
+          ((run.trigger === "webhook" || backgroundHelper) && run.requireToolApproval) ||
+          origin?.webhookApproval === true ||
+          outsideSteering.some(
+            ({ message }) => valueAt(message.payload, ["webhookApproval"]) === true,
+          );
+        let steeredByOthers = outsideSteering.length > 0;
+        const steeredBeforePause = outsideSteering.some(
+          ({ claimedAt, message }) => claimedAt || message.seq < (run.historyThroughSeq ?? 0),
+        );
         const discoveredPromise = deps.connector
           ? deps.connector.discoverTools(context)
           : Promise.resolve([]);
@@ -2866,6 +2895,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               userId: run.userId,
               status,
               trigger: background ? "helper" : "subagent",
+              requireToolApproval: webhookApproval,
               sessionId,
               parentRunId: runId,
               agentHarness: harness,
@@ -3774,7 +3804,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           const unattendedApprovalFor = (effect?: ToolEffect) =>
             unattendedTriggerToolRequiresApproval(
-              run,
+              {
+                trigger: run.trigger,
+                requireToolApproval: run.requireToolApproval,
+                webhookApproval,
+              },
               name,
               viaConnector,
               localTools.get(name),
@@ -4968,7 +5002,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
             const timezone = args.timezone ? String(args.timezone) : undefined;
             const notify = typeof args.notify === "boolean" ? args.notify : undefined;
             const currentHop = await resolveRunHop(deps.prisma, run);
-            const startedByUser = userInitiated && !steeredByOthers;
+            // The approved proposal replays exactly what the person saw before the pause.
+            const startedByUser =
+              userInitiated &&
+              (approvedReplayConsumed && nextApprovedTool === "routine_proposal"
+                ? !steeredBeforePause
+                : !steeredByOthers);
             if (typeof args.routineId === "string") {
               const updated = await updateScheduleFromTool(deps, {
                 spaceId: run.spaceId,
@@ -6631,6 +6670,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                       trustedOnly: wakeRun,
                     });
                     if (steering.some((item) => item.untrusted)) steeredByOthers = true;
+                    webhookApproval ||= steering.some((item) => item.webhookApproval);
                     return Promise.all(
                       steering.map(async (item) => {
                         const artifacts = deps.artifacts;

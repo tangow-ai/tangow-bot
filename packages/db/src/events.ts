@@ -151,6 +151,7 @@ export interface ClaimedSteeringMessage {
   text: string;
   blocks: MessageBlock[];
   untrusted: boolean;
+  webhookApproval?: boolean;
 }
 
 export interface FinalizeRunResult {
@@ -595,6 +596,7 @@ export async function sendUserMessage(
         blocks: input.blocks,
         clientNonce: input.clientNonce,
         source,
+        webhookApproval: input.trigger === "webhook" && input.requireToolApproval !== false,
         feedBotId: input.botId,
       });
       const createRun = input.createRun !== false;
@@ -873,6 +875,9 @@ export async function claimSteering(
         text: run.trigger === "helper" ? fromParent(text) : text,
         blocks,
         untrusted: item.untrusted,
+        ...(valueAt(item.message.payload, ["webhookApproval"]) === true
+          ? { webhookApproval: true }
+          : {}),
       };
     });
   });
@@ -2502,6 +2507,7 @@ export async function helperOrigin(prisma: PrismaClient, runId: string) {
     sourceMessage: { select: { type: true, sessionId: true, seq: true } },
   } as const;
   let origin = await prisma.run.findUniqueOrThrow({ where: { id: runId }, select });
+  let webhookApproval = false;
   for (let hop = 0; origin.trigger === "follow_up" && !origin.sourceMessage; hop++) {
     if (hop === 8) return undefined;
     const entry = await newestHelperEntry(prisma, origin, origin.userId, {
@@ -2510,12 +2516,13 @@ export async function helperOrigin(prisma: PrismaClient, runId: string) {
     if (!entry) return undefined;
     const helper = await prisma.run.findUnique({
       where: { id: entry.helperId },
-      select: { parentRun: { select } },
+      select: { requireToolApproval: true, parentRun: { select } },
     });
     if (!helper?.parentRun) return undefined;
+    webhookApproval ||= helper.requireToolApproval;
     origin = helper.parentRun;
   }
-  return origin;
+  return { ...origin, webhookApproval };
 }
 
 // A helper reads only its own session and its wake may see a compacted thread.

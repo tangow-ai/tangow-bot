@@ -122,13 +122,13 @@ export function toolRequiresExplicitApproval(toolName: string): boolean {
  * removes what the name already requires.
  */
 export function unattendedTriggerToolRequiresApproval(
-  run: { trigger: string; requireToolApproval: boolean },
+  run: { trigger: string; requireToolApproval: boolean; webhookApproval?: boolean },
   toolName: string,
   viaConnector: boolean,
   localTool?: { readOnly?: boolean },
   classifiedConsequential = false,
 ): boolean {
-  if (run.trigger !== "webhook" || !run.requireToolApproval) return false;
+  if (!run.webhookApproval && (run.trigger !== "webhook" || !run.requireToolApproval)) return false;
   return unattendedToolWrites(toolName, viaConnector, localTool, classifiedConsequential);
 }
 
