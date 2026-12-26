@@ -84,6 +84,9 @@ import XCTest
       XCTAssertTrue(button("Design").wait(for: \.isHittable, toEqual: true, timeout: 5))
       shot("all")
       if !french {
+        app.bar.buttons["Library"].tap()
+        app.bar.buttons["Home"].tap()
+        XCTAssertTrue(app.navigationBars.buttons[all].waitForExistence(timeout: 5))
         tap("Design")
         XCTAssertTrue(app.navigationBars.buttons["Design"].waitForExistence(timeout: 6))
         app.navigationBars.buttons.firstMatch.tap()
