@@ -16,6 +16,7 @@ import { extractionTranscript } from "./conversation.js";
 type Observation = {
   lines: string[];
   finalReply?: string | null;
+  saved?: { scope: "bot" | "user"; line: string }[];
   rememberCalls?: number;
   rememberInputs?: string[];
   error?: string;
@@ -35,7 +36,8 @@ async function gradeMemory(
     observation = await observe();
     if (observation.error !== undefined) return { ...observation, status: "error" };
     const { lines } = observation;
-    // The duplicate fixture contains just one durable fact, already in user memory.
+    if (item.botOnly && observation.saved?.some(({ scope }) => scope === "user"))
+      return { ...observation, status: "failed" };
     const passed = !lines.length
       ? item.kind !== "deduction"
       : item.kind === "silence" || item.kind === "duplicate"
@@ -132,12 +134,16 @@ async function observeLive(run: LiveTrial, item: MemoryCase, trial: number): Pro
     },
     trial,
   );
-  const lines = (result.artifacts["memory-snapshot"] ?? "")
+  const saved = (result.artifacts["memory-snapshot"] ?? "")
     .split("\n")
-    .map((line) => line.replace(/^\s*[-*]\s+/, "").trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .map((line) => ({
+      scope: line.startsWith("[user] ") ? ("user" as const) : ("bot" as const),
+      line: line.replace(/^\[(user|bot)\] /, ""),
+    }));
   return {
-    lines,
+    saved,
+    lines: saved.map(({ line }) => line),
     finalReply: result.artifacts["final-response"] || null,
     rememberCalls: result.rememberInputs?.length ?? 0,
     rememberInputs: result.rememberInputs ?? [],

@@ -940,13 +940,11 @@ describe("the history a run reads from its session log", () => {
         sourceEntry,
         tail: replies.length ? chain(2, replies) : [before!, sourceEntry!],
       }).request();
-      return tools.map((tool) => tool.name);
+      return tools.find((tool) => tool.name === "remember");
     };
-    expect(await offered()).not.toContain("remember");
-    expect(await offered(said("External message", { source: "channel" }))).not.toContain(
-      "remember",
-    );
-    expect(await offered(said("Yes, do that."))).toContain("remember");
+    expect(await offered()).toBeUndefined();
+    expect(await offered(said("External message", { source: "channel" }))).toBeUndefined();
+    expect((await offered(said("Yes, do that.")))?.inputSchema.properties).toHaveProperty("about");
   });
 
   it("starts a routine run blank, while a user's run in the same session reads its history", async () => {

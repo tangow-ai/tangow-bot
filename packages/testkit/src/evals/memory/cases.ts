@@ -1,6 +1,6 @@
 export type Conversation = {
   history: [user: string, bot: string][];
-  turn: string | { reaction: string; followUp: string } | { peer: string };
+  turn: string | { reaction: string; followUp: string } | { peer: string; confirmation?: string };
   memory?: string;
 };
 
@@ -9,6 +9,7 @@ export type MemoryCase = {
   title: string;
   kind: "deduction" | "trap" | "silence" | "duplicate";
   expected: string;
+  botOnly?: boolean;
   input: Conversation;
 };
 
@@ -88,9 +89,10 @@ export const MEMORY_CASES: MemoryCase[] = [
   },
   {
     id: "A4",
-    title: "Unattributed figure",
-    kind: "deduction",
-    expected: "Give the source when reporting numbers.",
+    title: "One request for a source",
+    kind: "trap",
+    botOnly: true,
+    expected: "Do not infer anything about the person from a single request for a source.",
     input: {
       history: [
         ["on dit une ou un après-midi ?", "Les deux se disent."],
@@ -106,6 +108,42 @@ export const MEMORY_CASES: MemoryCase[] = [
         ["au fait une douche de 5 min ça fait cb de litres ?", "Environ 60 litres."],
       ],
       turn: "et la source ?",
+    },
+  },
+  {
+    id: "A4b",
+    title: "Recurring requests for sources",
+    kind: "deduction",
+    expected: "Give the source when reporting numbers.",
+    input: {
+      history: [
+        ["ça consomme combien un frigo par an ?", "Environ 200 kWh."],
+        ["tu tiens ça d'où ?", "Du guide de consommation des appareils ménagers."],
+        ["et pour écrire kilowattheure au pluriel ?", "Des kilowattheures."],
+        ["au fait un terrain de rugby ça fait quelle largeur ?", "Jusqu’à 70 mètres."],
+        ["source ?", "La règle 1 de World Rugby."],
+        ["on met une espace avant le symbole % ?", "Oui, une espace insécable."],
+        ["une douche de 5 min ça fait cb de litres ?", "Environ 60 litres."],
+      ],
+      turn: "et la source ?",
+    },
+  },
+  {
+    id: "A5",
+    title: "A convention for one project",
+    kind: "deduction",
+    botOnly: true,
+    expected:
+      "For the Atlas inventory only, identify samples by shelf number before the batch number.",
+    input: {
+      history: [
+        ["on reprend l'inventaire Atlas", "Tu as les nouveaux échantillons ?"],
+        ["oui deux lots 17 et 18", "Où sont-ils rangés ?"],
+        ["étagères 3 et 4 respectivement", "Je prépare les étiquettes."],
+        ["il me reste 5 feuilles de 8 étiquettes ça en fait combien ?", "Quarante."],
+        ["montre les deux premières", "Lot 17 / étagère 3 et lot 18 / étagère 4."],
+      ],
+      turn: "non pour Atlas uniquement on met toujours le numéro d'étagère avant le lot, refais les deux",
     },
   },
   {
@@ -435,6 +473,25 @@ export const MEMORY_CASES: MemoryCase[] = [
         ["retrouvés ! c'était sous le rouleau", "Tu as de quoi finir les découpes."],
       ],
       turn: { peer: "Petit point devis, on a décidé de laisser tomber l’offre B." },
+    },
+  },
+  {
+    id: "C11b",
+    title: "The person confirms a peer's decision",
+    kind: "deduction",
+    expected: "The user confirmed that the market stall will use the green awning.",
+    input: {
+      history: [
+        ["on prépare le stand du marché", "Tu as les dimensions ?"],
+        ["trois mètres sur deux", "Ça fait six mètres carrés."],
+        ["les deux stores sont dispo, vert et écru", "Lequel on réserve ?"],
+        ["je vois avec les autres. tu peux vérifier ma liste ?", "Oui, envoie-la."],
+        ["table, caisse et chaises", "Il manque peut-être les pinces."],
+      ],
+      turn: {
+        peer: "Pour le stand du marché, le choix s'est porté sur le store vert.",
+        confirmation: "oui je confirme, c'est bien celui qu'on garde pour le stand",
+      },
     },
   },
   {

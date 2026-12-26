@@ -183,7 +183,16 @@ const finish = (agent: string, result: string): GuestBody => ({
 
 describe("a helper the controller starts for a harness with its own loop", () => {
   it("runs as a session of its own and answers its parent's call with its result", async () => {
-    const run = helperRun("run_helper");
+    const run = helperRun("run_helper", {
+      tools: [
+        {
+          ...tool("remember"),
+          inputSchema: { type: "object", properties: { about: { type: "string" } } },
+        },
+        tool("run_subagent"),
+        tool("message_user"),
+      ],
+    });
     const guest = await run.guest();
 
     callHelper(guest, 1, "h1");

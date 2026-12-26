@@ -18,6 +18,7 @@ function fixture(options: {
   people?: string[];
   channelId?: string;
   trigger?: string;
+  model?: { provider: string; baseUrl?: string };
   scripted?: boolean;
   tools?: string[];
 }) {
@@ -32,6 +33,8 @@ function fixture(options: {
     trigger: options.channelId ? "messaging" : (options.trigger ?? "user"),
     sourceMessageId: options.channelId ? "channel-post" : null,
     leaseFence: 0,
+    modelProvider: options.model?.provider,
+    modelId: options.model && "chosen",
   };
   const log = recordingSessionLog();
   const channelPost = options.channelId && {
@@ -102,7 +105,14 @@ function fixture(options: {
     user: { findUnique: async () => null, findMany: async () => [] },
     spaceMember: { findUnique: async () => ({ modelAuto: false }) },
     spaceModelCategory: { findMany: async () => [] },
-    spaceModelPreference: { findFirst: vi.fn(async () => null) },
+    spaceModelPreference: {
+      findFirst: async () =>
+        options.model && {
+          modelId: "chosen",
+          credential: { provider: options.model.provider, secretId: "model" },
+        },
+    },
+    secret: { findFirst: async () => ({ id: "model" }) },
     userModelCredential: { findFirst: vi.fn(async () => null) },
     deploymentSettings: {
       findUnique: vi.fn(async () => ({
@@ -135,7 +145,7 @@ function fixture(options: {
       findUnique: vi.fn(async () => null),
       create: vi.fn(async () => ({ id: "effect-1" })),
       update: vi.fn(),
-      updateMany: vi.fn(async () => ({ count: 0 })),
+      updateMany: vi.fn(async () => ({ count: 1 })),
     },
   };
   const commit = vi.fn(async (request: MemoryCommitRequest, _context: AdapterContext) => ({
@@ -175,6 +185,9 @@ function fixture(options: {
     },
     jobs: { enqueue: vi.fn(async () => undefined) },
     secrets: [],
+    secretStore: {
+      load: () => JSON.stringify({ kind: "openai_compatible", baseUrl: options.model?.baseUrl }),
+    },
   } as unknown as Parameters<typeof createRunExecutor>[0]);
   async function execute() {
     await executor.continueRun(run.id, "worker-1");
@@ -206,6 +219,7 @@ describe("remember on a shared bot", () => {
       visibility: "space",
       runUserId: "owner",
       trigger: "bot_message",
+      args: { about: "user" },
     });
     const request = await f.execute();
     const names = request.tools.map((tool) => tool.name);
@@ -240,6 +254,49 @@ describe("remember on a shared bot", () => {
   });
 });
 
+describe("remember across bots", () => {
+  const shared = { visibility: "space", runUserId: "member", args: { about: "user" } };
+
+  it.each(["routine", "webhook"])("keeps %s writes with the bot", async (trigger) => {
+    const f = fixture({ ...shared, trigger });
+    const request = await f.execute();
+    const tool = request.tools.find((tool) => tool.name === "remember")!;
+    expect(tool.inputSchema.properties).not.toHaveProperty("about");
+    expect(f.results).toEqual([{ error: expect.any(String) }]);
+    expect(f.commit).not.toHaveBeenCalled();
+    await expect(fixture({ ...shared, trigger, args: {} }).run()).resolves.toMatchObject({
+      saved: { scope: "bot" },
+    });
+  });
+
+  it("refuses to combine personal and team memory", async () => {
+    const f = fixture({ ...shared, args: { about: "user", team: true } });
+    await f.execute();
+    expect(f.results).toEqual([{ error: expect.any(String) }]);
+    expect(f.commit).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { provider: "local", baseUrl: undefined, scope: "bot" },
+    { provider: "openai-compatible", baseUrl: "http://127.0.0.1:8080/v1", scope: "bot" },
+    { provider: "openai-compatible", baseUrl: "https://models.example.test/v1", scope: "user" },
+  ])(
+    "reads personal memory but saves to $scope on $provider at $baseUrl",
+    async ({ scope, ...model }) => {
+      const f = fixture({ ...shared, model });
+      const request = await f.execute();
+      expect(request.prompt).toContain("user-canary");
+      const tool = request.tools.find((tool) => tool.name === "remember")!;
+      expect(Object.hasOwn(tool.inputSchema.properties as object, "about")).toBe(scope === "user");
+      expect(f.commit.mock.calls[0]![0]).toMatchObject({
+        scope,
+        mode: "append",
+        path: "MEMORY.md",
+      });
+    },
+  );
+});
+
 describe("memory isolation in group chats", () => {
   const shared = { visibility: "space", runUserId: "owner" };
   const tools = [
@@ -261,7 +318,7 @@ describe("memory isolation in group chats", () => {
   });
 
   it("keeps memory out of a linked channel on the bot's own thread", async () => {
-    const f = fixture({ ...shared, channelId: "channel-1" });
+    const f = fixture({ ...shared, channelId: "channel-1", args: { about: "user" } });
     const request = await f.execute();
     expect(f.commit).not.toHaveBeenCalled();
     expect(f.results).toEqual([{ error: expect.stringContaining("unavailable") }]);
@@ -291,6 +348,7 @@ describe("memory isolation in group chats", () => {
       people: ["owner"],
       tools: hidden,
       args: {
+        about: "user",
         title: "Test",
         id: "item",
         itemId: "item",
