@@ -3,6 +3,7 @@ import SwiftUI
 
 @MainActor @Observable final class Session {
   let search = Search()
+  @ObservationIgnored var botDrafts = [String: BotDrafts]()
   var appearance = Vault.preference("tangow.uiAppearance").value ?? "system" {
     didSet { Vault.preference("tangow.uiAppearance").set(appearance) }
   }
@@ -426,6 +427,7 @@ import SwiftUI
     for page in pages { try? lastBotStore(page.id)?.clear() }
     engine = nil
     lastContext = nil
+    botDrafts.removeAll()
     for talk in conversations.values { talk.leave() }
     conversations = [:]
     turns = []

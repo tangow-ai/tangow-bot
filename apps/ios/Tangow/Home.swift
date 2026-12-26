@@ -18,6 +18,7 @@ struct Home: View {
   /// The tab bar, for Home's page to carry while Settings slides over it, as in Expo.
   let bar: () -> Bar
   @State private var path: [Chat] = []
+  @State private var bot: Chat?
   @State private var progress = PageProgress()
   @State private var width: CGFloat = 0
   @State private var target = ScrollPosition(idType: String.self)
@@ -30,7 +31,7 @@ struct Home: View {
         if session.pages.isEmpty {
           Color.clear
         } else if session.pages.count == 1, let page = session.pages.first {
-          SpaceList(page: page, session: session, today: today, taps: taps, active: path.isEmpty)
+          SpaceList(page: page, session: session, today: today, taps: taps, active: path.isEmpty, bot: $bot)
         } else {
           ScrollView(.horizontal) {
             // Not lazy: iOS 27 sends a page that was let go back to its top.
@@ -38,7 +39,7 @@ struct Home: View {
               ForEach(session.pages) { page in
                 SpaceList(
                   page: page, session: session, today: today,
-                  taps: taps, active: path.isEmpty
+                  taps: taps, active: path.isEmpty, bot: $bot
                 )
                 .containerRelativeFrame(.horizontal)
                 .accessibilityHidden(page.id != session.selected)
@@ -97,6 +98,7 @@ struct Home: View {
       }
       .aboveBar()
       .overlay { if settings { bar() } }
+      .navigationDestination(item: $bot) { BotPage(session, $0, settings: true) }
       .navigationDestination(isPresented: $settings) {
         Settings(session: session).id(session.selected)
       }
@@ -197,6 +199,7 @@ private struct SpaceList: View {
   let today: Date
   let taps: Int
   let active: Bool
+  @Binding var bot: Chat?
   @State private var position = ScrollPosition(edge: .top)
   @Environment(\.accessibilityReduceMotion) private var reduced
 
@@ -204,7 +207,7 @@ private struct SpaceList: View {
     ScrollView {
       LazyVStack(spacing: 0) {
         ForEach(page.sections) {
-          SectionBlock(section: $0, today: today, session: session)
+          SectionBlock(bot: $bot, section: $0, today: today, session: session)
         }
       }
       .padding(.bottom, Measure.section + 12)
@@ -227,6 +230,7 @@ private struct SpaceList: View {
 
 /// A section: its header, over the card of its rows.
 private struct SectionBlock: View {
+  @Binding var bot: Chat?
   let section: ChatSection
   let today: Date
   let session: Session
@@ -256,6 +260,9 @@ private struct SectionBlock: View {
         NavigationLink(value: chat) { ChatRow(chat: chat, today: today) }
           .buttonStyle(Dimming(opacity: 0.55))
           .contextMenu {
+            if !chat.isGroup && chat.shared != true {
+              Button(t("Bot settings"), systemImage: "gearshape") { bot = chat }
+            }
             if chat.isGroup, let pinned = chat.pinned {
               Button(pinned ? t("Unpin") : t("Pin"), systemImage: pinned ? "pin.slash" : "pin") {
                 Task { await session.organize(chat, pin: true) }

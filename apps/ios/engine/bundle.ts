@@ -28,7 +28,7 @@ await build({
       setup(builder) {
         builder.onResolve({ filter: /.*/ }, async (args) => {
           if (args.pluginData) return;
-          if (args.path === "./i18n" && args.importer.endsWith("/app-connect.ts"))
+          if (args.path === "./i18n" && /\/(app-connect|bot-activity)\.ts$/.test(args.importer))
             return builder.resolve("./text.ts", {
               resolveDir: `${process.cwd()}/engine`,
               kind: args.kind,
@@ -52,6 +52,7 @@ await build({
   target: "safari18",
   // Expo's locale rules share a file with its recognizer, which stays out.
   alias: {
+    "expo-bot-activity": "../mobile/lib/bot-activity.ts",
     "expo-app-connect": "../mobile/lib/app-connect.ts",
     "expo-dictation": "../mobile/lib/dictation.ts",
   },
