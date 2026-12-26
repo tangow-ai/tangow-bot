@@ -415,6 +415,7 @@ import {
   memoryInstructions,
   memoryToolUnavailable,
   rememberForRun,
+  rememberReminder,
 } from "./memory-tools.js";
 import { resolveModelKey } from "./model-auth.js";
 import { classifyModelRoute } from "./model-route-classification.js";
@@ -6203,9 +6204,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
               select: { state: true },
             })
           : null;
+        const userTurn = isUserOpenedTrigger(run.trigger);
+        const rememberExposed = offered("remember");
         const turnTail = (resumed: boolean) => [
           replyContext,
           skillPrompt,
+          !resumed && persistence?.start.mode !== "resume" && userTurn && rememberExposed
+            ? rememberReminder(computerToolName("remember"))
+            : undefined,
           ...(resumed ? [RESUMED_REQUEST_NOTE, ...turnNotes] : [taskPrompt]),
           routineState
             ? routineStateBlock(routineState.state, computerToolName("routine_state_save"))
@@ -6360,7 +6366,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             pageBrowserAllowed: pageBrowserAllowed && offered("browser_navigate"),
             browserRunAllowed: tools.some((tool) => tool.name === "browser_run"),
             userRemember,
-            rememberExposed: tools.some((tool) => tool.name === "remember"),
+            rememberExposed,
             scratchpadExposed: tools.some((tool) => tool.name === "scratchpad_add"),
             recallExposed: tools.some((tool) => tool.name === "recall"),
             searchRunsExposed: tools.some((tool) => tool.name === "search_runs"),
@@ -6372,8 +6378,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
             agentSkillsLine,
             taughtSkillsLine,
             botDirectory,
-            userTurn: isUserOpenedTrigger(run.trigger),
-            offerProposals: isUserOpenedTrigger(run.trigger) && !thread.groupId,
+            userTurn,
+            offerProposals: userTurn && !thread.groupId,
             messageUserExposed,
             interactive: !routineRun,
             primaryBot: schedulesWakes,

@@ -317,6 +317,12 @@ it.each([
     // A message sent while the bot was busy starts a follow-up run from the same kind of request.
     await run.prisma.run.update({ where: { id: runId }, data: { trigger } });
     await run.continueRun(runId);
+    const reminder = "call mcp__tangow__remember first.";
+    if (trigger === "user") {
+      expect(cliInputs.at(-1)).toContain(`${reminder}\n\nPublish the plan.`);
+    } else {
+      expect(cliInputs.at(-1)).not.toContain(reminder);
+    }
     const card = await latestCard(run.prisma, runId);
     await run.events.answerRunInput({
       spaceId: run.spaceId,
@@ -331,6 +337,8 @@ it.each([
     expect(published).toEqual(reply === "allow" ? [{ title: "Plan" }] : []);
     const [resumed] = cliInputs.slice(started);
     if (!resumed) throw new Error("The run did not start the CLI again");
+    expect(resumed).not.toContain(reminder);
+    expect(JSON.stringify(await run.runEntries(runId))).not.toContain(reminder);
     // The request this run started from was already acted on: read after the call's outcome, it
     // asks the model to do it again.
     const asked = resumed.lastIndexOf("Publish the plan.");
