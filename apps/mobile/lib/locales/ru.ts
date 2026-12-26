@@ -1,4 +1,8 @@
 export const RU_MESSAGES: Record<string, string> = {
+  "About you": "О вас",
+  "About {spaceName}": "О пространстве «{spaceName}»",
+  "Delete this memory?": "Удалить это воспоминание?",
+  "Could not delete memory": "Не удалось удалить воспоминание",
   "Action confirmations": "Подтверждения действий",
   "Improve accuracy by setting up a decision model.":
     "Настройте модель решений, чтобы точнее отмечать действия.",

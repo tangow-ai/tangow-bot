@@ -10,6 +10,8 @@ import {
   MemoryDocumentEditor,
   MemoryDocumentList,
 } from "../KnowledgeSection";
+import type { MemorySource } from "../MemoryLines";
+import { useMemoryRecords } from "../MemoryLines";
 import { ScratchpadSection } from "../ScratchpadSection";
 import type { BotDetail } from "../shell/layout";
 import type { BotPageContext } from "./page-kit";
@@ -28,12 +30,19 @@ export function KnowledgeTab({
 }) {
   const { t } = useLingui();
   const { bot } = page;
-  const showsTeam = useShowsTeamMemory(bot.id, epoch);
+  const memories = useMemoryRecords(bot.id, epoch);
+  const showsTeam =
+    useShowsTeamMemory(bot.id, epoch) || memories.records.some((row) => row.scope === "team");
+  const openSource = ({ botId, messageId }: MemorySource) =>
+    page.commands.openRun({ botId, groupId: null, sourceMessageId: messageId });
   return (
     <div data-testid="bot-knowledge" className="flex flex-col gap-6">
       <KnowledgeGroup label={t`Memory`}>
         <MemoryDocumentList
           key={bot.id}
+          memories={memories}
+          scope="bot"
+          onSource={openSource}
           load={() => rpc.memory.list({ botId: bot.id, scope: "bot" })}
           epoch={epoch}
           exportFilename="memory.md"
@@ -46,6 +55,9 @@ export function KnowledgeTab({
         <KnowledgeGroup label={t`Team memory`}>
           <MemoryDocumentList
             key={bot.id}
+            memories={memories}
+            scope="team"
+            onSource={openSource}
             load={() => rpc.memory.list({ botId: bot.id, scope: "team" })}
             epoch={epoch}
             exportFilename="team-memory.md"
