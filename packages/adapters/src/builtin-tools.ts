@@ -535,7 +535,6 @@ that merely narrate internal operations.`,
       type: "object",
       properties: {
         content: { type: "string" },
-        path: { type: "string" },
       },
       required: ["content"],
     },

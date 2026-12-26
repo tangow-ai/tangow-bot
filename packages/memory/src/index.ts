@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import type {
   AdapterContext,
   MemoryCommitRequest,
@@ -9,10 +10,11 @@ import type {
   MemorySnapshot,
   MemoryStore,
   PortableFile,
+  SaveMemoryRequest,
 } from "@tangow/adapter-kit";
 import { ABOUT_YOU, MemoryConflictError } from "@tangow/adapter-kit";
 import type { PrismaClient } from "@tangow/db";
-import { Prisma, withTransactionRetry } from "@tangow/db";
+import { activeMemories, Prisma, withTransactionRetry } from "@tangow/db";
 
 function memoryLocation(request: MemoryReadRequest, context: AdapterContext) {
   if (request.acrossSpaces) {
@@ -46,11 +48,27 @@ export class MarkdownMemoryStore implements MemoryStore {
   }
 
   async read(request: MemoryReadRequest, context: AdapterContext): Promise<MemorySnapshot> {
-    const documents = await this.prisma.memoryDocument.findMany({
-      where: memoryLocation(request, context),
-      orderBy: [{ updatedAt: "desc" }, { path: "asc" }],
-    });
+    const target =
+      request.scope === "user"
+        ? { scope: request.acrossSpaces ? ("user" as const) : ("space" as const) }
+        : request.botId
+          ? { scope: request.scope, botId: request.botId }
+          : null;
+    const [documents, memories] = await Promise.all([
+      this.prisma.memoryDocument.findMany({
+        where: memoryLocation(request, context),
+        orderBy: [{ updatedAt: "desc" }, { path: "asc" }],
+      }),
+      target
+        ? this.prisma.memory.findMany({
+            where: activeMemories(context, target),
+            select: { text: true, createdAt: true },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          })
+        : [],
+    ]);
     return {
+      memories,
       documents: documents.map((doc) => ({
         id: doc.id,
         path: doc.path,
@@ -81,6 +99,31 @@ export class MarkdownMemoryStore implements MemoryStore {
         snippet: snippet(doc.content, q),
         score: 1,
       }));
+  }
+
+  async save(request: SaveMemoryRequest, context: AdapterContext) {
+    const { text, sourceThreadId, sourceMessageId } = request;
+    const key = { ...activeMemories(context, request), text };
+    return withTransactionRetry(() =>
+      this.prisma.$transaction(
+        async (tx) => {
+          const existing = await tx.memory.findFirst({ where: key });
+          if (existing) return existing;
+          // The primary key is the only unique constraint. Retry a short id collision.
+          for (;;) {
+            const id = randomInt(36 ** 8)
+              .toString(36)
+              .padStart(8, "0");
+            const [saved] = await tx.memory.createManyAndReturn({
+              data: [{ ...key, id, sourceThreadId, sourceMessageId }],
+              skipDuplicates: true,
+            });
+            if (saved) return saved;
+          }
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      ),
+    );
   }
 
   async commit(request: MemoryCommitRequest, context: AdapterContext): Promise<MemoryRevision> {

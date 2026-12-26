@@ -91,6 +91,9 @@ const emptyMemory: MemoryStore = {
   }),
   read: async () => ({ documents: [] }),
   search: async () => [],
+  save: async () => {
+    throw new Error("Unexpected memory write");
+  },
   commit: async () => {
     throw new Error("Unexpected memory write");
   },

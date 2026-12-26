@@ -11,7 +11,13 @@ import {
   ScriptedAgentRuntime,
   ScriptedVoiceProvider,
 } from "@tangow/adapters";
-import type { appContract, MemoryDocument, Space, SpaceNavigation } from "@tangow/contracts";
+import type {
+  appContract,
+  MemoryDocument,
+  MemoryRecord,
+  Space,
+  SpaceNavigation,
+} from "@tangow/contracts";
 import { resolveEncryptionKey, resolveScreenProxySecret } from "@tangow/core";
 import { SCREEN_TARGET_ENDPOINT } from "@tangow/core/node/screen-capability";
 import {
@@ -157,6 +163,8 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["computer/screenUrl", { botId: "missing-bot" }],
       ["computer/heartbeat", { botId: "missing-bot" }],
       ["memory/list", {}],
+      ["memory/listRecords", {}],
+      ["memory/delete", { id: "missing" }],
       ["memory/update", { documentId: "missing-memory", content: "Nope" }],
       ["memory/exportMarkdown", {}],
       ["routines/list", { botId: "missing-bot" }],
@@ -1971,11 +1979,11 @@ describeWithDatabase("API authorization and resource isolation", () => {
     try {
       await prompt(dana.cookie, { botId: other.id }, space, "Save my timezone");
       const secondSpace = await prompt(dana.cookie, { botId: elsewhere.id }, elsewhere.spaceId);
-      expect(secondSpace).toContain("- Use UTC.");
+      expect(secondSpace).toMatch(/- \d{4}-\d{2}-\d{2} Use UTC\./);
       const shared = await prompt(dana.cookie, { botId: bot.id }, space, "Save my preference");
       expect(shared).not.toContain("Use UTC.");
       const next = await prompt(dana.cookie, { botId: other.id });
-      expect(next).toContain("- Use metric units. token=[Redacted]");
+      expect(next).toContain("Use metric units. token=[Redacted]");
       expect(next).not.toContain("token=fixture");
       expect(await prompt(owner, { botId: bot.id })).not.toMatch(/metric units|Use UTC/);
       expect(await prompt(dana.cookie, { botId: elsewhere.id }, elsewhere.spaceId)).not.toContain(
@@ -1983,6 +1991,33 @@ describeWithDatabase("API authorization and resource isolation", () => {
       );
       expect(await prompt(dana.cookie, { groupId: group.id })).not.toMatch(/metric units|Use UTC/);
 
+      const records = (cookie: string, spaceId: string) =>
+        rpc<MemoryRecord[]>(app, cookie, "memory/listRecords", {}, spaceId);
+      const [preference] = await records(dana.cookie, elsewhere.spaceId);
+      expect(preference).toMatchObject({ scope: "user", text: "Use UTC." });
+      expect(await records(dana.cookie, space)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: preference!.id,
+            source: { botId: other.id, messageId: expect.any(String) },
+          }),
+          expect.objectContaining({ scope: "space", text: "Use metric units. token=[Redacted]" }),
+        ]),
+      );
+      expect(await records(owner, space)).toEqual([]);
+      expect(await raw(app, owner, "memory/delete", { id: preference!.id }, space)).toMatchObject({
+        status: 404,
+      });
+      expect(await rpc<string>(app, dana.cookie, "memory/exportMarkdown", {}, space)).toContain(
+        "Use UTC.",
+      );
+      await rpc(app, dana.cookie, "memory/delete", { id: preference!.id }, space);
+      expect(await records(dana.cookie, elsewhere.spaceId)).toEqual([]);
+
+      // An installed app can still edit an existing personal note.
+      await handles.prisma.memoryDocument.create({
+        data: { userId: dana.userId, scope: "user", path: "About you.md", content: "- Use UTC." },
+      });
       const list = (cookie: string, spaceId: string) =>
         rpc<MemoryDocument[]>(app, cookie, "memory/list", { scope: "user" }, spaceId);
       const about = (await list(dana.cookie, elsewhere.spaceId)).find(
@@ -2039,6 +2074,41 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ).resolves.toMatchObject({ status: 404 });
     }
 
+    const thread = await rpc<{ threadId: string }>(
+      app,
+      dana.cookie,
+      "threads/get",
+      { botId: bot.id },
+      space,
+    );
+    const keys = { spaceId: space, botId: bot.id, sourceThreadId: thread.threadId };
+    await handles.prisma.memory.createMany({
+      data: [
+        { ...keys, id: "member01", userId: dana.userId, text: "Private choice" },
+        { ...keys, id: "team0001", text: "Team choice" },
+        { ...keys, id: "owner001", userId: ownerId, text: "Owner choice" },
+      ],
+    });
+    const records = (cookie: string) =>
+      rpc<MemoryRecord[]>(app, cookie, "memory/listRecords", { botId: bot.id }, space);
+    expect(await records(owner)).toEqual([
+      expect.objectContaining({ text: "Team choice", source: null, canDelete: true }),
+      expect.objectContaining({ text: "Owner choice", source: null }),
+    ]);
+    expect(await records(dana.cookie)).toEqual([
+      expect.objectContaining({
+        text: "Team choice",
+        source: { botId: bot.id, messageId: null },
+        canDelete: false,
+      }),
+      expect.objectContaining({ text: "Private choice", canDelete: true }),
+    ]);
+    expect(await raw(app, dana.cookie, "memory/delete", { id: "team0001" }, space)).toMatchObject({
+      status: 404,
+    });
+    expect(await raw(app, owner, "memory/delete", { id: "member01" }, space)).toMatchObject({
+      status: 404,
+    });
     const exported = await rpc<{ memory: Array<{ path: string; content: string }> }>(
       app,
       owner,
@@ -2052,7 +2122,17 @@ describeWithDatabase("API authorization and resource isolation", () => {
         { path: "team/MEMORY.md", content: "- Team fact" },
       ]),
     );
-    expect(exported.memory).toHaveLength(2);
+    expect(exported.memory).toHaveLength(4);
+    expect(exported.memory).toContainEqual({
+      path: "team/Memories.md",
+      content: expect.stringContaining("Team choice"),
+    });
+    expect(exported.memory).toContainEqual({
+      path: "Memories.md",
+      content: expect.stringContaining("Owner choice"),
+    });
+    await rpc(app, owner, "memory/delete", { id: "team0001" }, space);
+    expect(await records(dana.cookie)).toMatchObject([{ text: "Private choice" }]);
   });
 
   it("shows each person the status of their own thread with a shared bot", async () => {

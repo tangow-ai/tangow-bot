@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { SessionEntryDraft } from "@tangow/adapter-kit";
-import { ABOUT_YOU, nextSessionEntry, runContinueJob } from "@tangow/adapter-kit";
+import { nextSessionEntry, runContinueJob } from "@tangow/adapter-kit";
 import { formatCompactionTranscript } from "@tangow/adapters";
 import type { SessionEntry } from "@tangow/contracts";
 import { EntryId, SessionId } from "@tangow/contracts";
@@ -107,28 +107,4 @@ export async function replayConversation(
   });
   if (result.runId) await jobs.enqueue(runContinueJob(result.runId));
   return result;
-}
-
-/** Remove the fixture once, so an appended duplicate still counts as a write. */
-export function memorySnapshot(
-  documents: { scope: string; botId: string | null; path: string; content: string }[],
-  botId: string,
-  replay?: Conversation,
-): string {
-  return documents
-    .flatMap(({ scope, botId: owner, path, content }) => {
-      if (scope !== "user" && (scope !== "bot" || owner !== botId)) return [];
-      if (!replay) return [content];
-      const destination = scope === "user" && path !== ABOUT_YOU.path ? "space" : scope;
-      const seed = replay.memory;
-      const added =
-        scope === "user" && path === "MEMORY.md" && seed && content.startsWith(seed)
-          ? content.slice(seed.length)
-          : content;
-      return added.split("\n").flatMap((line) => {
-        const fact = line.replace(/^\s*[-*]\s+/, "").trim();
-        return fact ? [`[${destination}] ${fact}`] : [];
-      });
-    })
-    .join("\n");
 }

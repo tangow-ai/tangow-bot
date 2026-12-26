@@ -8,6 +8,7 @@ datasource db {
 }
 
 model User {
+  memories                    Memory[]
   id                          String                       @id
   name                        String
   email                       String
@@ -171,6 +172,7 @@ model Member {
 }
 
 model Space {
+  memories                    Memory[]
   id                          String                       @id
   organizationId              String
   organization                Organization                 @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -395,6 +397,7 @@ model SpaceVoicePreference {
 }
 
 model Bot {
+  memories               Memory[]
   screenGeneration       Int               @default(0)
   id                     String            @id @default(cuid())
   spaceId                String
@@ -571,6 +574,7 @@ model ChatGroupMember {
 }
 
 model Thread {
+  memories               Memory[]
   id                     String                @id @default(cuid())
   spaceId                String
   space                  Space                 @relation(fields: [spaceId], references: [id], onDelete: Cascade)
@@ -754,6 +758,7 @@ model ConversationSession {
 // session_entries_originSessionId_idx on payload->>'originSessionId', which finds what a child
 // session raised to its thread.
 model SessionEntry {
+  memories              Memory[]
   id                    String              @id
   sessionId             String
   session               ConversationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
@@ -995,6 +1000,27 @@ model CapabilityInstall {
 
   @@index([spaceId, userId])
   @@map("capability_installs")
+}
+
+model Memory {
+  id              String        @id @db.VarChar(8)
+  userId          String?
+  user            User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  spaceId         String?
+  space           Space?        @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  botId           String?
+  bot             Bot?          @relation(fields: [botId], references: [id], onDelete: Cascade)
+  text            String
+  sourceMessageId String?
+  sourceMessage   SessionEntry? @relation(fields: [sourceMessageId], references: [id], onDelete: SetNull)
+  sourceThreadId  String?
+  sourceThread    Thread?       @relation(fields: [sourceThreadId], references: [id], onDelete: SetNull)
+  replacedById    String?       @db.VarChar(8)
+  replacedBy      Memory?       @relation("MemoryHistory", fields: [replacedById], references: [id], onDelete: Cascade)
+  replaces        Memory[]      @relation("MemoryHistory")
+  createdAt       DateTime      @default(now())
+
+  @@map("memories")
 }
 
 model MemoryDocument {

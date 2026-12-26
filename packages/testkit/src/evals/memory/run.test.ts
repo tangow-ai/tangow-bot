@@ -3,7 +3,7 @@ import type { ModelEmulatorStep } from "../../model-emulator.js";
 import { startModelEmulator } from "../../model-emulator.js";
 import { emptyTrial } from "../report.js";
 import { MEMORY_CASES } from "./cases.js";
-import { extractionTranscript, memorySnapshot } from "./conversation.js";
+import { extractionTranscript } from "./conversation.js";
 import { runMemoryEval } from "./run.js";
 
 const scenario = (id: string) => MEMORY_CASES.find((item) => item.id === id)!;
@@ -29,24 +29,6 @@ it("projects complete conversations without sending case annotations", () => {
   expect(extractionTranscript(scenario("C12c").input)).toMatch(
     /reacted with 👍.*<reaction_target>.*Lyon.*vendredi.*<\/reaction_target>/s,
   );
-});
-
-it("counts only new lines, including a duplicate of the seed and all three destinations", () => {
-  const seed = scenario("D2").input;
-  const doc = { scope: "user", path: "MEMORY.md", botId: null, content: seed.memory! };
-  expect(memorySnapshot([doc], "bot", seed)).toBe("");
-  expect(
-    memorySnapshot(
-      [
-        { ...doc, content: `${doc.content}\n- ${doc.content}` },
-        { ...doc, path: "About you.md", content: "- Preference" },
-        { ...doc, scope: "bot", botId: "bot", content: "- Project" },
-        { ...doc, scope: "bot", botId: "other", content: "- Elsewhere" },
-      ],
-      "bot",
-      seed,
-    ),
-  ).toBe(`[space] ${doc.content}\n[user] Preference\n[bot] Project`);
 });
 
 const extraction = (text: string): ModelEmulatorStep => ({

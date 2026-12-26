@@ -9,12 +9,7 @@ import {
   skillLinesByRun,
   userSkillsRoot,
 } from "@tangow/adapters";
-import type {
-  MemoryDocument,
-  ModelConnectInput,
-  RunStatus,
-  ThreadSnapshot,
-} from "@tangow/contracts";
+import type { MemoryRecord, ModelConnectInput, RunStatus, ThreadSnapshot } from "@tangow/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   isTerminal,
@@ -25,7 +20,7 @@ import type { createDb } from "@tangow/db";
 import { runMessages } from "@tangow/db";
 import { sessionCookieHeader } from "../index.js";
 import type { EvalCase, Evidence } from "./cases.js";
-import { memorySnapshot, replayConversation } from "./memory/conversation.js";
+import { replayConversation } from "./memory/conversation.js";
 import type { FailureCategory, TrialResult } from "./report.js";
 import { emptyTrial, redact } from "./report.js";
 import { EvalServices } from "./services.js";
@@ -86,8 +81,13 @@ export async function runTrial(
   let cookie = "";
   let botId = "";
   const readMemory = async (app: App) => {
-    const docs = await rpc<MemoryDocument[]>(app, cookie, "memory/list");
-    return memorySnapshot(docs, botId, replay);
+    const [personal, bot] = await Promise.all([
+      rpc<MemoryRecord[]>(app, cookie, "memory/listRecords", {}),
+      rpc<MemoryRecord[]>(app, cookie, "memory/listRecords", { botId }),
+    ]);
+    return [...personal, ...bot]
+      .map(({ scope, text }) => `[${scope}] ${text.replaceAll(/\s+/g, " ")}`)
+      .join("\n");
   };
   const runIds: string[] = [];
   const actors: EvalActor[] = [];
