@@ -117,11 +117,11 @@ async function createSpace(prisma: SpaceClient, input: CreateSpaceInput): Promis
 
 async function createSpaceDefaults(
   prisma: SpaceClient,
-  input: { spaceId: string; userId: string; memoryContent: string },
+  input: { spaceId: string; userId: string },
 ): Promise<void> {
   const memory = { spaceId: input.spaceId, userId: input.userId, scope: "user", path: "MEMORY.md" };
   if (!(await prisma.memoryDocument.findFirst({ where: memory, select: { id: true } }))) {
-    await prisma.memoryDocument.create({ data: { ...memory, content: input.memoryContent } });
+    await prisma.memoryDocument.create({ data: { ...memory, content: "" } });
   }
   await prisma.notificationPreference.createMany({
     data: { spaceId: input.spaceId, userId: input.userId },
@@ -231,7 +231,6 @@ export async function createSpaceForMember(
         await createSpaceDefaults(tx, {
           spaceId,
           userId: input.userId,
-          memoryContent: "# Space memory\n\n",
         });
         await copyProviderPreferences(tx, {
           sourceSpaceId: input.currentSpaceId,
@@ -704,7 +703,6 @@ export async function acceptSpaceInvitation(
         await createSpaceDefaults(tx, {
           spaceId,
           userId: input.userId,
-          memoryContent: "# Space memory\n\n",
         });
         const home = await personalSpaceId(tx, input.userId);
         if (home) {

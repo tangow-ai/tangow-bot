@@ -18,7 +18,7 @@ const headings = {
 
 export async function loadAgentMemoryContext(
   memory: MemoryStore,
-  bot: { id: string; userId: string },
+  bot: { id: string; userId: string; name?: string },
   context: AdapterContext,
   {
     personal,
@@ -43,7 +43,19 @@ export async function loadAgentMemoryContext(
   const main = (doc: ScopedMemoryDocument) => doc.scope === "user" || doc.path === "MEMORY.md";
   documents.sort((a, b) => Number(main(b)) - Number(main(a)));
   return formatAgentMemoryContext(
-    documents,
+    documents.filter((doc) => {
+      const content = doc.content.trimEnd().replaceAll("\r\n", "\n");
+      if (!content) return false;
+      if (doc.path !== "MEMORY.md") return true;
+      if (doc.scope === "bot" && context.userId === bot.userId && bot.name)
+        return content !== `# ${bot.name}`;
+      if (doc.scope !== "space") return true;
+      return (
+        content !== "# Space memory" &&
+        content !== "# Space memory\n\nPreferences and context kept within this space live here." &&
+        content !== "# User memory\n\nAccount-wide preferences live here."
+      );
+    }),
     maxBytes,
     {
       user: person?.memories,

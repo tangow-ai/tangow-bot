@@ -622,6 +622,41 @@ pnpm exec tsx scripts/migrate-docker-homes.ts
 
 then starts them again. Product contracts stay compatible across cloud and self-hosted.
 
+### Converting older memory notes
+
+After the normal schema upgrade, an operator can move plain bullets into individually
+deletable memories. This is a one-time command. Neither Prisma nor the Compose startup
+service runs it automatically. Both formats remain readable. Use the same application
+version and database as the API. Take a verified backup before applying. For a clean
+rollback, stop writers from backup through verification.
+
+From the checkout with `DATABASE_URL` set, run the preview first. Under Compose, prefix
+each command with `docker compose … run --rm --no-deps migrate`.
+
+```bash
+pnpm exec tsx scripts/convert-memories.ts --dry-run
+pnpm exec tsx scripts/convert-memories.ts --apply
+```
+
+The preview makes no writes. Each level reports eligible main documents, convertible
+bullets, unordered list items left as notes and duplicates. Subtract duplicates from
+convertible bullets to get new memories. Code samples and table cells aren't list items.
+Only single-line, unindented plain text items starting with `- `, `* ` or `+ ` qualify.
+Other files, archived bots and ambiguous audiences are skipped. The date comes from
+the first matching revision or the document's creation date. There is no chat link.
+
+Each document commits separately. If interrupted, fix the failure, preview again and
+repeat `--apply`. A later write can add new bullets, so check the final preview before
+resuming service. A rerun also converts newly added qualifying bullets. The command
+keeps the previous revision history, including copies of converted facts, even if a
+person deletes the new memory. Protect backups accordingly.
+
+To roll back, stop the API and worker, restore the pre-conversion database backup and
+restart the matching version. This rewinds **all** later writes. If writes resumed,
+restore into an isolated database first and reconcile subsequent changes, including
+deletions, before cutover. Reverting the code cannot undo the data changes. Old revisions
+alone cannot identify which facts already existed or recover a missing first snapshot.
+
 ### Session log migration
 
 This release moves every conversation into the session log and drops the `messages` table.
