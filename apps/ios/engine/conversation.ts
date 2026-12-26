@@ -72,6 +72,7 @@ import {
   reduceThreadState,
 } from "../../web/src/lib/thread-events.js";
 import { present, submit } from "./cards.js";
+import { connectionPrompt } from "./connectors.js";
 import { closeQuestions, questions } from "./questions.js";
 import { initials, roster, waitingRows } from "./roster.js";
 import { dateLocale, t } from "./text.js";
@@ -126,7 +127,7 @@ type Row = {
   /** Oldest first: the newest is on top of the pile. */
   images?: Artifact[];
   files?: Artifact[];
-  prompt?: ReturnType<typeof present>;
+  prompt?: ReturnType<typeof present> | ReturnType<typeof connectionPrompt>;
   questionLine?: string;
   card?: Card;
   /** How much of the column its images or its card may take. */
@@ -640,6 +641,7 @@ function wordsOf(block: MessageBlock): string {
 }
 
 const drawnWhole = new Set<MessageBlock["kind"]>([
+  "app_connect",
   "text",
   "progress",
   "skill_source",
@@ -690,6 +692,14 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
       : item.kind === "effect"
         ? item.card
         : undefined;
+  const apps: Part[] =
+    item.kind === "message" && item.role === "bot"
+      ? item.blocks.flatMap((b) =>
+          b.kind === "app_connect"
+            ? [{ kind: "bot" as const, text: "", prompt: connectionPrompt(b, item.id, item.botId) }]
+            : [],
+        )
+      : [];
   if (block) {
     const extra =
       item.kind === "message" &&
@@ -700,7 +710,8 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
     const owned =
       !state.groupId || (!!roster.viewer && owner(state, waiting?.runId) === roster.viewer);
     const prompt = present(block, item.id, owned ? waiting : null, !!state.groupId);
-    if (!prompt) return [notice];
+    extra.push(...apps);
+    if (!prompt) return [notice, ...apps];
     if ("line" in prompt)
       return [
         { ...line(prompt.line), questionLine: prompt.inactive ? "stop.circle" : "checkmark" },
@@ -736,7 +747,7 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
       const skills = skillSourcesOf(blocks).map(({ name, change }) =>
         line(skillText(name, change)),
       );
-      return [...parts, ...skills];
+      return [...parts, ...skills, ...apps];
     }
     case "effect":
       return [notice];

@@ -12,12 +12,14 @@ import {
   yourTurnItems,
 } from "@tangow/core";
 import { present } from "./cards.js";
+import { connectionPrompt } from "./connectors.js";
 import { botSpeaker } from "./conversation.js";
 import type { Bot, Group } from "./roster.js";
 import { initials, roster, waitingRows } from "./roster.js";
 import { t } from "./text.js";
 import { unwrap, wire } from "./wire.js";
 
+export * from "./connectors.js";
 export * from "./conversation.js";
 export * from "./face.js";
 export * from "./mentions.js";
@@ -84,7 +86,12 @@ function renderTurns() {
     const id = groupId ?? botId;
     const row = JSON.stringify(["turn", item.spaceId, id, runId, entryId]);
     const entry = entryId as EntryId;
-    const prompt = present(card, entry, { itemId: entry, entryId: entry, runId }, !!groupId);
+    // Current servers send asks only. Recognize an inline app card from the same feed.
+    const block = card as import("@tangow/contracts").MessageBlock;
+    const prompt =
+      block.kind === "app_connect"
+        ? connectionPrompt(block, entry, botId)
+        : present(card, entry, { itemId: entry, entryId: entry, runId }, !!groupId);
     waitingRows.set(row, { id, group: !!groupId, key: prompt?.key ?? "" });
     const bot = roster.bots.get(botId);
     const group = groupId && roster.groups.get(groupId);
@@ -247,8 +254,8 @@ export function settingsRequest(path: string, id: string, value: boolean) {
 
 export function settingsReply(path: string, raw: string) {
   if (path === "me") {
-    const { name, email } = unwrap<Outputs["me"]>(raw);
-    return JSON.stringify({ name, email, initials: initials(name) });
+    const { name, email, isDeploymentOwner } = unwrap<Outputs["me"]>(raw);
+    return JSON.stringify({ name, email, isDeploymentOwner, initials: initials(name) });
   }
   if (path === "spaces/list") {
     const { current, spaces } = unwrap<Outputs["spaces"]["list"]>(raw);

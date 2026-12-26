@@ -54,6 +54,12 @@ struct Settings: View {
           }
         }
       }
+      Section(session.space ?? "") {
+        NavigationLink(t("Integrations")) {
+          Integrations(session: session, owner: model.profile?.isDeploymentOwner == true)
+        }
+        NavigationLink(t("Custom apps")) { CustomApps(session: session) }
+      }
       if let review = model.review {
         Section(t("Action confirmations")) {
           Toggle(

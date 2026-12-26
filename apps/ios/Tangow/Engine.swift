@@ -124,6 +124,8 @@ actor Engine {
       let scheme = parts.scheme, let host = parts.encodedHost, !host.isEmpty
     else { return nil }
     return [
+      "href": url.absoluteString, "pathname": parts.percentEncodedPath,
+      "host": host + (parts.port.map { ":\($0)" } ?? ""),
       "protocol": scheme.lowercased() + ":", "username": parts.user ?? "",
       "password": parts.password ?? "", "hostname": host.lowercased(),
     ]
@@ -292,6 +294,17 @@ actor Engine {
 }
 
 extension Engine {
+  func connectorRequest(
+    _ path: String, _ values: [String: String], _ ids: [String], _ secret: String
+  ) throws -> Read {
+    try call("connectorRequest", [path, values, ids, secret])
+  }
+  func connectorReply<T: Decodable>(_ path: String, _ raw: String) throws -> T {
+    try call("connectorReply", [path, raw])
+  }
+  func catalog(_ items: String, _ rows: String, query: String, pages: Int) throws -> Catalog {
+    try call("catalog", [items, rows, query, pages])
+  }
   func setting(_ path: String, _ id: String, _ value: Bool) throws -> Read {
     try call("settingsRequest", [path, id, value])
   }

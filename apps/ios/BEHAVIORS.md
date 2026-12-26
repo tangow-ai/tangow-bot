@@ -201,7 +201,6 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Out · No offline cache — Relaunch offline cannot show previous rows.
 - Out · Read and send only — Select, edit and resend, speak and share from a message’s long press, and reply by a swipe. S9b added Reply and reactions.
 - Out · Composer — Skills, slash commands, Smart Reply and previews while typing. S10 added attachments, dictation and mentions.
-- Out · App connection cards — Open Tangow to connect an app. S9 added answers to approvals, choices, questions, secrets and drafts.
 - Out · Read and send only — Charts, widgets, computer views and helper bots; those open in Tangow.
 - Out · Read and send only — A viewer’s “Show in conversation” and versions, Markdown and CSV readers, and images written inside Markdown text.
 - Out · Read and send only — Open the bot’s page, its menu, its computer or its background tasks from the header.
@@ -501,3 +500,22 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S13a.8 · Manual — All four Expo languages read left to right, even on a right-to-left phone.
 - Out · A visible jump-to-latest button can keep its previous spoken label until its state changes.
 - Out · Switching languages can discard unsent edits to a proposed bot.
+
+## S14a Connectors
+- Settings links to Integrations and Custom apps for the selected space.
+- Load, retry and refresh the catalog and accounts. Use local initials, never remote artwork.
+- Expand installed apps, show featured apps with missing entries disabled, search and page through all apps, distinguishing empty and no matches.
+- Add an app or another numbered account, open Safari and poll while active. Cancel on exit, replacement, sign-out or space change.
+- Show a timeout or refusal and allow pending accounts to finish after relaunch.
+- Notify the last bot on success. Show connected and pending labels, rename, remove one or uninstall all with confirmation.
+- Expand humanized tools and descriptions, including loading and empty states.
+- Only a configurator can choose Composio, get credentials, save a protected key, skip, or open Executor setup on web.
+- Load custom apps with endpoint host or command, OAuth state and switches for active owned bots.
+- Derive an app from its URL, reuse duplicates, give new apps to all eligible bots.
+- Request or retry a protected token, cancel and remove only a newly created pending app.
+- Hand authorization to the web app, refresh on return, reconnect, disconnect or confirm deletion.
+- Edit a remote app without replacing its stored token when the field is empty.
+- Preserve other servers and tool restrictions when changing bot access.
+- Show connection cards with description, authorization, waiting, error, connected or MCP hint. Notify the requesting bot after success.
+- Your turn uses the same card if supplied. The current server contract admits only asks there, so this is fixture-only (Connectors.testApps).
+- ConnectorTests.testCatalog, testMcp, testCards, testDelayedCompletion, testResumePendingAccount and testSafari cover the engine and session boundaries. Live provider sign-in and refusal require a real service.

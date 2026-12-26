@@ -56,6 +56,16 @@ function travelEntry(type: string, payload: object) {
 let reads = 0;
 let multiple = false;
 let showCity = false;
+let showApps = false;
+let authorized = false;
+const mail = {
+  kind: "app_connect",
+  connectorId: "composio",
+  provider: "gmail",
+  name: "Gmail",
+  description: "Search and draft email.",
+  status: "pending",
+};
 let locatedCity = false;
 const empty = (name: string) => ({ id: name, name, bots: [], groups: [], botSections: [] });
 let searches = 0;
@@ -496,6 +506,8 @@ const server = createServer(async (req, res) => {
     tries.clear();
     multiple = password === "spaces";
     showCity = password === "turns";
+    showApps = password === "apps";
+    authorized = false;
     locatedCity = false;
     created = false;
     return reply({ token: "fixture" });
@@ -516,20 +528,95 @@ const server = createServer(async (req, res) => {
         { id: "notes", name: "Notes", canManage: false },
       ],
     });
+  if (req.url === "/rpc/integrationSetup/get")
+    return reply({ json: { canConfigure: true, webUrl: "https://example.test", providers: [] } });
+  if (req.url === "/rpc/connections/catalog")
+    return reply({
+      json: [
+        "Gmail",
+        "Slack",
+        "Notion",
+        "Calendar",
+        "Drive",
+        "GitHub",
+        "Dropbox",
+        "Linear",
+        "Notes",
+      ].map((name) => ({
+        connectorId: "composio",
+        slug: name.toLowerCase(),
+        name,
+        connected: name === "Gmail",
+      })),
+    });
+  if (req.url === "/rpc/connections/list")
+    return reply({
+      json: ["Studio", "Personal"].map((displayName, i) => ({
+        id: String(i),
+        displayName,
+        connectorId: "composio",
+        provider: "gmail",
+        status: "connected",
+      })),
+    });
+  if (req.url === "/rpc/connections/tools")
+    return reply({
+      json: [
+        { name: "search_messages", description: "Find messages by sender or subject." },
+        { name: "draft_email", description: "Prepare an email for review." },
+      ],
+    });
+  if (req.url === "/rpc/connections/begin")
+    return reply({ json: { connectionId: "new", authorizationUrl: null } });
+  if (req.url === "/rpc/connections/complete") return reply({ json: { status: "connected" } });
+  if (req.url === "/rpc/onboarding/appConnected") {
+    const { botId, connectorId, provider } = JSON.parse(body).json;
+    if (botId !== "extra4" || connectorId !== "composio" || provider !== "gmail")
+      return res.writeHead(400).end();
+    authorized = true;
+    return reply({ json: { ok: true } });
+  }
+  if (req.url === "/rpc/mcp/servers/list")
+    return reply({
+      json: [
+        {
+          id: "one",
+          name: "Notebook",
+          slug: "notebook",
+          description: "",
+          enabled: true,
+          endpoint: "https://notes.example.test/mcp",
+          transport: "streamable_http",
+          oauthStatus: "connected",
+        },
+      ],
+    });
+  if (req.url === "/rpc/bots/list")
+    return reply({
+      json: [
+        { id: "a", name: "Writer", isOwner: true },
+        { id: "b", name: "Planner", isOwner: true },
+      ],
+    });
+  if (req.url === "/rpc/mcp/assignments/all")
+    return reply({
+      json: [{ botId: "a", serverId: "one", allowAllTools: true, allowedTools: [] }],
+    });
   if (req.url === "/rpc/me")
     return reply({
       json: {
         userId: "me",
         name: "Example Workspace Account",
+        isDeploymentOwner: showApps,
         email: "workspace-account@example.invalid",
         spaceId: "home",
         primaryBotId: created ? "archive" : reads > 0 ? "main" : null,
       },
     });
   if (req.url === "/rpc/spaces/list") {
-    reads++;
-    if (reads === 3) return res.writeHead(503).end();
-    if (reads === 1) {
+    if (!showApps) reads++;
+    if (!showApps && reads === 3) return res.writeHead(503).end();
+    if (!showApps && reads === 1) {
       return reply({
         json: {
           current: { id: "home", bots: [], groups: [] },
@@ -608,6 +695,22 @@ const server = createServer(async (req, res) => {
           {
             id: "home",
             name: "Personal",
+            ...(showApps &&
+              !authorized && {
+                pending: [
+                  {
+                    entryId: "focus",
+                    runId: "start",
+                    botId: "extra4",
+                    botName: "Helper 4",
+                    groupId: null,
+                    groupName: null,
+                    avatarCharacter: "punk",
+                    card: mail,
+                    createdAt: new Date(start).toISOString(),
+                  },
+                ],
+              }),
             botSections: [{ id: "work", name: "Projects", icon: "briefcase" }],
           },
           ...(showCity
@@ -710,18 +813,20 @@ const server = createServer(async (req, res) => {
         ts: new Date().toISOString(),
         type: "bot.text",
         payload: {
-          blocks: [
-            chosen
-              ? { kind: "text", text: "Week selected" }
-              : {
-                  kind: "choice",
-                  question: "What first?",
-                  options: [
-                    { id: "mail", letter: "A", label: "Emails" },
-                    { id: "week", letter: "B", label: "Plan my week" },
-                  ],
-                },
-          ],
+          blocks: showApps
+            ? [{ ...mail, status: authorized ? "connected" : "pending" }]
+            : [
+                chosen
+                  ? { kind: "text", text: "Week selected" }
+                  : {
+                      kind: "choice",
+                      question: "What first?",
+                      options: [
+                        { id: "mail", letter: "A", label: "Emails" },
+                        { id: "week", letter: "B", label: "Plan my week" },
+                      ],
+                    },
+              ],
         },
       };
       return reply({
