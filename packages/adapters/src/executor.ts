@@ -226,6 +226,7 @@ import {
   parseComputerMode,
   personRepliedSince,
   personSpaces,
+  privateHelperWake,
   RunHistoryWriteError,
   readsWakes,
   runPersistence,
@@ -2216,13 +2217,23 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ? `Update from ${peerMessage.fromBotName}: ${peerMessage.text}`
             : "The delegated bot completed its turn without a written summary."
           : undefined;
+        // A helper's report wakes the original conversation without a new source message.
+        const personalMemory =
+          ownerRun ||
+          Boolean(
+            !memoryDisabled &&
+              !backgroundHelper &&
+              origin &&
+              !steeredByOthers &&
+              (await privateHelperWake(deps.prisma, sessionId, origin)),
+          );
         const [discovered, currentTurnImages, memoryContext, scratchpadContext] = await Promise.all(
           [
             discoveredPromise,
             loadCurrentTurnImages(deps, turnBlocks, context),
             memoryDisabled
               ? Promise.resolve("")
-              : loadAgentMemoryContext(deps.memory, bot, context, { personal: ownerRun }),
+              : loadAgentMemoryContext(deps.memory, bot, context, { personal: personalMemory }),
             memoryDisabled
               ? Promise.resolve("")
               : loadAgentScratchpadContext(deps, {
@@ -6409,7 +6420,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           });
           const opened = await openRunLog(
             deps,
-            run,
+            { ...run, readsWakes: ownerRun },
             runLog,
             { provider: runModelProvider, id: runModelId },
             effort,
@@ -8235,7 +8246,7 @@ type RunLogFacts = {
  */
 export async function openRunLog(
   deps: Pick<ExecutorDeps, "prisma" | "sessionLog">,
-  run: RunTriggerSource & { spaceId: string; threadId: string },
+  run: RunTriggerSource & { spaceId: string; threadId: string; readsWakes?: boolean },
   log: RunLog,
   model: { provider: string; id: string },
   effort: SessionEntryOf<"run.started">["payload"]["effort"],
@@ -8307,6 +8318,7 @@ export async function openRunLog(
               routineId: trigger.routineId,
               name: facts.routineName ?? "",
               trigger: trigger.kind,
+              ...(run.readsWakes ? { readsWakes: true as const } : {}),
               scheduledAt: run.createdAt.toISOString(),
               model,
               ...(facts.routineNotify ? { notify: true as const } : {}),
