@@ -534,6 +534,75 @@ const server = createServer(async (req, res) => {
     });
   if (req.url === "/rpc/integrationSetup/get")
     return reply({ json: { canConfigure: true, webUrl: "http://127.0.0.1", providers: [] } });
+  if (req.url === "/rpc/models/list")
+    return reply({
+      json: [
+        {
+          provider: "demo",
+          providerName: "Example AI",
+          id: "small",
+          label: "Swift",
+          auth: "api-key",
+          thinkingLevels: ["low", "high"],
+        },
+        {
+          provider: "demo",
+          providerName: "Example AI",
+          id: "large",
+          label: "Summit",
+          auth: "api-key",
+        },
+        {
+          provider: "openai-compatible",
+          providerName: "OpenAI compatible",
+          id: "custom",
+          label: "Custom",
+          auth: "api-key",
+          placeholder: true,
+        },
+      ],
+    });
+  if (req.url === "/rpc/models/credentials")
+    return reply({ json: [{ provider: "demo", modelId: "small", label: "Example AI" }] });
+  if (req.url === "/rpc/models/routing")
+    return reply({
+      json: {
+        auto: true,
+        categories: [
+          { category: "fast", provider: "demo", modelId: "small", thinkingLevel: "low" },
+        ],
+      },
+    });
+  if (req.url === "/rpc/models/harnessAuth") return reply({ json: { status: "disconnected" } });
+  if (req.url === "/rpc/voice/catalog")
+    return reply({ json: [{ id: "studio", name: "Studio", transcribe: true }] });
+  if (req.url === "/rpc/voice/credentials")
+    return reply({ json: [{ provider: "studio", voiceId: "one" }] });
+  if (req.url === "/rpc/voice/status") return reply({ json: { ready: true, provider: "studio" } });
+  if (req.url === "/rpc/voice/voices")
+    return reply({
+      json: [
+        { id: "one", label: "Breeze" },
+        { id: "two", label: "River" },
+      ],
+    });
+  if (req.url === "/rpc/usage/breakdown")
+    return reply({
+      json:
+        JSON.parse(body).json.period === "7d"
+          ? []
+          : ["Writer", "Researcher"].map((name, i) => ({
+              bot: { id: name, name, deleted: false },
+              provider: "demo",
+              model: i ? "Summit" : "Swift",
+              category: i ? "complex" : "fast",
+              hasRun: true,
+              runs: 4 - i,
+              compactions: 0,
+              inputTokens: 12670 - i * 5300,
+              outputTokens: 3200 - i * 1400,
+            })),
+    });
   if (req.url === "/rpc/connections/catalog")
     return reply({
       json: [

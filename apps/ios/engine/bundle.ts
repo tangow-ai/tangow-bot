@@ -28,7 +28,7 @@ await build({
       setup(builder) {
         builder.onResolve({ filter: /.*/ }, async (args) => {
           if (args.pluginData) return;
-          if (args.path === "./i18n" && args.importer.endsWith("/app-connect.ts"))
+          if (args.path === "./i18n" && args.importer.includes("/mobile/lib/"))
             return builder.resolve("./text.ts", {
               resolveDir: `${process.cwd()}/engine`,
               kind: args.kind,
@@ -53,6 +53,8 @@ await build({
   // Expo's locale rules share a file with its recognizer, which stays out.
   alias: {
     "expo-app-connect": "../mobile/lib/app-connect.ts",
+    "expo-decision": "../mobile/lib/decision-model.ts",
+    "expo-thinking": "../mobile/lib/thinking-level.ts",
     "expo-dictation": "../mobile/lib/dictation.ts",
   },
   external: ["react-native", "expo-speech-recognition"],

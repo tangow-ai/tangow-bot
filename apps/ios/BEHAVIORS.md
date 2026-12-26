@@ -519,3 +519,28 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Show connection cards with description, authorization, waiting, error, connected or MCP hint. Notify the requesting bot after success.
 - Keep authorizing while the card scrolls offscreen. Cancel on conversation close. Your turn lists only asks.
 - ConnectorTests.testCatalog, testMcp, testCards, testDelayedCompletion, testResumePendingAccount and testSafari cover the engine and session boundaries. Live provider sign-in and refusal require a real service.
+
+## S14b Connections and Models
+
+- Show connected and featured providers first, expand the list and indicate when to reconnect.
+- Sign in to Claude in the browser, submit a protected code, cancel or sign out.
+- Open subscription sign-in over HTTPS, copy the device code or paste the callback, wait, cancel and retry.
+- Connect or replace a protected key for the selected provider and model only.
+- Probe a compatible server or enter an exact model ID and switch without replacing the connection.
+- Set reasoning effort, context and output limits, image support and image count.
+- Search connected models by name or provider and choose the space default or Auto.
+- Keep a disconnected default readable but unavailable (ModelTests.testDisconnectedDefault).
+- Under Auto assign Quick, Everyday and Complex independently, clear overrides and choose supported reasoning levels.
+- Show the decision model only to the space owner. Setup remains on the web.
+- Expo offers sign-out for Claude and disconnect for voice, no general model-key removal.
+
+## S14b Voice and Usage
+
+- In Connections distinguish speaking from transcription, connect or replace a voice key and disconnect it.
+- Offer Connections when no voice account is available.
+- List voices for the selected connected provider, save a voice and play a prepared sample when ready.
+- Start at 30 days, change to 7 days or all time and clear stale figures even on failure.
+- Show empty periods, input and output totals, run averages and compactions.
+- Group by bots, models or categories, mark deleted bots and unrecorded categories.
+- Tap any row to focus on it with the same period and the other dimensions (ModelTests.testUsageFocus).
+- Expo displays token counts only, without currency or charts.

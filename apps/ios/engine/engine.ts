@@ -22,6 +22,7 @@ export * from "./connectors.js";
 export * from "./conversation.js";
 export * from "./face.js";
 export * from "./mentions.js";
+export * from "./models.js";
 
 type Inputs = InferContractRouterInputs<typeof appContract>;
 type Outputs = InferContractRouterOutputs<typeof appContract>;

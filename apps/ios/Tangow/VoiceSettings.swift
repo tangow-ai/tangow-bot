@@ -1,0 +1,202 @@
+import AVFoundation
+import SwiftUI
+
+private struct VoiceService: Decodable, Identifiable {
+  let id, name: String
+  let transcribe: Bool
+  var label: String { transcribe ? t("Speak + transcribe") : t("Speak only") }
+}
+private struct VoiceAccount: Decodable { let provider, voiceId: String }
+private struct VoiceStatus: Decodable {
+  let provider: String?
+  let ready: Bool
+}
+private struct PreparedVoice: Decodable {
+  let ready: Bool
+  let utterances: [String]
+}
+struct VoiceOption: Decodable, Identifiable { let id, label: String }
+
+struct VoicePicker: View {
+  let options: [VoiceOption]
+  let selected: String
+  let choose: (String) -> Void
+  var body: some View {
+    ForEach(options) { voice in
+      Button {
+        choose(voice.id)
+      } label: {
+        HStack {
+          Text(voice.label)
+          Spacer()
+          if selected == voice.id { Image(systemName: "checkmark").foregroundStyle(Tokens.primary) }
+        }.frame(minHeight: 44).contentShape(Rectangle())
+      }.buttonStyle(.plain).accessibilityAddTraits(selected == voice.id ? .isSelected : [])
+    }
+  }
+}
+
+@MainActor @Observable private final class Voices {
+  var catalog: [VoiceService] = []
+  var accounts: [VoiceAccount] = []
+  var options: [VoiceOption] = []
+  var provider = ""
+  var ready = false
+  var busy = false
+  var error: String?
+  var account: VoiceAccount? { accounts.first { $0.provider == provider } }
+  func load(_ api: Services, select: String? = nil, connections: Bool = false) async throws {
+    let list: [VoiceService] = try await api.read("voice/catalog")
+    let keys: [VoiceAccount] = try await api.read("voice/credentials")
+    if !connections {
+      let status: VoiceStatus = try await api.read("voice/status")
+      let id = select ?? status.provider ?? keys.first?.provider ?? ""
+      let voices: [VoiceOption] =
+        keys.contains(where: { $0.provider == id })
+        ? try await api.read("voice/voices", ["provider": id]) : []
+      options = voices
+      provider = id
+      ready = status.ready
+    }
+    catalog = list
+    accounts = keys
+  }
+  func perform(
+    _ message: String = t("Could not load voice settings"), _ work: () async throws -> Void
+  ) async {
+    guard !busy else { return }
+    busy = true
+    error = nil
+    defer { busy = false }
+    do { try await work() } catch is CancellationError {} catch { self.error = message }
+  }
+}
+
+struct VoiceProviders: View {
+  let api: Services
+  @State private var voices = Voices()
+  var body: some View {
+    Section(t("Voice")) {
+      if let error = voices.error { SettingsError(message: error) }
+      ForEach(voices.catalog) { service in
+        NavigationLink {
+          VoiceKey(api: api, voices: voices, service: service).id(service.id)
+        } label: {
+          LabeledContent {
+            if voices.accounts.contains(where: { $0.provider == service.id }) {
+              Text(t("Connected"))
+            }
+          } label: {
+            Text(service.name)
+            Text(service.label)
+          }
+        }
+      }
+    }.task { await voices.perform { try await voices.load(api, connections: true) } }
+  }
+}
+
+private struct VoiceKey: View {
+  let api: Services
+  let voices: Voices
+  let service: VoiceService
+  @State private var key = ""
+  var connected: Bool { voices.accounts.contains { $0.provider == service.id } }
+  var body: some View {
+    Form {
+      if let error = voices.error { SettingsError(message: error) }
+      SecureField(t("API key"), text: $key).textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
+      Button(connected ? t("Replace key") : t("Connect")) { save(true) }.disabled(
+        key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+      if connected { Button(t("Disconnect"), role: .destructive) { save(false) } }
+      if voices.busy { ProgressView() }
+    }.disabled(voices.busy).navigationTitle(service.name)
+  }
+  func save(_ connect: Bool) {
+    let secret = connect ? key : ""
+    key = ""
+    Task {
+      await voices.perform(connect ? t("Could not connect") : t("Could not disconnect")) {
+        _ = try await api.raw(
+          connect ? "voice/connect" : "voice/disconnect", ["provider": service.id], secret: secret)
+        try await voices.load(api, connections: true)
+      }
+    }
+  }
+}
+
+struct VoiceSettings: View {
+  @State private var voices = Voices()
+  @State private var api: Services
+  @State private var sample: Task<Void, Never>?
+  init(session: Session) { _api = State(initialValue: Services(session)) }
+  var body: some View {
+    Form {
+      if let error = voices.error {
+        SettingsError(message: error)
+        Button(t("Try again")) { Task { await reload() } }
+      }
+      if voices.busy { ProgressView() }
+      if voices.accounts.isEmpty {
+        NavigationLink(t("Connect a voice provider")) {
+          Models(session: api.session, connections: true)
+        }
+      } else {
+        Section {
+          ForEach(
+            voices.catalog.filter { service in
+              voices.accounts.contains { $0.provider == service.id }
+            }
+          ) { service in
+            Button {
+              Task { await reload(service.id) }
+            } label: {
+              LabeledContent(service.name, value: service.label)
+            }.buttonStyle(.plain).accessibilityAddTraits(
+              voices.provider == service.id ? .isSelected : []
+            )
+            .listRowBackground(voices.provider == service.id ? Tokens.muted : Tokens.card)
+          }
+        }
+        VoicePicker(options: voices.options, selected: voices.account?.voiceId ?? "") { id in
+          let provider = voices.provider
+          Task {
+            await voices.perform(t("Could not save that voice")) {
+              _ = try await api.raw("voice/setVoice", ["provider": provider, "voiceId": id])
+              try await voices.load(api, select: provider)
+            }
+          }
+        }
+        if voices.ready {
+          Button(t("Hear a sample")) {
+            sample = Task {
+              await voices.perform(t("Could not play a sample")) { try await preview() }
+            }
+          }
+        }
+      }
+    }.navigationTitle(t("Voice")).disabled(voices.busy).task { await reload() }.onDisappear {
+      sample?.cancel()
+    }
+  }
+  func reload(_ id: String? = nil) async {
+    await voices.perform { try await voices.load(api, select: id) }
+  }
+  func preview() async throws {
+    let speech: PreparedVoice = try await api.read("voice/prepare")
+    guard speech.ready else { throw Failure.invalid }
+    for text in speech.utterances {
+      try api.check()
+      let bytes = try await api.session.sample(text)
+      try api.check()
+      let player = try AVAudioPlayer(data: bytes)
+      guard player.play() else { throw Failure.invalid }
+      defer { player.stop() }
+      while player.isPlaying {
+        try await Task.sleep(for: .milliseconds(100))
+        try api.check()
+      }
+    }
+  }
+}

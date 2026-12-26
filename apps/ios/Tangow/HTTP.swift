@@ -43,6 +43,22 @@ class HTTP: NSObject, URLSessionTaskDelegate {
     completionHandler(nil)
   }
 
+  private static let audio = client(resourceTimeout: 70)
+  static func sample(_ request: URLRequest) async throws -> Data {
+    var request = request
+    request.timeoutInterval = 70
+    let (bytes, response) = try await audio.bytes(for: request)
+    guard let http = response as? HTTPURLResponse else { throw Failure.server }
+    if http.statusCode == 401 { throw Failure.unauthorized }
+    guard (200..<300).contains(http.statusCode) else { throw Failure.server }
+    var data = Data()
+    for try await byte in bytes {
+      guard data.count < 16 * 1024 * 1024 else { throw Failure.invalid }
+      data.append(byte)
+    }
+    return data
+  }
+
   static func send(_ request: URLRequest) async throws -> Data {
     let session = request.url?.path == "/rpc/artifacts/create" ? uploads : client
     let (data, response) = try await session.data(for: request)

@@ -180,6 +180,14 @@ import SwiftUI
     return made
   }
 
+  func sample(_ text: String) async throws -> Data {
+    guard let credential, let engine else { throw CancellationError() }
+    let body = try JSONEncoder().encode(["text": text])
+    let request = post(
+      credential.origin, "api/voice/speak", body: body, token: credential.token, space: selected)
+    return try await expiring(engine) { try await HTTP.sample(request) }
+  }
+
   /// Makes one call as the signed-in person, and drops an answer that lands after they left.
   func ask<T>(
     for chat: Chat? = nil, bytes: Data? = nil, _ wording: (Engine) async throws -> Read,

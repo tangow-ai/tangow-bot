@@ -8,6 +8,7 @@ import {
 } from "@tangow/core";
 import { deriveMcpApp } from "@tangow/core/mcp-app";
 import { appConnectPresentation } from "expo-app-connect";
+import { modelRequest } from "./models.js";
 import { unwrap, wire } from "./wire.js";
 
 type In = InferContractRouterInputs<typeof appContract>;
@@ -196,6 +197,6 @@ export function connectorRequest(
     case "integrationSetup/get":
       return wire(path, {});
     default:
-      throw Error();
+      return modelRequest(path, values, secret);
   }
 }
