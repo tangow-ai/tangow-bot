@@ -313,7 +313,7 @@ export function BotPage({
                   <KnowledgeTab
                     key={page.bot.id}
                     page={page}
-                    epoch={knowledgeEpoch}
+                    epoch={knowledgeEpoch + commands.activityEpoch}
                     onOpen={open}
                   />
                 </Suspense>

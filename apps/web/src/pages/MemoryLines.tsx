@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { ORPCError } from "@orpc/client";
 import type { MemoryRecord } from "@tangow/contracts";
 import { Button, SettingRow } from "@tangow/ui-web";
 import { Trash2 } from "lucide-react";
@@ -15,7 +16,11 @@ export function useMemoryRecords(botId?: string, epoch?: number) {
   const generation = useRef(0);
   const refresh = useCallback(async () => {
     const current = ++generation.current;
-    const rows = await rpc.memory.listRecords({ botId });
+    const rows = await rpc.memory.listRecords({ botId }).catch((error) => {
+      // Servers predating records expose only the existing notes.
+      if (error instanceof ORPCError && error.code === "NOT_FOUND") return [];
+      throw error;
+    });
     if (generation.current === current) {
       setRecords(rows);
       setError(undefined);
@@ -37,7 +42,13 @@ export function useMemoryRecords(botId?: string, epoch?: number) {
     error,
     refresh,
     async remove(id: string) {
-      await rpc.memory.delete({ id });
+      try {
+        await rpc.memory.delete({ id });
+      } catch (error) {
+        // Another device may already have removed this memory.
+        await refresh();
+        throw error;
+      }
       generation.current += 1;
       setRecords((current) => current.filter((row) => row.id !== id));
     },
@@ -68,9 +79,11 @@ export function MemoryLines({
     }
   }
   const date = new Intl.DateTimeFormat(i18n.locale, { dateStyle: "medium" });
-  function row({ id, text, createdAt, source, canDelete }: MemoryRecord) {
+  function row(record: MemoryRecord) {
+    const { id, text, createdAt, source, canDelete, scope } = record;
     return (
       <SettingRow
+        className={scope === "bot" || scope === "team" ? "ps-2.5 pe-2.5" : undefined}
         key={id}
         label={
           <span dir="auto" className="block wrap-anywhere whitespace-pre-wrap">
@@ -84,8 +97,9 @@ export function MemoryLines({
               <button
                 type="button"
                 className="rk-press hover:text-foreground underline underline-offset-2"
+                aria-label={`${t`Open in chat`} ${text}`}
                 onClick={() => onSource(source)}
-              >{t`Open source`}</button>
+              >{t`Open in chat`}</button>
             ) : null}
           </span>
         }
@@ -96,7 +110,7 @@ export function MemoryLines({
             variant="tertiary"
             size="icon"
             className="max-md:size-11"
-            aria-label={t`Delete`}
+            aria-label={t`Delete ${record.text}`}
             onClick={() => void forget(id)}
           >
             <Trash2 aria-hidden="true" />

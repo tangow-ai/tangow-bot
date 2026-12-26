@@ -59,8 +59,13 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   await page.setViewportSize({ width: 390, height: 844 });
   await captureScreenshot(page, testInfo, "82-about-you-phone");
   await page.setViewportSize(viewport);
-  await spaceDocs.getByRole("button", { name: "Open source" }).first().click();
+  await spaceDocs.getByRole("button", { name: "Open in chat I prefer short replies." }).click();
   await expect(page).toHaveURL(/\?m=.+/);
+  await expect(
+    page
+      .getByTestId("message-user-bubble")
+      .filter({ hasText: "Remember about me that I prefer short replies." }),
+  ).toBeInViewport();
   await expect(page.getByLabel("Close memory settings")).toHaveCount(0);
   await openUserSettings(page, "memory");
   await memoryRow.click();
@@ -134,7 +139,9 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   expect(exported).toContain("Planning starts on Mondays.");
   expect(exported).not.toContain(draft);
   expect(exported).not.toContain("# Chief");
-  await spaceDocs.getByRole("button", { name: "Delete", exact: true }).first().click();
+  await spaceDocs
+    .getByRole("button", { name: "Delete I prefer short replies.", exact: true })
+    .click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(preference).toHaveCount(0);
 

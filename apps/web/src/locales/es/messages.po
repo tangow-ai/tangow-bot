@@ -34,10 +34,6 @@ msgstr "No se pudo eliminar el recuerdo"
 msgid "Delete this memory?"
 msgstr "¿Eliminar este recuerdo?"
 
-#: src/pages/MemoryLines.tsx:48
-msgid "Open source"
-msgstr "Abrir fuente"
-
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10
 msgid "Ties up loose ends."

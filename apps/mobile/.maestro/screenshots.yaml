@@ -127,15 +127,29 @@ tags:
     visible: "Integrations(, .*)?"
     timeout: 10000
 - takeScreenshot: "10-settings"
+- scrollUntilVisible:
+    element: "Memory(, .*)?"
+    direction: DOWN
 - tapOn: "Memory(, .*)?"
 - extendedWaitUntil:
     visible: "About you"
     timeout: 10000
 - takeScreenshot: "10b-memory"
+- tapOn: "Open in chat I prefer short replies.*"
+- extendedWaitUntil:
+    visible: "Designer search"
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    visible: "Researcher.*"
+    timeout: 10000
 - runFlow:
     file: subflows/open-link.yaml
     env:
       LINK: "tangow:///account"
+- scrollUntilVisible:
+    element: "Usage(, .*)?"
+    direction: DOWN
 - tapOn: "Usage(, .*)?"
 - extendedWaitUntil:
     visible: "Model spend uses your provider keys."

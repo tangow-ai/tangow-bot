@@ -75,7 +75,7 @@ export default function Account() {
     { label: t("Computer"), href: "/computer-settings" },
     { label: t("Integrations"), href: "/integrations" },
     { label: t("Custom apps"), href: "/custom-apps" },
-    { label: t("Memory"), href: { pathname: "/memory", params: { spaceName: space?.name } } },
+    { label: t("Memory"), href: "/memory" },
     { label: t("Skills"), href: "/skills" },
     { label: t("Usage"), href: "/usage" },
   ];

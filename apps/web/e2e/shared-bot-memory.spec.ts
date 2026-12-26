@@ -63,10 +63,10 @@ test("a member's run saves for a shared bot's team, and its owner reads and dele
   const team = knowledge.getByTestId("bot-knowledge-team-memory");
   const teamRow = team.getByText("release notes go out on Thursdays");
   await expect(teamRow).toBeVisible();
-  await expect(team.getByRole("button", { name: "Open source" })).toHaveCount(0);
+  await expect(team.getByRole("button", { name: /^Open in chat/ })).toHaveCount(0);
   await expect(knowledge.getByTestId("bot-knowledge-memory")).toContainText("MEMORY.md");
   await expect(
-    knowledge.getByTestId("bot-knowledge-memory").getByRole("button", { name: "Open source" }),
+    knowledge.getByTestId("bot-knowledge-memory").getByRole("button", { name: /^Open in chat/ }),
   ).toBeVisible();
   await captureScreenshot(page, testInfo, "team-memory-section");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -81,7 +81,9 @@ test("a member's run saves for a shared bot's team, and its owner reads and dele
   await openBotTab(page, "Knowledge");
   await expect(teamRow).toBeVisible();
 
-  await team.getByRole("button", { name: "Delete", exact: true }).click();
+  await team
+    .getByRole("button", { name: "Delete release notes go out on Thursdays", exact: true })
+    .click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(team).toHaveCount(0);
 

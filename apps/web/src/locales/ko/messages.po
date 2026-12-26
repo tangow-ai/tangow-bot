@@ -34,10 +34,6 @@ msgstr "기억을 삭제할 수 없습니다"
 msgid "Delete this memory?"
 msgstr "이 기억을 삭제할까요?"
 
-#: src/pages/MemoryLines.tsx:48
-msgid "Open source"
-msgstr "출처 열기"
-
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10
 msgid "Ties up loose ends."

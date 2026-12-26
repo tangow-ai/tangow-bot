@@ -1,7 +1,6 @@
 export const ZH_MESSAGES: Record<string, string> = {
   "About you": "关于你",
   "About {spaceName}": "关于{spaceName}",
-  "Open source": "查看来源",
   "Delete this memory?": "删除这条记忆？",
   "Could not delete memory": "无法删除记忆",
   "Action confirmations": "操作确认",

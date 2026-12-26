@@ -34,10 +34,6 @@ msgstr "无法删除记忆"
 msgid "Delete this memory?"
 msgstr "删除这条记忆？"
 
-#: src/pages/MemoryLines.tsx:48
-msgid "Open source"
-msgstr "查看来源"
-
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10
 msgid "Ties up loose ends."
