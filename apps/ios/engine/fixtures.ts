@@ -498,7 +498,7 @@ const artifacts: Record<string, Buffer> = {
   earlier: Buffer.from("# Winter exhibition\n\nFirst draft"),
   costs: Buffer.from("Item,Qty,Cost\nFrames,12,240\nPrints,24,120\nLights,6,180"),
   chart: Buffer.from(
-    '<table data-kit="chart" hidden><thead><tr><th>Day</th><th>Visitors</th></tr></thead><tbody><tr><td>Fri</td><td>120</td></tr><tr><td>Sat</td><td>240</td></tr></tbody></table><a href="https://localhost:1/[day]|{}^%">Details</a>',
+    '<table data-kit="chart" hidden><thead><tr><th>Day</th><th>Visitors</th></tr></thead><tbody><tr><td>Fri</td><td>120</td></tr><tr><td>Sat</td><td>240</td></tr></tbody></table><a href="https://localhost:8443/[day]|{}^%">Details</a>',
   ),
   notes: Buffer.from("Venue, travel and printing.\n"),
   flaky: landscape(640, 480, 4),
