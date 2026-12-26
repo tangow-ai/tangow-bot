@@ -4,6 +4,7 @@ import SwiftUI
 struct ThreadView: View {
   let conversation: Conversation
   var entry: String?
+  var fromHome = false
   @Environment(\.scenePhase) private var phase
   @Environment(\.dismiss) private var dismiss
   @State private var bot = false
@@ -77,7 +78,7 @@ struct ThreadView: View {
       .sensoryFeedback(.success, trigger: conversation.reacted)
       .onChange(of: phase) { conversation.dictation.away(phase) }
       .onChange(of: conversation.gone, initial: true) { if conversation.gone { dismiss() } }
-      .onAppear { conversation.session?.remember(chat) }
+      .onAppear { conversation.session?.remember(chat, fromHome: fromHome) }
       .task(id: entry) {
         guard let entry, !opened else { return }
         await conversation.locate(entry)

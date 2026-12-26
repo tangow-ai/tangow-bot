@@ -12,6 +12,7 @@ struct FilingRow: Decodable, Equatable, Identifiable {
 }
 
 struct FilingError {
+  let retryable: Bool
   let uncertain: Bool
   let message: String
   let fields: [String: String]
@@ -34,7 +35,9 @@ struct FilingError {
 
   // Register each preview immediately. Only the server writes queue behind one another.
   @discardableResult
-  func submit(_ fields: [String: String], space: String, session: Session) async -> Bool {
+  func submit(
+    _ fields: [String: String], space: String, session: Session, shown: @escaping () -> Void = {}
+  ) async -> Bool {
     guard session.filing === self, let engine = session.engine else { return false }
     let row = fields["row"] ?? fields["botId"] ?? fields["groupId"] ?? "direct"
     let key = UUID().uuidString
@@ -43,29 +46,42 @@ struct FilingError {
     let previous = tails[space]
     let task = Task {
       var uncertain = false
+      var retryable = true
       do {
         let request = try await engine.filingRequest(space, key, fields)
         await session.arrange()
+        shown()
         _ = await previous?.value
         guard session.engine === engine else { return false }
-        func check(before: Bool) async throws -> Bool {
-          try await session.ask(in: space, { try await $0.request("spaces/list") }) {
-            try await $0.filingCheck($1, space, fields, before: before)
+        func snapshot() async throws -> String {
+          try await session.ask(in: space, { try await $0.request("spaces/list") }) { _, raw in raw
           }
         }
-        if fields["order"] != nil, try await !check(before: true) {
-          throw Failure.rejected(t("Could not update sections"))
-        }
-        do {
-          try await session.ask(in: space, { _ in request }) { _, _ in () }
-        } catch let error as URLError where error.code == .timedOut {
-          guard (try? await check(before: false)) == true else {
-            uncertain = true
-            throw Failure.rejected(
-              t("The request timed out. Check the result before trying again."))
+        var done = false
+        if fields["order"] != nil {
+          let raw = try await snapshot()
+          done = try await engine.filingCheck(raw, space, fields, before: false)
+          if !done, try await !engine.filingCheck(raw, space, fields, before: true) {
+            retryable = false
+            throw Failure.rejected(t("Sections changed. Move the section again."))
           }
         }
-        guard session.engine === engine else { return false }
+        if !done {
+          do {
+            try await session.ask(in: space, { _ in request }) { _, _ in () }
+          } catch let error as URLError where error.code == .timedOut {
+            guard (try? await engine.filingCheck(snapshot(), space, fields, before: false)) == true
+            else {
+              uncertain = true
+              throw Failure.rejected(
+                t("The request timed out. Check the result before trying again."))
+            }
+          }
+          guard session.engine === engine else { return false }
+        }
+        if let chat = fields["botId"] ?? fields["groupId"], fields["name"] != nil {
+          errors[space]?[chat] = nil
+        }
         version += 1
         try await engine.settle(key, version: version)
         Task { await session.refresh(again: true) }
@@ -76,7 +92,8 @@ struct FilingError {
         await session.arrange()
         if latest[space]?[row] == key, !(error is CancellationError) {
           errors[space, default: [:]][row] = FilingError(
-            uncertain: uncertain, message: settingsFailure(error, t("Could not update sections")),
+            retryable: retryable, uncertain: uncertain,
+            message: settingsFailure(error, t("Could not update sections")),
             fields: fields)
         }
         Task { await session.refresh(again: true) }
@@ -195,10 +212,12 @@ struct FilingFailure: View {
     if let failure = session.filing.errors[space]?[row] {
       HStack {
         Text(failure.message).foregroundStyle(Tokens.destructive)
-        Button(t("Retry")) {
-          Task { await session.filing.submit(failure.fields, space: space, session: session) }
-        }.buttonStyle(.borderless)
-      }.font(.callout).padding(.horizontal)
+        if failure.retryable {
+          Button(t("Retry")) {
+            Task { await session.filing.submit(failure.fields, space: space, session: session) }
+          }.buttonStyle(.borderless).tint(Tokens.primary)
+        }
+      }.font(.callout).padding(.horizontal).padding(.vertical, 8)
     }
   }
 }
@@ -220,15 +239,22 @@ struct FilingMenu: View {
         Button {
           move(item.id)
         } label: {
-          if item.id == chat.sectionId {
-            Label(item.name, systemImage: "checkmark")
-          } else {
-            Text(item.name)
+          Label {
+            Text(item.name + (item.id == chat.sectionId ? " ✓" : ""))
+          } icon: {
+            if let icon = item.icon, let image = UIImage(named: icon + ".webp") {
+              Image(uiImage: image.preparingThumbnail(of: CGSize(width: 28, height: 28)) ?? image)
+                .renderingMode(.original)
+            }
           }
         }.disabled(item.id == chat.sectionId)
       }
-      Button(chat.isGroup ? t("Other") : t("Direct messages")) { move("") }
-        .disabled(chat.sectionId == nil)
+      Button {
+        move("")
+      } label: {
+        let title = chat.isGroup ? t("Other") : t("Direct messages")
+        if chat.sectionId == nil { Label(title, systemImage: "checkmark") } else { Text(title) }
+      }.disabled(chat.sectionId == nil)
       Button(t("New section"), systemImage: "plus") {
         route.draft = session.filing.editor(page.id, chat: chat)
       }

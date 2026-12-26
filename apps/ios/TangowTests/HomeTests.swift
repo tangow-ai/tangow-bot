@@ -677,7 +677,9 @@ extension HomeTests {
     XCTAssertEqual(session.homeID, "view:all-spaces")
     XCTAssertEqual(session.selected, "s")
     XCTAssertTrue(try XCTUnwrap(session.pages.last).foldNews)
-    session.select("z")
+    session.remember(try XCTUnwrap(session.roster["c"]), fromHome: true)
+    XCTAssertEqual(session.selected, "z")
+    XCTAssertEqual(session.lastBotID, "c")
     XCTAssertEqual(session.homeID, "view:all-spaces")
     session.chooseHome("z")
     XCTAssertEqual(session.homeID, "z")
@@ -695,6 +697,11 @@ extension HomeTests {
     await session.filing.submit(["botId": "a", "sectionId": "n"], space: "s", session: session)
     XCTAssertEqual(try section(work).rows.map(\.id), ["a"])
     XCTAssertEqual(session.filing.errors["s"]?["a"]?.message, "Section removed")
+    let draft = session.filing.editor("s", chat: session.roster["a"])
+    await draft.load(session)
+    draft.name = "Review"
+    _ = await draft.save(session)
+    XCTAssertNil(session.filing.errors["s"]?["a"])
   }
 }
 
@@ -731,10 +738,17 @@ extension HomeTests {
     let write = try XCTUnwrap(server.bodies["botSections/reorder"]?.first)
     XCTAssertEqual(write["sectionIds"] as? [String], sections.compactMap { $0["id"] })
     XCTAssertEqual(write["directMessagesAt"] as? Int, 1)
+    let saved = incoming.replacingOccurrences(of: #""position":0"#, with: #""position":1"#)
+    server.answers["spaces/list"] = { saved }
+    let acknowledged = await session.filing.submit(order, space: "s", session: session)
+    XCTAssertTrue(acknowledged)
+    XCTAssertEqual(server.bodies["botSections/reorder"]?.count, 1)
     let removed = snapshot(Array(sections.dropFirst()), bots)
     server.answers["spaces/list"] = { removed }
     await session.filing.submit(order, space: "s", session: session)
     XCTAssertEqual(server.bodies["botSections/reorder"]?.count, 1)
+    let failure = try XCTUnwrap(session.filing.errors["s"]?[order["row"]!])
+    XCTAssertFalse(failure.retryable)
   }
 
   func testSectionDraftAfterLostReply() async throws {
@@ -833,5 +847,72 @@ extension HomeTests {
     await session.filing.submit(["botId": "a", "sectionId": ""], space: "t", session: session)
     XCTAssertFalse(session.signedIn)
     XCTAssertTrue(session.filing.errors.isEmpty)
+  }
+}
+
+extension HomeTests {
+  func testRefreshStartedBeforeFiling() async throws {
+    await session.refresh()
+    let old = try await server.answers["spaces/list"]!()
+    let reading = expectation(description: "Old Home snapshot in flight")
+    var release: CheckedContinuation<Void, Never>?
+    server.answers["spaces/list"] = { [server] in
+      server.answers["spaces/list"] = { throw Failure.server }
+      await withCheckedContinuation {
+        release = $0
+        reading.fulfill()
+      }
+      return old
+    }
+    let refresh = Task { await session.refresh() }
+    await fulfillment(of: [reading], timeout: 3)
+    await session.filing.submit(["botId": "a", "sectionId": "n"], space: "s", session: session)
+    release?.resume()
+    await refresh.value
+    XCTAssertEqual(try section("s:section:n").rows.first?.id, "a")
+    server.answers["spaces/list"] = { old }
+    await session.refresh(again: true)
+    XCTAssertEqual(try section(work).rows.first?.id, "a")
+  }
+
+  func testQueuedSpaceHeader() async throws {
+    spaces()
+    var headers = [String]()
+    session = Session(
+      store: store, device: device,
+      transport: { [server] request in
+        if request.url?.path == "/rpc/bots/update" {
+          headers.append(request.value(forHTTPHeaderField: "x-tangow-space-id") ?? "")
+        }
+        return try await server.reply(request)
+      })
+    await session.refresh()
+    session.select("t")
+    let started = expectation(description: "First write")
+    var release: CheckedContinuation<Void, Never>?
+    server.answers["bots/update"] = {
+      if headers.count == 1 {
+        await withCheckedContinuation {
+          release = $0
+          started.fulfill()
+        }
+      }
+      return #"{"json":{"ok":true}}"#
+    }
+    let first = Task {
+      await session.filing.submit(["botId": "a", "sectionId": ""], space: "t", session: session)
+    }
+    await fulfillment(of: [started], timeout: 3)
+    let second = Task {
+      await session.filing.submit(["botId": "a", "sectionId": "w"], space: "t", session: session)
+    }
+    let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+    while session.sections?.first(where: { $0.namedID == "w" })?.rows.first?.id != "a"
+      && ContinuousClock.now < deadline
+    { await Task.yield() }
+    session.select("s")
+    release?.resume()
+    _ = await (first.value, second.value)
+    XCTAssertEqual(headers, ["t", "t"])
   }
 }

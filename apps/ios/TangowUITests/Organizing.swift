@@ -45,15 +45,28 @@ import XCTest
       XCTAssertTrue(projects.waitForExistence(timeout: 5))
       projects.press(forDuration: 1)
       tap(french ? "Organiser" : "Organize")
-      XCTAssertTrue(
-        button(french ? "Nouvelle section" : "New section").waitForExistence(timeout: 4)
-          || app.searchFields.firstMatch.exists)
+      let source = app.staticTexts["Writer"]
+      XCTAssertTrue(source.waitForExistence(timeout: 5))
       shot("organize")
       tap("Projects")
-      XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+      XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5))
+      XCTAssertFalse(app.keyboards.firstMatch.exists)
       shot("edit")
       tap(cancel)
+      if !french {
+        let target = app.staticTexts["Planner"]
+        XCTAssertTrue(target.waitForExistence(timeout: 4))
+        source.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
+          forDuration: 0.8,
+          thenDragTo: target.coordinate(
+            withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)), withVelocity: .slow,
+          thenHoldForDuration: 0.4)
+        XCTAssertTrue(app.staticTexts["Move refused"].waitForExistence(timeout: 5))
+        XCTAssertLessThan(source.frame.minY, target.frame.minY)
+      }
       app.navigationBars.buttons.firstMatch.tap()
+      XCTAssertTrue(app.staticTexts["Move refused"].waitForExistence(timeout: 5))
+      shot("error")
       let writer = button("Writer")
       XCTAssertTrue(writer.waitForExistence(timeout: 4))
       writer.press(forDuration: 1)
@@ -78,6 +91,15 @@ import XCTest
         tap("Studio")
         XCTAssertTrue(button("Design").waitForNonExistence(timeout: 4))
         tap("Studio")
+        app.swipeUp(velocity: .slow)
+        let pinned = button("Personal")
+        XCTAssertTrue(pinned.wait(for: \.isHittable, toEqual: true, timeout: 4))
+        let top = pinned.frame.minY
+        pinned.tap()
+        XCTAssertTrue(button("Archive").wait(for: \.isHittable, toEqual: true, timeout: 4))
+        XCTAssertTrue(pinned.isHittable)
+        XCTAssertEqual(pinned.frame.minY, top, accuracy: 10)
+        pinned.tap()
       }
       tap(all)
       tap("Personal")

@@ -1027,6 +1027,10 @@ const server = createServer(async (req, res) => {
         primaryBotId: created ? "archive" : reads > 0 ? "main" : null,
       },
     });
+  if (filing && req.url === "/rpc/bots/update" && JSON.parse(body).json.sectionId === null) {
+    res.statusCode = 409;
+    return reply({ json: { message: "Move refused" } });
+  }
   if (req.url === "/rpc/botSections/list")
     return reply({ json: [{ id: "work", name: "Projects", icon: "briefcase" }] });
   if (req.url === "/rpc/spaces/list") {
@@ -1138,6 +1142,19 @@ const server = createServer(async (req, res) => {
             ...(filing ? { directMessages: { hidden: false, position: null } } : {}),
             botSections: [{ id: "work", name: "Projects", icon: "briefcase" }],
           },
+          ...(filing
+            ? [
+                {
+                  ...empty("Archive"),
+                  bots: Array.from({ length: 24 }, (_, i) => ({
+                    id: `archive-${i}`,
+                    name: `Archive ${i}`,
+                    preview: "",
+                    avatarCharacter: "ivy",
+                  })),
+                },
+              ]
+            : []),
           ...(showCity
             ? [
                 {

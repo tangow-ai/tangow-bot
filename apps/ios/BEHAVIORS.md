@@ -705,3 +705,8 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S16b · testOrganizeHome and manual checks — Keep the space name visible as its chats scroll.
 - S16b · testCombinedHome — Remember All spaces and folds on this device. Opening a chat changes the active space.
 - S16b · testFilingAfterSwitchAndLogout and manual check — Create in the active space and limit organizing to that space on All spaces.
+
+- S16b · testOrganizeHome — Drag above a shared bot and show the refusal beside the restored chat on both screens.
+- S16b · testOrderAndHiddenDirect — Recognize an order already saved. Ask for a new move when the section list changed.
+- S16b · testQueuedSpaceHeader and testRefreshStartedBeforeFiling — Preserve the originating space and ignore stale placement during refresh.
+- Out · SwiftUI list reordering exposes the drop only. A held heading cannot fold its children and show a count during the drag. The chats follow on drop.

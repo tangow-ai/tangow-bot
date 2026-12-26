@@ -134,12 +134,7 @@ struct Home: View {
         MemoryChat(session: session, source: source)
       }
       .navigationDestination(for: Chat.self) { chat in
-        ThreadView(conversation: session.conversation(with: chat))
-          .onAppear {
-            if let space = chat.spaceId, session.homeID == session.pages.first?.allKey {
-              session.select(space)
-            }
-          }
+        ThreadView(conversation: session.conversation(with: chat), fromHome: true)
       }
 
       .navigationTitle(session.space ?? "").navigationBarTitleDisplayMode(.inline)
@@ -292,50 +287,71 @@ private struct SpaceList: View {
   let active: Bool
   @Binding var bot: Chat?
   @State private var position = ScrollPosition(edge: .top)
+  @State private var stuck: String?
+  @State private var topInset: CGFloat = 0
   @Environment(\.accessibilityReduceMotion) private var reduced
 
   var body: some View {
-    ScrollView {
-      LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
-        if let page {
-          blocks(page)
-        } else {
-          ForEach(session.pages) { space in
-            Section {
-              if !space.folded { blocks(space) }
-            } header: {
-              Button {
-                Task { await session.fold(space.foldKey) }
-              } label: {
-                HStack {
-                  Text(space.name).font(.title2.bold())
-                  Spacer()
-                  if space.foldNews { Circle().frame(width: 10, height: 10) }
-                  Image(systemName: space.folded ? "chevron.forward" : "chevron.down")
-                    .foregroundStyle(Tokens.mutedForeground)
-                }.padding(.horizontal, Measure.margin).frame(minHeight: Measure.row)
-                  .background(Tokens.background).contentShape(.rect)
-              }.buttonStyle(.plain).accessibilityAddTraits(.isHeader)
-                .accessibilityValue(
-                  space.folded
-                    ? space.foldNews ? t("Collapsed, unread") : t("Collapsed") : t("Expanded"))
+    ScrollViewReader { reader in
+      ScrollView {
+        LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
+          if let page {
+            blocks(page)
+          } else {
+            ForEach(session.pages) { space in
+              Color.clear.frame(height: 0).id(space.foldKey)
+              Section {
+                if !space.folded {
+                  blocks(space)
+                  Color.clear.frame(height: 52)
+                }
+              } header: {
+                Button {
+                  if stuck == space.id { reader.scrollTo(space.foldKey, anchor: .top) }
+                  Task { await session.fold(space.foldKey) }
+                } label: {
+                  HStack {
+                    Text(space.name).font(.title2.bold())
+                    Spacer()
+                    if space.foldNews { Circle().frame(width: 10, height: 10) }
+                    Image(systemName: space.folded ? "chevron.forward" : "chevron.down")
+                      .foregroundStyle(Tokens.mutedForeground)
+                  }.padding(.horizontal, Measure.margin).frame(minHeight: Measure.row)
+                    .background { if stuck == space.id { Rectangle().fill(.regularMaterial) } }
+                    .contentShape(.rect)
+                }.buttonStyle(.plain).accessibilityAddTraits(.isHeader)
+                  .onGeometryChange(for: Bool.self) { geometry in
+                    geometry.frame(in: .scrollView).minY <= topInset + 1
+                  } action: { atTop in
+                    if atTop { stuck = space.id } else if stuck == space.id { stuck = nil }
+                  }
+                  .accessibilityValue(
+                    space.folded
+                      ? space.foldNews ? t("Collapsed, unread") : t("Collapsed") : t("Expanded"))
+              }
             }
           }
         }
+        .animation(reduced ? nil : .smooth, value: page == nil ? session.pages.map(\.folded) : [])
+        .padding(.bottom, Measure.section + 12)
+        .animation(reduced ? nil : .smooth(duration: 0.25), value: page?.sections.map(\.folded))
       }
-      .padding(.bottom, Measure.section + 12)
-      .animation(reduced ? nil : .smooth(duration: 0.25), value: page?.sections.map(\.folded))
-    }
-    .scrollPosition($position)
-    .refreshable { await session.refresh() }
-    .onChange(of: taps) { old, new in
-      if active && session.homeID == (page?.id ?? session.pages.first?.allKey) && new > old {
-        withAnimation(reduced ? nil : .default) { position.scrollTo(edge: .top) }
+      .scrollPosition($position)
+      .onScrollGeometryChange(for: CGFloat.self) {
+        $0.contentInsets.top
+      } action: { _, top in
+        topInset = top
       }
-    }
-    .overlay {
-      if page?.sections.isEmpty == true && session.error == nil {
-        Text(t("Tap + to create a bot")).foregroundStyle(.secondary)
+      .refreshable { await session.refresh() }
+      .onChange(of: taps) { old, new in
+        if active && session.homeID == (page?.id ?? session.pages.first?.allKey) && new > old {
+          withAnimation(reduced ? nil : .default) { position.scrollTo(edge: .top) }
+        }
+      }
+      .overlay {
+        if page?.sections.isEmpty == true && session.error == nil {
+          Text(t("Tap + to create a bot")).foregroundStyle(.secondary)
+        }
       }
     }
   }

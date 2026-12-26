@@ -201,7 +201,8 @@ import SwiftUI
     return Vault(service: store.service, account: "\(choiceKey).\(selected).lastBot")
   }
   var lastBotID: String? { lastBotStore(selected)?.value }
-  func remember(_ chat: Chat) {
+  func remember(_ chat: Chat, fromHome: Bool = false) {
+    if fromHome, homeID == pages.first?.allKey, let space = chat.spaceId { select(space) }
     guard !chat.isGroup, chat.spaceId == selected else { return }
     lastBotStore(selected)?.set(chat.id)
   }

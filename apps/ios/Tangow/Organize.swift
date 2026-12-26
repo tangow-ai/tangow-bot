@@ -5,44 +5,52 @@ struct OrganizePage: View {
   let space: String
   @State private var route = FilingRoute()
   @Environment(\.dismiss) private var dismiss
-  @State private var search = ""
+  @State private var preview: [FilingRow]?
 
   var body: some View {
     List {
       if let page = session.pages.first(where: { $0.id == space }) {
-        let rows = page.layout
-        ForEach(rows.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) })
-        { row in
-          VStack(alignment: .leading) {
-            if let chat = row.chat {
-              HStack {
-                Mark(chat: chat)
-                Text(row.name)
-                Spacer()
-                if chat.shared != true && chat.pinned != true {
-                  Menu {
-                    FilingMenu(session: session, page: page, chat: chat, route: route)
-                  } label: {
-                    Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
-                  }.accessibilityLabel(t("Move {name}", ["name": row.name]))
+        let rows = preview ?? page.layout
+        ForEach(rows) { row in
+          HStack {
+            VStack(alignment: .leading) {
+              if let chat = row.chat {
+                HStack {
+                  Mark(chat: chat)
+                  Text(row.name).lineLimit(1)
+                  Spacer()
+                  if chat.shared != true && chat.pinned != true {
+                    Menu {
+                      FilingMenu(session: session, page: page, chat: chat, route: route)
+                    } label: {
+                      Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
+                    }.accessibilityLabel(t("Move {name}", ["name": row.name]))
+                  }
                 }
+              } else {
+                heading(row, page: page)
               }
-            } else {
-              heading(row, page: page)
+              FilingFailure(session: session, space: space, row: row.id)
+              if row.zone == "bots" { FilingFailure(session: session, space: space, row: "direct") }
             }
-            FilingFailure(session: session, space: space, row: row.id)
-            if row.zone == "bots" { FilingFailure(session: session, space: space, row: "direct") }
+            if movable(row, page) {
+              Image(systemName: "line.3.horizontal").foregroundStyle(Tokens.mutedForeground)
+                .accessibilityHidden(true)
+            }
           }
-          .moveDisabled(!search.isEmpty || !movable(row, page))
         }.onMove { from, to in
-          if search.isEmpty, let index = from.first { drop(rows, index, to) }
+          guard preview == nil, let index = from.first, movable(rows[index], page) else { return }
+          var moved = rows
+          moved.move(fromOffsets: from, toOffset: to)
+          preview = moved
+          drop(rows, index, to)
         }
         Button(t("New section"), systemImage: "plus.circle") {
           route.draft = session.filing.editor(space)
         }
       }
     }
-    .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always))
+
     .navigationTitle(t("Organize"))
     .tint(Tokens.primary)
     .aboveBar()
@@ -58,8 +66,11 @@ struct OrganizePage: View {
 
   func drop(_ rows: [FilingRow], _ from: Int, _ to: Int) {
     Task {
-      guard let fields = try? await session.engine?.drop(rows, from: from, to: to) else { return }
-      await session.filing.submit(fields, space: space, session: session)
+      guard let fields = try? await session.engine?.drop(rows, from: from, to: to) else {
+        preview = nil
+        return
+      }
+      await session.filing.submit(fields, space: space, session: session) { preview = nil }
     }
   }
 
@@ -75,10 +86,10 @@ struct OrganizePage: View {
         Button {
           route.draft = session.filing.editor(space, section: id)
         } label: {
-          Text(row.name).bold().foregroundStyle(Tokens.foreground)
+          Text(row.name).lineLimit(1).bold().foregroundStyle(Tokens.foreground)
         }.buttonStyle(.borderless)
       } else {
-        Text(row.name).bold()
+        Text(row.name).lineLimit(1).bold()
       }
       Spacer()
       if row.zone == "bots", let hidden = page.hidden {
@@ -136,6 +147,7 @@ struct SectionEditor: View {
   var body: some View {
     NavigationStack {
       Form {
+        if !draft.loaded && draft.error == nil { ProgressView() }
         if draft.loaded {
           TextField(
             t("Section name"),
@@ -200,7 +212,7 @@ struct SectionEditor: View {
     }.tint(Tokens.primary)
       .task {
         await draft.load(session)
-        focused = draft.loaded
+        focused = draft.loaded && draft.section == nil
       }
       .onChange(of: exists, initial: true) { if !exists { dismiss() } }
       .onDisappear {
