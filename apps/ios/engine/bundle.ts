@@ -28,7 +28,7 @@ await build({
       setup(builder) {
         builder.onResolve({ filter: /.*/ }, async (args) => {
           if (args.pluginData) return;
-          if (args.path === "./i18n" && /\/(app-connect|bot-activity)\.ts$/.test(args.importer))
+          if (args.path === "./i18n" && args.importer.includes("/mobile/lib/"))
             return builder.resolve("./text.ts", {
               resolveDir: `${process.cwd()}/engine`,
               kind: args.kind,
@@ -54,6 +54,8 @@ await build({
   alias: {
     "expo-bot-activity": "../mobile/lib/bot-activity.ts",
     "expo-app-connect": "../mobile/lib/app-connect.ts",
+    "expo-decision": "../mobile/lib/decision-model.ts",
+    "expo-thinking": "../mobile/lib/thinking-level.ts",
     "expo-dictation": "../mobile/lib/dictation.ts",
   },
   external: ["react-native", "expo-speech-recognition"],

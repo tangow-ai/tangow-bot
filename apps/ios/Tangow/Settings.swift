@@ -31,6 +31,7 @@ struct Settings: View {
         LabeledContent(t("Server")) { Text(model.session.server).textSelection(.enabled) }
       }
       Section {
+        NavigationLink(t("Connections")) { Models(session: session, connections: true) }
         Picker(t("Language"), selection: Binding(get: { language.code }, set: { code in
           Task { await session.choose(code) }
         })) {
@@ -55,10 +56,13 @@ struct Settings: View {
         }
       }
       Section(session.space ?? "") {
+        NavigationLink(t("Models")) { Models(session: session) }
+        NavigationLink(t("Voice")) { VoiceSettings(session: session) }
         NavigationLink(t("Integrations")) {
           Integrations(session: session, owner: model.profile?.isDeploymentOwner == true)
         }
         NavigationLink(t("Custom apps")) { CustomApps(session: session) }
+        NavigationLink(t("Usage")) { Usage(api: Services(session)) }
       }
       if let review = model.review {
         Section(t("Action confirmations")) {

@@ -297,6 +297,16 @@ actor Engine {
 }
 
 extension Engine {
+  func usage(_ raw: String, _ dimension: String, _ key: String) throws -> [UsageReport] {
+    try call("usage", [raw, dimension, key])
+  }
+  func modelError(_ fields: [String: String]) throws -> String? {
+    try call("modelError", [fields])
+  }
+  func models(_ raw: [String: String]) throws -> ModelSettings {
+    try call("models", [raw])
+  }
+
   func botRequest(_ path: String, _ id: String, _ args: [String: String]) throws -> Read {
     try call("botRequest", [path, id, args])
   }
