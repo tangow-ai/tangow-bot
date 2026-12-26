@@ -59,7 +59,7 @@ struct SetupForm: View {
         }
       }.disabled(managed && !setup.configured && key.trimmed.isEmpty)
       Button(t("Skip")) { dismiss() }
-    }.disabled(busy).navigationTitle(t("Server integrations"))
+    }.disabled(busy).tint(Tokens.primary).navigationTitle(t("Server integrations"))
       .onChange(of: failed) {
         if failed {
           AccessibilityNotification.Announcement(t("Could not verify or save these credentials"))
@@ -159,7 +159,7 @@ struct CustomApps: View {
               }
             } label: {
               Image(systemName: "ellipsis.circle").padding()
-            }.tint(Tokens.primary).accessibilityLabel(server.name)
+            }.accessibilityLabel(server.name)
           }
           if server.oauthStatus == "reconnect" {
             Button(t("Reconnect")) { run { try await connect(server, new: false) } }
@@ -177,12 +177,13 @@ struct CustomApps: View {
                       ["id": server.id, "botId": bot.id, "on": String(value), "links": current])
                     try await load()
                   }
-                }))
+                })).tint(Tokens.success)
           }
         }.disabled(pending != nil)
       }
     }
     .disabled(busy)
+    .tint(Tokens.primary)
     .navigationTitle(t("Custom apps"))
     .onChange(of: error) { if let error { AccessibilityNotification.Announcement(error).post() } }
     .task(id: phase) {

@@ -57,6 +57,18 @@ import XCTest
       XCTAssertTrue(app.staticTexts["Prepare an email for review."].waitForExistence(timeout: 5))
       shot(mode + "accounts")
       back()
+      if !french {
+        tap("Add Notion")
+        XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 4))
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Gmail'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Prepare an email for review."].waitForExistence(timeout: 5))
+        back()
+        let pending = app.buttons.matching(
+          NSPredicate(format: "label CONTAINS 'Notion' AND label CONTAINS 'Connection pending'")
+        ).firstMatch
+        XCTAssertTrue(pending.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Add Notion"].exists)
+      }
       back()
       tap(french ? "Apps personnalisées" : "Custom apps")
       XCTAssertTrue(app.switches["Writer"].waitForExistence(timeout: 5))

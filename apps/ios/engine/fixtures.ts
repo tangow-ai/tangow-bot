@@ -59,7 +59,7 @@ let showCity = false;
 let showApps = false;
 let authorized = false;
 let checks = 0;
-let slackPending = false;
+let pendingApp = "";
 const mail = {
   kind: "app_connect",
   connectorId: "composio",
@@ -511,7 +511,7 @@ const server = createServer(async (req, res) => {
     showApps = password === "apps";
     authorized = false;
     checks = 0;
-    slackPending = false;
+    pendingApp = "";
     locatedCity = false;
     created = false;
     return reply({ token: "fixture" });
@@ -556,13 +556,13 @@ const server = createServer(async (req, res) => {
   if (req.url === "/rpc/connections/list")
     return reply({
       json: [
-        ...(slackPending
+        ...(pendingApp
           ? [
               {
-                id: "slack",
-                displayName: "Slack",
+                id: pendingApp,
+                displayName: pendingApp,
                 connectorId: "composio",
-                provider: "slack",
+                provider: pendingApp,
                 status: "pending",
               },
             ]
@@ -583,11 +583,14 @@ const server = createServer(async (req, res) => {
         { name: "draft_email", description: "Prepare an email for review." },
       ],
     });
-  if (req.url === "/rpc/connections/begin" && JSON.parse(body).json.provider === "slack") {
-    slackPending = true;
-    return reply({ json: { connectionId: "slack", authorizationUrl: null } });
+  if (
+    req.url === "/rpc/connections/begin" &&
+    ["slack", "notion"].includes(JSON.parse(body).json.provider)
+  ) {
+    pendingApp = JSON.parse(body).json.provider;
+    return reply({ json: { connectionId: pendingApp, authorizationUrl: null } });
   }
-  if (req.url === "/rpc/connections/complete" && JSON.parse(body).json.connectionId === "slack")
+  if (req.url === "/rpc/connections/complete" && JSON.parse(body).json.connectionId === pendingApp)
     return reply({ json: { status: "pending" } });
   if (req.url === "/rpc/connections/begin")
     return reply({ json: { connectionId: "new", authorizationUrl: null } });

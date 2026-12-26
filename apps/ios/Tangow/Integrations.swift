@@ -130,6 +130,7 @@ struct Integrations: View {
       }
     }
     .contentMargins(.top, 0, for: .scrollContent)
+    .tint(Tokens.primary)
     .navigationTitle(t("Integrations"))
     .onChange(of: directory.error) {
       if let error = directory.error { AccessibilityNotification.Announcement(error).post() }
@@ -139,8 +140,10 @@ struct Integrations: View {
       prompt: t("Search apps")
     )
     .safeAreaInset(edge: .bottom) {
-      AuthorizationState(attempt: attempt) { Task { await directory.load() } }.padding(.horizontal)
-        .background(.bar)
+      if attempt.busy || attempt.error != nil {
+        AuthorizationState(attempt: attempt) { Task { await directory.load() } }
+          .padding(.horizontal).background(.bar)
+      }
     }
     .onDisappear { attempt.cancel() }
     .refreshable { await directory.load() }
@@ -198,6 +201,7 @@ private struct IntegrationDetail: View {
   let directory: Directory
   let original: Catalog.App
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.dynamicTypeSize) private var size
   @State private var attempt = Authorization()
   @State private var tools: [Tool]?
   @State private var open = true
@@ -212,23 +216,32 @@ private struct IntegrationDetail: View {
     Form {
       Section(t("Accounts")) {
         ForEach(app.accounts) { row in
-          VStack(alignment: .leading) {
-            TextField(
-              t("Account label"),
-              text: Binding(get: { labels[row.id] ?? row.name }, set: { labels[row.id] = $0 })
-            )
-            .onSubmit { rename(row) }
+          let layout =
+            size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+          layout {
+            VStack(alignment: .leading) {
+              TextField(
+                t("Account label"),
+                text: Binding(get: { labels[row.id] ?? row.name }, set: { labels[row.id] = $0 })
+              )
+              .onSubmit { rename(row) }
+              if row.pending {
+                Button(t("Connection pending")) { connect(row.id) }.buttonStyle(.borderless)
+              }
+            }
             HStack {
-              if row.pending { Button(t("Connection pending")) { connect(row.id) } }
               if labels[row.id] != nil { Button(t("Save")) { rename(row) } }
-              Spacer()
               Button(t("Remove"), role: .destructive) {
                 removal = row
                 confirm = true
               }
+              .tint(Tokens.destructive)
               .accessibilityLabel(t("Remove {name}", ["name": row.name]))
-            }.buttonStyle(.bordered)
+            }.buttonStyle(.bordered).fixedSize(
+              horizontal: !size.isAccessibilitySize, vertical: true)
           }
+          .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
         }
         Button(t("Add another")) { connect(nil) }.accessibilityLabel(
           t("Add another {name}", ["name": app.name]))
@@ -258,10 +271,13 @@ private struct IntegrationDetail: View {
     }
     .disabled(busy || attempt.busy)
     .safeAreaInset(edge: .bottom) {
-      AuthorizationState(attempt: attempt) { Task { await directory.load() } }.padding(.horizontal)
-        .background(.bar)
+      if attempt.busy || attempt.error != nil {
+        AuthorizationState(attempt: attempt) { Task { await directory.load() } }
+          .padding(.horizontal).background(.bar)
+      }
     }
     .onDisappear { attempt.cancel() }
+    .tint(Tokens.primary)
     .navigationTitle(app.name)
     .task { await loadTools() }
     .confirmationDialog(removal?.name ?? app.name, isPresented: $confirm, titleVisibility: .visible)
