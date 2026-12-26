@@ -60,7 +60,7 @@ Most of Expo's screens outside chats, plus actions inside a conversation. The ga
 
 ## Needs the maintainer
 
-- **Notifications.** The server keeps one push address per person. If the native app registered, the Expo app on the same account would stop being notified, and signing out of native would delete Expo's address. Doing it right needs one address per device, a server change that goes to `main` on its own, plus an app identifier and push key on the maintainer's Apple and Expo accounts. Until they decide, native has no alerts and Expo keeps them.
+- **Notifications.** The server keeps one push address per person. If the native app registered, the Expo app on the same account would stop being notified, and signing out of native would delete Expo's address. Doing it right needs one address per device, a server change that goes to `main` on its own, plus an app identifier and push key on the maintainer's Apple and Expo accounts. The server change and the list of account steps are now separate work, asked for by the maintainer. Native notifications start once that change is in `main` and the accounts are ready; until then native has no alerts and Expo keeps them.
 - **Share extension.** It needs a shared Keychain group in the local signature. Nothing that identifies the account is committed.
 - **Real accounts.** Connecting a real service, a real provider sign-in, the camera and voice can only be tried on the iPhone.
 
