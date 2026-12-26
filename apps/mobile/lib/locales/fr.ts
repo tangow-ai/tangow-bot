@@ -82,6 +82,8 @@ export const FR_MESSAGES: Record<string, string> = {
   Restore: "Restaurer",
   Delete: "Supprimer",
   Retry: "Réessayer",
+  "Memory changed elsewhere. Your edits weren’t saved.":
+    "La mémoire a été modifiée ailleurs. Vos modifications n’ont pas été enregistrées.",
   "Could not save": "Impossible d'enregistrer",
   "Discard changes?": "Abandonner les modifications ?",
   "Keep editing": "Continuer à modifier",

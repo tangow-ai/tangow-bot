@@ -1,4 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import { ORPCError } from "@orpc/client";
 import type {
   AgentSkill,
   AgentSkillCatalogEntry,
@@ -21,6 +22,7 @@ import { useEffect, useRef, useState } from "react";
 import { formatBytes } from "../components/ArtifactFileCard";
 import { downloadArtifactBytes } from "../lib/artifact-open";
 import { rpc } from "../lib/rpc";
+import { saveFailureReason } from "../lib/save-store";
 
 const fieldClass =
   "mt-2 w-full rounded-[11px] border border-border bg-transparent px-3.5 py-3 font-mono text-[13px] leading-relaxed text-foreground";
@@ -180,7 +182,7 @@ export function MemoryDocumentList({
  * after an accidental clear would wipe the bot's memory with no history.
  */
 export function MemoryDocumentEditor({
-  doc,
+  doc: initialDoc,
   onSaving,
   onSaved,
   onCancel,
@@ -192,6 +194,8 @@ export function MemoryDocumentEditor({
   onCancel: () => void;
 }) {
   const { t } = useLingui();
+  // Export can refresh the list while this draft is open. Keep its original revision.
+  const [doc] = useState(initialDoc);
   const [draft, setDraft] = useState(doc.content);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -202,9 +206,15 @@ export function MemoryDocumentEditor({
     onSaving?.(true);
     setError(null);
     try {
-      onSaved(await rpc.memory.update({ documentId: doc.id, content: draft }));
-    } catch {
-      setError(t`Could not save`);
+      onSaved(
+        await rpc.memory.update({ documentId: doc.id, content: draft, revision: doc.revision }),
+      );
+    } catch (failure) {
+      setError(
+        failure instanceof ORPCError && failure.code === "CONFLICT"
+          ? t`Memory changed elsewhere. Your edits weren’t saved.`
+          : saveFailureReason(failure) || t`Could not save`,
+      );
       setBusy(false);
     } finally {
       onSaving?.(false);
@@ -213,7 +223,11 @@ export function MemoryDocumentEditor({
 
   return (
     <div className="px-2.5 pb-2">
-      {error ? <div className="pt-2 text-[13px] text-destructive">{error}</div> : null}
+      {error ? (
+        <div role="alert" className="pt-2 text-[13px] text-destructive">
+          {error}
+        </div>
+      ) : null}
       <textarea
         value={draft}
         disabled={busy}

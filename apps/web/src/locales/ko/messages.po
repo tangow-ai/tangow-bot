@@ -2878,6 +2878,10 @@ msgstr "참여 Bot ({GROUP_MEMBER_MIN}~{GROUP_MEMBER_MAX}개 선택)"
 msgid "Memory"
 msgstr "기억"
 
+#: src/pages/KnowledgeSection.tsx:215
+msgid "Memory changed elsewhere. Your edits weren’t saved."
+msgstr "다른 곳에서 메모리가 변경되어 수정 내용이 저장되지 않았습니다."
+
 #: src/pages/shell/composer-pickers.tsx:149
 msgid "Mentions"
 msgstr "멘션"

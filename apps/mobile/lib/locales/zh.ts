@@ -746,6 +746,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Clear description?": "清空描述？",
   "Clear instructions?": "清空指令？",
   "Could not load · Retry": "无法加载 · 重试",
+  "Memory changed elsewhere. Your edits weren’t saved.": "记忆已在别处更新。你的修改未保存。",
   "Could not save": "无法保存",
   "Could not save · Retry": "无法保存 · 重试",
   "Default ({level})": "默认（{level}）",

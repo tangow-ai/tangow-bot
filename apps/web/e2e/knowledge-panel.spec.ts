@@ -84,6 +84,24 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   expect(exported).toContain(latestMarker);
   expect(exported).not.toContain(marker);
   expect(exported).not.toContain("# Chief");
+
+  // Export refreshed the list, but the open draft still belongs to revision 2.
+  const draft = "Keep summaries short.";
+  await docEditor.fill(draft);
+  await spaceDocs.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(spaceDocs.getByRole("alert")).toHaveText(
+    "Memory changed elsewhere. Your edits weren’t saved.",
+  );
+  await expect(docEditor).toBeEditable();
+  await expect(docEditor).toHaveValue(draft);
+  await captureScreenshot(page, testInfo, "84a-memory-conflict");
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureScreenshot(page, testInfo, "84b-memory-conflict-narrow");
+  await page.setViewportSize(desktop);
+  await spaceDocs.getByRole("button", { name: "Cancel", exact: true }).click();
+  await memoryRow.click();
+  await expect(docEditor).toHaveValue(latestMarker);
   await page.getByLabel("Close memory settings").click();
   await expect(page.getByLabel("Close memory settings")).toHaveCount(0);
 

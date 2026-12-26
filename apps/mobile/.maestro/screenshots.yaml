@@ -645,6 +645,14 @@ tags:
     visible: "Team memory"
     timeout: 10000
 - takeScreenshot: "34-team-memory"
+- tapOn:
+    text: "MEMORY[.]md.*"
+    index: 0
+- extendedWaitUntil:
+    visible: "Save"
+    timeout: 10000
+- takeScreenshot: "34b-memory-editor"
+- tapOn: "Cancel"
 
 # A group the teammate created with the user: who is in it, read-only, and Leave group.
 - runFlow:
