@@ -88,6 +88,7 @@ function travelEntry(type: string, payload: object) {
   });
 }
 let reads = 0;
+let filing = false;
 let multiple = false;
 let showCity = false;
 let showApps = false;
@@ -564,6 +565,7 @@ const server = createServer(async (req, res) => {
     }
     res.setHeader("Set-Cookie", "ignored=yes; Path=/");
     tries.clear();
+    filing = password === "organize";
     multiple = password === "spaces";
     showCity = password === "turns";
     maintenance = password === "manage";
@@ -571,7 +573,7 @@ const server = createServer(async (req, res) => {
     creating = password === "creation";
     quickCreated = false;
     editorial = undefined;
-    showApps = password === "apps" || maintenance || creating;
+    showApps = password === "apps" || maintenance || creating || filing;
     authorized = false;
     checks = 0;
     pendingApp = "";
@@ -1025,6 +1027,8 @@ const server = createServer(async (req, res) => {
         primaryBotId: created ? "archive" : reads > 0 ? "main" : null,
       },
     });
+  if (req.url === "/rpc/botSections/list")
+    return reply({ json: [{ id: "work", name: "Projects", icon: "briefcase" }] });
   if (req.url === "/rpc/spaces/list") {
     if (!showApps) reads++;
     if (!showApps && reads === 3) return res.writeHead(503).end();
@@ -1111,10 +1115,27 @@ const server = createServer(async (req, res) => {
         },
         spaces: [
           ...(multiple ? [empty("Lab")] : []),
+          ...(filing
+            ? [
+                {
+                  ...empty("Studio"),
+                  bots: [
+                    {
+                      id: "design",
+                      name: "Design",
+                      preview: "",
+                      unread: true,
+                      avatarCharacter: "ivy",
+                    },
+                  ],
+                },
+              ]
+            : []),
           {
             id: "home",
             name: "Personal",
             canRename: maintenance,
+            ...(filing ? { directMessages: { hidden: false, position: null } } : {}),
             botSections: [{ id: "work", name: "Projects", icon: "briefcase" }],
           },
           ...(showCity

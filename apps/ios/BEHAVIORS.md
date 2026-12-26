@@ -188,9 +188,8 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Out · Chats only — Omit bots and groups absent from the roster.
 - Out · Existing accounts only — Welcome, registration, verification, resend, recovery and onboarding.
 - Out · Single server form — Saved server picker, health probe, LAN HTTP and Access login.
-- Out · Space management — Aggregate, reorder, invite and recover spaces.
-- Out · New section awaits S16b and first-start onboarding awaits S20.
-- Out · Organizing — Move chats and edit section visibility. S11 added group pinning and notification controls.
+- Out · Space management — Expo has no invite or space reorder. Recovery retries a failed secure-storage write after deletion. Native selection uses UserDefaults and falls back to the server's surviving space.
+- Out · First-start onboarding awaits S20.
 - Out · No push — Device registration, badges and notification routing.
 - Out · System presentation — Custom transitions.
 - Out · Other tabs outside v1 — Library and Computer.
@@ -686,3 +685,23 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S16a · CreationTests — Creators edit text and membership, including removing unavailable bots and former space members. Choose a lead only with multiple bots.
 - S16a · CreationTests — Apply membership changes to the latest group without restoring departed people. Fall back to a remaining lead.
 - S16a · CreationTests — Creators can archive or confirm deletion while keeping bots and solo chats. Losing the group closes its page and conversation.
+
+## S16b Organize Home
+
+- S16b · testOrganizeHome and manual checks — New section follows New space in Create and opens an empty editor.
+- S16b · testOrganizeHome and manual checks — Hold an active space heading to edit a named section or open Organize.
+- S16b · testOrganizeHome and manual checks — Hide Direct messages from its heading and show it again from a named heading.
+- S16b · testOrganizeHome and manual checks — Hold an owned chat or group to choose a section or return to Direct messages or Other.
+- S16b · testSectionDraftAfterLostReply — Create a section containing that chat in one save, rename its section or open Organize.
+- S16b · testOrganizeHome and manual checks — Pick an object and save a trimmed section name of up to 60 UTF-16 units.
+- S16b · testSectionDraftAfterLostReply — Confirm deletion and read back the chats and Direct messages position.
+- S16b · testOrderAndHiddenDirect — Organize shows empty sections and hidden direct chats, excluding the primary bot.
+- S16b · testOrganizeHome and manual checks — Drag a heading with its chats or move it up and down by menu or VoiceOver.
+- S16b · testOrganizeHome and manual checks — Drag a chat between headings or pick its destination without dragging.
+- S16b · testOrganizeHome and manual checks — Keep activity order inside each section and pinned groups above sections.
+- S16b · testRefusedFiling and testQueuedFiling — Show a move immediately and reverse a refused move with a retry beside the row.
+- S16b · testCombinedHome — Offer All spaces last in the pager and switcher only with multiple spaces.
+- S16b · testCombinedHome — Fold a space independently of its sections and show unread activity behind a fold.
+- S16b · testOrganizeHome and manual checks — Keep the space name visible as its chats scroll.
+- S16b · testCombinedHome — Remember All spaces and folds on this device. Opening a chat changes the active space.
+- S16b · testFilingAfterSwitchAndLogout and manual check — Create in the active space and limit organizing to that space on All spaces.

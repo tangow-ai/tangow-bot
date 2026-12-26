@@ -2,6 +2,22 @@ import CryptoKit
 import SwiftUI
 
 @MainActor @Observable final class Session {
+  var filing = Filing()
+  var homePages: [String] {
+    guard pages.count > 1, let first = pages.first else { return pages.map(\.id) }
+    return pages.map(\.id) + [first.allKey]
+  }
+  var homeID: String? {
+    if pages.count > 1, let key = pages.first?.allKey, folds.contains(key) { return key }
+    return selected
+  }
+  func chooseHome(_ id: String) {
+    guard let key = pages.first?.allKey, homePages.contains(id) else { return }
+    if id == key { folds.insert(key) }
+    else { folds.remove(key); select(id) }
+    device.set(Array(folds), forKey: foldsKey)
+  }
+
   let search = Search()
   var computers = Computers()
   var account = AccountState()
@@ -206,7 +222,7 @@ import SwiftUI
   /// The person's.
   private(set) var initials: String?
   /// The sections this device folded. They outlive the session, as in Expo.
-  @ObservationIgnored private var folds = Set<String>()
+  private var folds = Set<String>()
   private var foldsKey: String { choiceKey.map { $0 + ".folds" } ?? "tangow.collapsed_sections" }
   var signedIn: Bool { credential != nil }
   var server: String { credential?.origin.absoluteString ?? "" }
@@ -436,7 +452,7 @@ import SwiftUI
   }
 
   /// Shows the inbox already read under the latest folds.
-  private func arrange() async {
+  func arrange() async {
     guard let engine else { return }
     let folded = folds
     guard let arranged = try? await engine.refold(folded),
@@ -475,10 +491,11 @@ import SwiftUI
     do {
       let me = try await read("me")
       try Task.checkCancellation()
+      let version = filing.version
       let list = try await read("spaces/list")
       guard generation == revision else { throw CancellationError() }
       // Read only now: a fold made while the list was loading counts.
-      var inbox = try await engine.inbox(list, me: me, folded: folds)
+      var inbox = try await engine.inbox(list, me: me, folded: folds, version: version)
       guard self.engine === engine else { return }
       Task { await updateContext(engine, me: me) }
       if pages.isEmpty {
@@ -571,6 +588,7 @@ import SwiftUI
     spaceEdits.removeAll()
     skillDrafts.removeAll()
     forms.removeAll()
+    filing = Filing()
     botDrafts.removeAll()
     for talk in conversations.values { talk.leave() }
     conversations = [:]
