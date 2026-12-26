@@ -13,6 +13,12 @@ import {
   sizes,
 } from "@tangow/ui-tokens";
 import { build } from "esbuild";
+import { FR_MESSAGES } from "../../mobile/lib/locales/fr.js";
+import { RU_MESSAGES } from "../../mobile/lib/locales/ru.js";
+import { ZH_MESSAGES } from "../../mobile/lib/locales/zh.js";
+import { ACCOUNT_UI_LOCALES, UI_LOCALE_LABELS } from "../../mobile/lib/ui-locale.js";
+import { checkText } from "./check-text.js";
+import { native } from "./native.js";
 
 // Keep unused barrel exports (including browser stream adapters) out of JavaScriptCore.
 await build({
@@ -198,3 +204,20 @@ ${[
 await cp("../../packages/avatars/notifications", "Tangow/Portraits", { recursive: true });
 await cp("../../packages/avatars/bodies", "Tangow/Bodies", { recursive: true });
 await cp("../../packages/avatars/sections", "Tangow/Sections", { recursive: true });
+
+const catalogs = { fr: { ...FR_MESSAGES }, ru: { ...RU_MESSAGES }, "zh-CN": { ...ZH_MESSAGES } };
+for (const [key, fr, ru, zh] of native) {
+  catalogs.fr[key] ??= fr;
+  catalogs.ru[key] ??= ru;
+  catalogs["zh-CN"][key] ??= zh;
+}
+await checkText(catalogs.fr);
+await writeFile(
+  "Tangow/Messages.json",
+  JSON.stringify({
+    catalogs,
+    choices: ACCOUNT_UI_LOCALES,
+    labels: UI_LOCALE_LABELS,
+    fallback: process.env.EXPO_PUBLIC_DEFAULT_UI_LOCALE,
+  }),
+);

@@ -4,6 +4,7 @@ import { BOTS_SECTION_ICON, characterById, sectionIconOrDefault } from "@tangow/
 import type { InboxSpaceItem } from "@tangow/core";
 import {
   applyCollapsedSections,
+  deviceContextUpdate,
   inboxBlocks,
   isWorkingStatus,
   spaceHasUnread,
@@ -14,6 +15,7 @@ import { present } from "./cards.js";
 import { botSpeaker } from "./conversation.js";
 import type { Bot, Group } from "./roster.js";
 import { initials, roster, waitingRows } from "./roster.js";
+import { t } from "./text.js";
 import { unwrap, wire } from "./wire.js";
 
 export * from "./conversation.js";
@@ -48,8 +50,36 @@ export function inbox(raw: string, profile: string, folded: string[]) {
   roster.viewer = me.userId;
   roster.bots = new Map(bots.map((bot) => [bot.id, bot]));
   roster.groups = new Map(groups.map((group) => [group.id, group]));
+  waiting = yourTurnItems(spaces);
+  arrange = () =>
+    all.map((source) => {
+      const space = {
+        ...source,
+        groups: source.groups.map((g) => ({ ...g, ...changes.get(g.id) })),
+        bots: source.bots.map((b) => ({ ...b, ...changes.get(b.id) })),
+      };
+      return {
+        id: space.id,
+        name: space.name,
+        unread: spaceHasUnread(space, me.primaryBotId),
+        items: spaceInboxItems(space, me.primaryBotId),
+      };
+    });
+  return JSON.stringify({
+    turns: renderTurns(),
+    viewer: me.userId,
+    current: current.id,
+    pages: arrangedPages(folded),
+    roster: [...bots.map(botRow), ...groups.map(groupRow)],
+    primary: primary ? botRow(primary) : null,
+    initials: initials(me.name),
+  });
+}
+
+let waiting: ReturnType<typeof yourTurnItems> = [];
+function renderTurns() {
   waitingRows.clear();
-  const turns = yourTurnItems(spaces).map((item) => {
+  return waiting.map((item) => {
     const { entryId, runId, groupId, botId, card } = item;
     const id = groupId ?? botId;
     const row = JSON.stringify(["turn", item.spaceId, id, runId, entryId]);
@@ -86,29 +116,10 @@ export function inbox(raw: string, profile: string, folded: string[]) {
       time: item.createdAt,
     };
   });
-  arrange = () =>
-    all.map((source) => {
-      const space = {
-        ...source,
-        groups: source.groups.map((g) => ({ ...g, ...changes.get(g.id) })),
-        bots: source.bots.map((b) => ({ ...b, ...changes.get(b.id) })),
-      };
-      return {
-        id: space.id,
-        name: space.name,
-        unread: spaceHasUnread(space, me.primaryBotId),
-        items: spaceInboxItems(space, me.primaryBotId),
-      };
-    });
-  return JSON.stringify({
-    turns,
-    viewer: me.userId,
-    current: current.id,
-    pages: arrangedPages(folded),
-    roster: [...bots.map(botRow), ...groups.map(groupRow)],
-    primary: primary ? botRow(primary) : null,
-    initials: initials(me.name),
-  });
+}
+
+export function translatedTurns() {
+  return JSON.stringify(renderTurns());
 }
 
 const changes = new Map<string, { pinned?: boolean; muted?: boolean; notifyOnFinish?: boolean }>();
@@ -143,7 +154,14 @@ function arranged(folded: string[], rowsInSpace: InboxSpaceItem<Bot, Group>[]) {
   return inboxBlocks(applyCollapsedSections(rowsInSpace, new Set(folded))).map(
     ({ key, heading, rows }) => ({
       id: key,
-      title: heading?.section.zone === "unassigned" ? "Other" : heading?.title,
+      title:
+        heading?.section.zone === "unassigned"
+          ? t("Other")
+          : heading?.section.zone === "bots"
+            ? t("Direct messages")
+            : heading?.section.zone === "pinned"
+              ? t("Pinned")
+              : heading?.title,
       icon:
         heading?.section.zone === "bots"
           ? BOTS_SECTION_ICON
@@ -163,7 +181,7 @@ function chatRow({ spaceId, id, name, preview, unread, updatedAt }: Bot | Group,
     spaceId,
     id,
     name,
-    preview: snippet || fallback || "No messages yet",
+    preview: snippet || fallback || t("No messages yet"),
     unread: !!unread,
     updatedAt: snippet ? updatedAt : null,
   };
@@ -253,3 +271,12 @@ export function settingsReply(path: string, raw: string) {
 }
 
 export { editError, receipt } from "./cards.js";
+
+export function preference(locale: string, profile: string, timezone: string) {
+  const update = profile
+    ? deviceContextUpdate(unwrap<Outputs["me"]>(profile), { locale, timezone })
+    : { locale };
+  return update
+    ? wire("preferences/update", update satisfies Inputs["preferences"]["update"])
+    : "null";
+}

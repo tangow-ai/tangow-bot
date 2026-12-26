@@ -62,6 +62,22 @@ import XCTest
     XCTAssertNil(session.initials)
   }
 
+  func testDeviceContext() async {
+    let sent = expectation(description: "Home shared its language and time zone")
+    server.answers["preferences/update"] = {
+      sent.fulfill()
+      throw Failure.server
+    }
+    await session.refresh()
+    await fulfillment(of: [sent], timeout: 3)
+    await session.refresh()
+    XCTAssertNil(session.error)
+    let writes = server.bodies["preferences/update"]
+    XCTAssertEqual(writes?.count, 1)
+    XCTAssertEqual(writes?.first?["locale"] as? String, Language.shared.code)
+    XCTAssertEqual(writes?.first?["timezone"] as? String, TimeZone.current.identifier)
+  }
+
   func testSections() async {
     await session.refresh()
     XCTAssertEqual(session.sections?.map(\.title), ["Work", "Newer", "Direct messages"])
@@ -144,7 +160,8 @@ import XCTest
 extension HomeTests {
   private func spaces(_ name: String = "Team", viewer: String = "viewer") {
     server.answers["me"] = {
-      Sample.json(["json": ["userId": viewer, "spaceId": "s", "primaryBotId": "p"]])
+      Sample.json(["json": ["userId": viewer, "spaceId": "s", "primaryBotId": "p",
+        "timezone": TimeZone.current.identifier, "locale": Language.shared.code]])
     }
     server.answers["spaces/list"] = {
       #"{"json":{"current":{"id":"s","bots":[],"groups":[]},"spaces":[{"id":"s","name":"Studio","botSections":[]},{"id":"t","name":"\#(name)","bots":[{"id":"p","name":"Main","preview":""},{"id":"a","name":"Notes","preview":"","unread":true,"sectionId":"w"}],"groups":[],"botSections":[{"id":"w","name":"Work"}]}]}}"#

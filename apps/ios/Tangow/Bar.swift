@@ -4,11 +4,11 @@ enum Place: Hashable {
   case primary, home, turns, search
 
   /// The capsule's tabs, in order. The primary bot has a button of its own beside them.
-  static let tabs: [(place: Place, name: String, icon: String, chosen: String)] = [
-    (.home, "Home", "house", "house.fill"),
-    (.turns, "Your turn", "tray", "tray.fill"),
-    (.search, "Search", "magnifyingglass", "magnifyingglass"),
-  ]
+  static var tabs: [(place: Place, name: String, icon: String, chosen: String)] { [
+    (.home, t("Home"), "house", "house.fill"),
+    (.turns, t("Your turn"), "tray", "tray.fill"),
+    (.search, t("Search"), "magnifyingglass", "magnifyingglass"),
+  ] }
 }
 
 /// Expo's tab bar. It floats over every screen, conversations included.
@@ -106,7 +106,7 @@ struct Bar: View {
         }
         .buttonStyle(Dimming(opacity: 0.7))
         .accessibilityLabel(
-          waiting && tab.place == .turns ? "Your turn, things are waiting" : tab.name
+          waiting && tab.place == .turns ? t("Your turn, things are waiting") : tab.name
         )
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityShowsLargeContentViewer { Label(tab.name, systemImage: tab.icon) }

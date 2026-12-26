@@ -12,7 +12,7 @@ struct Archived: Decodable, Identifiable {
     let name, email: String?
     let initials: String
     var displayName: String {
-      guard let name, !name.isEmpty else { return "Your account" }
+      guard let name, !name.isEmpty else { return t("Your account") }
       return name
     }
   }
@@ -108,7 +108,7 @@ struct Archived: Decodable, Identifiable {
     if case Failure.rejected(let message) = error {
       issue = Issue(id: title, message: message)
     } else {
-      issue = Issue(id: title, message: "Try again.")
+      issue = Issue(id: title, message: t("Try again."))
     }
   }
 
@@ -119,7 +119,7 @@ struct Archived: Decodable, Identifiable {
       review = try await rpc("autoReview/set", value: enabled) as Review
     } catch {
       busy = false
-      report("Could not save Auto Review", error)
+      report(t("Could not save Auto Review"), error)
       return
     }
     busy = false
@@ -147,7 +147,7 @@ struct Archived: Decodable, Identifiable {
       }
     } catch {
       busy = false
-      report("Could not \(verb == "remove" ? "delete" : verb) \(kind)", error)
+      report(item.bot ? (restore ? t("Could not restore bot") : t("Could not delete bot")) : (restore ? t("Could not restore group") : item.leave ? t("Could not leave group") : t("Could not delete group")), error)
       return
     }
     busy = false

@@ -3,6 +3,37 @@ import SwiftUI
 
 @MainActor @Observable final class Session {
   let search = Search()
+  var appearance = Vault.preference("tangow.uiAppearance").value ?? "system" {
+    didSet { Vault.preference("tangow.uiAppearance").set(appearance) }
+  }
+  var scheme: ColorScheme? { appearance == "dark" ? .dark : appearance == "light" ? .light : nil }
+  private var lastContext: String?
+  private(set) var changingLanguage = false
+
+  func choose(_ code: String) async {
+    guard !changingLanguage, code != Language.shared.code, let engine else { return }
+    changingLanguage = true
+    defer { changingLanguage = false }
+    Language.shared.activate(code)
+    Vault.preference("tangow.uiLocale").set(code)
+    await arrange()
+    if let items = try? await engine.translatedTurns(), self.engine === engine { showTurns(items) }
+    for (id, talk) in conversations {
+      if let change = try? await engine.again(id), self.engine === engine { talk.apply(change) }
+    }
+    await updateContext(engine)
+  }
+
+  private func updateContext(_ engine: Engine, me: String = "") async {
+    guard let request = try? await engine.preference(Language.shared.code, me: me, zone: TimeZone.current.identifier),
+      self.engine === engine else { return }
+    if !me.isEmpty {
+      guard lastContext != request.body else { return }
+      lastContext = request.body
+    }
+    try? await ask({ _ in request }) { _, _ in () }
+  }
+
   private let store: Vault
   private let clear: () throws -> Void
   private let device: UserDefaults
@@ -113,10 +144,10 @@ import SwiftUI
       credential = value
       engine = Engine()
     } catch Failure.rejected(let message) { self.error = message } catch Failure.invalid {
-      self.error = "Invalid server URL"
+      self.error = t("Invalid server URL")
     } catch Failure.unauthorized {
-      self.error = "Invalid email or password"
-    } catch { self.error = "Could not continue" }
+      self.error = t("Wrong email or password.")
+    } catch { self.error = t("Could not continue") }
   }
 
   func poll(
@@ -258,7 +289,7 @@ import SwiftUI
       if case Failure.rejected(let reason) = error {
         updateError = reason
       } else {
-        updateError = "Could not update chat"
+        updateError = t("Could not update chat")
       }
     }
   }
@@ -313,6 +344,7 @@ import SwiftUI
       // Read only now: a fold made while the list was loading counts.
       var inbox = try await engine.inbox(list, me: me, folded: folds)
       guard self.engine === engine else { return }
+      Task { await updateContext(engine, me: me) }
       if pages.isEmpty {
         choiceKey = inbox.viewer.map { "tangow.space.\(server).\($0)" }
         openMedia()
@@ -325,19 +357,7 @@ import SwiftUI
       let preferred = selected ?? choiceKey.flatMap { device.string(forKey: $0) }
       if pages != inbox.pages { pages = inbox.pages }
       select(pages.first { $0.id == preferred }?.id ?? inbox.current)
-      var next = inbox.turns.filter { !answered.contains($0.prompt?.requestID ?? "") }
-      for (index, item) in turns.enumerated() where receipts[item.id] != nil {
-        if !next.contains(where: { $0.id == item.id }) {
-          next.insert(item, at: min(index, next.count))
-        }
-      }
-      if turns != next {
-        let ids = Set(next.map(\.id))
-        for item in turns where !ids.contains(item.id) {
-          conversations[item.chat.id]?.forgetTurn(item)
-        }
-        turns = next
-      }
+      showTurns(inbox.turns)
       primary = inbox.primary
       initials = inbox.initials
       let listed = Dictionary(inbox.roster.map { ($0.id, $0) }) { first, _ in first }
@@ -367,9 +387,25 @@ import SwiftUI
     } catch Failure.unauthorized {
       if self.engine === engine { await logout(revoke: false) }
     } catch {
-      if self.engine === engine { self.error = "Could not load bots" }
+      if self.engine === engine { self.error = t("Could not load bots") }
     }
     if self.engine === engine { pending = nil }
+  }
+
+  private func showTurns(_ items: [WaitingItem]) {
+    var next = items.filter { !answered.contains($0.prompt?.requestID ?? "") }
+    for (index, item) in turns.enumerated() where receipts[item.id] != nil {
+      if !next.contains(where: { $0.id == item.id }) {
+        next.insert(item, at: min(index, next.count))
+      }
+    }
+    if turns != next {
+      let ids = Set(next.map(\.id))
+      for item in turns where !ids.contains(item.id) {
+        conversations[item.chat.id]?.forgetTurn(item)
+      }
+      turns = next
+    }
   }
 
   func logout(revoke: Bool = true) async {
@@ -379,6 +415,7 @@ import SwiftUI
     pending?.cancel()
     pending = nil
     engine = nil
+    lastContext = nil
     for talk in conversations.values { talk.leave() }
     conversations = [:]
     turns = []

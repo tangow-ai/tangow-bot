@@ -45,3 +45,9 @@ The conversation is a `UICollectionView` with SwiftUI rows. A `LazyVStack` was t
 `Bar` draws Expo's tab bar over a `TabView` whose own bar is hidden, so the system still keeps each tab's place. `Place.tabs` lists the capsule's tabs. Every screen that scrolls calls `aboveBar()`, inside its navigation stack, to stay clear of it. XCUITest finds the bar with `app.bar`, not `tabBars`.
 
 The bundle step takes section objects, still portraits and the bodies of live ones from `packages/avatars`, and colors from `@tangow/ui-tokens`. No remote avatars are loaded, and no messages are kept.
+
+### Language
+
+Use `t("Message {name}", ["name": name])` in Swift and `t("Message {name}", { name })` in the engine. Keep singular and plural keys separate. The bundle reads the mobile catalogs, fills gaps from `engine/native.ts` and checks French coverage. Swift looks up the resulting data locally. JavaScriptCore calls that same lookup when it builds rows. Leave names, messages and other server content as supplied.
+
+The phone chooses permission text from `InfoPlist.strings` before the app can apply its saved language.

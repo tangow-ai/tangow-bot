@@ -196,10 +196,9 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Out · No push — Device registration, badges and notification routing.
 - Out · Initials only — The profile photo comes from a separate account call, which belongs with Settings.
 - Out · System presentation — Custom transitions.
-- Out · No account editing — Profile, deletion, preferences and provider settings.
+- Out · No account editing — Profile, deletion, other account preferences and provider settings.
 - Out · Other tabs outside v1 — Library and Computer.
 - Out · No offline cache — Relaunch offline cannot show previous rows.
-- Out · English experiment — Translations and language picker.
 - Out · Read and send only — Select, edit and resend, speak and share from a message’s long press, and reply by a swipe. S9b added Reply and reactions.
 - Out · Composer — Skills, slash commands, Smart Reply and previews while typing. S10 added attachments, dictation and mentions.
 - Out · App connection cards — Open Tangow to connect an app. S9 added answers to approvals, choices, questions, secrets and drafts.
@@ -489,3 +488,14 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S11.7 Answers arriving ahead of a stale inbox stay closed. A receipt settles for 400 ms after its animation, then folds without covering the next card.
 - S11.8 Consecutive menu actions save in order. A refusal stays on Home until dismissed, independently of load errors.
 - S11.9 Only Your turn keeps an unsent protected field through scrolling. Leaving the page, removing the card or signing out clears it.
+
+## S13a Language and appearance
+
+- S13a.1 · testLanguage — Use the saved app language, then the build default, then the device language, then English. Russian works at startup. Traditional Chinese does not select Simplified Chinese.
+- S13a.2 · testFrench — Settings offers English, Simplified Chinese and French in their own languages. A change updates visible text and VoiceOver immediately and survives relaunch.
+- S13a.3 · testLanguage — The engine and Swift use the same English keys, named substitutions and English fallback. The bundle rejects missing French text and bare control labels.
+- S13a.4 · testDays — Times, day names, dates, number and file size formatting follow the app language.
+- S13a.5 · testFrench — System follows the phone. Light and Dark override it immediately. Choices are local to the device and survive sign-out.
+- S13a.6 · testLanguage — Send a changed language to preferences/update. On Home send differing device time zone and language once per pair. A failed write leaves the local choice in effect.
+- S13a.7 · Manual — On first use, iOS asks for camera, photo saving, microphone and speech access in the system-selected app language.
+- S13a.8 · Manual — All four Expo languages read left to right, even on a right-to-left phone.

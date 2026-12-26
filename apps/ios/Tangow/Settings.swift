@@ -7,6 +7,8 @@ struct Settings: View {
   init(session: Session) { _model = State(initialValue: SettingsModel(session)) }
 
   var body: some View {
+    @Bindable var session = model.session
+    let language = Language.shared
     Form {
       Section {
         if let profile = model.profile {
@@ -26,68 +28,83 @@ struct Settings: View {
             }
           }
         }
-        LabeledContent("Server") { Text(model.session.server).textSelection(.enabled) }
+        LabeledContent(t("Server")) { Text(model.session.server).textSelection(.enabled) }
       }
       Section {
-        if model.loading { ProgressView("Loading…") }
+        Picker(t("Language"), selection: Binding(get: { language.code }, set: { code in
+          Task { await session.choose(code) }
+        })) {
+          ForEach(language.choices, id: \.self) { code in Text(language.label(code)).tag(code) }
+          if !language.choices.contains(language.code) {
+            Text(language.label(language.code)).tag(language.code).hidden()
+          }
+        }.disabled(session.changingLanguage)
+        Picker(t("Appearance"), selection: $session.appearance) {
+          Text(t("System")).tag("system")
+          Text(t("Light")).tag("light")
+          Text(t("Dark")).tag("dark")
+        }
+      }
+      Section {
+        if model.loading { ProgressView(t("Loading…")) }
         if model.failed && !model.loading {
           VStack(alignment: .leading) {
-            Text("Could not load settings").foregroundStyle(Tokens.destructive)
-            Button("Try again.") { Task { await model.load() } }
+            Text(t("Could not load settings")).foregroundStyle(Tokens.destructive)
+            Button(t("Try again.")) { Task { await model.load() } }
           }
         }
       }
       if let review = model.review {
-        Section("Action confirmations") {
+        Section(t("Action confirmations")) {
           Toggle(
             isOn: Binding(
               get: { review.enabled }, set: { enabled in Task { await model.save(enabled) } })
           ) {
             VStack(alignment: .leading) {
-              Text("Auto-review bot actions")
+              Text(t("Auto-review bot actions"))
               Text(
                 review.enabled && !review.checkerAvailable
-                  ? "Add a model in Tangow to use this."
-                  : "You'll be asked to confirm actions flagged as dangerous."
+                  ? t("Add a model in Settings to use this.")
+                  : t("You'll be asked to confirm actions flagged as dangerous.")
               ).font(.footnote).foregroundStyle(.secondary)
             }
           }.disabled(model.busy)
           if model.hint {
-            Text("Improve accuracy by setting up a decision model.").font(.footnote)
+            Text(t("Improve accuracy by setting up a decision model.")).font(.footnote)
               .foregroundStyle(.secondary)
           }
         }
       }
-      archive("Archived bots", model.bots)
-      archive("Archived groups", model.groups)
-      Section { Button("Sign out", role: .destructive) { Task { await model.session.logout() } } }
+      archive(t("Archived bots"), model.bots)
+      archive(t("Archived groups"), model.groups)
+      Section { Button(t("Sign out"), role: .destructive) { Task { await model.session.logout() } } }
     }
     .scrollContentBackground(.hidden).background { Ambient() }
-    .navigationTitle("Settings")
+    .navigationTitle(t("Settings"))
     .navigationBarTitleDisplayMode(.inline)
     .task { await model.load() }
     .alert(item: $model.issue) { issue in Alert(title: Text(issue.id), message: Text(issue.message))
     }
     .alert(
-      model.confirmation.map { $0.bot ? "Delete \($0.name)?" : $0.name } ?? "",
+      model.confirmation.map { $0.bot ? t("Delete {name}?", ["name": $0.name]) : $0.name } ?? "",
       isPresented: Binding(
         get: { model.confirmation != nil }, set: { if !$0 { model.confirmation = nil } }),
       presenting: model.confirmation
     ) { item in
       if item.bot {
-        Button("Keep memories") { model.submit(false) }
-        Button("Delete memories too", role: .destructive) { model.submit(true) }
+        Button(t("Keep memories")) { model.submit(false) }
+        Button(t("Delete memories too"), role: .destructive) { model.submit(true) }
       } else {
-        Button(item.leave ? "Leave group" : "Delete", role: .destructive) { model.submit(false) }
+        Button(item.leave ? t("Leave group") : t("Delete"), role: .destructive) { model.submit(false) }
       }
-      Button("Cancel", role: .cancel) {}
+      Button(t("Cancel"), role: .cancel) {}
     } message: { item in
       if item.bot {
         Text(
-          "Its conversation, files, and routines will be permanently deleted. What should happen to its memories?"
+          t("Its conversation, files, and routines will be permanently deleted. What should happen to its memories?")
         )
       } else if !item.leave {
-        Text("Delete this group? Bots and their solo threads are kept.")
+        Text(t("Delete this group? Bots and their solo threads are kept."))
       }
     }
   }
@@ -118,11 +135,11 @@ struct Settings: View {
       ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
     return layout {
       if !item.leave {
-        Button("Restore") { Task { await model.change(item) } }.accessibilityLabel(
-          "Restore \(item.name)")
+        Button(t("Restore")) { Task { await model.change(item) } }.accessibilityLabel(
+          t("Restore {name}", ["name": item.name]))
       }
-      Button(item.leave ? "Leave" : "Delete", role: .destructive) { model.confirmation = item }
-        .accessibilityLabel("\(item.leave ? "Leave" : "Delete") \(item.name)")
+      Button(item.leave ? t("Leave") : t("Delete"), role: .destructive) { model.confirmation = item }
+        .accessibilityLabel(item.leave ? t("Leave {name}", ["name": item.name]) : t("Delete {name}", ["name": item.name]))
     }
   }
 }

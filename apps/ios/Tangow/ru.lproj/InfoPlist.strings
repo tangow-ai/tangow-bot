@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "Камера нужна, чтобы прикреплять фотографии к сообщениям.";
+"NSPhotoLibraryAddUsageDescription" = "Tangow сохраняет изображения из чатов в медиатеку.";
+"NSMicrophoneUsageDescription" = "Микрофон нужен для диктовки сообщений.";
+"NSSpeechRecognitionUsageDescription" = "Tangow распознаёт речь на этом устройстве.";

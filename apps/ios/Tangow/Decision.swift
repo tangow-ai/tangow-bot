@@ -132,7 +132,7 @@ struct QuestionView: Decodable {
       error = nil
       let ok = await conversation.answer(row: row, key: prompt.key, input: "{}", secret: "")
       try await engine.finishQuestion(
-        chat, row: row, key: prompt.key, error: ok ? "" : error ?? "Could not send answer")
+        chat, row: row, key: prompt.key, error: ok ? "" : error ?? t("Could not send answer"))
       if !ok {
         question = try await engine.question(
           chat, row: row, key: prompt.key, intent: "view", value: "")
@@ -140,7 +140,7 @@ struct QuestionView: Decodable {
       }
     } catch {
       busy = false
-      self.error = "Could not send answer"
+      self.error = t("Could not send answer")
     }
   }
 
@@ -161,7 +161,7 @@ struct QuestionView: Decodable {
     if !ok {
       pending = nil
       busy = false
-      error = error ?? "Could not send answer"
+      error = error ?? t("Could not send answer")
     }
     return ok
   }

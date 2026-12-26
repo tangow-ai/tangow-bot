@@ -185,7 +185,7 @@ struct ImagePile: View {
     }
     .buttonStyle(Dimming(opacity: 0.8))
     .accessibilityLabel(imageLabel(1, of: images.count, from: author))
-    .accessibilityHint(failed ? "Retry" : "")
+    .accessibilityHint(failed ? t("Retry") : "")
   }
 }
 
@@ -212,7 +212,7 @@ private struct PileCard: View {
 
 /// How VoiceOver tells one image of a message from the others, as in Expo.
 func imageLabel(_ place: Int, of total: Int, from author: String) -> String {
-  total > 1 ? "Image \(place) of \(total), from \(author)" : "Image, from \(author)"
+  total > 1 ? t("Image {n} of {total}, from {author}", ["n": place, "total": total, "author": author]) : t("Image, from {author}", ["author": author])
 }
 
 /// The preview of the page a message links to. A tap opens the page.
@@ -307,7 +307,7 @@ struct FileRow: View {
   @Environment(\.shelf) private var shelf
 
   var body: some View {
-    let size = file.size.map { Int64($0).formatted(.byteCount(style: .file)) }
+    let size = file.size.map { Int64($0).formatted(.byteCount(style: .file).locale(Language.shared.locale)) }
     Button {
       Task { await shelf?.open(file) }
     } label: {

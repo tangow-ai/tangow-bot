@@ -110,7 +110,7 @@ struct FilesRow: View {
                 ).frame(
                   width: 44, height: 44
                 ).contentShape(.rect)
-              }.buttonStyle(.plain).accessibilityLabel("Remove " + file.name).offset(x: 17, y: -17)
+              }.buttonStyle(.plain).accessibilityLabel(t("Remove {name}", ["name": file.name])).offset(x: 17, y: -17)
                 .disabled(conversation.dictation.on)
             }
           }
@@ -129,8 +129,8 @@ struct AttachButton: View {
   @Environment(\.openURL) private var openURL
   var body: some View {
     Menu {
-      Button("Photo library", systemImage: "photo.on.rectangle") { photos = true }
-      Button("Camera", systemImage: "camera") {
+      Button(t("Photo library"), systemImage: "photo.on.rectangle") { photos = true }
+      Button(t("Camera"), systemImage: "camera") {
         Task {
           if await AVCaptureDevice.requestAccess(for: .video) {
             camera = true
@@ -139,17 +139,17 @@ struct AttachButton: View {
           }
         }
       }.disabled(!UIImagePickerController.isSourceTypeAvailable(.camera))
-      Button("File", systemImage: "doc") { documents = true }
+      Button(t("File"), systemImage: "doc") { documents = true }
     } label: {
       Image(systemName: "plus").font(.system(size: 21)).frame(width: Tokens.composerTarget, height: Tokens.composerTarget)
         .contentShape(.rect)
     }
-    .foregroundStyle(Tokens.foreground).accessibilityLabel("Attach file").disabled(
+    .foregroundStyle(Tokens.foreground).accessibilityLabel(t("Attach file")).disabled(
       conversation.picking || conversation.sending
     )
-    .alert("Skipped Camera (permission denied)", isPresented: $denied) {
-      Button("Settings") { openURL(URL(string: UIApplication.openSettingsURLString)!) }
-      Button("Cancel", role: .cancel) {}
+    .alert(t("Skipped Camera (permission denied)"), isPresented: $denied) {
+      Button(t("Settings")) { openURL(URL(string: UIApplication.openSettingsURLString)!) }
+      Button(t("Cancel"), role: .cancel) {}
     }
     .fileImporter(
       isPresented: $documents, allowedContentTypes: [.item], allowsMultipleSelection: true
@@ -164,7 +164,7 @@ struct AttachButton: View {
               conversation.skips.append(url.lastPathComponent)
             }
           }
-        } catch { conversation.skips.append("File") }
+        } catch { conversation.skips.append(t("File")) }
       }
     }
     .sheet(isPresented: $photos) {
@@ -176,7 +176,7 @@ struct AttachButton: View {
           conversation.skips = []
           for result in results {
             do { await conversation.attach(try await result.itemProvider.photo()) } catch {
-              conversation.skips.append(result.itemProvider.suggestedName ?? "Photo library")
+              conversation.skips.append(result.itemProvider.suggestedName ?? t("Photo library"))
             }
           }
         }
@@ -196,7 +196,7 @@ struct AttachButton: View {
               await conversation.attach(
                 Selection(name: "", type: "image/jpeg", bytes: data, photo: true))
             } else {
-              conversation.skips.append("Camera")
+              conversation.skips.append(t("Camera"))
             }
           }
         }

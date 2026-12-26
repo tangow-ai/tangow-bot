@@ -13,6 +13,7 @@ import XCTest
         switch request.url?.path {
         case "/rpc/me": return Data(self.profile.utf8)
         case "/rpc/spaces/list": return Data(self.spaces.utf8)
+        case "/rpc/preferences/update": return Data(#"{"json":{}}"#.utf8)
         default: return try await send(request)
         }
       })

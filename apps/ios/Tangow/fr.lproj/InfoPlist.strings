@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "Tangow utilise l’appareil photo pour joindre des photos à vos messages.";
+"NSPhotoLibraryAddUsageDescription" = "Tangow accède à votre photothèque pour enregistrer les images d’une discussion.";
+"NSMicrophoneUsageDescription" = "Tangow utilise le microphone pour dicter vos messages.";
+"NSSpeechRecognitionUsageDescription" = "Tangow transcrit votre voix sur cet appareil.";

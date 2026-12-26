@@ -9,6 +9,7 @@ import type {
   ThreadItem,
 } from "@tangow/contracts";
 import {
+  ATTACHMENT_MAX_COUNT,
   CHOICE_DISMISSED_ANSWER_ID,
   canReactToThreadMessage,
   characterById,
@@ -73,6 +74,7 @@ import {
 import { present, submit } from "./cards.js";
 import { closeQuestions, questions } from "./questions.js";
 import { initials, roster, waitingRows } from "./roster.js";
+import { dateLocale, t } from "./text.js";
 import { unwrap, wire } from "./wire.js";
 
 type Inputs = InferContractRouterInputs<typeof appContract>["threads"];
@@ -131,7 +133,6 @@ type Row = {
   share?: number;
 };
 
-const LOCALE = "en-US";
 /** What the app holds of a page, for the next change to say only what differs. */
 type Drawn = { order: string; rows: Map<string, string> };
 const blank = (): Drawn => ({ order: "", rows: new Map() });
@@ -206,7 +207,15 @@ export function filterFile(
   return JSON.stringify({
     name,
     type: result.attachments[0]?.mimeType,
-    reason: result.skipped[0]?.reason ?? (size === 0 ? "empty file" : undefined),
+    reason: result.skipped[0]
+      ? result.skipped[0].reason === "unsupported type"
+        ? t("unsupported type")
+        : result.skipped[0].reason === "over 10 MiB"
+          ? t("over 10 MiB")
+          : t("max {count} attachments", { count: ATTACHMENT_MAX_COUNT })
+      : size === 0
+        ? t("empty file")
+        : undefined,
   });
 }
 export const upload = (id: string, group: boolean, name: string, mimeType: string) =>
@@ -462,7 +471,7 @@ function speakerOf(item: ThreadItem, state: ThreadState): Speaker | undefined {
   if (item.kind !== "message" && item.kind !== "routine" && item.kind !== "effect")
     return undefined;
   const { name, avatarCharacter } = botOf(item.botId, state) ?? {
-    name: group?.name ?? "Bot",
+    name: group?.name ?? t("Bot"),
     avatarCharacter: null,
   };
   return botSpeaker({ botId: item.botId ?? "", name, avatarCharacter });
@@ -742,23 +751,36 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
           text: item.name,
           count:
             count > 1
-              ? `${count} failures since ${failureSinceLabel(since, item.ts, LOCALE)}`
+              ? t("{count} failures since {time}", {
+                  count,
+                  time: failureSinceLabel(since, item.ts, dateLocale()),
+                })
               : undefined,
         },
       ];
     }
     case "divider":
-      return [{ kind: "divider", text: DIVIDERS[item.reason] }];
+      return [{ kind: "divider", text: dividers()[item.reason] }];
     case "handoff":
       return [line(asideText(item, state))];
     case "botMessage": {
-      const intent = item.intent === "fyi" ? "FYI" : capitalized(item.intent);
-      const verb = item.direction === "sent" ? "Messaged" : "Message from";
-      return [line(`${verb} ${item.peer.name} · ${intent}`)];
+      const intent = {
+        request: t("Request"),
+        result: t("Result"),
+        question: t("Question"),
+        status: t("Status"),
+        fyi: t("FYI"),
+      }[item.intent];
+      const peer = item.peer.name;
+      const verb =
+        item.direction === "sent"
+          ? t("Messaged {peer}", { peer })
+          : t("Message from {peer}", { peer });
+      return [line(`${verb} · ${intent}`)];
     }
     case "note":
       if (item.type === "system.note") return [line(item.payload.text)];
-      if (item.type === "memory.revised") return [line("Saved for the team")];
+      if (item.type === "memory.revised") return [line(t("Saved for the team"))];
       if (item.type === "skill.learnt")
         return [line(skillText(item.payload.name, item.payload.change))];
       return [];
@@ -767,16 +789,26 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
   }
 }
 
-const notice: Part = { kind: "unsupported", text: "Open Tangow to see this" };
-const DIVIDERS = {
-  compaction: "Earlier messages summarized",
-  rewind: "Message edited",
-  clear: "Conversation cleared",
+const notice: Part = {
+  kind: "unsupported",
+  get text() {
+    return t("Open Tangow to see this");
+  },
 };
+const dividers = () => ({
+  compaction: t("Earlier messages summarized"),
+  rewind: t("Message edited"),
+  clear: t("Conversation cleared"),
+});
 const line = (text: string): Part => ({ kind: "line", text });
 const markdown = (text: string) => repairMarkdownTables(truncateMarkdownForRender(text, 60_000));
-const capitalized = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
-const skillText = (name: string, change: string) => `Skill ${change} · ${name}`;
+
+const skillText = (name: string, change: string) =>
+  change === "learned"
+    ? t("Skill learned · {name}", { name })
+    : change === "updated"
+      ? t("Skill updated · {name}", { name })
+      : t("Skill deleted · {name}", { name });
 
 function asideText(
   block: MessageBlock | Extract<ThreadItem, { kind: "handoff" }>,
@@ -784,9 +816,11 @@ function asideText(
 ) {
   if (block.kind === "handoff") {
     const [from, to] = [block.fromBotId, block.toBotId].map(
-      (id) => members?.find(({ botId }) => botId === id)?.name ?? "bot",
+      (id) => members?.find(({ botId }) => botId === id)?.name ?? t("bot"),
     );
-    return [`${from} messaged ${to}`, block.text].filter(Boolean).join(" · ");
+    return [t("{from} messaged {to}", { from: from!, to: to! }), block.text]
+      .filter(Boolean)
+      .join(" · ");
   }
   if (block.kind === "channel_message") return `${block.fromLabel}: ${block.text}`;
   return "text" in block ? (block.text ?? "") : "";
@@ -811,7 +845,9 @@ function previewOf({ item, routine }: Pick<ThreadRow, "item" | "routine">) {
   if (item.kind !== "message") return undefined;
   const blocks = visible(item.blocks);
   const attached = blocks.some(({ kind }) => kind === "image" || kind === "file");
-  return blocks.map(wordsOf).filter(Boolean).join("\n") || (attached ? "Attachment" : "Message");
+  return (
+    blocks.map(wordsOf).filter(Boolean).join("\n") || (attached ? t("Attachment") : t("Message"))
+  );
 }
 
 /** Images act on the newest of their pile, as in Expo; the rest of a row on its own message. */
@@ -898,7 +934,7 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
 }
 
 function markerText({ at, withTime }: NonNullable<ThreadRow["marker"]>) {
-  const options = { locale: LOCALE, today: "Today", yesterday: "Yesterday", withTime };
+  const options = { locale: dateLocale(), today: t("Today"), yesterday: t("Yesterday"), withTime };
   return threadTimeMarkerLabel(at, options);
 }
 

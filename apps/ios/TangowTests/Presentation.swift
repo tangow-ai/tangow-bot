@@ -11,12 +11,19 @@ import XCTest
       threadTime(raw, now: now, calendar: calendar)
     }
     XCTAssertEqual(label("2026-03-08T21:59:00.000Z"), "Yesterday")
-    XCTAssertEqual(label("2026-03-08T22:00:00.000Z"), "0:00")
+    XCTAssertEqual(label("2026-03-08T22:00:00.000Z"), "12:00\u{202F}AM")
     XCTAssertEqual(label("2026-03-02T21:59:00.000Z"), "Mar 2")
     XCTAssertEqual(label("2026-03-02T22:00:00.000Z"), "Tue")
     XCTAssertEqual(label("2025-03-08T22:00:00.000Z"), "Mar 9")
     XCTAssertEqual(label("2025-03-08T21:59:00.000Z"), "Mar 8, 2025")
     XCTAssertNil(label("invalid"))
+    let language = Language.shared
+    let previous = language.code
+    defer { language.activate(previous) }
+    language.activate("fr")
+    XCTAssertEqual(label("2026-03-08T21:59:00.000Z"), "Hier")
+    XCTAssertEqual(label("2026-03-08T22:00:00.000Z"), "00:00")
+    XCTAssertEqual(label("2026-03-02T21:59:00.000Z"), "2 mars")
   }
   func testQuiet() throws {
     let chat = try JSONDecoder().decode(

@@ -28,9 +28,14 @@ import XCTest
     XCTAssertEqual(
       attributes[kSecAttrAccessible as String] as? String,
       kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String)
+    let choice = Vault(service: store.service, account: "tangow.uiLocale")
+    defer { try? choice.clear() }
+    choice.set("fr")
+    choice.set("zh-CN")
     XCTAssertEqual(try Vault(service: store.service).load(), session)
     try store.clear()
     XCTAssertNil(try store.load())
+    XCTAssertEqual(choice.value, "zh-CN")
   }
 
   func testReadFailure() throws {
