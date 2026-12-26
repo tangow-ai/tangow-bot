@@ -35,6 +35,7 @@ How to write an entry:
 - When you ask a bot a follow-up in a group chat, it uses the shared conversation and the details of its earlier work for you.
 - In a group chat, everyone can follow the conversation and see approval cards, while detailed steps and approval arguments stay with the person who asked the bot.
 - With Auto on and no model assigned to a category, bots start answering up to five seconds sooner, because they no longer ask the Decision Model a question that could not change the model used.
+- Bots running on Claude Code can now see and click their computer's screen, so a form field the page tools cannot fill no longer stops them.
 - When a message to a linked chat such as Slack or WhatsApp fails to send, another conversation or routine finishing in the app no longer replaces its retry, which could delay the message by up to 30 seconds.
 - On web and desktop calls, Tangow keeps listening after a cough or other background noise so you can keep talking without muting and unmuting.
 - On web and desktop calls, every reply is now read aloud in turn, including one that arrives after your microphone has reopened, and waits if you are talking.
