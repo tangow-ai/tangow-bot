@@ -38,8 +38,10 @@ import XCTest
         app.buttons["Réglages"].tap()
         choose("Apparence", "Sombre")
       }
+      let back = app.navigationBars.buttons.firstMatch
+      XCTAssertTrue(back.wait(for: \.isHittable, toEqual: true, timeout: 5))
       shot(mode + "-settings")
-      app.navigationBars.buttons.firstMatch.tap()
+      back.tap()
       XCTAssertTrue(tabs["Accueil"].waitForExistence(timeout: 4))
       shot(mode + "-home")
       tabs["À toi, des choses t'attendent"].tap()
