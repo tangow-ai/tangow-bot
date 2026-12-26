@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import type { SessionEntryDraft } from "@tangow/adapter-kit";
 import { nextSessionEntry, runContinueJob } from "@tangow/adapter-kit";
 import { formatCompactionTranscript } from "@tangow/adapters";
@@ -6,7 +6,7 @@ import type { SessionEntry } from "@tangow/contracts";
 import { EntryId, SessionId } from "@tangow/contracts";
 import { buildBotMessageWakePrompt, projectInferenceTurns } from "@tangow/core";
 import type { Prisma } from "@tangow/db";
-import { appendSessionEntryInTransaction } from "@tangow/db";
+import { activeMemories, appendSessionEntryInTransaction } from "@tangow/db";
 import type { EvalActor, EvalApp } from "../runner.js";
 import type { Conversation } from "./cases.js";
 
@@ -71,11 +71,25 @@ export function extractionTranscript(input: Conversation) {
   );
 }
 
+export function memorySeed(input: Conversation) {
+  const rows =
+    input.memories ?? (input.memory ? [{ scope: "space" as const, text: input.memory }] : []);
+  return rows.map(({ scope, text, date }, index) => ({
+    id: randomInt(36 ** 8)
+      .toString(36)
+      .padStart(8, "0"),
+    scope,
+    text,
+    createdAt: new Date(Date.parse(date ?? "2026-01-01") + index),
+  }));
+}
+
 /** Seed a fresh thread without running any of the earlier turns. */
 export async function replayConversation(
   { prisma, jobs }: EvalApp,
   { botId, userId, spaceId }: EvalActor,
   input: Conversation,
+  seed = memorySeed(input),
 ) {
   const thread = await prisma.thread.findUniqueOrThrow({ where: { botId } });
   const { history, last } = drafts(input, botId, SessionId.parse(thread.sessionId));
@@ -85,9 +99,12 @@ export async function replayConversation(
     await tx.memoryDocument.deleteMany({
       where: { userId, spaceId, OR: [{ botId }, { scope: "user" }] },
     });
-    if (input.memory)
-      await tx.memoryDocument.create({
-        data: { userId, spaceId, scope: "user", path: "MEMORY.md", content: input.memory },
+    if (seed.length)
+      await tx.memory.createMany({
+        data: seed.map(({ scope, ...row }) => ({
+          ...row,
+          ...activeMemories({ userId, spaceId }, scope === "bot" ? { scope, botId } : { scope }),
+        })),
       });
     if (input.past) {
       await tx.user.update({ where: { id: userId }, data: { primaryBotId: botId } });

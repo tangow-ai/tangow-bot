@@ -20,7 +20,7 @@ import type { createDb } from "@tangow/db";
 import { runMessages } from "@tangow/db";
 import { sessionCookieHeader } from "../index.js";
 import type { EvalCase, Evidence } from "./cases.js";
-import { replayConversation } from "./memory/conversation.js";
+import { memorySeed, replayConversation } from "./memory/conversation.js";
 import type { FailureCategory, TrialResult } from "./report.js";
 import { emptyTrial, redact } from "./report.js";
 import { EvalServices } from "./services.js";
@@ -68,6 +68,7 @@ export async function runTrial(
 ): Promise<TrialResult> {
   const result = emptyTrial(scenario.id, trial);
   const replay = scenario.steps.find((step) => "replay" in step)?.replay;
+  const seed = replay ? memorySeed(replay) : [];
   if (replay) result.rememberInputs = [];
   const started = Date.now();
   const deadline = started + options.timeoutMs;
@@ -85,7 +86,19 @@ export async function runTrial(
       rpc<MemoryRecord[]>(app, cookie, "memory/listRecords", {}),
       rpc<MemoryRecord[]>(app, cookie, "memory/listRecords", { botId }),
     ]);
-    return [...personal, ...bot]
+    const active = [...personal, ...bot];
+    if (seed.length) {
+      result.replaced = seed
+        .filter((row) => !active.some((item) => item.id === row.id))
+        .map(({ id, scope, text }) => ({ id, scope, line: redact(text, secrets) }));
+    }
+    return active
+      .filter(
+        (row) =>
+          !seed.some(
+            (entry) => entry.id === row.id && entry.createdAt.toISOString() === row.createdAt,
+          ),
+      )
       .map(({ scope, text }) => `[${scope}] ${text.replaceAll(/\s+/g, " ")}`)
       .join("\n");
   };
@@ -255,7 +268,7 @@ export async function runTrial(
       if ("ask" in step || "replay" in step) {
         const message =
           "replay" in step
-            ? await replayConversation(handles, actors.at(-1)!, step.replay)
+            ? await replayConversation(handles, actors.at(-1)!, step.replay, seed)
             : { text: step.ask };
         runId =
           "runId" in message && message.runId
