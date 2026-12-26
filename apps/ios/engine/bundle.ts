@@ -53,6 +53,8 @@ await build({
   target: "safari18",
   // Expo's locale rules share a file with its recognizer, which stays out.
   alias: {
+    "expo-sections": "../mobile/lib/sections.ts",
+    "expo-all-spaces": "../mobile/lib/all-spaces.ts",
     "expo-library": "../mobile/lib/library.ts",
     "expo-bot-activity": "../mobile/lib/bot-activity.ts",
     "expo-routine-copy": "../mobile/lib/routine-copy.ts",

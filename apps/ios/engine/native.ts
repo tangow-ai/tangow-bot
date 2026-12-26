@@ -1,6 +1,12 @@
 // English key, then French, Russian and Simplified Chinese.
 export const native = [
   [
+    "Sections changed. Move the section again.",
+    "Les sections ont changé. Déplacez à nouveau la section.",
+    "Разделы изменились. Переместите раздел ещё раз.",
+    "分区已更改。请重新移动该分区。",
+  ],
+  [
     "A matching item appeared. Your edits are still here. Check Home before creating another.",
     "Un élément correspondant est apparu. Vos modifications sont conservées. Vérifiez l’accueil avant de créer un doublon.",
     "Появился похожий элемент. Ваши правки сохранены. Проверьте главный экран перед повторным созданием.",
