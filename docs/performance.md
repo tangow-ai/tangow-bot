@@ -196,8 +196,10 @@ The cutoffs are 50 ms for gaps and 5 ms/s for missed callbacks in either directi
 
 - Opening builds the list and two hosting controllers in `Thread.swift`. The smaller gap on reopening suggests some first-use work may be deferrable.
 - When rows arrive, `Conversation.apply` updates lines and the thread applies a snapshot. Its settling loop allows eight layout passes. Profiling could show whether fewer passes would help.
-- `Bar.press` changes the selection without requesting animation. The cross-fade likely comes from the system `TabView` in `App.swift`. Changing that transition could remove much of the wait.
-- `Search.swift` presents the search field on first appearance, overlapping page and keyboard setup. An ordinary field may reduce the cost, though the baseline also found overhead in system search.
+
+**Why the tabs wait.** In a separate Release run on an iPhone 17 simulator (iOS 26.5), signposts showed a 196 ms opacity animation on both SwiftUI tab views. Search spent 101 ms acquiring keyboard focus before that animation began.
+
+We tried two changes together over ten launches per version with a smaller offline fixture (one waiting card). Disabling animations in the selection transaction left the fade intact. Median time to settle on Your turn went from 373 to 382 ms. Yielding once before requesting focus moved Search’s first broad change on film from 290 to 219 ms, but the keyboard finished later (668 to 824 ms). Home settled in 1,049 then 1,058 ms and the first chat in 686 then 680 ms. We kept the original behavior.
 
 </details>
 
