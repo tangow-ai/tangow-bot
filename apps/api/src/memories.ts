@@ -2,6 +2,7 @@ import type { Actor, MemoryRecord } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import {
   activeMemories,
+  deleteActiveMemory,
   ENTRY_ON_CHAIN,
   IsolationError,
   memoryLevel,
@@ -83,18 +84,7 @@ export async function listMemories(
 }
 
 export async function deleteMemory(db: PrismaClient, actor: Actor, id: string) {
-  const { spaceId, userId } = actor;
-  const { count } = await db.memory.deleteMany({
-    where: {
-      id,
-      replacedById: null,
-      OR: [
-        { userId, spaceId: null },
-        { userId, spaceId },
-        { userId: null, spaceId, bot: { userId, spaceId } },
-      ],
-    },
-  });
+  const { count } = await deleteActiveMemory(db, actor, id);
   if (!count) throw new IsolationError();
   return { ok: true as const };
 }

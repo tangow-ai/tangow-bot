@@ -111,6 +111,7 @@ it("shows a wake's message, then its one draft card, and refuses every other wri
       {
         expect(request) {
           expect(seen(request)).toContain("It is the start of Worker's day.");
+          expect(seen(request)).not.toContain("call mcp__tangow__remember first.");
           const tools = offered(request);
           expect(tools).toEqual(expect.arrayContaining(["wake_me_at", "read"]));
           for (const hidden of [

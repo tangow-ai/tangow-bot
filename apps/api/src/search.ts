@@ -4,9 +4,12 @@ import { LINK_BLOCK_KINDS, toThreadEntry } from "@tangow/contracts";
 import { extractLinksFromText, matchesSearchQuery, snippetAroundMatch } from "@tangow/core";
 import type { PrismaClient, SessionEntryRow } from "@tangow/db";
 import {
+  botMessages,
   ENTRY_ON_CHAIN,
   groupMembershipFilter,
   groupPersonSql,
+  MESSAGE_ENTRY_TYPES,
+  ownBotThread,
   Prisma,
   sessionEntryFromRow,
   sharedWithFilter,
@@ -21,9 +24,6 @@ const LIBRARY_MAX_VISIBLE = 300;
 const SEARCH_LIMIT = 25;
 /** Cap name matches so content hits (messages/files/links/routines) keep most of the budget. */
 const CONVERSATION_HIT_LIMIT = 5;
-/** The entries of a thread's main session that hold what someone said, as message blocks. */
-const MESSAGE_ENTRY_TYPES = Prisma.sql`('user.message', 'assistant.text', 'bot.text')`;
-
 /** The JSON path of the blocks the SQL pre-filter may match: never a link's card or mention. */
 const SEARCHABLE_BLOCKS = `$[*] ? (!exists(@.kind) || (${[...LINK_BLOCK_KINDS]
   .map((kind) => `@.kind != "${kind}"`)
@@ -33,14 +33,6 @@ const SEARCHABLE_BLOCKS = `$[*] ? (!exists(@.kind) || (${[...LINK_BLOCK_KINDS]
 const ENTRY_COLUMNS = Prisma.sql`e.id, e."sessionId", e.seq, e."parentId", e.type, e.payload,
   e."botId" AS "entryBotId", e."runId", e."createdAt"`;
 type EntryColumns = Omit<SessionEntryRow, "botId"> & { entryBotId: string | null };
-
-/**
- * The actor's own thread with a bot: the bot's thread when it is theirs, or their member thread
- * while the bot is still shared with them (`sharedBotIds`). A group thread passes too.
- */
-function ownBotThread(sharedBotIds: string[]) {
-  return Prisma.sql`(t."memberBotId" IS NULL OR t."memberBotId" = ANY(${sharedBotIds}))`;
-}
 
 /** The rows the thread shows, by the rule its own view follows: a hidden peer run stays out. */
 async function shownRows<R extends EntryColumns>(
@@ -451,15 +443,8 @@ export async function querySpaceSearch(
       Array<EntryColumns & { threadId: string; botId: string; botName: string }>
     >`
     SELECT ${ENTRY_COLUMNS}, t.id AS "threadId", b.id AS "botId", b.name AS "botName"
-    FROM session_entries e
-    INNER JOIN sessions s ON s.id = e."sessionId" AND s.kind = 'thread'
-    INNER JOIN threads t ON t.id = s."threadId"
-    INNER JOIN bots b ON b.id = COALESCE(t."botId", t."memberBotId")
-    WHERE t."spaceId" = ${actor.spaceId}
-      AND t."userId" = ${actor.userId}
-      AND ${ownBotThread(sharedBotIds)}
-      AND b."archivedAt" IS NULL
-      AND e.type IN ${MESSAGE_ENTRY_TYPES}
+    ${botMessages(actor.userId, sharedBotIds)}
+      AND t."spaceId" = ${actor.spaceId}
       AND jsonb_path_query_array(e.payload -> 'blocks', ${SEARCHABLE_BLOCKS}::jsonpath)::text ILIKE ${pattern}
       AND ${ENTRY_ON_CHAIN}
     ORDER BY e."createdAt" DESC, e.id
