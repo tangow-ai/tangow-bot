@@ -1,0 +1,203 @@
+import CryptoKit
+import Intents
+import SwiftUI
+
+#if !SHARE_EXTENSION
+  @testable import Tangow
+#endif
+
+struct ShareTarget: Identifiable {
+  let id, name, space, updated: String
+  let spaceName, character: String?
+  let group: Bool
+  let destination: String
+
+  var avatar: UIImage? {
+    guard !group else { return nil }
+    func portrait(_ name: String) -> UIImage? {
+      guard !name.contains("/") else { return nil }
+      return UIImage(named: "Portraits/" + name)
+    }
+    let name = character ?? "scout"
+    return portrait(name) ?? portrait("scout")
+  }
+
+  static func list(_ data: Data, for credential: Credential) async throws -> [Self] {
+    struct Chat: Decodable {
+      let id, name, updatedAt: String
+      let avatarCharacter: String?
+    }
+    struct Space: Decodable {
+      let id, name: String
+      let bots, groups: [Chat]
+    }
+    struct Result: Decodable {
+      struct List: Decodable { let spaces: [Space] }
+      let json: List
+    }
+    let spaces = try JSONDecoder().decode(Result.self, from: data).json.spaces
+    // A previous login cannot select a chat, even if the two rosters have identical IDs.
+    let key = SymmetricKey(data: Data(credential.token.utf8))
+    return spaces.flatMap { space in
+      func target(_ chat: Chat, group: Bool) -> Self {
+        let address = [
+          credential.origin.absoluteString, space.id, group ? "group" : "bot", chat.id,
+        ]
+        let digest = HMAC<SHA256>.authenticationCode(
+          for: Data(address.joined(separator: "\0").utf8), using: key)
+        return Self(
+          id: Data(digest).base64EncodedString(), name: chat.name, space: space.id,
+          updated: chat.updatedAt, spaceName: spaces.count > 1 ? space.name : nil,
+          character: chat.avatarCharacter, group: group, destination: chat.id)
+      }
+      return space.bots.map { target($0, group: false) }
+        + space.groups.map { target($0, group: true) }
+    }.sorted { $0.updated > $1.updated }
+  }
+}
+
+@MainActor final class ShareModel: ObservableObject {
+  enum Phase {
+    case loading, signedOut, ready
+    case failed(String)
+  }
+  let link: SharedLink
+  let suggested: String?
+  @Published var phase = Phase.loading
+  @Published var targets: [ShareTarget] = []
+  @Published var target: ShareTarget?
+  @Published var note = ""
+  private var sending = false
+  @Published var sendError: String?
+  @Published var task: Task<Void, Never>?
+  private let store: Vault
+  private let transport: (URLRequest) async throws -> Data
+  private var session: Credential?
+  private var nonces: [[String]: String] = [:]
+  var donate: (INInteraction) async throws -> Void = { try await $0.donate() }
+  var remove: (String) async throws -> Void = { try await INInteraction.delete(with: [$0]) }
+  private let last = "lastShareTarget"
+
+  init(
+    link: SharedLink, suggested: String?,
+    store: Vault = Vault(service: Bundle.main.infoDictionary!["sessionService"] as! String),
+    transport: @escaping (URLRequest) async throws -> Data = {
+      try await HTTP.send($0, distinguishRefusal: true)
+    }
+  ) {
+    self.link = link
+    self.suggested = suggested
+    self.store = store
+    self.transport = transport
+  }
+
+  func submit(done: @escaping () -> Void) {
+    guard task == nil else { return }
+    task = Task {
+      defer { task = nil }
+      guard await send(), !Task.isCancelled else { return }
+      await suggest()
+      if !Task.isCancelled { done() }
+    }
+  }
+
+  func cancel() {
+    task?.cancel()
+  }
+
+  private func current() throws -> Credential {
+    guard let credential = try store.load(), session == nil || credential == session else {
+      throw Failure.unauthorized
+    }
+    return credential
+  }
+
+  func load() async {
+    phase = .loading
+    do {
+      let credential = try current()
+      session = credential
+      let request = credential.request("rpc/spaces/list", body: Data(#"{"json":{}}"#.utf8))
+      let rows = try await ShareTarget.list(transport(request), for: credential)
+      try Task.checkCancellation()
+      _ = try current()
+      targets = rows
+      let previous = UserDefaults.standard.string(forKey: last)
+      target = rows.first { $0.id == (suggested ?? previous) }
+      phase = .ready
+    } catch Failure.unauthorized {
+      phase = .signedOut
+    } catch let refusal as AccessRefusal {
+      phase = .failed(refusal.message)
+    } catch Failure.rejected(let reason) {
+      phase = .failed(reason.isEmpty ? t("Could not load") : reason)
+    } catch { phase = .failed(t("Could not load")) }
+  }
+
+  func send() async -> Bool {
+    guard let target, !sending, !Task.isCancelled else { return false }
+    sending = true
+    sendError = nil
+    defer { sending = false }
+    let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+    let text =
+      trimmed.isEmpty ? link.url.absoluteString : trimmed + "\n\n" + link.url.absoluteString
+    let key = [target.id, text]
+    let nonce = nonces[key] ?? UUID().uuidString
+    nonces[key] = nonce
+    do {
+      let body = try JSONSerialization.data(withJSONObject: [
+        "json": [
+          target.group ? "groupId" : "botId": target.destination,
+          "clientNonce": nonce, "text": text,
+        ]
+      ])
+      let request = try current().request("rpc/threads/send", body: body, space: target.space)
+      struct Reply: Decodable {
+        struct Receipt: Decodable { let seq: Int }
+        let json: Receipt
+      }
+      _ = try JSONDecoder().decode(Reply.self, from: await transport(request))
+      return true
+    } catch Failure.unauthorized {
+      phase = .signedOut
+      self.target = nil
+    } catch let refusal as AccessRefusal {
+      sendError = refusal.message
+    } catch Failure.rejected(let reason) {
+      sendError = reason.isEmpty ? t("Not sent") : reason
+    } catch Failure.storage {
+      sendError = t("Could not load")
+    } catch let error as URLError
+      where [
+        .notConnectedToInternet, .cannotFindHost, .cannotConnectToHost,
+        .dnsLookupFailed, .secureConnectionFailed, .appTransportSecurityRequiresSecureConnection,
+        .serverCertificateHasBadDate, .serverCertificateUntrusted, .serverCertificateHasUnknownRoot,
+        .serverCertificateNotYetValid, .clientCertificateRejected, .clientCertificateRequired,
+      ].contains(error.code)
+    {
+      sendError = t("Could not reach that server")
+    } catch is CancellationError {
+      return false
+    } catch { sendError = t("The message may have been sent.") }
+    return false
+  }
+
+  private func suggest() async {
+    guard let target, (try? current()) != nil else { return }
+    UserDefaults.standard.set(target.id, forKey: last)
+    let person = INPerson(
+      personHandle: INPersonHandle(value: target.id, type: .unknown), nameComponents: nil,
+      displayName: target.name, image: target.avatar?.pngData().map { INImage(imageData: $0) },
+      contactIdentifier: nil, customIdentifier: target.id)
+    let intent = INSendMessageIntent(
+      recipients: target.group ? nil : [person], outgoingMessageType: .outgoingMessageText,
+      content: nil,
+      speakableGroupName: target.group ? INSpeakableString(spokenPhrase: target.name) : nil,
+      conversationIdentifier: target.id, serviceName: nil, sender: nil, attachments: nil)
+    let interaction = INInteraction(intent: intent, response: nil)
+    interaction.direction = .outgoing
+    try? await donate(interaction)
+    if (try? current()) == nil { try? await remove(interaction.identifier) }
+  }
+}

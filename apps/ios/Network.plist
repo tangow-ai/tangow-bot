@@ -9,5 +9,9 @@
   </dict>
   <key>NSLocalNetworkUsageDescription</key>
   <string>Tangow connects to a self-hosted Tangow server on your local network.</string>
+  <key>sessionGroup</key>
+  <string>$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER).session</string>
+  <key>privateGroup</key>
+  <string>$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 </dict>
 </plist>

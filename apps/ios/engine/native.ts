@@ -1,5 +1,13 @@
 // English key, then French, Russian and Simplified Chinese.
 export const native = [
+  ["Sign in to Tangow", "Connectez-vous à Tangow", "Войти в Tangow", "登录 Tangow"],
+  ["No chats yet", "Aucune discussion pour le moment", "Пока нет чатов", "暂无聊天"],
+  [
+    "The message may have been sent.",
+    "Le message est peut-être parti.",
+    "Возможно, сообщение отправлено.",
+    "消息可能已发送。",
+  ],
   [
     "Too many attempts. Try again later.",
     "Trop de tentatives. Réessayez plus tard.",
