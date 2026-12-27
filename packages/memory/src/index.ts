@@ -192,11 +192,22 @@ export class MarkdownMemoryStore implements MemoryStore {
           throw new MemoryEditError();
         }
       }
-      return {
-        ...result,
-        replaced: old.text,
-        ...(key.botId && key.botId !== replaces.botId && { otherBot: true }),
-      };
+      const otherBot = key.botId && key.botId !== replaces.botId;
+      if (otherBot && request.sourceMessageId) {
+        // The first save prompted this correction. Keep any record with its own history.
+        await tx.memory.deleteMany({
+          where: {
+            ...activeMemory,
+            id: { not: saved.id },
+            userId: context.userId,
+            sourceMessageId: request.sourceMessageId,
+            text,
+            OR: [{ botId: replaces.botId }, { botId: null }],
+            replaces: { none: {} },
+          },
+        });
+      }
+      return { ...result, replaced: old.text, ...(otherBot && { otherBot }) };
     });
   }
 

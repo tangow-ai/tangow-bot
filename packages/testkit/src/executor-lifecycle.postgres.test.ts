@@ -320,13 +320,14 @@ describeIntegration("run executor lifecycle", () => {
       const colleague = await prisma.bot.create({
         data: { userId, spaceId, name: "Proofs", color: "blue" },
       });
+      await prisma.thread.create({ data: { userId, spaceId, botId: colleague.id } });
       const fact = await prisma.memory.create({
         data: {
           id: `bot-${mode.slice(0, 4)}`,
           spaceId,
           userId,
           botId: colleague.id,
-          text: "Room 3",
+          text: "Room 3 upstairs",
         },
       });
       if (mode === "primary") {
@@ -357,6 +358,7 @@ describeIntegration("run executor lifecycle", () => {
       let properties: Record<string, unknown> | undefined;
       let sources: unknown;
       let matches: unknown;
+      const hints: unknown[] = [];
       let movedSpace: string | null | undefined;
       const denied: unknown[] = [];
       const runtime = vi
@@ -404,7 +406,9 @@ describeIntegration("run executor lifecycle", () => {
               await save("Move", { replaces: fact.id, about: "bot" }),
               await save("Move", { replaces: fact.id, ...here }),
             );
-            const correction = await save("Room 5", { replaces: fact.id });
+            for (const level of [{}, { about: "user" }, here])
+              hints.push(await save("Room 5 upstairs", level));
+            const correction = await save("Room 5 upstairs", { replaces: fact.id });
             const first = await save("First", here);
             const corrected = await save("Corrected", { replaces: first.id });
             const moved = await save("Moved", { about: "space", space: otherLabel, replaces: id });
@@ -438,7 +442,7 @@ describeIntegration("run executor lifecycle", () => {
       });
       const evidence = [
         { id, author: `memory: ${label}`, excerpt: "Room 1" },
-        { id: fact.id, author: "memory: Proofs", excerpt: "Room 3" },
+        { id: fact.id, author: "memory: Proofs", excerpt: "Room 3 upstairs" },
       ];
       if (mode === "primary" || wake) {
         expect(matches).toEqual(
@@ -453,7 +457,7 @@ describeIntegration("run executor lifecycle", () => {
           expect(sources).toMatchObject(
             mode === "webhook" ? { error: expect.any(String) } : { sources: [] },
           );
-        expect(rows.map((row) => row.text).sort()).toEqual(["Room 1", "Room 3"]);
+        expect(rows.map((row) => row.text).sort()).toEqual(["Room 1", "Room 3 upstairs"]);
         if (mode === "secondary")
           expect(await prisma.memory.findMany({ where: { userId, text: "Extra" } })).toMatchObject([
             { spaceId: me.spaceId, botId: null },
@@ -463,8 +467,12 @@ describeIntegration("run executor lifecycle", () => {
       expect(properties?.space).toMatchObject({
         enum: expect.arrayContaining(["Personal", label, otherLabel]),
       });
+      expect(hints).toMatchObject(Array(3).fill({ similar: [{ id: fact.id }] }));
+      expect(
+        await prisma.memory.findMany({ where: { userId, text: "Room 5 upstairs" } }),
+      ).toMatchObject([{ botId: colleague.id }]);
       expect(movedSpace).toBe(second.id);
-      const replacement = rows.find((row) => row.text === "Room 5")!;
+      const replacement = rows.find((row) => row.text === "Room 5 upstairs")!;
       expect(replacement).toMatchObject({
         userId,
         spaceId,
@@ -477,9 +485,9 @@ describeIntegration("run executor lifecycle", () => {
         "Corrected",
         "First",
         "Room 2",
-        "Room 3",
+        "Room 3 upstairs",
         "Room 4",
-        "Room 5",
+        "Room 5 upstairs",
       ]);
       const corrected = rows.find((row) => row.text === "Corrected")!;
       expect(corrected).toMatchObject({

@@ -85,6 +85,18 @@ type Filter = Partial<z.infer<typeof grep>> & {
   near?: { sessionId: string; seq: number; earlier: boolean };
 };
 
+export function privateBotMemories(userId: string, bots: ReadonlyMap<string, string>) {
+  return Prisma.sql`
+    FROM memories m
+    JOIN unnest(${[...bots.values()]}::text[], ${[...bots.keys()]}::text[]) choice(id, label)
+      ON choice.id = m."botId"
+    JOIN bots b ON b.id = m."botId" AND b."spaceId" = m."spaceId"
+    JOIN spaces s ON s.id = b."spaceId" AND s."deletingAt" IS NULL
+    JOIN space_members sm ON sm."spaceId" = s.id AND sm."userId" = m."userId"
+    WHERE m."userId" = ${userId} AND b."userId" = ${userId}
+      AND b.visibility = 'private' AND b."archivedAt" IS NULL AND ${activeMemorySql}`;
+}
+
 function records(scope: MemorySearchScope, filter: Filter) {
   const { userId, spaceId, botId, ownerId } = scope;
   const queries: Prisma.Sql[] = [];
@@ -97,15 +109,8 @@ function records(scope: MemorySearchScope, filter: Filter) {
         queries.push(Prisma.sql`
         SELECT m.id, m."createdAt" AS at, 'memory: ' || choice.label AS author, m.text AS body,
           NULL::text AS "runId", NULL::text AS "sessionId", NULL::int AS seq
-        FROM memories m
-        JOIN unnest(${[...bots.values()]}::text[], ${[...bots.keys()]}::text[]) choice(id, label)
-          ON choice.id = m."botId"
-        JOIN bots b ON b.id = m."botId" AND b."spaceId" = m."spaceId"
-        JOIN spaces s ON s.id = b."spaceId" AND s."deletingAt" IS NULL
-        JOIN space_members sm ON sm."spaceId" = s.id AND sm."userId" = m."userId"
-        WHERE m."userId" = ${userId} AND b."userId" = ${userId}
-          ${filter.bot ? Prisma.sql`AND lower(b.name) = lower(${filter.bot})` : Prisma.empty}
-          AND b.visibility = 'private' AND b."archivedAt" IS NULL AND ${activeMemorySql}`);
+        ${privateBotMemories(userId, bots)}
+        ${filter.bot ? Prisma.sql`AND lower(b.name) = lower(${filter.bot})` : Prisma.empty}`);
       const spaces = personal && !filter.bot && scope.memorySpaces;
       if (spaces)
         queries.push(Prisma.sql`

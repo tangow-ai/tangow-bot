@@ -301,7 +301,7 @@ async function dream(
   await runNight(deps, bot, prompt, {
     instructions: memories.some((row) => !appliesTo(row, bot))
       ? nightGoal +
-        " Facts marked alreadySavedFrom belong elsewhere. Never copy or edit them here, even to add the old value or record the change."
+        " Facts marked alreadySavedFrom were saved elsewhere from that message. Save nothing more about them from it, not even the old value or the change. When a later message changes one, save the new fact here."
       : nightGoal,
     tools: nightTools,
     actions: (signal) =>

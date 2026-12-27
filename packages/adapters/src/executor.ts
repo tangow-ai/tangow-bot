@@ -441,6 +441,7 @@ import {
   wakeToolRefusal,
 } from "./primary-wakes.js";
 import { recall } from "./recall.js";
+import { recallScope } from "./recall-scope.js";
 import type { RemoteTransportDependencies } from "./remote-mcp.js";
 import { loadReplyContext } from "./reply-context.js";
 import { createRunComputer } from "./run-computer.js";
@@ -4976,17 +4977,22 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 context,
               );
               if (saved.scope === "team") teamFacts.push(fact);
-              const similarIds =
-                saved.otherBot || (saved.scope === "space" && saved.spaceId !== context.spaceId)
-                  ? undefined
-                  : omitted[saved.scope];
-              const similar =
-                similarIds && callLog?.runId === runId && !steeredByOthers
-                  ? await similarMemories(deps.prisma, similarIds, saved.id, fact).catch(() => {
-                      getLogger().warn("memory similarity lookup failed", { runId });
-                      return [];
-                    })
-                  : [];
+              const findSimilar = async () => {
+                if (saved.otherBot || callLog?.runId !== runId || steeredByOthers) return [];
+                const ids =
+                  saved.scope === "space" && saved.spaceId !== context.spaceId
+                    ? undefined
+                    : omitted[saved.scope];
+                const scope =
+                  otherBots && !id && roster?.hasPrivateBot
+                    ? await recallScope(deps, context, bot, true)
+                    : undefined;
+                return similarMemories(deps.prisma, ids ?? [], saved.id, fact, scope);
+              };
+              const similar = await findSimilar().catch(() => {
+                getLogger().warn("memory similarity lookup failed", { runId });
+                return [];
+              });
               return finish({
                 id: saved.id,
                 ...(saved.replaced !== undefined && { replaced: saved.replaced }),
