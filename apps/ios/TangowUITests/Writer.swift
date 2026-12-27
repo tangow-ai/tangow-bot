@@ -93,6 +93,20 @@ import XCTest
   }
   private func back() { app.navigationBars.buttons.firstMatch.tap() }
 
+  private func chooseAppearance(french: Bool) {
+    button("Appearance").tap()
+    let choice = app.buttons[french ? "Dark" : "Light"].firstMatch
+    XCTAssertTrue(choice.wait(for: \.isHittable, toEqual: true, timeout: 5))
+    choice.tap()
+    // Settings can finish loading and move the menu during the tap.
+    if !choice.waitForNonExistence(timeout: 2), choice.isHittable { choice.tap() }
+    XCTAssertTrue(choice.waitForNonExistence(timeout: 5))
+    if french {
+      button("Language").tap()
+      app.buttons["Français"].firstMatch.tap()
+    }
+  }
+
   func testChannelAndReconnect() {
     continueAfterFailure = false
     app.launch()
@@ -102,12 +116,7 @@ import XCTest
       let mode = french ? "dark" : "light"
       XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 12))
       app.buttons["Settings"].tap()
-      button("Appearance").tap()
-      app.buttons[french ? "Dark" : "Light"].firstMatch.tap()
-      if french {
-        button("Language").tap()
-        app.buttons["Français"].firstMatch.tap()
-      }
+      chooseAppearance(french: french)
       let signout = app.buttons[french ? "Se déconnecter" : "Sign out"]
       for _ in 0..<5 where !signout.isHittable { app.swipeUp() }
       let footer = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9.]+ [(][0-9]+[)]")).firstMatch
@@ -175,12 +184,7 @@ import XCTest
       func capture(_ name: String) { shot((french ? "dark-" : "light-") + name) }
       XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 15))
       app.buttons["Settings"].tap()
-      button("Appearance").tap()
-      app.buttons[french ? "Dark" : "Light"].firstMatch.tap()
-      if french {
-        button("Language").tap()
-        app.buttons["Français"].firstMatch.tap()
-      }
+      chooseAppearance(french: french)
       let memories = button(french ? "Mémoire" : "Memory")
       if !memories.isHittable { app.swipeUp() }
       capture("account")
