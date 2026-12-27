@@ -1,7 +1,15 @@
 import type { InferContractRouterInputs, InferContractRouterOutputs } from "@orpc/contract";
 import type { appContract, ComputerUpdate } from "@tangow/contracts";
 import { parseBrowserProxy } from "@tangow/contracts";
-import { computerUpdateNeedsAttention, computerUpdateStages, filterSkillList } from "@tangow/core";
+import {
+  computerScreenKey,
+  computerUpdateNeedsAttention,
+  computerUpdateStages,
+  filterSkillList,
+  SCREEN_URL_RENEW_MS,
+} from "@tangow/core";
+import { computerLabel, controlLabel, previewPlaceholder } from "expo-computer";
+import { computerScreenControls } from "expo-thread-menu";
 import { t } from "./text.js";
 import { unwrap, wire } from "./wire.js";
 
@@ -14,6 +22,22 @@ export function maintenance(path: string, values: Record<string, string>, ids: s
   const { id = "", botId = "", proxy = "", content = "", availability } = values;
   const skillId = id;
   switch (path) {
+    case "computer/status":
+    case "computer/boot":
+    case "computer/screenUrl":
+    case "computer/takeover":
+    case "computer/heartbeat":
+      return wire(path, { botId } satisfies Computer["status"]);
+    case "computer/release": {
+      const { reason } = values;
+      if (reason !== undefined && reason !== "done" && reason !== "skipped") throw Error();
+      return wire(path, { botId, reason } satisfies Computer["release"]);
+    }
+    case "computer/mode": {
+      const { mode } = values;
+      if (mode !== "dedicated" && mode !== "team") throw Error();
+      return wire("bots/setComputer", { botId, mode } satisfies Input["bots"]["setComputer"]);
+    }
     case "computer/list":
     case "computer/updateAll":
     case "agentSkills/list":
@@ -102,6 +126,7 @@ function job(u: ComputerUpdate) {
 
 export function computerReply(path: string, raw: string) {
   type C = Out["computer"];
+  if (path === "computer/screenUrl") return JSON.stringify(unwrap<C["screenUrl"]>(raw).url);
   if (path === "computer/list")
     return JSON.stringify(
       unwrap<C["list"]>(raw).map(({ botId, bots, status: s, browserProxy }) => ({
@@ -147,4 +172,22 @@ export function skillBots(raw: string) {
       .filter((b) => !b.archivedAt)
       .map(({ id, name }) => ({ id, name })),
   );
+}
+
+export function liveStatus(raw: string, bot: string, name: string, shared: boolean) {
+  const s = unwrap<Out["computer"]["status"]>(raw);
+  if (s.botId !== bot) throw Error();
+  return JSON.stringify({
+    state: s.state,
+    mode: s.mode,
+    key: computerScreenKey(s),
+    renew: SCREEN_URL_RENEW_MS,
+    title: computerLabel(s.mode, name),
+    label: controlLabel(s, name, bot),
+    placeholder: previewPlaceholder(s.state, false, name, s.mode),
+    control: s.controlHolder === "user" && s.controlBotId === bot,
+    requested: s.takeoverRequested,
+    update: !shared && !!s.updateAvailable,
+    ...computerScreenControls(shared, s),
+  });
 }

@@ -169,6 +169,7 @@ actor Engine {
       let scheme = parts.scheme, let host = parts.encodedHost, !host.isEmpty
     else { return nil }
     return [
+      "origin": scheme.lowercased() + "://" + host.lowercased() + (parts.port.map { ":\($0)" } ?? ""),
       "href": url.absoluteString, "pathname": parts.percentEncodedPath,
       "host": host + (parts.port.map { ":\($0)" } ?? ""),
       "protocol": scheme.lowercased() + ":", "username": parts.user ?? "",
@@ -518,4 +519,17 @@ extension Engine {
     try call("rewind", [chat.id, chat.isGroup, message])
   }
   func removeCard(_ id: String) throws -> Read { try call("removeCard", [id]) }
+}
+
+extension Engine {
+  func screenAllowed(_ candidate: String, _ screen: String) throws -> Bool {
+    guard (try? endpoint(screen)) != nil else { return false }
+    return try call("screenAllowed", [candidate, screen])
+  }
+  func screenEvent(_ id: String, _ event: String, _ now: Double, source: String = "", data: String = "", away: Double = 0) throws -> ScreenStep {
+    try call("screenEvent", [id, event, now, source, data, away])
+  }
+  func liveStatus(_ raw: String, _ chat: Chat) throws -> LiveStatus {
+    try call("liveStatus", [raw, chat.id, chat.name, chat.shared == true])
+  }
 }

@@ -31,6 +31,8 @@ const technical = new Set([
   "FAILED_TO_GET_SESSION",
   "Failed to get session",
   "Origin",
+  "CF_Authorization",
+  "Set-Cookie",
   "CF-Access-Client-Id",
   "CF-Access-Client-Secret",
   "Location",
