@@ -660,3 +660,259 @@ extension HomeTests {
     XCTAssertFalse(String(describing: session.receipts[code.id]).contains("sample"))
   }
 }
+
+extension HomeTests {
+  func testCombinedHome() async throws {
+    server.answers["me"] = { #"{"json":{"userId":"viewer","spaceId":"s"}}"# }
+    await session.refresh()
+    XCTAssertEqual(session.homePages.count, 1)
+    server.answers["spaces/list"] = {
+      #"{"json":{"current":{"id":"s","bots":[],"groups":[]},"spaces":[{"id":"s","name":"One","botSections":[]},{"id":"z","name":"Two","bots":[{"id":"c","name":"Chat","preview":"","unread":true}],"groups":[],"botSections":[]}]}}"#
+    }
+    await session.refresh()
+    session.chooseHome("view:all-spaces")
+    await session.fold("space:z")
+    session = open()
+    await session.refresh()
+    XCTAssertEqual(session.homeID, "view:all-spaces")
+    XCTAssertEqual(session.selected, "s")
+    XCTAssertTrue(try XCTUnwrap(session.pages.last).foldNews)
+    session.remember(try XCTUnwrap(session.roster["c"]), fromHome: true)
+    XCTAssertEqual(session.selected, "z")
+    XCTAssertEqual(session.lastBotID, "c")
+    XCTAssertEqual(session.homeID, "view:all-spaces")
+    session.chooseHome("z")
+    XCTAssertEqual(session.homeID, "z")
+    list()
+    await session.refresh()
+    XCTAssertEqual(session.homePages.count, 1)
+  }
+
+  func testRefusedFiling() async throws {
+    await session.refresh()
+    server.answers["bots/update"] = { [self] in
+      XCTAssertEqual(try section("s:section:n").rows.map(\.id), ["a"])
+      throw Failure.rejected("Section removed")
+    }
+    await session.filing.submit(["botId": "a", "sectionId": "n"], space: "s", session: session)
+    XCTAssertEqual(try section(work).rows.map(\.id), ["a"])
+    XCTAssertEqual(session.filing.errors["s"]?["a"]?.message, "Section removed")
+    let draft = session.filing.editor("s", chat: session.roster["a"])
+    await draft.load(session)
+    draft.name = "Review"
+    _ = await draft.save(session)
+    XCTAssertNil(session.filing.errors["s"]?["a"])
+  }
+}
+
+extension HomeTests {
+  func testOrderAndHiddenDirect() async throws {
+    let sections = (0..<30).map { ["id": "n\($0)", "name": "Section \($0)"] }
+    let bots = (0..<200).map { ["id": "b\($0)", "name": "Chat \($0)", "preview": ""] }
+    func snapshot(_ names: [[String: String]], _ chats: [[String: String]]) -> String {
+      Sample.json([
+        "json": [
+          "current": ["id": "s", "groups": [], "bots": chats] as [String: Any],
+          "spaces": [
+            [
+              "id": "s", "name": "One", "botSections": names,
+              "directMessages": ["hidden": true, "position": 0] as [String: Any],
+            ] as [String: Any]
+          ],
+        ] as [String: Any]
+      ])
+    }
+    let original = snapshot(sections, bots)
+    server.answers["spaces/list"] = { original }
+    await session.refresh()
+    let page = try XCTUnwrap(session.pages.first)
+    XCTAssertEqual(page.sections.count, 30)
+    XCTAssertEqual(page.layout.count, 231)
+    let engine = try XCTUnwrap(session.engine)
+    let fields = try await engine.drop(page.layout, from: 0, to: 202)
+    let order = try XCTUnwrap(fields)
+    let incoming = snapshot(sections, Array(bots.reversed()))
+    server.answers["spaces/list"] = { incoming }
+    await session.refresh()
+    await session.filing.submit(order, space: "s", session: session)
+    let write = try XCTUnwrap(server.bodies["botSections/reorder"]?.first)
+    XCTAssertEqual(write["sectionIds"] as? [String], sections.compactMap { $0["id"] })
+    XCTAssertEqual(write["directMessagesAt"] as? Int, 1)
+    let saved = incoming.replacingOccurrences(of: #""position":0"#, with: #""position":1"#)
+    server.answers["spaces/list"] = { saved }
+    let acknowledged = await session.filing.submit(order, space: "s", session: session)
+    XCTAssertTrue(acknowledged)
+    XCTAssertEqual(server.bodies["botSections/reorder"]?.count, 1)
+    let removed = snapshot(Array(sections.dropFirst()), bots)
+    server.answers["spaces/list"] = { removed }
+    await session.filing.submit(order, space: "s", session: session)
+    XCTAssertEqual(server.bodies["botSections/reorder"]?.count, 1)
+    let failure = try XCTUnwrap(session.filing.errors["s"]?[order["row"]!])
+    XCTAssertFalse(failure.retryable)
+  }
+
+  func testSectionDraftAfterLostReply() async throws {
+    await session.refresh()
+    let chat = try XCTUnwrap(session.roster["a"])
+    let draft = session.filing.editor("s", chat: chat)
+    await draft.load(session)
+    draft.name = "  Notes "
+    draft.icon = "book"
+    server.answers["botSections/create"] = { [server] in
+      server.answers["spaces/list"] = {
+        #"{"json":{"current":{"id":"s","bots":[{"id":"a","name":"Atlas","preview":"","sectionId":"x"}],"groups":[]},"spaces":[{"id":"s","name":"Studio","botSections":[{"id":"x","name":"Notes","icon":"book"}]}]}}"#
+      }
+      throw URLError(.timedOut)
+    }
+    let saved = await draft.save(session)
+    XCTAssertTrue(saved)
+    XCTAssertEqual(server.bodies["botSections/create"]?.first?["botId"] as? String, "a")
+    XCTAssertEqual(server.bodies["botSections/create"]?.first?["name"] as? String, "Notes")
+    await session.refresh(again: true)
+    let edit = session.filing.editor("s", section: "x")
+    server.answers["botSections/list"] = {
+      #"{"json":[{"id":"x","name":"Recently changed","icon":"book"}]}"#
+    }
+    await edit.load(session)
+    XCTAssertEqual(edit.name, "Recently changed")
+    server.answers["botSections/remove"] = { [server] in
+      server.answers["spaces/list"] = {
+        #"{"json":{"current":{"id":"s","bots":[{"id":"a","name":"Atlas","preview":""}],"groups":[]},"spaces":[{"id":"s","name":"Studio","botSections":[]}]}}"#
+      }
+      return #"{"json":{"ok":true}}"#
+    }
+    let deleted = await edit.save(session, remove: true)
+    XCTAssertTrue(deleted)
+    await session.refresh(again: true)
+    XCTAssertEqual(session.sections?.first?.title, "Direct messages")
+    XCTAssertEqual(session.sections?.first?.rows.first?.id, "a")
+    XCTAssertFalse(session.pages[0].named.contains { $0.id == "x" })
+  }
+
+  func testQueuedFiling() async throws {
+    await session.refresh()
+    let first = expectation(description: "First move reached server")
+    var resume: CheckedContinuation<Void, Never>?
+    server.answers["bots/update"] = { [server] in
+      if server.bodies["bots/update"]?.count == 1 {
+        await withCheckedContinuation {
+          resume = $0
+          first.fulfill()
+        }
+        throw Failure.rejected("Old refusal")
+      }
+      server.answers["spaces/list"] = {
+        #"{"json":{"current":{"id":"s","bots":[{"id":"a","name":"Atlas","preview":""}],"groups":[]},"spaces":[{"id":"s","name":"Studio","botSections":[{"id":"w","name":"Work"},{"id":"n","name":"Newer"}]}]}}"#
+      }
+      throw URLError(.timedOut)
+    }
+    let one = Task {
+      await session.filing.submit(["botId": "a", "sectionId": "n"], space: "s", session: session)
+    }
+    await fulfillment(of: [first], timeout: 3)
+    let two = Task {
+      await session.filing.submit(["botId": "a", "sectionId": ""], space: "s", session: session)
+    }
+    let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+    while session.sections?.last?.rows.first?.id != "a" && ContinuousClock.now < deadline {
+      await Task.yield()
+    }
+    XCTAssertEqual(session.sections?.last?.rows.first?.id, "a")
+    await session.refresh()
+    XCTAssertEqual(session.sections?.last?.rows.first?.id, "a")
+    XCTAssertEqual(server.bodies["bots/update"]?.count, 1)
+    resume?.resume()
+    _ = await one.value
+    let saved = await two.value
+    XCTAssertTrue(saved)
+    XCTAssertNil(session.filing.errors["s"]?["a"])
+    XCTAssertTrue(server.bodies["bots/update"]?.last?["sectionId"] is NSNull)
+  }
+
+  func testFilingAfterSwitchAndLogout() async throws {
+    spaces()
+    await session.refresh()
+    session.select("t")
+    server.answers["bots/update"] = { [self] in
+      session.select("s")
+      throw Failure.rejected("Moved elsewhere")
+    }
+    await session.filing.submit(["botId": "a", "sectionId": ""], space: "t", session: session)
+    XCTAssertEqual(session.selected, "s")
+    XCTAssertEqual(session.filing.errors["t"]?["a"]?.message, "Moved elsewhere")
+    server.answers["bots/update"] = { [self] in
+      await session.logout(revoke: false)
+      throw Failure.rejected("Signed out")
+    }
+    await session.filing.submit(["botId": "a", "sectionId": ""], space: "t", session: session)
+    XCTAssertFalse(session.signedIn)
+    XCTAssertTrue(session.filing.errors.isEmpty)
+  }
+}
+
+extension HomeTests {
+  func testRefreshStartedBeforeFiling() async throws {
+    await session.refresh()
+    let old = try await server.answers["spaces/list"]!()
+    let reading = expectation(description: "Old Home snapshot in flight")
+    var release: CheckedContinuation<Void, Never>?
+    server.answers["spaces/list"] = { [server] in
+      server.answers["spaces/list"] = { throw Failure.server }
+      await withCheckedContinuation {
+        release = $0
+        reading.fulfill()
+      }
+      return old
+    }
+    let refresh = Task { await session.refresh() }
+    await fulfillment(of: [reading], timeout: 3)
+    await session.filing.submit(["botId": "a", "sectionId": "n"], space: "s", session: session)
+    release?.resume()
+    await refresh.value
+    XCTAssertEqual(try section("s:section:n").rows.first?.id, "a")
+    server.answers["spaces/list"] = { old }
+    await session.refresh(again: true)
+    XCTAssertEqual(try section(work).rows.first?.id, "a")
+  }
+
+  func testQueuedSpaceHeader() async throws {
+    spaces()
+    var headers = [String]()
+    session = Session(
+      store: store, device: device,
+      transport: { [server] request in
+        if request.url?.path == "/rpc/bots/update" {
+          headers.append(request.value(forHTTPHeaderField: "x-tangow-space-id") ?? "")
+        }
+        return try await server.reply(request)
+      })
+    await session.refresh()
+    session.select("t")
+    let started = expectation(description: "First write")
+    var release: CheckedContinuation<Void, Never>?
+    server.answers["bots/update"] = {
+      if headers.count == 1 {
+        await withCheckedContinuation {
+          release = $0
+          started.fulfill()
+        }
+      }
+      return #"{"json":{"ok":true}}"#
+    }
+    let first = Task {
+      await session.filing.submit(["botId": "a", "sectionId": ""], space: "t", session: session)
+    }
+    await fulfillment(of: [started], timeout: 3)
+    let second = Task {
+      await session.filing.submit(["botId": "a", "sectionId": "w"], space: "t", session: session)
+    }
+    let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+    while session.sections?.first(where: { $0.namedID == "w" })?.rows.first?.id != "a"
+      && ContinuousClock.now < deadline
+    { await Task.yield() }
+    session.select("s")
+    release?.resume()
+    _ = await (first.value, second.value)
+    XCTAssertEqual(headers, ["t", "t"])
+  }
+}

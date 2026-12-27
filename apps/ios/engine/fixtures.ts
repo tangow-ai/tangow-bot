@@ -88,6 +88,7 @@ function travelEntry(type: string, payload: object) {
   });
 }
 let reads = 0;
+let filing = false;
 let multiple = false;
 let showCity = false;
 let showApps = false;
@@ -572,6 +573,7 @@ const server = createServer(async (req, res) => {
     }
     res.setHeader("Set-Cookie", "ignored=yes; Path=/");
     tries.clear();
+    filing = password === "organize";
     multiple = password === "spaces";
     showCity = password === "turns";
     maintenance = password === "manage";
@@ -579,7 +581,7 @@ const server = createServer(async (req, res) => {
     creating = password === "creation";
     quickCreated = false;
     editorial = undefined;
-    showApps = password === "apps" || maintenance || creating;
+    showApps = password === "apps" || maintenance || creating || filing;
     authorized = false;
     checks = 0;
     pendingApp = "";
@@ -1058,6 +1060,12 @@ const server = createServer(async (req, res) => {
         primaryBotId: created ? "archive" : reads > 0 ? "main" : null,
       },
     });
+  if (filing && req.url === "/rpc/bots/update" && JSON.parse(body).json.sectionId === null) {
+    res.statusCode = 409;
+    return reply({ json: { message: "Move refused" } });
+  }
+  if (req.url === "/rpc/botSections/list")
+    return reply({ json: [{ id: "work", name: "Projects", icon: "briefcase" }] });
   if (req.url === "/rpc/spaces/list") {
     if (!showApps) reads++;
     if (!showApps && reads === 3) return res.writeHead(503).end();
@@ -1144,12 +1152,42 @@ const server = createServer(async (req, res) => {
         },
         spaces: [
           ...(multiple ? [empty("Lab")] : []),
+          ...(filing
+            ? [
+                {
+                  ...empty("Studio"),
+                  bots: [
+                    {
+                      id: "design",
+                      name: "Design",
+                      preview: "",
+                      unread: true,
+                      avatarCharacter: "ivy",
+                    },
+                  ],
+                },
+              ]
+            : []),
           {
             id: "home",
             name: "Personal",
             canRename: maintenance,
+            ...(filing ? { directMessages: { hidden: false, position: null } } : {}),
             botSections: [{ id: "work", name: "Projects", icon: "briefcase" }],
           },
+          ...(filing
+            ? [
+                {
+                  ...empty("Archive"),
+                  bots: Array.from({ length: 24 }, (_, i) => ({
+                    id: `archive-${i}`,
+                    name: `Archive ${i}`,
+                    preview: "",
+                    avatarCharacter: "ivy",
+                  })),
+                },
+              ]
+            : []),
           ...(showCity
             ? [
                 {
