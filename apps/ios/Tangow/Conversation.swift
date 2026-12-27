@@ -527,9 +527,6 @@ import SwiftUI
     }
   }
 
-  // A lost response can mean the server already accepted this exact request.
-  @ObservationIgnored private var requests: [String: Read] = [:]
-
   func send() async {
     guard let session, canSend else { return }
     latest()
@@ -615,21 +612,16 @@ import SwiftUI
         try await session.ask(
           for: chat,
           { engine in
-            if let retry = requests[nonce] { return retry }
             let mail = live?.lazy.compactMap(\.decision).first {
               $0.prompt.kind == "draft" && !$0.prompt.key.isEmpty && $0.edited
             }.map { Engine.MailEdit(row: $0.row, fields: $0.fields) }
-            let request = try await engine.send(
+            return try await engine.send(
               chat, plan, nonce: nonce, to: answered, files: uploaded, removed: removed, mail: mail)
-            requests[nonce] = request
-            return request
           },
           then: { _, _ in })
       }
       unsent = []
-      requests = [:]
     } catch {
-      if case Failure.rejected = error { requests[nonce] = nil }
       outgoing = []
       awaitingEcho = []
       guard !gone else { sending = false; return }

@@ -794,7 +794,7 @@ import XCTest
     card.fields["text"] = "After loss"
     await talk.send()
     let sends = try XCTUnwrap(server.bodies["threads/send"])
-    XCTAssertEqual(sends.compactMap { ($0["draft"] as? [String: String])?["text"] }, ["Second edit", "Second edit"])
+    XCTAssertEqual(sends.compactMap { ($0["draft"] as? [String: String])?["text"] }, ["Second edit", "After loss"])
     XCTAssertEqual(Set(sends.compactMap { $0["clientNonce"] as? String }).count, 1)
   }
 

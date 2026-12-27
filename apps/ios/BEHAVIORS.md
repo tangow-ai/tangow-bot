@@ -886,7 +886,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Talk.testRetryDraft — Offer reconnection again after another failed retry.
 - Talk.testChannelProposal — Report an unavailable destination on the card, including from Your turn.
 - Talk.testReplaceEditedMail — Keep edits after refusal or a lost response and omit them if the draft was decided during upload.
-- Talk.testMailAtUploadCompletion, testAskedAgainDuringUpload — Send the latest correction after upload, including a reissued draft. Retry an uncertain send with the same body and nonce.
+- Talk.testMailAtUploadCompletion, testAskedAgainDuringUpload — Send the latest correction after upload, including a reissued draft. A retry keeps its nonce, so the server applies it once, and carries the correction on screen.
 - Talk.testQuietRefresh — While following the latest page, check for missed events after 5 seconds of work or 30 seconds at rest. A failure leaves the page alone. Skip a tick when the supplied visibility check fails.
 - Talk.testQuietReadYieldsToForegroundWork — Skip refresh during foreground reads, history loads and sends, and while showing a jump result.
 - Manual — Background the app, switch tabs or scroll away from the latest page and check that quiet reads stop.

@@ -81,7 +81,7 @@ struct PromptView: View {
         } label: {
           Text(t("Open channel")).font(.subheadline.weight(.medium))
             .padding(.horizontal, 14).frame(minHeight: 36)
-            .background(Tokens.foreground.opacity(0.08), in: Capsule())
+            .background(Tokens.secondary, in: Capsule())
             .frame(minHeight: 44).contentShape(Rectangle())
         }.buttonStyle(.plain)
       }
