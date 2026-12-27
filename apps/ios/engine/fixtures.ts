@@ -1096,7 +1096,7 @@ const server = createServer(async (req, res) => {
               bot: { id: name, name, deleted: false, avatarCharacter: i ? "atlas" : "ivy" },
               provider: "demo",
               model: i ? "Summit" : "Swift",
-              category: i ? "complex" : "fast",
+              category: JSON.parse(body).json.memoryCategories ? (i ? "recall" : "night") : null,
               hasRun: true,
               runs: 4 - i,
               compactions: 0,

@@ -75,6 +75,10 @@ import XCTest
       XCTAssertFalse(button("Summit").exists)
       shot("focus")
       back()
+      tap(french ? "Catégories" : "Categories")
+      XCTAssertTrue(button(french ? "Révision de la mémoire" : "Memory review").waitForExistence(timeout: 5))
+      XCTAssertTrue(button(french ? "Recherche en mémoire" : "Memory search").exists)
+      shot("memory-usage")
       tap(french ? "7 j" : "7d")
       XCTAssertTrue(
         app.staticTexts[

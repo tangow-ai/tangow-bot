@@ -66,6 +66,7 @@ import XCTest
     XCTAssertTrue(editor.waitForExistence(timeout: 4))
     XCTAssertTrue((editor.value as? String)?.contains("added") == true)
     app.buttons["Cancel"].tap()
+    if !app.buttons["Drafts/"].isHittable { app.swipeUp() }
     app.buttons["Drafts/"].tap()
     let file = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Notes.txt'")).firstMatch
     XCTAssertTrue(file.waitForExistence(timeout: 3))
