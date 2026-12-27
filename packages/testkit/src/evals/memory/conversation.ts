@@ -74,11 +74,12 @@ export function extractionTranscript(input: Conversation) {
 export function memorySeed(input: Conversation) {
   const rows =
     input.memories ?? (input.memory ? [{ scope: "space" as const, text: input.memory }] : []);
-  return rows.map(({ scope, text, date }, index) => ({
+  return rows.map(({ scope, text, date, space }, index) => ({
     id: randomInt(36 ** 8)
       .toString(36)
       .padStart(8, "0"),
     scope,
+    space,
     text,
     createdAt: new Date(Date.parse(date ?? "2026-01-01") + index),
   }));
@@ -99,15 +100,34 @@ export async function replayConversation(
     await tx.memoryDocument.deleteMany({
       where: { userId, spaceId, OR: [{ botId }, { scope: "user" }] },
     });
+    const spaces = new Map<string, string>();
+    if (input.multiSpace) {
+      const { organizationId } = await tx.space.update({
+        where: { id: spaceId },
+        data: { name: "Personal" },
+      });
+      for (const name of ["Studio", "Garden"]) {
+        const id = randomUUID();
+        await tx.space.create({ data: { id, organizationId, name } });
+        await tx.spaceMember.create({
+          data: { id: randomUUID(), userId, spaceId: id, organizationId, createdAt: new Date() },
+        });
+        spaces.set(name, id);
+      }
+    }
     if (seed.length)
       await tx.memory.createMany({
-        data: seed.map(({ scope, ...row }) => ({
+        data: seed.map(({ scope, space, ...row }) => ({
           ...row,
-          ...activeMemories({ userId, spaceId }, scope === "bot" ? { scope, botId } : { scope }),
+          ...activeMemories(
+            { userId, spaceId: space ? spaces.get(space)! : spaceId },
+            scope === "bot" ? { scope, botId } : { scope },
+          ),
         })),
       });
-    if (input.past) {
+    if (input.multiSpace || input.past)
       await tx.user.update({ where: { id: userId }, data: { primaryBotId: botId } });
+    if (input.past) {
       const threads = Object.entries(input.past);
       for (const [offset, [name, exchanges]] of threads.entries()) {
         const other = await tx.bot.create({ data: { userId, spaceId, name, color: "blue" } });

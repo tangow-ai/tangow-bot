@@ -297,13 +297,15 @@ export class MemoryEditError extends Error {
 }
 
 export type SaveMemoryRequest = (
-  | { scope: "user" | "space" }
+  | { scope: "user" }
+  | { scope: "space"; spaceId?: string }
   | { scope: "bot" | "team"; botId: string }
 ) & {
   replaces?: {
     id: string;
     botId: string;
     personal: "user" | "space" | false;
+    allSpaces?: boolean;
     team: boolean;
     keepLevel: boolean;
   };
