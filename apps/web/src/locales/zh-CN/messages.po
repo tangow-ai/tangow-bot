@@ -4221,8 +4221,8 @@ msgid "Shortcut"
 msgstr ""
 
 #: src/pages/AccountSettingsOverlay.tsx:89
-msgid "Show agent steps, and every run in a bot's activity."
-msgstr "显示智能体步骤，以及机器人动态中的每次运行。"
+msgid "Show agent steps and run logs."
+msgstr "显示智能体步骤和运行日志。"
 
 #: src/pages/shell/shell-overlays.tsx:496
 msgid "Show direct messages"

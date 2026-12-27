@@ -17,7 +17,6 @@ import { rpc } from "../../lib/api";
 import { mobileTokens } from "../../lib/appearance";
 import type { StateWord } from "../../lib/bot-activity";
 import { canStopTask, failureReason, isBackgroundTask, stateWord } from "../../lib/bot-activity";
-import { useDebugMode } from "../../lib/debug-mode";
 import { dateLocaleForUi, useI18n } from "../../lib/i18n";
 import { useMobileTokens, useThemedStyles } from "../../lib/native";
 import { nativeTextStyle } from "../../lib/typography";
@@ -31,15 +30,9 @@ const ACTIVITY_REFRESH_MS = 10_000;
 /**
  * A bot's activity, or one routine's runs, newest first, a page at a time. Reads again when a run
  * ends (`epoch`), whenever the page comes back into view and every `ACTIVITY_REFRESH_MS` while a
- * shown run is active and the screen is focused in the foreground. With `allRuns`, every run of
- * the bot.
+ * shown run is active and the screen is focused in the foreground.
  */
-function useBotActivity(
-  botId: string,
-  routineId: string | undefined,
-  allRuns: boolean,
-  epoch: number,
-) {
+function useBotActivity(botId: string, routineId: string | undefined, epoch: number) {
   const [read, dispatch] = useReducer(reduceActivity, { kind: "loading" });
   const readRef = useRef(read);
   readRef.current = read;
@@ -54,7 +47,6 @@ function useBotActivity(
       const page = await rpc<BotActivityOutput>("bots/activity", {
         botId,
         routineId,
-        allRuns: allRuns || undefined,
       });
       if (mine === token.current) dispatch({ type: "first", page });
     } catch {
@@ -62,7 +54,7 @@ function useBotActivity(
     } finally {
       if (mine === token.current) loading.current = false;
     }
-  }, [botId, routineId, allRuns]);
+  }, [botId, routineId]);
 
   const showEarlier = useCallback(async () => {
     const current = readRef.current;
@@ -74,14 +66,13 @@ function useBotActivity(
       const page = await rpc<BotActivityOutput>("bots/activity", {
         botId,
         routineId,
-        allRuns: allRuns || undefined,
         cursor,
       });
       if (mine === token.current) dispatch({ type: "earlier", page });
     } catch {
       if (mine === token.current) dispatch({ type: "earlier-failed" });
     }
-  }, [botId, routineId, allRuns]);
+  }, [botId, routineId]);
 
   const retry = useCallback(() => {
     dispatch({ type: "retry" });
@@ -204,28 +195,21 @@ type ActivityTabProps = {
 };
 
 /**
- * The bot's routine runs, the routines it was given and its own creation, grouped by day; with
+ * The bot's runs, the routines it was given and its own creation, grouped by day; with
  * `routineId`, only that routine's runs. A finished run opens its result in a sheet; a routine's creation opens the routine. With `onWriteInstructions` (a bot with no instructions
- * yet) its creation offers to write them. In debug mode it lists every run of the bot.
+ * yet) its creation offers to write them.
  */
-export function ActivityTab(props: ActivityTabProps) {
-  const debug = useDebugMode();
-  // Pages read under one scope must not mix with the other's.
-  return <ActivityList key={debug ? "all" : "routines"} allRuns={debug} {...props} />;
-}
-
-function ActivityList({
+export function ActivityTab({
   botId,
   routineId,
-  allRuns,
   epoch,
   canOpenChat = false,
   onOpenRoutine,
   onWriteInstructions,
-}: ActivityTabProps & { allRuns: boolean }) {
+}: ActivityTabProps) {
   const styles = useThemedStyles(createActivityStyles);
   const { t } = useI18n();
-  const { read, showEarlier, retry, reload } = useBotActivity(botId, routineId, allRuns, epoch);
+  const { read, showEarlier, retry, reload } = useBotActivity(botId, routineId, epoch);
 
   if (read.kind !== "ready" || read.entries.length === 0) {
     return (
