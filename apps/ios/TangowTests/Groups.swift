@@ -19,6 +19,15 @@ final class GroupRows: XCTestCase {
     try await engine.open("g", Sample.page(entries, cursor: cursor, runs: runs, extra: extra))
   }
 
+  func testPhoto() async throws {
+    let source = "data:image/png;base64,AAAA"
+    let rows = try await open([by("you", 1, "Hello"), by("you", 2, "Again")], extra: [
+      "people": [["userId": "you", "name": "Guest", "image": source]]
+    ]).rows
+    XCTAssertNil(rows.first?.speaker?.image)
+    XCTAssertEqual(rows.last?.speaker?.image, source)
+  }
+
   func testSharedHistory() async throws {
     let rows = try await open([by("me", 1, "Mine"), by("you", 2, "Yours")]).rows
     XCTAssertEqual(rows.map(\.kind), [.user, .person])

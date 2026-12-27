@@ -341,8 +341,12 @@ struct Signed<Mark: View, Content: View>: View {
   }
 }
 
-/// A bot's portrait, alive while it writes, or a person's initials.
+/// A bot's portrait, alive while it writes, or a person's photo or initials.
 struct SpeakerMark: View {
+  @Environment(\.displayScale) private var scale
+  @State private var photo: (value: String, image: UIImage)?
+  private var edge: Int { Int(ceil(size * scale)) }
+  @Environment(\.shelf) private var shelf
   let speaker: Speaker
   let live: Bool
   var size = Tokens.message
@@ -354,6 +358,19 @@ struct SpeakerMark: View {
       Text(speaker.initials ?? "").font(.system(size: (size * 0.4).rounded(), weight: .semibold))
         .foregroundStyle(Tokens.chatUserForeground)
         .frame(width: size, height: size).background(Tokens.chatUser, in: .circle)
+        .overlay {
+          if let value = speaker.image,
+            let image = photo?.value == value ? photo?.image : shelf?.media?.heldProfile(value, edge: edge)
+          {
+            Image(uiImage: image).resizable().scaledToFill().clipShape(Circle())
+          }
+        }
+        .task(id: speaker.image) {
+          guard let value = speaker.image,
+            let image = await shelf?.media?.profile(value, edge: edge), !Task.isCancelled
+          else { return }
+          photo = (value, image)
+        }
         .accessibilityHidden(true)
     }
   }
@@ -413,7 +430,7 @@ struct BlockView: View, Equatable {
     case .text(let line):
       HStack(alignment: .firstTextBaseline, spacing: 6) {
         if let marker = line.marker { Text(marker).monospacedDigit() }
-        Text(line.text)
+        if line.icons.isEmpty { Text(line.text) } else { MentionLine(line: line) }
       }
       .font(font(line.level)).lineSpacing(2)
       .fixedSize(horizontal: false, vertical: true)
@@ -473,6 +490,58 @@ struct BlockView: View, Equatable {
     case 1: .title2.bold()
     case 2: .title3.bold()
     default: .headline
+    }
+  }
+}
+
+private struct MentionLine: View {
+  let line: Block.Line
+  @Environment(\.shelf) private var shelf
+  @Environment(\.displayScale) private var scale
+  @State private var images: [Artifact: UIImage] = [:]
+  private var pixels: CGSize { CGSize(width: 16 * scale, height: 16 * scale) }
+
+  private func icon(_ artifact: Artifact?) -> Image {
+    guard let artifact,
+      let cg = (images[artifact] ?? shelf?.media?.held(artifact, filling: pixels, .whole))?.cgImage
+    else { return Image(systemName: "link") }
+    return Image(uiImage: UIImage(
+      cgImage: cg, scale: CGFloat(max(cg.width, cg.height)) / 16, orientation: .up))
+  }
+
+  private var content: Text {
+    let text = line.text
+    var start = text.startIndex
+    var result = Text("")
+    for run in text.runs {
+      guard let url = run.link, let artifact = line.icons[url] else { continue }
+      let before = Text(AttributedString(text[start..<run.range.lowerBound]))
+      let mark = Text(icon(artifact)).font(.system(size: 10, weight: .bold))
+      let words = Text(AttributedString(text[run.range]))
+      result = Text("\(result)\(before)\(mark)\u{00a0}\(words)")
+      start = run.range.upperBound
+    }
+    return Text("\(result)\(Text(AttributedString(text[start...])))")
+  }
+
+  var body: some View {
+    content.task(id: line.icons) {
+      guard let shelf, let media = shelf.media else { return }
+      let chat = shelf.chat, size = pixels
+      await withTaskGroup(of: (Artifact, UIImage?).self) { group in
+        var loaded: [Artifact: UIImage] = [:]
+        for artifact in Set(line.icons.values.compactMap({ $0 })) {
+          if let cached = media.held(artifact, filling: size, .whole) {
+            loaded[artifact] = cached
+            continue
+          }
+          group.addTask {
+            (artifact, try? await media.picture(artifact, in: chat, filling: size, .whole))
+          }
+        }
+        for await (artifact, image) in group { loaded[artifact] = image }
+        if !Task.isCancelled { images = loaded }
+      }
     }
   }
 }

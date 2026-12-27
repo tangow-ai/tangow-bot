@@ -19,6 +19,7 @@ struct Speaker: Decodable, Hashable, Identifiable {
   let id, name: String
   /// A bot's character; a person has initials instead.
   let avatar, initials: String?
+  var image: String?
 }
 
 struct Chat: Decodable, Hashable, Identifiable {
@@ -343,8 +344,26 @@ actor Engine {
         rows[index].blocks = [.text(.init(text: linked(AttributedString(row.text))))]
       default: break
       }
+      guard let mentions = row.mentions else { continue }
+      for i in rows[index].blocks.indices {
+        guard case .text(var line) = rows[index].blocks[i] else { continue }
+        var result = AttributedString()
+        for run in line.text.runs {
+          var words = AttributedString(line.text[run.range])
+          if let url = run.link, let mention: InlineLink = try? call(
+            "inlineLink", [mentions, url.absoluteString, String(words.characters)]) {
+            words = AttributedString(mention.label, attributes: run.attributes)
+            line.icons.updateValue(mention.icon, forKey: url)
+          }
+          result.append(words)
+        }
+        line.text = result
+        rows[index].blocks[i] = .text(line)
+      }
     }
   }
+
+  private struct InlineLink: Decodable { let label: String; let icon: Artifact? }
 
   func reading(_ chat: String, _ row: String, pinned: Bool) throws -> Row.Reading {
     try call("reading", [chat, row, pinned, false])

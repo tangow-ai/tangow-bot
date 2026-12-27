@@ -4,6 +4,7 @@ import {
   eyeGaze,
   eyesCentre,
   eyeVeil,
+  FACE_GLANCE,
   FACE_LIGHT,
   FACE_SHADE,
   gazeOffsets,
@@ -71,7 +72,9 @@ export function face(character: string, status: string, before: string, reduced:
   const centre = eyesCentre(shape);
   const { e0 } = shape.bouche;
   const mouth = mouthPaths(shape.bouche, pose.mouth, 0);
-  const cycle = plan.play === "lit" ? playCycle("lit", 0) : null;
+  const cycle = plan.play ? playCycle(plan.play, 0) : null;
+  const angle = (amount: number) =>
+    Math.atan((amount * 1.3 * shape.yeux[0]!.r) / Math.max(1, pose.mouth.w / 2));
 
   const eye = (anchor: FaceEyeAnchor, index: number) => {
     const { cx, cy, r, pr } = anchor;
@@ -222,6 +225,14 @@ export function face(character: string, status: string, before: string, reduced:
       { path: mouth.lower, color: colors.paroi, line: 0.38 * e0, opacity: 0.55, down: 0.16 * e0 },
     ] satisfies Stroke[],
     blink: plan.blink,
-    sweep: cycle && { period: cycle.period, x: cycle.gx, y: cycle.gy },
+    glance: plan.glance ? { ...FACE_GLANCE, x: pose.eyes[0]!.gx, y: pose.eyes[0]!.gy } : null,
+    shake: angle(plan.tremor * 0.03),
+    pivot: { x: shape.bouche.cx, y: shape.bouche.cy + pose.mouth.dy },
+    sweep: cycle && {
+      period: cycle.period,
+      x: cycle.gx,
+      y: cycle.gy,
+      tic: cycle.tic.map((value) => value * angle(0.07)),
+    },
   });
 }

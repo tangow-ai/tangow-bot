@@ -4,6 +4,7 @@ import SwiftUI
 enum Block: Equatable, Sendable {
   struct Line: Equatable, Sendable {
     var text: AttributedString
+    var icons: [URL: Artifact?] = [:]
     /// 1 to 6 in a heading.
     var level: Int?
     /// How deep in lists.

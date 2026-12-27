@@ -23,7 +23,9 @@ import SwiftUI
     } catch {}
   }
 
-  nonisolated static func decode(_ value: String) -> UIImage? {
+  nonisolated static func decode(_ value: String) -> UIImage? { decode(value, edge: 128) }
+
+  nonisolated static func decode(_ value: String, edge: Int) -> UIImage? {
     guard value.utf8.count <= 32768,
       let prefix = ["jpeg", "webp", "png"].map({ "data:image/" + $0 + ";base64," }).first(
         where: value.hasPrefix),
@@ -34,7 +36,7 @@ import SwiftUI
         [
           kCGImageSourceCreateThumbnailFromImageAlways: true,
           kCGImageSourceCreateThumbnailWithTransform: true,
-          kCGImageSourceThumbnailMaxPixelSize: 128,
+          kCGImageSourceThumbnailMaxPixelSize: edge,
         ] as CFDictionary)
     else { return nil }
     return UIImage(cgImage: cg)

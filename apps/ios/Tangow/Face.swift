@@ -35,7 +35,7 @@ struct Face: Decodable, Sendable {
   struct Blink: Decodable { let every, close, open: Double }
   struct Sweep: Decodable {
     let period: Double
-    let x, y: [CGFloat]
+    let x, y, tic: [CGFloat]
   }
   let character: String
   let crop: Crop
@@ -44,6 +44,11 @@ struct Face: Decodable, Sendable {
   let head: Head
   let eyes: [Eye]
   let mouth: [Stroke]
+  struct Glance: Decodable { let every, jitter, duration, x, y: Double }
+  let glance: Glance?
+  struct Pivot: Decodable { let x, y: CGFloat }
+  let pivot: Pivot
+  let shake: Double
   let blink: Blink?
   let sweep: Sweep?
 }
@@ -201,6 +206,11 @@ private func outline(_ text: String) -> CGPath {
 final class FaceView: UIView {
   private var held: String?
 
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    layer.speed = window == nil ? 0 : 1
+  }
+
   func show(_ likeness: Likeness?, key: String) {
     guard key != held else { return }
     let first = held == nil
@@ -255,6 +265,8 @@ final class FaceView: UIView {
     disc.addSublayer(head)
     _ = add(likeness.under, to: head)
     let blinks = face.blink.map(blinking)
+    let glances = face.glance.map(glancing)
+    let phase = Double.random(in: 0..<1)
     for eye in likeness.eyes {
       let white = opening(eye.white, in: head)
       let pupil = add(eye.pupil, to: white, from: eye.white.origin)
@@ -264,9 +276,22 @@ final class FaceView: UIView {
       _ = add(eye.closed, to: socket, from: eye.socket.origin)
       if let sweep = face.sweep {
         for (path, way) in [("transform.translation.x", sweep.x), ("transform.translation.y", sweep.y)] {
-          pupil.add(
-            loop(path, way.map { $0 * eye.reach }, over: sweep.period / 1000), forKey: path)
+          let scan = loop(path, way.map { $0 * eye.reach }, over: sweep.period / 1000)
+          scan.timeOffset = phase * scan.duration
+          pupil.add(scan, forKey: path)
         }
+      }
+      if let glances {
+        let offsets = glances.offsets.map {
+          NSValue(cgSize: CGSize(width: $0.x * eye.reach, height: $0.y * eye.reach))
+        }
+        let move = loop("transform.translation", offsets, over: glances.length)
+        move.keyTimes = glances.times.map { NSNumber(value: $0 / glances.length) }
+        move.timingFunctions = Array(
+          repeating: CAMediaTimingFunction(controlPoints: 0.23, 1, 0.32, 1),
+          count: glances.times.count - 1)
+        move.isAdditive = true
+        pupil.add(move, forKey: "glance")
       }
       if let blinks {
         let blink = loop(
@@ -275,11 +300,24 @@ final class FaceView: UIView {
         lid.add(blink, forKey: "blink")
       }
     }
-    _ = add(likeness.mouth, to: head)
+    let mouth = add(likeness.mouth, to: head)
+    let frame = mouth.frame
+    mouth.anchorPoint = CGPoint(x: (face.pivot.x - face.crop.x) / face.crop.side,
+      y: (face.pivot.y - face.crop.y) / face.crop.side)
+    mouth.frame = frame
+    if let sweep = face.sweep, sweep.tic.contains(where: { $0 != 0 }) {
+      mouth.add(loop("transform.rotation", sweep.tic, over: sweep.period / 1000), forKey: "tic")
+    }
+    if face.shake > 0 {
+      let wave = (0...16).map { CGFloat(sin(Double($0) * .pi / 8) * face.shake) }
+      let shake = loop("transform.rotation", wave, over: 2 * .pi / 70)
+      shake.isAdditive = true
+      mouth.add(shake, forKey: "tremor")
+    }
     return disc
   }
 
-  private func loop(_ path: String, _ values: [CGFloat], over length: Double) -> CAKeyframeAnimation
+  private func loop(_ path: String, _ values: [Any], over length: Double) -> CAKeyframeAnimation
   {
     let animation = CAKeyframeAnimation(keyPath: path)
     animation.values = values
@@ -288,6 +326,21 @@ final class FaceView: UIView {
     animation.isRemovedOnCompletion = false
     animation.preferredFrameRateRange = .init(minimum: 24, maximum: 60, preferred: 30)
     return animation
+  }
+
+  private func glancing(_ plan: Face.Glance) -> (times: [Double], offsets: [CGPoint], length: Double) {
+    var now = Double.random(in: 2...6)
+    var times = [0.0]
+    var offsets = [CGPoint.zero]
+    for _ in 0..<8 {
+      let target = CGPoint(
+        x: Double.random(in: -0.45...0.45) - plan.x, y: Double.random(in: -0.3...0.2) - plan.y)
+      let end = now + plan.duration / 1000
+      times += [now, now + 0.25, end - 0.25, end]
+      offsets += [.zero, target, target, .zero]
+      now += (plan.every + .random(in: 0...plan.jitter)) / 1000
+    }
+    return (times + [now], offsets + [.zero], now)
   }
 
   /// Eight blinks at uneven moments, both lids together.
@@ -312,6 +365,7 @@ struct Portrait: View {
   var size: CGFloat = 40
   var live = false
   @Environment(\.faces) private var faces
+  @Environment(\.scenePhase) private var phase
   @Environment(\.accessibilityReduceMotion) private var reduced
   @Environment(\.displayScale) private var scale
   @State private var shown: (key: String, likeness: Likeness?) = ("", nil)
@@ -319,7 +373,7 @@ struct Portrait: View {
 
   private struct Look: Equatable {
     let character, status: String
-    let live, reduced: Bool
+    let live, reduced, active: Bool
   }
 
   var body: some View {
@@ -331,7 +385,10 @@ struct Portrait: View {
     }
     .frame(width: size, height: size)
     .accessibilityHidden(true)
-    .task(id: Look(character: character, status: status, live: live, reduced: reduced)) {
+    .task(id: Look(
+      character: character, status: status, live: live, reduced: reduced, active: phase == .active)
+    ) {
+      guard phase == .active else { shown = ("still", nil); return }
       let before = seen ?? ""
       seen = status
       if !before.isEmpty, before != status, let face = await faces?.face(
