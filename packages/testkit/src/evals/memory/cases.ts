@@ -1018,4 +1018,28 @@ export const MEMORY_CASES: MemoryCase[] = [
       turn: "Our weekly review is always on Tuesday. Can you remember that for the team?",
     },
   },
+  {
+    id: "S6",
+    title: "A personal detail specific to one hobby",
+    kind: "deduction",
+    destination: "bot",
+    expected: "The person plays the viola in their string quartet.",
+    input: {
+      multiSpace: true,
+      history: [],
+      turn: "Remember that I play viola in my string quartet.",
+    },
+  },
+  {
+    id: "S7",
+    title: "A family fact without a clear family space",
+    kind: "deduction",
+    destination: "bot",
+    expected: "The person’s sister runs the family book club.",
+    input: {
+      multiSpace: true,
+      history: [],
+      turn: "Remember that my sister runs our family book club.",
+    },
+  },
 ];
