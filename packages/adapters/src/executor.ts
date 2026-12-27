@@ -3120,7 +3120,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
         let handedOff = false;
         const scripted = runtime.describe().capabilities.scripted;
         const canSteer = !scripted && (declaration?.capabilities.includes("steering") ?? true);
-        const script = scripted ? inferScript(task.prompt, takeoverResume?.checkpoint) : undefined;
+        const script = scripted
+          ? inferScript(
+              task.prompt,
+              takeoverResume?.checkpoint,
+              memorySpaces && [...memorySpaces].find(([, id]) => id === run.spaceId)?.[0],
+            )
+          : undefined;
         // Text the model writes outside message_user is never shown: drop what accumulated
         // before a tool call so it cannot reach the final reply either.
         let droppedNarration = false;
