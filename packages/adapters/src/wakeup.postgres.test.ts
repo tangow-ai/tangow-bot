@@ -26,6 +26,7 @@ function handlers(overrides: Partial<BackgroundJobHandlers> = {}): BackgroundJob
     "computer.screen-sleep": vi.fn(async () => undefined),
     "computer.control-expire": vi.fn(async () => undefined),
     "skill.teaching-expire": vi.fn(async () => undefined),
+    "memory.night": vi.fn(async () => undefined),
     "history.compact": vi.fn(async () => undefined),
     "messaging.deliver": vi.fn(async () => undefined),
     "link.preview": vi.fn(async () => undefined),
@@ -46,6 +47,118 @@ async function waitFor(assertion: () => void, timeoutMs = 10_000): Promise<void>
 }
 
 describePostgres("Graphile background jobs (PostgreSQL contract)", () => {
+  it("preserves an overdue night across reconciliation but activates immediately", async () => {
+    const publisher = new GraphileJobPublisher(testPool());
+    const job = {
+      name: "memory.night" as const,
+      payload: { userId: "due" },
+      replaceKey: "memory.night:due",
+    };
+    const runAt = async () =>
+      (
+        await testPool().query("SELECT run_at FROM graphile_worker.jobs WHERE key = $1", [
+          job.replaceKey,
+        ])
+      ).rows[0].run_at;
+    try {
+      const due = new Date(Date.now() - 3600000);
+      const future = new Date(Date.now() + 3600000);
+      await publisher.enqueue({ ...job, availableAt: due });
+      await publisher.enqueue({ ...job, availableAt: future });
+      expect(await runAt()).toEqual(due);
+      await publisher.cancel(job.replaceKey);
+      await publisher.enqueue({ ...job, availableAt: future });
+      await publisher.enqueue(job);
+      expect(+(await runAt())).toBeLessThan(+future);
+    } finally {
+      await publisher.cancel(job.replaceKey);
+      await publisher.close();
+    }
+  });
+
+  it.each(["during", "after"])(
+    "keeps a retry when reconciliation runs %s an interrupted night",
+    async (tick) => {
+      const publisher = new GraphileJobPublisher(testPool());
+      const host = new GraphileJobWorkerHost(testPool(), { concurrency: 1, pollInterval: 25 });
+      const job = {
+        name: "memory.night" as const,
+        payload: { userId: "retry" },
+        replaceKey: "memory.night:retry",
+      };
+      const tomorrow = new Date(Date.now() + 86400000);
+      const reconcile = () => publisher.enqueue({ ...job, availableAt: tomorrow });
+      const interrupted = deferred();
+      try {
+        await host.start(
+          handlers({
+            "memory.night": async () => {
+              if (tick === "during") await reconcile();
+              interrupted.resolve();
+              throw new Error("interrupted");
+            },
+          }),
+        );
+        await publisher.enqueue(job);
+        await interrupted.promise;
+        await host.stop();
+        if (tick === "after") await reconcile();
+        const { rows } = await testPool().query(
+          "SELECT attempts, max_attempts, run_at FROM graphile_worker.jobs WHERE key = $1",
+          [job.replaceKey],
+        );
+        expect(rows).toMatchObject([{ attempts: 1, max_attempts: 32767 }]);
+        expect(+rows[0].run_at).toBeLessThan(+tomorrow);
+      } finally {
+        await host.stop();
+        await publisher.cancel(job.replaceKey);
+        await publisher.close();
+      }
+    },
+  );
+
+  it("serializes one person’s nights across workers while another person can start", async () => {
+    const publisher = new GraphileJobPublisher(testPool());
+    const host = new GraphileJobWorkerHost(testPool(), { concurrency: 2, pollInterval: 25 });
+    const entered = deferred(),
+      release = deferred(),
+      other = deferred(),
+      finished = deferred();
+    const seen: string[] = [];
+    const queue = (userId: string) =>
+      publisher.enqueue({
+        name: "memory.night",
+        payload: { userId },
+        replaceKey: `memory.night:${userId}`,
+      });
+    try {
+      await host.start(
+        handlers({
+          "memory.night": async ({ userId }) => {
+            seen.push(userId);
+            if (userId === "other") other.resolve();
+            else if (seen.length === 1) {
+              entered.resolve();
+              await release.promise;
+            } else finished.resolve();
+          },
+        }),
+      );
+      await queue("first");
+      await entered.promise;
+      await queue("first");
+      await queue("other");
+      await other.promise;
+      expect(seen).toEqual(["first", "other"]);
+      release.resolve();
+      await finished.promise;
+    } finally {
+      release.resolve();
+      await host.stop();
+      await publisher.close();
+    }
+  });
+
   it("waits for an active handler during graceful shutdown", async () => {
     const publisher = new GraphileJobPublisher(testPool());
     const host = new GraphileJobWorkerHost(testPool(), { concurrency: 1, pollInterval: 25 });

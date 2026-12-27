@@ -17,6 +17,15 @@ import SwiftUI
   /// The bot or group as the list last described it.
   struct RoutineLink: Hashable { let bot, id: String }
   var routineLink: RoutineLink?
+  var taskCount: Int?
+  var ring: String?
+  func helper(_ id: String) -> Chat? {
+    guard let chat = session?.roster[id], !chat.isGroup, chat.spaceId == self.chat.spaceId else {
+      refusal = t("Could not load this chat")
+      return nil
+    }
+    return chat
+  }
   private(set) var chat: Chat
   nonisolated let id: String
   var name: String { chat.name }
@@ -694,6 +703,8 @@ import SwiftUI
           + feedCards.values.map { $0.prompt.requestID })
     }
     if found != nil, let rows = change.found { find(rows) }
+    set(\.taskCount, change.taskCount)
+    set(\.ring, change.ring)
     set(\.working, change.working)
     set(\.typing, change.typing)
     set(\.activity, change.activity)

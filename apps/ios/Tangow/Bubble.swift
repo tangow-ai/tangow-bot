@@ -6,6 +6,7 @@ struct RowView: View {
   /// The bot's name in a chat with one bot, for VoiceOver.
   let author: String
   var decision: Decision?
+  var openReport: ((Row.Report) -> Void)?
   /// How many times each reaction appeared or grew while on screen, whoever sent it.
   @State private var pops: [String: Int] = [:]
   @Environment(\.accessibilityReduceMotion) private var reduced
@@ -22,7 +23,7 @@ struct RowView: View {
         Text(marker).font(.caption.weight(.semibold)).foregroundStyle(Tokens.mutedForeground)
           .padding(.top, 14)
       }
-      content.frame(maxWidth: .infinity)
+      reportedContent
     }
     .padding(.top, row.marker == nil ? row.gap : 0)
     .sensoryFeedback(.success, trigger: row.prompt) { old, next in
@@ -38,10 +39,36 @@ struct RowView: View {
     }
   }
 
+  @ViewBuilder private var reportedContent: some View {
+    if let report = row.activity?.report, let openReport {
+      if row.kind == .failure {
+        Button {
+          openReport(report)
+        } label: {
+          content
+        }.buttonStyle(.plain)
+      } else {
+        VStack(alignment: .leading, spacing: 4) {
+          Button {
+            openReport(report)
+          } label: {
+            Text(verbatim: report.title).font(Font.caption.weight(.bold)).foregroundStyle(Tokens.mutedForeground)
+              .frame(minHeight: 44, alignment: .bottom)
+          }.buttonStyle(.plain)
+          content.frame(maxWidth: .infinity)
+        }
+      }
+    } else {
+      content.frame(maxWidth: .infinity)
+    }
+  }
+
   @ViewBuilder private var content: some View {
     switch row.kind {
     case .user, .person, .bot:
-      if let decision {
+      if let child = row.activity?.child {
+        reacted { signed { ChildCard(child: child) } }
+      } else if let decision {
         reacted { signed { PromptView(card: decision).id(decision.prompt.kind == "draft" ? decision.row : decision.prompt.key) } }
       } else {
         message
@@ -127,7 +154,7 @@ struct RowView: View {
   }
 
   private func name(of speaker: Speaker) -> Text {
-    guard let title = row.title else { return Text(speaker.name) }
+    guard let title = row.title, row.activity?.report == nil else { return Text(speaker.name) }
     return Text("\(speaker.name)\(Text(" · \(title)").foregroundStyle(Tokens.mutedForeground))")
   }
 
@@ -186,7 +213,7 @@ struct RowView: View {
     // A person's words, whoever they are, wear the user color.
     let person = row.kind != .bot
     return VStack(alignment: mine ? .trailing : .leading, spacing: row.quote == nil ? 4 : 6) {
-      if let title = row.title, row.speaker == nil {
+      if let title = row.title, row.speaker == nil, row.activity?.report == nil {
         Text(title).font(.caption.weight(.semibold)).foregroundStyle(Tokens.mutedForeground)
       }
       quote

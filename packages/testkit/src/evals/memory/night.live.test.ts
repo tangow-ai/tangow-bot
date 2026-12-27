@@ -1,0 +1,312 @@
+// VERIFY_NIGHT_EVAL=1 pnpm exec vitest run packages/testkit/src/evals/memory/night.live.test.ts
+// Uses the signed-in local Claude CLI and a disposable Postgres container. Compare each
+// report's snapshots with the fixture's expected outcomes for semantic grading.
+import { AsyncLocalStorage } from "node:async_hooks";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+import {
+  EncryptedSecretStore,
+  harnessRegistry,
+  ModelCallRuntime,
+  memoryNight,
+} from "@tangow/adapters";
+import { activeMemory, createDb } from "@tangow/db";
+import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
+import { PostgreSqlContainer } from "@testcontainers/postgresql";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+// Only replace profile lookup and process launch. The product builds the CLI arguments,
+// runs MCP and executes every read and edit.
+vi.mock("../../../../adapters/src/claude-code-auth.js", () => ({
+  claudeKey: async () => null,
+  claudeProfile: async () => "local",
+  SIGN_IN_REQUIRED: "Sign in",
+  startClaude: (_: string, args: string[], cwd: string) => {
+    const child = spawn("claude", args, {
+      cwd,
+      stdio: ["pipe", "pipe", "ignore"],
+      env: {
+        PATH: process.env.PATH,
+        HOME: process.env.HOME,
+        USER: process.env.USER,
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+        ENABLE_TOOL_SEARCH: "false",
+      },
+    });
+    const trial = observer.getStore()!;
+    createInterface({ input: child.stdout }).on("line", (line) => {
+      if (!line.includes('"subtype":"init"')) return;
+      trial.model = JSON.parse(line).model;
+    });
+    child.stdin.on("error", () => {});
+    return child;
+  },
+}));
+
+type Scenario = {
+  id: string;
+  today: string;
+  note?: string;
+  noteDate?: string;
+  delete?: string;
+  memories?: [string, string, string, string, string?][];
+  messages: {
+    id: string;
+    text: string;
+    author: string;
+    type?: "run.recap";
+    date?: string;
+    replyTo?: string;
+  }[];
+  batch?: number;
+  crashAfter?: number;
+};
+const folder = join(import.meta.dirname, "night");
+const output = "test-report/evals/night";
+const observer = new AsyncLocalStorage<{
+  model?: string;
+  calls: number;
+  remaining?: number;
+  stop: AbortController;
+}>();
+const day = 86400000;
+
+describe.skipIf(process.env.VERIFY_NIGHT_EVAL !== "1")(
+  "nightly memory on synthetic conversations",
+  () => {
+    let pg: StartedPostgreSqlContainer;
+    beforeAll(async () => {
+      execFileSync("claude", ["auth", "status", "--json"], { stdio: "pipe" });
+      pg = await new PostgreSqlContainer("postgres:16-alpine").start();
+      execFileSync("pnpm", ["--filter", "@tangow/db", "exec", "prisma", "migrate", "deploy"], {
+        stdio: "pipe",
+        env: { ...process.env, DATABASE_URL: pg.getConnectionUri() },
+      });
+      mkdirSync(output, { recursive: true });
+      const { transport } = harnessRegistry["claude-code"];
+      if (transport.kind !== "controller") throw new Error("Missing CLI");
+      const create = transport.create;
+      vi.spyOn(transport, "create").mockImplementation((...args) => {
+        const runtime = create(...args);
+        const run = runtime.run.bind(runtime);
+        runtime.run = (request, context) => {
+          const trial = observer.getStore()!;
+          trial.calls++;
+          return run(
+            {
+              ...request,
+              onToolCompleted: async (event) => {
+                if (
+                  !event.error &&
+                  ["remember", "retire"].includes(event.name) &&
+                  trial.remaining &&
+                  --trial.remaining === 0
+                )
+                  trial.stop.abort();
+              },
+            },
+            context,
+          );
+        };
+        return runtime;
+      });
+    });
+    afterAll(async () => {
+      vi.restoreAllMocks();
+      await pg?.stop();
+    });
+
+    const trials = readdirSync(folder)
+      .filter((file) => file.endsWith(".json"))
+      .flatMap((file) => {
+        const scenario: Scenario = JSON.parse(readFileSync(join(folder, file), "utf8"));
+        return [1, 2, 3].map((attempt) => ({ scenario, attempt, id: scenario.id }));
+      });
+    it.concurrent.each(trials)(
+      "$id attempt $attempt",
+      async ({ scenario: s, attempt }) => {
+        const dbName = `night_${trials.findIndex((t) => t.scenario === s && t.attempt === attempt)}`;
+        const result = await pg.exec([
+          "psql",
+          "-U",
+          pg.getUsername(),
+          "-d",
+          "postgres",
+          "-c",
+          `CREATE DATABASE ${dbName} TEMPLATE "${pg.getDatabase()}"`,
+        ]);
+        if (result.exitCode) throw new Error("Could not provision trial");
+        const url = new URL(pg.getConnectionUri());
+        url.pathname = `/${dbName}`;
+        const { prisma, pool } = createDb(url.href);
+        const userId = "person",
+          spaceId = "Atelier",
+          botId = "Studio",
+          organizationId = "example";
+        const target = { userId, spaceId, botId };
+        const today = Date.parse(s.today);
+        const createdAt = new Date(today);
+        const snapshots: unknown[] = [];
+        try {
+          await prisma.user.create({
+            data: { id: userId, email: "person@example.test", name: "Test", dreamOn: true },
+          });
+          await prisma.organization.create({
+            data: { id: organizationId, name: "Example", slug: "example", createdAt },
+          });
+          await prisma.member.create({
+            data: { id: userId, userId, organizationId, role: "member", createdAt },
+          });
+          await prisma.space.create({ data: { id: spaceId, name: spaceId, organizationId } });
+          await prisma.spaceMember.create({
+            data: { id: userId, userId, spaceId, organizationId, createdAt },
+          });
+          await prisma.bot.create({
+            data: {
+              id: botId,
+              userId,
+              spaceId,
+              name: botId,
+              color: "blue",
+              modelProvider: "claude-code",
+              modelId: "sonnet",
+            },
+          });
+          const { id: threadId, sessionId } = await prisma.thread.create({ data: target });
+          if (s.note)
+            await prisma.memoryDocument.create({
+              data: {
+                ...target,
+                scope: "bot",
+                path: "MEMORY.md",
+                content: s.note,
+                createdAt: new Date(s.noteDate!),
+              },
+            });
+          const prior = (s.memories ?? []).flatMap(([id, _, date, text, source]) =>
+            source ? [] : [{ id: `s-${id}`, author: "person", date, text }],
+          );
+          const history: Scenario["messages"] = [...prior, ...s.messages];
+          const entries = history.map((m, i) => ({
+            id: m.id,
+            sessionId,
+            seq: i + 1,
+            parentId: history[i - 1]?.id ?? null,
+            type: m.type ?? (m.author === "person" ? "user.message" : "bot.text"),
+            createdAt: new Date((m.date ? Date.parse(m.date) : today - day) + i * 60000),
+            botId: m.type === "run.recap" ? botId : null,
+            payload:
+              m.type === "run.recap"
+                ? {
+                    recap: {
+                      state: "available",
+                      facts: { version: 1, decisions: [m.text], references: [] },
+                    },
+                  }
+                : {
+                    source: "app",
+                    blocks: [{ kind: "text", text: m.text }],
+                    ...(m.replyTo && { replyTo: { entryId: m.replyTo } }),
+                  },
+          }));
+          const deps = {
+            prisma,
+            secretStore: new EncryptedSecretStore("synthetic"),
+            runtime: new ModelCallRuntime(),
+          };
+          const cursor = async () =>
+            (await prisma.thread.findUniqueOrThrow({ where: { id: threadId } })).dreamedSeq;
+          const snapshot = async () => ({
+            cursor: await cursor(),
+            note: (await prisma.memoryDocument.findFirst())?.content,
+            rows: await prisma.memory.findMany({
+              select: {
+                id: true,
+                text: true,
+                sourceMessageId: true,
+                replacedById: true,
+                endedAt: true,
+              },
+              orderBy: { id: "asc" },
+            }),
+          });
+          const dispatch = async (date: Date, remaining?: number) => {
+            const trial = { calls: 0, remaining, stop: new AbortController() };
+            await observer
+              .run(trial, () =>
+                memoryNight(
+                  {
+                    ...deps,
+                    shutdownSignal: AbortSignal.any([
+                      trial.stop.signal,
+                      AbortSignal.timeout(300000),
+                    ]),
+                  },
+                  userId,
+                  date,
+                ),
+              )
+              .catch((error) => {
+                if (!trial.stop.signal.aborted) throw error;
+              });
+            return trial;
+          };
+          const size = s.batch ?? Math.max(s.messages.length, 1);
+          for (let offset = 0; offset < Math.max(s.messages.length, 1); offset += size) {
+            const date = new Date(today + (day * offset) / size);
+            const batch = entries.slice(
+              offset ? prior.length + offset : 0,
+              prior.length + offset + size,
+            );
+            if (batch.length) await prisma.sessionEntry.createMany({ data: batch });
+            if (!offset)
+              for (const [id, , , text, msg] of s.memories ?? []) {
+                const source = entries.find((e) => e.id === (msg ?? `s-${id}`))!;
+                await prisma.memory.create({
+                  data: {
+                    ...target,
+                    id,
+                    text,
+                    sourceThreadId: threadId,
+                    sourceMessageId: source.id,
+                    createdAt: source.createdAt,
+                    hiddenAt: s.delete === id ? date : null,
+                  },
+                });
+              }
+            if (!offset && s.crashAfter) {
+              const trial = await dispatch(date, s.crashAfter);
+              snapshots.push(await snapshot());
+              expect(trial.stop.signal.aborted).toBe(true);
+              expect(await cursor()).toBeNull();
+            }
+            expect(await dispatch(date)).toMatchObject({
+              calls: Math.max(1, Math.ceil(batch.length / 50)),
+              model: "claude-sonnet-5-6",
+            });
+            snapshots.push(await snapshot());
+            expect(await cursor()).toBe(batch.at(-1)?.seq ?? -1);
+            const active = await prisma.memory.findMany({ where: activeMemory });
+            expect(new Set(active.map((m) => m.text)).size).toBe(active.length);
+            for (const row of active)
+              if (row.sourceMessageId)
+                expect(history.find((m) => m.id === row.sourceMessageId)?.author).toBe("person");
+          }
+          expect((await dispatch(new Date(today + 10 * day))).calls).toBe(0);
+          expect(await snapshot()).toEqual(snapshots.at(-1));
+        } finally {
+          writeFileSync(
+            join(output, `${s.id}-${attempt}.json`),
+            JSON.stringify(snapshots, null, 2),
+            { mode: 0o600 },
+          );
+          await prisma.$disconnect();
+          await pool.end();
+        }
+      },
+      900000,
+    );
+  },
+);

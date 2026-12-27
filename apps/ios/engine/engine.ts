@@ -492,3 +492,5 @@ export function accessInput(
   );
   return JSON.stringify({ keep: !!result && !supplied, clientId: result?.clientId });
 }
+
+export { debug } from "./follow.js";

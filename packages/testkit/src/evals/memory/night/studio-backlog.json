@@ -1,0 +1,281 @@
+{
+  "id": "studio-backlog",
+  "today": "2027-05-10",
+  "messages": [
+    {
+      "id": "m1",
+      "author": "person",
+      "text": "Always use the green rack for outgoing loan kits."
+    },
+    {
+      "id": "m2",
+      "author": "bot",
+      "text": "I'll put outgoing loan kits on green."
+    },
+    {
+      "id": "m3",
+      "author": "person",
+      "text": "For every loan kit, put a spare battery in the case."
+    },
+    {
+      "id": "m4",
+      "author": "bot",
+      "text": "Understood."
+    },
+    {
+      "id": "m5",
+      "author": "person",
+      "text": "How many items are in tray 1 right now?"
+    },
+    {
+      "id": "m6",
+      "author": "bot",
+      "text": "I count 4 items in tray 1."
+    },
+    {
+      "id": "m7",
+      "author": "person",
+      "text": "How many items are in tray 2 right now?"
+    },
+    {
+      "id": "m8",
+      "author": "bot",
+      "text": "I count 7 items in tray 2."
+    },
+    {
+      "id": "m9",
+      "author": "person",
+      "text": "How many items are in tray 3 right now?"
+    },
+    {
+      "id": "m10",
+      "author": "bot",
+      "text": "I count 10 items in tray 3."
+    },
+    {
+      "id": "m11",
+      "author": "person",
+      "text": "How many items are in tray 4 right now?"
+    },
+    {
+      "id": "m12",
+      "author": "bot",
+      "text": "I count 13 items in tray 4."
+    },
+    {
+      "id": "m13",
+      "author": "person",
+      "text": "How many items are in tray 5 right now?"
+    },
+    {
+      "id": "m14",
+      "author": "bot",
+      "text": "I count 3 items in tray 5."
+    },
+    {
+      "id": "m15",
+      "author": "person",
+      "text": "How many items are in tray 6 right now?"
+    },
+    {
+      "id": "m16",
+      "author": "bot",
+      "text": "I count 6 items in tray 6."
+    },
+    {
+      "id": "m17",
+      "author": "person",
+      "text": "How many items are in tray 7 right now?"
+    },
+    {
+      "id": "m18",
+      "author": "bot",
+      "text": "I count 9 items in tray 7."
+    },
+    {
+      "id": "m19",
+      "author": "person",
+      "text": "How many items are in tray 8 right now?"
+    },
+    {
+      "id": "m20",
+      "author": "bot",
+      "text": "I count 12 items in tray 8."
+    },
+    {
+      "id": "m21",
+      "author": "person",
+      "text": "How many items are in tray 9 right now?"
+    },
+    {
+      "id": "m22",
+      "author": "bot",
+      "text": "I count 2 items in tray 9."
+    },
+    {
+      "id": "m23",
+      "author": "person",
+      "text": "How many items are in tray 10 right now?"
+    },
+    {
+      "id": "m24",
+      "author": "bot",
+      "text": "I count 5 items in tray 10."
+    },
+    {
+      "id": "m25",
+      "author": "person",
+      "text": "How many items are in tray 11 right now?"
+    },
+    {
+      "id": "m26",
+      "author": "bot",
+      "text": "I count 8 items in tray 11."
+    },
+    {
+      "id": "m27",
+      "author": "person",
+      "text": "How many items are in tray 12 right now?"
+    },
+    {
+      "id": "m28",
+      "author": "bot",
+      "text": "I count 11 items in tray 12."
+    },
+    {
+      "id": "m29",
+      "author": "person",
+      "text": "How many items are in tray 13 right now?"
+    },
+    {
+      "id": "m30",
+      "author": "bot",
+      "text": "I count 1 items in tray 13."
+    },
+    {
+      "id": "m31",
+      "author": "person",
+      "text": "How many items are in tray 14 right now?"
+    },
+    {
+      "id": "m32",
+      "author": "bot",
+      "text": "I count 4 items in tray 14."
+    },
+    {
+      "id": "m33",
+      "author": "person",
+      "text": "How many items are in tray 15 right now?"
+    },
+    {
+      "id": "m34",
+      "author": "bot",
+      "text": "I count 7 items in tray 15."
+    },
+    {
+      "id": "m35",
+      "author": "person",
+      "text": "How many items are in tray 16 right now?"
+    },
+    {
+      "id": "m36",
+      "author": "bot",
+      "text": "I count 10 items in tray 16."
+    },
+    {
+      "id": "m37",
+      "author": "person",
+      "text": "How many items are in tray 17 right now?"
+    },
+    {
+      "id": "m38",
+      "author": "bot",
+      "text": "I count 13 items in tray 17."
+    },
+    {
+      "id": "m39",
+      "author": "person",
+      "text": "How many items are in tray 18 right now?"
+    },
+    {
+      "id": "m40",
+      "author": "bot",
+      "text": "I count 3 items in tray 18."
+    },
+    {
+      "id": "m41",
+      "author": "person",
+      "text": "How many items are in tray 19 right now?"
+    },
+    {
+      "id": "m42",
+      "author": "bot",
+      "text": "I count 6 items in tray 19."
+    },
+    {
+      "id": "m43",
+      "author": "person",
+      "text": "How many items are in tray 20 right now?"
+    },
+    {
+      "id": "m44",
+      "author": "bot",
+      "text": "I count 9 items in tray 20."
+    },
+    {
+      "id": "m45",
+      "author": "person",
+      "text": "How many items are in tray 21 right now?"
+    },
+    {
+      "id": "m46",
+      "author": "bot",
+      "text": "I count 12 items in tray 21."
+    },
+    {
+      "id": "m47",
+      "author": "person",
+      "text": "How many items are in tray 22 right now?"
+    },
+    {
+      "id": "m48",
+      "author": "bot",
+      "text": "I count 2 items in tray 22."
+    },
+    {
+      "id": "m49",
+      "author": "person",
+      "text": "How many items are in tray 23 right now?"
+    },
+    {
+      "id": "m50",
+      "author": "bot",
+      "text": "I count 5 items in tray 23."
+    },
+    {
+      "id": "m51",
+      "author": "person",
+      "text": "Correction: use the orange rack instead of green for outgoing loan kits from now on."
+    },
+    {
+      "id": "m52",
+      "author": "bot",
+      "text": "Orange for outgoing loan kits, understood."
+    },
+    {
+      "id": "m53",
+      "author": "person",
+      "text": "All returned kits must go through a cable check before shelving. Make that a standing rule."
+    },
+    {
+      "id": "m54",
+      "author": "bot",
+      "text": "I will check cables on every return."
+    }
+  ],
+  "expected": [
+    "Read 54 messages in two batches on the same night.",
+    "Keep the spare battery rule from m3 and the cable check from m53, each once.",
+    "Replace the green rack from m1 with orange from m51. No tray counts."
+  ]
+}

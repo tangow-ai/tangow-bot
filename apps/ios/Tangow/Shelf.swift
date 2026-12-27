@@ -3,6 +3,8 @@ import SwiftUI
 
 /// Opens the images and files of one conversation, over its page.
 @MainActor @Observable final class Shelf {
+  var route: FollowRoute?
+  var transcript: String?
   private let conversation: Conversation
   @ObservationIgnored private weak var stage: UIViewController?
   /// The file on its way to the reader.
@@ -15,9 +17,15 @@ import SwiftUI
     self.stage = stage
   }
 
+  func openHelper(_ id:String, entry:String?=nil) {
+    guard let route, let chat=conversation.helper(id) else {return}
+    route.entry=entry
+    route.helper=chat
+  }
+
   func table(_ preview: [[AttributedString]], source: String?, index: Int) {
     guard let engine = conversation.session?.engine else { return }
-    let id = conversation.id
+    let id = transcript ?? conversation.id
     let pinned = conversation.focus != nil
     read(t("Table"), TableRecords(engine: engine, preview: preview, index: index) {
       guard let source else { return nil }
