@@ -221,25 +221,3 @@ struct WritingBanner: View {
       Tokens.mutedForeground)
   }
 }
-
-struct ChatAccount: View {
-  let session: Session
-  @State private var profile: SettingsModel.Profile?
-  @State private var failed = false
-  var body: some View {
-    Group {
-      if let profile {
-        ProfilePage(session: session, profile: profile, account: session.account)
-      } else if failed {
-        Button(t("Try again.")) { failed = false }
-      } else {
-        ProgressView().task {
-          do {
-            profile = try await session.ask(
-              { try await $0.setting("me", "", false) }, then: { try await $0.reply("me", $1) })
-          } catch { failed = true }
-        }
-      }
-    }.tint(Tokens.primary)
-  }
-}

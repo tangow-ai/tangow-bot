@@ -73,6 +73,21 @@ final class Replying: XCTestCase {
     close()
   }
 
+  @MainActor func testSlashSettings() {
+    _ = open()
+    let field = app.composer
+    field.tap()
+    field.typeText("/general")
+    let general = app.buttons["Settings: General"]
+    XCTAssertTrue(general.waitForExistence(timeout: 4))
+    general.tap()
+    XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+    app.navigationBars.buttons.firstMatch.tap()
+    XCTAssertTrue(field.waitForExistence(timeout: 4))
+    XCTAssertFalse(app.buttons["Send"].exists)
+    close()
+  }
+
   @MainActor func testSwipeReply() {
     let last = open()
     let start = last.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5))

@@ -9,7 +9,10 @@ struct ThreadView: View {
   @Environment(\.dismiss) private var dismiss
   @State private var bot = false
   @State private var settings = false
-  @State private var destination: String?
+  private enum Destination: Hashable {
+    case general, usage, memory(MemoryRecord.Source)
+  }
+  @State private var destination: Destination?
   @State private var opened = false
   @State private var attempt = 0
 
@@ -82,12 +85,17 @@ struct ThreadView: View {
         if action == "chat-settings" {
           settings = true
           bot = true
-        } else { destination = action }
+        } else { destination = action == "settings-usage" ? .usage : .general }
       }
       .navigationDestination(item: $destination) { action in
         if let session = conversation.session {
-          if action == "settings-usage" { Usage(api: Services(session)) }
-          else { ChatAccount(session: session) }
+          switch action {
+          case .usage: Usage(api: Services(session))
+          case .general:
+            Settings(session: session) { destination = .memory($0) }
+              .id(session.selected).aboveBar()
+          case .memory(let source): MemoryChat(session: session, source: source)
+          }
         }
       }
       .sensoryFeedback(.impact(weight: .light), trigger: conversation.sent)

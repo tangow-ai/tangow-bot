@@ -740,7 +740,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 
 - S18a · Composing.testSlashBoundaries — A single line starting with / offers matching skills before localized settings actions, unless naming someone or dictating.
 - S18a · Composing.testSlash — A skill pick fills the field and goes on its own line at send until its token is edited away.
-- S18a · Manual — Settings actions clear the field and open chat, account or usage. Shared bots omit chat settings.
+- S18a · Replying.testSlashSettings — Settings actions clear the field and open chat settings, general settings or usage. Shared bots omit chat settings.
 - S18a · Composing.testKeyboardContext — The focused keyboard gets the last finished words after opening and gives them up on blur or dictation. iOS controls suggestions and insertion.
 - S18a · Composing.testWritingTools — Paste or finish the first link and wait for its server preview. Loading and failures stay silent.
 - S18a · Composing.testRemovedPreview — Remove suppresses previews until the draft empties or leaves. A refused send restores that choice.

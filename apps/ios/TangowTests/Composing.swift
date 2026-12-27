@@ -556,8 +556,11 @@ import XCTest
       await until("original text") { self.field.text == question }
       await picture("editing")
       talk.editing = nil
+      await until("edit dismissed") { self.screen.composer.view.frame.height < 100 }
       talk.answer(try XCTUnwrap(talk.rows?.last?.target))
       await until("reply shown") { self.screen.composer.view.frame.height > 100 }
+      await openKeyboard()
+      XCTAssertEqual(field.text, question)
       await picture("reply")
       talk.answer(nil)
       XCTAssertEqual(talk.draft, question)
