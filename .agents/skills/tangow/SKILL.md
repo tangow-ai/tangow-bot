@@ -46,6 +46,9 @@ Fix configuration rather than disabling workers or using the scripted runtime.
 | Move E2B volumes to Docker | `./tangow provider docker --migrate-existing` | Verified bot/private and shared copies, preserved IDs, Docker readiness; source E2B volumes retained. |
 | Remove unused Docker builds | `./tangow cleanup --yes` | Cache and unused images pruned; containers and volumes retained. |
 
+After verification, `update` trims the shared Docker build cache to a 20 GB target and keeps all images.
+A cache warning leaves the update successful.
+
 `--dry-run` describes an operation; it does not prove prerequisites or connectivity. Keep mutations
 within the user's request. An update request already covers its builds and restart; do not ask
 again for each step. Run cleanup when requested. Use `--migrate-existing` only when the user has

@@ -26,6 +26,11 @@ It reads the ignored `.env.e2b.compose.json` used by the deployment:
 It then starts the services and checks the actual API revision and provider, application images,
 web readiness and, on Docker, the supervisor image. It never resets local commits or deletes data.
 
+After a successful update, Tangow asks Docker to trim the build cache to 20 GB, dropping the least
+recently used entries first. All projects on the same Docker builder share this cache, so other
+projects may need to rebuild some layers. The trim leaves images, containers and volumes alone.
+If Docker cannot trim the cache or lacks `--max-used-space`, Tangow warns and the update still succeeds.
+
 Every real run uses the same worker agent loop: Docker starts one `tangow/worker` container per
 attempt through the supervisor, and E2B starts a worker VM. There is no in-process Pi runtime.
 `AGENT_RUNTIME=pi` is obsolete; Tangow removes that legacy entry from `.env` during update.
