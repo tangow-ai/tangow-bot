@@ -453,6 +453,8 @@ describeIntegration("run executor lifecycle", () => {
         apiKey: "fake-model-key",
       });
       const { prisma, executor } = handles;
+      if (about === "space")
+        await prisma.user.update({ where: { id: me.userId }, data: { primaryBotId: bot.id } });
       const item = MEMORY_CASES.find(({ id }) => id === "E6FR")!;
       const target = item.target!;
       const content = "Amandier — La revue du mardi se tient en salle 24.";
@@ -490,11 +492,13 @@ describeIntegration("run executor lifecycle", () => {
         capabilities: { ...descriptor.capabilities, scripted: false, streaming: false },
       });
       let prompt = "";
+      let rememberSchema: unknown;
       const results: unknown[] = [];
       const runtime = vi
         .spyOn(handles.runtime, "run")
         .mockImplementation(async function* (request): AsyncIterable<AgentRuntimeEvent> {
           prompt = request.prompt;
+          rememberSchema = request.tools.find((tool) => tool.name === "remember")?.inputSchema;
           await prisma.memory.update({
             where: { id: stale.id },
             data: { replacedById: visible.id },
@@ -517,6 +521,7 @@ describeIntegration("run executor lifecycle", () => {
         describe.mockRestore();
       }
       expect(prompt).toContain(visible.text);
+      if (about === "space") expect(rememberSchema).not.toHaveProperty("properties.space");
       const saved = await prisma.memory.findMany({
         where: { ...level, text: content, replacedById: null },
       });
