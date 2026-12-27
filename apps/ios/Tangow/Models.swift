@@ -30,7 +30,7 @@ struct ModelSettings: Decodable {
     let value, label: String
     let options: [ModelChoice]
   }
-  let memory: Memory?
+  let memory, night: Memory?
   let missing: Account?
   let botOptions, botLevels: [ModelChoice]
   let fallback: String
@@ -129,7 +129,7 @@ struct ModelPicker: View {
   let selection: String
   let choose: (String) async throws -> Void
   @State private var saving = false
-  @State private var failed = false
+  @State private var failure: String?
   @State private var search = ""
   @Environment(\.dismiss) private var dismiss
   var body: some View {
@@ -139,7 +139,7 @@ struct ModelPicker: View {
     }
     let groups = Dictionary(grouping: filtered) { $0.group ?? "" }
     List {
-      if failed { SettingsError(message: t("Could not save")) }
+      if let failure { SettingsError(message: failure) }
       ForEach(
         filtered.compactMap { item in
           groups[item.group ?? ""]?.first?.id == item.id ? item.group ?? "" : nil
@@ -150,14 +150,14 @@ struct ModelPicker: View {
             Button {
               guard selection != item.value else { dismiss(); return }
               saving = true
-              failed = false
+              failure = nil
               Task {
                 defer { saving = false }
                 do {
                   try await choose(item.value)
                   dismiss()
                 } catch is CancellationError {
-                } catch { failed = true }
+                } catch { failure = settingsFailure(error, t("Could not save")) }
               }
             } label: {
               HStack {

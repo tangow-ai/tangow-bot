@@ -11,6 +11,7 @@ struct MemoryRecord: Decodable, Identifiable {
 }
 
 @MainActor @Observable final class MemoryList {
+  let removed = RemovedMemories()
   private(set) var records: [MemoryRecord]?
   private(set) var notes: [MemoryDoc]?
   private(set) var emptyTeam = false
@@ -90,6 +91,7 @@ struct PersonalMemory: View {
   @State private var document: MemoryDoc?
   @State private var expanded = Set<String?>()
   let list: AccountMemory
+  @Environment(\.scenePhase) private var phase
   @State private var detail: String?
   @Environment(\.dismiss) private var dismiss
   @State private var models: ModelStore
@@ -104,6 +106,7 @@ struct PersonalMemory: View {
   var body: some View {
     List {
       if page.current {
+        NightSettings(page: page, night: list.night, choices: models.data?.night)
         if let memory = models.data?.memory {
           Section {
             NavigationLink {
@@ -159,6 +162,15 @@ struct PersonalMemory: View {
         if !page.current {
           document = nil
           dismiss()
+        }
+      }
+      .task(id: phase == .active && document == nil) {
+        if phase == .active && document == nil { await list.night.read(page) }
+      }
+      .task(id: phase == .active && document == nil && list.night.status?.running == true) {
+        while phase == .active && document == nil && list.night.status?.running == true && page.current {
+          do { try await Task.sleep(for: .seconds(5)) } catch { return }
+          await list.night.read(page)
         }
       }
       .task { if models.data == nil { await models.refresh() } }
@@ -246,9 +258,11 @@ struct MemoryGroups: View {
     _ scope: String, _ title: String, notes: [MemoryDoc] = [], empty: Bool = false
   ) -> some View {
     let rows = list.records?.filter { $0.scope == scope } ?? []
-    if !rows.isEmpty || !notes.isEmpty || (empty && list.records != nil && list.notes != nil) {
+    let removed = scope == "bot" && page.supportsRemoved
+    let hasRemoved = removed && (list.removed.failed || !list.removed.rows.isEmpty)
+    if hasRemoved || !rows.isEmpty || !notes.isEmpty || (empty && list.records != nil && list.notes != nil) {
       Section(title) {
-        if rows.isEmpty && notes.isEmpty {
+        if rows.isEmpty && notes.isEmpty && !hasRemoved {
           Text(t("Nothing remembered yet")).foregroundStyle(.secondary)
         }
         ForEach(rows) { row in MemoryRow(page: page, row: row) }
@@ -266,6 +280,7 @@ struct MemoryGroups: View {
             }.frame(minHeight: 44).contentShape(Rectangle())
           }.buttonStyle(.plain)
         }
+        if removed { RemovedRows(page: page, list: list.removed).tint(Tokens.primary) }
       }
     }
   }
@@ -299,10 +314,10 @@ private struct MemoryRow: View {
         }
         if row.canDelete {
           Spacer()
-          Button(role: .destructive) {
+          Button {
             confirm = true
           } label: {
-            Text(t("Delete")).frame(minHeight: 44)
+            Text(t("Delete")).fontWeight(row.scope == "bot" ? .semibold : .regular).frame(minHeight: 44)
           }
           .disabled(page.memories.deleting)
           .accessibilityLabel(t("Delete {name}", ["name": row.text]))
