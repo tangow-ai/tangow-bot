@@ -13,6 +13,39 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
+#: src/pages/model-settings/memory-model-setting.tsx:66
+msgid "At night"
+msgstr "À noite"
+
+#: src/pages/model-settings/memory-model-setting.tsx:61
+msgid "Review every night"
+msgstr "Revisar todas as noites"
+
+#: src/pages/model-settings/memory-model-setting.tsx:74
+msgid "Reviewing now"
+msgstr "Revisando"
+
+#. placeholder {0}: review.date
+#: src/pages/model-settings/memory-model-setting.tsx:74
+msgid "Last review {0}"
+msgstr "Última revisão em {0}"
+
+#: src/pages/model-settings/memory-model-setting.tsx:71
+msgid "Last review failed"
+msgstr "A última revisão falhou"
+
+#: src/pages/MemoryLines.tsx:83
+msgid "Removed {count}"
+msgstr "Removidos ({count})"
+
+#: src/pages/MemoryLines.tsx:94
+msgid "Removed {date}"
+msgstr "Removido em {date}"
+
+#: src/pages/MemoryLines.tsx:96
+msgid "Restore {text}"
+msgstr "Restaurar {text}"
+
 #: src/pages/model-settings/memory-model-setting.tsx:16
 msgid "Each bot's own"
 msgstr "O de cada bot"

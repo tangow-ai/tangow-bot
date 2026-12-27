@@ -13,6 +13,7 @@ import {
   Prisma,
   sharedWithFilter,
 } from "@tangow/db";
+import { removedMemories } from "@tangow/memory";
 
 function personalLevels(actor: Actor) {
   return [activeMemories(actor, { scope: "user" }), activeMemories(actor, { scope: "space" })];
@@ -100,7 +101,24 @@ export async function listMemories(
   db: PrismaClient,
   actor: Actor,
   botId?: string,
+  removed = false,
 ): Promise<MemoryRecord[]> {
+  if (removed) {
+    if (!botId) throw new IsolationError();
+    const rows = await db.memory.findMany({
+      where: { ...removedMemories(actor), botId },
+      orderBy: [{ endedAt: "desc" }, { id: "desc" }],
+    });
+    return rows.map(({ id, text, createdAt, endedAt }) => ({
+      id,
+      text,
+      scope: "bot",
+      createdAt: createdAt.toISOString(),
+      endedAt: endedAt!.toISOString(),
+      canDelete: false,
+      source: null,
+    }));
+  }
   const rows = await db.memory.findMany({
     where: { OR: botId ? botLevels(actor, botId) : personalLevels(actor) },
     include: { bot: { select: { userId: true } } },

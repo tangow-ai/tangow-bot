@@ -17,6 +17,10 @@ How to write an entry:
 
 ### 2026-12-27
 
+#### Added
+
+- **You can turn on nightly memory reviews on web, desktop and mobile.** Choose a review model in Settings → Memory, check the last review or retry a failed one. Open Removed in a bot’s Knowledge tab to restore a memory.
+
 #### Changed
 
 - Self-hosted installations no longer include the standalone command for converting older memory notes, which remain editable.

@@ -12,7 +12,7 @@ import { z } from "zod";
 import type { bindHarnesses, ModelAccess } from "./harness-registry.js";
 import type { MemorySource } from "./memory-search.js";
 import { memorySearchTools, searchMemory } from "./memory-search.js";
-import { recallModel, recallScope } from "./recall-scope.js";
+import { memoryModel, recallScope } from "./recall-scope.js";
 import { withAbort } from "./web-ssrf.js";
 
 // Leave time for the parent harness to receive the tool result.
@@ -82,7 +82,14 @@ export async function recall(
     // Reserve the rest of the 45 seconds for the bot if the chosen model stalls.
     const deadline = AbortSignal.any([signal, AbortSignal.timeout(20_000)]);
     async function preferred() {
-      const selected = await recallModel(deps, context, input.model, input.bindRun, secrets);
+      const selected = await memoryModel(
+        "search",
+        deps,
+        context,
+        input.model,
+        input.bindRun,
+        secrets,
+      );
       deadline.throwIfAborted();
       if (!selected) return selected;
       used = selected.model;
