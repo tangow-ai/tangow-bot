@@ -325,12 +325,13 @@ import SwiftUI
     then use: (Engine, String) async throws -> T
   ) async throws -> T {
     guard let credential, let engine else { throw CancellationError() }
-    let space = accountOnly ? nil : fixedSpace ?? (chat == nil ? selected : chat?.spaceId)
+    let space = fixedSpace ?? (accountOnly ? nil : (chat == nil ? selected : chat?.spaceId))
     let generation = revision
     func valid() -> Bool {
-      self.engine === engine
-        && (accountOnly || chat != nil || fixedSpace != nil
-          ? space == nil || pages.contains { $0.id == space } : generation == revision)
+      guard self.engine === engine else { return false }
+      if accountOnly { return true }
+      if chat == nil && fixedSpace == nil { return generation == revision }
+      return space == nil || pages.contains { $0.id == space }
     }
     let request = try await wording(engine)
     let body = try await request.bodyData(bytes)

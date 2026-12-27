@@ -160,20 +160,22 @@ function run(row: RunActivityRow) {
 
 export function botReply(path: string, raw: string, context: Record<string, string>) {
   if (path === "memory/account") {
-    const groups = context.records
-      ? legacyMemoryGroups(
-          unwrap<{ current: { id: string; name: string } }>(raw).current,
-          unwrap(context.records),
-          unwrap(context.notes!),
-        )
+    const legacy = context.records
+      ? unwrap<{ current: { id: string; name: string } }>(raw).current
+      : null;
+    const groups = legacy
+      ? legacyMemoryGroups(legacy, unwrap(context.records!), unwrap(context.notes!))
       : unwrap<AccountMemoryGroup[]>(raw);
     return JSON.stringify(
       groups.map((group) => ({
         spaceId: group.spaceId,
         spaceName: group.spaceName,
+        legacySpace: legacy?.id,
         preview: memoryGroupLines(group, false).visible.length,
         lines: memoryGroupLines(group, true).visible.map((line) =>
-          "text" in line ? { id: line.id, record: line } : { id: line.id, note: line },
+          "text" in line
+            ? { id: line.id, record: line }
+            : { id: line.id, note: { ...line, legacySpace: legacy?.id } },
         ),
       })),
     );

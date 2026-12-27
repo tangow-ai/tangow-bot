@@ -17,11 +17,13 @@ struct Knowledge: View {
 struct MemoryDoc: Decodable, Identifiable {
   let id, scope, path, content, updatedAt: String
   let revision: Int
+  let legacySpace: String?
 }
 
 struct FreshMemory: View {
   let page: BotModel
   let id: String
+  var legacySpace: String? = nil
   @Environment(\.dismiss) private var dismiss
   @State private var fresh: MemoryDoc?
   @State private var failed = false
@@ -41,7 +43,7 @@ struct FreshMemory: View {
       do {
         let docs: [MemoryDoc]
         if page.id.isEmpty {
-          docs = try await page.accountGroups().flatMap { $0.lines.compactMap(\.note) }
+          docs = try await page.accountGroups(in: legacySpace).flatMap { $0.lines.compactMap(\.note) }
         } else {
           docs = try await page.rpc("memory/list")
         }
@@ -107,6 +109,7 @@ struct BotEditor: View {
   @FocusState private var focused: Bool
   @State private var draft: String?
   @State private var busy = false
+  @State private var noteSave = NoteSave()
   @State private var warning: String?
   @State private var discard = false
   @Environment(\.dismiss) private var dismiss
@@ -240,9 +243,7 @@ struct BotEditor: View {
       defer { busy = false }
       do {
         if let doc {
-          let _: MemoryDoc = try await page.rpc(
-            "memory/update",
-            ["documentId": doc.id, "content": draft, "revision": String(doc.revision)])
+          try await noteSave.save(doc, draft, on: page)
         } else {
           await page.read()
           guard !page.failed, !locked else {
@@ -263,13 +264,6 @@ struct BotEditor: View {
         }
         dismiss()
       } catch {
-        if let doc, page.id.isEmpty, let network = error as? URLError, network.code == .timedOut,
-          let groups = try? await page.accountGroups(),
-          groups.contains(where: { $0.lines.contains { $0.note?.id == doc.id && $0.note?.content == draft } })
-        {
-          dismiss()
-          return
-        }
         warning = Language.shared.template(settingsFailure(error, t("Could not save")))
         page.memoryVersion += 1
       }

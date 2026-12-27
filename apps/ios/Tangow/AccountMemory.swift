@@ -6,19 +6,19 @@ struct MemoryGroup: Decodable, Identifiable {
     let record: MemoryRecord?
     let note: MemoryDoc?
   }
-  let spaceId, spaceName: String?
+  let spaceId, spaceName, legacySpace: String?
   let preview: Int
   var lines: [Line]
   var id: String? { spaceId }
 }
 
 extension BotModel {
-  func accountGroups() async throws -> [MemoryGroup] {
+  func accountGroups(in fixedSpace: String? = nil) async throws -> [MemoryGroup] {
     guard current, let engine = session.engine else { throw CancellationError() }
     do {
       return try await rpc("memory/account")
     } catch Failure.missingRoute {
-      let space = session.selected
+      let space = fixedSpace ?? self.space ?? session.selected
       @Sendable @MainActor func legacy(_ path: String) async throws -> String {
         guard current else { throw CancellationError() }
         do {
@@ -50,12 +50,12 @@ extension BotModel {
     return nil
   }
 
-  func load(_ page: BotModel) async {
+  func load(_ page: BotModel, in space: String? = nil) async {
     guard !deleting, page.current else { return }
     generation += 1
     let start = generation
     do {
-      let fresh = try await page.accountGroups()
+      let fresh = try await page.accountGroups(in: space)
       guard page.current, generation == start, !Task.isCancelled else { return }
       groups = fresh
       failed = false
@@ -76,13 +76,40 @@ extension BotModel {
       groups?[index].lines.removeAll { $0.record?.id == id }
     }
     do {
-      let reply: Reply = try await page.rpc("memory/delete", ["id": id])
+      let reply: Reply = try await page.rpc("memory/delete", ["id": id], in: previous?.first?.legacySpace)
       if !reply.ok { throw Failure.server }
     } catch {
       if case Failure.rejected = error { groups = previous }
       errors[id] = settingsFailure(error, t("Could not delete memory"))
     }
     deleting = false
-    await load(page)
+    await load(page, in: previous?.first?.legacySpace)
+  }
+}
+
+@MainActor final class NoteSave {
+  private var uncertain = false
+
+  func save(_ doc: MemoryDoc, _ draft: String, on page: BotModel) async throws {
+    func matches(_ text: String) async throws -> Bool {
+      let groups = try await page.accountGroups(in: doc.legacySpace)
+      return groups.contains { $0.lines.contains { $0.note?.id == doc.id && $0.note?.content == text } }
+    }
+    if uncertain {
+      let saved = try await matches(draft)
+      uncertain = false
+      if saved { return }
+    }
+    do {
+      let _: MemoryDoc = try await page.rpc(
+        "memory/update", ["documentId": doc.id, "content": draft, "revision": String(doc.revision)],
+        in: doc.legacySpace)
+    } catch {
+      guard page.id.isEmpty, page.current else { throw error }
+      uncertain = true
+      guard let saved = try? await matches(draft) else { throw error }
+      uncertain = false
+      if !saved { throw error }
+    }
   }
 }

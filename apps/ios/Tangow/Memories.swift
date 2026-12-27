@@ -164,7 +164,7 @@ struct PersonalMemory: View {
       .task { if models.data == nil { await models.refresh() } }
       .task(id: page.memoryVersion) { await list.load(page) }
       .sheet(item: $document, onDismiss: { page.memoryVersion += 1 }) {
-        FreshMemory(page: page, id: $0.id)
+        FreshMemory(page: page, id: $0.id, legacySpace: $0.legacySpace)
       }
   }
 }
@@ -176,13 +176,14 @@ private struct MemoryDetail: View {
   let open: (MemoryRecord.Source) -> Void
   @Environment(\.dismiss) private var dismiss
   @State private var confirm = false
+  @State private var closing: MemoryRecord?
 
   var body: some View {
     List {
       if list.failed {
         Button(t("Retry")) { Task { await list.load(page) } }
       }
-      if let row = list.record(id) {
+      if let row = closing ?? list.record(id) {
         Section {
           VStack(alignment: .leading) {
             Text(verbatim: row.text).textSelection(.enabled)
@@ -202,6 +203,7 @@ private struct MemoryDetail: View {
               .alert(t("Delete this memory?"), isPresented: $confirm) {
                 Button(t("Cancel"), role: .cancel) {}
                 Button(t("Delete"), role: .destructive) {
+                  closing = row
                   Task { await list.forget(id, on: page) }
                   dismiss()
                 }

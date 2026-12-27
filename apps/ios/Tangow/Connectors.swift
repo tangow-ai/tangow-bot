@@ -47,7 +47,7 @@ func serviceURL(_ text: String) throws -> URL {
   ) async throws -> String {
     try check()
     let result = try await session.ask(
-      for: chat, accountOnly: accountOnly, { try await $0.connectorRequest(path, values, ids, secret) },
+      for: chat, in: accountOnly ? session.selected : nil, accountOnly: accountOnly, { try await $0.connectorRequest(path, values, ids, secret) },
       then: { _, raw in raw })
     try check()
     return result

@@ -139,6 +139,24 @@ import XCTest
     }
   }
 
+  func testMissingMemoryRoute() async throws {
+    let site = try await Site()
+    defer { site.stop() }
+    let path = "/rpc/memory/account"
+    for (status, type, missing) in [
+      (404, "text/plain; charset=utf-8", true), (404, "application/json", false),
+      (500, "text/plain", false),
+    ] {
+      let body = type == "application/json" ? #"{"json":{"message":"Gone"}}"# : "Missing"
+      site.pages[path] = "\(status) Error\r\nContent-Type: \(type)\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)"
+      do {
+        _ = try await HTTP.send(post(try origin(site.address), "rpc/memory/account", body: Data()))
+        XCTFail()
+      } catch Failure.missingRoute { XCTAssertTrue(missing) }
+      catch Failure.rejected, Failure.server { XCTAssertFalse(missing) }
+    }
+  }
+
   func testRefreshAndRefusedDelete() async throws {
     let store = Vault(service: UUID().uuidString)
     try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
@@ -147,19 +165,41 @@ import XCTest
     var gone = false
     var old = false
     var missing = false
+    var writes = 0
+    var saved = "Notes"
+    var unreadable = false
     let session = Session(
-      store: store,
+      store: store, device: UserDefaults(suiteName: store.service)!,
       transport: { request in
         if offline { throw Failure.server }
         switch request.url?.path {
+        case "/rpc/me": return Data(#"{"json":{"userId":"me","spaceId":"s"}}"#.utf8)
         case "/rpc/memory/account": throw Failure.missingRoute
         case "/rpc/spaces/list":
-          return Data(#"{"json":{"current":{"id":"s","name":"Work"}}}"#.utf8)
+          return Data(#"{"json":{"current":{"id":"s","name":"Work","groups":[],"bots":[]},"spaces":[{"id":"s","name":"Work","botSections":[]},{"id":"other","name":"Two","botSections":[],"groups":[],"bots":[]}]}}"#.utf8)
+        case "/rpc/models/routing", "/rpc/preferences/update":
+          let input = try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: [String: Any]]
+          if request.url?.path == "/rpc/models/routing" || input?["json"]?["memoryModel"] != nil {
+            XCTAssertEqual(request.value(forHTTPHeaderField: "x-tangow-space-id"), "other")
+          }
+          return Data(#"{"json":{}}"#.utf8)
+        case "/rpc/memory/update":
+          XCTAssertEqual(request.value(forHTTPHeaderField: "x-tangow-space-id"), "s")
+          let body = try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: [String: Any]]
+          saved = try XCTUnwrap(body?["json"]?["content"] as? String)
+          writes += 1
+          unreadable = writes == 2
+          throw URLError(writes == 1 ? .timedOut : .networkConnectionLost)
         case "/rpc/memory/list":
+          if unreadable { throw Failure.server }
+          XCTAssertEqual(request.value(forHTTPHeaderField: "x-tangow-space-id"), "s")
           return Data(
-            #"{"json":[{"id":"doc","path":"Draft","scope":"user","revision":2,"content":"Notes","updatedAt":"2026-01-01T00:00:00Z"}]}"#
+            #"{"json":[{"id":"doc","path":"Draft","scope":"user","revision":2,"content":"\#(saved)","updatedAt":"2026-01-01T00:00:00Z"}]}"#
               .utf8)
-        case "/rpc/memory/delete": throw Failure.rejected("Refused")
+        case "/rpc/memory/delete":
+          XCTAssertEqual(request.value(forHTTPHeaderField: "x-tangow-space-id"), "s")
+          offline = true
+          throw Failure.rejected("Refused")
         default:
           if old { throw Failure.missingRoute }
           if missing { throw Failure.server }
@@ -169,15 +209,31 @@ import XCTest
               .utf8)
         }
       })
+    await session.refresh()
     let page = BotModel(session, id: "")
     let list = session.account.memories
     await list.load(page)
+    session.select("other")
+    XCTAssertEqual(session.selected, "other")
+    let services = Services(session, accountOnly: true)
+    _ = try await services.raw("models/routing")
+    _ = try await services.raw("preferences/update", ["memoryModel": ""])
+    let doc = try XCTUnwrap(list.groups?.last?.lines.first?.note)
+    let save = NoteSave()
+    try await save.save(doc, "First", on: page)
+    do {
+      try await save.save(doc, "Second", on: page)
+      XCTFail()
+    } catch is URLError {}
+    unreadable = false
+    try await save.save(doc, "Second", on: page)
+    XCTAssertEqual(writes, 2)
     await list.forget("a", on: page)
     XCTAssertEqual(list.errors["a"], "Refused")
-    offline = true
-    await list.load(page)
+    XCTAssertTrue(list.failed)
     XCTAssertEqual(list.record("a")?.id, "a")
     XCTAssertEqual(list.groups?.last?.lines.first?.note?.id, "doc")
+    session.select("s")
     offline = false
     gone = true
     await list.load(page)
