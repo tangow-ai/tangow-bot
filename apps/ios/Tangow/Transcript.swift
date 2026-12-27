@@ -66,6 +66,16 @@ private struct Stage: UIViewControllerRepresentable {
   func updateUIViewController(_ controller: UIViewController, context: Context) {}
 }
 
+private final class TranscriptHistory {
+  let key = UUID().uuidString
+  var engine: Engine?
+
+  deinit {
+    let key = key
+    if let engine { Task { await engine.releaseTranscript(key) } }
+  }
+}
+
 private struct Transcript: View {
   let talk: Conversation
   let path: String
@@ -73,7 +83,10 @@ private struct Transcript: View {
   var peer: Row.Peer?
   var reason: String?
   var helper = false
-  @State private var key = UUID().uuidString
+  @State private var history = TranscriptHistory()
+  @State private var report: Row.Report?
+  @State private var completed: Int?
+  private var key: String { history.key }
   @State private var shelf: Shelf?
   @State private var rows: [Row]?
   @State private var older: String?
@@ -89,39 +102,36 @@ private struct Transcript: View {
     Group {
       if let rows {
         ScrollView {
-          VStack(spacing: 0) {
-            if let reason { Text(reason).foregroundStyle(Tokens.destructive) }
-            if older != nil || failure != nil { controls }
-            if rows.isEmpty, let peer {
-              Text(t("No messages with {peer} yet.", ["peer": peer.name]))
-            }
-            ForEach(rows) { row in
-              if let summary = row.activity?.summary {
-                VStack(alignment: .leading, spacing: 8) {
-                  ForEach(summary.indices, id: \.self) { i in
-                    Text(verbatim: summary[i]).font(i == 0 ? .headline : .subheadline)
-                  }
-                }.frame(maxWidth: .infinity, alignment: .leading).padding().background(
-                  Tokens.card, in: RoundedRectangle(cornerRadius: Tokens.cardRadius)
-                ).padding(.top, row.gap)
-              } else if let activity = row.activity, activity.steps != nil {
-                FollowRow(key: key, row: row, activity: activity, talk: talk)
-              } else {
-                RowView(row: row, author: peer?.name ?? talk.name)
-              }
+          Group {
+            if peer == nil {
+              LazyVStack(spacing: 0) { content(rows) }
+            } else {
+              VStack(spacing: 0) { content(rows) }
             }
           }.padding().environment(\.shelf, shelf)
         }.defaultScrollAnchor(peer == nil ? .top : .bottom, for: .initialOffset)
           .scrollPosition($position)
+          .overlay(alignment: .top) {
+            if failure != nil {
+              controls.background(Tokens.background)
+            } else if loading {
+              ProgressView()
+            }
+          }
           .onScrollGeometryChange(for: ScrollGeometry.self) {
             $0
-          } action: { _, next in
+          } action: { last, next in
             geometry = next
             if let before = previous, next.contentSize.height != before.contentSize.height {
               previous = nil
               position.scrollTo(
                 y: before.contentOffset.y + before.contentInsets.top + next.contentSize.height
                   - before.contentSize.height)
+            } else if older != nil, failure == nil, !loading, completed == attempt,
+              next.visibleRect.minY < next.containerSize.height / 2,
+              next.contentOffset.y < last.contentOffset.y
+            {
+              attempt += 1
             }
           }
       } else if failure != nil {
@@ -139,23 +149,49 @@ private struct Transcript: View {
         shelf = host
       }
     }
-    .task(id: attempt) { await load() }
+    .sheet(item: $report) { item in
+      SessionSheet(
+        talk: talk, title: item.title, id: item.id, run: item.session != true, reason: item.reason)
+    }
+    .task(id: attempt) {
+      guard completed != attempt else { return }
+      await load()
+      if !Task.isCancelled { completed = attempt }
+    }
     .onChange(of: talk.session?.debugMode) {
       if peer == nil {
         rows = nil
         attempt += 1
       }
     }
-    .onDisappear {
-      let engine = talk.session?.engine
-      Task { await engine?.releaseTranscript(key) }
+  }
+
+  @ViewBuilder private func content(_ rows: [Row]) -> some View {
+    if let reason { Text(reason).foregroundStyle(Tokens.destructive) }
+    if rows.isEmpty, let peer {
+      Text(t("No messages with {peer} yet.", ["peer": peer.name]))
+    }
+    ForEach(rows) { row in
+      if let summary = row.activity?.summary {
+        VStack(alignment: .leading, spacing: 8) {
+          ForEach(summary.indices, id: \.self) { i in
+            Text(verbatim: summary[i]).font(i == 0 ? .headline : .subheadline)
+          }
+        }.frame(maxWidth: .infinity, alignment: .leading).padding().background(
+          Tokens.card, in: RoundedRectangle(cornerRadius: Tokens.cardRadius)
+        ).padding(.top, row.gap)
+      } else if let activity = row.activity, activity.steps != nil {
+        FollowRow(key: key, row: row, activity: activity, talk: talk)
+      } else {
+        RowView(row: row, author: peer?.name ?? talk.name, openReport: { report = $0 })
+      }
     }
   }
 
   private var controls: some View {
     VStack {
       if let failure { Text(failure).foregroundStyle(Tokens.destructive) }
-      Button(failure == nil ? t("Load earlier messages") : t("Try again.")) { attempt += 1 }
+      Button(t("Try again.")) { attempt += 1 }
         .frame(minHeight: 44).disabled(loading)
     }
   }
@@ -164,6 +200,7 @@ private struct Transcript: View {
     guard let session = talk.session, let engine = session.engine, !talk.gone,
       !helper || session.debugMode
     else { return }
+    history.engine = engine
     let model = BotModel(session, id: args["own"] ?? talk.id, chat: talk.chat)
     var input = args
     input["before"] = older

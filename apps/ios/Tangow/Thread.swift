@@ -182,6 +182,7 @@ private struct LineView: View {
   let line: Line
   let conversation: Conversation
   let author: String
+  let search: Bool
   /// It came while the person was watching.
   let new: Bool
   @Environment(\.accessibilityReduceMotion) private var reduced
@@ -193,7 +194,7 @@ private struct LineView: View {
     let rewound = conversation.dimmed(line.row)
     Group {
       if let activity = line.row.activity {
-        WorkLine(line: line, author: author, activity: activity, talk: conversation)
+        WorkLine(line: line, author: author, activity: activity, talk: conversation, search: search)
       } else {
         RowView(row: line.row, author: author, decision: line.decision)
       }
@@ -352,7 +353,8 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
           EarlierButton(conversation: conversation, search: search)
         } else if let line {
           LineView(
-            line: line, conversation: conversation, author: conversation.name, new: arriving
+            line: line, conversation: conversation, author: conversation.name, search: search,
+            new: arriving
           ).id(id)
             .environment(\.shelf, shelf)
         } else {

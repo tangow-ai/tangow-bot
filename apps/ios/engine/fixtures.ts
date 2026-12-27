@@ -177,6 +177,7 @@ let run: { id: string; botId: string; status: string; error: null } | null = nul
 let written = "";
 const streams = new Set<ServerResponse>();
 let expandedRun = false;
+let olderRequests = 0;
 function emit(type: string, payload: object) {
   cursor++;
   const event = {
@@ -1324,6 +1325,21 @@ const server = createServer(async (req, res) => {
       created = true;
       await setTimeout(2000);
     }
+    if (q === "platform") {
+      return reply({
+        json: {
+          hits: [
+            {
+              kind: "message",
+              botId: "extra6",
+              title: "Platform change",
+              snippet: "Platform seven.",
+              messageId: "platform",
+            },
+          ],
+        },
+      });
+    }
     if (q === "notes" && !searches++) return res.writeHead(503).end();
     const hits = [
       { kind: "conversation", botId: "archive", title: "Archive", snippet: "Saved notes" },
@@ -1466,6 +1482,27 @@ const server = createServer(async (req, res) => {
           olderCursor: null,
         },
       });
+    if (json.botId === "extra6" && json.around?.entryId === "platform") {
+      return reply({
+        json: {
+          threadId: "follow",
+          entries: [
+            {
+              id: "platform",
+              sessionId: "follow",
+              seq: 1,
+              parentId: null,
+              type: "user.message",
+              runId: "past",
+              botId: "extra6",
+              ts: new Date(start).toISOString(),
+              payload: { blocks: [{ kind: "text", text: "Platform seven." }] },
+            },
+          ],
+          olderCursor: null,
+        },
+      });
+    }
     if (json.groupId === "crew") return gather(req.url.slice(13), json, res);
     if (
       (json.botId === "extra6" || json.botId === "extra7") &&
@@ -1505,7 +1542,9 @@ const server = createServer(async (req, res) => {
             activeRuns: [],
           },
         });
-      if (req.url.endsWith("/peerMessages"))
+      if (req.url.endsWith("/peerMessages")) {
+        if (!json.before) olderRequests = 0;
+        else if (++olderRequests !== 2) return res.writeHead(503).end();
         return reply({
           json: {
             olderCursor: json.before ? null : "follow31",
@@ -1520,6 +1559,7 @@ const server = createServer(async (req, res) => {
             }),
           },
         });
+      }
       const messages = [
         entry(2, "bot.message.sent", {
           to: peer,

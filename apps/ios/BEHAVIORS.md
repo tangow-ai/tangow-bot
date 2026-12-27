@@ -802,11 +802,11 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Open a created helper from its card. Archived and deleted helpers explain what remains and have no link. Missing access leaves the current conversation intact (Following.testHelperStatusAndHistory, manual).
 - Edit a proposed bot’s name and instructions, validate them and keep its remaining details read-only (Talk.testCreateBot).
 - Tap an exchange to read the pair’s messages. Open the peer separately at its source when supplied. Agents without a bot thread have no link (FollowingJourney.testFollowWork).
-- Earlier exchanges load above the current page. Names, times and address prefixes use shared grouping and formatting (Following.testHelperStatusAndHistory, manual).
-- Routine titles and grouped failures open the full run transcript. Legacy routine_run cards use the stored recap, omitting failed digests (FollowingJourney.testFollowWork, Following.testRoutineCard).
+- Approaching the top loads earlier exchanges once. A failed page offers a retry without moving the reader. Tabs preserve the loaded pages and position (FollowingJourney.testFollowWork). Names, times and address prefixes use shared grouping and formatting (Following.testHelperStatusAndHistory, manual).
+- Routine titles follow the date and grouped failures include their reason. Both open a lazy run transcript. Risen cards and steps remain visible and other routines can be opened from a session (Following.testRisenContentAndNestedRun). Legacy routine_run cards use the stored recap, omitting failed digests (FollowingJourney.testFollowWork, Following.testRoutineCard).
 - Debug mode defaults off and persists on the device. Changing it redraws live and search pages, including during a run (Following.testInspectWhileRunning).
 - Debug mode requests every run on initial and earlier Activity pages (Following.testActivityPages).
-- Expand a duration and step count to read call names, then open a call for its plain input and output. Older steps explain absent details. Closing debug mode removes them (FollowingJourney.testFollowWork, Following.testInspectWhileRunning).
+- Steps announce their expansion state and use the current screen’s history even after a search. Expand a duration and step count to read call names, then open a call for its plain input and output. Older steps explain absent details. Closing debug mode removes them (FollowingJourney.testFollowWork, Following.testInspectWhileRunning).
 - Safety limits for command and file data are 256 UTF-16 units per title and 16,384 per input or output. The disclosure lists at most 1,000 calls so it cannot allocate an unbounded number of native controls.
 ### Following work across pages
 - Keep the first visible exchange in place on prepend, group across pages and open at the latest exchange with both bots named.

@@ -34,7 +34,6 @@ import SwiftUI
   /// Oldest first, nil until the first answer. Each line is watched on its own, so a streamed word
   /// draws its own line again and leaves the list alone.
   private(set) var live: [Line]?
-  var showingSearch: Bool { found != nil }
   private var found: [Line]?
   private(set) var focus: String?
   private var foundOlder: String?

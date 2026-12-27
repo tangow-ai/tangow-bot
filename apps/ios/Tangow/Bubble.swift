@@ -6,6 +6,7 @@ struct RowView: View {
   /// The bot's name in a chat with one bot, for VoiceOver.
   let author: String
   var decision: Decision?
+  var openReport: ((Row.Report) -> Void)?
   /// How many times each reaction appeared or grew while on screen, whoever sent it.
   @State private var pops: [String: Int] = [:]
   @Environment(\.accessibilityReduceMotion) private var reduced
@@ -22,7 +23,7 @@ struct RowView: View {
         Text(marker).font(.caption.weight(.semibold)).foregroundStyle(Tokens.mutedForeground)
           .padding(.top, 14)
       }
-      content.frame(maxWidth: .infinity)
+      reportedContent
     }
     .padding(.top, row.marker == nil ? row.gap : 0)
     .sensoryFeedback(.success, trigger: row.prompt) { old, next in
@@ -35,6 +36,30 @@ struct RowView: View {
       where reaction.count > old.first(where: { $0.emoji == reaction.emoji })?.count ?? 0 {
         pops[reaction.emoji, default: 0] += 1
       }
+    }
+  }
+
+  @ViewBuilder private var reportedContent: some View {
+    if let report = row.activity?.report, let openReport {
+      if row.kind == .failure {
+        Button {
+          openReport(report)
+        } label: {
+          content
+        }.buttonStyle(.plain)
+      } else {
+        VStack(alignment: .leading, spacing: 4) {
+          Button {
+            openReport(report)
+          } label: {
+            Text(verbatim: report.title).font(Font.caption.weight(.bold)).foregroundStyle(Tokens.mutedForeground)
+              .frame(minHeight: 44, alignment: .bottom)
+          }.buttonStyle(.plain)
+          content.frame(maxWidth: .infinity)
+        }
+      }
+    } else {
+      content.frame(maxWidth: .infinity)
     }
   }
 

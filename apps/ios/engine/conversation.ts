@@ -1261,6 +1261,10 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
             : legacyReport;
       return {
         ...shown,
+        text:
+          shown.kind === "failure" && report?.reason
+            ? `${shown.text} · ${report.reason}`
+            : shown.text,
         activity:
           running || steps || peer || report || child
             ? { tasks: running, steps, peer, report, child }
@@ -1382,14 +1386,22 @@ export function transcript(raw: string, context: Record<string, string>) {
       (item.kind === "routine" && item.runId === context.runId) ||
       drawsNothing(item, (blocks) => visible(blocks).length > 0),
   });
-  // A transcript cannot answer the parent's outstanding request or open another report.
+  // A transcript cannot answer the parent's outstanding request.
   const rows = rowsOf({ ...view, waiting: null }, state, {
     ...blank(),
     state,
     mine: new Map(),
   }).map((row) => {
     const { target, copyText, edit, speech, swipe, previewID, ...plain } = row;
-    if (plain.activity?.report || plain.activity?.peer) plain.activity = undefined;
+    if (plain.activity) {
+      const { peer, report, ...rest } = plain.activity;
+      plain.activity =
+        report && !report.session
+          ? { ...rest, report }
+          : rest.child || rest.steps || rest.tasks
+            ? rest
+            : undefined;
+    }
     if (plain.prompt) {
       const { title, detail, status } = plain.prompt;
       return {

@@ -55,6 +55,7 @@ struct WorkLine: View {
   let author: String
   let activity: Row.Activity
   let talk: Conversation
+  let search: Bool
 
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -63,20 +64,8 @@ struct WorkLine: View {
           Text(marker).font(.caption.weight(.semibold)).foregroundStyle(Tokens.mutedForeground)
             .padding(.top, 14)
         }
-        FollowRow(row: line.row, activity: activity, talk: talk)
+        FollowRow(search: search, row: line.row, activity: activity, talk: talk)
           .padding(.top, line.row.marker == nil ? line.row.gap : 0)
-      } else if let report = activity.report {
-        Button {
-          shelf?.route?.report = report
-        } label: {
-          if line.row.kind == .failure {
-            message
-          } else {
-            Text(report.title).font(.caption.bold()).foregroundStyle(Tokens.mutedForeground).frame(
-              minHeight: 44)
-          }
-        }.buttonStyle(.plain)
-        if line.row.kind != .failure { message }
       } else {
         message
       }
@@ -97,7 +86,9 @@ struct WorkLine: View {
   }
 
   private var message: some View {
-    RowView(row: line.row, author: author, decision: line.decision)
+    RowView(
+      row: line.row, author: author, decision: line.decision,
+      openReport: { shelf?.route?.report = $0 })
   }
 }
 
@@ -126,6 +117,7 @@ struct ChildCard: View {
 struct FollowRow: View {
   @Environment(\.shelf) private var shelf
   var key: String? = nil
+  var search = false
   @State private var expanded = false
   let row: Row
   let activity: Row.Activity
@@ -148,8 +140,10 @@ struct FollowRow: View {
         } label: {
           Label(label, systemImage: expanded ? "chevron.down" : "chevron.forward").frame(
             minHeight: 44)
+        }.accessibilityValue(expanded ? t("Expanded") : t("Collapsed"))
+        if expanded {
+          Calls(search: search, talk: talk, session: session, key: key, rowID: row.id, label: label)
         }
-        if expanded { Calls(talk: talk, session: session, key: key, rowID: row.id, label: label) }
       }.font(.footnote).foregroundStyle(Tokens.mutedForeground)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -157,6 +151,8 @@ struct FollowRow: View {
 }
 
 private struct Calls: View {
+  let search: Bool
+  @State private var retry = 0
   let talk: Conversation
   let session: Session
   let key: String?
@@ -172,7 +168,7 @@ private struct Calls: View {
             Task {
               guard
                 let payload: StepCall.Payload = try? await session.engine?.steps(
-                  key ?? talk.id, rowID, pinned: key == nil && talk.showingSearch, index: i),
+                  key ?? talk.id, rowID, pinned: search, index: i),
                 session.debugMode, !talk.gone
               else {
                 failed = true
@@ -185,10 +181,10 @@ private struct Calls: View {
           }
         }
       }
-      if failed { Text(t("Try again.")) }
-    }.task(id: label) {
+      if failed { Button(t("Try again.")) { retry += 1 } }
+    }.task(id: "\(label):\(retry)") {
       let loaded: [String]? = try? await session.engine?.steps(
-        key ?? talk.id, rowID, pinned: key == nil && talk.showingSearch, index: -1)
+        key ?? talk.id, rowID, pinned: search, index: -1)
       guard !Task.isCancelled, session.debugMode, !talk.gone else { return }
       names = loaded
       failed = loaded == nil

@@ -239,3 +239,45 @@ extension Following {
     XCTAssertEqual(group.rows.first?.activity?.peer?.own, "b")
   }
 }
+
+extension Following {
+  func testRisenContentAndNestedRun() async throws {
+    try await engine.debug(true)
+    let entries = [
+      Sample.entry(
+        1, "routine.started", ["sessionId": "weekly", "routineId": "digest", "name": "Weekly"],
+        run: "r"),
+      Sample.entry(
+        2, "bot.text",
+        [
+          "originSessionId": "weekly",
+          "blocks": [
+            ["kind": "child_bot", "botId": "guide", "name": "Guide", "status": "created"]
+          ],
+        ], run: "other"),
+      Sample.entry(
+        3, "bot.text",
+        [
+          "originSessionId": "weekly",
+          "blocks": [["kind": "steps", "steps": [["label": "Read", "count": 1]]]],
+        ], run: "more"),
+      Sample.entry(
+        4, "routine.started", ["sessionId": "nested", "routineId": "news", "name": "News"],
+        run: "child"),
+      Sample.entry(
+        5, "routine.finished",
+        [
+          "status": "failed", "error": "Computer unavailable", "result": "",
+          "usage": ["inputTokens": 1, "outputTokens": 1],
+        ], run: "child"),
+    ]
+    let page = try await engine.open("b", Sample.snapshot(entries))
+    XCTAssertEqual(
+      page.rows.first(where: { $0.kind == .failure })?.text, "News · Computer unavailable")
+    let sheet: Exchange.Page = try await engine.botReply(
+      "runs/entries", Sample.snapshot(entries), ["chat": "b", "key": "sheet", "runId": "r"])
+    XCTAssertEqual(sheet.rows.compactMap(\.activity?.child?.id), ["guide"])
+    XCTAssertEqual(sheet.rows.compactMap(\.activity?.steps), ["1 step"])
+    XCTAssertEqual(sheet.rows.compactMap(\.activity?.report?.id), ["child"])
+  }
+}

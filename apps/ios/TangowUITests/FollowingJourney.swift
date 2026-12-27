@@ -54,7 +54,18 @@ import XCTest
       helper.tap()
       let steps = button(french ? "étape" : "step")
       XCTAssertTrue(steps.waitForExistence(timeout: 8))
+      if !french {
+        app.bar.buttons["Search"].tap()
+        app.searchFields.firstMatch.typeText("platform")
+        let hit = button("Platform change")
+        XCTAssertTrue(hit.waitForExistence(timeout: 5))
+        hit.tap()
+        XCTAssertTrue(app.staticTexts["You, Platform seven."].waitForExistence(timeout: 5))
+        app.bar.buttons["Home"].tap()
+        XCTAssertEqual(steps.value as? String, "Collapsed")
+      }
       steps.tap()
+      if !french { XCTAssertEqual(steps.value as? String, "Expanded") }
       let read = app.buttons["Read"]
       XCTAssertTrue(read.waitForExistence(timeout: 5))
       capture("conversation")
@@ -92,14 +103,36 @@ import XCTest
       XCTAssertTrue(latest.waitForExistence(timeout: 6))
       XCTAssertTrue(latest.isHittable)
       capture("exchange")
-      let earlier = button(french ? "Charger les messages précédents" : "Load earlier messages")
+      func returnToExchange() {
+        app.bar.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Your turn'")).firstMatch
+          .tap()
+        app.bar.buttons["Home"].tap()
+      }
+      if !french {
+        returnToExchange()
+        XCTAssertTrue(latest.waitForExistence(timeout: 5))
+        XCTAssertTrue(latest.isHittable)
+        XCTAssertFalse(button("Try again.").exists)
+      }
+      let earlier = button(french ? "Réessayez." : "Try again.")
       for _ in 0..<6 where !earlier.isHittable { app.swipeDown() }
+      XCTAssertTrue(earlier.waitForExistence(timeout: 5))
+      if !french {
+        returnToExchange()
+        XCTAssertTrue(earlier.waitForExistence(timeout: 5))
+      }
       let anchor = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Route 32 via'"))
         .firstMatch
       let y = anchor.frame.minY
       earlier.tap()
       XCTAssertTrue(earlier.waitForNonExistence(timeout: 5))
       XCTAssertEqual(anchor.frame.minY, y, accuracy: 4)
+      if !french {
+        returnToExchange()
+        XCTAssertTrue(anchor.waitForExistence(timeout: 5))
+        XCTAssertEqual(anchor.frame.minY, y, accuracy: 4)
+        XCTAssertTrue(latest.exists)
+      }
       back()
       let child = button("Checks the timetable")
       if !child.isHittable { app.swipeDown() }
