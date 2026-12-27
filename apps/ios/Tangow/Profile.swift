@@ -167,7 +167,7 @@ struct ProfilePage: View {
           Task { await session.setDebug(enabled) }
         })) {
           Text(t("Debug mode"))
-          Text(t("Show agent steps, and every run in a bot's activity."))
+          Text(t("Show agent steps."))
         }.disabled(session.switchingDebug).tint(Tokens.primary)
       }
       Button(t("Change password")) {

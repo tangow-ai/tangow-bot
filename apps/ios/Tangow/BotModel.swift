@@ -206,11 +206,9 @@ struct BotActivity: Decodable {
       paging = false
       if queued { Task { await loadActivity(earlier: true) } }
     }
-    let mode = session.debugMode
     do {
       var args = earlier ? ["cursor": activity?.cursor ?? ""] : [:]
       if !routineFilter.isEmpty { args["routineId"] = routineFilter }
-      if mode { args["debug"] = "1" }
       let next: BotActivity = try await rpc(
         "bots/activity", args,
         context: [
@@ -218,12 +216,6 @@ struct BotActivity: Decodable {
           "zone": TimeZone.current.identifier,
           "earlier": earlier ? "1" : "",
         ])
-      guard mode == session.debugMode else {
-        activity = nil
-        loading = false
-        await loadActivity()
-        return
-      }
       activity = next
       if earlier || !failedEarlier {
         activityFailed = false
@@ -231,14 +223,8 @@ struct BotActivity: Decodable {
       }
     } catch {
       guard current, !gone, !Task.isCancelled else { return }
-      if mode != session.debugMode {
-        activity = nil
-        loading = false
-        await loadActivity()
-      } else {
-        activityFailed = true
-        failedEarlier = earlier
-      }
+      activityFailed = true
+      failedEarlier = earlier
     }
   }
 

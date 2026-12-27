@@ -101,11 +101,10 @@ final class Following: XCTestCase {
   }
 
   func testActivityPages() async throws {
-    let regular = try await engine.botRequest("bots/activity", "b", [:])
-    XCTAssertFalse(regular.body.contains("allRuns"))
-    let debug = try await engine.botRequest("bots/activity", "b", ["debug": "1", "cursor": "123"])
-    XCTAssertTrue(debug.body.contains("\"allRuns\":true"))
-    XCTAssertTrue(debug.body.contains("\"cursor\":123"))
+    try await engine.debug(true)
+    let page = try await engine.botRequest("bots/activity", "b", ["cursor": "123"])
+    XCTAssertFalse(page.body.contains("allRuns"))
+    XCTAssertTrue(page.body.contains("\"cursor\":123"))
   }
 }
 
@@ -200,9 +199,9 @@ extension Following {
           continue
         }
         await page.loadActivity()
-        XCTAssertFalse(page.activityFailed)
-        XCTAssertEqual(reads, action == "disable" ? 2 : 1)
-        XCTAssertEqual(page.activity != nil, action == "disable")
+        XCTAssertEqual(page.activityFailed, action == "disable")
+        XCTAssertEqual(reads, 1)
+        XCTAssertNil(page.activity)
       }
     }
   }
