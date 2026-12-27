@@ -22,6 +22,11 @@ model User {
   /// UI locale code the app runs in, e.g. "fr".
   locale                      String?
   dreamOn                     Boolean                      @default(false)
+  nightModelProvider          String?
+  nightModelId                String?
+  nightStartedAt              DateTime?
+  nightEndedAt                DateTime?
+  nightFailed                 Boolean                      @default(false)
   memoryModelProvider         String?
   memoryModelId               String?
   /// The person's primary bot: a top-level bot of theirs in their personal space. The only marker.

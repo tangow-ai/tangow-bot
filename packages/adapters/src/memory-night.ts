@@ -28,18 +28,39 @@ import { ModelCallRuntime } from "./model-call-runtime.js";
 import { classifyModelRoute } from "./model-route-classification.js";
 import { nightPi } from "./night-pi.js";
 import { nightActions, nightGoal, nightTools } from "./night-tools.js";
+import { memoryModel } from "./recall-scope.js";
 
 const key = (userId: string) => `memory.night:${userId}`;
 type Jobs = { prisma: PrismaClient; jobs: JobPublisher };
 
 export async function setDreamOn({ prisma, jobs }: Jobs, userId: string, dreamOn: boolean) {
-  await prisma.$transaction(async (tx) => {
-    await tx.user.update({ where: { id: userId }, data: { dreamOn } });
-    if (!dreamOn) await tx.memory.deleteMany({ where: { userId, hiddenAt: { not: null } } });
-  });
-  if (dreamOn)
-    await jobs.enqueue({ name: "memory.night", payload: { userId }, replaceKey: key(userId) });
-  else await jobs.cancel(key(userId));
+  if (dreamOn) {
+    // Claim activation or retry once, even when two devices submit it together.
+    const { count } = await prisma.user.updateMany({
+      where: {
+        id: userId,
+        OR: [{ dreamOn: false }, { nightStartedAt: null }, { nightEndedAt: { not: null } }],
+      },
+      data: { dreamOn, nightStartedAt: new Date(), nightEndedAt: null, nightFailed: false },
+    });
+    if (!count) return;
+    try {
+      await jobs.enqueue({ name: "memory.night", payload: { userId }, replaceKey: key(userId) });
+    } catch (error) {
+      await prisma.user.update({
+        where: { id: userId },
+        data: { nightEndedAt: new Date(), nightFailed: true },
+      });
+      throw error;
+    }
+  } else {
+    // A later opt-in can enqueue as soon as the transaction commits.
+    await jobs.cancel(key(userId));
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: userId }, data: { dreamOn } });
+      await tx.memory.deleteMany({ where: { userId, hiddenAt: { not: null } } });
+    });
+  }
 }
 
 // Keep the next local 3am queued across worker downtime.
@@ -66,6 +87,10 @@ type Message = Pick<SessionEntry, "id" | "seq" | "type" | "payload" | "createdAt
   quote: string | null;
 };
 
+function choiceText(block: ReturnType<typeof ChoiceBlock.parse>) {
+  return [block.question, ...block.options.map((o) => `${o.letter}. ${o.label}`)].join("\n");
+}
+
 function messageText(row: Message) {
   const payload = row.payload as Prisma.JsonObject;
   switch (row.type) {
@@ -86,12 +111,17 @@ function messageText(row: Message) {
       );
     }
     case "assistant.choice": {
-      const block = ChoiceBlock.parse(payload.block);
-      return [block.question, ...block.options.map((o) => `${o.letter}. ${o.label}`)].join("\n");
+      return choiceText(ChoiceBlock.parse(payload.block));
     }
     default:
       return blocksOf(row)
-        .flatMap((b) => (b.kind === "text" ? [b.text] : []))
+        .flatMap((b) =>
+          b.kind === "text"
+            ? [b.text]
+            : b.kind === "choice" && row.type === "bot.text"
+              ? [choiceText(b)]
+              : [],
+        )
         .join("\n");
   }
 }
@@ -272,7 +302,8 @@ async function dream(
     const context = { ...scope, runId, traceId: runId, operationId: runId, signal };
     const choice = agentModelChoice(userId, bot.space.memberships[0], bot);
     // A missing fixed connection must never send private history to a different model.
-    const { transport, loadModel } = bindHarnesses(deps)(
+    const bindRun = bindHarnesses(deps);
+    const { transport, loadModel } = bindRun(
       choice.harness === "pi-native" && choice.model
         ? { ...choice, source: "snapshot", mode: "fixed", model: choice.model }
         : choice,
@@ -296,11 +327,15 @@ async function dream(
     });
     signal.throwIfAborted();
     if ("error" in selected) throw new Error(selected.error);
+    const preferred = await memoryModel("night", deps, scope, selected.model, bindRun, secrets);
+    signal.throwIfAborted();
+    if (preferred === null) throw new Error("Unavailable night model");
+    const runtime = preferred?.runtime ?? transport.runtime;
     const request: AgentRunRequest = {
       runId,
       botId,
       threadId,
-      model: selected.model,
+      model: preferred?.model ?? selected.model,
       secrets,
       instructions: nightGoal,
       history: [],
@@ -325,9 +360,8 @@ async function dream(
         },
       });
     }
-    if (choice.harness === "pi-native" && transport.runtime instanceof ModelCallRuntime)
-      await nightPi(request, signal, record);
-    else for await (const event of transport.runtime.run(request, context)) await record(event);
+    if (runtime instanceof ModelCallRuntime) await nightPi(request, signal, record);
+    else for await (const event of runtime.run(request, context)) await record(event);
   };
   try {
     await Promise.race([run(), aborted(signal, controller)]);
@@ -354,11 +388,12 @@ async function dream(
 
 export async function memoryNight(deps: NightDeps, userId: string, now = new Date()) {
   const { prisma } = deps;
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { dreamOn: true, timezone: true },
+  const [user] = await prisma.user.updateManyAndReturn({
+    where: { id: userId, dreamOn: true },
+    data: { nightStartedAt: now, nightEndedAt: null, nightFailed: false },
+    select: { timezone: true },
   });
-  if (!user?.dreamOn) return;
+  if (!user) return;
   const timezone = user.timezone && isValidTimezone(user.timezone) ? user.timezone : "UTC";
   const bots = await prisma.bot.findMany({
     where: privateBot(userId),
@@ -399,4 +434,9 @@ export async function memoryNight(deps: NightDeps, userId: string, now = new Dat
     await prisma.memory.deleteMany({
       where: { userId, id: { in: purge.map((row) => row.id) }, hiddenAt: { not: null } },
     });
+  deps.shutdownSignal?.throwIfAborted();
+  await prisma.user.updateMany({
+    where: { id: userId, nightStartedAt: now },
+    data: { nightEndedAt: new Date(), nightFailed: pending.length > 0 },
+  });
 }
