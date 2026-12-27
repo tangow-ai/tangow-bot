@@ -228,7 +228,8 @@ export function modelRequest(path: string, v: Fields, secret: string) {
       } satisfies Input["voice"]["setVoice"]);
     case "voice/prepare":
       return wire(path, {
-        text: t("Hi, this is how I'll sound when I read replies out loud."),
+        botId: v.botId,
+        text: v.text ?? t("Hi, this is how I'll sound when I read replies out loud."),
       } satisfies Input["voice"]["prepare"]);
     case "usage/breakdown":
       return wire(path, {

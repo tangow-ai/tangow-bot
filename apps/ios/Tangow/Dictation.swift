@@ -60,6 +60,7 @@ struct Speech {
 
   func start() {
     guard available, !on, let talk, !talk.sending, !talk.gone, let session = talk.session else { return }
+    session.playback.stop()
     on = true
     started += 1
     talk.mentions.close()

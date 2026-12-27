@@ -8,6 +8,14 @@ export const native = [
     "帐户可能已创建。请查看邮件或登录。",
   ],
   [
+    "Could not confirm whether the conversation was cleared.",
+    "Impossible de confirmer si la conversation a été effacée.",
+    "Не удалось подтвердить очистку беседы.",
+    "无法确认对话是否已清除。",
+  ],
+  ["{count} rows", "{count} lignes", "Строк: {count}", "{count} 行"],
+  ["1 row", "1 ligne", "1 строка", "1 行"],
+  [
     "Add a Cloudflare Access service token in Settings > Server.",
     "Ajoutez un jeton de service Cloudflare Access dans Réglages > Serveur.",
     "Добавьте токен службы Cloudflare Access в разделе «Настройки > Сервер».",

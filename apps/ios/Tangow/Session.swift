@@ -162,6 +162,7 @@ import SwiftUI
   private let transport: (URLRequest) async throws -> Data
   private let stream: (URLRequest) -> AsyncThrowingStream<Data, Error>
   private let download: (URLRequest, URL) async throws -> Void
+  let playback = Playback()
   let speech: Speech
   private var credential: Credential?
   private(set) var engine: Engine?
@@ -218,6 +219,7 @@ import SwiftUI
   func select(_ id: String) {
     guard selected != id, pages.contains(where: { $0.id == id }) else { return }
     if selected != nil { search.switchSpace(in: self) }
+    playback.stop()
     revision += 1
     computers = Computers()
     selected = id
@@ -427,10 +429,12 @@ import SwiftUI
     return made
   }
 
-  func sample(_ text: String) async throws -> Data {
+  func sample(_ text: String, botId: String? = nil, space: String? = nil) async throws -> Data {
     guard let credential, let engine else { throw CancellationError() }
-    let body = try JSONEncoder().encode(["text": text])
-    let request = credential.request("api/voice/speak", body: body, space: selected)
+    var input = ["text": text]
+    input["botId"] = botId
+    let body = try JSONEncoder().encode(input)
+    let request = credential.request("api/voice/speak", body: body, space: space ?? selected)
     return try await expiring(engine, credential) { try await transport(request) }
   }
 
@@ -713,6 +717,7 @@ import SwiftUI
     defer { busy = false }
     pending?.cancel()
     pending = nil
+    playback.stop()
     Media.forgetPictures()
     for page in pages { try? lastBotStore(page.id)?.clear() }
     engine = nil

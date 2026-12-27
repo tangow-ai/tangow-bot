@@ -169,6 +169,10 @@ actor Engine {
     try call("preference", [locale, me, zone])
   }
 
+  func threadMenu(shared: Bool) throws -> [ThreadAction] {
+    try call("threadMenu", [shared])
+  }
+
   func request(_ name: String) throws -> Read { try call("request", [name]) }
 
   func inbox(_ raw: String, me: String, folded: Set<String> = [], version: Int = 0) throws -> Inbox {
@@ -311,6 +315,32 @@ actor Engine {
         rows[index].blocks = [.text(.init(text: linked(AttributedString(row.text))))]
       default: break
       }
+    }
+  }
+
+  func reading(_ chat: String, _ row: String, pinned: Bool) throws -> Row.Reading {
+    try call("reading", [chat, row, pinned, false])
+  }
+
+  func tableText(_ chat: String, _ row: String, pinned: Bool) throws -> String {
+    try call("reading", [chat, row, pinned, true])
+  }
+
+  func records(_ preview: [[AttributedString]], source: String?, index: Int) -> [[AttributedString]] {
+    var rows = preview
+    if let source {
+      let tables = blocks(of: source, link: address).compactMap { block -> [[AttributedString]]? in
+        if case .table(let table) = block { return table }
+        return nil
+      }
+      if tables.indices.contains(index) { rows = tables[index] }
+    }
+    guard (rows.first?.count ?? 0) > 1 else { return rows }
+    let numbers = rows.dropFirst().map { String($0[0].characters) }
+    guard let numbered: Bool = try? call("numberedRows", [numbers]), numbered else { return rows }
+    return rows.enumerated().map { index, cells in
+      let prefix = String(cells[0].characters).trimmingCharacters(in: .whitespacesAndNewlines.union(.init(charactersIn: ".")))
+      return [AttributedString(prefix + ". ") + cells[1]] + cells.dropFirst(2)
     }
   }
 
