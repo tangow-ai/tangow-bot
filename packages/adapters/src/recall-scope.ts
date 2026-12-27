@@ -8,7 +8,8 @@ import { connectedModelIssue } from "./model-selection.js";
 import { parseModelSecret } from "./pi-oauth.js";
 
 /** Undefined keeps the default. Null signals an unavailable saved model. */
-export async function recallModel(
+export async function memoryModel(
+  purpose: "search" | "night",
   { prisma }: ModelAccess,
   actor: { userId: string; spaceId: string },
   parent: AgentRunModel,
@@ -17,11 +18,17 @@ export async function recallModel(
 ) {
   if (localMemoryOnly(parent)) return;
   const { userId } = actor;
-  const { memoryModelProvider: modelProvider, memoryModelId: modelId } =
-    await prisma.user.findUniqueOrThrow({
-      where: { id: userId },
-      select: { memoryModelProvider: true, memoryModelId: true },
-    });
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: {
+      memoryModelProvider: true,
+      memoryModelId: true,
+      nightModelProvider: true,
+      nightModelId: true,
+    },
+  });
+  const modelProvider = purpose === "night" ? user.nightModelProvider : user.memoryModelProvider;
+  const modelId = purpose === "night" ? user.nightModelId : user.memoryModelId;
   if (!modelProvider || !modelId) return;
 
   // A fixed choice belongs to the author even when the bot belongs to someone else.

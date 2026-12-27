@@ -44,6 +44,7 @@ function memoryLocation(request: MemoryReadRequest, context: AdapterContext) {
 
 import { writeRevision } from "./revision.js";
 
+export { removedMemories, restoreMemory } from "./facts.js";
 export { writeNightMemory } from "./night.js";
 
 export class MarkdownMemoryStore implements MemoryStore {
