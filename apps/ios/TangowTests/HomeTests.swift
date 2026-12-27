@@ -135,7 +135,7 @@ import XCTest
     XCTAssertEqual(try section(work).state, "Collapsed")
 
     await session.logout(revoke: false)
-    try store.save(Credential(origin: try origin("localhost"), token: "again"))
+    try store.replace(Credential(origin: try origin("localhost"), token: "again"))
     session = open()
     await session.refresh()
     XCTAssertTrue(try section(work).folded, "Kept on the device")
@@ -293,7 +293,7 @@ extension HomeTests {
       XCTFail("Expected cancellation")
     } catch is CancellationError {}
     XCTAssertTrue(session.pages.isEmpty)
-    try store.save(Credential(origin: try origin("localhost"), token: "next"))
+    try store.replace(Credential(origin: try origin("localhost"), token: "next"))
     session.restore()
     expected = nil
     spaces(viewer: "next")
@@ -914,5 +914,25 @@ extension HomeTests {
     release?.resume()
     _ = await (first.value, second.value)
     XCTAssertEqual(headers, ["t", "t"])
+  }
+}
+
+extension HomeTests {
+  func testLegacyOrigin() async throws {
+    let address = "https://EXAMPLE.invalid:443"
+    try store.replace(Credential(origin: try XCTUnwrap(URL(string: address)), token: UUID().uuidString))
+    let key = "tangow.space." + address + ".viewer"
+    device.set("t", forKey: key)
+    device.set(["t:section:w"], forKey: key + ".folds")
+    let last = Vault(service: store.service, account: key + ".t.lastBot")
+    defer { try? last.clear() }
+    last.set("a")
+    spaces()
+    session = open()
+    XCTAssertEqual(session.server, "https://example.invalid")
+    await session.refresh()
+    XCTAssertEqual(session.selected, "t")
+    XCTAssertTrue(try section("t:section:w").folded)
+    XCTAssertEqual(session.lastBotID, "a")
   }
 }

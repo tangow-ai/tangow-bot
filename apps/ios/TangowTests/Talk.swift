@@ -938,7 +938,7 @@ import XCTest
 
     let page = "Content-Length: 13\r\n\r\ndata: words\n\n"
     site.pages["/expired"] = "401 Unauthorized\r\n" + page
-    guard case .unauthorized = try await refusal("expired") else { return XCTFail("Not a 401") }
+    guard case .server = try await refusal("expired") else { return XCTFail("Proxy 401 expired the session") }
     site.pages["/broken"] = "503 Service Unavailable\r\n" + page
     guard case .server = try await refusal("broken") else { return XCTFail("Not a failure") }
     site.pages["/moved"] = "307 Temporary Redirect\r\nLocation: /live\r\n" + page
@@ -972,7 +972,7 @@ final class Site: @unchecked Sendable {
       guard let self, let data else { return }
       let head = String(decoding: data, as: UTF8.self)
       // The body may come on its own.
-      if head.hasPrefix("POST ") {
+      if head.hasPrefix("POST ") || head.hasPrefix("GET ") {
         asked.append(head)
         let path = String(head.split(separator: " ")[1])
         let page = "HTTP/1.1 " + (pages[path] ?? "404 Not Found\r\n\r\n")

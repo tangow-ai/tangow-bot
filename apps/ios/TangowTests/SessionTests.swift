@@ -74,9 +74,9 @@ import XCTest
     var fail = true
     let model = Session(
       store: store,
-      clear: {
+      commit: { endpoint in
         if fail { throw Failure.storage }
-        try self.store.clear()
+        try self.store.commit(endpoint)
       }, transport: { _ in Data() })
     await model.logout()
     XCTAssertTrue(model.needsRemoval)

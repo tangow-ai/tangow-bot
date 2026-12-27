@@ -564,6 +564,7 @@ const server = createServer(async (req, res) => {
   for await (const chunk of req) body += chunk;
   const reply = (value: unknown) => res.end(JSON.stringify(value));
   if (req.headers.cookie || req.headers.origin !== "tangow://") return res.writeHead(403).end();
+  if (req.url === "/rpc/health" && !req.headers.authorization) return reply({ json: { ok: true } });
   if (req.url === "/api/auth/sign-in/email") {
     const { password } = JSON.parse(body);
     if (password.endsWith("redirect")) return res.writeHead(307, { Location: "/redirect" }).end();

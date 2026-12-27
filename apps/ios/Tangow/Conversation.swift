@@ -583,11 +583,7 @@ import SwiftUI
         if reply?.id != answered?.id { reply = nil }
       }
       mentions.restore(named)
-      if case Failure.rejected(let reason) = error {
-        refusal = reason
-      } else {
-        refusal = t("Failed to send message")
-      }
+      refusal = settingsFailure(error, t("Failed to send message"))
       sending = false
       if rewound { await load() }
       return

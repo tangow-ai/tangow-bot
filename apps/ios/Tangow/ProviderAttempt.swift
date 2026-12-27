@@ -6,6 +6,7 @@ struct Login: Decodable {
 }
 
 func settingsFailure(_ error: Error, _ fallback: String, secret: String = "") -> String {
+  if let refusal = error as? AccessRefusal { return refusal.message }
   let value = secret.trimmingCharacters(in: .whitespacesAndNewlines)
   guard case Failure.rejected(let reason) = error, !reason.isEmpty,
     value.isEmpty || !reason.contains(value)
