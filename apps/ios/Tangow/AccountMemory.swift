@@ -37,6 +37,7 @@ extension BotModel {
 }
 
 @MainActor @Observable final class AccountMemory {
+  let night = NightReview()
   private(set) var groups: [MemoryGroup]?
   private(set) var failed = false
   private(set) var deleting = false

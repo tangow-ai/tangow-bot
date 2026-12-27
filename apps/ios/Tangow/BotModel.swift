@@ -5,7 +5,7 @@ struct BotProfile: Decodable {
   struct CharacterOption: Decodable, Identifiable { let id, name: String }
   var avatar: String
   let status: String
-  let topLevel: Bool
+  let topLevel, owner: Bool
   let spaceId: String
   let characters: [CharacterOption]
   var settings: [String: String]
@@ -51,6 +51,8 @@ struct BotActivity: Decodable {
   var current: Bool {
     session.engine === engine && engine != nil && (id.isEmpty || (session.selected == space && session.revision == generation))
   }
+  var supportsRemoved: Bool { profile?.owner == true && nightAvailable }
+  var nightAvailable = false
   var viewerLoaded = false
   var viewerPrimary: String?
   var personal = false

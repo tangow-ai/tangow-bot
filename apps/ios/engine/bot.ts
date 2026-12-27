@@ -5,6 +5,8 @@ import type {
   BotActivityOutput,
   BotMcpServer,
   BotSharing,
+  Me,
+  MemoryRecord,
   RunActivityRow,
   RunRecap,
 } from "@tangow/contracts";
@@ -39,10 +41,10 @@ import {
   showsTeamMemory,
 } from "@tangow/core";
 import { canStopTask, failureReason, isBackgroundTask, stateWord } from "expo-bot-activity";
+import { memoryDate } from "../../../packages/chat-ui/src/memory.js";
 import { exchange, transcript } from "./conversation.js";
-
 import { routineReply } from "./routines.js";
-import { t } from "./text.js";
+import { getActiveUiLocale, t } from "./text.js";
 import { unwrap, wire } from "./wire.js";
 
 export function botRequest(path: string, botId: string, args: Record<string, string>) {
@@ -97,7 +99,9 @@ export function botRequest(path: string, botId: string, args: Record<string, str
     case "memory/list":
       return wire(path, botId ? { botId } : { scope: "user" });
     case "memory/listRecords":
-      return wire(path, botId ? { botId } : {});
+      return wire(path, botId ? { botId, removed: args.removed === "true" || undefined } : {});
+    case "memory/restore":
+      return wire(path, { id: args.id });
     case "memory/delete":
       return wire(path, { id: args.id, ...(!botId && { account: true }) });
     case "memory/update": {
@@ -170,6 +174,33 @@ function run(row: RunActivityRow) {
 export function botReply(path: string, raw: string, context: Record<string, string>) {
   if (path === "threads/peerMessages") return JSON.stringify(exchange(raw, context));
   if (path === "sessions/entries" || path === "runs/entries") return transcript(raw, context);
+  if (path === "me" && context.review) {
+    const me = unwrap<Me>(raw);
+    // useNightReview owns a React effect. Swift schedules reads while the page is visible.
+    const running = !!(me.dreamOn && me.nightStartedAt && !me.nightEndedAt);
+    const failed = !!(me.dreamOn && !running && me.nightFailed);
+    return JSON.stringify({
+      enabled: me.dreamOn,
+      running,
+      failed,
+      model: me.nightModel
+        ? botModelKey({ ...me.nightModel, modelProvider: me.nightModel.provider })
+        : "",
+      date:
+        me.dreamOn && !failed && me.nightEndedAt
+          ? memoryDate(me.nightEndedAt, getActiveUiLocale(), me.timezone ?? null)
+          : null,
+    });
+  }
+  if (path === "memory/listRecords" && context.removed) {
+    return JSON.stringify(
+      unwrap<MemoryRecord[]>(raw).flatMap(({ id, text, endedAt, scope }) =>
+        endedAt && scope === "bot"
+          ? [{ id, text, date: memoryDate(endedAt, getActiveUiLocale()) }]
+          : [],
+      ),
+    );
+  }
   if (path === "memory/account") {
     const legacy = context.records
       ? unwrap<{ current: { id: string; name: string } }>(raw).current
@@ -252,6 +283,7 @@ export function botReply(path: string, raw: string, context: Record<string, stri
       spaceId: bot.spaceId ?? "",
       configured: !!bot.webhookConfigured,
       archived: !!bot.archivedAt,
+      owner: bot.isOwner === true,
       topLevel: bot.isOwner === true && !bot.parentBotId,
       name: bot.name,
       title: bot.title ?? "",

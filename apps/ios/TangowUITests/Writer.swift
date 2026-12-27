@@ -114,11 +114,29 @@ import XCTest
       XCTAssertTrue(preferences.waitForExistence(timeout: 5))
       let searchModel = button(french ? "Modèle de recherche" : "Search model")
       XCTAssertTrue(searchModel.waitForExistence(timeout: 5))
+      let retry = button(french ? "Réessayer" : "Retry")
+      XCTAssertTrue(retry.waitForExistence(timeout: 5))
+      capture("failed-night")
+      retry.tap()
+      let review = app.switches.firstMatch
+      let running = french ? "Révision en cours" : "Reviewing now"
+      XCTAssertTrue(review.label.contains(running))
+      let completed = french ? "Dernière révision" : "Last review"
+      XCTAssertTrue(app.switches.matching(NSPredicate(format: "label CONTAINS %@", completed))
+        .firstMatch.waitForExistence(timeout: 10))
       capture("memories")
+      button(model + ",").tap()
+      XCTAssertTrue(button("Swift").waitForExistence(timeout: 5))
+      capture("night-model")
+      if french { XCTAssertTrue(button("Swift").isSelected) }
+      button(french ? "Celui de chaque bot" : "Swift").tap()
+      XCTAssertTrue(searchModel.waitForExistence(timeout: 5))
       if !french {
+        if !button("Show all 4").isHittable { app.swipeUp() }
         button("Show all 4").tap()
         XCTAssertTrue(button("Planning").waitForExistence(timeout: 5))
       }
+      if !searchModel.isHittable { app.swipeDown() }
       searchModel.tap()
       XCTAssertTrue(button("Swift").waitForExistence(timeout: 5))
       capture("search-model")
@@ -237,6 +255,20 @@ import XCTest
       app.buttons[done].tap()
       app.buttons[french ? "Connaissances" : "Knowledge"].tap()
       XCTAssertTrue(app.staticTexts["Start each draft with an outline."].waitForExistence(timeout: 5))
+      let removed = button(french ? "Retirés" : "Removed")
+      XCTAssertTrue(removed.waitForExistence(timeout: 5))
+      let restore = button(french ? "Restaurer Send" : "Restore Send")
+      XCTAssertFalse(restore.exists)
+      removed.tap()
+      XCTAssertTrue(restore.waitForExistence(timeout: 5))
+      capture("removed")
+      if french {
+        restore.tap()
+        XCTAssertTrue(button("Supprimer Send").waitForExistence(timeout: 5))
+        XCTAssertFalse(removed.exists)
+      } else {
+        removed.tap()
+      }
       capture("knowledge")
       app.swipeUp()
       XCTAssertTrue(button("Summarize").waitForExistence(timeout: 4))

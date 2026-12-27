@@ -136,6 +136,7 @@ export function models(raw: Fields) {
     model !== undefined
       ? missingModelAccount(data, auth ? signedIn : undefined, model, expired)
       : null;
+  const labels = { own: t("Each bot's own"), unavailable: t("Unavailable") };
   return JSON.stringify({
     botOptions:
       model !== undefined
@@ -163,10 +164,8 @@ export function models(raw: Fields) {
     setup: !!raw["decision/providerConfig"] && !!unwrap(raw["decision/providerConfig"]),
     categories,
     levels: (["minimal", "low", "medium", "high", "xhigh", "max"] as const).map(level),
-    memory: memoryModelChoices(data, signedIn, {
-      own: t("Each bot's own"),
-      unavailable: t("Unavailable"),
-    }),
+    memory: memoryModelChoices(data, signedIn, labels),
+    night: memoryModelChoices(data, signedIn, labels, "nightModel"),
     value: choices.value,
     label: choices.label ?? t("Deployment default"),
     options: choices.options,
@@ -212,6 +211,14 @@ export function modelRequest(path: string, v: Fields, secret: string) {
     thinkingLevel = (v.thinking || null) as ThinkingLevel | null;
   switch (path) {
     case "preferences/update":
+      if ("dreamOn" in v)
+        return wire(path, {
+          dreamOn: v.dreamOn === "true",
+        } satisfies Input["preferences"]["update"]);
+      if ("nightModel" in v)
+        return wire(path, {
+          nightModel: parseModelOptionKey(v.nightModel!),
+        } satisfies Input["preferences"]["update"]);
       return wire(path, {
         memoryModel: parseModelOptionKey(v.memoryModel!),
       } satisfies Input["preferences"]["update"]);
