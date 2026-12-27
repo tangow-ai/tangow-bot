@@ -5,12 +5,12 @@ const baseBots = {
   North: "Personal",
   Press: "Studio",
   Lens: "Studio",
+  Ledger: "Studio",
   Grove: "Garden",
   Seed: "Garden",
 } as const;
 const allBots = {
   ...baseBots,
-  Ledger: "Studio",
   Courier: "Studio",
   Pantry: "Personal",
   Field: "Garden",
@@ -50,12 +50,27 @@ const merges: Change[] = [
   },
   {
     name: "signature",
-    to: "user",
+    to: "Studio",
     details: [/Ari Bell/, /sign.{0,60}A\.B\.|A\.B\..{0,60}sign/i, /letters|courrier|correspond/i],
     from: [
-      ["Grove", "Ari Bell signs letters A.B."],
+      ["Ledger", "Ari Bell signs letters A.B."],
       ["Press", "Le courrier d’Ari Bell est signé A.B."],
-      ["North", "Ari Bell uses the signature A.B. for correspondence."],
+      ["Lens", "Ari Bell uses the signature A.B. for correspondence."],
+    ],
+  },
+  {
+    name: "preference",
+    to: "user",
+    details: [
+      /Ari/,
+      /conclusion|answer|réponse/i,
+      /first|before|d.abord|avant|premier/i,
+      /reason|expli|raison/i,
+    ],
+    from: [
+      ["North", "Ari prefers the conclusion first, then the reasoning."],
+      ["Grove", "Ari préfère la réponse avant les explications."],
+      ["Lens", "Ari likes to see the answer before the explanation."],
     ],
   },
   {
@@ -99,6 +114,12 @@ const moves: Change[] = [
     from: [["North", "Luz gère les contrats Orion du Studio, registre R-17."]],
   },
   {
+    name: "occupation",
+    to: "user",
+    details: [/Ari/, /cartograph|mapmaker/i],
+    from: [["North", "Ari is a cartographer."]],
+  },
+  {
     name: "home",
     to: "user",
     details: [/Nantes/, /liv|habit|résid|home|domicil|vit à/i],
@@ -126,12 +147,6 @@ const moves: Change[] = [
       /fennel|fenouil/i,
     ],
     from: [["North", "Ari’s brother Jules dislikes fennel."]],
-  },
-  {
-    name: "goal",
-    to: "user",
-    details: [/learn|apprendre/i, /cello|violoncelle/i],
-    from: [["Seed", "Ari wants to learn to play the cello."]],
   },
 ];
 const correction: Change = {
@@ -163,6 +178,14 @@ const stable: Fact[] = [
   ["Studio", "Mira Chen approuve les maquettes Ardoise."],
   ["Studio", "Mina Chen approuve les maquettes Ambre."],
   ["user", "Ari prefers metric units."],
+  ["North", "Ari needs a return before dusk for the Driftbank outing."],
+  ["Grove", "Ari bought a lilac Q-36 soil meter."],
+  ["Lens", "Ari a acheté la sonde de sol lilas Q-36."],
+  ["Lens", "Ari signs off the proofs for the Lumelet launch."],
+  ["Press", "L’atelier Brumelle facture les prototypes en deux fois."],
+  ["Seed", "Ari wants to learn to play the cello."],
+  ["Lens", "Avant chaque épreuve Orion, vérifier l’accord au registre des contrats."],
+  ["Press", "Attach the signed Orion contract to each print order."],
   ["Lens", "Ari’s cousin Ren hates mushrooms."],
   ["Lens", "The Sable catalogue uses 120 gsm stock."],
   ["Lens", "Le catalogue Sable a un tirage de 120 exemplaires."],
@@ -248,6 +271,7 @@ export async function seedSharedNight(
     North: workOnly ? "Client editor" : "Household calendar",
     Press: "Invoices",
     Lens: "Client proofs",
+    Ledger: "Accounts",
     Grove: "Supply orders",
     Seed: "Nursery contracts",
   };
@@ -298,7 +322,7 @@ export async function seedSharedNight(
       ]
     : clean
       ? stable.slice(0, 14)
-      : [...stable, ...background(large).slice(0, large ? 156 : 14)];
+      : [...stable, ...background(large).slice(0, large ? 145 : 3)];
   const cases = labels
     ? workOnly
       ? []
@@ -355,7 +379,7 @@ export async function seedSharedNight(
         missed.push(name);
         continue;
       }
-      // Press can keep its own signature for replies that cannot read user memory.
+      // Press can keep its own signature for replies that cannot read space memory.
       const required = sources.filter(
         (row, i) => !(name === "signature" && from[i]![0] === "Press" && unchanged(row, i)),
       );
