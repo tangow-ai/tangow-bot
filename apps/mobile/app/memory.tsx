@@ -99,6 +99,7 @@ export default function MemoryScreen() {
                     review?.state === "failed" ? (
                       <GroupAction
                         emphasized
+                        hitSlop={13}
                         label={t("Retry")}
                         disabled={saving}
                         onPress={() => void toggle(true)}

@@ -113,7 +113,8 @@ export async function writeNightMemory(
           // A note has neither a thread nor a message, even when a message explains its retirement.
           source = { sourceMessageId: null, sourceThreadId: null, createdAt: note.createdAt };
           if (!save) {
-            await insertFact(tx, { ...level, ...source, text: edit.fromNote, endedAt: new Date() });
+            const text = edit.fromNote.replace(/^\s*[-*+]\s+/, "");
+            await insertFact(tx, { ...level, ...source, text, endedAt: new Date() });
             return { removed: true, revision };
           }
         }

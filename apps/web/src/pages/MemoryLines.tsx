@@ -30,6 +30,7 @@ export function useMemoryRecords(botId: string, owner: boolean, epoch?: number) 
             .then((me) =>
               me.dreamOn === undefined ? [] : rpc.memory.listRecords({ botId, removed: true }),
             )
+            .catch(() => [])
         : [],
     ]);
     if (generation.current === current) {
@@ -54,11 +55,12 @@ export function useMemoryRecords(botId: string, owner: boolean, epoch?: number) 
     removed,
     error,
     async restore(id: string) {
+      const restored = await rpc.memory.restore({ id }).catch(() => null);
       try {
-        await rpc.memory.restore({ id });
         await refresh();
+        if (!restored) setError(t`Could not save`);
       } catch {
-        setError(t`Could not save`);
+        setError(t`Could not load`);
       }
     },
     refresh,

@@ -712,27 +712,38 @@ it("only lets the bot owner recover retired note lines, preserving their date an
   const peer = await fixture("visitor");
   const visitor = { ...peer.actor, spaceId: f.actor.spaceId };
   const text = "Draft due Friday";
+  const lines = [`- ${text}`, "  * Print two copies", "+ - Keep this dash"];
+  await prisma.memory.create({ data: { ...f.target, id: "original", text } });
   const note = await prisma.memoryDocument.create({
     data: {
       ...f.target,
       scope: "bot",
       path: "MEMORY.md",
-      content: text,
+      content: lines.join("\n"),
       createdAt: new Date("2025-01-01"),
     },
   });
   const message = await f.send("Cancel the draft");
-  await writeNightMemory(
-    prisma,
-    { ...f.target, threadId: f.threadId, through: 0, revision: note.revision },
-    { fromNote: text, because: message.id },
-  );
+  await f.toggle(true);
+  await f.night(async (r) => {
+    await Promise.all(
+      lines.map((fromNote) =>
+        r.executeTool!("retire", { fromNote, because: message.id }, fromNote),
+      ),
+    );
+  });
   expect((await prisma.memoryDocument.findUniqueOrThrow({ where: { id: note.id } })).content).toBe(
     "",
   );
   const removed = await listMemories(prisma, f.actor, f.botId, true);
-  expect(removed).toMatchObject([{ text, endedAt: expect.any(String), canDelete: false }]);
-  const id = removed[0]!.id;
+  expect(removed.map((row) => row.text).sort()).toEqual([
+    "- Keep this dash",
+    text,
+    "Print two copies",
+  ]);
+  const { id } = removed.find((row) => row.text === text)!;
+  const print = removed.find((row) => row.text === "Print two copies")!;
+  expect(print).toMatchObject({ endedAt: expect.any(String), canDelete: false });
   await prisma.memory.create({
     data: { ...f.target, id: "visitor", userId: visitor.userId, text, endedAt: new Date() },
   });
@@ -740,9 +751,16 @@ it("only lets the bot owner recover retired note lines, preserving their date an
   for (const foreignId of [id, "visitor"])
     await expect(restoreMemory(prisma, visitor, foreignId)).rejects.toThrow();
   await restoreMemory(prisma, f.actor, id);
-  expect(await listMemories(prisma, f.actor, f.botId)).toMatchObject([
-    { id, text, createdAt: note.createdAt.toISOString(), source: null },
-  ]);
+  expect(await listMemories(prisma, f.actor, f.botId)).toMatchObject([{ id: "original", text }]);
+  await restoreMemory(prisma, f.actor, print.id);
+  expect(await listMemories(prisma, f.actor, f.botId)).toContainEqual(
+    expect.objectContaining({
+      id: print.id,
+      text: print.text,
+      createdAt: note.createdAt.toISOString(),
+      source: null,
+    }),
+  );
 });
 
 it("restores alongside an identical saved or concurrent fact without duplicating it", async () => {

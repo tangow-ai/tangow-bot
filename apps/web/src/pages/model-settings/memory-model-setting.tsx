@@ -78,7 +78,7 @@ export function MemoryModelSetting() {
                   <span className="text-destructive">{t`Last review failed`}</span>
                   <button
                     type="button"
-                    className="rk-press font-medium text-foreground"
+                    className="rk-press relative font-medium text-foreground after:absolute after:-bottom-2.5 after:left-1/2 after:h-11 after:w-full after:min-w-11 after:-translate-x-1/2"
                     onClick={() => void save({ dreamOn: true })}
                   >{t`Retry`}</button>
                 </span>

@@ -27,13 +27,15 @@ export function MemoryGroups({
   const [open, setOpen] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [expanded, setExpanded] = useState(new Set<string | null>());
-  const { read, write, retry } = useFocusedRead(async () => {
+  const { read, write, retry, reload } = useFocusedRead(async () => {
     if (!botId) return { groups: await accountMemory() };
     const [records, notes, sharing, removed] = await Promise.all([
       rpc<MemoryRecord[]>("memory/listRecords", { botId }).catch(() => null),
       rpc<MemoryDocument[]>("memory/list", { botId }),
       rpc<BotSharing>("bots/sharing", { botId }).catch(() => null),
-      supportsRemoved ? rpc<MemoryRecord[]>("memory/listRecords", { botId, removed: true }) : [],
+      supportsRemoved
+        ? rpc<MemoryRecord[]>("memory/listRecords", { botId, removed: true }).catch(() => [])
+        : [],
     ]);
     return { records, notes, sharing, removed };
   }, [botId, epoch, supportsRemoved]);
@@ -176,7 +178,7 @@ export function MemoryGroups({
     setRestoring(true);
     try {
       await rpc("memory/restore", { id });
-      retry();
+      reload();
     } catch {
       Alert.alert(t("Could not save"));
     } finally {
@@ -205,6 +207,7 @@ export function MemoryGroups({
           <Row
             muted
             label={t("Removed {count}", { count })}
+            expanded={open}
             chevron={open ? "down" : true}
             onPress={() => setOpen(!open)}
           />

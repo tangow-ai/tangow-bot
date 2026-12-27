@@ -118,6 +118,7 @@ export function GroupAction({
   disabled,
   destructive,
   emphasized,
+  hitSlop = 10,
 }: {
   label: string;
   onPress: () => void;
@@ -125,6 +126,7 @@ export function GroupAction({
   disabled?: boolean;
   destructive?: boolean;
   emphasized?: boolean;
+  hitSlop?: number;
 }) {
   const styles = useThemedStyles(createKitStyles);
   return (
@@ -133,7 +135,7 @@ export function GroupAction({
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
       disabled={disabled}
-      hitSlop={10}
+      hitSlop={hitSlop}
       onPress={onPress}
     >
       <Text
@@ -166,6 +168,7 @@ export function Row({
   value,
   meta,
   chevron,
+  expanded,
   checked,
   control,
   leading,
@@ -184,6 +187,7 @@ export function Row({
   value?: string | null;
   meta?: ReactNode;
   chevron?: boolean | "down";
+  expanded?: boolean;
   /** A row of a single-choice list: the chosen one carries a checkmark. */
   checked?: boolean;
   control?: ReactNode;
@@ -207,7 +211,7 @@ export function Row({
   const body = (meta: ReactNode) => (
     <>
       {leading}
-      <View style={styles.rowText}>
+      <View style={[styles.rowText, !!sublineAction && styles.withSublineAction]}>
         <Text
           style={[styles.rowLabel, muted && styles.muted, disabled && styles.dimmed]}
           numberOfLines={labelLines}
@@ -276,7 +280,11 @@ export function Row({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={accessibilityLabel}
-          accessibilityState={{ disabled, ...(checked === undefined ? {} : { selected: checked }) }}
+          accessibilityState={{
+            disabled,
+            expanded,
+            ...(checked === undefined ? {} : { selected: checked }),
+          }}
           disabled={disabled}
           onPress={onPress}
           style={({ pressed }) => [styles.row, styles.splitMain, pressed && styles.pressed]}
@@ -463,7 +471,7 @@ export function useFocusedRead<T>(load: () => Promise<T>, deps: unknown[]) {
       setRead(next);
     };
   };
-  return { read, write, retry };
+  return { read, write, retry, reload };
 }
 
 function createKitStyles() {
@@ -515,7 +523,17 @@ function createKitStyles() {
     muted: { color: tokens.mutedForeground },
     rowLabel: { color: tokens.foreground, ...nativeTextStyle("composer") },
     dimmed: { opacity: 0.45 },
-    sublineRow: { flexDirection: "row", alignItems: "baseline", gap: 6, flexWrap: "wrap" },
+    // Native hit slop stops at parent bounds. Give the 19 pt subline a 44 pt target.
+    withSublineAction: { marginBottom: -12 },
+    sublineRow: {
+      flexDirection: "row",
+      alignItems: "baseline",
+      gap: 6,
+      flexWrap: "wrap",
+      marginTop: -13,
+      paddingTop: 13,
+      paddingBottom: 12,
+    },
     subline: { color: tokens.mutedForeground, ...nativeTextStyle("meta", { size: 14 }) },
     destructive: { color: tokens.destructive },
     // Capped so the label keeps room for its longest word and never breaks inside it.

@@ -54,11 +54,12 @@ export async function setDreamOn({ prisma, jobs }: Jobs, userId: string, dreamOn
       throw error;
     }
   } else {
+    // A later opt-in can enqueue as soon as the transaction commits.
+    await jobs.cancel(key(userId));
     await prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: userId }, data: { dreamOn } });
       await tx.memory.deleteMany({ where: { userId, hiddenAt: { not: null } } });
     });
-    await jobs.cancel(key(userId));
   }
 }
 
