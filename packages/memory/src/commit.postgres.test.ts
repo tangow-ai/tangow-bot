@@ -201,7 +201,7 @@ describePostgres("memory commits (PostgreSQL)", () => {
       expect.arrayContaining([
         expect.objectContaining({
           status: "fulfilled",
-          value: { scope: "space", id: current.id, replaced: "Office A" },
+          value: { scope: "space", spaceId: context.spaceId, id: current.id, replaced: "Office A" },
         }),
         expect.objectContaining({
           status: "rejected",

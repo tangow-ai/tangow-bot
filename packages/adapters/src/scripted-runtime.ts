@@ -176,6 +176,7 @@ function messageUser(runId: string, message: string, seq: number): AgentRuntimeE
 export function inferScript(
   prompt: string,
   resumeFromCheckpoint?: string,
+  memorySpace?: string,
 ): NonNullable<AgentRunRequest["script"]> {
   const lower = prompt.toLowerCase();
   if (resumeFromCheckpoint === "takeover-skipped") {
@@ -535,10 +536,12 @@ export function inferScript(
   if (preference) {
     const content = preference[2]!.trim();
     const about = preference[1]!.toLowerCase() === "me" ? "user" : "space";
-    return [
-      { toolCalls: [{ name: "remember", args: { content, about } }] },
-      { assistant: "noted.", complete: true },
-    ];
+    const args = {
+      content,
+      about,
+      ...(about === "space" && memorySpace && { space: memorySpace }),
+    };
+    return [{ toolCalls: [{ name: "remember", args }] }, { assistant: "noted.", complete: true }];
   }
   if (lower.includes("remember for the team")) {
     const fact = prompt.replace(/^.*remember for the team( that)?\s*/i, "").trim() || prompt;

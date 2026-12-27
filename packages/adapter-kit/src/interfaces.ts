@@ -216,7 +216,12 @@ export interface MemoryStore {
   save(
     request: SaveMemoryRequest,
     context: AdapterContext,
-  ): Promise<{ id: string; scope: SaveMemoryRequest["scope"]; replaced?: string }>;
+  ): Promise<{
+    id: string;
+    scope: SaveMemoryRequest["scope"];
+    spaceId: string | null;
+    replaced?: string;
+  }>;
   commit(request: MemoryCommitRequest, context: AdapterContext): Promise<MemoryRevision>;
   exportMarkdown(
     request: MemoryExportRequest,
