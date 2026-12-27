@@ -32,6 +32,7 @@ struct Frames {
 
 /// Gathers a response's bytes. What arrives while the reader is busy comes as one piece.
 private final class Feed: HTTP, URLSessionDataDelegate {
+  private var refusal: Data?
   private let held = Mutex(Data())
   private let (ready, bell) = AsyncThrowingStream.makeStream(
     of: Void.self, bufferingPolicy: .bufferingNewest(1))
@@ -52,17 +53,43 @@ private final class Feed: HTTP, URLSessionDataDelegate {
     _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
   ) {
+    if let http = response as? HTTPURLResponse {
+      if HTTP.needsBody(http) {
+        refusal = Data()
+        completionHandler(.allow)
+        return
+      }
+      do { try HTTP.check(http, dataTask.originalRequest, Data()) }
+      catch {
+        bell.finish(throwing: error)
+        completionHandler(.cancel)
+        return
+      }
+    }
     let status = (response as? HTTPURLResponse)?.statusCode
     if status != 200 {
-      bell.finish(throwing: status == 401 ? Failure.unauthorized : Failure.server)
+      bell.finish(throwing: Failure.server)
     }
     completionHandler(status == 200 ? .allow : .cancel)
   }
   func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+    if let size = refusal?.count {
+      guard size + data.count <= 65536 else {
+        bell.finish(throwing: Failure.server)
+        dataTask.cancel()
+        return
+      }
+      refusal?.append(data)
+      return
+    }
     held.withLock { $0.append(data) }
     bell.yield()
   }
   func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+    if let refusal, let http = task.response as? HTTPURLResponse, error == nil {
+      do { try HTTP.check(http, task.originalRequest, refusal) }
+      catch { bell.finish(throwing: error); return }
+    }
     bell.finish(throwing: error)
   }
 }

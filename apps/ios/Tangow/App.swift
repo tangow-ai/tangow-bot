@@ -31,7 +31,7 @@ import SwiftUI
               }
             }
         } else {
-          SignIn(session: session)
+          SignIn(session: session).id(session.server)
         }
       }
       .environment(\.locale, Language.shared.locale)
@@ -116,11 +116,11 @@ struct Tabs: View {
 
 struct SignIn: View {
   let session: Session
-  @State private var server = ""
+  private var server: String { session.server }
   @State private var email = ""
   @State private var password = ""
   @FocusState private var focus: Field?
-  enum Field { case server, email, password }
+  enum Field { case email, password }
   var ready: Bool {
     !session.busy && !server.isEmpty && !email.isEmpty && !password.isEmpty
   }
@@ -135,8 +135,7 @@ struct SignIn: View {
     NavigationStack {
       Form {
         Section {
-          TextField(t("Server"), text: $server).keyboardType(.URL).focused($focus, equals: .server)
-            .submitLabel(.next).onSubmit { focus = .email }
+          ServerButton(session: session)
           TextField(t("Email"), text: $email).textContentType(.username).keyboardType(.emailAddress)
             .focused($focus, equals: .email).submitLabel(.next).onSubmit { focus = .password }
           SecureField(t("Password"), text: $password).textContentType(.password)

@@ -4,7 +4,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 
 - S1 · testJourney — Fresh launch opens Sign in with an empty Server, Email and masked Password.
 - S1 · testJourney — Missing fields disable submission. Return submits once when complete.
-- S1 · testOrigins — Trim server input, infer HTTPS, discard paths and reject insecure non-loopback hosts.
+- S1 · testAddresses — Trim server input, infer HTTPS, discard paths and reject public HTTP.
 - S1 · testJourney — Invalid credentials keep fields editable and show an error.
 - S1 · testDoubleSubmit and testRecovery — Show progress, block repeat taps and recover after timeout.
 - S1 · testJourney — Successful sign-in opens Home with navigation and no server editor.
@@ -24,7 +24,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S1 · testRecovery and testJourney — Show a retry after failure, retain loaded rows and recover automatically.
 - S1 · testUnauthorized — Expired credentials return to Sign in.
 - S1 · testJourney — Sign out from Settings, disable repeat taps and return directly to Sign in.
-- S1 · testOfflineLogout — Forget credentials even if the server is unreachable.
+- S1 · testOfflineLogout — Forget the session even if the server is unreachable.
 - S1 · testDeletionFailure — Failed local removal shows a retry without exposing chats.
 - S1 · testShared — Shared bots never show the owner’s silenced state.
 - S1 · testQuiet and testJourney — Silenced unread chats remain visually quiet and announce both states.
@@ -187,7 +187,6 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S4 · manual, leave Home open past midnight — Times become Yesterday without a new message.
 - Out · Chats only — Omit bots and groups absent from the roster.
 - Out · Existing accounts only — Welcome, registration, verification, resend, recovery and onboarding.
-- Out · Single server form — Saved server picker, health probe, LAN HTTP and Access login.
 - Out · Space management — Expo has no invite or space reorder. Recovery retries a failed secure-storage write after deletion. Native selection uses UserDefaults and falls back to the server's surviving space.
 - Out · First-start onboarding awaits S20.
 - Out · No push — Device registration, badges and notification routing.
@@ -215,7 +214,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S5 · Manual light and dark check — Show the account name and email.
 - S5 · Manual largest text check — Wrap long account details at accessibility sizes.
 - S5 · Manual VoiceOver check — Read the complete middle-truncated email.
-- S5 · Manual selection check — Copy the read-only server address.
+- S5 · testServerSheet — Open the server address for editing.
 - S5 · testParallelReads — A slow profile does not block the archive lists.
 - S5 · testPartial — Report any failed read and still show the other sections.
 - S5 · testPartial — Trying again reads only what is missing, so a deleted bot or group does not come back.
@@ -589,7 +588,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Switch spaces from Settings. Offer Rename only with permission, trim names and skip blank or unchanged values.
 - Offer Delete on Home only for an authorized empty non-default space with a fallback. Confirm the named space, adopt the returned selection and refresh.
 - testAccount covers replacement credentials, photo size, refusal and sign-out. testDeleteSpace covers selection when refresh fails. Management.testManage opens the profile, password and rename controls.
-- Out · Debug mode follows agent steps in 18b. Server selection belongs to 19a.
+- Out · Debug mode follows agent steps in 18b.
 
 ## S14c Computers
 
@@ -746,6 +745,24 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S17 · Manual — Switch appearance, return from the background and try a non-web link. Library preview pages run no scripts. The shared widget kit draws charts from tables.
 - S17 · Difference — File bytes stay outside the engine. Swift reads the first 4,000 bytes for a card and 256 KiB for a static widget. A preview neutralizes link hints and blocks network loads and page scripts. Generic files offer Open, Versions and Show in conversation before the share sheet.
 
+## S19a Server
+
+- S19a · testJourney — Choose a server before entering email and password.
+- S19a · testServerSheet — Open Server from Settings and cancel without saving.
+- S19a · testServerSheet — Show Client ID and a masked Client secret only when Cloudflare Access is on.
+- S19a · testServerSheet — Use default server restores native’s empty address only while signed out.
+- S19a · testAddresses — Allow local HTTP on loopback, .local, private IPv4. Carrier-grade NAT requires HTTPS under the native transport policy.
+- S19a · testAddresses — Refuse userinfo, trailing dots, ambiguous IP spellings and invalid ports.
+- S19a · testProbeLimits — Show Checking… while saving and require a successful Tangow health reply within eight seconds and 64 KiB.
+- S19a · testAccessLifecycle — Distinguish missing and refused service tokens without following a login redirect.
+- S19a · testAccessLifecycle — Leave the saved secret blank to keep it for the same client and origin.
+- S19a · testAccessLifecycle — Sign out on a change of origin and keep the session on a same-server save.
+- S19a · testAccessLifecycle — Remember the server and Access through relaunch and sign-out.
+- S19a · testAccessPage — Require a team Access URL in HTML and reject generic pages without ending the session.
+- S19a · testReadFailure — Retry an unreadable Keychain without overwriting it.
+- S19a · testFailedCommit — Keep the signed-in session and address if secure storage refuses the change.
+- S19a · testSwitchDuringRequests — Discard an old send, upload and stream after switching and revoke only on the previous server.
+
 ## S18a Writing
 
 - S18a · Composing.testSlashBoundaries — A single line starting with / offers matching skills before localized settings actions, unless naming someone or dictating.
@@ -766,3 +783,11 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S18a · Composing.testFileOnlyRetry — Cancel drops original files. A refused resend leaves them visible and removable.
 - S18a · Composing.testLostRewind — A dimmed message cannot be answered. Recover a lost rewind receipt from the updated page.
 - S18a · ThreadRows.testSecret — A secret question clears the keyboard conversation.
+
+## S19a Server refusals
+- S19a · testExpiry and testExpiredFile — Only the route’s own expired-session response signs out. A proxy 401 leaves the session intact.
+- S19a · testAccessTransports — Identify Access pages on calls, streams, downloads, voice and health. Suppress credentials echoed in errors.
+- S19a · testLegacyOrigin — Restore the canonical address and existing space, folds and last bot.
+- S19a · testPasswordDuringAccessChange — Retain new Access credentials while rotating a session.
+- S19a · testChangedKeychain — Refuse a stale server save or sign-in and reject invalid stored Access values.
+- S19a · Manual — Cancel during Checking… to stop the probe without saving.

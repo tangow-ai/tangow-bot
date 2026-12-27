@@ -45,6 +45,7 @@ await build({
     },
   ],
   entryPoints: ["engine/engine.ts"],
+  define: { "process.env.EXPO_PUBLIC_API_URL": "undefined" },
   inject: ["engine/platform.ts"],
   bundle: true,
   format: "iife",
@@ -53,6 +54,8 @@ await build({
   target: "safari18",
   // Expo's locale rules share a file with its recognizer, which stays out.
   alias: {
+    "expo-endpoint": "../mobile/lib/endpoint.ts",
+    "expo-access": "../mobile/lib/access.ts",
     "expo-smart-reply": "../mobile/lib/smart-reply.ts",
     "expo-sections": "../mobile/lib/sections.ts",
     "expo-all-spaces": "../mobile/lib/all-spaces.ts",

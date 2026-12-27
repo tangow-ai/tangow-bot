@@ -40,7 +40,7 @@ struct Settings: View {
             }
           }
         }
-        LabeledContent(t("Server")) { Text(model.session.server).textSelection(.enabled) }
+        ServerButton(session: session)
       }
       Section {
         NavigationLink(t("Connections")) { Models(session: session, connections: true) }

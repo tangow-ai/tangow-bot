@@ -2,3 +2,4 @@
 "NSPhotoLibraryAddUsageDescription" = "Tangow uses your photo library so you can save images from a conversation.";
 "NSMicrophoneUsageDescription" = "Tangow uses the microphone to turn your voice into text in the message field.";
 "NSSpeechRecognitionUsageDescription" = "Tangow turns your voice into text on this device.";
+"NSLocalNetworkUsageDescription" = "Tangow connects to a self-hosted Tangow server on your local network.";

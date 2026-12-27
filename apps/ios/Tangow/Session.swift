@@ -83,7 +83,7 @@ import SwiftUI
 
   func auth(_ owner: AccountState, _ action: String, _ body: [String: Any]? = nil) async throws -> Data {
     guard owner === account, let credential, let engine else { throw CancellationError() }
-    var request = post(credential.origin, "api/auth/" + action, body: Data(), token: credential.token)
+    var request = credential.request("api/auth/" + action, body: Data())
     if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body) }
     else { request.httpMethod = "GET"; request.httpBody = nil }
     let changing = action == "change-password"
@@ -114,9 +114,11 @@ import SwiftUI
     if action == "change-password" {
       guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any],
         let token = result["token"] as? String, !token.isEmpty else { throw Failure.server }
-      let next = Credential(origin: credential.origin, token: token)
-      do { try store.replace(next) } catch { await logout(revoke: false); throw error }
-      self.credential = next
+      guard var next = endpoint, next.origin == credential.origin else { throw CancellationError() }
+      next.token = token
+      do { try commit(next) } catch { await logout(revoke: false); throw error }
+      endpoint = next
+      self.credential = next.credential
       uncertainPassword = false
     }
     return data
@@ -155,7 +157,7 @@ import SwiftUI
   }
 
   private let store: Vault
-  private let clear: () throws -> Void
+  private let commit: (Endpoint?) throws -> Void
   private let device: UserDefaults
   private let transport: (URLRequest) async throws -> Data
   private let stream: (URLRequest) -> AsyncThrowingStream<Data, Error>
@@ -230,14 +232,45 @@ import SwiftUI
   private var folds = Set<String>()
   private var foldsKey: String { choiceKey.map { $0 + ".folds" } ?? "tangow.collapsed_sections" }
   var signedIn: Bool { credential != nil }
-  var server: String { credential?.origin.absoluteString ?? "" }
+  private(set) var endpoint: Endpoint?
+  var server: String { endpoint?.origin.absoluteString ?? "" }
+
+  func chooseServer(_ input: String, id: String, secret: String, reset: Bool = false) async throws {
+    guard !busy, !unreadable, !needsRemoval else { throw Failure.storage }
+    let previous = endpoint
+    let current = engine
+    var next: Endpoint?
+    if !reset {
+      let candidate = try await Engine().endpoint(input, id: id, secret: secret, saved: previous)
+      do { try await candidate.probe() }
+      catch let refusal as AccessRefusal { throw Failure.rejected(Access.message(refused: refusal.refused)) }
+      catch Failure.server { throw Failure.rejected(t("That URL did not look like a Tangow server")) }
+      catch { throw Failure.rejected(t("Could not reach that server")) }
+      next = candidate
+    }
+    try Task.checkCancellation()
+    guard !busy, !unreadable, !needsRemoval, current === engine, previous == endpoint,
+      try store.endpoint() == previous else { throw Failure.storage }
+    let changed = next?.origin != previous?.origin
+    if !changed {
+      next?.token = credential?.token
+      next?.choiceOrigin = previous?.choiceOrigin
+    }
+    try commit(next)
+    endpoint = next
+    if changed {
+      uncertainPassword = false
+      if signedIn { await logout(committed: true) }
+    } else { credential = next?.credential }
+    error = nil
+  }
 
   /// The images and files this person has seen, and where every session keeps its own.
   private(set) var media: Media?
   var cabinet: URL { .cachesDirectory.appending(path: store.service + ".media") }
 
   init(
-    store: Vault = Vault(service: Bundle.main.bundleIdentifier!), clear: (() throws -> Void)? = nil,
+    store: Vault = Vault(service: Bundle.main.bundleIdentifier!), commit: ((Endpoint?) throws -> Void)? = nil,
     device: UserDefaults = .standard,
     transport: @escaping (URLRequest) async throws -> Data = HTTP.send,
     stream: @escaping (URLRequest) -> AsyncThrowingStream<Data, Error> = HTTP.stream,
@@ -245,7 +278,7 @@ import SwiftUI
     speech: Speech = .phone
   ) {
     self.store = store
-    self.clear = clear ?? store.clear
+    self.commit = commit ?? store.commit
     self.device = device
     self.transport = transport
     self.stream = stream
@@ -256,7 +289,8 @@ import SwiftUI
 
   func restore() {
     do {
-      credential = try store.load()
+      endpoint = try store.endpoint()
+      credential = endpoint?.credential
       pendingChange = uncertainPassword ? UUID() : nil
       unreadable = false
       if !signedIn { error = passwordNotice }
@@ -265,25 +299,33 @@ import SwiftUI
   }
 
   func login(server: String, email: String, password: String) async {
-    guard !busy, !signedIn, !needsRemoval else { return }
+    guard !busy, !signedIn, !needsRemoval, !unreadable else { return }
     busy = true
     defer { busy = false }
     error = nil
     do {
-      let base = try origin(server)
+      var target = try await Engine().endpoint(server)
+      if let endpoint {
+        guard endpoint.origin == target.origin else { throw Failure.invalid }
+        target.access = endpoint.access
+        target.choiceOrigin = endpoint.choiceOrigin
+      }
       let body = try JSONEncoder().encode([
         "email": email.trimmingCharacters(in: .whitespacesAndNewlines), "password": password,
       ])
-      let data = try await transport(post(base, "api/auth/sign-in/email", body: body))
+      let data = try await transport(target.request("api/auth/sign-in/email", body: body))
       guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
         let token = json["token"] as? String, !token.isEmpty
       else { throw Failure.server }
-      let value = Credential(origin: base, token: token)
-      try store.save(value)
-      credential = value
+      guard try store.endpoint() == endpoint else { throw Failure.storage }
+      target.token = token
+      try commit(target)
+      endpoint = target
+      credential = target.credential
       uncertainPassword = false
       engine = Engine()
-    } catch Failure.rejected(let message) { self.error = message } catch Failure.invalid {
+    } catch let refusal as AccessRefusal { self.error = refusal.message }
+    catch Failure.rejected(let message) { self.error = message } catch Failure.invalid {
       self.error = t("Invalid server URL")
     } catch Failure.unauthorized {
       self.error = t("Wrong email or password.")
@@ -314,8 +356,7 @@ import SwiftUI
   func sample(_ text: String) async throws -> Data {
     guard let credential, let engine else { throw CancellationError() }
     let body = try JSONEncoder().encode(["text": text])
-    let request = post(
-      credential.origin, "api/voice/speak", body: body, token: credential.token, space: selected)
+    let request = credential.request("api/voice/speak", body: body, space: selected)
     return try await expiring(engine, credential) { try await transport(request) }
   }
 
@@ -338,8 +379,7 @@ import SwiftUI
     guard valid() else { throw CancellationError() }
     return try await expiring(engine, credential) {
       let data = try await transport(
-        post(
-          credential.origin, request.path, body: body, token: credential.token,
+        credential.request(request.path, body: body,
           space: space))
       guard valid() else { throw CancellationError() }
       let answer = try await use(engine, String(decoding: data, as: UTF8.self))
@@ -369,8 +409,7 @@ import SwiftUI
     return try await expiring(engine, credential) {
       try await use(
         engine,
-        post(
-          credential.origin, request.path, body: Data(request.body.utf8), token: credential.token,
+        credential.request(request.path, body: Data(request.body.utf8),
           space: space))
     }
   }
@@ -400,6 +439,7 @@ import SwiftUI
     let pending = account.changing ? nil : pendingChange
     do {
       let result = try await work()
+      guard self.engine === engine else { throw CancellationError() }
       if let pending, pending == pendingChange, self.engine === engine, original == credential {
         uncertainPassword = false
       }
@@ -488,8 +528,7 @@ import SwiftUI
       let request = try await engine.request(name)
       guard self.engine === engine, generation == revision else { throw CancellationError() }
       let data = try await transport(
-        post(
-          credential.origin, request.path, body: Data(request.body.utf8), token: credential.token,
+        credential.request(request.path, body: Data(request.body.utf8),
           space: space)
       )
       return String(decoding: data, as: UTF8.self)
@@ -502,10 +541,14 @@ import SwiftUI
       guard generation == revision else { throw CancellationError() }
       // Read only now: a fold made while the list was loading counts.
       var inbox = try await engine.inbox(list, me: me, folded: folds, version: version)
+      var groups = [String: Change]()
+      for chat in inbox.roster where chat.isGroup && conversations[chat.id] != nil {
+        groups[chat.id] = try? await engine.again(chat.id)
+      }
       guard self.engine === engine else { return }
       Task { await updateContext(engine, me: me) }
       if pages.isEmpty {
-        choiceKey = inbox.viewer.map { "tangow.space.\(server).\($0)" }
+        choiceKey = inbox.viewer.map { "tangow.space.\(endpoint?.choiceOrigin ?? server).\($0)" }
         openMedia()
         folds = Set(device.stringArray(forKey: foldsKey) ?? [])
         if !folds.isEmpty {
@@ -545,7 +588,7 @@ import SwiftUI
         // Back in a group, the person opens it anew.
         if talk.gone { conversations[id] = nil } else { talk.meet(chat) }
         // Its lead and members decide whom the next message answers.
-        if chat.isGroup, let change = try? await engine.again(id) { talk.apply(change) }
+        if let change = groups[id] { talk.apply(change) }
       }
       error = nil
     } catch is CancellationError {
@@ -556,6 +599,8 @@ import SwiftUI
       }
     } catch Failure.unauthorized {
       if self.engine === engine, self.credential == credential, !account.changing { await logout(revoke: false) }
+    } catch let refusal as AccessRefusal {
+      if self.engine === engine { self.error = refusal.message }
     } catch {
       if self.engine === engine { self.error = t("Could not load bots") }
     }
@@ -578,7 +623,9 @@ import SwiftUI
     }
   }
 
-  func logout(revoke: Bool = true) async {
+  func logout(revoke: Bool = true) async { await logout(revoke: revoke, committed: false) }
+
+  private func logout(revoke: Bool = true, committed: Bool) async {
     harnessStatus = nil
     guard !busy else { return }
     busy = true
@@ -619,7 +666,12 @@ import SwiftUI
     media = nil
     do {
       try eraseMedia()
-      try clear()
+      if !committed {
+        var saved = endpoint
+        saved?.token = nil
+        try commit(saved)
+        endpoint = saved
+      }
       needsRemoval = false
     } catch {
       needsRemoval = true
@@ -631,7 +683,7 @@ import SwiftUI
     if revoke, let previous {
       Task { [transport] in
         _ = try? await transport(
-          post(previous.origin, "api/auth/sign-out", body: Data("{}".utf8), token: previous.token))
+          previous.request("api/auth/sign-out", body: Data("{}".utf8)))
       }
     }
   }

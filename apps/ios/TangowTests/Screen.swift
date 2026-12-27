@@ -576,7 +576,7 @@ import XCTest
     let vault = Vault(service: service)
     defer { try? vault.clear() }
     var refuses = true
-    let stuck = Session(store: vault, clear: { if refuses { throw Broken() } else { try vault.clear() } })
+    let stuck = Session(store: vault, commit: { _ in if refuses { throw Broken() } else { try vault.clear() } })
     XCTAssertTrue(stuck.unreadable)
     await stuck.logout()
     XCTAssertFalse(stuck.unreadable)
