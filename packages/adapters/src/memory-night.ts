@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { AgentRunRequest, JobPublisher } from "@tangow/adapter-kit";
+import type { AgentRunRequest, AgentRuntimeEvent, JobPublisher } from "@tangow/adapter-kit";
 import { isValidTimezone, nextCronDate, secretRedactor } from "@tangow/core";
 import type { PrismaClient, SessionEntry } from "@tangow/db";
 import {
@@ -35,7 +35,7 @@ export async function setDreamOn({ prisma, jobs }: Jobs, userId: string, dreamOn
   else await jobs.cancel(key(userId));
 }
 
-// The elected reconciler runs every 30 seconds. Like routines, queue slightly ahead of time.
+// Keep the next local 3am queued across worker downtime.
 export async function scheduleMemoryNights({ prisma, jobs }: Jobs, now = new Date()) {
   const people = await prisma.user.findMany({
     where: { dreamOn: true },
@@ -43,13 +43,12 @@ export async function scheduleMemoryNights({ prisma, jobs }: Jobs, now = new Dat
   });
   for (const { id: userId, timezone } of people) {
     const availableAt = nextCronDate("0 3 * * *", now, timezone ?? "UTC");
-    if (+availableAt - +now <= 60_000)
-      await jobs.enqueue({
-        name: "memory.night",
-        payload: { userId },
-        replaceKey: key(userId),
-        availableAt,
-      });
+    await jobs.enqueue({
+      name: "memory.night",
+      payload: { userId },
+      replaceKey: key(userId),
+      availableAt,
+    });
   }
 }
 
@@ -89,11 +88,22 @@ const privateBot = (userId: string) => ({
   userId,
   visibility: "private",
   archivedAt: null,
-  space: { deletingAt: null, memberships: { some: { userId } } },
+  space: {
+    deletingAt: null,
+    memberships: { some: { userId, member: { user: { dreamOn: true } } } },
+  },
 });
 type NightDeps = HarnessDeps & { shutdownSignal?: AbortSignal };
-type Deleted = { id: string; spaceId: string | null; text: string };
+type Deleted = { botId: string | null; spaceId: string | null; text: string };
 
+function appliesTo(row: Deleted, bot: { id: string; spaceId: string }) {
+  return row.botId ? row.botId === bot.id : !row.spaceId || row.spaceId === bot.spaceId;
+}
+
+const messageLimit = 50;
+const characterLimit = 100_000;
+
+/** True when this bot has no unread batch left in tonight’s snapshot. */
 async function dream(
   deps: NightDeps,
   userId: string,
@@ -112,19 +122,16 @@ async function dream(
       },
     },
   });
-  if (!bot?.thread || bot.thread.userId !== userId || bot.thread.spaceId !== bot.spaceId) return;
+  if (!bot?.thread || bot.thread.userId !== userId || bot.thread.spaceId !== bot.spaceId)
+    return true;
   const {
     spaceId,
     thread: { id: threadId, sessionId, dreamedSeq },
   } = bot;
   const scope = { userId, spaceId, botId, threadId, sessionId };
   const target = { userId, spaceId, botId };
-  const [note, hidden, head] = await Promise.all([
+  const [note, head] = await Promise.all([
     prisma.memoryDocument.findFirst({ where: { ...target, scope: "bot", path: "MEMORY.md" } }),
-    prisma.memory.findMany({
-      where: { ...target, hiddenAt: { not: null } },
-      select: { id: true, text: true },
-    }),
     prisma.sessionEntry.aggregate({ where: { sessionId }, _max: { seq: true } }),
   ]);
   const end = head._max.seq ?? -1;
@@ -136,27 +143,6 @@ async function dream(
     dreamedSeq === null
       ? Prisma.sql`e."createdAt" >= ${new Date(+now - 7 * 86400000)}`
       : Prisma.sql`e.seq > ${dreamedSeq}`;
-  const batch = await messages(prisma, scope, Prisma.sql`${since} AND e.seq <= ${end}`, 50);
-  const excluded = [
-    ...hidden,
-    ...deleted.filter((row) => row.spaceId === null || row.spaceId === spaceId),
-  ];
-  if (!batch.length && !(oldNote && dreamedSeq === null) && !excluded.length) return;
-  const through = batch.at(-1)?.seq ?? end;
-  const contextRows =
-    dreamedSeq === null
-      ? []
-      : (await messages(prisma, scope, Prisma.sql`e.seq <= ${dreamedSeq}`, 4, true)).reverse();
-  const memories = await prisma.memory.findMany({
-    where: {
-      OR: [
-        activeMemories(scope, { scope: "bot", botId }),
-        activeMemories(scope, { scope: "space" }),
-        activeMemories(scope, { scope: "user" }),
-      ],
-    },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-  });
   const date = (d: Date) => localIso(d, timezone).slice(0, 10);
   const project = (row: Message) => ({
     id: row.id,
@@ -166,6 +152,45 @@ async function dream(
       .flatMap((b) => (b.kind === "text" ? [b.text] : []))
       .join("\n"),
     replyTo: row.replyTo ?? undefined,
+  });
+  // One extra visible message distinguishes a full last batch from a backlog.
+  const page = await messages(
+    prisma,
+    scope,
+    Prisma.sql`${since} AND e.seq <= ${end}`,
+    messageLimit + 1,
+  );
+  if (!page.length && !(oldNote && dreamedSeq === null)) return true;
+  let remaining = characterLimit;
+  const batch = [];
+  for (const row of page) {
+    if (!remaining || batch.length === messageLimit) break;
+    const message = project(row);
+    if (batch.length && message.text.length > remaining) break;
+    message.text = message.text.slice(0, remaining);
+    remaining -= message.text.length;
+    batch.push(message);
+  }
+  const through = page[batch.length - 1]?.seq ?? end;
+  const alreadyRead = [];
+  if (dreamedSeq !== null && remaining) {
+    const earlier = await messages(prisma, scope, Prisma.sql`e.seq <= ${dreamedSeq}`, 4, true);
+    for (const row of earlier) {
+      const message = project(row);
+      if (message.text.length > remaining) break;
+      remaining -= message.text.length;
+      alreadyRead.unshift(message);
+    }
+  }
+  const memories = await prisma.memory.findMany({
+    where: {
+      OR: [
+        activeMemories(scope, { scope: "bot", botId }),
+        activeMemories(scope, { scope: "space" }),
+        activeMemories(scope, { scope: "user" }),
+      ],
+    },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
   const prompt = JSON.stringify({
     today: date(now),
@@ -178,61 +203,64 @@ async function dream(
       text: row.text,
     })),
     oldNote,
-    alreadyRead: contextRows.map(project),
-    messages: batch.map(project),
-    deleted: excluded.map((row) => row.text),
+    alreadyRead,
+    messages: batch,
+    deleted: deleted.filter((row) => appliesTo(row, bot)).map((row) => row.text),
   });
   const runId = randomUUID();
-  const signal = deps.shutdownSignal ?? new AbortController().signal;
-  const context = { ...scope, runId, traceId: runId, operationId: runId, signal };
-  const choice = agentModelChoice(userId, bot.space.memberships[0], bot);
-  // A missing fixed connection must never send private history to a different model.
-  const { transport, loadModel } = bindHarnesses(deps)(
-    choice.harness === "pi-native" && choice.model
-      ? { ...choice, source: "snapshot", mode: "fixed", model: choice.model }
-      : choice,
-  );
-  const prepare = await loadModel(scope);
-  const secrets: string[] = [];
-  const selected = await prepare({
-    hasImages: false,
-    secrets,
-    classify: async (provider) =>
-      classifyModelRoute({
-        provider: provider ?? (await deps.decisionProviders?.resolve(spaceId, userId)) ?? undefined,
-        request: nightGoal,
-        context,
-        recentTurns: [],
-        hasImages: false,
-        secrets,
-      }),
-  });
-  if ("error" in selected) throw new Error(selected.error);
+  const controller = new AbortController();
+  const signal = AbortSignal.any([
+    controller.signal,
+    AbortSignal.timeout(10 * 60_000),
+    ...(deps.shutdownSignal ? [deps.shutdownSignal] : []),
+  ]);
   const actions = nightActions(prisma, { ...scope, through, revision: note?.revision }, signal);
-  const request: AgentRunRequest = {
-    runId,
-    botId,
-    threadId,
-    model: selected.model,
-    secrets,
-    instructions: nightGoal,
-    history: [],
-    prompt: secretRedactor(secrets)(prompt),
-    tools: nightTools,
-    executeTool: actions.executeTool,
-  };
   const started = Date.now();
   let done = false,
     inputTokens = 0,
     outputTokens = 0;
   try {
-    const events =
-      choice.harness === "pi-native" && transport.runtime instanceof ModelCallRuntime
-        ? nightPi(request, signal)
-        : transport.runtime.run(request, context);
-    for await (const event of events) {
+    const context = { ...scope, runId, traceId: runId, operationId: runId, signal };
+    const choice = agentModelChoice(userId, bot.space.memberships[0], bot);
+    // A missing fixed connection must never send private history to a different model.
+    const { transport, loadModel } = bindHarnesses(deps)(
+      choice.harness === "pi-native" && choice.model
+        ? { ...choice, source: "snapshot", mode: "fixed", model: choice.model }
+        : choice,
+    );
+    const prepare = await loadModel(scope);
+    const secrets: string[] = [];
+    const selected = await prepare({
+      hasImages: false,
+      secrets,
+      classify: async (provider) =>
+        classifyModelRoute({
+          provider:
+            provider ?? (await deps.decisionProviders?.resolve(spaceId, userId)) ?? undefined,
+          request: nightGoal,
+          context,
+          recentTurns: [],
+          hasImages: false,
+          secrets,
+        }),
+    });
+    if ("error" in selected) throw new Error(selected.error);
+    const request: AgentRunRequest = {
+      runId,
+      botId,
+      threadId,
+      model: selected.model,
+      secrets,
+      instructions: nightGoal,
+      history: [],
+      prompt: secretRedactor(secrets)(prompt),
+      tools: nightTools,
+      executeTool: actions.executeTool,
+    };
+    async function record(event: AgentRuntimeEvent) {
+      signal.throwIfAborted();
       if (event.type === "done") done = true;
-      if (event.type !== "usage") continue;
+      if (event.type !== "usage") return;
       inputTokens += event.inputTokens;
       outputTokens += event.outputTokens;
       await prisma.usageRecord.create({
@@ -246,16 +274,18 @@ async function dream(
         },
       });
     }
+    if (choice.harness === "pi-native" && transport.runtime instanceof ModelCallRuntime)
+      await nightPi(request, signal, record);
+    else for await (const event of transport.runtime.run(request, context)) await record(event);
     await actions.finish();
     signal.throwIfAborted();
     if (!done) throw new Error("Incomplete memory run");
-    await prisma.$transaction([
-      prisma.thread.update({ where: { id: threadId }, data: { dreamedSeq: through } }),
-      prisma.memory.deleteMany({
-        where: { ...target, id: { in: hidden.map((row) => row.id) }, hiddenAt: { not: null } },
-      }),
-    ]);
+    await prisma.thread.update({ where: { id: threadId }, data: { dreamedSeq: through } });
+    return batch.length === page.length;
   } finally {
+    controller.abort();
+    // Even when the runtime fails, drain any transaction already in progress before leaving.
+    await actions.finish().catch(() => {});
     getLogger().info("memory.night.run", {
       runId,
       botId,
@@ -277,28 +307,34 @@ export async function memoryNight(deps: NightDeps, userId: string, now = new Dat
   const timezone = user.timezone && isValidTimezone(user.timezone) ? user.timezone : "UTC";
   const bots = await prisma.bot.findMany({
     where: privateBot(userId),
-    select: { id: true },
+    select: { id: true, spaceId: true },
     orderBy: { id: "asc" },
   });
-  // Personal deletions are shared by one sweep. An offline bot cannot hold them indefinitely.
+  // Snapshot once. Deletions made during a run belong to the following night.
   const deleted = await prisma.memory.findMany({
-    where: { userId, botId: null, hiddenAt: { not: null } },
-    select: { id: true, spaceId: true, text: true },
+    where: { userId, hiddenAt: { not: null } },
+    select: { id: true, botId: true, spaceId: true, text: true, hiddenAt: true },
   });
-  for (const { id } of bots) {
+  const pending: typeof bots = [];
+  for (const bot of bots) {
     deps.shutdownSignal?.throwIfAborted();
     try {
-      await dream(deps, userId, id, timezone, now, deleted);
+      if (await dream(deps, userId, bot.id, timezone, now, deleted)) continue;
     } catch (error) {
       deps.shutdownSignal?.throwIfAborted();
       getLogger().warn("memory.night.failed", {
-        botId: id,
+        botId: bot.id,
         error: error instanceof Error ? error.name : "Unknown",
       });
     }
+    pending.push(bot);
   }
-  if (deleted.length)
+  const cutoff = +now - 30 * 86400000;
+  const purge = deleted.filter(
+    (row) => +row.hiddenAt! < cutoff || !pending.some((bot) => appliesTo(row, bot)),
+  );
+  if (purge.length)
     await prisma.memory.deleteMany({
-      where: { userId, id: { in: deleted.map((row) => row.id) }, hiddenAt: { not: null } },
+      where: { userId, id: { in: purge.map((row) => row.id) }, hiddenAt: { not: null } },
     });
 }

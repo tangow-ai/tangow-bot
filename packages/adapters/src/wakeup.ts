@@ -27,7 +27,11 @@ export class GraphileJobPublisher implements JobPublisher {
       runAt: job.availableAt,
       jobKey: job.replaceKey,
       // Unlike a replacement key, a named queue serializes even an already running job.
-      ...(job.name === "memory.night" && { queueName: `memory.night:${job.payload.userId}` }),
+      ...(job.name === "memory.night" && {
+        queueName: `memory.night:${job.payload.userId}`,
+        // Reconciliation preserves an overdue job. Activation has no run time and runs now.
+        jobKeyMode: job.availableAt ? "preserve_run_at" : "replace",
+      }),
       priority: job.priority,
       maxAttempts: job.maxAttempts,
     });
