@@ -177,7 +177,7 @@ struct StartFrame<Fields: View, Links: View, Corner: View>: View {
             .overlay(alignment: .trailing) {
               if busy { ProgressView().tint(Tokens.primaryForeground).padding() }
             }
-          }.disabled(busy || disabled)
+          }.buttonStyle(StartAction()).disabled(busy || disabled)
           Text(status ?? "").font(.subheadline).foregroundStyle(Tokens.destructive)
             .multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 36)
             .onChange(of: status) {
@@ -199,5 +199,12 @@ private struct StartField: TextFieldStyle {
     configuration.padding(.horizontal, 14).frame(minHeight: height)
       .background(Tokens.card, in: RoundedRectangle(cornerRadius: Tokens.linkRadius))
       .overlay { RoundedRectangle(cornerRadius: Tokens.linkRadius).strokeBorder(Tokens.input) }
+  }
+}
+
+/// Disabled colors already come from the theme. A second system dim makes the label disappear.
+private struct StartAction: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.opacity(configuration.isPressed ? 0.75 : 1)
   }
 }

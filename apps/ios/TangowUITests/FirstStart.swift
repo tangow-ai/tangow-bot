@@ -91,6 +91,7 @@ extension FirstStart {
     tap("Windsor")
     tap("Continue")
     XCTAssertTrue(app.textViews["Message Windsor"].waitForExistence(timeout: 12))
+    XCTAssertTrue(app.bar.buttons["Home"].wait(for: \.isHittable, toEqual: true, timeout: 5))
     shot("chat")
     app.bar.buttons["Home"].tap()
     tap("Settings")
