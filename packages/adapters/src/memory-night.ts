@@ -26,7 +26,7 @@ import { getLogger } from "@tangow/logging";
 import { localIso } from "./current-time.js";
 import type { HarnessDeps } from "./harness-registry.js";
 import { agentModelChoice, bindHarnesses, memberModelSelect } from "./harness-registry.js";
-import { memorySpaceChoices } from "./memory-tools.js";
+import { memoryLabels } from "./memory-tools.js";
 import { ModelCallRuntime } from "./model-call-runtime.js";
 import { nightPi } from "./night-pi.js";
 import { nightActions, nightGoal, nightTools, tidyReview } from "./night-tools.js";
@@ -418,7 +418,7 @@ export async function tidyMemories(deps: NightDeps, userId: string) {
   const primaryBotId = user.primaryBotId;
   const bot = await nightBot(prisma, userId, primaryBotId);
   if (!bot) return;
-  const botIds = await remoteMemoryBots(
+  const remote = await remoteMemoryBots(
     deps,
     userId,
     {
@@ -427,9 +427,10 @@ export async function tidyMemories(deps: NightDeps, userId: string) {
     },
     primaryBotId,
   );
+  const botIds = remote.map(({ id }) => id);
   if (!botIds.includes(primaryBotId)) return;
   const spaces = await personSpaces(prisma, userId);
-  const choices = memorySpaceChoices(spaces) ?? new Map(spaces.map(({ name, id }) => [name, id]));
+  const choices = memoryLabels(spaces);
   const labels = new Map([...choices].map(([label, id]) => [id, label]));
   const candidates = await prisma.memory.findMany({
     where: {

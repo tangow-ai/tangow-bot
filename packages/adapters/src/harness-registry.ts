@@ -13,7 +13,7 @@ import type {
   ThinkingLevel,
 } from "@tangow/contracts";
 import { AgentHarnessSchema, ThinkingLevelSchema } from "@tangow/contracts";
-import type { PrismaClient } from "@tangow/db";
+import type { Prisma, PrismaClient } from "@tangow/db";
 import { claudeCodeHarness } from "./claude-code-harness.js";
 import { codexHarness } from "./codex-harness.js";
 import type { DecisionProviderResolver } from "./decision-provider-factory.js";
@@ -281,7 +281,11 @@ export function bindHarnesses(deps: HarnessDeps) {
   };
 }
 
-export async function modelConnections(prisma: PrismaClient, scope: ModelScope, choice: RunChoice) {
+export async function modelConnections(
+  prisma: Prisma.TransactionClient,
+  scope: ModelScope,
+  choice: RunChoice,
+) {
   const { models } = harnessRegistry[choice.harness];
   return models.kind === "connected"
     ? models.connections(prisma, scope, choice)

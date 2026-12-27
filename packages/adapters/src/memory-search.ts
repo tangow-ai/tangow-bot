@@ -19,6 +19,7 @@ export type MemorySearchScope = {
   sharedBotIds: string[];
   botIds: string[];
   memorySpaces?: ReadonlyMap<string, string>;
+  memoryBots?: ReadonlyMap<string, string>;
   night?: { sessionId: string; through: number };
 };
 
@@ -91,6 +92,19 @@ function records(scope: MemorySearchScope, filter: Filter) {
   const personal = userId === ownerId;
   if (!filter.near && !filter.from && !filter.bot) {
     if (all || filter.in === "memories") {
+      const bots = personal && !scope.night ? scope.memoryBots : undefined;
+      if (bots?.size)
+        queries.push(Prisma.sql`
+        SELECT m.id, m."createdAt" AS at, 'memory: ' || choice.label AS author, m.text AS body,
+          NULL::text AS "runId", NULL::text AS "sessionId", NULL::int AS seq
+        FROM memories m
+        JOIN unnest(${[...bots.values()]}::text[], ${[...bots.keys()]}::text[]) choice(id, label)
+          ON choice.id = m."botId"
+        JOIN bots b ON b.id = m."botId" AND b."spaceId" = m."spaceId"
+        JOIN spaces s ON s.id = b."spaceId" AND s."deletingAt" IS NULL
+        JOIN space_members sm ON sm."spaceId" = s.id AND sm."userId" = m."userId"
+        WHERE m."userId" = ${userId} AND b."userId" = ${userId}
+          AND b.visibility = 'private' AND b."archivedAt" IS NULL AND ${activeMemorySql}`);
       const spaces = personal && scope.memorySpaces;
       if (spaces)
         queries.push(Prisma.sql`

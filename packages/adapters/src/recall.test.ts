@@ -216,7 +216,7 @@ async function grepIds(access: Awaited<ReturnType<typeof scope>>, args = {}) {
   return result.lines.map((line) => line.id).sort();
 }
 
-it("widens only conversation access for a primary bot, honoring membership, local routes and history cuts", async () => {
+it("limits primary conversation searches by membership, local routes and history cuts", async () => {
   const own = [
     "about",
     "channel",

@@ -1,5 +1,6 @@
 import type { AgentRunRequest, AgentRuntime } from "@tangow/adapter-kit";
 import {
+  createMemoryStore,
   EncryptedSecretStore,
   harnessRegistry,
   memoryNight,
@@ -15,6 +16,7 @@ import {
   similarMemories,
 } from "../../../packages/adapters/src/memory-context.js";
 import { searchMemory } from "../../../packages/adapters/src/memory-search.js";
+import { recallScope } from "../../../packages/adapters/src/recall-scope.js";
 import { accountMemories, deleteMemory, exportMemories, listMemories } from "./memories.js";
 
 const { prisma, pool } = createDb(process.env.DATABASE_URL!);
@@ -921,6 +923,119 @@ async function sharedNight(label: string) {
   return { ...f, status: () => prisma.user.findUniqueOrThrow({ where }) };
 }
 
+it("keeps private bot corrections on one bot and preserves the primary chat as evidence", async () => {
+  const f = await sharedNight("correction");
+  const { userId } = f.actor;
+  const secretStore = new EncryptedSecretStore("fixture");
+  const store = createMemoryStore(prisma, secretStore);
+  const primary = { id: f.botId, userId };
+  const source = await f.send("Use the violet box");
+  const context = {
+    ...f.actor,
+    operationId: "save",
+    traceId: "save",
+    signal: new AbortController().signal,
+  };
+  const correct = (id: string, text: string, additionalIds: string[] = []) =>
+    store.save(
+      {
+        scope: "bot",
+        botId: f.botId,
+        text,
+        sourceMessageId: source.id,
+        sourceThreadId: f.threadId,
+        replaces: {
+          id,
+          additionalIds,
+          botId: f.botId,
+          personal: "user",
+          otherBots: true,
+          team: true,
+          keepLevel: true,
+        },
+      },
+      context,
+    );
+  const a = await f.addBot("-one");
+  const b = await f.addBot("-two");
+  const peer = await fixture("separate");
+  const hidden = [];
+  for (const [id, settings] of [
+    ["public", { visibility: "space" }],
+    ["archive", { archivedAt: new Date() }],
+    ["localbot", { modelProvider: "local", modelId: "small" }],
+    ["left", {}],
+    ["deleting", {}],
+  ] as const) {
+    const spaceId = `private-${id}`;
+    await f.addSpace(spaceId);
+    const bot = await f.addBot(`-${id}`, spaceId);
+    if (id === "left")
+      await prisma.spaceMember.delete({ where: { spaceId_userId: { spaceId, userId } } });
+    else if (id === "deleting")
+      await prisma.space.update({ where: { id: spaceId }, data: { deletingAt: new Date() } });
+    else await prisma.bot.update({ where: { id: bot.botId }, data: settings });
+    hidden.push({ ...bot.target, id });
+  }
+  const foreign = await peer.addBot("-foreign", f.actor.spaceId);
+  hidden.push(
+    { ...foreign.target, userId, id: "notmine" },
+    { ...a.target, userId: peer.userId, id: "visitor2" },
+    { ...b.target, userId: null, id: "team2" },
+  );
+  await prisma.memory.createMany({
+    data: [
+      ...hidden,
+      { ...a.target, id: "blue" },
+      { ...a.target, id: "azure" },
+      { ...b.target, id: "green" },
+    ].map((row) => ({ ...row, text: `${row.id} box` })),
+  });
+  const scope = await recallScope({ prisma, secretStore }, f.actor, primary, true);
+  const search = await searchMemory(prisma, scope, "memory_grep", {
+    in: "memories",
+    pattern: "box",
+  });
+  if (!("lines" in search)) throw Error(search.error);
+  expect(search.lines.map(({ id, author }) => [id, author]).sort()).toEqual([
+    ["azure", `memory: Studio (${a.botId})`],
+    ["blue", `memory: Studio (${a.botId})`],
+    ["green", `memory: Studio (${b.botId})`],
+  ]);
+  for (const { id } of hidden)
+    await expect(correct(id, "Denied"), id).rejects.toThrow("Memory not found");
+  await expect(correct("blue", "Mixed", ["green"])).rejects.toThrow("Memory not found");
+  await prisma.bot.update({ where: { id: b.botId }, data: { visibility: "people" } });
+  expect(await searchMemory(prisma, scope, "memory_read", { id: "green" })).toHaveProperty("error");
+  await expect(correct("green", "Stale")).rejects.toThrow("Memory not found");
+  const results = await Promise.allSettled(
+    ["Violet box", "Purple box"].map((text) => correct("blue", text, ["azure"])),
+  );
+  const current = await prisma.memory.findFirstOrThrow({ where: { ...a.target, ...activeMemory } });
+  expect(results).toContainEqual(
+    expect.objectContaining({
+      status: "rejected",
+      reason: expect.objectContaining({ current: { id: current.id, text: current.text } }),
+    }),
+  );
+  expect(await prisma.memory.count({ where: { replacedById: current.id } })).toBe(2);
+  expect(await listMemories(prisma, f.actor, a.botId)).toMatchObject([
+    { id: current.id, source: { botId: f.botId, messageId: source.id } },
+  ]);
+  await prisma.memory.create({
+    data: { ...a.target, id: "extra", text: "A duplicate", createdAt: new Date("2025-01-01") },
+  });
+  const merged = await writeNightMemory(
+    prisma,
+    { ...a.target, threadId: a.threadId, through: 0 },
+    { content: "Violet box for storage", replaces: [current.id, "extra"] },
+  );
+  expect(merged).toHaveProperty("id");
+  expect(await listMemories(prisma, f.actor, a.botId)).toMatchObject([
+    { text: "Violet box for storage", source: { botId: f.botId, messageId: source.id } },
+  ]);
+});
+
 it("preserves each source's audience and evidence, including cross-level and primary moves", async () => {
   const f = await sharedNight("audience");
   const { userId, spaceId } = f.actor;
@@ -974,11 +1089,11 @@ it("preserves each source's audience and evidence, including cross-level and pri
     [["studio"], "user"],
     [["github"], "studio"],
   ];
-  const message = await a.send("Evidence");
-  await prisma.thread.update({ where: { id: a.threadId }, data: { dreamedSeq: 0 } });
+  const message = await f.send("Evidence");
+  await prisma.thread.update({ where: { id: f.threadId }, data: { dreamedSeq: 0 } });
   const proof = {
     sourceMessageId: message.id,
-    sourceThreadId: a.threadId,
+    sourceThreadId: f.threadId,
     createdAt: new Date("2026-03-03"),
   };
   const ids = cases.map(([places], i) => places.map((_, j) => `ac${i}-${j}`));

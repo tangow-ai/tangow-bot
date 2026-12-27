@@ -2,9 +2,10 @@ import type { AgentRunModel } from "@tangow/adapter-kit";
 import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@tangow/contracts";
 import type { Prisma } from "@tangow/db";
 import { findModelCategories, sharedWithFilter } from "@tangow/db";
+import { MarkdownMemoryStore } from "@tangow/memory";
 import type { bindHarnesses, ModelAccess } from "./harness-registry.js";
 import { agentModelChoice, memberModelSelect, modelConnections } from "./harness-registry.js";
-import { localMemoryOnly } from "./memory-tools.js";
+import { localMemoryOnly, memoryLabels } from "./memory-tools.js";
 import { connectedModelIssue } from "./model-selection.js";
 import { parseModelSecret } from "./pi-oauth.js";
 
@@ -84,21 +85,37 @@ export async function recallScope(
       select: { id: true },
     }));
   if (!own && !shared) throw new Error("Bot no longer shared");
-  const scope = {
+  const others =
+    primary && own ? await remoteMemoryBots(deps, userId, { id: { not: bot.id } }) : [];
+  return {
     userId,
     spaceId,
     botId: bot.id,
     ownerId: bot.userId,
     sharedBotIds: shared ? [bot.id] : [],
-    botIds: [bot.id],
+    botIds: [bot.id, ...others.map(({ id }) => id)],
+    memoryBots: memoryLabels(others.filter((other) => other.visibility === "private")),
   };
-  if (primary && own)
-    scope.botIds.push(...(await remoteMemoryBots(deps, userId, { id: { not: bot.id } })));
-  return scope;
+}
+
+export function createMemoryStore(
+  prisma: ModelAccess["prisma"],
+  secretStore: ModelAccess["secretStore"],
+) {
+  return new MarkdownMemoryStore(prisma, async (tx, userId, id) => {
+    const bots = await remoteMemoryBots({ prisma: tx, secretStore }, userId, {
+      id,
+      visibility: "private",
+    });
+    return bots.length === 1;
+  });
 }
 
 export async function remoteMemoryBots(
-  { prisma, secretStore }: ModelAccess,
+  {
+    prisma,
+    secretStore,
+  }: { prisma: Prisma.TransactionClient; secretStore: ModelAccess["secretStore"] },
   userId: string,
   filter: Prisma.BotWhereInput,
   primaryBotId?: string,
@@ -137,6 +154,8 @@ export async function remoteMemoryBots(
     },
     select: {
       id: true,
+      name: true,
+      visibility: true,
       spaceId: true,
       userId: true,
       modelProvider: true,
@@ -145,7 +164,7 @@ export async function remoteMemoryBots(
       space: { select: { memberships: { where: { userId }, select: memberModelSelect } } },
     },
   });
-  const ids: string[] = [];
+  const bots = [];
   for (const other of others) {
     let choice: ReturnType<typeof agentModelChoice>;
     try {
@@ -181,7 +200,7 @@ export async function remoteMemoryBots(
           continue;
       }
     }
-    ids.push(other.id);
+    bots.push({ id: other.id, name: other.name, visibility: other.visibility });
   }
-  return ids;
+  return bots;
 }
