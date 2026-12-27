@@ -19,16 +19,6 @@ import SwiftUI
   var routineLink: RoutineLink?
   var taskCount: Int?
   var ring: String?
-  func open(_ destination: Prompt.Destination) -> Chat? {
-    guard let session, let space = destination.spaceId ?? chat.spaceId,
-      session.pages.contains(where: { $0.id == space })
-    else { refusal = t("Could not load this chat"); return nil }
-    session.select(space)
-    if let known = session.roster[destination.id], known.isGroup, known.spaceId == space { return known }
-    return Chat(
-      id: destination.id, name: destination.label, preview: "", unread: false, muted: false,
-      avatar: "", updatedAt: nil, status: "", working: false, spaceId: space, members: [])
-  }
   func helper(_ id: String) -> Chat? {
     guard let chat = session?.roster[id], !chat.isGroup, chat.spaceId == self.chat.spaceId else {
       refusal = t("Could not load this chat")
@@ -483,7 +473,7 @@ import SwiftUI
     sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
   ) async {
     func latestVisible() -> Bool {
-      !Task.isCancelled && !gone && visible() && live != nil && found == nil && !loadingEarlier
+      !Task.isCancelled && !gone && visible() && live != nil && found == nil
     }
     while !gone && !Task.isCancelled {
       do { try await sleep(working ? .seconds(5) : .seconds(30)) } catch { return }
@@ -537,6 +527,9 @@ import SwiftUI
     }
   }
 
+  // A lost response can mean the server already accepted this exact request.
+  @ObservationIgnored private var requests: [String: Read] = [:]
+
   func send() async {
     guard let session, canSend else { return }
     latest()
@@ -544,9 +537,6 @@ import SwiftUI
     let message = words
     let answered = reply
     let named = mentions.picks
-    let mail = live?.lazy.compactMap(\.decision).first {
-      $0.prompt.kind == "draft" && !$0.prompt.key.isEmpty && $0.edited
-    }.map { Engine.MailEdit(row: $0.row, key: $0.prompt.key, fields: $0.fields) }
     let original = editing
     let skill = writing.skill
     let removed = writing.removed
@@ -624,11 +614,22 @@ import SwiftUI
       if plan.sends {
         try await session.ask(
           for: chat,
-          { try await $0.send(chat, plan, nonce: nonce, to: answered, files: uploaded, removed: removed, mail: mail) },
+          { engine in
+            if let retry = requests[nonce] { return retry }
+            let mail = live?.lazy.compactMap(\.decision).first {
+              $0.prompt.kind == "draft" && !$0.prompt.key.isEmpty && $0.edited
+            }.map { Engine.MailEdit(row: $0.row, fields: $0.fields) }
+            let request = try await engine.send(
+              chat, plan, nonce: nonce, to: answered, files: uploaded, removed: removed, mail: mail)
+            requests[nonce] = request
+            return request
+          },
           then: { _, _ in })
       }
       unsent = []
+      requests = [:]
     } catch {
+      if case Failure.rejected = error { requests[nonce] = nil }
       outgoing = []
       awaitingEcho = []
       guard !gone else { sending = false; return }

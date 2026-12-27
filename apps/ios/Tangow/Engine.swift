@@ -281,7 +281,7 @@ actor Engine {
     return try call("plan", [text, try worded(picks.map(\.mention)), runs, attached, skill ?? ""])
   }
   struct MailEdit: Encodable, Sendable {
-    let row, key: String
+    let row: String
     let fields: [String: String]
   }
   func send(_ chat: Chat, _ plan: Plan, nonce: String, to target: Target?, files: [String], removed: Bool = false, mail: MailEdit? = nil)

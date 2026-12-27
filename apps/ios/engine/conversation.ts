@@ -60,6 +60,7 @@ import {
   stripPeerAddressPrefix,
   threadTimeMarkerLabel,
   unshownRunReport,
+  waitingAskBlock,
   withOlderEntries,
 } from "@tangow/core";
 import { linkLargeImageRatio } from "@tangow/ui-tokens";
@@ -347,17 +348,14 @@ export function rewind(id: string, group: boolean, messageId: string) {
 }
 
 function replacement(thread: Held, edit: string) {
-  const { row, key, fields } = JSON.parse(edit);
-  const current = thread.rows.get(row);
-  if (!current || JSON.parse(current).prompt?.key !== key) return;
-  const { b, target } = JSON.parse(key);
+  const { row, fields } = JSON.parse(edit);
   const view = viewOf(thread, thread.state);
-  if (view.waiting?.entryId !== target.entryId || view.waiting?.runId !== target.runId) return;
-  // An unfinished address must not drop edits to the other lines.
-  return editedWaitingDraft(
-    view,
-    () => mailChanges(b.draft, fields) ?? { text: fields.text, subject: fields.subject },
-  )?.draft;
+  return editedWaitingDraft(view, (id) => {
+    const draft = waitingAskBlock(view)?.draft;
+    if (id !== row || !draft) return;
+    // An unfinished address must not drop edits to the other lines.
+    return mailChanges(draft, fields) ?? { text: fields.text, subject: fields.subject };
+  })?.draft;
 }
 
 export const send = (

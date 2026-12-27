@@ -1109,6 +1109,12 @@ const server = createServer(async (req, res) => {
               outputTokens: 3200 - i * 1400,
             })),
     });
+  if (
+    proposals &&
+    req.url === "/rpc/connections/catalog" &&
+    req.headers["x-tangow-space-id"] !== "home"
+  )
+    return res.writeHead(400).end();
   if (req.url === "/rpc/connections/catalog")
     return reply({
       json: [

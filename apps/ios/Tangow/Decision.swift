@@ -118,6 +118,22 @@ struct QuestionView: Decodable {
       }
     }
   }
+  func selectSpace(_ id: String?) -> Session? {
+    guard let session = conversation?.session, let id, session.pages.contains(where: { $0.id == id })
+    else { error = t("Could not load this chat"); return nil }
+    error = nil
+    session.select(id)
+    return session
+  }
+
+  func open(_ destination: Prompt.Destination) -> Chat? {
+    guard let space = destination.spaceId ?? space, let session = selectSpace(space) else { return nil }
+    if let known = session.roster[destination.id], known.isGroup, known.spaceId == space { return known }
+    return Chat(
+      id: destination.id, name: destination.label, preview: "", unread: false, muted: false,
+      avatar: "", updatedAt: nil, status: "", working: false, spaceId: space, members: [])
+  }
+
   var reconnectOpened = false
   var discarding = false
   var taps = 0
@@ -169,6 +185,7 @@ struct QuestionView: Decodable {
     guard !busy, !discarding, let conversation, space == conversation.chat.spaceId,
       let data = try? JSONSerialization.data(withJSONObject: ["action": action, "fields": fields])
     else { return false }
+    if action == "allow" { reconnectOpened = false }
     pending = action
     busy = true
     error = nil

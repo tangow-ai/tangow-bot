@@ -132,19 +132,23 @@ import XCTest
       approve.tap()
       let reconnect = app.buttons[french ? "Reconnecter Mail" : "Reconnect Mail"]
       XCTAssertTrue(reconnect.waitForExistence(timeout: 6))
-      shot(mode + "-disconnected")
-      reconnect.tap()
-      XCTAssertTrue(app.navigationBars[french ? "Intégrations" : "Integrations"].waitForExistence(timeout: 6))
-      shot(mode + "-integrations")
-      back()
-      XCTAssertTrue(app.buttons[french ? "Réessayer" : "Try again"].waitForExistence(timeout: 5))
       let open = app.buttons[french ? "Ouvrir le canal" : "Open channel"]
       if !open.isHittable { app.swipeDown() }
-      shot(mode + "-created")
       open.tap()
       let welcome = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Welcome aboard.'")).firstMatch
       XCTAssertTrue(welcome.waitForExistence(timeout: 5))
       shot(mode + "-channel")
+      back()
+      shot(mode + "-disconnected")
+      reconnect.tap()
+      XCTAssertTrue(app.navigationBars[french ? "Intégrations" : "Integrations"].waitForExistence(timeout: 6))
+      XCTAssertTrue(button("Gmail").waitForExistence(timeout: 5))
+      shot(mode + "-integrations")
+      back()
+      XCTAssertTrue(app.buttons[french ? "Réessayer" : "Try again"].waitForExistence(timeout: 5))
+      shot(mode + "-created")
+      open.tap()
+      XCTAssertTrue(welcome.waitForExistence(timeout: 5))
       back()
       back()
       // The new channel is searchable before Home has listed it.

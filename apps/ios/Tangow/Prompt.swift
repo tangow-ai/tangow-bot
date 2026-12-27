@@ -74,13 +74,16 @@ struct PromptView: View {
           }
         }.font(.footnote)
       }
-      if let channel = p.destination, let route = shelf?.route ?? feedRoute, let talk = card.conversation {
+      if let channel = p.destination, let route = shelf?.route ?? feedRoute {
         Button {
           route.entry = nil
-          route.helper = talk.open(channel)
+          route.helper = card.open(channel)
         } label: {
-          Text(t("Open channel")).frame(minHeight: 44).contentShape(Rectangle())
-        }.buttonStyle(.bordered).tint(Tokens.primary)
+          Text(t("Open channel")).font(.subheadline.weight(.medium))
+            .padding(.horizontal, 14).frame(minHeight: 36)
+            .background(Tokens.foreground.opacity(0.08), in: Capsule())
+            .frame(minHeight: 44).contentShape(Rectangle())
+        }.buttonStyle(.plain)
       }
       if !pill,
         let reason = card.question?.error ?? card.error ?? (edit ? nil : card.invalid)
@@ -463,6 +466,7 @@ private struct Mail: View {
         if let send = p.actions.first(where: { $0.id == "allow" }) {
           if p.reconnect == true && !card.reconnectOpened, let route {
             Action(label: send.label, height: Tokens.mobileAction) {
+              guard card.selectSpace(card.space) != nil else { return }
               card.reconnectOpened = true
               route.integrations = true
             }

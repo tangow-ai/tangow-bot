@@ -882,9 +882,14 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 
 - Talk.testChannelProposal — Decline a channel proposal with the same actions as in Expo.
 - Writer.testChannelAndReconnect — Show the channel’s space, name, section, bots and brief. Approve, then open the new group in its own space even before the next roster arrives.
-- Writer.testChannelAndReconnect — Open Integrations from a disconnected draft and retry on return.
-- Talk.testReplaceEditedMail — Send edited mail with the message replacing it. Keep edits after refusal or a lost response and omit them if the decision changed during upload.
-- Talk.testQuietRefresh — While following the latest page, check for missed events after 5 seconds of work or 30 seconds at rest. A failure leaves the page alone. Stop on leaving, in the background or while reading history.
+- Writer.testChannelAndReconnect — After visiting another space, reconnect in the draft’s own space and offer retry on return.
+- Talk.testRetryDraft — Offer reconnection again after another failed retry.
+- Talk.testChannelProposal — Report an unavailable destination on the card, including from Your turn.
+- Talk.testReplaceEditedMail — Keep edits after refusal or a lost response and omit them if the draft was decided during upload.
+- Talk.testMailAtUploadCompletion, testAskedAgainDuringUpload — Send the latest correction after upload, including a reissued draft. Retry an uncertain send with the same body and nonce.
+- Talk.testQuietRefresh — While following the latest page, check for missed events after 5 seconds of work or 30 seconds at rest. A failure leaves the page alone. Skip a tick when the supplied visibility check fails.
+- Talk.testQuietReadYieldsToForegroundWork — Skip refresh during foreground reads, history loads and sends, and while showing a jump result.
+- Manual — Background the app, switch tabs or scroll away from the latest page and check that quiet reads stop.
 - Writer.testBotPage — Open the instructions editor from an owned bot’s creation event when it has no instructions yet.
 - SearchTests.testDestinations — Keep authorized hits absent from the roster. Search can see a newly created chat before Home refreshes and groups absent from the active list.
 - Writer.testChannelAndReconnect — Show the installed version and build below Sign out.
