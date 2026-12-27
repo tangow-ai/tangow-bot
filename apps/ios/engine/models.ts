@@ -237,6 +237,7 @@ export function modelRequest(path: string, v: Fields, secret: string) {
     case "usage/breakdown":
       return wire(path, {
         period: v.period === "all" || v.period === "7d" ? v.period : "30d",
+        memoryCategories: true,
       } satisfies Input["usage"]["breakdown"]);
     case "me":
     case "models/list":
@@ -333,6 +334,8 @@ export function usage(raw: string, dimension: UsageDimension | "", key: string) 
     complex: t("Complex"),
     fixed: t("Fixed"),
     compaction: t("Compaction"),
+    night: t("Memory review"),
+    recall: t("Memory search"),
     unrecorded: t("Not recorded"),
   };
   return JSON.stringify(
