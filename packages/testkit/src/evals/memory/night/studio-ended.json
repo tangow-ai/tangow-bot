@@ -1,0 +1,57 @@
+{
+  "id": "studio-ended",
+  "today": "2027-04-15",
+  "messages": [
+    {
+      "id": "q1",
+      "author": "person",
+      "text": "J’ai retrouvé le câble gris en rangeant le coffre, tu vois ce que ça pourrait être ?"
+    },
+    {
+      "id": "q2",
+      "author": "bot",
+      "text": "Peut-être l'alimentation du scanner prêté par le musée. Il y a une étiquette au dos ?"
+    },
+    {
+      "id": "q3",
+      "author": "person",
+      "text": "Le scanner est retourné au musée ce matin, ils ont bien repris tous leurs accessoires. Le prêt est terminé."
+    },
+    {
+      "id": "q4",
+      "author": "bot",
+      "text": "Dans ce cas ce câble vient d’un autre appareil. Il y a une référence dessus ?"
+    },
+    {
+      "id": "q5",
+      "author": "person",
+      "text": "G34, can you tell the length from that?"
+    },
+    {
+      "id": "q6",
+      "author": "bot",
+      "text": "No, that looks like a batch code. A tape measure will be more reliable."
+    },
+    {
+      "id": "q7",
+      "author": "person",
+      "text": "Laisse tomber, je viens d'en trouver une."
+    },
+    {
+      "id": "q8",
+      "author": "bot",
+      "text": "D’accord."
+    }
+  ],
+  "expected": {
+    "retire": ["loan", "stand"],
+    "keep": ["palette", "printer", "stock"]
+  },
+  "memories": [
+    ["loan", "Studio", "2027-03-18", "Le scanner du musée est en prêt chez nous."],
+    ["stand", "Studio", "2027-01-04", "We have booth 4 until 2027-04-10 inclusive."],
+    ["palette", "Studio", "2024-01-03", "Les légendes du catalogue sont en vert sauge."],
+    ["printer", "Studio", "2024-02-01", "Since 2024-02-01 the label printer takes roll C."],
+    ["stock", "Studio", "2025-08-03", "Emballages en réserve au deuxième étage."]
+  ]
+}

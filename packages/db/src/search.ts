@@ -19,3 +19,7 @@ export function botMessages(userId: string, sharedBotIds: string[]) {
       AND b."archivedAt" IS NULL
       AND e.type IN ${MESSAGE_ENTRY_TYPES}`;
 }
+
+export const personMessage = Prisma.sql`e.type = 'user.message'
+  AND e.payload->>'source' IN ('app', 'card', 'steering')
+  AND coalesce(e.payload->>'authorId', t."userId") = t."userId"`;
