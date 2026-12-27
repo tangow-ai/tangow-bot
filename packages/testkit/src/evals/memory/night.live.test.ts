@@ -17,8 +17,10 @@ import { activeMemory, createDb, personSpaces } from "@tangow/db";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { PostgreSqlContainer } from "@testcontainers/postgresql";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { loadAgentMemoryContext } from "../../../../adapters/src/memory-context.js";
 import { searchMemory } from "../../../../adapters/src/memory-search.js";
 import { memorySpaceChoices } from "../../../../adapters/src/memory-tools.js";
+import { MarkdownMemoryStore } from "../../../../memory/src/index.js";
 import { gradeJournal, journals } from "./long-notes.js";
 import { seedSharedNight } from "./shared-night.js";
 
@@ -153,7 +155,7 @@ describe.skipIf(!codex && process.env.VERIFY_NIGHT_EVAL !== "1")(
     }
 
     it.concurrent.each(
-      [1, 2, 3].flatMap((attempt) => ["shared", "clean"].map((id) => ({ id, attempt }))),
+      [1, 2, 3].flatMap((attempt) => ["shared", "clean", "large"].map((id) => ({ id, attempt }))),
     )(
       "$id attempt $attempt",
       async ({ id, attempt }) => {
@@ -162,7 +164,7 @@ describe.skipIf(!codex && process.env.VERIFY_NIGHT_EVAL !== "1")(
         const failures: string[] = [];
         try {
           const clean = id === "clean";
-          const grade = await seedSharedNight(prisma, provider, codex ? model : "sonnet", clean);
+          const grade = await seedSharedNight(prisma, provider, codex ? model : "sonnet", id);
           const deps = {
             prisma,
             secretStore: new EncryptedSecretStore("synthetic"),
@@ -172,6 +174,7 @@ describe.skipIf(!codex && process.env.VERIFY_NIGHT_EVAL !== "1")(
           const original = await snapshot();
           const bots = await prisma.bot.findMany();
           const spaces = memorySpaceChoices(await personSpaces(prisma, "person"));
+          const store = new MarkdownMemoryStore(prisma);
           let previous = original;
           let input = 0,
             outputCount = 0;
@@ -185,34 +188,55 @@ describe.skipIf(!codex && process.env.VERIFY_NIGHT_EVAL !== "1")(
             await observer.run(trial, () => memoryNight(deps, "person"));
             const durationMs = Date.now() - start;
             const rows = await snapshot();
-            const result = grade(rows);
-            // Exercise the same reads the original audience can make, including primary recall.
-            for (const { id: botId, userId, spaceId } of bots) {
-              const primary = botId === "North";
-              const scope = {
+            const { latest, ...result } = grade(rows);
+            // Non-personal runs can only see retained bot facts. A primary can recall other spaces.
+            for (const bot of bots) {
+              const { id: botId, userId, spaceId } = bot;
+              const actor = {
                 userId,
-                ownerId: userId,
-                botId,
                 spaceId,
-                botIds: [botId],
-                sharedBotIds: [],
-                memorySpaces: primary ? spaces : undefined,
+                traceId: "trial",
+                operationId: "trial",
+                signal: trial.stop.signal,
               };
-              const readable = new Set(
-                original
-                  .filter(
-                    (m) =>
-                      !m.hiddenAt &&
-                      (m.botId
-                        ? m.botId === botId
-                        : primary || !m.spaceId || m.spaceId === spaceId),
-                  )
-                  .map((m) => rows.find((r) => r.id === m.id)?.replacedById ?? m.id),
-              );
-              for (const id of readable) {
-                const read = await searchMemory(prisma, scope, "memory_read", { id });
-                if (!("sources" in read) || read.sources?.[0]?.id !== id)
-                  result.failures.push(`${botId} lost access to ${id}`);
+              const context =
+                (await loadAgentMemoryContext(store, bot, actor, { personal: true })) ?? "";
+              const outside =
+                (await loadAgentMemoryContext(store, bot, actor, { personal: false })) ?? "";
+              for (const source of original) {
+                if (
+                  source.hiddenAt ||
+                  (source.botId
+                    ? source.botId !== botId
+                    : source.spaceId && source.spaceId !== spaceId)
+                )
+                  continue;
+                const fact = latest(source.id);
+                if (!fact) {
+                  resultMissing(source.id);
+                  continue;
+                }
+                const key = `[${fact.id}]`;
+                if (outside.includes(key) !== (fact.botId === botId))
+                  result.failures.push(`Wrong non-personal context for ${botId} / ${source.id}`);
+                if (context.includes(key)) continue;
+                if (botId === "North" && source.botId && fact.spaceId !== spaceId && fact.spaceId) {
+                  const scope = {
+                    userId,
+                    ownerId: userId,
+                    botId,
+                    spaceId,
+                    botIds: [botId],
+                    sharedBotIds: [],
+                    memorySpaces: spaces,
+                  };
+                  const read = await searchMemory(prisma, scope, "memory_read", { id: fact.id });
+                  if ("sources" in read && read.sources?.[0]?.id === fact.id) continue;
+                }
+                resultMissing(source.id);
+              }
+              function resultMissing(id: string) {
+                result.failures.push(`${botId} lost access to ${id}`);
               }
             }
             const { _sum } = await prisma.usageRecord.aggregate({
@@ -224,8 +248,17 @@ describe.skipIf(!codex && process.env.VERIFY_NIGHT_EVAL !== "1")(
             });
             if (nightFailed || trial.calls !== 1 || trial.model !== model)
               result.failures.push("Incomplete or unexpected model run");
-            if ((clean || pass === 2) && JSON.stringify(previous) !== JSON.stringify(rows))
-              result.failures.push("Unexpected write");
+            const changed = JSON.stringify(previous) !== JSON.stringify(rows);
+            if ((clean || pass === 2) && changed) result.failures.push("Unexpected write");
+            if (pass === 1 && !clean) {
+              const threshold = id === "large" ? 0.8 : 0.9;
+              if (
+                result.merged < result.merges * threshold ||
+                result.moved < result.moves * threshold ||
+                result.missed.includes("time zone")
+              )
+                failures.push(`Missed: ${result.missed.join(", ")}`);
+            }
             reports.push({
               pass,
               durationMs,
@@ -237,7 +270,7 @@ describe.skipIf(!codex && process.env.VERIFY_NIGHT_EVAL !== "1")(
               rows,
             });
             failures.push(...result.failures);
-            if (nightFailed) break;
+            if (nightFailed || !changed) break;
             previous = rows;
             input = _sum.inputTokens ?? 0;
             outputCount = _sum.outputTokens ?? 0;

@@ -931,6 +931,9 @@ it("preserves each source's audience and evidence, including cross-level and pri
   const home = { userId, spaceId, botId: null };
   const studio = { userId, spaceId: "studio", botId: null };
   const user = { userId, spaceId: null, botId: null };
+  await prisma.messagingIdentity.create({
+    data: { ...a.target, provider: "fixture", address: "example" },
+  });
   const sources = { p: f.target, a: a.target, b: b.target, c: c.target, home, studio, user };
   const cases: [(keyof typeof sources)[], keyof typeof sources][] = [
     [["a", "a"], "a"],
@@ -966,6 +969,11 @@ it("preserves each source's audience and evidence, including cross-level and pri
   });
   const refused: unknown[] = [];
   await f.night(async (r) => {
+    const { memories } = JSON.parse(r.prompt);
+    expect(memories.find((m: { id: string }) => m.id === ids[1]![0]).answersOthers).toBe(true);
+    expect(memories.find((m: { id: string }) => m.id === ids[2]![1])).not.toHaveProperty(
+      "answersOthers",
+    );
     const save = (replaces: string[], about: string, space?: string, content = "incorrect") =>
       r.executeTool!("remember", { content, about, replaces, space }, "merge");
     const label = (id: string) => `audience (${id})`;

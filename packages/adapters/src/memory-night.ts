@@ -460,12 +460,22 @@ export async function tidyMemories(deps: NightDeps, userId: string) {
     .digest("hex");
   if (user.tidiedHash === tidiedHash) return;
   if (rows.length) {
+    const connected = await prisma.$queryRaw<{ id: string }[]>`
+      SELECT b.id FROM bots b WHERE b.id = ANY(${botIds}::text[]) AND (
+        EXISTS (SELECT FROM messaging_identities WHERE "botId" = b.id)
+        OR EXISTS (SELECT FROM external_conversations WHERE "botId" = b.id)
+        OR EXISTS (SELECT FROM routines WHERE "botId" = b.id AND active AND ("webhookEnabled" OR "githubEnabled"))
+        OR EXISTS (SELECT FROM agent_connections WHERE status = 'approved'
+          AND b.id IN ("requesterBotId", "targetBotId"))
+      )`;
+    const answersOthers = new Set(connected.map(({ id }) => id));
     const prompt = JSON.stringify({
       memories: rows.map((row) => ({
         id: row.id,
         date: row.createdAt,
         about: memoryLevel({ ...row, userId }),
         bot: row.bot?.name,
+        answersOthers: row.botId && answersOthers.has(row.botId) ? true : undefined,
         space: row.spaceId ? labels.get(row.spaceId) : undefined,
         text: row.text,
       })),
