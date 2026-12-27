@@ -4221,8 +4221,8 @@ msgid "Shortcut"
 msgstr ""
 
 #: src/pages/AccountSettingsOverlay.tsx:89
-msgid "Show agent steps, and every run in a bot's activity."
-msgstr "Zeigt Agent-Schritte und jeden Lauf in der Aktivität eines Bots."
+msgid "Show agent steps and run logs."
+msgstr "Agent-Schritte und Ausführungsprotokolle anzeigen."
 
 #: src/pages/shell/shell-overlays.tsx:496
 msgid "Show direct messages"

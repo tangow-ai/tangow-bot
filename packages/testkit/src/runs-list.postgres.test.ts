@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { BotActivityOutput, Routine, RunActivityRow, RunRecap } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
-import { createBotMessageInTransaction } from "@tangow/db";
+import { createBotMessageInTransaction, createThreadEvents, createThreadMessage } from "@tangow/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sessionCookieHeader } from "./index.js";
 
@@ -255,6 +255,18 @@ describeRunsList("runs.list activity tracker", () => {
     });
   });
 
+  it("keeps a hidden peer reply readable without jumping to its hidden text", async () => {
+    const cookie = await signup(app, `peer-recap-${stamp}@tangow.test`, "Peer User");
+    const bot = await createBot(app, cookie, "Peer");
+    const run = await seedRun(prisma, bot.id, "completed", "Peer request");
+    await prisma.run.update({ where: { id: run.id }, data: { trigger: "bot_message" } });
+    await seedBotMessage(prisma, run, "Peer answer");
+    expect(await rpc<RunRecap>(app, cookie, "runs/recap", { runId: run.id })).toEqual({
+      text: "Peer answer",
+      messageId: null,
+    });
+  });
+
   it("reads an archived bot's activity for its owner only, and refuses its edits until restored", async () => {
     const ownerCookie = await signup(app, `archived-page-owner-${stamp}@tangow.test`, "Owner");
     await createBot(app, ownerCookie, "Primary");
@@ -303,7 +315,7 @@ describeRunsList("runs.list activity tracker", () => {
     expect(renamed.name).toBe("Renamed");
   });
 
-  it("lists a bot's routine runs, routine creations and its own creation, never other runs", async () => {
+  it("pages chat, routine and webhook runs alongside creations", async () => {
     const cookie = await signup(app, `activity-feed-${stamp}@tangow.test`, "Feed User");
     const bot = await createBot(app, cookie, "Feed Bot");
     const botRow = await prisma.bot.update({
@@ -331,10 +343,10 @@ describeRunsList("runs.list activity tracker", () => {
     await prisma.run.update({ where: { id: hook.id }, data: { trigger: "webhook" } });
     const orphan = await seedRun(prisma, bot.id, "completed", "deleted routine");
     await prisma.run.update({ where: { id: orphan.id }, data: { trigger: "routine" } });
-    // A deleted routine's webhook wake reads like a plain webhook message: it is left out.
     const orphanHook = await seedRun(prisma, bot.id, "completed", "deleted webhook routine");
     await prisma.run.update({ where: { id: orphanHook.id }, data: { trigger: "webhook" } });
     for (const [run, secondsAgo] of [
+      [orphanHook, 25],
       [chat, 50],
       [scheduled, 300],
       [hook, 200],
@@ -343,9 +355,11 @@ describeRunsList("runs.list activity tracker", () => {
       await prisma.run.update({ where: { id: run.id }, data: { createdAt: at(secondsAgo) } });
     }
 
+    const pinned = await seedRun(prisma, bot.id, "running", "still working");
+    await prisma.run.update({ where: { id: pinned.id }, data: { createdAt: at(350) } });
     const first = await rpc<BotActivityOutput>(app, cookie, "bots/activity", {
       botId: bot.id,
-      limit: 3,
+      limit: 5,
     });
     const label = (item: BotActivityOutput["items"][number]) =>
       item.kind === "routine_run"
@@ -354,18 +368,26 @@ describeRunsList("runs.list activity tracker", () => {
           ? `created:${item.routineName}:${item.byBotName ?? "you"}`
           : `bot:${item.botName}`;
     expect(first.items.map(label)).toEqual([
+      `run:${pinned.id}`,
+      `run:${orphanHook.id}`,
+      `run:${chat.id}`,
       `run:${orphan.id}`,
       `run:${hook.id}`,
       `run:${scheduled.id}`,
     ]);
+    await prisma.run.update({
+      where: { id: pinned.id },
+      data: { status: "completed", completedAt: new Date() },
+    });
     // A finished run is still written to (mirrored to team chat); that must not move it off its page.
     await prisma.run.update({ where: { id: hook.id }, data: { teamChatMirroredAt: new Date() } });
     const second = await rpc<BotActivityOutput>(app, cookie, "bots/activity", {
       botId: bot.id,
-      limit: 3,
+      limit: 4,
       cursor: first.nextCursor,
     });
     expect(second.items.map(label)).toEqual([
+      `run:${pinned.id}`,
       "created:Proposed:Feed Bot",
       "created:Mine:you",
       "bot:Feed Bot",
@@ -425,8 +447,8 @@ describeRunsList("runs.list activity tracker", () => {
     expect(throughOwnBot).toEqual({ items: [], nextCursor: null });
   });
 
-  it("leaves a plain webhook message out of a bot's activity", async () => {
-    const cookie = await signup(app, `activity-hook-${stamp}@tangow.test`, "Hook User");
+  it.each([false, true])("titles a webhook by its event when busy=%s", async (busy) => {
+    const cookie = await signup(app, `activity-hook-${busy}-${stamp}@tangow.test`, "Hook User");
     await createBot(app, cookie, "Primary");
     const bot = await createBot(app, cookie, "Hooked");
     const { secret, path: hookPath } = await rpc<{ secret: string; path: string }>(
@@ -435,24 +457,91 @@ describeRunsList("runs.list activity tracker", () => {
       "bots/rotateWebhookSecret",
       { botId: bot.id },
     );
+    const live = busy ? await seedRun(prisma, bot.id, "running", "Earlier request") : null;
+    const lease = { leaseOwner: "worker", leaseFence: 1 };
+    if (live)
+      await prisma.run.update({
+        where: { id: live.id },
+        data: { ...lease, startedAt: new Date() },
+      });
     const delivered = await app.request(
       hookPath.startsWith("/") ? hookPath : `/api/v1/bots/${bot.id}/webhook`,
       {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
-        body: JSON.stringify({ text: "deploy finished" }),
+        body: JSON.stringify({ event: "deploy", text: "deploy finished" }),
       },
     );
     expect(delivered.status).toBeLessThan(400);
-    const runs = await prisma.run.findMany({ where: { botId: bot.id } });
-    expect(runs.map((run) => [run.trigger, run.routineId])).toEqual([["webhook", null]]);
-    await prisma.run.updateMany({
-      where: { botId: bot.id },
-      data: { status: "completed", completedAt: new Date() },
-    });
-
+    if (live) {
+      const attempt = await prisma.attempt.create({
+        data: { runId: live.id, fence: lease.leaseFence, status: "running" },
+      });
+      await createThreadEvents(prisma).finalizeRun({
+        ...lease,
+        spaceId: live.spaceId,
+        botId: bot.id,
+        threadId: live.threadId,
+        runId: live.id,
+        taskId: live.taskId,
+        attemptId: attempt.id,
+        outcome: "completed",
+        blocks: [],
+      });
+    }
     const activity = await rpc<BotActivityOutput>(app, cookie, "bots/activity", { botId: bot.id });
-    expect(activity.items.map((item) => item.kind)).toEqual(["bot_created"]);
+    expect(activity.items[0]).toMatchObject({
+      kind: "routine_run",
+      run: { trigger: busy ? "follow_up" : "webhook", routineId: null, promptSnippet: "deploy" },
+    });
+  });
+
+  it("names a team chat without exposing its prompt or opening the bot's own chat", async () => {
+    const cookie = await signup(app, `bridge-${stamp}@tangow.test`, "Bridge User");
+    const bot = await createBot(app, cookie, "Bridge");
+    const run = await seedRun(prisma, bot.id, "completed", "Internal bridge prompt");
+    const { spaceId, userId, botId } = run;
+    const conversation = await prisma.externalConversation.create({
+      data: {
+        spaceId,
+        userId,
+        botId,
+        provider: "test",
+        workspaceId: "test",
+        conversationId: "support",
+        externalKey: run.id,
+        displayName: "#support",
+      },
+    });
+    const thread = await prisma.thread.create({
+      data: { spaceId, userId, externalConversationId: conversation.id },
+    });
+    const source = await createThreadMessage(prisma, {
+      threadId: thread.id,
+      feedBotId: botId,
+      role: "user",
+      source: "channel",
+      blocks: [{ kind: "text", text: "Internal bridge prompt" }],
+    });
+    const linked = await prisma.run.update({
+      where: { id: run.id },
+      data: {
+        threadId: thread.id,
+        sessionId: thread.sessionId,
+        trigger: "messaging",
+        sourceMessageId: source.id,
+      },
+    });
+    await seedBotMessage(prisma, linked, "Resolved");
+    const page = await rpc<BotActivityOutput>(app, cookie, "bots/activity", { botId });
+    expect(page.items[0]).toMatchObject({
+      kind: "routine_run",
+      run: { promptSnippet: "#support", sourceMessageId: null },
+    });
+    expect(await rpc<RunRecap>(app, cookie, "runs/recap", { runId: run.id })).toEqual({
+      text: "Resolved",
+      messageId: null,
+    });
   });
 
   it("returns group runs with groupId for navigation", async () => {

@@ -132,7 +132,6 @@ export function botRequest(path: string, botId: string, args: Record<string, str
     case "bots/activity":
       return wire(path, {
         botId,
-        allRuns: args.debug === "1" ? true : undefined,
         routineId: args.routineId,
         cursor: args.cursor ? JSON.parse(args.cursor) : undefined,
       });

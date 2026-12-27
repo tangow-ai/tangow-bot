@@ -85,11 +85,6 @@ struct BotPage: View {
     .task(id: tab == .knowledge && page.supportsRemoved ? page.memoryVersion + revision : nil) {
       if tab == .knowledge { await page.memories.removed.load(page) }
     }
-    .onChange(of: page.session.debugMode) {
-      page.activity = nil
-      page.expanded.removeAll()
-      if tab == .activity { Task { await page.loadActivity() } }
-    }
     .task(id: tab) {
       if tab == .activity && page.profile != nil { await page.loadActivity() }
     }

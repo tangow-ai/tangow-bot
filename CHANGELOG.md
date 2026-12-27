@@ -23,6 +23,7 @@ How to write an entry:
 
 #### Changed
 
+- A bot’s Activity now shows chat replies, routine runs and background tasks together on web, desktop and mobile, whether debug mode is on or off.
 - Self-hosted installations no longer include the standalone command for converting older memory notes, which remain editable.
 
 #### Fixed

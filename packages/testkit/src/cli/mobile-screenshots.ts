@@ -342,6 +342,33 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     ],
   });
   await seedRoutineResult(prisma, botThread, researcher.id, routine.id);
+  const parent = await prisma.run.findFirstOrThrow({
+    where: { threadId: botThread.id, trigger: "user" },
+  });
+  const owner = {
+    spaceId: parent.spaceId,
+    userId: parent.userId,
+    botId: researcher.id,
+    threadId: botThread.id,
+  };
+  const task = await prisma.task.create({
+    data: {
+      ...owner,
+      status: "completed",
+      prompt: "Check deadlines",
+      helperName: "Check deadlines",
+    },
+  });
+  await prisma.run.create({
+    data: {
+      ...owner,
+      taskId: task.id,
+      status: "completed",
+      trigger: "helper",
+      parentRunId: parent.id,
+      completedAt: new Date(),
+    },
+  });
   const supportThread = await prisma.thread.findUniqueOrThrow({ where: { botId: support.id } });
   await seedFailedRun(prisma, supportThread, support.id);
   const sharing = await seedSharedBots(app, cookie, prisma, writer.id);
