@@ -37,6 +37,15 @@ actor Media {
     self.fetch = fetch
   }
 
+  func profile(_ value: String, edge: Int) -> UIImage? {
+    guard !closed, value.utf8.count <= 32768 else { return nil }
+    let key = "profile-\(edge)-\(value)" as NSString
+    if let image = drawn.object(forKey: key) { return image }
+    guard let image = AccountState.decode(value, edge: edge) else { return nil }
+    drawn.setObject(image, forKey: key, cost: 4 * edge * edge + value.utf8.count)
+    return image
+  }
+
   /// Where an artifact is kept once it is there, under the name it leaves the app with.
   nonisolated func place(_ artifact: Artifact) -> URL { folder.appending(path: artifact.file) }
 

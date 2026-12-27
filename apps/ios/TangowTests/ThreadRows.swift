@@ -12,6 +12,18 @@ final class ThreadRows: XCTestCase {
       "b", Sample.snapshot(entries, cursor: cursor, run: run, progress: progress))
   }
 
+  func testMentionLabel() async throws {
+    let url = "https://example.test/guide"
+    let row = try await open([Sample.bot(1, [
+      Sample.text("Read [\(url)](\(url)) and [my notes](\(url))"),
+      ["kind": "link_mention", "url": url, "title": "Guide", "icon": ["artifactId": "site"]],
+    ])]).rows.first
+    guard case .text(let line) = row?.blocks.first else { return XCTFail() }
+    XCTAssertEqual(line.icons.values.compactMap { $0?.id }, ["site"])
+    XCTAssertEqual(String(line.text.characters), "Read Guide and my notes")
+    XCTAssertEqual(line.text.runs.compactMap { $0.link?.absoluteString }, [url, url])
+  }
+
   func testRows() async throws {
     let entries = [
       Sample.user(1, "Hello"), Sample.bot(2, "**Hi**"),

@@ -76,15 +76,38 @@ import XCTest
   var bold: [String] {
     var found: [String] = []
     let text = field.attributedText!
-    let plain = UIFont.preferredFont(forTextStyle: .body).fontName
     text.enumerateAttribute(.font, in: NSRange(location: 0, length: text.length)) { font, range, _ in
-      if (font as! UIFont).fontName != plain {
+      // UIKit can substitute a different family for Japanese or emoji at the same weight.
+      let traits = (font as? UIFont)?.fontDescriptor.object(forKey: .traits) as? [UIFontDescriptor.TraitKey: Any]
+      if let weight = traits?[.weight] as? CGFloat, weight > UIFont.Weight.regular.rawValue {
         found.append((text.string as NSString).substring(with: range))
       }
     }
     return found
   }
   var caret: Int { field.selectedRange.location }
+
+  func testLongDraft() async throws {
+    field.becomeFirstResponder()
+    field.insertText("@at")
+    try await pick("Atlas")
+    field.insertText(String(repeating: "abcé ", count: 4000))
+    await rest()
+    field.insertText("é")
+    window.layoutIfNeeded()
+    XCTAssertEqual(bold.joined(), "@Atlas")
+    XCTAssertEqual(caret, 20008)
+    field.setMarkedText("ni", selectedRange: NSRange(location: 2, length: 0))
+    field.insertText("你")
+    XCTAssertTrue(talk.draft.hasSuffix("é你"))
+    field.undoManager?.undo()
+    XCTAssertFalse(talk.draft.hasSuffix("你"))
+    field.selectedRange = NSRange(location: 7, length: 4)
+    field.insertText("été")
+    XCTAssertTrue(talk.draft.hasPrefix("@Atlas été "))
+    XCTAssertEqual(caret, 10)
+    XCTAssertEqual(bold.joined(), "@Atlas")
+  }
 
   func testPick() async throws {
     field.becomeFirstResponder()

@@ -40,6 +40,9 @@ import {
   latestActivityLabel,
   latestTakeoverItemId,
   libraryPreviewText,
+  linkMentionLabel,
+  linkMentionsKey,
+  linkMentionsOf,
   mentionChipKey,
   mergeEntries,
   messageReaction,
@@ -102,7 +105,7 @@ import { unwrap, wire } from "./wire.js";
 type Inputs = InferContractRouterInputs<typeof appContract>["threads"];
 type Snapshot = InferContractRouterOutputs<typeof appContract>["threads"]["get"];
 /** A bot, or another person of a group, as their messages are signed. */
-type Speaker = { id: string; name: string; avatar?: string; initials?: string };
+type Speaker = { id: string; name: string; avatar?: string; initials?: string; image?: string };
 /** An image or a file, and its place in the cache: a folder of its own, then its shared name. */
 type Artifact = {
   kind?: string | null;
@@ -183,6 +186,7 @@ type Row = {
     | ReturnType<typeof connectionPrompt>;
   questionLine?: string;
   card?: Card;
+  mentions?: string;
   /** How much of the column its images or its card may take. */
   share?: number;
 };
@@ -463,6 +467,19 @@ export const again = (id: string) => (held.has(id) ? change(id) : "null");
 
 /** The address a link may open: web, mail and phone only. */
 export const address = (link: string) => JSON.stringify(linkHref(link) ?? null);
+export function inlineLink(raw: string, href: string, authorText: string) {
+  const block = linkMentionsOf({ role: "bot", blocks: JSON.parse(raw) })?.find(href);
+  return JSON.stringify(
+    block
+      ? {
+          label: linkMentionLabel({ href, authorText, block }),
+          icon:
+            block.icon &&
+            kept({ artifactId: block.icon.artifactId, name: "", mimeType: "image/webp" }),
+        }
+      : null,
+  );
+}
 /** Plain words cut around the web addresses in them. */
 export const segments = (text: string) => JSON.stringify(linkifyText(text));
 
@@ -564,8 +581,9 @@ function speakerOf(item: ThreadItem, state: ThreadState): Speaker | undefined {
     // An older server does not say who made a group, but lists them first.
     const id = item.authorId ?? group?.creatorId ?? group?.people?.[0]?.userId;
     if (!id || !roster.viewer || id === roster.viewer) return undefined;
-    const name = state.people?.find(({ userId }) => userId === id)?.name ?? "";
-    return { id, name, initials: initials(name) };
+    const person = state.people?.find(({ userId }) => userId === id);
+    const name = person?.name ?? "";
+    return { id, name, initials: initials(name), image: person?.image ?? undefined };
   }
   if (item.kind !== "message" && item.kind !== "routine" && item.kind !== "effect")
     return undefined;
@@ -770,6 +788,7 @@ const drawnWhole = new Set<MessageBlock["kind"]>([
   "image",
   "file",
   "link_preview",
+  "link_mention",
 ]);
 
 export const kept = ({
@@ -925,6 +944,9 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
       if (isAsideOnlyMessage(blocks)) return blocks.map((block) => line(asideText(block, state)));
       const quote = item.role === "user" ? quoteOf(item, view) : undefined;
       const preview = linkPreviewCardOf(item);
+      const mentions = item.blocks.some((b) => b.kind === "link_mention")
+        ? linkMentionsKey(item)
+        : undefined;
       // The card shows the link: its own line goes, and the bubble with it when nothing else is said.
       const said = preview ? blocksWithoutPreviewedLinkLine(item.blocks, preview.url) : item.blocks;
       const parts: Part[] = narrationSegments(
@@ -941,6 +963,7 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
           {
             kind: item.role,
             text: item.role === "bot" ? markdown(text) : text,
+            mentions,
             tableSource: item.role === "bot" && text.length > 60_000 ? text : undefined,
           },
         ];
@@ -970,6 +993,9 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
           {
             kind: "bot",
             text: markdown(routine.text),
+            mentions: item.links?.length
+              ? linkMentionsKey({ role: "bot", blocks: item.links })
+              : undefined,
             tableSource: routine.text.length > 60_000 ? routine.text : undefined,
             routineResult: true,
             title: item.name,

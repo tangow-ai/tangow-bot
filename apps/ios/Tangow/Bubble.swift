@@ -343,6 +343,9 @@ struct Signed<Mark: View, Content: View>: View {
 
 /// A bot's portrait, alive while it writes, or a person's initials.
 struct SpeakerMark: View {
+  @Environment(\.displayScale) private var scale
+  @State private var photo: UIImage?
+  @Environment(\.shelf) private var shelf
   let speaker: Speaker
   let live: Bool
   var size = Tokens.message
@@ -354,6 +357,16 @@ struct SpeakerMark: View {
       Text(speaker.initials ?? "").font(.system(size: (size * 0.4).rounded(), weight: .semibold))
         .foregroundStyle(Tokens.chatUserForeground)
         .frame(width: size, height: size).background(Tokens.chatUser, in: .circle)
+        .overlay {
+          if let photo { Image(uiImage: photo).resizable().scaledToFill().clipShape(Circle()) }
+        }
+        .task(id: speaker.image) {
+          photo = nil
+          guard let value = speaker.image else { return }
+          let image = await shelf?.media?.profile(value, edge: Int(ceil(size * scale)))
+          guard !Task.isCancelled else { return }
+          photo = image
+        }
         .accessibilityHidden(true)
     }
   }
@@ -413,7 +426,7 @@ struct BlockView: View, Equatable {
     case .text(let line):
       HStack(alignment: .firstTextBaseline, spacing: 6) {
         if let marker = line.marker { Text(marker).monospacedDigit() }
-        Text(line.text)
+        if line.icons.isEmpty { Text(line.text) } else { MentionLine(line: line) }
       }
       .font(font(line.level)).lineSpacing(2)
       .fixedSize(horizontal: false, vertical: true)
@@ -473,6 +486,34 @@ struct BlockView: View, Equatable {
     case 1: .title2.bold()
     case 2: .title3.bold()
     default: .headline
+    }
+  }
+}
+
+private struct MentionLine: View {
+  let line: Block.Line
+  @Environment(\.shelf) private var shelf
+  @Environment(\.displayScale) private var scale
+  @State private var images: [URL: UIImage] = [:]
+
+  var body: some View {
+    line.text.runs.reduce(Text("")) { result, run in
+      let words = Text(AttributedString(line.text[run.range]))
+      guard let url = run.link, line.icons.keys.contains(url) else { return Text("\(result)\(words)") }
+      let icon = images[url].map { Image(uiImage: $0) } ?? Image(systemName: "link")
+      return Text("\(result)\(Text(icon).font(.system(size: 10, weight: .bold))) \(words)")
+    }
+    .task(id: line.icons) {
+      images = [:]
+      guard let shelf else { return }
+      let pixels = CGSize(width: 16 * scale, height: 16 * scale)
+      for (url, artifact) in line.icons {
+        guard let artifact, let image = try? await shelf.media?.picture(
+          artifact, in: shelf.chat, filling: pixels, .whole), !Task.isCancelled else { continue }
+        if let cg = image.cgImage {
+          images[url] = UIImage(cgImage: cg, scale: CGFloat(max(cg.width, cg.height)) / 16, orientation: .up)
+        }
+      }
     }
   }
 }

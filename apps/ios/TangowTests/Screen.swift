@@ -611,6 +611,12 @@ import XCTest
     XCTAssertNil(try vault.load())
   }
 
+  func testAppIcon() throws {
+    let icons = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any])
+    let primary = try XCTUnwrap(icons["CFBundlePrimaryIcon"] as? [String: Any])
+    XCTAssertEqual(primary["CFBundleIconName"] as? String, "Tangow")
+  }
+
   func testFace() async throws {
     let engine = Engine()
     func face(_ status: String, before: String = "", reduced: Bool = false) async throws -> Face {
@@ -640,6 +646,8 @@ import XCTest
     XCTAssertEqual(moving(view.layer).sorted(), Array(repeating: "blink", count: 2)
       + Array(repeating: "transform.translation.x", count: 2)
       + Array(repeating: "transform.translation.y", count: 2))
+    view.show(Likeness(rest, size: 40, scale: 3), key: "rest")
+    XCTAssertTrue(moving(view.layer).contains("glance"))
     view.show(Likeness(still, size: 40, scale: 3), key: "still")
     XCTAssertEqual(moving(view.layer), [])
   }

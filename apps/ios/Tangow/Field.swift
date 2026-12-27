@@ -14,7 +14,8 @@ struct Field: UIViewRepresentable {
   func makeCoordinator() -> Keeper { Keeper(conversation) }
 
   func makeUIView(context: Context) -> FieldView {
-    let view = FieldView()
+    // TextKit 1 measured less layout work per keystroke on long, wrapped paragraphs.
+    let view = FieldView(usingTextLayoutManager: false)
     NotificationCenter.default.addObserver(view, selector: #selector(FieldView.shown), name: UIResponder.keyboardDidShowNotification, object: nil)
     view.delegate = context.coordinator
     context.coordinator.field = view

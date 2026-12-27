@@ -189,10 +189,10 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Out · No push — Device registration, badges and notification routing.
 - Out · System presentation — Custom transitions.
 - Out · No offline cache — Relaunch offline cannot show previous rows.
-- Out · Simplified motion — The portrait’s glances, tremor and thought bubble; it only reads and blinks.
+- Out · Portrait thought bubble — The native portrait shows the expression and eye and mouth motion.
 - Out · Known limit — If the primary bot’s tab appears or goes while the person types in another chat, the field drops behind the keyboard.
 - Out · Latest page only — Land on a message from a notification.
-- Out · Initials only — Other people’s remote photos in chats. Share supports inline photos.
+- GroupRows.testPhoto — A group member’s inline photo comes from the thread. Use initials for missing, invalid or remote images.
 - Out · No push — Clear a conversation’s notifications when it opens.
 
 ## Settings
@@ -785,7 +785,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Long selection paragraphs are split for layout only. Selection and copy return the original characters (Prose.testSelectionAcrossParagraphs).
 - Table previews show every parsed row, clamp wide cells to two lines and announce the body row count. A header alone has no action (ReadingJourney.testRead, manual VoiceOver check).
 - Scroll through 500 messages with step and task data in the snapshot (Screen.testReadingScroll).
-- Block coverage carried forward includes text, progress, ask, choice, app_connect, widget, image, file, link_preview, skill_source, meta, channel_message and handoff. Inline links still use their original text without the link mention’s label or icon. Reasoning stays hidden. Bot proposals already use the decision editor.
+- Block coverage carried forward includes text, progress, ask, choice, app_connect, widget, image, file, link_preview, skill_source, meta, channel_message and handoff. Inline mentions use the author’s label or shared title and the thread’s icon artifact. Reasoning stays hidden. Bot proposals already use the decision editor.
 
 ### S18b Following work
 
@@ -909,3 +909,12 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Fold removed memories by default, show the count, expand to selectable text, date and Restore. Suppress the empty hint when only removed rows remain (Writer.testSettings).
 - Restore once, refresh both lists, reconcile lost replies and show refusals beside the row (MemoryTests.testRestore).
 - Emphasize Delete on bot memories and keep the destructive confirmation.
+
+## S22b Native presentation
+
+- Composing.testLongDraft — Keep the caret, highlighting, selection, accented letters, marked text and undo through a long paste and further typing.
+- ThreadRows.testMentionLabel — Use the shared link lookup and label rules. Preserve the link target and authored label.
+- Writer.testChannelAndReconnect — Show the group author’s photo and inline links with an artifact icon or a link glyph. Never fetch the site.
+- Screen.testAppIcon — Use Expo’s shared icon artwork as the primary icon. Check light, dark and tinted renditions in the built asset catalog.
+- Screen.testFace — Live portraits glance at rest, read while working and stop moving with Reduce Motion. Use shared expression cycles and tremor strength.
+- Manual — Leave the page or background the app and check that portrait motion stops. Held headings still use system reordering as described above.

@@ -1524,8 +1524,13 @@ const server = createServer(async (req, res) => {
     });
   }
   if (req.url === "/rpc/artifacts/get") {
-    const { artifactId, botId } = JSON.parse(body).json;
-    const bytes = botId === "extra0" && artifacts[artifactId];
+    const { artifactId, botId, groupId } = JSON.parse(body).json;
+    const launchIcon =
+      proposals &&
+      groupId === "launch" &&
+      artifactId === "page" &&
+      req.headers["x-tangow-space-id"] === "Lab";
+    const bytes = (launchIcon || botId === "extra0") && artifacts[artifactId];
     const tried = tries.get(artifactId) ?? 0;
     tries.set(artifactId, tried + 1);
     // One fails at first. Another is no picture, for its thumbnail then for its page. A third is slow.
@@ -1596,6 +1601,16 @@ const server = createServer(async (req, res) => {
       return reply({
         json: {
           threadId: "launch",
+          groupId: "launch",
+          groupName: "Launch",
+          members: crew.members,
+          people: [
+            {
+              userId: "guest",
+              name: "Guest",
+              image: `data:image/png;base64,${landscape(64, 64, 3).toString("base64")}`,
+            },
+          ],
           entries: [
             {
               id: "welcome",
@@ -1606,10 +1621,35 @@ const server = createServer(async (req, res) => {
               runId: "past",
               botId: "1",
               ts: new Date(start).toISOString(),
-              payload: { blocks: [{ kind: "text", text: "Welcome aboard." }] },
+              payload: { authorId: "guest", blocks: [{ kind: "text", text: "Welcome aboard." }] },
+            },
+            {
+              id: "guide",
+              sessionId: "launch",
+              seq: 2,
+              parentId: "welcome",
+              type: "assistant.text",
+              runId: "past",
+              botId: "1",
+              ts: new Date(start + 60000).toISOString(),
+              payload: {
+                blocks: [
+                  {
+                    kind: "text",
+                    text: "Read [https://example.test/guide](https://example.test/guide) and [the checklist](https://example.test/list).",
+                  },
+                  {
+                    kind: "link_mention",
+                    url: "https://example.test/guide",
+                    title: "Launch guide",
+                    icon: { artifactId: "page" },
+                  },
+                  { kind: "link_mention", url: "https://example.test/list", title: "Tasks" },
+                ],
+              },
             },
           ],
-          cursor: 1,
+          cursor: 2,
           run: null,
           activeRuns: [],
           progress: [],
