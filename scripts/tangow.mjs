@@ -17,6 +17,8 @@ import { dockerMigrationJournal, migrateProviderToDocker } from "./tangow-docker
 import { help, mainOptions, services } from "./tangow-options.mjs";
 import { configureSetup } from "./tangow-setup.mjs";
 
+const buildCacheLimit = "20GB";
+
 function writePrivate(filename, contents) {
   const temporary = `${filename}.tangow-${randomUUID()}`;
   try {
@@ -42,8 +44,7 @@ async function main() {
     const descriptions = {
       setup:
         "collect private deployment settings; generate missing secrets; build the current checkout without fetching or switching branches; start and verify services; optionally continue through existing E2B setup",
-      update:
-        "fetch origin/main; fast-forward a clean checkout to main; detect the private provider configuration; build the application and Docker worker/computer/supervisor or E2B worker/desktop templates; restart services; verify readiness",
+      update: `fetch origin/main; fast-forward a clean checkout to main; detect the private provider configuration; build the application and Docker worker/computer/supervisor or E2B worker/desktop templates; restart services; verify readiness; trim shared Docker build cache to ${buildCacheLimit}`,
       restart: "restart api/worker/web with the existing E2B override and verify readiness",
       status: "read application health, checkout revision and Compose service states",
       logs: `read ${subcommand ?? "api"} logs`,
@@ -538,6 +539,13 @@ async function main() {
           "Service readiness is verified. After connecting a model, send a bot a message to verify a real run.",
         );
       } else {
+        const trim = dock(
+          "Build cache trim",
+          ["builder", "prune", "--force", "--max-used-space", buildCacheLimit],
+          { allowFailure: true },
+        );
+        if (trim.status !== 0)
+          console.warn("Update succeeded, but Docker could not trim the build cache.");
         console.log(
           `Updated application and ${provider === "e2b" ? "E2B templates" : "Docker worker/computer/supervisor images"}. Existing computers can be updated from Settings > Computer.`,
         );
