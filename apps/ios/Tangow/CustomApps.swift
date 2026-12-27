@@ -12,6 +12,8 @@ private struct CredentialField: View {
 struct SetupForm: View {
   let api: Services
   let setup: ServiceSetup
+  var completed: (() -> Void)? = nil
+  var skipped: (() -> Void)? = nil
   @Environment(\.dismiss) private var dismiss
   @State private var key = ""
   @State private var managed = true
@@ -44,7 +46,7 @@ struct SetupForm: View {
       if busy { ProgressView() }
       Button(t("Continue")) {
         guard managed && !key.trimmed.isEmpty else {
-          dismiss()
+          completed?() ?? dismiss()
           return
         }
         failed = false
@@ -54,11 +56,11 @@ struct SetupForm: View {
           defer { busy = false }
           do {
             _ = try await api.raw("integrationSetup/save", secret: key)
-            dismiss()
+            completed?() ?? dismiss()
           } catch { failed = true }
         }
       }.disabled(managed && !setup.configured && key.trimmed.isEmpty)
-      Button(t("Skip")) { dismiss() }
+      Button(t("Skip")) { skipped?() ?? dismiss() }
     }.disabled(busy).tint(Tokens.primary).navigationTitle(t("Server integrations"))
       .onChange(of: failed) {
         if failed {

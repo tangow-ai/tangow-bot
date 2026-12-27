@@ -6,13 +6,15 @@ struct ServerButton: View {
 
   var body: some View {
     Button { showing = true } label: {
-      LabeledContent(t("Server")) {
-        HStack {
-          Text(session.server).truncationMode(.middle)
-          if session.signedIn {
+      if session.signedIn {
+        LabeledContent(t("Server")) {
+          HStack {
+            Text(session.server).truncationMode(.middle)
             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
           }
         }
+      } else {
+        Text(t("Server")).frame(minWidth: 44, minHeight: 44)
       }
     }
     .accessibilityLabel(t("Server"))

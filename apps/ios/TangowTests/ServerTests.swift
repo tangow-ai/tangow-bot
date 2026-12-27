@@ -321,3 +321,62 @@ extension ServerTests {
     XCTAssertTrue(try store.load()?.token == token)
   }
 }
+
+extension ServerTests {
+  func testRegistrationRefusals() async throws {
+    let site = try await Site()
+    defer { site.stop() }
+    let request = post(try origin(site.address), "api/auth/sign-up/email", body: Data())
+    for (code, message) in [
+      ("EMAIL_NOT_ALLOWED", "This email can't sign up on this server."),
+      ("REGISTRATION_CLOSED", "Sign-ups are closed on this server."),
+      ("USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL", "This email already has an account."),
+      ("PASSWORD_TOO_SHORT", "Password is too short"),
+    ] {
+      let body = Sample.json(["code": code, "message": UUID().uuidString])
+      site.pages["/api/auth/sign-up/email"] = reply(body).replacingOccurrences(of: "200 OK", with: "400 Bad Request")
+      do {
+        _ = try await HTTP.send(request)
+        XCTFail("Accepted refused registration")
+      } catch Failure.rejected(let reason) { XCTAssertEqual(reason, message) }
+    }
+  }
+}
+
+extension ServerTests {
+  func testPublicRequests() async throws {
+    let site = try await Site()
+    defer { site.stop() }
+    let store = Vault(service: UUID().uuidString)
+    defer { try? store.clear() }
+    let access = Access(clientId: UUID().uuidString, clientSecret: UUID().uuidString)
+    try store.commit(Endpoint(origin: try origin(site.address), access: access))
+    let session = Session(store: store)
+    let email = "test" + "@" + "example.invalid"
+    let path = "/api/auth/capabilities"
+    site.pages[path] = reply(#"{"passwordReset":false,"resetUrl":"https://example.invalid"}"#)
+    let hidden = await session.recoveryURL()
+    XCTAssertNil(hidden)
+    site.pages[path] = reply(#"{"passwordReset":true,"resetUrl":"https://example.invalid"}"#)
+    let url = await session.recoveryURL()
+    XCTAssertNotNil(url)
+    for reset in [nil, url] {
+      site.pages["/api/auth/" + (reset == nil ? "send-verification-email" : "request-password-reset")] = reply("{}")
+      let sent = await session.mail(email, reset: reset)
+      XCTAssertTrue(sent)
+    }
+    site.pages["/api/auth/sign-up/email"] = reply("{}")
+    site.pages["/api/auth/sign-in/email"] = reply(Sample.json(["token": UUID().uuidString]))
+    let password = UUID().uuidString
+    async let first = session.authenticate(server: site.address, email: email, password: password, name: "")
+    async let second = session.authenticate(server: site.address, email: email, password: password, name: "")
+    _ = await (first, second)
+    XCTAssertTrue(Session(store: store).signedIn)
+    XCTAssertEqual(site.asked.filter { $0.hasPrefix("POST /api/auth/sign-up") }.count, 1)
+    XCTAssertEqual(site.asked.count, 6)
+    for request in site.asked {
+      XCTAssertTrue(request.contains(access.clientSecret) && request.contains(access.clientId))
+      XCTAssertFalse(request.lowercased().contains("authorization:"))
+    }
+  }
+}

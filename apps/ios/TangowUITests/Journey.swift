@@ -11,8 +11,9 @@ final class Journey: XCTestCase {
     }
     let submit = app.buttons["Sign in"]
     XCTAssertTrue(submit.waitForExistence(timeout: 5))
-    XCTAssertFalse(submit.isEnabled)
     chooseFixture(app)
+    if !app.textFields["Email"].exists { app.buttons["Sign in"].tap() }
+    XCTAssertFalse(submit.isEnabled)
     let email = app.textFields["Email"]
     email.tap()
     email.typeText("test" + "@" + "example.invalid")

@@ -26,10 +26,23 @@ struct Access: Codable, Equatable {
 /// One Keychain write changes the destination and both credentials together.
 /// The former signed-in record decodes unchanged.
 struct Endpoint: Codable, Equatable {
+  enum Arrival: Codable, Equatable {
+    case registered
+    case choosing(String)
+    case dressed(String)
+
+    func belongs(to id: String) -> Bool {
+      switch self {
+      case .registered: true
+      case .choosing(let bot), .dressed(let bot): bot == id
+      }
+    }
+  }
   let origin: URL
   var choiceOrigin: String?
   var access: Access?
   var token: String?
+  var starting: Arrival?
 
   var credential: Credential? {
     token.map { Credential(origin: origin, token: $0, access: access) }

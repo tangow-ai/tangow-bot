@@ -151,6 +151,8 @@ export function models(raw: Fields) {
       : t("Default"),
     missing,
     providers: ordered,
+    emptyCatalog: catalog.length === 0,
+    harnessAvailable: !!auth,
     signedIn,
     allowsDefault: !me.defaultProvider || isPiProvider(me.defaultProvider, routing),
     expired,

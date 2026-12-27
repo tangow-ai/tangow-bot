@@ -88,6 +88,9 @@ function travelEntry(type: string, payload: object) {
   });
 }
 let reads = 0;
+let starting = false;
+let needsModel = false;
+let firstName = "Chief";
 let filing = false;
 let multiple = false;
 let showCity = false;
@@ -565,6 +568,17 @@ const server = createServer(async (req, res) => {
   const reply = (value: unknown) => res.end(JSON.stringify(value));
   if (req.headers.cookie || req.headers.origin !== "tangow://") return res.writeHead(403).end();
   if (req.url === "/rpc/health" && !req.headers.authorization) return reply({ json: { ok: true } });
+  if (req.url === "/api/auth/capabilities")
+    return reply({ passwordReset: true, resetUrl: "https://example.invalid/reset" });
+  if (req.url === "/api/auth/sign-up/email") {
+    const { name } = JSON.parse(body);
+    return reply({ token: name === "clay" ? null : "fixture" });
+  }
+  if (
+    req.url === "/api/auth/send-verification-email" ||
+    req.url === "/api/auth/request-password-reset"
+  )
+    return reply({});
   if (req.url === "/api/auth/sign-in/email") {
     const { password } = JSON.parse(body);
     if (password.endsWith("redirect")) return res.writeHead(307, { Location: "/redirect" }).end();
@@ -573,6 +587,9 @@ const server = createServer(async (req, res) => {
       return reply({ code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" });
     }
     res.setHeader("Set-Cookie", "ignored=yes; Path=/");
+    starting = password === "onboard";
+    needsModel = starting;
+    firstName = "Chief";
     tries.clear();
     filing = password === "organize";
     multiple = password === "spaces";
@@ -582,7 +599,7 @@ const server = createServer(async (req, res) => {
     creating = password === "creation";
     quickCreated = false;
     editorial = undefined;
-    showApps = password === "apps" || maintenance || creating || filing;
+    showApps = starting || password === "apps" || maintenance || creating || filing;
     authorized = false;
     checks = 0;
     pendingApp = "";
@@ -688,6 +705,23 @@ const server = createServer(async (req, res) => {
       },
     });
   if (req.url === "/rpc/mcp/assignments/list") return reply({ json: [] });
+  if (starting) {
+    if (req.url === "/rpc/models/connect") {
+      needsModel = false;
+      return reply({ json: { isDefault: true } });
+    }
+    if (req.url === "/rpc/models/credentials") return reply({ json: [] });
+    if (req.url === "/rpc/threads/messages") return reply({ json: { entries: [] } });
+    if (req.url === "/rpc/bots/get")
+      return reply({ json: { name: firstName, spawnKey: "onboarding:first" } });
+    if (req.url === "/rpc/bots/update") {
+      const { name, avatarCharacter, botId } = JSON.parse(body).json;
+      if (avatarCharacter !== "ivy" || botId !== "main") return res.writeHead(400).end();
+      firstName = name;
+      return reply({ json: { name } });
+    }
+    if (req.url?.startsWith("/rpc/onboarding/")) return reply({ json: { ok: true } });
+  }
   if (req.url === "/rpc/bots/get")
     return reply({
       json: {
@@ -1058,7 +1092,9 @@ const server = createServer(async (req, res) => {
         email: "workspace-account@example.invalid",
         spaceId: "home",
         primarySpaceId: "home",
-        primaryBotId: created ? "archive" : reads > 0 ? "main" : null,
+        needsModel,
+        needsOnboarding: needsModel,
+        primaryBotId: starting ? "main" : created ? "archive" : reads > 0 ? "main" : null,
       },
     });
   if (filing && req.url === "/rpc/bots/update" && JSON.parse(body).json.sectionId === null) {
@@ -1116,7 +1152,13 @@ const server = createServer(async (req, res) => {
         avatarCharacter: "genie",
         notifyOnFinish: false,
       },
-      { id: "main", name: "Main bot", preview: "", avatarCharacter: "punk", notifyOnFinish: true },
+      {
+        id: "main",
+        name: starting ? firstName : "Main bot",
+        preview: "",
+        avatarCharacter: "punk",
+        notifyOnFinish: true,
+      },
       ...(created
         ? [
             {

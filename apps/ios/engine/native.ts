@@ -1,5 +1,12 @@
 // English key, then French, Russian and Simplified Chinese.
 export const native = [
+  ["Password is too short", "Mot de passe trop court", "Слишком короткий пароль", "密码太短"],
+  [
+    "Your account may be ready. Check your email or sign in.",
+    "Votre compte est peut-être prêt. Consultez vos e-mails ou connectez-vous.",
+    "Возможно, ваш аккаунт уже создан. Проверьте почту или войдите.",
+    "帐户可能已创建。请查看邮件或登录。",
+  ],
   [
     "Add a Cloudflare Access service token in Settings > Server.",
     "Ajoutez un jeton de service Cloudflare Access dans Réglages > Serveur.",

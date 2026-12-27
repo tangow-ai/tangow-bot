@@ -158,6 +158,7 @@ extension XCUIApplication {
     signOut(app)
   }
   chooseFixture(app)
+  if !app.textFields["Email"].exists { app.buttons["Sign in"].tap() }
   let email = app.textFields["Email"]
   email.tap()
   email.typeText("test" + "@" + "example.invalid")

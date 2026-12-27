@@ -1,5 +1,6 @@
 import type { InferContractRouterInputs, InferContractRouterOutputs } from "@orpc/contract";
 import type { appContract, MessageBlock } from "@tangow/contracts";
+import { CLAUDE_CODE_PROVIDER, claudeCodeChoices, PRIMARY_BOT_SPAWN_KEY } from "@tangow/contracts";
 import {
   buildFeaturedConnectorTiles,
   CONNECTION_CATALOG_PAGE_SIZE,
@@ -93,6 +94,14 @@ function remote(s: Server) {
 export function connectorReply(path: string, raw: string) {
   if (path.startsWith("computer/")) return computerReply(path, raw);
   switch (path) {
+    case "bots/get": {
+      const bot = unwrap<Out["bots"]["get"]>(raw);
+      return JSON.stringify({ name: bot.name, original: bot.spawnKey === PRIMARY_BOT_SPAWN_KEY });
+    }
+    case "threads/messages":
+      return JSON.stringify({
+        empty: unwrap<Out["threads"]["messages"]>(raw).entries.length === 0,
+      });
     case "connections/tools":
       return JSON.stringify(
         unwrap<Connections["tools"]>(raw).map(({ name, description }) => ({
@@ -105,6 +114,7 @@ export function connectorReply(path: string, raw: string) {
     case "integrationSetup/get": {
       const s = unwrap<Out["integrationSetup"]["get"]>(raw);
       return JSON.stringify({
+        needsSetup: s.needsSetup,
         web: s.webUrl,
         canConfigure: s.canConfigure,
         configured: s.providers.some((p) => p.id === "composio" && p.configured),
@@ -139,6 +149,16 @@ export function connectorRequest(
   const connectionId = id,
     serverId = id;
   switch (path) {
+    case "firstClaude":
+      return wire("models/setDefault", {
+        provider: CLAUDE_CODE_PROVIDER,
+        modelId: claudeCodeChoices.models.defaultModel,
+      } satisfies In["models"]["setDefault"]);
+    case "bots/get":
+    case "threads/messages":
+    case "onboarding/start":
+    case "onboarding/promptFocus":
+      return wire(path, { botId });
     case "spaces/rename":
       return wire(path, { spaceId: id, name } satisfies In["spaces"]["rename"]);
     case "spaces/remove":

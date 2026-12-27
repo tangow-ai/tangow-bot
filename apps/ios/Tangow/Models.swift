@@ -34,6 +34,7 @@ struct ModelSettings: Decodable {
   let botOptions, botLevels: [ModelChoice]
   let fallback: String
   let providers: [Provider]
+  let emptyCatalog, harnessAvailable: Bool
   let signedIn, expired, setup, allowsDefault: Bool
   let decision: String?
   let label, value: String
@@ -67,11 +68,17 @@ struct ModelSettings: Decodable {
     if let cache = api.session.harnessStatus, Date().timeIntervalSince(cache.time) < 30 {
       raw["models/harnessAuth"] = cache.raw
     }
+    // Resolve the initial provider before displaying an editable key field.
+    let first = api.session.onboarding?.models === self
+    if first && raw["models/harnessAuth"] == nil {
+      raw["models/harnessAuth"] = try? await api.raw("models/harnessAuth")
+    }
     let next = try await engine.models(raw)
     try api.check()
     guard started == generation else { throw CancellationError() }
     loadedModel = raw["botModel"]
     data = next
+    if first { return }
     extra = Task {
       do {
         if raw["models/harnessAuth"] == nil, let status = try? await api.raw("models/harnessAuth") {

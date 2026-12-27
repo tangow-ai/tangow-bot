@@ -164,12 +164,14 @@ class HTTP: NSObject, URLSessionTaskDelegate {
       if (400..<500).contains(http.statusCode), http.statusCode != 408 { throw Failure.rejected("") }
       throw Failure.server
     }
-    if request.url?.path == "/api/auth/sign-in/email", (400..<500).contains(http.statusCode),
-      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-      let message = (json["code"] as? String).flatMap(Language.shared.authError)
-        ?? json["message"] as? String, !message.isEmpty
+    if let path = request.url?.path, path.hasPrefix("/api/auth/"),
+      (400..<500).contains(http.statusCode), http.statusCode != 408,
+      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
     {
-      throw refusalMessage(message)
+      let code = json["code"] as? String ?? ""
+      if let message = Language.shared.authError(code) { throw Failure.rejected(message) }
+      if code == "PASSWORD_TOO_SHORT" { throw Failure.rejected(t("Password is too short")) }
+      throw Failure.rejected(t("Could not continue"))
     }
     if !(200..<300).contains(http.statusCode),
       ["webhookSecret", "rotateWebhookSecret"].contains(request.url?.lastPathComponent ?? "") {

@@ -936,3 +936,38 @@ extension HomeTests {
     XCTAssertEqual(session.lastBotID, "a")
   }
 }
+
+extension HomeTests {
+  func testRenamedDuringFirstChoice() async throws {
+    server.answers["me"] = {
+      #"{"json":{"name":"Sample","spaceId":"s","primarySpaceId":"s","primaryBotId":"a","needsOnboarding":true,"needsModel":false}}"#
+    }
+    server.answers["bots/get"] = { #"{"json":{"name":"Atlas","spawnKey":"onboarding:first"}}"# }
+    server.answers["threads/messages"] = { #"{"json":{"entries":[]}}"# }
+    server.answers["integrationSetup/get"] = {
+      #"{"json":{"canConfigure":true,"needsSetup":true,"webUrl":"https://example.invalid","providers":[]}}"#
+    }
+    await session.refresh()
+    let arrival = try XCTUnwrap(session.onboarding)
+    await arrival.load()
+    guard case .picker = arrival.step else { return XCTFail("No initial choice") }
+    server.answers["bots/get"] = { #"{"json":{"name":"Renamed","spawnKey":"onboarding:first"}}"# }
+    server.answers["onboarding/start"] = { throw Failure.server }
+    await arrival.dress(name: "New name", character: "ivy")
+    XCTAssertFalse(server.asked.contains("bots/update"))
+    XCTAssertTrue(server.asked.contains("onboarding/start"))
+    XCTAssertFalse(server.asked.contains("onboarding/promptFocus"))
+    guard case .setup = arrival.step else { return XCTFail("Skipped required setup") }
+    let restored = open()
+    await restored.refresh()
+    let resumed = try XCTUnwrap(restored.onboarding)
+    await resumed.load()
+    guard case .setup = resumed.step else { return XCTFail("Relaunch repeated the choice") }
+    resumed.close()
+    server.answers["me"] = { #"{"json":{"name":"Sample","spaceId":"s"}}"# }
+    await session.refresh()
+    XCTAssertNil(session.onboarding)
+    await arrival.dress(name: "Stale", character: "ivy")
+    XCTAssertFalse(server.asked.contains("bots/update"))
+  }
+}
