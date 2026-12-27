@@ -11,7 +11,7 @@ import type {
   PortableFile,
   SaveMemoryRequest,
 } from "@tangow/adapter-kit";
-import { ABOUT_YOU, MemoryConflictError, MemoryEditError } from "@tangow/adapter-kit";
+import { ABOUT_YOU, MemoryEditError } from "@tangow/adapter-kit";
 import type { PrismaClient } from "@tangow/db";
 import {
   activeMemories,
@@ -21,7 +21,7 @@ import {
   Prisma,
   withTransactionRetry,
 } from "@tangow/db";
-import { factKey, lockFacts, saveFact } from "./facts.js";
+import { editableMemory, factKey, lockFacts, saveFact } from "./facts.js";
 
 function memoryLocation(request: MemoryReadRequest, context: AdapterContext) {
   if (request.acrossSpaces) {
@@ -42,34 +42,9 @@ function memoryLocation(request: MemoryReadRequest, context: AdapterContext) {
   };
 }
 
-// Follow stale ids for an actionable error, checking the stored audience at every hop.
-async function editableMemory(
-  tx: Prisma.TransactionClient,
-  context: AdapterContext,
-  edit: NonNullable<SaveMemoryRequest["replaces"]>,
-) {
-  let id = edit.id;
-  for (;;) {
-    const row = await tx.memory.findUnique({ where: { id } });
-    if (!row || row.hiddenAt || row.endedAt) throw new MemoryEditError();
-    const level = memoryLevel(row);
-    if (
-      (row.botId !== null && row.botId !== edit.botId) ||
-      (row.spaceId !== null && row.spaceId !== context.spaceId) ||
-      (row.userId !== null && row.userId !== context.userId) ||
-      (level === "team" && !edit.team) ||
-      (level === "user" && edit.personal !== "user") ||
-      (level === "space" && !edit.personal)
-    )
-      throw new MemoryEditError();
-    if (row.replacedById) {
-      id = row.replacedById;
-      continue;
-    }
-    if (id !== edit.id) throw new MemoryEditError({ id, text: row.text });
-    return row;
-  }
-}
+import { writeRevision } from "./revision.js";
+
+export { writeNightMemory } from "./night.js";
 
 export class MarkdownMemoryStore implements MemoryStore {
   constructor(private readonly prisma: PrismaClient) {}
@@ -176,34 +151,7 @@ export class MarkdownMemoryStore implements MemoryStore {
       this.prisma.$transaction(
         async (tx) => {
           const existing = await tx.memoryDocument.findFirst({ where: key });
-          if (
-            request.expectedRevision !== undefined &&
-            request.expectedRevision !== existing?.revision
-          ) {
-            throw new MemoryConflictError();
-          }
-          const content =
-            request.mode === "append"
-              ? appendToDocument(existing?.content ?? "", request.content)
-              : request.content;
-          const doc = existing
-            ? await tx.memoryDocument.update({
-                where: { id: existing.id },
-                data: { content, revision: existing.revision + 1 },
-              })
-            : await tx.memoryDocument.create({
-                data: { ...key, content },
-              });
-          await tx.memoryRevision.create({
-            data: {
-              documentId: doc.id,
-              revision: doc.revision,
-              content,
-              sourceRunId: request.sourceRunId,
-              sourceThreadId: request.sourceThreadId,
-            },
-          });
-          return { id: doc.id, path: doc.path, revision: doc.revision, content: doc.content };
+          return writeRevision(tx, existing, request, key);
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       ),
@@ -241,12 +189,6 @@ export class MarkdownMemoryStore implements MemoryStore {
     if (!last) throw new Error("No memory files to import");
     return last;
   }
-}
-
-/** Keeps exactly one newline between what the document already holds and the addition. */
-function appendToDocument(existing: string, addition: string): string {
-  if (!existing) return addition;
-  return existing.endsWith("\n") ? `${existing}${addition}` : `${existing}\n${addition}`;
 }
 
 function snippet(content: string, q: string): string {

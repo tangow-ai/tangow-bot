@@ -1,7 +1,8 @@
 import { randomInt } from "node:crypto";
-import type { SaveMemoryRequest } from "@tangow/adapter-kit";
+import type { AdapterContext, SaveMemoryRequest } from "@tangow/adapter-kit";
+import { MemoryEditError } from "@tangow/adapter-kit";
 import type { activeMemories, Prisma } from "@tangow/db";
-import { activeMemory, activeMemorySql } from "@tangow/db";
+import { activeMemory, activeMemorySql, memoryLevel } from "@tangow/db";
 
 export function factKey(
   {
@@ -42,7 +43,7 @@ export async function saveFact(
     ).length
   ) {
     // Only a new message confirms a fact again. Compaction may rediscover an old fact.
-    if (sourceMessageId && existing.sourceMessageId !== sourceMessageId) {
+    if (!createdAt && sourceMessageId && existing.sourceMessageId !== sourceMessageId) {
       await tx.memory.update({
         where: { id: existing.id },
         data: { createdAt: new Date(), sourceMessageId, sourceThreadId },
@@ -60,5 +61,34 @@ export async function saveFact(
       skipDuplicates: true,
     });
     if (saved) return { id: saved.id, created: true };
+  }
+}
+
+// Follow stale ids for an actionable error, checking the stored audience at every hop.
+export async function editableMemory(
+  tx: Prisma.TransactionClient,
+  context: Pick<AdapterContext, "userId" | "spaceId">,
+  edit: NonNullable<SaveMemoryRequest["replaces"]>,
+) {
+  let id = edit.id;
+  for (;;) {
+    const row = await tx.memory.findUnique({ where: { id } });
+    if (!row || row.hiddenAt || row.endedAt) throw new MemoryEditError();
+    const level = memoryLevel(row);
+    if (
+      (row.botId !== null && row.botId !== edit.botId) ||
+      (row.spaceId !== null && row.spaceId !== context.spaceId) ||
+      (row.userId !== null && row.userId !== context.userId) ||
+      (level === "team" && !edit.team) ||
+      (level === "user" && edit.personal !== "user") ||
+      (level === "space" && !edit.personal)
+    )
+      throw new MemoryEditError();
+    if (row.replacedById) {
+      id = row.replacedById;
+      continue;
+    }
+    if (id !== edit.id) throw new MemoryEditError({ id, text: row.text });
+    return row;
   }
 }
