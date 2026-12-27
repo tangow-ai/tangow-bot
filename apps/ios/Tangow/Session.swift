@@ -1,4 +1,5 @@
 import CryptoKit
+import Intents
 import SwiftUI
 
 @MainActor @Observable final class Session {
@@ -263,6 +264,7 @@ import SwiftUI
     endpoint = next
     serverRevision += 1
     if changed {
+      if !signedIn { try? await INInteraction.deleteAll() }
       uncertainPassword = false
       if signedIn { await logout(committed: true) }
     } else { credential = next?.credential }
@@ -779,6 +781,7 @@ import SwiftUI
       needsRemoval = true
       return
     }
+    try? await INInteraction.deleteAll()
     let previous = credential
     credential = nil
     waitingBot = nil

@@ -4,6 +4,7 @@ const technical = new Set([
   "Invalid URL",
   "New Bot", // Fixed profile name in the quick-create request, as in Expo.
   "Messages",
+  "Portraits/",
   "M",
   "L",
   "Q",
@@ -43,7 +44,7 @@ const technical = new Set([
 
 export async function checkText(french: Record<string, string>) {
   const errors = new Set<string>();
-  for (const dir of ["Tangow", "engine"]) {
+  for (const dir of ["Tangow", "engine", "Share"]) {
     for (const file of await readdir(dir)) {
       if (
         !/\.(swift|ts)$/.test(file) ||

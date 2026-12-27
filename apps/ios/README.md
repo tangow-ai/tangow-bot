@@ -51,3 +51,9 @@ The bundle step takes section objects, still portraits and the bodies of live on
 Use `t("Message {name}", ["name": name])` in Swift and `t("Message {name}", { name })` in the engine. Keep singular and plural keys separate. The bundle reads the mobile catalogs, fills gaps from `engine/native.ts` and checks French coverage. Swift looks up the resulting data locally. JavaScriptCore calls that same lookup when it builds rows. Leave names, messages and other server content as supplied.
 
 The phone chooses permission text from `InfoPlist.strings` before the app can apply its saved language.
+
+## Sharing from another app
+
+The app embeds Share. It uses the same HTTP client and request builder. To keep JavaScriptCore out of the extension, Swift reads the spaces list and send receipt. Only the app migrates the installed session. Open it once after updating so Share can read the verified copy. The share sheet uses the system language, like Expo.
+
+For a signed development build, set the project setting `APP_BUNDLE_ID` to the installed app’s bundle identifier and select the same signing team and App ID prefix as the installed build. Sign the app and its `.Share` extension with development certificates and profiles valid for the device. Both profiles must authorize the shared Keychain group `$(AppIdentifierPrefix)$(APP_BUNDLE_ID).session`. The app also needs its original private group first. A wildcard development profile works if its application identifier covers both bundle IDs and its Keychain wildcard covers both groups. Otherwise provide matching profiles for each target. No App Group or Siri entitlement is needed. See [Apple’s provisioning profile guide](https://developer.apple.com/documentation/technotes/tn3125-inside-code-signing-provisioning-profiles).

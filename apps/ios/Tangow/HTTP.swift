@@ -139,17 +139,23 @@ class HTTP: NSObject, URLSessionTaskDelegate {
   }
 
   static func send(_ request: URLRequest) async throws -> Data {
+    try await send(request, distinguishRefusal: false)
+  }
+
+  static func send(_ request: URLRequest, distinguishRefusal: Bool) async throws -> Data {
     if request.url?.path == "/api/voice/speak" {return try await sample(request)}
     let session = ["/rpc/artifacts/create", "/rpc/bots/share"].contains(request.url?.path ?? "")
       ? uploads : client
     let (data, response) = try await session.data(for: request)
     guard let http = response as? HTTPURLResponse else { throw Failure.server }
-    try check(http, request, data)
+    let refused = distinguishRefusal && (400..<500).contains(http.statusCode) && http.statusCode != 408
+    do { try check(http, request, data) }
+    catch Failure.server where refused { throw Failure.rejected("") }
     func refusalMessage(_ text: String) -> Failure {
       for field in ["CF-Access-Client-Secret", "CF-Access-Client-Id", "Authorization"] {
         if let value = request.value(forHTTPHeaderField: field),
           text.contains(field == "Authorization" ? String(value.dropFirst(7)) : value) {
-          return Failure.server
+          return refused ? Failure.rejected("") : Failure.server
         }
       }
       return Failure.rejected(text)
@@ -195,6 +201,7 @@ class HTTP: NSObject, URLSessionTaskDelegate {
     if (400..<500).contains(http.statusCode), let message = refusal(data) {
       throw refusalMessage(message)
     }
+    if refused { throw Failure.rejected("") }
     guard (200..<300).contains(http.statusCode) else { throw Failure.server }
     return data
   }
