@@ -15,6 +15,7 @@ import { ABOUT_YOU, MemoryConflictError, MemoryEditError } from "@tangow/adapter
 import type { PrismaClient } from "@tangow/db";
 import {
   activeMemories,
+  activeMemory,
   deleteActiveMemory,
   memoryLevel,
   Prisma,
@@ -50,7 +51,7 @@ async function editableMemory(
   let id = edit.id;
   for (;;) {
     const row = await tx.memory.findUnique({ where: { id } });
-    if (!row) throw new MemoryEditError();
+    if (!row || row.hiddenAt || row.endedAt) throw new MemoryEditError();
     const level = memoryLevel(row);
     if (
       (row.botId !== null && row.botId !== edit.botId) ||
@@ -151,7 +152,7 @@ export class MarkdownMemoryStore implements MemoryStore {
         const { count } =
           scope === memoryLevel(old)
             ? await tx.memory.updateMany({
-                where: { id: old.id, replacedById: null },
+                where: { id: old.id, ...activeMemory },
                 data: { replacedById: saved.id },
               })
             : await deleteActiveMemory(tx, context, old.id);

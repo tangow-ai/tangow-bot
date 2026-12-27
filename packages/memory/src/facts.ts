@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import type { SaveMemoryRequest } from "@tangow/adapter-kit";
 import type { activeMemories, Prisma } from "@tangow/db";
+import { activeMemory, activeMemorySql } from "@tangow/db";
 
 export function factKey(
   {
@@ -10,7 +11,7 @@ export function factKey(
   }: Pick<ReturnType<typeof activeMemories>, "userId" | "spaceId" | "botId">,
   text: string,
 ) {
-  return { userId, spaceId, botId, replacedById: null, text };
+  return { userId, spaceId, botId, ...activeMemory, text };
 }
 
 export async function lockFacts(tx: Prisma.TransactionClient, keys: ReturnType<typeof factKey>[]) {
@@ -34,8 +35,11 @@ export async function saveFact(
   // An API deletion can race the lookup. Keep a reused destination alive through commit.
   if (
     existing &&
-    (await tx.$queryRaw<unknown[]>`SELECT id FROM memories WHERE id = ${existing.id} FOR UPDATE`)
-      .length
+    (
+      await tx.$queryRaw<
+        unknown[]
+      >`SELECT id FROM memories WHERE id = ${existing.id} AND ${activeMemorySql} FOR UPDATE`
+    ).length
   ) {
     // Only a new message confirms a fact again. Compaction may rediscover an old fact.
     if (sourceMessageId && existing.sourceMessageId !== sourceMessageId) {

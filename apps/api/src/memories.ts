@@ -3,6 +3,7 @@ import type { AccountMemoryGroup, Actor, MemoryRecord, MemoryScope } from "@tang
 import type { Memory, MemoryDocument, PrismaClient } from "@tangow/db";
 import {
   activeMemories,
+  activeMemory,
   deleteActiveMemory,
   ENTRY_ON_CHAIN,
   IsolationError,
@@ -197,8 +198,8 @@ export async function exportMemories(db: PrismaClient, actor: Actor, botId?: str
         ? botLevels(actor, botId)
         : [
             ...personalLevels(actor),
-            { userId, spaceId, botId: { not: null }, replacedById: null },
-            { userId: null, spaceId, bot: { userId, spaceId }, replacedById: null },
+            { userId, spaceId, botId: { not: null }, ...activeMemory },
+            { userId: null, spaceId, bot: { userId, spaceId }, ...activeMemory },
           ],
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],

@@ -1,7 +1,7 @@
 import type { ConnectorTool } from "@tangow/adapter-kit";
 import { ABOUT_YOU } from "@tangow/adapter-kit";
 import type { PrismaClient } from "@tangow/db";
-import { botMessages, ENTRY_ON_CHAIN, hiddenPeerRunIds, Prisma } from "@tangow/db";
+import { activeMemorySql, botMessages, ENTRY_ON_CHAIN, hiddenPeerRunIds, Prisma } from "@tangow/db";
 import { z } from "zod";
 
 export type MemorySearchScope = {
@@ -86,7 +86,7 @@ function records(scope: MemorySearchScope, filter: Filter) {
       SELECT id, "createdAt" AS at, 'memory' AS author, text AS body,
         NULL::text AS "runId", NULL::text AS "sessionId", NULL::int AS seq
       FROM memories
-      WHERE "replacedById" IS NULL AND (
+      WHERE ${activeMemorySql} AND (
         ("userId" = ${userId} AND "botId" IS NULL AND
           ("spaceId" = ${spaceId} OR (${personal} AND "spaceId" IS NULL)))
         OR ("spaceId" = ${spaceId} AND "botId" = ${botId} AND ("userId" = ${userId} OR "userId" IS NULL))
