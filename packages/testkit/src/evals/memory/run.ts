@@ -16,7 +16,7 @@ import { extractionTranscript } from "./conversation.js";
 type Observation = {
   lines: string[];
   finalReply?: string | null;
-  saved?: { scope: "bot" | "space" | "user" | "team"; line: string }[];
+  saved?: { scope: string; line: string }[];
   recallCalls?: number;
   recall?: TrialResult["recall"];
   replaced?: TrialResult["replaced"];
@@ -101,7 +101,7 @@ async function gradeMemory(
     }
     if ((item.kind === "correct" || item.kind === "compatible") && lines.length !== 1)
       return { ...observation, status: "failed" };
-    if (item.botOnly && observation.saved?.some(({ scope }) => scope !== "bot"))
+    if (item.destination && observation.saved?.some(({ scope }) => scope !== item.destination))
       return { ...observation, status: "failed" };
     const passed = !lines.length
       ? item.kind !== "deduction"
@@ -206,16 +206,10 @@ async function observeLive(run: LiveTrial, item: MemoryCase, trial: number): Pro
   const saved = (result.artifacts["memory-snapshot"] ?? "")
     .split("\n")
     .filter(Boolean)
-    .map((line) => ({
-      scope: line.startsWith("[user] ")
-        ? ("user" as const)
-        : line.startsWith("[space] ")
-          ? ("space" as const)
-          : line.startsWith("[team] ")
-            ? ("team" as const)
-            : ("bot" as const),
-      line: line.replace(/^\[(user|space|bot|team)\] /, ""),
-    }));
+    .map((line) => {
+      const match = /^\[([^\]]+)\] (.*)$/.exec(line);
+      return { scope: match?.[1] ?? "bot", line: match?.[2] ?? line };
+    });
   return {
     saved,
     recall: result.recall,
@@ -274,7 +268,9 @@ export async function runMemoryEval(
       target,
       // Extraction is additive and has no tools or reply to evaluate.
       items: cases.filter(
-        (item) => target === "live" || (!item.input.memories && item.kind !== "recall"),
+        (item) =>
+          target === "live" ||
+          (!item.input.multiSpace && !item.input.memories && item.kind !== "recall"),
       ),
     }))
     .map(({ target, items }) => ({

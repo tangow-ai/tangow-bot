@@ -19,10 +19,12 @@ export function memoryInstructions(
     rememberExposed,
     scratchpadExposed,
     userRemember,
+    memorySpaces,
   }: {
     rememberExposed?: boolean;
     scratchpadExposed?: boolean;
     userRemember?: boolean;
+    memorySpaces?: ReadonlyMap<string, string>;
   },
 ): string {
   const remember = tool("remember");
@@ -39,7 +41,11 @@ export function memoryInstructions(
     "One clear correction is enough; a mild question is only a hint, but the same kind of question coming back is a lesson.",
     "A change that comes from the item itself (its facts, its medium, the room it must fit in) is not a lesson.",
     userRemember
-      ? 'Use about: "user" for what is true of the person everywhere, and about: "space" for lasting facts several of their bots need in this space only, such as who does what in the team or what a client always wants. Keep the details and decisions of one project, and anything in doubt, with this bot.'
+      ? `Use about: "user" for what is true of the person everywhere${
+          memorySpaces
+            ? '. Save lasting team or space facts with about: "space", never "user", and ask if the space is unclear.'
+            : ', and about: "space" for lasting facts several of their bots need in this space only, such as who does what in the team or what a client always wants.'
+        } Keep the details and decisions of one project, and anything in doubt, with this bot.`
       : "",
     "Never save guesses, questions, someone else's needs, passing moods, another bot's unconfirmed claims, secrets or, unless they ask you to remember it, sensitive information (health, religion, politics, sexual orientation, personal finances).",
     scratchpad,
@@ -58,9 +64,28 @@ export function memoryToolUnavailable(
   );
 }
 
+export function memorySpaceChoices(spaces: { id: string; name: string }[]) {
+  const names = new Map<string, number>();
+  for (const { name } of spaces) names.set(name, (names.get(name) ?? 0) + 1);
+  const choices = new Map<string, string>();
+  for (const { id, name } of spaces) {
+    let label = name;
+    if (names.get(name)! > 1) {
+      label = `${name} (${id})`;
+      while (names.has(label) || choices.has(label)) label += ` (${id})`;
+    }
+    choices.set(label, id);
+  }
+  return choices;
+}
+
 export function rememberForRun(
   tool: ConnectorTool,
-  options: { teamRemember?: boolean; userRemember?: boolean },
+  options: {
+    teamRemember?: boolean;
+    userRemember?: boolean;
+    memorySpaces?: ReadonlyMap<string, string>;
+  },
 ): ConnectorTool {
   if (tool.name !== "remember") return tool;
   const properties = { ...(tool.inputSchema.properties as Record<string, unknown>) };
@@ -69,8 +94,18 @@ export function rememberForRun(
       type: "string",
       enum: ["user", "space", "bot"],
       description:
-        'Use "user" for the person everywhere or "space" for their bots in this space only. Omit for this bot, or to keep the level of the memory you replace.' +
+        (options.memorySpaces
+          ? 'Use "user" only for the person everywhere, never for a team. Use "space" for their bots in one space. Omit for this bot, or to keep the level and space of the memory you replace.'
+          : 'Use "user" for the person everywhere or "space" for their bots in this space only. Omit for this bot, or to keep the level of the memory you replace.') +
         (options.teamRemember ? " Cannot be combined with team." : ""),
+    };
+  }
+  if (options.memorySpaces?.size) {
+    properties.space = {
+      type: "string",
+      enum: [...options.memorySpaces.keys()],
+      description:
+        'Required only with about: "space". Use recall to find the id before correcting a fact in another space.',
     };
   }
   if (options.teamRemember) {

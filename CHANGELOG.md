@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Added
 
+- **Your primary bot can remember and correct facts for any of your spaces.** Tell it which space a fact belongs to in your private chat on web, desktop or mobile.
 - **You can turn on nightly memory reviews on web, desktop and mobile.** Choose a review model in Settings → Memory, check the last review or retry a failed one. Open Removed in a bot’s Knowledge tab to restore a memory.
 
 #### Changed

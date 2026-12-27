@@ -414,6 +414,7 @@ import { loadAgentMemoryContext, similarMemories } from "./memory-context.js";
 import {
   localMemoryOnly,
   memoryInstructions,
+  memorySpaceChoices,
   memoryToolUnavailable,
   rememberForRun,
   rememberReminder,
@@ -1075,6 +1076,7 @@ export type SystemInstructionParts = {
   browserRunAllowed?: boolean;
   rememberExposed?: boolean;
   userRemember?: boolean;
+  memorySpaces?: ReadonlyMap<string, string>;
   scratchpadExposed?: boolean;
   recallExposed?: boolean;
   searchRunsExposed?: boolean;
@@ -2468,6 +2470,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const teamRemember = bot.visibility !== "private" && originTrigger !== "bot_message";
         // Tools are fixed for the attempt. Later steering is checked again on each call.
         const userRemember = userInitiated && !steeredByOthers && !localMemoryOnly(runtimeModel);
+        const memorySpaces =
+          allSpaces && userRemember && !memoryDisabled
+            ? memorySpaceChoices(await personSpaces(deps.prisma, run.userId))
+            : undefined;
         const canRecall = () => ownerRun && !memoryDisabled && !steeredByOthers;
         const builtins = [
           ...selectBuiltinToolsForRun({
@@ -2476,6 +2482,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             groupId: thread.groupId,
             ...memoryAccess,
             userRemember,
+            memorySpaces,
             recallExposed: canRecall(),
             searchRunsExposed: archiveHistory,
             browserRunAllowed: Boolean(decisionProvider),
@@ -4866,10 +4873,20 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (name === "remember") {
             const id = args.replaces;
             const canEditPersonal = userRemember && !steeredByOthers && callLog?.runId === runId;
+            const spaceId =
+              typeof args.space === "string" ? memorySpaces?.get(args.space) : undefined;
+            if (
+              args.space !== undefined &&
+              (!memorySpaces || !canEditPersonal || args.about !== "space")
+            )
+              return finish({ error: 'Use space only with about: "space" when offered.' });
+            if (memorySpaces && args.about === "space" && !spaceId)
+              return finish({ error: 'Choose a listed space with about: "space".' });
             const access = {
               botId: bot.id,
               team:
                 teamRemember || (bot.userId === context.userId && originTrigger !== "bot_message"),
+              allSpaces: canEditPersonal && !!memorySpaces,
               personal: canEditPersonal
                 ? bot.userId === context.userId
                   ? ("user" as const)
@@ -4892,7 +4909,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 {
                   ...(destination === "bot" || destination === "team"
                     ? { scope: destination, botId: bot.id }
-                    : { scope: destination }),
+                    : { scope: destination, ...(spaceId && { spaceId }) }),
                   ...(id
                     ? {
                         replaces: {
@@ -4909,7 +4926,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 context,
               );
               if (saved.scope === "team") teamFacts.push(fact);
-              const ids = omitted[saved.scope];
+              const ids =
+                saved.scope === "space" && memorySpaces && spaceId !== context.spaceId
+                  ? undefined
+                  : omitted[saved.scope];
               const similar =
                 ids && callLog?.runId === runId && !steeredByOthers
                   ? await similarMemories(deps.prisma, ids, saved.id, fact).catch(() => {
@@ -5360,6 +5380,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 ownerId: bot.userId,
                 threadId: thread.id,
                 primary: allSpaces,
+                allSpaceMemories: !!memorySpaces,
                 model: runtimeModel,
                 bindRun,
                 cli: transport.kind === "controller",
@@ -6379,6 +6400,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             pageBrowserAllowed: pageBrowserAllowed && offered("browser_navigate"),
             browserRunAllowed: tools.some((tool) => tool.name === "browser_run"),
             userRemember,
+            memorySpaces,
             rememberExposed,
             scratchpadExposed: tools.some((tool) => tool.name === "scratchpad_add"),
             recallExposed: tools.some((tool) => tool.name === "recall"),
@@ -7694,6 +7716,7 @@ export function selectBuiltinToolsForRun(options: {
   /** On a shared bot, how `remember` saves for its team. */
   teamRemember?: boolean;
   userRemember?: boolean;
+  memorySpaces?: ReadonlyMap<string, string>;
   /** The run is the primary bot's, for its owner, outside a group: it may schedule its own checks. */
   primaryBot?: boolean;
   /** The primary bot may propose a channel here (see proposeChannel). */

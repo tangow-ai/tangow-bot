@@ -93,6 +93,18 @@ export async function restoreMemory(db: PrismaClient, actor: Owner, id: string) 
   });
 }
 
+export async function requireMemorySpace(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  spaceId: string,
+) {
+  const rows = await tx.$queryRaw<unknown[]>`
+    SELECT 1 FROM spaces s JOIN space_members m ON m."spaceId" = s.id
+    WHERE s.id = ${spaceId} AND m."userId" = ${userId} AND s."deletingAt" IS NULL
+    FOR SHARE`;
+  if (!rows.length) throw new MemoryEditError();
+}
+
 // Follow stale ids for an actionable error, checking the stored audience at every hop.
 export async function editableMemory(
   tx: Prisma.TransactionClient,
@@ -104,15 +116,18 @@ export async function editableMemory(
     const row = await tx.memory.findUnique({ where: { id } });
     if (!row || row.hiddenAt || row.endedAt) throw new MemoryEditError();
     const level = memoryLevel(row);
+    const acrossSpaces = level === "space" && edit.personal === "user" && edit.allSpaces;
     if (
       (row.botId !== null && row.botId !== edit.botId) ||
-      (row.spaceId !== null && row.spaceId !== context.spaceId) ||
+      (row.spaceId !== null && row.spaceId !== context.spaceId && !acrossSpaces) ||
       (row.userId !== null && row.userId !== context.userId) ||
       (level === "team" && !edit.team) ||
       (level === "user" && edit.personal !== "user") ||
       (level === "space" && !edit.personal)
     )
       throw new MemoryEditError();
+    if (acrossSpaces && row.spaceId !== null)
+      await requireMemorySpace(tx, context.userId, row.spaceId);
     if (row.replacedById) {
       id = row.replacedById;
       continue;
