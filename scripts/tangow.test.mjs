@@ -107,6 +107,8 @@ if(name==='pnpm'){if(args.includes('template:build')&&process.env.E2B_API_KEY!==
 if(args[0]==='info'&&process.env.NO_DOCKER)process.exit(1);
 if(args[0]==='volume'||args[0]==='ps'){if(process.env.EXISTING_SETUP)console.log('existing-state');process.exit(0);}
 if(args.includes('build')&&process.env.FAIL_BUILD){console.error('fake-test-secret');process.exit(1);}
+if(args.includes('prune')&&process.env.FAIL_PRUNE){console.error('fake-test-secret');process.exit(1);}
+if(args.includes('scripts/migrate-docker-homes.ts')&&process.env.FAIL_INSPECTION)process.exit(1);
 // Compose keeps the running supervisor when only the build attestation changes.
 if(args.includes('build')&&args.includes('supervisor')){
  const attested=process.env.BUILDX_NO_DEFAULT_ATTESTATIONS!=='1'&&!args.includes('--provenance=false');
@@ -174,12 +176,10 @@ else if(args[0]==='inspect')console.log(args.includes('{{.Image}}')?'sha256:app'
 test("help, dry-run and invalid command options execute nothing and change nothing", (t) => {
   const f = fixture(t);
   const env = readFileSync(path.join(f.root, ".env"), "utf8");
-  for (const args of [
-    ["--help"],
-    ["update", "--dry-run"],
-    ["cleanup", "--dry-run"],
-    ["setup", "--dry-run"],
-  ])
+  const update = f.invoke(["update", "--dry-run"]);
+  assert.equal(update.status, 0);
+  assert.match(update.stdout, /verify readiness.*trim shared Docker build cache to 20GB/);
+  for (const args of [["--help"], ["cleanup", "--dry-run"], ["setup", "--dry-run"]])
     assert.equal(f.invoke(args).status, 0);
   for (const args of [
     ["update", "--yes"],
@@ -504,6 +504,29 @@ test("Docker update builds worker guest at the application revision and verifies
   const wait = calls.findIndex((c) => c.includes("wait") && c.includes("migrate"));
   const start = calls.findIndex((c) => c.includes("up") && c.includes("api"));
   assert.ok(wait >= 0 && start > wait);
+  const inspected = calls.findIndex((c) => c.includes("scripts/migrate-docker-homes.ts"));
+  assert.ok(inspected > start && calls.findIndex((c) => c.includes("prune")) > inspected);
+  assert.deepEqual(
+    calls.filter((c) => c.includes("prune")),
+    [["docker", "builder", "prune", "--force", "--max-used-space", "20GB"]],
+  );
+});
+
+test("a failed home inspection after readiness leaves the build cache alone", (t) => {
+  const f = fixture(t);
+  const result = f.invoke(["update"], { FAIL_INSPECTION: "1" });
+  assert.match(result.stdout, /Ready:/);
+  assert.notEqual(result.status, 0);
+  assert.ok(f.calls().every((c) => !c.includes("prune")));
+});
+
+test("a failed cache trim warns once and keeps the verified update", (t) => {
+  const f = fixture(t, { e2b: true });
+  const result = f.invoke(["update", "--sudo"], { FAIL_PRUNE: "1" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stderr.trim(), /^.*could not trim the build cache.*$/);
+  assert.doesNotMatch(result.stderr, /fake-test-secret/);
+  assert.equal(f.git("rev-parse", "HEAD"), f.target);
 });
 
 test("failed migration or mismatched guest image prevents restarting application services", (t) => {
