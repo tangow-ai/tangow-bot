@@ -150,6 +150,7 @@ export function tidyMemory(
           team: false,
           keepLevel: false,
         },
+        new Refused("The person deleted this memory. Leave its copies unchanged."),
       );
       if (row.userId !== userId || row.botId !== source.botId || row.spaceId !== source.spaceId)
         throw new MemoryEditError();

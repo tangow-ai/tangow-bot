@@ -408,7 +408,7 @@ async function runNight(
   }
 }
 
-export async function tidyMemories(deps: NightDeps, userId: string, deleted: string[]) {
+export async function tidyMemories(deps: NightDeps, userId: string) {
   const { prisma } = deps;
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -434,7 +434,7 @@ export async function tidyMemories(deps: NightDeps, userId: string, deleted: str
   const candidates = await prisma.memory.findMany({
     where: {
       userId,
-      ...activeMemory,
+      AND: { OR: [activeMemory, { hiddenAt: { not: null } }] },
       OR: [
         { spaceId: null, botId: null },
         { spaceId: { in: [...labels.keys()] }, OR: [{ botId: null }, { botId: { in: botIds } }] },
@@ -444,15 +444,17 @@ export async function tidyMemories(deps: NightDeps, userId: string, deleted: str
       id: true,
       createdAt: true,
       text: true,
+      hiddenAt: true,
       spaceId: true,
       botId: true,
       bot: { select: { name: true, spaceId: true, thread: { select: { spaceId: true } } } },
     },
     orderBy: { id: "asc" },
   });
-  const rows = candidates.filter(
+  const eligible = candidates.filter(
     ({ bot, spaceId }) => !bot || (bot.spaceId === spaceId && bot.thread?.spaceId === spaceId),
   );
+  const rows = eligible.filter((row) => !row.hiddenAt);
   const tidiedHash = createHash("sha256")
     .update(JSON.stringify(rows.map((r) => r.id)))
     .digest("hex");
@@ -467,7 +469,7 @@ export async function tidyMemories(deps: NightDeps, userId: string, deleted: str
         space: row.spaceId ? labels.get(row.spaceId) : undefined,
         text: row.text,
       })),
-      deleted,
+      deleted: eligible.filter((row) => row.hiddenAt).map((row) => row.text),
     });
     const sources = new Map(rows.map((row) => [row.id, row]));
     await runNight(
@@ -497,7 +499,7 @@ export async function memoryNight(deps: NightDeps, userId: string, now = new Dat
     select: { id: true, spaceId: true, thread: { select: { sessionId: true } } },
     orderBy: { id: "asc" },
   });
-  // Snapshot once. Deletions made during a run belong to the following night.
+  // Only purge deletions known at the start, even if the shared review sees newer ones.
   const deleted = await prisma.memory.findMany({
     where: { userId, hiddenAt: { not: null } },
     select: { id: true, botId: true, spaceId: true, text: true, hiddenAt: true },
@@ -526,11 +528,7 @@ export async function memoryNight(deps: NightDeps, userId: string, now = new Dat
   deps.shutdownSignal?.throwIfAborted();
   let tidyFailed = false;
   try {
-    await tidyMemories(
-      deps,
-      userId,
-      deleted.map((row) => row.text),
-    );
+    await tidyMemories(deps, userId);
   } catch (error) {
     deps.shutdownSignal?.throwIfAborted();
     getLogger().warn("memory.night.tidy.failed", {

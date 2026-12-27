@@ -1028,6 +1028,7 @@ it("checks membership, shared readers and daytime replacements again during the 
     data: [
       { ...f.target, id: "sPrivate", text: "Private" },
       { ...f.target, id: "sEdit", text: "Original" },
+      { ...f.target, id: "sDelete", text: "Later removed" },
       { userId, spaceId, id: "sSpace", text: "In space" },
       { userId, spaceId: "leaving", id: "sLeaving", text: "Leaving" },
       { userId, spaceId: "closing", id: "sClosing", text: "Closing" },
@@ -1063,10 +1064,19 @@ it("checks membership, shared readers and daytime replacements again during the 
     for (const id of [spaceId, "leaving", "closing"])
       errors.push(await save("sPrivate", `access (${id})`));
     errors.push(await save("sEdit"));
+    await deleteMemory(prisma, f.actor, "sDelete");
+    errors.push(
+      await r.executeTool!(
+        "remember",
+        { about: "user", content: "Wrong", replaces: ["sPrivate", "sDelete"] },
+        "deleted",
+      ),
+    );
   });
   expect(errors).toMatchObject([
     ...Array(7).fill({ error: expect.any(String) }),
     { current: { id: current?.id, text: "Corrected" } },
+    { error: expect.stringMatching(/deleted.*copies/i) },
   ]);
   expect(await prisma.memory.count({ where: { userId, text: "Wrong" } })).toBe(0);
 });
@@ -1077,10 +1087,23 @@ it("retries a failed shared run without messages, retains recent deletions and s
   const restrict = (id: string) =>
     prisma.bot.update({ where: { id }, data: { modelProvider: "local", modelId: "private" } });
   await restrict(local.botId);
+  const old = await f.addBot("-old");
+  await prisma.bot.update({ where: { id: old.botId }, data: { archivedAt: new Date() } });
+  await f.addSpace("left-review");
+  await prisma.spaceMember.delete({ where: { id: "left-review" } });
   await prisma.memory.createMany({
     data: [
       { ...f.target, id: "tOpen", text: "Visible" },
       { ...local.target, id: "tLocal", text: "Local" },
+      { ...local.target, id: "tSecret", text: "Local deletion", hiddenAt: new Date() },
+      { ...old.target, id: "tGone", text: "Archived deletion", hiddenAt: new Date() },
+      {
+        userId: f.userId,
+        spaceId: "left-review",
+        id: "tLeft",
+        text: "Former space",
+        hiddenAt: new Date(),
+      },
       { ...f.target, id: "tHidden", text: "Removed", hiddenAt: new Date() },
       { ...f.target, id: "tOld", text: "Expired", hiddenAt: new Date(Date.now() - 31 * 86400000) },
     ],
@@ -1091,7 +1114,8 @@ it("retries a failed shared run without messages, retains recent deletions and s
     throw new Error("offline");
   });
   expect(await f.status()).toMatchObject({ nightFailed: true, tidiedHash: null });
-  expect(await hidden()).toBe(1);
+  expect(await hidden()).toBe(4);
+  expect(JSON.parse(f.runs[0]!.prompt).deleted.sort()).toEqual(["Expired", "Removed"]);
   await f.toggle(true);
   await f.night();
   expect(JSON.parse(f.runs[1]!.prompt)).toEqual({
@@ -1104,8 +1128,15 @@ it("retries a failed shared run without messages, retains recent deletions and s
   await f.night();
   expect(f.runs).toHaveLength(2);
   await prisma.memory.create({ data: { ...f.target, id: "tAfter", text: "Later" } });
+  await f.send("Before the shared pass");
+  await f.night(async (r) => {
+    if (JSON.parse(r.prompt).messages) await deleteMemory(prisma, f.actor, "tOpen");
+  });
+  expect(JSON.parse(f.runs[3]!.prompt).deleted).toEqual(["Visible"]);
+  expect(await hidden()).toBe(1);
+  await prisma.memory.create({ data: { ...f.target, id: "tAgain", text: "Another change" } });
   await restrict(f.botId);
   await f.night();
-  expect(f.runs).toHaveLength(2);
+  expect(f.runs).toHaveLength(4);
   expect((await f.status()).nightFailed).toBe(false);
 });
