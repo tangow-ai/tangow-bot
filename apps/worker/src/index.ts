@@ -45,6 +45,7 @@ import {
   resolveSandboxProvider,
   resolveWorkerProvider,
   SpaceDecisionProviderResolver,
+  scheduleMemoryNights,
 } from "@tangow/adapters";
 import { parseSkillLearningMode, resolveEncryptionKey, resolveSupervisorToken } from "@tangow/core";
 import {
@@ -143,7 +144,7 @@ async function main() {
     inMemoryJobs ??
     new GraphileJobWorkerHost(pool, {
       concurrency: parsePositiveInteger(process.env.GRAPHILE_WORKER_CONCURRENCY, 4),
-      except: ISOLATED_JOB_NAMES,
+      except: [...ISOLATED_JOB_NAMES, "memory.night"],
       // stop() below owns shutdown: graphile's own handler would kill the process mid-way.
       noHandleSignals: true,
     });
@@ -156,6 +157,12 @@ async function main() {
     : new GraphileJobWorkerHost(pool, {
         concurrency: LINK_PREVIEW_JOB_CONCURRENCY,
         only: ISOLATED_JOB_NAMES,
+        noHandleSignals: true,
+      });
+  const nightHost = inMemoryJobs
+    ? undefined
+    : new GraphileJobWorkerHost(pool, {
+        only: ["memory.night"],
         noHandleSignals: true,
       });
   // Its own small pool: a held skill lock must never take a connection the change itself needs.
@@ -214,6 +221,9 @@ async function main() {
 
   const jobHandlers = createBackgroundJobHandlers({
     executor,
+    dataDir,
+    decisionProviders,
+    shutdownSignal: shutdown.signal,
     prisma,
     sessionLog,
     sandbox,
@@ -256,7 +266,9 @@ async function main() {
   }
   await startWithCapacityRetry(jobHost, jobHandlers);
   if (previewHost) await startWithCapacityRetry(previewHost, jobHandlers);
+  if (nightHost) await startWithCapacityRetry(nightHost, jobHandlers);
   const reconciler = createJobReconciler({
+    scheduleMemoryNights: () => scheduleMemoryNights({ prisma, jobs }),
     prisma,
     jobs,
     events,
@@ -283,6 +295,7 @@ async function main() {
       await reconciler.stop();
       await jobHost.stop();
       await previewHost?.stop();
+      await nightHost?.stop();
       await jobs.close();
       await realtime.close();
       await connector.stop();

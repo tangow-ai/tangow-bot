@@ -183,9 +183,28 @@ async function memoryRecords(
 }
 
 export async function deleteMemory(db: PrismaClient, actor: Actor, id: string, account = false) {
-  const { count } = account
-    ? await db.memory.deleteMany({ where: { id, ...accountRecords(actor) } })
-    : await deleteActiveMemory(db, actor, id);
+  const { count } = await db.$transaction(async (tx) => {
+    const [user] = await tx.$queryRaw<
+      { dreamOn: boolean }[]
+    >`SELECT "dreamOn" FROM "user" WHERE id = ${actor.userId} FOR UPDATE`;
+    if (user?.dreamOn) {
+      const hidden = await tx.memory.updateMany({
+        where: account
+          ? { id, ...accountRecords(actor) }
+          : {
+              id,
+              ...activeMemory,
+              userId: actor.userId,
+              OR: [{ spaceId: null }, { spaceId: actor.spaceId }],
+            },
+        data: { hiddenAt: new Date() },
+      });
+      if (hidden.count) return hidden;
+    }
+    return account
+      ? tx.memory.deleteMany({ where: { id, ...accountRecords(actor) } })
+      : deleteActiveMemory(tx, actor, id);
+  });
   if (!count) throw new IsolationError();
   return { ok: true as const };
 }
