@@ -65,10 +65,14 @@ export function memoryToolUnavailable(
 
 export function memorySpaceChoices(spaces: { id: string; name: string }[]) {
   if (spaces.length < 2) return undefined;
+  return memoryLabels(spaces);
+}
+
+export function memoryLabels(items: { id: string; name: string }[]) {
   const names = new Map<string, number>();
-  for (const { name } of spaces) names.set(name, (names.get(name) ?? 0) + 1);
+  for (const { name } of items) names.set(name, (names.get(name) ?? 0) + 1);
   const choices = new Map<string, string>();
-  for (const { id, name } of spaces) {
+  for (const { id, name } of items) {
     let label = name;
     if (names.get(name)! > 1) {
       label = `${name} (${id})`;
@@ -83,12 +87,17 @@ export function rememberForRun(
   tool: ConnectorTool,
   options: {
     teamRemember?: boolean;
+    correctOtherBots?: boolean;
     userRemember?: boolean;
     memorySpaces?: ReadonlyMap<string, string>;
   },
 ): ConnectorTool {
   if (tool.name !== "remember") return tool;
   const properties = { ...(tool.inputSchema.properties as Record<string, unknown>) };
+  const description = options.correctOtherBots
+    ? "Correct another private bot’s memory directly, even when named. Never use message_bot for this. Call recall, then remember with only content and replaces. " +
+      tool.description
+    : tool.description;
   if (options.userRemember) {
     properties.about = {
       type: "string",
@@ -112,5 +121,5 @@ export function rememberForRun(
       description: "Save it for everyone this bot is shared with. Leave it off for personal facts.",
     };
   }
-  return { ...tool, inputSchema: { ...tool.inputSchema, properties } };
+  return { ...tool, description, inputSchema: { ...tool.inputSchema, properties } };
 }

@@ -26,7 +26,7 @@ import { getLogger } from "@tangow/logging";
 import { localIso } from "./current-time.js";
 import type { HarnessDeps } from "./harness-registry.js";
 import { agentModelChoice, bindHarnesses, memberModelSelect } from "./harness-registry.js";
-import { memorySpaceChoices } from "./memory-tools.js";
+import { memoryLabels } from "./memory-tools.js";
 import { ModelCallRuntime } from "./model-call-runtime.js";
 import { nightPi } from "./night-pi.js";
 import { nightActions, nightGoal, nightTools, tidyReview } from "./night-tools.js";
@@ -274,6 +274,7 @@ async function dream(
         activeMemories(scope, { scope: "bot", botId }),
         activeMemories(scope, { scope: "space" }),
         activeMemories(scope, { scope: "user" }),
+        { userId, sourceThreadId: threadId, ...activeMemory },
       ],
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -283,8 +284,12 @@ async function dream(
     space: bot.space.name,
     bot: bot.name,
     memories: memories.map((row) => ({
-      id: row.id,
-      about: memoryLevel(row),
+      ...(appliesTo(row, bot)
+        ? { id: row.id, about: memoryLevel(row) }
+        : {
+            about: row.botId ? "another bot" : "another space",
+            alreadySavedFrom: row.sourceMessageId,
+          }),
       date: date(row.createdAt),
       text: row.text,
     })),
@@ -294,7 +299,10 @@ async function dream(
     deleted: deleted.filter((row) => appliesTo(row, bot)).map((row) => row.text),
   });
   await runNight(deps, bot, prompt, {
-    instructions: nightGoal,
+    instructions: memories.some((row) => !appliesTo(row, bot))
+      ? nightGoal +
+        " Facts marked alreadySavedFrom were saved elsewhere from that message. Save nothing more about them from it, not even the old value or the change. When a later message changes one, save the new fact here."
+      : nightGoal,
     tools: nightTools,
     actions: (signal) =>
       nightActions(prisma, { ...scope, through, revision: note?.revision }, signal),
@@ -418,7 +426,7 @@ export async function tidyMemories(deps: NightDeps, userId: string) {
   const primaryBotId = user.primaryBotId;
   const bot = await nightBot(prisma, userId, primaryBotId);
   if (!bot) return;
-  const botIds = await remoteMemoryBots(
+  const remote = await remoteMemoryBots(
     deps,
     userId,
     {
@@ -427,9 +435,10 @@ export async function tidyMemories(deps: NightDeps, userId: string) {
     },
     primaryBotId,
   );
+  const botIds = remote.map(({ id }) => id);
   if (!botIds.includes(primaryBotId)) return;
   const spaces = await personSpaces(prisma, userId);
-  const choices = memorySpaceChoices(spaces) ?? new Map(spaces.map(({ name, id }) => [name, id]));
+  const choices = memoryLabels(spaces);
   const labels = new Map([...choices].map(([label, id]) => [id, label]));
   const candidates = await prisma.memory.findMany({
     where: {
