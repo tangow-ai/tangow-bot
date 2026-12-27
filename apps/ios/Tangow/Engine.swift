@@ -320,6 +320,8 @@ actor Engine {
     if change.found != nil { layOut(&change.found!) }
     return change
   }
+  func releaseTranscript(_ key: String) { let _: Bool? = try? call("releaseTranscript", [key]) }
+
   func formatted(_ rows: [Row]) -> [Row] { var result = rows; layOut(&result); return result }
 
   private func layOut(_ rows: inout [Row]) {

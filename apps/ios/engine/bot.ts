@@ -39,8 +39,8 @@ import {
   showsTeamMemory,
 } from "@tangow/core";
 import { canStopTask, failureReason, isBackgroundTask, stateWord } from "expo-bot-activity";
-import { exchange } from "./conversation.js";
-import { helperText } from "./follow.js";
+import { exchange, transcript } from "./conversation.js";
+
 import { routineReply } from "./routines.js";
 import { t } from "./text.js";
 import { unwrap, wire } from "./wire.js";
@@ -119,6 +119,8 @@ export function botRequest(path: string, botId: string, args: Record<string, str
     case "routines/remove":
     case "routines/testRun":
       return wire(path, args);
+    case "runs/entries":
+      return wire(path, { runId: args.runId });
     case "sessions/entries":
       return wire(path, { sessionId: args.sessionId });
     case "threads/peerMessages":
@@ -167,7 +169,7 @@ function run(row: RunActivityRow) {
 
 export function botReply(path: string, raw: string, context: Record<string, string>) {
   if (path === "threads/peerMessages") return JSON.stringify(exchange(raw, context));
-  if (path === "sessions/entries") return JSON.stringify(helperText(raw));
+  if (path === "sessions/entries" || path === "runs/entries") return transcript(raw, context);
   if (path === "memory/account") {
     const legacy = context.records
       ? unwrap<{ current: { id: string; name: string } }>(raw).current

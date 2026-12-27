@@ -41,7 +41,9 @@ struct RowView: View {
   @ViewBuilder private var content: some View {
     switch row.kind {
     case .user, .person, .bot:
-      if let decision {
+      if let child = row.activity?.child {
+        reacted { signed { ChildCard(child: child) } }
+      } else if let decision {
         reacted { signed { PromptView(card: decision).id(decision.prompt.kind == "draft" ? decision.row : decision.prompt.key) } }
       } else {
         message
@@ -127,7 +129,7 @@ struct RowView: View {
   }
 
   private func name(of speaker: Speaker) -> Text {
-    guard let title = row.title else { return Text(speaker.name) }
+    guard let title = row.title, row.activity?.report == nil else { return Text(speaker.name) }
     return Text("\(speaker.name)\(Text(" · \(title)").foregroundStyle(Tokens.mutedForeground))")
   }
 
@@ -186,7 +188,7 @@ struct RowView: View {
     // A person's words, whoever they are, wear the user color.
     let person = row.kind != .bot
     return VStack(alignment: mine ? .trailing : .leading, spacing: row.quote == nil ? 4 : 6) {
-      if let title = row.title, row.speaker == nil {
+      if let title = row.title, row.speaker == nil, row.activity?.report == nil {
         Text(title).font(.caption.weight(.semibold)).foregroundStyle(Tokens.mutedForeground)
       }
       quote

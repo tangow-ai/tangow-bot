@@ -10,41 +10,38 @@ struct StepCall: Identifiable {
   let payload: Payload
 }
 
-struct FollowDestinations: ViewModifier {
-  @Bindable var talk: Conversation
+@MainActor @Observable final class FollowRoute {
+  var helper: Chat?
+  var entry: String?
+  var peer: Row.Peer?
+  var report: Row.Report?
+  var activityOpen = false
+}
 
+struct FollowDestinations: ViewModifier {
+  let talk: Conversation
+  @Bindable var route: FollowRoute
   func body(content: Content) -> some View {
     if let session = talk.session {
       content
-        .navigationDestination(item: $talk.helper) { chat in
-          ThreadView(conversation: session.conversation(with: chat), entry: talk.helperEntry)
+        .navigationDestination(item: $route.helper) { chat in
+          ThreadView(conversation: session.conversation(with: chat), entry: route.entry)
         }
-        .navigationDestination(item: $talk.peer) { peer in
+        .navigationDestination(item: $route.peer) { peer in
           Exchange(talk: talk, peer: peer)
         }
-        .navigationDestination(isPresented: $talk.activityOpen) {
+        .navigationDestination(isPresented: $route.activityOpen) {
           BotPage(session, talk.chat, fromThread: true)
         }
-        .sheet(item: $talk.report) { report in
-          RunReport(
-            page: BotModel(session, id: talk.chat.id, chat: talk.chat),
-            item: .init(
-              id: report.id, title: report.title, time: report.time,
-              state: report.state, detail: nil, reason: nil, source: nil,
-              group: talk.chat.isGroup ? talk.chat.id : nil, routineId: nil,
-              stop: nil, helper: nil, runs: nil), inThread: true
-          ) { _, entry in
-            talk.report = nil
-            Task { await talk.locate(entry) }
-          }
+        .sheet(item: $route.report) { report in
+          SessionSheet(
+            talk: talk, title: report.title, id: report.id, run: report.session != true,
+            reason: report.reason)
         }
-        .sheet(item: $talk.call) { call in
-          if session.debugMode && !talk.gone { CallDetail(call: call, talk: talk) }
-        }
-        .onChange(of: session.debugMode) { talk.call = nil }
         .onChange(of: talk.gone) {
-          talk.call = nil
-          talk.report = nil
+          route.report = nil
+          route.helper = nil
+          route.peer = nil
         }
     } else {
       content
@@ -53,14 +50,15 @@ struct FollowDestinations: ViewModifier {
 }
 
 struct WorkLine: View {
+  @Environment(\.shelf) private var shelf
   let line: Line
   let author: String
   let activity: Row.Activity
   let talk: Conversation
 
   var body: some View {
-    VStack(spacing: 8) {
-      if activity.peer != nil || activity.child != nil || activity.steps != nil {
+    VStack(alignment: .leading, spacing: 8) {
+      if activity.peer != nil || activity.steps != nil {
         if let marker = line.row.marker {
           Text(marker).font(.caption.weight(.semibold)).foregroundStyle(Tokens.mutedForeground)
             .padding(.top, 14)
@@ -68,14 +66,30 @@ struct WorkLine: View {
         FollowRow(row: line.row, activity: activity, talk: talk)
           .padding(.top, line.row.marker == nil ? line.row.gap : 0)
       } else if let report = activity.report {
-        Button { talk.report = report } label: { message }.buttonStyle(.plain)
+        Button {
+          shelf?.route?.report = report
+        } label: {
+          if line.row.kind == .failure {
+            message
+          } else {
+            Text(report.title).font(.caption.bold()).foregroundStyle(Tokens.mutedForeground).frame(
+              minHeight: 44)
+          }
+        }.buttonStyle(.plain)
+        if line.row.kind != .failure { message }
       } else {
         message
       }
       if let tasks = activity.tasks {
         ForEach(tasks) { task in
-          Button { talk.activityOpen = true } label: {
-            Label(task.label, systemImage: "clock").font(.footnote).frame(minHeight: 44)
+          Button {
+            shelf?.route?.activityOpen = true
+          } label: {
+            Label {
+              Text(task.label)
+            } icon: {
+              TaskArc().frame(width: 14, height: 14)
+            }.font(.footnote).frame(minHeight: 44)
           }.disabled(talk.chat.shared == true).foregroundStyle(Tokens.mutedForeground)
         }
       }
@@ -87,32 +101,42 @@ struct WorkLine: View {
   }
 }
 
-private struct FollowRow: View {
+struct ChildCard: View {
+  let child: Row.Child
+  @Environment(\.shelf) private var shelf
+  var body: some View {
+    Button {
+      if let id = child.id { shelf?.openHelper(id) }
+    } label: {
+      VStack(alignment: .leading, spacing: 8) {
+        HStack {
+          Text(child.name).bold()
+          Spacer()
+          Text(child.badge).font(.caption).foregroundStyle(
+            child.id == nil ? Tokens.destructive : Tokens.success)
+        }
+        Text(child.detail).font(.subheadline).foregroundStyle(Tokens.mutedForeground)
+      }.padding().background(Tokens.card, in: RoundedRectangle(cornerRadius: Tokens.cardRadius))
+    }.buttonStyle(.plain).disabled(child.id == nil || shelf?.route == nil).opacity(
+      child.id == nil ? 0.6 : 1)
+
+  }
+}
+
+struct FollowRow: View {
+  @Environment(\.shelf) private var shelf
+  var key: String? = nil
+  @State private var expanded = false
   let row: Row
   let activity: Row.Activity
   let talk: Conversation
-  @State private var names: [String]?
-  @State private var failed = false
 
   var body: some View {
-    if let child = activity.child {
-      Button {
-        if let id = child.id { talk.openHelper(id) }
-      } label: {
-        VStack(alignment: .leading, spacing: 8) {
-          HStack {
-            Text(child.name).bold()
-            Spacer()
-            Text(child.badge).font(.caption)
-          }
-          Text(child.detail).font(.subheadline).foregroundStyle(Tokens.mutedForeground)
-        }.padding().background(Tokens.card, in: RoundedRectangle(cornerRadius: Tokens.cardRadius))
-      }.buttonStyle(.plain).disabled(child.id == nil).opacity(child.id == nil ? 0.6 : 1)
-    } else if let peer = activity.peer {
+    if let peer = activity.peer {
       HStack {
-        Button(row.text) { talk.peer = peer }.frame(minHeight: 44)
+        Button(row.text) { shelf?.route?.peer = peer }.frame(minHeight: 44)
         Button {
-          talk.openHelper(peer.id, entry: peer.entry)
+          shelf?.openHelper(peer.id, entry: peer.entry)
         } label: {
           Image(systemName: "arrow.up.right").frame(width: 44, height: 44)
         }.accessibilityLabel(peer.name)
@@ -120,68 +144,75 @@ private struct FollowRow: View {
     } else if let label = activity.steps, let session = talk.session, session.debugMode {
       VStack(alignment: .leading) {
         Button {
-          if names != nil {
-            names = nil
-          } else {
-            Task {
-              names = try? await session.engine?.steps(
-                talk.id, row.id, pinned: talk.showingSearch, index: -1)
-              failed = names == nil
-            }
-          }
+          expanded.toggle()
         } label: {
-          Label(label, systemImage: names == nil ? "chevron.forward" : "chevron.down").frame(
+          Label(label, systemImage: expanded ? "chevron.down" : "chevron.forward").frame(
             minHeight: 44)
         }
-        if let names {
-          ForEach(names.indices, id: \.self) { i in
-            Button {
-              Task {
-                guard
-                  let payload: StepCall.Payload = try? await session.engine?.steps(
-                    talk.id, row.id, pinned: talk.showingSearch, index: i),
-                  session.debugMode, !talk.gone
-                else {
-                  failed = true
-                  return
-                }
-                talk.call = StepCall(title: names[i], payload: payload)
+        if expanded { Calls(talk: talk, session: session, key: key, rowID: row.id, label: label) }
+      }.font(.footnote).foregroundStyle(Tokens.mutedForeground)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+  }
+}
+
+private struct Calls: View {
+  let talk: Conversation
+  let session: Session
+  let key: String?
+  let rowID, label: String
+  @State private var call: StepCall?
+  @State private var names: [String]?
+  @State private var failed = false
+  var body: some View {
+    VStack(alignment: .leading) {
+      if let names {
+        ForEach(names.indices, id: \.self) { i in
+          Button {
+            Task {
+              guard
+                let payload: StepCall.Payload = try? await session.engine?.steps(
+                  key ?? talk.id, rowID, pinned: key == nil && talk.showingSearch, index: i),
+                session.debugMode, !talk.gone
+              else {
+                failed = true
+                return
               }
-            } label: {
-              Text(verbatim: names[i]).frame(minHeight: 44)
+              call = StepCall(title: names[i], payload: payload)
             }
+          } label: {
+            Text(verbatim: names[i]).frame(minHeight: 44)
           }
         }
-        if failed { Text(t("Try again.")) }
-      }.font(.footnote).foregroundStyle(Tokens.mutedForeground)
-        .onChange(of: label) { names = nil }
+      }
+      if failed { Text(t("Try again.")) }
+    }.task(id: label) {
+      let loaded: [String]? = try? await session.engine?.steps(
+        key ?? talk.id, rowID, pinned: key == nil && talk.showingSearch, index: -1)
+      guard !Task.isCancelled, session.debugMode, !talk.gone else { return }
+      names = loaded
+      failed = loaded == nil
+    }
+    .sheet(item: $call) { selected in
+      if session.debugMode && !talk.gone {
+        if let id = selected.payload.session {
+          SessionSheet(talk: talk, title: selected.title, id: id, helper: true)
+        } else {
+          CallDetail(call: selected)
+        }
+      }
     }
   }
 }
 
 private struct CallDetail: View {
   let call: StepCall
-  let talk: Conversation
   @Environment(\.dismiss) private var dismiss
-  @State private var lines: [String]?
   var body: some View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 14) {
-          if let id = call.payload.session {
-            if let lines {
-              ForEach(lines.indices, id: \.self) { Text(verbatim: lines[$0]) }
-            } else {
-              ProgressView().task {
-                guard let session = talk.session else { return }
-                let page = BotModel(session, id: talk.chat.id, chat: talk.chat)
-                lines =
-                  (try? await page.rpc("sessions/entries", ["sessionId": id])) ?? [
-                    t("Could not load this chat")
-                  ]
-              }
-            }
-          } else if call.payload.input.isEmpty && call.payload.output.isEmpty {
+          if call.payload.input.isEmpty && call.payload.output.isEmpty {
             Text(t("This call ran before step details were recorded."))
           } else {
             payload(t("Input"), call.payload.input)
@@ -200,58 +231,5 @@ private struct CallDetail: View {
         .system(.footnote, design: .monospaced)
       ).textSelection(.enabled)
     }
-  }
-}
-
-struct Exchange: View {
-  struct Page: Decodable {
-    let rows: [Row]
-    let older: String?
-  }
-  let talk: Conversation
-  let peer: Row.Peer
-  @State private var rows = [Row]()
-  @State private var older: String?
-  @State private var failed = false
-  @State private var loading = false
-  @State private var attempt = 0
-
-  var body: some View {
-    ScrollView {
-      LazyVStack(spacing: 0) {
-        if failed || older != nil {
-          Button(failed ? t("Try again.") : t("Load earlier messages")) { attempt += 1 }.disabled(
-            loading)
-        }
-        if loading { ProgressView() }
-        if rows.isEmpty && !loading && !failed {
-          Text(t("No messages with {peer} yet.", ["peer": peer.name]))
-        }
-        ForEach(rows) { row in
-          RowView(row: row, author: peer.name)
-        }
-      }.padding()
-    }.defaultScrollAnchor(.bottom, for: .initialOffset)
-      .background(Tokens.background).navigationTitle(peer.name)
-      .safeAreaInset(edge: .bottom) { Text(t("This chat is view-only")).font(.footnote).padding() }
-      .aboveBar()
-      .task(id: attempt) {
-        guard let session = talk.session else { return }
-        let own = peer.own.isEmpty ? talk.chat.id : peer.own
-        let model = BotModel(session, id: own, chat: talk.chat)
-        loading = true
-        defer { loading = false }
-        do {
-          var args = ["peer": peer.id, "own": own, "name": talk.chat.name]
-          args["before"] = older
-          let page: Page = try await model.rpc("threads/peerMessages", args, context: args)
-          guard let formatted = await session.engine?.formatted(page.rows), !talk.gone,
-            !Task.isCancelled
-          else { return }
-          rows.insert(contentsOf: formatted, at: 0)
-          older = page.older
-          failed = false
-        } catch { failed = true }
-      }
   }
 }

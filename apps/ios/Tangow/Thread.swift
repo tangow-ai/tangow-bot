@@ -7,6 +7,7 @@ struct ThreadView: View {
   var fromHome = false
   @Environment(\.scenePhase) private var phase
   @Environment(\.dismiss) private var dismiss
+  @State private var route = FollowRoute()
   @State private var bot = false
   @State private var settings = false
   private enum Destination: Hashable {
@@ -23,7 +24,7 @@ struct ThreadView: View {
 
   var body: some View {
     let chat = conversation.chat
-    ThreadList(conversation: conversation, search: entry != nil)
+    ThreadList(conversation: conversation, search: entry != nil, route: route)
       .ignoresSafeArea(.container)
       .background(Tokens.background)
       .overlay {
@@ -37,7 +38,7 @@ struct ThreadView: View {
           ProgressView(t("Loading…"))
         }
       }
-      .modifier(FollowDestinations(talk: conversation))
+      .modifier(FollowDestinations(talk: conversation, route: route))
       .navigationTitle(chat.name)
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
@@ -160,8 +161,11 @@ struct ThreadView: View {
 private struct ThreadList: UIViewControllerRepresentable {
   let conversation: Conversation
   let search: Bool
+  let route: FollowRoute
   func makeUIViewController(context: Context) -> ThreadController {
-    ThreadController(conversation, search: search)
+    let controller = ThreadController(conversation, search: search)
+    controller.shelf.route = route
+    return controller
   }
   static func dismantleUIViewController(_ controller: ThreadController, coordinator: Void) {
     controller.close()
@@ -961,7 +965,7 @@ private struct MessageMenu: ViewModifier {
     })
 }
 
-private struct TaskArc: View {
+struct TaskArc: View {
   @Environment(\.accessibilityReduceMotion) private var reduced
   var body: some View {
     TimelineView(.animation(paused: reduced)) { frame in

@@ -73,9 +73,10 @@ struct Row: Decodable, Equatable, Identifiable {
   struct Work: Decodable, Equatable, Identifiable { let id, label: String }
   struct Child: Decodable, Equatable { let id: String?; let name, badge, detail: String }
   struct Peer: Decodable, Hashable, Identifiable { let own, id, name: String; let entry: String?; let muted: Bool }
-  struct Report: Decodable, Equatable, Identifiable { let id, title, state, time: String }
+  struct Report: Decodable, Equatable, Identifiable { let id, title, state, time: String; let reason:String?; let session:Bool? }
   /// Keep the ordinary bubble small. Only rows with work to follow allocate this.
   final class Activity: Decodable, Equatable, Sendable {
+    let summary: [String]?
     let tasks: [Work]?
     let child: Child?
     let steps: String?
@@ -83,7 +84,7 @@ struct Row: Decodable, Equatable, Identifiable {
     let report: Report?
 
     static func == (lhs: Activity, rhs: Activity) -> Bool {
-      lhs.tasks == rhs.tasks && lhs.child == rhs.child && lhs.steps == rhs.steps
+      lhs.summary == rhs.summary && lhs.tasks == rhs.tasks && lhs.child == rhs.child && lhs.steps == rhs.steps
         && lhs.peer == rhs.peer && lhs.report == rhs.report
     }
   }

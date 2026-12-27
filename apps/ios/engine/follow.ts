@@ -1,8 +1,7 @@
-import type { MessageBlock, ThreadEntry } from "@tangow/contracts";
-import { projectThreadView, stepCallTitle } from "@tangow/core";
+import type { MessageBlock } from "@tangow/contracts";
+import { stepCallTitle } from "@tangow/core";
 import { formatShortDuration } from "../../mobile/lib/format-elapsed.js";
 import { t } from "./text.js";
-import { unwrap } from "./wire.js";
 
 type Steps = Extract<MessageBlock, { kind: "steps" }>;
 type Call = NonNullable<Steps["steps"][number]["calls"]>[number];
@@ -38,17 +37,4 @@ export function inspect(block: Steps | undefined, index: number) {
   const c = calls[index];
   if (!c) throw Error();
   return JSON.stringify({ input: limit(c.input), output: limit(c.output), session: c.sessionId });
-}
-export function helperText(raw: string) {
-  if (!debugging) throw Error();
-  const { entries } = unwrap<{ entries: ThreadEntry[] }>(raw);
-  return projectThreadView(entries)
-    .rows.flatMap(({ item }) =>
-      item.kind === "message"
-        ? item.blocks.flatMap((b) =>
-            b.kind === "text" ? [limit(b.text)] : b.kind === "steps" ? [summary(b)] : [],
-          )
-        : [],
-    )
-    .filter(Boolean);
 }

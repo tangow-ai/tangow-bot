@@ -108,3 +108,134 @@ final class Following: XCTestCase {
     XCTAssertTrue(debug.body.contains("\"cursor\":123"))
   }
 }
+
+extension Following {
+  func testDebugGroupAndQuote() async throws {
+    let step: [String: Any] = ["kind": "steps", "steps": [["label": "Read", "count": 1]]]
+    let entries = [
+      Sample.bot(1, [step, Sample.text("Plan"), step]),
+      Sample.user(2, "👍", extra: ["replyTo": ["entryId": "e1"]]),
+    ]
+    try await engine.debug(true)
+    let group = try await engine.open(
+      "g", Sample.snapshot(entries, group: ["groupId": "g", "members": Sample.members]))
+    let content = try XCTUnwrap(group.rows.first { $0.text == "Plan" })
+    XCTAssertTrue(content.named)
+    XCTAssertEqual(content.reactions.first?.emoji, "👍")
+    _ = try await engine.open("b", Sample.snapshot([]))
+    let page = try await engine.page(
+      "b", Sample.snapshot(entries), around: "e1", before: "", pinned: true)
+    XCTAssertEqual(page.rows.first(where: { $0.text == "Plan" })?.target?.quote, "Plan")
+  }
+
+  func testExchangeSeam() async throws {
+    func page(_ i: Int) -> String {
+      Sample.snapshot([
+        Sample.entry(
+          i, "bot.message.sent",
+          [
+            "to": ["kind": "bot", "botId": "guide", "name": "Guide"], "text": "Note",
+            "intent": "request", "exchangeId": "x",
+          ], run: "r")
+      ])
+    }
+    var context = ["peer": "guide", "own": "b", "key": "exchange"]
+    let _: Exchange.Page = try await engine.botReply("threads/peerMessages", page(2), context)
+    context["before"] = "e2"
+    let combined: Exchange.Page = try await engine.botReply(
+      "threads/peerMessages", page(1), context)
+    XCTAssertEqual(combined.rows.map(\.named), [true, false])
+    XCTAssertEqual(combined.rows.compactMap(\.marker).count, 1)
+  }
+}
+
+extension Following {
+  @MainActor func testLateActivity() async throws {
+    for helper in [false, true] {
+      for action in ["disable", "space", "logout"] {
+        let store = Vault(service: UUID().uuidString)
+        try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
+        defer { try? store.clear() }
+        var session: Session!
+        defer { session = nil }
+        var reads = 0
+        session = Session(
+          store: store, device: UserDefaults(suiteName: store.service)!,
+          transport: { request in
+            switch request.url?.path {
+            case "/rpc/me": return Data(#"{"json":{"userId":"me","spaceId":"s"}}"#.utf8)
+            case "/rpc/spaces/list":
+              return Data(
+                #"{"json":{"current":{"id":"s","groups":[],"bots":[]},"spaces":[{"id":"s","name":"One","botSections":[]},{"id":"other","name":"Two","botSections":[],"groups":[],"bots":[]}]}}"#
+                  .utf8)
+            case "/rpc/bots/activity", "/rpc/sessions/entries":
+              reads += 1
+              if reads == 1 {
+                if action == "space" {
+                  session.select("other")
+                } else if action == "logout" {
+                  await session.logout(revoke: false)
+                } else {
+                  await session.setDebug(false)
+                }
+                if helper { return Data(Sample.snapshot([Sample.bot(1, "Late")]).utf8) }
+                throw Failure.server
+              }
+              return Data(#"{"json":{"items":[],"nextCursor":null}}"#.utf8)
+            default: throw Failure.server
+            }
+          })
+        await session.refresh()
+        await session.setDebug(true)
+        let page = BotModel(session, id: "b")
+        if helper {
+          _ = try await session.engine?.open("b", Sample.snapshot([]))
+          do {
+            let _: Exchange.Page = try await page.rpc(
+              "sessions/entries", ["sessionId": "helper"],
+              context: ["key": "history", "helper": "1", "chat": "b"])
+            XCTFail("The old helper returned a transcript")
+          } catch {}
+          XCTAssertEqual(reads, 1)
+          continue
+        }
+        await page.loadActivity()
+        XCTAssertFalse(page.activityFailed)
+        XCTAssertEqual(reads, action == "disable" ? 2 : 1)
+        XCTAssertEqual(page.activity != nil, action == "disable")
+      }
+    }
+  }
+}
+
+extension Following {
+  func testSessionProjection() async throws {
+    let entries = [
+      Sample.entry(
+        1, "routine.started", ["sessionId": "weekly", "routineId": "digest", "name": "Weekly"],
+        run: "r"),
+      Sample.entry(
+        2, "bot.text", ["originSessionId": "weekly", "blocks": [Sample.text("Note")]], run: "other"),
+      Sample.entry(
+        3, "routine.finished",
+        ["status": "completed", "result": "Done", "usage": ["inputTokens": 1, "outputTokens": 1]],
+        run: "r"),
+    ]
+    let page = try await engine.open("b", Sample.snapshot(entries))
+    XCTAssertEqual(page.rows.first(where: { $0.text == "Note" })?.activity?.report?.id, "weekly")
+    let sheet: Exchange.Page = try await engine.botReply(
+      "runs/entries", Sample.snapshot(entries), ["chat": "b", "key": "sheet", "runId": "r"])
+    XCTAssertEqual(sheet.rows.map(\.text), ["Note", "Done"])
+    XCTAssertTrue(sheet.rows.compactMap(\.target).isEmpty)
+    XCTAssertTrue(sheet.rows.compactMap(\.activity).isEmpty)
+    let peer = Sample.entry(
+      1, "bot.message.received",
+      [
+        "from": ["kind": "bot", "botId": "guide", "name": "Guide"], "text": "Note",
+        "intent": "result", "exchangeId": "x",
+      ], run: "r")
+    let group = try await engine.open(
+      "g", Sample.snapshot([peer], group: ["groupId": "g", "members": Sample.members]))
+    XCTAssertEqual(group.rows.first?.activity?.peer?.own, "b")
+  }
+}

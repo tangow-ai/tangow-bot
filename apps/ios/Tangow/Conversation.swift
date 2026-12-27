@@ -19,20 +19,13 @@ import SwiftUI
   var routineLink: RoutineLink?
   var taskCount: Int?
   var ring: String?
-  var helper: Chat?
-  var peer: Row.Peer?
-  var report: Row.Report?
-  var activityOpen = false
-  var call: StepCall?
-  func openHelper(_ id: String, entry: String? = nil) {
+  func helper(_ id: String) -> Chat? {
     guard let chat = session?.roster[id], !chat.isGroup, chat.spaceId == self.chat.spaceId else {
       refusal = t("Could not load this chat")
-      return
+      return nil
     }
-    helperEntry = entry
-    helper = chat
+    return chat
   }
-  var helperEntry: String?
   private(set) var chat: Chat
   nonisolated let id: String
   var name: String { chat.name }
@@ -394,11 +387,6 @@ import SwiftUI
     cancelAuthorizations()
     dictation.cancel()
     gone = true
-    call = nil
-    report = nil
-    peer = nil
-    helper = nil
-    activityOpen = false
     context = nil
     editing = nil
     mentions.clear()

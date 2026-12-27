@@ -51,14 +51,17 @@ import {
   runFailureError,
   runRecap,
   serializeComposerPrompt,
+  sessionOriginOf,
   showsTimeMarker,
   skillInDraft,
   skillSourcesOf,
   stripPeerAddressPrefix,
   threadTimeMarkerLabel,
+  unshownRunReport,
   withOlderEntries,
 } from "@tangow/core";
 import { linkLargeImageRatio } from "@tangow/ui-tokens";
+import { failureReason } from "expo-bot-activity";
 import { botMessageCard } from "expo-peer-card";
 import { smartReplyConversation } from "expo-smart-reply";
 import {
@@ -132,7 +135,14 @@ type RowActivity = {
   steps?: string;
   child?: { id?: string; name: string; badge: string; detail: string };
   peer?: { own: string; id: string; name: string; entry?: string; muted: boolean };
-  report?: { id: string; title: string; state: string; time: string };
+  report?: {
+    id: string;
+    title: string;
+    state: string;
+    time: string;
+    reason?: string | null;
+    session?: boolean;
+  };
 };
 type Row = {
   edit?: { id: string; position: number; text: string; files: Artifact[] };
@@ -974,7 +984,7 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
           ...line(card.label),
           peer: peer
             ? {
-                own: item.direction === "sent" ? item.botId : "",
+                own: item.direction === "sent" ? item.botId : (membersOf(state)[0]?.botId ?? ""),
                 id: peer.botId,
                 name: peer.name,
                 entry: peer.messageId,
@@ -1071,7 +1081,9 @@ function targetOf(row: ThreadRow, part: Part, live: ReadonlySet<string>): Target
   // The bot reads a quote instead of the message, so it must be all the bot would have read.
   const words = text.trim();
   const whole =
-    item.kind !== "message" || blocksToAgentHistoryText(visible(item.blocks)).trim() === words;
+    item.kind !== "message" ||
+    blocksToAgentHistoryText(visible(item.blocks).filter((b) => b.kind !== "steps")).trim() ===
+      words;
   const quotable = whole && words.length <= REPLY_QUOTE_MAX_LENGTH && !live.has(id);
   return {
     id,
@@ -1118,7 +1130,7 @@ type Reading = {
 const readings = new WeakMap<ThreadState, Map<string, Reading>>();
 export function reading(id: string, row: string, pinned: boolean, table: boolean) {
   const thread = held.get(id);
-  const state = pinned ? thread?.found : thread?.state;
+  const state = transcripts.get(id) ?? (pinned ? thread?.found : thread?.state);
   const item = state && readings.get(state)?.get(row);
   return JSON.stringify(
     table ? (item?.source ? repairMarkdownTables(item.source) : null) : (item?.speech?.() ?? null),
@@ -1127,7 +1139,7 @@ export function reading(id: string, row: string, pinned: boolean, table: boolean
 
 export function stepDetail(id: string, row: string, pinned: boolean, index: number) {
   const thread = held.get(id);
-  const state = pinned ? thread?.found : thread?.state;
+  const state = transcripts.get(id) ?? (pinned ? thread?.found : thread?.state);
   return inspect(state ? readings.get(state)?.get(row)?.trace : undefined, index);
 }
 export function redraw(id: string) {
@@ -1209,7 +1221,10 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
       !(part.kind === "user" && parts[0]?.kind === "line") &&
       part.kind !== "line" &&
       part.kind !== "failure";
+    const firstSigned = parts.findIndex(signed);
     const last = parts.findLastIndex(signed);
+    const reactedPart = parts.findLastIndex((p) => !p.steps);
+    const origin = sessionOriginOf(row.item);
     const isAside = parts.length > 0 && parts.every((part) => part.kind === "line");
     const joined = (aside && isAside) || row.chained;
     aside = isAside;
@@ -1233,8 +1248,17 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
               title: row.item.name,
               state: part.kind === "failure" ? "failed" : "done",
               time: row.item.ts,
+              reason: failureReason(row.item.finished?.failure ?? null),
             }
-          : legacyReport;
+          : first && origin
+            ? {
+                id: origin.sessionId,
+                title: origin.name,
+                state: "done",
+                time: row.item.ts,
+                session: true,
+              }
+            : legacyReport;
       return {
         ...shown,
         activity:
@@ -1249,7 +1273,7 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
         previewID: message?.role === "user" && speaker ? undefined : row.previewMessageId,
         target: targetOf(row, part, live),
         ...(signed(part) && { speaker, kind: part.kind === "user" ? "person" : part.kind }),
-        named: row.firstOfGroup && first && !!signed(part),
+        named: row.firstOfGroup && index === firstSigned,
         faced: row.lastOfGroup && index === last,
         id,
         gap: first ? gap : part.card ? 4 : 8,
@@ -1266,9 +1290,7 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
             : undefined,
         marker: first && row.marker ? markerText(row.marker) : undefined,
         reactions:
-          index === parts.length - 1
-            ? row.reactions.map(([emoji, count]) => ({ emoji, count }))
-            : [],
+          index === reactedPart ? row.reactions.map(([emoji, count]) => ({ emoji, count })) : [],
       };
     });
   });
@@ -1341,8 +1363,67 @@ export function numberedRows(first: string[]) {
   );
 }
 
+const histories = new Map<string, ThreadEntry[]>();
+const transcripts = new Map<string, ThreadState>();
+export function releaseTranscript(key: string) {
+  histories.delete(key);
+  transcripts.delete(key);
+  return "true";
+}
+export function transcript(raw: string, context: Record<string, string>) {
+  const parent = held.get(context.chat!);
+  if (!parent || !context.key || (context.helper && !debugging)) throw Error();
+  const { entries } = unwrap<{ entries: ThreadEntry[] }>(raw);
+  const state = { ...parent.state, entries, layer: new Map(), backgroundTasks: [] };
+  transcripts.set(context.key, state);
+  const view = projectThreadView(entries, {
+    imageStacks: true,
+    rendersNothing: (item) =>
+      (item.kind === "routine" && item.runId === context.runId) ||
+      drawsNothing(item, (blocks) => visible(blocks).length > 0),
+  });
+  // A transcript cannot answer the parent's outstanding request or open another report.
+  const rows = rowsOf({ ...view, waiting: null }, state, {
+    ...blank(),
+    state,
+    mine: new Map(),
+  }).map((row) => {
+    const { target, copyText, edit, speech, swipe, previewID, ...plain } = row;
+    if (plain.activity?.report || plain.activity?.peer) plain.activity = undefined;
+    if (plain.prompt) {
+      const { title, detail, status } = plain.prompt;
+      return {
+        ...plain,
+        prompt: undefined,
+        kind: "bot",
+        text: "",
+        activity: { summary: [title, detail, status].filter(Boolean) },
+      };
+    }
+    return plain;
+  });
+  const report = context.runId && unshownRunReport(entries, context.runId);
+  if (report)
+    rows.push({
+      kind: "bot",
+      id: "report",
+      text: markdown(report),
+      named: false,
+      faced: false,
+      gap: 14,
+      reactions: [],
+      routineResult: true,
+    });
+  return JSON.stringify({ rows });
+}
 export function exchange(raw: string, context: Record<string, string>) {
-  const { entries, olderCursor } = unwrap<{ entries: ThreadEntry[]; olderCursor?: string }>(raw);
+  const page = unwrap<{ entries: ThreadEntry[]; olderCursor?: string }>(raw);
+  const olderCursor = page.olderCursor;
+  const entries =
+    context.before && context.key
+      ? mergeEntries(page.entries, histories.get(context.key) ?? [])
+      : page.entries;
+  if (context.key) histories.set(context.key, entries);
   const messages =
     peerConversations(entries).find((p) => p.peerBotId === context.peer)?.messages ?? [];
   const rows = messages.map((m) => ({

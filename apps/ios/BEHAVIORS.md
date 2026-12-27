@@ -805,12 +805,18 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Edit a proposed bot’s name and instructions, validate them and keep its remaining details read-only (Talk.testCreateBot).
 - Tap an exchange to read the pair’s messages. Open the peer separately at its source when supplied. Agents without a bot thread have no link (FollowingJourney.testFollowWork).
 - Earlier exchanges load above the current page. Names, times and address prefixes use shared grouping and formatting (Following.testHelperStatusAndHistory, manual).
-- Routine results and grouped failures open the existing Activity report. Legacy routine_run cards use the stored recap, omitting failed digests (FollowingJourney.testFollowWork, Following.testRoutineCard).
+- Routine titles and grouped failures open the full run transcript. Legacy routine_run cards use the stored recap, omitting failed digests (FollowingJourney.testFollowWork, Following.testRoutineCard).
 - Debug mode defaults off and persists on the device. Changing it redraws live and search pages, including during a run (Following.testInspectWhileRunning).
 - Debug mode requests every run on initial and earlier Activity pages (Following.testActivityPages).
 - Expand a duration and step count to read call names, then open a call for its plain input and output. Older steps explain absent details. Closing debug mode removes them (FollowingJourney.testFollowWork, Following.testInspectWhileRunning).
 - Safety limits for command and file data are 256 UTF-16 units per title and 16,384 per input or output. The disclosure lists at most 1,000 calls so it cannot allocate an unbounded number of native controls.
-- Out · A helper session shows bounded plain words and step summaries only. Rich attachments and nested disclosures would need a separate read-only session host. The routine sheet uses the existing recap instead of the full session transcript.
+### Following work across pages
+- Keep the first visible exchange in place on prepend, group across pages and open at the latest exchange with both bots named.
+- Preserve step expansion while calls arrive. Keep reactions, the first signed author and search quotes on content.
+- Each screen owns its next destination. Routine titles open transcripts without swallowing table actions.
+- Show a routine failure reason, the originating session, and read-only helper and run transcripts. Only debug mode exposes nested calls.
+- Align work with its message, animate the task arc unless motion is reduced and show exchange errors above a retry.
+
 - Out · The computer block and Open computer need the live viewer in 19b. Legacy card, connect, skill_draft and mcp_approval blocks retain the unsupported fallback when no native decision is available.
 
 ## S19a Server refusals
