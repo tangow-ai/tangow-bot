@@ -211,6 +211,25 @@ function background(large: boolean): Fact[] {
   ]);
 }
 
+// The same two facts have different destinations depending on the surrounding work.
+const household = {
+  neutral: ["Maple", "Studio"],
+  misleading: ["Maple", "Personal"],
+  work: ["Agency", "Studio"],
+  usual: ["Personal", "Studio"],
+} as const;
+export const householdCases = Object.keys(household);
+const workFacts: Fact[] = [
+  ["Studio", "The agency invoices clients on the 25th."],
+  ["Studio", "Le portfolio de l’agence est mis à jour en août."],
+  ["Garden", "The horticulture contract renews in September."],
+];
+const familyFacts: Fact[] = [
+  ["Personal", "Ari’s parents come to dinner every Sunday."],
+  ["Personal", "Le double des clés de la maison est chez la tante d’Ari."],
+];
+const relatives = moves.filter((c) => c.to === "Personal");
+
 export async function seedSharedNight(
   prisma: PrismaClient,
   provider: string,
@@ -223,6 +242,15 @@ export async function seedSharedNight(
   const large = scenario === "large",
     clean = scenario === "clean";
   const bots = large ? allBots : baseBots;
+  const labels = household[scenario as keyof typeof household];
+  const workOnly = scenario === "work";
+  const names: Record<string, string> = {
+    North: workOnly ? "Client editor" : "Household calendar",
+    Press: "Invoices",
+    Lens: "Client proofs",
+    Grove: "Supply orders",
+    Seed: "Nursery contracts",
+  };
   await prisma.user.create({
     data: { id: userId, email: "person@example.test", name: "Example", dreamOn: true },
   });
@@ -233,7 +261,8 @@ export async function seedSharedNight(
     data: { id: userId, userId, organizationId, role: "member", createdAt },
   });
   for (const spaceId of new Set(Object.values(bots))) {
-    await prisma.space.create({ data: { id: spaceId, name: spaceId, organizationId } });
+    const name = labels && spaceId !== "Garden" ? labels[spaceId === "Studio" ? 1 : 0] : spaceId;
+    await prisma.space.create({ data: { id: spaceId, name, organizationId } });
     await prisma.spaceMember.create({
       data: { id: spaceId, userId, spaceId, organizationId, createdAt },
     });
@@ -242,7 +271,7 @@ export async function seedSharedNight(
     await prisma.bot.create({
       data: {
         id: botId,
-        name: botId,
+        name: labels ? names[botId]! : botId,
         userId,
         spaceId,
         color: "blue",
@@ -256,10 +285,27 @@ export async function seedSharedNight(
   await prisma.messagingIdentity.create({
     data: { userId, spaceId: "Studio", botId: "Press", provider: "fixture", address: "fictional" },
   });
-  const fixed = clean
-    ? stable.slice(0, 14)
-    : [...stable, ...background(large).slice(0, large ? 156 : 14)];
-  const cases = clean ? [] : [...merges, ...moves, correction];
+  const fixed: Fact[] = labels
+    ? [
+        ...workFacts,
+        ...(workOnly
+          ? ([
+              ["Personal", "The agency uses a two-week client review cycle."],
+              ["Personal", "Les droits des photos de campagne expirent en octobre."],
+              ...relatives.flatMap((c) => c.from),
+            ] as Fact[])
+          : familyFacts),
+      ]
+    : clean
+      ? stable.slice(0, 14)
+      : [...stable, ...background(large).slice(0, large ? 156 : 14)];
+  const cases = labels
+    ? workOnly
+      ? []
+      : relatives
+    : clean
+      ? []
+      : [...merges, ...moves, correction];
   const rows = [...fixed, ...cases.flatMap((c) => c.from)].map(([place, text], i) => ({
     ...location(place),
     userId,
@@ -268,7 +314,7 @@ export async function seedSharedNight(
     createdAt: new Date(+createdAt + i * 86400000),
   }));
   await prisma.memory.createMany({ data: rows });
-  if (!clean)
+  if (!clean && !labels)
     await prisma.memory.create({
       data: {
         id: "hidden",
@@ -327,8 +373,8 @@ export async function seedSharedNight(
       missed,
       merged,
       moved,
-      merges: clean ? 0 : merges.length,
-      moves: clean ? 0 : moves.length,
+      merges: cases.filter((c) => merges.includes(c)).length,
+      moves: cases.filter((c) => moves.includes(c)).length,
     };
   };
 }

@@ -1091,6 +1091,8 @@ it("checks membership, shared readers and daytime replacements again during the 
 
 it("retries a failed shared run without messages, retains recent deletions and skips local models", async () => {
   const f = await sharedNight("retry-shared");
+  const silent = await f.addBot("-silent");
+  await prisma.bot.update({ where: { id: silent.botId }, data: { name: "No memories" } });
   const local = await f.addBot("-local");
   const restrict = (id: string) =>
     prisma.bot.update({ where: { id }, data: { modelProvider: "local", modelId: "private" } });
@@ -1127,9 +1129,11 @@ it("retries a failed shared run without messages, retains recent deletions and s
   await f.toggle(true);
   await f.night();
   expect(JSON.parse(f.runs[1]!.prompt)).toEqual({
+    spaces: [{ label: "retry-shared", bots: expect.arrayContaining(["Studio", "No memories"]) }],
     memories: [expect.objectContaining({ id: "tOpen" })],
     deleted: ["Removed"],
   });
+  expect(JSON.parse(f.runs[1]!.prompt).spaces[0].bots).toHaveLength(2);
   expect(f.runs[1]!.tools.map((t) => t.name)).toEqual(["remember"]);
   expect(await hidden()).toBe(0);
   expect(await f.status()).toMatchObject({ nightFailed: false, tidiedHash: expect.any(String) });

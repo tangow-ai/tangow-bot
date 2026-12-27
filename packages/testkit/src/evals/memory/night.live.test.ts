@@ -22,7 +22,7 @@ import { searchMemory } from "../../../../adapters/src/memory-search.js";
 import { memorySpaceChoices } from "../../../../adapters/src/memory-tools.js";
 import { MarkdownMemoryStore } from "../../../../memory/src/index.js";
 import { gradeJournal, journals } from "./long-notes.js";
-import { seedSharedNight } from "./shared-night.js";
+import { householdCases, seedSharedNight } from "./shared-night.js";
 
 // Only replace profile lookup and process launch. The product builds the CLI arguments,
 // runs MCP and executes every read and edit.
@@ -155,7 +155,9 @@ describe.skipIf(!codex && process.env.VERIFY_NIGHT_EVAL !== "1")(
     }
 
     it.concurrent.each(
-      [1, 2, 3].flatMap((attempt) => ["shared", "clean", "large"].map((id) => ({ id, attempt }))),
+      [1, 2, 3].flatMap((attempt) =>
+        ["shared", "clean", "large", ...householdCases].map((id) => ({ id, attempt })),
+      ),
     )(
       "$id attempt $attempt",
       async ({ id, attempt }) => {

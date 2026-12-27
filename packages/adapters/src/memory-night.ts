@@ -460,16 +460,22 @@ export async function tidyMemories(deps: NightDeps, userId: string) {
     .digest("hex");
   if (user.tidiedHash === tidiedHash) return;
   if (rows.length) {
-    const connected = await prisma.$queryRaw<{ id: string }[]>`
-      SELECT b.id FROM bots b WHERE b.id = ANY(${botIds}::text[]) AND (
+    const bots = await prisma.$queryRaw<
+      { id: string; name: string; spaceId: string; answersOthers: boolean }[]
+    >`
+      SELECT b.id, b.name, b."spaceId", (
         EXISTS (SELECT FROM messaging_identities WHERE "botId" = b.id)
         OR EXISTS (SELECT FROM external_conversations WHERE "botId" = b.id)
         OR EXISTS (SELECT FROM routines WHERE "botId" = b.id AND active AND ("webhookEnabled" OR "githubEnabled"))
         OR EXISTS (SELECT FROM agent_connections WHERE status = 'approved'
           AND b.id IN ("requesterBotId", "targetBotId"))
-      )`;
-    const answersOthers = new Set(connected.map(({ id }) => id));
+      ) AS "answersOthers" FROM bots b WHERE b.id = ANY(${botIds}::text[])`;
+    const answersOthers = new Set(bots.filter((b) => b.answersOthers).map(({ id }) => id));
     const prompt = JSON.stringify({
+      spaces: [...choices].map(([label, id]) => ({
+        label,
+        bots: bots.filter((b) => b.spaceId === id).map((b) => b.name),
+      })),
       memories: rows.map((row) => ({
         id: row.id,
         date: row.createdAt,
