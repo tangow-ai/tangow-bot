@@ -885,7 +885,9 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 ## S23 Nightly review
 
 - Request separate Memory review and Memory search categories in Usage (ModelJourney.testSettings).
-
+- Keep the switch after an offline refusal. Show an error and Retry when a lost reply cannot be checked. Keep model failures in the picker and allow another selection (MemoryTests.testOfflineNightChanges).
+- Ignore stale replies and skip refreshes during a switch save or restore (MemoryTests.testNightOverlappingReads and MemoryTests.testRestoreOverlappingReads).
+- Keep Removed open after closing a note (Writer.testSettings).
 - Hide At night on older servers. Show Review every night above Search model on supported accounts.
 - Show the pending switch value, reconcile a lost reply and retry a refused change (MemoryTests.testNight).
 - Show Reviewing now while running. Refresh every five seconds only while visible, through transient failures.

@@ -263,6 +263,10 @@ import XCTest
       removed.tap()
       XCTAssertTrue(restore.waitForExistence(timeout: 5))
       capture("removed")
+      button("Writing style").tap()
+      XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 5))
+      app.buttons[cancel].tap()
+      XCTAssertTrue(restore.waitForExistence(timeout: 5))
       if french {
         restore.tap()
         XCTAssertTrue(button("Supprimer Send").waitForExistence(timeout: 5))

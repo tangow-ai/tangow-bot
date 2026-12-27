@@ -4,6 +4,7 @@ import SwiftUI
   struct Row: Decodable, Identifiable {
     let id, text, date: String
   }
+  var open = false
   private(set) var rows = [Row]()
   private(set) var failed = false
   private(set) var restoring = false
@@ -59,8 +60,7 @@ import SwiftUI
 
 struct RemovedRows: View {
   let page: BotModel
-  let list: RemovedMemories
-  @State private var open = false
+  @Bindable var list: RemovedMemories
 
   var body: some View {
     if list.failed {
@@ -68,7 +68,7 @@ struct RemovedRows: View {
     }
     if !list.rows.isEmpty {
       let count = list.rows.count.formatted(.number.locale(Language.shared.locale))
-      DisclosureGroup(isExpanded: $open) {
+      DisclosureGroup(isExpanded: $list.open) {
         ForEach(list.rows) { row in
           VStack(alignment: .leading) {
             Text(verbatim: row.text).foregroundStyle(.secondary).textSelection(.enabled)

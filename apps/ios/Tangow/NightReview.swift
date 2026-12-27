@@ -53,19 +53,27 @@ import SwiftUI
     }
   }
 
+  private static func refused(_ error: Error) -> Bool {
+    if case Failure.rejected = error { return true }
+    guard let network = error as? URLError else { return false }
+    return [.notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed]
+      .contains(network.code)
+  }
+
   func save(_ page: BotModel, _ change: Change) async throws {
-    guard page.current, !saving, status?.enabled != nil, let engine = page.session.engine else {
+    guard page.current, !saving, let engine = page.session.engine else {
       throw CancellationError()
     }
     generation += 1
     saving = true
     defer { saving = false }
     error = nil
-    pending = change
+    if case .toggle = change { pending = change } else { pending = nil }
     do {
       let raw = try await Services(page.session, accountOnly: true).raw("preferences/update", change.fields)
       let next: Status = try await engine.botReply("me", raw, ["review": "true"])
       guard next.enabled != nil else { throw Failure.server }
+      unreadable = false
       status = next
       pending = nil
     } catch {
@@ -74,13 +82,11 @@ import SwiftUI
       if let fresh {
         status = fresh
         if change.matches(fresh) { pending = nil; return }
-      } else if case Failure.rejected = error {
-        // A refusal leaves the previously confirmed value intact.
-      } else {
+      } else if !Self.refused(error) {
         status = nil
         unreadable = true
       }
-      self.error = settingsFailure(error, t("Could not save"))
+      if case .toggle = change { self.error = settingsFailure(error, t("Could not save")) }
       throw error
     }
   }
@@ -109,12 +115,12 @@ struct NightSettings: View {
               Text(t("Last review {date}", ["date": date])).font(.footnote).foregroundStyle(.secondary)
             }
           }
-        }.tint(Tokens.primary)
+        }
         if let error = night.error { SettingsError(message: error) }
         if status.failed || night.error != nil {
           Button(t("Retry")) {
             Task { try? await night.save(page, night.pending ?? .toggle(true)) }
-          }
+          }.fontWeight(.semibold)
         }
         if night.displayed, let choices {
           NavigationLink {
@@ -127,7 +133,10 @@ struct NightSettings: View {
         }
       }.disabled(night.saving)
     } else if night.unreadable {
-      Button(t("Retry")) { Task { await night.read(page) } }
+      Section(t("At night")) {
+        if let error = night.error { SettingsError(message: error) }
+        Button(t("Retry")) { Task { await night.read(page) } }
+      }
     }
   }
 }
