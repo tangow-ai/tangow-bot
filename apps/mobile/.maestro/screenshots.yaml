@@ -406,6 +406,17 @@ tags:
 - runFlow:
     file: subflows/open-link.yaml
     env:
+      LINK: "tangow:///bot?botId=${TANGOW_SCREENSHOT_BOT_ID}&tab=activity"
+- extendedWaitUntil:
+    visible: "Check deadlines.*"
+    timeout: 10000
+- assertVisible: "Summarize the fixture launch checklist.*"
+- assertVisible: "Weekly fixture review, Done.*"
+- takeScreenshot: "16b-bot-activity"
+
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
       LINK: "tangow:///bot?botId=${TANGOW_SCREENSHOT_BOT_ID}&tab=settings"
 - extendedWaitUntil:
     visible: "Instructions(, .*)?"

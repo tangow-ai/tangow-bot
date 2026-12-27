@@ -13,6 +13,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import type { ComponentProps } from "react";
 import { createContext, useCallback, useContext, useReducer, useRef, useState } from "react";
 import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
+import { RunSessionSheet } from "../../app/(tabs)/(home,your-turn,library,search)/thread";
 import { rpc } from "../../lib/api";
 import { mobileTokens } from "../../lib/appearance";
 import type { StateWord } from "../../lib/bot-activity";
@@ -31,15 +32,9 @@ const ACTIVITY_REFRESH_MS = 10_000;
 /**
  * A bot's activity, or one routine's runs, newest first, a page at a time. Reads again when a run
  * ends (`epoch`), whenever the page comes back into view and every `ACTIVITY_REFRESH_MS` while a
- * shown run is active and the screen is focused in the foreground. With `allRuns`, every run of
- * the bot.
+ * shown run is active and the screen is focused in the foreground.
  */
-function useBotActivity(
-  botId: string,
-  routineId: string | undefined,
-  allRuns: boolean,
-  epoch: number,
-) {
+function useBotActivity(botId: string, routineId: string | undefined, epoch: number) {
   const [read, dispatch] = useReducer(reduceActivity, { kind: "loading" });
   const readRef = useRef(read);
   readRef.current = read;
@@ -54,7 +49,6 @@ function useBotActivity(
       const page = await rpc<BotActivityOutput>("bots/activity", {
         botId,
         routineId,
-        allRuns: allRuns || undefined,
       });
       if (mine === token.current) dispatch({ type: "first", page });
     } catch {
@@ -62,7 +56,7 @@ function useBotActivity(
     } finally {
       if (mine === token.current) loading.current = false;
     }
-  }, [botId, routineId, allRuns]);
+  }, [botId, routineId]);
 
   const showEarlier = useCallback(async () => {
     const current = readRef.current;
@@ -74,14 +68,13 @@ function useBotActivity(
       const page = await rpc<BotActivityOutput>("bots/activity", {
         botId,
         routineId,
-        allRuns: allRuns || undefined,
         cursor,
       });
       if (mine === token.current) dispatch({ type: "earlier", page });
     } catch {
       if (mine === token.current) dispatch({ type: "earlier-failed" });
     }
-  }, [botId, routineId, allRuns]);
+  }, [botId, routineId]);
 
   const retry = useCallback(() => {
     dispatch({ type: "retry" });
@@ -204,28 +197,21 @@ type ActivityTabProps = {
 };
 
 /**
- * The bot's routine runs, the routines it was given and its own creation, grouped by day; with
+ * The bot's runs, the routines it was given and its own creation, grouped by day; with
  * `routineId`, only that routine's runs. A finished run opens its result in a sheet; a routine's creation opens the routine. With `onWriteInstructions` (a bot with no instructions
- * yet) its creation offers to write them. In debug mode it lists every run of the bot.
+ * yet) its creation offers to write them.
  */
-export function ActivityTab(props: ActivityTabProps) {
-  const debug = useDebugMode();
-  // Pages read under one scope must not mix with the other's.
-  return <ActivityList key={debug ? "all" : "routines"} allRuns={debug} {...props} />;
-}
-
-function ActivityList({
+export function ActivityTab({
   botId,
   routineId,
-  allRuns,
   epoch,
   canOpenChat = false,
   onOpenRoutine,
   onWriteInstructions,
-}: ActivityTabProps & { allRuns: boolean }) {
+}: ActivityTabProps) {
   const styles = useThemedStyles(createActivityStyles);
   const { t } = useI18n();
-  const { read, showEarlier, retry, reload } = useBotActivity(botId, routineId, allRuns, epoch);
+  const { read, showEarlier, retry, reload } = useBotActivity(botId, routineId, epoch);
 
   if (read.kind !== "ready" || read.entries.length === 0) {
     return (
@@ -437,7 +423,9 @@ function RunLine({
         : tokens.mutedForeground;
   // A run the bot is still working on has nothing to read yet: its line is not a button. One
   // waiting on the person opens like a finished one, with the way into its chat.
-  const running = isWorkingStatus(row.status);
+  const debug = useDebugMode();
+  const [session, setSession] = useState<(RunActivityRow & { name: string }) | null>(null);
+  const running = !debug && isWorkingStatus(row.status);
   const label = [title, reason, word, oneRoutine ? null : time].filter(Boolean).join(", ");
   const content = (
     <>
@@ -473,25 +461,28 @@ function RunLine({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={() =>
-        router.push({
-          pathname: "/run-report",
-          params: {
-            runId: row.runId,
-            title: name,
-            meta: [time, word, reason].filter(Boolean).join(" · "),
-            failed: row.status === "failed" ? "1" : "",
-            botId: row.botId,
-            botName: row.botName,
-            groupId: row.groupId ?? "",
-            groupName: row.groupName ?? "",
-            sourceMessageId: row.sourceMessageId ?? "",
-            chat: canOpenChat && !isBackgroundTask(row) ? "1" : "",
-          },
-        })
+        debug
+          ? setSession({ ...row, name })
+          : router.push({
+              pathname: "/run-report",
+              params: {
+                runId: row.runId,
+                title: name,
+                meta: [time, word, reason].filter(Boolean).join(" · "),
+                failed: row.status === "failed" ? "1" : "",
+                botId: row.botId,
+                botName: row.botName,
+                groupId: row.groupId ?? "",
+                groupName: row.groupName ?? "",
+                sourceMessageId: row.sourceMessageId ?? "",
+                chat: canOpenChat && !isBackgroundTask(row) ? "1" : "",
+              },
+            })
       }
       style={({ pressed }) => [styles.line, pressed && styles.pressed]}
     >
       {content}
+      {session ? <RunSessionSheet row={session} onClose={() => setSession(null)} /> : null}
     </Pressable>
   );
 }

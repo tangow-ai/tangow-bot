@@ -37,12 +37,16 @@ export const RUNS_PAGE_MAX = 50;
  * Keyset position in a bot's activity, ordered by `(createdAt, id)` descending: a finished run is
  * still written to (mirrored, delivered), so `updatedAt` would move it across pages.
  */
-export const RunsCursorSchema = z.object({ createdAt: z.iso.datetime(), id: Id });
+export const RunsCursorSchema = z.object({
+  createdAt: z.iso.datetime(),
+  id: Id,
+  /** Runs already shown above the first page that could finish below this position. */
+  pinned: z.array(Id).optional(),
+});
 export type RunsCursor = z.infer<typeof RunsCursorSchema>;
 
 /**
- * One entry of a bot's activity, newest first: one of its runs (only its routines' unless asked
- * for all), a routine being created, or the bot itself being created. New kinds join the union.
+ * One entry of a bot's activity, newest first: one of its standalone runs, a routine being created, or the bot itself being created. New kinds join the union.
  */
 export const BotActivityItemSchema = z.discriminatedUnion("kind", [
   // Any run, from chat as well as from a routine: the name stays for the builds that read it.
@@ -67,12 +71,12 @@ export const BotActivityItemSchema = z.discriminatedUnion("kind", [
 ]);
 export type BotActivityItem = z.infer<typeof BotActivityItemSchema>;
 
-/** Active routine runs come first on the first page only and are never paged. */
+/** Active runs come first on the first page only and are never paged. */
 export const BotActivityInputSchema = z.object({
   botId: Id,
   /** Only this routine's runs, for its own page. */
   routineId: Id.optional(),
-  /** Every run of the bot, not only its routines' (debug mode); ignored with `routineId`. */
+  /** Accepted for older clients and ignored. */
   allRuns: z.boolean().optional(),
   cursor: RunsCursorSchema.optional(),
   limit: z.number().int().min(1).max(RUNS_PAGE_MAX).optional(),

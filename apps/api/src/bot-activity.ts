@@ -37,12 +37,11 @@ function before(entry: { createdAt: Date; id: string }, cursor: RunsCursor | und
 }
 
 /**
- * One bot's activity: the runs of its routines (whatever woke them), its background tasks, the
+ * One bot's activity: its chat replies, routine runs, background tasks, the
  * routines it was given, and its own creation, newest first by creation time. Active runs lead the first page and are
  * never paged; everything else is paged by `(createdAt, id)` across every kind of entry. The bot
  * is the caller's own (`repos.getBot`), and every read is narrowed to the caller's space and user
- * as well, so no id can reach past them. With `routineId`, only that routine's runs; with
- * `allRuns`, every run of the bot but helper runs, which show inside their parent.
+ * as well, so no id can reach past them. With `routineId`, only that routine's runs.
  */
 export async function listBotActivity(
   prisma: PrismaClient,
@@ -57,27 +56,26 @@ export async function listBotActivity(
   const notWake: Prisma.RunWhereInput = {
     OR: [{ routineId: null }, { routine: { is: { internal: null } } }],
   };
+  // Background tasks stand alone. Other children appear inside their parent's log.
   const runScope: Prisma.RunWhereInput = input.routineId
     ? { ...owner, routineId: input.routineId }
-    : input.allRuns
-      ? { ...owner, parentRunId: null }
-      : {
-          ...owner,
-          // Only routine wakes use the "routine" trigger, so a deleted routine's scheduled runs stay.
-          // A webhook wake whose routine is gone cannot be told from a plain webhook message: it goes.
-          OR: [{ routineId: { not: null } }, { trigger: "routine" }, { trigger: "helper" }],
-        };
+    : { ...owner, OR: [{ parentRunId: null }, { trigger: "helper" }] };
   const keyset = input.cursor ? afterCursor(input.cursor) : {};
-  const [active, finished, routines] = await Promise.all([
-    input.cursor
-      ? []
-      : prisma.run.findMany({
-          where: { AND: [runScope, notWake, { status: { in: [...ACTIVE_RUN_STATUSES] } }] },
-          include: RUN_INCLUDE,
-          orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
-        }),
+  const active = input.cursor
+    ? []
+    : await prisma.run.findMany({
+        where: { AND: [runScope, notWake, { status: { in: [...ACTIVE_RUN_STATUSES] } }] },
+        include: RUN_INCLUDE,
+        orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      });
+  // A run shown above page one can finish before we page down to its creation time.
+  const pinned = input.cursor?.pinned ?? active.map((row) => row.id);
+  const [finished, routines] = await Promise.all([
     prisma.run.findMany({
-      where: { AND: [runScope, notWake, { status: { in: [...TERMINAL_STATUSES] } }, keyset] },
+      where: {
+        AND: [runScope, notWake, { status: { in: [...TERMINAL_STATUSES] } }, keyset],
+        ...(pinned.length ? { id: { notIn: pinned } } : {}),
+      },
       include: RUN_INCLUDE,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: limit + 1,
@@ -134,7 +132,11 @@ export async function listBotActivity(
     ],
     nextCursor:
       entries.length > limit && last
-        ? { createdAt: last.createdAt.toISOString(), id: last.id }
+        ? {
+            createdAt: last.createdAt.toISOString(),
+            id: last.id,
+            ...(pinned.length ? { pinned } : {}),
+          }
         : null,
   };
 }

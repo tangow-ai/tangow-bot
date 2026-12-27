@@ -4180,8 +4180,8 @@ msgid "Shortcut"
 msgstr ""
 
 #: src/pages/AccountSettingsOverlay.tsx:89
-msgid "Show agent steps, and every run in a bot's activity."
-msgstr "에이전트 단계와 봇 활동의 모든 실행을 표시합니다."
+msgid "Show agent steps and run logs."
+msgstr "에이전트 단계와 실행 로그를 표시합니다."
 
 #: src/pages/shell/shell-overlays.tsx:496
 msgid "Show direct messages"

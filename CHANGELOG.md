@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-27
+
+#### Changed
+
+- A bot’s Activity now shows chat replies, routine runs and background tasks together on web, desktop and mobile, whether debug mode is on or off.
+
 ### 2026-12-26
 
 #### Added

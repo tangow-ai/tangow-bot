@@ -449,6 +449,42 @@ describePostgres("background tasks (PostgreSQL)", () => {
   });
 
   describe("Activity", () => {
+    it("lists standalone runs once across legacy modes and hides wakes and nested subagents", async () => {
+      const bot = { id: botId, name: "Scout", createdAt: new Date(0) };
+      const chat = await makeRun("user", "completed");
+      const routine = await makeRun("routine", "completed");
+      const wake = await makeRun("routine", "completed");
+      const internal = await prisma.routine.create({
+        data: {
+          spaceId,
+          userId: ana,
+          botId,
+          name: "Wake",
+          internal: "followup",
+          prompt: "",
+          crons: [],
+        },
+      });
+      await prisma.run.update({ where: { id: wake.id }, data: { routineId: internal.id } });
+      const task = await makeRun("helper", "running", { parentRunId: wake.id });
+      const parents = [chat, routine, wake, task];
+      const children = await Promise.all(
+        parents.map((parent) => makeRun("subagent", "completed", { parentRunId: parent.id })),
+      );
+      const seeded = new Set([...parents, ...children].map((run) => run.id));
+      for (const allRuns of [undefined, false, true]) {
+        const page = await listBotActivity(prisma, actorOf(ana), bot, {
+          botId,
+          allRuns,
+          limit: 50,
+        });
+        const ids = page.items.flatMap((item) =>
+          item.kind === "routine_run" && seeded.has(item.run.runId) ? [item.run.runId] : [],
+        );
+        expect(ids.sort()).toEqual([chat.id, routine.id, task.id].sort());
+      }
+    });
+
     it("lists the person's background tasks by name, and a member sees only their own", async () => {
       const bot = { id: botId, name: "Scout", createdAt: new Date(0) };
       const sharedBot = { id: sharedBotId, name: "Shared", createdAt: new Date(0) };

@@ -303,7 +303,7 @@ describeRunsList("runs.list activity tracker", () => {
     expect(renamed.name).toBe("Renamed");
   });
 
-  it("lists a bot's routine runs, routine creations and its own creation, never other runs", async () => {
+  it("pages chat, routine and webhook runs alongside creations", async () => {
     const cookie = await signup(app, `activity-feed-${stamp}@tangow.test`, "Feed User");
     const bot = await createBot(app, cookie, "Feed Bot");
     const botRow = await prisma.bot.update({
@@ -331,10 +331,10 @@ describeRunsList("runs.list activity tracker", () => {
     await prisma.run.update({ where: { id: hook.id }, data: { trigger: "webhook" } });
     const orphan = await seedRun(prisma, bot.id, "completed", "deleted routine");
     await prisma.run.update({ where: { id: orphan.id }, data: { trigger: "routine" } });
-    // A deleted routine's webhook wake reads like a plain webhook message: it is left out.
     const orphanHook = await seedRun(prisma, bot.id, "completed", "deleted webhook routine");
     await prisma.run.update({ where: { id: orphanHook.id }, data: { trigger: "webhook" } });
     for (const [run, secondsAgo] of [
+      [orphanHook, 25],
       [chat, 50],
       [scheduled, 300],
       [hook, 200],
@@ -343,9 +343,11 @@ describeRunsList("runs.list activity tracker", () => {
       await prisma.run.update({ where: { id: run.id }, data: { createdAt: at(secondsAgo) } });
     }
 
+    const pinned = await seedRun(prisma, bot.id, "running", "still working");
+    await prisma.run.update({ where: { id: pinned.id }, data: { createdAt: at(350) } });
     const first = await rpc<BotActivityOutput>(app, cookie, "bots/activity", {
       botId: bot.id,
-      limit: 3,
+      limit: 5,
     });
     const label = (item: BotActivityOutput["items"][number]) =>
       item.kind === "routine_run"
@@ -354,10 +356,17 @@ describeRunsList("runs.list activity tracker", () => {
           ? `created:${item.routineName}:${item.byBotName ?? "you"}`
           : `bot:${item.botName}`;
     expect(first.items.map(label)).toEqual([
+      `run:${pinned.id}`,
+      `run:${orphanHook.id}`,
+      `run:${chat.id}`,
       `run:${orphan.id}`,
       `run:${hook.id}`,
       `run:${scheduled.id}`,
     ]);
+    await prisma.run.update({
+      where: { id: pinned.id },
+      data: { status: "completed", completedAt: new Date() },
+    });
     // A finished run is still written to (mirrored to team chat); that must not move it off its page.
     await prisma.run.update({ where: { id: hook.id }, data: { teamChatMirroredAt: new Date() } });
     const second = await rpc<BotActivityOutput>(app, cookie, "bots/activity", {
@@ -425,7 +434,7 @@ describeRunsList("runs.list activity tracker", () => {
     expect(throughOwnBot).toEqual({ items: [], nextCursor: null });
   });
 
-  it("leaves a plain webhook message out of a bot's activity", async () => {
+  it("includes a plain webhook message in a bot's activity", async () => {
     const cookie = await signup(app, `activity-hook-${stamp}@tangow.test`, "Hook User");
     await createBot(app, cookie, "Primary");
     const bot = await createBot(app, cookie, "Hooked");
@@ -452,7 +461,7 @@ describeRunsList("runs.list activity tracker", () => {
     });
 
     const activity = await rpc<BotActivityOutput>(app, cookie, "bots/activity", { botId: bot.id });
-    expect(activity.items.map((item) => item.kind)).toEqual(["bot_created"]);
+    expect(activity.items.map((item) => item.kind)).toEqual(["routine_run", "bot_created"]);
   });
 
   it("returns group runs with groupId for navigation", async () => {

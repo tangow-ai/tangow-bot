@@ -321,8 +321,7 @@ export const FR_MESSAGES: Record<string, string> = {
   "Could not change language": "Impossible de changer de langue",
   "Could not delete account": "Impossible de supprimer le compte",
   "Debug mode": "Mode débogage",
-  "Show agent steps, and every run in a bot's activity.":
-    "Afficher les étapes de l'agent et chaque exécution dans l'activité d'un bot.",
+  "Show agent steps and run logs.": "Afficher les étapes de l’agent et les journaux d’exécution.",
   Language: "Langue",
   Server: "Serveur",
   "Sign out": "Se déconnecter",
