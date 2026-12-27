@@ -186,7 +186,12 @@ async function dream(
   const signal = deps.shutdownSignal ?? new AbortController().signal;
   const context = { ...scope, runId, traceId: runId, operationId: runId, signal };
   const choice = agentModelChoice(userId, bot.space.memberships[0], bot);
-  const { transport, loadModel } = bindHarnesses(deps)(choice);
+  // A missing fixed connection must never send private history to a different model.
+  const { transport, loadModel } = bindHarnesses(deps)(
+    choice.harness === "pi-native" && choice.model
+      ? { ...choice, source: "snapshot", mode: "fixed", model: choice.model }
+      : choice,
+  );
   const prepare = await loadModel(scope);
   const secrets: string[] = [];
   const selected = await prepare({

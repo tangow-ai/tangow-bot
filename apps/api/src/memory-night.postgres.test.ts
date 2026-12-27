@@ -378,6 +378,12 @@ it("limits every harness to memory calls and skips inaccessible, archived and sh
   await f.send("First");
   const claude = await f.addBot("-b");
   const codex = await f.addBot("-c");
+  const offline = await f.addBot("-0");
+  await offline.send("Only use the selected connection");
+  await prisma.bot.update({
+    where: { id: offline.botId },
+    data: { modelProvider: "openai-compatible", modelId: "unavailable" },
+  });
   const archived = await f.addBot("-d");
   const shared = await f.addBot("-e");
   await f.addSpace("left");
@@ -398,6 +404,7 @@ it("limits every harness to memory calls and skips inaccessible, archived and sh
   await f.night(async (r) => {
     refused.push(await r.executeTool!("message_user", { text: "Hi" }, "call"));
   });
+  expect(await offline.cursor()).toBeNull();
   expect(f.runs.map((r) => r.botId)).toEqual([f.botId, claude.botId, codex.botId]);
   for (const run of f.runs)
     expect(run.tools.map((t) => t.name).sort()).toEqual([
