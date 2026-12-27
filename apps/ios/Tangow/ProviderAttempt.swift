@@ -23,7 +23,7 @@ func settingsFailure(_ error: Error, _ fallback: String, secret: String = "") ->
   var usesModel = false
   func changeAddress() { secret = "" }
   private struct Connected: Decodable { let isDefault: Bool }
-  func save(_ fields: [String: String], custom: Bool, done: @escaping (Bool) async -> Void) {
+  func save(_ fields: [String: String], custom: Bool, arrival: FirstArrival? = nil, done: @escaping (Bool) async -> Void) {
     guard saving == nil else { return }
     let value = secret
     secret = ""
@@ -42,6 +42,11 @@ func settingsFailure(_ error: Error, _ fallback: String, secret: String = "") ->
         try api.check()
         await done(!custom && result?.isDefault == true)
       } catch is CancellationError {} catch {
+        if case Failure.rejected = error {
+          if secret.isEmpty { secret = value }
+        } else if let arrival, (try? await arrival.connected()) != nil {
+          return
+        }
         self.error = settingsFailure(error, t("Could not connect"), secret: value)
       }
     }

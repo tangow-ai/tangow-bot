@@ -26,15 +26,19 @@ struct Access: Codable, Equatable {
 /// One Keychain write changes the destination and both credentials together.
 /// The former signed-in record decodes unchanged.
 struct Endpoint: Codable, Equatable {
+  struct Look: Codable, Equatable {
+    let name: String
+    let avatarCharacter: String
+  }
   enum Arrival: Codable, Equatable {
     case registered
-    case choosing(String)
+    case choosing(String, original: Look? = nil, sent: Look? = nil)
     case dressed(String)
 
     func belongs(to id: String) -> Bool {
       switch self {
       case .registered: true
-      case .choosing(let bot), .dressed(let bot): bot == id
+      case .choosing(let bot, _, _), .dressed(let bot): bot == id
       }
     }
   }

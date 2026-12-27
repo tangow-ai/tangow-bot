@@ -11,6 +11,7 @@ struct ModelChoice: Decodable, Identifiable {
 
 struct Provider: Decodable, Identifiable {
   let id, name: String
+  var startName: String { id == "openai-codex" ? "ChatGPT" : name }
   let connected, reconnect, custom, featured: Bool
   let entries: [ModelChoice]
   let fields: [String: String]
@@ -34,6 +35,7 @@ struct ModelSettings: Decodable {
   let botOptions, botLevels: [ModelChoice]
   let fallback: String
   let providers: [Provider]
+  let initialProvider: String?
   let emptyCatalog, harnessAvailable: Bool
   let signedIn, expired, setup, allowsDefault: Bool
   let decision: String?

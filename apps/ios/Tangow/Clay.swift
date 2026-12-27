@@ -1,4 +1,44 @@
+import ImageIO
 import SwiftUI
+
+/// The originals are twice as wide as the artwork visible in the card.
+struct ClayPicture: View {
+  let name: String
+  @Environment(\.displayScale) private var scale
+  @State private var bitmap: CGImage?
+
+  var body: some View {
+    GeometryReader { area in
+      let pixels = max(1, Int((area.size.width * scale).rounded(.up)))
+      Color.clear.overlay {
+        if let bitmap {
+          Image(decorative: bitmap, scale: scale).resizable()
+        }
+      }.task(id: Request(name: name, pixels: pixels)) {
+        let request = Request(name: name, pixels: pixels)
+        let result = await Task.detached(priority: .userInitiated) { request.decode() }.value
+        if !Task.isCancelled { bitmap = result }
+      }
+    }
+  }
+
+  private struct Request: Equatable, Sendable {
+    let name: String
+    let pixels: Int
+    nonisolated func decode() -> CGImage? {
+      guard let url = Bundle.main.url(forResource: name, withExtension: "webp"),
+        let source = CGImageSourceCreateWithURL(url as CFURL, nil)
+      else { return nil }
+      return CGImageSourceCreateThumbnailAtIndex(
+        source, 0,
+        [
+          kCGImageSourceCreateThumbnailFromImageAlways: true,
+          kCGImageSourceThumbnailMaxPixelSize: pixels,
+          kCGImageSourceShouldCacheImmediately: true,
+        ] as CFDictionary)
+    }
+  }
+}
 
 struct Clay: View {
   let scene: String
@@ -14,10 +54,6 @@ struct Clay: View {
   @State private var outgoing: String?
   @State private var position: CGFloat = 0
 
-  static func picture(_ name: String) -> Image {
-    Image(uiImage: UIImage(named: name + ".webp") ?? UIImage()).resizable()
-  }
-
   var body: some View {
     GeometryReader { area in
       let width = area.size.width
@@ -27,20 +63,20 @@ struct Clay: View {
       let number = frame ?? Tokens.still[scene] ?? 0
       let photo = number == 0 ? "pave" : String(format: "p%02d", number)
       ZStack {
-        Self.picture((layer == nil ? photo : "plateau-vide") + "-1600")
+        ClayPicture(name: (layer == nil ? photo : "plateau-vide") + "-1600")
         if let layer {
-          Self.picture(layer + "-1600").offset(x: position * min(width, 2 * square))
+          ClayPicture(name: layer + "-1600").offset(x: position * min(width, 2 * square))
         }
         if let outgoing {
           let direction: CGFloat = position > 0 ? 1 : -1
-          Self.picture(outgoing + "-1600").offset(
+          ClayPicture(name: outgoing + "-1600").offset(
             x: (position - direction) * min(width, 2 * square))
         }
       }
+      .allowsHitTesting(false)
       .frame(width: 2 * square, height: square)
       .offset(x: width / 2 - square, y: (height - square) * (character == nil ? 0.66 : 0.55))
     }
-    .allowsHitTesting(false)
     .background(Tokens.plate)
     .contentShape(Rectangle())
     .clipShape(RoundedRectangle(cornerRadius: Tokens.scene))
@@ -154,7 +190,9 @@ struct StartFrame<Fields: View, Links: View, Corner: View>: View {
               .system(size: welcome ? poster : compact, weight: welcome ? .heavy : .bold)
             )
             .tracking(welcome ? -poster * 0.045 : -compact * 0.025)
-            .lineLimit(welcome ? 2 : nil).minimumScaleFactor(welcome ? 0.45 : 1)
+            .lineLimit(welcome ? 2 : scene.scene == "picker" ? 3 : nil)
+            .minimumScaleFactor(welcome ? 0.45 : scene.scene == "picker" ? 0.8 : 1)
+            .frame(minHeight: scene.scene == "picker" ? compact * 3.6 : 0, alignment: .topLeading)
             .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             fields().textFieldStyle(StartField(height: field))
           }.onGeometryChange(for: CGFloat.self) {
@@ -167,15 +205,20 @@ struct StartFrame<Fields: View, Links: View, Corner: View>: View {
           Button(action: submit) {
             Text(label).font(.body).foregroundStyle(
               outline
-                ? Tokens.foreground : disabled ? Tokens.mutedForeground : Tokens.primaryForeground
+                ? Tokens.foreground
+                : disabled && !busy ? Tokens.mutedForeground : Tokens.primaryForeground
             )
             .frame(maxWidth: .infinity, minHeight: Tokens.primaryButton)
             .background(
-              outline ? Tokens.card : disabled ? Tokens.muted : Tokens.primary, in: Capsule()
+              outline ? Tokens.card : disabled && !busy ? Tokens.muted : Tokens.primary,
+              in: Capsule()
             )
             .overlay { if outline { Capsule().strokeBorder(Tokens.input) } }
             .overlay(alignment: .trailing) {
-              if busy { ProgressView().tint(Tokens.primaryForeground).padding() }
+              if busy {
+                ProgressView().tint(outline ? Tokens.foreground : Tokens.primaryForeground)
+                  .padding()
+              }
             }
           }.buttonStyle(StartAction()).disabled(busy || disabled)
           Text(status ?? "").font(.subheadline).foregroundStyle(Tokens.destructive)

@@ -13,6 +13,7 @@ import SwiftUI
   }
   struct Profile: Decodable {
     let name: String
+    let avatarCharacter: String
     let original: Bool
   }
   struct Messages: Decodable { let empty: Bool }
@@ -26,7 +27,8 @@ import SwiftUI
   var awake = false
   var owner = false
   var source: String?
-  private var original: String?
+  private var original: Endpoint.Look?
+  private var sent: Endpoint.Look?
   private var fields: [String: String] { ["botId": bot.id] }
 
   init(session: Session, bot: Chat) {
@@ -52,7 +54,13 @@ import SwiftUI
         try await finish()
         return
       }
-      try session.saveArrival(.choosing(bot.id))
+      if case .choosing(let id, let saved, let attempted) = session.endpoint?.starting, id == bot.id
+      {
+        original = saved
+        sent = attempted
+      }
+      original = original ?? Endpoint.Look(name: bot.name, avatarCharacter: bot.avatar)
+      try session.saveArrival(.choosing(bot.id, original: original, sent: sent))
       let viewer: Viewer = try await api.read("me")
       try check()
       owner = viewer.isDeploymentOwner == true
@@ -71,9 +79,13 @@ import SwiftUI
   }
 
   func connected() async throws {
-    let viewer: Viewer = try await api.read("me")
+    let viewer: Viewer
+    do { viewer = try await api.read("me") } catch {
+      try check()
+      viewer = try await api.read("me")
+    }
     try check()
-    guard !viewer.needsModel else { throw Failure.server }
+    guard viewer.primaryBotId == bot.id, !viewer.needsModel else { throw Failure.server }
     awake = true
   }
 
@@ -85,18 +97,18 @@ import SwiftUI
     do { try await chooseOrFinish() } catch { if !Task.isCancelled { step = .retry } }
   }
 
-  private func candidate() async throws -> String? {
+  private func candidate() async throws -> Endpoint.Look? {
     let profile: Profile = try await api.read("bots/get", fields)
     guard profile.original else { return nil }
     let thread: Messages = try await api.read("threads/messages", fields)
-    return thread.empty ? profile.name : nil
+    return thread.empty
+      ? Endpoint.Look(name: profile.name, avatarCharacter: profile.avatarCharacter) : nil
   }
 
   private func chooseOrFinish() async throws {
-    let name = try await candidate()
+    let look = try? await candidate()
     try check()
-    if let name, name == bot.name {
-      original = name
+    if let look, look == original || look == sent {
       step = .picker
     } else {
       try await finish()
@@ -110,10 +122,12 @@ import SwiftUI
     defer { busy = false }
     do {
       try check()
-      if try await candidate() == original {
+      if let current = try await candidate(), current == original || current == sent {
         try check()
         let id = bot.id
         let args = ["name": name, "avatarCharacter": character]
+        sent = Endpoint.Look(name: name, avatarCharacter: character)
+        try session.saveArrival(.choosing(id, original: original, sent: sent))
         let start = ContinuousClock.now
         _ = try await session.ask(
           { try await $0.botRequest("bots/update", id, args) }, then: { _, raw in raw })
@@ -170,6 +184,7 @@ struct FirstSteps: View {
       case .loading: ProgressView()
       case .retry:
         VStack {
+          Button(t("Skip")) { arrival.close() }
           Button(t("Try again")) { Task { await arrival.load() } }
           Button(t("Sign out")) { Task { await arrival.session.logout() } }
         }.disabled(arrival.busy)
@@ -192,14 +207,14 @@ struct FirstSteps: View {
           arrival.close()
         }
       }
-    }.tint(Tokens.primary)
+    }.frame(maxWidth: .infinity, maxHeight: .infinity).tint(Tokens.primary)
       .task { if case .loading = arrival.step { await arrival.load() } }
   }
 
   @ViewBuilder private var model: some View {
     let store = arrival.models
     if let data = store.data, !data.emptyCatalog {
-      let id = selectedProvider ?? (data.harnessAvailable ? "" : data.providers.first?.id)
+      let id = selectedProvider ?? (data.harnessAvailable ? "" : data.initialProvider)
       ProviderForm(
         store: store, provider: data.providers.first { $0.id == id },
         arrival: arrival, selection: $selectedProvider
@@ -212,7 +227,7 @@ struct FirstSteps: View {
       ) {
         EmptyView()
       } links: {
-        EmptyView()
+        Button(t("Skip")) { arrival.close() }
       } corner: {
         Button(t("Sign out")) { Task { await arrival.session.logout() } }.frame(minHeight: 44)
       }.disabled(store.busy)
@@ -229,7 +244,8 @@ struct FirstSteps: View {
     let title =
       arrival.busy
       ? t("{name} is stretching", ["name": name]) + "…"
-      : t("Meet {name}.", ["name": name]) + "\n" + Language.shared.template(bot[2])
+      : t("Meet {name}.", ["name": name]) + "\n"
+        + Language.shared.template(bot[2]).replacingOccurrences(of: "-", with: "‑")
     return StartFrame(
       title: title,
       scene: Clay(
@@ -251,7 +267,7 @@ struct FirstSteps: View {
                 Button {
                   character = i
                 } label: {
-                  Clay.picture(option[0] + "-mini").frame(
+                  ClayPicture(name: option[0] + "-mini").frame(
                     width: Tokens.onboardingBot, height: Tokens.onboardingBot
                   )
                   .clipShape(Circle()).padding(4)

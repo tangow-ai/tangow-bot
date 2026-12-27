@@ -380,3 +380,69 @@ extension ServerTests {
     }
   }
 }
+
+extension ServerTests {
+  func testDefiniteRegistrationFailure() async throws {
+    let site = try await Site()
+    defer { site.stop() }
+    let store = Vault(service: UUID().uuidString)
+    defer { try? store.clear() }
+    let session = Session(store: store)
+    let path = "/api/auth/sign-up/email"
+    for (status, code, expected) in [
+      ("404 Not Found", "", "That URL did not look like a Tangow server"),
+      ("400 Bad Request", "INVALID_EMAIL", "Not an email address"),
+      ("400 Bad Request", "PASSWORD_TOO_LONG", "Password is too long"),
+      ("429 Too Many Requests", "", "Too many attempts. Try again later."),
+      ("403 Forbidden", "BANNED_USER", "This account is suspended."),
+    ] {
+      site.pages[path] =
+        code.isEmpty
+        ? status + "\r\nContent-Length: 0\r\n\r\n"
+        : reply(Sample.json(["code": code, "message": UUID().uuidString])).replacingOccurrences(
+          of: "200 OK", with: status)
+      _ = await session.authenticate(server: site.address, email: "", password: "", name: "")
+      XCTAssertEqual(session.error, expected)
+    }
+    XCTAssertFalse(site.asked.contains { $0.contains("/sign-in/") })
+    site.pages["/api/auth/sign-in/email"] = reply(#"{"code":"EMAIL_NOT_VERIFIED"}"#)
+      .replacingOccurrences(of: "200 OK", with: "403 Forbidden")
+    let verify = await session.authenticate(
+      server: site.address, email: "", password: "", name: nil)
+    XCTAssertTrue(verify)
+    var calls = 0
+    let offline = Session(
+      store: store,
+      transport: { _ in
+        calls += 1
+        throw URLError(.notConnectedToInternet)
+      })
+    _ = await offline.authenticate(server: site.address, email: "", password: "", name: "")
+    XCTAssertEqual(calls, 1)
+    XCTAssertEqual(offline.error, "Could not reach that server")
+  }
+
+  func testOldRecoveryAndLogout() async throws {
+    let store = Vault(service: UUID().uuidString)
+    defer { try? store.clear() }
+    try store.commit(Endpoint(origin: try origin("example.invalid")))
+    var session: Session!
+    session = Session(
+      store: store,
+      transport: { _ in
+        try await session.chooseServer("", id: "", secret: "", reset: true)
+        return Data(#"{"passwordReset":true,"resetUrl":"https://example.invalid"}"#.utf8)
+      })
+    let link = await session.recoveryURL()
+    XCTAssertNil(link)
+    let legacy = try JSONDecoder().decode(
+      Endpoint.Arrival.self, from: Data(#"{"choosing":{"_0":"a"}}"#.utf8))
+    XCTAssertEqual(legacy, .choosing("a"))
+    try store.commit(
+      Endpoint(
+        origin: try origin("example.invalid"), token: UUID().uuidString, starting: .registered))
+    session = Session(store: store)
+    await session.logout(revoke: false)
+    XCTAssertNil(try store.endpoint()?.starting)
+  }
+}

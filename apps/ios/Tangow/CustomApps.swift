@@ -46,7 +46,7 @@ struct SetupForm: View {
       if busy { ProgressView() }
       Button(t("Continue")) {
         guard managed && !key.trimmed.isEmpty else {
-          completed?() ?? dismiss()
+          skipped?() ?? dismiss()
           return
         }
         failed = false

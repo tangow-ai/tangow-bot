@@ -1,7 +1,7 @@
 import Foundation
 
 enum Failure: Error {
-  case missingRoute, unauthorized, wrongPassword, storage, invalid, server
+  case verification, missingRoute, unauthorized, wrongPassword, storage, invalid, server
   case rejected(String)
 }
 
@@ -57,11 +57,11 @@ class HTTP: NSObject, URLSessionTaskDelegate {
       .range(of: #"https://[a-z0-9-]+\.cloudflareaccess\.com/cdn-cgi/access/"#, options: [.regularExpression, .caseInsensitive]) != nil) {
       throw AccessRefusal(refused: request?.value(forHTTPHeaderField: "CF-Access-Client-Id") != nil)
     }
+    if let path = request?.url?.path, (400..<500).contains(http.statusCode),
+      path == "/api/auth/sign-in/email" || path == "/api/auth/sign-up/email" { return }
     guard !page else { throw Failure.server }
     guard http.statusCode == 401, let path = request?.url?.path else { return }
     guard let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw Failure.server }
-    if path == "/api/auth/sign-in/email",
-      ["INVALID_EMAIL_OR_PASSWORD", "FAILED_TO_CREATE_SESSION"].contains(body["code"] as? String ?? "") { return }
     if path == "/api/voice/speak", body["error"] as? String == "Unauthorized" { throw Failure.unauthorized }
     let rpc = body["json"] as? [String: Any]
     if path.hasPrefix("/rpc/"), rpc?["status"] as? Int == 401,
@@ -164,14 +164,26 @@ class HTTP: NSObject, URLSessionTaskDelegate {
       if (400..<500).contains(http.statusCode), http.statusCode != 408 { throw Failure.rejected("") }
       throw Failure.server
     }
-    if let path = request.url?.path, path.hasPrefix("/api/auth/"),
-      (400..<500).contains(http.statusCode), http.statusCode != 408,
-      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    if let path = request.url?.path, ["/api/auth/sign-in/email", "/api/auth/sign-up/email"].contains(path),
+      (400..<500).contains(http.statusCode), http.statusCode != 408
     {
-      let code = json["code"] as? String ?? ""
+      if http.statusCode == 429 { throw Failure.rejected(t("Too many attempts. Try again later.")) }
+      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+      let code = json?["code"] as? String ?? ""
+      switch code {
+      case "EMAIL_NOT_VERIFIED": throw Failure.verification
+      case "INVALID_EMAIL": throw Failure.rejected(t("Not an email address"))
+      case "PASSWORD_TOO_LONG": throw Failure.rejected(t("Password is too long"))
+      case "BANNED_USER": throw Failure.rejected(t("This account is suspended."))
+      default: break
+      }
       if let message = Language.shared.authError(code) { throw Failure.rejected(message) }
+      if http.statusCode == 404 { throw Failure.rejected(t("That URL did not look like a Tangow server")) }
       if code == "PASSWORD_TOO_SHORT" { throw Failure.rejected(t("Password is too short")) }
       throw Failure.rejected(t("Could not continue"))
+    }
+    if let path = request.url?.path, path.hasPrefix("/api/auth/"), !(200..<300).contains(http.statusCode) {
+      throw Failure.server
     }
     if !(200..<300).contains(http.statusCode),
       ["webhookSecret", "rotateWebhookSecret"].contains(request.url?.lastPathComponent ?? "") {

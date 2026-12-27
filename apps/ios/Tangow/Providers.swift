@@ -243,7 +243,7 @@ struct ProviderForm: View {
     }
     error = nil
     notice = nil
-    attempt.save(fields, custom: provider?.custom == true) { active in await confirm(active) }
+    attempt.save(fields, custom: provider?.custom == true, arrival: arrival) { active in await confirm(active) }
   }
   func confirm(_ active: Bool) async {
     if let arrival {
@@ -254,8 +254,13 @@ struct ProviderForm: View {
         } else if !active {
           _ = try await api.raw("models/setDefault", fields)
         }
-        try await arrival.connected()
-      } catch { self.error = settingsFailure(error, t("Could not change the default model")) }
+      } catch {
+        if (try? await arrival.connected()) != nil { return }
+        self.error = settingsFailure(error, t("Could not change the default model"))
+        return
+      }
+      do { try await arrival.connected() }
+      catch { self.error = settingsFailure(error, t("Could not connect")) }
       return
     }
     let uses = active && store.data?.allowsDefault == true
@@ -355,8 +360,8 @@ extension ProviderForm {
       title: t("Plug in a brain."),
       scene: Clay(
         scene: "model", from: arrival.source,
-        awake: arrival.awake, next: { Task { await arrival.afterAnimation() } }), label: title,
-      status: error ?? attempt.error ?? notice, busy: held, disabled: disabled || held,
+        awake: arrival.awake, next: { Task { await arrival.afterAnimation() } }), label: held ? t("Connecting…") : title,
+      status: error ?? attempt.error, busy: held, disabled: disabled || held,
       submit: {
         if login != nil {
           submitCode()
@@ -369,32 +374,39 @@ extension ProviderForm {
         }
       }
     ) {
+      Menu {
+        if store.data?.harnessAvailable == true {
+          Button(t("Claude subscription")) { selectProvider("") }
+        }
+        ForEach(store.data?.providers ?? []) { option in
+          Button(option.startName) { selectProvider(option.id) }
+        }
+      } label: {
+        menuRow(t("Provider"), provider?.startName ?? t("Claude subscription"))
+      }.disabled(held && login == nil)
       if let login {
         pending(login, inline: true)
       } else {
         Group {
-          Menu {
-            if store.data?.harnessAvailable == true {
-              Button(t("Claude subscription")) { selection.wrappedValue = "" }
-            }
-            ForEach(store.data?.providers ?? []) { option in
-              Button(option.name) { selection.wrappedValue = option.id }
-            }
-          } label: {
-            menuRow(t("Provider"), provider?.name ?? t("Claude subscription"))
-          }
           if let provider {
             if custom {
-              TextField(t("Server URL"), text: field("baseUrl")).keyboardType(.URL)
-                .onChange(of: fields["baseUrl"]) { resetServer() }
-              Button(t("Find models")) { probe() }.disabled(clean("baseUrl").isEmpty)
-              if !found.isEmpty {
-                Menu(t("Use a found model")) {
-                  ForEach(found, id: \.self) { model in Button(model) { fields["modelId"] = model }
-                  }
+              HStack {
+                TextField(t("Server URL"), text: field("baseUrl")).keyboardType(.URL)
+                  .onChange(of: fields["baseUrl"]) { resetServer() }
+                Button { probe() } label: {
+                  Image(systemName: "magnifyingglass").frame(width: 44, height: 44)
+                }.accessibilityLabel(t("Find models")).disabled(clean("baseUrl").isEmpty)
+              }.background(Tokens.card, in: RoundedRectangle(cornerRadius: Tokens.linkRadius))
+              HStack {
+                TextField(t("Model"), text: field("modelId"))
+                if !found.isEmpty {
+                  Menu {
+                    ForEach(found, id: \.self) { model in Button(model) { fields["modelId"] = model } }
+                  } label: {
+                    Image(systemName: "chevron.down").frame(width: 44, height: 44)
+                  }.accessibilityLabel(t("Use a found model"))
                 }
-              }
-              TextField(t("Model"), text: field("modelId"))
+              }.background(Tokens.card, in: RoundedRectangle(cornerRadius: Tokens.linkRadius))
             } else {
               Menu {
                 ForEach(provider.entries) { entry in
@@ -421,10 +433,13 @@ extension ProviderForm {
           attempt.cancel()
           code = ""
         }.frame(minHeight: 44)
-      } else if custom && !useKey {
+      }
+      if custom && !useKey {
         Button(t("Add API key")) { useKey = true }.frame(minHeight: 44)
       } else if selected?.subscription == true && selected?.key == true {
         Button(useKey ? selected?.oauthLabel ?? t("Sign in") : t("Or paste an API key")) {
+          attempt.cancel()
+          code = ""
           secret = ""
           useKey.toggle()
         }.frame(minHeight: 44)
@@ -435,6 +450,12 @@ extension ProviderForm {
     .textInputAutocapitalization(.never).autocorrectionDisabled()
     .onChange(of: login?.loginId) { code = "" }
     .onDisappear { attempt.cancel() }
+  }
+
+  private func selectProvider(_ id: String) {
+    attempt.cancel()
+    code = ""
+    selection.wrappedValue = id
   }
 
   private func menuRow(_ label: String, _ value: String) -> some View {

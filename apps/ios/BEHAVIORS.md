@@ -829,3 +829,10 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - ProviderTests.testExpiryAndCancel — Cancel subscription sign-in or retry after expiration.
 - Manual — Select a character by swiping or tapping. Follow its name until edited and fall back to it when blank.
 - Manual — Hand off Composio credentials or open Executor on the web. Skip to Home or continue to integrations.
+- S20 · Restore the first name and character snapshot and respect either change elsewhere, including across restart. Reconcile a lost edit before retrying.
+- S20 · Distinguish offline and clear refusals from lost registration replies. Open verification on unverified login and localize invalid email, long password, rate limits and suspension.
+- S20 · Open once per primary bot until setup clears. Skip a failed read or retry, and hold registration above Home until the first result.
+- S20 · Keep the auth step and draft across Server edits, ignore old recovery answers and clear checkpoints on logout.
+- S20 · Prefer the deployment model, label ChatGPT, switch from pending login to a key, preserve refused keys and recheck an uncertain connection.
+- S20 · Continue without saving integrations returns Home. Announce connecting, group discovery controls inside fields and reserve three picker title lines.
+- S20 · Decode only visible clay at display size. Keep the account prompt and link together.

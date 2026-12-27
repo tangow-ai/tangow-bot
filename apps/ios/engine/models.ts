@@ -151,6 +151,9 @@ export function models(raw: Fields) {
       : t("Default"),
     missing,
     providers: ordered,
+    initialProvider:
+      catalog.find((entry) => entry.provider === me.defaultProvider)?.provider ??
+      catalog[0]?.provider,
     emptyCatalog: catalog.length === 0,
     harnessAvailable: !!auth,
     signedIn,

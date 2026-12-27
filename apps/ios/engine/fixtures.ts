@@ -89,6 +89,7 @@ function travelEntry(type: string, payload: object) {
 }
 let reads = 0;
 let starting = false;
+let executor = false;
 let needsModel = false;
 let firstName = "Chief";
 let filing = false;
@@ -572,6 +573,10 @@ const server = createServer(async (req, res) => {
     return reply({ passwordReset: true, resetUrl: "https://example.invalid/reset" });
   if (req.url === "/api/auth/sign-up/email") {
     const { name } = JSON.parse(body);
+    if (name === "executor") {
+      executor = starting = showApps = true;
+      needsModel = false;
+    }
     return reply({ token: name === "clay" ? null : "fixture" });
   }
   if (
@@ -582,11 +587,16 @@ const server = createServer(async (req, res) => {
   if (req.url === "/api/auth/sign-in/email") {
     const { password } = JSON.parse(body);
     if (password.endsWith("redirect")) return res.writeHead(307, { Location: "/redirect" }).end();
+    if (password === "unverified") {
+      res.statusCode = 403;
+      return reply({ code: "EMAIL_NOT_VERIFIED" });
+    }
     if (password === "wrong") {
       res.statusCode = 401;
       return reply({ code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" });
     }
     res.setHeader("Set-Cookie", "ignored=yes; Path=/");
+    executor = false;
     starting = password === "onboard";
     needsModel = starting;
     firstName = "Chief";
@@ -706,14 +716,21 @@ const server = createServer(async (req, res) => {
     });
   if (req.url === "/rpc/mcp/assignments/list") return reply({ json: [] });
   if (starting) {
+    if (req.url === "/rpc/models/probeOpenAiCompatible")
+      return reply({ json: { models: ["Swift", "Summit"] } });
     if (req.url === "/rpc/models/connect") {
+      // Keep the pending state visible for the simulator screenshot.
+      await setTimeout(3000);
       needsModel = false;
       return reply({ json: { isDefault: true } });
     }
     if (req.url === "/rpc/models/credentials") return reply({ json: [] });
     if (req.url === "/rpc/threads/messages") return reply({ json: { entries: [] } });
+    if (executor && req.url === "/rpc/bots/get") return res.writeHead(404).end();
     if (req.url === "/rpc/bots/get")
-      return reply({ json: { name: firstName, spawnKey: "onboarding:first" } });
+      return reply({
+        json: { name: firstName, avatarCharacter: "punk", spawnKey: "onboarding:first" },
+      });
     if (req.url === "/rpc/bots/update") {
       const { name, avatarCharacter, botId } = JSON.parse(body).json;
       if (avatarCharacter !== "ivy" || botId !== "main") return res.writeHead(400).end();
@@ -890,7 +907,9 @@ const server = createServer(async (req, res) => {
       ],
     });
   if (req.url === "/rpc/integrationSetup/get")
-    return reply({ json: { canConfigure: true, webUrl: "http://127.0.0.1", providers: [] } });
+    return reply({
+      json: { canConfigure: true, needsSetup: executor, webUrl: "http://127.0.0.1", providers: [] },
+    });
   if (req.url === "/rpc/models/list")
     return reply({
       json: [
@@ -1093,7 +1112,7 @@ const server = createServer(async (req, res) => {
         spaceId: "home",
         primarySpaceId: "home",
         needsModel,
-        needsOnboarding: needsModel,
+        needsOnboarding: needsModel || executor,
         primaryBotId: starting ? "main" : created ? "archive" : reads > 0 ? "main" : null,
       },
     });

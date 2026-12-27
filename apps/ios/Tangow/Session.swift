@@ -305,6 +305,7 @@ import SwiftUI
   private(set) var serverRevision = 0
   var explicitLogin = false
   var onboarding: FirstArrival?
+  private var waitingBot: String?
 
   func saveArrival(_ checkpoint: Endpoint.Arrival?) throws {
     guard var target = endpoint, signedIn, try store.endpoint() == target else { throw Failure.storage }
@@ -350,7 +351,7 @@ import SwiftUI
     _ = await authenticate(server: server, email: email, password: password, name: nil)
   }
 
-  /// Only an explicit null token means mailbox verification. Never repeat a registration
+  /// A null registration token or an unverified login opens the mailbox step. Never repeat a registration
   /// whose response was lost. A sign-in can recover the session without another write.
   func authenticate(server: String, email: String, password: String, name: String?) async -> Bool {
     guard !busy, !signedIn, !needsRemoval, !unreadable else { return false }
@@ -384,10 +385,16 @@ import SwiftUI
         guard let token = try await send(name) else { return true }
         target.token = token
       } catch let refusal as AccessRefusal { throw refusal }
+      catch Failure.verification { return true }
       catch Failure.rejected(let reason) { throw Failure.rejected(reason) }
+      catch let error as URLError where [.notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed, .secureConnectionFailed].contains(error.code) {
+        throw Failure.rejected(t("Could not reach that server"))
+      }
       catch {
         guard name != nil else { throw error }
-        target.token = try? await send(nil)
+        do { target.token = try await send(nil) }
+        catch Failure.verification { return true }
+        catch { throw Failure.server }
         guard target.token != nil else { throw Failure.server }
       }
       guard try store.endpoint() == endpoint else { throw Failure.storage }
@@ -646,9 +653,17 @@ import SwiftUI
       select(pages.first { $0.id == preferred }?.id ?? inbox.current)
       showTurns(inbox.turns)
       primary = inbox.primary
-      if let bot = primary, let personal = inbox.personal, bot.spaceId == personal,
+      if inbox.due == false, let id = waitingBot, id == primary?.id, onboarding == nil {
+        let api = Services(self)
+        if (try? await api.raw("onboarding/promptFocus", ["botId": id])) != nil {
+          waitingBot = nil
+        }
+        try api.check()
+      }
+      if let bot = primary, waitingBot != bot.id, let personal = inbox.personal, bot.spaceId == personal,
         onboarding == nil, inbox.due == true || endpoint?.starting?.belongs(to: bot.id) == true {
         select(personal)
+        waitingBot = bot.id
         onboarding = FirstArrival(session: self, bot: bot)
       } else if onboarding?.bot.id != primary?.id {
         onboarding = nil
@@ -766,6 +781,7 @@ import SwiftUI
     }
     let previous = credential
     credential = nil
+    waitingBot = nil
     explicitLogin = true
     onboarding = nil
     error = passwordNotice

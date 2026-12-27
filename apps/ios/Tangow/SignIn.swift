@@ -71,7 +71,10 @@ struct SignIn: View {
       defer { pending = false }
       switch step {
       case .login:
-        await session.login(server: server, email: address, password: password)
+        if await session.authenticate(server: server, email: address, password: password, name: nil)
+        {
+          go(.verify)
+        }
         if session.signedIn { password = "" }
       case .signup:
         if await session.authenticate(
@@ -152,7 +155,11 @@ struct SignIn: View {
       ServerButton(session: session)
     }
     .disabled(pending || session.busy)
-    .task { reset = await session.recoveryURL() }
+    .task(id: session.serverRevision) {
+      reset = nil
+      let url = await session.recoveryURL()
+      if !Task.isCancelled { reset = url }
+    }
     .task(id: sent) {
       guard sent else { return }
       do {
@@ -170,6 +177,6 @@ struct SignIn: View {
       } label: {
         Text(title).underline().frame(minHeight: 44)
       }
-    }
+    }.font(.subheadline).lineLimit(1).minimumScaleFactor(0.75)
   }
 }

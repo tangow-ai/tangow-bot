@@ -1,6 +1,11 @@
 import type { InferContractRouterInputs, InferContractRouterOutputs } from "@orpc/contract";
 import type { appContract, MessageBlock } from "@tangow/contracts";
-import { CLAUDE_CODE_PROVIDER, claudeCodeChoices, PRIMARY_BOT_SPAWN_KEY } from "@tangow/contracts";
+import {
+  CLAUDE_CODE_PROVIDER,
+  characterById,
+  claudeCodeChoices,
+  PRIMARY_BOT_SPAWN_KEY,
+} from "@tangow/contracts";
 import {
   buildFeaturedConnectorTiles,
   CONNECTION_CATALOG_PAGE_SIZE,
@@ -96,7 +101,11 @@ export function connectorReply(path: string, raw: string) {
   switch (path) {
     case "bots/get": {
       const bot = unwrap<Out["bots"]["get"]>(raw);
-      return JSON.stringify({ name: bot.name, original: bot.spawnKey === PRIMARY_BOT_SPAWN_KEY });
+      return JSON.stringify({
+        name: bot.name,
+        avatarCharacter: characterById(bot.avatarCharacter).id,
+        original: bot.spawnKey === PRIMARY_BOT_SPAWN_KEY,
+      });
     }
     case "threads/messages":
       return JSON.stringify({
