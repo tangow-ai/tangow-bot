@@ -97,6 +97,8 @@ const name=require('node:path').basename(process.argv[1]);let args=process.argv.
 fs.appendFileSync(process.env.CALLS,JSON.stringify([name,...args])+'\\n');
 if(name==='sudo'){
  if(args[1]==='cat'){const mode=fs.statSync(args[2]).mode;fs.chmodSync(args[2],0o600);try{process.stdout.write(fs.readFileSync(args[2]));}finally{fs.chmodSync(args[2],mode);}process.exit(0);}
+ delete process.env.BUILDX_NO_DEFAULT_ATTESTATIONS;
+ if(args[1]==='BUILDX_NO_DEFAULT_ATTESTATIONS=1'){process.env.BUILDX_NO_DEFAULT_ATTESTATIONS='1';args.splice(1,1);}
  if(args[0]!=='-n'||args[1]!=='docker')process.exit(2);args=args.slice(2);
 }
 if(name==='tar'){fs.writeFileSync(args[args.indexOf('-czf')+1],'fixture-data-backup');process.exit(0);}
@@ -105,6 +107,12 @@ if(name==='pnpm'){if(args.includes('template:build')&&process.env.E2B_API_KEY!==
 if(args[0]==='info'&&process.env.NO_DOCKER)process.exit(1);
 if(args[0]==='volume'||args[0]==='ps'){if(process.env.EXISTING_SETUP)console.log('existing-state');process.exit(0);}
 if(args.includes('build')&&process.env.FAIL_BUILD){console.error('fake-test-secret');process.exit(1);}
+// Compose keeps the running supervisor when only the build attestation changes.
+if(args.includes('build')&&args.includes('supervisor')){
+ const attested=process.env.BUILDX_NO_DEFAULT_ATTESTATIONS!=='1'&&!args.includes('--provenance=false');
+ if(attested)fs.appendFileSync(process.env.SUPERVISOR_IMAGE,'-attestation');
+ else fs.writeFileSync(process.env.SUPERVISOR_IMAGE,'sha256:supervisor');
+}
 if(args.includes('config')){console.log(JSON.stringify({services:{api:{environment:{SANDBOX_PROVIDER:provider,SANDBOX_SUPERVISOR_TOKEN:process.env.NO_TOKEN?'':'fake-token',E2B_API_KEY:process.env.NO_KEY?'':'fake-test-secret',AGENT_RUNTIME:process.env.SCRIPTED?'scripted':undefined}},worker:{environment:{SANDBOX_PROVIDER:provider,SANDBOX_SUPERVISOR_TOKEN:process.env.NO_TOKEN?'':'fake-token',E2B_API_KEY:process.env.NO_KEY?'':'fake-test-secret'}}}}));process.exit(0);}
 if(args.includes('pull')&&args.includes('postgres')&&args.includes('data-init'))fs.writeFileSync(process.env.RUNTIME_IMAGES,'cached');
 if(args.includes('up')&&args.includes('migrate')&&process.env.FRESH_IMAGES&&!fs.existsSync(process.env.RUNTIME_IMAGES))process.exit(1);
@@ -119,13 +127,16 @@ else if(args.includes('ps')&&args.includes('-q'))console.log(args.at(-1)+'-conta
 else if(args.includes('ps'))console.log('api running\\nworker running\\nweb running');
 else if(args.includes('{{json .RepoDigests}}'))console.log(JSON.stringify(process.env.NO_DIGEST?[]:['registry.example.com/computer@sha256:'+'c'.repeat(64)]));
 else if(args[0]==='image'&&args.some(a=>a.includes('org.opencontainers.image.revision')))console.log(process.env.BAD_WORKER_REVISION?'old':process.env.TARGET);
-else if(args[0]==='image'&&args.includes('inspect'))console.log(args.includes('{{.Id}}')?(args.at(-1).includes('supervisor')?'sha256:supervisor':args.at(-1).includes('/worker:')?'sha256:guest':'sha256:app'):'registry.example.com/computer@sha256:'+'c'.repeat(64));
+else if(args[0]==='image'&&args.at(-1)==='tangow/supervisor:local')console.log(fs.readFileSync(process.env.SUPERVISOR_IMAGE,'utf8'));
+else if(args[0]==='image'&&args.includes('inspect'))console.log(args.includes('{{.Id}}')?(args.at(-1).includes('/worker:')?'sha256:guest':'sha256:app'):'registry.example.com/computer@sha256:'+'c'.repeat(64));
 else if(args[0]==='inspect'&&args.some(a=>a.includes('.State.ExitCode')))console.log('exited 0 '+(args.at(-1)==='worker-image-container'?'sha256:guest':process.env.BAD_MIGRATE_IMAGE?'sha256:old':'sha256:app'));
 else if(args[0]==='inspect')console.log(args.includes('{{.Image}}')?'sha256:app':args.some(a=>a.includes('Config.Env'))?process.env.TARGET:args.at(-1)==='supervisor-container'?'sha256:supervisor true 0':'sha256:app true 0');
 `;
   for (const name of ["docker", "sudo", "pnpm", "tar"])
     writeFileSync(path.join(bin, name), fake, { mode: 0o755 });
   const network = path.join(directory, "network.mjs");
+  const supervisorImage = path.join(directory, "supervisor-image");
+  writeFileSync(supervisorImage, "sha256:supervisor");
   writeFileSync(
     network,
     `import {appendFileSync} from 'node:fs'; globalThis.fetch = async (url) => { appendFileSync(process.env.CALLS,JSON.stringify(['fetch',String(url)])+'\\n'); if(String(url)!=='https://app.example.com') throw new Error('Unexpected network request'); return {ok: !process.env.FAIL_PUBLIC}; };`,
@@ -139,6 +150,8 @@ else if(args[0]==='inspect')console.log(args.includes('{{.Image}}')?'sha256:app'
         PATH: `${bin}${path.delimiter}${process.env.PATH}`,
         NODE_OPTIONS: `--import=${network}`,
         RUNTIME_IMAGES: path.join(directory, "runtime-images"),
+        SUPERVISOR_IMAGE: supervisorImage,
+        BUILDX_NO_DEFAULT_ATTESTATIONS: "0",
         CALLS: calls,
         TARGET: target,
         PROVIDER: e2b ? "e2b" : "docker",
@@ -217,7 +230,7 @@ test("update automatically builds E2B templates, preserves its override and veri
   assert.ok(
     calls
       .filter((c) => c[0] !== "pnpm")
-      .every((c) => c[0] === "sudo" && c[1] === "-n" && c[2] === "docker"),
+      .every((c) => c[0] === "sudo" && c[1] === "-n" && c.includes("docker")),
   );
   assert.doesNotMatch(result.stdout + result.stderr + JSON.stringify(calls), /fake-test-secret/);
   assert.equal(existsSync(path.join(f.root, ".env.tangow.lock")), false);
@@ -434,9 +447,9 @@ test("standalone template builds require a clean revision matching API and worke
   assert.equal(result.status, 0, result.stderr);
 });
 
-test("Docker updates deploy the supervisor too and restart preserves running images", (t) => {
+test("Docker updates verify an unchanged supervisor and restart preserves running images", (t) => {
   const f = fixture(t);
-  const update = f.invoke(["update"]);
+  const update = f.invoke(["update", "--sudo"]);
   assert.equal(update.status, 0, update.stderr);
   assert.ok(f.calls().some((c) => c.includes("build") && c.includes("supervisor")));
   assert.ok(f.calls().some((c) => c.includes("up") && c.includes("supervisor")));
