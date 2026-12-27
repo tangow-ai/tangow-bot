@@ -2940,6 +2940,14 @@ msgstr "Erinnerungen"
 msgid "Memory changed elsewhere. Your edits weren’t saved."
 msgstr "Der Speicher wurde an anderer Stelle geändert. Deine Änderungen wurden nicht gespeichert."
 
+#: src/pages/usage-settings.tsx:49
+msgid "Memory review"
+msgstr "Gedächtnisprüfung"
+
+#: src/pages/usage-settings.tsx:50
+msgid "Memory search"
+msgstr "Suche im Gedächtnis"
+
 #: src/pages/shell/composer-pickers.tsx:149
 msgid "Mentions"
 msgstr "Erwähnungen"

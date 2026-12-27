@@ -326,6 +326,21 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     ask: { text: "Which checklist should I use?", answer: "The launch checklist." },
     reply: "The fixture workspace is ready.",
   });
+  const { id: runId } = await prisma.run.findFirstOrThrow({ where: { threadId: botThread.id } });
+  const spend = {
+    spaceId: botThread.spaceId,
+    userId: botThread.userId,
+    botId: researcher.id,
+    provider: "scripted",
+    model: "scripted",
+  };
+  await prisma.usageRecord.createMany({
+    data: [
+      { ...spend, runId, category: "everyday", inputTokens: 1500, outputTokens: 180 },
+      { ...spend, runId, category: "recall", inputTokens: 340, outputTokens: 32 },
+      { ...spend, category: "night", inputTokens: 920, outputTokens: 86 },
+    ],
+  });
   await seedRoutineResult(prisma, botThread, researcher.id, routine.id);
   const supportThread = await prisma.thread.findUniqueOrThrow({ where: { botId: support.id } });
   await seedFailedRun(prisma, supportThread, support.id);

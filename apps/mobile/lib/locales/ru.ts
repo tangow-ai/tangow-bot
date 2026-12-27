@@ -32,6 +32,8 @@ export const RU_MESSAGES: Record<string, string> = {
   Fixed: "Фиксированная",
   "Model spend uses your provider keys.": "Расход моделей идёт через ваши ключи провайдеров.",
   "No usage in this period.": "За этот период расхода нет.",
+  "Memory review": "Проверка памяти",
+  "Memory search": "Поиск в памяти",
   "Not recorded": "Не записано",
   Period: "Период",
   in: "вх.",
