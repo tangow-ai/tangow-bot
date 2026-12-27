@@ -446,3 +446,23 @@ export function candidates(path: string, raw: string, name: string) {
     })),
   );
 }
+
+import { resolveAccessInput } from "expo-access";
+import { normalizeApiBase } from "expo-endpoint";
+
+export function endpoint(input: string) {
+  return JSON.stringify(normalizeApiBase(input));
+}
+
+export function accessInput(
+  url: string,
+  clientId: string,
+  supplied: boolean,
+  previous: string,
+  savedId: string,
+) {
+  // The Keychain secret stays in Swift. Only ask whether to retain it.
+  const stored = savedId ? { origin: previous, clientId: savedId, clientSecret: "saved" } : null;
+  const result = resolveAccessInput({ clientId, clientSecret: supplied ? "entered" : "" }, stored, url);
+  return JSON.stringify({ keep: !!result && !supplied, clientId: result?.clientId });
+}

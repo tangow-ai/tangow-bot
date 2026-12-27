@@ -16,6 +16,8 @@ const technical = new Set([
   "GET",
   "INVALID_PASSWORD",
   "Origin",
+  "CF-Access-Client-Id",
+  "CF-Access-Client-Secret",
   "Location",
   "RTCPeerConnection",
   "Content-Type",

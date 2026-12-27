@@ -4,6 +4,7 @@ import Security
 struct Credential: Codable, Equatable {
   let origin: URL
   let token: String
+  var access: Access?
 }
 
 struct Vault {
@@ -35,8 +36,24 @@ struct Vault {
   }
 
   func load() throws -> Credential? {
+    try endpoint()?.credential
+  }
+
+  func endpoint() throws -> Endpoint? {
     guard let data = try read() else { return nil }
-    return try JSONDecoder().decode(Credential.self, from: data)
+    let value = try JSONDecoder().decode(Endpoint.self, from: data)
+    guard value.access?.valid != false else { throw Failure.storage }
+    return value
+  }
+
+  func commit(_ endpoint: Endpoint?) throws {
+    guard let endpoint else { return try clear() }
+    let data = try JSONEncoder().encode(endpoint)
+    switch SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary) {
+    case errSecSuccess: return
+    case errSecItemNotFound: try insert(data)
+    default: throw Failure.storage
+    }
   }
 
   private func read() throws -> Data? {

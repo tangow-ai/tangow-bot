@@ -17,7 +17,7 @@ xcrun simctl launch booted org.example.native.Tangow
 
 Or open `Tangow.xcodeproj` after `pnpm bundle` and run the shared Tangow scheme. Sign in with the server's HTTPS address, or `http://127.0.0.1` and its port for a server on this Mac.
 
-On an iPhone, choose your team and a bundle identifier of your own when you build, without committing them. The server must then have an HTTPS address. Signing out in Settings is the only way to change servers.
+On an iPhone, choose your team and a bundle identifier of your own when you build, without committing them. Use HTTPS for a public server. Choose Server before signing in or in Settings.
 
 Bundle again after changing the engine or shared code.
 
@@ -28,7 +28,7 @@ For offline checks, set `SIMULATOR` to the name or ID of a clean, dedicated iPho
 For a device compilation check without signing, run
 `xcodebuild build -scheme Tangow -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO`.
 
-The app accepts HTTPS or loopback HTTP. The server origin and bearer token persist together in Keychain. The device remembers the selected space and folded sections per server and account. Home uses one spaces snapshot. Search and Settings follow Home, while each chat and its stream use the space from its own roster entry.
+The app accepts HTTPS or local HTTP, including .local names and private IPv4 addresses. The origin, optional Cloudflare Access credentials and session token persist together in Keychain. Sign-out keeps the server and Access. Choosing another server checks it before signing out. The device remembers the selected space and folded sections per server and account. Home uses one spaces snapshot. Search and Settings follow Home, while each chat and its stream use the space from its own roster entry.
 
 ## Who does what
 

@@ -135,7 +135,7 @@ import XCTest
     XCTAssertEqual(try section(work).state, "Collapsed")
 
     await session.logout(revoke: false)
-    try store.save(Credential(origin: try origin("localhost"), token: "again"))
+    try store.replace(Credential(origin: try origin("localhost"), token: "again"))
     session = open()
     await session.refresh()
     XCTAssertTrue(try section(work).folded, "Kept on the device")
@@ -293,7 +293,7 @@ extension HomeTests {
       XCTFail("Expected cancellation")
     } catch is CancellationError {}
     XCTAssertTrue(session.pages.isEmpty)
-    try store.save(Credential(origin: try origin("localhost"), token: "next"))
+    try store.replace(Credential(origin: try origin("localhost"), token: "next"))
     session.restore()
     expected = nil
     spaces(viewer: "next")

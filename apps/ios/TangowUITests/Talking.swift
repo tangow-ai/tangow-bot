@@ -157,10 +157,7 @@ extension XCUIApplication {
     app.buttons["Settings"].tap()
     signOut(app)
   }
-  let server = app.textFields["Server"]
-  _ = server.waitForExistence(timeout: 5)
-  server.tap()
-  server.typeText("http://" + "127.0.0.1:" + String(port))
+  chooseFixture(app)
   let email = app.textFields["Email"]
   email.tap()
   email.typeText("test" + "@" + "example.invalid")

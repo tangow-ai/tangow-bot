@@ -43,6 +43,30 @@ class HTTP: NSObject, URLSessionTaskDelegate {
     completionHandler(nil)
   }
 
+  static func checkAccess(_ http: HTTPURLResponse, _ request: URLRequest?) throws {
+    let host = http.value(forHTTPHeaderField: "Location").flatMap { URL(string: $0, relativeTo: http.url)?.host?.lowercased() }
+    if (300..<400).contains(http.statusCode) && (host == "cloudflareaccess.com" || host?.hasSuffix(".cloudflareaccess.com") == true)
+      || http.mimeType == "text/html" {
+      throw AccessRefusal(refused: request?.value(forHTTPHeaderField: "CF-Access-Client-Id") != nil)
+    }
+  }
+
+  static func health(_ request: URLRequest) async throws -> Data {
+    let (bytes, response) = try await client.bytes(for: request)
+    defer { bytes.task.cancel() }
+    guard let http = response as? HTTPURLResponse else { throw Failure.server }
+    try checkAccess(http, request)
+    guard (200..<300).contains(http.statusCode) else { throw Failure.server }
+    let limit = 64 * 1024
+    guard http.expectedContentLength <= limit else { throw Failure.invalid }
+    var data = Data()
+    for try await byte in bytes {
+      guard data.count < limit else { throw Failure.invalid }
+      data.append(byte)
+    }
+    return data
+  }
+
   private static let audio = client(resourceTimeout: 70)
   static func sample(_ request: URLRequest) async throws -> Data {
     try await bounded(request, client: audio, timeout: 70)
@@ -59,6 +83,7 @@ class HTTP: NSObject, URLSessionTaskDelegate {
     request.timeoutInterval = timeout
     let (bytes, response) = try await client.bytes(for: request)
     guard let http = response as? HTTPURLResponse else { throw Failure.server }
+    if request.httpMethod == "POST" { try checkAccess(http, request) }
     if redirects > 0, [301, 302, 303, 307, 308].contains(http.statusCode),
       let location = http.value(forHTTPHeaderField: "Location"),
       let url = URL(string: location, relativeTo: request.url)?.absoluteURL,
@@ -84,6 +109,16 @@ class HTTP: NSObject, URLSessionTaskDelegate {
       ? uploads : client
     let (data, response) = try await session.data(for: request)
     guard let http = response as? HTTPURLResponse else { throw Failure.server }
+    try checkAccess(http, request)
+    func refusalMessage(_ text: String) -> Failure {
+      for field in ["CF-Access-Client-Secret", "CF-Access-Client-Id", "Authorization"] {
+        if let value = request.value(forHTTPHeaderField: field),
+          text.contains(field == "Authorization" ? String(value.dropFirst(7)) : value) {
+          return Failure.server
+        }
+      }
+      return Failure.rejected(text)
+    }
     if let path = request.url?.path,
       ["/api/auth/change-password", "/api/auth/delete-user", "/api/auth/update-user"].contains(path),
       !(200..<300).contains(http.statusCode)
@@ -100,7 +135,7 @@ class HTTP: NSObject, URLSessionTaskDelegate {
       let message = (json["code"] as? String).flatMap(Language.shared.authError)
         ?? json["message"] as? String, !message.isEmpty
     {
-      throw Failure.rejected(message)
+      throw refusalMessage(message)
     }
     if http.statusCode == 401 { throw Failure.unauthorized }
     if !(200..<300).contains(http.statusCode),
@@ -111,7 +146,7 @@ class HTTP: NSObject, URLSessionTaskDelegate {
       ["/rpc/memory/account", "/rpc/memory/listRecords"].contains(request.url?.path ?? "")
     { throw Failure.missingRoute }
     if (400..<500).contains(http.statusCode), let message = refusal(data) {
-      throw Failure.rejected(message)
+      throw refusalMessage(message)
     }
     guard (200..<300).contains(http.statusCode) else { throw Failure.server }
     return data

@@ -407,3 +407,41 @@ extension Engine {
     try call("spokenIn", [id, draft, supported])
   }
 }
+
+extension Engine {
+  func endpoint(_ input: String, id: String = "", secret: String = "", saved: Endpoint? = nil) throws -> Endpoint {
+    struct Parsed: Decodable { let url, error: String? }
+    struct Choice: Decodable { let keep: Bool; let clientId: String? }
+    let parsed: Parsed = try call("endpoint", [input])
+    if let error = parsed.error {
+      throw Failure.rejected(error.hasSuffix("https://")
+        ? t("Public servers need https://. HTTP only works on your local network.") : error)
+    }
+    // Foundation accepts ambiguous numeric hosts, escaped authorities and userinfo.
+    // Validate the original authority before accepting the engine's stripped URL.
+    let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+    let address = text.range(of: #"^[a-zA-Z][a-zA-Z0-9+.\-]*://"#, options: .regularExpression) == nil
+      ? "https://" + text : text
+    guard let raw = URLComponents(string: address, encodingInvalidCharacters: false),
+      raw.user == nil, raw.password == nil, let host = raw.encodedHost?.lowercased(),
+      !host.contains("%"), !host.hasSuffix("."), !host.contains(".."),
+      raw.port.map({ (1...65535).contains($0) }) ?? true,
+      let normalized = parsed.url?.lowercased(), var parts = URLComponents(string: normalized),
+      parts.encodedHost == host, parts.port == raw.port, parts.scheme == raw.scheme?.lowercased()
+    else { throw Failure.rejected(t("That doesn’t look like a URL")) }
+    if host.allSatisfy({ $0.isNumber || $0 == "." }) {
+      let numbers = host.components(separatedBy: ".")
+      guard numbers.count == 4, numbers.allSatisfy({ UInt8($0).map(String.init) == $0 })
+      else { throw Failure.rejected(t("That doesn’t look like a URL")) }
+    }
+    if parts.port == (parts.scheme == "https" ? 443 : 80) { parts.port = nil }
+    guard let url = parts.url else { throw Failure.invalid }
+    let trimmed = secret.trimmingCharacters(in: .whitespacesAndNewlines)
+    let choice: Choice = try call("accessInput", [
+      url.absoluteString, id, !trimmed.isEmpty, saved?.origin.absoluteString ?? "", saved?.access?.clientId ?? "",
+    ])
+    let access = choice.keep ? saved?.access : choice.clientId.map { Access(clientId: $0, clientSecret: trimmed) }
+    if access?.valid == false { throw Failure.rejected(Access.message(refused: true)) }
+    return Endpoint(origin: url, access: access)
+  }
+}

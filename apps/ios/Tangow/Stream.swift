@@ -52,6 +52,14 @@ private final class Feed: HTTP, URLSessionDataDelegate {
     _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
   ) {
+    if let http = response as? HTTPURLResponse {
+      do { try HTTP.checkAccess(http, dataTask.originalRequest) }
+      catch {
+        bell.finish(throwing: error)
+        completionHandler(.cancel)
+        return
+      }
+    }
     let status = (response as? HTTPURLResponse)?.statusCode
     if status != 200 {
       bell.finish(throwing: status == 401 ? Failure.unauthorized : Failure.server)
