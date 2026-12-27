@@ -22,7 +22,7 @@ struct BotActivity: Decodable {
     let id, title: String
     let time, state, detail, reason, source, group: String?
     let routineId: String?
-    let stop, helper: Bool?
+    let stop, helper, creation: Bool?
     let runs: [Item]?
   }
   let days: [Day]

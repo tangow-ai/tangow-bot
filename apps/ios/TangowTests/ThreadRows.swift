@@ -555,7 +555,7 @@ final class ThreadRows: XCTestCase {
     let page = try await open([entry], run: Sample.run("waiting_input"))
     let prompt = try XCTUnwrap(page.rows.first?.prompt)
     XCTAssertEqual(prompt.detail, "Mail is disconnected.")
-    XCTAssertEqual(prompt.actions.first?.label, "Try again")
+    XCTAssertEqual(prompt.actions.first?.label, "Reconnect Mail")
     XCTAssertFalse(prompt.key.isEmpty)
   }
 

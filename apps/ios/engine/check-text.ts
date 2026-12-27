@@ -32,6 +32,8 @@ const technical = new Set([
   "Failed to get session",
   "Origin",
   "CF_Authorization",
+  "CFBundleShortVersionString",
+  "CFBundleVersion",
   "Set-Cookie",
   "CF-Access-Client-Id",
   "CF-Access-Client-Secret",

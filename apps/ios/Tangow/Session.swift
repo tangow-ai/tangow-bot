@@ -244,6 +244,7 @@ import SwiftUI
   /// The current space's name.
   var space: String? { page?.name }
   /// The person's.
+  private(set) var isDeploymentOwner = false
   private(set) var initials: String?
   /// The sections this device folded. They outlive the session, as in Expo.
   private var folds = Set<String>()
@@ -685,6 +686,7 @@ import SwiftUI
       } else if onboarding?.bot.id != primary?.id {
         onboarding = nil
       }
+      isDeploymentOwner = inbox.isDeploymentOwner == true
       initials = inbox.initials
       rosterDate = .now
       roster = Dictionary(inbox.roster.map { ($0.id, $0) }) { first, _ in first }
@@ -777,6 +779,7 @@ import SwiftUI
     folds = []
     choiceKey = nil
     primary = nil
+    isDeploymentOwner = false
     initials = nil
     unreadable = false
     error = nil

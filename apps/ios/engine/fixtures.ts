@@ -105,6 +105,8 @@ function travelEntry(type: string, payload: object) {
     payload,
   });
 }
+let proposals = false;
+let approved = false;
 let reads = 0;
 let starting = false;
 let executor = false;
@@ -644,7 +646,9 @@ const server = createServer(async (req, res) => {
     firstName = "Chief";
     tries.clear();
     filing = password === "organize";
-    multiple = password === "spaces";
+    proposals = password === "proposals";
+    approved = false;
+    multiple = proposals || password === "spaces";
     showCity = password === "turns";
     live = password === "desktop";
     requested = true;
@@ -654,7 +658,8 @@ const server = createServer(async (req, res) => {
     creating = password === "creation";
     quickCreated = false;
     editorial = undefined;
-    showApps = live || starting || password === "apps" || maintenance || creating || filing;
+    showApps =
+      proposals || live || starting || password === "apps" || maintenance || creating || filing;
     authorized = false;
     checks = 0;
     pendingApp = "";
@@ -1104,6 +1109,12 @@ const server = createServer(async (req, res) => {
               outputTokens: 3200 - i * 1400,
             })),
     });
+  if (
+    proposals &&
+    req.url === "/rpc/connections/catalog" &&
+    req.headers["x-tangow-space-id"] !== "home"
+  )
+    return res.writeHead(400).end();
   if (req.url === "/rpc/connections/catalog")
     return reply({
       json: [
@@ -1421,6 +1432,20 @@ const server = createServer(async (req, res) => {
       created = true;
       await setTimeout(2000);
     }
+    if (proposals && q === "launch" && req.headers["x-tangow-space-id"] === "Lab") {
+      return reply({
+        json: {
+          hits: [
+            {
+              kind: "conversation",
+              groupId: "launch",
+              title: "Launch",
+              snippet: "Welcome aboard.",
+            },
+          ],
+        },
+      });
+    }
     if (q === "platform") {
       return reply({
         json: {
@@ -1566,6 +1591,115 @@ const server = createServer(async (req, res) => {
       });
     }
     const { json } = JSON.parse(body);
+    if (proposals && json.groupId === "launch" && req.url.endsWith("/get")) {
+      if (req.headers["x-tangow-space-id"] !== "Lab") return res.writeHead(400).end();
+      return reply({
+        json: {
+          threadId: "launch",
+          entries: [
+            {
+              id: "welcome",
+              sessionId: "launch",
+              seq: 1,
+              parentId: null,
+              type: "user.message",
+              runId: "past",
+              botId: "1",
+              ts: new Date(start).toISOString(),
+              payload: { blocks: [{ kind: "text", text: "Welcome aboard." }] },
+            },
+          ],
+          cursor: 1,
+          run: null,
+          activeRuns: [],
+          progress: [],
+          olderCursor: null,
+        },
+      });
+    }
+    if (proposals && json.botId === "1") {
+      if (req.url.endsWith("/answer")) {
+        if (json.answer !== "allow" || json.messageId !== "p1") return res.writeHead(400).end();
+        approved = true;
+        return reply({ json: { ok: true } });
+      }
+      if (req.url.endsWith("/get")) {
+        const entries: object[] = [];
+        function add(type: string, payload: object) {
+          const seq = entries.length + 1;
+          entries.push({
+            id: `p${seq}`,
+            seq,
+            sessionId: "plans",
+            parentId: seq === 1 ? null : `p${seq - 1}`,
+            ts: createdAt,
+            botId: "1",
+            runId: "plans",
+            type,
+            payload,
+          });
+        }
+        add("effect.requested", {
+          effectId: "plan",
+          effectKind: "channel_proposal",
+          proposal: {},
+          card: {
+            kind: "ask",
+            text: "Create channel?",
+            approvalEffectId: "plan",
+            proposal: "channel",
+            actions: [
+              { id: "allow", label: "Create channel", outcome: "created" },
+              { id: "deny", label: "Not now", outcome: "cancelled" },
+            ],
+            channel: {
+              space: "Lab",
+              name: "Launch",
+              section: "Projects",
+              bots: [{ id: "1", name: "Writer" }],
+              brief: "Prepare a launch announcement for Friday.",
+            },
+          },
+        });
+        if (approved) {
+          add("effect.resolved", { effectId: "plan", decision: "approved", answerId: "allow" });
+          add("effect.applied", { target: "p1", groupId: "launch", spaceId: "Lab" });
+          add("effect.requested", {
+            effectId: "mail",
+            effectKind: "send_mail",
+            proposal: { body: "Ready for Friday." },
+            card: {
+              kind: "ask",
+              text: "Send?",
+              approvalEffectId: "mail",
+              draft: {
+                app: { name: "Mail", logo: null },
+                body: "Ready for Friday.",
+                subject: "Launch",
+                recipients: [{ role: "to", address: "team@example.invalid" }],
+                failure: { reason: "Disconnected", disconnected: true },
+              },
+              actions: [
+                { id: "allow", label: "Send" },
+                { id: "deny", label: "Discard" },
+              ],
+            },
+          });
+        }
+        const run = { id: "plans", botId: "1", status: "waiting_input", error: null };
+        return reply({
+          json: {
+            threadId: "plans",
+            entries,
+            cursor: entries.length,
+            progress: [],
+            olderCursor: null,
+            run,
+            activeRuns: [run],
+          },
+        });
+      }
+    }
     if ((json.botId === "quick" || json.groupId === "editorial") && req.url.endsWith("/get"))
       return reply({
         json: {

@@ -17,6 +17,8 @@ extension View {
 }
 struct PromptView: View {
   let card: Decision
+  @Environment(\.shelf) private var shelf
+  var feedRoute: FollowRoute?
   var protectedValue: Binding<String>? = nil
   @State private var localSecret = ""
   @State private var edit = false
@@ -46,7 +48,7 @@ struct PromptView: View {
       } else if p.kind == "question" {
         Questions(card: card)
       } else if p.kind == "draft" {
-        Mail(card: card, edit: $edit)
+        Mail(route: shelf?.route ?? feedRoute, card: card, edit: $edit)
       } else if let label = p.secret {
         ProtectedEntry(card: card, label: label, secret: protectedValue ?? $localSecret)
           .onDisappear { localSecret = "" }
@@ -71,6 +73,17 @@ struct PromptView: View {
             Text(p.status).foregroundStyle(Tokens.mutedForeground)
           }
         }.font(.footnote)
+      }
+      if let channel = p.destination, let route = shelf?.route ?? feedRoute {
+        Button {
+          route.entry = nil
+          route.helper = card.open(channel)
+        } label: {
+          Text(t("Open channel")).font(.subheadline.weight(.medium))
+            .padding(.horizontal, 14).frame(minHeight: 36)
+            .background(Tokens.foreground.opacity(0.08), in: Capsule())
+            .frame(minHeight: 44).contentShape(Rectangle())
+        }.buttonStyle(.plain)
       }
       if !pill,
         let reason = card.question?.error ?? card.error ?? (edit ? nil : card.invalid)
@@ -97,7 +110,7 @@ struct PromptView: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .buttonStyle(.plain)
-    .disabled(card.busy || p.key.isEmpty)
+    .disabled(card.busy || (p.key.isEmpty && p.destination == nil))
     .sensoryFeedback(.selection, trigger: card.taps)
     .sensoryFeedback(.impact(weight: .light), trigger: card.commits)
     .onDisappear { Task { await card.disappear() } }
@@ -350,7 +363,7 @@ private struct Approval: View {
   @Binding var edit: Bool
   var body: some View {
     let p = card.prompt
-    if p.kind != "routine" {
+    if p.kind != "routine" && p.kind != "channel" {
       HStack(spacing: 8) {
         if !p.key.isEmpty { Circle().fill(Tokens.foreground).frame(width: 6, height: 6) }
         Text(t("Needs your call"))
@@ -359,7 +372,16 @@ private struct Approval: View {
     Text(
       p.kind == "bot" && card.edited ? t("Create bot “{name}”?", ["name": card.fields["name"] ?? ""]) : p.title
     ).cardTitle(p.key.isEmpty).accessibilityAddTraits(.isHeader)
-    if let r = p.routine {
+    if let channel = p.channel {
+      VStack(alignment: .leading, spacing: 4) {
+        if let space = channel.space { Text(space).foregroundStyle(Tokens.mutedForeground) }
+        Label(channel.name, systemImage: "number").font(.caption.weight(.semibold))
+        if let section = channel.section { Text(section).foregroundStyle(Tokens.mutedForeground) }
+        Text(channel.bots).foregroundStyle(Tokens.mutedForeground)
+        Text(channel.brief).fixedSize(horizontal: false, vertical: true)
+      }.font(.footnote).padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(RoundedRectangle(cornerRadius: Tokens.linkRadius).strokeBorder(Tokens.border, lineWidth: 0.5))
+    } else if let r = p.routine {
       VStack(alignment: .leading, spacing: 4) {
         Label(r.name, systemImage: "repeat").font(.caption.weight(.semibold))
         Text(r.schedule).foregroundStyle(Tokens.mutedForeground)
@@ -385,7 +407,7 @@ private struct Approval: View {
       ForEach(p.actions) { option in
         Action(
           label: card.pending == option.id ? t("Sending…") : option.label, kind: option.id,
-          lock: option.id == "allow" && p.kind != "routine"
+          lock: option.id == "allow" && p.kind != "routine" && p.kind != "channel"
         ) { Task { await card.send(option.id) } }.disabled(
           option.id == "allow" && card.invalid != nil
         ).padding(.top, option.id == "allow" ? 8 : 0)
@@ -398,6 +420,7 @@ private struct Approval: View {
 }
 
 private struct Mail: View {
+  let route: FollowRoute?
   let card: Decision
   @Binding var edit: Bool
   var body: some View {
@@ -441,11 +464,18 @@ private struct Mail: View {
         ShareLink(item: message) { disc("square.and.arrow.up") }
           .accessibilityLabel(t("Share"))
         if let send = p.actions.first(where: { $0.id == "allow" }) {
-          Action(
-            label: card.pending == "allow" ? t("Sending…") : send.label, lock: true, height: Tokens.mobileAction
-          ) {
-            Task { await card.send("allow") }
-          }.disabled(card.invalid != nil)
+          if p.reconnect == true && !card.reconnectOpened, let route {
+            Action(label: send.label, height: Tokens.mobileAction) {
+              guard card.selectSpace(card.space) != nil else { return }
+              card.reconnectOpened = true
+              route.integrations = true
+            }
+          } else {
+            Action(
+              label: card.pending == "allow" ? t("Sending…") : p.reconnect == true ? t("Try again") : send.label,
+              lock: true, height: Tokens.mobileAction
+            ) { Task { await card.send("allow") } }.disabled(card.invalid != nil)
+          }
         }
       }.padding(.top, 4)
     }

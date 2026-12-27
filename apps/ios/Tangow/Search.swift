@@ -3,7 +3,7 @@ import SwiftUI
 struct Match: Decodable, Identifiable, Hashable {
   let id: String
   let kind, title, snippet: String
-  let chat: Chat
+  var chat: Chat
   var messageId, routineId: String?
   var kindLabel: String {
     switch kind {
@@ -54,7 +54,11 @@ struct Match: Decodable, Identifiable, Hashable {
         }
         let found = try await session.ask({ try await $0.search(q) }) { try await $0.results($1) }
         guard !Task.isCancelled else { return }
-        rows = found
+        rows = found.map { match in
+          var hit = match
+          if hit.chat.spaceId == nil { hit.chat.spaceId = session.selected }
+          return hit
+        }
       } catch {
         guard !Task.isCancelled else { return }
         rows = []

@@ -67,6 +67,7 @@ struct WaitingItem: Decodable, Identifiable, Hashable {
 }
 
 struct Inbox: Decodable {
+  let isDeploymentOwner: Bool?
   let turns: [WaitingItem]
   let viewer: String?
   let due: Bool?
@@ -279,14 +280,18 @@ actor Engine {
     let runs = picks.map(\.run.uuidString)
     return try call("plan", [text, try worded(picks.map(\.mention)), runs, attached, skill ?? ""])
   }
-  func send(_ chat: Chat, _ plan: Plan, nonce: String, to target: Target?, files: [String], removed: Bool = false)
+  struct MailEdit: Encodable, Sendable {
+    let row: String
+    let fields: [String: String]
+  }
+  func send(_ chat: Chat, _ plan: Plan, nonce: String, to target: Target?, files: [String], removed: Bool = false, mail: MailEdit? = nil)
     throws -> Read
   {
     try call(
       "send",
       [
         chat.id, chat.isGroup, plan.text, nonce, target?.id ?? "", target?.quote ?? "",
-        plan.mentions, files, removed,
+        plan.mentions, files, removed, try mail.map { try worded($0) } ?? "",
       ])
   }
   func reaction(_ chat: Chat, _ emoji: String, to entry: String, nonce: String) throws -> Read {

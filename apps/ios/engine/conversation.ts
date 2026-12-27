@@ -27,6 +27,7 @@ import {
   botWordsOf,
   computeMessageGroups,
   drawsNothing,
+  editedWaitingDraft,
   failureSinceLabel,
   groupLeadBotId,
   inferAttachmentMimeType,
@@ -59,6 +60,7 @@ import {
   stripPeerAddressPrefix,
   threadTimeMarkerLabel,
   unshownRunReport,
+  waitingAskBlock,
   withOlderEntries,
 } from "@tangow/core";
 import { linkLargeImageRatio } from "@tangow/ui-tokens";
@@ -89,7 +91,7 @@ import {
   reconcileRefreshedThread,
   reduceThreadState,
 } from "../../web/src/lib/thread-events.js";
-import { present, submit } from "./cards.js";
+import { mailChanges, present, submit } from "./cards.js";
 import { connectionPrompt } from "./connectors.js";
 import { debugging, inspect, summary } from "./follow.js";
 import { closeQuestions, questions } from "./questions.js";
@@ -345,6 +347,17 @@ export function rewind(id: string, group: boolean, messageId: string) {
   return wire("threads/rewind", { ...target(id, group), messageId } satisfies Inputs["rewind"]);
 }
 
+function replacement(thread: Held, edit: string) {
+  const { row, fields } = JSON.parse(edit);
+  const view = viewOf(thread, thread.state);
+  return editedWaitingDraft(view, (id) => {
+    const draft = waitingAskBlock(view)?.draft;
+    if (id !== row || !draft) return;
+    // An unfinished address must not drop edits to the other lines.
+    return mailChanges(draft, fields) ?? { text: fields.text, subject: fields.subject };
+  })?.draft;
+}
+
 export const send = (
   id: string,
   group: boolean,
@@ -355,12 +368,16 @@ export const send = (
   picked: string,
   artifactIds: string[],
   removed = false,
+  edit = "",
 ) => {
+  const thread = held.get(id);
+  const draft = edit && thread ? replacement(thread, edit) : undefined;
   const mentions = JSON.parse(picked) as NonNullable<Inputs["send"]["mentions"]>;
   return wire("threads/send", {
     ...target(id, group),
     text,
     clientNonce,
+    ...(draft && { draft }),
     ...(removed && { linkPreview: false as const }),
     ...(mentions.length > 0 && { mentions }),
     ...(artifactIds.length > 0 && { artifactIds }),

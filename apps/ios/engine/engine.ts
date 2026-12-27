@@ -187,6 +187,7 @@ export function inbox(raw: string, profile: string, folded: string[], version = 
     roster: [...bots.map(botRow), ...groups.map(groupRow)],
     primary: primary ? botRow(primary) : null,
     initials: initials(me.name),
+    isDeploymentOwner: me.isDeploymentOwner,
   });
 }
 
@@ -344,10 +345,26 @@ export function results(raw: string) {
       const { messageId, artifactId, routineId, url } = hit;
       if (!["conversation", "message", "file", "link", "routine"].includes(kind)) return [];
       const id = JSON.stringify([kind, botId ?? groupId, messageId, artifactId, routineId, url]);
-      const bot = roster.bots.get(botId ?? "");
+      const bot = groupId ? undefined : roster.bots.get(botId ?? "");
       const group = roster.groups.get(groupId ?? "");
 
-      const chat = group ? groupRow(group) : bot && botRow(bot);
+      const chat = group
+        ? groupRow(group)
+        : bot
+          ? botRow(bot)
+          : groupId || botId
+            ? {
+                id: groupId ?? botId,
+                name: (groupId ? hit.groupName : hit.botName) ?? title,
+                preview: "",
+                unread: false,
+                muted: false,
+                avatar: "",
+                status: "",
+                working: false,
+                members: groupId ? [] : undefined,
+              }
+            : undefined;
       return chat
         ? [
             {

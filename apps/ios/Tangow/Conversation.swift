@@ -129,6 +129,12 @@ import SwiftUI
 
   private func history(before: String = "", around: String = "", pinned: Bool) async {
     guard let session else { return }
+    reading += 1
+    defer { reading -= 1 }
+    if let quietRead {
+      quietRead.cancel()
+      await quietRead.value
+    }
     let chat = chat
     let mine = request
     do {
@@ -419,9 +425,23 @@ import SwiftUI
     refusal = nil
   }
 
-  /// Reads the latest page; true once the conversation holds it. An answer that is no longer
-  /// `wanted` is dropped before the engine takes it in: rows it has handed over are not sent twice.
+  @ObservationIgnored private var reading = 0
+  @ObservationIgnored private var quietRead: Task<Void, Never>?
+
+  /// A requested read takes priority over a background check. Drop unwanted answers before the
+  /// engine sees them, since it only hands changed rows back once.
   @discardableResult func load(while wanted: () -> Bool = { true }) async -> Bool {
+    if let quietRead {
+      quietRead.cancel()
+      await quietRead.value
+    }
+    guard wanted(), !Task.isCancelled else { return false }
+    return await read(quiet: false, while: wanted)
+  }
+
+  private func read(quiet: Bool, while wanted: () -> Bool) async -> Bool {
+    reading += 1
+    defer { reading -= 1 }
     guard let session, !gone else { return false }
     let settled = !sending
     do {
@@ -435,14 +455,36 @@ import SwiftUI
         })
       let again = lines != nil
       apply(change)
-      if settled, !sending { outgoing = [] }
+      if settled, !sending, !outgoing.isEmpty { outgoing = [] }
       if again, change.rows.contains(where: { $0.kind == .bot }) { arrivals += 1 }
-      unreachable = false
+      if unreachable { unreachable = false }
       return true
     } catch {
+      if quiet { return false }
       if unlisted, case Failure.rejected = error { leave() }
       if wanted() { unreachable = lines == nil }
       return false
+    }
+  }
+
+  /// The stream is still live. Recover changes for which no usable event arrived.
+  func reconcile(
+    visible: @escaping () -> Bool,
+    sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+  ) async {
+    func latestVisible() -> Bool {
+      !Task.isCancelled && !gone && visible() && live != nil && found == nil
+    }
+    while !gone && !Task.isCancelled {
+      do { try await sleep(working ? .seconds(5) : .seconds(30)) } catch { return }
+      guard latestVisible(), reading == 0, quietRead == nil, !sending else { continue }
+      let task = Task {
+        guard latestVisible() else { return }
+        _ = await read(quiet: true, while: latestVisible)
+      }
+      quietRead = task
+      await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
+      quietRead = nil
     }
   }
 
@@ -484,6 +526,9 @@ import SwiftUI
       delay = min(delay * 2, .seconds(5))
     }
   }
+
+  // A lost response can mean the server already accepted this exact request.
+  @ObservationIgnored private var requests: [String: Read] = [:]
 
   func send() async {
     guard let session, canSend else { return }
@@ -569,11 +614,22 @@ import SwiftUI
       if plan.sends {
         try await session.ask(
           for: chat,
-          { try await $0.send(chat, plan, nonce: nonce, to: answered, files: uploaded, removed: removed) },
+          { engine in
+            if let retry = requests[nonce] { return retry }
+            let mail = live?.lazy.compactMap(\.decision).first {
+              $0.prompt.kind == "draft" && !$0.prompt.key.isEmpty && $0.edited
+            }.map { Engine.MailEdit(row: $0.row, fields: $0.fields) }
+            let request = try await engine.send(
+              chat, plan, nonce: nonce, to: answered, files: uploaded, removed: removed, mail: mail)
+            requests[nonce] = request
+            return request
+          },
           then: { _, _ in })
       }
       unsent = []
+      requests = [:]
     } catch {
+      if case Failure.rejected = error { requests[nonce] = nil }
       outgoing = []
       awaitingEcho = []
       guard !gone else { sending = false; return }
@@ -672,8 +728,8 @@ import SwiftUI
     }
     if let count = change.rowCount, count != rowCount { rowCount = count }
     if let next = change.context, context != next { context = next }
-    older = change.older
-    stoppable = change.stoppable == true
+    set(\.older, change.older)
+    set(\.stoppable, change.stoppable == true)
     var held = Dictionary(uniqueKeysWithValues: (live ?? []).map { ($0.id, $0) })
     for row in change.rows {
       let line = held[row.id] ?? Line(row)

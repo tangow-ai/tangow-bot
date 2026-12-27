@@ -125,6 +125,10 @@ struct ThreadView: View {
         await conversation.locate(entry)
         opened = !Task.isCancelled
       }
+      .task(id: phase == .active ? conversation.working : nil) {
+        guard phase == .active else { return }
+        await conversation.reconcile { route.screen?.showingLatest == true }
+      }
       .task(id: Life(active: phase == .active, attempt: attempt)) {
         if phase == .active { await conversation.follow() }
       }
@@ -170,6 +174,7 @@ private struct ThreadList: UIViewControllerRepresentable {
   func makeUIViewController(context: Context) -> ThreadController {
     let controller = ThreadController(conversation, search: search)
     controller.shelf.route = route
+    route.screen = controller
     return controller
   }
   static func dismantleUIViewController(_ controller: ThreadController, coordinator: Void) {
@@ -281,6 +286,10 @@ private struct TypingView: View {
 
 final class ThreadController: UIViewController, UICollectionViewDelegate {
   private let conversation: Conversation
+  var showingLatest: Bool {
+    viewIfLoaded?.window != nil && presentedViewController == nil && layout.pinned && focus == nil
+      && !list.isTracking && !list.isDecelerating
+  }
   let layout = ThreadLayout()
   let jump = UIButton(configuration: .glass())
   private(set) lazy var shelf = Shelf(conversation, on: self)
