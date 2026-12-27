@@ -29,6 +29,8 @@ export const ZH_MESSAGES: Record<string, string> = {
   Fixed: "固定",
   "Model spend uses your provider keys.": "模型费用使用你的服务商密钥。",
   "No usage in this period.": "此期间没有用量。",
+  "Memory review": "记忆回顾",
+  "Memory search": "记忆搜索",
   "Not recorded": "未记录",
   Period: "期间",
   in: "输入",

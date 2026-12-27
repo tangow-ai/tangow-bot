@@ -70,6 +70,7 @@ async function fixture(label: string) {
   const jobs = { enqueue: vi.fn(), cancel: vi.fn(), close: vi.fn() };
   const toggle = (on: boolean) => setDreamOn({ prisma, jobs }, userId, on);
   const runs: AgentRunRequest[] = [];
+  const decisionProviders = { resolve: vi.fn(async () => null) };
   const runtime: AgentRuntime = new ScriptedAgentRuntime();
   async function night(
     step?: (request: AgentRunRequest) => Promise<void>,
@@ -88,11 +89,29 @@ async function fixture(label: string) {
       yield { type: "done", text: "private result" };
     };
     await memoryNight(
-      { prisma, secretStore: new EncryptedSecretStore("fixture"), runtime, shutdownSignal },
+      {
+        prisma,
+        secretStore: new EncryptedSecretStore("fixture"),
+        runtime,
+        shutdownSignal,
+        decisionProviders,
+      },
       userId,
     );
   }
-  return { ...main, userId, actor, addBot, addSpace, jobs, toggle, night, runs, runtime };
+  return {
+    ...main,
+    userId,
+    actor,
+    addBot,
+    addSpace,
+    jobs,
+    toggle,
+    night,
+    runs,
+    runtime,
+    decisionProviders,
+  };
 }
 
 it("does nothing by default, schedules at local 3am and starts without a real note", async () => {
@@ -663,6 +682,42 @@ it("reports partial failure, coalesces retries and leaves an interrupted review 
   await f.night();
   expect(await f.cursor()).toBe(0);
   expect(await status()).toMatchObject({ nightEndedAt: expect.any(Date), nightFailed: false });
+});
+
+it("reviews automatic bots on Everyday without a decision connection and honors fixed models", async () => {
+  const f = await fixture("auto");
+  const { userId, spaceId } = f.actor;
+  const secret = await new EncryptedSecretStore("fixture").put("fixture-key", {
+    ...f.actor,
+    traceId: "test",
+    operationId: "test",
+    signal: new AbortController().signal,
+  });
+  await prisma.secret.create({ data: { ...secret, kind: "model", userId } });
+  const credential = await prisma.userModelCredential.create({
+    data: { userId, provider: "anthropic", label: "Test", secretId: secret.id },
+  });
+  await prisma.spaceMember.update({ where: { id: spaceId }, data: { modelAuto: true } });
+  await prisma.spaceModelCategory.create({
+    data: { userId, spaceId, credentialId: credential.id, category: "everyday", modelId: "daily" },
+  });
+  const { transport } = harnessRegistry["claude-code"];
+  if (transport.kind !== "controller") throw new Error("Missing CLI");
+  vi.spyOn(transport, "create").mockReturnValue(f.runtime);
+  onTestFinished(() => vi.restoreAllMocks());
+  for (const modelId of ["auto", "opus"]) {
+    const bot = await f.addBot(`-${modelId}`);
+    await prisma.bot.update({
+      where: { id: bot.botId },
+      data: { modelProvider: "claude-code", modelId },
+    });
+    await bot.send("Review this");
+  }
+  await f.send("Review this");
+  await f.toggle(true);
+  await f.night();
+  expect(f.runs.map((r) => r.model.id)).toEqual(["daily", "sonnet", "opus"]);
+  expect(f.decisionProviders.resolve).not.toHaveBeenCalled();
 });
 
 it("keeps a local bot local and never falls back from an unavailable review model", async () => {

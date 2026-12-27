@@ -181,6 +181,10 @@ tags:
     visible: "Model spend uses your provider keys."
     timeout: 10000
 - takeScreenshot: "10d-usage"
+- tapOn: "Categories"
+- assertVisible: "Memory review.*"
+- assertVisible: "Memory search.*"
+- takeScreenshot: "10e-usage-categories"
 - runFlow:
     file: subflows/open-link.yaml
     env:

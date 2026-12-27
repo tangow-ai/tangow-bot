@@ -25,7 +25,6 @@ import { localIso } from "./current-time.js";
 import type { HarnessDeps } from "./harness-registry.js";
 import { agentModelChoice, bindHarnesses, memberModelSelect } from "./harness-registry.js";
 import { ModelCallRuntime } from "./model-call-runtime.js";
-import { classifyModelRoute } from "./model-route-classification.js";
 import { nightPi } from "./night-pi.js";
 import { nightActions, nightGoal, nightTools } from "./night-tools.js";
 import { memoryModel } from "./recall-scope.js";
@@ -314,16 +313,7 @@ async function dream(
     const selected = await prepare({
       hasImages: false,
       secrets,
-      classify: async (provider) =>
-        classifyModelRoute({
-          provider:
-            provider ?? (await deps.decisionProviders?.resolve(spaceId, userId)) ?? undefined,
-          request: nightGoal,
-          context,
-          recentTurns: [],
-          hasImages: false,
-          secrets,
-        }),
+      classify: "everyday",
     });
     signal.throwIfAborted();
     if ("error" in selected) throw new Error(selected.error);
