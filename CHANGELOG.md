@@ -24,6 +24,7 @@ How to write an entry:
 
 #### Changed
 
+- On web, desktop and mobile, bots now keep narrow personal details and one-off corrections with the bot you told and reserve About you for context useful across topics.
 - Nightly reviews now merge duplicate memories across private bots and move shared facts to the right space or to About you on web, desktop and mobile.
 - When one of your private bots asks another to help you, the second bot can now use your preferences and what you’ve saved about its space on web, desktop and mobile.
 - A bot’s Activity now shows chat replies, routine runs and background tasks together on web, desktop and mobile, whether debug mode is on or off.
