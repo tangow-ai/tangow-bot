@@ -216,7 +216,9 @@ async function observeLive(run: LiveTrial, item: MemoryCase, trial: number): Pro
     recallCalls: result.trace.flatMap((step) => step.tools).filter((name) => name === "recall")
       .length,
     replaced: result.replaced ?? [],
-    lines: saved.map(({ line }) => line),
+    lines: saved.map(({ scope, line }) =>
+      scope.startsWith("space:") ? `[${scope}] ${line}` : line,
+    ),
     finalReply: result.artifacts["final-response"] || null,
     rememberCalls: result.rememberInputs?.length ?? 0,
     rememberInputs: result.rememberInputs ?? [],
