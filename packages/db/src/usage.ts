@@ -23,8 +23,8 @@ type UsageCellRow = {
 
 /**
  * A person's spend in a space over a period, one cell per bot, model and category, with the calls
- * of a run apart from those outside one. A run has one bot, one model and one category, and a
- * compaction pass one model, so the distinct counts of cells add up.
+ * of a run apart from those outside one. Recall keeps the run link for session totals, but like
+ * compaction its separate model calls count only toward spend, never runs or per-run averages.
  */
 export async function usageBreakdown(
   prisma: PrismaClient,
@@ -70,8 +70,8 @@ export async function usageBreakdown(
       provider: row.provider,
       model: row.model,
       category: category.success ? category.data : null,
-      hasRun: row.hasRun,
-      runs: row.runs,
+      hasRun: row.hasRun && row.category !== "recall",
+      runs: row.category === "recall" ? 0 : row.runs,
       compactions: row.compactions,
       inputTokens: row.inputTokens,
       outputTokens: row.outputTokens,

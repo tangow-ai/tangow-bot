@@ -2940,6 +2940,14 @@ msgstr "Hafıza"
 msgid "Memory changed elsewhere. Your edits weren’t saved."
 msgstr "Bellek başka bir yerde değiştirildi. Düzenlemeleriniz kaydedilmedi."
 
+#: src/pages/usage-settings.tsx:49
+msgid "Memory review"
+msgstr "Bellek incelemesi"
+
+#: src/pages/usage-settings.tsx:50
+msgid "Memory search"
+msgstr "Bellekte arama"
+
 #: src/pages/shell/composer-pickers.tsx:149
 msgid "Mentions"
 msgstr "Bahsetmeler"

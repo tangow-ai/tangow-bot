@@ -2940,6 +2940,14 @@ msgstr "记忆"
 msgid "Memory changed elsewhere. Your edits weren’t saved."
 msgstr "记忆已在别处更新。你的修改未保存。"
 
+#: src/pages/usage-settings.tsx:49
+msgid "Memory review"
+msgstr "记忆回顾"
+
+#: src/pages/usage-settings.tsx:50
+msgid "Memory search"
+msgstr "记忆搜索"
+
 #: src/pages/shell/composer-pickers.tsx:149
 msgid "Mentions"
 msgstr "提及"

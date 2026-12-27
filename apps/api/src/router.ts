@@ -4938,9 +4938,15 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
     },
     usage: {
-      breakdown: authed.usage.breakdown.handler(({ context, input }) =>
-        usageBreakdown(deps.prisma, context.actor, input.period),
-      ),
+      breakdown: authed.usage.breakdown.handler(async ({ context, input }) => {
+        const cells = await usageBreakdown(deps.prisma, context.actor, input.period);
+        // Older clients have no label for an unfamiliar category.
+        if (!input.memoryCategories) {
+          for (const cell of cells)
+            if (cell.category === "night" || cell.category === "recall") cell.category = null;
+        }
+        return cells;
+      }),
     },
     export: {
       bot: authed.export.bot.handler(async ({ context, input }) => {

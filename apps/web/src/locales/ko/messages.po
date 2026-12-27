@@ -2940,6 +2940,14 @@ msgstr "기억"
 msgid "Memory changed elsewhere. Your edits weren’t saved."
 msgstr "다른 곳에서 메모리가 변경되어 수정 내용이 저장되지 않았습니다."
 
+#: src/pages/usage-settings.tsx:49
+msgid "Memory review"
+msgstr "메모리 검토"
+
+#: src/pages/usage-settings.tsx:50
+msgid "Memory search"
+msgstr "메모리 검색"
+
 #: src/pages/shell/composer-pickers.tsx:149
 msgid "Mentions"
 msgstr "멘션"

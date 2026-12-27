@@ -2940,6 +2940,14 @@ msgstr "मेमोरी"
 msgid "Memory changed elsewhere. Your edits weren’t saved."
 msgstr "मेमोरी कहीं और बदली गई है। आपके बदलाव सेव नहीं हुए।"
 
+#: src/pages/usage-settings.tsx:49
+msgid "Memory review"
+msgstr "मेमोरी की समीक्षा"
+
+#: src/pages/usage-settings.tsx:50
+msgid "Memory search"
+msgstr "मेमोरी में खोज"
+
 #: src/pages/shell/composer-pickers.tsx:149
 msgid "Mentions"
 msgstr "उल्लेख"

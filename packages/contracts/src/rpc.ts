@@ -1000,7 +1000,9 @@ export const appContract = {
     get: oc.input(threadTarget.and(z.object({ artifactId: Id }))).output(ArtifactWithContentSchema),
   },
   usage: {
-    breakdown: oc.input(z.object({ period: UsagePeriodSchema })).output(z.array(UsageCellSchema)),
+    breakdown: oc
+      .input(z.object({ period: UsagePeriodSchema, memoryCategories: z.boolean().optional() }))
+      .output(z.array(UsageCellSchema)),
   },
   export: {
     bot: oc.input(botId).output(ExportManifestSchema),

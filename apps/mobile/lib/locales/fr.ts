@@ -498,6 +498,8 @@ export const FR_MESSAGES: Record<string, string> = {
     "{count} · {input} en entrée · {output} en sortie / compaction",
   Fixed: "Fixe",
   Compaction: "Compaction",
+  "Memory review": "Révision de la mémoire",
+  "Memory search": "Recherche en mémoire",
   "Not recorded": "Non enregistré",
   "Deleted bot": "Bot supprimé",
   Categories: "Catégories",
