@@ -11,8 +11,9 @@ final class Journey: XCTestCase {
     }
     let submit = app.buttons["Sign in"]
     XCTAssertTrue(submit.waitForExistence(timeout: 5))
-    XCTAssertFalse(submit.isEnabled)
     chooseFixture(app)
+    if !app.textFields["Email"].exists { app.buttons["Sign in"].tap() }
+    XCTAssertFalse(submit.isEnabled)
     let email = app.textFields["Email"]
     email.tap()
     email.typeText("test" + "@" + "example.invalid")
@@ -106,11 +107,11 @@ final class Journey: XCTestCase {
   button.tap()
 }
 
-@MainActor func chooseFixture(_ app: XCUIApplication) {
+@MainActor func chooseFixture(_ app: XCUIApplication, reopen: Bool = false) {
   let button = app.buttons["Server"]
   XCTAssertTrue(button.waitForExistence(timeout: 5))
   let address = "http://" + "127.0.0.1:" + String(port)
-  if button.value as? String == address { return }
+  if !reopen, button.value as? String == address { return }
   button.tap()
   let field = app.textFields["Server URL"]
   XCTAssertTrue(field.waitForExistence(timeout: 4))

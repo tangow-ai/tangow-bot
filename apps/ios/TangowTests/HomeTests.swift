@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 
 @testable import Tangow
@@ -934,5 +935,139 @@ extension HomeTests {
     XCTAssertEqual(session.selected, "t")
     XCTAssertTrue(try section("t:section:w").folded)
     XCTAssertEqual(session.lastBotID, "a")
+  }
+}
+
+extension HomeTests {
+  func testRenamedDuringFirstChoice() async throws {
+    server.answers["me"] = {
+      #"{"json":{"name":"Sample","spaceId":"s","primarySpaceId":"s","primaryBotId":"a","needsOnboarding":true,"needsModel":false}}"#
+    }
+    server.answers["bots/get"] = { #"{"json":{"name":"Atlas","spawnKey":"onboarding:first"}}"# }
+    server.answers["threads/messages"] = { #"{"json":{"entries":[]}}"# }
+    server.answers["integrationSetup/get"] = {
+      #"{"json":{"canConfigure":true,"needsSetup":true,"webUrl":"https://example.invalid","providers":[]}}"#
+    }
+    await session.refresh()
+    let arrival = try XCTUnwrap(session.onboarding)
+    await arrival.load()
+    guard case .picker = arrival.step else { return XCTFail("No initial choice") }
+    server.answers["bots/get"] = { #"{"json":{"name":"Renamed","spawnKey":"onboarding:first"}}"# }
+    server.answers["onboarding/start"] = { throw Failure.server }
+    await arrival.dress(name: "New name", character: "ivy")
+    XCTAssertFalse(server.asked.contains("bots/update"))
+    XCTAssertTrue(server.asked.contains("onboarding/start"))
+    XCTAssertFalse(server.asked.contains("onboarding/promptFocus"))
+    guard case .setup = arrival.step else { return XCTFail("Skipped required setup") }
+    let restored = open()
+    await restored.refresh()
+    let resumed = try XCTUnwrap(restored.onboarding)
+    await resumed.load()
+    guard case .setup = resumed.step else { return XCTFail("Relaunch repeated the choice") }
+    resumed.close()
+    server.answers["me"] = { #"{"json":{"name":"Sample","spaceId":"s"}}"# }
+    await session.refresh()
+    XCTAssertNil(session.onboarding)
+    await arrival.dress(name: "Stale", character: "ivy")
+    XCTAssertFalse(server.asked.contains("bots/update"))
+  }
+}
+
+extension HomeTests {
+  func testPickerRestart() async throws {
+    server.answers["me"] = {
+      #"{"json":{"spaceId":"s","primarySpaceId":"s","primaryBotId":"a","needsOnboarding":true,"needsModel":false}}"#
+    }
+    server.answers["bots/get"] = {
+      #"{"json":{"name":"Atlas","spawnKey":"onboarding:first"}}"#
+    }
+    server.answers["threads/messages"] = { #"{"json":{"entries":[]}}"# }
+    await session.refresh()
+    let first = try XCTUnwrap(session.onboarding)
+    await first.load()
+    guard case .picker = first.step else { return XCTFail() }
+    server.answers["bots/get"] = {
+      #"{"json":{"name":"Atlas","avatarCharacter":"ivy","spawnKey":"onboarding:first"}}"#
+    }
+    session = open()
+    await session.refresh()
+    let resumed = try XCTUnwrap(session.onboarding)
+    await resumed.load()
+    guard case .chat = resumed.step else { return XCTFail("Overwriting a new look") }
+    resumed.close()
+    await session.refresh()
+    XCTAssertNil(session.onboarding)
+  }
+
+  func testLostFirstEdit() async throws {
+    server.answers["me"] = {
+      #"{"json":{"spaceId":"s","primarySpaceId":"s","primaryBotId":"a","needsOnboarding":true,"needsModel":false}}"#
+    }
+    var name = "Atlas"
+    server.answers["bots/get"] = {
+      Sample.json([
+        "json": ["name": name, "avatarCharacter": name == "Atlas" ? "scout" : "ivy", "spawnKey": "onboarding:first"]
+      ])
+    }
+    server.answers["threads/messages"] = { #"{"json":{"entries":[]}}"# }
+    await session.refresh()
+    let first = try XCTUnwrap(session.onboarding)
+    await first.load()
+    guard case .picker = first.step else { return XCTFail() }
+    server.answers["bots/update"] = {
+      name = "One"
+      throw URLError(.networkConnectionLost)
+    }
+    await first.dress(name: "One", character: "ivy")
+    server.answers["bots/update"] = {
+      name = "Two"
+      return #"{"json":{}}"#
+    }
+    await first.dress(name: "Two", character: "ivy")
+    XCTAssertEqual(name, "Two")
+  }
+
+  func testUnavailableFirstProfile() async throws {
+    server.answers["me"] = {
+      #"{"json":{"spaceId":"s","primarySpaceId":"s","primaryBotId":"a","needsOnboarding":true,"needsModel":false}}"#
+    }
+    await session.refresh()
+    let first = try XCTUnwrap(session.onboarding)
+    server.answers["me"] = { throw Failure.server }
+    await first.load()
+    guard case .retry = first.step else { return XCTFail() }
+    var reads = 0
+    server.answers["me"] = {
+      reads += 1
+      if reads == 1 { throw Failure.server }
+      return
+        #"{"json":{"spaceId":"s","primarySpaceId":"s","primaryBotId":"a","needsOnboarding":false,"needsModel":false}}"#
+    }
+    try await first.connected()
+    XCTAssertTrue(first.awake)
+    server.answers["bots/get"] = { throw Failure.server }
+    await first.afterAnimation()
+    guard case .chat = first.step else { return XCTFail() }
+    XCTAssertFalse(server.asked.contains("bots/update"))
+  }
+}
+
+extension HomeTests {
+  func testClayStays() async throws {
+    let shown = await ClayPicture.load("p01-1600", pixels: 200)
+    XCTAssertNotNil(shown)
+    // The renderer draws once and runs no task, like the first frame of a new view.
+    let renderer = ImageRenderer(
+      content: ClayPicture(name: "p01-1600").frame(width: 200, height: 100))
+    renderer.scale = 1
+    let first = try XCTUnwrap(renderer.cgImage)
+    var pixel = [UInt8](repeating: 0, count: 4)
+    let context = try XCTUnwrap(
+      CGContext(
+        data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    context.draw(first, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+    XCTAssertGreaterThan(pixel[3], 250)
   }
 }

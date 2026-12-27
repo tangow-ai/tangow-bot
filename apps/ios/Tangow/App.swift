@@ -31,7 +31,7 @@ import SwiftUI
               }
             }
         } else {
-          SignIn(session: session).id(session.server)
+          SignIn(session: session)
         }
       }
       .environment(\.locale, Language.shared.locale)
@@ -58,6 +58,33 @@ struct Tabs: View {
   @State private var settings = false
 
   var body: some View {
+    ZStack {
+      if let arrival = session.onboarding {
+        FirstSteps(arrival: arrival) {
+          if session.primary?.id == arrival.bot.id { place = .primary }
+        }.id(arrival.id).background(Tokens.background.ignoresSafeArea())
+      } else if session.endpoint?.starting == .registered, session.error == nil,
+        session.rosterDate == nil
+      {
+        Tokens.background.ignoresSafeArea().overlay { ProgressView() }
+      } else {
+        tabs
+      }
+    }
+    .task(id: phase) {
+      guard phase == .active else { return }
+      while !Task.isCancelled {
+        await session.account.load(session)
+        do { try await Task.sleep(for: .seconds(300)) } catch { return }
+      }
+    }
+    .task(id: phase) { await session.poll(active: phase == .active) }
+    .onChange(of: session.primary?.id) {
+      if place == .primary && session.primary == nil { place = .home }
+    }
+  }
+
+  private var tabs: some View {
     TabView(selection: $place) {
       if let primary = session.primary {
         Tab(value: Place.primary) {
@@ -94,66 +121,11 @@ struct Tabs: View {
       }
     }
     .overlay { if !settings { bar } }
-    .task(id: phase) {
-      guard phase == .active else { return }
-      while !Task.isCancelled {
-        await session.account.load(session)
-        do { try await Task.sleep(for: .seconds(300)) } catch { return }
-      }
-    }
-    .task(id: phase) { await session.poll(active: phase == .active) }
-    .onChange(of: session.primary?.id) {
-      if place == .primary && session.primary == nil { place = .home }
-    }
   }
 
   private var bar: Bar {
     Bar(waiting: session.hasTurns, primary: session.primary, place: $place) {
       taps[place, default: 0] += 1
-    }
-  }
-}
-
-struct SignIn: View {
-  let session: Session
-  private var server: String { session.server }
-  @State private var email = ""
-  @State private var password = ""
-  @FocusState private var focus: Field?
-  enum Field { case email, password }
-  var ready: Bool {
-    !session.busy && !server.isEmpty && !email.isEmpty && !password.isEmpty
-  }
-
-  func submit() {
-    guard ready else { return }
-    focus = nil
-    Task { await session.login(server: server, email: email, password: password) }
-  }
-
-  var body: some View {
-    NavigationStack {
-      Form {
-        Section {
-          ServerButton(session: session)
-          TextField(t("Email"), text: $email).textContentType(.username).keyboardType(.emailAddress)
-            .focused($focus, equals: .email).submitLabel(.next).onSubmit { focus = .password }
-          SecureField(t("Password"), text: $password).textContentType(.password)
-            .focused($focus, equals: .password).submitLabel(.go).onSubmit(submit)
-        } footer: {
-          if let error = session.error { Text(error).foregroundStyle(Tokens.destructive) }
-        }
-        Button(action: submit) {
-          HStack {
-            Spacer()
-            if session.busy { ProgressView() } else { Text(t("Sign in")) }
-            Spacer()
-          }
-        }.disabled(!ready)
-      }
-      .disabled(session.busy)
-      .textInputAutocapitalization(.never).autocorrectionDisabled()
-      .navigationTitle(t("Tangow"))
     }
   }
 }

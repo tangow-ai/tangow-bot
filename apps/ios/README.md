@@ -4,7 +4,7 @@ An experiment, built from source and not released: Expo remains the shipping cli
 
 ## Try it
 
-It needs Xcode with an iOS 26 simulator or later, and a Tangow server you already have an account on. Boot one iOS 26 or later simulator before installing. If several are running, replace both occurrences of `booted` with the intended simulator ID. From the repository root:
+It needs Xcode with an iOS 26 simulator or later, and a Tangow server that accepts sign-ups or an existing account. Boot one iOS 26 or later simulator before installing. If several are running, replace both occurrences of `booted` with the intended simulator ID. From the repository root:
 
 ```sh
 pnpm install
@@ -15,7 +15,7 @@ xcrun simctl install booted build/Build/Products/Release-iphonesimulator/Tangow.
 xcrun simctl launch booted org.example.native.Tangow
 ```
 
-Or open `Tangow.xcodeproj` after `pnpm bundle` and run the shared Tangow scheme. Sign in with the server's HTTPS address, or `http://127.0.0.1` and its port for a server on this Mac.
+Or open `Tangow.xcodeproj` after `pnpm bundle` and run the shared Tangow scheme. Choose Server, then sign up or sign in with the server's HTTPS address, or `http://127.0.0.1` and its port for a server on this Mac.
 
 On an iPhone, choose your team and a bundle identifier of your own when you build, without committing them. Use HTTPS for a public server. Choose Server before signing in or in Settings.
 

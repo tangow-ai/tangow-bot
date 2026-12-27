@@ -270,10 +270,12 @@ import SwiftUI
     let changed = next?.origin != previous?.origin
     if !changed {
       next?.token = credential?.token
+      next?.starting = previous?.starting
       next?.choiceOrigin = previous?.choiceOrigin
     }
     try commit(next)
     endpoint = next
+    serverRevision += 1
     if changed {
       uncertainPassword = false
       if signedIn { await logout(committed: true) }
@@ -315,8 +317,59 @@ import SwiftUI
     } catch { unreadable = true }
   }
 
+  private(set) var serverRevision = 0
+  var explicitLogin = false
+  var onboarding: FirstArrival?
+  private var waitingBot: String?
+
+  func saveArrival(_ checkpoint: Endpoint.Arrival?) throws {
+    guard var target = endpoint, signedIn, try store.endpoint() == target else { throw Failure.storage }
+    if target.starting == checkpoint { return }
+    target.starting = checkpoint
+    try commit(target)
+    endpoint = target
+  }
+  func clearAuthError() { error = nil }
+
+  func recoveryURL() async -> String? {
+    guard let endpoint, !signedIn else { return nil }
+    var request = endpoint.request("api/auth/capabilities", body: Data())
+    request.httpMethod = "GET"
+    request.httpBody = nil
+    struct Capabilities: Decodable { let passwordReset: Bool; let resetUrl: String? }
+    guard let data = try? await transport(request),
+      let result = try? JSONDecoder().decode(Capabilities.self, from: data),
+      result.passwordReset, let url = result.resetUrl, !url.isEmpty,
+      endpoint == self.endpoint, !Task.isCancelled else { return nil }
+    return url
+  }
+
+  func mail(_ email: String, reset: String?) async -> Bool {
+    guard let endpoint, !busy, !signedIn else { return false }
+    busy = true
+    defer { busy = false }
+    error = nil
+    do {
+      var values = ["email": email]
+      values["redirectTo"] = reset
+      let action = reset == nil ? "send-verification-email" : "request-password-reset"
+      let body = try JSONEncoder().encode(values)
+      _ = try await transport(endpoint.request("api/auth/" + action, body: body))
+      return self.endpoint == endpoint
+    } catch {
+      self.error = settingsFailure(error, t("Could not continue"))
+      return false
+    }
+  }
+
   func login(server: String, email: String, password: String) async {
-    guard !busy, !signedIn, !needsRemoval, !unreadable else { return }
+    _ = await authenticate(server: server, email: email, password: password, name: nil)
+  }
+
+  /// A null registration token or an unverified login opens the mailbox step. Never repeat a registration
+  /// whose response was lost. A sign-in can recover the session without another write.
+  func authenticate(server: String, email: String, password: String, name: String?) async -> Bool {
+    guard !busy, !signedIn, !needsRemoval, !unreadable else { return false }
     busy = true
     defer { busy = false }
     error = nil
@@ -327,15 +380,40 @@ import SwiftUI
         target.access = endpoint.access
         target.choiceOrigin = endpoint.choiceOrigin
       }
-      let body = try JSONEncoder().encode([
-        "email": email.trimmingCharacters(in: .whitespacesAndNewlines), "password": password,
-      ])
-      let data = try await transport(target.request("api/auth/sign-in/email", body: body))
-      guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-        let token = json["token"] as? String, !token.isEmpty
-      else { throw Failure.server }
+      let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
+      func send(_ name: String?) async throws -> String? {
+        var fields = ["email": address, "password": password]
+        if let name {
+          let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+          let prefix = String(address.prefix { $0 != "@" })
+          fields["name"] = clean.isEmpty ? (prefix.isEmpty ? "User" : prefix) : clean
+        }
+        let body = try JSONEncoder().encode(fields)
+        let path = name == nil ? "api/auth/sign-in/email" : "api/auth/sign-up/email"
+        let data = try await transport(target.request(path, body: body))
+        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        if name != nil, json?["token"] is NSNull { return nil }
+        guard let token = json?["token"] as? String, !token.isEmpty else { throw Failure.server }
+        return token
+      }
+      do {
+        guard let token = try await send(name) else { return true }
+        target.token = token
+      } catch let refusal as AccessRefusal { throw refusal }
+      catch Failure.verification { return true }
+      catch Failure.rejected(let reason) { throw Failure.rejected(reason) }
+      catch let error as URLError where [.notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed, .secureConnectionFailed].contains(error.code) {
+        throw Failure.rejected(t("Could not reach that server"))
+      }
+      catch {
+        guard name != nil else { throw error }
+        do { target.token = try await send(nil) }
+        catch Failure.verification { return true }
+        catch { throw Failure.server }
+        guard target.token != nil else { throw Failure.server }
+      }
       guard try store.endpoint() == endpoint else { throw Failure.storage }
-      target.token = token
+      target.starting = name == nil ? nil : .registered
       try commit(target)
       endpoint = target
       credential = target.credential
@@ -346,7 +424,10 @@ import SwiftUI
       self.error = t("Invalid server URL")
     } catch Failure.unauthorized {
       self.error = t("Wrong email or password.")
-    } catch { self.error = t("Could not continue") }
+    } catch {
+      self.error = name == nil ? t("Could not continue") : t("Your account may be ready. Check your email or sign in.")
+    }
+    return false
   }
 
   func poll(
@@ -587,6 +668,21 @@ import SwiftUI
       select(pages.first { $0.id == preferred }?.id ?? inbox.current)
       showTurns(inbox.turns)
       primary = inbox.primary
+      if inbox.due == false, let id = waitingBot, id == primary?.id, onboarding == nil {
+        let api = Services(self)
+        if (try? await api.raw("onboarding/promptFocus", ["botId": id])) != nil {
+          waitingBot = nil
+        }
+        try api.check()
+      }
+      if let bot = primary, waitingBot != bot.id, let personal = inbox.personal, bot.spaceId == personal,
+        onboarding == nil, inbox.due == true || endpoint?.starting?.belongs(to: bot.id) == true {
+        select(personal)
+        waitingBot = bot.id
+        onboarding = FirstArrival(session: self, bot: bot)
+      } else if onboarding?.bot.id != primary?.id {
+        onboarding = nil
+      }
       initials = inbox.initials
       rosterDate = .now
       roster = Dictionary(inbox.roster.map { ($0.id, $0) }) { first, _ in first }
@@ -689,6 +785,7 @@ import SwiftUI
       if !committed {
         var saved = endpoint
         saved?.token = nil
+        saved?.starting = nil
         try commit(saved)
         endpoint = saved
       }
@@ -699,6 +796,9 @@ import SwiftUI
     }
     let previous = credential
     credential = nil
+    waitingBot = nil
+    explicitLogin = true
+    onboarding = nil
     error = passwordNotice
     if revoke, let previous {
       Task { [transport] in

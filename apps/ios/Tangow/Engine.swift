@@ -69,6 +69,8 @@ struct WaitingItem: Decodable, Identifiable, Hashable {
 struct Inbox: Decodable {
   let turns: [WaitingItem]
   let viewer: String?
+  let due: Bool?
+  let personal: String?
   let current: String
   var pages: [SpacePage]
   /// Every bot and group across spaces, folded away or not.

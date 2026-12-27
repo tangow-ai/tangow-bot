@@ -50,6 +50,7 @@ struct ProviderForm: View {
     nonmutating set { attempt.secret = newValue }
   }
   @State private var code = ""
+  @State private var useKey = false
   @State private var found: [String] = []
   @State private var attempt: ProviderAttempt
   var login: Login? { attempt.login }
@@ -59,7 +60,14 @@ struct ProviderForm: View {
   @State private var notice: String?
   @Environment(\.dynamicTypeSize) private var size
   @Environment(\.openURL) private var openURL
-  init(store: ModelStore, provider: Provider?) {
+  let arrival: FirstArrival?
+  let selection: Binding<String?>
+  init(
+    store: ModelStore, provider: Provider?, arrival: FirstArrival? = nil,
+    selection: Binding<String?> = .constant(nil)
+  ) {
+    self.arrival = arrival
+    self.selection = selection
     _attempt = State(initialValue: ProviderAttempt(store.api, harness: provider == nil))
     self.store = store
     self.provider = provider
@@ -72,6 +80,9 @@ struct ProviderForm: View {
   }
   var busy: Bool { job != nil || attempt.job != nil || attempt.saving != nil }
   var body: some View {
+    if let arrival { firstModel(arrival, selection: selection) } else { settings }
+  }
+  private var settings: some View {
     Form {
       if let error = error ?? attempt.error { SettingsError(message: error) }
       if let notice { Text(notice) }
@@ -163,30 +174,13 @@ struct ProviderForm: View {
     TextField(t("Server URL"), text: field("baseUrl")).keyboardType(.URL).onChange(
       of: fields["baseUrl"]
     ) {
-      found = []
-      attempt.changeAddress()
-      attempt.error = nil
-      error = nil
-      notice = nil
+      resetServer()
     }
     DisclosureGroup(t("Setup help")) {
       Text(t("Paste the OpenAI-compatible address from your server. Tangow adds /v1 if needed."))
     }.tint(Tokens.mutedForeground)
     Button(t("Find models")) {
-      run(t("Could not reach this model server"), secret: secret) {
-        let raw = try await api.raw("models/probeOpenAiCompatible", fields, secret: secret)
-        guard let engine = api.session.engine else { throw CancellationError() }
-        let result: Probe = try await engine.connectorReply("models/probeOpenAiCompatible", raw)
-        try api.check()
-        found = result.models
-        if clean("modelId").isEmpty { fields["modelId"] = found.first ?? "" }
-        notice =
-          found.isEmpty
-          ? t("Server found. Enter a model name.")
-          : found.count == 1
-            ? t("Found {count} model.", ["count": 1])
-            : t("Found {count} models.", ["count": found.count])
-      }
+      probe()
     }.disabled(clean("baseUrl").isEmpty)
     if !found.isEmpty {
       NavigationLink(t("Use a found model")) {
@@ -249,9 +243,26 @@ struct ProviderForm: View {
     }
     error = nil
     notice = nil
-    attempt.save(fields, custom: provider?.custom == true) { active in await confirm(active) }
+    attempt.save(fields, custom: provider?.custom == true, arrival: arrival) { active in await confirm(active) }
   }
   func confirm(_ active: Bool) async {
+    if let arrival {
+      code = ""
+      do {
+        if provider == nil {
+          _ = try await api.raw("firstClaude")
+        } else if !active {
+          _ = try await api.raw("models/setDefault", fields)
+        }
+      } catch {
+        if (try? await arrival.connected()) != nil { return }
+        self.error = settingsFailure(error, t("Could not change the default model"))
+        return
+      }
+      do { try await arrival.connected() }
+      catch { self.error = settingsFailure(error, t("Could not connect")) }
+      return
+    }
     let uses = active && store.data?.allowsDefault == true
     await store.refresh()
     notice =
@@ -272,7 +283,35 @@ struct ProviderForm: View {
       await confirm(attempt.usesModel)
     }
   }
-  @ViewBuilder func pending(_ attempt: Login) -> some View {
+  private func resetServer() {
+    found = []
+    attempt.changeAddress()
+    attempt.error = nil
+    error = nil
+    notice = nil
+  }
+  private func probe() {
+    run(t("Could not reach this model server"), secret: secret) {
+      let raw = try await api.raw("models/probeOpenAiCompatible", fields, secret: secret)
+      guard let engine = api.session.engine else { throw CancellationError() }
+      let result: Probe = try await engine.connectorReply("models/probeOpenAiCompatible", raw)
+      try api.check()
+      found = result.models
+      if clean("modelId").isEmpty { fields["modelId"] = found.first ?? "" }
+      notice =
+        found.isEmpty
+        ? t("Server found. Enter a model name.")
+        : found.count == 1
+          ? t("Found {count} model.", ["count": 1])
+          : t("Found {count} models.", ["count": found.count])
+    }
+  }
+  private func submitCode() {
+    let pasted = code
+    code = ""
+    attempt.submit(pasted)
+  }
+  @ViewBuilder func pending(_ attempt: Login, inline: Bool = false) -> some View {
     if let url = try? serviceURL(attempt.verificationUri ?? "") {
       Button(url.host() ?? t("Sign in")) { openURL(url) }
     }
@@ -288,11 +327,145 @@ struct ProviderForm: View {
       if provider != nil { Text(t("The final page may not load. Paste its URL or code here.")) }
       SecureField(t("Authorization code"), text: $code)
       if busy { Text(t("Waiting for sign-in…")) }
-      Button(t("Submit")) {
-        let pasted = code
-        code = ""
-        self.attempt.submit(pasted)
-      }.disabled(code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+      if !inline {
+        Button(t("Submit")) { submitCode() }.disabled(
+          code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+      }
     }
+  }
+}
+
+extension ProviderForm {
+  @ViewBuilder func firstModel(_ arrival: FirstArrival, selection: Binding<String?>) -> some View {
+    let custom = provider?.custom == true
+    let subscription = selected?.subscription == true && !useKey
+    let claude = provider == nil
+    let connected = claude && store.data?.signedIn == true
+    let title =
+      login != nil
+      ? t("Submit")
+      : connected
+        ? t("Continue")
+        : (claude || subscription) ? selected?.oauthLabel ?? t("Sign in") : t("Continue")
+    let disabled =
+      login != nil
+      ? login?.userCode != nil || code.isEmpty
+      : custom
+        ? clean("baseUrl").isEmpty || clean("modelId").isEmpty
+        : !claude && !subscription
+          && (selected?.key != true
+            || secret.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    let held = busy || arrival.awake
+    StartFrame(
+      title: t("Plug in a brain."),
+      scene: Clay(
+        scene: "model", from: arrival.source,
+        awake: arrival.awake, next: { Task { await arrival.afterAnimation() } }), label: held ? t("Connecting…") : title,
+      status: error ?? attempt.error, busy: held, disabled: disabled || held,
+      submit: {
+        if login != nil {
+          submitCode()
+        } else if connected {
+          run { await confirm(false) }
+        } else if claude || subscription {
+          begin()
+        } else {
+          send("models/connect")
+        }
+      }
+    ) {
+      Menu {
+        if store.data?.harnessAvailable == true {
+          Button(t("Claude subscription")) { selectProvider("") }
+        }
+        ForEach(store.data?.providers ?? []) { option in
+          Button(option.startName) { selectProvider(option.id) }
+        }
+      } label: {
+        menuRow(t("Provider"), provider?.startName ?? t("Claude subscription"))
+      }.disabled(held && login == nil)
+      if let login {
+        pending(login, inline: true)
+      } else {
+        Group {
+          if let provider {
+            if custom {
+              HStack {
+                TextField(t("Server URL"), text: field("baseUrl")).keyboardType(.URL)
+                  .onChange(of: fields["baseUrl"]) { resetServer() }
+                Button { probe() } label: {
+                  Image(systemName: "magnifyingglass").frame(width: 44, height: 44)
+                }.accessibilityLabel(t("Find models")).disabled(clean("baseUrl").isEmpty)
+              }.background(Tokens.card, in: RoundedRectangle(cornerRadius: Tokens.linkRadius))
+              HStack {
+                TextField(t("Model"), text: field("modelId"))
+                if !found.isEmpty {
+                  Menu {
+                    ForEach(found, id: \.self) { model in Button(model) { fields["modelId"] = model } }
+                  } label: {
+                    Image(systemName: "chevron.down").frame(width: 44, height: 44)
+                  }.accessibilityLabel(t("Use a found model"))
+                }
+              }.background(Tokens.card, in: RoundedRectangle(cornerRadius: Tokens.linkRadius))
+            } else {
+              Menu {
+                ForEach(provider.entries) { entry in
+                  Button(entry.label) {
+                    fields["modelId"] = entry.value
+                    useKey = false
+                    secret = ""
+                    attempt.error = nil
+                  }
+                }
+              } label: {
+                menuRow(t("Model"), selected?.label ?? "")
+              }
+            }
+            if custom ? useKey : (!subscription && selected?.key == true) {
+              key.submitLabel(.go).onSubmit { if !disabled && !held { send("models/connect") } }
+            }
+          }
+        }.disabled(held)
+      }
+    } links: {
+      if login != nil || attempt.job != nil {
+        Button(t("Cancel")) {
+          attempt.cancel()
+          code = ""
+        }.frame(minHeight: 44)
+      }
+      if custom && !useKey {
+        Button(t("Add API key")) { useKey = true }.frame(minHeight: 44)
+      } else if selected?.subscription == true && selected?.key == true {
+        Button(useKey ? selected?.oauthLabel ?? t("Sign in") : t("Or paste an API key")) {
+          attempt.cancel()
+          code = ""
+          secret = ""
+          useKey.toggle()
+        }.frame(minHeight: 44)
+      }
+    } corner: {
+      Button(t("Sign out")) { Task { await api.session.logout() } }.frame(minHeight: 44)
+    }
+    .textInputAutocapitalization(.never).autocorrectionDisabled()
+    .onChange(of: login?.loginId) { code = "" }
+    .onDisappear { attempt.cancel() }
+  }
+
+  private func selectProvider(_ id: String) {
+    attempt.cancel()
+    code = ""
+    selection.wrappedValue = id
+  }
+
+  private func menuRow(_ label: String, _ value: String) -> some View {
+    HStack {
+      Text(label)
+      Spacer()
+      Text(value).foregroundStyle(Tokens.mutedForeground)
+      Image(systemName: "chevron.up.chevron.down").font(.footnote)
+    }.padding(.horizontal, 14).frame(minHeight: Tokens.field)
+      .background(Tokens.card, in: RoundedRectangle(cornerRadius: Tokens.linkRadius))
+      .accessibilityElement(children: .combine).accessibilityLabel(label).accessibilityValue(value)
   }
 }

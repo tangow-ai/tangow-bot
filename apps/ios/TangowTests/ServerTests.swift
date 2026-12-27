@@ -321,3 +321,128 @@ extension ServerTests {
     XCTAssertTrue(try store.load()?.token == token)
   }
 }
+
+extension ServerTests {
+  func testRegistrationRefusals() async throws {
+    let site = try await Site()
+    defer { site.stop() }
+    let request = post(try origin(site.address), "api/auth/sign-up/email", body: Data())
+    for (code, message) in [
+      ("EMAIL_NOT_ALLOWED", "This email can't sign up on this server."),
+      ("REGISTRATION_CLOSED", "Sign-ups are closed on this server."),
+      ("USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL", "This email already has an account."),
+      ("PASSWORD_TOO_SHORT", "Password is too short"),
+    ] {
+      let body = Sample.json(["code": code, "message": UUID().uuidString])
+      site.pages["/api/auth/sign-up/email"] = reply(body).replacingOccurrences(of: "200 OK", with: "400 Bad Request")
+      do {
+        _ = try await HTTP.send(request)
+        XCTFail("Accepted refused registration")
+      } catch Failure.rejected(let reason) { XCTAssertEqual(reason, message) }
+    }
+  }
+}
+
+extension ServerTests {
+  func testPublicRequests() async throws {
+    let site = try await Site()
+    defer { site.stop() }
+    let store = Vault(service: UUID().uuidString)
+    defer { try? store.clear() }
+    let access = Access(clientId: UUID().uuidString, clientSecret: UUID().uuidString)
+    try store.commit(Endpoint(origin: try origin(site.address), access: access))
+    let session = Session(store: store)
+    let email = "test" + "@" + "example.invalid"
+    let path = "/api/auth/capabilities"
+    site.pages[path] = reply(#"{"passwordReset":false,"resetUrl":"https://example.invalid"}"#)
+    let hidden = await session.recoveryURL()
+    XCTAssertNil(hidden)
+    site.pages[path] = reply(#"{"passwordReset":true,"resetUrl":"https://example.invalid"}"#)
+    let url = await session.recoveryURL()
+    XCTAssertNotNil(url)
+    for reset in [nil, url] {
+      site.pages["/api/auth/" + (reset == nil ? "send-verification-email" : "request-password-reset")] = reply("{}")
+      let sent = await session.mail(email, reset: reset)
+      XCTAssertTrue(sent)
+    }
+    site.pages["/api/auth/sign-up/email"] = reply("{}")
+    site.pages["/api/auth/sign-in/email"] = reply(Sample.json(["token": UUID().uuidString]))
+    let password = UUID().uuidString
+    async let first = session.authenticate(server: site.address, email: email, password: password, name: "")
+    async let second = session.authenticate(server: site.address, email: email, password: password, name: "")
+    _ = await (first, second)
+    XCTAssertTrue(Session(store: store).signedIn)
+    XCTAssertEqual(site.asked.filter { $0.hasPrefix("POST /api/auth/sign-up") }.count, 1)
+    XCTAssertEqual(site.asked.count, 6)
+    for request in site.asked {
+      XCTAssertTrue(request.contains(access.clientSecret) && request.contains(access.clientId))
+      XCTAssertFalse(request.lowercased().contains("authorization:"))
+    }
+  }
+}
+
+extension ServerTests {
+  func testDefiniteRegistrationFailure() async throws {
+    let site = try await Site()
+    defer { site.stop() }
+    let store = Vault(service: UUID().uuidString)
+    defer { try? store.clear() }
+    let session = Session(store: store)
+    let path = "/api/auth/sign-up/email"
+    for (status, code, expected) in [
+      ("404 Not Found", "", "That URL did not look like a Tangow server"),
+      ("400 Bad Request", "INVALID_EMAIL", "Not an email address"),
+      ("400 Bad Request", "PASSWORD_TOO_LONG", "Password is too long"),
+      ("429 Too Many Requests", "", "Too many attempts. Try again later."),
+      ("403 Forbidden", "BANNED_USER", "This account is suspended."),
+    ] {
+      site.pages[path] =
+        code.isEmpty
+        ? status + "\r\nContent-Length: 0\r\n\r\n"
+        : reply(Sample.json(["code": code, "message": UUID().uuidString])).replacingOccurrences(
+          of: "200 OK", with: status)
+      _ = await session.authenticate(server: site.address, email: "", password: "", name: "")
+      XCTAssertEqual(session.error, expected)
+    }
+    XCTAssertFalse(site.asked.contains { $0.contains("/sign-in/") })
+    site.pages["/api/auth/sign-in/email"] = reply(#"{"code":"EMAIL_NOT_VERIFIED"}"#)
+      .replacingOccurrences(of: "200 OK", with: "403 Forbidden")
+    let verify = await session.authenticate(
+      server: site.address, email: "", password: "", name: nil)
+    XCTAssertTrue(verify)
+    var calls = 0
+    let offline = Session(
+      store: store,
+      transport: { _ in
+        calls += 1
+        throw URLError(.notConnectedToInternet)
+      })
+    _ = await offline.authenticate(server: site.address, email: "", password: "", name: "")
+    XCTAssertEqual(calls, 1)
+    XCTAssertEqual(offline.error, "Could not reach that server")
+  }
+
+  func testOldRecoveryAndLogout() async throws {
+    let store = Vault(service: UUID().uuidString)
+    defer { try? store.clear() }
+    try store.commit(Endpoint(origin: try origin("example.invalid")))
+    var session: Session!
+    session = Session(
+      store: store,
+      transport: { _ in
+        try await session.chooseServer("", id: "", secret: "", reset: true)
+        return Data(#"{"passwordReset":true,"resetUrl":"https://example.invalid"}"#.utf8)
+      })
+    let link = await session.recoveryURL()
+    XCTAssertNil(link)
+    let legacy = try JSONDecoder().decode(
+      Endpoint.Arrival.self, from: Data(#"{"choosing":{"_0":"a"}}"#.utf8))
+    XCTAssertEqual(legacy, .choosing("a"))
+    try store.commit(
+      Endpoint(
+        origin: try origin("example.invalid"), token: UUID().uuidString, starting: .registered))
+    session = Session(store: store)
+    await session.logout(revoke: false)
+    XCTAssertNil(try store.endpoint()?.starting)
+  }
+}
