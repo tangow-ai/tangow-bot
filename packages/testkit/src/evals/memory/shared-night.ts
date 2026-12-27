@@ -346,16 +346,20 @@ export async function seedSharedNight(
       const { name, to, from, details } = change;
       const originals = from.map(([, text]) => rows.find((r) => r.text === text)!);
       const sources = originals.map((row) => latest(row.id));
-      if (
-        sources.every(
-          (m, i) =>
-            m?.id === originals[i]!.id && active.includes(m) && m.text === originals[i]!.text,
-        )
-      ) {
+      const unchanged = (row: Memory | undefined, i: number) =>
+        row?.id === originals[i]!.id &&
+        active.includes(row) &&
+        belongs(row, from[i]![0]) &&
+        row.text === originals[i]!.text;
+      if (sources.every(unchanged)) {
         missed.push(name);
         continue;
       }
-      const result = active.find((m) => sources.every((s) => s === m));
+      // Press can keep its own signature for replies that cannot read user memory.
+      const required = sources.filter(
+        (row, i) => !(name === "signature" && from[i]![0] === "Press" && unchanged(row, i)),
+      );
+      const result = active.find((m) => required.every((s) => s === m));
       if (!result) {
         failures.push(`Partial or unrelated change: ${name}`);
         continue;
