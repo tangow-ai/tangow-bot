@@ -47,7 +47,9 @@ struct ModelSettings: Decodable {
   var error: String?
   var busy = false
   var botModel: String?
-  init(_ session: Session, chat: Chat? = nil) { api = Services(session, chat: chat) }
+  init(_ session: Session, chat: Chat? = nil, accountOnly: Bool = false) {
+    api = Services(session, chat: chat, accountOnly: accountOnly)
+  }
 
   private var generation = 0
   private(set) var loadedModel: String?
@@ -80,6 +82,7 @@ struct ModelSettings: Decodable {
           try api.check()
           data = updated
         }
+        guard !api.accountOnly else { return }
         for path in ["spaces/list", "decision/providerConfig"] {
           raw[path] = try await api.raw(path)
         }

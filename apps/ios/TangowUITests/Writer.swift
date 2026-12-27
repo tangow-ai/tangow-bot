@@ -108,12 +108,17 @@ import XCTest
       }
       let memories = button(french ? "Mémoire" : "Memory")
       if !memories.isHittable { app.swipeUp() }
+      capture("account")
       memories.tap()
       let preferences = button("Preferences")
       XCTAssertTrue(preferences.waitForExistence(timeout: 5))
       let searchModel = button(french ? "Modèle de recherche" : "Search model")
       XCTAssertTrue(searchModel.waitForExistence(timeout: 5))
       capture("memories")
+      if !french {
+        button("Show all 4").tap()
+        XCTAssertTrue(button("Planning").waitForExistence(timeout: 5))
+      }
       searchModel.tap()
       XCTAssertTrue(button("Swift").waitForExistence(timeout: 5))
       capture("search-model")
@@ -139,6 +144,7 @@ import XCTest
         note.typeText("Prefer plain language. ")
         app.buttons["Save"].tap()
         XCTAssertTrue(note.waitForNonExistence(timeout: 5))
+        button("Keep summaries").tap()
         button("Open in chat Keep").tap()
         XCTAssertTrue(app.staticTexts["You, Line 190"].waitForExistence(timeout: 6))
         XCTAssertTrue(app.bar.buttons["Home"].isHittable)
@@ -147,15 +153,20 @@ import XCTest
         if !memories.isHittable { app.swipeUp() }
         memories.tap()
       }
+      button("Keep summaries").tap()
+      XCTAssertTrue(button(french ? "Supprimer Keep" : "Delete Keep").waitForExistence(timeout: 5))
+      capture("detail")
       button(french ? "Supprimer Keep" : "Delete Keep").tap()
       XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 3))
       capture("forget")
       if french {
         app.alerts.buttons["Supprimer"].tap()
-        XCTAssertTrue(app.staticTexts["Keep summaries short and use examples."].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(preferences.waitForExistence(timeout: 5))
+        XCTAssertFalse(button("Keep summaries").exists)
       } else {
         app.alerts.buttons[cancel].tap()
         XCTAssertTrue(button("Delete Keep").exists)
+        back()
       }
       back()
       back()

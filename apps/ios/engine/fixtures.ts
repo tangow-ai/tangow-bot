@@ -773,6 +773,29 @@ const server = createServer(async (req, res) => {
         messageId: null,
       },
     });
+  if (req.url === "/rpc/memory/account") {
+    const about = records
+      .filter((row) => row.scope === "user")
+      .map((row) => ({
+        ...row,
+        source: { ...row.source, botName: "Writer", spaceId: "home" },
+      }));
+    const work = records.filter((row) => row.scope === "space");
+    return reply({
+      json: [
+        { spaceId: null, spaceName: null, records: about, documents: [personal] },
+        {
+          spaceId: "home",
+          spaceName: "Personal",
+          records: work,
+          documents: [
+            ...["Reading", "Writing", "Planning"].map((path) => ({ ...personal, path, id: path })),
+          ],
+        },
+        { spaceId: "lab", spaceName: "Lab", records: [], documents: [] },
+      ],
+    });
+  }
   if (req.url === "/rpc/memory/listRecords") {
     const { botId } = JSON.parse(body).json;
     return reply({
@@ -792,6 +815,8 @@ const server = createServer(async (req, res) => {
   }
   if (req.url === "/rpc/memory/update") {
     const { revision, content, documentId } = JSON.parse(body).json;
+    if (documentId === personal.id && !JSON.parse(body).json.account)
+      return res.writeHead(403).end();
     if (documentId === personal.id && revision === personal.revision) {
       personal = { ...personal, content, revision: revision + 1 };
       return reply({ json: personal });

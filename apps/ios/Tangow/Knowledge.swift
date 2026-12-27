@@ -17,11 +17,13 @@ struct Knowledge: View {
 struct MemoryDoc: Decodable, Identifiable {
   let id, scope, path, content, updatedAt: String
   let revision: Int
+  let legacySpace: String?
 }
 
 struct FreshMemory: View {
   let page: BotModel
   let id: String
+  var legacySpace: String? = nil
   @Environment(\.dismiss) private var dismiss
   @State private var fresh: MemoryDoc?
   @State private var failed = false
@@ -39,7 +41,12 @@ struct FreshMemory: View {
     }.task(id: attempt) {
       failed = false
       do {
-        let docs: [MemoryDoc] = try await page.rpc("memory/list")
+        let docs: [MemoryDoc]
+        if page.id.isEmpty {
+          docs = try await page.accountGroups(in: legacySpace).flatMap { $0.lines.compactMap(\.note) }
+        } else {
+          docs = try await page.rpc("memory/list")
+        }
         guard let latest = docs.first(where: { $0.id == id }) else {
           dismiss()
           return
@@ -102,6 +109,7 @@ struct BotEditor: View {
   @FocusState private var focused: Bool
   @State private var draft: String?
   @State private var busy = false
+  @State private var noteSave = NoteSave()
   @State private var warning: String?
   @State private var discard = false
   @Environment(\.dismiss) private var dismiss
@@ -235,9 +243,7 @@ struct BotEditor: View {
       defer { busy = false }
       do {
         if let doc {
-          let _: MemoryDoc = try await page.rpc(
-            "memory/update",
-            ["documentId": doc.id, "content": draft, "revision": String(doc.revision)])
+          try await noteSave.save(doc, draft, on: page)
         } else {
           await page.read()
           guard !page.failed, !locked else {
