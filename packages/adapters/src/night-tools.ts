@@ -10,7 +10,7 @@ const because = str
   .describe("Only the exact person message ID. No explanation.")
   .optional();
 const remember = z.strictObject({
-  content: str,
+  content: z.union([str, z.array(str).min(1)]),
   about: z.literal("bot"),
   replaces: z.array(str).min(1).optional(),
   because,
@@ -30,7 +30,7 @@ export const nightTools: ConnectorTool[] = [
   {
     name: "remember",
     description:
-      "Save a standalone memory. Use bot for this bot. Cite the person’s message ID in because for new facts. replaces lists superseded IDs. Corrections keep only the winning message cited in because. Moves and true duplicates omit because and inherit all sources. Keep the higher level. fromNote transfers exact lines together, including whitespace. Headings give context and disappear only when empty.",
+      "Save a standalone memory. Separate facts that can change or be deleted independently. Keep personal facts apart from task instructions. With fromNote, use a content list to split a line. Use bot for this bot. Cite the person’s message ID in because for new facts. replaces lists superseded IDs. Corrections keep only the winning message cited in because. Moves and true duplicates omit because and inherit all sources. Keep the higher level. fromNote transfers exact lines together, including whitespace. Headings give context and disappear only when empty.",
     inputSchema: z.toJSONSchema(remember),
     readOnly: false,
   },

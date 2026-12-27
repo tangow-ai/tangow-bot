@@ -14,27 +14,40 @@ import { writeRevision } from "./revision.js";
 type NightEdit = {
   because?: string;
 } & (
-  | { content: string; replaces?: string[]; fromNote?: string | string[] }
+  | { content: string | string[]; replaces?: string[]; fromNote?: string | string[] }
   | { id?: string; expired?: string; fromNote?: string }
 );
 
 class Refused extends Error {}
 
-function withoutLines(note: string, take: string | string[]) {
+function takeLines(note: string, take: string | string[]) {
   const lines = note.split("\n");
   const heading = /^(#{1,6})\s/;
-  let removed = false;
+  const removed = new Set<number>();
   for (const line of [take].flat()) {
-    const index = lines.indexOf(line);
+    const index = lines.findIndex((value, i) => value === line && !removed.has(i));
     if (index < 0 || !line.trim()) throw new Refused("Exact content line missing");
     if (heading.test(line)) continue;
-    lines.splice(index, 1);
-    removed = true;
+    removed.add(index);
   }
-  if (!removed) throw new Refused("Include a content line");
+  if (!removed.size) throw new Refused("Include a content line");
+  let section: string | undefined;
+  let newest: Date | undefined;
+  const remaining = lines.filter((line, i) => {
+    if (/^#{1,2}\s/.test(line)) section = /^## Learned (\d{4}-\d{2}-\d{2})$/.exec(line)?.[1];
+    if (!removed.has(i)) return true;
+    const prefix = /^\s*(?:[-*+]\s+)?(\d{4}-\d{2}-\d{2})\b/.exec(line)?.[1];
+    for (const day of [section, prefix]) {
+      if (!day) continue;
+      const date = new Date(day);
+      if (+date <= Date.now() && date.toISOString().startsWith(day) && (!newest || date > newest))
+        newest = date;
+    }
+    return false;
+  });
   // A heading survives only if its section still contains text, including in a subsection.
   let depth = Infinity;
-  return lines
+  const content = remaining
     .reverse()
     .filter((line) => {
       const level = heading.exec(line)?.[1]?.length;
@@ -46,6 +59,7 @@ function withoutLines(note: string, take: string | string[]) {
     })
     .reverse()
     .join("\n");
+  return { content, newest };
 }
 
 export async function writeNightMemory(
@@ -74,13 +88,19 @@ export async function writeNightMemory(
       throw new Refused("Need one target and one appropriate proof");
     if (fromNote && (ids.length || (save && because)))
       throw new Refused("Use an exact note transfer or retirement");
+    if (
+      save &&
+      Array.isArray(edit.content) &&
+      (!fromNote || !edit.content.length || edit.content.some((text) => !text.trim()))
+    )
+      throw new Refused("A list of memories requires note lines and non-empty contents");
     return await withTransactionRetry(() =>
       db.$transaction(async (tx) => {
         const current = (id: string) =>
           editableMemory(tx, scope, { id, botId, personal: false, team: false, keepLevel: true });
         const old = await Promise.all(ids.map(current));
-        const key = save ? factKey(level, edit.content) : undefined;
-        await lockFacts(tx, [...old.map((row) => factKey(row, row.text)), ...(key ? [key] : [])]);
+        const keys = save ? [edit.content].flat().map((text) => factKey(level, text)) : [];
+        await lockFacts(tx, [...old.map((row) => factKey(row, row.text)), ...keys]);
         let source: Pick<Memory, "sourceMessageId" | "sourceThreadId" | "createdAt"> | undefined;
         if (because) {
           [source] = await tx.$queryRaw<
@@ -99,11 +119,12 @@ export async function writeNightMemory(
           const note = await tx.memoryDocument.findFirst({ where: location });
           if (!note || scope.revision === undefined || note.revision !== scope.revision)
             throw new MemoryConflictError();
+          const { content, newest } = takeLines(note.content, edit.fromNote);
           const updated = await writeRevision(
             tx,
             note,
             {
-              content: withoutLines(note.content, edit.fromNote),
+              content,
               expectedRevision: scope.revision,
               sourceThreadId: threadId,
             },
@@ -111,7 +132,11 @@ export async function writeNightMemory(
           );
           revision = updated.revision;
           // A note has neither a thread nor a message, even when a message explains its retirement.
-          source = { sourceMessageId: null, sourceThreadId: null, createdAt: note.createdAt };
+          source = {
+            sourceMessageId: null,
+            sourceThreadId: null,
+            createdAt: newest ?? note.createdAt,
+          };
           if (!save) {
             const text = edit.fromNote.replace(/^\s*[-*+]\s+/, "");
             await insertFact(tx, { ...level, ...source, text, endedAt: new Date() });
@@ -135,7 +160,11 @@ export async function writeNightMemory(
           throw new Refused("Need a person citation, note line or merge");
         const newest = source ?? old.sort((a, b) => +b.createdAt - +a.createdAt)[0]!;
         const { createdAt, sourceThreadId, sourceMessageId } = newest;
-        const saved = await saveFact(tx, key!, { sourceThreadId, sourceMessageId }, createdAt);
+        const results = [];
+        for (const key of keys)
+          results.push(await saveFact(tx, key, { sourceThreadId, sourceMessageId }, createdAt));
+        if (Array.isArray(edit.content)) return { saved: results, revision };
+        const saved = results[0]!;
         if (!saved.created && ids.length) {
           await tx.memory.updateMany({
             where: {
