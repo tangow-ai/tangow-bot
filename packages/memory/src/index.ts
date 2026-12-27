@@ -130,7 +130,8 @@ export class MarkdownMemoryStore implements MemoryStore {
       await lockFacts(tx, old ? [key, factKey(old, old.text)] : [key]);
       const saved = await saveFact(tx, key, request);
       const scope = memoryLevel(key);
-      if (!old || !replaces) return { id: saved.id, scope } as const;
+      const result = { id: saved.id, scope, spaceId: key.spaceId } as const;
+      if (!old || !replaces) return result;
       if (old.id !== saved.id) {
         // Only versions with the same audience share a history. Moving also requires delete rights.
         const { count } =
@@ -149,7 +150,7 @@ export class MarkdownMemoryStore implements MemoryStore {
           throw new MemoryEditError();
         }
       }
-      return { id: saved.id, scope, replaced: old.text } as const;
+      return { ...result, replaced: old.text };
     });
   }
 

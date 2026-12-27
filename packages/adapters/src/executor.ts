@@ -4932,7 +4932,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               );
               if (saved.scope === "team") teamFacts.push(fact);
               const ids =
-                saved.scope === "space" && memorySpaces && spaceId !== context.spaceId
+                saved.scope === "space" && saved.spaceId !== context.spaceId
                   ? undefined
                   : omitted[saved.scope];
               const similar =

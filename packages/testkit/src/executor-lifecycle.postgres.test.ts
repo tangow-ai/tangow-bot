@@ -446,6 +446,7 @@ describeIntegration("run executor lifecycle", () => {
     { about: "bot", overflow: false },
     { about: "bot", overflow: true },
     { about: "space", overflow: true },
+    { about: "edit", overflow: true },
   ])(
     "suggests only omitted memories at the saved level ($about, overflow $overflow)",
     async ({ about, overflow }) => {
@@ -459,8 +460,9 @@ describeIntegration("run executor lifecycle", () => {
         apiKey: "fake-model-key",
       });
       const { prisma, executor } = handles;
-      if (about === "space")
+      if (about !== "bot")
         await prisma.user.update({ where: { id: me.userId }, data: { primaryBotId: bot.id } });
+      if (about === "edit") await rpc(cookie, "spaces/create", { name: "Studio" });
       const item = MEMORY_CASES.find(({ id }) => id === "E6FR")!;
       const target = item.target!;
       const content = "Amandier — La revue du mardi se tient en salle 24.";
@@ -509,7 +511,8 @@ describeIntegration("run executor lifecycle", () => {
             where: { id: stale.id },
             data: { replacedById: visible.id },
           });
-          const first = (await request.executeTool!("remember", { content, about }, "save")) as {
+          const args = about === "edit" ? { content, replaces: visible.id } : { content, about };
+          const first = (await request.executeTool!("remember", args, "save")) as {
             similar?: { id: string }[];
           };
           results.push(first);
@@ -542,6 +545,7 @@ describeIntegration("run executor lifecycle", () => {
       expect(results).toEqual([
         {
           id,
+          ...(about === "edit" && { replaced: visible.text }),
           similar: [{ id: old.id, date: "2026-01-01", text: target }],
           hint: expect.stringContaining("replaces"),
         },
