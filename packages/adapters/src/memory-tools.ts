@@ -94,15 +94,10 @@ export function rememberForRun(
 ): ConnectorTool {
   if (tool.name !== "remember") return tool;
   const properties = { ...(tool.inputSchema.properties as Record<string, unknown>) };
-  let description = tool.description;
-  if (options.correctOtherBots) {
-    description += " To correct another private bot’s memory, use recall first.";
-    properties.replaces = {
-      anyOf: [{ type: "string" }, { type: "array", items: { type: "string" }, minItems: 1 }],
-      description:
-        "Only for memories this makes false. Use one bot’s memory id or ids. For another bot, omit about and space.",
-    };
-  }
+  const description = options.correctOtherBots
+    ? "Correct another private bot’s memory directly, even when named. Never use message_bot for this. Call recall, then remember with only content and replaces. " +
+      tool.description
+    : tool.description;
   if (options.userRemember) {
     properties.about = {
       type: "string",

@@ -187,6 +187,7 @@ beforeAll(async () => {
       { id: "team", spaceId, botId, text },
       { id: "foreign", userId: "other", spaceId, botId, text },
       { id: "work", userId, spaceId: "work", text },
+      { id: "otherbot", userId, spaceId: "work", botId: "second", text },
       { id: "old", userId, spaceId, botId, text, replacedById: "current" },
       { id: "mine", userId, spaceId, botId: "shared", text },
       { id: "theirs", userId: "other", spaceId, botId: "shared", text },
@@ -231,7 +232,10 @@ it("limits primary conversation searches by membership, local routes and history
   ];
   expect(await grepIds(await scope())).toEqual(own);
   const primary = await scope(true);
-  expect(await grepIds(primary)).toEqual([...own, "second"].sort());
+  expect(await grepIds(primary)).toEqual([...own, "second", "otherbot"].sort());
+  expect(await grepIds(primary, { bot: "Second" })).toEqual(["otherbot", "second"]);
+  expect(await grepIds(primary, { bot: "Second", in: "memories" })).toEqual(["otherbot"]);
+  expect(await grepIds(primary, { bot: "Main", in: "memories" })).toEqual(["current", "team"]);
   expect(await grepIds(primary, { from: "person", bot: "Main" })).toEqual(["kept", "later"]);
   for (const id of [
     "shared",

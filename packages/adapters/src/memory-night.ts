@@ -274,6 +274,7 @@ async function dream(
         activeMemories(scope, { scope: "bot", botId }),
         activeMemories(scope, { scope: "space" }),
         activeMemories(scope, { scope: "user" }),
+        { userId, sourceThreadId: threadId, ...activeMemory },
       ],
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -283,8 +284,12 @@ async function dream(
     space: bot.space.name,
     bot: bot.name,
     memories: memories.map((row) => ({
-      id: row.id,
-      about: memoryLevel(row),
+      ...(appliesTo(row, bot)
+        ? { id: row.id, about: memoryLevel(row) }
+        : {
+            about: row.botId ? "another bot" : "another space",
+            alreadySavedFrom: row.sourceMessageId,
+          }),
       date: date(row.createdAt),
       text: row.text,
     })),
@@ -294,7 +299,10 @@ async function dream(
     deleted: deleted.filter((row) => appliesTo(row, bot)).map((row) => row.text),
   });
   await runNight(deps, bot, prompt, {
-    instructions: nightGoal,
+    instructions: memories.some((row) => !appliesTo(row, bot))
+      ? nightGoal +
+        " Facts marked alreadySavedFrom belong elsewhere. Never copy or edit them here, even to add the old value or record the change."
+      : nightGoal,
     tools: nightTools,
     actions: (signal) =>
       nightActions(prisma, { ...scope, through, revision: note?.revision }, signal),

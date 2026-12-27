@@ -126,50 +126,39 @@ export class MarkdownMemoryStore implements MemoryStore {
     edit: NonNullable<SaveMemoryRequest["replaces"]>,
   ) {
     const { userId } = context;
-    const ids = [edit.id, ...(edit.additionalIds ?? [])];
-    const target =
+    const other =
       edit.otherBots && edit.personal === "user"
         ? await tx.memory.findFirst({
-            where: { id: edit.id, userId, botId: { not: null } },
+            where: { id: edit.id, userId, botId: { not: edit.botId } },
             select: { botId: true, spaceId: true },
           })
         : null;
-    const otherBot = !!target?.botId && target.botId !== edit.botId;
-    if (!otherBot && ids.length === 1) return [await editableMemory(tx, context, edit)];
-    if (!target?.botId || !target.spaceId) throw new MemoryEditError();
-    const { botId, spaceId } = target;
-    if (otherBot) {
-      await requireMemorySpace(tx, userId, spaceId);
-      const allowed = await tx.$queryRaw<unknown[]>`
-        SELECT 1 FROM bots b JOIN "user" u ON u.id = b."userId"
-        WHERE b.id = ${botId} AND b."spaceId" = ${spaceId} AND b."userId" = ${userId}
-          AND b.visibility = 'private' AND b."archivedAt" IS NULL AND u."primaryBotId" = ${edit.botId}
-        FOR SHARE`;
-      if (!allowed.length || !(await this.remoteBot?.(tx, userId, botId)))
-        throw new MemoryEditError();
-    } else if (spaceId !== context.spaceId) throw new MemoryEditError();
+    if (!other?.botId || !other.spaceId) return editableMemory(tx, context, edit);
+    const { botId, spaceId } = other;
+    await requireMemorySpace(tx, userId, spaceId);
+    const allowed = await tx.$queryRaw<unknown[]>`
+      SELECT 1 FROM bots b JOIN "user" u ON u.id = b."userId"
+      WHERE b.id = ${botId} AND b."spaceId" = ${spaceId} AND b."userId" = ${userId}
+        AND b.visibility = 'private' AND b."archivedAt" IS NULL AND u."primaryBotId" = ${edit.botId}
+      FOR SHARE`;
+    if (!allowed.length || !(await this.remoteBot?.(tx, userId, botId)))
+      throw new MemoryEditError();
     if (!edit.keepLevel)
       throw new MemoryEditError(
         undefined,
-        "Omit about and space when correcting another bot’s memory or several memories.",
+        "Omit about and space when correcting another bot’s memory.",
       );
-    // Pin every id and stale-id lookup to the same personal bot memory.
-    return Promise.all(
-      ids.map((id) =>
-        editableMemory(
-          tx,
-          { userId, spaceId },
-          { id, botId, team: false, personal: false, keepLevel: true },
-        ),
-      ),
+    return editableMemory(
+      tx,
+      { userId, spaceId },
+      { ...edit, botId, team: false, personal: false },
     );
   }
 
   async save(request: SaveMemoryRequest, context: AdapterContext) {
     return this.prisma.$transaction(async (tx) => {
       const { replaces, text } = request;
-      const previous = replaces ? await this.correction(tx, context, replaces) : [];
-      const [old] = previous;
+      const old = replaces ? await this.correction(tx, context, replaces) : undefined;
       const spaceId = request.scope === "space" ? request.spaceId : undefined;
       if (spaceId !== undefined) await requireMemorySpace(tx, context.userId, spaceId);
       const target =
@@ -180,13 +169,12 @@ export class MarkdownMemoryStore implements MemoryStore {
               request,
             );
       const key = factKey(target, text);
-      await lockFacts(tx, [key, ...previous.map((row) => factKey(row, row.text))]);
+      await lockFacts(tx, old ? [key, factKey(old, old.text)] : [key]);
       const saved = await saveFact(tx, key, request);
       const scope = memoryLevel(key);
       const result = { id: saved.id, scope, spaceId: key.spaceId } as const;
       if (!old || !replaces) return result;
-      for (const old of previous) {
-        if (old.id === saved.id) continue;
+      if (old.id !== saved.id) {
         // Only versions with the same audience share a history. Moving also requires delete rights.
         const { count } =
           scope === memoryLevel(old) && key.spaceId === old.spaceId
@@ -206,7 +194,7 @@ export class MarkdownMemoryStore implements MemoryStore {
       }
       return {
         ...result,
-        replaced: previous.map((row) => row.text).join("\n"),
+        replaced: old.text,
         ...(key.botId && key.botId !== replaces.botId && { otherBot: true }),
       };
     });

@@ -398,13 +398,13 @@ describeIntegration("run executor lifecycle", () => {
               await save("Missing", { about: "space" }),
               await save("Wrong", { about: "user", space: label }),
             );
-            for (const replaces of ["other", "shared", [fact.id, id]])
+            for (const replaces of ["other", "shared"])
               denied.push(await save("Edited", { replaces }));
             denied.push(
               await save("Move", { replaces: fact.id, about: "bot" }),
               await save("Move", { replaces: fact.id, ...here }),
             );
-            const correction = await save("Room 5", { replaces: [fact.id] });
+            const correction = await save("Room 5", { replaces: fact.id });
             const first = await save("First", here);
             const corrected = await save("Corrected", { replaces: first.id });
             const moved = await save("Moved", { about: "space", space: otherLabel, replaces: id });
@@ -431,7 +431,7 @@ describeIntegration("run executor lifecycle", () => {
         runtime.mockRestore();
         describe.mockRestore();
       }
-      expect(denied).toHaveLength(mode === "primary" ? 11 : mode === "secondary" ? 2 : 3);
+      expect(denied).toHaveLength(mode === "primary" ? 10 : mode === "secondary" ? 2 : 3);
       for (const result of denied) expect(result).toHaveProperty("error");
       const rows = await prisma.memory.findMany({
         where: { spaceId: { in: [studio.id, second.id] } },

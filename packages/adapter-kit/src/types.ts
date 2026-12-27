@@ -310,7 +310,6 @@ export type SaveMemoryRequest = (
     personal: "user" | "space" | false;
     allSpaces?: boolean;
     otherBots?: boolean;
-    additionalIds?: string[];
     team: boolean;
     keepLevel: boolean;
   };

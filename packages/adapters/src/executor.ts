@@ -2506,6 +2506,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const canRecall = () => ownerRun && !memoryDisabled && !steeredByOthers;
         const remoteMemory = !localMemoryOnly(runtimeModel);
         const userRemember = userInitiated && !steeredByOthers && remoteMemory;
+        const roster = thread.groupId ? undefined : await loadBotDirectory(deps.prisma, run);
         const correctOtherBots = allSpaces && userRemember && !memoryDisabled;
         const recallSpaces =
           allSpaces && canRecall() && remoteMemory && (userInitiated || wakeRun)
@@ -2520,7 +2521,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ...memoryAccess,
             userRemember,
             memorySpaces,
-            correctOtherBots,
+            correctOtherBots: correctOtherBots && roster?.hasPrivateBot,
             recallExposed: canRecall(),
             searchRunsExposed: archiveHistory,
             browserRunAllowed: Boolean(decisionProvider),
@@ -4917,10 +4918,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (name === "remember") {
             const canEditPersonal = userRemember && !steeredByOthers && callLog?.runId === runId;
             const otherBots = canEditPersonal && correctOtherBots;
-            const ids = Array.isArray(args.replaces) && otherBots ? args.replaces : [args.replaces];
-            const [id, ...additionalIds] = ids;
+            const id = args.replaces;
             if (otherBots && id && args.space !== undefined && args.about === undefined)
-              return finish({ error: "Omit space when correcting a bot’s memory." });
+              return finish({
+                error: "Omit about and space when correcting another bot’s memory.",
+              });
             const spaceId =
               typeof args.space === "string" ? memorySpaces?.get(args.space) : undefined;
             if (memorySpaces) {
@@ -4943,13 +4945,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             try {
               const fact = typeof args.content === "string" ? args.content.trim() : "";
               if (!fact) return finish({ error: "remember needs a fact to store." });
-              if (
-                args.replaces !== undefined &&
-                (!ids.length ||
-                  ids.some((value) => typeof value !== "string" || !value) ||
-                  new Set(ids).size !== ids.length)
-              )
-                throw new MemoryEditError();
+              if (id !== undefined && (typeof id !== "string" || !id)) throw new MemoryEditError();
               const destination =
                 personal && access.personal
                   ? args.about === "user"
@@ -4969,7 +4965,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
                           ...access,
                           id,
                           otherBots,
-                          additionalIds,
                           keepLevel: args.about === undefined && args.team !== true,
                         },
                       }
@@ -6324,8 +6319,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const summary = summaryTurn
           ? { ...summaryTurn, content: redactSecrets(summaryTurn.content, runSecrets) }
           : undefined;
-        // Without a roster a bot only knows the bots it spawned itself.
-        const botDirectory = thread.groupId ? undefined : await loadBotDirectory(deps.prisma, run);
 
         if (heldForTakeover) {
           const releasedCheckpoint = takeoverCheckpointOf(
@@ -6467,7 +6460,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             catalogIndex: catalogIndexText(tools),
             agentSkillsLine,
             taughtSkillsLine,
-            botDirectory,
+            botDirectory: roster?.directory,
             userTurn,
             offerProposals: userTurn && !thread.groupId,
             messageUserExposed,

@@ -923,6 +923,82 @@ async function sharedNight(label: string) {
   return { ...f, status: () => prisma.user.findUniqueOrThrow({ where }) };
 }
 
+it.each(["replace", "retire"])(
+  "cannot %s a later correction from another chat with an older message",
+  async (action) => {
+    const f = await sharedNight(`later-${action}`);
+    const other = await f.addBot("-proofs");
+    const old = await other.send("The stamp is a star");
+    await prisma.sessionEntry.update({
+      where: { id: old.id },
+      data: { createdAt: new Date("2025-01-01") },
+    });
+    const update = await f.send("The stamp is now a leaf");
+    const { id } = await prisma.memory.create({
+      data: {
+        ...other.target,
+        id: action,
+        createdAt: new Date("2025-01-02"),
+        text: "Leaf stamp",
+        sourceThreadId: f.threadId,
+        sourceMessageId: update.id,
+      },
+    });
+    const scope = { ...other.target, threadId: other.threadId, through: 10 };
+    const edit = (because: string) =>
+      writeNightMemory(
+        prisma,
+        scope,
+        action === "replace" ? { content: "Star stamp", replaces: [id], because } : { id, because },
+      );
+    expect(await edit(old.id)).toHaveProperty("error");
+    const latest = await other.send("We switched back to the star");
+    await prisma.sessionEntry.update({
+      where: { id: latest.id },
+      data: { createdAt: new Date("2025-01-03") },
+    });
+    expect(await edit(latest.id)).not.toHaveProperty("error");
+  },
+);
+
+it("shows facts this chat already saved elsewhere without letting its night edit them", async () => {
+  const f = await sharedNight("saved-away");
+  await f.addSpace("print");
+  const other = await f.addBot("-proofs", "print", "Proofs");
+  const source = await f.send("Use a leaf stamp and print on blue paper");
+  const saved = { ...other.target, sourceThreadId: f.threadId, sourceMessageId: source.id };
+  await prisma.memory.createMany({
+    data: [
+      { ...saved, id: "leaf", text: "Leaf stamp" },
+      { ...saved, id: "paper", botId: null, text: "Blue paper" },
+      { ...other.target, id: "unrel", text: "Unrelated" },
+    ],
+  });
+  const edits: unknown[] = [];
+  await f.night(async (r) => {
+    if (!JSON.parse(r.prompt).messages) return;
+    for (const id of ["leaf", "paper"])
+      edits.push(await r.executeTool!("retire", { id, because: source.id }, id));
+  });
+  const review = f.runs.map((r) => JSON.parse(r.prompt)).find((r) => r.messages);
+  expect(review.memories).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        text: "Leaf stamp",
+        about: "another bot",
+        alreadySavedFrom: source.id,
+      }),
+      expect.objectContaining({
+        text: "Blue paper",
+        about: "another space",
+        alreadySavedFrom: source.id,
+      }),
+    ]),
+  );
+  expect(review.memories).toHaveLength(2);
+  expect(edits).toMatchObject([{ error: expect.any(String) }, { error: expect.any(String) }]);
+});
+
 it("keeps private bot corrections on one bot and preserves the primary chat as evidence", async () => {
   const f = await sharedNight("correction");
   const { userId } = f.actor;
@@ -936,7 +1012,7 @@ it("keeps private bot corrections on one bot and preserves the primary chat as e
     traceId: "save",
     signal: new AbortController().signal,
   };
-  const correct = (id: string, text: string, additionalIds: string[] = []) =>
+  const correct = (id: string, text: string) =>
     store.save(
       {
         scope: "bot",
@@ -946,7 +1022,6 @@ it("keeps private bot corrections on one bot and preserves the primary chat as e
         sourceThreadId: f.threadId,
         replaces: {
           id,
-          additionalIds,
           botId: f.botId,
           personal: "user",
           otherBots: true,
@@ -984,12 +1059,10 @@ it("keeps private bot corrections on one bot and preserves the primary chat as e
     { ...b.target, userId: null, id: "team2" },
   );
   await prisma.memory.createMany({
-    data: [
-      ...hidden,
-      { ...a.target, id: "blue" },
-      { ...a.target, id: "azure" },
-      { ...b.target, id: "green" },
-    ].map((row) => ({ ...row, text: `${row.id} box` })),
+    data: [...hidden, { ...a.target, id: "blue" }, { ...b.target, id: "green" }].map((row) => ({
+      ...row,
+      text: `${row.id} box`,
+    })),
   });
   const scope = await recallScope({ prisma, secretStore }, f.actor, primary, true);
   const search = await searchMemory(prisma, scope, "memory_grep", {
@@ -998,18 +1071,16 @@ it("keeps private bot corrections on one bot and preserves the primary chat as e
   });
   if (!("lines" in search)) throw Error(search.error);
   expect(search.lines.map(({ id, author }) => [id, author]).sort()).toEqual([
-    ["azure", `memory: Studio (${a.botId})`],
     ["blue", `memory: Studio (${a.botId})`],
     ["green", `memory: Studio (${b.botId})`],
   ]);
   for (const { id } of hidden)
     await expect(correct(id, "Denied"), id).rejects.toThrow("Memory not found");
-  await expect(correct("blue", "Mixed", ["green"])).rejects.toThrow("Memory not found");
   await prisma.bot.update({ where: { id: b.botId }, data: { visibility: "people" } });
   expect(await searchMemory(prisma, scope, "memory_read", { id: "green" })).toHaveProperty("error");
   await expect(correct("green", "Stale")).rejects.toThrow("Memory not found");
   const results = await Promise.allSettled(
-    ["Violet box", "Purple box"].map((text) => correct("blue", text, ["azure"])),
+    ["Violet box", "Purple box"].map((text) => correct("blue", text)),
   );
   const current = await prisma.memory.findFirstOrThrow({ where: { ...a.target, ...activeMemory } });
   expect(results).toContainEqual(
@@ -1018,7 +1089,7 @@ it("keeps private bot corrections on one bot and preserves the primary chat as e
       reason: expect.objectContaining({ current: { id: current.id, text: current.text } }),
     }),
   );
-  expect(await prisma.memory.count({ where: { replacedById: current.id } })).toBe(2);
+  expect(await prisma.memory.count({ where: { replacedById: current.id } })).toBe(1);
   expect(await listMemories(prisma, f.actor, a.botId)).toMatchObject([
     { id: current.id, source: { botId: f.botId, messageId: source.id } },
   ]);
