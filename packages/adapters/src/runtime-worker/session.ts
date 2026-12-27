@@ -31,6 +31,7 @@ import {
 import { redactTranscript } from "../connector-safety.js";
 import { loadCatalogEntry } from "../lazy-tool-catalog.js";
 import type { RunTraceRecorder } from "../pi-run-trace.js";
+import { modelToolOutput } from "../tangow-mcp.js";
 import type { CapabilityKey } from "./capability.js";
 import { mintCapability, verifyCapability } from "./capability.js";
 import { relayPiAiCall } from "./dialects/pi-ai.js";
@@ -494,9 +495,18 @@ export function createSession(
     const execute = helper ? helper.log.executeTool : request.executeTool;
     if (!execute) return { type: "error", message: `${name} is unavailable here` };
     recorder?.toolStart(callId, name, args);
-    const call = execute(name, args, callId, tools.get(name)?.route, recorder?.toolTrace(callId));
+    const origin = {};
+    const call = execute(
+      name,
+      args,
+      callId,
+      tools.get(name)?.route,
+      recorder?.toolTrace(callId),
+      origin,
+    );
     try {
       const output = await call;
+      const modelOutput = modelToolOutput(output, origin);
       const details = isToolPauseResult(output) ? output.details : undefined;
       const effectId =
         details &&
@@ -514,7 +524,7 @@ export function createSession(
           ? { kind: "paused", output: output }
           : {
               kind: "result",
-              output: output,
+              output: modelOutput,
               isError:
                 isFailedToolResult(output) ||
                 (typeof output === "object" &&
@@ -525,7 +535,7 @@ export function createSession(
       });
       if (isToolPauseResult(output)) pause();
       recorder?.toolEnd(callId, output, isFailedToolResult(output));
-      return { type: "tool.result", output };
+      return { type: "tool.result", output: modelOutput };
     } catch (error) {
       const message = clean(messageOf(error));
       await durable?.receipt({

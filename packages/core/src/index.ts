@@ -46,6 +46,7 @@ export * from "./draft-lines.js";
 export * from "./draft-proposal.js";
 export * from "./effect-phase.js";
 export * from "./events.js";
+export * from "./external-content.js";
 export * from "./featured-connectors.js";
 export * from "./field-save.js";
 export * from "./group-mentions.js";

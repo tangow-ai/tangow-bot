@@ -6,7 +6,7 @@ import type {
   RunModelDecision,
   SandboxKind,
 } from "@tangow/contracts";
-import type { HelperProfile } from "@tangow/core";
+import type { ExternalSource, HelperProfile } from "@tangow/core";
 import type { RunPersistence, RunResumeEvent } from "./run-snapshot.js";
 import type { SkillCollision, WorkerSkill } from "./worker-protocol.js";
 
@@ -262,6 +262,8 @@ export type ConnectorEvent =
       message: string;
       /** Omitted by older adapters; consumers treat it as unknown. */
       kind?: ConnectorFailureKind;
+      /** A local refusal before any request reached the app. */
+      local?: true;
       /** Provider response, with credentials redacted by the adapter. */
       details?: unknown;
     };
@@ -432,6 +434,8 @@ export interface AgentRunAnswerSchema {
   schema: Record<string, unknown>;
 }
 
+export type ToolResultContext = { external?: ExternalSource };
+
 export interface AgentRunRequest {
   /** Lower turn budget for a controller-hosted CLI call. */
   maxTurns?: number;
@@ -488,6 +492,8 @@ export interface AgentRunRequest {
     route?: ConnectorRoute,
     /** Present only when the runtime traces this run. */
     trace?: ToolCallTrace,
+    /** Filled by the controller after logging, separate from the result product code consumes. */
+    context?: ToolResultContext,
   ) => Promise<unknown>;
   /** Fenced, untrusted guest observations; secrets are scanned by the controller. */
   onSkillIndex?: (

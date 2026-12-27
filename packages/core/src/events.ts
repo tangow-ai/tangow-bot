@@ -1,4 +1,5 @@
 import type { MessageBlock, SessionId } from "@tangow/contracts";
+import type { ExternalSource } from "./external-content.js";
 
 export function progressMessageId(runId: string): string {
   return `progress:${runId}`;
@@ -57,6 +58,7 @@ function liveMessageText(blocks: readonly MessageBlock[]): string {
 }
 
 export type ToolCallDetail = {
+  external?: ExternalSource;
   name: string;
   input: string;
   output: string;

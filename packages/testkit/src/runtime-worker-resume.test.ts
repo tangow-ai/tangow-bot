@@ -268,12 +268,17 @@ it("keeps an uncalled loaded tool and a full parallel result receipt across a ch
   expect((await run.prisma.run.findUniqueOrThrow({ where: { id: runId } })).error).toBe(null);
   run.model.assertComplete();
   expect(resumed?.tools?.map((tool) => tool.function.name)).toContain("mcp__tangow__utility_29");
+  const entry = (await run.runEntries(runId)).find(
+    (item) => item.type === "tool.result" && item.payload.externalSource === "read_long",
+  );
+  if (entry?.type !== "tool.result") throw new Error("Missing read receipt");
+  expect(entry.payload.output).not.toContain("external_content");
   expect(resumed?.messages).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         role: "tool",
         tool_call_id: "large-native",
-        content: expect.stringContaining(payload),
+        content: `<external_content source="read_long" id="${entry.id}">\n${JSON.stringify({ text: payload })}\n</external_content id="${entry.id}">`,
       }),
     ]),
   );
@@ -385,10 +390,17 @@ it.each(["valid", "corrupt", "incompatible", "missing"])(
           expect.objectContaining({
             role: "tool",
             tool_call_id: "approved-native",
-            content: expect.stringContaining("Plan"),
+            content: expect.stringMatching(
+              /^<external_content source="publish_note" id="([^"]+)">.*Plan.*<\/external_content id="\1">$/s,
+            ),
           }),
         ]),
       );
+      expect(
+        await run.prisma.externalEffect.findFirstOrThrow({
+          where: { runId, kind: "publish_note" },
+        }),
+      ).toMatchObject({ result: { published: "Plan" } });
       await run.continueRun(runId);
       expect(notes.published).toHaveLength(1);
     } else {

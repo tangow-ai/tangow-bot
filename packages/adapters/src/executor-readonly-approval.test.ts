@@ -522,6 +522,12 @@ describe("connector read-only metadata and approval enforcement", () => {
       },
     ]);
     expect(f.execute).toHaveBeenCalledOnce();
+    expect(f.log.drafts).toContainEqual(
+      expect.objectContaining({
+        type: "tool.result",
+        payload: expect.objectContaining({ externalSource: "demo_get_item", isError: true }),
+      }),
+    );
   });
 
   it("reports invalid catalog arguments without executing the connector", async () => {
@@ -535,6 +541,9 @@ describe("connector read-only metadata and approval enforcement", () => {
       },
     ]);
     expect(f.execute).not.toHaveBeenCalled();
+    expect(f.log.drafts.find((entry) => entry.type === "tool.result")?.payload).not.toHaveProperty(
+      "externalSource",
+    );
   });
 
   it.each(["shell", "write_file"])(

@@ -345,6 +345,20 @@ it.each([
     const asked = resumed.lastIndexOf("Publish the plan.");
     expect(asked).toBeGreaterThanOrEqual(0);
     expect(asked).toBeLessThan(resumed.indexOf(outcome));
+    const result = (await run.runEntries(runId)).find(
+      (entry) => entry.type === "tool.result" && entry.payload.output.includes(outcome),
+    );
+    if (!result) throw new Error("Missing approval outcome");
+    if (reply === "allow") {
+      expect(resumed).toContain(
+        JSON.stringify(`<external_content source="publish_note" id="${result.id}">`).slice(1, -1),
+      );
+      expect(resumed).toContain(
+        JSON.stringify(`</external_content id="${result.id}">`).slice(1, -1),
+      );
+    } else {
+      expect(resumed).not.toContain("<external_content");
+    }
   },
 );
 

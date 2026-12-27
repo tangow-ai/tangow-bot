@@ -276,6 +276,7 @@ export class McpConnector implements ConnectorProvider {
     if (call.route?.connectorId !== "mcp") {
       yield {
         type: "error",
+        local: true,
         kind: "invalid_arguments",
         message: `MCP route required for ${call.tool}`,
       };
@@ -296,6 +297,7 @@ export class McpConnector implements ConnectorProvider {
     if (!call.route.resourceId) {
       yield {
         type: "error",
+        local: true,
         kind: "invalid_arguments",
         message: `MCP route required for ${call.tool}`,
       };
@@ -304,6 +306,7 @@ export class McpConnector implements ConnectorProvider {
     if (!context.botId) {
       yield {
         type: "error",
+        local: true,
         kind: "permission_denied",
         message: "MCP tools require a bot context",
       };
@@ -320,6 +323,7 @@ export class McpConnector implements ConnectorProvider {
     ) {
       yield {
         type: "error",
+        local: true,
         kind: "permission_denied",
         message: "MCP tool is not assigned to this bot",
       };

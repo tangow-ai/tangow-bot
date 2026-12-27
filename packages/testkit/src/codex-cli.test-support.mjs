@@ -22,6 +22,21 @@ if (prompt.startsWith("Loop ")) {
 assert.match(prompt, /Send the update\./);
 const config = args.find((arg) => arg.startsWith("mcp_servers.tangow="));
 const url = config.match(/url="([^"]+)"/)[1];
+const page = await fetch(url, {
+  method: "POST",
+  body: JSON.stringify({
+    jsonrpc: "2.0",
+    id: 2,
+    method: "tools/call",
+    params: { name: "web_fetch", arguments: { url: "https://example.test/page" } },
+  }),
+});
+const output = (await page.json()).result.content[0].text;
+const match =
+  /^<external_content source="web_fetch" id="([^"]+)">\n.*Hello from fake web.*\n<\/external_content id="\1">$/s.exec(
+    output,
+  );
+assert(match);
 const response = await fetch(url, {
   method: "POST",
   body: JSON.stringify({
@@ -33,7 +48,7 @@ const response = await fetch(url, {
 });
 const { result } = await response.json();
 assert.equal(result.isError, false);
-for (const message of ["Working.", "Done."]) {
+for (const message of ["Working.", match[1]]) {
   console.log(
     JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: message } }),
   );

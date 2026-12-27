@@ -241,6 +241,8 @@ const EntryShapes = z.discriminatedUnion("type", [
       output: z.string(),
       isError: z.boolean(),
       artifactIds: z.array(Id),
+      /** Controller-assigned source for inference. The stored output stays plain for people and search. */
+      externalSource: z.string().optional(),
       /**
        * The pause this result replaces: the entry that answered the call while its run waited on
        * a card. The result is the call's answer from then on, whatever the call id.

@@ -399,7 +399,11 @@ export class ComposioConnector implements ComposioProvider {
       const logId = collectLogIds(result)[0] ?? "";
       yield { type: "result", data: { data: sanitizePayload(result.data), logId } };
     } catch (error) {
-      yield { ...connectorError(error), message: sanitizeComposioError(error) };
+      yield {
+        ...connectorError(error),
+        ...(error instanceof ConnectorError ? { local: true } : {}),
+        message: sanitizeComposioError(error),
+      };
     }
   }
 
@@ -658,7 +662,12 @@ export class ConnectorRegistry implements ConnectorProvider {
       call.route?.connectorId ?? (call.tool === "destination.write" ? "destination" : "composio");
     const provider = this.providers.get(connectorId);
     if (!provider) {
-      yield { type: "error", kind: "unsupported", message: `unknown connector ${connectorId}` };
+      yield {
+        type: "error",
+        local: true,
+        kind: "unsupported",
+        message: `unknown connector ${connectorId}`,
+      };
       return;
     }
     yield* provider.execute({ ...call, tool: call.route?.toolName ?? call.tool }, context);

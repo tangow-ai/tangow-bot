@@ -53,7 +53,8 @@ export function foldRuns(
   {
     answers = toolAnswers(entries),
     splitAtPersonMessages = false,
-  }: { answers?: ToolAnswers; splitAtPersonMessages?: boolean } = {},
+    forInference = false,
+  }: { answers?: ToolAnswers; splitAtPersonMessages?: boolean; forInference?: boolean } = {},
 ): (RunMessage | Exclude<ThreadEntry, FoldedEntry>)[] {
   const segments: (RunMessage | Exclude<ThreadEntry, FoldedEntry>)[] = [];
   const open = new Map<string, RunMessage>();
@@ -110,6 +111,9 @@ export function foldRuns(
           name,
           input,
           output: answer ? outputOf(answer) : "",
+          ...(forInference && answer?.type === "tool.result" && answer.payload.externalSource
+            ? { external: { source: answer.payload.externalSource, id: answer.id } }
+            : {}),
           id: callId,
           ...(answer?.type === "tool.result" && answer.payload.replaces ? { outcome: true } : {}),
           ...(helperSession ? { sessionId: helperSession } : {}),

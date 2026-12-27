@@ -6,7 +6,9 @@ import {
   isAttachmentImageMimeType,
   LINK_BLOCK_KINDS,
 } from "@tangow/contracts";
+import type { ToolCallDetail } from "./events.js";
 import { humanizeToolName } from "./events.js";
+import { externalContent } from "./external-content.js";
 
 export class AttachmentValidationError extends Error {
   constructor(message: string) {
@@ -95,6 +97,11 @@ function abbreviateToolPayload(text: string, max: number): string {
   return oneLine.length > max ? `${oneLine.slice(0, max)}…` : oneLine;
 }
 
+/** Both history formats shorten the plain result before adding its boundaries. */
+export function historyToolOutput(call: ToolCallDetail, text: string): string {
+  return call.external ? externalContent(text, call.external) : text;
+}
+
 /** Secrets are already redacted when the steps block is persisted, and the payloads were
     truncated at write time, so this only abbreviates further — it never widens.
 
@@ -113,7 +120,10 @@ function toolStepsToHistoryText(steps: Extract<MessageBlock, { kind: "steps" }>[
           const whole = call.outcome === true;
           const output = whole
             ? call.output.replace(/\s+/g, " ").trim()
-            : abbreviateToolPayload(call.output, TOOL_TRACE_OUTPUT_MAX_CHARS);
+            : historyToolOutput(
+                call,
+                abbreviateToolPayload(call.output, TOOL_TRACE_OUTPUT_MAX_CHARS),
+              );
           const ran = `(already ran ${humanizeToolName(call.name)}, input: ${input}`;
           return { line: output ? `${ran}, result: ${output})` : `${ran})`, whole };
         })

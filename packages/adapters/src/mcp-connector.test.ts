@@ -692,7 +692,12 @@ describe("MCP connector session cache", () => {
 
     findMany.mockResolvedValue([]);
     expect(await run()).toEqual([
-      { type: "error", kind: "permission_denied", message: "MCP tool is not assigned to this bot" },
+      {
+        type: "error",
+        local: true,
+        kind: "permission_denied",
+        message: "MCP tool is not assigned to this bot",
+      },
     ]);
     expect(state.calls).toEqual(["echo"]);
 

@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { AgentRuntimeEvent, GuestTool } from "@tangow/adapter-kit";
+import type { AgentRuntimeEvent, GuestTool, ToolResultContext } from "@tangow/adapter-kit";
+import { externalContentMarkers } from "@tangow/core";
 import {
   assertConnectorToolArgs,
   clipToolResultContent,
@@ -103,22 +104,17 @@ function resultBlocks(output: unknown): { blocks: McpBlock[]; isError: boolean }
 }
 
 /**
- * A controller tool's result for the model, its text within the tool result budget. An image is
- * also written to `screensDir` and named in the result: the relay keeps only the newest images in
- * the model's context, and the harness reads an older screen from its file.
- */
-/**
  * Names for the screens saved from one result, within the text budget: once they no longer fit,
  * one line counts the rest.
  */
-function screenHints(files: string[], screensDir: string): McpBlock[] {
+function screenHints(files: string[], screensDir: string, limit: number): McpBlock[] {
   const more = (count: number) => `[${count} more screenshots saved in ${screensDir}]`;
   const lines: string[] = [];
   let used = 0;
   for (const [index, file] of files.entries()) {
     const line = `Screenshot saved at ${file}. Read it to see it again.`;
     const after = files.length - index - 1;
-    if (used + line.length + (after > 0 ? more(after).length : 0) > TOOL_RESULT_TEXT_LIMIT) break;
+    if (used + line.length + (after > 0 ? more(after).length : 0) > limit) break;
     lines.push(line);
     used += line.length;
   }
@@ -126,8 +122,39 @@ function screenHints(files: string[], screensDir: string): McpBlock[] {
   return lines.map((text) => ({ type: "text", text }));
 }
 
+/** Only the model and its resumable receipt need the origin, never the underlying effect. */
+export function modelToolOutput(
+  output: unknown,
+  { external }: ToolResultContext,
+  userMessages?: string[],
+) {
+  if (external) {
+    return {
+      kind: "external_tool_result",
+      external,
+      output,
+      ...(userMessages ? { userMessages } : {}),
+    } satisfies ExternalResult;
+  }
+  return userMessages ? { result: output, userMessages } : output;
+}
+
+type ExternalResult = {
+  kind: "external_tool_result";
+  external: NonNullable<ToolResultContext["external"]>;
+  output: unknown;
+  userMessages?: string[];
+};
+
+/**
+ * A controller tool's result for the model, its text within the tool result budget. An image is
+ * also written to `screensDir` and named in the result: the relay keeps only the newest images in
+ * the model's context, and the harness reads an older screen from its file.
+ */
 export async function mcpResult(output: unknown, screensDir: string | undefined) {
-  const { blocks, isError } = resultBlocks(output);
+  const result = output as ExternalResult | null;
+  const external = result?.kind === "external_tool_result" ? result : undefined;
+  const { blocks, isError } = resultBlocks(external ? external.output : output);
   const files: string[] = [];
   for (const block of blocks) {
     if (!screensDir || block.type !== "image") continue;
@@ -135,12 +162,32 @@ export async function mcpResult(output: unknown, screensDir: string | undefined)
     await writeFile(file, Buffer.from(String(block.data), "base64"), { flag: "wx" });
     files.push(file);
   }
-  const hints = screensDir ? screenHints(files, screensDir) : [];
-  const hintChars = hints.reduce((sum, hint) => sum + String(hint.text).length, 0);
+  const markers = external && externalContentMarkers(external.external);
+  const limit = TOOL_RESULT_TEXT_LIMIT - (markers ? markers.open.length + markers.close.length : 0);
+  const hints = screensDir ? screenHints(files, screensDir, limit) : [];
+  if (external?.userMessages) {
+    hints.push({ type: "text", text: JSON.stringify({ userMessages: external.userMessages }) });
+  }
+  const boundedHints = clipToolResultContent(hints, limit);
+  const hintChars = boundedHints.reduce((sum, hint) => sum + String(hint.text).length, 0);
+  const content = clipToolResultContent(blocks, Math.max(0, limit - hintChars));
+  if (!markers) return { content: [...content, ...boundedHints], isError };
+  const only = content.length === 1 && content[0];
+  if (only && only.type === "text") {
+    return {
+      content: [
+        { ...only, text: markers.open + String(only.text) + markers.close },
+        ...boundedHints,
+      ],
+      isError,
+    };
+  }
   return {
     content: [
-      ...clipToolResultContent(blocks, Math.max(0, TOOL_RESULT_TEXT_LIMIT - hintChars)),
-      ...hints,
+      { type: "text", text: markers.open },
+      ...content,
+      { type: "text", text: markers.close },
+      ...boundedHints,
     ],
     isError,
   };

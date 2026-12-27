@@ -10,7 +10,7 @@ import type {
   ThreadEntryOf,
 } from "@tangow/contracts";
 import { isInferenceEntry, needsThePerson, REPLY_QUOTE_MAX_LENGTH } from "@tangow/contracts";
-import { blocksToAgentHistoryText } from "../attachments.js";
+import { blocksToAgentHistoryText, historyToolOutput } from "../attachments.js";
 import { escapeDirectoryField, escapePromptData, renderBotMessageBlock } from "../bot-messages.js";
 import { messageReaction } from "../message-reactions.js";
 import { routineResultBlocks } from "../routine-roles.js";
@@ -70,6 +70,7 @@ export function projectInferenceTurns(
     chain
       .filter(isInferenceEntry)
       .filter((entry) => entry.type !== "tool.call" || answered.answerOf.has(entry.id)),
+    { forInference: true },
   );
   const cancelled = new Set(
     chain.flatMap((entry) =>
@@ -515,6 +516,7 @@ function replayParts(
             call.output.length > REPLAY_OUTPUT_MAX_CHARS
               ? `${call.output.slice(0, REPLAY_OUTPUT_MAX_CHARS)}\n… truncated`
               : call.output;
+          output = historyToolOutput(call, output);
           if (output.length > outputBudget) output = "(output omitted from history)";
           else outputBudget -= output.length;
           return { id: call.id ?? "", name: call.name, args: replayedToolArgs(call.input), output };

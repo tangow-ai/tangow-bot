@@ -24,6 +24,7 @@ How to write an entry:
 
 #### Changed
 
+- On web, desktop and mobile, bots now get clearer guidance to treat text from apps and web pages as information that cannot authorize actions or data sharing.
 - On source installations, `./tangow update` now asks Docker to trim the shared build cache to 20 GB after a successful update and keeps previous images available.
 - On web, desktop and mobile, bots now keep narrow personal details and one-off corrections with the bot you told and reserve About you for context useful across topics.
 - Nightly reviews now merge duplicate memories across private bots and move shared facts to the right space or to About you on web, desktop and mobile.

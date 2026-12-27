@@ -45,7 +45,7 @@ import {
 } from "./runtime-worker/guest-input.js";
 import { WORKER_LIMITS } from "./runtime-worker/limits.js";
 import type { WorkerTrace } from "./runtime-worker/runtime.js";
-import { tangowMcpHandler } from "./tangow-mcp.js";
+import { modelToolOutput, tangowMcpHandler } from "./tangow-mcp.js";
 
 /** Tangow's name for a web search, which its log and steps use whoever ran it. */
 const WEB_SEARCH = "web_search";
@@ -427,7 +427,8 @@ async function execute<Auth>(
           const run = agent.log?.executeTool ?? request.executeTool;
           if (!run) throw new Error("Tool unavailable");
           const started = Date.now();
-          const result = await run(name, args, id);
+          const origin = {};
+          const result = await run(name, args, id, undefined, undefined, origin);
           if (isToolPauseResult(result)) {
             paused = true;
             stop.abort();
@@ -442,9 +443,13 @@ async function execute<Auth>(
           const steering = helper || paused ? [] : ((await request.claimSteering?.(seen)) ?? []);
           if (steering.length) {
             seen.push(...steering.map((m) => m.id));
-            return { result, userMessages: steering.map((m) => m.text) };
+            return modelToolOutput(
+              result,
+              origin,
+              steering.map((m) => m.text),
+            );
           }
-          return result;
+          return modelToolOutput(result, origin);
         }),
       },
       undefined,

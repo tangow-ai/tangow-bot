@@ -56,6 +56,7 @@ it.each(["max", null, "minimal"] as const)(
 
 it("isolates ChatGPT credentials and delivers Codex messages and usage through the bot", async () => {
   launched.mockClear();
+  vi.stubEnv("WEB_PROVIDER", "fake");
   for (const key of ["CODEX_API_KEY", "OPENAI_API_KEY", "CODEX_ACCESS_TOKEN"])
     vi.stubEnv(key, "unrelated-key");
   onTestFinished(() => {
@@ -79,6 +80,13 @@ it("isolates ChatGPT credentials and delivers Codex messages and usage through t
   onTestFinished(() => run.close());
   const runId = await run.send("Send the update.");
   await run.continueRun(runId);
+  const page = (await run.runEntries(runId)).find(
+    (entry) => entry.type === "tool.result" && entry.payload.externalSource === "web_fetch",
+  );
+  if (page?.type !== "tool.result") throw new Error("Missing page result");
+  expect(page.payload.output).toContain("Hello from fake web");
+  expect(page.payload.output).not.toContain("external_content");
+  expect(events.at(-1)).toMatchObject({ type: "done", text: page.id });
   expect(launched).toHaveBeenCalledOnce();
   const [args, { cwd, env }] = launched.mock.calls[0]!;
   expect(Object.keys(env).sort()).toEqual([
@@ -109,7 +117,6 @@ it("isolates ChatGPT credentials and delivers Codex messages and usage through t
     cacheWriteTokens: 3,
     outputTokens: 4,
   });
-  expect(events.at(-1)).toMatchObject({ type: "done", text: "Done." });
   expect(
     (await run.runEntries(runId)).flatMap((e) =>
       e.type === "assistant.text" && e.payload.toPerson ? e.payload.blocks : [],
