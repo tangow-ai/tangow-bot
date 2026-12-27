@@ -152,7 +152,16 @@ describePostgres("model category settings (PostgreSQL)", () => {
     await expect(
       prisma.user.update({ where: { id: userId }, data: { memoryModelId: null } }),
     ).rejects.toThrow("user_memory_model_pair");
-    expect((await update({ memoryModel: null })).body.json.memoryModel).toBeNull();
+    expect((await update({ nightModel: { ...model, modelId: "gone" } })).status).toBe(400);
+    expect((await update({ nightModel: model, memoryModel: null })).body.json).toMatchObject({
+      memoryModel: null,
+      dreamOn: false,
+      nightModel: model,
+      nightStartedAt: null,
+      nightEndedAt: null,
+      nightFailed: false,
+    });
+    expect((await update({ nightModel: null })).body.json.nightModel).toBeNull();
   });
 
   it("requires a working connection for memory while keeping Auto assignments editable", async () => {

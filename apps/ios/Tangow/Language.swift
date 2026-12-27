@@ -28,8 +28,12 @@ private struct Messages: Decodable {
   }
 
   init() {
-    let saved = Vault.preference("tangow.uiLocale")
-    let tag = saved.value ?? messages.fallback ?? Locale.preferredLanguages.first ?? "en"
+    #if SHARE_EXTENSION
+    let saved: String? = nil
+    #else
+    let saved = Vault.preference("tangow.uiLocale").value
+    #endif
+    let tag = saved ?? messages.fallback ?? Locale.preferredLanguages.first ?? "en"
     activate(Self.normalized(tag))
   }
 
