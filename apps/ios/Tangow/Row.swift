@@ -61,6 +61,8 @@ struct Row: Decodable, Equatable, Identifiable {
   var files: [Artifact]?
   var routineResult: Bool?
   var widget: Artifact?
+  struct Computer: Decodable, Equatable { let text, state: String; let open: String? }
+  var computer: Computer?
   var prompt: Prompt?
   var questionLine: String?
   var card: LinkCard?
@@ -101,7 +103,7 @@ struct Row: Decodable, Equatable, Identifiable {
 
   private enum CodingKeys: CodingKey {
     case id, kind, text, gap, marker, title, quote, count, reactions, speaker, named, faced
-    case activity
+    case activity, computer
     case tableSource, speech, edit, swipe, previewID, copyText, target, images, files, widget, routineResult, card, share, prompt, questionLine
   }
 }

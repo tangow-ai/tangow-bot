@@ -24,7 +24,8 @@ struct ComputerJob: Decodable, Identifiable, Equatable {
   var batch: Batch?
   var jobs = [ComputerJob]()
   var open: String?
-  var busy = false
+  private(set) var pending: (action: String, id: String)?
+  var busy: Bool { pending != nil }
   var error: String?
   var failed = false
   private var revision = 0
@@ -58,10 +59,10 @@ struct ComputerJob: Decodable, Identifiable, Equatable {
 
   func run(_ api: Services, _ action: String, _ id: String = "", proxy: String = "") async {
     guard !busy else { return }
-    busy = true
+    pending = (action, id)
     revision += 1
     error = nil
-    defer { busy = false }
+    defer { pending = nil }
     let path = "computer/" + action
     do {
       var accepted = [ComputerJob]()
@@ -138,14 +139,15 @@ struct ComputerSettings: View {
               LabeledContent(t("Browser proxy"), value: row.proxy.isEmpty ? t("Off") : row.proxy)
             }
             if row.available { Text(t("Update available")).foregroundStyle(.secondary) }
+            let pending = model.pending?.id == row.id ? model.pending?.action : nil
             Group {
-              Button(t("Recover computer")) { Task { await model.run(api, "recover", row.id) } }
-              Button(t("Reset computer"), role: .destructive) {
+              Button(pending == "recover" ? t("Recovering…") : t("Recover computer")) { Task { await model.run(api, "recover", row.id) } }
+              Button(pending == "reset" ? t("Resetting…") : t("Reset computer"), role: .destructive) {
                 model.error = nil
                 reset = row
               }
               if row.canUpdate {
-                Button(t("Update computer")) { Task { await model.run(api, "update", row.id) } }
+                Button(pending == "update" ? t("Updating…") : t("Update computer")) { Task { await model.run(api, "update", row.id) } }
               }
             }.disabled(row.busy || model.jobs.contains { $0.botId == row.id && !$0.ended })
           }
@@ -240,10 +242,11 @@ struct ComputerProgress: View {
         } label: {
           HStack {
             if job.running { ProgressView() }
+            if job.status == "completed" { Image(systemName: "checkmark").foregroundStyle(Tokens.success) }
             VStack {
               Text(job.title).bold()
               Text(
-                job.ended || !job.steps.indices.contains(job.index)
+                job.status == "completed" || !job.steps.indices.contains(job.index)
                   ? job.detail : job.steps[job.index]
               ).font(.caption)
             }
@@ -279,7 +282,7 @@ struct ComputerProgress: View {
         Form {
           Text(job.title).font(.headline)
           if job.status == "completed" {
-            Text(job.detail)
+            Label(job.detail, systemImage: "checkmark").foregroundStyle(Tokens.success)
           } else if job.running {
             ForEach(job.steps.indices, id: \.self) { i in
               HStack {
@@ -288,7 +291,7 @@ struct ComputerProgress: View {
                 } else {
                   Image(systemName: i < job.index ? "checkmark" : "circle")
                 }
-                Text(job.steps[i])
+                Text(job.steps[i]).foregroundStyle(i == job.index ? Tokens.foreground : Tokens.mutedForeground)
               }
             }
           } else if job.status == "failed" {

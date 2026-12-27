@@ -565,10 +565,32 @@ const gallery = [
   ...(type === "assistant.text" && { runId: `g${n}`, botId: "extra0" }),
 }));
 
+let live = false;
+let control = false;
+let requested = true;
 const server = createServer(async (req, res) => {
   let body = "";
   for await (const chunk of req) body += chunk;
   const reply = (value: unknown) => res.end(JSON.stringify(value));
+  if (live && req.url?.startsWith("/novnc/session/")) {
+    if (req.headers.authorization || req.headers.cookie) return res.writeHead(403).end();
+    return res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(`<!doctype html>
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <style>
+        body{margin:0;background:#172a38;color:#213246;font:16px system-ui;display:grid;place-items:center;height:100vh}
+        main{background:#f8fafc;box-shadow:0 12px 40px #0018;width:82%;border-radius:14px;overflow:hidden}
+        header{background:#e2e8ee;color:#526373;padding:12px}
+        article{padding:22px} h2{margin:0} input{font:inherit;width:100%;padding:8px;box-sizing:border-box}
+        button{margin-top:16px;padding:10px 20px;background:#1a675d;color:white;border:0;border-radius:8px;font:inherit}
+      </style>
+      <main><header>● ● ● &nbsp; Field notes</header><article><h2>Spring garden</h2>
+      <p>Which seeds should we order?</p><input placeholder="Add a note"><button onclick="this.textContent='Saved';location.href='/outside'">Save</button></article></main>
+      <script>
+      window.open?.("/outside");
+      window.alert?.("Blocked");
+      window.ReactNativeWebView.postMessage(JSON.stringify({type:"tangow-screen-state",version:1,state:"connected"}));
+      </script>`);
+  }
   if (req.headers.cookie || req.headers.origin !== "tangow://") return res.writeHead(403).end();
   if (req.url === "/rpc/health" && !req.headers.authorization) return reply({ json: { ok: true } });
   if (req.url === "/api/auth/capabilities")
@@ -606,12 +628,15 @@ const server = createServer(async (req, res) => {
     filing = password === "organize";
     multiple = password === "spaces";
     showCity = password === "turns";
+    live = password === "desktop";
+    requested = true;
+    control = false;
     maintenance = password === "manage";
     recovering = false;
     creating = password === "creation";
     quickCreated = false;
     editorial = undefined;
-    showApps = starting || password === "apps" || maintenance || creating || filing;
+    showApps = live || starting || password === "apps" || maintenance || creating || filing;
     authorized = false;
     checks = 0;
     pendingApp = "";
@@ -625,6 +650,38 @@ const server = createServer(async (req, res) => {
   if (req.url === "/rpc/bots/remove" && JSON.parse(body).json.deleteMemories === true)
     return reply({ json: { ok: true } });
   if (req.url === "/api/auth/get-session") return reply({ user: { image: null } });
+  if (live && req.url?.startsWith("/rpc/computer/")) {
+    const { botId, reason } = JSON.parse(body).json;
+    if (req.url.endsWith("/status") || req.url.endsWith("/boot"))
+      return reply({
+        json: {
+          botId,
+          mode: "team",
+          state: "running",
+          controlHolder: control ? "user" : "bot",
+          controlBotId: botId,
+          takeoverRequested: requested,
+          updateAvailable: true,
+          screenAvailable: true,
+        },
+      });
+    if (req.url.endsWith("/screenUrl"))
+      return reply({
+        json: {
+          url: `http://127.0.0.1:${port}/novnc/session/${control ? "control" : "view"}/1.fixture/embed.html`,
+        },
+      });
+    if (req.url.endsWith("/takeover")) {
+      control = true;
+      return reply({ json: {} });
+    }
+    if (req.url.endsWith("/release") && reason === "done") {
+      control = false;
+      requested = false;
+      return reply({ json: { ok: true } });
+    }
+    if (req.url.endsWith("/heartbeat")) return reply({ json: { ok: true } });
+  }
   if (req.url === "/rpc/computer/list")
     return reply({
       json: maintenance
@@ -1482,6 +1539,35 @@ const server = createServer(async (req, res) => {
           olderCursor: null,
         },
       });
+    if (live && json.botId === "extra6" && req.url.endsWith("/get")) {
+      const run = { id: "garden", botId: "extra6", status: "waiting_takeover" };
+      return reply({
+        json: {
+          threadId: "garden",
+          cursor: 1,
+          olderCursor: null,
+          run,
+          activeRuns: [run],
+          progress: [],
+          entries: [
+            {
+              id: "note",
+              seq: 1,
+              parentId: null,
+              ts: new Date(start).toISOString(),
+              type: "assistant.text",
+              botId: "extra6",
+              runId: run.id,
+              payload: {
+                blocks: [
+                  { kind: "computer", state: "Needs you", text: "Please check the planting list." },
+                ],
+              },
+            },
+          ],
+        },
+      });
+    }
     if (json.botId === "extra6" && json.around?.entryId === "platform") {
       return reply({
         json: {

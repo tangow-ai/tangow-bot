@@ -141,6 +141,8 @@ import XCTest
   }
 
   func testSharedTitleAndGroup() async throws {
+    let owned = try await session.engine?.threadMenu(shared: false)
+    XCTAssertTrue(owned?.contains { $0.id == "computer" } == true)
     let menu = try await session.engine?.threadMenu(shared: true)
     XCTAssertEqual(menu?.map(\.id), ["clear"])
     var group = Sample.chat("g", "Team")

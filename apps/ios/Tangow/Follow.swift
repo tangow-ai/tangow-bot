@@ -11,6 +11,7 @@ struct StepCall: Identifiable {
 }
 
 @MainActor @Observable final class FollowRoute {
+  var computer: String?
   var helper: Chat?
   var entry: String?
   var peer: Row.Peer?
@@ -24,6 +25,13 @@ struct FollowDestinations: ViewModifier {
   func body(content: Content) -> some View {
     if let session = talk.session {
       content
+        .navigationDestination(item: $route.computer) { id in
+          if let chat = session.roster[id], !chat.isGroup, chat.spaceId == talk.chat.spaceId {
+            ComputerView(session, chat)
+          } else {
+            Text(t("Could not load this chat")).onAppear { route.computer = nil }
+          }
+        }
         .navigationDestination(item: $route.helper) { chat in
           ThreadView(conversation: session.conversation(with: chat), entry: route.entry)
         }
