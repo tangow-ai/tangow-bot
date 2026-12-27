@@ -15,6 +15,16 @@ let memory = {
   revision: 1,
   updatedAt: "2026-01-01T00:00:00Z",
 };
+let nightFailed = true;
+let nightModel: { provider: string; modelId: string } | null = null;
+const review = () => ({
+  dreamOn: true,
+  nightModel,
+  nightFailed,
+  timezone: "Europe/Paris",
+  nightStartedAt: "2026-03-16T02:00:00Z",
+  nightEndedAt: "2026-03-16T02:12:00Z",
+});
 let recall: { provider: string; modelId: string } | null = null;
 let personal = { ...memory, id: "personal", scope: "user", path: "Preferences" };
 const records = [
@@ -41,6 +51,14 @@ const records = [
   },
   { id: "team", text: "Use the shared glossary.", scope: "team", source: null, canDelete: false },
 ].map((row) => ({ ...row, createdAt: "2026-03-12T12:00:00Z" }));
+const removedNote = {
+  id: "old",
+  scope: "bot",
+  text: "Send the outline on Monday mornings.",
+  createdAt: "2026-03-12T12:00:00Z",
+  source: null,
+  canDelete: true,
+};
 let chosen = false;
 let staleKey = false;
 const prompts: object[] = [];
@@ -950,8 +968,18 @@ const server = createServer(async (req, res) => {
       ],
     });
   }
+  if (req.url === "/rpc/memory/restore" && JSON.parse(body).json.id === removedNote.id) {
+    records.push(removedNote);
+    return reply({ json: { ok: true } });
+  }
   if (req.url === "/rpc/memory/listRecords") {
-    const { botId } = JSON.parse(body).json;
+    const { botId, removed } = JSON.parse(body).json;
+    if (removed)
+      return reply({
+        json: records.includes(removedNote)
+          ? []
+          : [{ ...removedNote, endedAt: "2026-03-16T02:12:00Z" }],
+      });
     return reply({
       json: records.filter((row) => ["bot", "team"].includes(row.scope) === Boolean(botId)),
     });
@@ -1073,7 +1101,7 @@ const server = createServer(async (req, res) => {
               bot: { id: name, name, deleted: false, avatarCharacter: i ? "atlas" : "ivy" },
               provider: "demo",
               model: i ? "Summit" : "Swift",
-              category: i ? "complex" : "fast",
+              category: JSON.parse(body).json.memoryCategories ? (i ? "recall" : "night") : null,
               hasRun: true,
               runs: 4 - i,
               compactions: 0,
@@ -1198,7 +1226,17 @@ const server = createServer(async (req, res) => {
       json: [{ botId: "a", serverId: "one", allowAllTools: true, allowedTools: [] }],
     });
   if (req.url === "/rpc/preferences/update") {
-    const { memoryModel } = JSON.parse(body).json;
+    const input = JSON.parse(body).json;
+    if (input.dreamOn) {
+      nightFailed = false;
+      return reply({ json: { ...review(), nightEndedAt: null } });
+    }
+    if (input.nightModel !== undefined) {
+      nightModel = input.nightModel;
+      nightFailed = true;
+      return reply({ json: review() });
+    }
+    const { memoryModel } = input;
     if (memoryModel?.modelId === "large") return res.writeHead(503).end();
     if (memoryModel !== undefined) recall = memoryModel;
     return reply({ json: { ok: true } });
@@ -1208,6 +1246,7 @@ const server = createServer(async (req, res) => {
       json: {
         userId: "me",
         name: "Example Workspace Account",
+        ...review(),
         memoryModel: recall,
         isDeploymentOwner: showApps,
         email: "workspace-account@example.invalid",

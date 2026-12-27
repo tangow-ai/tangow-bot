@@ -249,3 +249,254 @@ import XCTest
     XCTAssertEqual(list.groups?.last?.lines.first?.note?.path, "Draft")
   }
 }
+
+extension MemoryTests {
+  func testNight() async throws {
+    let store = Vault(service: UUID().uuidString)
+    try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
+    defer { try? store.clear() }
+    var me = #"{"json":{}}"#
+    var refuse = true
+    var offline = false
+    let session = Session(store: store, transport: { request in
+      if request.url?.path == "/rpc/me" {
+        if offline { throw Failure.server }
+        return Data(me.utf8)
+      }
+      XCTAssertEqual(request.url?.path, "/rpc/preferences/update")
+      let input = try JSONDecoder().decode([String: [String: Bool]].self, from: request.httpBody!)
+      XCTAssertEqual(input["json"], ["dreamOn": true])
+      if refuse { throw Failure.rejected("Disabled") }
+      me = #"{"json":{"dreamOn":true,"nightStartedAt":"2026-03-16T02:00:00Z"}}"#
+      throw URLError(.networkConnectionLost)
+    })
+    let page = BotModel(session, id: "")
+    let review = session.account.memories.night
+    await review.read(page)
+    XCTAssertNil(review.status?.enabled)
+    me = #"{"json":{"dreamOn":false}}"#
+    await review.read(page)
+    try? await review.save(page, .toggle(true))
+    XCTAssertEqual(review.error, "Disabled")
+    XCTAssertEqual(review.status?.enabled, false)
+    refuse = false
+    offline = true
+    try? await review.save(page, .toggle(true))
+    XCTAssertNil(review.status)
+    offline = false
+    me = #"{"json":{"dreamOn":false}}"#
+    await review.read(page)
+    try await review.save(page, .toggle(true))
+    XCTAssertTrue(review.status?.running == true)
+    XCTAssertNil(review.error)
+    offline = true
+    await review.read(page)
+    XCTAssertTrue(review.status?.running == true)
+    offline = false
+    me = #"{"json":{"dreamOn":true,"nightEndedAt":"2026-03-16T23:12:00Z","timezone":"Europe/Paris"}}"#
+    await review.read(page)
+    XCTAssertTrue(review.status?.date?.contains("17") == true)
+    XCTAssertTrue(review.status?.date?.contains("00:12") == true)
+    await session.logout(revoke: false)
+    XCTAssertNil(session.account.memories.night.status)
+  }
+
+  func testRestore() async throws {
+    let store = Vault(service: UUID().uuidString)
+    try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
+    defer { try? store.clear() }
+    var owner = true
+    var modern = false
+    var removedReads = 0
+    var removedElsewhere = false
+    var writes = 0
+    let long = String(repeating: "abc ", count: 8192)
+    var switchSpace: (() -> Void)?
+    let session = Session(store: store, device: UserDefaults(suiteName: store.service)!, transport: { request in
+      let body = try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: [String: Any]]
+      switch request.url?.path {
+      case "/rpc/me":
+        return Data((modern ? #"{"json":{"userId":"me","spaceId":"s","dreamOn":false}}"# :
+          #"{"json":{"userId":"me","spaceId":"s"}}"#).utf8)
+      case "/rpc/spaces/list":
+        return Data(#"{"json":{"current":{"id":"s","groups":[],"bots":[]},"spaces":[{"id":"s","name":"One","botSections":[]},{"id":"other","name":"Two","botSections":[],"groups":[],"bots":[]}]}}"#.utf8)
+      case "/rpc/bots/get":
+        return Data(#"{"json":{"name":"Writer","isOwner":\#(owner)}}"#.utf8)
+      case "/rpc/memory/listRecords":
+        XCTAssertEqual(body?["json"]?["botId"] as? String, "writer")
+        if body?["json"]?["removed"] as? Bool == true {
+          switchSpace?()
+          removedReads += 1
+          if removedReads == 1 { throw Failure.server }
+          if writes >= 2 && !removedElsewhere { return Data(#"{"json":[]}"#.utf8) }
+          return Data(#"{"json":[{"id":"old","text":"\#(long)","scope":"bot","endedAt":"2026-03-16T02:12:00Z"}]}"#.utf8)
+        }
+        let id = writes >= 2 ? "old" : "active"
+        return Data(#"{"json":[{"id":"\#(id)","text":"Note","scope":"bot","createdAt":"2026-03-12T12:00:00Z","canDelete":true}]}"#.utf8)
+      case "/rpc/memory/restore":
+        XCTAssertEqual(request.value(forHTTPHeaderField: "x-tangow-space-id"), "s")
+        XCTAssertEqual(body?["json"] as? [String: String], ["id": "old"])
+        writes += 1
+        if writes == 1 { throw Failure.rejected("Refused") }
+        if removedElsewhere {
+          removedElsewhere = false
+          throw Failure.rejected("Gone")
+        }
+        throw URLError(.networkConnectionLost)
+      default: throw Failure.server
+      }
+    })
+    await session.refresh()
+    let page = BotModel(session, id: "writer")
+    let list = page.memories.removed
+    await page.read()
+    await page.readViewer()
+    await list.load(page)
+    owner = false
+    modern = true
+    await page.readViewer()
+    await page.read()
+    await list.load(page)
+    XCTAssertEqual(removedReads, 0)
+    owner = true
+    await page.read()
+    await list.load(page)
+    await page.memories.readRecords(page)
+    XCTAssertTrue(list.failed)
+    XCTAssertEqual(page.memories.records?.first?.id, "active")
+    await list.load(page)
+    XCTAssertEqual(list.rows.first?.text, long)
+    await list.restore("old", on: page)
+    XCTAssertEqual(list.errors["old"], "Refused")
+    await list.restore("old", on: page)
+    XCTAssertTrue(list.rows.isEmpty)
+    XCTAssertTrue(list.errors.isEmpty)
+    XCTAssertEqual(page.memories.records?.first?.id, "old")
+    await list.restore("old", on: page)
+    XCTAssertEqual(writes, 2)
+    removedElsewhere = true
+    await list.load(page)
+    await list.restore("old", on: page)
+    XCTAssertEqual(writes, 3)
+    XCTAssertTrue(list.errors.isEmpty)
+    XCTAssertTrue(list.rows.isEmpty)
+    removedElsewhere = true
+    await list.load(page)
+    switchSpace = { [weak session] in session?.select("other") }
+    removedElsewhere = false
+    await list.load(page)
+    XCTAssertFalse(page.current)
+    XCTAssertFalse(list.failed)
+    XCTAssertEqual(list.rows.first?.id, "old")
+    await list.restore("old", on: page)
+    XCTAssertEqual(writes, 3)
+  }
+}
+
+extension MemoryTests {
+  func testOfflineNightChanges() async throws {
+    let store = Vault(service: UUID().uuidString)
+    try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
+    defer { try? store.clear() }
+    var failure: URLError.Code?
+    var writes = 0
+    let session = Session(store: store, transport: { request in
+      if request.url?.path == "/rpc/preferences/update" { writes += 1 }
+      if let failure { throw URLError(failure) }
+      return Data(#"{"json":{"dreamOn":true,"nightFailed":true}}"#.utf8)
+    })
+    let page = BotModel(session, id: "")
+    let review = session.account.memories.night
+    await review.read(page)
+    failure = .notConnectedToInternet
+    try? await review.save(page, .toggle(false))
+    XCTAssertEqual(review.status?.enabled, true)
+    XCTAssertNotNil(review.error)
+    failure = nil
+    await review.read(page)
+    failure = .networkConnectionLost
+    try? await review.save(page, .model("demo::small"))
+    XCTAssertNil(review.status)
+    XCTAssertNil(review.pending)
+    XCTAssertNil(review.error)
+    failure = nil
+    try await review.save(page, .model(""))
+    XCTAssertEqual(writes, 3)
+    XCTAssertTrue(review.status?.failed == true)
+  }
+
+  func testNightOverlappingReads() async throws {
+    let store = Vault(service: UUID().uuidString)
+    try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
+    defer { try? store.clear() }
+    let reading = expectation(description: "Previous status in flight")
+    let writing = expectation(description: "Switch in flight")
+    var read, write: CheckedContinuation<Void, Never>?
+    var reads = 0
+    let session = Session(store: store, transport: { request in
+      if request.url?.path == "/rpc/me" {
+        reads += 1
+        if reads == 2 { await withCheckedContinuation { read = $0; reading.fulfill() } }
+        return Data(#"{"json":{"dreamOn":false}}"#.utf8)
+      }
+      await withCheckedContinuation { write = $0; writing.fulfill() }
+      return Data(#"{"json":{"dreamOn":true}}"#.utf8)
+    })
+    let page = BotModel(session, id: "")
+    let review = session.account.memories.night
+    await review.read(page)
+    let stale = Task { await review.read(page) }
+    await fulfillment(of: [reading], timeout: 3)
+    let save = Task { try await review.save(page, .toggle(true)) }
+    await fulfillment(of: [writing], timeout: 3)
+    await review.read(page)
+    XCTAssertEqual(reads, 2)
+    write?.resume()
+    try await save.value
+    read?.resume()
+    await stale.value
+    XCTAssertEqual(review.status?.enabled, true)
+  }
+
+  func testRestoreOverlappingReads() async throws {
+    let store = Vault(service: UUID().uuidString)
+    try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
+    defer { try? store.clear() }
+    let reading = expectation(description: "Previous list in flight")
+    let writing = expectation(description: "Restore in flight")
+    var read, write: CheckedContinuation<Void, Never>?
+    var reads = 0
+    let session = Session(store: store, transport: { request in
+      switch request.url?.path {
+      case "/rpc/me": return Data(#"{"json":{"dreamOn":true}}"#.utf8)
+      case "/rpc/bots/get": return Data(#"{"json":{"name":"Writer","isOwner":true}}"#.utf8)
+      case "/rpc/memory/restore":
+        await withCheckedContinuation { write = $0; writing.fulfill() }
+        return Data(#"{"json":{"ok":true}}"#.utf8)
+      default:
+        let input = try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: [String: Any]]
+        guard input?["json"]?["removed"] as? Bool == true else { return Data(#"{"json":[]}"#.utf8) }
+        reads += 1
+        if reads == 2 { await withCheckedContinuation { read = $0; reading.fulfill() } }
+        return Data(#"{"json":[{"id":"old","text":"Note","scope":"bot","endedAt":"2026-03-16T02:12:00Z"}]}"#.utf8)
+      }
+    })
+    let page = BotModel(session, id: "writer")
+    await page.read()
+    await page.readViewer()
+    let list = page.memories.removed
+    await list.load(page)
+    let stale = Task { await list.load(page) }
+    await fulfillment(of: [reading], timeout: 3)
+    let save = Task { await list.restore("old", on: page) }
+    await fulfillment(of: [writing], timeout: 3)
+    await list.load(page)
+    XCTAssertEqual(reads, 2)
+    write?.resume()
+    await save.value
+    XCTAssertTrue(list.rows.isEmpty)
+    read?.resume()
+    await stale.value
+    XCTAssertTrue(list.rows.isEmpty)
+  }
+}
