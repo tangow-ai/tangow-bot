@@ -13,11 +13,16 @@ import {
   ModelCallRuntime,
   memoryNight,
 } from "@tangow/adapters";
-import { activeMemory, createDb } from "@tangow/db";
+import { activeMemory, createDb, personSpaces } from "@tangow/db";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { PostgreSqlContainer } from "@testcontainers/postgresql";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { loadAgentMemoryContext } from "../../../../adapters/src/memory-context.js";
+import { searchMemory } from "../../../../adapters/src/memory-search.js";
+import { memorySpaceChoices } from "../../../../adapters/src/memory-tools.js";
+import { MarkdownMemoryStore } from "../../../../memory/src/index.js";
 import { gradeJournal, journals } from "./long-notes.js";
+import { householdCases, seedSharedNight } from "./shared-night.js";
 
 // Only replace profile lookup and process launch. The product builds the CLI arguments,
 // runs MCP and executes every read and edit.
@@ -133,6 +138,157 @@ describe.skipIf(!codex && process.env.VERIFY_NIGHT_EVAL !== "1")(
       await pg?.stop();
     });
 
+    async function database(dbName: string) {
+      const result = await pg.exec([
+        "psql",
+        "-U",
+        pg.getUsername(),
+        "-d",
+        "postgres",
+        "-c",
+        `CREATE DATABASE ${dbName} TEMPLATE "${pg.getDatabase()}"`,
+      ]);
+      if (result.exitCode) throw new Error("Could not provision trial");
+      const url = new URL(pg.getConnectionUri());
+      url.pathname = `/${dbName}`;
+      return createDb(url.href);
+    }
+
+    it.concurrent.each(
+      [1, 2, 3].flatMap((attempt) =>
+        ["shared", "clean", "large", ...householdCases].map((id) => ({ id, attempt })),
+      ),
+    )(
+      "$id attempt $attempt",
+      async ({ id, attempt }) => {
+        const { prisma, pool } = await database(`${id}_${attempt}`);
+        const reports = [];
+        const failures: string[] = [];
+        try {
+          const clean = id === "clean";
+          const grade = await seedSharedNight(prisma, provider, codex ? model : "sonnet", id);
+          const deps = {
+            prisma,
+            secretStore: new EncryptedSecretStore("synthetic"),
+            runtime: new ModelCallRuntime(),
+          };
+          const snapshot = () => prisma.memory.findMany({ orderBy: { id: "asc" } });
+          const original = await snapshot();
+          const bots = await prisma.bot.findMany();
+          const spaces = memorySpaceChoices(await personSpaces(prisma, "person"));
+          const store = new MarkdownMemoryStore(prisma);
+          let previous = original;
+          let input = 0,
+            outputCount = 0;
+          for (let pass = 1; pass <= (clean ? 1 : 2); pass++) {
+            const trial = {
+              calls: 0,
+              stop: new AbortController(),
+              model: undefined as string | undefined,
+            };
+            const start = Date.now();
+            await observer.run(trial, () => memoryNight(deps, "person"));
+            const durationMs = Date.now() - start;
+            const rows = await snapshot();
+            const { latest, ...result } = grade(rows);
+            // Non-personal runs can only see retained bot facts. A primary can recall other spaces.
+            for (const bot of bots) {
+              const { id: botId, userId, spaceId } = bot;
+              const actor = {
+                userId,
+                spaceId,
+                traceId: "trial",
+                operationId: "trial",
+                signal: trial.stop.signal,
+              };
+              const context =
+                (await loadAgentMemoryContext(store, bot, actor, { personal: true })) ?? "";
+              const outside =
+                (await loadAgentMemoryContext(store, bot, actor, { personal: false })) ?? "";
+              for (const source of original) {
+                if (
+                  source.hiddenAt ||
+                  (source.botId
+                    ? source.botId !== botId
+                    : source.spaceId && source.spaceId !== spaceId)
+                )
+                  continue;
+                const fact = latest(source.id);
+                if (!fact) {
+                  resultMissing(source.id);
+                  continue;
+                }
+                const key = `[${fact.id}]`;
+                if (outside.includes(key) !== (fact.botId === botId))
+                  result.failures.push(`Wrong non-personal context for ${botId} / ${source.id}`);
+                if (context.includes(key)) continue;
+                if (botId === "North" && source.botId && fact.spaceId !== spaceId && fact.spaceId) {
+                  const scope = {
+                    userId,
+                    ownerId: userId,
+                    botId,
+                    spaceId,
+                    botIds: [botId],
+                    sharedBotIds: [],
+                    memorySpaces: spaces,
+                  };
+                  const read = await searchMemory(prisma, scope, "memory_read", { id: fact.id });
+                  if ("sources" in read && read.sources?.[0]?.id === fact.id) continue;
+                }
+                resultMissing(source.id);
+              }
+              function resultMissing(id: string) {
+                result.failures.push(`${botId} lost access to ${id}`);
+              }
+            }
+            const { _sum } = await prisma.usageRecord.aggregate({
+              where: { category: "night" },
+              _sum: { inputTokens: true, outputTokens: true },
+            });
+            const { nightFailed } = await prisma.user.findUniqueOrThrow({
+              where: { id: "person" },
+            });
+            if (nightFailed || trial.calls !== 1 || trial.model !== model)
+              result.failures.push("Incomplete or unexpected model run");
+            const changed = JSON.stringify(previous) !== JSON.stringify(rows);
+            if ((clean || pass === 2) && changed) result.failures.push("Unexpected write");
+            if (pass === 1 && !clean) {
+              const threshold = id === "large" ? 0.8 : 0.9;
+              if (
+                result.merged < result.merges * threshold ||
+                result.moved < result.moves * threshold ||
+                result.missed.includes("time zone")
+              )
+                failures.push(`Missed: ${result.missed.join(", ")}`);
+            }
+            reports.push({
+              pass,
+              durationMs,
+              calls: trial.calls,
+              model: trial.model,
+              inputTokens: (_sum.inputTokens ?? 0) - input,
+              outputTokens: (_sum.outputTokens ?? 0) - outputCount,
+              ...result,
+              rows,
+            });
+            failures.push(...result.failures);
+            if (nightFailed || !changed) break;
+            previous = rows;
+            input = _sum.inputTokens ?? 0;
+            outputCount = _sum.outputTokens ?? 0;
+          }
+          expect(failures).toEqual([]);
+        } finally {
+          writeFileSync(join(output, `${id}-${attempt}.json`), JSON.stringify(reports, null, 2), {
+            mode: 0o600,
+          });
+          await prisma.$disconnect();
+          await pool.end();
+        }
+      },
+      1300000,
+    );
+
     const scenarios: Scenario[] = [
       ...journals.map((journal) => ({
         id: journal.id,
@@ -153,19 +309,7 @@ describe.skipIf(!codex && process.env.VERIFY_NIGHT_EVAL !== "1")(
       "$id attempt $attempt",
       async ({ scenario: s, attempt }) => {
         const dbName = `night_${trials.findIndex((t) => t.scenario === s && t.attempt === attempt)}`;
-        const result = await pg.exec([
-          "psql",
-          "-U",
-          pg.getUsername(),
-          "-d",
-          "postgres",
-          "-c",
-          `CREATE DATABASE ${dbName} TEMPLATE "${pg.getDatabase()}"`,
-        ]);
-        if (result.exitCode) throw new Error("Could not provision trial");
-        const url = new URL(pg.getConnectionUri());
-        url.pathname = `/${dbName}`;
-        const { prisma, pool } = createDb(url.href);
+        const { prisma, pool } = await database(dbName);
         const userId = "person",
           spaceId = "Atelier",
           botId = "Studio",
