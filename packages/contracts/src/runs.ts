@@ -37,12 +37,7 @@ export const RUNS_PAGE_MAX = 50;
  * Keyset position in a bot's activity, ordered by `(createdAt, id)` descending: a finished run is
  * still written to (mirrored, delivered), so `updatedAt` would move it across pages.
  */
-export const RunsCursorSchema = z.object({
-  createdAt: z.iso.datetime(),
-  id: Id,
-  /** Runs already shown above the first page that could finish below this position. */
-  pinned: z.array(Id).optional(),
-});
+export const RunsCursorSchema = z.object({ createdAt: z.iso.datetime(), id: Id });
 export type RunsCursor = z.infer<typeof RunsCursorSchema>;
 
 /**

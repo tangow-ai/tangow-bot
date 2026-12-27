@@ -257,9 +257,12 @@ describe("runs.recap", () => {
     });
   });
 
-  it("returns a background task's report with no entry to open, its session is not the thread", async () => {
+  it.each([
+    { trigger: "helper" },
+    { trigger: "messaging", thread: { externalConversationId: "bridge" } },
+  ])("keeps reports outside the chat without a jump target for %s", async (run) => {
     const { body } = await setup({
-      run: { id: "run-1", trigger: "helper" },
+      run: { id: "run-1", ...run },
       entries: ranDigest,
     }).recap("run-1");
     expect(body.json).toEqual({

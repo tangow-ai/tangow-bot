@@ -466,8 +466,10 @@ describePostgres("background tasks (PostgreSQL)", () => {
         },
       });
       await prisma.run.update({ where: { id: wake.id }, data: { routineId: internal.id } });
+      const liveWake = await makeRun("routine", "running");
+      await prisma.run.update({ where: { id: liveWake.id }, data: { routineId: internal.id } });
       const task = await makeRun("helper", "running", { parentRunId: wake.id });
-      const parents = [chat, routine, wake, task];
+      const parents = [chat, routine, wake, liveWake, task];
       const children = await Promise.all(
         parents.map((parent) => makeRun("subagent", "completed", { parentRunId: parent.id })),
       );
@@ -480,6 +482,9 @@ describePostgres("background tasks (PostgreSQL)", () => {
         });
         const ids = page.items.flatMap((item) =>
           item.kind === "routine_run" && seeded.has(item.run.runId) ? [item.run.runId] : [],
+        );
+        expect(page.items).not.toContainEqual(
+          expect.objectContaining({ kind: "routine_created", routineId: internal.id }),
         );
         expect(ids.sort()).toEqual([chat.id, routine.id, task.id].sort());
       }

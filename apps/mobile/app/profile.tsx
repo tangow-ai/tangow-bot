@@ -179,7 +179,7 @@ export default function Profile() {
         <View accessibilityLabel={t("Debug mode")} style={styles.profile}>
           <SettingSwitch
             label={t("Debug mode")}
-            detail={t("Show agent steps and run logs.")}
+            detail={t("Show agent steps.")}
             value={debug}
             disabled={false}
             onChange={(next) => void setDebugMode(next)}

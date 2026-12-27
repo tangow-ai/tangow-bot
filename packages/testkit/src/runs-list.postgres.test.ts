@@ -255,6 +255,18 @@ describeRunsList("runs.list activity tracker", () => {
     });
   });
 
+  it("keeps a hidden peer reply readable without jumping to its hidden text", async () => {
+    const cookie = await signup(app, `peer-recap-${stamp}@tangow.test`, "Peer User");
+    const bot = await createBot(app, cookie, "Peer");
+    const run = await seedRun(prisma, bot.id, "completed", "Peer request");
+    await prisma.run.update({ where: { id: run.id }, data: { trigger: "bot_message" } });
+    await seedBotMessage(prisma, run, "Peer answer");
+    expect(await rpc<RunRecap>(app, cookie, "runs/recap", { runId: run.id })).toEqual({
+      text: "Peer answer",
+      messageId: null,
+    });
+  });
+
   it("reads an archived bot's activity for its owner only, and refuses its edits until restored", async () => {
     const ownerCookie = await signup(app, `archived-page-owner-${stamp}@tangow.test`, "Owner");
     await createBot(app, ownerCookie, "Primary");
@@ -371,10 +383,11 @@ describeRunsList("runs.list activity tracker", () => {
     await prisma.run.update({ where: { id: hook.id }, data: { teamChatMirroredAt: new Date() } });
     const second = await rpc<BotActivityOutput>(app, cookie, "bots/activity", {
       botId: bot.id,
-      limit: 3,
+      limit: 4,
       cursor: first.nextCursor,
     });
     expect(second.items.map(label)).toEqual([
+      `run:${pinned.id}`,
       "created:Proposed:Feed Bot",
       "created:Mine:you",
       "bot:Feed Bot",

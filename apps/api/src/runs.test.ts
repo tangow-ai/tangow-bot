@@ -11,6 +11,49 @@ const envelope = {
 };
 
 describe("run activity copy", () => {
+  it.each([
+    ["user", [{ kind: "text", text: "Check mail" }], "Check mail"],
+    ["follow_up", [{ kind: "text", text: "Try again" }], "Try again"],
+    [
+      "user",
+      [{ kind: "file", artifactId: "doc", name: "a.pdf", size: 9, mimeType: "application/pdf" }],
+      "a.pdf",
+    ],
+    ["user", [{ kind: "image", artifactId: "img", name: "a.png", mimeType: "image/png" }], ""],
+    [
+      "user",
+      [{ kind: "text", text: "Check mail\n\nUse these connectors if relevant: Gmail." }],
+      "Check mail",
+    ],
+    ["user", [{ kind: "text", text: "Use these connectors if relevant: Gmail." }], ""],
+    ["follow_up", null, ""],
+    ["skill", null, "Export"],
+  ] as const)("uses the visible source for %s with %j", (trigger, blocks, expected) => {
+    const source =
+      blocks &&
+      SessionEntrySchema.parse({
+        ...envelope,
+        type: "user.message",
+        payload: { blocks, source: "app" },
+      });
+    expect(
+      activityPromptSnippet({
+        trigger,
+        source,
+        prompt:
+          trigger === "skill"
+            ? "Run taught skill: Export\nThis is a safe test run."
+            : "Internal prompt",
+      }),
+    ).toBe(expected);
+  });
+
+  it("keeps an unnamed background task's brief", () => {
+    expect(activityPromptSnippet({ trigger: "helper", prompt: "Find flights" })).toBe(
+      "Find flights",
+    );
+  });
+
   it("presents structured agent messages instead of their internal wake prompt", () => {
     expect(
       activityPromptSnippet({
@@ -44,7 +87,7 @@ describe("run activity copy", () => {
           payload: { blocks: [{ kind: "text", text: "not a peer message" }], source: "app" },
         }),
       }),
-    ).toBe("Message from another agent");
+    ).toBe("");
   });
 });
 

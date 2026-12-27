@@ -4546,26 +4546,7 @@ const ROUTINE_STATE_SYMBOL = {
   failed: { ios: "xmark.circle.fill", android: "close-circle" },
 } as const;
 
-export function RunSessionSheet({
-  row,
-  onClose,
-}: {
-  row: { runId: string; name: string; botId: string; groupId: string | null };
-  onClose: () => void;
-}) {
-  const session = useMemo(() => runSession(row), [row]);
-  return (
-    <SessionSheet
-      session={session}
-      botId={row.botId}
-      groupId={row.groupId ?? undefined}
-      bots={[]}
-      onClose={onClose}
-    />
-  );
-}
-
-function runSession(item: Pick<RoutineItem, "runId" | "name">): OpenedSession {
+function runSession(item: RoutineItem): OpenedSession {
   return {
     title: item.name,
     runId: item.runId,

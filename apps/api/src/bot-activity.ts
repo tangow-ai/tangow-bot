@@ -11,7 +11,7 @@ import type {
 import { RUNS_PAGE_DEFAULT } from "@tangow/contracts";
 import { ACTIVE_RUN_STATUSES, projectThreadItems, routineRoles, runRecap } from "@tangow/core";
 import type { Prisma, PrismaClient } from "@tangow/db";
-import { IsolationError } from "@tangow/db";
+import { hiddenPeerRunIds, IsolationError } from "@tangow/db";
 import { mapRun, RUN_INCLUDE, TERMINAL_STATUSES, visibleRuns } from "./runs.js";
 
 type Entry = { createdAt: Date; id: string; item: BotActivityItem };
@@ -59,7 +59,7 @@ export async function listBotActivity(
   // Background tasks stand alone. Other children appear inside their parent's log.
   const runScope: Prisma.RunWhereInput = input.routineId
     ? { ...owner, routineId: input.routineId }
-    : { ...owner, OR: [{ parentRunId: null }, { trigger: "helper" }] };
+    : { ...owner, trigger: { not: "subagent" } };
   const keyset = input.cursor ? afterCursor(input.cursor) : {};
   const active = input.cursor
     ? []
@@ -68,13 +68,13 @@ export async function listBotActivity(
         include: RUN_INCLUDE,
         orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
       });
-  // A run shown above page one can finish before we page down to its creation time.
-  const pinned = input.cursor?.pinned ?? active.map((row) => row.id);
+  // Exclude runs that finished between these two reads only on page one. Later pages refresh their status.
+  const activeIds = active.map((row) => row.id);
   const [finished, routines] = await Promise.all([
     prisma.run.findMany({
       where: {
         AND: [runScope, notWake, { status: { in: [...TERMINAL_STATUSES] } }, keyset],
-        ...(pinned.length ? { id: { notIn: pinned } } : {}),
+        ...(activeIds.length ? { id: { notIn: activeIds } } : {}),
       },
       include: RUN_INCLUDE,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -135,7 +135,6 @@ export async function listBotActivity(
         ? {
             createdAt: last.createdAt.toISOString(),
             id: last.id,
-            ...(pinned.length ? { pinned } : {}),
           }
         : null,
   };
@@ -157,7 +156,7 @@ export async function readCappedRun(sessionLog: RunLog, runId: string): Promise<
 async function ownRun(prisma: PrismaClient, actor: Actor, runId: string) {
   const run = await prisma.run.findFirst({
     where: { id: runId, ...visibleRuns(actor) },
-    select: { id: true, trigger: true },
+    select: { id: true, trigger: true, thread: { select: { externalConversationId: true } } },
   });
   if (!run) throw new IsolationError();
   return run;
@@ -187,8 +186,15 @@ export async function readRunRecap(
       item.kind === "message" && item.role === "bot" ? [{ id: item.id, blocks: item.blocks }] : [],
     ),
   );
-  // A background task's report lives in its own session: no message of the thread to open.
-  if (run.trigger === "helper") return { text: recap.text, messageId: null };
+  // External threads and helpers have no chat destination. Hidden peer replies can only
+  // be opened at the incoming message, which the client already has.
+  if (
+    run.trigger === "helper" ||
+    run.thread?.externalConversationId ||
+    (run.trigger === "bot_message" && (await hiddenPeerRunIds(deps.prisma, [run.id])).has(run.id))
+  ) {
+    return { text: recap.text, messageId: null };
+  }
   const routine = items.find((item) => item.kind === "routine");
   if (!routine) return recap;
   return {

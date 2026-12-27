@@ -13,12 +13,10 @@ import { useFocusEffect, useRouter } from "expo-router";
 import type { ComponentProps } from "react";
 import { createContext, useCallback, useContext, useReducer, useRef, useState } from "react";
 import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
-import { RunSessionSheet } from "../../app/(tabs)/(home,your-turn,library,search)/thread";
 import { rpc } from "../../lib/api";
 import { mobileTokens } from "../../lib/appearance";
 import type { StateWord } from "../../lib/bot-activity";
 import { canStopTask, failureReason, isBackgroundTask, stateWord } from "../../lib/bot-activity";
-import { useDebugMode } from "../../lib/debug-mode";
 import { dateLocaleForUi, useI18n } from "../../lib/i18n";
 import { useMobileTokens, useThemedStyles } from "../../lib/native";
 import { nativeTextStyle } from "../../lib/typography";
@@ -423,9 +421,7 @@ function RunLine({
         : tokens.mutedForeground;
   // A run the bot is still working on has nothing to read yet: its line is not a button. One
   // waiting on the person opens like a finished one, with the way into its chat.
-  const debug = useDebugMode();
-  const [session, setSession] = useState<(RunActivityRow & { name: string }) | null>(null);
-  const running = !debug && isWorkingStatus(row.status);
+  const running = isWorkingStatus(row.status);
   const label = [title, reason, word, oneRoutine ? null : time].filter(Boolean).join(", ");
   const content = (
     <>
@@ -461,28 +457,25 @@ function RunLine({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={() =>
-        debug
-          ? setSession({ ...row, name })
-          : router.push({
-              pathname: "/run-report",
-              params: {
-                runId: row.runId,
-                title: name,
-                meta: [time, word, reason].filter(Boolean).join(" · "),
-                failed: row.status === "failed" ? "1" : "",
-                botId: row.botId,
-                botName: row.botName,
-                groupId: row.groupId ?? "",
-                groupName: row.groupName ?? "",
-                sourceMessageId: row.sourceMessageId ?? "",
-                chat: canOpenChat && !isBackgroundTask(row) ? "1" : "",
-              },
-            })
+        router.push({
+          pathname: "/run-report",
+          params: {
+            runId: row.runId,
+            title: name,
+            meta: [time, word, reason].filter(Boolean).join(" · "),
+            failed: row.status === "failed" ? "1" : "",
+            botId: row.botId,
+            botName: row.botName,
+            groupId: row.groupId ?? "",
+            groupName: row.groupName ?? "",
+            sourceMessageId: row.sourceMessageId ?? "",
+            chat: canOpenChat && !isBackgroundTask(row) ? "1" : "",
+          },
+        })
       }
       style={({ pressed }) => [styles.line, pressed && styles.pressed]}
     >
       {content}
-      {session ? <RunSessionSheet row={session} onClose={() => setSession(null)} /> : null}
     </Pressable>
   );
 }

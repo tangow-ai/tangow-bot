@@ -29,9 +29,24 @@ export function activityPromptSnippet(
   input: { trigger: string; prompt: string; source?: SessionEntry | null },
   max = 120,
 ): string {
-  if (input.trigger !== "bot_message") return promptSnippet(input.prompt, max);
+  if (input.trigger === "helper") return promptSnippet(input.prompt, max);
+  if (input.trigger === "skill") {
+    return promptSnippet(/^Run taught skill: (.+)/.exec(input.prompt)?.[1] ?? "", max);
+  }
+  if (input.trigger !== "bot_message") {
+    if (input.source?.type !== "user.message") return "";
+    const { blocks, source } = input.source.payload;
+    if (source === "parent" || source === "routine") return "";
+    const text = blocks
+      .flatMap((block) => (block.kind === "text" ? [block.text] : []))
+      .join(" ")
+      .trim()
+      // The composer appends this paragraph for connectors still awaiting authorization.
+      .replace(/(?:^|\n\n)Use these connectors if relevant: [^\n]+\.$/, "");
+    return promptSnippet(text || blocks.find((block) => block.kind === "file")?.name || "", max);
+  }
   const message = input.source?.type === "bot.message.received" ? input.source.payload : undefined;
-  if (!message) return "Message from another agent";
+  if (!message) return "";
   const name = message.from.name.trim() || "Another agent";
   const label =
     message.intent === "result" || message.intent === "status" || message.intent === "fyi"
@@ -47,6 +62,7 @@ export const RUN_INCLUDE = {
   sourceMessage: true,
   thread: {
     select: {
+      externalConversationId: true,
       groupId: true,
       // Who silenced the group, to tell whether the run's own person did.
       group: {
@@ -74,11 +90,13 @@ export function mapRun(row: RunRow): RunActivityRow {
       notifyOnFinish: row.bot.notifyOnFinish,
       muted: row.thread.group?.people.some((person) => person.userId === row.userId) ?? false,
     }),
-    promptSnippet: activityPromptSnippet({
-      trigger: row.trigger,
-      prompt: row.task.prompt,
-      source: row.sourceMessage && sessionEntryFromRow(row.sourceMessage),
-    }),
+    promptSnippet: row.thread.externalConversationId
+      ? ""
+      : activityPromptSnippet({
+          trigger: row.trigger,
+          prompt: row.task.prompt,
+          source: row.sourceMessage && sessionEntryFromRow(row.sourceMessage),
+        }),
     helperName: backgroundTaskLabel(row.task.helperName),
     createdAt: row.createdAt.toISOString(),
     updatedAt: (isTerminal(status) && row.completedAt
@@ -87,7 +105,7 @@ export function mapRun(row: RunRow): RunActivityRow {
     ).toISOString(),
     routineId: row.routineId,
     routineName: row.routine?.name ?? null,
-    sourceMessageId: row.sourceMessageId,
+    sourceMessageId: row.thread.externalConversationId ? null : row.sourceMessageId,
     startedAt: row.startedAt?.toISOString() ?? null,
     completedAt: row.completedAt?.toISOString() ?? null,
     failureKind: classifyRunFailure(status, row.error),
