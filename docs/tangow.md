@@ -245,6 +245,14 @@ failure may leave published E2B templates or restarted services in place. Tangow
 failed step. Recovery is forward only; do not roll back configuration, code, templates or databases. Fix the problem and rerun `update`.
 Keep template and application upgrades within a maintenance window.
 
+If the first Docker update after switching to stable image IDs fails readiness because the running
+supervisor still has its old image ID, rebuild and recreate only that service from the updated checkout,
+then rerun `./tangow update`. If you use a local override, add `-f .env.tangow.compose.yml` before `up`.
+
+```bash
+BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose --env-file .env -f infra/compose/docker-compose.yml up -d --no-deps --force-recreate --build --pull never supervisor
+```
+
 If home migration fails, rerun the same `provider e2b` command. Do not manually start services while
 `.env.e2b.upgrade.json` exists; other Tangow mutations refuse an incomplete migration.
 

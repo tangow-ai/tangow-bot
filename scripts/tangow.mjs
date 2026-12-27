@@ -125,7 +125,6 @@ async function main() {
       throw new Error("Private E2B override must configure both api and worker for E2B.");
   }
   let provider = override ? "e2b" : "docker";
-  const docker = values.sudo ? ["sudo", "-n", "docker"] : ["docker"];
   const compose = override ? composeArgs(root, ".env.e2b.compose.json") : composeArgs(root);
   const run = (
     label,
@@ -146,8 +145,20 @@ async function main() {
       );
     return result;
   };
-  const dock = (label, args, options) =>
-    run(label, docker[0], [...docker.slice(1), ...args], options);
+  const dock = (label, args, options) => {
+    // Timestamped attestations change image IDs even when Compose keeps the running
+    // container. Use the Buildx setting because Compose before 2.39 lacks --provenance.
+    const build = args[0] === "compose" && args.includes("build");
+    if (values.sudo) {
+      const env = build ? ["BUILDX_NO_DEFAULT_ATTESTATIONS=1"] : [];
+      return run(label, "sudo", ["-n", ...env, "docker", ...args], options);
+    }
+    if (!build) return run(label, "docker", args, options);
+    return run(label, "docker", args, {
+      ...options,
+      env: { ...process.env, BUILDX_NO_DEFAULT_ATTESTATIONS: "1" },
+    });
+  };
   const comp = (label, args, options) => dock(label, [...compose, ...args], options);
   const git = (args, options) => run("Git", "git", args, options).stdout?.trim();
   const sha = () => git(["rev-parse", "HEAD"]);
