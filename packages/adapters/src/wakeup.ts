@@ -29,11 +29,12 @@ export class GraphileJobPublisher implements JobPublisher {
       // Unlike a replacement key, a named queue serializes even an already running job.
       ...(job.name === "memory.night" && {
         queueName: `memory.night:${job.payload.userId}`,
-        // Reconciliation preserves an overdue job. Activation has no run time and runs now.
-        jobKeyMode: job.availableAt ? "preserve_run_at" : "replace",
+        // Ticks must leave even a locked or retrying job alone. Only activation replaces it.
+        jobKeyMode: job.availableAt ? "unsafe_dedupe" : "replace",
       }),
       priority: job.priority,
-      maxAttempts: job.maxAttempts,
+      // Exhausted jobs retain their key. Use Graphile's smallint maximum for nights.
+      maxAttempts: job.name === "memory.night" ? 32767 : job.maxAttempts,
     });
   }
 

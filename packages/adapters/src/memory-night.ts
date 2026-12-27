@@ -1,14 +1,21 @@
 import { randomUUID } from "node:crypto";
+import { aborted } from "node:util";
 import type { AgentRunRequest, AgentRuntimeEvent, JobPublisher } from "@tangow/adapter-kit";
-import { isValidTimezone, nextCronDate, secretRedactor } from "@tangow/core";
+import { AskBlock, ChoiceBlock, FactualRunRecapSchema } from "@tangow/contracts";
+import {
+  blocksToAgentHistoryText,
+  isValidTimezone,
+  nextCronDate,
+  secretRedactor,
+} from "@tangow/core";
 import type { PrismaClient, SessionEntry } from "@tangow/db";
 import {
   activeMemories,
   blocksOf,
-  botMessages,
   ENTRY_ON_CHAIN,
   hiddenPeerRunIds,
   isMemoryStarter,
+  MESSAGE_ENTRY_TYPES,
   memoryLevel,
   Prisma,
   personMessage,
@@ -52,11 +59,43 @@ export async function scheduleMemoryNights({ prisma, jobs }: Jobs, now = new Dat
   }
 }
 
-type Conversation = { userId: string; sessionId: string };
-type Message = Pick<SessionEntry, "id" | "seq" | "payload" | "createdAt" | "runId"> & {
+type Conversation = { userId: string; sessionId: string; botId: string };
+type Message = Pick<SessionEntry, "id" | "seq" | "type" | "payload" | "createdAt" | "runId"> & {
   author: string;
   replyTo: string | null;
+  quote: string | null;
 };
+
+function messageText(row: Message) {
+  const payload = row.payload as Prisma.JsonObject;
+  switch (row.type) {
+    case "run.recap": {
+      const recap = FactualRunRecapSchema.safeParse(payload.recap);
+      if (!recap.success || recap.data.state !== "available") return;
+      const { results = [], decisions = [], limits = [] } = recap.data.facts;
+      return [...results, ...decisions, ...limits].join("\n");
+    }
+    case "routine.finished":
+      return typeof payload.result === "string" && payload.result.trim()
+        ? payload.result
+        : undefined;
+    case "assistant.ask": {
+      const block = AskBlock.parse(payload.block);
+      return [blocksToAgentHistoryText([block]), ...(block.actions ?? []).map((a) => a.label)].join(
+        "\n",
+      );
+    }
+    case "assistant.choice": {
+      const block = ChoiceBlock.parse(payload.block);
+      return [block.question, ...block.options.map((o) => `${o.letter}. ${o.label}`)].join("\n");
+    }
+    default:
+      return blocksOf(row)
+        .flatMap((b) => (b.kind === "text" ? [b.text] : []))
+        .join("\n");
+  }
+}
+
 async function messages(
   db: PrismaClient,
   scope: Conversation,
@@ -64,21 +103,29 @@ async function messages(
   limit: number,
   earlier = false,
 ) {
-  const rows: Message[] = [];
+  const rows: (Message & { text: string })[] = [];
   for (let offset = 0; rows.length < limit; offset += limit) {
     const page = await db.$queryRaw<Message[]>`
-      SELECT e.id, e.seq, e.payload, e."createdAt", e.payload->'replyTo'->>'entryId' AS "replyTo",
+      SELECT e.id, e.seq, e.type, e.payload, e."createdAt",
+        e.payload->'replyTo'->>'entryId' AS "replyTo", e.payload->'replyTo'->>'quote' AS quote,
         CASE WHEN e.type = 'assistant.text' AND e.payload->>'toPerson' = 'true'
           THEN NULL ELSE e."runId" END AS "runId",
         CASE WHEN ${personMessage} THEN 'person' WHEN e.type = 'user.message' THEN 'external' ELSE 'bot' END AS author
-      ${botMessages(scope.userId, [])}
-        AND e."sessionId" = ${scope.sessionId} AND ${where} AND ${ENTRY_ON_CHAIN}
+      FROM session_entries e JOIN threads t ON t."sessionId" = e."sessionId"
+      WHERE t."userId" = ${scope.userId} AND t."botId" = ${scope.botId} AND e."sessionId" = ${scope.sessionId}
+        AND (e.type IN ${MESSAGE_ENTRY_TYPES} OR e.type IN ('assistant.ask', 'assistant.choice', 'routine.finished')
+          OR (e.type = 'run.recap' AND e."botId" = t."botId"))
+        AND ${where} AND ${ENTRY_ON_CHAIN}
       ORDER BY e.seq ${earlier ? Prisma.sql`DESC` : Prisma.sql`ASC`} LIMIT ${limit} OFFSET ${offset}`;
     const hidden = await hiddenPeerRunIds(
       db,
       page.flatMap((row) => row.runId ?? []),
     );
-    rows.push(...page.filter((row) => !row.runId || !hidden.has(row.runId)));
+    for (const row of page) {
+      if (row.runId && hidden.has(row.runId)) continue;
+      const text = messageText(row);
+      if (text !== undefined) rows.push({ ...row, text });
+    }
     if (page.length < limit) break;
   }
   return rows.slice(0, limit);
@@ -111,6 +158,7 @@ async function dream(
   timezone: string,
   now: Date,
   deleted: Deleted[],
+  end: number,
 ) {
   const { prisma } = deps;
   const bot = await prisma.bot.findFirst({
@@ -130,11 +178,9 @@ async function dream(
   } = bot;
   const scope = { userId, spaceId, botId, threadId, sessionId };
   const target = { userId, spaceId, botId };
-  const [note, head] = await Promise.all([
-    prisma.memoryDocument.findFirst({ where: { ...target, scope: "bot", path: "MEMORY.md" } }),
-    prisma.sessionEntry.aggregate({ where: { sessionId }, _max: { seq: true } }),
-  ]);
-  const end = head._max.seq ?? -1;
+  const note = await prisma.memoryDocument.findFirst({
+    where: { ...target, scope: "bot", path: "MEMORY.md" },
+  });
   const oldNote =
     note?.content.trim() && !isMemoryStarter(note.content, "bot", bot.name)
       ? note.content
@@ -144,13 +190,12 @@ async function dream(
       ? Prisma.sql`e."createdAt" >= ${new Date(+now - 7 * 86400000)}`
       : Prisma.sql`e.seq > ${dreamedSeq}`;
   const date = (d: Date) => localIso(d, timezone).slice(0, 10);
-  const project = (row: Message) => ({
+  const project = (row: Message & { text: string }) => ({
     id: row.id,
     date: date(row.createdAt),
     author: row.author,
-    text: blocksOf(row)
-      .flatMap((b) => (b.kind === "text" ? [b.text] : []))
-      .join("\n"),
+    text: row.text,
+    quote: row.quote ?? undefined,
     replyTo: row.replyTo ?? undefined,
   });
   // One extra visible message distinguishes a full last batch from a backlog.
@@ -166,9 +211,11 @@ async function dream(
   for (const row of page) {
     if (!remaining || batch.length === messageLimit) break;
     const message = project(row);
-    if (batch.length && message.text.length > remaining) break;
+    if (batch.length && message.text.length + (message.quote?.length ?? 0) > remaining) break;
     message.text = message.text.slice(0, remaining);
     remaining -= message.text.length;
+    message.quote = message.quote?.slice(0, remaining);
+    remaining -= message.quote?.length ?? 0;
     batch.push(message);
   }
   const through = page[batch.length - 1]?.seq ?? end;
@@ -177,8 +224,9 @@ async function dream(
     const earlier = await messages(prisma, scope, Prisma.sql`e.seq <= ${dreamedSeq}`, 4, true);
     for (const row of earlier) {
       const message = project(row);
-      if (message.text.length > remaining) break;
-      remaining -= message.text.length;
+      const size = message.text.length + (message.quote?.length ?? 0);
+      if (size > remaining) break;
+      remaining -= size;
       alreadyRead.unshift(message);
     }
   }
@@ -219,7 +267,8 @@ async function dream(
   let done = false,
     inputTokens = 0,
     outputTokens = 0;
-  try {
+  const run = async () => {
+    signal.throwIfAborted();
     const context = { ...scope, runId, traceId: runId, operationId: runId, signal };
     const choice = agentModelChoice(userId, bot.space.memberships[0], bot);
     // A missing fixed connection must never send private history to a different model.
@@ -229,6 +278,7 @@ async function dream(
         : choice,
     );
     const prepare = await loadModel(scope);
+    signal.throwIfAborted();
     const secrets: string[] = [];
     const selected = await prepare({
       hasImages: false,
@@ -244,6 +294,7 @@ async function dream(
           secrets,
         }),
     });
+    signal.throwIfAborted();
     if ("error" in selected) throw new Error(selected.error);
     const request: AgentRunRequest = {
       runId,
@@ -277,6 +328,10 @@ async function dream(
     if (choice.harness === "pi-native" && transport.runtime instanceof ModelCallRuntime)
       await nightPi(request, signal, record);
     else for await (const event of transport.runtime.run(request, context)) await record(event);
+  };
+  try {
+    await Promise.race([run(), aborted(signal, controller)]);
+    signal.throwIfAborted();
     await actions.finish();
     signal.throwIfAborted();
     if (!done) throw new Error("Incomplete memory run");
@@ -307,7 +362,7 @@ export async function memoryNight(deps: NightDeps, userId: string, now = new Dat
   const timezone = user.timezone && isValidTimezone(user.timezone) ? user.timezone : "UTC";
   const bots = await prisma.bot.findMany({
     where: privateBot(userId),
-    select: { id: true, spaceId: true },
+    select: { id: true, spaceId: true, thread: { select: { sessionId: true } } },
     orderBy: { id: "asc" },
   });
   // Snapshot once. Deletions made during a run belong to the following night.
@@ -318,16 +373,23 @@ export async function memoryNight(deps: NightDeps, userId: string, now = new Dat
   const pending: typeof bots = [];
   for (const bot of bots) {
     deps.shutdownSignal?.throwIfAborted();
+    if (!bot.thread) continue;
     try {
-      if (await dream(deps, userId, bot.id, timezone, now, deleted)) continue;
+      // Freeze the upper bound once per bot. Live replies belong to the next night.
+      const head = await prisma.sessionEntry.aggregate({
+        where: { sessionId: bot.thread.sessionId },
+        _max: { seq: true },
+      });
+      while (!(await dream(deps, userId, bot.id, timezone, now, deleted, head._max.seq ?? -1)))
+        deps.shutdownSignal?.throwIfAborted();
     } catch (error) {
       deps.shutdownSignal?.throwIfAborted();
       getLogger().warn("memory.night.failed", {
         botId: bot.id,
         error: error instanceof Error ? error.name : "Unknown",
       });
+      pending.push(bot);
     }
-    pending.push(bot);
   }
   const cutoff = +now - 30 * 86400000;
   const purge = deleted.filter(

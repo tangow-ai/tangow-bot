@@ -52,7 +52,14 @@ type Scenario = {
   noteDate?: string;
   delete?: string;
   memories?: [string, string, string, string, string?][];
-  messages: { id: string; text: string; author: string; date?: string; replyTo?: string }[];
+  messages: {
+    id: string;
+    text: string;
+    author: string;
+    type?: "run.recap";
+    date?: string;
+    replyTo?: string;
+  }[];
   batch?: number;
   crashAfter?: number;
 };
@@ -187,13 +194,22 @@ describe.skipIf(process.env.VERIFY_NIGHT_EVAL !== "1")(
             sessionId,
             seq: i + 1,
             parentId: history[i - 1]?.id ?? null,
-            type: m.author === "person" ? "user.message" : "bot.text",
+            type: m.type ?? (m.author === "person" ? "user.message" : "bot.text"),
             createdAt: new Date((m.date ? Date.parse(m.date) : today - day) + i * 60000),
-            payload: {
-              source: "app",
-              blocks: [{ kind: "text", text: m.text }],
-              ...(m.replyTo && { replyTo: { entryId: m.replyTo } }),
-            },
+            botId: m.type === "run.recap" ? botId : null,
+            payload:
+              m.type === "run.recap"
+                ? {
+                    recap: {
+                      state: "available",
+                      facts: { version: 1, decisions: [m.text], references: [] },
+                    },
+                  }
+                : {
+                    source: "app",
+                    blocks: [{ kind: "text", text: m.text }],
+                    ...(m.replyTo && { replyTo: { entryId: m.replyTo } }),
+                  },
           }));
           const deps = {
             prisma,
@@ -237,7 +253,7 @@ describe.skipIf(process.env.VERIFY_NIGHT_EVAL !== "1")(
               });
             return trial;
           };
-          const size = s.batch ?? 50;
+          const size = s.batch ?? Math.max(s.messages.length, 1);
           for (let offset = 0; offset < Math.max(s.messages.length, 1); offset += size) {
             const date = new Date(today + (day * offset) / size);
             const batch = entries.slice(
@@ -266,7 +282,10 @@ describe.skipIf(process.env.VERIFY_NIGHT_EVAL !== "1")(
               expect(trial.stop.signal.aborted).toBe(true);
               expect(await cursor()).toBeNull();
             }
-            expect(await dispatch(date)).toMatchObject({ calls: 1, model: "claude-sonnet-5-6" });
+            expect(await dispatch(date)).toMatchObject({
+              calls: Math.max(1, Math.ceil(batch.length / 50)),
+              model: "claude-sonnet-5-6",
+            });
             snapshots.push(await snapshot());
             expect(await cursor()).toBe(batch.at(-1)?.seq ?? -1);
             const active = await prisma.memory.findMany({ where: activeMemory });
