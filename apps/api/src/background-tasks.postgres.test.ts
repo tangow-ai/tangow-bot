@@ -449,6 +449,35 @@ describePostgres("background tasks (PostgreSQL)", () => {
   });
 
   describe("Activity", () => {
+    it("lists a run once when it finishes between the active and finished reads", async () => {
+      const live = await makeRun("user", "running");
+      const db = prisma.$extends({
+        query: {
+          run: {
+            async findMany({ args, query }) {
+              const rows = await query(args);
+              if (rows.some((row) => row.id === live.id && row.status === "running")) {
+                await prisma.run.update({
+                  where: { id: live.id },
+                  data: { status: "completed", completedAt: new Date() },
+                });
+              }
+              return rows;
+            },
+          },
+        },
+      });
+      const page = await listBotActivity(
+        db as PrismaClient,
+        actorOf(ana),
+        { id: botId, name: "Scout", createdAt: new Date(0) },
+        { botId },
+      );
+      expect(
+        page.items.filter((item) => item.kind === "routine_run" && item.run.runId === live.id),
+      ).toHaveLength(1);
+    });
+
     it("lists standalone runs once across legacy modes and hides wakes and nested subagents", async () => {
       const bot = { id: botId, name: "Scout", createdAt: new Date(0) };
       const chat = await makeRun("user", "completed");
@@ -502,12 +531,18 @@ describePostgres("background tasks (PostgreSQL)", () => {
         helperName: "Ben's task",
       });
 
+      const otherSpace = await prisma.space.create({
+        data: { id: randomUUID(), organizationId, name: "Other", createdByUserId: ana },
+      });
+      const elsewhere = await makeRun("user", "running");
+      await prisma.run.update({ where: { id: elsewhere.id }, data: { spaceId: otherSpace.id } });
       const mine = await listBotActivity(prisma, actorOf(ana), bot, { botId });
       const titles = new Map(
         mine.items.flatMap((item) =>
           item.kind === "routine_run" ? [[item.run.runId, item.run.helperName]] : [],
         ),
       );
+      expect(titles.has(elsewhere.id)).toBe(false);
       expect(titles.get(active.id)).toBe("Vols Lisbonne");
       expect(titles.get(done.id)).toBe("Hotels");
 

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { BotActivityOutput, Routine, RunActivityRow, RunRecap } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
-import { createBotMessageInTransaction } from "@tangow/db";
+import { createBotMessageInTransaction, createThreadMessage } from "@tangow/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sessionCookieHeader } from "./index.js";
 
@@ -462,7 +462,7 @@ describeRunsList("runs.list activity tracker", () => {
       {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${secret}` },
-        body: JSON.stringify({ text: "deploy finished" }),
+        body: JSON.stringify({ event: "deploy", text: "deploy finished" }),
       },
     );
     expect(delivered.status).toBeLessThan(400);
@@ -474,7 +474,58 @@ describeRunsList("runs.list activity tracker", () => {
     });
 
     const activity = await rpc<BotActivityOutput>(app, cookie, "bots/activity", { botId: bot.id });
-    expect(activity.items.map((item) => item.kind)).toEqual(["routine_run", "bot_created"]);
+    expect(activity.items[0]).toMatchObject({
+      kind: "routine_run",
+      run: { promptSnippet: "deploy" },
+    });
+  });
+
+  it("names a team chat without exposing its prompt or opening the bot's own chat", async () => {
+    const cookie = await signup(app, `bridge-${stamp}@tangow.test`, "Bridge User");
+    const bot = await createBot(app, cookie, "Bridge");
+    const run = await seedRun(prisma, bot.id, "completed", "Internal bridge prompt");
+    const { spaceId, userId, botId } = run;
+    const conversation = await prisma.externalConversation.create({
+      data: {
+        spaceId,
+        userId,
+        botId,
+        provider: "test",
+        workspaceId: "test",
+        conversationId: "support",
+        externalKey: run.id,
+        displayName: "#support",
+      },
+    });
+    const thread = await prisma.thread.create({
+      data: { spaceId, userId, externalConversationId: conversation.id },
+    });
+    const source = await createThreadMessage(prisma, {
+      threadId: thread.id,
+      feedBotId: botId,
+      role: "user",
+      source: "channel",
+      blocks: [{ kind: "text", text: "Internal bridge prompt" }],
+    });
+    const linked = await prisma.run.update({
+      where: { id: run.id },
+      data: {
+        threadId: thread.id,
+        sessionId: thread.sessionId,
+        trigger: "messaging",
+        sourceMessageId: source.id,
+      },
+    });
+    await seedBotMessage(prisma, linked, "Resolved");
+    const page = await rpc<BotActivityOutput>(app, cookie, "bots/activity", { botId });
+    expect(page.items[0]).toMatchObject({
+      kind: "routine_run",
+      run: { promptSnippet: "#support", sourceMessageId: null },
+    });
+    expect(await rpc<RunRecap>(app, cookie, "runs/recap", { runId: run.id })).toEqual({
+      text: "Resolved",
+      messageId: null,
+    });
   });
 
   it("returns group runs with groupId for navigation", async () => {

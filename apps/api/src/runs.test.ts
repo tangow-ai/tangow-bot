@@ -26,6 +26,20 @@ describe("run activity copy", () => {
       "Check mail",
     ],
     ["user", [{ kind: "text", text: "Use these connectors if relevant: Gmail." }], ""],
+    [
+      "messaging",
+      [
+        {
+          kind: "channel_message",
+          provider: "phone",
+          channelId: "group",
+          fromAddress: "sender",
+          fromLabel: "Scout",
+          text: "Ready?",
+        },
+      ],
+      "Scout: Ready?",
+    ],
     ["follow_up", null, ""],
     ["skill", null, "Export"],
   ] as const)("uses the visible source for %s with %j", (trigger, blocks, expected) => {
@@ -48,10 +62,30 @@ describe("run activity copy", () => {
     ).toBe(expected);
   });
 
-  it("keeps an unnamed background task's brief", () => {
-    expect(activityPromptSnippet({ trigger: "helper", prompt: "Find flights" })).toBe(
-      "Find flights",
+  it("uses the visible group handoff and spawn brief", () => {
+    const source = SessionEntrySchema.parse({
+      ...envelope,
+      type: "handoff",
+      botId: "sender",
+      runId: "previous",
+      payload: { fromBotId: "sender", toBotId: "target", text: "Review this", hop: 1 },
+    });
+    expect(activityPromptSnippet({ trigger: "follow_up", prompt: "internal", source })).toBe(
+      "Review this",
     );
+    expect(activityPromptSnippet({ trigger: "spawn", prompt: "Plan the trip" })).toBe(
+      "Plan the trip",
+    );
+  });
+
+  it("keeps an unnamed background task's brief", () => {
+    expect(
+      activityPromptSnippet({
+        trigger: "helper",
+        prompt: "Find flights",
+        externalConversation: { displayName: "#support" },
+      }),
+    ).toBe("Find flights");
   });
 
   it("presents structured agent messages instead of their internal wake prompt", () => {
