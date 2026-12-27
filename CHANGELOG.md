@@ -25,6 +25,11 @@ How to write an entry:
 
 - Self-hosted installations no longer include the standalone command for converting older memory notes, which remain editable.
 
+#### Fixed
+
+- Bots in automatic mode now use Everyday for nightly memory reviews unless you choose a review model.
+- On web, desktop and mobile, Usage now lists memory reviews and new memory searches separately under Categories.
+
 ### 2026-12-26
 
 #### Added

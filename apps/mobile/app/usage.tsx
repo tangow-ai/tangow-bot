@@ -47,7 +47,7 @@ export default function Usage() {
     let current = true;
     // A failed fetch must not leave another period's figures under this one.
     setCells(null);
-    void rpc<UsageCell[]>("usage/breakdown", { period })
+    void rpc<UsageCell[]>("usage/breakdown", { period, memoryCategories: true })
       .then((next) => {
         if (current) setCells(next);
       })
@@ -80,6 +80,8 @@ export default function Usage() {
       complex: t("Complex"),
       fixed: t("Fixed"),
       compaction: t("Compaction"),
+      night: t("Memory review"),
+      recall: t("Memory search"),
       unrecorded: t("Not recorded"),
     })[category];
   const rowLabel = (row: UsageRow) =>

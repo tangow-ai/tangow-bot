@@ -948,7 +948,13 @@ export const UsagePeriodSchema = z.enum(USAGE_PERIODS);
 export type UsagePeriod = z.infer<typeof UsagePeriodSchema>;
 
 /** What a model call counted under: its routing category, or why it had none. */
-export const UsageCategorySchema = z.enum([...ModelCategorySchema.options, "fixed", "compaction"]);
+export const UsageCategorySchema = z.enum([
+  ...ModelCategorySchema.options,
+  "fixed",
+  "compaction",
+  "night",
+  "recall",
+]);
 export type UsageCategory = z.infer<typeof UsageCategorySchema>;
 
 /**

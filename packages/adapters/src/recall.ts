@@ -41,7 +41,7 @@ type Recall = Pick<AgentRunRequest, "botId" | "threadId" | "model"> & {
   cli: boolean;
   secrets: string[];
   allowed(): boolean;
-  usage(event: Extract<AgentRuntimeEvent, { type: "usage" }>, category?: "fixed"): Promise<void>;
+  usage(event: Extract<AgentRuntimeEvent, { type: "usage" }>): Promise<void>;
 };
 
 export async function recall(
@@ -93,7 +93,7 @@ export async function recall(
       deadline.throwIfAborted();
       if (!selected) return selected;
       used = selected.model;
-      const result = await ask(scope, selected, deadline, "fixed");
+      const result = await ask(scope, selected, deadline);
       // An answer without a lookup has no evidence, even if it is well formed.
       return calls || !input.allowed() ? result : null;
     }
@@ -113,7 +113,6 @@ export async function recall(
     scope: Awaited<ReturnType<typeof recallScope>>,
     { model, runtime, cli }: Pick<Recall, "model" | "runtime" | "cli">,
     signal: AbortSignal,
-    category?: "fixed",
   ) {
     const hits = new Map<string, string>();
     const clean = secretRedactor(secrets);
@@ -167,7 +166,7 @@ export async function recall(
       };
       let done: Extract<AgentRuntimeEvent, { type: "done" }> | undefined;
       for await (const event of runtime.run(request, { ...context, signal })) {
-        if (event.type === "usage") await input.usage(event, category);
+        if (event.type === "usage") await input.usage(event);
         if (event.type === "done") done = event;
       }
       signal.throwIfAborted();
