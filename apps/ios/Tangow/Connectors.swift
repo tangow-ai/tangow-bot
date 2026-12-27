@@ -8,6 +8,7 @@ struct Connector: Decodable, Hashable {
 
 struct ServiceSetup: Decodable {
   let canConfigure, configured: Bool
+  var needsSetup: Bool? = nil
   let web: String
   var webURL: URL? {
     guard let url = URL(string: web), url.host != nil, (try? origin(web)) != nil else { return nil }

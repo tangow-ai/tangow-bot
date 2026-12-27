@@ -186,9 +186,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S4 · manual, scroll 60 rows — Scrolling misses no frame.
 - S4 · manual, leave Home open past midnight — Times become Yesterday without a new message.
 - Out · Chats only — Omit bots and groups absent from the roster.
-- Out · Existing accounts only — Welcome, registration, verification, resend, recovery and onboarding.
 - Out · Space management — Expo has no invite or space reorder. Recovery retries a failed secure-storage write after deletion. Native selection uses UserDefaults and falls back to the server's surviving space.
-- Out · First-start onboarding awaits S20.
 - Out · No push — Device registration, badges and notification routing.
 - Out · System presentation — Custom transitions.
 - Out · Other tabs outside v1 — Computer.
@@ -810,3 +808,32 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S19a · testPasswordDuringAccessChange — Retain new Access credentials while rotating a session.
 - S19a · testChangedKeychain — Refuse a stale server save or sign-in and reject invalid stored Access values.
 - S19a · Manual — Cancel during Checking… to stop the probe without saving.
+
+## S20 First start
+- FirstStart.testMailbox — Launch without a session on Welcome. Explicit sign-out goes to Sign in.
+- FirstStart.testMailbox — Open Server in the corner and clear the old form when the destination changes.
+- ServerTests.testPublicRequests — Keep Access headers and omit session credentials on public requests.
+- ServerTests.testPublicRequests — Submit registration once and try signing in after a lost response.
+- ServerTests.testRegistrationRefusals — Show closed registration, blocked or taken address and short password errors without echoing server input.
+- FirstStart.testMailbox — Enter a name, email and new password. Use the email prefix for an empty name.
+- FirstStart.testMailbox — With a null token, announce Check your email, resend once, show Sent for two seconds or change address.
+- FirstStart.testMailbox — Use the existing password field on Sign in. Offer Forgot password only with enabled recovery and a reset URL.
+- FirstStart.testMailbox — Request mail, show the same confirmation for any address and return to Sign in. Leave reset links to the browser.
+- Manual — Play the shared clay beats only forward, or stills under Reduce Motion. Keep the action below fields while typing.
+- FirstStart.testFirstConversation — Open the personal space when onboarding is due and resume after relaunch.
+- Manual — Pick a provider and model, connect a key, subscription, Claude or custom server, cancel or retry.
+- FirstStart.testFirstConversation — Offer a name and character only for the untouched primary bot with an empty thread.
+- HomeTests.testRenamedDuringFirstChoice — Recheck before dressing. Leave an intervening rename alone and dismiss a removed bot.
+- HomeTests.testRenamedDuringFirstChoice — Start before prompting for focus. Resume due server integrations after a restart.
+- FirstStart.testFirstConversation — Open the primary chat when no setup is due.
+- ProviderTests.testExpiryAndCancel — Cancel subscription sign-in or retry after expiration.
+- Manual — Select a character by swiping or tapping. Follow its name until edited and fall back to it when blank.
+- Manual — Hand off Composio credentials or open Executor on the web. Skip to Home or continue to integrations.
+- S20 · Restore the first name and character snapshot and respect either change elsewhere, including across restart. Reconcile a lost edit before retrying.
+- S20 · Distinguish offline and clear refusals from lost registration replies. Open verification on unverified login and localize invalid email, long password, rate limits and suspension.
+- S20 · Open once per primary bot until setup clears. Skip a failed read or retry, and hold registration above Home until the first result.
+- S20 · Keep the auth step and draft across Server edits, ignore old recovery answers and clear checkpoints on logout.
+- S20 · Prefer the deployment model, label ChatGPT, switch from pending login to a key, preserve refused keys and recheck an uncertain connection.
+- S20 · Continue without saving integrations returns Home. Announce connecting, group discovery controls inside fields and reserve three picker title lines.
+- S20 · A bot that slides away stays drawn: a picture just shown is drawn again at once (HomeTests.testClayStays), and the neighbors are ready before a swipe.
+- S20 · Decode only visible clay at display size. Keep the account prompt and link together.

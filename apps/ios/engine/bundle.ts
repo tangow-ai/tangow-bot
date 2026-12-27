@@ -1,5 +1,13 @@
 import { cp, writeFile } from "node:fs/promises";
-import { MESSAGE_REACTIONS } from "@tangow/contracts";
+import {
+  BOT_NAME_MAX_LENGTH,
+  characterById,
+  MESSAGE_REACTIONS,
+  ONBOARDING_BOTS,
+  plateForward,
+  plateModelConnected,
+  plateStill,
+} from "@tangow/contracts";
 import { AUTH_ERROR_TEXT, IMAGE_STACK } from "@tangow/core";
 import { buildWidgetDocument, WIDGET_LAYOUT_WIDTH } from "@tangow/core/widget";
 import {
@@ -11,9 +19,12 @@ import {
   materials,
   motion,
   radii,
+  sceneBrightness,
   sizes,
+  typography,
 } from "@tangow/ui-tokens";
 import { build } from "esbuild";
+import { wordmark } from "../../../packages/avatars/brand/wordmark.js";
 import { FR_MESSAGES } from "../../mobile/lib/locales/fr.js";
 import { RU_MESSAGES } from "../../mobile/lib/locales/ru.js";
 import { ZH_MESSAGES } from "../../mobile/lib/locales/zh.js";
@@ -82,6 +93,8 @@ await writeFile(
   ),
 );
 const slots = [
+  "input",
+  "plate",
   "background",
   "border",
   "card",
@@ -117,6 +130,18 @@ const slots = [
   "optionRingHover",
 ] as const;
 const lengths = {
+  logo: sizes.logo,
+  logoShort: sizes.logoShort,
+  field: sizes.field,
+  fieldShort: sizes.fieldShort,
+  primaryButton: sizes.primaryButton,
+  scene: radii.scene,
+  sceneDim: sceneBrightness.dark,
+  poster: typography.poster.size,
+  compactTitle: typography.largeTitleCompact.size,
+  onboardingBot: sizes.onboardingBot,
+  onboardingGap: sizes.onboardingBotGap,
+
   decisionRadius: radii.mobileBlock,
   attachmentThumb: sizes.composerAttachmentThumb,
   attachmentTile: sizes.composerAttachmentTile,
@@ -198,11 +223,38 @@ const [light, dark] = [ambient.narrow.light, ambient.narrow.dark].map((css) =>
     /^radial-gradient\((\d+)% (\d+)% at 0% 0%, (#\w{6}) 0%, rgba\([^)]*, 0\) 100%\), linear-gradient\((\d+)deg, (#\w{6}) 0%, (#\w{6}) 100%\)$/,
   ),
 ) as [string[], string[]];
+const [x, y, width, height] = wordmark.viewBox.split(" ");
+const logo = wordmark.path
+  .replace(
+    /([ML])([-\d.]+),([-\d.]+)/g,
+    (_, command, x, y) => `${x} ${y} ${command.toLowerCase()} `,
+  )
+  .replaceAll("Z", "h ");
+const beats = Object.entries(plateForward).flatMap(([from, steps]) =>
+  Object.entries(steps).map(([to, beats]) => `"${from}-${to}": ${JSON.stringify(beats)}`),
+);
 const [glowWidth, glowHeight, , angle] = light;
 await writeFile(
   "Tangow/Tokens.swift",
   `import SwiftUI
 enum Tokens {
+    static let wordmark = Path("${logo}")
+    static let logoBox = CGRect(x: ${x}, y: ${y}, width: ${width}, height: ${height})
+    static let firstBots = ${JSON.stringify(ONBOARDING_BOTS.map(({ id, line }) => [id, characterById(id).name, line]))}
+    static let blink = ${motion.blink}
+    static let blinkEvery = ${motion.blinkEvery}
+    static let slideTime = ${motion.slide}
+    static let dressing = ${motion.dots}
+    static let nameLimit = ${BOT_NAME_MAX_LENGTH}
+    static let beats: [String: [[Int]]] = [
+      ${beats.join(",\n      ")},
+      "awake": ${JSON.stringify(plateModelConnected.motion)},
+      "reduced": ${JSON.stringify(plateModelConnected.reduced)}
+    ]
+    static let still = [${Object.entries(plateStill)
+      .map(([key, value]) => `"${key}": ${value}`)
+      .join(", ")}]
+
     struct Edge {
         let ring: Color
         let width: CGFloat
@@ -264,3 +316,16 @@ await writeFile(
     fallback: process.env.EXPO_PUBLIC_DEFAULT_UI_LOCALE,
   }),
 );
+
+const photos = [
+  "pave-1600",
+  "plateau-vide-1600",
+  ...Array.from({ length: 18 }, (_, i) => `plateau/p${String(i + 1).padStart(2, "0")}-1600`),
+  ...ONBOARDING_BOTS.flatMap(({ id }) => [`famille/${id}-mini`, `famille/${id}-1600`]),
+];
+for (const photo of photos) {
+  await cp(
+    `../../packages/avatars/onboarding/${photo}.webp`,
+    `Tangow/Clay/${photo.split("/").at(-1)}.webp`,
+  );
+}

@@ -234,3 +234,17 @@ extension ProviderTests {
     }
   }
 }
+
+extension ProviderTests {
+  func testKeepRejectedKey() async throws {
+    try await fixture { session, server in
+      let attempt = ProviderAttempt(Services(session), harness: false)
+      let value = UUID().uuidString
+      attempt.secret = value
+      server.answers["models/connect"] = { throw Failure.rejected("Invalid") }
+      attempt.save(["provider": "demo", "modelId": "small"], custom: false) { _ in XCTFail() }
+      await attempt.saving?.value
+      XCTAssertTrue(attempt.secret == value)
+    }
+  }
+}

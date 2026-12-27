@@ -20,7 +20,8 @@ import XCTest
     let entries = (0..<500).map {
       ["provider": "example", "providerName": "Example", "id": "id-\($0)", "label": "Option \($0)"]
     }
-    let raw = try JSONEncoder().encode(["json": entries])
+    let other = ["provider": "openai-codex", "providerName": "OpenAI Codex", "id": "sample", "label": "Sample"]
+    let raw = try JSONEncoder().encode(["json": [other] + entries])
     let model = try await Engine().models([
       "me": #"{"json":{"defaultProvider":"example","defaultModel":"id-499"}}"#,
       "models/list": String(decoding: raw, as: UTF8.self),
@@ -30,7 +31,9 @@ import XCTest
       "spaces/list": #"{"json":{"current":{"id":"a"},"spaces":[{"id":"a","canRename":true}]}}"#,
       "decision/providerConfig": #"{"json":{"provider":"example","settings":{"modelId":"id-2"}}}"#,
     ])
+    XCTAssertEqual(model.initialProvider, "example")
     XCTAssertEqual(model.decision, "id-2")
+    XCTAssertEqual(model.providers.first { $0.id == "openai-codex" }?.startName, "ChatGPT")
     XCTAssertEqual(model.options.count, 501)
     XCTAssertEqual(model.options.first(where: { $0.value == model.value })?.label, "Option 499")
   }

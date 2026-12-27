@@ -180,6 +180,8 @@ export function inbox(raw: string, profile: string, folded: string[], version = 
   return JSON.stringify({
     turns: renderTurns(),
     viewer: me.userId,
+    due: me.needsOnboarding,
+    personal: me.primarySpaceId,
     current: current.id,
     pages: arrangedPages(folded),
     roster: [...bots.map(botRow), ...groups.map(groupRow)],

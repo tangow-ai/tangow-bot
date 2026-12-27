@@ -1,6 +1,26 @@
 // English key, then French, Russian and Simplified Chinese.
 export const native = [
   [
+    "Too many attempts. Try again later.",
+    "Trop de tentatives. Réessayez plus tard.",
+    "Слишком много попыток. Попробуйте позже.",
+    "尝试次数过多，请稍后再试。",
+  ],
+  ["Password is too long", "Mot de passe trop long", "Слишком длинный пароль", "密码太长"],
+  [
+    "This account is suspended.",
+    "Ce compte est suspendu.",
+    "Этот аккаунт заблокирован.",
+    "此帐户已停用。",
+  ],
+  ["Password is too short", "Mot de passe trop court", "Слишком короткий пароль", "密码太短"],
+  [
+    "Your account may be ready. Check your email or sign in.",
+    "Votre compte est peut-être prêt. Consultez vos e-mails ou connectez-vous.",
+    "Возможно, ваш аккаунт уже создан. Проверьте почту или войдите.",
+    "帐户可能已创建。请查看邮件或登录。",
+  ],
+  [
     "Could not confirm whether the conversation was cleared.",
     "Impossible de confirmer si la conversation a été effacée.",
     "Не удалось подтвердить очистку беседы.",
