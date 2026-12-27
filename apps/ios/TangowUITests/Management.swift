@@ -8,7 +8,8 @@ import XCTest
   func tap(_ label: String) {
     let item = button(label)
     XCTAssertTrue(item.exists || item.waitForExistence(timeout: 6), label)
-    if !item.isHittable { app.swipeUp(velocity: .slow) }
+    // A swipe would close a menu that is still opening.
+    if !item.wait(for: \.isHittable, toEqual: true, timeout: 2) { app.swipeUp(velocity: .slow) }
     item.tap()
   }
   func back() { app.navigationBars.buttons.firstMatch.tap() }

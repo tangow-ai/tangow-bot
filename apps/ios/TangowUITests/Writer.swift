@@ -93,7 +93,7 @@ import XCTest
   }
   private func back() { app.navigationBars.buttons.firstMatch.tap() }
 
-  private func selectAppearance(_ name: String) {
+  private func pick(_ name: String) {
     let choice = app.buttons[name].firstMatch
     XCTAssertTrue(choice.wait(for: \.isHittable, toEqual: true, timeout: 5))
     choice.tap()
@@ -104,10 +104,10 @@ import XCTest
 
   private func chooseAppearance(french: Bool) {
     button("Appearance").tap()
-    selectAppearance(french ? "Dark" : "Light")
+    pick(french ? "Dark" : "Light")
     if french {
       button("Language").tap()
-      app.buttons["Français"].firstMatch.tap()
+      pick("Français")
     }
   }
 
@@ -171,9 +171,9 @@ import XCTest
       app.buttons[settings].tap()
       if french {
         button("Apparence").tap()
-        selectAppearance("Système")
+        pick("Système")
         button("Langue").tap()
-        app.buttons["English"].firstMatch.tap()
+        pick("English")
       }
       signOut(app)
     }
@@ -382,9 +382,9 @@ import XCTest
         XCTAssertTrue(app.buttons[settings].waitForExistence(timeout: 10))
         app.buttons[settings].tap()
         button("Apparence").tap()
-        selectAppearance("Système")
+        pick("Système")
         button("Langue").tap()
-        app.buttons["English"].firstMatch.tap()
+        pick("English")
         signOut(app)
       }
     }
