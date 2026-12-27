@@ -73,6 +73,57 @@ final class Replying: XCTestCase {
     close()
   }
 
+  @MainActor func testSlashSettings() {
+    _ = open()
+    let field = app.composer
+    field.tap()
+    field.typeText("/general")
+    let general = app.buttons["Settings: General"]
+    XCTAssertTrue(general.waitForExistence(timeout: 4))
+    general.tap()
+    XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+    let appearance = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Appearance'")).firstMatch
+    appearance.tap()
+    app.buttons["Dark"].firstMatch.tap()
+    app.navigationBars.buttons.firstMatch.tap()
+    XCTAssertTrue(field.waitForExistence(timeout: 4))
+    XCTAssertFalse(app.buttons["Send"].exists)
+    field.tap()
+    field.typeText("/")
+    XCTAssertTrue(general.waitForExistence(timeout: 4))
+    shot("DarkSlash")
+    field.typeText("gen")
+    XCTAssertTrue(app.buttons["Settings: Usage"].waitForNonExistence(timeout: 4))
+    shot("DarkFiltered")
+    field.typeText("xyz")
+    XCTAssertTrue(general.waitForNonExistence(timeout: 4))
+    shot("DarkClosed")
+    app.navigationBars.buttons.firstMatch.tap()
+    app.buttons["Settings"].tap()
+    appearance.tap()
+    app.buttons["System"].firstMatch.tap()
+    signOut(app)
+  }
+
+  @MainActor func testSwipeReply() {
+    let last = open()
+    let start = last.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5))
+    func drag(_ distance: CGFloat) {
+      start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: distance, dy: 0)),
+                  withVelocity: .slow, thenHoldForDuration: 0.1)
+    }
+    let cancel = app.buttons["Cancel reply"]
+    drag(-75)
+    XCTAssertFalse(cancel.exists)
+    drag(50)
+    XCTAssertFalse(cancel.exists)
+    drag(100)
+    XCTAssertTrue(cancel.waitForExistence(timeout: 3))
+    shot("ReplySwipe")
+    cancel.tap()
+    close()
+  }
+
   @MainActor func testReplying() {
     let last = open()
     let field = app.composer

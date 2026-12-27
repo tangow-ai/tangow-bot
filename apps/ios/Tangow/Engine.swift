@@ -250,18 +250,18 @@ actor Engine {
     return rows
   }
   /// What a draft that names these becomes when it leaves.
-  func plan(_ text: String, naming picks: [Pick], attached: Bool) throws -> Plan {
+  func plan(_ text: String, naming picks: [Pick], attached: Bool, skill: String? = nil) throws -> Plan {
     let runs = picks.map(\.run.uuidString)
-    return try call("plan", [text, try worded(picks.map(\.mention)), runs, attached])
+    return try call("plan", [text, try worded(picks.map(\.mention)), runs, attached, skill ?? ""])
   }
-  func send(_ chat: Chat, _ plan: Plan, nonce: String, to target: Target?, files: [String])
+  func send(_ chat: Chat, _ plan: Plan, nonce: String, to target: Target?, files: [String], removed: Bool = false)
     throws -> Read
   {
     try call(
       "send",
       [
         chat.id, chat.isGroup, plan.text, nonce, target?.id ?? "", target?.quote ?? "",
-        plan.mentions, files,
+        plan.mentions, files, removed,
       ])
   }
   func reaction(_ chat: Chat, _ emoji: String, to entry: String, nonce: String) throws -> Read {
@@ -406,4 +406,23 @@ extension Engine {
   func spokenIn(_ id: String, draft: String, supported: [String]) throws -> [String] {
     try call("spokenIn", [id, draft, supported])
   }
+}
+
+extension Engine {
+  func slash(_ raw: String, _ text: String, _ shared: Bool, _ caret: Int) throws -> [SlashOption] {
+    try call("slash", [raw, text, shared, caret])
+  }
+  func linkChange(_ previous: String, _ text: String, _ current: String) throws -> LinkChange {
+    try call("linkChange", [previous, text, current])
+  }
+  func previewRequest(_ thread: String, _ url: String) throws -> Read {
+    try call("previewRequest", [thread, url])
+  }
+  func previewResult(_ url: String, _ raw: String) throws -> DraftCard? {
+    try call("previewResult", [url, raw])
+  }
+  func rewind(_ chat: Chat, _ message: String) throws -> Read {
+    try call("rewind", [chat.id, chat.isGroup, message])
+  }
+  func removeCard(_ id: String) throws -> Read { try call("removeCard", [id]) }
 }

@@ -202,7 +202,45 @@ import SwiftUI
   var picking = false
   var pending = [PendingFile]()
   var skips = [String]()
-  var draft = ""
+  @ObservationIgnored lazy var writing = Writing(self)
+  private(set) var rowCount = 0
+  var context: ReplyContext?
+  var draft = "" { didSet { writing.changed(from: oldValue) } }
+  var editing: MessageEdit?
+
+  func cancelEdit() {
+    editing = nil
+    pending.removeAll { $0.fromEdit }
+  }
+
+  func dimmed(_ row: Row) -> Bool {
+    guard let editing, let lines, let first = lines.firstIndex(where: { $0.id == editing.id }) else { return false }
+    return lines[first...].contains { $0.id == row.id }
+  }
+
+  func beginEdit(_ edit: MessageEdit) {
+    guard !sending, !gone, found == nil, let row = live?.first(where: { $0.id == edit.id })?.row,
+      row.edit == edit, !dimmed(row) else { return }
+    cancelEdit()
+    pending.insert(contentsOf: edit.files.map {
+      PendingFile(name: $0.name, type: "", bytes: Data(), preview: nil, artifact: $0, fromEdit: true)
+    }, at: 0)
+    reply = nil
+    editing = edit
+    place(edit.text, over: NSRange(0..<draft.utf16.count))
+    mentions.close()
+  }
+
+  func removePreview(_ message: String) async {
+    guard let session, !gone else { return }
+    do {
+      try await session.ask(for: chat, { try await $0.removeCard(message) }, then: { _, _ in })
+      await load()
+    } catch {
+      if case Failure.rejected(let reason) = error { refusal = reason }
+      else { refusal = t("Try again.") }
+    }
+  }
   @ObservationIgnored private(set) lazy var mentions = Mentions(self)
   @ObservationIgnored private(set) lazy var dictation = Dictation(self)
   /// Where the caret goes after a change made for the person. It opens the keyboard, and Undo takes
@@ -233,7 +271,11 @@ import SwiftUI
   }
   /// The message the next one answers.
   private(set) var reply: Target?
-  func answer(_ target: Target?) { reply = target }
+  func answer(_ target: Target?) {
+    if let target, let editing, let lines, let first = lines.firstIndex(where: { $0.id == editing.id }),
+       lines[first...].contains(where: { $0.row.target?.id == target.id }) { return }
+    reply = target
+  }
   /// Counts the reactions the server took.
   private(set) var reacted = 0
   /// Reactions leave one after the other, in the order they were chosen.
@@ -287,6 +329,9 @@ import SwiftUI
     cancelAuthorizations()
     dictation.cancel()
     gone = true
+    context = nil
+    editing = nil
+    mentions.clear()
     draft = ""
     reply = nil
     drafts.removeAllObjects()
@@ -309,7 +354,8 @@ import SwiftUI
   }
 
   var words: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
-  var canSend: Bool { !gone && !sending && !picking && (!words.isEmpty || !pending.isEmpty) }
+  var hasContent: Bool { !words.isEmpty || !pending.isEmpty }
+  var canSend: Bool { !gone && !sending && !picking && hasContent }
   var error: String? { refusal ?? (failure?.run == dismissed ? nil : failure?.text) }
   func dismiss() {
     if refusal == nil { dismissed = failure?.run }
@@ -389,18 +435,24 @@ import SwiftUI
     let message = words
     let answered = reply
     let named = mentions.picks
-    let keys = named.map(\.mention.key)
+    let original = editing
+    let skill = writing.skill
+    let removed = writing.removed
+    var rewound = false
+    let keys = named.map(\.mention.key) + [skill ?? "", String(removed)]
+    let attempt = keys + [original?.id ?? ""]
     var files = pending
     let ids = files.map(\.id)
-    let tried = unsent.first {
-      $0.text == message && $0.target == answered?.id && $0.names == keys && $0.files == ids
+    let tried = unsent.last {
+      $0.text == message && $0.target == answered?.id && $0.names == attempt && $0.files == ids
     }
     let nonce = tried?.nonce ?? UUID().uuidString
-    if tried == nil { unsent.append((message, answered?.id, keys, ids, nonce)) }
+    if tried == nil { unsent.append((message, answered?.id, attempt, ids, nonce)) }
     sending = true
     pending = []
     skips = []
     sent += 1
+    editing = nil
     draft = ""
     mentions.clear()
     reply = nil
@@ -408,9 +460,10 @@ import SwiftUI
     do {
       let chat = chat
       guard let engine = session.engine else { throw CancellationError() }
-      let plan = try await engine.plan(message, naming: named, attached: !files.isEmpty)
-      if !files.isEmpty {
-        let metadata: [[String: Any]] = files.map { file in
+      let plan = try await engine.plan(message, naming: named, attached: !files.isEmpty, skill: skill)
+      let newFiles = files.filter { !$0.fromEdit }
+      if !newFiles.isEmpty {
+        let metadata: [[String: Any]] = newFiles.map { file in
           ["artifactId": file.artifact?.id ?? file.id.uuidString, "name": file.name, "mimeType": file.type, "size": file.bytes.count]
         }
         let rows = try await engine.outgoing(
@@ -438,19 +491,39 @@ import SwiftUI
         try? await session.media?.store(file.bytes, as: artifact, shown: shown)
       }
       guard !gone else { throw CancellationError() }
+      if plan.sends, let original {
+        let prior = live?.prefix { $0.id != original.id }.last?.id
+        do {
+          try await session.ask(for: chat, { try await $0.rewind(chat, original.id) }, then: { _, _ in })
+        } catch {
+          if case Failure.rejected = error { throw error }
+          guard await load(), !gone, let live,
+            older == nil || live.contains(where: { $0.id == prior }),
+            !live.contains(where: { $0.id == original.id })
+          else { throw error }
+        }
+        rewound = true
+        // A retry now sends the same payload without another rewind.
+        unsent.append((message, answered?.id, keys + [""], ids, nonce))
+        for index in files.indices { files[index].fromEdit = false }
+      }
       let uploaded = files.compactMap { $0.artifact?.id }
       awaitingEcho = Set(uploaded)
       if plan.sends {
         try await session.ask(
           for: chat,
-          { try await $0.send(chat, plan, nonce: nonce, to: answered, files: uploaded) },
+          { try await $0.send(chat, plan, nonce: nonce, to: answered, files: uploaded, removed: removed) },
           then: { _, _ in })
       }
       unsent = []
     } catch {
       outgoing = []
       awaitingEcho = []
-      if !gone { pending = files }
+      guard !gone else { sending = false; return }
+      pending = files + pending
+      editing = rewound ? nil : original
+      if removed { writing.remove() }
+      writing.skill = skill
       // Words written meanwhile go under the ones that come back, and what is in the field is what
       // leaves next: a quote only one of the two was written for goes.
       if words.isEmpty {
@@ -468,6 +541,7 @@ import SwiftUI
         refusal = t("Failed to send message")
       }
       sending = false
+      if rewound { await load() }
       return
     }
     sending = false
@@ -539,6 +613,8 @@ import SwiftUI
   }
 
   func apply(_ change: Change) {
+    if let count = change.rowCount, count != rowCount { rowCount = count }
+    if let next = change.context, context != next { context = next }
     older = change.older
     stoppable = change.stoppable == true
     var held = Dictionary(uniqueKeysWithValues: (live ?? []).map { ($0.id, $0) })
@@ -553,6 +629,9 @@ import SwiftUI
       held[row.id] = line
     }
     if let order = change.order { live = order.compactMap { held[$0] } }
+    if let editing, let updated = held[editing.id]?.row.edit, updated != editing {
+      self.editing = updated
+    }
     if !outgoing.isEmpty {
       if change.rows.contains(where: { row in
         row.kind == .user

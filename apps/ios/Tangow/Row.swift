@@ -71,17 +71,22 @@ struct Row: Decodable, Equatable, Identifiable {
   var copyText: String?
   /// None for a line, and for a message still being written.
   var target: Target?
+  var edit: MessageEdit?
+  var swipe: Bool?
+  var previewID: String?
   /// `text`, laid out. The engine fills it in away from the main thread.
   var blocks: [Block] = []
 
   private enum CodingKeys: CodingKey {
     case id, kind, text, gap, marker, title, quote, count, reactions, speaker, named, faced
-    case copyText, target, images, files, widget, routineResult, card, share, prompt, questionLine
+    case edit, swipe, previewID, copyText, target, images, files, widget, routineResult, card, share, prompt, questionLine
   }
 }
 
 /// What a snapshot or streamed events changed.
 struct Change: Decodable {
+  var rowCount: Int?
+  var context: ReplyContext?
   /// Every row's id, oldest first, when rows came, left or moved.
   let order: [String]?
   /// The rows that are new or read differently.
