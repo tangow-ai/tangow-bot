@@ -27,6 +27,7 @@ model User {
   nightStartedAt              DateTime?
   nightEndedAt                DateTime?
   nightFailed                 Boolean                      @default(false)
+  tidiedHash                  String?
   memoryModelProvider         String?
   memoryModelId               String?
   /// The person's primary bot: a top-level bot of theirs in their personal space. The only marker.
