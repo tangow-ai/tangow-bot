@@ -42,6 +42,7 @@ export const FR_MESSAGES: Record<string, string> = {
   "Last review {date}": "Dernière révision le {date}",
   "Last review failed": "Échec de la dernière révision",
   "Removed {count}": "Retirés ({count})",
+  "Removed {count}, collapsed": "Retirés ({count}), liste réduite",
   "Removed {date}": "Retiré le {date}",
   "Search model": "Modèle de recherche",
   "Each bot's own": "Celui de chaque bot",

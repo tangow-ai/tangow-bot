@@ -410,6 +410,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Last review {date}": "Последняя проверка {date}",
   "Last review failed": "Не удалось завершить проверку",
   "Removed {count}": "Удалено {count}",
+  "Removed {count}, collapsed": "Удалено {count}, список свёрнут",
   "Removed {date}": "Удалено {date}",
   "Search model": "Модель поиска",
   "Each bot's own": "Модель каждого бота",

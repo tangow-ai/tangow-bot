@@ -408,6 +408,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Last review {date}": "上次回顾 {date}",
   "Last review failed": "上次回顾失败",
   "Removed {count}": "已移除 {count} 条",
+  "Removed {count}, collapsed": "已移除 {count} 条，已折叠",
   "Removed {date}": "移除于 {date}",
   "Search model": "搜索模型",
   "Each bot's own": "各机器人自己的模型",

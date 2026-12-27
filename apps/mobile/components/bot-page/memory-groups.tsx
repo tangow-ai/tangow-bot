@@ -3,7 +3,7 @@ import type { BotSharing, MemoryDocument, MemoryRecord } from "@tangow/contracts
 import { memoryGroupLines, showsTeamMemory } from "@tangow/core";
 import { useNavigation, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert } from "react-native";
+import { Alert, Platform } from "react-native";
 import { accountMemory, deleteAccountMemory } from "../../lib/account-memory";
 import { rpc } from "../../lib/api";
 import { dateLocaleForUi, useI18n } from "../../lib/i18n";
@@ -207,6 +207,11 @@ export function MemoryGroups({
           <Row
             muted
             label={t("Removed {count}", { count })}
+            accessibilityLabel={
+              Platform.OS === "ios" && !open
+                ? t("Removed {count}, collapsed", { count })
+                : undefined
+            }
             expanded={open}
             chevron={open ? "down" : true}
             onPress={() => setOpen(!open)}
