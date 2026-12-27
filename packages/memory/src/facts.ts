@@ -16,7 +16,7 @@ export function factKey(
 }
 
 export async function lockFacts(tx: Prisma.TransactionClient, keys: ReturnType<typeof factKey>[]) {
-  // Corrections and conversions can target the same texts in different orders.
+  // Corrections and merges can target the same texts in different orders.
   for (const value of new Set(keys.map((key) => JSON.stringify(key)).sort())) {
     const lock = `memory:${value}`;
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lock}, 0))`;
