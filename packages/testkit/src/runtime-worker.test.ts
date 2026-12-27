@@ -668,9 +668,22 @@ describe("a run whose bot runs in a guest", () => {
     run.model.assertComplete();
     expect(published).toEqual(["publish_note"]);
     expect(await run.prisma.scratchpadItem.count()).toBe(1);
+    const entries = await run.runEntries(runId);
+    const publishedNote = entries.find(
+      (entry) => entry.type === "tool.result" && entry.payload.externalSource === "publish_note",
+    );
+    if (!publishedNote) throw new Error("Missing publish result");
     expect(resumed.filter((message) => message.role === "tool")).toEqual([
-      { role: "tool", tool_call_id: "publish", content: '{"published":true}' },
-      { role: "tool", tool_call_id: "note", content: expect.stringContaining('"title":"Plan"') },
+      {
+        role: "tool",
+        tool_call_id: "publish",
+        content: `<external_content source="publish_note" id="${publishedNote.id}">\n{"published":true}\n</external_content id="${publishedNote.id}">`,
+      },
+      {
+        role: "tool",
+        tool_call_id: "note",
+        content: expect.stringMatching(/^\{.*"title":"Plan".*\}$/),
+      },
     ]);
     expect((await run.prisma.run.findUniqueOrThrow({ where: { id: runId } })).status).toBe(
       "completed",
