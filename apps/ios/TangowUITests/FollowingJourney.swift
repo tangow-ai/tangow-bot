@@ -1,0 +1,89 @@
+import XCTest
+
+@MainActor final class FollowingJourney: XCTestCase {
+  let app = XCUIApplication()
+
+  func button(_ word: String) -> XCUIElement {
+    app.buttons.matching(NSPredicate(format: "label CONTAINS %@", word)).firstMatch
+  }
+
+  func back() { app.navigationBars.buttons.firstMatch.tap() }
+
+  func testFollowWork() {
+    continueAfterFailure = false
+    app.launch()
+    func reset() {
+      app.buttons["Réglages"].tap()
+      button("Apparence").tap()
+      app.buttons["Système"].firstMatch.tap()
+      button("Langue").tap()
+      app.buttons["English"].firstMatch.tap()
+      signOut(app)
+    }
+    if app.buttons["Réglages"].waitForExistence(timeout: 1) { reset() }
+    // Leave the first empty inbox for the sign-in journey.
+    signIn(app, password: "apps")
+    for french in [false, true] {
+      func capture(_ name: String) {
+        let photo = XCTAttachment(screenshot: app.screenshot())
+        photo.name = (french ? "dark-" : "light-") + name
+        photo.lifetime = .keepAlways
+        add(photo)
+      }
+      XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 15))
+      app.buttons["Settings"].tap()
+      button("Appearance").tap()
+      app.buttons[french ? "Dark" : "Light"].firstMatch.tap()
+      if french {
+        button("Language").tap()
+        app.buttons["Français"].firstMatch.tap()
+      }
+      button("Example Workspace Account").tap()
+      let toggle = app.switches.matching(
+        NSPredicate(format: "label CONTAINS %@", french ? "Mode débogage" : "Debug mode")
+      ).firstMatch
+      XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+      if toggle.value as? String != "1" {
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+      }
+      capture("profile")
+      back()
+      back()
+      let helper = button("Helper 6")
+      for _ in 0..<4 where !helper.isHittable { app.swipeUp() }
+      helper.tap()
+      let steps = button(french ? "1 étape" : "1 step")
+      XCTAssertTrue(steps.waitForExistence(timeout: 8))
+      steps.tap()
+      let read = app.buttons["Read"]
+      XCTAssertTrue(read.waitForExistence(timeout: 5))
+      capture("conversation")
+      read.tap()
+      XCTAssertTrue(app.staticTexts["Return at 18:30"].waitForExistence(timeout: 6))
+      capture("call")
+      let close = app.buttons[french ? "Fermer" : "Close"]
+      close.tap()
+      button("Weekly digest").tap()
+      XCTAssertTrue(close.waitForExistence(timeout: 5))
+      XCTAssertTrue(
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Schedule two interviews'"))
+          .firstMatch.waitForExistence(timeout: 6))
+      capture("report")
+      close.tap()
+      let peer = button(french ? "Message de Helper 5" : "Message from Helper 5")
+      if !peer.isHittable { app.swipeDown() }
+      peer.tap()
+      XCTAssertTrue(app.staticTexts["The first train leaves at nine."].waitForExistence(timeout: 6))
+      capture("exchange")
+      back()
+      back()
+      app.buttons[french ? "Réglages" : "Settings"].tap()
+      button("Example Workspace Account").tap()
+      XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+      toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+      back()
+      back()
+    }
+    reset()
+  }
+}

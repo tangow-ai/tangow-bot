@@ -17,6 +17,22 @@ import SwiftUI
   /// The bot or group as the list last described it.
   struct RoutineLink: Hashable { let bot, id: String }
   var routineLink: RoutineLink?
+  var taskCount: Int?
+  var ring: String?
+  var helper: Chat?
+  var peer: Row.Peer?
+  var report: Row.Report?
+  var activityOpen = false
+  var call: StepCall?
+  func openHelper(_ id: String, entry: String? = nil) {
+    guard let chat = session?.roster[id], !chat.isGroup, chat.spaceId == self.chat.spaceId else {
+      refusal = t("Could not load this chat")
+      return
+    }
+    helperEntry = entry
+    helper = chat
+  }
+  var helperEntry: String?
   private(set) var chat: Chat
   nonisolated let id: String
   var name: String { chat.name }
@@ -25,6 +41,7 @@ import SwiftUI
   /// Oldest first, nil until the first answer. Each line is watched on its own, so a streamed word
   /// draws its own line again and leaves the list alone.
   private(set) var live: [Line]?
+  var showingSearch: Bool { found != nil }
   private var found: [Line]?
   private(set) var focus: String?
   private var foundOlder: String?
@@ -377,6 +394,11 @@ import SwiftUI
     cancelAuthorizations()
     dictation.cancel()
     gone = true
+    call = nil
+    report = nil
+    peer = nil
+    helper = nil
+    activityOpen = false
     context = nil
     editing = nil
     mentions.clear()
@@ -694,6 +716,8 @@ import SwiftUI
           + feedCards.values.map { $0.prompt.requestID })
     }
     if found != nil, let rows = change.found { find(rows) }
+    set(\.taskCount, change.taskCount)
+    set(\.ring, change.ring)
     set(\.working, change.working)
     set(\.typing, change.typing)
     set(\.activity, change.activity)

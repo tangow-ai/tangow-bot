@@ -21,8 +21,11 @@ import {
   answersPendingQuestion,
   appendedEntries,
   applyEntryEvent,
+  backgroundTaskCount,
+  backgroundTasksByMessage,
   blocksToAgentHistoryText,
   botWordsOf,
+  computeMessageGroups,
   drawsNothing,
   failureSinceLabel,
   groupLeadBotId,
@@ -40,18 +43,23 @@ import {
   messageReaction,
   narrationSegments,
   onChain,
+  peerConversations,
   previewSiteInitial,
   previewSiteLabel,
   projectThreadView,
   resolveComposerSendPlan,
   runFailureError,
+  runRecap,
   serializeComposerPrompt,
+  showsTimeMarker,
   skillInDraft,
   skillSourcesOf,
+  stripPeerAddressPrefix,
   threadTimeMarkerLabel,
   withOlderEntries,
 } from "@tangow/core";
 import { linkLargeImageRatio } from "@tangow/ui-tokens";
+import { botMessageCard } from "expo-peer-card";
 import { smartReplyConversation } from "expo-smart-reply";
 import {
   hasMarkdownTable,
@@ -79,6 +87,7 @@ import {
 } from "../../web/src/lib/thread-events.js";
 import { present, submit } from "./cards.js";
 import { connectionPrompt } from "./connectors.js";
+import { debugging, inspect, summary } from "./follow.js";
 import { closeQuestions, questions } from "./questions.js";
 import { initials, roster, waitingRows } from "./roster.js";
 import { dateLocale, t } from "./text.js";
@@ -118,6 +127,13 @@ type Target = {
   /** The whole message, when the live page does not hold it and could not quote it in a reply. */
   quote?: string;
 };
+type RowActivity = {
+  tasks?: { id: string; label: string }[];
+  steps?: string;
+  child?: { id?: string; name: string; badge: string; detail: string };
+  peer?: { own: string; id: string; name: string; entry?: string; muted: boolean };
+  report?: { id: string; title: string; state: string; time: string };
+};
 type Row = {
   edit?: { id: string; position: number; text: string; files: Artifact[] };
   swipe?: boolean;
@@ -126,6 +142,7 @@ type Row = {
   /** `person` is another person of a group: only the signed-in one is `user`. */
   kind: "user" | "person" | "bot" | "line" | "divider" | "failure" | "unsupported";
   text: string;
+  activity?: RowActivity;
   tableSource?: string;
   copyText?: string;
   speech?: boolean;
@@ -426,7 +443,7 @@ export function events(id: string, frames: string[]) {
   if (!thread) throw Error("Unknown conversation");
   let words = false;
   let stale = false;
-  let reacts = false;
+  let both = false;
   for (const frame of frames) {
     const event = eventOf(frame);
     if (event?.threadId !== thread.state.threadId || event.seq <= thread.state.cursor) continue;
@@ -437,9 +454,11 @@ export function events(id: string, frames: string[]) {
     if (clear) thread.clearID = clear.id;
     words ||= botWordsOf(event).length > 0 || othersIn(event).length > 0;
     stale ||= isRunTerminalEvent(event) || leavesUnknown(thread.state, event);
-    reacts ||= appendedEntries(event).some((entry) => reactedTo(entry));
+    both ||=
+      event.type === "thread.background_tasks" ||
+      appendedEntries(event).some((entry) => reactedTo(entry));
   }
-  return reacts ? changeBoth(id, words, stale) : change(id, words, stale);
+  return both ? changeBoth(id, words, stale) : change(id, words, stale);
 }
 
 function eventOf(frame: string): ProductEvent | undefined {
@@ -452,6 +471,7 @@ function eventOf(frame: string): ProductEvent | undefined {
 }
 
 function after(state: ThreadState, event: ProductEvent): ThreadState {
+  if (event.type === "thread.background_tasks") return reduceThreadState(state, event) ?? state;
   const next = applyEntryEvent(state, event);
   if (event.type === "thread.progress" || appendedEntries(event).length > 0) return next;
   const { run, activeRuns } = reduceThreadState(state, event) ?? state;
@@ -648,6 +668,11 @@ function change(
   return `{"order":${sameOrder ? "null" : order},"rows":[${changed.map(([, row]) => row)}],${JSON.stringify(
     {
       clearID: thread.clearID,
+      taskCount: (!state.groupId && state.backgroundTasks?.length) || undefined,
+      ring:
+        !state.groupId && state.backgroundTasks?.length
+          ? backgroundTaskCount(state.backgroundTasks.length)
+          : undefined,
       rowCount: view.rows.length,
       context: smartReplyConversation(
         view.rows.map((row) =>
@@ -691,7 +716,7 @@ function isLive(item: Extract<ThreadItem, { kind: "message" }>) {
 function visible(blocks: readonly MessageBlock[]) {
   return blocks.filter(
     (block) =>
-      !isToolActivityBlock(block) &&
+      (!isToolActivityBlock(block) || (debugging && block.kind === "steps")) &&
       !(block.kind === "choice" && block.answerId === CHOICE_DISMISSED_ANSWER_ID) &&
       block.kind !== "reasoning" &&
       block.kind !== "link_mention" &&
@@ -708,6 +733,7 @@ function wordsOf(block: MessageBlock): string {
 }
 
 const drawnWhole = new Set<MessageBlock["kind"]>([
+  "steps",
   "app_connect",
   "text",
   "progress",
@@ -752,7 +778,9 @@ function cardOf(preview: NonNullable<ReturnType<typeof linkPreviewCardOf>>): Car
   };
 }
 
-type Part = Pick<Row, "kind" | "text"> & Partial<Row>;
+type Part = Pick<Row, "kind" | "text"> &
+  Partial<Row> &
+  RowActivity & { trace?: Extract<MessageBlock, { kind: "steps" }> };
 
 function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
   const { item, routine } = row;
@@ -822,24 +850,78 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
   switch (item.kind) {
     case "message": {
       const blocks = visible(item.blocks);
+      const card = blocks.find((b) => b.kind === "routine_run");
+      if (card && item.role === "bot") {
+        const failed = card.state === "failed";
+        const text = runRecap([{ id: item.id, blocks: [card] }]).text;
+        const title = card.routineName;
+        const report =
+          item.runId && card.state !== "running" && card.state !== "queued"
+            ? { id: item.runId, title, state: card.state, time: card.endedAt ?? item.ts }
+            : undefined;
+        return [
+          failed
+            ? { kind: "failure", text: title, report }
+            : {
+                kind: "bot",
+                text: markdown(text ?? title),
+                title: text ? title : undefined,
+                routineResult: true,
+                report,
+              },
+        ];
+      }
+      const child = blocks.find((b) => b.kind === "child_bot");
+      if (child) {
+        const archived = child.status === "archived",
+          deleted = child.status === "deleted";
+        return [
+          {
+            kind: "bot",
+            text: "",
+            child: {
+              id: archived || deleted ? undefined : child.botId,
+              name: child.name || t("Bot"),
+              badge: archived ? t("archived") : deleted ? t("deleted") : t("bot"),
+              detail: archived
+                ? t("Archived. Chat, memory, and files kept.")
+                : deleted
+                  ? t("Removed with chat, computer, and memory.")
+                  : child.title || t("Opened its thread."),
+            },
+          },
+          ...skillSourcesOf(blocks).map(({ name, change }) => line(skillText(name, change))),
+        ];
+      }
       if (isAsideOnlyMessage(blocks)) return blocks.map((block) => line(asideText(block, state)));
       const quote = item.role === "user" ? quoteOf(item, view) : undefined;
       const preview = linkPreviewCardOf(item);
       // The card shows the link: its own line goes, and the bubble with it when nothing else is said.
       const said = preview ? blocksWithoutPreviewedLinkLine(item.blocks, preview.url) : item.blocks;
-      const bubbles = narrationSegments(said, (block) =>
-        visible([block]).length ? wordsOf(block) || undefined : undefined,
-      ).flatMap((part) => (part.kind === "content" ? [part.blocks.join("\n")] : []));
-      const parts: Part[] = bubbles.map((text) => ({
-        kind: item.role,
-        text: item.role === "bot" ? markdown(text) : text,
-        tableSource: item.role === "bot" && text.length > 60_000 ? text : undefined,
-      }));
+      const parts: Part[] = narrationSegments(
+        said,
+        (block) => (visible([block]).length ? wordsOf(block) || undefined : undefined),
+        debugging,
+      ).flatMap((part): Part[] => {
+        if (part.kind === "steps") {
+          const steps = summary(part.block);
+          return steps ? [{ kind: "line", text: "", steps, trace: part.block }] : [];
+        }
+        const text = part.blocks.join("\n");
+        return [
+          {
+            kind: item.role,
+            text: item.role === "bot" ? markdown(text) : text,
+            tableSource: item.role === "bot" && text.length > 60_000 ? text : undefined,
+          },
+        ];
+      });
       const add = (part: Partial<Part>) => parts.push({ kind: item.role, text: "", ...part });
       const files = blocks.flatMap((block) => (block.kind === "file" ? [kept(block)] : []));
       if (row.imageStack) add({ images: row.imageStack.images.map(kept) });
       // Files share the bubble of the words, unless images come between them.
-      if (files.length > 0 && (row.imageStack || parts.length === 0)) add({ files });
+      if (files.length > 0 && (row.imageStack || parts.length === 0 || parts.at(-1)?.steps))
+        add({ files });
       else if (files.length > 0) parts[parts.length - 1]!.files = files;
       parts.push(...widgets);
       if (blocks.some((block) => block.kind !== "widget" && !drawnWhole.has(block.kind)))
@@ -885,19 +967,22 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
     case "handoff":
       return [line(asideText(item, state))];
     case "botMessage": {
-      const intent = {
-        request: t("Request"),
-        result: t("Result"),
-        question: t("Question"),
-        status: t("Status"),
-        fyi: t("FYI"),
-      }[item.intent];
-      const peer = item.peer.name;
-      const verb =
-        item.direction === "sent"
-          ? t("Messaged {peer}", { peer })
-          : t("Message from {peer}", { peer });
-      return [line(`${verb} · ${intent}`)];
+      const card = botMessageCard(item);
+      const peer = card.peerThread?.params;
+      return [
+        {
+          ...line(card.label),
+          peer: peer
+            ? {
+                own: item.direction === "sent" ? item.botId : "",
+                id: peer.botId,
+                name: peer.name,
+                entry: peer.messageId,
+                muted: card.muted,
+              }
+            : undefined,
+        },
+      ];
     }
     case "note":
       if (item.type === "system.note") return [line(item.payload.text)];
@@ -1025,7 +1110,11 @@ function spokenBlock(block: MessageBlock) {
   }
 }
 
-type Reading = { speech?: () => { text: string; botId?: string }; source?: string };
+type Reading = {
+  trace?: Part["trace"];
+  speech?: () => { text: string; botId?: string };
+  source?: string;
+};
 const readings = new WeakMap<ThreadState, Map<string, Reading>>();
 export function reading(id: string, row: string, pinned: boolean, table: boolean) {
   const thread = held.get(id);
@@ -1036,7 +1125,22 @@ export function reading(id: string, row: string, pinned: boolean, table: boolean
   );
 }
 
+export function stepDetail(id: string, row: string, pinned: boolean, index: number) {
+  const thread = held.get(id);
+  const state = pinned ? thread?.found : thread?.state;
+  return inspect(state ? readings.get(state)?.get(row)?.trace : undefined, index);
+}
+export function redraw(id: string) {
+  return held.has(id) ? changeBoth(id) : "null";
+}
 function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
+  const tasks =
+    !state.groupId && thread.state.backgroundTasks?.length
+      ? backgroundTasksByMessage(
+          thread.state.backgroundTasks,
+          view.rows.flatMap((r) => (r.item.kind === "message" ? [r.item] : [])),
+        )
+      : undefined;
   const detail = new Map<string, Reading>();
   readings.set(state, detail);
   const live = new Set<string>(thread.state.entries.map(({ id }) => id));
@@ -1112,16 +1216,36 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
     return parts.map((part, index): Row => {
       const first = index === 0;
       const id = first ? row.item.id : `${row.item.id}:${index}`;
-      const { tableSource, ...shown } = part;
-      if (speech || tableSource) detail.set(id, { speech, source: tableSource });
+      const { tableSource, trace, child, steps, peer, report: legacyReport, ...shown } = part;
+      if (speech || tableSource || trace) detail.set(id, { speech, trace, source: tableSource });
       const gap = row.marker ? 14 : joined ? 0 : row.firstOfGroup ? 14 : 3;
+      const running =
+        index === parts.length - 1
+          ? tasks?.get(row.item.id)?.map((task) => ({
+              id: task.runId,
+              label: `${task.label ?? t("Message")} · ${t("Running")}`,
+            }))
+          : undefined;
+      const report =
+        row.item.kind === "routine"
+          ? {
+              id: row.item.runId,
+              title: row.item.name,
+              state: part.kind === "failure" ? "failed" : "done",
+              time: row.item.ts,
+            }
+          : legacyReport;
       return {
         ...shown,
+        activity:
+          running || steps || peer || report || child
+            ? { tasks: running, steps, peer, report, child }
+            : undefined,
         tableSource: tableSource ? id : undefined,
-        copyText,
-        speech: speech ? true : undefined,
-        edit,
-        swipe,
+        copyText: trace ? undefined : copyText,
+        speech: !trace && speech ? true : undefined,
+        edit: trace ? undefined : edit,
+        swipe: !trace && swipe,
         previewID: message?.role === "user" && speaker ? undefined : row.previewMessageId,
         target: targetOf(row, part, live),
         ...(signed(part) && { speaker, kind: part.kind === "user" ? "person" : part.kind }),
@@ -1215,4 +1339,46 @@ export function numberedRows(first: string[]) {
       })),
     ),
   );
+}
+
+export function exchange(raw: string, context: Record<string, string>) {
+  const { entries, olderCursor } = unwrap<{ entries: ThreadEntry[]; olderCursor?: string }>(raw);
+  const messages =
+    peerConversations(entries).find((p) => p.peerBotId === context.peer)?.messages ?? [];
+  const rows = messages.map((m) => ({
+    role: "bot" as const,
+    botId: m.direction === "sent" ? context.own! : m.peerBotId,
+    blocks: [{ kind: "text" as const, text: m.text }],
+    createdAt: m.createdAt,
+  }));
+  const groups = computeMessageGroups(rows);
+  return {
+    older: olderCursor,
+    rows: messages.map((m, i) => {
+      const botId = rows[i]!.botId;
+      const name = botId === context.own ? context.name : m.peerBotName;
+      const group = groups[i]!;
+      return {
+        id: m.messageId,
+        kind: "bot",
+        text: markdown(stripPeerAddressPrefix(m.text)),
+        named: group.isFirstOfGroup,
+        faced: group.isLastOfGroup,
+        speaker: botSpeaker({
+          botId,
+          name: roster.bots.get(botId)?.name || name || t("Bot"),
+          avatarCharacter: roster.bots.get(botId)?.avatarCharacter ?? null,
+        }),
+        gap: group.isFirstOfGroup ? 14 : 3,
+        reactions: [],
+        marker: showsTimeMarker(messages[i - 1]?.createdAt, m.createdAt)
+          ? threadTimeMarkerLabel(m.createdAt, {
+              locale: dateLocale(),
+              today: t("Today"),
+              yesterday: t("Yesterday"),
+            })
+          : undefined,
+      };
+    }),
+  };
 }

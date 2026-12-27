@@ -100,6 +100,23 @@ private struct Segment: Decodable {
 }
 
 actor Engine {
+  private var debugging: Bool
+  init(debug: Bool = false) { debugging = debug }
+
+  func debug(_ enabled: Bool) throws {
+    debugging = enabled
+    let _: Bool = try call("debug", [enabled])
+  }
+
+  func redraw(_ id: String) throws -> Change? {
+    let value: Change? = try call("redraw", [id])
+    return value.map(laidOut)
+  }
+
+  func steps<T: Decodable>(_ chat: String, _ row: String, pinned: Bool, index: Int) throws -> T {
+    try call("stepDetail", [chat, row, pinned, index])
+  }
+
   func creationRequest(_ path: String, _ fields: [String:String], _ bots: [String], _ people: [String]) throws -> Read? {
     try call("creationRequest", [path, fields, bots, people])
   }
@@ -131,6 +148,7 @@ actor Engine {
       js.setObject(language, forKeyedSubscript: "language" as NSString)
       js.evaluateScript(try String(contentsOf: url, encoding: .utf8))
       guard js.exception == nil else { throw CocoaError(.coderInvalidValue) }
+      if debugging { js.objectForKeyedSubscript("engine")?.invokeMethod("debug", withArguments: [true]) }
       context = js
     }
     context?.exception = nil
@@ -302,6 +320,8 @@ actor Engine {
     if change.found != nil { layOut(&change.found!) }
     return change
   }
+  func formatted(_ rows: [Row]) -> [Row] { var result = rows; layOut(&result); return result }
+
   private func layOut(_ rows: inout [Row]) {
     for index in rows.indices {
       let row = rows[index]

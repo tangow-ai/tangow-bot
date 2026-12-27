@@ -162,6 +162,14 @@ struct ProfilePage: View {
         }
         if let message = account.photoError { Text(message).foregroundStyle(Tokens.destructive) }
       }.disabled(account.saving)
+      Section {
+        Toggle(isOn: Binding(get: { session.debugMode }, set: { enabled in
+          Task { await session.setDebug(enabled) }
+        })) {
+          Text(t("Debug mode"))
+          Text(t("Show agent steps, and every run in a bot's activity."))
+        }.disabled(session.switchingDebug).tint(Tokens.primary)
+      }
       Button(t("Change password")) {
         account.failure = nil
         changing = true

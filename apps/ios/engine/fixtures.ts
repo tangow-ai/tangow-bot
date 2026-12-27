@@ -1367,6 +1367,101 @@ const server = createServer(async (req, res) => {
         },
       });
     if (json.groupId === "crew") return gather(req.url.slice(13), json, res);
+    if (
+      json.botId === "extra6" &&
+      (req.url.endsWith("/get") || req.url.endsWith("/peerMessages"))
+    ) {
+      const entry = (seq: number, type: string, payload: unknown, runId = `run${seq}`) => ({
+        id: `follow${seq}`,
+        sessionId: "follow",
+        seq,
+        parentId: seq === 1 ? null : `follow${seq - 1}`,
+        type,
+        runId,
+        botId: "extra6",
+        ts: new Date(start + seq * 60000).toISOString(),
+        payload,
+      });
+      const peer = { kind: "bot", botId: "extra5", name: "Helper 5" };
+      const messages = [
+        entry(2, "bot.message.sent", {
+          to: peer,
+          text: "Check the train times.",
+          intent: "request",
+          exchangeId: "times",
+        }),
+        entry(3, "bot.message.received", {
+          from: peer,
+          text: "The first train leaves at nine.",
+          intent: "result",
+          exchangeId: "times",
+        }),
+      ];
+      const entries = [
+        entry(1, "assistant.text", {
+          blocks: [
+            {
+              kind: "child_bot",
+              botId: "extra5",
+              name: "Helper 5",
+              title: "Checks the timetable",
+              status: "created",
+            },
+          ],
+        }),
+        ...messages,
+        entry(4, "routine.started", {
+          name: "Weekly digest",
+          sessionId: "weekly",
+          routineId: "digest",
+        }),
+        entry(
+          5,
+          "routine.finished",
+          {
+            status: "completed",
+            result: "The draft is ready.",
+            usage: { inputTokens: 1, outputTokens: 1 },
+          },
+          "run4",
+        ),
+        entry(6, "assistant.text", {
+          blocks: [
+            { kind: "text", text: "I’m checking the return journey." },
+            {
+              kind: "steps",
+              steps: [
+                {
+                  label: "Read",
+                  count: 1,
+                  calls: [{ name: "Read", input: "Timetable", output: "Return at 18:30" }],
+                },
+              ],
+            },
+          ],
+        }),
+      ];
+      return reply({
+        json: {
+          threadId: "follow",
+          botId: "extra6",
+          entries: req.url.endsWith("/get") ? entries : messages,
+          cursor: 6,
+          progress: [],
+          olderCursor: null,
+          run: null,
+          activeRuns: [],
+          backgroundTasks: [
+            {
+              label: "Return journey",
+              runId: "return",
+              parentRunId: "run6",
+              createdAt: new Date(start).toISOString(),
+            },
+          ],
+        },
+      });
+    }
     if (json.botId === "extra5" && req.url.endsWith("/get")) {
       const entries = [
         "Here is the timetable for the morning.",

@@ -122,6 +122,7 @@ struct RunReport: View {
   struct Report: Decodable { let text, jump: String? }
   let page: BotModel
   let item: BotActivity.Item
+  var inThread = false
   let open: (Chat, String) -> Void
   @State private var content: [Block] = []
   @State private var report: Report?
@@ -136,7 +137,7 @@ struct RunReport: View {
           Text(item.title).font(.title2.bold())
           Text(meta(item)).foregroundStyle(.secondary)
           if let reason = item.reason { Text(reason).foregroundStyle(.secondary) }
-          if item.helper != true, !page.locked, let jump = report?.jump ?? item.source,
+          if item.helper != true, inThread ? page.current : !page.locked, let jump = report?.jump ?? item.source,
             let chat = item.group.map({ id in
               page.session.pages.flatMap(\.sections).flatMap(\.rows).first { $0.id == id }
             }) ?? page.chat

@@ -37,6 +37,7 @@ struct ThreadView: View {
           ProgressView(t("Loading…"))
         }
       }
+      .modifier(FollowDestinations(talk: conversation))
       .navigationTitle(chat.name)
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
@@ -133,6 +134,10 @@ struct ThreadView: View {
           working: conversation.working, size: 32, live: true)
       }
       Text(chat.name).font(.headline).lineLimit(1)
+      if let count = conversation.ring {
+        Text(count).font(.footnote.bold()).frame(width: 32, height: 32)
+          .contentTransition(.numericText()).overlay { TaskArc() }
+      }
       if chat.muted {
         Image(systemName: "bell.slash").font(.footnote).foregroundStyle(.secondary)
       }
@@ -140,7 +145,10 @@ struct ThreadView: View {
     .accessibilityElement()
     .accessibilityLabel(
       [
-        chat.name, chat.members?.map(\.name).joined(separator: ", "),
+        conversation.taskCount.map { count in
+          count == 1 ? t("{name}, 1 task running", ["name": chat.name])
+            : t("{name}, {count} tasks running", ["name": chat.name, "count": count])
+        } ?? chat.name, chat.members?.map(\.name).joined(separator: ", "),
         conversation.working ? t("Working") : nil,
         chat.muted ? t("notifications silenced") : nil,
       ].compactMap { $0 }.joined(separator: ", ")
@@ -179,7 +187,13 @@ private struct LineView: View {
     let away = new && !settled
     let mine = line.row.kind == .user
     let rewound = conversation.dimmed(line.row)
-    RowView(row: line.row, author: author, decision: line.decision).padding(.horizontal, 14)
+    Group {
+      if let activity = line.row.activity {
+        WorkLine(line: line, author: author, activity: activity, talk: conversation)
+      } else {
+        RowView(row: line.row, author: author, decision: line.decision)
+      }
+    }.padding(.horizontal, 14)
       .modifier(MessageMenu(line: line, conversation: conversation))
       .opacity(away ? 0 : rewound ? 0.4 : 1)
       .offset(y: away && !reduced ? (mine ? 38 : 8) : 0)
@@ -947,9 +961,19 @@ private struct MessageMenu: ViewModifier {
     })
 }
 
+private struct TaskArc: View {
+  @Environment(\.accessibilityReduceMotion) private var reduced
+  var body: some View {
+    TimelineView(.animation(paused: reduced)) { frame in
+      Circle().trim(from: 0, to: 0.8).stroke(lineWidth: 2)
+        .rotationEffect(.degrees(reduced ? 0 : frame.date.timeIntervalSinceReferenceDate
+          .truncatingRemainder(dividingBy: 2) * 180))
+    }
+  }
+}
+
 struct StopButton: View {
   let conversation: Conversation
-  @Environment(\.accessibilityReduceMotion) private var reduced
   @State private var taps = 0
 
   var body: some View {
@@ -960,11 +984,7 @@ struct StopButton: View {
       Image(systemName: "stop.fill").font(.system(size: 17))
         .frame(width: 36, height: 36)
         .overlay {
-          TimelineView(.animation(paused: reduced)) { frame in
-            Circle().trim(from: 0, to: 0.8).stroke(lineWidth: 2)
-              .rotationEffect(.degrees(reduced ? 0 : frame.date.timeIntervalSinceReferenceDate
-                .truncatingRemainder(dividingBy: 2) * 180))
-          }
+          TaskArc()
         }
         .frame(width: 44, height: 44)
     }
