@@ -473,11 +473,17 @@ it("retries a note-only migration after a concurrent revision without taking the
     signal: new AbortController().signal,
   };
   const location = { scope: "bot" as const, botId: f.botId, path: "MEMORY.md" };
+  const heading = "## Learned 2025-03-08";
+  const line = "- Print in blue. I live in Elmvale.";
   const note = await store.commit(
-    { ...location, content: "# Print\n- Blue\n# Draft\nUnfinished" },
+    { ...location, content: [heading, line, "# Draft", "Unfinished"].join("\n") },
     context,
   );
-  const take = { about: "bot", content: "Print in blue", fromNote: ["# Print", "- Blue"] };
+  const take = {
+    about: "bot",
+    content: ["Print in blue", "Lives in Elmvale"],
+    fromNote: [heading, line],
+  };
   await f.night(async (r) => {
     await store.commit(
       { ...location, content: "More", mode: "append", expectedRevision: note.revision },
@@ -487,16 +493,91 @@ it("retries a note-only migration after a concurrent revision without taking the
   });
   expect(await f.cursor()).toBeNull();
   expect(await prisma.memory.count({ where: f.target })).toBe(0);
+  const refused: unknown[] = [];
   await f.night(async (r) => {
+    for (const edit of [
+      { ...take, content: ["Print in blue", "   "] },
+      { ...take, content: [] },
+    ])
+      refused.push(await r.executeTool!("remember", edit, "invalid"));
+    refused.push(await prisma.memory.count({ where: f.target }));
     await r.executeTool!("remember", take, "2");
   });
+  expect(refused).toMatchObject([{ error: expect.any(String) }, { error: expect.any(String) }, 0]);
   const after = await prisma.memoryDocument.findUniqueOrThrow({ where: { id: note.id } });
   expect(after.content).toBe("# Draft\nUnfinished\nMore");
-  expect(await prisma.memory.findMany({ where: f.target })).toMatchObject([
-    { text: take.content, sourceMessageId: null, createdAt: after.createdAt },
-  ]);
+  expect(after.revision).toBe(note.revision + 2);
+  expect(
+    await prisma.memory.findMany({ where: f.target, orderBy: { text: "desc" } }),
+  ).toMatchObject(
+    take.content.map((text) => ({
+      text,
+      sourceMessageId: null,
+      createdAt: new Date("2025-03-08"),
+    })),
+  );
   await f.night();
   expect(f.runs).toHaveLength(2);
+});
+
+it("dates transfers by the newest valid source day, ignoring dates inside prose", async () => {
+  const f = await fixture("dates");
+  const message = await f.send("Use the new lock");
+  const lines = [
+    "## Learned 2024-02-29",
+    "- Pack flat",
+    "- Old lock",
+    "## Learned 2024-03-04",
+    "- Pack flat for all deliveries",
+    "- 2024-03-06 — Call ahead",
+    "## Learned 2025-02-29",
+    "- 2999-01-01 — Wrong date",
+    "## Learned 2999-12-01",
+    "- 2024-02-30 — Bad date",
+    "## Other",
+    "- Audit on 2025-08-03",
+  ];
+  const fallback = new Date("2024-01-01T12:34:56Z");
+  await prisma.memoryDocument.create({
+    data: {
+      ...f.target,
+      scope: "bot",
+      path: "MEMORY.md",
+      content: lines.join("\n"),
+      createdAt: fallback,
+    },
+  });
+  await f.toggle(true);
+  const outcomes: unknown[] = [];
+  await f.night(async (r) => {
+    outcomes.push(
+      await r.executeTool!(
+        "remember",
+        { about: "bot", content: ["One", "Two"], because: message.id },
+        "bad",
+      ),
+    );
+    await r.executeTool!("retire", { fromNote: "- Old lock", because: message.id }, "retire");
+    for (const [content, fromNote] of [
+      ["A", ["- Pack flat for all deliveries", "- Pack flat"]],
+      ["B", "- 2024-03-06 — Call ahead"],
+      ["C", "- 2999-01-01 — Wrong date"],
+      ["D", "- 2024-02-30 — Bad date"],
+      ["E", "- Audit on 2025-08-03"],
+    ])
+      await r.executeTool!("remember", { about: "bot", content, fromNote }, String(content));
+  });
+  expect(outcomes).toMatchObject([{ error: expect.any(String) }]);
+  expect(await prisma.memory.findMany({ where: f.target, orderBy: { text: "asc" } })).toMatchObject(
+    [
+      { text: "A", createdAt: new Date("2024-03-04") },
+      { text: "B", createdAt: new Date("2024-03-06") },
+      { text: "C", createdAt: fallback },
+      { text: "D", createdAt: fallback },
+      { text: "E", createdAt: fallback },
+      { text: "Old lock", endedAt: expect.any(Date), createdAt: new Date("2024-02-29") },
+    ],
+  );
 });
 
 it("hides whole histories and ended rows across reads, purges after success or on switch-off", async () => {

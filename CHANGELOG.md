@@ -28,6 +28,7 @@ How to write an entry:
 
 #### Fixed
 
+- Nightly reviews now use dates from older notes and can save unrelated facts from one line separately so you can correct or delete each one.
 - Bots in automatic mode now use Everyday for nightly memory reviews unless you choose a review model.
 - On web, desktop and mobile, Usage now lists memory reviews and new memory searches separately under Categories.
 
