@@ -7,36 +7,52 @@ struct ClayPicture: View {
   @Environment(\.displayScale) private var scale
   @State private var bitmap: CGImage?
 
+  /// The few pictures on screen last. A bot that slides away is drawn by a new view, which would
+  /// be empty until its own decode ends.
+  private static let recent = {
+    let cache = NSCache<NSString, CGImage>()
+    cache.totalCostLimit = 64 << 20
+    return cache
+  }()
+
+  private static func held(_ name: String) -> CGImage? {
+    recent.object(forKey: name as NSString)
+  }
+
+  static func load(_ name: String, pixels: Int) async -> CGImage? {
+    if let image = held(name), image.width >= pixels { return image }
+    let image = await Task.detached(priority: .userInitiated) { decode(name, pixels) }.value
+    if let image {
+      recent.setObject(image, forKey: name as NSString, cost: image.bytesPerRow * image.height)
+    }
+    return image
+  }
+
   var body: some View {
     GeometryReader { area in
       let pixels = max(1, Int((area.size.width * scale).rounded(.up)))
       Color.clear.overlay {
-        if let bitmap {
-          Image(decorative: bitmap, scale: scale).resizable()
+        if let picture = Self.held(name) ?? bitmap {
+          Image(decorative: picture, scale: scale).resizable()
         }
-      }.task(id: Request(name: name, pixels: pixels)) {
-        let request = Request(name: name, pixels: pixels)
-        let result = await Task.detached(priority: .userInitiated) { request.decode() }.value
-        if !Task.isCancelled { bitmap = result }
+      }.task(id: "\(name) \(pixels)") {
+        let picture = await Self.load(name, pixels: pixels)
+        if !Task.isCancelled { bitmap = picture }
       }
     }
   }
 
-  private struct Request: Equatable, Sendable {
-    let name: String
-    let pixels: Int
-    nonisolated func decode() -> CGImage? {
-      guard let url = Bundle.main.url(forResource: name, withExtension: "webp"),
-        let source = CGImageSourceCreateWithURL(url as CFURL, nil)
-      else { return nil }
-      return CGImageSourceCreateThumbnailAtIndex(
-        source, 0,
-        [
-          kCGImageSourceCreateThumbnailFromImageAlways: true,
-          kCGImageSourceThumbnailMaxPixelSize: pixels,
-          kCGImageSourceShouldCacheImmediately: true,
-        ] as CFDictionary)
-    }
+  private nonisolated static func decode(_ name: String, _ pixels: Int) -> CGImage? {
+    guard let url = Bundle.main.url(forResource: name, withExtension: "webp"),
+      let source = CGImageSourceCreateWithURL(url as CFURL, nil)
+    else { return nil }
+    return CGImageSourceCreateThumbnailAtIndex(
+      source, 0,
+      [
+        kCGImageSourceCreateThumbnailFromImageAlways: true,
+        kCGImageSourceThumbnailMaxPixelSize: pixels,
+        kCGImageSourceShouldCacheImmediately: true,
+      ] as CFDictionary)
   }
 }
 
@@ -49,10 +65,15 @@ struct Clay: View {
   var next: () -> Void = {}
   @Environment(\.accessibilityReduceMotion) private var reduced
   @Environment(\.colorScheme) private var scheme
+  @Environment(\.displayScale) private var scale
   @State private var frame: Int?
   @State private var previous: String?
   @State private var outgoing: String?
   @State private var position: CGFloat = 0
+
+  private static func photo(_ number: Int) -> String {
+    number == 0 ? "pave" : String(format: "p%02d", number)
+  }
 
   var body: some View {
     GeometryReader { area in
@@ -61,7 +82,7 @@ struct Clay: View {
       let square = min(width, height / 0.72)
       let layer = character.flatMap { outgoing == nil && $0 == Tokens.firstBots[0][0] ? nil : $0 }
       let number = frame ?? Tokens.still[scene] ?? 0
-      let photo = number == 0 ? "pave" : String(format: "p%02d", number)
+      let photo = Self.photo(number)
       ZStack {
         ClayPicture(name: (layer == nil ? photo : "plateau-vide") + "-1600")
         if let layer {
@@ -74,6 +95,20 @@ struct Clay: View {
         }
       }
       .allowsHitTesting(false)
+      // What a swipe or the next step draws first is ready before it is needed.
+      .task(id: [character ?? "", String(awake), "\(square)"]) {
+        let all = Tokens.firstBots.map { $0[0] }
+        var next = [String]()
+        if let character, let at = all.firstIndex(of: character) {
+          next = ["plateau-vide"] + [0, 1, all.count - 1].map { all[(at + $0) % all.count] }
+        } else if awake, let first = Tokens.beats[scene + "-picker"]?.first {
+          next = [Self.photo(first[0])]
+        }
+        for name in next where !Task.isCancelled {
+          _ = await ClayPicture.load(
+            name + "-1600", pixels: Int((2 * square * scale).rounded(.up)))
+        }
+      }
       .frame(width: 2 * square, height: square)
       .offset(x: width / 2 - square, y: (height - square) * (character == nil ? 0.66 : 0.55))
     }

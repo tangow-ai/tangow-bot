@@ -835,4 +835,5 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S20 · Keep the auth step and draft across Server edits, ignore old recovery answers and clear checkpoints on logout.
 - S20 · Prefer the deployment model, label ChatGPT, switch from pending login to a key, preserve refused keys and recheck an uncertain connection.
 - S20 · Continue without saving integrations returns Home. Announce connecting, group discovery controls inside fields and reserve three picker title lines.
+- S20 · A bot that slides away stays drawn: a picture just shown is drawn again at once (HomeTests.testClayStays), and the neighbors are ready before a swipe.
 - S20 · Decode only visible clay at display size. Keep the account prompt and link together.

@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 
 @testable import Tangow
@@ -1048,5 +1049,25 @@ extension HomeTests {
     await first.afterAnimation()
     guard case .chat = first.step else { return XCTFail() }
     XCTAssertFalse(server.asked.contains("bots/update"))
+  }
+}
+
+extension HomeTests {
+  func testClayStays() async throws {
+    let shown = await ClayPicture.load("p01-1600", pixels: 200)
+    XCTAssertNotNil(shown)
+    // The renderer draws once and runs no task, like the first frame of a new view.
+    let renderer = ImageRenderer(
+      content: ClayPicture(name: "p01-1600").frame(width: 200, height: 100))
+    renderer.scale = 1
+    let first = try XCTUnwrap(renderer.cgImage)
+    var pixel = [UInt8](repeating: 0, count: 4)
+    let context = try XCTUnwrap(
+      CGContext(
+        data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    context.draw(first, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+    XCTAssertGreaterThan(pixel[3], 250)
   }
 }
