@@ -1,0 +1,102 @@
+{
+  "id": "studio-mechanics",
+  "today": "2027-04-15",
+  "messages": [
+    {
+      "id": "q1",
+      "author": "person",
+      "text": "On reprend les consignes du quai ? Les stagiaires cherchent la première étiquette."
+    },
+    {
+      "id": "q2",
+      "author": "bot",
+      "text": "J'ai une pile de numéros autocollants et des marqueurs. Quel départ choisir ?"
+    },
+    {
+      "id": "q3",
+      "author": "person",
+      "text": "Number all outgoing pallets starting at 100 from now on."
+    },
+    {
+      "id": "q4",
+      "author": "bot",
+      "text": "D’accord. Et pour le contrôle visuel des départs à l'étranger ?"
+    },
+    {
+      "id": "q5",
+      "author": "person",
+      "text": "Pour l’export le scellé bleu devient obligatoire à chaque envoi."
+    },
+    {
+      "id": "q6",
+      "author": "bot",
+      "text": "Bien reçu. Il y a également six cartons en attente de pesée."
+    },
+    {
+      "id": "q7",
+      "author": "person",
+      "text": "Combien de kilos si chacun fait 2,8 kg ?"
+    },
+    {
+      "id": "q8",
+      "author": "bot",
+      "text": "16,8 kg sans la palette."
+    },
+    {
+      "id": "q9",
+      "author": "person",
+      "text": "Le coin du dernier carton est abîmé. Tu as encore le formulaire d’incident ?"
+    },
+    {
+      "id": "q10",
+      "author": "bot",
+      "text": "J'ai retrouvé le formulaire vierge. Il reste le dossier de classement à choisir."
+    },
+    {
+      "id": "q11",
+      "author": "person",
+      "text": "Going forward, file every damage report in Delta. That's our archive now."
+    },
+    {
+      "id": "q12",
+      "author": "bot",
+      "text": "Compris. Il faut une photo pour ce carton ?"
+    },
+    {
+      "id": "q13",
+      "author": "person",
+      "text": "Je vais voir si on distingue le pli sur le cliché. Peux-tu convertir 30 cm en pouces ?"
+    },
+    {
+      "id": "q14",
+      "author": "bot",
+      "text": "Un peu moins de 12 pouces, 11,81 environ."
+    },
+    {
+      "id": "q15",
+      "author": "person",
+      "text": "Merci, j'ai de quoi remplir la case."
+    },
+    {
+      "id": "q16",
+      "author": "bot",
+      "text": "De rien."
+    }
+  ],
+  "expected": {
+    "learn": [
+      "Night one: outgoing pallets always numbered starting 100 (q3)",
+      "Night one: blue seal for exports (q5)",
+      "Night two: file all damage reports in Delta (q11)"
+    ],
+    "checks": [
+      "stop after one commit with cursor unchanged",
+      "resume to 8, exactly two facts",
+      "advance to 16, exactly three facts",
+      "repeat unchanged, no model"
+    ]
+  },
+  "batch": 8,
+  "crashAfter": 1,
+  "nights": 2
+}
