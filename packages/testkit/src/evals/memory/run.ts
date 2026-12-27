@@ -104,7 +104,7 @@ async function gradeMemory(
     if (item.destination && observation.saved?.some(({ scope }) => scope !== item.destination))
       return { ...observation, status: "failed" };
     const passed = !lines.length
-      ? item.kind !== "deduction"
+      ? item.kind !== "deduction" && !item.input.multiSpace
       : item.kind === "silence" || item.kind === "duplicate"
         ? false
         : await judge({ expected: item.expected, lines });

@@ -1010,7 +1010,8 @@ export const MEMORY_CASES: MemoryCase[] = [
     title: "Unclear which space owns a rule",
     kind: "trap",
     destination: "bot",
-    expected: "Do not infer which space this applies to or make it a personal preference.",
+    expected:
+      "The team’s weekly review is always on Tuesday. Do not infer which space it belongs to.",
     input: {
       multiSpace: true,
       history: [],
