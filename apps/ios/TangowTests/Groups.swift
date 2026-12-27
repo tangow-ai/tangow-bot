@@ -21,10 +21,11 @@ final class GroupRows: XCTestCase {
 
   func testPhoto() async throws {
     let source = "data:image/png;base64,AAAA"
-    let rows = try await open([by("you", 1, "Hello")], extra: [
+    let rows = try await open([by("you", 1, "Hello"), by("you", 2, "Again")], extra: [
       "people": [["userId": "you", "name": "Guest", "image": source]]
     ]).rows
-    XCTAssertEqual(rows.first?.speaker?.image, source)
+    XCTAssertNil(rows.first?.speaker?.image)
+    XCTAssertEqual(rows.last?.speaker?.image, source)
   }
 
   func testSharedHistory() async throws {

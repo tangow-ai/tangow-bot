@@ -1,3 +1,4 @@
+import SwiftUI
 import QuickLook
 import XCTest
 
@@ -617,6 +618,47 @@ import XCTest
     XCTAssertEqual(primary["CFBundleIconName"] as? String, "Tangow")
   }
 
+  func testBackgroundPortrait() async throws {
+    let engine = Engine()
+    func portrait(_ phase: ScenePhase) -> some View {
+      Portrait(character: "atlas", status: "running", working: true)
+        .environment(\.faces, engine).environment(\.scenePhase, phase)
+    }
+    let host = UIHostingController(rootView: portrait(.active))
+    window.rootViewController = host
+    for _ in 0..<100 where !moving(host.view.layer).contains("blink") {
+      try await Task.sleep(for: .milliseconds(20))
+    }
+    XCTAssertTrue(moving(host.view.layer).contains("blink"))
+    host.rootView = portrait(.background)
+    for _ in 0..<100 where moving(host.view.layer).contains("blink") {
+      try await Task.sleep(for: .milliseconds(20))
+    }
+    XCTAssertFalse(moving(host.view.layer).contains("blink"))
+  }
+
+  func testProfiles() async throws {
+    let media = Media(folder: session.cabinet) { _, _, _ in XCTFail() }
+    func photo(_ color: UIColor, padding: Int = 0) -> String {
+      let data = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).pngData {
+        color.setFill()
+        $0.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
+      }
+      return "data:image/png;base64," + (data + Data(count: padding)).base64EncodedString()
+    }
+    let red = photo(.red), blue = photo(.blue)
+    let first = await media.profile(red, edge: 8)
+    let second = await media.profile(blue, edge: 8)
+    XCTAssertNotEqual(try XCTUnwrap(first).pngData(), try XCTUnwrap(second).pngData())
+    XCTAssertTrue(media.heldProfile(red, edge: 8) === first)
+    let oversized = await media.profile(photo(.red, padding: 32768), edge: 8)
+    XCTAssertNil(oversized)
+    await media.close()
+    XCTAssertNil(media.heldProfile(red, edge: 8))
+    let closed = await media.profile(red, edge: 8)
+    XCTAssertNil(closed)
+  }
+
   func testFace() async throws {
     let engine = Engine()
     func face(_ status: String, before: String = "", reduced: Bool = false) async throws -> Face {
@@ -647,7 +689,17 @@ import XCTest
       + Array(repeating: "transform.translation.x", count: 2)
       + Array(repeating: "transform.translation.y", count: 2))
     view.show(Likeness(rest, size: 40, scale: 3), key: "rest")
-    XCTAssertTrue(moving(view.layer).contains("glance"))
+    window.addSubview(view)
+    let keys = moving(view.layer).sorted()
+    XCTAssertTrue(keys.contains("glance"))
+    view.removeFromSuperview()
+    XCTAssertEqual(view.layer.speed, 0)
+    CATransaction.flush()
+    await Task.yield()
+    window.addSubview(view)
+    XCTAssertEqual(view.layer.speed, 1)
+    XCTAssertEqual(moving(view.layer).sorted(), keys)
+    view.removeFromSuperview()
     view.show(Likeness(still, size: 40, scale: 3), key: "still")
     XCTAssertEqual(moving(view.layer), [])
   }

@@ -37,6 +37,11 @@ actor Media {
     self.fetch = fetch
   }
 
+  nonisolated func heldProfile(_ value: String, edge: Int) -> UIImage? {
+    guard value.utf8.count <= 32768 else { return nil }
+    return drawn.object(forKey: "profile-\(edge)-\(value)" as NSString)
+  }
+
   func profile(_ value: String, edge: Int) -> UIImage? {
     guard !closed, value.utf8.count <= 32768 else { return nil }
     let key = "profile-\(edge)-\(value)" as NSString

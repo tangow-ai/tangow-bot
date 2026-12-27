@@ -341,10 +341,11 @@ struct Signed<Mark: View, Content: View>: View {
   }
 }
 
-/// A bot's portrait, alive while it writes, or a person's initials.
+/// A bot's portrait, alive while it writes, or a person's photo or initials.
 struct SpeakerMark: View {
   @Environment(\.displayScale) private var scale
-  @State private var photo: UIImage?
+  @State private var photo: (value: String, image: UIImage)?
+  private var edge: Int { Int(ceil(size * scale)) }
   @Environment(\.shelf) private var shelf
   let speaker: Speaker
   let live: Bool
@@ -358,14 +359,17 @@ struct SpeakerMark: View {
         .foregroundStyle(Tokens.chatUserForeground)
         .frame(width: size, height: size).background(Tokens.chatUser, in: .circle)
         .overlay {
-          if let photo { Image(uiImage: photo).resizable().scaledToFill().clipShape(Circle()) }
+          if let value = speaker.image,
+            let image = photo?.value == value ? photo?.image : shelf?.media?.heldProfile(value, edge: edge)
+          {
+            Image(uiImage: image).resizable().scaledToFill().clipShape(Circle())
+          }
         }
         .task(id: speaker.image) {
-          photo = nil
-          guard let value = speaker.image else { return }
-          let image = await shelf?.media?.profile(value, edge: Int(ceil(size * scale)))
-          guard !Task.isCancelled else { return }
-          photo = image
+          guard let value = speaker.image,
+            let image = await shelf?.media?.profile(value, edge: edge), !Task.isCancelled
+          else { return }
+          photo = (value, image)
         }
         .accessibilityHidden(true)
     }
@@ -494,25 +498,49 @@ private struct MentionLine: View {
   let line: Block.Line
   @Environment(\.shelf) private var shelf
   @Environment(\.displayScale) private var scale
-  @State private var images: [URL: UIImage] = [:]
+  @State private var images: [Artifact: UIImage] = [:]
+  private var pixels: CGSize { CGSize(width: 16 * scale, height: 16 * scale) }
+
+  private func icon(_ artifact: Artifact?) -> Image {
+    guard let artifact,
+      let cg = (images[artifact] ?? shelf?.media?.held(artifact, filling: pixels, .whole))?.cgImage
+    else { return Image(systemName: "link") }
+    return Image(uiImage: UIImage(
+      cgImage: cg, scale: CGFloat(max(cg.width, cg.height)) / 16, orientation: .up))
+  }
+
+  private var content: Text {
+    let text = line.text
+    var start = text.startIndex
+    var result = Text("")
+    for run in text.runs {
+      guard let url = run.link, let artifact = line.icons[url] else { continue }
+      let before = Text(AttributedString(text[start..<run.range.lowerBound]))
+      let mark = Text(icon(artifact)).font(.system(size: 10, weight: .bold))
+      let words = Text(AttributedString(text[run.range]))
+      result = Text("\(result)\(before)\(mark)\u{00a0}\(words)")
+      start = run.range.upperBound
+    }
+    return Text("\(result)\(Text(AttributedString(text[start...])))")
+  }
 
   var body: some View {
-    line.text.runs.reduce(Text("")) { result, run in
-      let words = Text(AttributedString(line.text[run.range]))
-      guard let url = run.link, line.icons.keys.contains(url) else { return Text("\(result)\(words)") }
-      let icon = images[url].map { Image(uiImage: $0) } ?? Image(systemName: "link")
-      return Text("\(result)\(Text(icon).font(.system(size: 10, weight: .bold))) \(words)")
-    }
-    .task(id: line.icons) {
-      images = [:]
-      guard let shelf else { return }
-      let pixels = CGSize(width: 16 * scale, height: 16 * scale)
-      for (url, artifact) in line.icons {
-        guard let artifact, let image = try? await shelf.media?.picture(
-          artifact, in: shelf.chat, filling: pixels, .whole), !Task.isCancelled else { continue }
-        if let cg = image.cgImage {
-          images[url] = UIImage(cgImage: cg, scale: CGFloat(max(cg.width, cg.height)) / 16, orientation: .up)
+    content.task(id: line.icons) {
+      guard let shelf, let media = shelf.media else { return }
+      let chat = shelf.chat, size = pixels
+      await withTaskGroup(of: (Artifact, UIImage?).self) { group in
+        var loaded: [Artifact: UIImage] = [:]
+        for artifact in Set(line.icons.values.compactMap({ $0 })) {
+          if let cached = media.held(artifact, filling: size, .whole) {
+            loaded[artifact] = cached
+            continue
+          }
+          group.addTask {
+            (artifact, try? await media.picture(artifact, in: chat, filling: size, .whole))
+          }
         }
+        for await (artifact, image) in group { loaded[artifact] = image }
+        if !Task.isCancelled { images = loaded }
       }
     }
   }

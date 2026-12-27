@@ -192,7 +192,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Out · Portrait thought bubble — The native portrait shows the expression and eye and mouth motion.
 - Out · Known limit — If the primary bot’s tab appears or goes while the person types in another chat, the field drops behind the keyboard.
 - Out · Latest page only — Land on a message from a notification.
-- GroupRows.testPhoto — A group member’s inline photo comes from the thread. Use initials for missing, invalid or remote images.
+- GroupRows.testPhoto — Only the row showing the portrait carries a group member’s inline photo. Use initials for missing, invalid or remote images.
 - Out · No push — Clear a conversation’s notifications when it opens.
 
 ## Settings
@@ -245,7 +245,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S6 · testVoices — A message naming no author is the group creator’s.
 - S6 · testOldServer — A server too old to say who made a group or silenced it still loads. Expo fills these in the same way.
 - S6 · testVoices and manual visual check — In a burst the name shows once above the first message, on one line, the portrait once beside the last, and the others line up with them.
-- S6 · testVoices and testSides — Another person’s portrait is their initials on the user color.
+- S6 · testVoices and testSides — A person without a usable inline photo has initials on the user color.
 - S6 · testVoices — A bot that wrote without being a member still has its name and portrait.
 - S6 · testVoices — A routine’s report names its bot, then the routine.
 - S6 · testVoices — A handoff names both bots.
@@ -914,7 +914,8 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 
 - Composing.testLongDraft — Keep the caret, highlighting, selection, accented letters, marked text and undo through a long paste and further typing.
 - ThreadRows.testMentionLabel — Use the shared link lookup and label rules. Preserve the link target and authored label.
-- Writer.testChannelAndReconnect — Show the group author’s photo and inline links with an artifact icon or a link glyph. Never fetch the site.
+- Manual — Inspect the Writer.testChannelAndReconnect screenshots for the group photo and inline links with an artifact icon or a link glyph. Icons come from thread artifacts only.
 - Screen.testAppIcon — Use Expo’s shared icon artwork as the primary icon. Check light, dark and tinted renditions in the built asset catalog.
 - Screen.testFace — Live portraits glance at rest, read while working and stop moving with Reduce Motion. Use shared expression cycles and tremor strength.
-- Manual — Leave the page or background the app and check that portrait motion stops. Held headings still use system reordering as described above.
+- Screen.testFace and testBackgroundPortrait — Pause off screen, preserve the animations when reattached and stop in the background.
+- Screen.testProfiles — Cache distinct photos separately, reject oversized data and clear portraits when the session closes.

@@ -266,6 +266,7 @@ final class FaceView: UIView {
     _ = add(likeness.under, to: head)
     let blinks = face.blink.map(blinking)
     let glances = face.glance.map(glancing)
+    let phase = Double.random(in: 0..<1)
     for eye in likeness.eyes {
       let white = opening(eye.white, in: head)
       let pupil = add(eye.pupil, to: white, from: eye.white.origin)
@@ -275,22 +276,21 @@ final class FaceView: UIView {
       _ = add(eye.closed, to: socket, from: eye.socket.origin)
       if let sweep = face.sweep {
         for (path, way) in [("transform.translation.x", sweep.x), ("transform.translation.y", sweep.y)] {
-          pupil.add(
-            loop(path, way.map { $0 * eye.reach }, over: sweep.period / 1000), forKey: path)
+          let scan = loop(path, way.map { $0 * eye.reach }, over: sweep.period / 1000)
+          scan.timeOffset = phase * scan.duration
+          pupil.add(scan, forKey: path)
         }
       }
       if let glances {
-        let move = CAKeyframeAnimation(keyPath: "transform.translation")
-        move.values = glances.offsets.map {
+        let offsets = glances.offsets.map {
           NSValue(cgSize: CGSize(width: $0.x * eye.reach, height: $0.y * eye.reach))
         }
+        let move = loop("transform.translation", offsets, over: glances.length)
         move.keyTimes = glances.times.map { NSNumber(value: $0 / glances.length) }
         move.timingFunctions = Array(
           repeating: CAMediaTimingFunction(controlPoints: 0.23, 1, 0.32, 1),
           count: glances.times.count - 1)
         move.isAdditive = true
-        move.duration = glances.length
-        move.repeatCount = .infinity
         pupil.add(move, forKey: "glance")
       }
       if let blinks {
@@ -317,7 +317,7 @@ final class FaceView: UIView {
     return disc
   }
 
-  private func loop(_ path: String, _ values: [CGFloat], over length: Double) -> CAKeyframeAnimation
+  private func loop(_ path: String, _ values: [Any], over length: Double) -> CAKeyframeAnimation
   {
     let animation = CAKeyframeAnimation(keyPath: path)
     animation.values = values

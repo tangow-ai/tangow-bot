@@ -788,7 +788,6 @@ const drawnWhole = new Set<MessageBlock["kind"]>([
   "image",
   "file",
   "link_preview",
-  "link_mention",
 ]);
 
 export const kept = ({
@@ -1320,6 +1319,7 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
       const id = first ? row.item.id : `${row.item.id}:${index}`;
       const { tableSource, trace, child, steps, peer, report: legacyReport, ...shown } = part;
       if (speech || tableSource || trace) detail.set(id, { speech, trace, source: tableSource });
+      const faced = row.lastOfGroup && index === last;
       const gap = row.marker ? 14 : joined ? 0 : row.firstOfGroup ? 14 : 3;
       const running =
         index === parts.length - 1
@@ -1363,9 +1363,12 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
         swipe: !trace && swipe,
         previewID: message?.role === "user" && speaker ? undefined : row.previewMessageId,
         target: targetOf(row, part, live),
-        ...(signed(part) && { speaker, kind: part.kind === "user" ? "person" : part.kind }),
+        ...(signed(part) && {
+          speaker: speaker?.image && !faced ? { ...speaker, image: undefined } : speaker,
+          kind: part.kind === "user" ? "person" : part.kind,
+        }),
         named: row.firstOfGroup && index === firstSigned,
-        faced: row.lastOfGroup && index === last,
+        faced,
         id,
         gap: first ? gap : part.card ? 4 : 8,
         // Asked for a column 100 wide, the shared rule answers its share.
