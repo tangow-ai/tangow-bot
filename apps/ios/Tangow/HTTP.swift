@@ -163,7 +163,11 @@ class HTTP: NSObject, URLSessionTaskDelegate {
 func post(_ base: URL, _ path: String, body: Data, token: String? = nil, space: String? = nil)
   -> URLRequest
 {
-  let timeout: TimeInterval = ["rpc/artifacts/create", "rpc/bots/share"].contains(path) ? 60 : 8
+  let timeout: TimeInterval = switch path {
+  case "rpc/artifacts/create", "rpc/bots/share": 60
+  case "rpc/links/preview": 12 // Two seconds beyond the server's ten-second deadline.
+  default: 8
+  }
   var request = URLRequest(url: base.appendingPathComponent(path), timeoutInterval: timeout)
   request.httpMethod = "POST"
   request.httpBody = body

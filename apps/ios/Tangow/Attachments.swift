@@ -43,6 +43,7 @@ struct PendingFile: Identifiable {
   let bytes: Data
   let preview: UIImage?
   var artifact: Artifact?
+  var fromEdit = false
 }
 
 extension Read {

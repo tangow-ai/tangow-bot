@@ -655,6 +655,8 @@ extension Screen {
     let before = tops
     server.answers["threads/messages"] = { Sample.snapshot([Sample.user(301, "Found")]) }
     await talk.locate("e301")
+    XCTAssertEqual(talk.rows?.first?.text, "Found")
+    XCTAssertNil(talk.rows?.first?.edit)
     await rest()
     XCTAssertEqual(tops, before)
   }

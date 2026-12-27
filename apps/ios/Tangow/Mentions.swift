@@ -22,6 +22,7 @@ struct Pick: Equatable {
 /// change of the draft at once. The engine holds the rules of the list and answers a moment after
 /// each key, which never waits for it.
 @MainActor @Observable final class Mentions {
+  var writing: Writing? { talk?.writing }
   private(set) var options: [Mention] = []
   private(set) var picks: [Pick] = []
   @ObservationIgnored private weak var talk: Conversation?
@@ -53,6 +54,7 @@ struct Pick: Equatable {
   /// Offers names for the one typed at the caret, which is nil while text is selected.
   func read(at caret: Int?) {
     self.caret = caret
+    writing?.read(caret)
     behind = caret != nil && talk?.draft.contains("@") == true
     guard behind else { return show([]) }
     guard !reading else { return }
@@ -95,7 +97,7 @@ struct Pick: Equatable {
     close()
   }
 
-  func close() { show([]) }
+  func close() { show([]); writing?.hide() }
 
   /// The draft left, and its names with it.
   func clear() {
@@ -172,9 +174,25 @@ struct MentionPicker: View {
 
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: Tokens.banner)
-    if !mentions.options.isEmpty {
+    let choices = mentions.writing?.options ?? []
+    if !mentions.options.isEmpty || !choices.isEmpty {
       ScrollView {
         VStack(spacing: 0) {
+          ForEach(choices) { option in
+            Button { mentions.writing?.choose(option) } label: {
+              HStack {
+                Image(systemName: option.action == nil ? "cube" : "gearshape").foregroundStyle(Tokens.mutedForeground)
+                VStack(alignment: .leading) {
+                  Text(option.name).font(.subheadline).foregroundStyle(Tokens.foreground)
+                  if let detail = option.detail {
+                    Text(detail).font(.caption).lineLimit(1).foregroundStyle(Tokens.mutedForeground)
+                  }
+                }
+                Spacer()
+              }.padding(.horizontal, 14).frame(minHeight: 44).contentShape(.rect)
+            }.buttonStyle(Highlight())
+              .accessibilityLabel(option.action == nil ? t("Skill {name}", ["name": option.name]) : option.name)
+          }
           ForEach(mentions.options, id: \.key) { mention in
             Button {
               Task { await mentions.choose(mention) }

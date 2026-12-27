@@ -45,12 +45,16 @@ import {
   projectThreadView,
   resolveComposerSendPlan,
   runFailureError,
+  serializeComposerPrompt,
+  skillInDraft,
   skillSourcesOf,
   threadTimeMarkerLabel,
   withOlderEntries,
 } from "@tangow/core";
 import { linkLargeImageRatio } from "@tangow/ui-tokens";
+import { smartReplyConversation } from "expo-smart-reply";
 import {
+  hasMarkdownTable,
   linkHref,
   linkifyText,
   repairMarkdownTables,
@@ -114,6 +118,9 @@ type Target = {
   quote?: string;
 };
 type Row = {
+  edit?: { id: string; position: number; text: string; files: Artifact[] };
+  swipe?: boolean;
+  previewID?: string;
   id: string;
   /** `person` is another person of a group: only the signed-in one is `user`. */
   kind: "user" | "person" | "bot" | "line" | "divider" | "failure" | "unsupported";
@@ -278,11 +285,17 @@ export function outgoing(
 
 /** What a draft becomes when it leaves: a run of each routine it names, then its words without them.
  * Each of the `picked` names has its run at the same place in `runIds`. */
-export function plan(draft: string, picked: string, runIds: string[], hasAttachments: boolean) {
+export function plan(
+  draft: string,
+  picked: string,
+  runIds: string[],
+  hasAttachments: boolean,
+  skill = "",
+) {
   const all = JSON.parse(picked) as ComposerMention[];
   const keys = all.map(mentionChipKey);
   const { trimmed, routineIds, mentionPayload, shouldSend } = resolveComposerSendPlan({
-    text: draft,
+    text: serializeComposerPrompt(draft, skillInDraft(draft, skill ? { name: skill } : null)),
     mentions: all.filter((_, index) => keys.indexOf(keys[index]!) === index),
     hasAttachments,
   });
@@ -295,6 +308,10 @@ export function plan(draft: string, picked: string, runIds: string[], hasAttachm
   return `{"text":${JSON.stringify(trimmed)},"mentions":${JSON.stringify(JSON.stringify(mentionPayload))},"sends":${shouldSend},"runs":[${runs}]}`;
 }
 
+export function rewind(id: string, group: boolean, messageId: string) {
+  return wire("threads/rewind", { ...target(id, group), messageId } satisfies Inputs["rewind"]);
+}
+
 export const send = (
   id: string,
   group: boolean,
@@ -304,12 +321,14 @@ export const send = (
   replyQuote: string,
   picked: string,
   artifactIds: string[],
+  removed = false,
 ) => {
   const mentions = JSON.parse(picked) as NonNullable<Inputs["send"]["mentions"]>;
   return wire("threads/send", {
     ...target(id, group),
     text,
     clientNonce,
+    ...(removed && { linkPreview: false as const }),
     ...(mentions.length > 0 && { mentions }),
     ...(artifactIds.length > 0 && { artifactIds }),
     ...(replyToMessageId && { replyToMessageId }),
@@ -610,6 +629,23 @@ function change(
     run?.status === "failed" && runFailureError({ type: "run.failed", payload: { ...run } });
   return `{"order":${sameOrder ? "null" : order},"rows":[${changed.map(([, row]) => row)}],${JSON.stringify(
     {
+      rowCount: view.rows.length,
+      context: smartReplyConversation(
+        view.rows.map((row) =>
+          row.item.kind === "message" && row.item.blocks.some(isSecretAskBlock)
+            ? { ...row, item: { ...row.item, blocks: [] } }
+            : row,
+        ),
+        {
+          threadId: state.threadId,
+          viewerUserId: roster.viewer,
+          viewerName: roster.name,
+          creatorId: state.groupId ? roster.groups.get(state.groupId)?.creatorId : undefined,
+          botName: (key) =>
+            members.find((m) => m.botId === key)?.name ?? roster.bots.get(key)?.name,
+          personName: (key) => state.people?.find((p) => p.userId === key)?.name,
+        },
+      ),
       focus: view.rowOf.get(around),
       older: state.olderCursor,
       stoppable: state.groupId
@@ -938,7 +974,8 @@ function targetOf(row: ThreadRow, part: Part, live: ReadonlySet<string>): Target
 function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
   const live = new Set<string>(thread.state.entries.map(({ id }) => id));
   let aside = false;
-  return view.rows.flatMap((row) => {
+  const shared = state.groupId && (roster.groups.get(state.groupId)?.people?.length ?? 0) > 1;
+  return view.rows.flatMap((row, position) => {
     const parts = partsOf(row, view, state);
     const speaker = speakerOf(row.item, state);
     const copyText =
@@ -949,6 +986,39 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
         : row.routine?.kind === "message"
           ? row.routine.text
           : undefined;
+    const message = row.item.kind === "message" ? row.item : undefined;
+    const edit =
+      state === thread.state && message?.role === "user" && !speaker && !shared
+        ? {
+            id: message.id,
+            position,
+            text: message.blocks
+              .flatMap((b) => (b.kind === "text" && b.text ? [b.text] : []))
+              .join("\n"),
+            files: message.blocks.flatMap((b) =>
+              b.kind === "image" || b.kind === "file" ? [kept(b)] : [],
+            ),
+          }
+        : undefined;
+    const swipe =
+      !!row.messageId &&
+      message?.role === "bot" &&
+      message.blocks.length > 0 &&
+      !message.blocks.some(
+        (b) =>
+          [
+            "ask",
+            "choice",
+            "channel_message",
+            "computer",
+            "meta",
+            "child_bot",
+            "image",
+            "file",
+            "widget",
+          ].includes(b.kind) ||
+          (b.kind === "text" && hasMarkdownTable(b.text)),
+      );
     const signed = (part?: Part) =>
       speaker &&
       !!part &&
@@ -965,6 +1035,9 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
       return {
         ...part,
         copyText,
+        edit,
+        swipe,
+        previewID: message?.role === "user" && speaker ? undefined : row.previewMessageId,
         target: targetOf(row, part, live),
         ...(signed(part) && { speaker, kind: part.kind === "user" ? "person" : part.kind }),
         named: row.firstOfGroup && first && !!signed(part),

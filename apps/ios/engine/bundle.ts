@@ -56,6 +56,7 @@ await build({
   alias: {
     "expo-endpoint": "../mobile/lib/endpoint.ts",
     "expo-access": "../mobile/lib/access.ts",
+    "expo-smart-reply": "../mobile/lib/smart-reply.ts",
     "expo-sections": "../mobile/lib/sections.ts",
     "expo-all-spaces": "../mobile/lib/all-spaces.ts",
     "expo-library": "../mobile/lib/library.ts",

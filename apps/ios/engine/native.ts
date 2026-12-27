@@ -13,6 +13,20 @@ export const native = [
     "该服务器受 Cloudflare Access 保护。请在下方添加服务令牌。",
   ],
   [
+    "Editing message · 1 message after it will be removed",
+    "Modification · Le message suivant sera supprimé",
+    "Изменение · Следующее сообщение будет удалено",
+    "正在编辑 · 后续 1 条消息将被删除",
+  ],
+  ["Edit and resend", "Modifier et renvoyer", "Изменить и отправить снова", "编辑并重新发送"],
+  ["Cancel edit", "Annuler la modification", "Отменить изменение", "取消编辑"],
+  [
+    "Editing message · {count} messages after it will be removed",
+    "Modification · Les {count} messages suivants seront supprimés",
+    "Изменение · Следующие сообщения будут удалены ({count})",
+    "正在编辑 · 后续 {count} 条消息将被删除",
+  ],
+  [
     "Sections changed. Move the section again.",
     "Les sections ont changé. Déplacez à nouveau la section.",
     "Разделы изменились. Переместите раздел ещё раз.",

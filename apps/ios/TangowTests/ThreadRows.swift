@@ -407,6 +407,8 @@ final class ThreadRows: XCTestCase {
     let secret: [String: Any] = [
       "kind": "ask", "text": "Password for the mailbox?", "input": "secret",
     ]
+    let hidden = try await open([Sample.user(1, "Earlier"), Sample.entry(2, "assistant.ask", ["block": secret], run: "r")], run: Sample.run("waiting_input"))
+    XCTAssertEqual(hidden.context?.entries.count, 0)
     let asked = try await open(
       [
         Sample.entry(1, "assistant.ask", ["block": secret], run: "r"),

@@ -33,6 +33,7 @@ export * from "./conversation.js";
 export * from "./face.js";
 export * from "./mentions.js";
 export * from "./models.js";
+export * from "./writing.js";
 
 type Inputs = InferContractRouterInputs<typeof appContract>;
 type Outputs = InferContractRouterOutputs<typeof appContract>;
@@ -110,6 +111,7 @@ export function inbox(raw: string, profile: string, folded: string[], version = 
   const groups: Group[] = all.flatMap((s) => s.groups);
   const primary = bots.find((bot) => bot.id === me.primaryBotId);
   roster.viewer = me.userId;
+  roster.name = me.name ?? undefined;
   roster.bots = new Map(bots.map((bot) => [bot.id, bot]));
   roster.groups = new Map(groups.map((group) => [group.id, group]));
   waiting = yourTurnItems(spaces);

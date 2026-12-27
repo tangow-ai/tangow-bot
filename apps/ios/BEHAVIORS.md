@@ -193,8 +193,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Out · System presentation — Custom transitions.
 - Out · Other tabs outside v1 — Computer.
 - Out · No offline cache — Relaunch offline cannot show previous rows.
-- Out · Read and send only — Select, edit and resend, speak and share from a message’s long press, and reply by a swipe. S9b added Reply and reactions.
-- Out · Composer — Skills, slash commands, Smart Reply and previews while typing. S10 added attachments, dictation and mentions.
+- Out · Read and send only — Select, speak and share from a message’s long press. S9b added Reply and reactions.
 - Out · Read and send only — Computer views and helper bots; those open in Tangow.
 - Out · Read and send only — Open the live computer from the header (19b).
 - Out · Read and send only — Background tasks listed under a message.
@@ -422,7 +421,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S9b.23 A reply to a message the live page does not hold leaves with its words, so its quote shows there too. Only for a whole message of words, up to the 2,000 characters of the contract: the bot then reads the quote alone (Talk.testReplyFound).
 - S9b.24 A reaction the stream or a refresh brings shows on the page opened from Search too (Talk.testReactAcross).
 - Out · Taking back or changing a reaction. Expo has no way to, and the server only adds.
-- Out · Later or left aside: swipe to reply, editing a sent message, selecting its text, reading it aloud, removing its link preview.
+- Out · Later or left aside: selecting message text and reading it aloud.
 
 ## S10a Attach photos and files
 
@@ -763,3 +762,24 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S19a · testReadFailure — Retry an unreadable Keychain without overwriting it.
 - S19a · testFailedCommit — Keep the signed-in session and address if secure storage refuses the change.
 - S19a · testSwitchDuringRequests — Discard an old send, upload and stream after switching and revoke only on the previous server.
+
+## S18a Writing
+
+- S18a · Composing.testSlashBoundaries — A single line starting with / offers matching skills before localized settings actions, unless naming someone or dictating.
+- S18a · Composing.testSlash — A skill pick fills the field and goes on its own line at send until its token is edited away.
+- S18a · Replying.testSlashSettings — Settings actions clear the field and open chat settings, general settings or usage. Shared bots omit chat settings.
+- S18a · Composing.testKeyboardContext — The focused keyboard gets recent finished words after opening and gives them up on blur. iOS controls suggestions and insertion.
+- S18a · Composing.testWritingTools — Paste or finish the first link and wait for its server preview. Loading and failures stay silent.
+- S18a · Composing.testRemovedPreview — Remove suppresses previews until the draft empties or leaves. A refused send restores that choice.
+- S18a · Composing.testPreviewDuringLogout — Sending never waits for a preview. Signing out clears the words and keyboard context.
+- Out · Device fallback for sites refusing the server requires a separate network adapter. JavaScriptCore lacks fetch and streams, and a DNS lookup before URLSession cannot bind the connection to the checked public address. Safe per-hop DNS, redirects, bounded streaming and the engine bridge exceed this slice’s 150-line limit.
+- S18a · Composing.testRemoveSentCard — Hold a preview message to remove its card unless another person wrote it.
+- S18a · GroupRows.testSharedHistory — Shared group history cannot be edited. People’s messages do not swipe.
+- S18a · Composing.testWritingTools — Cancel keeps the edited words.
+- S18a · Composing.testEditing — A failed rewind keeps the edit. A failed send after rewind keeps the draft without repeating the rewind.
+- S18a · Replying.testSwipeReply — Drag bot narration right past the resisted threshold and release to reply.
+- S18a · Composing.testSwipeExclusions — Leave edges, tables, code, images and files to their own gestures.
+- S18a · Screen.testHomeWhileSearching — A partial search page offers no edit with an unknown removal count.
+- S18a · Composing.testFileOnlyRetry — Cancel drops original files. A refused resend leaves them visible and removable.
+- S18a · Composing.testLostRewind — A dimmed message cannot be answered. Recover a lost rewind receipt from the updated page.
+- S18a · ThreadRows.testSecret — A secret question clears the keyboard conversation.
