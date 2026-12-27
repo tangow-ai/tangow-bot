@@ -158,6 +158,7 @@ struct BotShare: View {
         dismiss()
         return
       }
+      page.profile = bot
       let viewer: Viewer = try await page.rpc("me")
       let members = try await page.session.ask(
         for: page.chat,

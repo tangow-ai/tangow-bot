@@ -192,33 +192,85 @@ struct VoiceSettings: View {
     }.navigationTitle(t("Voice")).tint(Tokens.primary).disabled(voices.busy).task { await reload() }
       .onDisappear {
         sample?.cancel()
+        if sample != nil && api.session.playback.message == nil { api.session.playback.stop() }
       }
   }
   func reload(_ id: String? = nil) async {
     await voices.perform { try await voices.load(api, select: id) }
   }
   func preview() async throws {
-    let speech: PreparedVoice = try await api.read("voice/prepare")
-    guard speech.ready else { throw Failure.invalid }
-    for text in speech.utterances {
+    try await api.session.playback.play(api)
+  }
+}
+
+/// One audio session for samples and messages. A stopped request can finish but cannot play.
+@MainActor @Observable final class Playback {
+  private var generation = 0
+  private var player: AVAudioPlayer?
+  private var interruption: NSObjectProtocol?
+  private(set) var message: String?
+
+  func stop() {
+    generation += 1
+    message = nil
+    if let interruption { NotificationCenter.default.removeObserver(interruption) }
+    interruption = nil
+    release()
+  }
+
+  private func release() {
+    guard let player else { return }
+    player.stop()
+    self.player = nil
+    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+  }
+
+  func play(_ api: Services, reading: Row.Reading? = nil, id: String? = nil) async throws {
+    try api.check()
+    stop()
+    let mine = generation
+    message = id
+    interruption = NotificationCenter.default.addObserver(
+      forName: AVAudioSession.interruptionNotification, object: AVAudioSession.sharedInstance(),
+      queue: .main
+    ) { [weak self] notification in
+      guard notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+        == AVAudioSession.InterruptionType.began.rawValue else { return }
+      Task { @MainActor in
+        if self?.generation == mine { self?.stop() }
+      }
+    }
+    defer { if mine == generation { stop() } }
+    func check() throws {
       try api.check()
-      let bytes = try await api.session.sample(text)
-      try api.check()
-      let audio = AVAudioSession.sharedInstance()
-      try audio.setCategory(.playback, mode: .default, options: .mixWithOthers)
-      try audio.setActive(true)
-      defer {
-        if audio.category == .playback {
-          try? audio.setActive(false, options: .notifyOthersOnDeactivation)
+      guard mine == generation else { throw CancellationError() }
+    }
+    do {
+      var fields = [String: String]()
+      fields["text"] = reading?.text
+      fields["botId"] = reading?.botId
+      let speech: PreparedVoice = try await api.read("voice/prepare", fields)
+      try check()
+      guard speech.ready else { throw Failure.rejected(t("Add a voice provider in Voice settings.")) }
+      for text in speech.utterances {
+        let bytes = try await api.session.sample(text, botId: reading?.botId, space: api.chat?.spaceId)
+        try check()
+        let next = try AVAudioPlayer(data: bytes)
+        let audio = AVAudioSession.sharedInstance()
+        try audio.setCategory(.playback, mode: .default, options: .mixWithOthers)
+        try audio.setActive(true)
+        player = next
+        guard next.play() else { throw Failure.invalid }
+        while next.isPlaying {
+          try await Task.sleep(for: .milliseconds(100))
+          try check()
         }
+        try check()
+        release()
       }
-      let player = try AVAudioPlayer(data: bytes)
-      guard player.play() else { throw Failure.invalid }
-      defer { player.stop() }
-      while player.isPlaying {
-        try await Task.sleep(for: .milliseconds(100))
-        try api.check()
-      }
+    } catch {
+      try check()
+      throw error
     }
   }
 }

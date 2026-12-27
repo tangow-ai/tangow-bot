@@ -133,7 +133,11 @@ struct RowView: View {
 
   @ViewBuilder private var message: some View {
     // VoiceOver finds each thing that opens on its own.
-    if row.share == nil, row.files == nil { drawn.spoken(by: who) } else { drawn }
+    let table = row.blocks.contains {
+      if case .table = $0 { return true }
+      return false
+    }
+    if row.share == nil, row.files == nil, !table { drawn.spoken(by: who) } else { drawn }
   }
 
   private var drawn: some View {
@@ -170,7 +174,11 @@ struct RowView: View {
 
   private var words: some View {
     ForEach(row.blocks.indices, id: \.self) { index in
-      BlockView(block: row.blocks[index]).equatable()
+      BlockView(block: row.blocks[index], tableSource: row.tableSource,
+        tableIndex: row.tableSource == nil ? 0 : row.blocks.prefix(index).filter {
+          if case .table = $0 { return true }
+          return false
+        }.count).equatable()
     }
   }
 
@@ -368,6 +376,8 @@ struct Pile: View {
 
 struct BlockView: View, Equatable {
   let block: Block
+  var tableSource: String?
+  var tableIndex = 0
 
   var body: some View {
     switch block {
@@ -390,21 +400,41 @@ struct BlockView: View, Equatable {
       .scrollIndicators(.hidden)
       .background(Tokens.background, in: .rect(cornerRadius: 8))
     case .table(let rows):
-      ScrollView(.horizontal) {
-        Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
-          ForEach(rows.indices, id: \.self) { index in
-            if index > 0 { Divider() }
-            GridRow {
-              ForEach(rows[index].indices, id: \.self) { column in
-                Text(rows[index][column]).fontWeight(index == 0 ? .semibold : nil)
-              }
-            }
-          }
-        }.font(.subheadline).fixedSize()
-      }
-      .scrollIndicators(.hidden)
+      TableButton(rows: rows, source: tableSource, index: tableIndex)
     case .image(let url, let alt): MarkdownPicture(url: url, alt: alt).id(url)
     case .rule: Tokens.border.frame(height: 1)
+    }
+  }
+
+  private struct TableButton: View {
+    let rows: [[AttributedString]]
+    let source: String?
+    let index: Int
+    @Environment(\.shelf) private var shelf
+    var body: some View {
+      ScrollView(.horizontal) {
+        if let shelf, rows.count > 1 {
+          Button { shelf.table(rows, source: source, index: index) } label: { grid }
+            .buttonStyle(.plain).accessibilityLabel(Text(t("Table")) + Text(", ") + Text(rows.count == 2 ? t("1 row") : t("{count} rows", ["count": rows.count - 1])))
+            .accessibilityHint(t("Opens the full table"))
+        } else { grid }
+      }
+    }
+
+    private var grid: some View {
+      Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
+        ForEach(rows.indices, id: \.self) { index in
+          if index > 0 { Divider() }
+          GridRow {
+            ForEach(rows[index].indices, id: \.self) { column in
+              Text(rows[index][column]).fontWeight(index == 0 ? .semibold : nil)
+                .lineLimit(shelf == nil ? nil : (index == 0 || rows[index].count > 3 ? 2 : 3))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: shelf == nil ? nil : 220, alignment: .leading)
+            }
+          }
+        }
+      }.font(.subheadline).fixedSize()
     }
   }
 

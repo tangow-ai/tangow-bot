@@ -15,6 +15,25 @@ import SwiftUI
     self.stage = stage
   }
 
+  func table(_ preview: [[AttributedString]], source: String?, index: Int) {
+    guard let engine = conversation.session?.engine else { return }
+    let id = conversation.id
+    let pinned = conversation.focus != nil
+    read(t("Table"), TableRecords(engine: engine, preview: preview, index: index) {
+      guard let source else { return nil }
+      return try await engine.tableText(id, source, pinned: pinned)
+    })
+  }
+
+  func read(_ title: String, _ content: some View) {
+    present(UIHostingController(rootView: NavigationStack {
+      content.navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          Button(t("Close"), systemImage: "xmark") { [weak stage] in stage?.dismiss(animated: true) }
+        }
+    }.tint(Tokens.primary)))
+  }
+
   func expand(_ file: Artifact) {
     guard let media else { return }
     let viewer = UIHostingController(

@@ -60,6 +60,7 @@ import {
   repairMarkdownTables,
   truncateMarkdownForRender,
 } from "../../../packages/chat-ui/src/markdown.js";
+import { firstColumnNumbersRows } from "../../../packages/chat-ui/src/table-layout.js";
 import { artifactCacheFileName, artifactShareFileName } from "../../mobile/lib/artifact-file.js";
 import {
   blocksWithoutPreviewedLinkLine,
@@ -125,7 +126,9 @@ type Row = {
   /** `person` is another person of a group: only the signed-in one is `user`. */
   kind: "user" | "person" | "bot" | "line" | "divider" | "failure" | "unsupported";
   text: string;
+  tableSource?: string;
   copyText?: string;
+  speech?: boolean;
   target?: Target;
   gap: number;
   marker?: string;
@@ -157,6 +160,7 @@ type Row = {
 type Drawn = { order: string; rows: Map<string, string> };
 const blank = (): Drawn => ({ order: "", rows: new Map() });
 type Held = Drawn & {
+  clearID?: string;
   found?: ThreadState;
   state: ThreadState;
   /** The person's own reactions, by the nonce they left with: a page may not hold them yet. */
@@ -386,7 +390,17 @@ export function open(id: string, raw: string, whole: boolean) {
     ),
   };
   const drawn = !whole && before?.state.threadId === page.threadId && before;
-  held.set(id, { ...blank(), mine: before?.mine ?? new Map(), ...drawn, state });
+  const clearID =
+    page.cursor >= (before?.state.cursor ?? 0)
+      ? page.entries.findLast((entry) => entry.type === "clear" && !entry.payload.edit)?.id
+      : undefined;
+  held.set(id, {
+    ...blank(),
+    mine: before?.mine ?? new Map(),
+    ...drawn,
+    state,
+    clearID: clearID ?? before?.clearID,
+  });
   return changeBoth(id);
 }
 
@@ -417,6 +431,10 @@ export function events(id: string, frames: string[]) {
     const event = eventOf(frame);
     if (event?.threadId !== thread.state.threadId || event.seq <= thread.state.cursor) continue;
     thread.state = after(thread.state, event);
+    const clear = appendedEntries(event).findLast(
+      (entry) => entry.type === "clear" && !entry.payload.edit,
+    );
+    if (clear) thread.clearID = clear.id;
     words ||= botWordsOf(event).length > 0 || othersIn(event).length > 0;
     stale ||= isRunTerminalEvent(event) || leavesUnknown(thread.state, event);
     reacts ||= appendedEntries(event).some((entry) => reactedTo(entry));
@@ -629,6 +647,7 @@ function change(
     run?.status === "failed" && runFailureError({ type: "run.failed", payload: { ...run } });
   return `{"order":${sameOrder ? "null" : order},"rows":[${changed.map(([, row]) => row)}],${JSON.stringify(
     {
+      clearID: thread.clearID,
       rowCount: view.rows.length,
       context: smartReplyConversation(
         view.rows.map((row) =>
@@ -814,6 +833,7 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
       const parts: Part[] = bubbles.map((text) => ({
         kind: item.role,
         text: item.role === "bot" ? markdown(text) : text,
+        tableSource: item.role === "bot" && text.length > 60_000 ? text : undefined,
       }));
       const add = (part: Partial<Part>) => parts.push({ kind: item.role, text: "", ...part });
       const files = blocks.flatMap((block) => (block.kind === "file" ? [kept(block)] : []));
@@ -836,7 +856,13 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
     case "routine": {
       if (routine?.kind === "message")
         return [
-          { kind: "bot", text: markdown(routine.text), routineResult: true, title: item.name },
+          {
+            kind: "bot",
+            text: markdown(routine.text),
+            tableSource: routine.text.length > 60_000 ? routine.text : undefined,
+            routineResult: true,
+            title: item.name,
+          },
         ];
       if (routine?.kind !== "failures") return [];
       const { count, since } = routine;
@@ -971,7 +997,48 @@ function targetOf(row: ThreadRow, part: Part, live: ReadonlySet<string>): Target
   };
 }
 
+// Expo's blockText lives in the networking module. Keep speech separate from clipboard text.
+function spokenBlock(block: MessageBlock) {
+  if (isSecretAskBlock(block) || block.kind === "reasoning") return "";
+  switch (block.kind) {
+    case "channel_message":
+      return copyableMessageText({ blocks: [block] });
+    case "child_bot": {
+      const status =
+        block.status === "archived"
+          ? t("archived")
+          : block.status === "deleted"
+            ? t("deleted")
+            : t("Bot");
+      return `${status} ${block.name ?? ""}`;
+    }
+    case "widget":
+      return `[widget: ${block.title}]`;
+    case "image":
+      return `[image: ${block.name ?? "attachment"}]`;
+    case "file":
+      return `[file: ${block.name ?? "attachment"}${block.size ? ` (${block.size} bytes)` : ""}]`;
+    case "steps":
+      return "";
+    default:
+      return "text" in block ? block.text : "state" in block ? block.state : "";
+  }
+}
+
+type Reading = { speech?: () => { text: string; botId?: string }; source?: string };
+const readings = new WeakMap<ThreadState, Map<string, Reading>>();
+export function reading(id: string, row: string, pinned: boolean, table: boolean) {
+  const thread = held.get(id);
+  const state = pinned ? thread?.found : thread?.state;
+  const item = state && readings.get(state)?.get(row);
+  return JSON.stringify(
+    table ? (item?.source ? repairMarkdownTables(item.source) : null) : (item?.speech?.() ?? null),
+  );
+}
+
 function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
+  const detail = new Map<string, Reading>();
+  readings.set(state, detail);
   const live = new Set<string>(thread.state.entries.map(({ id }) => id));
   let aside = false;
   const shared = state.groupId && (roster.groups.get(state.groupId)?.people?.length ?? 0) > 1;
@@ -987,6 +1054,19 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
           ? row.routine.text
           : undefined;
     const message = row.item.kind === "message" ? row.item : undefined;
+    const routine = row.routine;
+    const speech =
+      message?.role === "bot" && message.blocks.some((b) => spokenBlock(b)?.trim())
+        ? () => ({
+            text: message.blocks.map(spokenBlock).filter(Boolean).join("\n"),
+            botId: message.botId || state.members?.[0]?.botId || undefined,
+          })
+        : routine?.kind === "message" && routine.text.trim() && row.item.kind === "routine"
+          ? () => ({
+              text: routine.text,
+              botId: "botId" in row.item ? row.item.botId || undefined : undefined,
+            })
+          : undefined;
     const edit =
       state === thread.state && message?.role === "user" && !speaker && !shared
         ? {
@@ -1031,10 +1111,15 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
     aside = isAside;
     return parts.map((part, index): Row => {
       const first = index === 0;
+      const id = first ? row.item.id : `${row.item.id}:${index}`;
+      const { tableSource, ...shown } = part;
+      if (speech || tableSource) detail.set(id, { speech, source: tableSource });
       const gap = row.marker ? 14 : joined ? 0 : row.firstOfGroup ? 14 : 3;
       return {
-        ...part,
+        ...shown,
+        tableSource: tableSource ? id : undefined,
         copyText,
+        speech: speech ? true : undefined,
         edit,
         swipe,
         previewID: message?.role === "user" && speaker ? undefined : row.previewMessageId,
@@ -1042,7 +1127,7 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
         ...(signed(part) && { speaker, kind: part.kind === "user" ? "person" : part.kind }),
         named: row.firstOfGroup && first && !!signed(part),
         faced: row.lastOfGroup && index === last,
-        id: first ? row.item.id : `${row.item.id}:${index}`,
+        id,
         gap: first ? gap : part.card ? 4 : 8,
         // Asked for a column 100 wide, the shared rule answers its share.
         share:
@@ -1119,4 +1204,15 @@ export function answer(
 ) {
   current(id, group, row, key);
   return submit(id, group, key, input, secret);
+}
+
+export function numberedRows(first: string[]) {
+  return JSON.stringify(
+    firstColumnNumbersRows(
+      first.map((content) => ({
+        type: "tr",
+        children: [{ type: "td", content }, { type: "td" }],
+      })),
+    ),
+  );
 }

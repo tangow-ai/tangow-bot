@@ -85,6 +85,8 @@ final class ThreadRows: XCTestCase {
     XCTAssertEqual(rows.first?.title, "Morning brief")
     XCTAssertEqual(rows.first?.text, "Three things today.")
     XCTAssertEqual(rows.first?.copyText, "Three things today.")
+    let reading = try await engine.reading("b", rows[0].id, pinned: false)
+    XCTAssertEqual(reading.text, "Three things today.")
     XCTAssertEqual(rows.last?.text, "Morning brief")
     XCTAssertTrue(try XCTUnwrap(rows.last?.count).hasPrefix("2 failures since "))
   }
@@ -616,6 +618,7 @@ final class ThreadRows: XCTestCase {
     XCTAssertEqual(row.prompt?.status, "Saved")
     XCTAssertEqual(row.prompt?.key, "")
     XCTAssertNil(row.copyText)
+    XCTAssertNil(row.speech)
     XCTAssertFalse(String(describing: row).contains("demo"))
   }
 

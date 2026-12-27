@@ -29,6 +29,54 @@ import SwiftUI
   private(set) var focus: String?
   private var foundOlder: String?
   private var request = UUID()
+  private var clearID: String?
+  private(set) var clearing = false
+  var readingError: String?
+
+  func speak(id: String) async {
+    guard let session, !gone, !dictation.on else { return }
+    do {
+      let api = Services(session, chat: chat)
+      guard let reading = try await session.engine?.reading(self.id, id, pinned: found != nil), !gone else { return }
+      try await session.playback.play(api, reading: reading, id: id)
+    } catch is CancellationError {} catch {
+      if !gone { readingError = settingsFailure(error, t("Could not speak")) }
+    }
+  }
+
+  func clearConversation() async {
+    guard let session, !gone, !chat.isGroup, !clearing else { return }
+    clearing = true
+    defer { clearing = false }
+    refusal = nil
+    let previous = clearID
+    let api = Services(session, chat: chat)
+    var failure: Error?
+    do {
+      try await session.ask(for: chat, { try await $0.botRequest("threads/clear", id, [:]) },
+        then: { _, _ in })
+    } catch { failure = error }
+    guard !gone, (try? api.check()) != nil else { return }
+    let loaded = await load()
+    guard !gone, (try? api.check()) != nil else { return }
+    guard clearID == previous else { return }
+    if let failure {
+      refusal = settingsFailure(failure, t("Could not confirm whether the conversation was cleared."))
+    } else {
+      resetHistory()
+      if !loaded {
+        live = nil
+        unreachable = true
+      }
+    }
+  }
+
+  private func resetHistory() {
+    latest()
+    reply = nil
+    cancelEdit()
+    session?.playback.stop()
+  }
   private(set) var older: String?
   private(set) var loadingEarlier = false
   private(set) var stoppable = false
@@ -609,6 +657,10 @@ import SwiftUI
   }
 
   func apply(_ change: Change) {
+    if let next = change.clearID, next != clearID {
+      clearID = next
+      if live != nil { resetHistory() }
+    }
     if let count = change.rowCount, count != rowCount { rowCount = count }
     if let next = change.context, context != next { context = next }
     older = change.older
