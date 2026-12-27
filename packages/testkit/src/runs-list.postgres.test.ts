@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { BotActivityOutput, Routine, RunActivityRow, RunRecap } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
-import { createBotMessageInTransaction, createThreadMessage } from "@tangow/db";
+import { createBotMessageInTransaction, createThreadEvents, createThreadMessage } from "@tangow/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sessionCookieHeader } from "./index.js";
 
@@ -447,8 +447,8 @@ describeRunsList("runs.list activity tracker", () => {
     expect(throughOwnBot).toEqual({ items: [], nextCursor: null });
   });
 
-  it("includes a plain webhook message in a bot's activity", async () => {
-    const cookie = await signup(app, `activity-hook-${stamp}@tangow.test`, "Hook User");
+  it.each([false, true])("titles a webhook by its event when busy=%s", async (busy) => {
+    const cookie = await signup(app, `activity-hook-${busy}-${stamp}@tangow.test`, "Hook User");
     await createBot(app, cookie, "Primary");
     const bot = await createBot(app, cookie, "Hooked");
     const { secret, path: hookPath } = await rpc<{ secret: string; path: string }>(
@@ -457,6 +457,13 @@ describeRunsList("runs.list activity tracker", () => {
       "bots/rotateWebhookSecret",
       { botId: bot.id },
     );
+    const live = busy ? await seedRun(prisma, bot.id, "running", "Earlier request") : null;
+    const lease = { leaseOwner: "worker", leaseFence: 1 };
+    if (live)
+      await prisma.run.update({
+        where: { id: live.id },
+        data: { ...lease, startedAt: new Date() },
+      });
     const delivered = await app.request(
       hookPath.startsWith("/") ? hookPath : `/api/v1/bots/${bot.id}/webhook`,
       {
@@ -466,17 +473,26 @@ describeRunsList("runs.list activity tracker", () => {
       },
     );
     expect(delivered.status).toBeLessThan(400);
-    const runs = await prisma.run.findMany({ where: { botId: bot.id } });
-    expect(runs.map((run) => [run.trigger, run.routineId])).toEqual([["webhook", null]]);
-    await prisma.run.updateMany({
-      where: { botId: bot.id },
-      data: { status: "completed", completedAt: new Date() },
-    });
-
+    if (live) {
+      const attempt = await prisma.attempt.create({
+        data: { runId: live.id, fence: lease.leaseFence, status: "running" },
+      });
+      await createThreadEvents(prisma).finalizeRun({
+        ...lease,
+        spaceId: live.spaceId,
+        botId: bot.id,
+        threadId: live.threadId,
+        runId: live.id,
+        taskId: live.taskId,
+        attemptId: attempt.id,
+        outcome: "completed",
+        blocks: [],
+      });
+    }
     const activity = await rpc<BotActivityOutput>(app, cookie, "bots/activity", { botId: bot.id });
     expect(activity.items[0]).toMatchObject({
       kind: "routine_run",
-      run: { promptSnippet: "deploy" },
+      run: { trigger: busy ? "follow_up" : "webhook", routineId: null, promptSnippet: "deploy" },
     });
   });
 

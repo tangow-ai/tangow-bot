@@ -13,6 +13,11 @@ const envelope = {
 describe("run activity copy", () => {
   it.each([
     ["user", [{ kind: "text", text: "Check mail" }], "Check mail"],
+    [
+      "user",
+      [{ kind: "text", text: "[Inbound Event: x]\n\nMy own text" }],
+      "[Inbound Event: x] My own text",
+    ],
     ["follow_up", [{ kind: "text", text: "Try again" }], "Try again"],
     [
       "user",

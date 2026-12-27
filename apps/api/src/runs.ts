@@ -36,6 +36,12 @@ export function activityPromptSnippet(
   },
   max = 120,
 ): string {
+  if (input.source?.type === "user.message" && input.source.payload.source === "channel") {
+    // A delivery queued behind a busy bot resumes as a follow-up.
+    const first = input.source.payload.blocks.find((block) => block.kind === "text");
+    const event = first && webhookEventTitle(first.text);
+    if (event) return promptSnippet(event, max);
+  }
   if (input.trigger === "helper") return promptSnippet(input.prompt, max);
   if (input.externalConversation)
     return promptSnippet(input.externalConversation.displayName ?? "", max);
@@ -47,7 +53,6 @@ export function activityPromptSnippet(
   }
   if (input.trigger !== "bot_message") {
     if (input.source?.type !== "user.message") return "";
-    if (input.trigger === "webhook") return promptSnippet(webhookEventTitle(input.prompt), max);
     const { blocks } = input.source.payload;
     const channel = blocks.find((block) => block.kind === "channel_message");
     if (channel) return promptSnippet(`${channel.fromLabel}: ${channel.text}`, max);
