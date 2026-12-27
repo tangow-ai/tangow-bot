@@ -11,10 +11,12 @@ export function ModelPicker({
   ariaLabel,
   selectedLabel,
   rowLabel,
+  grouped,
 }: {
   ariaLabel?: string;
   selectedLabel?: string;
   rowLabel?: string;
+  grouped?: boolean;
   options: ModelCatalogEntry[];
   value: string;
   onChange: (value: string) => void;
@@ -200,7 +202,7 @@ export function ModelPicker({
         aria-haspopup="listbox"
         className={
           rowLabel
-            ? "flex min-h-12.5 w-full items-center gap-3 rounded-card bg-group py-2.5 ps-3.5 pe-3 text-start text-meta text-muted-foreground shadow-group hover:bg-accent max-md:min-h-13 max-md:rounded-mobile-group max-md:px-4 max-md:text-composer"
+            ? `flex min-h-12.5 w-full items-center gap-3 bg-group py-2.5 ps-3.5 pe-3 text-start text-meta text-muted-foreground hover:bg-accent max-md:min-h-13 max-md:px-4 max-md:text-composer ${grouped ? "rounded-b-card max-md:rounded-b-mobile-group" : "rounded-card shadow-group max-md:rounded-mobile-group"}`
             : "flex h-10 w-full items-center justify-between rounded-lg border border-input bg-transparent px-3 text-start text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
         }
         onClick={() => setOpen((current) => !current)}

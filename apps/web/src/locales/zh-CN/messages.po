@@ -13,6 +13,39 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#: src/pages/model-settings/memory-model-setting.tsx:66
+msgid "At night"
+msgstr "夜间"
+
+#: src/pages/model-settings/memory-model-setting.tsx:61
+msgid "Review every night"
+msgstr "每晚回顾"
+
+#: src/pages/model-settings/memory-model-setting.tsx:74
+msgid "Reviewing now"
+msgstr "正在回顾"
+
+#. placeholder {0}: review.date
+#: src/pages/model-settings/memory-model-setting.tsx:74
+msgid "Last review {0}"
+msgstr "上次回顾 {0}"
+
+#: src/pages/model-settings/memory-model-setting.tsx:71
+msgid "Last review failed"
+msgstr "上次回顾失败"
+
+#: src/pages/MemoryLines.tsx:83
+msgid "Removed {count}"
+msgstr "已移除 {count} 条"
+
+#: src/pages/MemoryLines.tsx:94
+msgid "Removed {date}"
+msgstr "移除于 {date}"
+
+#: src/pages/MemoryLines.tsx:96
+msgid "Restore {text}"
+msgstr "恢复 {text}"
+
 #: src/pages/model-settings/memory-model-setting.tsx:16
 msgid "Each bot's own"
 msgstr "各机器人自己的模型"
@@ -2906,6 +2939,14 @@ msgstr "记忆"
 #: src/pages/KnowledgeSection.tsx:215
 msgid "Memory changed elsewhere. Your edits weren’t saved."
 msgstr "记忆已在别处更新。你的修改未保存。"
+
+#: src/pages/usage-settings.tsx:49
+msgid "Memory review"
+msgstr "记忆回顾"
+
+#: src/pages/usage-settings.tsx:50
+msgid "Memory search"
+msgstr "记忆搜索"
 
 #: src/pages/shell/composer-pickers.tsx:149
 msgid "Mentions"

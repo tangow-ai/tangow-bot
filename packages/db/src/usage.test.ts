@@ -1,3 +1,4 @@
+import { pivotUsage, usageAverage } from "@tangow/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PrismaClient } from "./client.js";
 import type { PgliteDatabase } from "./pglite.test-support.js";
@@ -104,6 +105,15 @@ describe("usageBreakdown", () => {
       inputTokens: 30,
       outputTokens: 3,
     });
+    await usage({
+      botId: bot.id,
+      runId: "run_a",
+      category: "recall",
+      model: "haiku",
+      inputTokens: 20,
+      outputTokens: 2,
+    });
+    await usage({ botId: bot.id, category: "night", inputTokens: 80, outputTokens: 8 });
     // One compaction pass: a summary chunk and a fact extraction.
     await usage({
       botId: bot.id,
@@ -171,7 +181,23 @@ describe("usageBreakdown", () => {
         },
       ]),
     );
-    expect(cells).toHaveLength(2);
+    const { totals, rows } = pivotUsage(cells, "categories");
+    expect(rows.map((row) => row.key)).toEqual(["compaction", "complex", "night", "recall"]);
+    expect(totals).toMatchObject({ inputTokens: 740, outputTokens: 74 });
+    expect(usageAverage(totals)).toEqual({
+      per: "run",
+      count: 2,
+      inputTokens: 90,
+      outputTokens: 9,
+    });
+    expect(cells.find((cell) => cell.category === "recall")).toMatchObject({
+      bot: bot_,
+      model: "haiku",
+      hasRun: false,
+      runs: 0,
+      inputTokens: 20,
+      outputTokens: 2,
+    });
 
     const all = await usageBreakdown(prisma, { spaceId: SPACE, userId: USER }, "all", NOW);
     expect(all.find((cell) => cell.category === "complex")?.inputTokens).toBe(187);

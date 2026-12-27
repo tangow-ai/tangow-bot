@@ -8,13 +8,15 @@ import {
   personMessage,
   withTransactionRetry,
 } from "@tangow/db";
-import { editableMemory, factKey, lockFacts, saveFact } from "./facts.js";
+import { editableMemory, factKey, insertFact, lockFacts, saveFact } from "./facts.js";
 import { writeRevision } from "./revision.js";
 
 type NightEdit = {
   because?: string;
-  fromNote?: string | string[];
-} & ({ content: string; replaces?: string[] } | { id?: string; expired?: string });
+} & (
+  | { content: string; replaces?: string[]; fromNote?: string | string[] }
+  | { id?: string; expired?: string; fromNote?: string }
+);
 
 class Refused extends Error {}
 
@@ -92,7 +94,7 @@ export async function writeNightMemory(
           if (!source) throw new Refused("Need an eligible message written by this person");
         }
         let revision: number | undefined;
-        if (fromNote) {
+        if (edit.fromNote) {
           const location = { userId, spaceId, botId, scope: "bot", path: "MEMORY.md" };
           const note = await tx.memoryDocument.findFirst({ where: location });
           if (!note || scope.revision === undefined || note.revision !== scope.revision)
@@ -101,16 +103,20 @@ export async function writeNightMemory(
             tx,
             note,
             {
-              content: withoutLines(note.content, fromNote),
+              content: withoutLines(note.content, edit.fromNote),
               expectedRevision: scope.revision,
               sourceThreadId: threadId,
             },
             location,
           );
           revision = updated.revision;
-          if (!save) return { removed: true, revision };
-          // Compaction keeps the thread id. A migrated note has neither a thread nor a message.
+          // A note has neither a thread nor a message, even when a message explains its retirement.
           source = { sourceMessageId: null, sourceThreadId: null, createdAt: note.createdAt };
+          if (!save) {
+            const text = edit.fromNote.replace(/^\s*[-*+]\s+/, "");
+            await insertFact(tx, { ...level, ...source, text, endedAt: new Date() });
+            return { removed: true, revision };
+          }
         }
         const change = async (id: string, data: { endedAt: Date } | { replacedById: string }) => {
           const { count } = await tx.memory.updateMany({ where: { id, ...level }, data });

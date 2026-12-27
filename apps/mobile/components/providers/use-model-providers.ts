@@ -446,6 +446,7 @@ export function useModelProviders(initialProvider?: string) {
     loading,
     maxImagesPerPrompt,
     me,
+    setMe,
     maxTokens,
     modelId,
     modelsForProvider,

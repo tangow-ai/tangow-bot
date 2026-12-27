@@ -236,6 +236,8 @@ export const appContract = {
     update: oc
       .input(
         z.object({
+          dreamOn: z.boolean().optional(),
+          nightModel: MemoryModelSchema.nullable().optional(),
           memoryModel: MemoryModelSchema.nullable().optional(),
           avatarStyle: AvatarStyleSchema.optional(),
           timezone: z.string().max(100).optional(),
@@ -618,7 +620,15 @@ export const appContract = {
   },
   memory: {
     account: oc.output(z.array(AccountMemoryGroupSchema)),
-    listRecords: oc.input(z.object({ botId: Id.optional() })).output(z.array(MemoryRecordSchema)),
+    listRecords: oc
+      .input(
+        z.union([
+          z.object({ botId: Id, removed: z.literal(true) }),
+          z.object({ botId: Id.optional(), removed: z.literal(false).optional() }),
+        ]),
+      )
+      .output(z.array(MemoryRecordSchema)),
+    restore: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
     delete: oc
       .input(z.object({ id: Id, account: z.literal(true).optional() }))
       .output(z.object({ ok: z.literal(true) })),
@@ -990,7 +1000,9 @@ export const appContract = {
     get: oc.input(threadTarget.and(z.object({ artifactId: Id }))).output(ArtifactWithContentSchema),
   },
   usage: {
-    breakdown: oc.input(z.object({ period: UsagePeriodSchema })).output(z.array(UsageCellSchema)),
+    breakdown: oc
+      .input(z.object({ period: UsagePeriodSchema, memoryCategories: z.boolean().optional() }))
+      .output(z.array(UsageCellSchema)),
   },
   export: {
     bot: oc.input(botId).output(ExportManifestSchema),
