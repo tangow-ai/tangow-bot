@@ -158,6 +158,20 @@ import SwiftUI
 
   private let store: Vault
   private let commit: (Endpoint?) throws -> Void
+  private(set) var debugMode = false
+  private(set) var switchingDebug = false
+  func setDebug(_ enabled: Bool) async {
+    guard !switchingDebug, let engine else { return }
+    switchingDebug = true
+    defer { switchingDebug = false }
+    debugMode = enabled
+    device.set(enabled, forKey: "tangow.display-agent-steps")
+    try? await engine.debug(enabled)
+    for (id, talk) in conversations {
+      if let change = try? await engine.redraw(id), self.engine === engine { talk.apply(change) }
+    }
+  }
+
   private let device: UserDefaults
   private let transport: (URLRequest) async throws -> Data
   private let stream: (URLRequest) -> AsyncThrowingStream<Data, Error>
@@ -284,6 +298,7 @@ import SwiftUI
     self.store = store
     self.commit = commit ?? store.commit
     self.device = device
+    debugMode = device.bool(forKey: "tangow.display-agent-steps")
     self.transport = transport
     self.stream = stream
     self.download = download
@@ -298,7 +313,7 @@ import SwiftUI
       pendingChange = uncertainPassword ? UUID() : nil
       unreadable = false
       if !signedIn { error = passwordNotice }
-      if signedIn { engine = Engine() } else { try? eraseMedia() }
+      if signedIn { engine = Engine(debug: debugMode) } else { try? eraseMedia() }
     } catch { unreadable = true }
   }
 
@@ -403,7 +418,7 @@ import SwiftUI
       endpoint = target
       credential = target.credential
       uncertainPassword = false
-      engine = Engine()
+      engine = Engine(debug: debugMode)
     } catch let refusal as AccessRefusal { self.error = refusal.message }
     catch Failure.rejected(let message) { self.error = message } catch Failure.invalid {
       self.error = t("Invalid server URL")

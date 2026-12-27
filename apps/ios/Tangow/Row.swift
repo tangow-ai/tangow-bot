@@ -70,6 +70,25 @@ struct Row: Decodable, Equatable, Identifiable {
   var writing: Bool { id.hasPrefix("progress:") }
   struct Reading: Decodable, Equatable { let text: String; let botId: String? }
   var speech: Bool?
+  struct Work: Decodable, Equatable, Identifiable { let id, label: String }
+  struct Child: Decodable, Equatable { let id: String?; let name, badge, detail: String }
+  struct Peer: Decodable, Hashable, Identifiable { let own, id, name: String; let entry: String?; let muted: Bool }
+  struct Report: Decodable, Equatable, Identifiable { let id, title, state, time: String; let reason:String?; let session:Bool? }
+  /// Keep the ordinary bubble small. Only rows with work to follow allocate this.
+  final class Activity: Decodable, Equatable, Sendable {
+    let summary: [String]?
+    let tasks: [Work]?
+    let child: Child?
+    let steps: String?
+    let peer: Peer?
+    let report: Report?
+
+    static func == (lhs: Activity, rhs: Activity) -> Bool {
+      lhs.summary == rhs.summary && lhs.tasks == rhs.tasks && lhs.child == rhs.child && lhs.steps == rhs.steps
+        && lhs.peer == rhs.peer && lhs.report == rhs.report
+    }
+  }
+  var activity: Activity?
   var tableSource: String?
   var copyText: String?
   /// None for a line, and for a message still being written.
@@ -82,12 +101,15 @@ struct Row: Decodable, Equatable, Identifiable {
 
   private enum CodingKeys: CodingKey {
     case id, kind, text, gap, marker, title, quote, count, reactions, speaker, named, faced
+    case activity
     case tableSource, speech, edit, swipe, previewID, copyText, target, images, files, widget, routineResult, card, share, prompt, questionLine
   }
 }
 
 /// What a snapshot or streamed events changed.
 struct Change: Decodable {
+  var taskCount: Int?
+  var ring: String?
   var clearID: String?
   var rowCount: Int?
   var context: ReplyContext?

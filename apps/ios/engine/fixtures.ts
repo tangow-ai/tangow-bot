@@ -176,6 +176,8 @@ let cursor = 1;
 let run: { id: string; botId: string; status: string; error: null } | null = null;
 let written = "";
 const streams = new Set<ServerResponse>();
+let expandedRun = false;
+let olderRequests = 0;
 function emit(type: string, payload: object) {
   cursor++;
   const event = {
@@ -818,6 +820,44 @@ const server = createServer(async (req, res) => {
         nextCursor: null,
       },
     });
+  if (req.url === "/rpc/runs/entries" && JSON.parse(body).json.runId === "run4" && !expandedRun) {
+    expandedRun = true;
+    const event = {
+      id: "finished",
+      type: "run.completed",
+      threadId: "follow",
+      seq: 7,
+      runId: "run6",
+      botId: "extra6",
+      payload: {},
+      createdAt: new Date(start).toISOString(),
+    };
+    for (const stream of streams)
+      stream.write(`event: message\ndata: ${JSON.stringify({ json: event })}\n\n`);
+  }
+  if (req.url === "/rpc/runs/entries" || req.url === "/rpc/sessions/entries")
+    return reply({
+      json: {
+        entries: [
+          {
+            id: "work",
+            seq: 1,
+            type: "assistant.text",
+            sessionId: "weekly",
+            parentId: null,
+            ts: new Date(start).toISOString(),
+            botId: "extra6",
+            runId: "run4",
+            payload: {
+              blocks: [
+                { kind: "text", text: "## Weekly digest\n\nSchedule two interviews" },
+                { kind: "steps", steps: [{ label: "Plan", count: 1 }] },
+              ],
+            },
+          },
+        ],
+      },
+    });
   if (req.url === "/rpc/runs/recap")
     return reply({
       json: {
@@ -1285,6 +1325,21 @@ const server = createServer(async (req, res) => {
       created = true;
       await setTimeout(2000);
     }
+    if (q === "platform") {
+      return reply({
+        json: {
+          hits: [
+            {
+              kind: "message",
+              botId: "extra6",
+              title: "Platform change",
+              snippet: "Platform seven.",
+              messageId: "platform",
+            },
+          ],
+        },
+      });
+    }
     if (q === "notes" && !searches++) return res.writeHead(503).end();
     const hits = [
       { kind: "conversation", botId: "archive", title: "Archive", snippet: "Saved notes" },
@@ -1427,7 +1482,168 @@ const server = createServer(async (req, res) => {
           olderCursor: null,
         },
       });
+    if (json.botId === "extra6" && json.around?.entryId === "platform") {
+      return reply({
+        json: {
+          threadId: "follow",
+          entries: [
+            {
+              id: "platform",
+              sessionId: "follow",
+              seq: 1,
+              parentId: null,
+              type: "user.message",
+              runId: "past",
+              botId: "extra6",
+              ts: new Date(start).toISOString(),
+              payload: { blocks: [{ kind: "text", text: "Platform seven." }] },
+            },
+          ],
+          olderCursor: null,
+        },
+      });
+    }
     if (json.groupId === "crew") return gather(req.url.slice(13), json, res);
+    if (
+      (json.botId === "extra6" || json.botId === "extra7") &&
+      (req.url.endsWith("/get") || req.url.endsWith("/peerMessages"))
+    ) {
+      const entry = (seq: number, type: string, payload: unknown, runId = `run${seq}`) => ({
+        id: `follow${seq}`,
+        sessionId: "follow",
+        seq,
+        parentId: seq === 1 ? null : `follow${seq - 1}`,
+        type,
+        runId,
+        botId: "extra6",
+        ts: new Date(start + seq * 60000).toISOString(),
+        payload,
+      });
+      const peer = { kind: "bot", botId: "extra7", name: "Helper 7" };
+      if (json.botId === "extra7")
+        return reply({
+          json: {
+            threadId: "other",
+            entries: [
+              entry(1, "assistant.text", {
+                blocks: [
+                  {
+                    kind: "child_bot",
+                    botId: "extra6",
+                    name: "Helper 6",
+                    title: "Return to the plan",
+                    status: "created",
+                  },
+                ],
+              }),
+            ],
+            cursor: 1,
+            progress: [],
+            activeRuns: [],
+          },
+        });
+      if (req.url.endsWith("/peerMessages")) {
+        if (!json.before) olderRequests = 0;
+        else if (++olderRequests !== 2) return res.writeHead(503).end();
+        return reply({
+          json: {
+            olderCursor: json.before ? null : "follow31",
+            entries: Array.from({ length: 30 }, (_, i) => {
+              const n = (json.before ? 1 : 31) + i;
+              return entry(n, "bot.message.received", {
+                from: peer,
+                text: n === 60 ? "The first train leaves at nine." : `Route ${n} via Central`,
+                intent: "result",
+                exchangeId: `route${n}`,
+              });
+            }),
+          },
+        });
+      }
+      const messages = [
+        entry(2, "bot.message.sent", {
+          to: peer,
+          text: "Check the train times.",
+          intent: "request",
+          exchangeId: "times",
+        }),
+        entry(3, "bot.message.received", {
+          from: peer,
+          text: "The first train leaves at nine.",
+          intent: "result",
+          exchangeId: "times",
+        }),
+      ];
+      const entries = [
+        entry(1, "assistant.text", {
+          blocks: [
+            {
+              kind: "child_bot",
+              botId: "extra7",
+              name: "Helper 7",
+              title: "Checks the timetable",
+              status: "created",
+            },
+          ],
+        }),
+        ...messages,
+        entry(4, "routine.started", {
+          name: "Weekly digest",
+          sessionId: "weekly",
+          routineId: "digest",
+        }),
+        entry(
+          5,
+          "routine.finished",
+          {
+            status: "completed",
+            result: "| Destination | Departure |\n|---|---|\n| Central | 09:00 |\n| Park | 10:00 |",
+            usage: { inputTokens: 1, outputTokens: 1 },
+          },
+          "run4",
+        ),
+        entry(6, "assistant.text", {
+          blocks: [
+            { kind: "text", text: "I’m checking the return journey." },
+            {
+              kind: "steps",
+              steps: [
+                {
+                  label: "Read",
+                  count: 1,
+                  calls: [
+                    { name: "Read", input: "Timetable", output: "Return at 18:30" },
+                    ...(expandedRun
+                      ? [{ name: "Guide", input: "", output: "", sessionId: "guide" }]
+                      : []),
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
+      ];
+      return reply({
+        json: {
+          threadId: "follow",
+          botId: "extra6",
+          entries,
+          cursor: expandedRun ? 8 : 6,
+          progress: [],
+          olderCursor: null,
+          run: null,
+          activeRuns: [],
+          backgroundTasks: [
+            {
+              label: "Return journey",
+              runId: "return",
+              parentRunId: "run6",
+              createdAt: new Date(start).toISOString(),
+            },
+          ],
+        },
+      });
+    }
     if (json.botId === "extra5" && req.url.endsWith("/get")) {
       const entries = [
         "Here is the timetable for the morning.",
@@ -1672,6 +1888,12 @@ const server = createServer(async (req, res) => {
         },
       });
     }
+    if ((json.botId === "0" || json.botId === "extra6") && req.url.endsWith("/subscribe")) {
+      res.writeHead(200, { "Content-Type": "text/event-stream" }).flushHeaders();
+      streams.add(res);
+      res.on("close", () => streams.delete(res));
+      return;
+    }
     if (json.botId !== "0") {
       if (req.url.endsWith("/subscribe")) return res.writeHead(200).flushHeaders();
       if (json.before === "first") {
@@ -1778,12 +2000,6 @@ const server = createServer(async (req, res) => {
           activeRuns: run ? [run] : [],
         },
       });
-    }
-    if (req.url.endsWith("/subscribe")) {
-      res.writeHead(200, { "Content-Type": "text/event-stream" }).flushHeaders();
-      streams.add(res);
-      res.on("close", () => streams.delete(res));
-      return;
     }
     if (req.url.endsWith("/send")) {
       sends.push(json);

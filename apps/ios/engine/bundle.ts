@@ -66,6 +66,7 @@ await build({
   // Expo's locale rules share a file with its recognizer, which stays out.
   alias: {
     "expo-thread-menu": "../mobile/lib/shared-bot.ts",
+    "expo-peer-card": "../mobile/lib/bot-message-card.ts",
     "expo-endpoint": "../mobile/lib/endpoint.ts",
     "expo-access": "../mobile/lib/access.ts",
     "expo-smart-reply": "../mobile/lib/smart-reply.ts",

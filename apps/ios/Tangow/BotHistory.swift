@@ -152,6 +152,7 @@ struct RunReport: View {
           }
         }.frame(maxWidth: .infinity, alignment: .leading).padding()
       }
+      .tint(Tokens.primary)
       .toolbar { Button(t("Close")) { dismiss() } }
       .task(id: attempt) {
         failed = false

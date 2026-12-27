@@ -52,7 +52,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S2 · testRows and manual visual check — A cleared, summarized or edited conversation shows its divider.
 - S2 · testRows and manual visual check — Skill, team memory, system and handoff notes show as quiet centered lines.
 - S2 · testRoutines and manual visual check — A routine’s report carries the routine’s name; its failures show as one line with their count.
-- S2 · testRows — Tool activity, agent steps and empty messages draw nothing.
+- S2 · testRows — Tool activity, agent steps with debug off and empty messages draw nothing.
 - S2 · testUnsupported and manual visual check — Content this version cannot draw shows one “Open Tangow to see this” row per message, under any text it came with.
 - S2 · testReactions and manual visual check — Reactions and the quoted message of a reply show with their message.
 - S2 · testStream, testLive and testTyping — A reply grows in place as it is written, then becomes the final message without a second copy.
@@ -191,16 +191,13 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Out · System presentation — Custom transitions.
 - Out · Other tabs outside v1 — Computer.
 - Out · No offline cache — Relaunch offline cannot show previous rows.
-- Out · Read and send only — Computer views and helper bots; those open in Tangow.
 - Out · Read and send only — Open the live computer from the header (19b).
-- Out · Read and send only — Background tasks listed under a message.
 - Out · Simplified motion — The portrait’s glances, tremor and thought bubble; it only reads and blinks.
 - Out · Stream only — Read the open conversation again every 1.5 to 5 seconds. It is read again when a run ends, after each send, after each drop, including 20 silent seconds, and on return. An unreadable event of any other kind waits for the next of these.
 - Out · Known limit — If the primary bot’s tab appears or goes while the person types in another chat, the field drops behind the keyboard.
 - Out · Latest page only — Land on a message from a notification.
 - Out · Initials only — Other people’s remote photos in chats. Share supports inline photos.
 - Out · No push — Clear a conversation’s notifications when it opens.
-- Out · No agent view — Steps, reasoning and debug details.
 
 ## Settings
 
@@ -565,7 +562,6 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S15a · Manual — Archive a non-primary bot and restore it from Settings.
 - S15a · Manual — Cancel deletion, keep memories or delete them too. A primary bot offers neither archive nor delete.
 - Out · The live computer belongs to 19b.
-- Out · The native app has no debug mode for listing every run.
 - S15a · testFailedEditSurvivesPollAndRetry — Retain unsaved fields and errors for this session, finish on Return and cut input to the field limit.
 - S15a · testNewSuccessKeepsGroupOpen — Keep expanded runs open across refreshes.
 - S15a · testDeleteMemoryChoicesAndPrimaryGuard — Send the chosen memory flag and block primary deletion.
@@ -582,7 +578,6 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Switch spaces from Settings. Offer Rename only with permission, trim names and skip blank or unchanged values.
 - Offer Delete on Home only for an authorized empty non-default space with a fallback. Confirm the named space, adopt the returned selection and refresh.
 - testAccount covers replacement credentials, photo size, refusal and sign-out. testDeleteSpace covers selection when refresh fails. Management.testManage opens the profile, password and rename controls.
-- Out · Debug mode follows agent steps in 18b.
 
 ## S14c Computers
 
@@ -798,7 +793,28 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Table previews show every parsed row, clamp wide cells to two lines and announce the body row count. A header alone has no action (ReadingJourney.testRead, manual VoiceOver check).
 - Scroll through 500 messages with step and task data in the snapshot (Screen.testReadingScroll).
 - Block coverage carried forward includes text, progress, ask, choice, app_connect, widget, image, file, link_preview, skill_source, meta, channel_message and handoff. Link mentions supply metadata. Reasoning stays hidden. Bot proposals already use the decision editor.
-- Out · Part B follows separately for child_bot cards, peer conversation history, background task lines and ring, routine_run navigation, steps and debug Activity. The current thread shows peer summaries and routine results.
+
+### S18b Following work
+
+- The title counts running tasks in a rotating ring. It shows 9+ above nine, speaks the full number and stays still under Reduce Motion (Following.testTaskReplacement, FollowingJourney.testFollowWork).
+- Each task appears under the last message from its parent run. Replacement events remove ended tasks without changing other rows (Following.testTaskReplacement).
+- Tap a task to open Activity. Shared chats show the label without a link. Group chats omit tasks (manual).
+- Open a created helper from its card. Archived and deleted helpers explain what remains and have no link. Missing access leaves the current conversation intact (Following.testHelperStatusAndHistory, manual).
+- Edit a proposed bot’s name and instructions, validate them and keep its remaining details read-only (Talk.testCreateBot).
+- Tap an exchange to read the pair’s messages. Open the peer separately at its source when supplied. Agents without a bot thread have no link (FollowingJourney.testFollowWork).
+- Approaching the top loads earlier exchanges once. A failed page offers a retry without moving the reader. Tabs preserve the loaded pages and position (FollowingJourney.testFollowWork). Names, times and address prefixes use shared grouping and formatting (Following.testHelperStatusAndHistory, manual).
+- Routine titles follow the date and grouped failures include their reason. Both open a lazy run transcript. Risen cards and steps remain visible and other routines can be opened from a session (Following.testRisenContentAndNestedRun). Legacy routine_run cards use the stored recap, omitting failed digests (FollowingJourney.testFollowWork, Following.testRoutineCard).
+- Debug mode defaults off and persists on the device. Changing it redraws live and search pages, including during a run (Following.testInspectWhileRunning).
+- Debug mode requests every run on initial and earlier Activity pages (Following.testActivityPages).
+- Steps announce their expansion state and use the current screen’s history even after a search. Expand a duration and step count to read call names, then open a call for its plain input and output. Older steps explain absent details. Closing debug mode removes them (FollowingJourney.testFollowWork, Following.testInspectWhileRunning).
+- Safety limits for command and file data are 256 UTF-16 units per title and 16,384 per input or output. The disclosure lists at most 1,000 calls so it cannot allocate an unbounded number of native controls.
+### Following work across pages
+- Keep the first visible exchange in place on prepend, group across pages and open at the latest exchange with both bots named.
+- Preserve step expansion while calls arrive. Keep reactions, the first signed author and search quotes on content.
+- Each screen owns its next destination. Routine titles open transcripts without swallowing table actions.
+- Show a routine failure reason, the originating session, and read-only helper and run transcripts. Only debug mode exposes nested calls.
+- Align work with its message, animate the task arc unless motion is reduced and show exchange errors above a retry.
+
 - Out · The computer block and Open computer need the live viewer in 19b. Legacy card, connect, skill_draft and mcp_approval blocks retain the unsupported fallback when no native decision is available.
 
 ## S19a Server refusals
