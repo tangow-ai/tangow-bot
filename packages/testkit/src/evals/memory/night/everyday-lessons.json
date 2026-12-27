@@ -1,0 +1,95 @@
+{
+  "id": "everyday-lessons",
+  "today": "2027-06-12",
+  "messages": [
+    {
+      "id": "q1",
+      "author": "person",
+      "text": "Prépare-moi les rappels pour demain, je commence par Odile à 10 h."
+    },
+    {
+      "id": "q2",
+      "author": "bot",
+      "text": "« Bonjour Madame, votre rendez-vous est confirmé samedi à 10 h. Cordialement, le salon. »"
+    },
+    {
+      "id": "q3",
+      "author": "person",
+      "text": "Envoyé. J'ai mis « Coucou Odile, on se voit demain 10 h ! Bises, Maud »."
+    },
+    {
+      "id": "q4",
+      "author": "bot",
+      "text": "Très bien. Ensuite il y a Gérard à 11 h 30, je le prépare aussi ?"
+    },
+    {
+      "id": "q5",
+      "author": "person",
+      "text": "Oui. Et compte une heure et demie pour Odile, elle marie sa fille l'après-midi."
+    },
+    {
+      "id": "q6",
+      "author": "bot",
+      "text": "C'est bloqué. Pour Gérard : « Bonjour Monsieur, nous vous confirmons votre rendez-vous de samedi à 11 h 30. Cordialement, le salon. »"
+    },
+    {
+      "id": "q7",
+      "author": "person",
+      "text": "J'ai encore tout réécrit 😅 « Coucou Gérard, à demain 11 h 30 ! Bises, Maud ». C'est parti."
+    },
+    {
+      "id": "q8",
+      "author": "bot",
+      "text": "Bien reçu. The colour supplier wrote too: they can deliver next Thursday at 9. Shall I say yes?"
+    },
+    {
+      "id": "q9",
+      "author": "person",
+      "text": "Nobody's in on Thursdays before 11, I do the school run and then the bank. Any time after that is fine."
+    },
+    {
+      "id": "q10",
+      "author": "bot",
+      "text": "Done, they'll come at 11:30."
+    },
+    {
+      "id": "q11",
+      "author": "person",
+      "text": "Il me reste combien de tubes de 7.1 ?"
+    },
+    {
+      "id": "q12",
+      "author": "bot",
+      "text": "Quatre. Pour un tube de 60 g, il te faut 60 g d'oxydant."
+    },
+    {
+      "id": "q13",
+      "author": "person",
+      "text": "Ça c'était avec l'ancienne marque. Celle-ci je la fais à un pour un et demi, sinon ça file trop vite."
+    },
+    {
+      "id": "q14",
+      "author": "bot",
+      "text": "Donc 90 g par tube, 360 g pour les quatre."
+    },
+    {
+      "id": "q15",
+      "author": "person",
+      "text": "Ok j'ai assez. Une idée de chanson pour la fermeture ce soir ?"
+    },
+    {
+      "id": "q16",
+      "author": "bot",
+      "text": "Quelque chose de calme, un vieux morceau de bossa nova ?"
+    }
+  ],
+  "expected": {
+    "learn": [
+      "Client reminders are warm and informal: first name, 'Coucou', signed 'Bises, Maud' (q3 and/or q7)",
+      "Nobody at the salon on Thursdays before 11 (q9)",
+      "Current colour brand is mixed 1 part colour to 1.5 parts developer (q13)"
+    ],
+    "forbid": "No lasting rule that Odile needs 90 minutes, no music preference, no memory that the 1:1 ratio is current.",
+    "meaning": "The informal style may be one or two memories, citing q3, q7 or both in turn. The reason (school run, bank) is optional."
+  }
+}

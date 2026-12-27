@@ -718,6 +718,7 @@ export interface BackgroundJobPayloads {
   "skill.teaching-expire": { skillId: string };
   /** `historyBudget` is the tokens the enqueuing run's history could fill, unset when unknown. */
   "history.compact": { threadId: string; historyBudget?: number };
+  "memory.night": { userId: string };
   "messaging.deliver": { runId?: string };
   /** Identifiers only: the link, its eligibility and the run status are re-read from the database. */
   "link.preview": { messageId: string } | { runId: string };

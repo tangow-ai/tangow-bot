@@ -10,6 +10,7 @@ import { CODEX_CONNECTION_PROVIDER, CODEX_SIGN_IN_REQUIRED } from "@tangow/contr
 import { expect, it, onTestFinished, vi } from "vitest";
 import { builtinAgentTools } from "./builtin-tools.js";
 import { codexBinary, codexRuntimeAt } from "./codex-runtime.js";
+import { nightGoal, nightTools } from "./night-tools.js";
 
 vi.mock("node:fs/promises", { spy: true });
 
@@ -42,7 +43,7 @@ it.each([
 type Tool = { name?: string; type: string; description?: string; tools?: Tool[] };
 type ResponsesBody = {
   tools?: Tool[];
-  input: { tools?: Tool[]; call_id?: string; output?: string }[];
+  input: { tools?: Tool[]; call_id?: string; output?: string | { text: string }[] }[];
 };
 
 function advertisedTools(body: ResponsesBody) {
@@ -212,5 +213,78 @@ it.skipIf(!existsSync(codexBinary() ?? "")).each([
         output: expect.stringContaining(logged),
       }),
     ]);
+  },
+);
+
+it.skipIf(!existsSync(codexBinary() ?? ""))(
+  "keeps Codex native tools inert during memory runs",
+  async () => {
+    const exec = (input: string, index: number) => ({
+      type: "custom_tool_call",
+      id: `item${index}`,
+      call_id: `call${index}`,
+      name: "exec",
+      input,
+    });
+    const { url, requests } = await startProvider([
+      ...[
+        "text(ALL_TOOLS.map(t=>t.name).sort()); text([typeof fetch,typeof process,typeof require,typeof WebSocket])",
+        'text(await tools.apply_patch("*** Begin Patch\\n*** Add File: night-check.txt\\n+test\\n*** End Patch"))',
+        'text(await tools.message_user__request_user_input({questions:[{title:"Test",options:["One","Two"]}]}))',
+        "text(await tools.list_mcp_resources({})); text(await tools.list_mcp_resource_templates({}))",
+      ].map(exec),
+      {
+        type: "function_call",
+        id: "async",
+        call_id: "async",
+        name: "request_user_input_async",
+        arguments: JSON.stringify({ questions: [{ title: "Test", options: ["One", "Two"] }] }),
+      },
+    ]);
+    const events = codexRuntimeAt(url).run(
+      { ...request, instructions: nightGoal, tools: nightTools },
+      { userId: "member", signal: AbortSignal.timeout(15000) },
+    );
+    const observed = [];
+    for await (const event of events) observed.push(event.type);
+    expect(observed).toContain("done");
+    expect(observed).not.toContain("ask");
+    expect(advertisedTools(requests[0]!)).toEqual(
+      new Set([
+        "functions.exec",
+        "functions.wait",
+        "functions.request_user_input_async",
+        "apply_patch",
+        "clock__curr_time",
+        "list_mcp_resource_templates",
+        "list_mcp_resources",
+        "read_mcp_resource",
+      ]),
+    );
+    const output = (n: number) => {
+      const result = requests[n]?.input.at(-1)?.output;
+      if (!Array.isArray(result)) throw new Error("Missing code output");
+      return result;
+    };
+    expect(JSON.parse(output(1)[1]!.text)).toEqual([
+      "apply_patch",
+      "clock__curr_time",
+      "list_mcp_resource_templates",
+      "list_mcp_resources",
+      "mcp__tangow__memory_grep",
+      "mcp__tangow__memory_read",
+      "mcp__tangow__remember",
+      "mcp__tangow__retire",
+      "message_user__request_user_input",
+      "read_mcp_resource",
+    ]);
+    expect(JSON.parse(output(1)[2]!.text)).toEqual(Array(4).fill("undefined"));
+    expect(output(2).at(-1)?.text).toContain("read-only sandbox");
+    expect(output(3).at(-1)?.text).toContain("unavailable");
+    expect(
+      output(4)
+        .slice(1)
+        .map((row) => JSON.parse(row.text)),
+    ).toEqual([{ resources: [] }, { resourceTemplates: [] }]);
   },
 );
