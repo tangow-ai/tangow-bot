@@ -24,7 +24,7 @@ import UIKit
 
   func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
     guard let pan = gestureRecognizer as? UIPanGestureRecognizer, let cell,
-      let row = line?.row, row.swipe == true, row.target != nil,
+      let row = line?.row, talk?.dimmed(row) == false, row.swipe == true, row.target != nil,
       !row.blocks.contains(where: {
         switch $0 {
         case .table, .code: true
@@ -41,7 +41,11 @@ import UIKit
     guard let cell else { return }
     switch pan.state {
     case .began, .changed:
-      if pan.state == .began { target = line?.row.target }
+      if pan.state == .began {
+        cell.contentView.layer.removeAllAnimations()
+        arrow.layer.removeAllAnimations()
+        target = line?.row.target
+      }
       let raw = max(0, pan.translation(in: cell).x)
       let offset = min(raw, 40) + max(0, raw - 40) * 0.6
       if offset >= 56 && !crossed { feedback.impactOccurred() }
@@ -54,13 +58,25 @@ import UIKit
       if pan.state == .ended, crossed, let target, line?.row.target?.id == target.id {
         talk?.answer(target)
       }
-      reset()
+      target = nil
+      crossed = false
+      if UIAccessibility.isReduceMotionEnabled {
+        cell.contentView.transform = .identity
+        UIView.animate(withDuration: 0.12) { self.arrow.alpha = 0 }
+      } else {
+        UIView.animate(springDuration: 0.32, bounce: 0.22) {
+          cell.contentView.transform = .identity
+          self.arrow.alpha = 0
+        }
+      }
     }
   }
 
   func reset() {
     target = nil
     crossed = false
+    arrow.layer.removeAllAnimations()
+    cell?.contentView.layer.removeAllAnimations()
     arrow.isHidden = true
     cell?.contentView.transform = .identity
   }

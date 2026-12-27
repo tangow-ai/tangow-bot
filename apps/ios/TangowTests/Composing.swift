@@ -265,6 +265,12 @@ import XCTest
     await rest()
     XCTAssertEqual(field.frame.height, last, accuracy: 1)
     XCTAssertGreaterThan(field.contentSize.height, last + 10)
+    field.insertText(String(repeating: "abc ", count: 300))
+    field.insertText("tail")
+    await until("capped height") { self.field.frame.height == last }
+    field.selectAll(nil)
+    field.insertText("short")
+    await until("height after replacing long draft") { self.field.frame.height == one }
     await talk.send()
     await rest()
     XCTAssertEqual(field.text, "")
@@ -446,6 +452,15 @@ import XCTest
     await talk.writing.stock()
     talk.write("/choice 199", caret: 11)
     await until("filtered skill") { self.talk.writing.options.count == 1 }
+    let stale = try XCTUnwrap(talk.writing.options.first)
+    talk.write("/tool199", caret: 8)
+    XCTAssertFalse(talk.writing.options.isEmpty)
+    talk.writing.choose(stale)
+    XCTAssertEqual(talk.draft, "/tool199")
+    talk.write("/choice 19", caret: 10)
+    await until("updated list") { self.talk.writing.options.count > 1 }
+    talk.write("/choice 199", caret: 11)
+    await until("filtered again") { self.talk.writing.options.count == 1 }
     talk.writing.choose(try XCTUnwrap(talk.writing.options.first))
     XCTAssertEqual(talk.draft, "/tool199 ")
     talk.write("/tool199 go", caret: 11)
@@ -480,6 +495,9 @@ import XCTest
     server.answers["threads/send"] = nil
     await talk.send()
     XCTAssertEqual(server.bodies["threads/rewind"]?.count, 2)
+    let sends = try XCTUnwrap(server.bodies["threads/send"])
+    XCTAssertEqual(sends.last?["artifactIds"] as? [String], ["paper"])
+    XCTAssertEqual(sends.first?["clientNonce"] as? String, sends.last?["clientNonce"] as? String)
   }
 
   func testRemovedPreview() async throws {
@@ -490,6 +508,10 @@ import XCTest
     XCTAssertEqual(server.bodies["links/preview"]?.first?["url"] as? String, "https://example.org/one")
     talk.writing.remove()
     talk.draft += " more"
+    server.answers["threads/send"] = { throw Failure.server }
+    await talk.send()
+    XCTAssertTrue(talk.writing.removed)
+    server.answers["threads/send"] = nil
     await talk.send()
     XCTAssertEqual(server.bodies["threads/send"]?.last?["linkPreview"] as? Bool, false)
     talk.draft = "next"
@@ -591,7 +613,12 @@ import XCTest
 
   func testPreviewDuringLogout() async throws {
     var release: CheckedContinuation<String, Never>?
-    server.answers["links/preview"] = { await withCheckedContinuation { release = $0 } }
+    var cancelled = false
+    server.answers["links/preview"] = {
+      let result = await withCheckedContinuation { release = $0 }
+      cancelled = Task.isCancelled
+      return result
+    }
     talk.draft = "https://example.org/first"
     await until("request") { release != nil }
     talk.draft = "https://example.org/second"
@@ -602,6 +629,7 @@ import XCTest
     XCTAssertTrue(session.conversation(with: talk.chat) === talk)
     await session.logout(revoke: false)
     release?.resume(returning: #"{"json":{"title":"First"}}"#)
+    await until("old request cancelled") { cancelled }
     XCTAssertTrue(talk.draft.isEmpty)
     XCTAssertNil(talk.writing.card)
     XCTAssertNil(talk.context)
@@ -618,5 +646,69 @@ import XCTest
     XCTAssertEqual(server.bodies["messages/removeLinkPreview"]?.first?["messageId"] as? String, "e1")
     XCTAssertEqual(talk.rows?.first?.text, url)
     XCTAssertNil(talk.rows?.first?.card)
+  }
+}
+
+extension Composing {
+  func testLostRewind() async throws {
+    let edit = try XCTUnwrap(talk.rows?.first?.edit)
+    talk.beginEdit(edit)
+    talk.answer(talk.rows?.last?.target)
+    XCTAssertNil(talk.reply)
+    server.answers["threads/rewind"] = {
+      self.server.answers["threads/get"] = { Sample.snapshot([]) }
+      throw URLError(.timedOut)
+    }
+    await talk.send()
+    XCTAssertEqual(server.bodies["threads/send"]?.count, 1)
+    XCTAssertNil(talk.editing)
+  }
+
+  func testFileOnlyRetry() async throws {
+    server.answers["threads/get"] = {
+      Sample.snapshot([Sample.user(1, "", extra: ["blocks": [Sample.file("paper", "plan.pdf")]])])
+    }
+    await talk.load()
+    let edit = try XCTUnwrap(talk.rows?.first?.edit)
+    talk.beginEdit(edit)
+    XCTAssertTrue(talk.canSend)
+    talk.cancelEdit()
+    XCTAssertFalse(talk.canSend)
+    talk.beginEdit(edit)
+    server.answers["threads/send"] = { throw URLError(.timedOut) }
+    await talk.send()
+    XCTAssertEqual(talk.pending.map(\.name), ["plan.pdf"])
+    XCTAssertTrue(talk.canSend)
+    talk.pending.removeAll()
+    XCTAssertFalse(talk.canSend)
+  }
+
+  func testSwipeExclusions() async throws {
+    final class Pan: UIPanGestureRecognizer {
+      var x = 120.0
+      override func velocity(in view: UIView?) -> CGPoint { CGPoint(x: 120, y: 1) }
+      override func location(in view: UIView?) -> CGPoint { CGPoint(x: x, y: 0) }
+    }
+    let cell = UICollectionViewCell(frame: CGRect(x: 0, y: 0, width: 390, height: 80))
+    let swipe = ReplySwipe(cell)
+    swipe.talk = talk
+    let pan = Pan()
+    swipe.line = talk.lines?.last
+    XCTAssertTrue(swipe.gestureRecognizerShouldBegin(pan))
+    pan.x = 8
+    XCTAssertFalse(swipe.gestureRecognizerShouldBegin(pan))
+    pan.x = 120
+    let table = "| A | B |\n| --- | --- |\n| a | b |"
+    server.answers["threads/get"] = {
+      Sample.snapshot([Sample.bot(1, "Before\n\n```\ncode\n```"), Sample.bot(2, table),
+        Sample.bot(3, [Sample.image("a")]), Sample.bot(4, [Sample.file("b", "plan.pdf")])])
+    }
+    await talk.load()
+    let rows = try XCTUnwrap(talk.lines)
+    XCTAssertEqual(rows.count, 4)
+    for line in rows {
+      swipe.line = line
+      XCTAssertFalse(swipe.gestureRecognizerShouldBegin(pan))
+    }
   }
 }

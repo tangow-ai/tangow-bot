@@ -7,6 +7,7 @@ import {
   inferComposerChange,
   linkMentionCandidates,
   mentionQueryAt,
+  previewSiteInitial,
   previewSiteLabel,
   SLASH_ACTIONS,
   sanitizePreviewTitle,
@@ -62,7 +63,13 @@ export function previewResult(url: string, raw: string) {
   const thumbnail = acceptPreviewThumbnail(draft?.thumbnail);
   return JSON.stringify(
     title || thumbnail
-      ? { title, thumbnail, site: previewSiteLabel(url), fit: draft?.thumbnailFit === "contain" }
+      ? {
+          title,
+          thumbnail,
+          initial: previewSiteInitial(url),
+          site: previewSiteLabel(url),
+          fit: draft?.thumbnailFit === "contain",
+        }
       : null,
   );
 }

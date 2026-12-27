@@ -22,7 +22,7 @@ final class GroupRows: XCTestCase {
   func testSharedHistory() async throws {
     let rows = try await open([by("me", 1, "Mine"), by("you", 2, "Yours")]).rows
     XCTAssertEqual(rows.map(\.kind), [.user, .person])
-    XCTAssertTrue(rows.allSatisfy { $0.edit == nil && $0.swipe == true })
+    XCTAssertTrue(rows.allSatisfy { $0.edit == nil && $0.swipe != true })
   }
 
   func testVoices() async throws {

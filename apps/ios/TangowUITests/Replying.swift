@@ -82,10 +82,27 @@ final class Replying: XCTestCase {
     XCTAssertTrue(general.waitForExistence(timeout: 4))
     general.tap()
     XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+    let appearance = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Appearance'")).firstMatch
+    appearance.tap()
+    app.buttons["Dark"].firstMatch.tap()
     app.navigationBars.buttons.firstMatch.tap()
     XCTAssertTrue(field.waitForExistence(timeout: 4))
     XCTAssertFalse(app.buttons["Send"].exists)
-    close()
+    field.tap()
+    field.typeText("/")
+    XCTAssertTrue(general.waitForExistence(timeout: 4))
+    shot("DarkSlash")
+    field.typeText("gen")
+    XCTAssertTrue(app.buttons["Settings: Usage"].waitForNonExistence(timeout: 4))
+    shot("DarkFiltered")
+    field.typeText("xyz")
+    XCTAssertTrue(general.waitForNonExistence(timeout: 4))
+    shot("DarkClosed")
+    app.navigationBars.buttons.firstMatch.tap()
+    app.buttons["Settings"].tap()
+    appearance.tap()
+    app.buttons["System"].firstMatch.tap()
+    signOut(app)
   }
 
   @MainActor func testSwipeReply() {

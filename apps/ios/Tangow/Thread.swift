@@ -168,11 +168,7 @@ private struct LineView: View {
   var body: some View {
     let away = new && !settled
     let mine = line.row.kind == .user
-    let rewound = conversation.editing.map { edit in
-      guard let lines = conversation.lines, let first = lines.firstIndex(where: { $0.id == edit.id })
-      else { return false }
-      return lines[first...].contains { $0 === line }
-    } ?? false
+    let rewound = conversation.dimmed(line.row)
     RowView(row: line.row, author: author, decision: line.decision).padding(.horizontal, 14)
       .modifier(MessageMenu(line: line, conversation: conversation))
       .opacity(away ? 0 : rewound ? 0.4 : 1)
@@ -875,13 +871,13 @@ private struct MessageMenu: ViewModifier {
   }
 
   @ViewBuilder private var reply: some View {
-    if let edit = line.row.edit {
+    if let edit = line.row.edit, !conversation.dimmed(line.row) {
       Button(t("Edit and resend"), systemImage: "pencil") { conversation.beginEdit(edit) }.disabled(conversation.sending)
     }
     if let message = line.row.previewID {
       Button(t("Remove preview"), systemImage: "eye.slash") { Task { await conversation.removePreview(message) } }
     }
-    if let target = line.row.target {
+    if let target = line.row.target, !conversation.dimmed(line.row) {
       Button(t("Reply"), systemImage: "arrowshape.turn.up.left") { conversation.answer(target) }
     }
   }

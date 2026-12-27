@@ -2,7 +2,7 @@ import SwiftUI
 
 struct MessageEdit: Equatable, Decodable {
   let id, text: String
-  let files: [String]
+  let files: [Artifact]
   let position: Int
 }
 
@@ -12,7 +12,7 @@ struct SlashOption: Decodable, Identifiable, Equatable {
 }
 
 struct DraftCard: Decodable {
-  let site: String
+  let site, initial: String
   let title, thumbnail: String?
   let fit: Bool
 }
@@ -62,10 +62,9 @@ struct LinkChange: Decodable {
   func read(_ caret: Int?) {
     self.caret = caret
     filter?.cancel()
-    options = []
     guard let talk, !talk.gone, skill == nil, talk.draft.hasPrefix("/"), !talk.dictation.on,
       let engine = talk.session?.engine
-    else { return }
+    else { return hide() }
     let draft = talk.draft
     filter = Task {
       guard !Task.isCancelled,
@@ -73,12 +72,13 @@ struct LinkChange: Decodable {
           catalog, draft, talk.chat.shared == true, caret ?? -1),
         !Task.isCancelled, !talk.dictation.on, draft == talk.draft
       else { return }
+      filter = nil
       options = choices
     }
   }
 
   func choose(_ option: SlashOption) {
-    guard let talk, options.contains(option), !talk.dictation.on else { return }
+    guard filter == nil, let talk, options.contains(option), !talk.dictation.on else { return }
     skill = option.action == nil ? option.name : nil
     talk.mentions.clear()
     let words = skill.map { "/\($0) " } ?? ""
@@ -99,7 +99,7 @@ struct LinkChange: Decodable {
       }
     }
     filter?.cancel()
-    options = []
+    if !text.hasPrefix("/") { options = [] }
     scan?.cancel()
     if text.isEmpty {
       removed = false
@@ -180,7 +180,7 @@ struct WritingBanner: View {
         )
         .font(.footnote).frame(maxWidth: .infinity, alignment: .leading)
         Button {
-          talk.editing = nil
+          talk.cancelEdit()
         } label: {
           close
         }.accessibilityLabel(t("Cancel edit"))
@@ -193,11 +193,14 @@ struct WritingBanner: View {
         if let image {
           Image(uiImage: image).resizable().aspectRatio(contentMode: card.fit ? .fit : .fill)
             .frame(width: 44, height: 44).clipped().accessibilityHidden(true)
+        } else {
+          Text(card.initial).frame(width: 44, height: 44).background(Tokens.secondary)
+            .accessibilityHidden(true)
         }
         VStack(alignment: .leading) {
-          Text(card.site).font(.caption).foregroundStyle(Tokens.mutedForeground)
           if let title = card.title { Text(title).font(.footnote).lineLimit(2) }
-        }.frame(maxWidth: .infinity, alignment: .leading)
+          Text(card.site).font(.caption).lineLimit(1).foregroundStyle(Tokens.mutedForeground)
+        }.frame(maxWidth: .infinity, alignment: .leading).accessibilityElement(children: .combine)
         Button {
           talk.writing.remove()
         } label: {

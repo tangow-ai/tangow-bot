@@ -118,7 +118,7 @@ type Target = {
   quote?: string;
 };
 type Row = {
-  edit?: { id: string; position: number; text: string; files: string[] };
+  edit?: { id: string; position: number; text: string; files: Artifact[] };
   swipe?: boolean;
   previewID?: string;
   id: string;
@@ -631,8 +631,10 @@ function change(
     {
       rowCount: view.rows.length,
       context: smartReplyConversation(
-        view.rows.filter(
-          ({ item }) => item.kind !== "message" || !item.blocks.some(isSecretAskBlock),
+        view.rows.map((row) =>
+          row.item.kind === "message" && row.item.blocks.some(isSecretAskBlock)
+            ? { ...row, item: { ...row.item, blocks: [] } }
+            : row,
         ),
         {
           threadId: state.threadId,
@@ -986,7 +988,7 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
           : undefined;
     const message = row.item.kind === "message" ? row.item : undefined;
     const edit =
-      message?.role === "user" && !speaker && !shared
+      state === thread.state && message?.role === "user" && !speaker && !shared
         ? {
             id: message.id,
             position,
@@ -994,14 +996,29 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
               .flatMap((b) => (b.kind === "text" && b.text ? [b.text] : []))
               .join("\n"),
             files: message.blocks.flatMap((b) =>
-              b.kind === "image" || b.kind === "file" ? [b.artifactId] : [],
+              b.kind === "image" || b.kind === "file" ? [kept(b)] : [],
             ),
           }
         : undefined;
     const swipe =
       !!row.messageId &&
-      !!message &&
-      !message.blocks.some((b) => b.kind === "text" && hasMarkdownTable(b.text));
+      message?.role === "bot" &&
+      message.blocks.length > 0 &&
+      !message.blocks.some(
+        (b) =>
+          [
+            "ask",
+            "choice",
+            "channel_message",
+            "computer",
+            "meta",
+            "child_bot",
+            "image",
+            "file",
+            "widget",
+          ].includes(b.kind) ||
+          (b.kind === "text" && hasMarkdownTable(b.text)),
+      );
     const signed = (part?: Part) =>
       speaker &&
       !!part &&
