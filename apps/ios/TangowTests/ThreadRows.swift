@@ -616,6 +616,7 @@ final class ThreadRows: XCTestCase {
     XCTAssertEqual(row.prompt?.status, "Saved")
     XCTAssertEqual(row.prompt?.key, "")
     XCTAssertNil(row.copyText)
+    XCTAssertNil(row.speech)
     XCTAssertFalse(String(describing: row).contains("demo"))
   }
 

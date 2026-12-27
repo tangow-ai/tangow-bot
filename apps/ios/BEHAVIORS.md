@@ -194,7 +194,6 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Out · System presentation — Custom transitions.
 - Out · Other tabs outside v1 — Computer.
 - Out · No offline cache — Relaunch offline cannot show previous rows.
-- Out · Read and send only — Select, speak and share from a message’s long press. S9b added Reply and reactions.
 - Out · Read and send only — Computer views and helper bots; those open in Tangow.
 - Out · Read and send only — Open the live computer from the header (19b).
 - Out · Read and send only — Background tasks listed under a message.
@@ -202,7 +201,6 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Out · Stream only — Read the open conversation again every 1.5 to 5 seconds. It is read again when a run ends, after each send, after each drop, including 20 silent seconds, and on return. An unreadable event of any other kind waits for the next of these.
 - Out · Known limit — If the primary bot’s tab appears or goes while the person types in another chat, the field drops behind the keyboard.
 - Out · Latest page only — Land on a message from a notification.
-- Out · Latest page only — Table and message previews on their own page.
 - Out · Initials only — Other people’s remote photos in chats. Share supports inline photos.
 - Out · No push — Clear a conversation’s notifications when it opens.
 - Out · No agent view — Steps, reasoning and debug details.
@@ -422,7 +420,6 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S9b.23 A reply to a message the live page does not hold leaves with its words, so its quote shows there too. Only for a whole message of words, up to the 2,000 characters of the contract: the bot then reads the quote alone (Talk.testReplyFound).
 - S9b.24 A reaction the stream or a refresh brings shows on the page opened from Search too (Talk.testReactAcross).
 - Out · Taking back or changing a reaction. Expo has no way to, and the server only adds.
-- Out · Later or left aside: selecting message text and reading it aloud.
 
 ## S10a Attach photos and files
 
@@ -572,7 +569,6 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S15a · Manual — Cancel deletion, keep memories or delete them too. A primary bot offers neither archive nor delete.
 - Out · The live computer belongs to 19b.
 - Out · The native app has no debug mode for listing every run.
-- Out · Clearing the conversation falls outside this slice’s archive and delete actions.
 - S15a · testFailedEditSurvivesPollAndRetry — Retain unsaved fields and errors for this session, finish on Return and cut input to the field limit.
 - S15a · testNewSuccessKeepsGroupOpen — Keep expanded runs open across refreshes.
 - S15a · testDeleteMemoryChoicesAndPrimaryGuard — Send the chosen memory flag and block primary deletion.
@@ -766,3 +762,22 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S18a · Composing.testFileOnlyRetry — Cancel drops original files. A refused resend leaves them visible and removable.
 - S18a · Composing.testLostRewind — A dimmed message cannot be answered. Recover a lost rewind receipt from the updated page.
 - S18a · ThreadRows.testSecret — A secret question clears the keyboard conversation.
+
+## S18b Reading a message
+
+- Hold a message for reactions and Reply, then Edit and resend for eligible sent messages or Speak message for a bot's words (ReadingJourney.testRead, Talk.testReadMessage).
+- Copy, Remove preview when available, Select text and Share follow. Selection freezes the words in a system text view above the conversation (ReadingJourney.testRead).
+- Share hands just the clipboard text to the system. Files keep their own system preview and share action (manual share destination check).
+- A voice reads each prepared utterance with the speaker's bot ID. Missing voice settings explain how to enable playback (Talk.testReadMessage).
+- Stop dismisses playback, including while waiting for the first utterance (Talk.testStopBeforeAudio).
+- A new message, a sample, dictation, an audio interruption, leaving the page, changing space or signing out ends playback (manual audio check).
+- Tap a table to read rows as records with column labels. Numbered rows use the next cell for their title. Long tables open beyond the bubble's rendering limit (ReadingJourney.testRead, Prose.testWholeTable).
+- Tap a bot title for its page. Hold for settings, sharing, clearing, archiving or deletion with a choice about memories (ReadingJourney.testRead, manual lifecycle check).
+- A shared title only offers clearing. Group titles open group settings (Talk.testSharedTitleAndGroup).
+- Cancel the clear confirmation to keep the conversation (ReadingJourney.testRead).
+- Confirm once to remove messages and stop work. A lost reply triggers a fresh read. A clear leaves search history, drops reply and edit targets and keeps the unsent words (Talk.testClearAfterLostReply).
+- A refusal leaves messages in place and shows the reason (Talk.testClearRefused).
+- Scroll through 500 messages with step and task data in the snapshot (Screen.testReadingScroll).
+- Block coverage carried forward includes text, progress, ask, choice, app_connect, widget, image, file, link_preview, skill_source, meta, channel_message and handoff. Link mentions supply metadata. Reasoning stays hidden. Bot proposals already use the decision editor.
+- Out · Part B follows separately for child_bot cards, peer conversation history, background task lines and ring, routine_run navigation, steps and debug Activity. The current thread shows peer summaries and routine results.
+- Out · The computer block and Open computer need the live viewer in 19b. Legacy card, connect, skill_draft and mcp_approval blocks retain the unsupported fallback when no native decision is available.

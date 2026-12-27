@@ -6,6 +6,7 @@ import XCTest
 /// A server the tests script: each path answers from a queue, and streams are fed by hand.
 @MainActor final class Server {
   var asked: [String] = []
+  var spaces: [String: String] = [:]
   var bodies: [String: [[String: Any]]] = [:]
   var answers: [String: () async throws -> String] = [:]
   var feeds: [AsyncThrowingStream<Data, Error>.Continuation] = []
@@ -16,6 +17,7 @@ import XCTest
     let path = String(request.url!.path.dropFirst("/rpc/".count))
     if path == "artifacts/create" { XCTAssertEqual(request.timeoutInterval, 60) }
     asked.append(path)
+    spaces[path] = request.value(forHTTPHeaderField: "x-tangow-space-id")
     let body = try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any]
     bodies[path, default: []].append(body?["json"] as? [String: Any] ?? [:])
     return Data(try await (answers[path]?() ?? #"{"json":{"ok":true}}"#).utf8)
@@ -80,6 +82,78 @@ import XCTest
     session = nil
     talk = nil
   }
+  func testReadMessage() async throws {
+    server.answers["threads/get"] = {
+      Sample.snapshot([Sample.user(1, "Question"), Sample.bot(2, "The answer", from: "guide")])
+    }
+    await talk.load()
+    XCTAssertNil(talk.live?.first?.row.speech)
+    let line = try XCTUnwrap(talk.live?.last)
+    let reading = try XCTUnwrap(line.row.speech)
+    server.answers["voice/prepare"] = { #"{"json":{"ready":false,"utterances":[]}}"# }
+    await talk.speak(reading, id: line.id)
+    let body = try XCTUnwrap(server.bodies["voice/prepare"]?.first)
+    XCTAssertEqual(body["text"] as? String, "The answer")
+    XCTAssertEqual(body["botId"] as? String, "guide")
+    XCTAssertEqual(talk.readingError, "Add a voice provider in Voice settings.")
+    XCTAssertNil(session.playback.message)
+  }
+
+  func testStopBeforeAudio() async throws {
+    server.answers["voice/prepare"] = { [session] in
+      session?.playback.stop()
+      return #"{"json":{"ready":true,"utterances":["Late"]}}"#
+    }
+    await talk.speak(.init(text: "Late", botId: "b"), id: "e2")
+    XCTAssertEqual(server.asked.last, "voice/prepare")
+    XCTAssertNil(talk.readingError)
+  }
+
+  func testClearAfterLostReply() async throws {
+    await session.refresh()
+    var chat = Sample.chat("other", "Guide")
+    chat.spaceId = "s"
+    talk = session.conversation(with: chat)
+    await talk.load()
+    server.answers["threads/messages"] = { Sample.snapshot([Sample.bot(6, "Found")]) }
+    await talk.locate("e6")
+    XCTAssertNotNil(talk.focus)
+    talk.draft = "Unsent"
+    server.answers["threads/clear"] = { [talk, weak server] in
+      if server?.bodies["threads/clear"]?.count == 1 { await talk?.clearConversation() }
+      throw Failure.server
+    }
+    server.answers["threads/get"] = {
+      Sample.snapshot([Sample.entry(1, "clear", [:]), Sample.bot(2, "New")], cursor: 101)
+    }
+    await talk.clearConversation()
+    XCTAssertNil(talk.focus)
+    XCTAssertEqual(talk.lines?.last?.copyText, "New")
+    XCTAssertEqual(talk.draft, "Unsent")
+    XCTAssertNil(talk.error)
+    XCTAssertEqual(server.bodies["threads/clear"]?.count, 1)
+    XCTAssertEqual(server.bodies["threads/clear"]?.first?["botId"] as? String, "other")
+    XCTAssertEqual(server.spaces["threads/clear"], "s")
+  }
+
+  func testSharedTitleAndGroup() async throws {
+    let menu = try await session.engine?.threadMenu(shared: true)
+    XCTAssertEqual(menu?.map(\.id), ["clear"])
+    var group = Sample.chat("g", "Team")
+    group.members = []
+    await session.conversation(with: group).clearConversation()
+    XCTAssertFalse(server.asked.contains("threads/clear"))
+  }
+
+  func testClearRefused() async throws {
+    await talk.load()
+    server.answers["threads/clear"] = { throw Failure.rejected("Unavailable") }
+    await talk.clearConversation()
+    XCTAssertEqual(talk.error, "Unavailable")
+    XCTAssertEqual(talk.lines?.first?.copyText, "Go")
+    XCTAssertEqual(server.asked.last, "threads/get")
+  }
+
   func start() {
     server.opened = XCTestExpectation(description: "stream")
     life = Task {

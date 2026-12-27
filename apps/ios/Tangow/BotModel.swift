@@ -238,7 +238,12 @@ struct BotActivity: Decodable {
   }
 
   func remove(memories: Bool?) async {
-    guard !locked, !busy, session.primary?.id != id else { return }
+    guard !locked, session.primary?.id != id else { return }
+    await removeOwned(memories: memories)
+  }
+
+  func removeOwned(memories: Bool?) async {
+    guard !busy, current, !gone, chat?.shared != true, chat?.isGroup != true else { return }
     busy = true
     defer { busy = false }
     do {

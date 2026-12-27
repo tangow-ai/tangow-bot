@@ -60,6 +60,7 @@ import {
   repairMarkdownTables,
   truncateMarkdownForRender,
 } from "../../../packages/chat-ui/src/markdown.js";
+import { firstColumnNumbersRows } from "../../../packages/chat-ui/src/table-layout.js";
 import { artifactCacheFileName, artifactShareFileName } from "../../mobile/lib/artifact-file.js";
 import {
   blocksWithoutPreviewedLinkLine,
@@ -125,7 +126,9 @@ type Row = {
   /** `person` is another person of a group: only the signed-in one is `user`. */
   kind: "user" | "person" | "bot" | "line" | "divider" | "failure" | "unsupported";
   text: string;
+  tableSource?: string;
   copyText?: string;
+  speech?: { text: string; botId: string };
   target?: Target;
   gap: number;
   marker?: string;
@@ -629,6 +632,7 @@ function change(
     run?.status === "failed" && runFailureError({ type: "run.failed", payload: { ...run } });
   return `{"order":${sameOrder ? "null" : order},"rows":[${changed.map(([, row]) => row)}],${JSON.stringify(
     {
+      clearID: state.entries.findLast((entry) => entry.type === "clear" && !entry.payload.edit)?.id,
       rowCount: view.rows.length,
       context: smartReplyConversation(
         view.rows.map((row) =>
@@ -814,6 +818,10 @@ function partsOf(row: ThreadRow, view: ThreadView, state: ThreadState): Part[] {
       const parts: Part[] = bubbles.map((text) => ({
         kind: item.role,
         text: item.role === "bot" ? markdown(text) : text,
+        tableSource:
+          item.role === "bot" && text.length > 60_000 && hasMarkdownTable(text)
+            ? repairMarkdownTables(text)
+            : undefined,
       }));
       const add = (part: Partial<Part>) => parts.push({ kind: item.role, text: "", ...part });
       const files = blocks.flatMap((block) => (block.kind === "file" ? [kept(block)] : []));
@@ -971,6 +979,41 @@ function targetOf(row: ThreadRow, part: Part, live: ReadonlySet<string>): Target
   };
 }
 
+// Expo's blockText lives in the networking module. Keep speech separate from clipboard text.
+function spokenText(blocks: readonly MessageBlock[]) {
+  return blocks
+    .map((block) => {
+      if (isSecretAskBlock(block) || block.kind === "reasoning") return "";
+      switch (block.kind) {
+        case "channel_message":
+          return copyableMessageText({ blocks: [block] });
+        case "child_bot": {
+          const status =
+            block.status === "archived"
+              ? t("archived")
+              : block.status === "deleted"
+                ? t("deleted")
+                : t("Bot");
+          return `${status} ${block.name ?? ""}`;
+        }
+        case "widget":
+          return `[widget: ${block.title}]`;
+        case "image":
+          return `[image: ${block.name ?? "attachment"}]`;
+        case "file":
+          return `[file: ${block.name ?? "attachment"}${block.size ? ` (${block.size} bytes)` : ""}]`;
+        case "steps":
+          return block.steps
+            .map((step) => step.label + (step.count > 1 ? ` ×${step.count}` : ""))
+            .join(" · ");
+        default:
+          return "text" in block ? block.text : "state" in block ? block.state : "";
+      }
+    })
+    .filter(Boolean)
+    .join("\n");
+}
+
 function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
   const live = new Set<string>(thread.state.entries.map(({ id }) => id));
   let aside = false;
@@ -987,6 +1030,11 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
           ? row.routine.text
           : undefined;
     const message = row.item.kind === "message" ? row.item : undefined;
+    const spoken = message?.role === "bot" ? spokenText(message.blocks) : "";
+    const speech =
+      message?.role === "bot" && spoken.trim()
+        ? { text: spoken, botId: message?.botId ?? state.members?.[0]?.botId ?? "" }
+        : undefined;
     const edit =
       state === thread.state && message?.role === "user" && !speaker && !shared
         ? {
@@ -1035,6 +1083,7 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
       return {
         ...part,
         copyText,
+        speech,
         edit,
         swipe,
         previewID: message?.role === "user" && speaker ? undefined : row.previewMessageId,
@@ -1119,4 +1168,15 @@ export function answer(
 ) {
   current(id, group, row, key);
   return submit(id, group, key, input, secret);
+}
+
+export function numberedRows(first: string[]) {
+  return JSON.stringify(
+    firstColumnNumbersRows(
+      first.map((content) => ({
+        type: "tr",
+        children: [{ type: "td", content }, { type: "td" }],
+      })),
+    ),
+  );
 }

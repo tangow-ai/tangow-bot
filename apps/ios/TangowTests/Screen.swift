@@ -79,6 +79,30 @@ import XCTest
     await rest()
   }
 
+  func testReadingScroll() async throws {
+    let entries = (1...500).map {
+      Sample.bot($0, [Sample.text("Note \($0)"), ["kind": "steps", "steps": [["label": "Read", "count": 2]]]])
+    }
+    let tasks = (1...10).map {
+      ["runId": "task\($0)", "parentRunId": "r\($0 * 50)", "label": "Review", "createdAt": Sample.at(1)]
+    }
+    server.answers["threads/get"] = {
+      Sample.snapshot(entries, cursor: 501, group: ["backgroundTasks": tasks])
+    }
+    await talk.load()
+    await rest()
+    XCTAssertEqual(talk.live?.count, 500)
+    let start = ContinuousClock.now
+    for step in 0..<100 {
+      screen.list.contentOffset.y = screen.layout.end * CGFloat(99 - step) / 100
+      screen.judge()
+      window.layoutIfNeeded()
+      await Task.yield()
+    }
+    print("Reading scroll", start.duration(to: .now))
+    XCTAssertNotNil(tops[0])
+  }
+
   func testTallDecision() async throws {
     let block: [String: Any] = [
       "kind": "ask", "text": "Publish?", "detail": String(repeating: Self.long, count: 12),

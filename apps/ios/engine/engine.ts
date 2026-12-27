@@ -448,3 +448,21 @@ export function candidates(path: string, raw: string, name: string) {
     })),
   );
 }
+
+import { threadBotActions } from "expo-thread-menu";
+
+export function threadMenu(shared: boolean) {
+  const actions = threadBotActions(shared, {
+    openSettings: () => "settings",
+    share: () => "share",
+    openComputer: () => "computer",
+    clear: () => "clear",
+    archive: () => "archive",
+    remove: () => "remove",
+  });
+  return JSON.stringify(
+    actions
+      .map(({ label, destructive, onPress }) => ({ id: onPress(), label, destructive }))
+      .filter((action) => action.id !== "computer"),
+  );
+}

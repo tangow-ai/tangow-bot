@@ -1366,6 +1366,34 @@ const server = createServer(async (req, res) => {
         },
       });
     if (json.groupId === "crew") return gather(req.url.slice(13), json, res);
+    if (json.botId === "extra5" && req.url.endsWith("/get")) {
+      const entries = [
+        "Here is the timetable for the morning.",
+        "| Stop | Arrival | Platform |\n| --- | --- | --- |\n| Central | 09:00 | 2 |\n| Riverside | 09:30 | 4 |\n| Park | 10:00 | 1 |",
+        "Your tickets are valid on all three trains.",
+      ].map((text, i) => ({
+        id: `read${i}`,
+        sessionId: "reading",
+        seq: i + 1,
+        parentId: i ? `read${i - 1}` : null,
+        type: "assistant.text",
+        runId: `read${i}`,
+        botId: "extra5",
+        ts: new Date(start + i * 60_000).toISOString(),
+        payload: { blocks: [{ kind: "text", text }] },
+      }));
+      return reply({
+        json: {
+          threadId: "reading",
+          entries,
+          cursor: 3,
+          progress: [],
+          olderCursor: null,
+          run: null,
+          activeRuns: [],
+        },
+      });
+    }
     if (json.botId === "extra3") return noted(req.url.slice(13), json, res);
     if (req.url.endsWith("/markRead")) {
       seen.add(json.botId);

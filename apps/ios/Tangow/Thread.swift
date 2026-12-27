@@ -49,23 +49,33 @@ struct ThreadView: View {
           if chat.isGroup {
             Button { bot = true } label: { heading(chat).frame(minHeight: 44) }
               .buttonStyle(.plain).accessibilityHint(t("Group settings"))
-          } else if chat.shared == true {
-            heading(chat)
           } else {
-            Button {
-              settings = false
+            ConversationTitle(conversation: conversation, settings: {
+              settings = true
               bot = true
-            } label: { heading(chat).frame(minHeight: 44) }
-            .buttonStyle(.plain)
-              .contextMenu {
-                Button(t("Bot settings"), systemImage: "gearshape") {
-                  settings = true
+            }, heading: Group {
+              if chat.shared == true { heading(chat) }
+              else {
+                Button {
+                  settings = false
                   bot = true
-                }
+                } label: { heading(chat).frame(minHeight: 44) }.buttonStyle(.plain)
               }
+            })
+          }
+        }
+        if let playback = conversation.session?.playback, playback.message != nil {
+          ToolbarItem(placement: .topBarTrailing) {
+            Button(t("Stop"), systemImage: "stop.fill") { playback.stop() }
           }
         }
       }
+      .onDisappear {
+        if conversation.session?.playback.message != nil { conversation.session?.playback.stop() }
+      }
+      .alert(t("Could not speak"), isPresented: Binding(
+        get: { conversation.readingError != nil }, set: { _ in conversation.readingError = nil }
+      )) {} message: { Text(conversation.readingError ?? "") }
       .navigationDestination(item: Binding(get: { conversation.routineLink }, set: { conversation.routineLink = $0 })) { link in
         if let session = conversation.session {
           RoutineScreen(BotModel(session, id: link.bot, chat: chat), link.id)
@@ -839,7 +849,7 @@ private struct MessageMenu: ViewModifier {
   func body(content: Content) -> some View {
     let target = line.row.target
     let emoji = target?.reacts == true ? Tokens.reactions : []
-    if target != nil || line.copyText != nil {
+    if target != nil || line.copyText != nil || line.row.speech != nil {
       content.contextMenu {
         // A palette shows only three at the accessibility sizes, and hides the others.
         let row = size.isAccessibilitySize ? 3 : Tokens.reactions.count
@@ -857,7 +867,7 @@ private struct MessageMenu: ViewModifier {
         reply
         copy
       }
-      // The system offers the last one first. As in Expo that is Reply, and Copy ends the list.
+      // The system offers the last one first. Present Reply first.
       .accessibilityActions {
         copy
         ForEach(emoji.reversed(), id: \.self) { emoji in
@@ -870,21 +880,34 @@ private struct MessageMenu: ViewModifier {
     }
   }
 
+  @Environment(\.shelf) private var shelf
+
   @ViewBuilder private var reply: some View {
+    if let target = line.row.target, !conversation.dimmed(line.row) {
+      Button(t("Reply"), systemImage: "arrowshape.turn.up.left") { conversation.answer(target) }
+    }
     if let edit = line.row.edit, !conversation.dimmed(line.row) {
       Button(t("Edit and resend"), systemImage: "pencil") { conversation.beginEdit(edit) }.disabled(conversation.sending)
     }
-    if let message = line.row.previewID {
-      Button(t("Remove preview"), systemImage: "eye.slash") { Task { await conversation.removePreview(message) } }
-    }
-    if let target = line.row.target, !conversation.dimmed(line.row) {
-      Button(t("Reply"), systemImage: "arrowshape.turn.up.left") { conversation.answer(target) }
+    if let reading = line.row.speech {
+      Button(t("Speak message"), systemImage: "speaker.wave.2") {
+        Task { await conversation.speak(reading, id: line.id) }
+      }.disabled(conversation.dictation.on)
     }
   }
 
   @ViewBuilder private var copy: some View {
     if let text = line.copyText {
       Button(t("Copy"), systemImage: "doc.on.doc") { UIPasteboard.general.string = text }
+    }
+    if let message = line.row.previewID {
+      Button(t("Remove preview"), systemImage: "eye.slash") { Task { await conversation.removePreview(message) } }
+    }
+    if let text = line.copyText {
+      Button(t("Select text"), systemImage: "character.cursor.ibeam") {
+        shelf?.read(t("Select text"), SelectMessage(text: text))
+      }
+      ShareLink(item: text) { Label(t("Share"), systemImage: "square.and.arrow.up") }
     }
   }
 

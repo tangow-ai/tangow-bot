@@ -164,17 +164,8 @@ struct BotPage: View {
         }.disabled(page.busy)
       }
     }
-    .alert(t("Delete {name}?", ["name": page.value("name")]), isPresented: $deleting) {
-      Button(t("Keep memories")) { Task { await page.remove(memories: false) } }
-      Button(t("Delete memories too"), role: .destructive) {
-        Task { await page.remove(memories: true) }
-      }
-      Button(t("Cancel"), role: .cancel) {}
-    } message: {
-      Text(
-        t(
-          "Its conversation, files, and routines will be permanently deleted. What should happen to its memories?"
-        ))
+    .confirmBotRemoval(page.value("name"), deleting: $deleting) { memories in
+      Task { await page.remove(memories: memories) }
     }
     .alert(
       page.issue ?? "",
@@ -248,5 +239,22 @@ private struct BotSegments: UIViewRepresentable {
         labels[0].hasSuffix(" •") ? t("Activity, last run failed") : t("Activity")
     }
     control.selectedSegmentIndex = selection.rawValue
+  }
+}
+
+extension View {
+  func confirmBotRemoval(_ name: String, deleting: Binding<Bool>, remove: @escaping (Bool) -> Void) -> some View {
+    alert(t("Delete {name}?", ["name": name]), isPresented: deleting) {
+      Button(t("Keep memories")) { remove(false) }
+      Button(t("Delete memories too"), role: .destructive) {
+        remove(true)
+      }
+      Button(t("Cancel"), role: .cancel) {}
+    } message: {
+      Text(
+        t(
+          "Its conversation, files, and routines will be permanently deleted. What should happen to its memories?"
+        ))
+    }
   }
 }

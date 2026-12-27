@@ -78,6 +78,21 @@ final class Prose: XCTestCase {
     XCTAssertEqual(bare.map(plain), ["A|B/1|2"])
   }
 
+  func testWholeTable() async throws {
+    let labels = (1...30).map { "Field \($0)" }.joined(separator: "|")
+    let separator = Array(repeating: "---", count: 30).joined(separator: "|")
+    let values = Array(repeating: "مرحبا", count: 29).joined(separator: "|")
+    let text = "|\(labels)|\n|\(separator)|\n" + (1...1000).map { "|\($0)|\(values)|" }.joined(separator: "\n")
+    let row = try await engine.open("b", Sample.snapshot([Sample.bot(1, text)])).rows[0]
+    guard case .table(let preview) = row.blocks.first else { return XCTFail() }
+    let table = await engine.records(preview, source: row.tableSource, index: 0)
+    XCTAssertEqual(table.count, 1001)
+    XCTAssertEqual(table.last?.count, 30)
+    XCTAssertEqual(table.last?.last, AttributedString("مرحبا"))
+    let numbered = await engine.records(Array(preview.prefix(3)), source: nil, index: 0)
+    XCTAssertEqual(numbered[1].first, AttributedString("1. مرحبا"))
+  }
+
   func testLinks() async throws {
     let line = try await blocks(
       "[a](https://a.test/x) [m](mailto:x@a.test) [t](tel:1) [bad](javascript:x) [f](README.md) "
