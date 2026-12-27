@@ -41,7 +41,7 @@ export function memoryInstructions(
     "One clear correction is enough; a mild question is only a hint, but the same kind of question coming back is a lesson.",
     "A change that comes from the item itself (its facts, its medium, the room it must fit in) is not a lesson.",
     userRemember
-      ? 'Use about: "user" for what is true of the person everywhere, and about: "space" for lasting facts several of their bots need in this space only, such as who does what in the team or what a client always wants. Keep the details and decisions of one project, and anything in doubt, with this bot.'
+      ? 'Use about: "user" for what helps nearly every bot across topics (language, home town, occupation, general work and reply preferences), and about: "space" for lasting facts several bots need in this space only, like team roles or client preferences. Keep narrow personal details with this bot, including family and household facts unless bots and memories clearly identify a family space.'
       : "",
     memorySpaces
       ? 'A lasting fact about one space goes to that space, never to "user". If you cannot tell which space, keep it with this bot.'
@@ -94,7 +94,7 @@ export function rememberForRun(
       type: "string",
       enum: ["user", "space", "bot"],
       description:
-        `Use "user" for the person everywhere or "space" for their bots in ${options.memorySpaces ? "one" : "this"} space only. Omit for this bot, or to keep the level of the memory you replace.` +
+        `Use "user" for core context and general preferences across topics, never personal trivia, or "space" for their bots in ${options.memorySpaces ? "one" : "this"} space only. Omit for this bot (one-off corrections, project specifics, anything in doubt) or to keep the level of the memory you replace.` +
         (options.teamRemember ? " Cannot be combined with team." : ""),
     };
   }

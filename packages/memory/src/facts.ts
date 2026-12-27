@@ -110,11 +110,12 @@ export async function editableMemory(
   tx: Prisma.TransactionClient,
   context: Pick<AdapterContext, "userId" | "spaceId">,
   edit: NonNullable<SaveMemoryRequest["replaces"]>,
+  deleted?: Error,
 ) {
   let id = edit.id;
   for (;;) {
     const row = await tx.memory.findUnique({ where: { id } });
-    if (!row || row.hiddenAt || row.endedAt) throw new MemoryEditError();
+    if (!row || row.endedAt) throw new MemoryEditError();
     const level = memoryLevel(row);
     const acrossSpaces = level === "space" && edit.personal === "user" && edit.allSpaces;
     if (
@@ -128,6 +129,7 @@ export async function editableMemory(
       throw new MemoryEditError();
     if (acrossSpaces && row.spaceId !== null)
       await requireMemorySpace(tx, context.userId, row.spaceId);
+    if (row.hiddenAt) throw deleted ?? new MemoryEditError();
     if (row.replacedById) {
       id = row.replacedById;
       continue;
