@@ -251,16 +251,9 @@ async function memoryConversation() {
   return { run, turn, outside, followUp, launch, wake, save };
 }
 
-it.each([
-  "private",
-  "shared",
-  "steered",
-  "mixed history",
-  "webhook",
-  "untrusted routine",
-  "helper wake",
-])("carries read-only personal memory through private bot messages (%s)", async (scenario) => {
-  const { run, turn, outside, launch, followUp, save } = await memoryConversation();
+async function delegationConversation(visibility = "private") {
+  const conversation = await memoryConversation();
+  const { run } = conversation;
   const { prisma, userId, spaceId } = run;
   const addBot = async (name: string, visibility = "private") => {
     const bot = await prisma.bot.create({
@@ -268,7 +261,7 @@ it.each([
     });
     return prisma.thread.create({ data: { userId, spaceId, botId: bot.id } });
   };
-  const peer = await addBot("Scout", scenario === "shared" ? "space" : "private");
+  const peer = await addBot("Scout", visibility);
   const writer = await addBot("Writer");
   const next = async (botId: string) =>
     (
@@ -276,10 +269,12 @@ it.each([
         where: { botId, trigger: "bot_message", status: "queued" },
       })
     ).id;
-  const delegate = (bot_id: string) => async (request: AgentRunRequest) => {
-    const result = await request.executeTool!("message_bot", { bot_id, message: BRIEF }, "ask");
-    expect(result).toMatchObject({ ok: true });
-  };
+  const delegate =
+    (bot_id: string, callId = "ask") =>
+    async (request: AgentRunRequest) => {
+      const result = await request.executeTool!("message_bot", { bot_id, message: BRIEF }, callId);
+      expect(result).toMatchObject({ ok: true });
+    };
   const channelPost = (createRun: boolean) =>
     run.events.sendUserMessage({
       spaceId,
@@ -291,6 +286,59 @@ it.each([
       blocks: [{ kind: "text", text: "Change the dates" }],
       prompt: "Change the dates",
     });
+  return { ...conversation, peer, writer, next, delegate, channelPost };
+}
+
+it.each(["one bot", "two bots"])(
+  "keeps personal memory when two private requests to %s and both replies queue up",
+  async (targets) => {
+    const { run, turn, peer, writer, next, delegate } = await delegationConversation();
+    const other = targets === "one bot" ? peer : writer;
+    let firstRequest = "";
+    await turn(await run.send(BRIEF), async (request) => {
+      await delegate(peer.botId!)(request);
+      firstRequest = await next(peer.botId!);
+      await delegate(other.botId!, "ask-again")(request);
+    });
+    const first = await turn(firstRequest);
+    const firstReply = await next(run.bot.id);
+    await turn(await next(other.botId!));
+    const reply = await turn(firstReply);
+    for (const request of [first, reply]) {
+      expect(request.prompt).toContain("Use metric");
+      expect(request.prompt).toContain("Planning on Monday");
+    }
+  },
+);
+
+it("withholds personal memory before a delegated run claims a queued channel post", async () => {
+  const { run, turn, peer, writer, next, delegate, channelPost } = await delegationConversation();
+  await turn((await channelPost(true)).runId!, async () => {
+    await channelPost(true);
+    await turn(await run.send(BRIEF), delegate(peer.botId!));
+  });
+  const first = await turn(await next(peer.botId!), async (request) => {
+    await delegate(writer.botId!)(request);
+    expect(await request.claimSteering!([])).toHaveLength(1);
+  });
+  const second = await turn(await next(writer.botId!));
+  for (const request of [first, second]) {
+    expect.soft(request.prompt).not.toMatch(/Use metric|Planning on Monday/);
+  }
+});
+
+it.each([
+  "private",
+  "shared",
+  "steered",
+  "mixed history",
+  "webhook",
+  "untrusted routine",
+  "helper wake",
+])("carries read-only personal memory through private bot messages (%s)", async (scenario) => {
+  const { run, turn, outside, launch, followUp, save, peer, writer, next, delegate, channelPost } =
+    await delegationConversation(scenario === "shared" ? "space" : "private");
+  const { prisma, userId, spaceId } = run;
   let start: string;
   if (scenario === "untrusted routine") {
     const due = new Date(Date.now() - 1000);

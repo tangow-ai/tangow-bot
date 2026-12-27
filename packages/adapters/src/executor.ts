@@ -2103,16 +2103,28 @@ export function createRunExecutor(deps: ExecutorDeps) {
           entry.type === "user.message" ? [entry.id] : [],
         );
         const batchEnd = run.trigger === "follow_up" ? sourceMessage?.seq : undefined;
-        const receivedSteering = await deps.prisma.steeringMessage.findMany({
+        const steeringRows = await deps.prisma.steeringMessage.findMany({
           where: {
-            runId,
             OR: [
-              { claimedAt: { not: null } },
-              { messageId: { in: receivedIds } },
-              ...(batchEnd != null ? [{ message: { seq: { lte: batchEnd } } }] : []),
+              {
+                runId,
+                OR: [
+                  { claimedAt: { not: null } },
+                  { messageId: { in: receivedIds } },
+                  ...(batchEnd != null ? [{ message: { seq: { lte: batchEnd } } }] : []),
+                ],
+              },
+              {
+                botId: run.botId,
+                userId: run.userId,
+                runId: null,
+                untrusted: true,
+                message: { sessionId },
+              },
             ],
           },
           select: {
+            runId: true,
             messageId: true,
             untrusted: true,
             claimedAt: true,
@@ -2120,6 +2132,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
           },
           orderBy: { message: { seq: "desc" } },
         });
+        // A previous turn can leave outside posts for this run to claim. They block private
+        // delegation even before the claim, but only received steering changes tool permissions.
+        const receivedSteering = steeringRows.filter((item) => item.runId === runId);
+        const pendingOutside = steeringRows.some((item) => item.runId === null);
         const outsideSteering = receivedSteering.filter((item) => item.untrusted);
         // Claimed messages survive a pause, even when compaction removed them from history.
         const latest = receivedSteering[0];
@@ -2227,9 +2243,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
             : "The delegated bot completed its turn without a written summary."
           : undefined;
         const ownPrivateBot = bot.visibility === "private" && bot.userId === run.userId;
-        const privateSource = sourceEntry
-          ? privateSinceDelivery(historyEntries, sessionId, sourceEntry)
-          : !run.sourceMessageId && run.trigger !== "user";
+        const privateSource =
+          !pendingOutside &&
+          (sourceEntry
+            ? privateSinceDelivery(historyEntries, sessionId, sourceEntry)
+            : !run.sourceMessageId && run.trigger !== "user");
         const privateDelegation =
           run.trigger === "bot_message" &&
           ownPrivateBot &&
@@ -7789,7 +7807,7 @@ async function activeInteractiveHistory(
   ];
 }
 
-// A second delivery or an unrelated report can enter history while a run is queued without
+// An outside delivery or an unrelated report can enter history while a run is queued without
 // a steering row. If compaction or truncation hid part of the interval, we cannot prove it.
 function privateSinceDelivery(
   entries: readonly SessionEntry[],
@@ -7801,7 +7819,7 @@ function privateSinceDelivery(
     (entry) =>
       entry.sessionId === sessionId &&
       entry.seq > source.seq &&
-      (entry.type === "bot.message.received" ||
+      ((entry.type === "bot.message.received" && !entry.payload.privateDelegation) ||
         entry.type === "handoff" ||
         entry.type === "helper.report" ||
         entry.type === "helper.question" ||
