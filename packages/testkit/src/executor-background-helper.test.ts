@@ -251,6 +251,97 @@ async function memoryConversation() {
   return { run, turn, outside, followUp, launch, wake, save };
 }
 
+it.each([
+  "private",
+  "shared",
+  "steered",
+  "mixed history",
+  "webhook",
+  "untrusted routine",
+  "helper wake",
+])("carries read-only personal memory through private bot messages (%s)", async (scenario) => {
+  const { run, turn, outside, launch, followUp, save } = await memoryConversation();
+  const { prisma, userId, spaceId } = run;
+  const addBot = async (name: string, visibility = "private") => {
+    const bot = await prisma.bot.create({
+      data: { userId, spaceId, name, color: "#000000", visibility },
+    });
+    return prisma.thread.create({ data: { userId, spaceId, botId: bot.id } });
+  };
+  const peer = await addBot("Scout", scenario === "shared" ? "space" : "private");
+  const writer = await addBot("Writer");
+  const next = async (botId: string) =>
+    (
+      await prisma.run.findFirstOrThrow({
+        where: { botId, trigger: "bot_message", status: "queued" },
+      })
+    ).id;
+  const delegate = (bot_id: string) => async (request: AgentRunRequest) => {
+    const result = await request.executeTool!("message_bot", { bot_id, message: BRIEF }, "ask");
+    expect(result).toMatchObject({ ok: true });
+  };
+  const channelPost = (createRun: boolean) =>
+    run.events.sendUserMessage({
+      spaceId,
+      userId,
+      botId: peer.botId!,
+      threadId: peer.id,
+      trigger: "messaging",
+      createRun,
+      blocks: [{ kind: "text", text: "Change the dates" }],
+      prompt: "Change the dates",
+    });
+  let start: string;
+  if (scenario === "untrusted routine") {
+    const due = new Date(Date.now() - 1000);
+    const routine = await prisma.routine.create({
+      data: {
+        userId,
+        spaceId,
+        botId: run.bot.id,
+        threadId: run.thread.id,
+        name: "Hotels",
+        prompt: BRIEF,
+        crons: ["0 8 * * *"],
+        nextRunAt: due,
+        active: true,
+        untrustedPrompt: true,
+      },
+    });
+    await run.wakeRoutine(routine.id, due);
+    start = (await prisma.run.findFirstOrThrow({ where: { routineId: routine.id } })).id;
+  } else if (scenario === "helper wake") {
+    await turn(await launch(await run.send(BRIEF)));
+    start = await followUp();
+  } else start = scenario === "webhook" ? await outside() : await run.send(BRIEF);
+
+  await turn(start, delegate(peer.botId!));
+  if (scenario === "mixed history") await channelPost(false);
+  const first = await turn(await next(peer.botId!), async (request) => {
+    await request.executeTool!("remember", { about: "user", content: "Save this" }, "save");
+    if (scenario === "steered") {
+      await channelPost(true);
+      expect(await request.claimSteering!([])).toHaveLength(1);
+    }
+    await delegate(writer.botId!)(request);
+  });
+  expect(save).not.toHaveBeenCalled();
+  expect(first.tools.map((tool) => tool.name)).not.toContain("recall");
+  const second = await turn(await next(writer.botId!));
+  const back = await turn(await next(run.bot.id), delegate(writer.botId!));
+  const again = await turn(await next(writer.botId!));
+  for (const request of [first, second, back, again]) {
+    if (
+      scenario === "private" ||
+      scenario === "helper wake" ||
+      (scenario === "steered" && request === first)
+    ) {
+      expect(request.prompt).toContain("Use metric");
+      expect(request.prompt).toContain("Planning on Monday");
+    } else expect(request.prompt).not.toMatch(/Use metric|Planning on Monday/);
+  }
+});
+
 it("keeps personal and space memory read-only when a private helper reports", async () => {
   const { run, launch, followUp, turn, save } = await memoryConversation();
   const helper = await turn(await launch(await run.send(BRIEF)));
