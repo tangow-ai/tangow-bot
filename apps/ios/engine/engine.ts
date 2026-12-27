@@ -465,6 +465,10 @@ export function accessInput(
 ) {
   // The Keychain secret stays in Swift. Only ask whether to retain it.
   const stored = savedId ? { origin: previous, clientId: savedId, clientSecret: "saved" } : null;
-  const result = resolveAccessInput({ clientId, clientSecret: supplied ? "entered" : "" }, stored, url);
+  const result = resolveAccessInput(
+    { clientId, clientSecret: supplied ? "entered" : "" },
+    stored,
+    url,
+  );
   return JSON.stringify({ keep: !!result && !supplied, clientId: result?.clientId });
 }
