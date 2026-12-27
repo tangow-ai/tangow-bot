@@ -117,12 +117,14 @@ export function GroupAction({
   accessibilityLabel,
   disabled,
   destructive,
+  emphasized,
 }: {
   label: string;
   onPress: () => void;
   accessibilityLabel?: string;
   disabled?: boolean;
   destructive?: boolean;
+  emphasized?: boolean;
 }) {
   const styles = useThemedStyles(createKitStyles);
   return (
@@ -135,7 +137,12 @@ export function GroupAction({
       onPress={onPress}
     >
       <Text
-        style={[styles.groupAction, destructive && styles.destructive, disabled && styles.dimmed]}
+        style={[
+          styles.groupAction,
+          emphasized && styles.emphasized,
+          destructive && styles.destructive,
+          disabled && styles.dimmed,
+        ]}
       >
         {label}
       </Text>
@@ -153,6 +160,7 @@ export function Row({
   labelLines = 2,
   muted,
   subline,
+  sublineAction,
   sublineTone = "muted",
   sublineLines = 1,
   value,
@@ -170,11 +178,12 @@ export function Row({
   labelLines?: number;
   muted?: boolean;
   subline?: string | null;
+  sublineAction?: ReactNode;
   sublineTone?: "muted" | "destructive";
   sublineLines?: number;
   value?: string | null;
   meta?: ReactNode;
-  chevron?: boolean;
+  chevron?: boolean | "down";
   /** A row of a single-choice list: the chosen one carries a checkmark. */
   checked?: boolean;
   control?: ReactNode;
@@ -187,6 +196,14 @@ export function Row({
 }) {
   const styles = useThemedStyles(createKitStyles);
   const tokens = useMobileTokens();
+  const subtitle = subline ? (
+    <Text
+      style={[styles.subline, sublineTone === "destructive" && styles.destructive]}
+      numberOfLines={sublineLines}
+    >
+      {subline}
+    </Text>
+  ) : null;
   const body = (meta: ReactNode) => (
     <>
       {leading}
@@ -197,14 +214,14 @@ export function Row({
         >
           {label}
         </Text>
-        {subline ? (
-          <Text
-            style={[styles.subline, sublineTone === "destructive" && styles.destructive]}
-            numberOfLines={sublineLines}
-          >
-            {subline}
-          </Text>
-        ) : null}
+        {sublineAction ? (
+          <View style={styles.sublineRow}>
+            {subtitle}
+            {sublineAction}
+          </View>
+        ) : (
+          subtitle
+        )}
         {meta}
       </View>
       {value ? (
@@ -223,8 +240,8 @@ export function Row({
       ) : null}
       {chevron ? (
         <NativeSymbol
-          ios="chevron.forward"
-          android="chevron-forward"
+          ios={chevron === "down" ? "chevron.down" : "chevron.forward"}
+          android={chevron === "down" ? "chevron-down" : "chevron-forward"}
           size={13}
           weight="semibold"
           color={tokens.mutedForeground}
@@ -466,6 +483,7 @@ function createKitStyles() {
       color: tokens.mutedForeground,
       ...nativeTextStyle("label", { size: 13 }),
     },
+    emphasized: { color: tokens.foreground },
     groupAction: { color: tokens.mutedForeground, ...nativeTextStyle("meta", { size: 14 }) },
     // A group on the ambient light, as the web's settings groups: the group plane and its hairline.
     card: {
@@ -497,6 +515,7 @@ function createKitStyles() {
     muted: { color: tokens.mutedForeground },
     rowLabel: { color: tokens.foreground, ...nativeTextStyle("composer") },
     dimmed: { opacity: 0.45 },
+    sublineRow: { flexDirection: "row", alignItems: "baseline", gap: 6, flexWrap: "wrap" },
     subline: { color: tokens.mutedForeground, ...nativeTextStyle("meta", { size: 14 }) },
     destructive: { color: tokens.destructive },
     // Capped so the label keeps room for its longest word and never breaks inside it.
