@@ -143,6 +143,13 @@ actor Media {
     return draw(source, CGSize(width: 1200, height: 1200), .whole)
   }
 
+  static func inlineThumbnail(_ value: String, edge: CGFloat, fit: Fit) -> UIImage? {
+    guard let payload = value.split(separator: ",").last,
+      let data = Data(base64Encoded: String(payload)),
+      let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+    return draw(source, CGSize(width: edge, height: edge), fit)
+  }
+
   private static func draw(_ source: CGImageSource, _ size: CGSize, _ fit: Fit) -> UIImage? {
     guard
       let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],

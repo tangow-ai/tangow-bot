@@ -15,6 +15,7 @@ struct Field: UIViewRepresentable {
 
   func makeUIView(context: Context) -> FieldView {
     let view = FieldView()
+    NotificationCenter.default.addObserver(view, selector: #selector(FieldView.shown), name: UIResponder.keyboardDidShowNotification, object: nil)
     view.delegate = context.coordinator
     view.textStorage.delegate = context.coordinator
     view.backgroundColor = .clear
@@ -26,6 +27,8 @@ struct Field: UIViewRepresentable {
   }
 
   func updateUIView(_ view: FieldView, context: Context) {
+    view.words = covered ? nil : conversation.context
+    if view.keyboardOpen { view.hand(view.words) }
     view.accessibilityLabel = conversation.prompt
     context.coordinator.covered = covered
     context.coordinator.show(draft, landing, size: context.environment.dynamicTypeSize, in: view)
@@ -135,7 +138,10 @@ struct Field: UIViewRepresentable {
     private func dress(_ view: UITextView, again: Bool = false) {
       let text = view.textStorage
       let whole = NSRange(location: 0, length: text.length)
-      let ranges = conversation.mentions.picks.map(\.range)
+      var ranges = conversation.mentions.picks.map(\.range)
+      if let skill = conversation.writing.skill, text.length >= skill.utf16.count + 1 {
+        ranges.insert(NSRange(0..<(skill.utf16.count + 1)), at: 0)
+      }
       var dressed: [NSRange] = []
       text.enumerateAttribute(.name, in: whole) { name, range, _ in
         if name != nil { dressed.append(range) }
@@ -194,6 +200,11 @@ struct Field: UIViewRepresentable {
     func textView(
       _ view: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String
     ) -> Bool { !covered }
+    func textViewDidEndEditing(_ view: UITextView) {
+      guard let view = view as? FieldView else { return }
+      view.keyboardOpen = false
+      view.hand(nil)
+    }
     func textViewDidBeginEditing(_ view: UITextView) {
       Task { await conversation.mentions.stock() }
     }
@@ -207,6 +218,9 @@ extension NSAttributedString.Key {
 
 /// A new line first scrolls the text, then makes the field taller: the first line comes back.
 final class FieldView: UITextView {
+  var words: ReplyContext?
+  var handed: ReplyContext?
+  var keyboardOpen = false
   override func layoutSubviews() {
     super.layoutSubviews()
     if contentSize.height <= bounds.height + 1, contentOffset.y != 0 { contentOffset.y = 0 }

@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 
 @testable import Tangow
@@ -437,5 +438,182 @@ import XCTest
     await rest()
     XCTAssertFalse(talk.dictation.on)
     XCTAssertEqual(voice.closed, 2)
+  }
+
+  func testSlash() async throws {
+    let skills = (0..<200).map { ["name": "tool\($0)", "description": "Choice \($0)", "source": "user", "id": "\($0)"] }
+    server.answers["agentSkills/list"] = { Sample.json(["json": skills]) }
+    await talk.writing.stock()
+    talk.write("/choice 199", caret: 11)
+    await until("filtered skill") { self.talk.writing.options.count == 1 }
+    talk.writing.choose(try XCTUnwrap(talk.writing.options.first))
+    XCTAssertEqual(talk.draft, "/tool199 ")
+    talk.write("/tool199 go", caret: 11)
+    await talk.send()
+    XCTAssertEqual(server.bodies["threads/send"]?.last?["text"] as? String, "/tool199\ngo")
+    XCTAssertEqual(server.bodies["threads/send"]?.last?["groupId"] as? String, "g")
+  }
+
+  func testEditing() async throws {
+    server.answers["threads/get"] = {
+      Sample.snapshot([Sample.user(1, "", extra: ["blocks": [Sample.text("Go"), Sample.file("paper", "plan.pdf")]])],
+                      run: Sample.run("running"))
+    }
+    await talk.load()
+    let row = try XCTUnwrap(talk.rows?.first { $0.kind == .user })
+    talk.draft = "Unsent"
+    talk.beginEdit(try XCTUnwrap(row.edit))
+    XCTAssertEqual(talk.draft, "Go")
+    talk.draft = "Updated"
+    server.answers["threads/rewind"] = { throw Failure.server }
+    await talk.send()
+    XCTAssertEqual(talk.draft, "Updated")
+    XCTAssertNotNil(talk.editing)
+    XCTAssertNil(server.bodies["threads/send"])
+    server.answers["threads/rewind"] = nil
+    server.answers["threads/send"] = { throw Failure.server }
+    await talk.send()
+    XCTAssertEqual(server.bodies["threads/send"]?.last?["artifactIds"] as? [String], ["paper"])
+    XCTAssertNil(server.bodies["artifacts/create"])
+    XCTAssertNil(talk.editing)
+    XCTAssertEqual(talk.draft, "Updated")
+    server.answers["threads/send"] = nil
+    await talk.send()
+    XCTAssertEqual(server.bodies["threads/rewind"]?.count, 2)
+  }
+
+  func testRemovedPreview() async throws {
+    server.answers["links/preview"] = { #"{"json":{"title":"First","thumbnail":"https://example.org/photo"}}"# }
+    talk.draft = "https://example.org/one https://example.org/two"
+    await until("first preview") { self.talk.writing.card != nil }
+    XCTAssertNil(talk.writing.card?.thumbnail)
+    XCTAssertEqual(server.bodies["links/preview"]?.first?["url"] as? String, "https://example.org/one")
+    talk.writing.remove()
+    talk.draft += " more"
+    await talk.send()
+    XCTAssertEqual(server.bodies["threads/send"]?.last?["linkPreview"] as? Bool, false)
+    talk.draft = "next"
+    await talk.send()
+    XCTAssertNil(server.bodies["threads/send"]?.last?["linkPreview"])
+  }
+
+  func testKeyboardContext() async throws {
+    let long = String(repeating: "Question ", count: 60) + "Why?"
+    server.answers["threads/get"] = {
+      Sample.snapshot((1...8).map { $0 == 8 ? Sample.bot($0, long) : Sample.user($0, "Earlier") })
+    }
+    await talk.load()
+    XCTAssertNil(field.conversationContext)
+    await openKeyboard()
+    let context = try XCTUnwrap(field.conversationContext as? UIMessageConversationContext)
+    XCTAssertEqual(context.entries.count, 6)
+    XCTAssertEqual(context.entries.last?.text.count, 300)
+    XCTAssertTrue(context.entries.last?.text.hasSuffix("Why?") == true)
+    XCTAssertEqual((context.entries.last as? UIMessageConversationContext.MessageEntry)?.wasSentBySelf, false)
+    field.resignFirstResponder()
+    await until("context released") { self.field.conversationContext == nil }
+  }
+
+  func testWritingTools() async throws {
+    let original = Language.shared.code
+    defer { Language.shared.activate(original) }
+    for dark in [false, true] {
+      Language.shared.activate(dark ? "fr" : "en")
+      window.overrideUserInterfaceStyle = dark ? .dark : .light
+      screen.view.backgroundColor = UIColor(Tokens.background)
+      let question = dark ? "Prépare le compte rendu de la réunion." : "Draft the meeting notes."
+      let answer = dark ? "Quel document dois-je utiliser ?" : "Which document should I use?"
+      let title = dark ? "Ordre du jour" : "Meeting agenda"
+      let skill = dark ? "Résumer" : "Summarize"
+      server.answers["threads/get"] = { Sample.snapshot([Sample.user(1, question), Sample.bot(2, answer)]) }
+      server.answers["agentSkills/list"] = {
+        Sample.json(["json": [["name": skill, "id": "summary", "source": "user", "description": title]]])
+      }
+      server.answers["links/preview"] = { Sample.json(["json": ["title": title]]) }
+      await talk.load()
+      await talk.writing.stock()
+      func picture(_ name: String) async {
+        field.resignFirstResponder()
+        await until("keyboard down") { self.composer.maxY > self.window.bounds.height - 100 }
+        window.layoutIfNeeded()
+        let render = UIGraphicsImageRenderer(bounds: window.bounds)
+        let image = render.image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+        let attachment = XCTAttachment(image: image)
+        attachment.name = (dark ? "dark-" : "light-") + name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+      }
+      talk.write("/", caret: 1)
+      await until("skill list") { self.talk.writing.options.first?.name == skill && self.screen.picker.view.frame.height > 44 }
+      await picture("slash")
+      talk.writing.choose(try XCTUnwrap(talk.writing.options.first))
+      await until("skill inserted") { self.field.text == "/\(skill) " }
+      talk.draft += "https://example.org/agenda"
+      await until("preview") { self.talk.writing.card?.title == title }
+      await picture("preview")
+      let edit = try XCTUnwrap(talk.rows?.first?.edit)
+      talk.beginEdit(edit)
+      await until("original text") { self.field.text == question }
+      await picture("editing")
+      talk.editing = nil
+      talk.answer(try XCTUnwrap(talk.rows?.last?.target))
+      await until("reply shown") { self.screen.composer.view.frame.height > 100 }
+      await picture("reply")
+      talk.answer(nil)
+      XCTAssertEqual(talk.draft, question)
+      XCTAssertNil(server.bodies["threads/rewind"])
+      talk.draft = ""
+    }
+  }
+
+  func testSlashBoundaries() async throws {
+    let engine = try XCTUnwrap(session.engine)
+    let catalog = #"{"json":[{"name":"Notes","id":"n","source":"user","description":"Draft @team"}]}"#
+    for draft in ["hi /", "/\n", "/Draft @team"] {
+      let result = try await engine.slash(catalog, draft, false, draft.utf16.count)
+      XCTAssertTrue(result.isEmpty, draft)
+    }
+    let shared = try await engine.slash(catalog, "/", true, 1)
+    XCTAssertEqual(shared.map(\.id), ["skill:n", "settings-general", "settings-usage"])
+    server.answers["agentSkills/list"] = { catalog }
+    await talk.writing.stock()
+    talk.write("/Not", caret: 4)
+    await until("notes") { self.talk.writing.options.first?.name == "Notes" }
+    talk.writing.choose(try XCTUnwrap(talk.writing.options.first))
+    talk.write("/NotesX", caret: 7)
+    talk.write("/Notes hello", caret: 12)
+    await talk.send()
+    XCTAssertEqual(server.bodies["threads/send"]?.last?["text"] as? String, "/Notes hello")
+  }
+
+  func testPreviewDuringLogout() async throws {
+    var release: CheckedContinuation<String, Never>?
+    server.answers["links/preview"] = { await withCheckedContinuation { release = $0 } }
+    talk.draft = "https://example.org/first"
+    await until("request") { release != nil }
+    talk.draft = "https://example.org/second"
+    await talk.send()
+    XCTAssertNil(server.bodies["threads/send"]?.last?["linkPreview"])
+    XCTAssertEqual(server.bodies["threads/send"]?.last?["text"] as? String, "https://example.org/second")
+    talk.draft = "Unsent"
+    XCTAssertTrue(session.conversation(with: talk.chat) === talk)
+    await session.logout(revoke: false)
+    release?.resume(returning: #"{"json":{"title":"First"}}"#)
+    XCTAssertTrue(talk.draft.isEmpty)
+    XCTAssertNil(talk.writing.card)
+    XCTAssertNil(talk.context)
+  }
+
+  func testRemoveSentCard() async throws {
+    let url = "https://example.org/plan"
+    let page = Sample.snapshot([Sample.bot(1, [Sample.text(url), Sample.link(url, "compact")])])
+    server.answers["threads/get"] = { page }
+    await talk.load()
+    let message = try XCTUnwrap(talk.rows?.first?.previewID)
+    server.answers["threads/get"] = { Sample.snapshot([Sample.bot(1, url)]) }
+    await talk.removePreview(message)
+    XCTAssertEqual(server.bodies["messages/removeLinkPreview"]?.first?["messageId"] as? String, "e1")
+    XCTAssertEqual(talk.rows?.first?.text, url)
+    XCTAssertNil(talk.rows?.first?.card)
   }
 }

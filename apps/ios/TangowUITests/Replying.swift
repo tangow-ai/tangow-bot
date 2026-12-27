@@ -73,6 +73,25 @@ final class Replying: XCTestCase {
     close()
   }
 
+  @MainActor func testSwipeReply() {
+    let last = open()
+    let start = last.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5))
+    func drag(_ distance: CGFloat) {
+      start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: distance, dy: 0)),
+                  withVelocity: .slow, thenHoldForDuration: 0.1)
+    }
+    let cancel = app.buttons["Cancel reply"]
+    drag(-75)
+    XCTAssertFalse(cancel.exists)
+    drag(50)
+    XCTAssertFalse(cancel.exists)
+    drag(100)
+    XCTAssertTrue(cancel.waitForExistence(timeout: 3))
+    shot("ReplySwipe")
+    cancel.tap()
+    close()
+  }
+
   @MainActor func testReplying() {
     let last = open()
     let field = app.composer

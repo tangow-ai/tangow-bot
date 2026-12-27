@@ -9,6 +9,7 @@ struct ThreadView: View {
   @Environment(\.dismiss) private var dismiss
   @State private var bot = false
   @State private var settings = false
+  @State private var destination: String?
   @State private var opened = false
   @State private var attempt = 0
 
@@ -72,6 +73,21 @@ struct ThreadView: View {
           if chat.isGroup, let space = chat.spaceId {
             GroupPage(session, session.form(.edit(chat.id), in: space))
           } else { BotPage(session, chat, settings: settings, fromThread: true) }
+        }
+      }
+      .task(id: chat.spaceId) { await conversation.writing.stock() }
+      .onChange(of: conversation.writing.action) {
+        guard let action = conversation.writing.action else { return }
+        conversation.writing.action = nil
+        if action == "chat-settings" {
+          settings = true
+          bot = true
+        } else { destination = action }
+      }
+      .navigationDestination(item: $destination) { action in
+        if let session = conversation.session {
+          if action == "settings-usage" { Usage(api: Services(session)) }
+          else { ChatAccount(session: session) }
         }
       }
       .sensoryFeedback(.impact(weight: .light), trigger: conversation.sent)
@@ -144,9 +160,14 @@ private struct LineView: View {
   var body: some View {
     let away = new && !settled
     let mine = line.row.kind == .user
+    let rewound = conversation.editing.map { edit in
+      guard let lines = conversation.lines, let first = lines.firstIndex(where: { $0.id == edit.id })
+      else { return false }
+      return lines[first...].contains { $0 === line }
+    } ?? false
     RowView(row: line.row, author: author, decision: line.decision).padding(.horizontal, 14)
       .modifier(MessageMenu(line: line, conversation: conversation))
-      .opacity(away ? 0 : 1)
+      .opacity(away ? 0 : rewound ? 0.4 : 1)
       .offset(y: away && !reduced ? (mine ? 38 : 8) : 0)
       .scaleEffect(away && !reduced && mine ? 0.92 : 1, anchor: .bottomTrailing)
       .onAppear {
@@ -291,6 +312,8 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
       let line = lines[id]
       let arriving = new.remove(id) != nil
       cell.suspended = nil
+      cell.swipe.line = line
+      cell.swipe.talk = conversation
       cell.widget = line?.row.widget != nil
       cell.contentConfiguration = UIHostingConfiguration {
         if id == Self.earlier {
@@ -590,6 +613,11 @@ final class ThreadController: UIViewController, UICollectionViewDelegate {
 
 /// Always as wide as the list, as tall as its words.
 private final class ThreadCell: UICollectionViewCell {
+  lazy var swipe = ReplySwipe(self)
+  override func prepareForReuse() {
+    super.prepareForReuse()
+    swipe.reset()
+  }
   var widget = false
   var suspended: UIContentConfiguration?
   override func preferredLayoutAttributesFitting(
@@ -728,6 +756,7 @@ struct Composer: View {
         .background(Self.fill, in: .rect(cornerRadius: 20))
         .glassEffect(.regular, in: .rect(cornerRadius: 20))
       }
+      WritingBanner(talk: conversation)
       if let reply = conversation.reply {
         HStack(spacing: 8) {
           VStack(alignment: .leading, spacing: 0) {
@@ -760,7 +789,7 @@ struct Composer: View {
           field
           if !dictation.on {
             MicrophoneButton(conversation: conversation)
-            if !conversation.words.isEmpty || !conversation.pending.isEmpty {
+            if conversation.hasContent {
               Button {
                 Task { await conversation.send() }
               } label: {
@@ -838,6 +867,12 @@ private struct MessageMenu: ViewModifier {
   }
 
   @ViewBuilder private var reply: some View {
+    if let edit = line.row.edit {
+      Button(t("Edit and resend"), systemImage: "pencil") { conversation.beginEdit(edit) }.disabled(conversation.sending)
+    }
+    if let message = line.row.previewID {
+      Button(t("Remove preview"), systemImage: "eye.slash") { Task { await conversation.removePreview(message) } }
+    }
     if let target = line.row.target {
       Button(t("Reply"), systemImage: "arrowshape.turn.up.left") { conversation.answer(target) }
     }
