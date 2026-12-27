@@ -30,7 +30,7 @@ export function KnowledgeTab({
 }) {
   const { t } = useLingui();
   const { bot } = page;
-  const memories = useMemoryRecords(bot.id, epoch);
+  const memories = useMemoryRecords(bot.id, bot.isOwner, epoch);
   const showsTeam =
     useShowsTeamMemory(bot.id, epoch) || memories.records.some((row) => row.scope === "team");
   const openSource = ({ botId, messageId }: MemorySource) =>

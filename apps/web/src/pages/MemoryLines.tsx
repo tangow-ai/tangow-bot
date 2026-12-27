@@ -1,32 +1,44 @@
 import { useLingui } from "@lingui/react/macro";
 import { ORPCError } from "@orpc/client";
+import { memoryDate } from "@tangow/chat-ui/memory";
 import type { MemoryRecord } from "@tangow/contracts";
 import { Button, SettingRow } from "@tangow/ui-web";
-import { Trash2 } from "lucide-react";
+import { ChevronDown, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { rpc } from "../lib/rpc";
 import { useConfirm } from "./bot-page/page-kit";
 
 export type MemorySource = NonNullable<MemoryRecord["source"]>;
 
-export function useMemoryRecords(botId: string, epoch?: number) {
+export function useMemoryRecords(botId: string, owner: boolean, epoch?: number) {
   const { t } = useLingui();
+  const [removed, setRemoved] = useState<MemoryRecord[]>([]);
   const [records, setRecords] = useState<MemoryRecord[]>([]);
   const [error, setError] = useState<string>();
   const generation = useRef(0);
   const refresh = useCallback(async () => {
     const current = ++generation.current;
-    const rows = await rpc.memory.listRecords({ botId }).catch((error) => {
-      // Servers predating records expose only the existing notes.
-      if (error instanceof ORPCError && error.code === "NOT_FOUND") return [];
-      throw error;
-    });
+    const [rows, past] = await Promise.all([
+      rpc.memory.listRecords({ botId }).catch((error) => {
+        // Servers predating records expose only the existing notes.
+        if (error instanceof ORPCError && error.code === "NOT_FOUND") return [];
+        throw error;
+      }),
+      owner
+        ? rpc
+            .me()
+            .then((me) =>
+              me.dreamOn === undefined ? [] : rpc.memory.listRecords({ botId, removed: true }),
+            )
+        : [],
+    ]);
     if (generation.current === current) {
+      setRemoved(past);
       setRecords(rows);
       setError(undefined);
     }
     return rows;
-  }, [botId]);
+  }, [botId, owner]);
   useEffect(() => {
     let current = true;
     refresh().catch(() => {
@@ -39,7 +51,16 @@ export function useMemoryRecords(botId: string, epoch?: number) {
   }, [refresh, epoch, t]);
   return {
     records,
+    removed,
     error,
+    async restore(id: string) {
+      try {
+        await rpc.memory.restore({ id });
+        await refresh();
+      } catch {
+        setError(t`Could not save`);
+      }
+    },
     refresh,
     async remove(id: string) {
       try {
@@ -53,6 +74,59 @@ export function useMemoryRecords(botId: string, epoch?: number) {
       setRecords((current) => current.filter((row) => row.id !== id));
     },
   };
+}
+
+export function RemovedMemories({ removed, restore }: ReturnType<typeof useMemoryRecords>) {
+  const { t, i18n } = useLingui();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const count = removed.length;
+  if (!count) return null;
+  return (
+    <>
+      <SettingRow
+        className="ps-2.5 pe-2.5"
+        label={<span className="text-muted-foreground">{t`Removed ${count}`}</span>}
+        chevron={!open}
+        value={open ? <ChevronDown aria-hidden className="size-4" /> : null}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      />
+      {open
+        ? removed.map(({ id, text, endedAt }) => {
+            const date = memoryDate(endedAt!, i18n.locale);
+            return (
+              <SettingRow
+                key={id}
+                className="ps-2.5 pe-2.5"
+                label={
+                  <span
+                    dir="auto"
+                    className="block wrap-anywhere whitespace-pre-wrap text-muted-foreground"
+                  >
+                    {text}
+                  </span>
+                }
+                subline={t`Removed ${date}`}
+              >
+                <Button
+                  type="button"
+                  variant="tertiary"
+                  size="capsule"
+                  className="text-foreground max-md:min-h-11"
+                  disabled={busy}
+                  aria-label={t`Restore ${text}`}
+                  onClick={() => {
+                    setBusy(true);
+                    void restore(id).finally(() => setBusy(false));
+                  }}
+                >{t`Restore`}</Button>
+              </SettingRow>
+            );
+          })
+        : null}
+    </>
+  );
 }
 
 export function MemoryLine({
@@ -107,17 +181,24 @@ export function MemoryLine({
       ) : null}
     </span>
   );
+  const textAction = record.scope !== "team";
   const action = canDelete ? (
     <Button
       type="button"
       variant="tertiary"
-      size={personal ? "capsule" : "icon"}
+      size={textAction ? "capsule" : "icon"}
       disabled={disabled}
-      className={personal ? "text-destructive" : "max-md:size-11"}
+      className={
+        personal
+          ? "text-destructive"
+          : textAction
+            ? "text-foreground max-md:min-h-11"
+            : "max-md:size-11"
+      }
       aria-label={t`Delete ${record.text}`}
       onClick={() => void forget()}
     >
-      {personal ? t`Delete` : <Trash2 aria-hidden="true" />}
+      {textAction ? t`Delete` : <Trash2 aria-hidden="true" />}
     </Button>
   ) : null;
   return (
