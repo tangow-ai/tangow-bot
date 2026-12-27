@@ -463,9 +463,7 @@ export function threadMenu(shared: boolean) {
     remove: () => "remove",
   });
   return JSON.stringify(
-    actions
-      .map(({ label, destructive, onPress }) => ({ id: onPress(), label, destructive }))
-      .filter((action) => action.id !== "computer"),
+    actions.map(({ label, destructive, onPress }) => ({ id: onPress(), label, destructive })),
   );
 }
 
@@ -494,3 +492,5 @@ export function accessInput(
 }
 
 export { debug } from "./follow.js";
+export { liveStatus } from "./maintenance.js";
+export { screenAllowed, screenEvent } from "./screen.js";

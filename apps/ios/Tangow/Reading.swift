@@ -8,6 +8,7 @@ struct ThreadAction: Decodable, Identifiable {
 struct ConversationTitle<Heading: View>: View {
   let conversation: Conversation
   let settings: () -> Void
+  let computer: () -> Void
   let heading: Heading
   @State private var actions: [ThreadAction] = []
   @State private var page: BotModel?
@@ -23,6 +24,7 @@ struct ConversationTitle<Heading: View>: View {
           Button(action.label, role: action.destructive == true ? .destructive : nil) {
             switch action.id {
             case "settings": settings()
+            case "computer": computer()
             case "share": sharing = true
             case "archive": Task { await page?.removeOwned(memories: nil) }
             case "remove": deleting = true

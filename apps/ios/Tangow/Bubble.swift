@@ -66,7 +66,9 @@ struct RowView: View {
   @ViewBuilder private var content: some View {
     switch row.kind {
     case .user, .person, .bot:
-      if let child = row.activity?.child {
+      if let computer = row.computer {
+        reacted { signed { ComputerCard(card: computer) } }
+      } else if let child = row.activity?.child {
         reacted { signed { ChildCard(child: child) } }
       } else if let decision {
         reacted { signed { PromptView(card: decision).id(decision.prompt.kind == "draft" ? decision.row : decision.prompt.key) } }

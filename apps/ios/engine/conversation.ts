@@ -37,6 +37,7 @@ import {
   isToolActivityBlock,
   isWorkingStatus,
   latestActivityLabel,
+  latestTakeoverItemId,
   libraryPreviewText,
   mentionChipKey,
   mergeEntries,
@@ -152,6 +153,7 @@ type Row = {
   /** `person` is another person of a group: only the signed-in one is `user`. */
   kind: "user" | "person" | "bot" | "line" | "divider" | "failure" | "unsupported";
   text: string;
+  computer?: { needsYou: boolean; text: string; state: string; open?: string };
   activity?: RowActivity;
   tableSource?: string;
   copyText?: string;
@@ -1153,13 +1155,55 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
           view.rows.flatMap((r) => (r.item.kind === "message" ? [r.item] : [])),
         )
       : undefined;
+  const items = view.rows.map((row) => row.item);
+  const runs = activeThreadRuns(thread.state);
+  const mine = latestTakeoverItemId(
+    items,
+    runs.filter((run) => !run.userId || !roster.viewer || run.userId === roster.viewer),
+  );
+  const others = new Map<string, string>();
+  for (const run of runs) {
+    if (!run.userId || !roster.viewer || run.userId === roster.viewer) continue;
+    const id = latestTakeoverItemId(items, [run]);
+    if (id)
+      others.set(
+        id,
+        state.people?.find((p) => p.userId === run.userId)?.name ??
+          (state.groupId &&
+            roster.groups.get(state.groupId)?.people?.find((p) => p.userId === run.userId)?.name) ??
+          "",
+      );
+  }
   const detail = new Map<string, Reading>();
   readings.set(state, detail);
   const live = new Set<string>(thread.state.entries.map(({ id }) => id));
   let aside = false;
   const shared = state.groupId && (roster.groups.get(state.groupId)?.people?.length ?? 0) > 1;
   return view.rows.flatMap((row, position) => {
-    const parts = partsOf(row, view, state);
+    const item = row.item;
+    const card =
+      item.kind === "message" &&
+      item.role === "bot" &&
+      item.blocks.find((b) => b.kind === "computer");
+    const waitingOn = others.get(item.id);
+    const parts: Part[] =
+      card && item.kind === "message" && item.role === "bot"
+        ? [
+            {
+              kind: "bot",
+              text: "",
+              computer: {
+                text: card.text,
+                needsYou: card.state === "Needs you" && waitingOn === undefined,
+                state:
+                  waitingOn === undefined
+                    ? card.state
+                    : t("Waiting for {name}", { name: waitingOn }),
+                open: mine === item.id && waitingOn === undefined ? item.botId : undefined,
+              },
+            },
+          ]
+        : partsOf(row, view, state);
     const speaker = speakerOf(row.item, state);
     const copyText =
       row.item.kind === "message"

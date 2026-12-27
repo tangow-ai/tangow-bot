@@ -46,6 +46,11 @@ struct ThreadView: View {
           ToolbarItem(placement: .topBarTrailing) {
             Button(t("Group settings"), systemImage:"gearshape") { bot = true }.tint(Tokens.foreground)
           }
+        } else if chat.shared != true {
+          ToolbarItem(placement: .topBarTrailing) {
+            Button(t("Open computer"), systemImage: "desktopcomputer") { route.computer = chat.id }
+              .tint(Tokens.foreground)
+          }
         }
         ToolbarItem(placement: .principal) {
           if chat.isGroup {
@@ -55,7 +60,7 @@ struct ThreadView: View {
             ConversationTitle(conversation: conversation, settings: {
               settings = true
               bot = true
-            }, heading: Group {
+            }, computer: { route.computer = chat.id }, heading: Group {
               if chat.shared == true { heading(chat) }
               else {
                 Button {

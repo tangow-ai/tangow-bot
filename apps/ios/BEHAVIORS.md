@@ -189,9 +189,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Out · Space management — Expo has no invite or space reorder. Recovery retries a failed secure-storage write after deletion. Native selection uses UserDefaults and falls back to the server's surviving space.
 - Out · No push — Device registration, badges and notification routing.
 - Out · System presentation — Custom transitions.
-- Out · Other tabs outside v1 — Computer.
 - Out · No offline cache — Relaunch offline cannot show previous rows.
-- Out · Read and send only — Open the live computer from the header (19b).
 - Out · Simplified motion — The portrait’s glances, tremor and thought bubble; it only reads and blinks.
 - Out · Stream only — Read the open conversation again every 1.5 to 5 seconds. It is read again when a run ends, after each send, after each drop, including 20 silent seconds, and on return. An unreadable event of any other kind waits for the next of these.
 - Out · Known limit — If the primary bot’s tab appears or goes while the person types in another chat, the field drops behind the keyboard.
@@ -561,7 +559,6 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S15a · Manual — Empty activity, memory, folders and open work have distinct empty states.
 - S15a · Manual — Archive a non-primary bot and restore it from Settings.
 - S15a · Manual — Cancel deletion, keep memories or delete them too. A primary bot offers neither archive nor delete.
-- Out · The live computer belongs to 19b.
 - S15a · testFailedEditSurvivesPollAndRetry — Retain unsaved fields and errors for this session, finish on Return and cut input to the field limit.
 - S15a · testNewSuccessKeepsGroupOpen — Keep expanded runs open across refreshes.
 - S15a · testDeleteMemoryChoicesAndPrimaryGuard — Send the chosen memory flag and block primary deletion.
@@ -815,7 +812,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Show a routine failure reason, the originating session, and read-only helper and run transcripts. Only debug mode exposes nested calls.
 - Align work with its message, animate the task arc unless motion is reduced and show exchange errors above a retry.
 
-- Out · The computer block and Open computer need the live viewer in 19b. Legacy card, connect, skill_draft and mcp_approval blocks retain the unsupported fallback when no native decision is available.
+- Out · Legacy card, connect, skill_draft and mcp_approval blocks retain the unsupported fallback when no native decision is available.
 
 ## S19a Server refusals
 - S19a · testExpiry and testExpiredFile — Only the route’s own expired-session response signs out. A proxy 401 leaves the session intact.
@@ -853,6 +850,21 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S20 · Continue without saving integrations returns Home. Announce connecting, group discovery controls inside fields and reserve three picker title lines.
 - S20 · A bot that slides away stays drawn: a picture just shown is drawn again at once (HomeTests.testClayStays), and the neighbors are ready before a swipe.
 - S20 · Decode only visible clay at display size. Keep the account prompt and link together.
+
+## S19b Live computer
+
+- S19b · testSharedTitleAndGroup and manual — Open from an owned bot’s header or title menu. Groups keep settings and shared bots keep Clear.
+- S19b · testComputerRequests and manual — Show the computer card’s text and state. Open only the latest live request for this person, including a group speaker or shared bot. Name the other person when waiting on them.
+- S19b · Manual — Your turn opens the requesting conversation at its entry.
+- S19b · testLateBootAndOwnershipChange and manual — Boot once on arrival unless asleep or starting. Open to wake. Show stopped, asleep, starting, running, busy and boot failure.
+- S19b · testDesktop and manual — Tap the read-only preview to watch full screen. Closing the window keeps control.
+- S19b · testDocumentClockAndFlood and manual — Show connecting, reconnecting and failure with retry. Renew a changed or expiring screen and check again on return.
+- S19b · testDesktop and manual — Allow touch and keyboard only while connected in the full window with control.
+- S19b · testLostControlReplies and manual — Take control unless busy, on shared bots only when requested. Release or answer Skip or I’m done.
+- S19b · testSwitchWhileHoldingRequestedControl and manual — Switch Team or Private after releasing control, skipping a pending request. Shared bots have no picker.
+- S19b · Manual — Keep a running computer awake while visible. Forget its screen on exit, space change or sign-out.
+- S19b · Manual — Open available updates in Computer settings and follow update and recovery stages, including interrupted jobs.
+- S19b · testBoundary — Refuse public HTTP and navigation outside the screen directory. Only the server origin can receive Access headers. Never send the app token.
 
 ## S21 Share a web link
 - S21 · testLinks — Take one HTTP(S) URL and a bounded plain title from the host. Leave previews to the server.
