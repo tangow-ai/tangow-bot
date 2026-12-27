@@ -1,4 +1,5 @@
 import type {
+  AccountMemoryGroup,
   AgentSkillCatalogEntry,
   Bot,
   BotActivityOutput,
@@ -25,6 +26,8 @@ import {
   foldActivity,
   givableSkills,
   isWorkingStatus,
+  legacyMemoryGroups,
+  memoryGroupLines,
   parseModelOptionKey,
   parseSkillMd,
   recapView,
@@ -62,6 +65,7 @@ export function botRequest(path: string, botId: string, args: Record<string, str
     case "agentSkills/update":
     case "agentSkills/remove":
       return wire(path, args);
+    case "memory/account":
     case "spaces/list":
     case "connections/list":
     case "connections/catalog":
@@ -93,11 +97,16 @@ export function botRequest(path: string, botId: string, args: Record<string, str
     case "memory/listRecords":
       return wire(path, botId ? { botId } : {});
     case "memory/delete":
-      return wire(path, { id: args.id });
+      return wire(path, { id: args.id, ...(!botId && { account: true }) });
     case "memory/update": {
       const revision = Number(args.revision);
       if (!Number.isSafeInteger(revision) || revision < 1) throw Error();
-      return wire(path, { documentId: args.documentId, content: args.content, revision });
+      return wire(path, {
+        documentId: args.documentId,
+        content: args.content,
+        revision,
+        ...(!botId && { account: true }),
+      });
     }
     case "messaging/status":
       return wire(path, {});
@@ -150,6 +159,27 @@ function run(row: RunActivityRow) {
 }
 
 export function botReply(path: string, raw: string, context: Record<string, string>) {
+  if (path === "memory/account") {
+    const legacy = context.records
+      ? unwrap<{ current: { id: string; name: string } }>(raw).current
+      : null;
+    const groups = legacy
+      ? legacyMemoryGroups(legacy, unwrap(context.records!), unwrap(context.notes!))
+      : unwrap<AccountMemoryGroup[]>(raw);
+    return JSON.stringify(
+      groups.map((group) => ({
+        spaceId: group.spaceId,
+        spaceName: group.spaceName,
+        legacySpace: legacy?.id,
+        preview: memoryGroupLines(group, false).visible.length,
+        lines: memoryGroupLines(group, true).visible.map((line) =>
+          "text" in line
+            ? { id: line.id, record: line }
+            : { id: line.id, note: { ...line, legacySpace: legacy?.id } },
+        ),
+      })),
+    );
+  }
   if (path.startsWith("routines/")) return JSON.stringify(routineReply(path, raw, context));
   if (path === "agentSkills/list") {
     const entries = unwrap<AgentSkillCatalogEntry[]>(raw);

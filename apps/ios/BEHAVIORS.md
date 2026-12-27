@@ -644,13 +644,23 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 ## S14d Dated memories
 
 - Search model offers each bot’s own model or a connected model when available. Keep the saved choice after a refused change (Writer.testSettings).
-- Settings opens Memory before Skills. Show About you and About the current space when populated, followed by personal notes.
 - Knowledge shows bot then team memories, each followed by its notes. Keep a shared bot’s empty team group and retained team notes.
 - Show Nothing remembered yet for empty groups, never for a failed read. Retry records independently of notes.
 - Show the full selectable text and local date. Open in chat goes to the message or chat, with an error for a missing chat.
 - Only server-authorized rows offer Delete. Cancel keeps the memory. Confirm once and check uncertain results against a fresh list.
 - Reopen a personal note from the server, edit and save with its original revision. Keep a refused draft until discarded.
 - Editable bots open the space Skills library from Add. Share shows members’ inline photos or initials.
+
+## S14e Account memory
+
+- Settings opens Memory after Connections, independent of the selected space until sign-out.
+- Show About you and each space, including Nothing yet for empty groups.
+- Show three records or note paths per group. Show all expands just that group.
+- Refresh on return and retry failed reads. Older servers show available personal and current-space memories.
+- Open a record to read its full text, source name and local date. A missing record shows Nothing yet.
+- Open in chat leaves Settings for the source space and message when available.
+- Confirm permitted deletes. Back keeps pending rows hidden. Restore a refused row with its reason and reconcile lost replies.
+- Re-read account notes before editing, close missing notes, confirm discard and save explicitly with account scope and revision.
 
 ## S15c Routines
 

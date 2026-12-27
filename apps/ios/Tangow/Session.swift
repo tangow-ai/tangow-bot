@@ -321,16 +321,17 @@ import SwiftUI
 
   /// Makes one call as the signed-in person, and drops an answer that lands after they left.
   func ask<T>(
-    for chat: Chat? = nil, in fixedSpace: String? = nil, bytes: Data? = nil, _ wording: (Engine) async throws -> Read,
+    for chat: Chat? = nil, in fixedSpace: String? = nil, accountOnly: Bool = false, bytes: Data? = nil, _ wording: (Engine) async throws -> Read,
     then use: (Engine, String) async throws -> T
   ) async throws -> T {
     guard let credential, let engine else { throw CancellationError() }
-    let space = fixedSpace ?? (chat == nil ? selected : chat?.spaceId)
+    let space = fixedSpace ?? (accountOnly ? nil : (chat == nil ? selected : chat?.spaceId))
     let generation = revision
     func valid() -> Bool {
-      self.engine === engine
-        && (chat == nil && fixedSpace == nil
-          ? generation == revision : space == nil || pages.contains { $0.id == space })
+      guard self.engine === engine else { return false }
+      if accountOnly { return true }
+      if chat == nil && fixedSpace == nil { return generation == revision }
+      return space == nil || pages.contains { $0.id == space }
     }
     let request = try await wording(engine)
     let body = try await request.bodyData(bytes)
