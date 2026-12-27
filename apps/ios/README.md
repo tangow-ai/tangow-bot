@@ -17,7 +17,7 @@ xcrun simctl launch booted org.example.native.Tangow
 
 Or open `Tangow.xcodeproj` after `pnpm bundle` and run the shared Tangow scheme. Choose Server, then sign up or sign in with the server's HTTPS address, or `http://127.0.0.1` and its port for a server on this Mac.
 
-On an iPhone, choose your team and a bundle identifier of your own when you build, without committing them. Use HTTPS for a public server. Choose Server before signing in or in Settings.
+For an iPhone build, select your team and set `APP_BUNDLE_ID` locally. Overriding `PRODUCT_BUNDLE_IDENTIFIER` on the command line gives both targets the same identifier. The App ID prefix must be known at build time. An unsigned build signed later has no prefix in its generated property lists. Use HTTPS for a public server. Choose Server before signing in or in Settings.
 
 Bundle again after changing the engine or shared code.
 

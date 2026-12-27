@@ -74,6 +74,8 @@ struct ShareTarget: Identifiable {
   private let transport: (URLRequest) async throws -> Data
   private var session: Credential?
   private var nonces: [[String]: String] = [:]
+  var donate: (INInteraction) async throws -> Void = { try await $0.donate() }
+  var remove: (String) async throws -> Void = { try await INInteraction.delete(with: [$0]) }
   private let last = "lastShareTarget"
 
   init(
@@ -121,7 +123,7 @@ struct ShareTarget: Identifiable {
       _ = try current()
       targets = rows
       let previous = UserDefaults.standard.string(forKey: last)
-      target = rows.first { $0.id == suggested } ?? rows.first { $0.id == previous }
+      target = rows.first { $0.id == (suggested ?? previous) }
       phase = .ready
     } catch Failure.unauthorized {
       phase = .signedOut
@@ -147,7 +149,7 @@ struct ShareTarget: Identifiable {
       let body = try JSONSerialization.data(withJSONObject: [
         "json": [
           target.group ? "groupId" : "botId": target.destination,
-          "clientNonce": nonce, "text": text, "linkPreview": false,
+          "clientNonce": nonce, "text": text,
         ]
       ])
       let request = try current().request("rpc/threads/send", body: body, space: target.space)
@@ -156,8 +158,6 @@ struct ShareTarget: Identifiable {
         let json: Receipt
       }
       _ = try JSONDecoder().decode(Reply.self, from: await transport(request))
-      try Task.checkCancellation()
-      _ = try current()
       return true
     } catch Failure.unauthorized {
       phase = .signedOut
@@ -171,7 +171,9 @@ struct ShareTarget: Identifiable {
     } catch let error as URLError
       where [
         .notConnectedToInternet, .cannotFindHost, .cannotConnectToHost,
-        .dnsLookupFailed,
+        .dnsLookupFailed, .secureConnectionFailed, .appTransportSecurityRequiresSecureConnection,
+        .serverCertificateHasBadDate, .serverCertificateUntrusted, .serverCertificateHasUnknownRoot,
+        .serverCertificateNotYetValid, .clientCertificateRejected, .clientCertificateRequired,
       ].contains(error.code)
     {
       sendError = t("Could not reach that server")
@@ -195,7 +197,7 @@ struct ShareTarget: Identifiable {
       conversationIdentifier: target.id, serviceName: nil, sender: nil, attachments: nil)
     let interaction = INInteraction(intent: intent, response: nil)
     interaction.direction = .outgoing
-    try? await interaction.donate()
-    if (try? current()) == nil { try? await INInteraction.delete(with: [interaction.identifier]) }
+    try? await donate(interaction)
+    if (try? current()) == nil { try? await remove(interaction.identifier) }
   }
 }

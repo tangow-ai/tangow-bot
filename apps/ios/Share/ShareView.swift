@@ -157,7 +157,7 @@ private struct TargetPicker: View {
       .padding(16)
     }
     .background(Tokens.background.ignoresSafeArea())
-    .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
+    .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text(t("Search")))
     .navigationTitle(Text(t("To")))
     .navigationBarTitleDisplayMode(.inline)
   }

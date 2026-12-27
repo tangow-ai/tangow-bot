@@ -855,7 +855,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S20 · Decode only visible clay at display size. Keep the account prompt and link together.
 
 ## S21 Share a web link
-- S21 · testLinks — Take one HTTP(S) URL and a bounded plain title from the host. Never request a preview.
+- S21 · testLinks — Take one HTTP(S) URL and a bounded plain title from the host. Leave previews to the server.
 - S21 · testMigration — Keep the installed session through an update and an interrupted Keychain move.
 - S21 · testShare — Offer active bots and groups by recency, with space names across spaces.
 - S21 · Simulator — Search names in To, show the selected avatar or group glyph and checkmark.
@@ -864,4 +864,8 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S21 · testShare — Cancel a pending send without opening the app. Ignore suggestions from another session or server.
 - S21 · testShareRefusals — Show loading, empty, signed-out, Access and failure notices. Retry a read without discarding the note.
 - S21 · testShareRefusals — Keep the app signed in after a refusal, including an expired session the app must handle itself.
-- S21 · Device — Suggest successful conversations and prefer a tapped suggestion to the last successful destination.
+- S21 · Device — Suggest successful conversations and use the last destination only without a tapped suggestion.
+- S21 · testPrivateSession — Keep signing in and out with the original session when sharing is unavailable.
+- S21 · testInterruptedMigration — Preserve an unverified original and retry failed cleanup without losing access.
+- S21 · testForgetSuggestions — Forget suggestions at sign-out and on server change.
+- S21 · testReceiptAndDonation — Honor a receipt after session loss. Remove late suggestions and exclude message content.

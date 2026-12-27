@@ -9,7 +9,33 @@ struct Credential: Codable, Equatable {
 
 struct Vault {
   let service: String
-  var account = "session"
+  let account: String
+  private let group: String?
+  var copyItem = SecItemCopyMatching
+  var deleteItem = SecItemDelete
+
+  init(service: String, account: String = "session",
+       sharedGroup: String = Bundle.main.infoDictionary!["sessionGroup"] as! String) {
+    self.service = service
+    self.account = account
+    #if !SHARE_EXTENSION
+    // A locally signed app may lack the sharing entitlement. Keep its original
+    // default group for every operation, including sign-out.
+    if account != "session" {
+      group = nil
+      return
+    }
+    let probe: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+      kSecAttrAccessGroup as String: sharedGroup,
+    ]
+    if SecItemCopyMatching(probe as CFDictionary, nil) == errSecMissingEntitlement {
+      group = nil
+      return
+    }
+    #endif
+    group = sharedGroup
+  }
 
   #if !SHARE_EXTENSION
   static func preference(_ key: String) -> Vault {
@@ -31,16 +57,19 @@ struct Vault {
   }
   #endif
 
-  private var group: String { account == "session" ? "sessionGroup" : "privateGroup" }
-
-  private var query: [String: Any] { query(in: group) }
-
-  private func query(in key: String) -> [String: Any] {
-    [
-      kSecAttrAccessGroup as String: Bundle.main.infoDictionary![key] as! String,
+  private var query: [String: Any] {
+    var fields: [String: Any] = [
       kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
       kSecAttrAccount as String: account, kSecAttrSynchronizable as String: false,
     ]
+    fields[kSecAttrAccessGroup as String] = group
+    return fields
+  }
+
+  private var originalQuery: [String: Any] {
+    var fields = query
+    fields[kSecAttrAccessGroup as String] = Bundle.main.infoDictionary!["privateGroup"]
+    return fields
   }
 
   func load() throws -> Credential? {
@@ -52,7 +81,7 @@ struct Vault {
     #if !SHARE_EXTENSION
     // After an interrupted move the shared copy wins. Never delete the installed
     // record before reading and decoding its replacement.
-    if account == "session", let original = try read(in: "privateGroup") {
+    if group != nil, let original = try read(originalQuery) {
       if data == nil {
         _ = try decode(original)
         try insert(original)
@@ -61,7 +90,7 @@ struct Vault {
       }
       guard let data else { throw Failure.storage }
       let current = try decode(data)
-      try erase(query(in: "privateGroup"))
+      try? erase(originalQuery)
       return current
     }
     #endif
@@ -83,11 +112,11 @@ struct Vault {
     return value
   }
 
-  private func read(in key: String? = nil) throws -> Data? {
-    var request = query(in: key ?? group)
+  private func read(_ fields: [String: Any]? = nil) throws -> Data? {
+    var request = fields ?? query
     request[kSecReturnData as String] = true
     var item: CFTypeRef?
-    let status = SecItemCopyMatching(request as CFDictionary, &item)
+    let status = copyItem(request as CFDictionary, &item)
     if status == errSecItemNotFound { return nil }
     guard status == errSecSuccess, let data = item as? Data else { throw Failure.storage }
     return data
@@ -96,7 +125,7 @@ struct Vault {
   #if !SHARE_EXTENSION
   func commit(_ endpoint: Endpoint?) throws {
     guard let endpoint else { return try clear() }
-    if endpoint.token == nil { try erase(query(in: "privateGroup")) }
+    if group != nil, endpoint.token == nil { try erase(originalQuery) }
     let data = try JSONEncoder().encode(endpoint)
     switch SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary) {
     case errSecSuccess: return
@@ -124,12 +153,12 @@ struct Vault {
   }
 
   func clear() throws {
-    if account == "session" { try erase(query(in: "privateGroup")) }
+    if group != nil { try erase(originalQuery) }
     try erase(query)
   }
 
   private func erase(_ query: [String: Any]) throws {
-    let status = SecItemDelete(query as CFDictionary)
+    let status = deleteItem(query as CFDictionary)
     guard status == errSecSuccess || status == errSecItemNotFound else { throw Failure.storage }
   }
   #endif

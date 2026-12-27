@@ -248,6 +248,7 @@ import SwiftUI
   /// The sections this device folded. They outlive the session, as in Expo.
   private var folds = Set<String>()
   private var foldsKey: String { choiceKey.map { $0 + ".folds" } ?? "tangow.collapsed_sections" }
+  var clearSuggestions: () -> Void = { INInteraction.deleteAll(completion: nil) }
   var signedIn: Bool { credential != nil }
   private(set) var endpoint: Endpoint?
   var server: String { endpoint?.origin.absoluteString ?? "" }
@@ -278,9 +279,8 @@ import SwiftUI
     endpoint = next
     serverRevision += 1
     if changed {
-      if !signedIn { try? await INInteraction.deleteAll() }
       uncertainPassword = false
-      if signedIn { await logout(committed: true) }
+      if signedIn { await logout(committed: true) } else { clearSuggestions() }
     } else { credential = next?.credential }
     error = nil
   }
@@ -796,7 +796,6 @@ import SwiftUI
       needsRemoval = true
       return
     }
-    try? await INInteraction.deleteAll()
     let previous = credential
     credential = nil
     waitingBot = nil
@@ -809,5 +808,6 @@ import SwiftUI
           previous.request("api/auth/sign-out", body: Data("{}".utf8)))
       }
     }
+    clearSuggestions()
   }
 }

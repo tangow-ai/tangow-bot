@@ -1,3 +1,4 @@
+import Intents
 import XCTest
 
 @testable import Tangow
@@ -27,7 +28,10 @@ final class ShareTests: XCTestCase {
     XCTAssertEqual(SecItemCopyMatching(query as CFDictionary, nil), errSecItemNotFound)
     XCTAssertEqual(SecItemAdd(item as CFDictionary, nil), errSecSuccess)
     try vault.commit(Endpoint(origin: old.origin))
+    XCTAssertEqual(SecItemCopyMatching(query as CFDictionary, nil), errSecItemNotFound)
     XCTAssertNil(try vault.load())
+    XCTAssertEqual(SecItemAdd(item as CFDictionary, nil), errSecSuccess)
+    try vault.clear()
     XCTAssertEqual(SecItemCopyMatching(query as CFDictionary, nil), errSecItemNotFound)
   }
 
@@ -45,8 +49,14 @@ final class ShareTests: XCTestCase {
     item.attachments = [NSItemProvider(object: URL(string: "https://example.test")! as NSURL)]
     let link = await ShareViewController.link(in: [item])
     XCTAssertEqual(link?.title?.utf8.count, 512)
-    let multiple = await ShareViewController.link(in: [item, item])
+    let other = NSExtensionItem()
+    other.attachments = [NSItemProvider(object: URL(string: "http://example.test/other")! as NSURL)]
+    let multiple = await ShareViewController.link(in: [item, other])
     XCTAssertNil(multiple)
+    item.attributedTitle = NSAttributedString(string: "GitHub: Let’s build")
+    item.attachments?.append(NSItemProvider(object: URL(fileURLWithPath: "/sample") as NSURL))
+    let mixed = await ShareViewController.link(in: [item, item])
+    XCTAssertEqual(mixed?.title, "GitHub: Let’s build")
   }
 
   @MainActor func testShare() async throws {
@@ -183,5 +193,140 @@ extension ShareTests {
     _ = await model.send()
     guard case .signedOut = model.phase else { return XCTFail() }
     XCTAssertTrue(try store.load() == credential)
+  }
+}
+
+extension ShareTests {
+  @MainActor func testPrivateSession() async throws {
+    let service = UUID().uuidString
+    let vault = Vault(service: service, sharedGroup: "unavailable." + service)
+    defer { try? vault.clear() }
+    let old = Credential(origin: try origin("example.test"), token: UUID().uuidString)
+    try vault.save(old)
+    XCTAssertTrue(try vault.load() == old)
+    let session = Session(
+      store: vault,
+      transport: { _ in
+        Data(Sample.json(["token": UUID().uuidString]).utf8)
+      })
+    await session.logout(revoke: false)
+    XCTAssertFalse(session.needsRemoval)
+    XCTAssertNil(try vault.load())
+    await session.login(server: "example.test", email: "person@example.test", password: "example")
+    XCTAssertTrue(session.signedIn)
+    XCTAssertNotNil(try vault.load()?.origin)
+    try vault.clear()
+    XCTAssertNil(try vault.load())
+  }
+
+  func testInterruptedMigration() throws {
+    var vault = Vault(service: UUID().uuidString)
+    defer { try? Vault(service: vault.service).clear() }
+    let old = Credential(origin: try origin("example.test"), token: UUID().uuidString)
+    let original: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: vault.service,
+      kSecAttrAccount as String: "session",
+    ]
+    var item = original
+    item[kSecValueData as String] = try JSONEncoder().encode(old)
+    XCTAssertEqual(SecItemAdd(item as CFDictionary, nil), errSecSuccess)
+    vault.copyItem = { query, result in
+      let status = SecItemCopyMatching(query, result)
+      if status == errSecSuccess,
+        (query as NSDictionary)[kSecAttrAccessGroup] as? String == Bundle.main.infoDictionary!["sessionGroup"] as? String
+      {
+        result?.pointee = try! JSONEncoder().encode(Endpoint(origin: old.origin)) as CFData
+        return errSecSuccess
+      }
+      return status
+    }
+    XCTAssertThrowsError(try vault.load())
+    vault.copyItem = SecItemCopyMatching
+    vault.deleteItem = { _ in errSecInteractionNotAllowed }
+    XCTAssertTrue(try vault.load() == old)
+    XCTAssertThrowsError(try vault.clear())
+    vault.deleteItem = SecItemDelete
+    try vault.clear()
+    XCTAssertEqual(SecItemCopyMatching(original as CFDictionary, nil), errSecItemNotFound)
+  }
+
+  @MainActor func testForgetSuggestions() async throws {
+    let store = Vault(service: UUID().uuidString)
+    defer { try? store.clear() }
+    try store.save(Credential(origin: try origin("example.test"), token: UUID().uuidString))
+    let session = Session(store: store)
+    var removed = 0
+    session.clearSuggestions = { [weak session] in
+      XCTAssertFalse(session?.signedIn == true)
+      removed += 1
+    }
+    await session.logout(revoke: false)
+    XCTAssertEqual(removed, 1)
+    try await session.chooseServer("", id: "", secret: "", reset: true)
+    XCTAssertEqual(removed, 2)
+  }
+
+  @MainActor func testReceiptAndDonation() async throws {
+    let server = Server()
+    let store = Vault(service: UUID().uuidString)
+    defer { try? store.clear() }
+    let credential = Credential(origin: try origin("example.test"), token: UUID().uuidString)
+    try store.save(credential)
+    let link = SharedLink(url: URL(string: "https://example.test/article")!, title: nil)
+    server.answers["spaces/list"] = {
+      #"{"json":{"spaces":[{"id":"s","name":"Work","bots":[{"id":"b","name":"Scout","updatedAt":"2026"}],"groups":[]}]}}"#
+    }
+    let model = ShareModel(link: link, suggested: nil, store: store, transport: server.reply)
+    await model.load()
+    model.target = try XCTUnwrap(model.targets.first)
+    model.note = "Read this"
+    let sent = #"{"json":{"seq":1}}"#
+    let send = "threads/send"
+    for code in [
+      URLError.secureConnectionFailed, .serverCertificateUntrusted,
+      .appTransportSecurityRequiresSecureConnection,
+    ] {
+      server.answers[send] = { throw URLError(code) }
+      _ = await model.send()
+      XCTAssertEqual(model.sendError, t("Could not reach that server"))
+    }
+    for unreadable in [true, false] {
+      server.answers[send] = {
+        if unreadable { store.set("invalid") } else { try store.clear() }
+        return sent
+      }
+      let accepted = await model.send()
+      XCTAssertTrue(accepted)
+      try store.commit(Endpoint(origin: credential.origin, token: credential.token))
+    }
+    XCTAssertNil(server.bodies[send]?.last?["linkPreview"])
+    server.answers[send] = { sent }
+    var donated: String?
+    var removed: String?
+    let expectedID = model.target?.id
+    model.donate = { interaction in
+      let intent = try XCTUnwrap(interaction.intent as? INSendMessageIntent)
+      XCTAssertNil(intent.content)
+      XCTAssertTrue(intent.attachments?.isEmpty != false)
+      XCTAssertEqual(intent.conversationIdentifier, expectedID)
+      donated = interaction.identifier
+      try store.clear()
+    }
+    model.remove = { removed = $0 }
+    let last = UserDefaults.standard.string(forKey: "lastShareTarget")
+    defer { UserDefaults.standard.set(last, forKey: "lastShareTarget") }
+    model.submit {}
+    await model.task?.value
+    XCTAssertNotNil(donated)
+    XCTAssertEqual(removed, donated)
+    try store.save(credential)
+    await model.load()
+    XCTAssertEqual(model.target?.destination, "b")
+    let stale = ShareModel(link: link, suggested: "gone", store: store, transport: server.reply)
+    await stale.load()
+    XCTAssertNil(stale.target)
+    try store.replace(Credential(origin: credential.origin, token: UUID().uuidString))
+    let accepted = await model.send()
+    XCTAssertFalse(accepted)
   }
 }
