@@ -246,6 +246,31 @@ import XCTest
     await until("final", { self.talk.rows?.map(\.text) == ["Go", "Hello!"] })
   }
 
+  func testQuietRefresh() async throws {
+    await talk.load()
+    let line = try XCTUnwrap(talk.live?.first)
+    var ticks = [Duration]()
+    var visible = true
+    let running = Sample.snapshot(history + [Sample.bot(2, "Recovered")], cursor: 101, run: Sample.run("running"))
+    server.answers["threads/get"] = { throw URLError(.timedOut) }
+    await talk.reconcile(visible: { visible }) { delay in
+      ticks.append(delay)
+      switch ticks.count {
+      case 1: break
+      case 2:
+        XCTAssertNil(self.talk.error)
+        XCTAssertFalse(self.talk.unreachable)
+        self.server.answers["threads/get"] = { running }
+      case 3: visible = false
+      default: throw CancellationError()
+      }
+    }
+    XCTAssertEqual(Array(ticks.prefix(3)), [.seconds(30), .seconds(30), .seconds(5)])
+    XCTAssertEqual(server.bodies["threads/get"]?.count, 3)
+    XCTAssertEqual(talk.live?.last?.row.text, "Recovered")
+    XCTAssertTrue(talk.live?.first === line)
+  }
+
   func testReconnect() async {
     start()
     await connected()
@@ -696,6 +721,49 @@ import XCTest
     await card.intent("confirm")
     XCTAssertNil(server.bodies["threads/answer"])
     XCTAssertEqual(talk.live?.last?.row.text, "Milan")
+  }
+
+  func testChannelProposal() async throws {
+    let card = try await proposal(["channel": [
+      "name": "Launch", "space": "Studio", "section": "Team",
+      "bots": [["name": "Writer"]], "brief": "Draft the announcement",
+    ] as [String: Any]])
+    XCTAssertEqual(card.prompt.title, "Create channel?")
+    XCTAssertEqual(card.prompt.actions.map(\.id), ["allow", "deny"])
+    await card.send("deny")
+    XCTAssertEqual(server.bodies["threads/answer"]?.last?["answer"] as? String, "deny")
+  }
+
+  func testReplaceEditedMail() async throws {
+    let card = try await proposal(["draft": [
+      "app": ["name": "Mail", "logo": NSNull()], "body": "Hello",
+      "fields": ["to": 1],
+      "recipients": [["role": "to", "address": "team@example.invalid"]],
+    ] as [String: Any]])
+    card.fields["text"] = "New body"
+    card.fields["to"] = "unfinished@"
+    talk.draft = "Make it shorter"
+    for failure in [Failure.rejected("Later") as Error, URLError(.networkConnectionLost)] {
+      server.answers["threads/send"] = { throw failure }
+      await talk.send()
+      let sent = server.bodies["threads/send"]?.last
+      XCTAssertEqual(sent?["draft"] as? [String: String], ["messageId": "e2", "text": "New body"])
+      XCTAssertEqual(card.fields["text"], "New body")
+      XCTAssertEqual(talk.draft, "Make it shorter")
+    }
+    // The send has captured the edit, but the decision changes while its attachment uploads.
+    await talk.attach(Selection(name: "plan.txt", type: "text/plain", bytes: Data("Friday".utf8)))
+    let next = Sample.snapshot(history + [Sample.bot(3, "Already sent")], cursor: 102)
+    server.answers["threads/get"] = { next }
+    server.answers["artifacts/create"] = { [unowned self] in
+      await self.talk.load()
+      return #"{"json":{"id":"plan"}}"#
+    }
+    server.answers["threads/send"] = nil
+    await talk.send()
+    let last = try XCTUnwrap(server.bodies["threads/send"]?.last)
+    XCTAssertEqual(last["artifactIds"] as? [String], ["plan"])
+    XCTAssertNil(last["draft"])
   }
 
   func testRetryDraft() async throws {

@@ -113,7 +113,14 @@ struct Settings: View {
       }
       archive(t("Archived bots"), model.bots)
       archive(t("Archived groups"), model.groups)
-      Section { Button(t("Sign out"), role: .destructive) { Task { await model.session.logout() } } }
+      Section {
+        Button(t("Sign out"), role: .destructive) { Task { await model.session.logout() } }
+      } footer: {
+        if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+          let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String {
+          Text(verbatim: "\(version) (\(build))").frame(maxWidth: .infinity)
+        }
+      }
     }
     .scrollContentBackground(.hidden).background { Ambient() }
     .navigationTitle(t("Settings"))

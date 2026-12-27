@@ -27,6 +27,7 @@ import {
   botWordsOf,
   computeMessageGroups,
   drawsNothing,
+  editedWaitingDraft,
   failureSinceLabel,
   groupLeadBotId,
   inferAttachmentMimeType,
@@ -89,7 +90,7 @@ import {
   reconcileRefreshedThread,
   reduceThreadState,
 } from "../../web/src/lib/thread-events.js";
-import { present, submit } from "./cards.js";
+import { mailChanges, present, submit } from "./cards.js";
 import { connectionPrompt } from "./connectors.js";
 import { debugging, inspect, summary } from "./follow.js";
 import { closeQuestions, questions } from "./questions.js";
@@ -345,6 +346,20 @@ export function rewind(id: string, group: boolean, messageId: string) {
   return wire("threads/rewind", { ...target(id, group), messageId } satisfies Inputs["rewind"]);
 }
 
+function replacement(thread: Held, edit: string) {
+  const { row, key, fields } = JSON.parse(edit);
+  const current = thread.rows.get(row);
+  if (!current || JSON.parse(current).prompt?.key !== key) return;
+  const { b, target } = JSON.parse(key);
+  const view = viewOf(thread, thread.state);
+  if (view.waiting?.entryId !== target.entryId || view.waiting?.runId !== target.runId) return;
+  // An unfinished address must not drop edits to the other lines.
+  return editedWaitingDraft(
+    view,
+    () => mailChanges(b.draft, fields) ?? { text: fields.text, subject: fields.subject },
+  )?.draft;
+}
+
 export const send = (
   id: string,
   group: boolean,
@@ -355,12 +370,16 @@ export const send = (
   picked: string,
   artifactIds: string[],
   removed = false,
+  edit = "",
 ) => {
+  const thread = held.get(id);
+  const draft = edit && thread ? replacement(thread, edit) : undefined;
   const mentions = JSON.parse(picked) as NonNullable<Inputs["send"]["mentions"]>;
   return wire("threads/send", {
     ...target(id, group),
     text,
     clientNonce,
+    ...(draft && { draft }),
     ...(removed && { linkPreview: false as const }),
     ...(mentions.length > 0 && { mentions }),
     ...(artifactIds.length > 0 && { artifactIds }),

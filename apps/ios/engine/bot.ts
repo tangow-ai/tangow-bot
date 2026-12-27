@@ -286,6 +286,7 @@ export function botReply(path: string, raw: string, context: Record<string, stri
             case "bot_created":
               return {
                 id: `bot-${item.botId}`,
+                creation: true,
                 time: item.createdAt,
                 title: t("{name} created", { name: item.botName }),
               };

@@ -185,13 +185,11 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S4 · manual, count redraws with one changed chat — A refresh redraws only the rows that changed. No test counts redraws.
 - S4 · manual, scroll 60 rows — Scrolling misses no frame.
 - S4 · manual, leave Home open past midnight — Times become Yesterday without a new message.
-- Out · Chats only — Omit bots and groups absent from the roster.
 - Out · Space management — Expo has no invite or space reorder. Recovery retries a failed secure-storage write after deletion. Native selection uses UserDefaults and falls back to the server's surviving space.
 - Out · No push — Device registration, badges and notification routing.
 - Out · System presentation — Custom transitions.
 - Out · No offline cache — Relaunch offline cannot show previous rows.
 - Out · Simplified motion — The portrait’s glances, tremor and thought bubble; it only reads and blinks.
-- Out · Stream only — Read the open conversation again every 1.5 to 5 seconds. It is read again when a run ends, after each send, after each drop, including 20 silent seconds, and on return. An unreadable event of any other kind waits for the next of these.
 - Out · Known limit — If the primary bot’s tab appears or goes while the person types in another chat, the field drops behind the keyboard.
 - Out · Latest page only — Land on a message from a notification.
 - Out · Initials only — Other people’s remote photos in chats. Share supports inline photos.
@@ -377,7 +375,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S9a.30 A long question scrolls to the reason for a refusal (Screen.testTallQuestionRefusal).
 - S9a.31 Covering and recycling a draft leave Undo intact (Screen.testUndoWhileCovered).
 - S9a.32 Returning from Home keeps a focused field above the keyboard (Viewing.testAnswers).
-- S9a.33 A disconnected draft identifies its app and offers retry after reconnection elsewhere (ThreadRows.testDisconnectedDraft).
+- S9a.33 A disconnected draft opens Integrations and offers retry on return (ThreadRows.testDisconnectedDraft).
 - S9a.34 Away from the end, the line being read follows the keyboard on opening and after Home. A reply banner alone leaves it still (Replying.testKeyboardReading, Screen.testBanner).
 - S9a.35 After Undo ends, a pending discard stays collapsed through the server response (Viewing.testStackAndDraft).
 - S9a.36 Choosing the second focus and reacting to its card use the displayed option and message (Viewing.testSecondChoice).
@@ -455,7 +453,6 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S10b.23 Words, names, a routine, photos, files and a quote leave as one message: the routine runs, the files go up, then the words leave. After a failure at any of these, everything comes back and the next try repeats nothing that was done (Mentioning.testTogether).
 - S10b.24 With only a routine named, it runs and a photo leaves without words, as in Expo (Mentioning.testPhotoForARoutine).
 - S10b.25 Files stand over the words when the list or dictation opens, and the list stands over them. Dictating hides “Attach file” and holds the files as they are, as in Expo (Composing.testAttached).
-- Out · The `/` list, editing a sent message, and link previews while typing.
 - Out · Names drawn apart in the bubbles already sent, as Expo does.
 
 ## S11 Your turn and Home actions
@@ -585,7 +582,6 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Track accepted jobs across navigation, backgrounding and transient failures. Open their stages, continue in the background or dismiss results.
 - Recover a failure or confirm that workers have stopped before releasing an interrupted computer.
 - testRecovery covers a missed check and terminal failure. Management.testManage exercises reset cancellation and continuing recovery in the background.
-- Out · Watching and controlling a live desktop belongs to 19b.
 
 ## S14c Skills
 
@@ -789,7 +785,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Long selection paragraphs are split for layout only. Selection and copy return the original characters (Prose.testSelectionAcrossParagraphs).
 - Table previews show every parsed row, clamp wide cells to two lines and announce the body row count. A header alone has no action (ReadingJourney.testRead, manual VoiceOver check).
 - Scroll through 500 messages with step and task data in the snapshot (Screen.testReadingScroll).
-- Block coverage carried forward includes text, progress, ask, choice, app_connect, widget, image, file, link_preview, skill_source, meta, channel_message and handoff. Link mentions supply metadata. Reasoning stays hidden. Bot proposals already use the decision editor.
+- Block coverage carried forward includes text, progress, ask, choice, app_connect, widget, image, file, link_preview, skill_source, meta, channel_message and handoff. Inline links still use their original text without the link mention’s label or icon. Reasoning stays hidden. Bot proposals already use the decision editor.
 
 ### S18b Following work
 
@@ -881,3 +877,14 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S21 · testInterruptedMigration — Preserve an unverified original and retry failed cleanup without losing access.
 - S21 · testForgetSuggestions — Forget suggestions at sign-out and on server change.
 - S21 · testReceiptAndDonation — Honor a receipt after session loss. Remove late suggestions and exclude message content.
+
+## S22a Conversation actions
+
+- Talk.testChannelProposal — Decline a channel proposal with the same actions as in Expo.
+- Writer.testChannelAndReconnect — Show the channel’s space, name, section, bots and brief. Approve, then open the new group in its own space even before the next roster arrives.
+- Writer.testChannelAndReconnect — Open Integrations from a disconnected draft and retry on return.
+- Talk.testReplaceEditedMail — Send edited mail with the message replacing it. Keep edits after refusal or a lost response and omit them if the decision changed during upload.
+- Talk.testQuietRefresh — While following the latest page, check for missed events after 5 seconds of work or 30 seconds at rest. A failure leaves the page alone. Stop on leaving, in the background or while reading history.
+- Writer.testBotPage — Open the instructions editor from an owned bot’s creation event when it has no instructions yet.
+- SearchTests.testDestinations — Keep authorized hits absent from the roster. Search can see a newly created chat before Home refreshes and groups absent from the active list.
+- Writer.testChannelAndReconnect — Show the installed version and build below Sign out.

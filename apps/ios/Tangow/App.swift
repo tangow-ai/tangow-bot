@@ -133,6 +133,7 @@ struct Tabs: View {
 struct TurnFeed: View {
   let session: Session
   let taps: Int
+  @State private var route = FollowRoute()
   @State private var path: [WaitingItem] = []
   @State private var position = ScrollPosition(edge: .top)
   @Environment(\.dynamicTypeSize) private var size
@@ -215,6 +216,12 @@ struct TurnFeed: View {
       }
       .toolbar(.hidden, for: .navigationBar)
       .onAmbient(header: true)
+      .navigationDestination(isPresented: $route.integrations) {
+        Integrations(session: session, owner: session.isDeploymentOwner)
+      }
+      .navigationDestination(item: $route.helper) { chat in
+        ThreadView(conversation: session.conversation(with: chat))
+      }
       .navigationDestination(for: WaitingItem.self) { item in
         ThreadView(conversation: session.conversation(with: item.chat), entry: item.entryId)
       }
@@ -234,11 +241,11 @@ struct TurnFeed: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
       } else {
-        PromptView(card: Decision(receipt, row: item.id, in: talk))
+        PromptView(card: Decision(receipt, row: item.id, in: talk), feedRoute: route)
       }
     } else if let card = talk.card(item) {
       PromptView(
-        card: card,
+        card: card, feedRoute: route,
         protectedValue: Binding(get: { secrets[item.id] ?? "" }, set: { secrets[item.id] = $0 }))
     } else {
       Text(t("Open Tangow to see this"))

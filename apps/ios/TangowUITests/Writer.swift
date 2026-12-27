@@ -24,7 +24,12 @@ import XCTest
     let digest = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Weekly digest'"))
       .firstMatch
     XCTAssertTrue(digest.waitForExistence(timeout: 6))
+    let instructions = app.buttons["Write its first instructions"]
+    XCTAssertTrue(instructions.waitForExistence(timeout: 5))
     shot("Activity")
+    instructions.tap()
+    XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 5))
+    app.buttons["Cancel"].firstMatch.tap()
     digest.tap()
     XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 3))
     shot("Report")
@@ -86,6 +91,75 @@ import XCTest
     app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
   }
   private func back() { app.navigationBars.buttons.firstMatch.tap() }
+
+  func testChannelAndReconnect() {
+    continueAfterFailure = false
+    app.launch()
+    for french in [false, true] {
+      signIn(app, password: "proposals")
+      let settings = french ? "Réglages" : "Settings"
+      let mode = french ? "dark" : "light"
+      XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 12))
+      app.buttons["Settings"].tap()
+      button("Appearance").tap()
+      app.buttons[french ? "Dark" : "Light"].firstMatch.tap()
+      if french {
+        button("Language").tap()
+        app.buttons["Français"].firstMatch.tap()
+      }
+      let signout = app.buttons[french ? "Se déconnecter" : "Sign out"]
+      for _ in 0..<5 where !signout.isHittable { app.swipeUp() }
+      let footer = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9.]+ [(][0-9]+[)]")).firstMatch
+      XCTAssertTrue(footer.waitForExistence(timeout: 4))
+      shot(mode + "-version")
+      back()
+      if app.navigationBars.buttons["Lab"].waitForExistence(timeout: 1) { app.swipeLeft() }
+      XCTAssertTrue(button("Writer").waitForExistence(timeout: 10))
+      button("Writer").tap()
+      let approve = app.buttons[french ? "Créer le canal" : "Create channel"]
+      XCTAssertTrue(approve.waitForExistence(timeout: 6))
+      shot(mode + "-proposal")
+      approve.tap()
+      let reconnect = app.buttons[french ? "Reconnecter Mail" : "Reconnect Mail"]
+      XCTAssertTrue(reconnect.waitForExistence(timeout: 6))
+      shot(mode + "-disconnected")
+      reconnect.tap()
+      XCTAssertTrue(app.navigationBars[french ? "Intégrations" : "Integrations"].waitForExistence(timeout: 6))
+      shot(mode + "-integrations")
+      back()
+      XCTAssertTrue(app.buttons[french ? "Réessayer" : "Try again"].waitForExistence(timeout: 5))
+      let open = app.buttons[french ? "Ouvrir le canal" : "Open channel"]
+      if !open.isHittable { app.swipeDown() }
+      shot(mode + "-created")
+      open.tap()
+      let welcome = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Welcome aboard.'")).firstMatch
+      XCTAssertTrue(welcome.waitForExistence(timeout: 5))
+      shot(mode + "-channel")
+      back()
+      back()
+      // The new channel is searchable before Home has listed it.
+      app.bar.buttons[french ? "Rechercher" : "Search"].tap()
+      let field = app.searchFields.firstMatch
+      XCTAssertTrue(field.waitForExistence(timeout: 5))
+      field.typeText("launch")
+      let hit = button("Launch")
+      XCTAssertTrue(hit.waitForExistence(timeout: 5))
+      shot(mode + "-search")
+      hit.tap()
+      XCTAssertTrue(welcome.waitForExistence(timeout: 5))
+      app.bar.buttons[french ? "Accueil" : "Home"].tap()
+      if app.navigationBars.buttons["Lab"].waitForExistence(timeout: 1) { app.swipeLeft() }
+      XCTAssertTrue(app.buttons[settings].waitForExistence(timeout: 5))
+      app.buttons[settings].tap()
+      if french {
+        button("Apparence").tap()
+        app.buttons["Système"].firstMatch.tap()
+        button("Langue").tap()
+        app.buttons["English"].firstMatch.tap()
+      }
+      signOut(app)
+    }
+  }
 
   func testSettings() {
     continueAfterFailure = false
@@ -178,6 +252,9 @@ import XCTest
       XCTAssertTrue(title.waitForExistence(timeout: 5))
       title.tap()
       XCTAssertTrue(app.buttons[settings].firstMatch.waitForExistence(timeout: 5))
+      let write = app.buttons[french ? "Rédigez ses premières instructions" : "Write its first instructions"]
+      XCTAssertTrue(write.waitForExistence(timeout: 5))
+      capture("creation")
       app.buttons["Routines"].firstMatch.tap()
       let digest = button("Weekly digest")
       XCTAssertTrue(digest.waitForExistence(timeout: 5))

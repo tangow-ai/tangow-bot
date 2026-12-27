@@ -22,6 +22,8 @@ struct StepCall: Identifiable {
   var peer: Row.Peer?
   var report: Row.Report?
   var activityOpen = false
+  var integrations = false
+  @ObservationIgnored weak var screen: ThreadController?
 }
 
 struct FollowDestinations: ViewModifier {
@@ -30,6 +32,9 @@ struct FollowDestinations: ViewModifier {
   func body(content: Content) -> some View {
     if let session = talk.session {
       content
+        .navigationDestination(isPresented: $route.integrations) {
+          Integrations(session: session, owner: session.isDeploymentOwner)
+        }
         .navigationDestination(item: $route.computer) { id in
           if let chat = session.roster[id], !chat.isGroup, chat.spaceId == talk.chat.spaceId {
             Group {

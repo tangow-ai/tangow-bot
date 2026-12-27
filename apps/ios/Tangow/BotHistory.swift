@@ -8,6 +8,7 @@ struct BotHistory: View {
   let page: BotModel
   @Environment(\.dynamicTypeSize) private var size
   @Binding var report: BotActivity.Item?
+  var write: (() -> Void)? = nil
 
   var body: some View {
     Group {
@@ -80,6 +81,11 @@ struct BotHistory: View {
         ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
       layout {
         content(row)
+        if row.creation == true, let write, !page.locked, page.value("instructions").isEmpty {
+          Button(action: write) {
+            Text(t("Write its first instructions")).frame(minHeight: 44).contentShape(Rectangle())
+          }.buttonStyle(.borderless).tint(Tokens.primary)
+        }
         if row.stop == true && !page.locked {
           Button(t("Stop"), role: .destructive) { Task { await page.stop(row) } }
             .buttonStyle(.borderless).disabled(page.stopping.contains(row.id))

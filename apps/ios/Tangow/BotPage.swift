@@ -49,7 +49,7 @@ struct BotPage: View {
         .listRowBackground(Color.clear)
         .listRowInsets(EdgeInsets())
         switch tab {
-        case .activity: BotHistory(page: page, report: $report)
+        case .activity: BotHistory(page: page, report: $report, write: { editor = .instructions })
         case .routines: Routines(page: page).tint(Tokens.primary)
         case .knowledge: Knowledge(page: page, document: $document).id(revision)
         case .settings:

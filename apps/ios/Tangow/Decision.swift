@@ -9,6 +9,17 @@ struct Prompt: Decodable, Hashable {
     let id, label, value: String
     let editable: Bool
   }
+  struct Channel: Decodable, Hashable {
+    let name, bots, brief: String
+    let section, space: String?
+  }
+  struct Destination: Decodable, Hashable {
+    let id, label: String
+    let spaceId: String?
+  }
+  var channel: Channel?
+  var destination: Destination?
+  var reconnect: Bool?
   struct Routine: Decodable, Hashable {
     let name, schedule, prompt: String
     let notify: Bool
@@ -107,6 +118,7 @@ struct QuestionView: Decodable {
       }
     }
   }
+  var reconnectOpened = false
   var discarding = false
   var taps = 0
   var commits = 0

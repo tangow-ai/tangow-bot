@@ -44,7 +44,8 @@ type Target = ReturnType<typeof waitingAnswerTarget>;
 type Field = { id: string; label: string; value: string; editable: boolean };
 function result(b: AskCardBlock) {
   if (b.status !== "answered") return t("No longer active");
-  if (b.routine) {
+  if (b.routine || b.channel) {
+    if (b.created?.kind === "channel") return `${t("Channel created")} · ${b.created.label}`;
     if (b.created)
       return `${b.confirms === "updated" ? t("Routine updated") : t("Routine created")} · ${b.created.label}`;
     switch (routineCardSettlement(b)) {
@@ -154,7 +155,9 @@ export function present(
     }
     return { ...card, kind: "question" };
   }
-  if (!isApprovalAskBlock(b) || b.channel) return null;
+  if (!isApprovalAskBlock(b)) return null;
+  // Older cards can carry a channel string instead of a proposal preview.
+  if (b.channel && !Array.isArray(b.channel.bots)) return null;
   const d = b.draft;
   if (d) {
     const owner = !d.owner || d.owner.userId === roster.viewer;
@@ -175,7 +178,7 @@ export function present(
               : active
                 ? ""
                 : t("No longer active");
-    const primary = draftPrimaryAction(d.failure, true);
+    const primary = draftPrimaryAction(d.failure, false);
     for (const role of RECIPIENT_ROLES) {
       const value = draftAddresses(d, role);
       if (value || d.fields?.[role] !== undefined)
@@ -199,6 +202,7 @@ export function present(
         : (d.failure?.reason ?? ""),
       status,
       kind: "draft",
+      reconnect: primary === "reconnect",
       undo: DRAFT_UNDO_MS,
       sentLine: draftSentLine(d),
       sentTo: state.kind === "sent" ? draftSentTo(d) : undefined,
@@ -207,10 +211,22 @@ export function present(
       account: d.app.account,
       app: d.app.name,
       actions: [
-        { id: "allow", label: primary === "try_again" ? t("Try again") : t("Send") },
+        {
+          id: "allow",
+          label:
+            primary === "reconnect"
+              ? t("Reconnect {app}", { app: d.app.name })
+              : primary === "try_again"
+                ? t("Try again")
+                : t("Send"),
+        },
         { id: "deny", label: t("Discard") },
       ],
     };
+  }
+  if (b.channel) {
+    card.title = t("Create channel?");
+    card.detail = "";
   }
   const r = b.routine;
   if (r && !key) card.detail = "";
@@ -228,8 +244,19 @@ export function present(
     ...card,
     checked:
       b.status === "answered" &&
-      (b.routine ? !!b.created : b.answer === "allow" || b.answer === "always"),
-    kind: bot ? "bot" : r ? "routine" : "approval",
+      (b.routine || b.channel ? !!b.created : b.answer === "allow" || b.answer === "always"),
+    kind: bot ? "bot" : r ? "routine" : b.channel ? "channel" : "approval",
+    channel:
+      key && b.channel
+        ? {
+            name: b.channel.name,
+            space: b.channel.space,
+            brief: b.channel.brief,
+            section: b.channel.section ? `${t("Section")} · ${b.channel.section}` : undefined,
+            bots: `${t("Bots")} · ${b.channel.bots.map((bot) => bot.name).join(", ")}`,
+          }
+        : undefined,
+    destination: b.status === "answered" && b.created?.kind === "channel" ? b.created : undefined,
     created: b.created?.label,
     routineId: b.created?.kind === "routine" ? b.created.id : undefined,
     routine: key ? r : undefined,
@@ -275,6 +302,22 @@ export function submit(id: string, group: boolean, key: string, raw: string, sec
   });
 }
 
+export function mailChanges(d: NonNullable<AskCardBlock["draft"]>, fields: Input["fields"]) {
+  let recipients = d.recipients;
+  for (const role of RECIPIENT_ROLES) {
+    const room = d.fields?.[role];
+    if (room === undefined || fields[role] === draftAddresses(d, role)) continue;
+    const line = takeAddresses([], fields[role]!, room, true);
+    if (line.typed.trim()) return undefined;
+    recipients = withRole(recipients, role, line.addresses);
+  }
+  return draftChanges(d, {
+    text: fields.text,
+    subject: d.fields?.subject ? fields.subject : undefined,
+    recipients,
+  });
+}
+
 function edited(b: AskCardBlock, fields: Input["fields"]) {
   let edits: ReturnType<typeof spawnBotEdits> | ReturnType<typeof draftChanges>;
   if (b.spawnBot && fields.name !== undefined) {
@@ -303,19 +346,9 @@ function edited(b: AskCardBlock, fields: Input["fields"]) {
   }
   const d = b.draft;
   if (d) {
-    let recipients = d.recipients;
-    for (const role of RECIPIENT_ROLES) {
-      const room = d.fields?.[role];
-      if (room === undefined || fields[role] === draftAddresses(d, role)) continue;
-      const line = takeAddresses([], fields[role]!, room, true);
-      if (line.typed.trim()) return { reason: t("Not an email address") };
-      recipients = withRole(recipients, role, line.addresses);
-    }
-    const changes = draftChanges(d, {
-      text: fields.text,
-      subject: d.fields?.subject ? fields.subject : undefined,
-      recipients,
-    });
+    const changes = mailChanges(d, fields);
+    if (!changes) return { reason: t("Not an email address") };
+    const recipients = changes.recipients ?? d.recipients;
     if (!fields.text?.trim()) return { reason: t("Enter a message.") };
     if (fields.text.length > ASK_DRAFT_TEXT_MAX_LENGTH)
       return {
