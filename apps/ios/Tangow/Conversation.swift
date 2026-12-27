@@ -29,15 +29,16 @@ import SwiftUI
   private(set) var focus: String?
   private var foundOlder: String?
   private var request = UUID()
-  private var historyVersion = 0
   private var clearID: String?
   private(set) var clearing = false
   var readingError: String?
 
-  func speak(_ reading: Row.Reading, id: String) async {
+  func speak(id: String) async {
     guard let session, !gone, !dictation.on else { return }
     do {
-      try await session.playback.play(Services(session, chat: chat), reading: reading, id: id)
+      let api = Services(session, chat: chat)
+      guard let reading = try await session.engine?.reading(self.id, id, pinned: found != nil), !gone else { return }
+      try await session.playback.play(api, reading: reading, id: id)
     } catch is CancellationError {} catch {
       if !gone { readingError = settingsFailure(error, t("Could not speak")) }
     }
@@ -56,22 +57,21 @@ import SwiftUI
         then: { _, _ in })
     } catch { failure = error }
     guard !gone, (try? api.check()) != nil else { return }
-    historyVersion += 1
     let loaded = await load()
     guard !gone, (try? api.check()) != nil else { return }
-    if !loaded {
-      latest()
-      live = nil
-      unreachable = true
-    } else if let failure, clearID == previous {
-      refusal = settingsFailure(failure, t("Could not clear conversation"))
-    } else if clearID == previous {
+    guard clearID == previous else { return }
+    if let failure {
+      refusal = settingsFailure(failure, t("Could not confirm whether the conversation was cleared."))
+    } else {
       resetHistory()
+      if !loaded {
+        live = nil
+        unreachable = true
+      }
     }
   }
 
   private func resetHistory() {
-    historyVersion += 1
     latest()
     reply = nil
     cancelEdit()
@@ -121,14 +121,13 @@ import SwiftUI
   private func history(before: String = "", around: String = "", pinned: Bool) async {
     guard let session else { return }
     let chat = chat
-    let version = historyVersion
     let mine = request
     do {
       let change = try await session.ask(
         for: chat, { try await $0.history(chat, before: before, around: around) },
         then: { engine, raw in
           try Task.checkCancellation()
-          guard version == historyVersion, !pinned || request == mine else { throw CancellationError() }
+          guard !pinned || request == mine else { throw CancellationError() }
           return try await engine.page(id, raw, around: around, before: before, pinned: pinned)
         })
       if !pinned {
@@ -140,7 +139,7 @@ import SwiftUI
         focus = target
       }
     } catch {
-      guard version == historyVersion, !Task.isCancelled, !pinned || request == mine else { return }
+      guard !Task.isCancelled, !pinned || request == mine else { return }
       refusal = around.isEmpty ? t("Could not load earlier messages") : t("Could not open message")
     }
   }
@@ -415,7 +414,6 @@ import SwiftUI
   /// `wanted` is dropped before the engine takes it in: rows it has handed over are not sent twice.
   @discardableResult func load(while wanted: () -> Bool = { true }) async -> Bool {
     guard let session, !gone else { return false }
-    let version = historyVersion
     let settled = !sending
     do {
       let chat = chat
@@ -423,7 +421,7 @@ import SwiftUI
         for: chat,
         { try await $0.read(chat) },
         then: { engine, page in
-          guard wanted(), !gone, version == historyVersion else { throw CancellationError() }
+          guard wanted(), !gone else { throw CancellationError() }
           return try await engine.open(id, page, whole: lines == nil)
         })
       let again = lines != nil

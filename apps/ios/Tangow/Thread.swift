@@ -865,11 +865,19 @@ private struct MessageMenu: ViewModifier {
           .controlGroupStyle(.palette).menuActionDismissBehavior(.enabled)
         }
         reply
-        copy
+        primary
+        clipboard
+        preview
+        select
+        share
       }
-      // The system offers the last one first. Present Reply first.
+      // VoiceOver traverses these in reverse, starting with Reply and reactions.
       .accessibilityActions {
-        copy
+        share
+        select
+        preview
+        clipboard
+        primary
         ForEach(emoji.reversed(), id: \.self) { emoji in
           Button(t("React {emoji}", ["emoji": emoji])) { react(emoji) }
         }
@@ -886,27 +894,41 @@ private struct MessageMenu: ViewModifier {
     if let target = line.row.target, !conversation.dimmed(line.row) {
       Button(t("Reply"), systemImage: "arrowshape.turn.up.left") { conversation.answer(target) }
     }
+  }
+
+  @ViewBuilder private var primary: some View {
     if let edit = line.row.edit, !conversation.dimmed(line.row) {
       Button(t("Edit and resend"), systemImage: "pencil") { conversation.beginEdit(edit) }.disabled(conversation.sending)
     }
-    if let reading = line.row.speech {
+    if line.row.speech == true {
       Button(t("Speak message"), systemImage: "speaker.wave.2") {
-        Task { await conversation.speak(reading, id: line.id) }
+        Task { await conversation.speak(id: line.id) }
       }.disabled(conversation.dictation.on)
     }
   }
 
-  @ViewBuilder private var copy: some View {
+  @ViewBuilder private var clipboard: some View {
     if let text = line.copyText {
       Button(t("Copy"), systemImage: "doc.on.doc") { UIPasteboard.general.string = text }
     }
+  }
+
+  @ViewBuilder private var preview: some View {
     if let message = line.row.previewID {
       Button(t("Remove preview"), systemImage: "eye.slash") { Task { await conversation.removePreview(message) } }
     }
+  }
+
+  @ViewBuilder private var select: some View {
     if let text = line.copyText {
       Button(t("Select text"), systemImage: "character.cursor.ibeam") {
         shelf?.read(t("Select text"), SelectMessage(text: text))
       }
+    }
+  }
+
+  @ViewBuilder private var share: some View {
+    if let text = line.copyText {
       ShareLink(item: text) { Label(t("Share"), systemImage: "square.and.arrow.up") }
     }
   }

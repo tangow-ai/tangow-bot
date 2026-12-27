@@ -59,6 +59,7 @@ import XCTest
       let table = app.descendants(matching: .any).matching(
         NSPredicate(format: "label CONTAINS %@", french ? "Tableau" : "Table")
       ).firstMatch
+      capture("bubble")
       table.tap()
       XCTAssertTrue(app.staticTexts["Riverside"].waitForExistence(timeout: 4))
       capture("records")

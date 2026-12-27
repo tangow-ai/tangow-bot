@@ -78,14 +78,23 @@ final class Prose: XCTestCase {
     XCTAssertEqual(bare.map(plain), ["A|B/1|2"])
   }
 
+  func testSelectionAcrossParagraphs() throws {
+    let text = String(repeating: "a", count: 2047) + "🌕" + String(repeating: "b", count: 2_000_000)
+    let layout = SelectionText(text)
+    XCTAssertLessThan(layout.display.split(separator: "\n").map(\.count).max()!, 2100)
+    XCTAssertEqual(layout.selected(NSRange(location: 2046, length: 5)), "a🌕b")
+    XCTAssertEqual(layout.selected(NSRange(location: 0, length: layout.display.utf16.count)), text)
+  }
+
   func testWholeTable() async throws {
     let labels = (1...30).map { "Field \($0)" }.joined(separator: "|")
-    let separator = Array(repeating: "---", count: 30).joined(separator: "|")
+    let separator = Array(repeating: "-", count: 30).joined(separator: "|")
     let values = Array(repeating: "مرحبا", count: 29).joined(separator: "|")
     let text = "|\(labels)|\n|\(separator)|\n" + (1...1000).map { "|\($0)|\(values)|" }.joined(separator: "\n")
     let row = try await engine.open("b", Sample.snapshot([Sample.bot(1, text)])).rows[0]
     guard case .table(let preview) = row.blocks.first else { return XCTFail() }
-    let table = await engine.records(preview, source: row.tableSource, index: 0)
+    let source = try await engine.tableText("b", XCTUnwrap(row.tableSource), pinned: false)
+    let table = await engine.records(preview, source: source, index: 0)
     XCTAssertEqual(table.count, 1001)
     XCTAssertEqual(table.last?.count, 30)
     XCTAssertEqual(table.last?.last, AttributedString("مرحبا"))

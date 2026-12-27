@@ -1,6 +1,14 @@
 // English key, then French, Russian and Simplified Chinese.
 export const native = [
   [
+    "Could not confirm whether the conversation was cleared.",
+    "Impossible de confirmer si la conversation a été effacée.",
+    "Не удалось подтвердить очистку беседы.",
+    "无法确认对话是否已清除。",
+  ],
+  ["{count} rows", "{count} lignes", "Строк: {count}", "{count} 行"],
+  ["1 row", "1 ligne", "1 строка", "1 行"],
+  [
     "Editing message · 1 message after it will be removed",
     "Modification · Le message suivant sera supprimé",
     "Изменение · Следующее сообщение будет удалено",

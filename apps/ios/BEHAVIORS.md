@@ -414,7 +414,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S9b.17 A reaction pops when it appears or its count rises, whoever sent it, never when a page opens or scrolls. Reduce Motion stops it (manual visual check).
 - S9b.18 A success haptic follows one’s own reaction once the server has it, never a refused one. Reduce Motion keeps it, as in Expo (Talk.testReact counts them, manual device check).
 - S9b.19 Holding an image or a file opens the menu and nothing else, also without words. A tap still opens it (Viewing.testViewing).
-- S9b.20 VoiceOver offers Reply, each reaction and Copy as actions of the message, in that order, whose reading includes its reactions and their counts (manual VoiceOver check).
+- S9b.20 VoiceOver offers Reply, reactions, Edit and resend or Speak message, Copy, Remove preview where available, Select text and Share, in that order, whose reading includes its reactions and their counts (manual VoiceOver check).
 - S9b.21 The largest text, dark mode and Reduce Motion. At the accessibility sizes the menu shows the reactions on two lines of three (Replying.testLargest, manual visual check).
 - S9b.22 The same words for the same message keep their nonce until a message leaves, also when another target was tried in between: the server may hold the first try (Talk.testReplyFailure).
 - S9b.23 A reply to a message the live page does not hold leaves with its words, so its quote shows there too. Only for a whole message of words, up to the 2,000 characters of the contract: the bot then reads the quote alone (Talk.testReplyFound).
@@ -768,6 +768,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Hold a message for reactions and Reply, then Edit and resend for eligible sent messages or Speak message for a bot's words (ReadingJourney.testRead, Talk.testReadMessage).
 - Copy, Remove preview when available, Select text and Share follow. Selection freezes the words in a system text view above the conversation (ReadingJourney.testRead).
 - Share hands just the clipboard text to the system. Files keep their own system preview and share action (manual share destination check).
+- Unlike Expo, speech skips hidden agent steps. Routine results can also be spoken.
 - A voice reads each prepared utterance with the speaker's bot ID. Missing voice settings explain how to enable playback (Talk.testReadMessage).
 - Stop dismisses playback, including while waiting for the first utterance (Talk.testStopBeforeAudio).
 - A new message, a sample, dictation, an audio interruption, leaving the page, changing space or signing out ends playback (manual audio check).
@@ -776,7 +777,10 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - A shared title only offers clearing. Group titles open group settings (Talk.testSharedTitleAndGroup).
 - Cancel the clear confirmation to keep the conversation (ReadingJourney.testRead).
 - Confirm once to remove messages and stop work. A lost reply triggers a fresh read. A clear leaves search history, drops reply and edit targets and keeps the unsent words (Talk.testClearAfterLostReply).
-- A refusal leaves messages in place and shows the reason (Talk.testClearRefused).
+- A refusal keeps messages and shows the reason. An unknown outcome keeps the chat visible and says that the clear could not be confirmed (Talk.testClearRefused, Talk.testClearOffline).
+- A streamed clear takes precedence over a failed refresh. An older clear leaves the current reply alone (Talk.testStreamClearsDuringRead, Talk.testOlderClearKeepsReply).
+- Long selection paragraphs are split for layout only. Selection and copy return the original characters (Prose.testSelectionAcrossParagraphs).
+- Table previews show every parsed row, clamp wide cells to two lines and announce the body row count. A header alone has no action (ReadingJourney.testRead, manual VoiceOver check).
 - Scroll through 500 messages with step and task data in the snapshot (Screen.testReadingScroll).
 - Block coverage carried forward includes text, progress, ask, choice, app_connect, widget, image, file, link_preview, skill_source, meta, channel_message and handoff. Link mentions supply metadata. Reasoning stays hidden. Bot proposals already use the decision editor.
 - Out · Part B follows separately for child_bot cards, peer conversation history, background task lines and ring, routine_run navigation, steps and debug Activity. The current thread shows peer summaries and routine results.

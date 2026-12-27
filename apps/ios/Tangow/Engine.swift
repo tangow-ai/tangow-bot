@@ -316,6 +316,14 @@ actor Engine {
     }
   }
 
+  func reading(_ chat: String, _ row: String, pinned: Bool) throws -> Row.Reading {
+    try call("reading", [chat, row, pinned, false])
+  }
+
+  func tableText(_ chat: String, _ row: String, pinned: Bool) throws -> String {
+    try call("reading", [chat, row, pinned, true])
+  }
+
   func records(_ preview: [[AttributedString]], source: String?, index: Int) -> [[AttributedString]] {
     var rows = preview
     if let source {

@@ -246,7 +246,9 @@ struct VoiceSettings: View {
       guard mine == generation else { throw CancellationError() }
     }
     do {
-      let fields = reading.map { ["botId": $0.botId, "text": $0.text] } ?? [:]
+      var fields = [String: String]()
+      fields["text"] = reading?.text
+      fields["botId"] = reading?.botId
       let speech: PreparedVoice = try await api.read("voice/prepare", fields)
       try check()
       guard speech.ready else { throw Failure.rejected(t("Add a voice provider in Voice settings.")) }

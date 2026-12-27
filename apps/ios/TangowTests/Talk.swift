@@ -84,14 +84,16 @@ import XCTest
   }
   func testReadMessage() async throws {
     server.answers["threads/get"] = {
-      Sample.snapshot([Sample.user(1, "Question"), Sample.bot(2, "The answer", from: "guide")])
+      Sample.snapshot([Sample.user(1, "Question"), Sample.entry(2, "assistant.text", ["blocks": [
+        ["kind":"steps", "steps":[["label":"Hidden", "count":2]]], Sample.text("The answer")
+      ]], run: "r", from: "guide")])
     }
     await talk.load()
     XCTAssertNil(talk.live?.first?.row.speech)
     let line = try XCTUnwrap(talk.live?.last)
-    let reading = try XCTUnwrap(line.row.speech)
+    XCTAssertEqual(line.row.speech, true)
     server.answers["voice/prepare"] = { #"{"json":{"ready":false,"utterances":[]}}"# }
-    await talk.speak(reading, id: line.id)
+    await talk.speak(id: line.id)
     let body = try XCTUnwrap(server.bodies["voice/prepare"]?.first)
     XCTAssertEqual(body["text"] as? String, "The answer")
     XCTAssertEqual(body["botId"] as? String, "guide")
@@ -104,7 +106,9 @@ import XCTest
       session?.playback.stop()
       return #"{"json":{"ready":true,"utterances":["Late"]}}"#
     }
-    await talk.speak(.init(text: "Late", botId: "b"), id: "e2")
+    server.answers["threads/get"] = { Sample.snapshot([Sample.bot(1, "Late")]) }
+    await talk.load()
+    await talk.speak(id: "e1")
     XCTAssertEqual(server.asked.last, "voice/prepare")
     XCTAssertNil(talk.readingError)
   }
@@ -145,8 +149,47 @@ import XCTest
     XCTAssertFalse(server.asked.contains("threads/clear"))
   }
 
+  func testStreamClearsDuringRead() async throws {
+    await talk.load()
+    server.answers["threads/get"] = { [session, talk] in
+      var clear = Sample.entry(2, "clear", [:])
+      clear["parentId"] = NSNull()
+      let delta = try await session!.engine!.events("b", [Sample.appended(101, [clear], run: nil)])
+      XCTAssertEqual(delta.clearID, "e2")
+      talk!.apply(delta)
+      throw Failure.server
+    }
+    await talk.clearConversation()
+    XCTAssertFalse(talk.unreachable)
+    XCTAssertEqual(talk.live?.last?.row.text, "Conversation cleared")
+  }
+
+  func testOlderClearKeepsReply() async throws {
+    server.answers["threads/get"] = {
+      Sample.snapshot([Sample.user(3, "Three")], group: ["olderCursor": "e3"])
+    }
+    await talk.load()
+    talk.answer(try XCTUnwrap(talk.live?.last?.row.target))
+    server.answers["threads/messages"] = {
+      Sample.snapshot([Sample.entry(1, "clear", [:]), Sample.bot(2, "Two")])
+    }
+    await talk.earlier()
+    XCTAssertEqual(talk.live?.count, 3)
+    XCTAssertEqual(talk.reply?.id, "e3")
+  }
+
+  func testClearOffline() async throws {
+    await talk.load()
+    server.answers["threads/get"] = { throw Failure.server }
+    server.answers["threads/clear"] = { throw Failure.server }
+    await talk.clearConversation()
+    XCTAssertEqual(talk.error, "Could not confirm whether the conversation was cleared.")
+    XCTAssertEqual(talk.live?.first?.copyText, "Go")
+  }
+
   func testClearRefused() async throws {
     await talk.load()
+    server.answers["threads/get"] = { throw Failure.server }
     server.answers["threads/clear"] = { throw Failure.rejected("Unavailable") }
     await talk.clearConversation()
     XCTAssertEqual(talk.error, "Unavailable")

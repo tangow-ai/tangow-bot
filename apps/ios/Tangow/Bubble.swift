@@ -413,21 +413,22 @@ struct BlockView: View, Equatable {
     @Environment(\.shelf) private var shelf
     var body: some View {
       ScrollView(.horizontal) {
-        if let shelf {
+        if let shelf, rows.count > 1 {
           Button { shelf.table(rows, source: source, index: index) } label: { grid }
-            .buttonStyle(.plain).accessibilityLabel(t("Table")).accessibilityHint(t("Opens the full table"))
+            .buttonStyle(.plain).accessibilityLabel(Text(t("Table")) + Text(", ") + Text(rows.count == 2 ? t("1 row") : t("{count} rows", ["count": rows.count - 1])))
+            .accessibilityHint(t("Opens the full table"))
         } else { grid }
       }
     }
 
     private var grid: some View {
       Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
-        ForEach(rows.indices.prefix(shelf == nil ? rows.count : 6), id: \.self) { index in
+        ForEach(rows.indices, id: \.self) { index in
           if index > 0 { Divider() }
           GridRow {
             ForEach(rows[index].indices, id: \.self) { column in
               Text(rows[index][column]).fontWeight(index == 0 ? .semibold : nil)
-                .lineLimit(shelf == nil ? nil : 3)
+                .lineLimit(shelf == nil ? nil : (index == 0 || rows[index].count > 3 ? 2 : 3))
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: shelf == nil ? nil : 220, alignment: .leading)
             }

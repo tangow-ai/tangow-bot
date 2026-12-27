@@ -60,8 +60,9 @@ struct ConversationTitle<Heading: View>: View {
 struct TableRecords: View {
   let engine: Engine
   let preview: [[AttributedString]]
-  let source: String?
   let index: Int
+  let source: () async throws -> String?
+  @State private var failed = false
   @State private var rows: [[AttributedString]] = []
   var body: some View {
     List {
@@ -78,20 +79,95 @@ struct TableRecords: View {
         }.textSelection(.enabled)
       }
     }
-    .overlay { if rows.isEmpty { ProgressView() } }
-    .task { rows = await engine.records(preview, source: source, index: index) }
+    .overlay {
+      if failed { Text(t("Could not load this chat")) } else if rows.isEmpty { ProgressView() }
+    }
+    .task {
+      do { rows = await engine.records(preview, source: try await source(), index: index) } catch {
+        failed = true
+      }
+    }
   }
 }
 
-struct SelectMessage: UIViewRepresentable {
+/// TextKit lays out a paragraph at once. Keep artificial paragraph breaks out of selections.
+struct SelectionText: Sendable {
+  let original: String
+  let display: String
+  private let breaks: [Int]
+
+  init(_ text: String) {
+    original = text
+    if text.utf8.count < 2048 {
+      display = text
+      breaks = []
+      return
+    }
+    var offsets = [Int]()
+    var result = ""
+    var start = text.startIndex
+    var length = 0
+    var position = 0
+    for i in text.indices {
+      if length >= 2048 {
+        result += text[start..<i]
+        offsets.append(position + offsets.count)
+        result += "\n"
+        start = i
+        length = 0
+      }
+      let character = text[i]
+      position += character.utf16.count
+      length = character.isNewline ? 0 : length + 1
+    }
+    result += text[start...]
+    display = result
+    breaks = offsets
+  }
+
+  func selected(_ range: NSRange) -> String {
+    func offset(_ index: Int) -> Int { index - breaks.prefix { $0 < index }.count }
+    let lower = offset(range.location)
+    let upper = offset(NSMaxRange(range))
+    return (original as NSString).substring(with: NSRange(location: lower, length: upper - lower))
+  }
+}
+
+struct SelectMessage: View {
   let text: String
+  @State private var content: SelectionText?
+  var body: some View {
+    Group {
+      if let content { SelectionView(content: content) } else { ProgressView() }
+    }.task { content = await Task.detached { [text] in SelectionText(text) }.value }
+  }
+}
+
+private final class SelectionReader: UITextView {
+  var content: SelectionText?
+  override func text(in range: UITextRange) -> String? {
+    guard let content else { return super.text(in: range) }
+    return content.selected(
+      NSRange(
+        location: offset(from: beginningOfDocument, to: range.start),
+        length: offset(from: range.start, to: range.end)))
+  }
+  override func copy(_ sender: Any?) {
+    guard let content, selectedRange.length > 0 else { return }
+    UIPasteboard.general.string = content.selected(selectedRange)
+  }
+}
+
+private struct SelectionView: UIViewRepresentable {
+  let content: SelectionText
   func makeUIView(context: Context) -> UITextView {
-    let view = UITextView()
+    let view = SelectionReader()
     view.isEditable = false
     view.textContainerInset = UIEdgeInsets(top: 16, left: 12, bottom: 16, right: 12)
     view.adjustsFontForContentSizeCategory = true
     view.font = .preferredFont(forTextStyle: .body)
-    view.text = text
+    view.text = content.display
+    view.content = content
     view.tintColor = UIColor(Tokens.primary)
     return view
   }

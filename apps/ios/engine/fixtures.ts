@@ -1369,7 +1369,7 @@ const server = createServer(async (req, res) => {
     if (json.botId === "extra5" && req.url.endsWith("/get")) {
       const entries = [
         "Here is the timetable for the morning.",
-        "| Stop | Arrival | Platform |\n| --- | --- | --- |\n| Central | 09:00 | 2 |\n| Riverside | 09:30 | 4 |\n| Park | 10:00 | 1 |",
+        "| Stop | Arrival | Platform |\n| --- | --- | --- |\n| Central | 09:00 | 2 |\n| Riverside | 09:30 | 4 |\n| Park | 10:00 | 1 |\n| Hill | 10:10 | 3 |\n| Forest | 10:15 | 1 |\n| Lake | 10:25 | 2 |\n| Grove | 10:35 | 3 |\n| Market | 10:45 | 1 |\n| Bridge | 10:50 | 4 |\n| Pier | 11:00 | 2 |\n| Harbor | 11:10 | 1 |\n| Beach | 11:25 | 2 |",
         "Your tickets are valid on all three trains.",
       ].map((text, i) => ({
         id: `read${i}`,

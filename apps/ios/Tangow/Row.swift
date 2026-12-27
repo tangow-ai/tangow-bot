@@ -68,8 +68,8 @@ struct Row: Decodable, Equatable, Identifiable {
   var share: CGFloat?
   /// Still being written.
   var writing: Bool { id.hasPrefix("progress:") }
-  struct Reading: Decodable, Equatable { let text, botId: String }
-  var speech: Reading?
+  struct Reading: Decodable, Equatable { let text: String; let botId: String? }
+  var speech: Bool?
   var tableSource: String?
   var copyText: String?
   /// None for a line, and for a message still being written.
