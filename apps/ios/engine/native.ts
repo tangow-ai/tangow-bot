@@ -1,6 +1,12 @@
 // English key, then French, Russian and Simplified Chinese.
 export const native = [
   [
+    "Add a Cloudflare Access service token in Settings > Server.",
+    "Ajoutez un jeton de service Cloudflare Access dans Réglages > Serveur.",
+    "Добавьте токен службы Cloudflare Access в разделе «Настройки > Сервер».",
+    "请在设置 > 服务器中添加 Cloudflare Access 服务令牌。",
+  ],
+  [
     "Cloudflare Access rejected that service token. Check the policy uses the Service Auth action and includes this token.",
     "Cloudflare Access a refusé ce jeton de service. Vérifiez que la politique utilise l’action Service Auth et inclut ce jeton.",
     "Cloudflare Access отклонил токен службы. Убедитесь, что политика использует действие Service Auth и включает этот токен.",

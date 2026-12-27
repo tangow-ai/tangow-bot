@@ -29,6 +29,7 @@ import XCTest
       tap(name)
       let toggle = app.switches[french ? "Protégé par Cloudflare Access" : "Cloudflare Access protected"]
       XCTAssertTrue(toggle.waitForExistence(timeout: 4))
+      XCTAssertFalse(app.buttons[french ? "Utiliser le serveur par défaut" : "Use default server"].exists)
       shot(prefix + "server")
       toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
       XCTAssertTrue(app.secureTextFields.firstMatch.waitForExistence(timeout: 4))

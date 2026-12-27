@@ -6,7 +6,14 @@ struct ServerButton: View {
 
   var body: some View {
     Button { showing = true } label: {
-      LabeledContent(t("Server")) { Text(session.server).truncationMode(.middle) }
+      LabeledContent(t("Server")) {
+        HStack {
+          Text(session.server).truncationMode(.middle)
+          if session.signedIn {
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+          }
+        }
+      }
     }
     .accessibilityLabel(t("Server"))
     .accessibilityValue(session.server)
@@ -22,7 +29,8 @@ private struct ServerSheet: View {
   @State private var enabled: Bool
   @State private var client: String
   @State private var secret = ""
-  @State private var checking = false
+  @State private var check: Task<Void, Never>?
+  private var checking: Bool { check != nil }
   @State private var error: String?
   @FocusState private var focused: Bool
 
@@ -55,7 +63,7 @@ private struct ServerSheet: View {
           }
         }
         if let error { Text(error).foregroundStyle(Tokens.destructive) }
-        if !session.server.isEmpty || !address.isEmpty {
+        if !session.signedIn, !session.server.isEmpty || !address.isEmpty {
           Button(t("Use default server")) { save(reset: true) }
         }
       }
@@ -68,7 +76,7 @@ private struct ServerSheet: View {
       .navigationTitle(t("Server")).navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(t("Cancel")) { dismiss() }.disabled(checking)
+          Button(t("Cancel")) { check?.cancel(); dismiss() }
         }
         ToolbarItem(placement: .confirmationAction) {
           Button(checking ? t("Checking…") : t("Save")) { save() }.disabled(checking)
@@ -86,10 +94,9 @@ private struct ServerSheet: View {
   private func save(reset: Bool = false) {
     guard !checking else { return }
     focused = false
-    checking = true
     error = nil
-    Task {
-      defer { checking = false }
+    check = Task {
+      defer { check = nil }
       do {
         try await session.chooseServer(address, id: enabled ? client : "", secret: enabled ? secret : "", reset: reset)
         secret = ""

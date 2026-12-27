@@ -750,15 +750,15 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S19a · testJourney — Choose a server before entering email and password.
 - S19a · testServerSheet — Open Server from Settings and cancel without saving.
 - S19a · testServerSheet — Show Client ID and a masked Client secret only when Cloudflare Access is on.
-- S19a · testServerSheet — Use default server restores native’s empty address.
-- S19a · testAddresses — Allow local HTTP on loopback, .local, private IPv4 and carrier-grade NAT ranges.
+- S19a · testServerSheet — Use default server restores native’s empty address only while signed out.
+- S19a · testAddresses — Allow local HTTP on loopback, .local, private IPv4. Carrier-grade NAT requires HTTPS under the native transport policy.
 - S19a · testAddresses — Refuse userinfo, trailing dots, ambiguous IP spellings and invalid ports.
 - S19a · testProbeLimits — Show Checking… while saving and require a successful Tangow health reply within eight seconds and 64 KiB.
 - S19a · testAccessLifecycle — Distinguish missing and refused service tokens without following a login redirect.
 - S19a · testAccessLifecycle — Leave the saved secret blank to keep it for the same client and origin.
 - S19a · testAccessLifecycle — Sign out on a change of origin and keep the session on a same-server save.
 - S19a · testAccessLifecycle — Remember the server and Access through relaunch and sign-out.
-- S19a · testAccessPage — Refuse HTML before interpreting a status as session expiry.
+- S19a · testAccessPage — Require a team Access URL in HTML and reject generic pages without ending the session.
 - S19a · testReadFailure — Retry an unreadable Keychain without overwriting it.
 - S19a · testFailedCommit — Keep the signed-in session and address if secure storage refuses the change.
 - S19a · testSwitchDuringRequests — Discard an old send, upload and stream after switching and revoke only on the previous server.
@@ -783,3 +783,11 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S18a · Composing.testFileOnlyRetry — Cancel drops original files. A refused resend leaves them visible and removable.
 - S18a · Composing.testLostRewind — A dimmed message cannot be answered. Recover a lost rewind receipt from the updated page.
 - S18a · ThreadRows.testSecret — A secret question clears the keyboard conversation.
+
+## S19a Server refusals
+- S19a · testExpiry and testExpiredFile — Only the route’s own expired-session response signs out. A proxy 401 leaves the session intact.
+- S19a · testAccessTransports — Identify Access pages on calls, streams, downloads, voice and health. Suppress credentials echoed in errors.
+- S19a · testLegacyOrigin — Restore the canonical address and existing space, folds and last bot.
+- S19a · testPasswordDuringAccessChange — Retain new Access credentials while rotating a session.
+- S19a · testChangedKeychain — Refuse a stale server save or sign-in and reject invalid stored Access values.
+- S19a · Manual — Cancel during Checking… to stop the probe without saving.

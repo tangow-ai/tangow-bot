@@ -429,6 +429,9 @@ extension Engine {
       let normalized = parsed.url?.lowercased(), var parts = URLComponents(string: normalized),
       parts.encodedHost == host, parts.port == raw.port, parts.scheme == raw.scheme?.lowercased()
     else { throw Failure.rejected(t("That doesn’t look like a URL")) }
+    if parts.scheme == "http", host.hasPrefix("100."), !host.hasSuffix(".local") {
+      throw Failure.rejected(t("Public servers need https://. HTTP only works on your local network."))
+    }
     if host.allSatisfy({ $0.isNumber || $0 == "." }) {
       let numbers = host.components(separatedBy: ".")
       guard numbers.count == 4, numbers.allSatisfy({ UInt8($0).map(String.init) == $0 })

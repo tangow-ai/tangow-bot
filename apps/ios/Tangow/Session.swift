@@ -114,10 +114,11 @@ import SwiftUI
     if action == "change-password" {
       guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any],
         let token = result["token"] as? String, !token.isEmpty else { throw Failure.server }
-      let next = Credential(origin: credential.origin, token: token, access: credential.access)
-      do { try store.replace(next) } catch { await logout(revoke: false); throw error }
-      endpoint?.token = token
-      self.credential = next
+      guard var next = endpoint, next.origin == credential.origin else { throw CancellationError() }
+      next.token = token
+      do { try commit(next) } catch { await logout(revoke: false); throw error }
+      endpoint = next
+      self.credential = next.credential
       uncertainPassword = false
     }
     return data
@@ -242,7 +243,7 @@ import SwiftUI
     if !reset {
       let candidate = try await Engine().endpoint(input, id: id, secret: secret, saved: previous)
       do { try await candidate.probe() }
-      catch let refusal as AccessRefusal { throw Failure.rejected(refusal.message) }
+      catch let refusal as AccessRefusal { throw Failure.rejected(Access.message(refused: refusal.refused)) }
       catch Failure.server { throw Failure.rejected(t("That URL did not look like a Tangow server")) }
       catch { throw Failure.rejected(t("Could not reach that server")) }
       next = candidate
@@ -251,7 +252,10 @@ import SwiftUI
     guard !busy, !unreadable, !needsRemoval, current === engine, previous == endpoint,
       try store.endpoint() == previous else { throw Failure.storage }
     let changed = next?.origin != previous?.origin
-    if !changed { next?.token = credential?.token }
+    if !changed {
+      next?.token = credential?.token
+      next?.choiceOrigin = previous?.choiceOrigin
+    }
     try commit(next)
     endpoint = next
     if changed {
@@ -304,6 +308,7 @@ import SwiftUI
       if let endpoint {
         guard endpoint.origin == target.origin else { throw Failure.invalid }
         target.access = endpoint.access
+        target.choiceOrigin = endpoint.choiceOrigin
       }
       let body = try JSONEncoder().encode([
         "email": email.trimmingCharacters(in: .whitespacesAndNewlines), "password": password,
@@ -536,10 +541,14 @@ import SwiftUI
       guard generation == revision else { throw CancellationError() }
       // Read only now: a fold made while the list was loading counts.
       var inbox = try await engine.inbox(list, me: me, folded: folds, version: version)
+      var groups = [String: Change]()
+      for chat in inbox.roster where chat.isGroup && conversations[chat.id] != nil {
+        groups[chat.id] = try? await engine.again(chat.id)
+      }
       guard self.engine === engine else { return }
       Task { await updateContext(engine, me: me) }
       if pages.isEmpty {
-        choiceKey = inbox.viewer.map { "tangow.space.\(server).\($0)" }
+        choiceKey = inbox.viewer.map { "tangow.space.\(endpoint?.choiceOrigin ?? server).\($0)" }
         openMedia()
         folds = Set(device.stringArray(forKey: foldsKey) ?? [])
         if !folds.isEmpty {
@@ -579,10 +588,7 @@ import SwiftUI
         // Back in a group, the person opens it anew.
         if talk.gone { conversations[id] = nil } else { talk.meet(chat) }
         // Its lead and members decide whom the next message answers.
-        if chat.isGroup, let change = try? await engine.again(id) {
-          guard self.engine === engine else { return }
-          talk.apply(change)
-        }
+        if let change = groups[id] { talk.apply(change) }
       }
       error = nil
     } catch is CancellationError {

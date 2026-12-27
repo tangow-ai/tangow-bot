@@ -2,7 +2,9 @@ import Foundation
 
 struct AccessRefusal: Error {
   let refused: Bool
-  var message: String { Access.message(refused: refused) }
+  var message: String {
+    refused ? Access.message(refused: true) : t("Add a Cloudflare Access service token in Settings > Server.")
+  }
 }
 
 struct Access: Codable, Equatable {
@@ -25,6 +27,7 @@ struct Access: Codable, Equatable {
 /// The former signed-in record decodes unchanged.
 struct Endpoint: Codable, Equatable {
   let origin: URL
+  var choiceOrigin: String?
   var access: Access?
   var token: String?
 

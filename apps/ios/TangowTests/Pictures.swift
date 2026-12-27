@@ -215,8 +215,17 @@ import XCTest
   }
 
   func testExpiredFile() async throws {
-    server.artifacts = ["a": Data([1])]
-    server.refusal = Failure.unauthorized
+    let site = try await Site()
+    defer { site.stop() }
+    try store.replace(Credential(origin: try origin(site.address), token: UUID().uuidString))
+    session = Session(store: store, transport: server.reply)
+    await session.refresh()
+    let path = "/rpc/artifacts/get"
+    site.pages[path] = "401 Unauthorized\r\nContent-Type: text/plain\r\nContent-Length: 5\r\n\r\nproxy"
+    await fails("proxy", "A proxy error was served")
+    XCTAssertTrue(session.signedIn)
+    let expired = #"{"json":{"defined":false,"code":"UNAUTHORIZED","status":401,"message":"Unauthorized"}}"#
+    site.pages[path] = "401 Unauthorized\r\nContent-Length: \(expired.utf8.count)\r\n\r\n" + expired
     await fails("a", "A refused session was served")
     XCTAssertFalse(session.signedIn)
   }
@@ -286,7 +295,7 @@ import XCTest
     }
     let short = "Content-Length: 5\r\n\r\nwords"
     site.pages["/expired"] = "401 Unauthorized\r\n" + short
-    guard case Failure.unauthorized? = await refusal("expired") else { return XCTFail("Not a 401") }
+    guard case Failure.server? = await refusal("expired") else { return XCTFail("Proxy 401 expired the session") }
     site.pages["/broken"] = "404 Not Found\r\n" + short
     guard case Failure.server? = await refusal("broken") else { return XCTFail("Not a failure") }
     site.pages["/moved"] = "307 Temporary Redirect\r\nLocation: /live\r\n" + short

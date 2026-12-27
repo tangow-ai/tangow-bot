@@ -916,3 +916,23 @@ extension HomeTests {
     XCTAssertEqual(headers, ["t", "t"])
   }
 }
+
+extension HomeTests {
+  func testLegacyOrigin() async throws {
+    let address = "https://EXAMPLE.invalid:443"
+    try store.replace(Credential(origin: try XCTUnwrap(URL(string: address)), token: UUID().uuidString))
+    let key = "tangow.space." + address + ".viewer"
+    device.set("t", forKey: key)
+    device.set(["t:section:w"], forKey: key + ".folds")
+    let last = Vault(service: store.service, account: key + ".t.lastBot")
+    defer { try? last.clear() }
+    last.set("a")
+    spaces()
+    session = open()
+    XCTAssertEqual(session.server, "https://example.invalid")
+    await session.refresh()
+    XCTAssertEqual(session.selected, "t")
+    XCTAssertTrue(try section("t:section:w").folded)
+    XCTAssertEqual(session.lastBotID, "a")
+  }
+}

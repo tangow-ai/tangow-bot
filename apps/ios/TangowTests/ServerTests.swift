@@ -6,14 +6,12 @@ import XCTest
     let site = try await Site()
     defer { site.stop() }
     let request = post(try origin(site.address), "rpc/me", body: Data())
-    for status in ["200 OK", "403 Forbidden", "401 Unauthorized"] {
+    for status in ["200 OK", "403 Forbidden", "401 Unauthorized", "404 Not Found", "503 Unavailable"] {
       site.pages["/rpc/me"] = status + "\r\nContent-Type: text/html\r\nContent-Length: 13\r\n\r\n<html></html>"
       do {
         _ = try await HTTP.send(request)
-        XCTFail("Accepted a login page")
-      } catch let refusal as AccessRefusal {
-        XCTAssertFalse(refusal.refused)
-      }
+        XCTFail("Accepted unrelated HTML")
+      } catch Failure.server {}
     }
   }
 }
@@ -29,11 +27,11 @@ extension ServerTests {
     let web = try await engine.endpoint(" EXAMPLE.invalid:443/path?q=1 ")
     XCTAssertEqual(web.origin.absoluteString, "https://example.invalid")
     for host in ["localhost", "[::1]", "127.0.0.1", "demo.LOCAL", "10.0.0.1", "192.168.1.1",
-                 "172.16.0.1", "172.31.0.1", "100.64.0.1", "100.127.0.1"] {
+                 "172.16.0.1", "172.31.0.1"] {
       let result = try await engine.endpoint("HTTP://" + host + ":8080/path")
       XCTAssertEqual(result.origin.absoluteString, "http://" + host.lowercased() + ":8080")
     }
-    for host in ["localhost.example.com", "10.0.0.1.example.com", "127.1", "2130706433",
+    for host in ["100.64.0.1", "100.127.0.1", "localhost.example.com", "10.0.0.1.example.com", "127.1", "2130706433",
                  "0x7f000001", "[::ffff:127.0.0.1]", "[::2]", "user@localhost", "localhost.",
                  "demo.local.", "10.00.0.1", "10.256.0.1", "localhost:65536", "172.32.0.1",
                  "100.128.0.1", "100.63.0.1", "example.invalid", "host%2elocal"] {
@@ -201,5 +199,125 @@ extension ServerTests {
       XCTAssertTrue(request.contains(access.clientId) && request.contains(access.clientSecret) && request.contains(token))
     }
     XCTAssertTrue(second.asked.allSatisfy { !$0.contains(access.clientSecret) && !$0.contains(token) })
+  }
+}
+
+extension ServerTests {
+  func testExpiry() async throws {
+    let site = try await Site()
+    defer { site.stop() }
+    let store = Vault(service: UUID().uuidString)
+    defer { try? store.clear() }
+    let auth = #"{"code":"UNAUTHORIZED","message":"Unauthorized"}"#
+    let lost = #"{"code":"FAILED_TO_GET_SESSION","message":"Failed to get session"}"#
+    let rpc = #"{"json":{"defined":false,"code":"UNAUTHORIZED","status":401,"message":"Unauthorized"}}"#
+    let voice = #"{"error":"Unauthorized"}"#
+    for path in ["rpc/me", "rpc/artifacts/create", "rpc/threads/subscribe",
+                 "api/auth/get-session", "api/auth/update-user", "api/auth/delete-user", "api/auth/change-password", "api/voice/speak"] {
+      let real = path.hasPrefix("rpc/") ? rpc : path.contains("voice") ? voice : path.hasSuffix("get-session") ? lost : auth
+      for body in ["", "Unauthorized", #"{"error":"proxy"}"#, real] {
+        try store.commit(Endpoint(origin: try origin(site.address), token: UUID().uuidString))
+        let session = Session(store: store)
+        site.pages["/" + path] = "401 Unauthorized\r\nContent-Length: \(body.utf8.count)\r\n\r\n" + body
+        do {
+          if path.contains("voice") { _ = try await session.sample("hello") }
+          else if path.contains("auth") {
+            _ = try await session.auth(session.account, String(path.split(separator: "/").last!), path.hasSuffix("get-session") ? nil : [:])
+          } else if path.contains("subscribe") {
+            try await session.listen(to: Sample.chat("b", "Scout")) { _, chunks in
+              for try await _ in chunks { XCTFail() }
+            }
+          } else {
+            try await session.ask({ _ in Read(path: path, body: "{}") }) { _, _ in XCTFail() }
+          }
+          XCTFail(path)
+        } catch Failure.unauthorized { XCTAssertEqual(body, real, path) }
+        catch Failure.server { XCTAssertNotEqual(body, real, path) }
+        XCTAssertEqual(session.signedIn, body != real, path)
+      }
+    }
+  }
+}
+
+extension ServerTests {
+  func testAccessTransports() async throws {
+    let site = try await Site()
+    defer { site.stop() }
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let endpoint = Endpoint(origin: try origin(site.address), access: Access(clientId: UUID().uuidString, clientSecret: UUID().uuidString))
+    let body = #"<form action="https://example.cloudflareaccess.com/cdn-cgi/access/login/"></form>"#
+    for path in ["rpc/me", "rpc/threads/subscribe", "rpc/artifacts/get", "api/voice/speak", "rpc/health"] {
+      for status in ["200 OK", "403 Forbidden"] {
+        site.pages["/" + path] = status + "\r\nContent-Type: text/html\r\nContent-Length: \(body.utf8.count)\r\n\r\n" + body
+        let request = endpoint.request(path, body: Data())
+        do {
+          switch path {
+          case "rpc/threads/subscribe":
+            for try await _ in HTTP.stream(request) { XCTFail("Leaked login page") }
+          case "rpc/artifacts/get": try await HTTP.download(request, to: folder.appending(path: "file"))
+          case "rpc/health": try await endpoint.probe()
+          default: _ = try await HTTP.send(request)
+          }
+          XCTFail(path)
+        } catch let refusal as AccessRefusal {
+          XCTAssertTrue(refusal.refused)
+          XCTAssertTrue(settingsFailure(refusal, "").contains("rejected"))
+        } catch { XCTFail(path) }
+      }
+    }
+    let echo = Sample.json(["json": ["message": endpoint.access!.clientSecret]])
+    site.pages["/rpc/me"] = "400 Bad Request\r\nContent-Length: \(echo.utf8.count)\r\n\r\n" + echo
+    do { _ = try await HTTP.send(endpoint.request("rpc/me", body: Data())); XCTFail() }
+    catch Failure.server {}
+    catch { XCTFail("Echoed a credential") }
+  }
+
+  func testChangedKeychain() async throws {
+    let site = try await Site(), other = try await Site()
+    defer { site.stop(); other.stop() }
+    let store = Vault(service: UUID().uuidString)
+    defer { try? store.clear() }
+    let selected = Endpoint(origin: try origin(site.address))
+    try store.commit(selected)
+    let session = Session(store: store)
+    other.pages["/api/auth/sign-in/email"] = reply(Sample.json(["token": UUID().uuidString]))
+    await session.login(server: other.address, email: "", password: "")
+    XCTAssertTrue(other.asked.isEmpty)
+    var replacement = selected
+    replacement.token = UUID().uuidString
+    try store.commit(replacement)
+    site.pages["/api/auth/sign-in/email"] = reply(Sample.json(["token": UUID().uuidString]))
+    await session.login(server: site.address, email: "", password: "")
+    XCTAssertFalse(session.signedIn)
+    XCTAssertTrue(try store.endpoint() == replacement)
+    other.pages["/rpc/health"] = healthy
+    do { try await session.chooseServer(other.address, id: "", secret: ""); XCTFail() }
+    catch Failure.storage {}
+    XCTAssertTrue(try store.endpoint() == replacement)
+    replacement.access = Access(clientId: "invalid\n", clientSecret: UUID().uuidString)
+    try store.commit(replacement)
+    XCTAssertTrue(Session(store: store).unreadable)
+  }
+
+  func testPasswordDuringAccessChange() async throws {
+    let site = try await Site()
+    defer { site.stop() }
+    site.pages["/rpc/health"] = healthy
+    let store = Vault(service: UUID().uuidString)
+    defer { try? store.clear() }
+    let fresh = Access(clientId: UUID().uuidString, clientSecret: UUID().uuidString)
+    let token = UUID().uuidString
+    try store.commit(Endpoint(origin: try origin(site.address), token: UUID().uuidString))
+    var session: Session!
+    defer { session = nil }
+    session = Session(store: store, transport: { _ in
+      try await session.chooseServer(site.address, id: fresh.clientId, secret: fresh.clientSecret)
+      return Data(Sample.json(["token": token]).utf8)
+    })
+    _ = try await session.auth(session.account, "change-password", [:])
+    XCTAssertTrue(try store.load()?.access == fresh)
+    XCTAssertTrue(try store.load()?.token == token)
   }
 }
