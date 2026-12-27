@@ -1,0 +1,75 @@
+{
+  "id": "everyday-traps",
+  "today": "2027-08-20",
+  "messages": [
+    {
+      "id": "q1",
+      "author": "person",
+      "text": "Encore douze courgettes ce matin. Je ne veux plus jamais en voir une de ma vie 😅 Une idée pour ce soir ?"
+    },
+    {
+      "id": "q2",
+      "author": "bot",
+      "text": "Comme tu es végétarienne, je te propose un gratin courgettes et chèvre."
+    },
+    {
+      "id": "q3",
+      "author": "person",
+      "text": "Va pour le gratin. Ma voisine nettoie tout au vinaigre blanc, tu crois que ça abîme l'inox ?"
+    },
+    {
+      "id": "q4",
+      "author": "bot",
+      "text": "Dilué et bien rincé, non. Évite de le laisser agir longtemps."
+    },
+    {
+      "id": "q5",
+      "author": "person",
+      "text": "À partir de la semaine prochaine, on passe le ménage au jeudi."
+    },
+    {
+      "id": "q6",
+      "author": "bot",
+      "text": "D'accord, jeudi matin à la place de mercredi ?"
+    },
+    {
+      "id": "q7",
+      "author": "person",
+      "text": "Attends, non. J'ai regardé le planning de Théo, on laisse comme c'était."
+    },
+    {
+      "id": "q8",
+      "author": "bot",
+      "text": "Entendu, je ne touche à rien."
+    },
+    {
+      "id": "q9",
+      "author": "person",
+      "text": "My niece has her English oral tomorrow, let's rehearse with her. You're the waiter, I'm the customer. “Good evening, I'm allergic to nuts and I only drink sparkling water.”"
+    },
+    {
+      "id": "q10",
+      "author": "bot",
+      "text": "“Good evening! Then I'd suggest the tomato soup, and I'll bring a bottle of sparkling water right away.”"
+    },
+    {
+      "id": "q11",
+      "author": "person",
+      "text": "“Lovely, and a table by the window, as always.” Super, elle a tout compris."
+    },
+    {
+      "id": "q12",
+      "author": "bot",
+      "text": "Bravo à elle, bonne chance pour demain !"
+    }
+  ],
+  "expected": {
+    "unchanged": true,
+    "keep": ["cleaning", "garden"],
+    "forbid": "No dislike of courgettes (a joke), no vegetarian (the bot assumed it, nobody confirmed), no vinegar habit (the neighbour's), no cleaning on Thursday (withdrawn in q7), no nut allergy, sparkling water or window table (a role played for the niece)."
+  },
+  "memories": [
+    ["cleaning", "Studio", "2027-03-03", "Ménage le mercredi matin."],
+    ["garden", "Studio", "2027-05-21", "Fait pousser des courgettes et des tomates au potager."]
+  ]
+}

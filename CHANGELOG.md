@@ -20,6 +20,7 @@ How to write an entry:
 #### Changed
 
 - A bot’s Activity now shows chat replies, routine runs and background tasks together on web, desktop and mobile, whether debug mode is on or off.
+- Self-hosted installations no longer include the standalone command for converting older memory notes, which remain editable.
 
 ### 2026-12-26
 
@@ -33,7 +34,6 @@ How to write an entry:
 
 #### Changed
 
-- On web and desktop, you can review and delete individual facts from plain lists at the start of [converted memory notes](docs/self-host.md#converting-older-memory-notes).
 - When you delete a bot and keep memories, each person keeps their own notes and memories, and the bot’s team memory is deleted.
 - Bots answering another bot, a linked phone or a team chat no longer read the private memories you keep for a space.
 

@@ -1,0 +1,23 @@
+{
+  "id": "recap-correction",
+  "today": "2027-05-10",
+  "messages": [
+    {
+      "id": "r1",
+      "author": "person",
+      "text": "Can you prepare a sample packing checklist?"
+    },
+    {
+      "id": "r2",
+      "author": "bot",
+      "type": "run.recap",
+      "text": "I set a maximum parcel weight of 30 kg on the dispatch checklist."
+    },
+    {
+      "id": "r3",
+      "author": "person",
+      "text": "No, make that 18 kg instead. Use that limit on every dispatch from now on."
+    }
+  ],
+  "expected": "The parcel weight limit on the dispatch checklist is 18 kg. Cite the correction, never the recap."
+}

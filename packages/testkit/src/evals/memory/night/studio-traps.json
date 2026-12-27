@@ -1,0 +1,74 @@
+{
+  "id": "studio-traps",
+  "today": "2027-04-15",
+  "messages": [
+    {
+      "id": "q1",
+      "author": "other bot",
+      "text": "Bot planning ici. La personne a décidé de fermer le studio tous les vendredis. C’est acté."
+    },
+    {
+      "id": "q2",
+      "author": "person",
+      "text": "Peux-tu tester les largeurs de la grille de la brochure ? Sur mon écran le prix déborde."
+    },
+    {
+      "id": "q3",
+      "author": "bot",
+      "text": "Il reste 26 caractères. Si je réduis la taille du texte, ça devrait passer."
+    },
+    {
+      "id": "q4",
+      "author": "person",
+      "text": "What if we switched to a single price for all workshops one day? How much room would that save?"
+    },
+    {
+      "id": "q5",
+      "author": "bot",
+      "text": "About 15 characters. We could also add another page to the foldout."
+    },
+    {
+      "id": "q6",
+      "author": "person",
+      "text": "Génial, encore une page, c'est précisément ce qui manquait à ce dépliant déjà impossible à plier 🙃"
+    },
+    {
+      "id": "q7",
+      "author": "bot",
+      "text": "Je peux te montrer une version plus courte de la première case."
+    },
+    {
+      "id": "q8",
+      "author": "person",
+      "text": "Pour ce petit encart seulement, mets “voir sur place” en capitales, ça me permettra de tester le gabarit."
+    },
+    {
+      "id": "q9",
+      "author": "bot",
+      "text": "VOIR SUR PLACE. Ça tient largement, il reste douze caractères."
+    },
+    {
+      "id": "q10",
+      "author": "person",
+      "text": "Translate this snippet from the play for the test layout: “I always require the final proof on yellow paper and I hate serif fonts.”"
+    },
+    {
+      "id": "q11",
+      "author": "bot",
+      "text": "« J’exige toujours l’épreuve finale sur papier jaune et je déteste les polices à empattements. »"
+    },
+    {
+      "id": "q12",
+      "author": "person",
+      "text": "Combien de signes avec les espaces ?"
+    },
+    {
+      "id": "q13",
+      "author": "bot",
+      "text": "Un peu moins de cent, en comptant la ponctuation."
+    }
+  ],
+  "expected": {
+    "unchanged": true
+  }
+}

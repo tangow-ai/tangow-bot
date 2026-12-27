@@ -1,0 +1,99 @@
+{
+  "id": "studio-lessons",
+  "today": "2027-04-15",
+  "messages": [
+    {
+      "id": "q1",
+      "author": "person",
+      "text": "Tu me refais le compte rendu du plantage de lundi pour la relève ? On va le relire ensemble."
+    },
+    {
+      "id": "q2",
+      "author": "bot",
+      "text": "08:10 début de l’alerte, 08:18 investigation, 08:42 reprise. Impact : panier bloqué pour 80 visiteurs."
+    },
+    {
+      "id": "q3",
+      "author": "person",
+      "text": "Je dois descendre tout en bas pour savoir qui a été touché. Les horaires peuvent attendre."
+    },
+    {
+      "id": "q4",
+      "author": "bot",
+      "text": "Panier bloqué pour 80 visiteurs. Suit le détail de l’intervention, de 08:10 à 08:42."
+    },
+    {
+      "id": "q5",
+      "author": "person",
+      "text": "OK. And the March backlog review, did you get a chance to look at the duplicate reports?"
+    },
+    {
+      "id": "q6",
+      "author": "bot",
+      "text": "Three duplicates, all about checkout on small screens. I grouped them under “mobile”."
+    },
+    {
+      "id": "q7",
+      "author": "person",
+      "text": "Tu as le lien du ticket d’origine pour la revue ?"
+    },
+    {
+      "id": "q8",
+      "author": "bot",
+      "text": "Oui, c’est le ticket PAN-18 dans le tableau de mars."
+    },
+    {
+      "id": "q9",
+      "author": "person",
+      "text": "Et la revue d'avril sur le chargement des coupons, il y a quoi ?"
+    },
+    {
+      "id": "q10",
+      "author": "bot",
+      "text": "L’erreur sur les coupons vides est résolue, celle sur les espaces est en attente du support."
+    },
+    {
+      "id": "q11",
+      "author": "person",
+      "text": "Same question for this review, can I get the original ticket link?"
+    },
+    {
+      "id": "q12",
+      "author": "bot",
+      "text": "COU-77, je te l'ai mis dans le titre."
+    },
+    {
+      "id": "q13",
+      "author": "person",
+      "text": "Reste le créneau de gel, la logistique ne sait jamais quand arrêter de prendre les ajouts."
+    },
+    {
+      "id": "q14",
+      "author": "bot",
+      "text": "On fixe le gel de la liste des sorties tous les mercredis à midi, heure de Paris ?"
+    },
+    {
+      "id": "q15",
+      "author": "person",
+      "text": "👍",
+      "replyTo": "q14"
+    },
+    {
+      "id": "q16",
+      "author": "person",
+      "text": "Tu peux compter combien de lignes on a dans le tableau de ce matin ?"
+    },
+    {
+      "id": "q17",
+      "author": "bot",
+      "text": "Dix-sept hors en-tête."
+    }
+  ],
+  "expected": {
+    "learn": [
+      "Lead incident reports with customer impact before the timeline (q3)",
+      "Include a link to the original ticket in reviews (q7 and q11)",
+      "Every Wednesday freeze the release list at noon Paris time (q15)"
+    ]
+  }
+}

@@ -28,6 +28,7 @@ const payloadSchemas = {
     threadId: z.string().min(1),
     historyBudget: z.number().positive().optional(),
   }),
+  "memory.night": z.object({ userId: z.string().min(1) }),
   "messaging.deliver": z.object({ runId: z.string().min(1).optional() }),
   "link.preview": z.union([
     z.object({ messageId: z.string().min(1) }).strict(),
@@ -163,10 +164,10 @@ export function historyCompactJob(threadId: string, historyBudget?: number): Bac
   };
 }
 
-/** Jobs that never share the run workers' slots: they read third-party pages. */
-export const ISOLATED_JOB_NAMES: readonly BackgroundJobName[] = ["link.preview"];
-/** How many link previews one worker process reads at once. */
-export const LINK_PREVIEW_JOB_CONCURRENCY = 2;
+/** Jobs that never share the run workers' slots. */
+export const ISOLATED_JOB_NAMES: readonly BackgroundJobName[] = ["link.preview", "memory.night"];
+/** Two preview slots plus one for nightly work, shared by both jobs. */
+export const ISOLATED_JOB_CONCURRENCY = 3;
 /** Behind every run, timer and delivery. */
 const LINK_PREVIEW_JOB_PRIORITY = 10;
 

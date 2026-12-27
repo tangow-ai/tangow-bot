@@ -1,0 +1,152 @@
+import { MemoryConflictError, MemoryEditError } from "@tangow/adapter-kit";
+import type { Memory, PrismaClient } from "@tangow/db";
+import {
+  activeMemories,
+  activeMemory,
+  botMessages,
+  ENTRY_ON_CHAIN,
+  personMessage,
+  withTransactionRetry,
+} from "@tangow/db";
+import { editableMemory, factKey, lockFacts, saveFact } from "./facts.js";
+import { writeRevision } from "./revision.js";
+
+type NightEdit = {
+  because?: string;
+  fromNote?: string | string[];
+} & ({ content: string; replaces?: string[] } | { id?: string; expired?: string });
+
+class Refused extends Error {}
+
+function withoutLines(note: string, take: string | string[]) {
+  const lines = note.split("\n");
+  const heading = /^(#{1,6})\s/;
+  let removed = false;
+  for (const line of [take].flat()) {
+    const index = lines.indexOf(line);
+    if (index < 0 || !line.trim()) throw new Refused("Exact content line missing");
+    if (heading.test(line)) continue;
+    lines.splice(index, 1);
+    removed = true;
+  }
+  if (!removed) throw new Refused("Include a content line");
+  // A heading survives only if its section still contains text, including in a subsection.
+  let depth = Infinity;
+  return lines
+    .reverse()
+    .filter((line) => {
+      const level = heading.exec(line)?.[1]?.length;
+      if (level) {
+        if (depth === Infinity || level >= depth) return false;
+        depth = level;
+      } else if (line.trim()) depth = 7;
+      return true;
+    })
+    .reverse()
+    .join("\n");
+}
+
+export async function writeNightMemory(
+  db: PrismaClient,
+  scope: {
+    userId: string;
+    spaceId: string;
+    botId: string;
+    threadId: string;
+    through: number;
+    revision?: number;
+  },
+  edit: NightEdit,
+) {
+  const { userId, spaceId, botId, threadId, through } = scope;
+  const level = activeMemories(scope, { scope: "bot", botId });
+  const save = "content" in edit;
+  const ids = save ? (edit.replaces ?? []) : edit.id ? [edit.id] : [];
+  const { because, fromNote } = edit;
+  try {
+    if (new Set(ids).size !== ids.length) throw new Refused("Repeated id");
+    if (
+      !save &&
+      (!!edit.id === !!fromNote || !!because === !!edit.expired || (fromNote && !because))
+    )
+      throw new Refused("Need one target and one appropriate proof");
+    if (fromNote && (ids.length || (save && because)))
+      throw new Refused("Use an exact note transfer or retirement");
+    return await withTransactionRetry(() =>
+      db.$transaction(async (tx) => {
+        const current = (id: string) =>
+          editableMemory(tx, scope, { id, botId, personal: false, team: false, keepLevel: true });
+        const old = await Promise.all(ids.map(current));
+        const key = save ? factKey(level, edit.content) : undefined;
+        await lockFacts(tx, [...old.map((row) => factKey(row, row.text)), ...(key ? [key] : [])]);
+        let source: Pick<Memory, "sourceMessageId" | "sourceThreadId" | "createdAt"> | undefined;
+        if (because) {
+          [source] = await tx.$queryRaw<
+            { sourceMessageId: string; sourceThreadId: string; createdAt: Date }[]
+          >`
+          SELECT e.id AS "sourceMessageId", t.id AS "sourceThreadId", e."createdAt"
+          ${botMessages(userId, [])}
+          AND t.id = ${threadId} AND t."sessionId" = e."sessionId" AND t."spaceId" = ${spaceId}
+          AND b.id = ${botId} AND b."spaceId" = ${spaceId} AND b."userId" = ${userId} AND b.visibility = 'private'
+          AND e.id = ${because} AND e.seq <= ${through} AND ${personMessage} AND ${ENTRY_ON_CHAIN}`;
+          if (!source) throw new Refused("Need an eligible message written by this person");
+        }
+        let revision: number | undefined;
+        if (fromNote) {
+          const location = { userId, spaceId, botId, scope: "bot", path: "MEMORY.md" };
+          const note = await tx.memoryDocument.findFirst({ where: location });
+          if (!note || scope.revision === undefined || note.revision !== scope.revision)
+            throw new MemoryConflictError();
+          const updated = await writeRevision(
+            tx,
+            note,
+            {
+              content: withoutLines(note.content, fromNote),
+              expectedRevision: scope.revision,
+              sourceThreadId: threadId,
+            },
+            location,
+          );
+          revision = updated.revision;
+          if (!save) return { removed: true, revision };
+          // Compaction keeps the thread id. A migrated note has neither a thread nor a message.
+          source = { sourceMessageId: null, sourceThreadId: null, createdAt: note.createdAt };
+        }
+        const change = async (id: string, data: { endedAt: Date } | { replacedById: string }) => {
+          const { count } = await tx.memory.updateMany({ where: { id, ...level }, data });
+          if (!count) {
+            await current(id);
+            throw new MemoryEditError();
+          }
+        };
+        if (!save) {
+          if (!source && (!edit.expired?.trim() || !old[0]!.text.includes(edit.expired)))
+            throw new Refused("Quote the exact expiry words in the memory");
+          await change(edit.id!, { endedAt: new Date() });
+          return { ended: edit.id };
+        }
+        if (!source && old.length < 2)
+          throw new Refused("Need a person citation, note line or merge");
+        const newest = source ?? old.sort((a, b) => +b.createdAt - +a.createdAt)[0]!;
+        const { createdAt, sourceThreadId, sourceMessageId } = newest;
+        const saved = await saveFact(tx, key!, { sourceThreadId, sourceMessageId }, createdAt);
+        if (!saved.created && ids.length) {
+          await tx.memory.updateMany({
+            where: {
+              id: saved.id,
+              ...activeMemory,
+              ...(!because && { createdAt: { lt: createdAt } }),
+            },
+            data: { createdAt, sourceThreadId, sourceMessageId },
+          });
+        }
+        for (const id of ids) if (id !== saved.id) await change(id, { replacedById: saved.id });
+        return { ...saved, revision };
+      }),
+    );
+  } catch (error) {
+    if (error instanceof MemoryEditError) return { error: error.message, current: error.current };
+    if (error instanceof Refused) return { error: error.message };
+    throw error;
+  }
+}

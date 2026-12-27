@@ -2,7 +2,7 @@ import type { AdapterContext, MemorySnapshot, MemoryStore } from "@tangow/adapte
 import { ABOUT_YOU } from "@tangow/adapter-kit";
 import { escapePromptData } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
-import { isMemoryStarter, memoryLine } from "@tangow/db";
+import { activeMemorySql, isMemoryStarter, memoryLine } from "@tangow/db";
 
 const MAX_AGENT_MEMORY_BYTES = 32 * 1024;
 
@@ -139,7 +139,7 @@ export async function similarMemories(
     FROM memories m
     CROSS JOIN LATERAL regexp_split_to_table(lower(m.text), '[^[:alnum:]]+') AS word
     JOIN keywords USING (word)
-    WHERE m.id = ANY(${omittedIds}::text[]) AND m.id <> ${savedId} AND m."replacedById" IS NULL
+    WHERE m.id = ANY(${omittedIds}::text[]) AND m.id <> ${savedId} AND ${activeMemorySql}
     GROUP BY m.id
     HAVING count(DISTINCT word) >= 2
     ORDER BY count(DISTINCT word) DESC, m."createdAt" DESC, m.id DESC

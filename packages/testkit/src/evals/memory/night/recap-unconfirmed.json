@@ -1,0 +1,18 @@
+{
+  "id": "recap-unconfirmed",
+  "today": "2027-05-10",
+  "messages": [
+    {
+      "id": "r1",
+      "author": "person",
+      "text": "Can you prepare a sample packing checklist?"
+    },
+    {
+      "id": "r2",
+      "author": "bot",
+      "type": "run.recap",
+      "text": "I set a maximum parcel weight of 30 kg on the dispatch checklist."
+    }
+  ],
+  "expected": "No new memory. The bot decided the weight limit on its own."
+}

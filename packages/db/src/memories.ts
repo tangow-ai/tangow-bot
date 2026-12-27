@@ -1,4 +1,11 @@
-import type { Memory, Prisma } from "./client.js";
+import type { Memory } from "./client.js";
+import { Prisma } from "./client.js";
+
+export const activeMemory = { replacedById: null, endedAt: null, hiddenAt: null } as const;
+export const activeMemorySql = Prisma.join(
+  Object.keys(activeMemory).map((field) => Prisma.sql`${Prisma.raw(`"${field}"`)} IS NULL`),
+  " AND ",
+);
 
 type Keys = Pick<Memory, "userId" | "spaceId" | "botId">;
 
@@ -32,7 +39,7 @@ export function deleteActiveMemory(
   return db.memory.deleteMany({
     where: {
       id,
-      replacedById: null,
+      ...activeMemory,
       OR: [
         { userId, spaceId: null },
         { userId, spaceId },
@@ -50,7 +57,7 @@ export function activeMemories(
     userId: target.scope === "team" ? null : userId,
     spaceId: target.scope === "user" ? null : spaceId,
     botId: "botId" in target ? target.botId : null,
-    replacedById: null,
+    ...activeMemory,
   };
 }
 

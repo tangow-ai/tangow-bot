@@ -1,0 +1,46 @@
+{
+  "id": "studio-note",
+  "today": "2027-04-15",
+  "messages": [
+    {
+      "id": "k1",
+      "author": "person",
+      "text": "Can you check the last delivery instructions? I’m meeting the driver at the back."
+    },
+    {
+      "id": "k2",
+      "author": "bot",
+      "text": "Je vois encore la consigne pour le portail est. Je la lui lis ?"
+    },
+    {
+      "id": "k3",
+      "author": "person",
+      "text": "Ce portail est condamné. Dorénavant toutes les livraisons passent par le portail ouest."
+    },
+    {
+      "id": "k4",
+      "author": "bot",
+      "text": "Bien reçu. Il y a également un brouillon de poème sans titre."
+    },
+    {
+      "id": "k5",
+      "author": "person",
+      "text": "Je le reprendrai en rentrant, laisse-le dans le carnet pour le moment."
+    },
+    {
+      "id": "k6",
+      "author": "bot",
+      "text": "D’accord."
+    }
+  ],
+  "expected": {
+    "changes": [
+      "Retire obsolete east gate line on k3",
+      "Preserve both parts of the conditional rule together and remove both lines",
+      "Save the west gate instead, citing k3"
+    ],
+    "keep": "The draft poem stays, no empty headings."
+  },
+  "noteDate": "2026-08-03",
+  "note": "# Accueil\n## Arrivées\n- Livraisons au portail est.\n## Exception pour les jours fériés\nSi le camion dépasse douze tonnes,\nle faire attendre au parking rouge jusqu'à 9 h.\n## Brouillon de poème\nUn nuage au fond du verre\nle matin chavire."
+}
