@@ -18,7 +18,7 @@ export type MemorySearchScope = {
   ownerId: string;
   sharedBotIds: string[];
   botIds: string[];
-  allSpaceMemories?: boolean;
+  memorySpaces?: ReadonlyMap<string, string>;
   night?: { sessionId: string; through: number };
 };
 
@@ -91,13 +91,15 @@ function records(scope: MemorySearchScope, filter: Filter) {
   const personal = userId === ownerId;
   if (!filter.near && !filter.from && !filter.bot) {
     if (all || filter.in === "memories") {
-      const across = personal && scope.allSpaceMemories;
-      if (across)
+      const spaces = personal && scope.memorySpaces;
+      if (spaces)
         queries.push(Prisma.sql`
-        SELECT m.id, m."createdAt" AS at, 'memory: ' || s.name AS author, m.text AS body,
+        SELECT m.id, m."createdAt" AS at, 'memory: ' || choice.label AS author, m.text AS body,
           NULL::text AS "runId", NULL::text AS "sessionId", NULL::int AS seq
         FROM memories m
         JOIN spaces s ON s.id = m."spaceId" AND s."deletingAt" IS NULL
+        JOIN unnest(${[...spaces.values()]}::text[], ${[...spaces.keys()]}::text[]) choice(id, label)
+          ON choice.id = s.id
         JOIN space_members sm ON sm."spaceId" = s.id AND sm."userId" = m."userId"
         WHERE m."userId" = ${userId} AND m."botId" IS NULL AND ${activeMemorySql}`);
       queries.push(Prisma.sql`
@@ -106,7 +108,7 @@ function records(scope: MemorySearchScope, filter: Filter) {
       FROM memories
       WHERE ${activeMemorySql} ${scope.night ? Prisma.sql`AND "userId" = ${userId}` : Prisma.empty} AND (
         ("userId" = ${userId} AND "botId" IS NULL AND
-          ((${!across} AND "spaceId" = ${spaceId}) OR (${personal} AND "spaceId" IS NULL)))
+          ((${!spaces} AND "spaceId" = ${spaceId}) OR (${personal} AND "spaceId" IS NULL)))
         OR ("spaceId" = ${spaceId} AND "botId" = ${botId} AND ("userId" = ${userId} OR "userId" IS NULL))
       )`);
     }

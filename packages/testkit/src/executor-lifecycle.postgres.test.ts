@@ -363,7 +363,9 @@ describeIntegration("run executor lifecycle", () => {
           const here = { about: "space", space: label };
           sources = await request.executeTool!("recall", { question: "Which room?" }, "lookup");
           if (mode !== "primary") {
-            denied.push(await save("Extra", here), await save("Edited", { replaces: id }));
+            const extra = await save("Extra", here);
+            if (mode === "webhook") denied.push(extra);
+            denied.push(await save("Edited", { replaces: id }));
           } else {
             denied.push(
               await save("Missing", { about: "space" }),
@@ -376,7 +378,7 @@ describeIntegration("run executor lifecycle", () => {
             const moved = await save("Moved", { about: "space", space: otherLabel, replaces: id });
             movedSpace = (await prisma.memory.findUniqueOrThrow({ where: { id: moved.id } }))
               .spaceId;
-            await save("Everywhere", { about: "user", replaces: moved.id });
+            await save("Everywhere", { about: "user", space: null, replaces: moved.id });
             await prisma.spaceMember.delete({ where: { spaceId_userId: { spaceId, userId } } });
             await prisma.space.update({
               where: { id: second.id },
@@ -394,7 +396,7 @@ describeIntegration("run executor lifecycle", () => {
         runtime.mockRestore();
         describe.mockRestore();
       }
-      expect(denied).toHaveLength(mode === "primary" ? 8 : 2);
+      expect(denied).toHaveLength(mode === "primary" ? 8 : mode === "webhook" ? 2 : 1);
       for (const result of denied) expect(result).toHaveProperty("error");
       const rows = await prisma.memory.findMany({
         where: { spaceId: { in: [studio.id, second.id] } },
@@ -405,13 +407,17 @@ describeIntegration("run executor lifecycle", () => {
           mode === "webhook" ? { error: expect.any(String) } : { sources: [] },
         );
         expect(rows).toMatchObject([{ id, text: "Room 1" }]);
+        if (mode === "secondary")
+          expect(await prisma.memory.findMany({ where: { userId, text: "Extra" } })).toMatchObject([
+            { spaceId: me.spaceId, botId: null },
+          ]);
         return;
       }
       expect(properties?.space).toMatchObject({
         enum: expect.arrayContaining(["Personal", label, otherLabel]),
       });
       expect(movedSpace).toBe(second.id);
-      const evidence = [{ id, author: "memory: Studio", excerpt: "Room 1" }];
+      const evidence = [{ id, author: `memory: ${label}`, excerpt: "Room 1" }];
       expect(matches).toMatchObject(evidence);
       expect(sources).toMatchObject({ sources: evidence });
       expect(rows.map((row) => row.text).sort()).toEqual([

@@ -36,7 +36,7 @@ const schemas = memorySearchTools.map(({ name, description, inputSchema }) => ({
 type Recall = Pick<AgentRunRequest, "botId" | "threadId" | "model"> & {
   ownerId: string;
   primary: boolean;
-  allSpaceMemories?: boolean;
+  memorySpaces?: ReadonlyMap<string, string>;
   runtime: AgentRuntime;
   bindRun: ReturnType<typeof bindHarnesses>;
   cli: boolean;
@@ -75,7 +75,7 @@ export async function recall(
   async function search() {
     const scope = {
       ...(await recallScope(deps, context, { id: botId, userId: input.ownerId }, input.primary)),
-      allSpaceMemories: input.allSpaceMemories,
+      memorySpaces: input.memorySpaces,
     };
     signal.throwIfAborted();
     // Reserve the rest of the 45 seconds for the bot if the chosen model stalls.

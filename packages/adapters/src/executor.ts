@@ -4881,13 +4881,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
             const canEditPersonal = userRemember && !steeredByOthers && callLog?.runId === runId;
             const spaceId =
               typeof args.space === "string" ? memorySpaces?.get(args.space) : undefined;
-            if (
-              args.space !== undefined &&
-              (!memorySpaces || !canEditPersonal || args.about !== "space")
-            )
-              return finish({ error: 'Use space only with about: "space" when offered.' });
-            if (memorySpaces && args.about === "space" && !spaceId)
-              return finish({ error: 'Choose a listed space with about: "space".' });
+            if (memorySpaces) {
+              if (args.space != null && (!canEditPersonal || args.about !== "space"))
+                return finish({ error: 'Use space only with about: "space" when offered.' });
+              if (args.about === "space" && !spaceId)
+                return finish({ error: 'Choose a listed space with about: "space".' });
+            }
             const access = {
               botId: bot.id,
               team:
@@ -5386,7 +5385,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 ownerId: bot.userId,
                 threadId: thread.id,
                 primary: allSpaces,
-                allSpaceMemories: !!memorySpaces,
+                memorySpaces,
                 model: runtimeModel,
                 bindRun,
                 cli: transport.kind === "controller",
