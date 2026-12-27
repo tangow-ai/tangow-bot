@@ -170,6 +170,7 @@ struct ComputerSettings: View {
       }
       if let error = model.error { Text(error).foregroundStyle(Tokens.destructive) }
     }
+    .contentMargins(.top, model.jobs.isEmpty ? nil : 68, for: .scrollContent)
     .disabled(model.busy)
     .overlay { if model.busy { ProgressView() } }
     .tint(Tokens.primary).navigationTitle(t("Computer"))

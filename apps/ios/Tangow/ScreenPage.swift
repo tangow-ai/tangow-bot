@@ -7,11 +7,16 @@ struct ScreenStep: Decodable {
   let effect: String?
 }
 
+private func sameScreenOrigin(_ a: URL, _ b: URL) -> Bool {
+  func port(_ url: URL) -> Int { url.port ?? (url.scheme?.lowercased() == "https" ? 443 : 80) }
+  return a.scheme?.lowercased() == b.scheme?.lowercased()
+    && a.host()?.lowercased() == b.host()?.lowercased() && port(a) == port(b)
+}
+
 extension Endpoint {
   func screenRequest(_ url: URL) -> URLRequest {
     var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-    if let access, origin.scheme == url.scheme, origin.host() == url.host(), origin.port == url.port
-    {
+    if let access, sameScreenOrigin(origin, url) {
       request.setValue(access.clientId, forHTTPHeaderField: "CF-Access-Client-Id")
       request.setValue(access.clientSecret, forHTTPHeaderField: "CF-Access-Client-Secret")
     }
@@ -31,6 +36,12 @@ struct ScreenPage: UIViewRepresentable {
   func makeCoordinator() -> Bridge { Bridge(engine, url, update, refresh) }
 
   func makeUIView(context: Context) -> WKWebView {
+    let web = page(context.coordinator)
+    context.coordinator.start(web, endpoint.screenRequest(url))
+    return web
+  }
+
+  func page(_ bridge: Bridge) -> WKWebView {
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .nonPersistent()
     config.preferences.javaScriptCanOpenWindowsAutomatically = false
@@ -52,7 +63,7 @@ struct ScreenPage: UIViewRepresentable {
           }
           """, injectionTime: .atDocumentStart, forMainFrameOnly: false))
     // Only the isolated main frame can call native code. Bound each message before IPC.
-    scripts.add(context.coordinator, contentWorld: .defaultClient, name: "screen")
+    scripts.add(bridge, contentWorld: .defaultClient, name: "screen")
     scripts.addUserScript(
       WKUserScript(
         source: """
@@ -78,9 +89,8 @@ struct ScreenPage: UIViewRepresentable {
     web.isUserInteractionEnabled = false
     web.allowsLinkPreview = false
     web.scrollView.isScrollEnabled = false
-    web.uiDelegate = context.coordinator
-    web.navigationDelegate = context.coordinator
-    context.coordinator.start(web, endpoint.screenRequest(url))
+    web.uiDelegate = bridge
+    web.navigationDelegate = bridge
     return web
   }
 
@@ -184,11 +194,29 @@ struct ScreenPage: UIViewRepresentable {
             guard (response as? HTTPURLResponse)?.statusCode == 200,
               response.mimeType == "text/html"
             else { throw Failure.server }
+            if let web, let http = response as? HTTPURLResponse {
+              await installAccessCookie(
+                http, in: web.configuration.websiteDataStore.httpCookieStore)
+            }
             try Task.checkCancellation()
             web?.load(data, mimeType: "text/html", characterEncodingName: "utf-8", baseURL: url)
           }
         } catch { fail() }
       }
+    }
+
+    func installAccessCookie(_ response: HTTPURLResponse, in store: WKHTTPCookieStore) async {
+      guard let source = response.url, sameScreenOrigin(source, url),
+        let header = response.value(forHTTPHeaderField: "Set-Cookie"),
+        let cookie = HTTPCookie.cookies(
+          withResponseHeaderFields: ["Set-Cookie": header], for: source
+        )
+        .first(where: { $0.name == "CF_Authorization" }),
+        let host = url.host()?.lowercased(), var properties = cookie.properties
+      else { return }
+      // Narrow a domain-wide Access session to this viewer's host.
+      properties[.domain] = host
+      if let scoped = HTTPCookie(properties: properties) { await store.setCookie(scoped) }
     }
 
     func stop() {
@@ -265,6 +293,12 @@ struct ScreenPage: UIViewRepresentable {
       withError error: Error
     ) { fail() }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { fail() }
+    func webView(
+      _ web: WKWebView, requestDeviceOrientationAndMotionPermissionFor origin: WKSecurityOrigin,
+      initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping (WKPermissionDecision) -> Void
+    ) {
+      decisionHandler(.deny)
+    }
     func webView(
       _ web: WKWebView, decideMediaCapturePermissionsFor origin: WKSecurityOrigin,
       initiatedBy frame: WKFrameInfo, type: WKMediaCaptureType

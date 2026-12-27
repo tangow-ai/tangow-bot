@@ -1,3 +1,4 @@
+import WebKit
 import XCTest
 
 @testable import Tangow
@@ -44,6 +45,12 @@ final class ScreenTests: XCTestCase {
     let back = try await engine.screenEvent("a", "returned", 65004, away: 60000)
     let tick = try await engine.screenEvent("a", "tick", XCTUnwrap(back.deadline))
     XCTAssertEqual(tick.effect, "reload")
+    XCTAssertNil(tick.deadline)
+    _ = try await engine.screenEvent("silent", "start", 0, source: source)
+    let loaded = try await engine.screenEvent("silent", "loaded", 1)
+    let silent = try await engine.screenEvent("silent", "tick", XCTUnwrap(loaded.deadline))
+    XCTAssertEqual(silent.view, "none")
+    XCTAssertNil(silent.deadline)
     var last = tick
     for _ in 0...100 {
       last = try await engine.screenEvent("a", "message", 80000, source: source, data: "noise")
@@ -190,5 +197,122 @@ extension Talk {
     XCTAssertNil(model.screen)
     XCTAssertNil(model.error)
     model.leave()
+  }
+}
+
+extension ScreenTests {
+  @MainActor func testPrivateViewer() async throws {
+    let url = try XCTUnwrap(URL(string: "https://example.invalid" + path))
+    let endpoint = Endpoint(
+      origin: try origin("https://EXAMPLE.invalid:443"),
+      access: Access(clientId: "sample", clientSecret: "sample"))
+    XCTAssertNotNil(endpoint.screenRequest(url).value(forHTTPHeaderField: "CF-Access-Client-Id"))
+    let page = ScreenPage(
+      engine: engine, endpoint: endpoint, url: url, interactive: false, background: false,
+      update: { _ in }, refresh: { _ in })
+    let bridge = page.makeCoordinator()
+    let web = page.page(bridge)
+    defer { ScreenPage.dismantleUIView(web, coordinator: bridge) }
+    let store = web.configuration.websiteDataStore
+    XCTAssertFalse(store.isPersistent)
+    let response = try XCTUnwrap(
+      HTTPURLResponse(
+        url: url, statusCode: 200, httpVersion: nil,
+        headerFields: [
+          "Set-Cookie": "unrelated=test; Path=/, CF_Authorization=fixture; Secure; HttpOnly; Path=/"
+        ]))
+    await bridge.installAccessCookie(response, in: store.httpCookieStore)
+    let cookies = await store.httpCookieStore.allCookies()
+    XCTAssertEqual(cookies.map(\.name), ["CF_Authorization"])
+    XCTAssertTrue(cookies.first?.isHTTPOnly == true)
+    let other = page.page(page.makeCoordinator())
+    let isolated = await other.configuration.websiteDataStore.httpCookieStore.allCookies()
+    XCTAssertTrue(isolated.isEmpty)
+    web.navigationDelegate = nil
+    web.loadHTMLString("<body>Fixture</body>", baseURL: nil)
+    let loaded = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "loading == false AND URL != nil"), object: web)
+    await fulfillment(of: [loaded], timeout: 6)
+    let events = try await web.evaluateJavaScript(
+      "['keydown','paste'].map(type=>window.dispatchEvent(new Event(type,{cancelable:true})))")
+    XCTAssertEqual(events as? [Bool], [false, false])
+  }
+}
+
+extension Talk {
+  private func runningComputer() async -> LiveComputer {
+    server.answers["computer/status"] = {
+      #"{"json":{"botId":"b","state":"running","mode":"team","controlHolder":"bot","takeoverRequested":false}}"#
+    }
+    server.answers["computer/screenUrl"] = {
+      #"{"json":{"url":"https://example.invalid/novnc/session/view/1.fixture/embed.html"}}"#
+    }
+    let model = LiveComputer(session, talk.chat)
+    model.show(true)
+    await until(
+      "running",
+      {
+        model.screen != nil && model.busy == nil && self.server.asked.contains("computer/heartbeat")
+      })
+    return model
+  }
+
+  func testComputerLifetime() async throws {
+    server.answers["spaces/list"] = {
+      #"{"json":{"current":{"id":"s","bots":[],"groups":[]},"spaces":[{"id":"s","name":"First","botSections":[]},{"id":"t","name":"Second","botSections":[],"bots":[],"groups":[]}]}}"#
+    }
+    await session.refresh()
+    let model = await runningComputer()
+    model.show(false)
+    let before = self.server.bodies["computer/status"]?.count ?? 0
+    model.show(true)
+    await until(
+      "heartbeat and status restarted",
+      {
+        self.server.bodies["computer/heartbeat"]?.count == 2
+          && (self.server.bodies["computer/status"]?.count ?? 0) > before
+      })
+    XCTAssertEqual(server.bodies["computer/boot"]?.count, 1)
+    XCTAssertEqual(server.bodies["computer/screenUrl"]?.count, 1)
+    server.answers["computer/takeover"] = { throw Failure.rejected("Computer is busy") }
+    model.act(.take)
+    await until("refusal", { model.busy == nil })
+    XCTAssertEqual(model.error, "Computer is busy")
+    XCTAssertEqual(server.bodies["computer/boot"]?.count, 1)
+    XCTAssertEqual(server.bodies["computer/screenUrl"]?.count, 2)
+    session.select("t")
+    await until("space cleared", { model.screen == nil })
+  }
+
+  func testComputerPollRecovery() async throws {
+    let model = await runningComputer()
+    defer { model.leave() }
+    let controlled =
+      #"{"json":{"botId":"b","state":"running","mode":"dedicated","controlHolder":"user","controlBotId":"b","takeoverRequested":false}}"#
+    server.answers["computer/status"] = { controlled }
+    model.poll()
+    await until("holding control", { model.screen != nil && model.status?.control == true })
+    let attempt = model.attempt
+    var failures = 0
+    server.answers["computer/status"] = {
+      failures += 1
+      if failures == 1 { throw URLError(.timedOut) }
+      return controlled
+    }
+    model.poll()
+    await until("failure delivered", { failures == 1 })
+    model.poll()
+    await until("recovered", { failures == 2 })
+    XCTAssertEqual(model.attempt, attempt)
+    server.answers["computer/status"] = { throw Failure.rejected("Unavailable") }
+    model.poll()
+    await until("access revoked", { model.screen == nil })
+  }
+
+  func testComputerLogout() async throws {
+    let model = await runningComputer()
+    model.show(false)
+    await session.logout(revoke: false)
+    await until("logout cleared", { model.screen == nil })
   }
 }

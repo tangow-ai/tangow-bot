@@ -1,15 +1,11 @@
 import SwiftUI
 
 struct ComputerView: View {
-  @State private var model: LiveComputer
+  let model: LiveComputer
   @Environment(\.scenePhase) private var phase
   @Environment(\.dismiss) private var dismiss
   @State private var shown = false
   @State private var settings = false
-
-  init(_ session: Session, _ chat: Chat) {
-    _model = State(initialValue: LiveComputer(session, chat))
-  }
 
   private var valid: Bool {
     let chat = model.chat
@@ -33,7 +29,11 @@ struct ComputerView: View {
         if !model.full { actions }
       }
       if model.status?.update == true {
-        Button(t("Update available")) { settings = true }.frame(minHeight: 44)
+        Button {
+          settings = true
+        } label: {
+          Text(t("Update available")).frame(minHeight: 44).contentShape(Rectangle())
+        }
       }
       if let status = model.status, status.modePicker {
         Picker(
@@ -60,9 +60,12 @@ struct ComputerView: View {
             }
           }
           Spacer()
-          actions
-          Button(t("Close computer"), systemImage: "xmark") { model.full = false }
-            .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+          actions.fixedSize(horizontal: true, vertical: false)
+          Button {
+            model.full = false
+          } label: {
+            Image(systemName: "xmark").frame(width: 44, height: 44).contentShape(Rectangle())
+          }.accessibilityLabel(t("Close computer"))
         }.padding(.horizontal)
         if let error = model.error { Text(error).foregroundStyle(Tokens.destructive) }
         viewer(true)
@@ -71,7 +74,7 @@ struct ComputerView: View {
           if next != .inactive { model.show(next == .active) }
         }
         .onChange(of: valid, initial: true) { if !valid { model.leave() } }
-        .onDisappear { if model.full { model.leave() } }
+        .onDisappear { if model.full { model.show(false) } }
     }
     .onAppear {
       shown = true
@@ -80,7 +83,7 @@ struct ComputerView: View {
     .onDisappear {
       if !model.full {
         shown = false
-        model.leave()
+        model.show(false)
       }
     }
     .onChange(of: phase) { _, next in
@@ -134,7 +137,11 @@ struct ComputerView: View {
             ProgressView()
           }
           if model.error != nil || (full && model.busy == nil && model.status?.state != "booting") {
-            Button(t("Try again.")) { model.act(.watch) }.frame(minHeight: 44)
+            Button {
+              model.act(.watch)
+            } label: {
+              Text(t("Try again.")).frame(minHeight: 44).contentShape(Rectangle())
+            }
           }
         }.foregroundStyle(Tokens.mutedForeground)
         if !full && model.error == nil { OpenPreview(model: model) }
@@ -170,8 +177,11 @@ private struct ScreenSurface: View {
       VStack {
         Text(t("Could not load the desktop. This device cannot reach the screen URL."))
           .multilineTextAlignment(.center)
-        Button(t("Try again.")) { model.act(.retry) }.disabled(model.busy != nil).frame(
-          minHeight: 44)
+        Button {
+          model.act(.retry)
+        } label: {
+          Text(t("Try again.")).frame(minHeight: 44).contentShape(Rectangle())
+        }.disabled(model.busy != nil)
       }.padding()
     } else {
       let active = full && link == "none" && model.status?.control == true && model.busy == nil
@@ -182,6 +192,7 @@ private struct ScreenSurface: View {
       )
       .allowsHitTesting(active).accessibilityHidden(!active)
       if full && !active { Color.clear.contentShape(Rectangle()).onTapGesture {} }
+      if link == "reconnecting" { Tokens.overlay }
       if link != "none" {
         HStack {
           if !reduced { ProgressView() }
@@ -198,7 +209,8 @@ struct ComputerCard: View {
   @Environment(\.shelf) private var shelf
   var body: some View {
     HStack {
-      Image(systemName: "desktopcomputer")
+      Image(systemName: "desktopcomputer").frame(width: 36, height: 36).background(
+        Tokens.well, in: .rect(cornerRadius: 10))
       VStack(alignment: .leading) {
         Text(t("Computer")).font(.headline)
         Text(card.text).font(.subheadline).foregroundStyle(Tokens.mutedForeground).lineLimit(3)
@@ -213,8 +225,12 @@ struct ComputerCard: View {
         .buttonStyle(.borderedProminent).tint(Tokens.primary).controlSize(.large)
         .accessibilityLabel(t("Open computer"))
       } else {
-        Text(card.state).font(.caption).foregroundStyle(Tokens.mutedForeground)
+        let waiting = card.needsYou == true
+        if waiting { Circle().frame(width: 6, height: 6) }
+        Text(card.state).font(.caption).foregroundStyle(
+          waiting ? Tokens.foreground : Tokens.mutedForeground)
       }
-    }.padding().background(Tokens.chatBot, in: .rect(cornerRadius: 20))
+    }.padding().frame(maxWidth: Tokens.linkCard).background(
+      Tokens.chatBot, in: .rect(cornerRadius: 20))
   }
 }

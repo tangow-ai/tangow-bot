@@ -37,7 +37,12 @@ function viewer(url: string, start: number) {
     if (event === "loaded") link.loaded();
     if (event === "hidden") link.hidden();
     if (event === "returned") link.returned(away);
-    if (event === "tick" && deadline !== undefined && now >= deadline) wake?.();
+    if (event === "tick" && deadline !== undefined && now >= deadline) {
+      const fire = wake;
+      deadline = undefined;
+      wake = undefined;
+      fire?.();
+    }
     if (event === "dispose") link.dispose();
     return JSON.stringify({ view: link.view(), deadline, effect });
   };

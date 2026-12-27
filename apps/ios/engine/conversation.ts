@@ -153,7 +153,7 @@ type Row = {
   /** `person` is another person of a group: only the signed-in one is `user`. */
   kind: "user" | "person" | "bot" | "line" | "divider" | "failure" | "unsupported";
   text: string;
-  computer?: { text: string; state: string; open?: string };
+  computer?: { needsYou: boolean; text: string; state: string; open?: string };
   activity?: RowActivity;
   tableSource?: string;
   copyText?: string;
@@ -1194,6 +1194,7 @@ function rowsOf(view: ThreadView, state: ThreadState, thread: Held): Row[] {
               text: "",
               computer: {
                 text: card.text,
+                needsYou: card.state === "Needs you" && waitingOn === undefined,
                 state:
                   waitingOn === undefined
                     ? card.state

@@ -49,7 +49,7 @@ struct ThreadView: View {
         } else if chat.shared != true {
           ToolbarItem(placement: .topBarTrailing) {
             Button(t("Open computer"), systemImage: "desktopcomputer") { route.computer = chat.id }
-              .tint(Tokens.primary)
+              .tint(Tokens.foreground)
           }
         }
         ToolbarItem(placement: .principal) {

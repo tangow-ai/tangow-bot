@@ -47,6 +47,15 @@ import XCTest
       let connecting = app.staticTexts[french ? "Connexion…" : "Connecting…"]
       XCTAssertTrue(connecting.waitForNonExistence(timeout: 8))
       capture("preview")
+      if !french {
+        app.buttons["Update available"].tap()
+        XCTAssertTrue(app.staticTexts["No computers"].waitForExistence(timeout: 6))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(take.waitForExistence(timeout: 6))
+        app.bar.buttons["Library"].tap()
+        app.bar.buttons["Home"].tap()
+        XCTAssertTrue(take.waitForExistence(timeout: 6))
+      }
       app.buttons[open].firstMatch.tap()
       let close = app.buttons[french ? "Fermer l'ordinateur" : "Close computer"]
       XCTAssertTrue(close.waitForExistence(timeout: 8))

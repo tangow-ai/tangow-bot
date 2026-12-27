@@ -11,7 +11,12 @@ struct StepCall: Identifiable {
 }
 
 @MainActor @Observable final class FollowRoute {
-  var computer: String?
+  var computer: String? {
+    didSet {
+      if computer != oldValue { desktop?.leave(); desktop = nil }
+    }
+  }
+  var desktop: LiveComputer?
   var helper: Chat?
   var entry: String?
   var peer: Row.Peer?
@@ -27,7 +32,10 @@ struct FollowDestinations: ViewModifier {
       content
         .navigationDestination(item: $route.computer) { id in
           if let chat = session.roster[id], !chat.isGroup, chat.spaceId == talk.chat.spaceId {
-            ComputerView(session, chat)
+            Group {
+              if let model = route.desktop { ComputerView(model: model) }
+              else { ProgressView().onAppear { route.desktop = LiveComputer(session,chat) } }
+            }
           } else {
             Text(t("Could not load this chat")).onAppear { route.computer = nil }
           }

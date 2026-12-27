@@ -22,6 +22,8 @@ struct LiveStatus: Decodable {
   private(set) var error: String?
   private var readAt: ContinuousClock.Instant?
   private var revision = 0
+  private var failedSince: ContinuousClock.Instant?
+  private var reloadPending = false
   private var started = false
   private var visible = false
   private var ping: Task<Void, Never>?
@@ -32,6 +34,12 @@ struct LiveStatus: Decodable {
   init(_ session: Session, _ chat: Chat) {
     self.chat = chat
     api = Services(session, chat: chat)
+    withObservationTracking {
+      _ = session.revision
+      _ = session.engine
+    } onChange: { [weak self] in
+      Task { @MainActor in self?.leave() }
+    }
   }
 
   var title: String { status?.title ?? t("Team Computer") }
@@ -48,6 +56,8 @@ struct LiveStatus: Decodable {
     clear()
     status = nil
     started = false
+    failedSince = nil
+    reloadPending = false
     full = false
   }
 
@@ -82,13 +92,14 @@ struct LiveStatus: Decodable {
   }
 
   func poll(force: Bool = false) {
+    reloadPending = reloadPending || force
     guard visible, busy == nil else { return }
     read?.cancel()
     read = Task {
-      var reload = force
       while !Task.isCancelled {
         do {
-          try await refresh(force: reload)
+          try await refresh(force: reloadPending)
+          reloadPending = false
           if !started, status?.state != "booting", status?.state != "suspended" {
             act(.boot)
             return
@@ -98,7 +109,16 @@ struct LiveStatus: Decodable {
           return
         } catch {
           if !Task.isCancelled {
-            if status?.control == true {
+            let refused: Bool
+            switch error {
+            case Failure.rejected, Failure.unauthorized, is AccessRefusal: refused = true
+            default: refused = false
+            }
+            let since = failedSince ?? .now
+            failedSince = since
+            if refused
+              || (status?.control == true && since.duration(to: .now) >= .seconds(10))
+            {
               clear()
               status = nil
               syncHeartbeat()
@@ -106,7 +126,6 @@ struct LiveStatus: Decodable {
             if status == nil { self.error = t("Could not open computer") }
           }
         }
-        reload = false
         do { try await Task.sleep(for: .seconds(2)) } catch { return }
       }
     }
@@ -118,7 +137,12 @@ struct LiveStatus: Decodable {
     let next = try await engine.liveStatus(raw, chat)
     try api.check()
     if next.key != status?.key { clear() }
-    if status == nil || (next.state == "running" && status?.state != "running") { self.error = nil }
+    failedSince = nil
+    if status == nil || next.state == "booting"
+      || (next.state == "running" && status?.state != "running")
+    {
+      self.error = nil
+    }
     status = next
     syncHeartbeat()
     guard next.state == "running" else {
@@ -195,12 +219,14 @@ struct LiveStatus: Decodable {
         }
       } catch {
         guard current == revision, !Task.isCancelled else { return }
-        self.error =
+        let fallback =
           switch action {
           case .release: t("Could not continue")
           case .mode: t("Could not switch computer")
           default: t("Could not open computer")
           }
+        let reason = settingsFailure(error, fallback)
+        self.error = reason.contains("/novnc/") || reason.contains("://") ? fallback : reason
       }
     }
   }
@@ -209,13 +235,18 @@ struct LiveStatus: Decodable {
     var values = fields
     values["reason"] = reason
     clear()
+    var refusal: Error?
     do { _ = try await api.raw(taking ? "computer/takeover" : "computer/release", values) } catch {
       try api.check()
+      refusal = error
     }
-    status = nil
-    syncHeartbeat()
-    try await refresh(force: true, attempts: taking ? 5 : 1)
-    guard status?.control == taking else { throw Failure.server }
+    do { try await refresh(force: true, attempts: taking ? 5 : 1) } catch {
+      try api.check()
+      status = nil
+      syncHeartbeat()
+      throw error
+    }
+    guard status?.control == taking else { throw refusal ?? Failure.server }
   }
 }
 
