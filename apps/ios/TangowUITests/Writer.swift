@@ -223,6 +223,15 @@ import XCTest
       XCTAssertTrue(calendar.waitForExistence(timeout: 5))
       capture(french ? "multiple-spaces" : "one-space")
       calendar.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+      if !french {
+        let reload = button("Could not load · Retry")
+        XCTAssertTrue(reload.waitForExistence(timeout: 5))
+        XCTAssertFalse(calendar.exists)
+        reload.tap()
+        XCTAssertTrue(app.staticTexts["Could not save"].waitForExistence(timeout: 5))
+        button("Retry").tap()
+        XCTAssertTrue(app.staticTexts["Could not save"].waitForNonExistence(timeout: 5))
+      }
       back()
       XCTAssertTrue(button(french ? "Apps, 2 sur 3" : "Apps, 1 of 2").waitForExistence(timeout: 5))
       let noticed = button(french ? "Repéré dans vos apps" : "Noticed in your apps")
@@ -254,7 +263,13 @@ import XCTest
       let other = app.switches[french ? "Calendar, Studio" : "Calendar, Studio, Personal"].firstMatch
       XCTAssertTrue(other.waitForExistence(timeout: 5))
       capture(french ? "one-space" : "multiple-spaces")
-      back()
+      if french {
+        app.switches["Mail, Inbox"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertTrue(searchModel.waitForExistence(timeout: 5))
+        XCTAssertFalse(button("Apps,").exists)
+      } else {
+        back()
+      }
       if !french {
         if !button("Show all 4").isHittable { app.swipeUp() }
         button("Show all 4").tap()

@@ -929,3 +929,5 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Save to memory refreshes About. Confirm Delete. Recheck a finding handled elsewhere and keep known rows on refresh failure (MemoryTests.testFindings, Writer.testSettings).
 - Older servers omit missing lists. Load apps, findings and memories independently and reset on sign-out (MemoryTests.testOlderNightRoutes, MemoryTests.testNightApps, MemoryTests.testFindings).
 - In Memory detail and Knowledge, name the source apps without a chat action (MemoryTests.testAppOrigin, Writer.testSettings).
+- Keep Retry on the open Apps page after an uncertain save, show the error if the old value returns and close when the last app disappears (Writer.testSettings).
+- Ignore snapshots from before a write, refresh findings after a switch and refresh About when a later read confirms a finding disappeared (MemoryTests.testLateNightReads, MemoryTests.testNightApps, MemoryTests.testFindings).

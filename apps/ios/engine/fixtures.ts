@@ -29,6 +29,9 @@ const review = () => ({
 let recall: { provider: string; modelId: string } | null = null;
 let personal = { ...memory, id: "personal", scope: "user", path: "Preferences" };
 let calendarRead = true;
+let calendarWrites = 0;
+let failNightRead = false;
+let disconnected = false;
 const findings = [
   { id: "weekly", text: "The studio meets on Tuesday mornings.", apps: ["Calendar", "Mail"] },
   { id: "draft", text: "The next draft is due on Friday.", apps: ["Mail"] },
@@ -957,6 +960,11 @@ const server = createServer(async (req, res) => {
       },
     });
   if (req.url === "/rpc/memory/nightApps") {
+    if (failNightRead) {
+      failNightRead = false;
+      return res.writeHead(503).end();
+    }
+    if (disconnected) return reply({ json: [] });
     const home = { spaceId: "home", space: "Personal", kind: "connection" };
     return reply({
       json: [
@@ -984,7 +992,17 @@ const server = createServer(async (req, res) => {
     });
   }
   if (req.url === "/rpc/memory/setNightRead") {
-    calendarRead = JSON.parse(body).json.nightRead;
+    const input = JSON.parse(body).json;
+    if (input.id === "mail") {
+      disconnected = true;
+      res.statusCode = 404;
+      return reply({ json: { message: "Resource not found" } });
+    }
+    if (++calendarWrites === 1) {
+      failNightRead = true;
+      return res.writeHead(503).end();
+    }
+    calendarRead = input.nightRead;
     return reply({ json: { ok: true } });
   }
   if (req.url === "/rpc/memory/observations") return reply({ json: findings });
