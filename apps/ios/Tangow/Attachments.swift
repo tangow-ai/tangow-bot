@@ -82,7 +82,7 @@ extension Conversation {
           await attach(item)
         } catch {
           guard !gone, space == chat.spaceId else { return }
-          skips.append(provider.suggestedName ?? t("Photo library"))
+          skips.append(provider.photoName)
         }
       }
     }
@@ -91,20 +91,20 @@ extension Conversation {
   func attach(_ item: Selection) async {
     let space = chat.spaceId
     guard let engine = session?.engine, !gone else { return }
-    do {
-      let rule = try await engine.filterFile(pending.count, item.name, item.type, item.bytes.count)
-      guard !gone, space == chat.spaceId else { return }
-      if let reason = rule.reason {
-        skips.append("\(rule.name) (\(reason))")
-        return
-      }
-      guard let type = rule.type else { return }
-      let preview = await item.preview()
-      guard !gone, space == chat.spaceId else { return }
-      pending.append(PendingFile(name: rule.name, type: type, bytes: item.bytes, preview: preview))
-    } catch {
-      if !gone, space == chat.spaceId { skips.append(item.name) }
+    let result = try? await engine.filterFile(pending.count, item.name, item.type, item.bytes.count)
+    guard !gone, space == chat.spaceId else { return }
+    guard let rule = result else {
+      skips.append(item.name)
+      return
     }
+    if let reason = rule.reason {
+      skips.append("\(rule.name) (\(reason))")
+      return
+    }
+    guard let type = rule.type else { return }
+    let preview = await item.preview()
+    guard !gone, space == chat.spaceId else { return }
+    pending.append(PendingFile(name: rule.name, type: type, bytes: item.bytes, preview: preview))
   }
 }
 
@@ -223,9 +223,19 @@ struct AttachButton: View {
 }
 
 extension NSItemProvider {
+  private var imageTypes: [UTType] {
+    registeredTypeIdentifiers.compactMap { UTType($0) }.filter { $0.conforms(to: .image) }
+  }
+
+  fileprivate var photoName: String {
+    suggestedName ?? "image." + (imageTypes.first?.preferredFilenameExtension ?? "jpg")
+  }
+
   fileprivate func photo() async throws -> Selection {
-    try await withCheckedThrowingContinuation { continuation in
-      loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, error in
+    let photoType = imageTypes.first { [.jpeg, .png, .gif, .webP].contains($0) } ?? .image
+    let name = suggestedName
+    return try await withCheckedThrowingContinuation { continuation in
+      loadFileRepresentation(forTypeIdentifier: photoType.identifier) { url, error in
         guard let url else {
           continuation.resume(throwing: error ?? Failure.server)
           return
@@ -236,18 +246,20 @@ extension NSItemProvider {
           let type = source.flatMap { CGImageSourceGetType($0) }.flatMap { UTType($0 as String) }
             ?? UTType(filenameExtension: url.pathExtension)
           if type == .heic || type == .heif {
-            guard let jpeg = UIImage(data: bytes)?.jpegData(compressionQuality: 1) else {
+            guard let jpeg = UIImage(data: bytes)?.jpegData(compressionQuality: 0.8) else {
               throw Failure.server
             }
             continuation.resume(returning: Selection(
-              name: url.deletingPathExtension().lastPathComponent + ".jpg",
+              name: ((name ?? "image") as NSString).deletingPathExtension + ".jpg",
               type: "image/jpeg", bytes: jpeg, photo: true))
             return
           }
-          let name = url.pathExtension.isEmpty ? url.lastPathComponent + "." + (type?.preferredFilenameExtension ?? "") : url.lastPathComponent
+          let base = name ?? "image"
+          let suffix = type?.preferredFilenameExtension ?? url.pathExtension
+          let filename = (base as NSString).pathExtension.isEmpty ? base + "." + suffix : base
           continuation.resume(
             returning: Selection(
-              name: name, type: type?.preferredMIMEType ?? "", bytes: bytes, photo: true))
+              name: filename, type: type?.preferredMIMEType ?? "", bytes: bytes, photo: true))
         } catch { continuation.resume(throwing: error) }
       }
     }

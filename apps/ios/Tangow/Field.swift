@@ -30,7 +30,7 @@ struct Field: UIViewRepresentable {
   }
 
   func updateUIView(_ view: FieldView, context: Context) {
-    view.conversation = covered ? nil : conversation
+    view.conversation = conversation
     view.words = covered ? nil : conversation.context
     if view.keyboardOpen { view.hand(view.words) }
     view.accessibilityLabel = conversation.prompt
@@ -254,13 +254,17 @@ final class FieldView: UITextView {
     guard let conversation, !conversation.dictation.on, !conversation.gone else { return }
     let board = UIPasteboard.general
     guard hasPhotos else { return super.paste(sender) }
+    let providers = board.itemProviders
     if conversation.canPick {
-      let images = board.itemProviders.filter { provider in
+      let images = providers.filter { provider in
         provider.hasItemConformingToTypeIdentifier(UTType.image.identifier)
       }
       if !images.isEmpty { conversation.pickPhotos(images) }
     }
-    if board.hasStrings { super.paste(sender) }
+    // Safari also offers the picture's URL, which UIKit counts as a string.
+    if providers.contains(where: { $0.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) }) {
+      super.paste(sender)
+    }
   }
 
   // A change far beyond the fifth line cannot change the capped height.
