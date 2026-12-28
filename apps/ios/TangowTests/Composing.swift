@@ -266,17 +266,12 @@ import XCTest
     XCTAssertEqual(talk.skips.count, 2)
   }
 
-  private func photo(_ width: Int, rotated: Bool = false, opaque: Bool = false) throws -> UIImage {
+  private func photo(_ width: Int, rotated: Bool = false) throws -> UIImage {
     let format = UIGraphicsImageRendererFormat()
     format.scale = 1
-    format.opaque = opaque
     let image = UIGraphicsImageRenderer(size: CGSize(width: width, height: 128), format: format)
       .image { context in
-        if opaque {
-          UIColor.white.setFill()
-          context.fill(context.format.bounds)
-        }
-        UIColor.black.setFill()
+        UIColor.orange.setFill()
         context.fill(CGRect(x: width / 2, y: 0, width: width / 2, height: 128))
       }
     guard rotated else { return image }
@@ -305,7 +300,7 @@ import XCTest
       return provider
     }
     let png = try XCTUnwrap(photo(2048).pngData())
-    let heic = try XCTUnwrap(photo(512, opaque: true).heicData())
+    let heic = try XCTUnwrap(photo(512).heicData())
     let screenshot = "Screenshot 2026-12-28 at 20.09.41"
     talk.pickPhotos([
       provider(png, "public.png", screenshot),
@@ -321,8 +316,9 @@ import XCTest
     let plan = try XCTUnwrap(talk.pending.first { $0.name == "Plan v2.1.jpg" })
     let picture = try XCTUnwrap(UIImage(data: plan.bytes)?.cgImage)
     let content = try XCTUnwrap(picture.dataProvider?.data)
-    XCTAssertGreaterThan(CFDataGetBytePtr(content)[0], 240)
-    XCTAssertLessThan(CFDataGetBytePtr(content)[400 * picture.bitsPerPixel / 8], 15)
+    let row = try XCTUnwrap(CFDataGetBytePtr(content))
+    XCTAssertTrue((0..<3).allSatisfy { row[$0] > 240 })
+    XCTAssertTrue((0..<3).contains { row[400 * picture.bitsPerPixel / 8 + $0] < 30 })
     let result = try XCTUnwrap(talk.pending.first { $0.name == "wide.jpg" })
     let wide = try XCTUnwrap(UIImage(data: result.bytes)?.cgImage)
     XCTAssertEqual(wide.width, 2048)

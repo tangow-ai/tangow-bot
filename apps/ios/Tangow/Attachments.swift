@@ -61,7 +61,6 @@ struct Selection {
       let format = image.imageRendererFormat
       format.scale = 1
       format.opaque = true
-      if pixels.colorSpace?.name == CGColorSpace.displayP3 { format.preferredRange = .extended }
       upright = UIGraphicsImageRenderer(size: image.size, format: format).image { context in
         UIColor.white.setFill()
         context.fill(CGRect(origin: .zero, size: image.size))
