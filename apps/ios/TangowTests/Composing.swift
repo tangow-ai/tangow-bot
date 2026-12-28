@@ -158,6 +158,68 @@ import XCTest
       server.bodies["routines/testRun"]?.map { $0["routineId"] as? String }, ["d-b1"])
   }
 
+  func testPastePhoto() async throws {
+    field.becomeFirstResponder()
+    UIPasteboard.general.image = UIImage(systemName: "sun.max.fill")
+    XCTAssertTrue(field.canPerformAction(#selector(UIResponderStandardEditActions.paste(_:)), withSender: nil))
+    field.paste(nil)
+    await until("photo") { !self.talk.pending.isEmpty }
+    XCTAssertNotNil(talk.pending.first?.preview)
+    XCTAssertEqual(talk.draft, "")
+  }
+
+  func testPasteWords() async throws {
+    field.becomeFirstResponder()
+    field.insertText("one two")
+    field.selectedRange = NSRange(location: 4, length: 3)
+    let png = try XCTUnwrap(UIImage(systemName: "sun.max.fill")?.pngData())
+    let words = "public.utf8-plain-text"
+    UIPasteboard.general.items = [[words: "three", "public.png": png]]
+    field.paste(nil)
+    await until("words and image") { self.talk.draft == "one three" && self.talk.pending.count == 1 }
+    XCTAssertEqual(field.selectedRange, NSRange(location: 9, length: 0))
+    UIPasteboard.general.items = [[words: " page", "public.html": Data("<p> page<img></p>".utf8)]]
+    field.paste(nil)
+    await until("page") { self.talk.draft == "one three page" }
+    XCTAssertEqual(talk.pending.count, 1)
+  }
+
+  func testPasteBatch() async throws {
+    field.becomeFirstResponder()
+    let image = try XCTUnwrap(UIImage(systemName: "sun.max.fill"))
+    let png = try XCTUnwrap(image.pngData())
+    let gif = try XCTUnwrap(Data(base64Encoded: "R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="))
+    UIPasteboard.general.items = [
+      ["public.png": png + Data(count: 10 * 1024 * 1024)],
+      ["com.compuserve.gif": gif], ["public.jpeg": try XCTUnwrap(image.jpegData(compressionQuality: 1))],
+      ["public.png": png], ["public.png": png], ["public.png": png],
+    ]
+    field.paste(nil)
+    field.paste(nil)
+    await until("batch") { !self.talk.picking }
+    XCTAssertEqual(talk.pending.map(\.type), ["image/gif", "image/jpeg", "image/png", "image/png"])
+    XCTAssertEqual(talk.pending.first?.bytes, gif)
+    XCTAssertEqual(talk.skips.count, 2)
+  }
+
+  func testPasteAway() async throws {
+    field.becomeFirstResponder()
+    UIPasteboard.general.image = UIImage(systemName: "sun.max.fill")
+    field.paste(nil)
+    XCTAssertTrue(talk.picking)
+    var chat = talk.chat
+    chat.spaceId = "elsewhere"
+    talk.meet(chat)
+    await until("old space") { !self.talk.picking }
+    XCTAssertTrue(talk.pending.isEmpty)
+    XCTAssertTrue(talk.skips.isEmpty)
+    field.paste(nil)
+    XCTAssertTrue(talk.picking)
+    talk.leave()
+    await until("left") { !self.talk.picking }
+    XCTAssertTrue(talk.pending.isEmpty)
+  }
+
   /// Whatever changes the words around it, a name stays the one that was picked.
   func testFollow() async throws {
     field.becomeFirstResponder()

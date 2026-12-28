@@ -66,6 +66,28 @@ extension Read {
 }
 
 extension Conversation {
+  var canPick: Bool { !gone && !picking && !sending && !dictation.on }
+
+  func pickPhotos(_ providers: [NSItemProvider]) {
+    guard canPick else { return }
+    let space = chat.spaceId
+    picking = true
+    skips = []
+    Task {
+      defer { picking = false }
+      for provider in providers {
+        do {
+          let item = try await provider.photo()
+          guard !gone, space == chat.spaceId else { return }
+          await attach(item)
+        } catch {
+          guard !gone, space == chat.spaceId else { return }
+          skips.append(provider.suggestedName ?? t("Photo library"))
+        }
+      }
+    }
+  }
+
   func attach(_ item: Selection) async {
     let space = chat.spaceId
     guard let engine = session?.engine, !gone else { return }
@@ -80,7 +102,9 @@ extension Conversation {
       let preview = await item.preview()
       guard !gone, space == chat.spaceId else { return }
       pending.append(PendingFile(name: rule.name, type: type, bytes: item.bytes, preview: preview))
-    } catch { skips.append(item.name) }
+    } catch {
+      if !gone, space == chat.spaceId { skips.append(item.name) }
+    }
   }
 }
 
@@ -147,7 +171,7 @@ struct AttachButton: View {
         .contentShape(.rect)
     }
     .foregroundStyle(Tokens.foreground).accessibilityLabel(t("Attach file")).disabled(
-      conversation.picking || conversation.sending
+      !conversation.canPick
     )
     .alert(t("Skipped Camera (permission denied)"), isPresented: $denied) {
       Button(t("Settings")) { openURL(URL(string: UIApplication.openSettingsURLString)!) }
@@ -172,16 +196,7 @@ struct AttachButton: View {
     .sheet(isPresented: $photos) {
       Library { results in
         photos = false
-        Task {
-          conversation.picking = true
-          defer { conversation.picking = false }
-          conversation.skips = []
-          for result in results {
-            do { await conversation.attach(try await result.itemProvider.photo()) } catch {
-              conversation.skips.append(result.itemProvider.suggestedName ?? t("Photo library"))
-            }
-          }
-        }
+        conversation.pickPhotos(results.map(\.itemProvider))
       }
     }
     .fullScreenCover(isPresented: $camera) {
@@ -216,11 +231,23 @@ extension NSItemProvider {
           return
         }
         do {
-          let type = UTType(filenameExtension: url.pathExtension)
+          let bytes = try Data(contentsOf: url, options: .mappedIfSafe)
+          let source = CGImageSourceCreateWithData(bytes as CFData, nil)
+          let type = source.flatMap { CGImageSourceGetType($0) }.flatMap { UTType($0 as String) }
+            ?? UTType(filenameExtension: url.pathExtension)
+          if type == .heic || type == .heif {
+            guard let jpeg = UIImage(data: bytes)?.jpegData(compressionQuality: 1) else {
+              throw Failure.server
+            }
+            continuation.resume(returning: Selection(
+              name: url.deletingPathExtension().lastPathComponent + ".jpg",
+              type: "image/jpeg", bytes: jpeg, photo: true))
+            return
+          }
+          let name = url.pathExtension.isEmpty ? url.lastPathComponent + "." + (type?.preferredFilenameExtension ?? "") : url.lastPathComponent
           continuation.resume(
             returning: Selection(
-              name: url.lastPathComponent, type: type?.preferredMIMEType ?? "",
-              bytes: try Data(contentsOf: url, options: .mappedIfSafe), photo: true))
+              name: name, type: type?.preferredMIMEType ?? "", bytes: bytes, photo: true))
         } catch { continuation.resume(throwing: error) }
       }
     }

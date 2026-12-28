@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The message field: the system's text view, whose picked names are bold. What is typed is handed
 /// over at once, change by change, so that the names follow. They are dressed over the same text, so
@@ -29,6 +30,7 @@ struct Field: UIViewRepresentable {
   }
 
   func updateUIView(_ view: FieldView, context: Context) {
+    view.conversation = covered ? nil : conversation
     view.words = covered ? nil : conversation.context
     if view.keyboardOpen { view.hand(view.words) }
     view.accessibilityLabel = conversation.prompt
@@ -233,6 +235,28 @@ extension NSAttributedString.Key {
 
 /// A new line first scrolls the text, then makes the field taller: the first line comes back.
 final class FieldView: UITextView {
+  weak var conversation: Conversation?
+
+  override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+    if action == #selector(paste(_:)) {
+      guard let conversation, !conversation.dictation.on, !conversation.gone else { return false }
+      if conversation.canPick, UIPasteboard.general.hasImages { return true }
+    }
+    return super.canPerformAction(action, withSender: sender)
+  }
+
+  override func paste(_ sender: Any?) {
+    guard let conversation, !conversation.dictation.on, !conversation.gone else { return }
+    let board = UIPasteboard.general
+    if conversation.canPick, board.hasImages {
+      let images = board.itemProviders.filter { provider in
+        provider.hasItemConformingToTypeIdentifier(UTType.image.identifier)
+      }
+      if !images.isEmpty { conversation.pickPhotos(images) }
+    }
+    if board.hasStrings || !board.hasImages { super.paste(sender) }
+  }
+
   // A change far beyond the fifth line cannot change the capped height.
   var cap: (width: CGFloat, size: DynamicTypeSize, height: CGFloat)?
   var words: ReplyContext?

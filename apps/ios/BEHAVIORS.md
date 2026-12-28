@@ -413,6 +413,10 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 
 ## S10a Attach photos and files
 
+- S25.1 System Paste in an empty message adds a removable photo (Replying.testPaste, Composing.testPastePhoto).
+- S25.2 Separate images accompany pasted words. Rich text alone keeps the system text paste (Composing.testPasteWords).
+
+
 - S10a.1 Attach offers Photo library, Camera and File (Replying.testAttach).
 - S10a.2 A selection skips unsupported and oversized files and stops at four. Removing a tile frees a place (Talk.testAttachments).
 - S10a.3 A file alone can reply. A failed send restores the selection and reply and retry reuses the upload and nonce (Talk.testAttachments).

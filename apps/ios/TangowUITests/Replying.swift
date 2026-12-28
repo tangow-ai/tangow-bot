@@ -4,6 +4,46 @@ import XCTest
 final class Replying: XCTestCase {
   let app = XCUIApplication()
 
+  @MainActor func testPaste() {
+    _ = open()
+    func choose(_ label: String, _ option: String) {
+      app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch.tap()
+      app.buttons[option].firstMatch.tap()
+    }
+    for mode in ["light", "dark"] {
+      if mode == "dark" {
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Settings"].tap()
+        choose("Appearance", "Dark")
+        choose("Language", "Français")
+        XCTAssertTrue(app.navigationBars["Réglages"].waitForExistence(timeout: 4))
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Helper 3'")).firstMatch.tap()
+      }
+      let field = app.textViews.firstMatch
+      XCTAssertTrue(field.waitForExistence(timeout: 5))
+      UIPasteboard.general.image = UIImage(systemName: "sun.max.fill")?.withTintColor(.orange)
+      field.tap()
+      field.press(forDuration: 1)
+      let paste = app.descendants(matching: .any).matching(
+        NSPredicate(format: "label IN %@", ["Paste", "Coller"])).firstMatch
+      XCTAssertTrue(paste.waitForExistence(timeout: 5))
+      shot(mode + "-paste")
+      paste.tap()
+      let remove = app.buttons.matching(
+        NSPredicate(format: "label BEGINSWITH 'Remove ' OR label BEGINSWITH 'Retirer '")).firstMatch
+      XCTAssertTrue(remove.waitForExistence(timeout: 5))
+      shot(mode + "-photo")
+      remove.tap()
+      XCTAssertTrue(remove.waitForNonExistence(timeout: 3))
+    }
+    app.navigationBars.buttons.firstMatch.tap()
+    app.buttons["Réglages"].tap()
+    choose("Apparence", "Système")
+    choose("Langue", "English")
+    signOut(app)
+  }
+
   @MainActor func testAttach() {
     _ = open()
     app.buttons["Attach file"].tap()
