@@ -351,7 +351,9 @@ import XCTest
       if french {
         app.buttons[cancel].tap()
       } else {
-        app.navigationBars["Memory"].firstMatch.swipeDown()
+        let bar = app.navigationBars["Memory"].firstMatch
+        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
+          forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)))
       }
       app.alerts.buttons[french ? "Abandonner" : "Discard"].tap()
       button("Keep summaries").tap()
