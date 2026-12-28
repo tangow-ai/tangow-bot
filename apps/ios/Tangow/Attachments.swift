@@ -76,7 +76,8 @@ struct Selection {
     let base = UTType(filenameExtension: path.pathExtension)?.conforms(to: .image) == true
       ? path.deletingPathExtension : name
     if formats.contains(type), type == .gif || max(width, height) <= side,
-      let suffix = type.preferredFilenameExtension, let mime = type.preferredMIMEType
+      let suffix = type == .jpeg ? "jpg" : type.preferredFilenameExtension,
+      let mime = type.preferredMIMEType
     {
       return Selection(name: base + "." + suffix, type: mime, bytes: bytes, photo: true)
     }
