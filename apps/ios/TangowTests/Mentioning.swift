@@ -107,7 +107,7 @@ import XCTest
     XCTAssertEqual(
       talk.mentions.options.map(\.subtitle),
       [
-        "Everyone in this group", "Bot", "Bot", "Group", "Every Monday at 9:00 AM · Atlas",
+        "Everyone in this channel", "Bot", "Bot", "Channel", "Every Monday at 9:00 AM · Atlas",
         "Every Monday at 9:00 AM · Ivy", "Connected", "Needs auth",
       ])
     await type("Hi @I", in: talk)

@@ -31,11 +31,11 @@ test("create group from + and see two bots in one transcript", async ({ page }, 
   await panel.getByRole("button", { name: "Research Writer" }).click();
   await captureScreenshot(page, testInfo, "group-creation");
   await page.route("**/rpc/groups/create", async (route) => route.abort("failed"));
-  await page.getByRole("button", { name: "Create group", exact: true }).click();
+  await page.getByRole("button", { name: "Create channel", exact: true }).click();
   await expect(panel.getByRole("alert")).toHaveText("Failed to fetch");
-  await expect(page.getByRole("button", { name: "Create group", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Create channel", exact: true })).toBeEnabled();
   await page.unroute("**/rpc/groups/create");
-  await page.getByRole("button", { name: "Create group", exact: true }).click();
+  await page.getByRole("button", { name: "Create channel", exact: true }).click();
   await page.waitForURL(/\/app\/g\/[^/]+$/);
   const groupUrl = page.url();
   const draftGroupId = new URL(groupUrl).pathname.split("/").at(-1)!;
@@ -265,13 +265,13 @@ test("archive a group from its panel, then restore it from the archived list", a
 
   await page.getByTestId("bot-settings-trigger").click();
   const panel = page.getByTestId("side-panel");
-  await expect(panel.getByRole("button", { name: "Archive group", exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Archive channel", exact: true })).toBeVisible();
   await captureScreenshot(page, testInfo, "group-panel-archive");
   await page.setViewportSize({ width: 390, height: 844 });
   await captureScreenshot(page, testInfo, "group-panel-archive-390");
   await page.setViewportSize({ width: 1280, height: 800 });
 
-  await panel.getByRole("button", { name: "Archive group", exact: true }).click();
+  await panel.getByRole("button", { name: "Archive channel", exact: true }).click();
   const sidebar = page.locator("aside").first();
   await expect(sidebar.getByRole("button", { name: /^Kitchen renovation/ })).toHaveCount(0);
   await sidebar.getByRole("button", { name: /^Archived/ }).click();

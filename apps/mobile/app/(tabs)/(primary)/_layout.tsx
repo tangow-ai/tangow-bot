@@ -22,7 +22,7 @@ export default function PrimaryStack() {
         initialParams={{ botId: bot.id, name: bot.name, spaceId: bot.spaceId }}
       />
       <Stack.Screen name="thread" options={{ title: t("Thread") }} />
-      <Stack.Screen name="group-thread" options={{ title: t("Group") }} />
+      <Stack.Screen name="group-thread" options={{ title: t("Channel") }} />
     </Stack>
   );
 }

@@ -97,13 +97,13 @@ export function BotCreatePicker({
             >
               <Users size={16} strokeWidth={1.8} aria-hidden="true" />
               <span className="min-w-0 flex-1 truncate">
-                <Trans>Create new Group</Trans>
+                <Trans>Create new Channel</Trans>
               </span>
               <button
                 type="button"
                 data-testid="picker-info-group"
-                aria-label={t`About groups`}
-                title={t`About groups`}
+                aria-label={t`About channels`}
+                title={t`About channels`}
                 onPointerDown={(event) => event.stopPropagation()}
                 onMouseDown={(event) => event.stopPropagation()}
                 onClick={(event) => {

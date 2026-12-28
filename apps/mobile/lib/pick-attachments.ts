@@ -23,23 +23,32 @@ async function readUriAsBase64(uri: string): Promise<{ contentBase64: string; si
 /** The server shrinks model images to 1568 px anyway; a little more keeps zoomed text legible. */
 const PHOTO_MAX_SIDE = 2048;
 
+export type PastedImage = { uri?: string };
+
+type Photo = PastedImage & { fileName?: string | null; assetId?: string | null };
+
 /**
  * The camera hands back a full-size JPEG at maximum quality, often over the attachment limit, and
  * the library hands back iPhone photos as HEIC, which no model reads: every photo leaves as a
  * JPEG within `PHOTO_MAX_SIDE`. A photo that cannot be decoded comes back without a type, so the
  * filter skips it alone.
  */
-async function photoCandidate(asset: ImagePicker.ImagePickerAsset, fallbackName: string) {
+async function photoCandidate(asset: Photo, fallbackName: string) {
   const name = `${(asset.fileName ?? fallbackName).replace(/\.[^.]*$/, "")}.jpg`;
+  const unsupported = { name, mimeType: null, size: 0, contentBase64: "" };
+  if (!asset.uri) return unsupported;
   const context = ImageManipulator.manipulate(asset.uri);
   try {
-    if (Math.max(asset.width, asset.height) > PHOTO_MAX_SIDE) {
-      context.resize(
-        asset.width >= asset.height ? { width: PHOTO_MAX_SIDE } : { height: PHOTO_MAX_SIDE },
-      );
-    }
-    const image = await context.renderAsync();
+    // Clipboard items lack dimensions. Measure the decoded image after orientation correction.
+    let image = await context.renderAsync();
     try {
+      const { width, height } = image;
+      if (Math.max(width, height) > PHOTO_MAX_SIDE) {
+        context.resize(width >= height ? { width: PHOTO_MAX_SIDE } : { height: PHOTO_MAX_SIDE });
+        const resized = await context.renderAsync();
+        image.release();
+        image = resized;
+      }
       const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.8, base64: true });
       const contentBase64 = saved.base64 ?? "";
       return {
@@ -53,7 +62,7 @@ async function photoCandidate(asset: ImagePicker.ImagePickerAsset, fallbackName:
       image.release();
     }
   } catch {
-    return { name, mimeType: null, size: 0, contentBase64: "" };
+    return unsupported;
   } finally {
     context.release();
   }
@@ -69,10 +78,15 @@ export async function pickFromLibrary(existingCount = 0): Promise<{
     quality: 1,
   });
   if (result.canceled) return { attachments: [], skipped: [] };
+  return pickImages(existingCount, result.assets);
+}
+
+export async function pickImages(existingCount: number, images: Photo[]) {
   // One at a time: decoding several full-size photos at once can exhaust the phone's memory.
   const candidates = [];
-  for (const asset of result.assets) {
-    candidates.push(await photoCandidate(asset, `photo-${asset.assetId ?? Date.now()}`));
+  for (const [index, asset] of images.entries()) {
+    const name = `photo-${asset.assetId ?? `${Date.now()}-${index}`}`;
+    candidates.push(await photoCandidate(asset, name));
   }
   return filterPickedAttachments(existingCount, candidates);
 }

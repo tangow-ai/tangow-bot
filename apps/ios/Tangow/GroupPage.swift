@@ -44,7 +44,7 @@ struct GroupPage: View {
         }
         members(group.people, group.bots, editable: false)
         failure("groups/leave")
-        Button(t("Leave group"), role: .destructive) { confirm = true }
+        Button(t("Leave channel"), role: .destructive) { confirm = true }
       } else {
         fields.disabled(form.checking)
         if !space {
@@ -69,11 +69,11 @@ struct GroupPage: View {
         if editing {
           Section {
             failure("groups/archive")
-            Button(t("Archive group")) {
+            Button(t("Archive channel")) {
               Task { await form.remove(session, path: "groups/archive") }
             }
             failure("groups/remove")
-            Button(t("Delete group"), role: .destructive) { confirm = true }
+            Button(t("Delete channel"), role: .destructive) { confirm = true }
           }
         }
       }
@@ -98,13 +98,13 @@ struct GroupPage: View {
           Task { await form.remove(session, path: "groups/remove") }
         }
       } else {
-        Button(t("Leave group"), role: .destructive) {
+        Button(t("Leave channel"), role: .destructive) {
           Task { await form.remove(session, path: "groups/leave") }
         }
       }
     } message: {
       if form.original?.manage == true {
-        Text(t("Delete this group? Bots and their solo threads are kept."))
+        Text(t("Delete this channel? Bots and their solo threads are kept."))
       }
     }
     .onChange(of: form.finished) { if form.finished { dismiss() } }
@@ -118,7 +118,7 @@ struct GroupPage: View {
   private var action: String {
     if form.busy { return editing ? t("Saving…") : t("Creating…") }
     if form.checking { return t("Retry") }
-    return editing ? t("Save") : space ? t("Create space") : t("Create group")
+    return editing ? t("Save") : space ? t("Create space") : t("Create channel")
   }
 
   private func submit() {
@@ -131,7 +131,7 @@ struct GroupPage: View {
     Group {
       Section(t("Name")) {
         TextField(
-          space ? t("Customer support") : editing ? t("Group name") : t("Name this group"),
+          space ? t("Customer support") : editing ? t("Channel name") : t("Name this channel"),
           text: Binding(
             get: { form.name },
             set: {
@@ -146,7 +146,7 @@ struct GroupPage: View {
       if !space, let limits = form.limits {
         Section(t("Description")) {
           TextField(
-            t("What this group is for"),
+            t("What this channel is for"),
             text: Binding(
               get: { form.description },
               set: {

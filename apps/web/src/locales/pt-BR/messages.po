@@ -466,7 +466,7 @@ msgstr "Um lugar em {spaceName}."
 
 #: src/pages/shell/bot-picker.tsx:105
 #: src/pages/shell/bot-picker.tsx:106
-msgid "About groups"
+msgid "About channels"
 msgstr ""
 
 #: src/pages/shell/bot-picker.tsx:133
@@ -776,7 +776,7 @@ msgid "Archive"
 msgstr "Arquivar"
 
 #: src/pages/GroupPanel.tsx:509
-msgid "Archive group"
+msgid "Archive channel"
 msgstr ""
 
 #: src/pages/shell/sidebar-footer.tsx:56
@@ -1107,9 +1107,18 @@ msgstr ""
 msgid "Changing…"
 msgstr "Alterando…"
 
+#: src/pages/shell/thread-header.tsx:127
+msgid "Channel"
+msgstr "Canal"
+
 #: src/components/AskCard.tsx:91
 msgid "Channel created"
-msgstr ""
+msgstr "Canal criado"
+
+#: src/pages/GroupPanel.tsx:391
+#: src/pages/GroupPanel.tsx:430
+msgid "Channel settings"
+msgstr "Configuração do canal"
 
 #: src/pages/MessagingSettingsOverlay.tsx:201
 msgid "Channels"
@@ -1124,8 +1133,8 @@ msgid "Chat apps"
 msgstr "Apps de chat"
 
 #: src/pages/SpaceGeneralSettings.tsx:40
-msgid "Chat apps, group channels, and agent connections."
-msgstr "Apps de chat, canais de grupo e conexões de agentes."
+msgid "Chat apps, group chats, and agent connections."
+msgstr "Apps de chat, chats em grupo e conexões de agentes."
 
 #: src/pages/shell/command-palette.tsx:244
 msgid "Chats"
@@ -1482,7 +1491,7 @@ msgid "Could not approve this server"
 msgstr "Não foi possível aprovar este servidor"
 
 #: src/pages/GroupPanel.tsx:366
-msgid "Could not archive group"
+msgid "Could not archive channel"
 msgstr ""
 
 #: src/pages/shell/message-cards.tsx:159
@@ -1558,8 +1567,8 @@ msgid "Could not create bot"
 msgstr "Não foi possível criar o bot"
 
 #: src/pages/GroupPanel.tsx:224
-msgid "Could not create group"
-msgstr "Não foi possível criar o grupo"
+msgid "Could not create channel"
+msgstr "Não foi possível criar o canal"
 
 #: src/pages/shell/dialogs.tsx:175
 msgid "Could not create section"
@@ -1574,8 +1583,8 @@ msgid "Could not delete bot"
 msgstr "Não foi possível apagar"
 
 #: src/pages/shell/dialogs.tsx:553
-msgid "Could not delete group"
-msgstr "Não foi possível excluir o grupo"
+msgid "Could not delete channel"
+msgstr "Não foi possível excluir o canal"
 
 #: src/pages/shell/dialogs.tsx:556
 msgid "Could not delete routine"
@@ -1617,8 +1626,8 @@ msgstr "Não foi possível importar a skill"
 
 #: src/pages/GroupPanel.tsx:369
 #: src/pages/shell/dialogs.tsx:606
-msgid "Could not leave group"
-msgstr "Não foi possível sair do grupo"
+msgid "Could not leave channel"
+msgstr "Não foi possível sair do canal"
 
 #: src/pages/bot-page/KnowledgeTab.tsx:182
 #: src/pages/bot-page/page-kit.tsx:82
@@ -1732,8 +1741,8 @@ msgid "Could not remove"
 msgstr "Não foi possível remover."
 
 #: src/pages/GroupPanel.tsx:368
-msgid "Could not remove group"
-msgstr "Não foi possível remover o grupo"
+msgid "Could not remove channel"
+msgstr "Não foi possível remover o canal"
 
 #: src/components/ApprovalRulesSettings.tsx:84
 msgid "Could not remove rule"
@@ -1772,8 +1781,8 @@ msgid "Could not save Auto Review"
 msgstr "Não foi possível salvar a revisão automática"
 
 #: src/pages/GroupPanel.tsx:364
-msgid "Could not save group"
-msgstr "Não foi possível salvar o grupo"
+msgid "Could not save channel"
+msgstr "Não foi possível salvar o canal"
 
 #: src/pages/Onboarding.tsx:255
 msgid "Could not save model"
@@ -1938,15 +1947,11 @@ msgstr "Criar bot?"
 
 #: src/lib/approval-labels.ts:18
 msgid "Create channel"
-msgstr ""
+msgstr "Criar canal"
 
 #: src/components/AskCard.tsx:515
 msgid "Create channel?"
-msgstr ""
-
-#: src/pages/GroupPanel.tsx:281
-msgid "Create group"
-msgstr "Criar grupo"
+msgstr "Criar canal?"
 
 #: src/pages/shell/bot-picker.tsx:74
 #: src/pages/shell/sidebar.tsx:294
@@ -1954,8 +1959,8 @@ msgid "Create new Bot"
 msgstr "Criar novo bot"
 
 #: src/pages/shell/bot-picker.tsx:100
-msgid "Create new Group"
-msgstr "Criar novo grupo"
+msgid "Create new Channel"
+msgstr "Criar novo canal"
 
 #: src/pages/shell/bot-picker.tsx:128
 msgid "Create new Space"
@@ -2083,8 +2088,8 @@ msgid "Delete {0}?"
 msgstr "Excluir {0}?"
 
 #: src/pages/GroupPanel.tsx:518
-msgid "Delete group"
-msgstr "Excluir o grupo"
+msgid "Delete channel"
+msgstr "Excluir o canal"
 
 #: src/pages/shell/dialogs.tsx:476
 msgid "Delete memories too"
@@ -2555,17 +2560,12 @@ msgstr "Pegue a massinha."
 msgid "Group"
 msgstr "Grupo"
 
-#: src/pages/GroupPanel.tsx:391
-#: src/pages/GroupPanel.tsx:430
-msgid "Group settings"
-msgstr "Configuração do grupo"
+#: src/pages/MessagingSettingsOverlay.tsx:201
+msgid "Group chats"
+msgstr "Chats em grupo"
 
 #: src/pages/ExternalConversationSettings.tsx:59
 msgid "Group updates"
-msgstr ""
-
-#: src/pages/shell/dialogs.tsx:133
-msgid "Groups"
 msgstr ""
 
 #: src/pages/onboarding-integrations.tsx:100
@@ -2822,8 +2822,8 @@ msgstr ""
 
 #: src/pages/BotContextMenu.tsx:242
 #: src/pages/GroupPanel.tsx:419
-msgid "Leave group"
-msgstr "Sair do grupo"
+msgid "Leave channel"
+msgstr "Sair do canal"
 
 #: src/pages/GroupPanel.tsx:419
 #: src/pages/shell/dialogs.tsx:611
@@ -3155,8 +3155,8 @@ msgid "Name this bot"
 msgstr "Nomeie este bot"
 
 #: src/pages/GroupPanel.tsx:246
-msgid "Name this group"
-msgstr "Dar nome ao grupo"
+msgid "Name this channel"
+msgstr "Dar nome ao canal"
 
 #: src/pages/bot-page/RoutineCreateForm.tsx:82
 msgid "Name this routine"
@@ -3183,8 +3183,8 @@ msgid "New bot"
 msgstr "Novo bot"
 
 #: src/pages/GroupPanel.tsx:233
-msgid "New group"
-msgstr "Novo grupo"
+msgid "New channel"
+msgstr "Novo canal"
 
 #: src/pages/ScratchpadSection.tsx:186
 msgid "New open-work item"
@@ -3414,7 +3414,7 @@ msgid "One-time"
 msgstr "Uma vez"
 
 #: src/pages/shell/shell-overlays.tsx:354
-msgid "Only empty spaces can be deleted. Delete its bots and groups first."
+msgid "Only empty spaces can be deleted. Delete its bots and channels first."
 msgstr ""
 
 #: src/pages/shell/dialogs.tsx:591
@@ -3434,7 +3434,7 @@ msgstr "Abrir"
 
 #: src/components/AskCard.tsx:127
 msgid "Open channel"
-msgstr ""
+msgstr "Abrir canal"
 
 #: src/pages/bot-page/BotActivity.tsx:621
 msgid "Open in chat"
@@ -3619,7 +3619,7 @@ msgid "Private Computer"
 msgstr ""
 
 #: src/pages/shell/dialogs.tsx:139
-msgid "Private workspace with its own bots and groups."
+msgid "Private workspace with its own bots and channels."
 msgstr ""
 
 #: src/pages/settings-sections.ts:37
@@ -4886,8 +4886,8 @@ msgstr "Para que serve este bot"
 
 #: src/pages/GroupPanel.tsx:257
 #: src/pages/GroupPanel.tsx:454
-msgid "What this group is for"
-msgstr "Para que serve este grupo"
+msgid "What this channel is for"
+msgstr "Para que serve este canal"
 
 #: src/components/teach/SkillDraftCard.tsx:119
 msgid "What to return"

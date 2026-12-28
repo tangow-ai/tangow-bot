@@ -221,7 +221,7 @@ export function CreateGroupForm({
         userIds: selectedPeople,
       });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t`Could not create group`);
+      setError(cause instanceof Error ? cause.message : t`Could not create channel`);
     } finally {
       setSubmitting(false);
     }
@@ -230,7 +230,7 @@ export function CreateGroupForm({
   return (
     <div>
       <p className="mb-4 text-[13.5px] text-muted-foreground">
-        <Trans>New group</Trans>
+        <Trans>New channel</Trans>
       </p>
       {error ? (
         <p role="alert" className="mb-3 text-[13px] text-destructive">
@@ -243,7 +243,7 @@ export function CreateGroupForm({
           id={nameId}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder={t`Name this group`}
+          placeholder={t`Name this channel`}
           className="mt-2"
         />
       </label>
@@ -254,7 +254,7 @@ export function CreateGroupForm({
           value={description}
           maxLength={GROUP_DESCRIPTION_MAX_LENGTH}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder={t`What this group is for`}
+          placeholder={t`What this channel is for`}
           rows={3}
           className="mt-2"
         />
@@ -278,7 +278,7 @@ export function CreateGroupForm({
           disabled={submitting || !validSelection(name, selected)}
           onClick={() => void create()}
         >
-          {submitting ? <Trans>Creating…</Trans> : <Trans>Create group</Trans>}
+          {submitting ? <Trans>Creating…</Trans> : <Trans>Create channel</Trans>}
         </Button>
       </div>
     </div>
@@ -361,12 +361,12 @@ export function GroupSettings({
         cause instanceof Error
           ? cause.message
           : kind === "save"
-            ? t`Could not save group`
+            ? t`Could not save channel`
             : kind === "archive"
-              ? t`Could not archive group`
+              ? t`Could not archive channel`
               : kind === "remove"
-                ? t`Could not remove group`
-                : t`Could not leave group`,
+                ? t`Could not remove channel`
+                : t`Could not leave channel`,
       );
     } finally {
       setPending(null);
@@ -388,7 +388,7 @@ export function GroupSettings({
       <div>
         <div className="mb-4 flex items-center justify-between">
           <span className="text-[13.5px] text-muted-foreground">
-            <Trans>Group settings</Trans>
+            <Trans>Channel settings</Trans>
           </span>
         </div>
         {error ? (
@@ -416,7 +416,7 @@ export function GroupSettings({
             disabled={pending !== null}
             onClick={() => void mutate("leave", onLeave)}
           >
-            {pending === "leave" ? <Trans>Leaving…</Trans> : <Trans>Leave group</Trans>}
+            {pending === "leave" ? <Trans>Leaving…</Trans> : <Trans>Leave channel</Trans>}
           </Button>
         </div>
       </div>
@@ -427,7 +427,7 @@ export function GroupSettings({
     <div>
       <div className="mb-4 flex items-center justify-between">
         <span className="text-[13.5px] text-muted-foreground">
-          <Trans>Group settings</Trans>
+          <Trans>Channel settings</Trans>
         </span>
       </div>
       {error ? (
@@ -451,7 +451,7 @@ export function GroupSettings({
           value={description}
           maxLength={GROUP_DESCRIPTION_MAX_LENGTH}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder={t`What this group is for`}
+          placeholder={t`What this channel is for`}
           rows={3}
           className="mt-2"
         />
@@ -506,7 +506,7 @@ export function GroupSettings({
           disabled={pending !== null}
           onClick={() => void mutate("archive", onArchive)}
         >
-          {pending === "archive" ? <Trans>Archiving…</Trans> : <Trans>Archive group</Trans>}
+          {pending === "archive" ? <Trans>Archiving…</Trans> : <Trans>Archive channel</Trans>}
         </Button>
         <Button
           variant="tertiary"
@@ -515,7 +515,7 @@ export function GroupSettings({
           disabled={pending !== null}
           onClick={() => void mutate("remove", onRemove)}
         >
-          {pending === "remove" ? <Trans>Deleting…</Trans> : <Trans>Delete group</Trans>}
+          {pending === "remove" ? <Trans>Deleting…</Trans> : <Trans>Delete channel</Trans>}
         </Button>
       </div>
     </div>

@@ -142,7 +142,7 @@ function formatApprovalDetail(
   }
   if (toolName === "create_space") {
     lines.push(
-      "Bots, groups, chats, files, memory, and integrations in this space stay separate from other spaces.",
+      "Bots, channels, chats, files, memory, and integrations in this space stay separate from other spaces.",
     );
   }
   lines.push(...argLines(args, everyArgument));
