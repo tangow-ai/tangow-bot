@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-29
+
+#### Fixed
+
+- On iPhone, messages scrolling under the top of a conversation, Home, Your turn and the Library now fade out smoothly instead of showing horizontal lines.
+
 ### 2026-12-28
 
 #### Added
@@ -41,7 +47,6 @@ How to write an entry:
 - On web, desktop and mobile, nightly reviews can read more of your connected apps after looking up how to use their tools.
 - On mobile, the screen for a new channel now has a close button; on iPhone it is a cross, which the new space and new bot screens now use too.
 - On iPhone, photos taken with the camera or picked from the library now attach instead of being skipped as too large or as an unsupported type.
-- On iPhone, messages scrolling under the top of a conversation, Home, Your turn and the Library now fade out smoothly instead of showing horizontal lines.
 
 ### 2026-12-27
 
