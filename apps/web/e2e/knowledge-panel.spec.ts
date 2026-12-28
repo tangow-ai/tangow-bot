@@ -230,6 +230,7 @@ test("account memory expands independently and opens a message in another space"
   await expect(memory.getByText(added)).toBeVisible();
   await memory.getByText(preferences[1]!).click();
   await field.fill("Start with a short summary.");
+  await expect(memory.getByRole("button", { name: added })).toBeDisabled();
   await capture("memory-editing");
   await save.click();
   await memory.getByText("Start with a short summary.").click();
@@ -244,7 +245,8 @@ test("account memory expands independently and opens a message in another space"
   );
   await expect(field).toHaveValue("Summarize in a paragraph.");
   await expect(save).toBeDisabled();
-  await memory.getByRole("button", { name: "Cancel" }).click();
+  await expect(field).toBeFocused();
+  await memory.getByRole("button", { name: "Cancel" }).press("Escape");
   await expect(memory.getByText("Summarize in a sentence.")).toBeVisible();
   await memory.getByText("Planning starts on Mondays.").click();
   await capture("memory-line");

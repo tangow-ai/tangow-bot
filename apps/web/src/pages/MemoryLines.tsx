@@ -69,8 +69,8 @@ export function useMemoryRecords(botId: string, owner: boolean, epoch?: number) 
         await rpc.memory.delete({ id });
       } catch (error) {
         // Another device may already have removed this memory.
-        await refresh();
-        throw error;
+        if ((await refresh()).some((row) => row.id === id)) throw error;
+        return;
       }
       generation.current += 1;
       setRecords((current) => current.filter((row) => row.id !== id));
@@ -151,10 +151,18 @@ export function RemovedMemories({ removed, restore }: ReturnType<typeof useMemor
 export function useMemoryEditor(refresh: () => Promise<unknown>) {
   const { t } = useLingui();
   const [openId, setOpenId] = useState<string>();
+  // A refresh can drop the open memory while its draft is still unsaved.
+  const [record, setRecord] = useState<MemoryRecord>();
+  const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  function open(id?: string, record?: MemoryRecord) {
+    setOpenId(id);
+    setRecord(record);
+    setDirty(false);
+  }
   async function close(reload: boolean) {
-    setOpenId(undefined);
+    open();
     if (!reload) return;
     setError(undefined);
     setBusy(true);
@@ -166,21 +174,19 @@ export function useMemoryEditor(refresh: () => Promise<unknown>) {
       setBusy(false);
     }
   }
-  return { openId, setOpenId, busy, setBusy, error, close };
+  return { openId, open, record, locked: busy || dirty, setDirty, busy, setBusy, error, close };
 }
 
 type LineProps = {
   editor: ReturnType<typeof useMemoryEditor>;
   remove: (id: string) => Promise<void>;
   onSource: (source: MemorySource) => void;
-  readOnly?: boolean;
   record: MemoryRecord;
 };
 
 export function MemoryLine(props: LineProps) {
-  const { record, editor, readOnly } = props;
-  if (record.scope === "team" || readOnly || editor.openId === record.id)
-    return <MemoryEditor {...props} />;
+  const { record, editor } = props;
+  if (record.scope === "team" || editor.openId === record.id) return <MemoryEditor {...props} />;
   return (
     <SettingRow
       phoneRows={record.scope !== "bot"}
@@ -190,9 +196,9 @@ export function MemoryLine(props: LineProps) {
           {record.text}
         </span>
       }
-      disabled={editor.busy}
+      disabled={editor.locked}
       chevron
-      onClick={() => editor.setOpenId(record.id)}
+      onClick={() => editor.open(record.id, record)}
     />
   );
 }
@@ -208,7 +214,6 @@ export function MemoryEditor(
   const { editor } = props;
   const existing = "record" in props ? props : undefined;
   const record = existing?.record;
-  const readOnly = existing?.readOnly;
   const { t, i18n } = useLingui();
   const { confirm, dialog } = useConfirm();
   const { busy, setBusy, close } = editor;
@@ -219,8 +224,11 @@ export function MemoryEditor(
   const text = draft.trim();
   const canSave = !busy && !conflict && !!text && text !== record?.text;
   useEffect(() => {
-    field.current?.focus();
-  }, []);
+    // The field loses focus while it is disabled, so a failed save takes it back.
+    if (busy || !field.current) return;
+    field.current.focus();
+    field.current.setSelectionRange(field.current.value.length, field.current.value.length);
+  }, [busy]);
 
   async function save() {
     if (!canSave) return;
@@ -271,31 +279,30 @@ export function MemoryEditor(
         <button
           type="button"
           className="rk-press hover:text-foreground underline underline-offset-2 max-md:min-h-11"
-          disabled={busy}
+          disabled={editor.locked}
           aria-label={`${t`Open in chat`} ${record.text}`}
           onClick={() => existing.onSource(source)}
         >{t`Open in chat`}</button>
       ) : null}
     </span>
   ) : null;
-  const action =
-    record?.canDelete && !readOnly ? (
-      <Button
-        type="button"
-        variant="tertiary"
-        size={team ? "icon" : "capsule"}
-        disabled={busy || conflict}
-        className={team ? "max-md:size-11" : "text-destructive max-md:min-h-11"}
-        aria-label={t`Delete ${record.text}`}
-        onClick={() => void forget()}
-      >
-        {team ? <Trash2 aria-hidden="true" /> : t`Delete`}
-      </Button>
-    ) : null;
+  const action = record?.canDelete ? (
+    <Button
+      type="button"
+      variant="tertiary"
+      size={team ? "icon" : "capsule"}
+      disabled={busy || conflict}
+      className={team ? "max-md:size-11" : "text-destructive max-md:min-h-11"}
+      aria-label={t`Delete ${record.text}`}
+      onClick={() => void forget()}
+    >
+      {team ? <Trash2 aria-hidden="true" /> : t`Delete`}
+    </Button>
+  ) : null;
 
   return (
     <>
-      {record && (team || readOnly) ? (
+      {record && team ? (
         <SettingRow
           className="ps-2.5 pe-2.5"
           label={
@@ -308,7 +315,17 @@ export function MemoryEditor(
           {action}
         </SettingRow>
       ) : (
-        <div className={personal ? "px-4 py-3 md:px-3.5" : "px-2.5 py-3"}>
+        // biome-ignore lint/a11y/noStaticElementInteractions: catches Escape from the field and its buttons
+        <div
+          className={personal ? "px-4 py-3 md:px-3.5" : "px-2.5 py-3"}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || event.nativeEvent.isComposing || event.keyCode === 229)
+              return;
+            event.preventDefault();
+            event.stopPropagation();
+            void close(!!error);
+          }}
+        >
           <Textarea
             ref={field}
             aria-label={t`Memory`}
@@ -317,14 +334,13 @@ export function MemoryEditor(
             className="min-h-9 resize-none"
             value={draft}
             disabled={busy}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              editor.setDirty(event.target.value.trim() !== (record?.text ?? ""));
+            }}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-              if (event.key === "Escape") {
-                event.preventDefault();
-                event.stopPropagation();
-                void close(conflict);
-              } else if (event.key === "Enter" && !event.shiftKey) {
+              if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();
                 void save();
               }
@@ -340,7 +356,7 @@ export function MemoryEditor(
                 size="capsule"
                 className="text-foreground max-md:min-h-11"
                 disabled={busy}
-                onClick={() => void close(conflict)}
+                onClick={() => void close(!!error)}
               >{t`Cancel`}</Button>
               <Button
                 type="button"

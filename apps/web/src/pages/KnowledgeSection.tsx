@@ -35,7 +35,6 @@ function rowClass(open: boolean): string {
 /** The bot and team lists open their notes in the bot page's wide editor. */
 export function MemoryDocumentList({
   memories,
-  readOnly,
   onSource,
   scope,
   load,
@@ -46,7 +45,6 @@ export function MemoryDocumentList({
   onOpen,
 }: {
   memories: ReturnType<typeof useMemoryRecords>;
-  readOnly: boolean;
   onSource: (source: MemorySource) => void;
   scope: "bot" | "team";
   load: () => Promise<MemoryDocument[]>;
@@ -58,10 +56,11 @@ export function MemoryDocumentList({
   onOpen: (doc: MemoryDocument) => void;
 }) {
   const { t } = useLingui();
-  const records = memories.records.filter((row) => row.scope === scope);
   const [docs, setDocs] = useState<MemoryDocument[]>([]);
   const editor = useMemoryEditor(memories.refresh);
-  const { busy, setBusy } = editor;
+  const { busy, setBusy, locked, record: opened } = editor;
+  const records = memories.records.filter((row) => row.scope === scope);
+  if (opened && !records.some((row) => row.id === opened.id)) records.push(opened);
   const [error, setError] = useState<string | null>(null);
   const generation = useRef(0);
   const loadRef = useRef(load);
@@ -126,7 +125,6 @@ export function MemoryDocumentList({
         <div key={record.id}>
           {index > 0 ? <div aria-hidden className="ms-2.5 h-px bg-border" /> : null}
           <MemoryLine
-            readOnly={readOnly}
             editor={editor}
             record={record}
             remove={memories.remove}
@@ -145,7 +143,7 @@ export function MemoryDocumentList({
         <div key={doc.id}>
           <button
             type="button"
-            disabled={busy}
+            disabled={locked}
             data-opens={`memory:${doc.id}`}
             onClick={() => onOpen(doc)}
             className={rowClass(false)}

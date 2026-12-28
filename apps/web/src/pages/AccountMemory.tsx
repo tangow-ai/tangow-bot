@@ -109,7 +109,7 @@ function MemoryGroups({
   const [groups, setGroups] = useState<AccountMemoryGroup[]>([]);
   const [expanded, setExpanded] = useState(new Set<string | null>());
   const editor = useMemoryEditor(async () => setGroups(await loadGroups()));
-  const { openId, setOpenId, busy, setBusy } = editor;
+  const { openId, open, locked, busy, setBusy } = editor;
   const [error, setError] = useState<string>();
   useEffect(() => {
     let active = true;
@@ -211,8 +211,8 @@ function MemoryGroups({
               <button
                 type="button"
                 className="rk-press relative hover:text-foreground after:absolute after:-inset-y-3 after:-inset-x-2"
-                disabled={busy || adding}
-                onClick={() => setOpenId(addId)}
+                disabled={locked || adding}
+                onClick={() => open(addId)}
               >{t`Add`}</button>
             }
           >
@@ -237,10 +237,10 @@ function MemoryGroups({
                   <SettingRow
                     phoneRows
                     label={line.path}
-                    disabled={busy}
+                    disabled={locked}
                     aria-expanded={openId === line.id}
                     chevron={openId !== line.id}
-                    onClick={() => setOpenId(openId === line.id ? undefined : line.id)}
+                    onClick={() => open(openId === line.id ? undefined : line.id)}
                   />
                   {openId === line.id ? (
                     <MemoryDocumentEditor
@@ -256,9 +256,9 @@ function MemoryGroups({
                           replaceDocument(updated);
                           setError(t`Could not load`);
                         }
-                        setOpenId(undefined);
+                        open();
                       }}
-                      onCancel={() => setOpenId(undefined)}
+                      onCancel={() => open()}
                     />
                   ) : null}
                 </div>
