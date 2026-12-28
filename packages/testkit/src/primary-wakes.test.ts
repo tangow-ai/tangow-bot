@@ -1,5 +1,5 @@
-import type { AgentRuntime, NotificationMessage } from "@tangow/adapter-kit";
-import { WAKE_SKIPPED_NOTE } from "@tangow/adapters";
+import type { AgentRuntime } from "@tangow/adapter-kit";
+import { CapturingNotificationProvider, WAKE_SKIPPED_NOTE } from "@tangow/adapters";
 import { ONCE_ROUTINE_CRON } from "@tangow/core";
 import {
   createGroupInTransaction,
@@ -30,9 +30,23 @@ afterEach(async () => {
   await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()));
 });
 
-/** The send that opens the wake's draft card, introduced by `text`, and its draft. */
-const sendsDraft = (text = MESSAGE): ModelEmulatorStep[] => [
-  { expect() {}, response: { type: "tool", id: "send", text, name: SEND, arguments: draft } },
+const introduction: ModelEmulatorStep = {
+  expect() {},
+  response: { type: "tool", id: "intro", name: "message_user", arguments: { message: MESSAGE } },
+};
+
+const sendsDraft = (second?: typeof draft): ModelEmulatorStep[] => [
+  introduction,
+  {
+    expect() {},
+    response: {
+      type: "tool",
+      id: "send",
+      name: SEND,
+      arguments: draft,
+      siblings: second && [{ id: "second", name: SEND, arguments: second }],
+    },
+  },
   prepares({
     card: "mail",
     recipients: [{ role: "to", path: ["to"], shape: "one", addresses: [draft.to] }],
@@ -53,7 +67,7 @@ async function primaryBot(
     databaseUrl?: string;
   } = {},
 ) {
-  const pushes: NotificationMessage[] = [];
+  const notifications = new CapturingNotificationProvider();
   const run = await startWorkerRun({
     steps,
     protocol: options.protocol,
@@ -61,17 +75,7 @@ async function primaryBot(
     computerScope: options.computer ? "dedicated" : "none",
     ...(options.tools ? { tools: options.tools as never } : {}),
     ...(options.runtime ? { runtime: () => options.runtime! } : {}),
-    notifications: {
-      describe: () => ({
-        id: "pushes",
-        contractVersion: "1",
-        adapterVersion: "0",
-        capabilities: { push: true, email: false },
-      }),
-      send: async (message) => {
-        pushes.push(message);
-      },
-    },
+    notifications,
   });
   cleanups.push(() => run.close());
   await run.prisma.bot.update({ where: { id: run.bot.id }, data: { notifyOnFinish: true } });
@@ -110,7 +114,7 @@ async function primaryBot(
         orderBy: { seq: "asc" },
       })
     ).map((entry) => JSON.stringify(entry.payload));
-  return { run, wake, pushes, answer, shown };
+  return { run, wake, pushes: notifications.sent, answer, shown };
 }
 
 it("gives only the morning model the other private bot’s memories in a single space", async () => {
@@ -213,6 +217,40 @@ it("keeps other spaces' memories out of a local-only primary model's morning", a
   run.model.assertComplete();
 }, 60_000);
 
+it("shows the kept check-in once when the bot skips the draft and ends with NO_REPLY", async () => {
+  const { run, wake, shown, pushes } = await primaryBot([
+    introduction,
+    { expect() {}, response: { type: "text", text: "NO_REPLY" } },
+  ]);
+  const woken = await wake();
+  await run.continueRun(woken!.id);
+  run.model.assertComplete();
+  expect(await shown(woken!.id)).toEqual([expect.stringContaining(MESSAGE)]);
+  expect(pushes.map((push) => push.body)).toEqual([MESSAGE]);
+});
+
+it("shows one message and one draft when a wake calls two sends in parallel", async () => {
+  const acme = acmeApp();
+  const { run, wake, shown, pushes } = await primaryBot(
+    sendsDraft({ ...draft, to: "team@example.test" }),
+    { tools: acme.connector },
+  );
+  await acme.install(run.prisma, run, []);
+  const { id: runId } = (await wake())!;
+  await run.continueRun(runId);
+
+  expect(await shown(runId)).toEqual([expect.stringContaining(MESSAGE)]);
+  expect(
+    (await run.runEntries(runId)).filter((entry) => entry.type === "effect.requested"),
+  ).toHaveLength(1);
+  expect(pushes.map((push) => push.body)).toEqual([MESSAGE]);
+  expect(await run.prisma.externalEffect.findMany({ where: { runId } })).toMatchObject([
+    { status: "intended", draft: expect.any(Object) },
+  ]);
+  expect(acme.delivered).toEqual([]);
+  run.model.assertComplete();
+}, 60_000);
+
 it("shows a wake's message, then its one draft card, and refuses every other write", async () => {
   const acme = acmeApp();
   const { run, wake, pushes, answer, shown } = await primaryBot(
@@ -274,15 +312,29 @@ it("shows a wake's message, then its one draft card, and refuses every other wri
       },
       {
         expect() {},
-        // No text of its own: the narration before the read must not become its message.
-        response: { type: "tool", id: "bare-send", name: SEND, arguments: draft },
+        // Narration cannot introduce a draft, even right before the send.
+        response: {
+          type: "tool",
+          id: "bare-send",
+          text: "Checking.",
+          name: SEND,
+          arguments: draft,
+        },
       },
       {
-        expect: (request) => said(request, "Write your message to the user first"),
+        expect: (request) => said(request, "Call message_user"),
+        response: {
+          type: "tool",
+          id: "first-intro",
+          name: "message_user",
+          arguments: { message: "Bo needs the deck." },
+        },
+      },
+      {
+        expect() {},
         response: {
           type: "tool",
           id: "unshowable",
-          text: "Bo needs the deck.",
           name: SEND,
           arguments: { ...draft, subject: "Deck, again" },
         },
