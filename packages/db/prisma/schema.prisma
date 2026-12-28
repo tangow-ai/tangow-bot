@@ -8,6 +8,7 @@ datasource db {
 }
 
 model User {
+  observations                Observation[]
   memories                    Memory[]
   id                          String                       @id
   name                        String
@@ -976,6 +977,7 @@ model SpaceMarketplace {
 }
 
 model Connection {
+  nightRead   Boolean  @default(true)
   id          String   @id @default(cuid())
   spaceId     String
   space       Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
@@ -1010,6 +1012,20 @@ model CapabilityInstall {
 
   @@index([spaceId, userId])
   @@map("capability_installs")
+}
+
+model Observation {
+  id          String    @id @db.VarChar(8)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  text        String
+  seenIn      String[]
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+  dismissedAt DateTime?
+
+  @@index([userId])
+  @@map("observations")
 }
 
 model Memory {
@@ -1379,6 +1395,7 @@ model Secret {
 }
 
 model McpServer {
+  nightRead     Boolean           @default(true)
   id            String            @id @default(cuid())
   spaceId       String
   space         Space             @relation(fields: [spaceId], references: [id], onDelete: Cascade)
