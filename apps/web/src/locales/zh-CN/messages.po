@@ -466,7 +466,7 @@ msgstr "{spaceName} 里有你的位子。"
 
 #: src/pages/shell/bot-picker.tsx:105
 #: src/pages/shell/bot-picker.tsx:106
-msgid "About groups"
+msgid "About channels"
 msgstr ""
 
 #: src/pages/shell/bot-picker.tsx:133
@@ -776,7 +776,7 @@ msgid "Archive"
 msgstr "归档"
 
 #: src/pages/GroupPanel.tsx:509
-msgid "Archive group"
+msgid "Archive channel"
 msgstr ""
 
 #: src/pages/shell/sidebar-footer.tsx:56
@@ -1107,9 +1107,18 @@ msgstr ""
 msgid "Changing…"
 msgstr "正在修改…"
 
+#: src/pages/shell/thread-header.tsx:127
+msgid "Channel"
+msgstr "频道"
+
 #: src/components/AskCard.tsx:91
 msgid "Channel created"
-msgstr ""
+msgstr "频道已创建"
+
+#: src/pages/GroupPanel.tsx:391
+#: src/pages/GroupPanel.tsx:430
+msgid "Channel settings"
+msgstr "频道设置"
 
 #: src/pages/MessagingSettingsOverlay.tsx:201
 msgid "Channels"
@@ -1124,8 +1133,8 @@ msgid "Chat apps"
 msgstr "聊天应用"
 
 #: src/pages/SpaceGeneralSettings.tsx:40
-msgid "Chat apps, group channels, and agent connections."
-msgstr "聊天应用、群组频道和 Agent 连接。"
+msgid "Chat apps, group chats, and agent connections."
+msgstr "聊天应用、群聊和 Agent 连接。"
 
 #: src/pages/shell/command-palette.tsx:244
 msgid "Chats"
@@ -1482,7 +1491,7 @@ msgid "Could not approve this server"
 msgstr "无法批准此服务器"
 
 #: src/pages/GroupPanel.tsx:366
-msgid "Could not archive group"
+msgid "Could not archive channel"
 msgstr ""
 
 #: src/pages/shell/message-cards.tsx:159
@@ -1558,8 +1567,8 @@ msgid "Could not create bot"
 msgstr "无法创建 Bot"
 
 #: src/pages/GroupPanel.tsx:224
-msgid "Could not create group"
-msgstr "无法创建群组"
+msgid "Could not create channel"
+msgstr "无法创建频道"
 
 #: src/pages/shell/dialogs.tsx:175
 msgid "Could not create section"
@@ -1574,8 +1583,8 @@ msgid "Could not delete bot"
 msgstr "无法删除 Bot"
 
 #: src/pages/shell/dialogs.tsx:553
-msgid "Could not delete group"
-msgstr "无法删除群组"
+msgid "Could not delete channel"
+msgstr "无法删除频道"
 
 #: src/pages/shell/dialogs.tsx:556
 msgid "Could not delete routine"
@@ -1617,8 +1626,8 @@ msgstr "无法导入技能"
 
 #: src/pages/GroupPanel.tsx:369
 #: src/pages/shell/dialogs.tsx:606
-msgid "Could not leave group"
-msgstr "无法退出群组"
+msgid "Could not leave channel"
+msgstr "无法退出频道"
 
 #: src/pages/bot-page/KnowledgeTab.tsx:182
 #: src/pages/bot-page/page-kit.tsx:82
@@ -1732,8 +1741,8 @@ msgid "Could not remove"
 msgstr "无法移除"
 
 #: src/pages/GroupPanel.tsx:368
-msgid "Could not remove group"
-msgstr "无法移除群组"
+msgid "Could not remove channel"
+msgstr "无法移除频道"
 
 #: src/components/ApprovalRulesSettings.tsx:84
 msgid "Could not remove rule"
@@ -1772,8 +1781,8 @@ msgid "Could not save Auto Review"
 msgstr "无法保存自动审核"
 
 #: src/pages/GroupPanel.tsx:364
-msgid "Could not save group"
-msgstr "无法保存群组"
+msgid "Could not save channel"
+msgstr "无法保存频道"
 
 #: src/pages/Onboarding.tsx:255
 msgid "Could not save model"
@@ -1938,15 +1947,11 @@ msgstr "创建 Bot？"
 
 #: src/lib/approval-labels.ts:18
 msgid "Create channel"
-msgstr ""
+msgstr "创建频道"
 
 #: src/components/AskCard.tsx:515
 msgid "Create channel?"
-msgstr ""
-
-#: src/pages/GroupPanel.tsx:281
-msgid "Create group"
-msgstr "创建群组"
+msgstr "创建频道？"
 
 #: src/pages/shell/bot-picker.tsx:74
 #: src/pages/shell/sidebar.tsx:294
@@ -1954,8 +1959,8 @@ msgid "Create new Bot"
 msgstr "新建 Bot"
 
 #: src/pages/shell/bot-picker.tsx:100
-msgid "Create new Group"
-msgstr "新建群组"
+msgid "Create new Channel"
+msgstr "新建频道"
 
 #: src/pages/shell/bot-picker.tsx:128
 msgid "Create new Space"
@@ -2083,8 +2088,8 @@ msgid "Delete {0}?"
 msgstr "删除 {0}？"
 
 #: src/pages/GroupPanel.tsx:518
-msgid "Delete group"
-msgstr "删除群组"
+msgid "Delete channel"
+msgstr "删除频道"
 
 #: src/pages/shell/dialogs.tsx:476
 msgid "Delete memories too"
@@ -2555,17 +2560,12 @@ msgstr "抓一把黏土。"
 msgid "Group"
 msgstr "群组"
 
-#: src/pages/GroupPanel.tsx:391
-#: src/pages/GroupPanel.tsx:430
-msgid "Group settings"
-msgstr "群组设置"
+#: src/pages/MessagingSettingsOverlay.tsx:201
+msgid "Group chats"
+msgstr "群聊"
 
 #: src/pages/ExternalConversationSettings.tsx:59
 msgid "Group updates"
-msgstr ""
-
-#: src/pages/shell/dialogs.tsx:133
-msgid "Groups"
 msgstr ""
 
 #: src/pages/onboarding-integrations.tsx:100
@@ -2822,8 +2822,8 @@ msgstr ""
 
 #: src/pages/BotContextMenu.tsx:242
 #: src/pages/GroupPanel.tsx:419
-msgid "Leave group"
-msgstr "退出群组"
+msgid "Leave channel"
+msgstr "退出频道"
 
 #: src/pages/GroupPanel.tsx:419
 #: src/pages/shell/dialogs.tsx:611
@@ -3155,8 +3155,8 @@ msgid "Name this bot"
 msgstr "给这个 Bot 命名"
 
 #: src/pages/GroupPanel.tsx:246
-msgid "Name this group"
-msgstr "给这个群组命名"
+msgid "Name this channel"
+msgstr "给这个频道命名"
 
 #: src/pages/bot-page/RoutineCreateForm.tsx:82
 msgid "Name this routine"
@@ -3183,8 +3183,8 @@ msgid "New bot"
 msgstr "新建 Bot"
 
 #: src/pages/GroupPanel.tsx:233
-msgid "New group"
-msgstr "新建群组"
+msgid "New channel"
+msgstr "新建频道"
 
 #: src/pages/ScratchpadSection.tsx:186
 msgid "New open-work item"
@@ -3414,7 +3414,7 @@ msgid "One-time"
 msgstr "一次性"
 
 #: src/pages/shell/shell-overlays.tsx:354
-msgid "Only empty spaces can be deleted. Delete its bots and groups first."
+msgid "Only empty spaces can be deleted. Delete its bots and channels first."
 msgstr ""
 
 #: src/pages/shell/dialogs.tsx:591
@@ -3434,7 +3434,7 @@ msgstr "打开"
 
 #: src/components/AskCard.tsx:127
 msgid "Open channel"
-msgstr ""
+msgstr "打开频道"
 
 #: src/pages/bot-page/BotActivity.tsx:621
 msgid "Open in chat"
@@ -3619,7 +3619,7 @@ msgid "Private Computer"
 msgstr ""
 
 #: src/pages/shell/dialogs.tsx:139
-msgid "Private workspace with its own bots and groups."
+msgid "Private workspace with its own bots and channels."
 msgstr ""
 
 #: src/pages/settings-sections.ts:37
@@ -4886,8 +4886,8 @@ msgstr "这个 Bot 是做什么的"
 
 #: src/pages/GroupPanel.tsx:257
 #: src/pages/GroupPanel.tsx:454
-msgid "What this group is for"
-msgstr "这个群组是做什么的"
+msgid "What this channel is for"
+msgstr "这个频道是做什么的"
 
 #: src/components/teach/SkillDraftCard.tsx:119
 msgid "What to return"

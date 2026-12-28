@@ -198,7 +198,7 @@ export function MessagingSettingsOverlay({
 
         <section className="mt-5 rounded-card bg-group shadow-group px-4 py-4">
           <h3 className="text-[15px] font-medium text-foreground">
-            <Trans>Channels</Trans>
+            <Trans>Group chats</Trans>
           </h3>
           {channels.length === 0 ? (
             <p className="mt-3 text-[13px] text-muted-foreground/70">
