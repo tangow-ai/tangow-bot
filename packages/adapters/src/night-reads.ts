@@ -71,20 +71,20 @@ export async function nightReads(
       select: { spaceId: true, effect: true, matchKind: true, matchValue: true },
     });
   const initial = await rules();
-  function unruled(tool: ConnectorTool, spaceId: string, policy: typeof initial) {
+  function permittedByRules(tool: ConnectorTool, spaceId: string, policy: typeof initial) {
     const toolName = tool.approvalScope?.toolName ?? tool.name;
     return (
       resolveActionApprovalDetail({
         toolName,
         connectorKind: connectorKindFromToolName(toolName, providers),
         rules: policy.filter((r) => r.spaceId === spaceId) as ActionApprovalRule[],
-      }).source === "default"
+      }).decision === "allow"
     );
   }
   function allowed(tool: ConnectorTool, appId: string, policy: typeof initial) {
     const app = apps.find((a) => a.id === appId);
     if (!app || (app.kind === "mcp" ? "mcp" : "composio") !== tool.route?.connectorId) return false;
-    return unruled(tool, app.spaceId, policy);
+    return permittedByRules(tool, app.spaceId, policy);
   }
   function available(tool: ConnectorTool): ConnectorTool[] {
     const route = tool.route;
@@ -122,7 +122,7 @@ export async function nightReads(
   }
   const tools = discovered.flatMap((t) => {
     if (!isLazyCatalogControlRoute(t.route)) return available(t);
-    if (!unruled(t, spaceId, initial)) return [];
+    if (!permittedByRules(t, spaceId, initial)) return [];
     const entries = catalogs.get(t.route!.connectorId);
     return entries?.length ? [t.catalog ? { ...t, catalog: entries } : t] : [];
   });
@@ -141,7 +141,10 @@ export async function nightReads(
     if (!offered?.route || !remaining) return refused;
     const input: ConnectorCall = { tool: name, route: offered.route, args, executionId };
     try {
-      if (isLazyCatalogControlRoute(input.route) && !unruled(offered, spaceId, await rules()))
+      if (
+        isLazyCatalogControlRoute(input.route) &&
+        !permittedByRules(offered, spaceId, await rules())
+      )
         return refused;
       if (isCatalogLookup(input.route)) {
         const entries = catalogs.get(offered.route.connectorId)!;

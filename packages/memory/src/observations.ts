@@ -66,7 +66,7 @@ export function writeInsight(
   return db.$transaction(async (tx) => {
     const owner = await tx.$queryRaw<
       unknown[]
-    >`SELECT id FROM "user" WHERE id=${userId} AND "primaryBotId"=${botId} AND "dreamOn" FOR UPDATE`;
+    >`SELECT id FROM "user" WHERE id=${userId} AND "primaryBotId"=${botId} AND "dreamOn" FOR NO KEY UPDATE`;
     if (!owner.length) return refused;
     if (!("seenIn" in edit)) {
       const where = { id: edit.id, userId, dismissedAt: null };
@@ -87,14 +87,22 @@ export function writeInsight(
       return refused;
     if ("text" in edit) {
       const data = { text, seenIn, lastSeenAt: now };
-      if (edit.id) {
+      const existing =
+        edit.id ??
+        (
+          await tx.observation.findFirst({
+            where: { userId, text, dismissedAt: null },
+            select: { id: true },
+          })
+        )?.id;
+      if (existing) {
         const { count } = await tx.observation.updateMany({
-          where: { id: edit.id, userId, dismissedAt: null },
+          where: { id: existing, userId, dismissedAt: null },
           data,
         });
-        return count ? { id: edit.id } : refused;
+        return count ? { id: existing } : refused;
       }
-      if ((await tx.observation.count({ where: { userId, dismissedAt: null } })) >= 50)
+      if ((await visibleObservations(tx, userId)).length >= 50)
         return { error: "Drop a stale observation first." };
       const id = randomInt(36 ** 8)
         .toString(36)
@@ -102,19 +110,21 @@ export function writeInsight(
       await tx.observation.create({ data: { ...data, id, userId, firstSeenAt: now } });
       return { id };
     }
-    const target = {
-      userId,
-      botId: edit.about === "bot" ? botId : null,
-      spaceId: edit.about === "bot" ? spaceId : (edit.spaceId ?? null),
-    };
-    if ((edit.about === "space") !== !!edit.spaceId)
-      return { error: "Specify space only for space memories." };
-    if (target.spaceId) await requireMemorySpace(tx, userId, target.spaceId);
     const ids = edit.replaces ?? [];
     if (edit.date > now) return { error: "Activity cannot be in the future." };
     const replaceable = { userId, ...activeMemory, createdAt: { lt: edit.date }, id: { in: ids } };
     const old = await tx.memory.findMany({ where: replaceable });
     if (old.length !== ids.length) return { error: "Only replace older active memories." };
+    const target = old[0] ?? {
+      userId,
+      botId: edit.about === "bot" ? botId : null,
+      spaceId: edit.about === "bot" ? spaceId : (edit.spaceId ?? null),
+    };
+    if (old.some((row) => row.botId !== target.botId || row.spaceId !== target.spaceId))
+      return { error: "Replaced memories must share an audience." };
+    if (!old.length && (edit.about === "space") !== !!edit.spaceId)
+      return { error: "Specify space only for space memories." };
+    if (target.spaceId) await requireMemorySpace(tx, userId, target.spaceId);
     const key = factKey(target, text);
     await lockFacts(tx, [key, ...old.map((r) => factKey(r, r.text))]);
     const existing = await tx.memory.findFirst({ where: { ...key, id: { notIn: ids } } });

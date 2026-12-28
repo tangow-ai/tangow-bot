@@ -312,7 +312,7 @@ export async function writeNightMemory(
           ...activeMemory,
           ...(!because && { createdAt: { lt: createdAt } }),
         },
-        data: { createdAt, sourceThreadId, sourceMessageId, seenIn },
+        data: { createdAt, sourceThreadId, sourceMessageId, seenIn: because ? undefined : seenIn },
       });
     }
     for (const row of old)

@@ -57,7 +57,7 @@ export function insightReview(
     {
       name: "remember",
       description:
-        "Save a lasting fact demonstrated directly by the person’s own activity. Write one standalone fact in neutral language, without the person’s name, first person or dated examples. Verify who acted and cite the app labels read tonight. Use user only for core context useful to nearly every bot, space for facts several bots need in one named space, otherwise bot. Use replaces for older facts their newer actions clearly change. Drop any corresponding observation.",
+        "Save a lasting fact demonstrated directly by the person’s own activity. Write one standalone fact in neutral language, without the person’s name, first person or dated examples. Verify who acted and cite the app labels read tonight. Use user only for core context useful to nearly every bot, space for facts several bots need in one named space, otherwise bot. Use replaces for older facts their newer actions clearly change. Replace only facts with the same audience, which stays unchanged. Drop any corresponding observation.",
       inputSchema: z.toJSONSchema(remember, { io: "input" }),
     },
     ...apps.tools,
