@@ -538,7 +538,8 @@ export async function tidyMemories(deps: NightDeps, userId: string) {
 async function reviewApps(deps: NightDeps, userId: string, now: Date, timezone: string) {
   const { prisma, connector } = deps;
   if (!connector) return;
-  const counts = new Map<string, number>();
+  const counts = { tools: new Map<string, number>(), observations: 0, memories: 0 };
+  let read: Set<string> | undefined;
   try {
     const enabled = (await nightApps(prisma, userId, (_, provider) => provider)).filter(
       (a) => a.nightRead,
@@ -550,6 +551,7 @@ async function reviewApps(deps: NightDeps, userId: string, now: Date, timezone: 
     const scope = { userId, botId: bot.id, spaceId: bot.spaceId, sessionId: bot.thread.sessionId };
     await runNight(deps, bot, async (context, secrets) => {
       const apps = await nightReads(deps, connector, context, secrets, enabled);
+      read = apps.read;
       const observations = await visibleObservations(prisma, userId);
       const dismissed = await prisma.observation.findMany({
         where: { userId, dismissedAt: { not: null } },
@@ -604,8 +606,15 @@ async function reviewApps(deps: NightDeps, userId: string, now: Date, timezone: 
     deps.shutdownSignal?.throwIfAborted();
     getLogger().warn("memory.night.apps.failed", {
       error: error instanceof Error ? error.name : "Unknown",
-      tools: Object.fromEntries(counts),
     });
+  } finally {
+    if (read)
+      getLogger().info("memory.night.apps", {
+        tools: Object.fromEntries(counts.tools),
+        appsRead: read.size,
+        observations: counts.observations,
+        memories: counts.memories,
+      });
   }
 }
 

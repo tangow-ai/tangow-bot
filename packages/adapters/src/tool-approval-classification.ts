@@ -6,11 +6,11 @@ import type {
   DecisionUnavailableReason,
   ToolCallTrace,
 } from "@tangow/adapter-kit";
+import type { ToolEffect } from "@tangow/core";
 import { redactToolArgsForReview } from "./auto-review.js";
 import { decideWithin } from "./decision.js";
 
-/** What executing a call does. It describes effects; it never authorizes the call. */
-export type ToolEffect = "consequential" | "read_only";
+export type { ToolEffect } from "@tangow/core";
 
 /** One connector call as the executor runs it: after catalog resolution and argument checks. */
 export interface ToolEffectCall {

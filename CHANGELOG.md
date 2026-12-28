@@ -25,6 +25,10 @@ How to write an entry:
 
 - On web, desktop and mobile, your morning check-in can spot conflicts across your private bots and ask about a pattern from the past few days, even when nothing is due today.
 
+#### Fixed
+
+- On web, desktop and mobile, check-ins and nightly reviews can now search public and private messages together in connected apps while still blocking writes.
+
 ### 2026-12-27
 
 #### Added
