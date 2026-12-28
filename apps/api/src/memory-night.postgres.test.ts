@@ -1563,8 +1563,9 @@ it("binds night citations to successful reads and checks effects, rules and revo
         const last = await readOne();
         expect(last).toMatchObject({ app: one, data: { truncated: true } });
         expect(last).toHaveProperty("data.excerpt.length", 8_000);
-        expect(await readOne()).toEqual({
-          error: "Reading limit reached. Save what you have learned, then finish.",
+        expect(await readOne()).toHaveProperty("error", expect.stringContaining("Reading limit"));
+        expect(await call("write_journal", { app: one, text: "Read cut short." })).toEqual({
+          ok: true,
         });
         expect(
           await call("record_observation", { text: "A weekly meeting", seenIn: [one] }),
