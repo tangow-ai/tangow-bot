@@ -1,4 +1,9 @@
-import type { AgentRunRequest, AgentRuntime } from "@tangow/adapter-kit";
+import type {
+  AgentRunRequest,
+  AgentRuntime,
+  ConnectorProvider,
+  ConnectorTool,
+} from "@tangow/adapter-kit";
 import {
   createMemoryStore,
   EncryptedSecretStore,
@@ -8,9 +13,26 @@ import {
   scheduleMemoryNights,
   setDreamOn,
 } from "@tangow/adapters";
-import { activeMemory, createDb, createThreadMessage, sendUserMessage } from "@tangow/db";
-import { MarkdownMemoryStore, restoreMemory, writeNightMemory } from "@tangow/memory";
+import {
+  activeMemory,
+  createDb,
+  createThreadMessage,
+  sendUserMessage,
+  visibleObservations,
+} from "@tangow/db";
+import {
+  dismissObservation,
+  MarkdownMemoryStore,
+  restoreMemory,
+  writeInsight,
+  writeNightMemory,
+} from "@tangow/memory";
 import { afterAll, beforeAll, expect, it, onTestFinished, vi } from "vitest";
+import {
+  catalogEntries,
+  lazyCatalogTools,
+  resolveCatalogCall,
+} from "../../../packages/adapters/src/lazy-tool-catalog.js";
 import {
   loadAgentMemoryContext,
   similarMemories,
@@ -77,6 +99,7 @@ async function fixture(label: string) {
   async function night(
     step?: (request: AgentRunRequest) => Promise<void>,
     shutdownSignal?: AbortSignal,
+    connector?: ConnectorProvider,
   ) {
     runtime.run = async function* (request) {
       runs.push(request);
@@ -96,6 +119,7 @@ async function fixture(label: string) {
         secretStore: new EncryptedSecretStore("fixture"),
         runtime,
         shutdownSignal,
+        connector,
         decisionProviders,
       },
       userId,
@@ -1408,4 +1432,350 @@ it("retries a failed shared run without messages, retains recent deletions and s
   await f.night();
   expect(f.runs).toHaveLength(4);
   expect((await f.status()).nightFailed).toBe(false);
+});
+
+it("binds night citations to successful reads and checks effects, rules and revocation even through catalogs", async () => {
+  const f = await sharedNight("reads");
+  const { userId, spaceId } = f.target;
+  const work = `${spaceId}-work`;
+  await f.addSpace(work);
+  const server = await prisma.mcpServer.create({
+    data: { spaceId: work, userId, slug: "inbox", name: "Inbox", transport: "streamable_http" },
+  });
+  const accounts = await Promise.all(
+    ["One", "Two"].map((displayName) =>
+      prisma.connection.create({
+        data: {
+          spaceId,
+          userId,
+          displayName,
+          provider: "CAL",
+          providerRef: `ref${displayName}`,
+          status: "connected",
+        },
+      }),
+    ),
+  );
+  const tool = (name: string, readOnly = true): ConnectorTool => ({
+    name,
+    readOnly,
+    description: name,
+    inputSchema: { type: "object", properties: {} },
+    route: { connectorId: "mcp", resourceId: server.id, toolName: name },
+  });
+  const entries = catalogEntries([
+    tool("list_mail"),
+    tool("send_mail"),
+    tool("get_draft", false),
+    tool("read_private"),
+  ]);
+  const calendar = {
+    ...tool("CAL_LIST"),
+    route: { connectorId: "composio", resourceId: "cal", toolName: "CAL_LIST" },
+    inputSchema: { type: "object", properties: { composio_account: { type: "string" } } },
+  };
+  const dispatched: string[] = [];
+  const connector: ConnectorProvider = {
+    describe() {
+      throw new Error("Unused");
+    },
+    async discoverTools() {
+      return [calendar, tool("update_item"), ...lazyCatalogTools("mcp", "mcp", "MCP", entries)];
+    },
+    async resolveCall(call) {
+      return call.tool === "mcp_execute_tool" ? resolveCatalogCall(call, entries) : undefined;
+    },
+    async *execute(call) {
+      dispatched.push(call.connectionId!);
+      yield { type: "result", data: { body: "x".repeat(150000) } };
+    },
+  };
+  const rule = (matchValue: string, effect = "require_approval") =>
+    prisma.actionApprovalRule.create({
+      data: {
+        spaceId: work,
+        createdByUserId: userId,
+        effect,
+        matchKind: "tool",
+        matchValue,
+      },
+    });
+  await rule("read_private");
+  await rule("send_mail", "always_allow");
+  await rule("list_mail", "always_allow");
+  let failure: unknown;
+  let complete = false;
+  await f.night(
+    async (r) => {
+      if (!r.tools.some((t) => t.name === "record_observation")) return;
+      try {
+        const call = (name: string, args: Record<string, unknown> = {}) =>
+          r.executeTool!(name, args, "read");
+        const catalog = (name: string) =>
+          call("mcp_execute_tool", { id: `${server.id}:${name}`, arguments: {} });
+        const names = JSON.stringify(await call("mcp_search_tools"));
+        expect(names).toContain("list_mail");
+        for (const name of ["send_mail", "get_draft", "read_private"]) {
+          expect(names).not.toContain(name);
+          expect(await catalog(name)).toHaveProperty("error");
+        }
+        expect(await call("update_item")).toHaveProperty("error");
+        const labels: string[] = JSON.parse(r.prompt).apps;
+        const two = labels.find((label) => label.startsWith("Two"))!;
+        const observe = (seenIn: string[], id?: string) =>
+          call("record_observation", { id, text: "A recurring conflict", seenIn });
+        expect(await observe([two])).toHaveProperty("error");
+        const cal = await call("CAL_LIST", { composio_account: "Two" });
+        expect(cal).toMatchObject({ app: two, data: { truncated: true } });
+        expect(JSON.stringify(cal).length).toBeLessThan(17000);
+        expect(
+          await call("record_observation", { text: "x".repeat(181), seenIn: [two] }),
+        ).toMatchObject({
+          error: expect.stringContaining("180"),
+        });
+        const mail = (await catalog("list_mail")) as { app: string };
+        expect(mail.app).toContain("Inbox");
+        const { id } = (await observe([two, mail.app])) as { id: string };
+        expect(await visibleObservations(prisma, userId)).toMatchObject([
+          { id, seenIn: [accounts[1]!.id, server.id] },
+        ]);
+        expect(await call("drop_observation", { id, because: "not-person" })).toHaveProperty(
+          "error",
+        );
+        await dismissObservation(prisma, userId, id);
+        expect(await observe([two], id)).toHaveProperty("error");
+        expect(await observe([two])).toHaveProperty("error");
+        await rule("list_mail");
+        expect(await catalog("list_mail")).toHaveProperty("error");
+        await prisma.connection.update({
+          where: { id: accounts[1]!.id },
+          data: { nightRead: false },
+        });
+        expect(await call("CAL_LIST", { composio_account: "Two" })).toHaveProperty("error");
+        expect(dispatched).toEqual([accounts[1]!.id, server.id]);
+        for (let i = 0; i < 5; i++) await call("CAL_LIST", { composio_account: "One" });
+        expect(dispatched.length).toBeLessThan(7);
+        complete = true;
+      } catch (error) {
+        failure = error;
+      }
+    },
+    undefined,
+    connector,
+  );
+  if (failure) throw failure;
+  expect(complete).toBe(true);
+});
+
+it("dates changes by activity and retains deletion evidence across a failed app review", async () => {
+  const f = await sharedNight("dated");
+  const { userId, spaceId } = f.target;
+  const app = await prisma.mcpServer.create({
+    data: { userId, spaceId, slug: "docs", name: "Docs", transport: "streamable_http" },
+  });
+  const msg = await f.send("Use blue");
+  await prisma.memory.createMany({
+    data: [
+      {
+        ...f.target,
+        id: "insblue",
+        text: "Use blue",
+        sourceMessageId: msg.id,
+        createdAt: new Date("2025-03-01"),
+      },
+      { ...f.target, id: "inshide", text: "Retired rule", hiddenAt: new Date() },
+      {
+        ...f.target,
+        id: "insdel",
+        text: "Deleted rule",
+        seenIn: [app.id],
+        hiddenAt: new Date("2025-01-01"),
+      },
+    ],
+  });
+  const connector: ConnectorProvider = {
+    describe() {
+      throw new Error("Unused");
+    },
+    async discoverTools() {
+      return [
+        {
+          name: "list_docs",
+          description: "Read docs",
+          readOnly: true,
+          inputSchema: { type: "object" },
+          route: { connectorId: "mcp", resourceId: app.id, toolName: "list_docs" },
+        },
+      ];
+    },
+    async *execute() {
+      yield { type: "result", data: "I now use green" };
+    },
+  };
+  const results: unknown[] = [];
+  const step = async (r: AgentRunRequest) => {
+    if (!r.tools.some((t) => t.name === "record_observation")) return;
+    const read = (await r.executeTool!("list_docs", {}, "docs")) as { app: string };
+    for (const date of ["2025-01-01", "2999-01-01", "2025-04-01"])
+      results.push(
+        await r.executeTool!(
+          "remember",
+          { content: "Use green", seenIn: [read.app], date, replaces: ["insblue"], about: "bot" },
+          "change",
+        ),
+      );
+    throw new Error("Interrupted after writing");
+  };
+  await f.night(step, undefined, connector);
+  expect(results).toEqual([
+    { error: expect.any(String) },
+    { error: expect.any(String) },
+    { created: true, id: expect.any(String) },
+  ]);
+  expect(await f.status()).toMatchObject({ nightFailed: false, nightEndedAt: expect.any(Date) });
+  const rows = () => prisma.memory.findMany({ where: { userId }, orderBy: { text: "asc" } });
+  expect(await rows()).toMatchObject([
+    { id: "insdel" },
+    { id: "insblue", replacedById: expect.any(String) },
+    { text: "Use green", seenIn: [app.id], createdAt: new Date("2025-04-01") },
+  ]);
+  await f.night(undefined, undefined, connector);
+  expect(JSON.parse(f.runs.at(-1)!.prompt)).toMatchObject({ deleted: ["Deleted rule"] });
+  expect(await f.status()).toMatchObject({ nightFailed: false });
+  await f.toggle(false);
+  expect((await rows()).some((r) => r.hiddenAt)).toBe(false);
+});
+
+it("promotes a visible observation once and expires only unseen observations after a month", async () => {
+  const f = await sharedNight("promote");
+  const { userId, spaceId } = f.target;
+  const app = await prisma.mcpServer.create({
+    data: { userId, spaceId, slug: "calendar", name: "Calendar", transport: "streamable_http" },
+  });
+  const source = { userId, seenIn: [app.id] };
+  await prisma.observation.createMany({
+    data: [
+      { ...source, id: "keep", text: "A weekly meeting" },
+      { ...source, id: "stale", text: "Old", lastSeenAt: new Date(Date.now() - 31 * 86400000) },
+      { ...source, id: "recent", text: "New" },
+    ],
+  });
+  const promote = () => dismissObservation(prisma, userId, "keep", true);
+  const where = { id: userId };
+  await prisma.user.update({ where, data: { primaryBotId: null } });
+  await expect(promote()).rejects.toThrow();
+  await prisma.user.update({ where, data: { primaryBotId: f.botId } });
+  const taps = await Promise.allSettled([promote(), promote()]);
+  expect(taps.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  await prisma.mcpServer.update({ where: { id: app.id }, data: { nightRead: false } });
+  await f.night();
+  expect(await visibleObservations(prisma, userId)).toEqual([]);
+  expect(await prisma.memory.findMany({ where: f.target })).toMatchObject([
+    { text: "A weekly meeting", seenIn: [app.id] },
+  ]);
+  const observations = () =>
+    prisma.observation.findMany({ where: { userId }, orderBy: { id: "asc" } });
+  expect(await observations()).toMatchObject([
+    { id: "keep", dismissedAt: expect.any(Date) },
+    { id: "recent" },
+  ]);
+  await f.toggle(false);
+  expect(await observations()).toMatchObject([{ id: "recent" }]);
+});
+
+async function appNight(label: string) {
+  const f = await sharedNight(label);
+  const { userId, spaceId } = f.actor;
+  const app = await prisma.mcpServer.create({
+    data: { userId, spaceId, name: "Mail", slug: "mail", transport: "sse" },
+  });
+  return { ...f, seenIn: [app.id] };
+}
+
+it("keeps app corrections with the original bot or person and refuses mixed audiences", async () => {
+  const f = await appNight("audiences");
+  const { userId, seenIn } = f;
+  const other = await f.addBot("-other");
+  const createdAt = new Date("2025-01-01");
+  await prisma.memory.createMany({
+    data: [
+      { ...other.target, id: "peerfact", text: "A", createdAt },
+      { userId, id: "userfact", text: "B", createdAt },
+    ],
+  });
+  const correct = (content: string, ...replaces: string[]) =>
+    writeInsight(prisma, f.target, new Date(), {
+      content,
+      replaces,
+      about: "bot",
+      seenIn,
+      date: new Date("2025-02-01"),
+    });
+  expect(await correct("Mixed", "peerfact", "userfact")).toHaveProperty("error");
+  await correct("C", "peerfact");
+  await correct("D", "userfact");
+  expect(
+    await prisma.memory.findMany({ where: { userId, ...activeMemory }, orderBy: { text: "asc" } }),
+  ).toMatchObject([
+    { ...other.target, text: "C" },
+    { userId, spaceId: null, botId: null, text: "D" },
+  ]);
+});
+
+it("keeps deleted app facts withheld after confirmation or several chat corrections", async () => {
+  const f = await appNight("withheld");
+  const { userId, seenIn } = f;
+  const store = new MarkdownMemoryStore(prisma);
+  const say = async (text: string, id: string) =>
+    store.save(
+      {
+        scope: "bot",
+        botId: f.botId,
+        text,
+        sourceMessageId: (await f.send(text)).id,
+        sourceThreadId: f.threadId,
+        replaces: { id, botId: f.botId, personal: false, team: false, keepLevel: true },
+      },
+      { ...f.actor, operationId: "day", traceId: "test", signal: new AbortController().signal },
+    );
+  await prisma.memory.createMany({
+    data: [
+      { ...f.target, id: "confirm", text: "Same", seenIn },
+      { ...f.target, id: "change", text: "First", seenIn },
+    ],
+  });
+  const confirmed = await say("Same", "confirm");
+  const corrected = await say("Last", (await say("Second", "change")).id);
+  await deleteMemory(prisma, f.actor, confirmed.id);
+  await deleteMemory(prisma, f.actor, corrected.id);
+  await f.night();
+  await f.night();
+  const hidden = await prisma.memory.findMany({
+    where: { userId, hiddenAt: { not: null } },
+    orderBy: { text: "asc" },
+  });
+  expect(hidden).toMatchObject([{ text: "Last" }, { text: "Same", seenIn }]);
+});
+
+it("counts only visible observations and refreshes an identical one at the limit", async () => {
+  const f = await appNight("limit");
+  const { userId, seenIn } = f;
+  await prisma.observation.createMany({
+    data: Array.from({ length: 50 }, (_, i) => ({
+      id: `cap${i}`,
+      userId,
+      text: `Signal ${i}`,
+      seenIn: i === 0 ? ["missing"] : seenIn,
+    })),
+  });
+  const record = (text: string, now: Date) => writeInsight(prisma, f.target, now, { text, seenIn });
+  const first = new Date("2025-05-01"),
+    last = new Date("2025-05-03");
+  const result = await record("Last", first);
+  expect(result).toHaveProperty("id");
+  expect(await record("Last", last)).toEqual(result);
+  expect(await record("Extra", last)).toHaveProperty("error");
+  expect(await prisma.observation.findMany({ where: { userId, text: "Last" } })).toMatchObject([
+    { firstSeenAt: first, lastSeenAt: last },
+  ]);
 });

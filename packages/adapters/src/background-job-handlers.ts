@@ -3,6 +3,7 @@ import type {
   AgentRuntime,
   ArtifactStore,
   BackgroundJobHandlers,
+  ConnectorProvider,
   JobPublisher,
   MemoryStore,
   MessagingSurface,
@@ -31,6 +32,7 @@ import { expireTaughtSkillTeaching } from "./teaching-session.js";
 import type { WorkerLifecycle } from "./worker-lifecycle.js";
 
 export function createBackgroundJobHandlers(deps: {
+  connector?: ConnectorProvider;
   executor: ReturnType<typeof createRunExecutor>;
   prisma: PrismaClient;
   sessionLog: SessionLog<Prisma.TransactionClient>;
