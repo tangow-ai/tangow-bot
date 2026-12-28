@@ -1943,8 +1943,18 @@ it("keeps completed journals through interruption and resumes each app at its ow
     { from: date(2), to: date(4), text: "Mail update" },
     { from: date(6), to: date(13), text: "Mail update" },
   ]);
-  await f.night(undefined, undefined, undefined, date(44));
-  expect(await prisma.appJournal.count({ where: { userId } })).toBe(0);
+  const kept = await prisma.appJournal.count({ where: { userId } });
+  await f.night(
+    async (r) => {
+      const { windows, journal } = JSON.parse(r.prompt);
+      if (windows) reviews.push(journal);
+    },
+    undefined,
+    journalConnector(tools),
+    date(44),
+  );
+  expect(reviews.at(-1)).toEqual([]);
+  expect(await prisma.appJournal.count({ where: { userId } })).toBe(kept);
 });
 
 it("turning At night off erases journals and refuses a late write after a successful read", async () => {
