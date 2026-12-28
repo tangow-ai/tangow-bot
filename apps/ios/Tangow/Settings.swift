@@ -112,7 +112,7 @@ struct Settings: View {
         }
       }
       archive(t("Archived bots"), model.bots)
-      archive(t("Archived groups"), model.groups)
+      archive(t("Archived channels"), model.groups)
       Section {
         Button(t("Sign out"), role: .destructive) { Task { await model.session.logout() } }
       } footer: {
@@ -139,7 +139,7 @@ struct Settings: View {
         Button(t("Keep memories")) { model.submit(false) }
         Button(t("Delete memories too"), role: .destructive) { model.submit(true) }
       } else {
-        Button(item.leave ? t("Leave group") : t("Delete"), role: .destructive) { model.submit(false) }
+        Button(item.leave ? t("Leave channel") : t("Delete"), role: .destructive) { model.submit(false) }
       }
       Button(t("Cancel"), role: .cancel) {}
     } message: { item in
@@ -148,7 +148,7 @@ struct Settings: View {
           t("Its conversation, files, and routines will be permanently deleted. What should happen to its memories?")
         )
       } else if !item.leave {
-        Text(t("Delete this group? Bots and their solo threads are kept."))
+        Text(t("Delete this channel? Bots and their solo threads are kept."))
       }
     }
   }

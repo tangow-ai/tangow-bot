@@ -112,7 +112,7 @@ struct Home: View {
             if creating === form { path.append(chat) }
           }.toolbar {
             ToolbarItem(placement: .cancellationAction) {
-              Button(t("Cancel")) { creating = nil }
+              Button(t("Cancel"), systemImage: "xmark") { creating = nil }
             }
           }
         }.tint(Tokens.primary)
@@ -168,7 +168,7 @@ struct Home: View {
                   }
                 }
               }.disabled(session.forms[FormKey(kind: .bot, space: space)]?.busy == true)
-              Button(t("New group")) { creating = session.form(.group, in: space) }
+              Button(t("New channel")) { creating = session.form(.group, in: space) }
               Button(t("New space")) { creating = session.form(.space, in: space) }
               Button(t("New section")) { route.draft = session.filing.editor(space) }
             } label: {
@@ -423,7 +423,7 @@ private struct SectionBlock: View {
           .buttonStyle(Dimming(opacity: 0.55))
           .contextMenu {
             if page.id == session.selected, chat.isGroup {
-              Button(t("Group settings"), systemImage: "gearshape") { bot = chat }
+              Button(t("Channel settings"), systemImage: "gearshape") { bot = chat }
             } else if page.id == session.selected, chat.shared != true {
               Button(t("Bot settings"), systemImage: "gearshape") { bot = chat }
             }

@@ -42,7 +42,7 @@ import XCTest
       let cancel = french ? "Annuler" : "Cancel"
       tap("Launch crew")
       XCTAssertTrue(
-        app.navigationBars.buttons[french ? "Réglages du groupe" : "Group settings"]
+        app.navigationBars.buttons[french ? "Réglages du canal" : "Channel settings"]
           .waitForExistence(timeout: 5))
       XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 5))
       shot("thread")
@@ -50,7 +50,7 @@ import XCTest
       tap(create)
       XCTAssertTrue(button(french ? "Nouveau bot" : "New bot").waitForExistence(timeout: 4))
       shot("create")
-      tap(french ? "Nouveau groupe" : "New group")
+      tap(french ? "Nouveau canal" : "New channel")
       let writer = app.switches["Writer"].firstMatch
       XCTAssertTrue(writer.waitForExistence(timeout: 5))
       let field = app.textFields.firstMatch
@@ -61,17 +61,17 @@ import XCTest
       }
       XCTAssertEqual(field.value as? String, "Editorial")
       XCTAssertTrue(
-        button(french ? "Créer le groupe" : "Create group").wait(
+        button(french ? "Créer le canal" : "Create channel").wait(
           for: \.isEnabled, toEqual: true, timeout: 3))
       shot("group")
       if french {
-        tap("Créer le groupe")
+        tap("Créer le canal")
         let title = app.navigationBars.buttons.matching(
           NSPredicate(format: "label BEGINSWITH 'Editorial'")
         ).firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 6))
-        tap("Réglages du groupe")
-        XCTAssertTrue(app.navigationBars["Réglages du groupe"].waitForExistence(timeout: 4))
+        tap("Réglages du canal")
+        XCTAssertTrue(app.navigationBars["Réglages du canal"].waitForExistence(timeout: 4))
         back()
         back()
       } else {
@@ -84,12 +84,12 @@ import XCTest
       tap(cancel)
       for (label, action, name) in [
         ("Planning", french ? "Bot principal" : "Lead bot", "owner"),
-        ("Launch crew", french ? "Quitter le groupe" : "Leave group", "member"),
+        ("Launch crew", french ? "Quitter le canal" : "Leave channel", "member"),
       ] {
         let row = button(label)
         XCTAssertTrue(row.waitForExistence(timeout: 4))
         row.press(forDuration: 1)
-        tap(french ? "Réglages du groupe" : "Group settings")
+        tap(french ? "Réglages du canal" : "Channel settings")
         XCTAssertTrue(button(action).waitForExistence(timeout: 5))
         app.swipeUp(velocity: .slow)
         shot(name)

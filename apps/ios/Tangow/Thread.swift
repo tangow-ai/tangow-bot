@@ -44,7 +44,7 @@ struct ThreadView: View {
       .toolbar {
         if chat.isGroup {
           ToolbarItem(placement: .topBarTrailing) {
-            Button(t("Group settings"), systemImage:"gearshape") { bot = true }.tint(Tokens.foreground)
+            Button(t("Channel settings"), systemImage:"gearshape") { bot = true }.tint(Tokens.foreground)
           }
         } else if chat.shared != true {
           ToolbarItem(placement: .topBarTrailing) {
@@ -55,7 +55,7 @@ struct ThreadView: View {
         ToolbarItem(placement: .principal) {
           if chat.isGroup {
             Button { bot = true } label: { heading(chat).frame(minHeight: 44) }
-              .buttonStyle(.plain).accessibilityHint(t("Group settings"))
+              .buttonStyle(.plain).accessibilityHint(t("Channel settings"))
           } else {
             ConversationTitle(conversation: conversation, settings: {
               settings = true

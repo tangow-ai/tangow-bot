@@ -11,8 +11,8 @@ enum FormKind: Hashable {
     switch self {
     case .bot: t("New bot")
     case .space: t("New space")
-    case .group: t("New group")
-    case .edit: t("Group settings")
+    case .group: t("New channel")
+    case .edit: t("Channel settings")
     }
   }
 }
@@ -154,7 +154,7 @@ struct GroupDetails: Decodable {
     let fallback =
       kind == .bot
       ? t("Could not create bot")
-      : kind == .space ? t("Could not create space") : t("Could not create group")
+      : kind == .space ? t("Could not create space") : t("Could not create channel")
     do {
       let engine = try engine(session)
       var result: Created?
@@ -309,7 +309,7 @@ struct GroupDetails: Decodable {
       await loadPeople(session, ticket)
       await choices
     } catch is CancellationError {} catch {
-      if generation == ticket { loadError = settingsFailure(error, t("Could not load group")) }
+      if generation == ticket { loadError = settingsFailure(error, t("Could not load channel")) }
     }
   }
 
@@ -372,7 +372,7 @@ struct GroupDetails: Decodable {
       session.forms[key] = nil
       Task { await session.refresh(again: true) }
     } catch is CancellationError {} catch {
-      self.error = settingsFailure(error, t("Could not save group"))
+      self.error = settingsFailure(error, t("Could not save channel"))
     }
   }
 

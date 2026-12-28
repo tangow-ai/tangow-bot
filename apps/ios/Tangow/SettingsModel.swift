@@ -148,7 +148,7 @@ struct Archived: Decodable, Identifiable {
       }
     } catch {
       busy = false
-      report(item.bot ? (restore ? t("Could not restore bot") : t("Could not delete bot")) : (restore ? t("Could not restore group") : item.leave ? t("Could not leave group") : t("Could not delete group")), error)
+      report(item.bot ? (restore ? t("Could not restore bot") : t("Could not delete bot")) : (restore ? t("Could not restore channel") : item.leave ? t("Could not leave channel") : t("Could not delete channel")), error)
       return
     }
     busy = false

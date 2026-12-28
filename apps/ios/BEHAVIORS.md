@@ -229,6 +229,8 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - S5 · testDeletionFailure — Retry failed credential removal.
 ## Groups
 
+People read “channel” everywhere, as in Expo since #952. The code and the server keep “group”.
+
 - S6 · testGroupList — A group sits where Expo puts it: in the pinned zone when pinned, else in its section above the bots, else under Other.
 - S6 · testGroupList — Its row has the group’s name, and a time only with a message. It reads out the last message or No messages yet.
 - S6 · testGroupList — An unread group hidden in a folded section shows the section’s dot.
