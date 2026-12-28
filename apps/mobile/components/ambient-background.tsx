@@ -1,6 +1,7 @@
+import MaskedView from "@react-native-masked-view/masked-view";
 import { ambient, ambientFloor } from "@tangow/ui-tokens";
 import type { StyleProp, ViewStyle } from "react-native";
-import { PixelRatio, StyleSheet, useWindowDimensions, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useResolvedAppearance } from "../lib/native";
@@ -20,30 +21,30 @@ export function AmbientBackground() {
   );
 }
 
-/** Strips in the edge's fade: enough that a step between two is too faint to see over text. */
-const FADE_STRIPS = 16;
+/** Stops along the edge's eased fade: linear between them, so close enough to read as one curve. */
+const FADE_STOPS = 12;
 
-/** Where each strip of the edge sits and how much of the ambient it lays over the content. */
-function edgeStrips(height: number, solid: number) {
+/**
+ * The mask over the edge: opaque down to the dense part, then an eased fade to clear. A continuous
+ * gradient, since opacity stepped over strips showed each step as a line over a dark bubble.
+ */
+function edgeMask(height: number, solid: number) {
   // The dense part is opaque: text passing under the status bar and the buttons is gone, not faint.
   // `solid` sets its height for buttons that sit on the page itself, not on glass.
   const dense = solid ? Math.min(solid, height) : height * 0.65;
-  const edges = Array.from({ length: FADE_STRIPS + 1 }, (_, i) =>
-    PixelRatio.roundToNearestPixel(dense + ((height - dense) * i) / FADE_STRIPS),
-  );
-  const fade = edges.slice(0, -1).map((top, i) => ({
-    top,
-    height: edges[i + 1]! - top,
+  const stops = Array.from({ length: FADE_STOPS + 1 }, (_, i) => {
+    const t = i / FADE_STOPS;
     // Eased at both ends, so the fade neither starts nor stops on a visible edge.
-    opacity: (1 + Math.cos((Math.PI * (i + 0.5)) / FADE_STRIPS)) / 2,
-  }));
-  return [{ top: 0, height: edges[0]!, opacity: 1 }, ...fade];
+    const alpha = (1 + Math.cos(Math.PI * t)) / 2;
+    return `rgba(0, 0, 0, ${alpha.toFixed(3)}) ${(dense + (height - dense) * t).toFixed(1)}px`;
+  });
+  return `linear-gradient(to bottom, #000 0px, ${stops.join(", ")})`;
 }
 
 /**
  * The ambient laid back over content passing under the transparent bar: dense under the title, so
- * it stays legible over any bubble, then an eased fade. Each strip repeats the ambient where it
- * sits, so at rest the edge cannot be seen; a flat page tone read as a band, since the ambient's
+ * it stays legible over any bubble, then an eased fade. It repeats the ambient where it sits, so
+ * at rest the edge cannot be seen; a flat page tone read as a band, since the ambient's
  * light corner is brighter than it. The native scroll-edge effect does not reach the thread's
  * inverted list.
  */
@@ -67,36 +68,27 @@ export function ThreadScrollEdge({
     page ? { transform: [{ translateX: (page.position.get() - page.index) * width }] } : {},
   );
   return (
-    <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height }}>
-      {edgeStrips(height, solid).map((strip) => (
-        <View
-          key={strip.top}
-          style={{
+    <MaskedView
+      pointerEvents="none"
+      style={{ position: "absolute", top: 0, left: 0, right: 0, height }}
+      maskElement={
+        <View style={{ flex: 1, experimental_backgroundImage: edgeMask(height, solid) }} />
+      }
+    >
+      <Animated.View
+        style={[
+          {
             position: "absolute",
             left: 0,
             right: 0,
-            top: strip.top,
-            height: strip.height,
-            opacity: strip.opacity,
-            overflow: "hidden",
-          }}
-        >
-          <Animated.View
-            style={[
-              {
-                position: "absolute",
-                left: 0,
-                right: 0,
-                top: -strip.top,
-                height: screenHeight,
-                experimental_backgroundImage: ambient.narrow[appearance],
-              },
-              still,
-            ]}
-          />
-        </View>
-      ))}
-    </View>
+            top: 0,
+            height: screenHeight,
+            experimental_backgroundImage: ambient.narrow[appearance],
+          },
+          still,
+        ]}
+      />
+    </MaskedView>
   );
 }
 
