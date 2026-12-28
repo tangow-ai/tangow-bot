@@ -110,6 +110,7 @@ tags:
     env:
       LINK: "tangow:///new-group"
 - assertVisible: "Name this channel"
+- assertVisible: "Cancel"
 - takeScreenshot: "08-new-group"
 
 - runFlow:

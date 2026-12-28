@@ -39,6 +39,7 @@ How to write an entry:
 - On web, desktop and mobile, check-ins from Claude Code and Codex can now show a draft below the message for you to review and send.
 - On web, desktop and mobile, check-ins and nightly reviews can now search public and private messages together in connected apps while still blocking writes.
 - On web, desktop and mobile, nightly reviews can read more of your connected apps after looking up how to use their tools.
+- On mobile, the screen for a new channel now has a close button; on iPhone it is a cross, which the new space and new bot screens now use too.
 - On iPhone, photos taken with the camera or picked from the library now attach instead of being skipped as too large or as an unsupported type.
 
 ### 2026-12-27
