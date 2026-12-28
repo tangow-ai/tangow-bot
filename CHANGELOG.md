@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-29
+
+#### Fixed
+
+- On iPhone, messages scrolling under the top of a conversation, Home, Your turn and the Library now fade out smoothly instead of showing horizontal lines.
+
 ### 2026-12-28
 
 #### Added
