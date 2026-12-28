@@ -412,6 +412,7 @@ import {
 } from "./mcp-server-tool.js";
 import type { OmittedMemories } from "./memory-context.js";
 import {
+  journalContext,
   loadAgentMemoryContext,
   loadMorningMemoryContext,
   observationContext,
@@ -6320,17 +6321,19 @@ export function createRunExecutor(deps: ExecutorDeps) {
           primaryMemory && routine?.internal === "morning"
             ? await loadMorningMemoryContext(deps, context, bot)
             : undefined;
+        const privateMemory = primaryMemory && ownPrivateBot && !backgroundHelper;
+        const morningWake = wakeRun && routine?.internal === "morning";
         const observations =
-          primaryMemory &&
-          ownPrivateBot &&
-          !backgroundHelper &&
-          (userInitiated || (wakeRun && routine?.internal === "morning"))
+          privateMemory && (userInitiated || morningWake)
             ? await observationContext(deps.prisma, run.userId)
             : undefined;
+        const journal =
+          privateMemory && morningWake ? await journalContext(deps.prisma, run.userId) : undefined;
         const turnHead = [
           memoryContext ? redactSecrets(memoryContext, promptSecrets) : undefined,
           morningMemory ? redactSecrets(morningMemory, promptSecrets) : undefined,
           observations ? redactSecrets(observations, promptSecrets) : undefined,
+          journal ? redactSecrets(journal, promptSecrets) : undefined,
           scratchpadContext ? redactSecrets(scratchpadContext, promptSecrets) : undefined,
         ];
         const activeHelpers =
