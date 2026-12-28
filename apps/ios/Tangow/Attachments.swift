@@ -33,7 +33,7 @@ struct Selection {
         kCGImageSourceCreateThumbnailWithTransform: true,
         kCGImageSourceShouldCacheImmediately: true,
         kCGImageSourceThumbnailMaxPixelSize: limit,
-      ] as CFDictionary)
+      ] as CFDictionary), image.dataProvider?.data != nil
     else { return nil }
     return UIImage(cgImage: image)
   }
@@ -44,20 +44,27 @@ struct Selection {
   }
 
   static func camera(_ image: UIImage) throws -> Selection {
-    let limit = min(CGFloat(side), max(image.size.width, image.size.height) * image.scale)
-    let size = CGSize(width: limit, height: limit)
-    return try jpeg(image.preparingThumbnail(of: size), name: "")
+    guard let pixels = image.cgImage else { throw Failure.server }
+    let image = UIImage(cgImage: pixels, scale: 1, orientation: image.imageOrientation)
+    let size = CGSize(width: side, height: side)
+    let large = max(pixels.width, pixels.height) > side
+    return try jpeg(large ? image.preparingThumbnail(of: size) : image, name: "")
   }
 
   private static func jpeg(_ image: UIImage?, name: String) throws -> Selection {
-    guard let image else { throw Failure.server }
+    guard let image, let pixels = image.cgImage else { throw Failure.server }
+    let hasAlpha = ![.none, .noneSkipFirst, .noneSkipLast].contains(pixels.alphaInfo)
     let upright: UIImage
-    if image.imageOrientation == .up {
+    if image.imageOrientation == .up, !hasAlpha {
       upright = image
     } else {
-      let format = UIGraphicsImageRendererFormat()
+      let format = image.imageRendererFormat
       format.scale = 1
-      upright = UIGraphicsImageRenderer(size: image.size, format: format).image { _ in
+      format.opaque = true
+      if pixels.colorSpace?.name == CGColorSpace.displayP3 { format.preferredRange = .extended }
+      upright = UIGraphicsImageRenderer(size: image.size, format: format).image { context in
+        UIColor.white.setFill()
+        context.fill(CGRect(origin: .zero, size: image.size))
         image.draw(at: .zero)
       }
     }
@@ -117,20 +124,32 @@ extension Conversation {
   var canPick: Bool { !gone && !picking && !sending && !dictation.on }
 
   func pickPhotos(_ providers: [NSItemProvider]) {
+    pick(providers, name: { $0.photoName }, read: { try await $0.photo() })
+  }
+
+  func pickCamera(_ image: UIImage) {
+    pick([image], name: { _ in t("Camera") }) { image in
+      try await Task.detached { try Selection.camera(image) }.value
+    }
+  }
+
+  private func pick<Item>(_ items: [Item], name: @escaping (Item) -> String,
+    read: @escaping (Item) async throws -> Selection
+  ) {
     guard canPick else { return }
     let space = chat.spaceId
     picking = true
     skips = []
     Task {
       defer { picking = false }
-      for provider in providers {
+      for input in items {
         do {
-          let item = try await provider.photo()
+          let item = try await read(input)
           guard !gone, space == chat.spaceId else { return }
           await attach(item)
         } catch {
           guard !gone, space == chat.spaceId else { return }
-          skips.append(provider.photoName)
+          skips.append(name(input))
         }
       }
     }
@@ -250,19 +269,7 @@ struct AttachButton: View {
     .fullScreenCover(isPresented: $camera) {
       Camera { image in
         camera = false
-        if let image {
-          Task {
-            conversation.picking = true
-            defer { conversation.picking = false }
-            conversation.skips = []
-            do {
-              let item = try await Task.detached { try Selection.camera(image) }.value
-              await conversation.attach(item)
-            } catch {
-              conversation.skips.append(t("Camera"))
-            }
-          }
-        }
+        if let image { conversation.pickCamera(image) }
       }.ignoresSafeArea()
     }
   }
@@ -290,7 +297,8 @@ extension NSItemProvider {
       }
     }
     if types.first == .svg && type == .image {
-      return Selection(name: name, type: "image/svg+xml", bytes: bytes)
+      let filename = (name as NSString).pathExtension.isEmpty ? name + ".svg" : name
+      return Selection(name: filename, type: "image/svg+xml", bytes: bytes)
     }
     return try Selection.photo(bytes, name: name)
   }

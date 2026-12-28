@@ -201,6 +201,11 @@ import XCTest
     await until("unsupported") { !self.talk.picking }
     XCTAssertEqual(talk.draft, "caption")
     XCTAssertEqual(talk.skips, ["image.svg (unsupported type)"])
+    let logo = try XCTUnwrap(board.itemProviders.first)
+    logo.suggestedName = "logo"
+    talk.pickPhotos([logo])
+    await until("named SVG") { !self.talk.picking }
+    XCTAssertEqual(talk.skips, ["logo.svg (unsupported type)"])
   }
 
   func testPastePreferredImage() async throws {
@@ -222,6 +227,25 @@ import XCTest
     XCTAssertEqual(talk.pending.first?.name, "photo.jpg")
   }
 
+  func testWideGIFPreferredOverPNG() async throws {
+    let image = try photo(2049)
+    let gif = NSMutableData()
+    let destination = try XCTUnwrap(
+      CGImageDestinationCreateWithData(gif, "com.compuserve.gif" as CFString, 1, nil))
+    CGImageDestinationAddImage(destination, try XCTUnwrap(image.cgImage), nil)
+    XCTAssertTrue(CGImageDestinationFinalize(destination))
+    let provider = NSItemProvider()
+    for (type, bytes) in [("public.png", try XCTUnwrap(image.pngData())), ("com.compuserve.gif", gif as Data)] {
+      provider.registerDataRepresentation(forTypeIdentifier: type, visibility: .all) { done in
+        done(bytes, nil)
+        return nil
+      }
+    }
+    talk.pickPhotos([provider])
+    await until("wide GIF") { !self.talk.picking }
+    XCTAssertEqual(talk.pending.first?.bytes, gif as Data)
+  }
+
   func testPasteBatch() async throws {
     field.becomeFirstResponder()
     let image = try XCTUnwrap(UIImage(systemName: "sun.max.fill"))
@@ -229,7 +253,7 @@ import XCTest
     let gif = try XCTUnwrap(Data(base64Encoded: "R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="))
     UIPasteboard.general.items = [
       ["public.png": png + Data(count: 10 * 1024 * 1024)],
-      ["public.png": png, "com.compuserve.gif": gif],
+      ["com.compuserve.gif": gif],
       ["public.jpeg": try XCTUnwrap(image.jpegData(compressionQuality: 1))],
       ["public.png": png], ["public.png": png], ["public.png": png],
     ]
@@ -242,17 +266,27 @@ import XCTest
     XCTAssertEqual(talk.skips.count, 2)
   }
 
-  private func photo(_ width: Int, rotated: Bool = false) throws -> UIImage {
+  private func photo(_ width: Int, rotated: Bool = false, opaque: Bool = false) throws -> UIImage {
     let format = UIGraphicsImageRendererFormat()
     format.scale = 1
+    format.opaque = opaque
     let image = UIGraphicsImageRenderer(size: CGSize(width: width, height: 128), format: format)
-      .image { _ in }
+      .image { context in
+        if opaque {
+          UIColor.white.setFill()
+          context.fill(context.format.bounds)
+        }
+        UIColor.black.setFill()
+        context.fill(CGRect(x: width / 2, y: 0, width: width / 2, height: 128))
+      }
     guard rotated else { return image }
     return UIImage(cgImage: try XCTUnwrap(image.cgImage), scale: 1, orientation: .right)
   }
 
   func testCameraPhotos() throws {
+    let scaled = UIImage(cgImage: try XCTUnwrap(photo(512).cgImage), scale: 3, orientation: .up)
     for (image, size) in [
+      (scaled, CGSize(width: 512, height: 128)),
       (try photo(64), CGSize(width: 64, height: 128)),
       (try photo(4096), CGSize(width: 2048, height: 64)),
       (try photo(4096, rotated: true), CGSize(width: 64, height: 2048)),
@@ -271,18 +305,24 @@ import XCTest
       return provider
     }
     let png = try XCTUnwrap(photo(2048).pngData())
+    let heic = try XCTUnwrap(photo(512, opaque: true).heicData())
     let screenshot = "Screenshot 2026-12-28 at 20.09.41"
     talk.pickPhotos([
       provider(png, "public.png", screenshot),
-      provider(Data([0]), "public.jpeg", "broken.jpg"),
-      provider(try XCTUnwrap(photo(64).heicData()), "public.heic", "Plan v2.1"),
+      provider(Data(heic.dropLast(10)), "public.heic", "broken.heic"),
+      provider(heic, "public.heic", "Plan v2.1"),
       provider(try XCTUnwrap(photo(4096).pngData()), "public.png", "wide.png"),
       provider(try XCTUnwrap(photo(4096, rotated: true).jpegData(compressionQuality: 1)), "public.jpeg", "tall.jpg"),
     ])
     await until("photos") { !self.talk.picking }
-    XCTAssertEqual(talk.skips, ["broken.jpg"])
+    XCTAssertEqual(talk.skips, ["broken.heic"])
     XCTAssertEqual(talk.pending.map(\.name), [screenshot + ".png", "Plan v2.1.jpg", "wide.jpg", "tall.jpg"])
     XCTAssertEqual(talk.pending.first?.bytes, png)
+    let plan = try XCTUnwrap(talk.pending.first { $0.name == "Plan v2.1.jpg" })
+    let picture = try XCTUnwrap(UIImage(data: plan.bytes)?.cgImage)
+    let content = try XCTUnwrap(picture.dataProvider?.data)
+    XCTAssertGreaterThan(CFDataGetBytePtr(content)[0], 240)
+    XCTAssertLessThan(CFDataGetBytePtr(content)[400 * picture.bitsPerPixel / 8], 15)
     let result = try XCTUnwrap(talk.pending.first { $0.name == "wide.jpg" })
     let wide = try XCTUnwrap(UIImage(data: result.bytes)?.cgImage)
     XCTAssertEqual(wide.width, 2048)
@@ -343,8 +383,8 @@ import XCTest
 
   func testPasteAway() async throws {
     field.becomeFirstResponder()
-    UIPasteboard.general.image = UIImage(systemName: "sun.max.fill")
-    field.paste(nil)
+    talk.pickCamera(try photo(512))
+    XCTAssertTrue(talk.picking)
     var chat = talk.chat
     chat.spaceId = "second"
     talk.meet(chat)

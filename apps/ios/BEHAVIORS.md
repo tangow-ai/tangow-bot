@@ -414,7 +414,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 ## S10a Attach photos and files
 
 - S27.1 Camera, library and paste prepare one photo at a time. Large or unsupported raster photos become upright JPEGs at quality 0.8 within 2048 pixels, with white behind transparency (Composing.testCameraPhotos, Composing.testPhotoBatch).
-- S27.2 Unlike Expo, native keeps accepted images up to 2048 pixels and GIFs of any dimensions byte for byte. Paste prefers a GIF over a still (Composing.testPhotoBatch, Composing.testPasteBatch).
+- S27.2 Unlike Expo, native keeps accepted images up to 2048 pixels and GIFs of any dimensions byte for byte. Paste prefers a GIF over a still (Composing.testPhotoBatch, Composing.testPasteBatch, Composing.testWideGIFPreferredOverPNG).
 - S27.3 Keep dots in names, replace only an image extension with the actual format and skip unreadable photos by name without losing their neighbors (Composing.testPhotoBatch, Composing.testPastePreferredImage).
 - S27.4 File keeps the original bytes and name, even for photos (Selection.read, unchanged).
 
