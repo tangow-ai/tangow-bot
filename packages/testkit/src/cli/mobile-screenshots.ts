@@ -774,6 +774,32 @@ async function seedSharedBots(app: App, cookie: string, prisma: PrismaClient, wr
       nightFailed: true,
     },
   });
+  const [calendar, slack] = await Promise.all(
+    ["Calendar", "Slack", "Linear", "Notion"].map((displayName) =>
+      prisma.connection.create({
+        data: { userId, spaceId, displayName, provider: displayName, status: "connected" },
+      }),
+    ),
+  );
+  await prisma.observation.createMany({
+    data: [
+      {
+        id: "fridays",
+        userId,
+        text: "Friday afternoon meetings are usually moved.",
+        firstSeenAt: new Date("2026-12-03T12:00Z"),
+        seenIn: [calendar!.id],
+      },
+      {
+        id: "printing",
+        userId,
+        text: "The print deadline has slipped three times, and the newsletter depends on it.",
+        firstSeenAt: new Date("2026-12-08T12:00Z"),
+        lastSeenAt: new Date("2026-12-09T12:00Z"),
+        seenIn: [calendar!.id, slack!.id],
+      },
+    ],
+  });
   await prisma.memory.createMany({
     data: [
       {
@@ -796,7 +822,13 @@ async function seedSharedBots(app: App, cookie: string, prisma: PrismaClient, wr
       { id: "metric01", userId, text: "I use metric units." },
       { id: "summary1", userId, text: "I read summaries first." },
       { id: "tables01", userId, text: "I like tables." },
-      { id: "calendar", userId, spaceId, text: "Planning starts on Mondays." },
+      {
+        id: "calendar",
+        userId,
+        spaceId,
+        text: "Planning starts on Mondays.",
+        seenIn: [calendar!.id],
+      },
       { id: "shopping", userId, spaceId, text: "Groceries arrive on Fridays." },
       {
         id: "briefing",

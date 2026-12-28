@@ -1,12 +1,13 @@
-import { memoryDate } from "@tangow/chat-ui/memory";
+import { memoryDate, memoryOrigin, useObservations } from "@tangow/chat-ui/memory";
 import type { BotSharing, MemoryDocument, MemoryRecord } from "@tangow/contracts";
 import { memoryGroupLines, showsTeamMemory } from "@tangow/core";
-import { useNavigation, useRouter } from "expo-router";
+import { sizes } from "@tangow/ui-tokens";
+import { useIsFocused, useNavigation, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, Platform } from "react-native";
-import { accountMemory, deleteAccountMemory } from "../../lib/account-memory";
+import { Alert, Platform, View } from "react-native";
+import { accountMemory, deleteAccountMemory, observations } from "../../lib/account-memory";
 import { rpc } from "../../lib/api";
-import { dateLocaleForUi, useI18n } from "../../lib/i18n";
+import { dateLocaleForUi, t, useI18n } from "../../lib/i18n";
 import { openChat } from "../../lib/tab-navigation";
 import { Group, GroupAction, LoadFailed, LoadingRows, QuietLine, Row, useFocusedRead } from "./kit";
 
@@ -48,46 +49,41 @@ export function MemoryGroups({
 
   const date = new Intl.DateTimeFormat(dateLocaleForUi(), { dateStyle: "medium" });
   function forget(id: string) {
-    Alert.alert(t("Delete this memory?"), undefined, [
-      { text: t("Cancel"), style: "cancel" },
-      {
-        text: t("Delete"),
-        style: "destructive",
-        onPress: () => {
-          const settle = write();
-          (botId ? rpc("memory/delete", { id }) : deleteAccountMemory(id))
-            .then(() => {
-              if (!botId) {
-                if (navigation.isFocused()) router.back();
-                return;
-              }
-              settle((current) =>
-                current.kind === "ready" && current.value.records
-                  ? {
-                      kind: "ready",
-                      value: {
-                        ...current.value,
-                        records: current.value.records.filter((row) => row.id !== id),
-                      },
-                    }
-                  : current,
-              );
-            })
-            .catch(() => {
-              retry();
-              Alert.alert(t("Could not delete memory"));
-            });
-        },
-      },
-    ]);
+    confirmDelete(() => {
+      const settle = write();
+      (botId ? rpc("memory/delete", { id }) : deleteAccountMemory(id))
+        .then(() => {
+          if (!botId) {
+            if (navigation.isFocused()) router.back();
+            return;
+          }
+          settle((current) =>
+            current.kind === "ready" && current.value.records
+              ? {
+                  kind: "ready",
+                  value: {
+                    ...current.value,
+                    records: current.value.records.filter((row) => row.id !== id),
+                  },
+                }
+              : current,
+          );
+        })
+        .catch(() => {
+          retry();
+          Alert.alert(t("Could not delete memory"));
+        });
+    });
   }
-  function detail({ id, text, source, createdAt, canDelete, scope: recordScope }: MemoryRecord) {
+  function detail(record: MemoryRecord) {
+    const { id, text, source, createdAt, canDelete, scope: recordScope } = record;
+    const name = memoryOrigin(record);
     return (
       <Row
         key={id}
         label={text}
         labelLines={0}
-        subline={[source?.botName, date.format(new Date(createdAt))].filter(Boolean).join(", ")}
+        subline={[name, date.format(new Date(createdAt))].filter(Boolean).join(", ")}
         meta={
           source ? (
             <GroupAction
@@ -204,17 +200,11 @@ export function MemoryGroups({
         {rows.map(detail)}
         {docs.map(note)}
         {count ? (
-          <Row
-            muted
+          <MemoryDisclosure
             label={t("Removed {count}", { count })}
-            accessibilityLabel={
-              Platform.OS === "ios" && !open
-                ? t("Removed {count}, collapsed", { count })
-                : undefined
-            }
-            expanded={open}
-            chevron={open ? "down" : true}
-            onPress={() => setOpen(!open)}
+            collapsed={t("Removed {count}, collapsed", { count })}
+            open={open}
+            onToggle={() => setOpen(!open)}
           />
         ) : null}
         {count && open
@@ -257,5 +247,107 @@ export function MemoryGroups({
         !!sharing && showsTeamMemory(sharing, teamNotes),
       )}
     </>
+  );
+}
+
+function confirmDelete(onPress: () => void) {
+  Alert.alert(t("Delete this memory?"), undefined, [
+    { text: t("Cancel"), style: "cancel" },
+    { text: t("Delete"), style: "destructive", onPress },
+  ]);
+}
+
+function MemoryDisclosure({
+  label,
+  collapsed,
+  open,
+  onToggle,
+}: {
+  label: string;
+  collapsed: string;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <Row
+      muted
+      label={label}
+      accessibilityLabel={Platform.OS === "ios" && !open ? collapsed : undefined}
+      expanded={open}
+      chevron={open ? "down" : true}
+      onPress={onToggle}
+    />
+  );
+}
+
+export function Observations() {
+  const { t, locale } = useI18n();
+  const { rows, busy, resolve, failed } = useObservations(useIsFocused(), observations);
+  const [open, setOpen] = useState(false);
+  const count = rows.length;
+  if (failed)
+    return (
+      <Group>
+        <Row label={t("Could not load")} />
+      </Group>
+    );
+  if (!count) return null;
+
+  async function act(id: string, save: boolean) {
+    try {
+      await resolve(id, (input) =>
+        rpc(save ? "memory/promoteObservation" : "memory/dismissObservation", input),
+      );
+    } catch {
+      Alert.alert(save ? t("Could not save") : t("Could not delete memory"));
+    }
+  }
+
+  return (
+    <Group>
+      <MemoryDisclosure
+        label={t("Noticed in your apps {count}", { count })}
+        collapsed={t("Noticed in your apps {count}, collapsed", { count })}
+        open={open}
+        onToggle={() => setOpen(!open)}
+      />
+      {open
+        ? rows.map(({ id, text, apps, firstSeenAt }) => (
+            <Row
+              key={id}
+              label={text}
+              labelLines={0}
+              subline={`${apps.join(", ")} · ${t("since {date}", { date: memoryDate(firstSeenAt, locale) })}`}
+              sublineLines={0}
+              meta={
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: sizes.stack,
+                    minHeight: sizes.mobileStack,
+                  }}
+                >
+                  <GroupAction
+                    emphasized
+                    label={t("Save to memory")}
+                    accessibilityLabel={`${t("Save to memory")} ${text}`}
+                    disabled={busy}
+                    onPress={() => void act(id, true)}
+                  />
+                  <GroupAction
+                    destructive
+                    label={t("Delete")}
+                    accessibilityLabel={t("Delete {name}", { name: text })}
+                    disabled={busy}
+                    onPress={() => confirmDelete(() => void act(id, false))}
+                  />
+                </View>
+              }
+            />
+          ))
+        : null}
+    </Group>
   );
 }

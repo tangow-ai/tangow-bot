@@ -141,7 +141,53 @@ tags:
 - extendedWaitUntil:
     visible: "Last review [0-9].*"
     timeout: 30000
+- tapOn: "Apps.*All.*"
+- assertVisible: "Apps read at night"
+- extendedWaitUntil:
+    visible: "Linear.*"
+    timeout: 10000
+- takeScreenshot: "10b-night-apps"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: "BackButton"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- scrollUntilVisible:
+    element: "Planning starts on Mondays.*"
+    direction: DOWN
+- tapOn: "Planning starts on Mondays.*"
+- assertVisible: "Calendar, .*"
+- takeScreenshot: "10b-night-origin"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: "BackButton"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- scrollUntilVisible:
+    element: "Noticed in your apps 2.*"
+    direction: DOWN
 - takeScreenshot: "10b-memory"
+- tapOn: "Noticed in your apps 2.*"
+- scrollUntilVisible:
+    element: "Delete The print deadline.*"
+    direction: DOWN
+- takeScreenshot: "10b-night-open"
+- tapOn: "Noticed in your apps 2.*"
+- scrollUntilVisible:
+    element: "Show all 4.*"
+    direction: UP
 - scrollUntilVisible:
     element: "About Studio"
     direction: DOWN
