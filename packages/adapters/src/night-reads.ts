@@ -26,6 +26,7 @@ import {
   executeLazyCatalogControl,
   isCatalogLookup,
   isLazyCatalogControlRoute,
+  loadCatalogEntry,
   parseConnectorToolArgs,
   schemaFitsCatalog,
 } from "./lazy-tool-catalog.js";
@@ -41,6 +42,7 @@ export async function nightReads(
   context: AdapterContext,
   secrets: string[],
   apps: Awaited<ReturnType<typeof nightApps>>,
+  contentLimit: number,
 ) {
   const { prisma } = deps;
   const { userId, spaceId, signal } = context;
@@ -134,13 +136,16 @@ export async function nightReads(
     return entries?.length ? [t.catalog ? { ...t, catalog: entries } : t] : [];
   });
   const read = new Set<string>();
-  // Leave room for memory, conversation and reasoning even with a very large mailbox.
-  let remaining = 80_000;
+  let remaining = contentLimit;
   const redact = secretRedactor(secrets);
-  function bounded(data: unknown) {
+  function resultData(data: unknown, kind: "content" | "search" | "schema") {
     const raw = redact(JSON.stringify(data) ?? "null");
-    const size = Math.min(remaining, 16_000, raw.length);
-    remaining -= size;
+    if (kind === "schema") return JSON.parse(raw);
+    let size = Math.min(16_000, raw.length);
+    if (kind === "content") {
+      size = Math.min(size, remaining);
+      remaining -= size;
+    }
     return size < raw.length ? { excerpt: raw.slice(0, size), truncated: true } : JSON.parse(raw);
   }
   async function execute(name: string, args: Record<string, unknown>, executionId: string) {
@@ -148,6 +153,7 @@ export async function nightReads(
     let loggedTool = offered;
     function fail(
       reason:
+        | "budget_reached"
         | "unknown_tool"
         | "schema_too_large"
         | "invalid_arguments"
@@ -166,8 +172,11 @@ export async function nightReads(
       });
       return result;
     }
-    if (!remaining) return fail("not_permitted");
-    if (!offered?.route || (offered.catalog && !offered.catalog.some((e) => e.id === args.id))) {
+    if (!remaining && !isCatalogLookup(offered?.route))
+      return fail("budget_reached", {
+        error: "Reading limit reached. Save what you have learned, then finish.",
+      });
+    function unavailable() {
       // A caller can still try a write filtered out of the tools or catalog it was shown.
       const original = discovered.find((t) => t.name === name);
       const hidden = original?.catalog
@@ -180,6 +189,7 @@ export async function nightReads(
       }
       return fail("not_permitted");
     }
+    if (!offered?.route) return unavailable();
     const input: ConnectorCall = { tool: name, route: offered.route, args, executionId };
     try {
       if (
@@ -189,17 +199,23 @@ export async function nightReads(
         return fail("not_permitted");
       if (isCatalogLookup(input.route)) {
         const catalog = catalogs.get(offered.route.connectorId)!;
-        const entries =
-          offered.route.toolName === CATALOG_SEARCH ? catalog.searchable : catalog.entries;
+        const search = offered.route.toolName === CATALOG_SEARCH;
+        const entries = search ? catalog.searchable : catalog.entries;
         input.args = parseConnectorToolArgs(offered.inputSchema, args);
         for await (const event of executeLazyCatalogControl(input, entries, () => {
           throw new Error("Lookup only");
         })) {
           if (event.type !== "result") continue;
-          const result = bounded(event.data);
+          const result = resultData(event.data, search ? "search" : "schema");
           return result.error ? fail("unknown_tool", result) : result;
         }
         return fail("not_permitted");
+      }
+      if (offered.catalog) {
+        // Resolve aliases within the permitted catalog before the connector sees the full catalog.
+        if (typeof args.id !== "string") return unavailable();
+        const { id } = loadCatalogEntry(catalogs.get(offered.route.connectorId)!.entries, args);
+        input.args = { ...args, id };
       }
       const resolved = await connector.resolveCall?.(input, context);
       if (!resolved && isLazyCatalogControlRoute(input.route)) return fail("not_permitted");
@@ -256,14 +272,16 @@ export async function nightReads(
       for await (const event of connector.execute({ ...call, connectionId: id }, context)) {
         if (event.type === "error") break;
         if (event.type !== "result") continue;
-        const data = bounded(event.data);
+        const data = resultData(event.data, "content");
         read.add(id);
         return { app: byId.get(id), data };
       }
     } catch (error) {
       signal.throwIfAborted();
-      if (error instanceof CatalogLookupError && isCatalogLookup(input.route))
-        return fail(error.reason, { error: error.message });
+      if (error instanceof CatalogLookupError)
+        return isCatalogLookup(input.route)
+          ? fail(error.reason, { error: error.message })
+          : unavailable();
       if (error instanceof CatalogArgumentError)
         return fail("invalid_arguments", { error: sanitizeConnectorError(error, secrets) });
     }
