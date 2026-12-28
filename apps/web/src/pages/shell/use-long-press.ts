@@ -2,7 +2,7 @@ import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent }
 import { useCallback, useEffect, useRef } from "react";
 import type { ContextMenuPosition } from "../BotContextMenu";
 
-const LONG_PRESS_MS = 500;
+export const LONG_PRESS_MS = 500;
 /** More movement than this during the hold is a scroll, not a press. */
 const MOVE_TOLERANCE_PX = 10;
 

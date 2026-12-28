@@ -308,7 +308,13 @@ it("lists every space under its own name in All spaces, and moves only the activ
   ]);
   const switcher = container.querySelector<HTMLElement>('[data-testid="space-switcher"]')!;
   expect(switcher.getAttribute("aria-label")).toBe("All spaces, switch space");
-  expect(container.querySelector('[role="toolbar"]')).toBeNull();
+  // Every space keeps its dot, and All spaces has the last one.
+  const dots = [...container.querySelectorAll<HTMLElement>("[data-space-dot]")];
+  expect(dots.map((dot) => [dot.ariaLabel, dot.getAttribute("aria-current")])).toEqual([
+    ["Alpha", null],
+    ["Beta", null],
+    ["All spaces", "true"],
+  ]);
 
   // A click on a space's name folds it; folded, it says something new waits in it.
   const title = (name: string) =>

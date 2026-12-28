@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Added
 
+- **Swipe between spaces on web and desktop.** Swipe the Home list sideways with two fingers on the trackpad, or one on a touch screen: as on iPhone, it follows your fingers and moves one space at a time. All spaces now has its own dot, after the spaces’.
 - **You can add and correct memories on web, desktop and mobile.** In Settings → Memory, add a fact about yourself or a space, or select a memory to edit it. You can also correct a bot’s own memories on its Knowledge tab.
 - **Your primary bot can review connected apps at night on web, desktop and mobile.** It remembers lasting facts from your own activity and keeps other findings under “Noticed in your apps” for you to save or delete. In Settings → Memory, you can switch off nightly reading for any app.
 
