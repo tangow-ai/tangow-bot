@@ -404,6 +404,11 @@ it("keeps notes on a failed memory read and reconciles a deletion on another dev
   expect(section.textContent).toContain("MEMORY.md");
   await render(view, { activityEpoch: 1 });
   await act(async () =>
+    [...section.querySelectorAll("button")]
+      .find((button) => button.textContent === "Use metric")!
+      .click(),
+  );
+  await act(async () =>
     section.querySelector<HTMLButtonElement>('[aria-label="Delete Use metric"]')!.click(),
   );
   await act(async () =>

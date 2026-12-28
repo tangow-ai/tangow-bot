@@ -23,7 +23,7 @@ import { formatBytes } from "../components/ArtifactFileCard";
 import { downloadArtifactBytes } from "../lib/artifact-open";
 import { rpc } from "../lib/rpc";
 import type { MemorySource, useMemoryRecords } from "./MemoryLines";
-import { MemoryLine, RemovedMemories } from "./MemoryLines";
+import { MemoryLine, RemovedMemories, useMemoryEditor } from "./MemoryLines";
 
 const fieldClass =
   "mt-2 w-full rounded-[11px] border border-border bg-transparent px-3.5 py-3 font-mono text-[13px] leading-relaxed text-foreground";
@@ -35,6 +35,7 @@ function rowClass(open: boolean): string {
 /** The bot and team lists open their notes in the bot page's wide editor. */
 export function MemoryDocumentList({
   memories,
+  readOnly,
   onSource,
   scope,
   load,
@@ -45,6 +46,7 @@ export function MemoryDocumentList({
   onOpen,
 }: {
   memories: ReturnType<typeof useMemoryRecords>;
+  readOnly: boolean;
   onSource: (source: MemorySource) => void;
   scope: "bot" | "team";
   load: () => Promise<MemoryDocument[]>;
@@ -58,7 +60,8 @@ export function MemoryDocumentList({
   const { t } = useLingui();
   const records = memories.records.filter((row) => row.scope === scope);
   const [docs, setDocs] = useState<MemoryDocument[]>([]);
-  const [busy, setBusy] = useState(false);
+  const editor = useMemoryEditor(memories.refresh);
+  const { busy, setBusy } = editor;
   const [error, setError] = useState<string | null>(null);
   const generation = useRef(0);
   const loadRef = useRef(load);
@@ -114,13 +117,22 @@ export function MemoryDocumentList({
   return (
     <div data-testid={testId}>
       {error ? <div className="px-2.5 pb-2 text-[13px] text-destructive">{error}</div> : null}
-      {memories.error ? (
+      {memories.error || editor.error ? (
         <p role="alert" className="text-meta text-destructive">
-          {memories.error}
+          {memories.error ?? editor.error}
         </p>
       ) : null}
-      {records.map((record) => (
-        <MemoryLine key={record.id} record={record} remove={memories.remove} onSource={onSource} />
+      {records.map((record, index) => (
+        <div key={record.id}>
+          {index > 0 ? <div aria-hidden className="ms-2.5 h-px bg-border" /> : null}
+          <MemoryLine
+            readOnly={readOnly}
+            editor={editor}
+            record={record}
+            remove={memories.remove}
+            onSource={onSource}
+          />
+        </div>
       ))}
       {docs.length === 0 &&
       !records.length &&
@@ -157,7 +169,7 @@ export function MemoryDocumentList({
       {docs.length || records.length ? (
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || !!editor.openId}
           onClick={() => void exportMarkdown()}
           className="mt-2 px-2.5 text-[13px] text-muted-foreground hover:text-foreground"
         >

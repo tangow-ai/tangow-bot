@@ -41,6 +41,7 @@ export function KnowledgeTab({
         <MemoryDocumentList
           key={bot.id}
           memories={memories}
+          readOnly={page.readOnly}
           scope="bot"
           onSource={openSource}
           load={() => rpc.memory.list({ botId: bot.id, scope: "bot" })}
@@ -56,6 +57,7 @@ export function KnowledgeTab({
           <MemoryDocumentList
             key={bot.id}
             memories={memories}
+            readOnly={page.readOnly}
             scope="team"
             onSource={openSource}
             load={() => rpc.memory.list({ botId: bot.id, scope: "team" })}
