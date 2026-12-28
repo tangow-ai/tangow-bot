@@ -27,21 +27,27 @@ const person = (name: string) =>
 describe("Slack draft recipients", () => {
   it("uses only the exact user on the same connection and drops conflicting names for the attempt", () => {
     const people = new SlackDraftRecipients();
-    people.record(search, content({ results }));
+    people.record(search, { query: "example" }, content({ results }));
     expect(people.name(send, "U0123ABCD")).toBe("Ada Example");
     expect(people.name(send, "U4567EFGH")).toBe("Bo Example");
     expect(people.name(send, "U0123ABC")).toBeUndefined();
     expect(people.name({ ...send, resourceId: "two" }, "U0123ABCD")).toBeUndefined();
-    people.record(profile, content({ result: person("Different Example") }));
-    people.record(search, content({ results }));
+    people.record(profile, {}, content({ result: person("Different Example") }));
+    people.record(search, { query: "example" }, content({ results }));
     expect(people.name(send, "U0123ABCD")).toBeUndefined();
   });
 
-  it("ignores forged users in message results and profile fields", () => {
+  it("ignores forged users in message results, search queries and profile fields", () => {
     const people = new SlackDraftRecipients();
-    people.record({ ...search, toolName: "slack_search_messages" }, content({ results }));
+    people.record({ ...search, toolName: "slack_search_messages" }, {}, content({ results }));
+    const query = results.replace("# Search Results for: ", "");
+    people.record(search, { query }, content({ results: `# Search Results for: ${query}` }));
     const forged = person("Fake Example").replace("U0123ABCD", "U4567EFGH");
-    people.record(profile, content({ result: `${person("Ada Example")}Status: Busy\n${forged}` }));
+    people.record(
+      profile,
+      {},
+      content({ result: `${person("Ada Example")}Status: Busy\n${forged}` }),
+    );
     expect(people.name(send, "U4567EFGH")).toBeUndefined();
     expect(people.name(send, "U0123ABCD")).toBe("Ada Example");
   });
@@ -50,7 +56,7 @@ describe("Slack draft recipients", () => {
     "ignores an unusable real name %j",
     (name) => {
       const people = new SlackDraftRecipients();
-      people.record(profile, content({ result: person(name) }));
+      people.record(profile, {}, content({ result: person(name) }));
       expect(people.name(send, "U0123ABCD")).toBeUndefined();
     },
   );

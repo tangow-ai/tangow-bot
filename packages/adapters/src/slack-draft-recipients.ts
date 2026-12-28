@@ -29,9 +29,11 @@ export class SlackDraftRecipients {
     this.names.set(entry, valid && consistent ? name : undefined);
   }
 
-  record(route: ConnectorRoute, data: unknown) {
+  record(route: ConnectorRoute, args: Record<string, unknown>, data: unknown) {
     const search = route.toolName === "slack_search_users";
     if (!search && route.toolName !== "slack_read_user_profile") return;
+    // Slack repeats the query above its results, where extra lines could pass for a person.
+    if (search && String(args.query).search(LINE_BREAKS) !== -1) return;
     if (!data || typeof data !== "object" || !("content" in data) || !Array.isArray(data.content))
       return;
     for (const part of data.content) {

@@ -6051,7 +6051,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             )) {
               if (event.type === "result") {
                 result = event.data;
-                if (slackRoute) slackRecipients?.record(slackRoute, result);
+                if (slackRoute) slackRecipients?.record(slackRoute, args, result);
                 const logIds = collectLogIds(event.data);
                 for (const logId of logIds) {
                   await deps.events.append({
