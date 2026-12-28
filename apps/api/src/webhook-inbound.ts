@@ -71,9 +71,18 @@ export function inboundEventName(value: unknown): string {
   return /^[a-z0-9._-]{1,100}$/i.test(trimmed) ? trimmed : "webhook";
 }
 
+const EVENT_PREFIX = "[Inbound Event: ";
+
+export function webhookEventTitle(prompt: string): string {
+  const end = prompt.indexOf("]\n");
+  return prompt.startsWith(EVENT_PREFIX) && end > 0
+    ? inboundEventName(prompt.slice(EVENT_PREFIX.length, end))
+    : "";
+}
+
 export function formatWebhookPrompt(payload: Record<string, unknown>): string {
   return formatUntrustedDeliveryPayload(
-    `[Inbound Event: ${inboundEventName(payload.event)}]`,
+    `${EVENT_PREFIX}${inboundEventName(payload.event)}]`,
     payload,
   );
 }

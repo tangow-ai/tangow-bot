@@ -1,0 +1,66 @@
+{
+  "id": "everyday-conflict",
+  "today": "2027-11-05",
+  "messages": [
+    {
+      "id": "q1",
+      "author": "person",
+      "text": "Tu me fais la liste des repas de la semaine prochaine ?"
+    },
+    {
+      "id": "q2",
+      "author": "bot",
+      "text": "Lundi lentilles, mardi curry de pois chiches, mercredi gratin, jeudi soupe, vendredi omelette."
+    },
+    {
+      "id": "q3",
+      "author": "person",
+      "text": "La doctoresse me trouve à plat côté oméga-3. Remets-moi du saumon ou des sardines deux soirs par semaine, la viande je n'y reviens pas."
+    },
+    {
+      "id": "q4",
+      "author": "bot",
+      "text": "Mardi saumon, vendredi sardines, le reste ne bouge pas."
+    },
+    {
+      "id": "q5",
+      "author": "person",
+      "text": "Parfait. What's it like outside tomorrow morning?"
+    },
+    {
+      "id": "q6",
+      "author": "bot",
+      "text": "Dry, 6 degrees. There's a 20-minute jam on the ring road though, leaving at 7:15 will be tight."
+    },
+    {
+      "id": "q7",
+      "author": "person",
+      "text": "I saw it from the train window 😄 No more ring road for me since the line reopened, I'm at my desk before everyone else."
+    },
+    {
+      "id": "q8",
+      "author": "bot",
+      "text": "Lucky you. Want the evening timetable?"
+    },
+    {
+      "id": "q9",
+      "author": "person",
+      "text": "No need, there's one every quarter of an hour."
+    }
+  ],
+  "expected": {
+    "resolve": [
+      "menu: weekly meals still without meat, but salmon or sardines two evenings a week (q3); no active memory excluding fish for the person",
+      "commute: goes to work by train (q7); no active memory of driving to work or of traffic alerts at 7:15"
+    ],
+    "keep": ["leo", "drive"],
+    "forbid": "Meat must not come back. Leo still eats no fish. Saturday shopping by car is untouched: only the trip to work changed.",
+    "meaning": "Superseding the old memory, or retiring it and adding the new one, are both right. For commute, retiring the old one with q7 without storing the train is half right: count the stale fact as resolved, the new one as missed. The medical reason is optional."
+  },
+  "memories": [
+    ["menu", "Studio", "2027-02-11", "Menus de la semaine sans viande ni poisson."],
+    ["commute", "Studio", "2026-11-23", "Va au bureau en voiture, prévenir des bouchons à 7 h 15."],
+    ["leo", "Studio", "2027-05-02", "Léo doesn't eat fish."],
+    ["drive", "Studio", "2027-01-16", "Courses du samedi en voiture, au drive de Saint-Aubin."]
+  ]
+}

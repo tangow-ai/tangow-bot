@@ -20,6 +20,8 @@ export interface AdapterContext {
   memberId?: string;
   /** The owner's primary bot answering them alone, which reaches their apps in all their spaces. */
   allSpaces?: boolean;
+  /** During the nightly review, only discover and use servers opted into it. */
+  nightRead?: boolean;
   runId?: string;
   /** Opaque fence for releasing a graphical screen without tearing down its replacement. */
   screenLeaseId?: string;
@@ -291,19 +293,25 @@ export interface MemoryReadRequest {
 }
 
 export class MemoryEditError extends Error {
-  constructor(readonly current?: { id: string; text: string }) {
-    super(current ? "Memory already replaced." : "Memory not found.");
+  constructor(
+    readonly current?: { id: string; text: string },
+    message?: string,
+  ) {
+    super(message ?? (current ? "Memory already replaced." : "Memory not found."));
   }
 }
 
 export type SaveMemoryRequest = (
-  | { scope: "user" | "space" }
+  | { scope: "user" }
+  | { scope: "space"; spaceId?: string }
   | { scope: "bot" | "team"; botId: string }
 ) & {
   replaces?: {
     id: string;
     botId: string;
     personal: "user" | "space" | false;
+    allSpaces?: boolean;
+    otherBots?: boolean;
     team: boolean;
     keepLevel: boolean;
   };
@@ -313,7 +321,7 @@ export type SaveMemoryRequest = (
 };
 
 export interface MemorySnapshot {
-  memories?: Array<{ id: string; text: string; createdAt: Date }>;
+  memories?: Array<{ id: string; text: string; createdAt: Date; seenIn?: string[] }>;
   documents: Array<{
     id: string;
     path: string;
@@ -718,6 +726,7 @@ export interface BackgroundJobPayloads {
   "skill.teaching-expire": { skillId: string };
   /** `historyBudget` is the tokens the enqueuing run's history could fill, unset when unknown. */
   "history.compact": { threadId: string; historyBudget?: number };
+  "memory.night": { userId: string };
   "messaging.deliver": { runId?: string };
   /** Identifiers only: the link, its eligibility and the run status are re-read from the database. */
   "link.preview": { messageId: string } | { runId: string };

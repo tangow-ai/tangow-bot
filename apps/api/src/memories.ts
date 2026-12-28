@@ -1,17 +1,20 @@
 import { ABOUT_YOU } from "@tangow/adapter-kit";
 import type { AccountMemoryGroup, Actor, MemoryRecord, MemoryScope } from "@tangow/contracts";
-import type { Memory, MemoryDocument, PrismaClient } from "@tangow/db";
+import type { Memory, MemoryDocument, NightAppName, PrismaClient } from "@tangow/db";
 import {
   activeMemories,
+  activeMemory,
   deleteActiveMemory,
   ENTRY_ON_CHAIN,
   IsolationError,
   isMemoryStarter,
   memoryLevel,
   memoryLine,
+  nightApps,
   Prisma,
   sharedWithFilter,
 } from "@tangow/db";
+import { removedMemories } from "@tangow/memory";
 
 function personalLevels(actor: Actor) {
   return [activeMemories(actor, { scope: "user" }), activeMemories(actor, { scope: "space" })];
@@ -58,7 +61,7 @@ function accountRecords(actor: Actor) {
   };
 }
 
-export async function accountMemories(db: PrismaClient, actor: Actor) {
+export async function accountMemories(db: PrismaClient, actor: Actor, appName?: NightAppName) {
   const [memberships, rows, documents] = await Promise.all([
     db.spaceMember.findMany({
       where: { userId: actor.userId },
@@ -83,6 +86,7 @@ export async function accountMemories(db: PrismaClient, actor: Actor) {
     db,
     actor,
     rows,
+    appName,
     memberships.map((member) => member.spaceId),
   );
   for (const [index, row] of rows.entries()) groups.get(row.spaceId)?.records.push(records[index]!);
@@ -99,19 +103,38 @@ export async function listMemories(
   db: PrismaClient,
   actor: Actor,
   botId?: string,
+  removed = false,
+  appName?: NightAppName,
 ): Promise<MemoryRecord[]> {
+  if (removed) {
+    if (!botId) throw new IsolationError();
+    const rows = await db.memory.findMany({
+      where: { ...removedMemories(actor), botId },
+      orderBy: [{ endedAt: "desc" }, { id: "desc" }],
+    });
+    return rows.map(({ id, text, createdAt, endedAt }) => ({
+      id,
+      text,
+      scope: "bot",
+      createdAt: createdAt.toISOString(),
+      endedAt: endedAt!.toISOString(),
+      canDelete: false,
+      source: null,
+    }));
+  }
   const rows = await db.memory.findMany({
     where: { OR: botId ? botLevels(actor, botId) : personalLevels(actor) },
     include: { bot: { select: { userId: true } } },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
-  return memoryRecords(db, actor, rows);
+  return memoryRecords(db, actor, rows, appName);
 }
 
 async function memoryRecords(
   db: PrismaClient,
   actor: Actor,
   rows: (Memory & { bot?: { userId: string } | null })[],
+  appName?: NightAppName,
   spaces?: string[],
 ): Promise<MemoryRecord[]> {
   const { userId } = actor;
@@ -152,6 +175,11 @@ async function memoryRecords(
         SELECT e.id, e."sessionId" FROM session_entries e
         WHERE e.id IN (${Prisma.join(messages)}) AND ${ENTRY_ON_CHAIN}`
     : [];
+  const apps = new Map(
+    rows.some((row) => row.seenIn.length)
+      ? (await nightApps(db, userId, appName)).map((app) => [app.id, app.name])
+      : [],
+  );
   const sessions = new Map(visible.map((entry) => [entry.id, entry.sessionId]));
   return rows.map((row) => {
     const thread = row.sourceThreadId ? sources.get(row.sourceThreadId) : undefined;
@@ -163,6 +191,9 @@ async function memoryRecords(
     return {
       id: row.id,
       scope: memoryLevel(row),
+      ...(row.seenIn.length
+        ? { apps: [...new Set(row.seenIn.flatMap((id) => apps.get(id) ?? []))] }
+        : {}),
       text: row.text,
       createdAt: row.createdAt.toISOString(),
       canDelete: row.userId === userId || row.bot?.userId === userId,
@@ -182,9 +213,28 @@ async function memoryRecords(
 }
 
 export async function deleteMemory(db: PrismaClient, actor: Actor, id: string, account = false) {
-  const { count } = account
-    ? await db.memory.deleteMany({ where: { id, ...accountRecords(actor) } })
-    : await deleteActiveMemory(db, actor, id);
+  const { count } = await db.$transaction(async (tx) => {
+    const [user] = await tx.$queryRaw<
+      { dreamOn: boolean }[]
+    >`SELECT "dreamOn" FROM "user" WHERE id = ${actor.userId} FOR UPDATE`;
+    if (user?.dreamOn) {
+      const hidden = await tx.memory.updateMany({
+        where: account
+          ? { id, ...accountRecords(actor) }
+          : {
+              id,
+              ...activeMemory,
+              userId: actor.userId,
+              OR: [{ spaceId: null }, { spaceId: actor.spaceId }],
+            },
+        data: { hiddenAt: new Date() },
+      });
+      if (hidden.count) return hidden;
+    }
+    return account
+      ? tx.memory.deleteMany({ where: { id, ...accountRecords(actor) } })
+      : deleteActiveMemory(tx, actor, id);
+  });
   if (!count) throw new IsolationError();
   return { ok: true as const };
 }
@@ -197,8 +247,8 @@ export async function exportMemories(db: PrismaClient, actor: Actor, botId?: str
         ? botLevels(actor, botId)
         : [
             ...personalLevels(actor),
-            { userId, spaceId, botId: { not: null }, replacedById: null },
-            { userId: null, spaceId, bot: { userId, spaceId }, replacedById: null },
+            { userId, spaceId, botId: { not: null }, ...activeMemory },
+            { userId: null, spaceId, bot: { userId, spaceId }, ...activeMemory },
           ],
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],

@@ -14,7 +14,7 @@ import {
   MISSING_MODEL_MESSAGE,
   STORED_MODEL_UNAVAILABLE_MESSAGE,
 } from "@tangow/core";
-import type { PrismaClient } from "@tangow/db";
+import type { Prisma, PrismaClient } from "@tangow/db";
 import { findDefaultModelCredential, findModelCategories, findModelCredential } from "@tangow/db";
 import { resolveDeploymentModel } from "./deployment-model.js";
 import type {
@@ -48,7 +48,11 @@ export const piHarness = {
   },
 } as const;
 
-async function readConnections(prisma: PrismaClient, scope: ModelScope, choice: RunChoice) {
+async function readConnections(
+  prisma: Prisma.TransactionClient,
+  scope: ModelScope,
+  choice: RunChoice,
+) {
   const defaults = choice.source !== "snapshot";
   const [overrideCredential, defaultCredential, settings] = await Promise.all([
     choice.model
@@ -272,7 +276,7 @@ async function loadConnectedModels(
         hasImages,
         defaultAcceptsImages: await imageCapability(defaultCredential),
       },
-      classify,
+      typeof classify === "string" ? async () => ({ category: classify }) : classify,
     );
     if ("error" in selection) return selection;
     const model = await connectedModel(

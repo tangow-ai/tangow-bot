@@ -1,5 +1,7 @@
 import { readFile } from "node:fs/promises";
-import type { MemoryDocument } from "@tangow/contracts";
+import type { Page, TestInfo } from "@playwright/test";
+import type { Me, MemoryDocument, MemoryRecord } from "@tangow/contracts";
+import { createDb } from "../../../packages/db/src/client";
 import {
   activeBotId,
   captureBothThemes,
@@ -12,6 +14,90 @@ import {
   signup,
 } from "./helpers";
 import { expect, test } from "./test";
+
+const desktop = { width: 1280, height: 960 };
+
+async function capture(page: Page, testInfo: TestInfo, name: string) {
+  await page.mouse.move(0, 0);
+  await captureScreenshot(page, testInfo, `${name}-desktop`);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureScreenshot(page, testInfo, `${name}-phone`);
+  await page.setViewportSize(desktop);
+}
+
+test("a failed nightly review can be retried and a removed memory restored in place", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `review-${Date.now()}@tangow.test`, "password12", "Studio");
+  await completeOnboarding(page);
+  await rpc(page, "models/connect", {
+    provider: "scripted",
+    apiKey: "fake-scripted-key",
+    modelId: "scripted",
+  });
+  const { userId, spaceId } = await rpc<Me>(page, "me", {});
+  const botId = activeBotId(page);
+  const target = { userId, spaceId, botId };
+  // Seed the isolated harness database with a disconnected bot and two retired facts.
+  if (!process.env.VERIFY_DATABASE) throw new Error("Run with the web E2E harness");
+  const { prisma, pool } = createDb(process.env.DATABASE_URL!);
+  const first = "The spring catalogue is due on 12 March.";
+  try {
+    const endedAt = new Date();
+    const prefix = crypto.randomUUID().slice(0, 7);
+    await prisma.memory.createMany({
+      data: [
+        { id: `${prefix}1`, userId, text: "Compare options in a table." },
+        { id: `${prefix}2`, userId, text: "Start with the conclusion." },
+        { id: `${prefix}3`, ...target, text: "Keep captions under two lines." },
+        { id: `${prefix}4`, ...target, text: first, endedAt },
+        { id: `${prefix}5`, ...target, text: "The press pass expires on 30 November.", endedAt },
+      ],
+    });
+    await prisma.memoryDocument.updateMany({
+      where: { ...target, scope: "bot" },
+      data: { content: "Drafts use short captions." },
+    });
+    await prisma.bot.update({
+      where: { id: botId },
+      data: { modelProvider: "openai-compatible", modelId: "offline" },
+    });
+    await page.setViewportSize(desktop);
+    await openUserSettings(page, "memory");
+    const toggle = page.getByRole("switch", { name: "Review every night" });
+    await expect(toggle).not.toBeChecked();
+    await toggle.click();
+    await expect(page.getByText("Last review failed")).toBeVisible();
+    await capture(page, testInfo, "night-failed");
+    await prisma.bot.update({
+      where: { id: botId },
+      data: { modelProvider: "scripted", modelId: "scripted" },
+    });
+    await page.getByRole("button", { name: "Retry", exact: true }).click();
+    await expect(page.getByText(/^Last review (?!failed)/)).toBeVisible();
+    await capture(page, testInfo, "night-on");
+    const picker = page.getByRole("combobox", { name: "Model", exact: true });
+    await picker.click();
+    await page.getByRole("option", { name: /Scripted/ }).click();
+    await expect(picker).toContainText("Scripted");
+    await expect(page.getByRole("combobox", { name: "Search model" })).toContainText(
+      "Each bot's own",
+    );
+    await toggle.click();
+    await expect(picker).toHaveCount(0);
+  } finally {
+    await prisma.$disconnect();
+    await pool.end();
+  }
+  await page.getByLabel("Close memory settings").click();
+  const memory = (await openBotTab(page, "Knowledge")).getByTestId("bot-knowledge-memory");
+  await memory.getByRole("button", { name: "Removed 2" }).click();
+  await expect(memory.getByText(first)).toBeVisible();
+  await capture(page, testInfo, "night-removed");
+  await memory.getByRole("button", { name: `Restore ${first}` }).click();
+  await expect(memory.getByRole("button", { name: "Removed 1" })).toBeVisible();
+  await expect(memory.getByRole("button", { name: `Delete ${first}` })).toBeVisible();
+});
 
 test("the memory search model persists and can return to each bot's own", async ({
   page,
@@ -540,4 +626,140 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   await expect(files.locator("textarea")).toHaveValue(new RegExp(fileMarker));
   await expect(files.getByRole("button", { name: "Download", exact: true })).toBeVisible();
   await captureScreenshot(page, testInfo, "86-knowledge-files-preview");
+});
+
+test("night apps can be switched off and observations saved or deleted", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `insights-${Date.now()}@tangow.test`, "password12", "Studio");
+  await completeOnboarding(page);
+  const { userId, spaceId, primaryBotId } = await rpc<Me>(page, "me", {});
+  if (!process.env.VERIFY_DATABASE) throw new Error("Run with the web E2E harness");
+  const { prisma, pool } = createDb(process.env.DATABASE_URL!);
+  const prefix = crypto.randomUUID().slice(0, 7);
+  const fact = "Keeps mornings free for writing.";
+  const keep = "Friday afternoon meetings are usually moved.";
+  const drop = "The print deadline has slipped three times, and the newsletter depends on it.";
+  const connect = (displayName: string, spaceId: string, provider = displayName.toUpperCase()) =>
+    prisma.connection.create({
+      data: { userId, spaceId, displayName, provider, status: "connected" },
+    });
+  try {
+    const thread = await prisma.thread.findUniqueOrThrow({ where: { botId: activeBotId(page) } });
+    const calendar = await connect("Work", spaceId, "GOOGLECALENDAR");
+    const slack = await connect("Slack", spaceId);
+    await connect("Gmail", spaceId);
+    await connect("Linear", spaceId);
+    await connect("Notion", spaceId);
+    await prisma.user.update({
+      where: { id: userId },
+      data: { dreamOn: true, nightEndedAt: new Date() },
+    });
+    await prisma.memory.createMany({
+      data: [
+        {
+          id: `${prefix}1`,
+          userId,
+          text: fact,
+          seenIn: [calendar.id],
+          createdAt: new Date("2026-12-12T12:00Z"),
+        },
+        {
+          id: `${prefix}2`,
+          userId,
+          spaceId,
+          text: "Planning starts on Mondays.",
+          seenIn: [calendar.id],
+          sourceThreadId: thread.id,
+        },
+      ],
+    });
+    await prisma.observation.createMany({
+      data: [
+        {
+          id: `${prefix}3`,
+          userId,
+          text: keep,
+          seenIn: [calendar.id],
+          firstSeenAt: new Date("2026-12-03T12:00Z"),
+          lastSeenAt: new Date(),
+        },
+        {
+          id: `${prefix}4`,
+          userId,
+          text: drop,
+          seenIn: [calendar.id, slack.id],
+          firstSeenAt: new Date("2026-12-08T12:00Z"),
+          lastSeenAt: new Date("2026-12-09T12:00Z"),
+        },
+      ],
+    });
+    await page.setViewportSize(desktop);
+    const settings = await openUserSettings(page, "memory");
+    const noticed = settings.getByRole("button", { name: /Noticed in your apps/ });
+    await expect(noticed).toHaveAttribute("aria-expanded", "false");
+    const apps = settings.getByRole("button", { name: "Apps All" });
+    await expect(apps).toBeVisible();
+    await expect(settings.getByText(fact)).toBeVisible();
+    await capture(page, testInfo, "insights-memory");
+    await settings.getByText(fact).click();
+    await expect(settings.getByText(/^Google Calendar,/)).toBeVisible();
+    await expect(settings.getByText("Open in chat")).toHaveCount(0);
+    await capture(page, testInfo, "insights-origin");
+    await settings.getByText(fact).click();
+    const confirmed = settings.getByText("Planning starts on Mondays.");
+    await confirmed.click();
+    await expect(settings.getByText("Open in chat")).toBeVisible();
+    await expect(settings.getByText(/^Chief,/)).toBeVisible();
+    await confirmed.click();
+    await apps.click();
+    const gmail = settings.getByRole("switch", { name: "Gmail", exact: true });
+    await expect(gmail).toBeChecked();
+    await expect(
+      settings.getByRole("switch", { name: "Google Calendar, Work", exact: true }),
+    ).toBeVisible();
+    await expect(settings.getByRole("heading", { name: "Personal", exact: true })).toHaveCount(0);
+    await capture(page, testInfo, "insights-apps");
+    await gmail.click();
+    const back = settings.getByRole("button", { name: "Back to Memory" });
+    await back.click();
+    await expect(settings.getByRole("button", { name: "Apps 4 of 5" })).toBeVisible();
+    await noticed.click();
+    await expect(settings.getByText(drop)).toBeVisible();
+    await settings.getByText(drop).scrollIntoViewIfNeeded();
+    await capture(page, testInfo, "insights-open");
+    await settings.getByRole("button", { name: `Save to memory ${keep}` }).click();
+    await expect(noticed).toHaveText("Noticed in your apps 1");
+    await expect(settings.getByText(keep)).toHaveCount(0);
+    await settings.getByRole("button", { name: `Delete ${drop}` }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+    await expect(noticed).toHaveCount(0);
+    const saved = await rpc<MemoryRecord[]>(page, "memory/listRecords", { botId: primaryBotId });
+    expect(saved.find((row) => row.text === keep)?.apps).toEqual(["Google Calendar"]);
+    await page.getByLabel("Close memory settings").click();
+    const studio = await rpc<{ id: string }>(page, "spaces/create", { name: "Studio" });
+    await connect("Gmail", studio.id);
+    await openUserSettings(page, "memory");
+    await settings.getByRole("button", { name: "Apps 5 of 6" }).click();
+    await expect(settings.getByRole("heading", { name: /^(Personal|Studio)$/ })).toHaveText([
+      "Personal",
+      "Studio",
+    ]);
+    const homeMail = settings.getByRole("switch", { name: "Gmail, Personal", exact: true });
+    const studioMail = settings.getByRole("switch", { name: "Gmail, Studio", exact: true });
+    await expect(homeMail).not.toBeChecked();
+    await expect(studioMail).toBeChecked();
+    await expect(
+      settings.getByRole("switch", { name: "Google Calendar, Work, Personal" }),
+    ).toBeVisible();
+    await capture(page, testInfo, "insights-spaces");
+    await studioMail.click();
+    await expect(studioMail).not.toBeChecked();
+    await homeMail.click();
+    await expect(homeMail).toBeChecked();
+    await expect(studioMail).not.toBeChecked();
+  } finally {
+    await prisma.$disconnect();
+    await pool.end();
+  }
 });

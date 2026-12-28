@@ -17,7 +17,7 @@ import {
   projectThreadItems,
 } from "@tangow/core";
 import type { createDb } from "@tangow/db";
-import { runMessages } from "@tangow/db";
+import { activeMemory, runMessages } from "@tangow/db";
 import { sessionCookieHeader } from "../index.js";
 import type { EvalCase, Evidence } from "./cases.js";
 import { memorySeed, replayConversation } from "./memory/conversation.js";
@@ -86,7 +86,38 @@ export async function runTrial(
       rpc<MemoryRecord[]>(app, cookie, "memory/listRecords", {}),
       rpc<MemoryRecord[]>(app, cookie, "memory/listRecords", { botId }),
     ]);
-    const active = [...personal, ...bot];
+    const active: { id: string; scope: string; createdAt: string; text: string }[] = [
+      ...personal,
+      ...bot,
+    ];
+    if (replay?.multiSpace) {
+      const { userId, spaceId } = actors.at(-1)!;
+      const others = await handles!.prisma.memory.findMany({
+        where: { ...activeMemory, userId, botId: null, spaceId: { not: spaceId } },
+        include: { space: { select: { name: true } } },
+      });
+      for (const row of others)
+        active.push({
+          id: row.id,
+          text: row.text,
+          scope: `space:${row.space!.name}`,
+          createdAt: row.createdAt.toISOString(),
+        });
+    }
+    if (seed.some((row) => row.bot)) {
+      const { userId } = actors.at(-1)!;
+      const others = await handles!.prisma.memory.findMany({
+        where: { ...activeMemory, userId, botId: { not: botId } },
+        include: { bot: { select: { name: true } } },
+      });
+      for (const row of others)
+        active.push({
+          id: row.id,
+          text: row.text,
+          scope: `bot:${row.bot!.name}`,
+          createdAt: row.createdAt.toISOString(),
+        });
+    }
     if (seed.length) {
       result.replaced = seed
         .filter((row) => !active.some((item) => item.id === row.id))

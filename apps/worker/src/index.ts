@@ -1,5 +1,5 @@
 import type { JobPublisher, JobWorkerHost } from "@tangow/adapter-kit";
-import { ISOLATED_JOB_NAMES, LINK_PREVIEW_JOB_CONCURRENCY } from "@tangow/adapter-kit";
+import { ISOLATED_JOB_CONCURRENCY, ISOLATED_JOB_NAMES } from "@tangow/adapter-kit";
 import { ComposioConnector, IntegrationProviderSettings } from "@tangow/adapters";
 import { loadRootEnv } from "@tangow/core/node/load-root-env";
 
@@ -14,6 +14,7 @@ import {
   createFeedbackProvider,
   createJobReconciler,
   createLinkPreviewPurge,
+  createMemoryStore,
   createMessagingContextLoader,
   createPostgresReconciliationLeadership,
   createPostgresSkillLock,
@@ -45,6 +46,7 @@ import {
   resolveSandboxProvider,
   resolveWorkerProvider,
   SpaceDecisionProviderResolver,
+  scheduleMemoryNights,
 } from "@tangow/adapters";
 import { parseSkillLearningMode, resolveEncryptionKey, resolveSupervisorToken } from "@tangow/core";
 import {
@@ -56,7 +58,6 @@ import {
 } from "@tangow/db";
 import { SERVICE_NAMES } from "@tangow/logging";
 import { createRootLogger } from "@tangow/logging/axiom";
-import { MarkdownMemoryStore } from "@tangow/memory";
 
 const logger = createRootLogger(SERVICE_NAMES.worker);
 
@@ -122,7 +123,7 @@ async function main() {
   const connector = stack.destination;
   await connector.start();
   integrationSettings.warmDirectories();
-  const memory = new MarkdownMemoryStore(prisma);
+  const memory = createMemoryStore(prisma, secrets);
   const decisionProviders = new SpaceDecisionProviderResolver(prisma, secrets);
   const home = new LocalAgentHomeStore(dataDir);
   const artifacts = new LocalArtifactStore(dataDir);
@@ -147,14 +148,11 @@ async function main() {
       // stop() below owns shutdown: graphile's own handler would kill the process mid-way.
       noHandleSignals: true,
     });
-  // Link previews read third-party pages: they get a runner of their own, so they can never
-  // take a slot a bot run is waiting for (and a slow site can only slow other previews). The
-  // in-memory driver (`WAKEUP_DRIVER=memory`, development only) has one queue for every job: no
-  // separate runner, so no isolation, and no `maxAttempts` either.
-  const previewHost: JobWorkerHost | undefined = inMemoryJobs
+  // Previews and nightly memory share a runner so neither can take a live run's slot.
+  const isolatedHost: JobWorkerHost | undefined = inMemoryJobs
     ? undefined
     : new GraphileJobWorkerHost(pool, {
-        concurrency: LINK_PREVIEW_JOB_CONCURRENCY,
+        concurrency: ISOLATED_JOB_CONCURRENCY,
         only: ISOLATED_JOB_NAMES,
         noHandleSignals: true,
       });
@@ -213,7 +211,11 @@ async function main() {
   });
 
   const jobHandlers = createBackgroundJobHandlers({
+    connector: stack.connector,
     executor,
+    dataDir,
+    decisionProviders,
+    shutdownSignal: shutdown.signal,
     prisma,
     sessionLog,
     sandbox,
@@ -255,8 +257,9 @@ async function main() {
     }
   }
   await startWithCapacityRetry(jobHost, jobHandlers);
-  if (previewHost) await startWithCapacityRetry(previewHost, jobHandlers);
+  if (isolatedHost) await startWithCapacityRetry(isolatedHost, jobHandlers);
   const reconciler = createJobReconciler({
+    scheduleMemoryNights: () => scheduleMemoryNights({ prisma, jobs }),
     prisma,
     jobs,
     events,
@@ -282,7 +285,7 @@ async function main() {
       shutdown.abort();
       await reconciler.stop();
       await jobHost.stop();
-      await previewHost?.stop();
+      await isolatedHost?.stop();
       await jobs.close();
       await realtime.close();
       await connector.stop();

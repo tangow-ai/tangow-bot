@@ -61,8 +61,10 @@ export function SettingsGroup({
   label,
   children,
   phoneRows,
+  allowOverflow,
 }: {
   label?: ReactNode;
+  allowOverflow?: boolean;
   children: ReactNode;
   phoneRows?: boolean;
 }) {
@@ -81,7 +83,7 @@ export function SettingsGroup({
         </h2>
       ) : null}
       <div
-        className={`overflow-hidden rounded-card bg-group shadow-group ${phoneRows ? "max-md:rounded-mobile-group" : ""}`}
+        className={`${allowOverflow ? "" : "overflow-hidden"} rounded-card bg-group shadow-group ${phoneRows ? "max-md:rounded-mobile-group" : ""}`}
       >
         {rows.map((row, index) => (
           <Fragment key={isValidElement(row) ? row.key : index}>

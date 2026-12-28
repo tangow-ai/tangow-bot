@@ -154,7 +154,7 @@ const BOT_DIRECTORY_LIMIT = 40;
 export async function loadBotDirectory(
   prisma: Db,
   run: { botId: string; userId: string; spaceId: string; sourceMessageId?: string | null },
-): Promise<string | undefined> {
+) {
   const { where, spaces } = await addressableBots(prisma, run);
   const peers = await prisma.bot.findMany({
     where: { AND: [where, { id: { not: run.botId }, thread: { isNot: null } }] },
@@ -162,6 +162,7 @@ export async function loadBotDirectory(
       id: true,
       name: true,
       title: true,
+      visibility: true,
       description: true,
       spaceId: true,
       userId: true,
@@ -170,7 +171,7 @@ export async function loadBotDirectory(
     take: BOT_DIRECTORY_LIMIT,
   });
   const labels = new Map(spaces?.map((space) => [space.id, spaceLabel(space)]));
-  return renderBotDirectory(
+  const directory = renderBotDirectory(
     peers.map((peer) => ({
       id: peer.id,
       name: peer.name,
@@ -179,6 +180,12 @@ export async function loadBotDirectory(
       space: labels.get(peer.spaceId),
     })),
   );
+  return {
+    directory,
+    hasPrivateBot: peers.some(
+      (peer) => peer.userId === run.userId && peer.visibility === "private",
+    ),
+  };
 }
 
 export async function appendBotMessageInTransaction(
@@ -195,6 +202,7 @@ export async function appendBotMessageInTransaction(
     deliveryKey?: string;
     /** Opens an exchange of its own instead of carrying on the one that woke the sender. */
     newExchange?: boolean;
+    privateDelegation?: boolean;
   },
 ): Promise<void> {
   const sentId = input.sentId as EntryId;
@@ -218,6 +226,7 @@ export async function appendBotMessageInTransaction(
       from: input.sender.peer,
       fromSessionId: sent.sessionId,
       fromEntryId: sentId,
+      ...(input.privateDelegation ? { privateDelegation: true as const } : {}),
       text,
       intent,
       hop,
@@ -232,18 +241,18 @@ function unreachable(error: string) {
   return { ok: false as const, error, unreachable: true as const };
 }
 
+type BotMessageRun = RunHopSource & {
+  id: string;
+  spaceId: string;
+  threadId: string;
+  botId: string;
+  userId: string;
+  privateDelegation?: boolean;
+};
+
 export async function messageBot(
   deps: Pick<ExecutorDeps, "prisma" | "events" | "jobs">,
-  run: {
-    id: string;
-    spaceId: string;
-    threadId: string;
-    botId: string;
-    userId: string;
-    sourceMessageId?: string | null;
-    routineId?: string | null;
-    trigger?: string;
-  },
+  run: BotMessageRun,
   sender: { id: string; name: string },
   input: {
     bot_id?: string;
@@ -348,7 +357,12 @@ export async function messageBot(
           userId: run.userId,
           status: options?.allowTerminalSource ? { in: ["completed", "failed"] } : "running",
         },
-        select: { id: true, sessionId: true, status: true },
+        select: {
+          id: true,
+          sessionId: true,
+          status: true,
+          bot: { select: { visibility: true, userId: true } },
+        },
       });
       if (!senderStillRunning)
         return { ok: false as const, error: "source run is no longer active" };
@@ -358,7 +372,7 @@ export async function messageBot(
       const addressing = await addressableBots(tx, run, repliesTo);
       const stillAddressable = await tx.bot.findFirst({
         where: { AND: [addressing.where, { id: target.id }] },
-        select: { id: true },
+        select: { id: true, visibility: true, userId: true },
       });
       if (!stillAddressable) return unreachable(`${target.name} is no longer available`);
       // A bot of another space answers the primary bot only inside an exchange the primary bot
@@ -392,6 +406,12 @@ export async function messageBot(
         hop,
         deliveryKey,
         newExchange,
+        privateDelegation:
+          run.privateDelegation &&
+          senderStillRunning.bot.userId === run.userId &&
+          senderStillRunning.bot.visibility === "private" &&
+          stillAddressable.userId === run.userId &&
+          stillAddressable.visibility === "private",
       });
       // Read back as the woken run reads it: only the recipient's log knows what it asked for.
       const delivered = await loadBotMessageContext(tx, receivedId);
@@ -457,14 +477,7 @@ export async function messageBot(
 /** Return a delegated run's terminal outcome unless it already sent one explicitly. */
 export async function returnBotMessageOutcome(
   deps: Pick<ExecutorDeps, "prisma" | "events" | "jobs">,
-  run: {
-    id: string;
-    spaceId: string;
-    threadId: string;
-    botId: string;
-    userId: string;
-    sourceMessageId?: string | null;
-  },
+  run: BotMessageRun,
   sender: { id: string; name: string },
   text: string,
   intent: "result" | "status" = "result",

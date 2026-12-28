@@ -8,6 +8,8 @@ datasource db {
 }
 
 model User {
+  appJournals                 AppJournal[]
+  observations                Observation[]
   memories                    Memory[]
   id                          String                       @id
   name                        String
@@ -21,6 +23,13 @@ model User {
   timezone                    String?
   /// UI locale code the app runs in, e.g. "fr".
   locale                      String?
+  dreamOn                     Boolean                      @default(false)
+  nightModelProvider          String?
+  nightModelId                String?
+  nightStartedAt              DateTime?
+  nightEndedAt                DateTime?
+  nightFailed                 Boolean                      @default(false)
+  tidiedHash                  String?
   memoryModelProvider         String?
   memoryModelId               String?
   /// The person's primary bot: a top-level bot of theirs in their personal space. The only marker.
@@ -591,6 +600,7 @@ model Thread {
   externalConversation   ExternalConversation? @relation(fields: [externalConversationId], references: [id], onDelete: Cascade)
   userId                 String
   createdAt              DateTime              @default(now())
+  dreamedSeq             Int?
   nextEventSeq           Int                   @default(0)
   unread                 Boolean               @default(false)
   // The main session. The database fills it: a uuid default, and the threads_create_main_session
@@ -968,6 +978,7 @@ model SpaceMarketplace {
 }
 
 model Connection {
+  nightRead   Boolean  @default(true)
   id          String   @id @default(cuid())
   spaceId     String
   space       Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
@@ -1004,7 +1015,35 @@ model CapabilityInstall {
   @@map("capability_installs")
 }
 
+model AppJournal {
+  id     String   @id @default(cuid())
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appId  String
+  from   DateTime
+  to     DateTime
+  text   String
+
+  @@unique([userId, appId, from])
+  @@map("app_journals")
+}
+
+model Observation {
+  id          String    @id @db.VarChar(8)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  text        String
+  seenIn      String[]
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+  dismissedAt DateTime?
+
+  @@index([userId])
+  @@map("observations")
+}
+
 model Memory {
+  seenIn          String[]      @default([])
   id              String        @id @db.VarChar(8)
   userId          String?
   user            User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1017,6 +1056,8 @@ model Memory {
   sourceMessage   SessionEntry? @relation(fields: [sourceMessageId], references: [id], onDelete: SetNull)
   sourceThreadId  String?
   sourceThread    Thread?       @relation(fields: [sourceThreadId], references: [id], onDelete: SetNull)
+  endedAt         DateTime?
+  hiddenAt        DateTime?
   replacedById    String?       @db.VarChar(8)
   replacedBy      Memory?       @relation("MemoryHistory", fields: [replacedById], references: [id], onDelete: Cascade)
   replaces        Memory[]      @relation("MemoryHistory")
@@ -1369,6 +1410,7 @@ model Secret {
 }
 
 model McpServer {
+  nightRead     Boolean           @default(true)
   id            String            @id @default(cuid())
   spaceId       String
   space         Space             @relation(fields: [spaceId], references: [id], onDelete: Cascade)

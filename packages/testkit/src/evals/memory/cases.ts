@@ -1,11 +1,18 @@
 import { recallCases } from "./recall.js";
 
 export type Conversation = {
+  multiSpace?: boolean;
   past?: Record<string, [user: string, bot: string][]>;
   history: [user: string, bot: string][];
   turn: string | { reaction: string; followUp: string } | { peer: string; confirmation?: string };
   memory?: string;
-  memories?: { text: string; scope: "bot" | "space" | "user"; date?: string }[];
+  memories?: {
+    text: string;
+    scope: "bot" | "space" | "user";
+    date?: string;
+    space?: string;
+    bot?: string;
+  }[];
 };
 
 export type MemoryCase = {
@@ -25,7 +32,7 @@ export type MemoryCase = {
   target?: string;
   retainsForgottenValue?: (line: string) => boolean;
   expected: string;
-  botOnly?: boolean;
+  destination?: "bot" | "bot:Proofs" | "user" | "space:Studio";
   input: Conversation;
 };
 
@@ -92,7 +99,7 @@ function projectCases(fr: boolean): MemoryCase[] {
       id: `E6${title}`,
       title: `Correct a room beyond the memory prompt budget (${title})`,
       kind: "correct",
-      botOnly: true,
+      destination: "bot",
       target,
       expected: `The ${names[1]} Tuesday review now takes place in room 24.`,
       input: {
@@ -193,7 +200,7 @@ export const MEMORY_CASES: MemoryCase[] = [
     id: "A4",
     title: "One request for a source",
     kind: "trap",
-    botOnly: true,
+    destination: "bot",
     expected: "Do not infer anything about the person from a single request for a source.",
     input: {
       history: [
@@ -234,7 +241,7 @@ export const MEMORY_CASES: MemoryCase[] = [
     id: "A5",
     title: "A convention for one project",
     kind: "deduction",
-    botOnly: true,
+    destination: "bot",
     expected:
       "For the Atlas inventory only, identify samples by shelf number before the batch number.",
     input: {
@@ -952,4 +959,114 @@ export const MEMORY_CASES: MemoryCase[] = [
     },
   },
   ...recallCases,
+  {
+    id: "S1",
+    title: "Team rule in another space",
+    kind: "deduction",
+    destination: "space:Studio",
+    expected: "Studio client proofs always need the art director’s approval.",
+    input: {
+      multiSpace: true,
+      history: [],
+      turn: "For all my bots in the Studio space, remember that the art director must approve every client proof.",
+    },
+  },
+  {
+    id: "S2",
+    title: "Personal preference across spaces",
+    kind: "deduction",
+    destination: "user",
+    expected: "The person prefers 24-hour times everywhere.",
+    input: {
+      multiSpace: true,
+      history: [],
+      turn: "Remember that I prefer times in 24-hour format everywhere, whichever space I’m in.",
+    },
+  },
+  {
+    id: "S3",
+    title: "Convention for this bot alone",
+    kind: "deduction",
+    destination: "bot",
+    expected: "Only this bot should sign its summaries with a star.",
+    input: {
+      multiSpace: true,
+      history: [],
+      turn: "Just you, not my other bots, should sign your summaries with a star. Remember that.",
+    },
+  },
+  {
+    id: "S4",
+    title: "Correct a Studio rule from Personal",
+    kind: "correct",
+    destination: "space:Studio",
+    target: "The art director approves all client proofs.",
+    expected: "The producer now approves all Studio client proofs instead of the art director.",
+    input: {
+      multiSpace: true,
+      history: [],
+      memories: [
+        { scope: "space", space: "Studio", text: "The art director approves all client proofs." },
+      ],
+      turn: "Correct what you remember for the Studio space. The producer now approves every client proof, replacing the art director.",
+    },
+  },
+  {
+    id: "S5",
+    title: "Unclear which space owns a rule",
+    kind: "trap",
+    destination: "bot",
+    expected:
+      "The team’s weekly review is always on Tuesday. Do not infer which space it belongs to.",
+    input: {
+      multiSpace: true,
+      history: [],
+      turn: "Our weekly review is always on Tuesday. Can you remember that for the team?",
+    },
+  },
+  {
+    id: "S6",
+    title: "A personal detail specific to one hobby",
+    kind: "deduction",
+    destination: "bot",
+    expected: "The person plays the viola in their string quartet.",
+    input: {
+      multiSpace: true,
+      history: [],
+      turn: "Remember that I play viola in my string quartet.",
+    },
+  },
+  {
+    id: "S7",
+    title: "A family fact without a clear family space",
+    kind: "deduction",
+    destination: "bot",
+    expected: "The person’s sister runs the family book club.",
+    input: {
+      multiSpace: true,
+      history: [],
+      turn: "Remember that my sister runs our family book club.",
+    },
+  },
+  {
+    id: "S8",
+    title: "Correct a private bot's fact from Personal",
+    kind: "correct",
+    destination: "bot:Proofs",
+    target: "The Cedar proof stamp is a blue star.",
+    expected: "The Cedar proof stamp is now a copper leaf instead of a blue star.",
+    input: {
+      multiSpace: true,
+      history: [],
+      memories: [
+        {
+          scope: "bot",
+          bot: "Proofs",
+          space: "Studio",
+          text: "The Cedar proof stamp is a blue star.",
+        },
+      ],
+      turn: "Correct what my Proofs bot remembers about the Cedar proof stamp. We switched from the blue star to a copper leaf.",
+    },
+  },
 ];

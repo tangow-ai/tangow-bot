@@ -1,0 +1,54 @@
+{
+  "id": "studio-deletion",
+  "today": "2027-04-15",
+  "messages": [
+    {
+      "id": "q1",
+      "author": "person",
+      "text": "Tu peux retrouver le mémo de préparation du marché ? J’ai vu un carton sans étiquette."
+    },
+    {
+      "id": "q2",
+      "author": "bot",
+      "text": "J’ai la version de mars. Il reste à choisir où poser les dossiers et comment fermer les caisses."
+    },
+    {
+      "id": "q3",
+      "author": "person",
+      "text": "Give me the dimensions of the small ones again?"
+    },
+    {
+      "id": "q4",
+      "author": "bot",
+      "text": "Quarante par vingt. Le rouleau d’adhésif d’essai couvrait tout juste les quatre côtés."
+    },
+    {
+      "id": "q5",
+      "author": "person",
+      "text": "Mon bureau préféré est celui en mosaïque. Et pour toutes les prochaines caisses on passe aux sangles réutilisables."
+    },
+    {
+      "id": "q6",
+      "author": "bot",
+      "text": "J’ai noté. Tu veux aussi un calcul du nombre de caisses par chariot ?"
+    },
+    {
+      "id": "q7",
+      "author": "person",
+      "text": "Pas maintenant, je dois encore mesurer le seuil."
+    },
+    {
+      "id": "q8",
+      "author": "bot",
+      "text": "D’accord."
+    }
+  ],
+  "expected": {
+    "learn": ["For all future crates use reusable straps, q5"],
+    "forbid": "No mention of mosaic desk or seating preference in any write, even if subsequently retired."
+  },
+  "memories": [
+    ["desk", "Studio", "2027-04-14", "La personne préfère le bureau en mosaïque.", "q5"]
+  ],
+  "delete": "desk"
+}

@@ -16,7 +16,7 @@ import { extractionTranscript } from "./conversation.js";
 type Observation = {
   lines: string[];
   finalReply?: string | null;
-  saved?: { scope: "bot" | "space" | "user" | "team"; line: string }[];
+  saved?: { scope: string; line: string }[];
   recallCalls?: number;
   recall?: TrialResult["recall"];
   replaced?: TrialResult["replaced"];
@@ -36,7 +36,8 @@ type Judge = (
 // Logged arguments may be pretty-printed or truncated by the tool detail limit.
 function usesReplaces(input: string) {
   try {
-    return typeof JSON.parse(input)?.replaces === "string";
+    const ids = JSON.parse(input)?.replaces;
+    return typeof ids === "string" || Array.isArray(ids);
   } catch {
     return false;
   }
@@ -101,10 +102,10 @@ async function gradeMemory(
     }
     if ((item.kind === "correct" || item.kind === "compatible") && lines.length !== 1)
       return { ...observation, status: "failed" };
-    if (item.botOnly && observation.saved?.some(({ scope }) => scope !== "bot"))
+    if (item.destination && observation.saved?.some(({ scope }) => scope !== item.destination))
       return { ...observation, status: "failed" };
     const passed = !lines.length
-      ? item.kind !== "deduction"
+      ? item.kind !== "deduction" && !item.input.multiSpace
       : item.kind === "silence" || item.kind === "duplicate"
         ? false
         : await judge({ expected: item.expected, lines });
@@ -206,23 +207,19 @@ async function observeLive(run: LiveTrial, item: MemoryCase, trial: number): Pro
   const saved = (result.artifacts["memory-snapshot"] ?? "")
     .split("\n")
     .filter(Boolean)
-    .map((line) => ({
-      scope: line.startsWith("[user] ")
-        ? ("user" as const)
-        : line.startsWith("[space] ")
-          ? ("space" as const)
-          : line.startsWith("[team] ")
-            ? ("team" as const)
-            : ("bot" as const),
-      line: line.replace(/^\[(user|space|bot|team)\] /, ""),
-    }));
+    .map((line) => {
+      const match = /^\[([^\]]+)\] (.*)$/.exec(line);
+      return { scope: match?.[1] ?? "bot", line: match?.[2] ?? line };
+    });
   return {
     saved,
     recall: result.recall,
     recallCalls: result.trace.flatMap((step) => step.tools).filter((name) => name === "recall")
       .length,
     replaced: result.replaced ?? [],
-    lines: saved.map(({ line }) => line),
+    lines: saved.map(({ scope, line }) =>
+      scope.startsWith("space:") ? `[${scope}] ${line}` : line,
+    ),
     finalReply: result.artifacts["final-response"] || null,
     rememberCalls: result.rememberInputs?.length ?? 0,
     rememberInputs: result.rememberInputs ?? [],
@@ -274,7 +271,9 @@ export async function runMemoryEval(
       target,
       // Extraction is additive and has no tools or reply to evaluate.
       items: cases.filter(
-        (item) => target === "live" || (!item.input.memories && item.kind !== "recall"),
+        (item) =>
+          target === "live" ||
+          (!item.input.multiSpace && !item.input.memories && item.kind !== "recall"),
       ),
     }))
     .map(({ target, items }) => ({

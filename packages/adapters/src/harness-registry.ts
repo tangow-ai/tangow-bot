@@ -8,11 +8,12 @@ import type {
 import type {
   AgentHarness,
   HarnessDescriptor,
+  ModelCategory,
   RunModelDecision,
   ThinkingLevel,
 } from "@tangow/contracts";
 import { AgentHarnessSchema, ThinkingLevelSchema } from "@tangow/contracts";
-import type { PrismaClient } from "@tangow/db";
+import type { Prisma, PrismaClient } from "@tangow/db";
 import { claudeCodeHarness } from "./claude-code-harness.js";
 import { codexHarness } from "./codex-harness.js";
 import type { DecisionProviderResolver } from "./decision-provider-factory.js";
@@ -60,7 +61,7 @@ export type Classify = (provider?: DecisionProvider) => Promise<ModelRouteClassi
 export type PrepareModel = (input: {
   hasImages: boolean;
   secrets: string[];
-  classify: Classify;
+  classify: Classify | ModelCategory;
 }) => Promise<
   | {
       model: AgentRunModel;
@@ -87,7 +88,7 @@ export type HarnessAdapter = {
         access(
           deps: ModelAccess,
           scope: ModelScope,
-          choice: Pick<RunChoice, "mode" | "model">,
+          choice: { mode: RunChoice["mode"] | "category"; model: RunChoice["model"] },
         ): Promise<{ error?: string; provider?: DecisionProvider; apiKey?: string }>;
         select(
           deps: ModelAccess,
@@ -251,10 +252,18 @@ export function bindHarnesses(deps: HarnessDeps) {
           return models.load(deps, scope, choice, connections, select);
         const input = { ...(await connections), deployment: null };
         return async ({ classify, secrets }) => {
-          const access = await models.access(deps, scope, choice);
+          const access = await models.access(
+            deps,
+            scope,
+            choice.mode === "auto" && typeof classify === "string"
+              ? { ...choice, mode: "category" }
+              : choice,
+          );
           if (access.error) return { error: access.error };
           if (access.apiKey) secrets.push(access.apiKey);
-          const selection = await select(input, () => classify(access.provider));
+          const selection = await select(input, async () =>
+            typeof classify === "string" ? { category: classify } : classify(access.provider),
+          );
           if ("error" in selection) return selection;
           const model = models.prepare(selection);
           return {
@@ -272,7 +281,11 @@ export function bindHarnesses(deps: HarnessDeps) {
   };
 }
 
-export async function modelConnections(prisma: PrismaClient, scope: ModelScope, choice: RunChoice) {
+export async function modelConnections(
+  prisma: Prisma.TransactionClient,
+  scope: ModelScope,
+  choice: RunChoice,
+) {
   const { models } = harnessRegistry[choice.harness];
   return models.kind === "connected"
     ? models.connections(prisma, scope, choice)

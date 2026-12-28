@@ -13,6 +13,69 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
+#: src/pages/model-settings/memory-model-setting.tsx:110
+msgid "Apps"
+msgstr "Приложения"
+
+#: src/pages/SettingsOverlay.tsx:148
+msgid "Apps read at night"
+msgstr "Какие приложения читать ночью"
+
+#: src/pages/SettingsOverlay.tsx:278
+#: src/pages/SettingsOverlay.tsx:319
+msgid "Back to Memory"
+msgstr "Назад к памяти"
+
+#: src/pages/AccountMemory.tsx:281
+msgid "Noticed in your apps {count}"
+msgstr "Замечено в ваших приложениях ({count})"
+
+#: src/pages/AccountMemory.tsx:308
+#: src/pages/AccountMemory.tsx:310
+msgid "Save to memory"
+msgstr "Сохранить в памяти"
+
+#: src/pages/AccountMemory.tsx:300
+msgid "since {date}"
+msgstr "с {date}"
+
+#: src/pages/model-settings/memory-model-setting.tsx:113
+msgid "{enabled} of {total}"
+msgstr "{enabled} из {total}"
+
+#: src/pages/model-settings/memory-model-setting.tsx:66
+msgid "At night"
+msgstr "Ночью"
+
+#: src/pages/model-settings/memory-model-setting.tsx:61
+msgid "Review every night"
+msgstr "Проверять каждую ночь"
+
+#: src/pages/model-settings/memory-model-setting.tsx:74
+msgid "Reviewing now"
+msgstr "Идёт проверка"
+
+#. placeholder {0}: review.date
+#: src/pages/model-settings/memory-model-setting.tsx:74
+msgid "Last review {0}"
+msgstr "Последняя проверка {0}"
+
+#: src/pages/model-settings/memory-model-setting.tsx:71
+msgid "Last review failed"
+msgstr "Не удалось завершить проверку"
+
+#: src/pages/MemoryLines.tsx:83
+msgid "Removed {count}"
+msgstr "Удалено {count}"
+
+#: src/pages/MemoryLines.tsx:94
+msgid "Removed {date}"
+msgstr "Удалено {date}"
+
+#: src/pages/MemoryLines.tsx:96
+msgid "Restore {text}"
+msgstr "Восстановить {text}"
+
 #: src/pages/model-settings/memory-model-setting.tsx:16
 msgid "Each bot's own"
 msgstr "Модель каждого бота"
@@ -557,7 +620,7 @@ msgstr ""
 #: src/pages/KnowledgeSection.tsx:446
 #: src/pages/usage-settings.tsx:101
 msgid "All"
-msgstr ""
+msgstr "Все"
 
 #: src/pages/PluginsOverlay.tsx:254
 msgid "All integrations"
@@ -2907,6 +2970,14 @@ msgstr "Память"
 msgid "Memory changed elsewhere. Your edits weren’t saved."
 msgstr "Память изменена в другом месте. Ваши правки не сохранены."
 
+#: src/pages/usage-settings.tsx:49
+msgid "Memory review"
+msgstr "Проверка памяти"
+
+#: src/pages/usage-settings.tsx:50
+msgid "Memory search"
+msgstr "Поиск в памяти"
+
 #: src/pages/shell/composer-pickers.tsx:149
 msgid "Mentions"
 msgstr "Упоминания"
@@ -4180,8 +4251,8 @@ msgid "Shortcut"
 msgstr ""
 
 #: src/pages/AccountSettingsOverlay.tsx:89
-msgid "Show agent steps, and every run in a bot's activity."
-msgstr "Показывать шаги агента и все запуски в активности бота."
+msgid "Show agent steps and run logs."
+msgstr "Показывать шаги агента и журналы запусков."
 
 #: src/pages/shell/shell-overlays.tsx:496
 msgid "Show direct messages"

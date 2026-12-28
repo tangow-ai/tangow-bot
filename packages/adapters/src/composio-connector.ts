@@ -84,6 +84,14 @@ function composioSlugKey(slug: string): string {
   return slug.trim().toLowerCase();
 }
 
+export function directoryAppName(
+  directory: readonly ToolkitDirectoryEntry[] | undefined,
+  slug: string,
+) {
+  const key = composioSlugKey(slug);
+  return directory?.find((item) => composioSlugKey(item.slug) === key)?.name;
+}
+
 export type PluginConnectionRow = {
   id: string;
   provider: string;
@@ -202,6 +210,10 @@ export class ComposioConnector implements ComposioProvider {
     return filterCatalog(mergeCatalogWithConnected(directory, connected), query ?? "").map(
       (item) => ({ ...item, connectorId: "composio" }),
     );
+  }
+
+  cachedAppName(slug: string) {
+    return directoryAppName(composioToolkitDirectory.peek(), slug);
   }
 
   async warmDirectory(): Promise<void> {
@@ -373,7 +385,10 @@ export class ComposioConnector implements ComposioProvider {
       const { resourceId, toolName } = call.route;
       const { composio_account: account, ...args } = call.args ?? {};
       const { selected, choice } = selectAccount(resourceId, account, context);
-      if (choice && !selected) {
+      if (
+        (choice && !selected) ||
+        (call.connectionId && selected?.connectionId !== call.connectionId)
+      ) {
         throw new ConnectorError(
           "invalid_arguments",
           "Select a valid account for this Composio toolkit",
@@ -696,7 +711,7 @@ function schemaProperties(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? { ...value } : {};
 }
 
-function selectAccount(toolkit: string, account: unknown, context: AdapterContext) {
+export function selectAccount(toolkit: string, account: unknown, context: AdapterContext) {
   const accounts = toolkitAccounts(toolkit, context);
   const choice = account !== undefined || accounts.length >= 2;
   return {
@@ -720,11 +735,14 @@ export function composioAccountSpaceId(
  * concrete id is the run space's default one: it stays a choice, with an empty id, once another
  * space's account joins it, so that account is never picked in its place.
  */
-function toolkitAccounts(
+export function toolkitAccounts(
   toolkit: string,
   context: AdapterContext,
-): Array<{ id: string; label: string; spaceId?: string }> {
-  const accounts = new Map<string, { name: string; tag: string; spaceId?: string }>();
+): Array<{ id: string; connectionId: string; label: string; spaceId?: string }> {
+  const accounts = new Map<
+    string,
+    { name: string; connectionId: string; tag: string; spaceId?: string }
+  >();
   let fallback: ConnectedConnector | undefined;
   for (const connection of connectedComposioConnections(context)) {
     if (composioSlugKey(connection.externalId) !== composioSlugKey(toolkit)) continue;
@@ -738,15 +756,17 @@ function toolkitAccounts(
     accounts.set(id, {
       name: spaceLabel ? `${displayName} (${spaceLabel})` : displayName,
       tag: id,
+      connectionId: connection.id,
       ...(spaceId ? { spaceId } : {}),
     });
   }
-  if (fallback && [...accounts.values()].some((account) => account.spaceId)) {
-    accounts.set("", { name: fallback.displayName, tag: fallback.id });
+  if (fallback && (!accounts.size || [...accounts.values()].some((account) => account.spaceId))) {
+    accounts.set("", { name: fallback.displayName, tag: fallback.id, connectionId: fallback.id });
   }
   const names = [...accounts.values()].map((account) => account.name);
-  return [...accounts].map(([id, { name, tag, spaceId }]) => ({
+  return [...accounts].map(([id, { name, tag, spaceId, connectionId }]) => ({
     id,
+    connectionId,
     label: names.filter((other) => other === name).length > 1 ? `${name} (${tag.slice(-4)})` : name,
     ...(spaceId ? { spaceId } : {}),
   }));

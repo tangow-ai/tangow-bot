@@ -1,0 +1,14 @@
+ALTER TABLE "connections" ADD COLUMN "nightRead" BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE "mcp_servers" ADD COLUMN "nightRead" BOOLEAN NOT NULL DEFAULT true;
+
+CREATE TABLE "observations" (
+  "id" VARCHAR(8) PRIMARY KEY,
+  "userId" TEXT NOT NULL REFERENCES "user"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "text" TEXT NOT NULL,
+  "seenIn" TEXT[] NOT NULL,
+  "firstSeenAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "lastSeenAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "dismissedAt" TIMESTAMP(3)
+);
+
+CREATE INDEX "observations_userId_idx" ON "observations" ("userId");

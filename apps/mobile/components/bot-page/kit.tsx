@@ -1,5 +1,5 @@
 import type { FieldSaveState } from "@tangow/core";
-import { radii, tokensForAppearance } from "@tangow/ui-tokens";
+import { radii, sizes, tokensForAppearance } from "@tangow/ui-tokens";
 import { useFocusEffect } from "expo-router";
 import type { ReactNode } from "react";
 import {
@@ -117,12 +117,16 @@ export function GroupAction({
   accessibilityLabel,
   disabled,
   destructive,
+  emphasized,
+  hitSlop = 10,
 }: {
   label: string;
   onPress: () => void;
   accessibilityLabel?: string;
   disabled?: boolean;
   destructive?: boolean;
+  emphasized?: boolean;
+  hitSlop?: number;
 }) {
   const styles = useThemedStyles(createKitStyles);
   return (
@@ -131,11 +135,16 @@ export function GroupAction({
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
       disabled={disabled}
-      hitSlop={10}
+      hitSlop={hitSlop}
       onPress={onPress}
     >
       <Text
-        style={[styles.groupAction, destructive && styles.destructive, disabled && styles.dimmed]}
+        style={[
+          styles.groupAction,
+          emphasized && styles.emphasized,
+          destructive && styles.destructive,
+          disabled && styles.dimmed,
+        ]}
       >
         {label}
       </Text>
@@ -153,11 +162,14 @@ export function Row({
   labelLines = 2,
   muted,
   subline,
+  sublineAction,
+  actions,
   sublineTone = "muted",
   sublineLines = 1,
   value,
   meta,
   chevron,
+  expanded,
   checked,
   control,
   leading,
@@ -170,11 +182,14 @@ export function Row({
   labelLines?: number;
   muted?: boolean;
   subline?: string | null;
+  sublineAction?: ReactNode;
+  actions?: ReactNode;
   sublineTone?: "muted" | "destructive";
   sublineLines?: number;
   value?: string | null;
   meta?: ReactNode;
-  chevron?: boolean;
+  chevron?: boolean | "down";
+  expanded?: boolean;
   /** A row of a single-choice list: the chosen one carries a checkmark. */
   checked?: boolean;
   control?: ReactNode;
@@ -187,24 +202,33 @@ export function Row({
 }) {
   const styles = useThemedStyles(createKitStyles);
   const tokens = useMobileTokens();
+  const subtitle = subline ? (
+    <Text
+      style={[styles.subline, sublineTone === "destructive" && styles.destructive]}
+      numberOfLines={sublineLines}
+    >
+      {subline}
+    </Text>
+  ) : null;
   const body = (meta: ReactNode) => (
     <>
       {leading}
-      <View style={styles.rowText}>
+      <View style={[styles.rowText, !!(sublineAction || actions) && styles.withActions]}>
         <Text
           style={[styles.rowLabel, muted && styles.muted, disabled && styles.dimmed]}
           numberOfLines={labelLines}
         >
           {label}
         </Text>
-        {subline ? (
-          <Text
-            style={[styles.subline, sublineTone === "destructive" && styles.destructive]}
-            numberOfLines={sublineLines}
-          >
-            {subline}
-          </Text>
-        ) : null}
+        {sublineAction ? (
+          <View style={styles.sublineRow}>
+            {subtitle}
+            {sublineAction}
+          </View>
+        ) : (
+          subtitle
+        )}
+        {actions ? <View style={[styles.sublineRow, styles.actions]}>{actions}</View> : null}
         {meta}
       </View>
       {value ? (
@@ -223,8 +247,8 @@ export function Row({
       ) : null}
       {chevron ? (
         <NativeSymbol
-          ios="chevron.forward"
-          android="chevron-forward"
+          ios={chevron === "down" ? "chevron.down" : "chevron.forward"}
+          android={chevron === "down" ? "chevron-down" : "chevron-forward"}
           size={13}
           weight="semibold"
           color={tokens.mutedForeground}
@@ -259,7 +283,11 @@ export function Row({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={accessibilityLabel}
-          accessibilityState={{ disabled, ...(checked === undefined ? {} : { selected: checked }) }}
+          accessibilityState={{
+            disabled,
+            expanded,
+            ...(checked === undefined ? {} : { selected: checked }),
+          }}
           disabled={disabled}
           onPress={onPress}
           style={({ pressed }) => [styles.row, styles.splitMain, pressed && styles.pressed]}
@@ -300,6 +328,7 @@ export function InkSwitch({
   const darkOn = appearance === "dark" && value;
   return (
     <Switch
+      style={{ alignSelf: "center" }}
       accessibilityLabel={accessibilityLabel}
       value={value}
       disabled={disabled}
@@ -446,7 +475,7 @@ export function useFocusedRead<T>(load: () => Promise<T>, deps: unknown[]) {
       setRead(next);
     };
   };
-  return { read, write, retry };
+  return { read, write, retry, reload };
 }
 
 function createKitStyles() {
@@ -466,6 +495,7 @@ function createKitStyles() {
       color: tokens.mutedForeground,
       ...nativeTextStyle("label", { size: 13 }),
     },
+    emphasized: { color: tokens.foreground },
     groupAction: { color: tokens.mutedForeground, ...nativeTextStyle("meta", { size: 14 }) },
     // A group on the ambient light, as the web's settings groups: the group plane and its hairline.
     card: {
@@ -497,6 +527,18 @@ function createKitStyles() {
     muted: { color: tokens.mutedForeground },
     rowLabel: { color: tokens.foreground, ...nativeTextStyle("composer") },
     dimmed: { opacity: 0.45 },
+    // Native hit slop stops at parent bounds. Give the 19 pt subline a 44 pt target.
+    withActions: { marginBottom: -12 },
+    actions: { columnGap: sizes.row },
+    sublineRow: {
+      flexDirection: "row",
+      alignItems: "baseline",
+      gap: 6,
+      flexWrap: "wrap",
+      marginTop: -13,
+      paddingTop: 13,
+      paddingBottom: 12,
+    },
     subline: { color: tokens.mutedForeground, ...nativeTextStyle("meta", { size: 14 }) },
     destructive: { color: tokens.destructive },
     // Capped so the label keeps room for its longest word and never breaks inside it.

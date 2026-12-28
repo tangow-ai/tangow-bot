@@ -12,7 +12,7 @@ import { z } from "zod";
 import type { bindHarnesses, ModelAccess } from "./harness-registry.js";
 import type { MemorySource } from "./memory-search.js";
 import { memorySearchTools, searchMemory } from "./memory-search.js";
-import { recallModel, recallScope } from "./recall-scope.js";
+import { memoryModel, recallScope } from "./recall-scope.js";
 import { withAbort } from "./web-ssrf.js";
 
 // Leave time for the parent harness to receive the tool result.
@@ -36,12 +36,13 @@ const schemas = memorySearchTools.map(({ name, description, inputSchema }) => ({
 type Recall = Pick<AgentRunRequest, "botId" | "threadId" | "model"> & {
   ownerId: string;
   primary: boolean;
+  memorySpaces?: ReadonlyMap<string, string>;
   runtime: AgentRuntime;
   bindRun: ReturnType<typeof bindHarnesses>;
   cli: boolean;
   secrets: string[];
   allowed(): boolean;
-  usage(event: Extract<AgentRuntimeEvent, { type: "usage" }>, category?: "fixed"): Promise<void>;
+  usage(event: Extract<AgentRuntimeEvent, { type: "usage" }>): Promise<void>;
 };
 
 export async function recall(
@@ -72,21 +73,26 @@ export async function recall(
     };
   }
   async function search() {
-    const scope = await recallScope(
-      deps,
-      context,
-      { id: botId, userId: input.ownerId },
-      input.primary,
-    );
+    const scope = {
+      ...(await recallScope(deps, context, { id: botId, userId: input.ownerId }, input.primary)),
+      memorySpaces: input.memorySpaces,
+    };
     signal.throwIfAborted();
     // Reserve the rest of the 45 seconds for the bot if the chosen model stalls.
     const deadline = AbortSignal.any([signal, AbortSignal.timeout(20_000)]);
     async function preferred() {
-      const selected = await recallModel(deps, context, input.model, input.bindRun, secrets);
+      const selected = await memoryModel(
+        "search",
+        deps,
+        context,
+        input.model,
+        input.bindRun,
+        secrets,
+      );
       deadline.throwIfAborted();
       if (!selected) return selected;
       used = selected.model;
-      const result = await ask(scope, selected, deadline, "fixed");
+      const result = await ask(scope, selected, deadline);
       // An answer without a lookup has no evidence, even if it is well formed.
       return calls || !input.allowed() ? result : null;
     }
@@ -106,7 +112,6 @@ export async function recall(
     scope: Awaited<ReturnType<typeof recallScope>>,
     { model, runtime, cli }: Pick<Recall, "model" | "runtime" | "cli">,
     signal: AbortSignal,
-    category?: "fixed",
   ) {
     const hits = new Map<string, string>();
     const clean = secretRedactor(secrets);
@@ -160,7 +165,7 @@ export async function recall(
       };
       let done: Extract<AgentRuntimeEvent, { type: "done" }> | undefined;
       for await (const event of runtime.run(request, { ...context, signal })) {
-        if (event.type === "usage") await input.usage(event, category);
+        if (event.type === "usage") await input.usage(event);
         if (event.type === "done") done = event;
       }
       signal.throwIfAborted();

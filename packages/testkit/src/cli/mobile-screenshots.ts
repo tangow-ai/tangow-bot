@@ -326,7 +326,49 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     ask: { text: "Which checklist should I use?", answer: "The launch checklist." },
     reply: "The fixture workspace is ready.",
   });
+  const { id: runId } = await prisma.run.findFirstOrThrow({ where: { threadId: botThread.id } });
+  const spend = {
+    spaceId: botThread.spaceId,
+    userId: botThread.userId,
+    botId: researcher.id,
+    provider: "scripted",
+    model: "scripted",
+  };
+  await prisma.usageRecord.createMany({
+    data: [
+      { ...spend, runId, category: "everyday", inputTokens: 1500, outputTokens: 180 },
+      { ...spend, runId, category: "recall", inputTokens: 340, outputTokens: 32 },
+      { ...spend, category: "night", inputTokens: 920, outputTokens: 86 },
+    ],
+  });
   await seedRoutineResult(prisma, botThread, researcher.id, routine.id);
+  const parent = await prisma.run.findFirstOrThrow({
+    where: { threadId: botThread.id, trigger: "user" },
+  });
+  const owner = {
+    spaceId: parent.spaceId,
+    userId: parent.userId,
+    botId: researcher.id,
+    threadId: botThread.id,
+  };
+  const task = await prisma.task.create({
+    data: {
+      ...owner,
+      status: "completed",
+      prompt: "Check deadlines",
+      helperName: "Check deadlines",
+    },
+  });
+  await prisma.run.create({
+    data: {
+      ...owner,
+      taskId: task.id,
+      status: "completed",
+      trigger: "helper",
+      parentRunId: parent.id,
+      completedAt: new Date(),
+    },
+  });
   const supportThread = await prisma.thread.findUniqueOrThrow({ where: { botId: support.id } });
   await seedFailedRun(prisma, supportThread, support.id);
   const sharing = await seedSharedBots(app, cookie, prisma, writer.id);
@@ -722,13 +764,77 @@ async function seedSharedBots(app: App, cookie: string, prisma: PrismaClient, wr
     bots: [{ botId: writerId, enabled: true }],
   });
   const thread = await prisma.thread.findUniqueOrThrow({ where: { botId: writerId } });
+  const endedAt = new Date();
+  await prisma.user.update({
+    where: { id: userId },
+    data: {
+      dreamOn: true,
+      nightStartedAt: new Date(+endedAt - 60000),
+      nightEndedAt: endedAt,
+      nightFailed: true,
+    },
+  });
+  const [calendar, slack] = await Promise.all(
+    ["Work", "Slack", "Linear", "Notion"].map((displayName) =>
+      prisma.connection.create({
+        data: {
+          userId,
+          spaceId,
+          displayName,
+          provider: displayName === "Work" ? "GOOGLECALENDAR" : displayName.toUpperCase(),
+          status: "connected",
+        },
+      }),
+    ),
+  );
+  await prisma.observation.createMany({
+    data: [
+      {
+        id: "fridays",
+        userId,
+        text: "Friday afternoon meetings are usually moved.",
+        firstSeenAt: new Date("2026-12-03T12:00Z"),
+        seenIn: [calendar!.id],
+      },
+      {
+        id: "printing",
+        userId,
+        text: "The print deadline has slipped three times, and the newsletter depends on it.",
+        firstSeenAt: new Date("2026-12-08T12:00Z"),
+        lastSeenAt: new Date("2026-12-09T12:00Z"),
+        seenIn: [calendar!.id, slack!.id],
+      },
+    ],
+  });
   await prisma.memory.createMany({
     data: [
+      {
+        id: "brochure",
+        userId,
+        spaceId,
+        botId: writerId,
+        endedAt,
+        text: "The spring catalogue is due on 12 March.",
+      },
+      {
+        id: "pass",
+        userId,
+        spaceId,
+        botId: writerId,
+        endedAt,
+        text: "The press pass expires on 30 November.",
+      },
       { id: "personal", userId, text: "I prefer short replies.", sourceThreadId: thread.id },
       { id: "metric01", userId, text: "I use metric units." },
       { id: "summary1", userId, text: "I read summaries first." },
       { id: "tables01", userId, text: "I like tables." },
-      { id: "calendar", userId, spaceId, text: "Planning starts on Mondays." },
+      {
+        id: "calendar",
+        userId,
+        spaceId,
+        text: "Planning starts on Mondays.",
+        seenIn: [calendar!.id],
+      },
       { id: "shopping", userId, spaceId, text: "Groceries arrive on Fridays." },
       {
         id: "briefing",

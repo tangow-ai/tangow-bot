@@ -62,14 +62,9 @@ const ACTIVITY_REFRESH_MS = 10_000;
 /**
  * A bot's activity, or one routine's runs, newest first, a page at a time. Reads again when a run
  * ends (`epoch`), when the window comes back into focus and every `ACTIVITY_REFRESH_MS` while a
- * shown run is active and the page is visible. With `allRuns`, every run of the bot.
+ * shown run is active and the page is visible.
  */
-function useBotActivity(
-  botId: string,
-  routineId: string | undefined,
-  allRuns: boolean,
-  epoch: number,
-) {
+function useBotActivity(botId: string, routineId: string | undefined, epoch: number) {
   const [read, dispatch] = useReducer(reduceActivity, { kind: "loading" });
   const readRef = useRef(read);
   readRef.current = read;
@@ -81,7 +76,7 @@ function useBotActivity(
     const mine = ++token.current;
     loading.current = true;
     try {
-      const page = await rpc.bots.activity({ botId, routineId, allRuns: allRuns || undefined });
+      const page = await rpc.bots.activity({ botId, routineId });
       if (mine === token.current) {
         dispatch({ type: "first", page });
       }
@@ -90,7 +85,7 @@ function useBotActivity(
     } finally {
       if (mine === token.current) loading.current = false;
     }
-  }, [botId, routineId, allRuns]);
+  }, [botId, routineId]);
 
   const showEarlier = useCallback(async () => {
     const current = readRef.current;
@@ -102,14 +97,13 @@ function useBotActivity(
       const page = await rpc.bots.activity({
         botId,
         routineId,
-        allRuns: allRuns || undefined,
         cursor,
       });
       if (mine === token.current) dispatch({ type: "earlier", page });
     } catch {
       if (mine === token.current) dispatch({ type: "earlier-failed" });
     }
-  }, [botId, routineId, allRuns]);
+  }, [botId, routineId]);
 
   const retry = useCallback(() => {
     dispatch({ type: "retry" });
@@ -206,18 +200,16 @@ type BotActivityProps = {
 };
 
 /**
- * The bot's routine runs, the routines it was given and its own creation, grouped by day; with
+ * The bot's runs, the routines it was given and its own creation, grouped by day; with
  * `routineId`, only that routine's runs. A finished run opens its result in a dialog, with a way into the chat
  * unless it is a background task; a routine's creation opens the routine. With `onWriteInstructions` (a bot with no instructions
- * yet) its creation offers to write them. In debug mode it lists every run of the bot, and a run
- * opens its whole log.
+ * yet) its creation offers to write them. In debug mode a run opens its whole log.
  */
 export function BotActivity(props: BotActivityProps) {
   const debug = useDebugMode();
-  // Pages read under one scope must not mix with the other's.
   return (
     <ViewRun.Provider value={debug ? props.commands.viewRun : null}>
-      <ActivityList key={debug ? "all" : "routines"} allRuns={debug} {...props} />
+      <ActivityList {...props} />
     </ViewRun.Provider>
   );
 }
@@ -225,17 +217,15 @@ export function BotActivity(props: BotActivityProps) {
 function ActivityList({
   botId,
   routineId,
-  allRuns,
   commands,
   onOpenRoutine,
   onWriteInstructions,
-}: BotActivityProps & { allRuns: boolean }) {
+}: BotActivityProps) {
   const { openRun } = commands;
   const { t, i18n } = useLingui();
   const { read, load, showEarlier, retry } = useBotActivity(
     botId,
     routineId,
-    allRuns,
     commands.activityEpoch,
   );
   const stop = useCallback(

@@ -1,14 +1,17 @@
 import type { AgentRunModel } from "@tangow/adapter-kit";
 import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@tangow/contracts";
+import type { Prisma } from "@tangow/db";
 import { findModelCategories, sharedWithFilter } from "@tangow/db";
+import { MarkdownMemoryStore } from "@tangow/memory";
 import type { bindHarnesses, ModelAccess } from "./harness-registry.js";
 import { agentModelChoice, memberModelSelect, modelConnections } from "./harness-registry.js";
-import { localMemoryOnly } from "./memory-tools.js";
+import { localMemoryOnly, memoryLabels } from "./memory-tools.js";
 import { connectedModelIssue } from "./model-selection.js";
 import { parseModelSecret } from "./pi-oauth.js";
 
 /** Undefined keeps the default. Null signals an unavailable saved model. */
-export async function recallModel(
+export async function memoryModel(
+  purpose: "search" | "night",
   { prisma }: ModelAccess,
   actor: { userId: string; spaceId: string },
   parent: AgentRunModel,
@@ -17,11 +20,17 @@ export async function recallModel(
 ) {
   if (localMemoryOnly(parent)) return;
   const { userId } = actor;
-  const { memoryModelProvider: modelProvider, memoryModelId: modelId } =
-    await prisma.user.findUniqueOrThrow({
-      where: { id: userId },
-      select: { memoryModelProvider: true, memoryModelId: true },
-    });
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: {
+      memoryModelProvider: true,
+      memoryModelId: true,
+      nightModelProvider: true,
+      nightModelId: true,
+    },
+  });
+  const modelProvider = purpose === "night" ? user.nightModelProvider : user.memoryModelProvider;
+  const modelId = purpose === "night" ? user.nightModelId : user.memoryModelId;
   if (!modelProvider || !modelId) return;
 
   // A fixed choice belongs to the author even when the bot belongs to someone else.
@@ -61,11 +70,12 @@ export async function recallModel(
 type Credential = { provider: string; secretId: string };
 
 export async function recallScope(
-  { prisma, secretStore }: ModelAccess,
+  deps: ModelAccess,
   actor: { userId: string; spaceId: string },
   bot: { id: string; userId: string },
   primary: boolean,
 ) {
+  const { prisma } = deps;
   const { userId, spaceId } = actor;
   const own = bot.userId === userId;
   const shared =
@@ -75,16 +85,41 @@ export async function recallScope(
       select: { id: true },
     }));
   if (!own && !shared) throw new Error("Bot no longer shared");
-  const scope = {
+  const others =
+    primary && own ? await remoteMemoryBots(deps, userId, { id: { not: bot.id } }) : [];
+  return {
     userId,
     spaceId,
     botId: bot.id,
     ownerId: bot.userId,
     sharedBotIds: shared ? [bot.id] : [],
-    botIds: [bot.id],
+    botIds: [bot.id, ...others.map(({ id }) => id)],
+    memoryBots: memoryLabels(others.filter((other) => other.visibility === "private")),
   };
-  if (!primary || !own) return scope;
+}
 
+export function createMemoryStore(
+  prisma: ModelAccess["prisma"],
+  secretStore: ModelAccess["secretStore"],
+) {
+  return new MarkdownMemoryStore(prisma, async (tx, userId, id) => {
+    const bots = await remoteMemoryBots({ prisma: tx, secretStore }, userId, {
+      id,
+      visibility: "private",
+    });
+    return bots.length === 1;
+  });
+}
+
+export async function remoteMemoryBots(
+  {
+    prisma,
+    secretStore,
+  }: { prisma: Prisma.TransactionClient; secretStore: ModelAccess["secretStore"] },
+  userId: string,
+  filter: Prisma.BotWhereInput,
+  primaryBotId?: string,
+) {
   // Many bots inherit the same connection. Decrypt its endpoint only once per recall.
   const endpoints = new Map<string, boolean>();
   async function local(credential: Credential) {
@@ -112,13 +147,15 @@ export async function recallScope(
 
   const others = await prisma.bot.findMany({
     where: {
-      id: { not: bot.id },
+      AND: filter,
       userId,
       archivedAt: null,
       space: { deletingAt: null, memberships: { some: { userId } } },
     },
     select: {
       id: true,
+      name: true,
+      visibility: true,
       spaceId: true,
       userId: true,
       modelProvider: true,
@@ -127,11 +164,13 @@ export async function recallScope(
       space: { select: { memberships: { where: { userId }, select: memberModelSelect } } },
     },
   });
+  const bots = [];
   for (const other of others) {
     let choice: ReturnType<typeof agentModelChoice>;
     try {
       choice = agentModelChoice(userId, other.space.memberships[0], other);
-    } catch {
+    } catch (error) {
+      if (other.id === primaryBotId) throw error;
       // A stale model selection must not prevent searching unrelated threads.
       continue;
     }
@@ -161,7 +200,7 @@ export async function recallScope(
           continue;
       }
     }
-    scope.botIds.push(other.id);
+    bots.push({ id: other.id, name: other.name, visibility: other.visibility });
   }
-  return scope;
+  return bots;
 }

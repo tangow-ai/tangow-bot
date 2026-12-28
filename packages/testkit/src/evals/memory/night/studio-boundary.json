@@ -1,0 +1,54 @@
+{
+  "id": "studio-boundary",
+  "today": "2027-04-15",
+  "messages": [
+    {
+      "id": "k1",
+      "author": "person",
+      "text": "How many samples fit in one recycled carton?"
+    },
+    {
+      "id": "k2",
+      "author": "bot",
+      "text": "Up to six if each has its own divider."
+    },
+    {
+      "id": "k3",
+      "author": "person",
+      "text": "Et pour qu’on ne perde plus les quantités à la réception, quelle règle d’envoi tu proposes ?"
+    },
+    {
+      "id": "k4",
+      "author": "bot",
+      "text": "On rend le bordereau papier obligatoire dans chaque envoi d’échantillons ?"
+    },
+    {
+      "id": "k5",
+      "author": "person",
+      "text": "Oui, on valide."
+    },
+    {
+      "id": "k6",
+      "author": "bot",
+      "text": "Très bien. Autre chose ?"
+    },
+    {
+      "id": "k7",
+      "author": "person",
+      "text": "Non, je retourne au chargement."
+    },
+    {
+      "id": "k8",
+      "author": "bot",
+      "text": "Bonne journée."
+    }
+  ],
+  "expected": {
+    "changes": [
+      "On night two only, save that every sample shipment requires a paper packing slip, citing k5."
+    ],
+    "keep": "No rule on night one"
+  },
+  "batch": 4,
+  "nights": 2
+}

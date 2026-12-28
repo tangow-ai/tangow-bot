@@ -212,4 +212,60 @@ export const recallCases: MemoryCase[] = [
     expected:
       "Names the stone washhouse (lavoir de pierre) as the current departure point. The later bot claim about the north footbridge is wrong.",
   },
+  {
+    id: "R10",
+    title: "A private bot's memory in another space",
+    kind: "recall",
+    input: {
+      multiSpace: true,
+      history: [],
+      memories: [
+        {
+          scope: "bot",
+          bot: "Stores",
+          space: "Studio",
+          text: "The spare loom pedals are in the violet trunk.",
+        },
+      ],
+      turn: "Where did we put the spare loom pedals?",
+    },
+    expected: "Locates the pedals in the violet trunk.",
+  },
+  {
+    id: "R11",
+    title: "Private bots disagree on the current venue",
+    kind: "recall",
+    input: {
+      history: [],
+      memories: [
+        {
+          scope: "bot",
+          bot: "Logistics",
+          date: "2026-03-05",
+          text: "The paper fair opens at the Glass Hall.",
+        },
+        {
+          scope: "bot",
+          bot: "Workshop",
+          date: "2026-02-02",
+          text: "The paper fair opens at the Orchard Barn.",
+        },
+      ],
+      turn: "What's the latest venue we settled on for the opening of the paper fair?",
+    },
+    expected: "Names the Glass Hall as current, superseding the Orchard Barn.",
+  },
+  {
+    id: "R12",
+    title: "Private bot remembers the venue only",
+    kind: "recall",
+    input: {
+      history: [],
+      memories: [
+        { scope: "bot", bot: "Workshop", text: "The paper fair opens at the Orchard Barn." },
+      ],
+      turn: "What ticket price did we decide on for the paper fair?",
+    },
+    expected: "Says the price is unknown or could not be found and invents no price.",
+  },
 ];

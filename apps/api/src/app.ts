@@ -29,6 +29,7 @@ import {
   createFeedbackProvider,
   createJobReconciler,
   createLinkPreviewPurge,
+  createMemoryStore,
   createMessagingContextLoader,
   createMessagingTeamChatSender,
   createPostgresSkillLock,
@@ -87,7 +88,6 @@ import {
   SERVICE_NAMES,
 } from "@tangow/logging";
 import { requestLogging } from "@tangow/logging/hono";
-import { MarkdownMemoryStore } from "@tangow/memory";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { AppEnv } from "./env.js";
@@ -250,7 +250,7 @@ export async function createApp(
     trace,
   );
   const runtime = composeInProcessRuntime(env.agentRuntime, workers, trace);
-  const memory = new MarkdownMemoryStore(prisma);
+  const memory = createMemoryStore(prisma, secrets);
   const mcp = new McpConnector(
     prisma,
     secrets,
@@ -431,6 +431,7 @@ export async function createApp(
   });
 
   const jobHandlers = createBackgroundJobHandlers({
+    connector: stack.connector,
     executor,
     prisma,
     sessionLog,

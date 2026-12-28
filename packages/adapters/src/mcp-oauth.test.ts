@@ -427,6 +427,7 @@ describe("MCP OAuth", () => {
 
   it("rotates the current credential inside a serialized database transaction", async () => {
     const tx = {
+      observation: { deleteMany: vi.fn() },
       $executeRaw: vi.fn().mockResolvedValue(1),
       mcpServer: {
         findFirst: vi.fn().mockResolvedValue({

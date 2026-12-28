@@ -3,6 +3,7 @@ import type {
   AgentRuntime,
   ArtifactStore,
   BackgroundJobHandlers,
+  ConnectorProvider,
   JobPublisher,
   MemoryStore,
   MessagingSurface,
@@ -21,14 +22,17 @@ import {
 import { performComputerUpdate } from "./computer-update.js";
 import { moveIdleDockerHomes } from "./docker-home-migration.js";
 import type { createRunExecutor } from "./executor.js";
+import type { HarnessDeps } from "./harness-registry.js";
 import { compactHistory } from "./history-compaction.js";
 import { runLinkPreviewJob } from "./link-preview/job.js";
+import { memoryNight } from "./memory-night.js";
 import { deliverMessagingOutbound, mirrorMessagingOutbound } from "./messaging-delivery.js";
 import type { EncryptedSecretStore } from "./secrets.js";
 import { expireTaughtSkillTeaching } from "./teaching-session.js";
 import type { WorkerLifecycle } from "./worker-lifecycle.js";
 
 export function createBackgroundJobHandlers(deps: {
+  connector?: ConnectorProvider;
   executor: ReturnType<typeof createRunExecutor>;
   prisma: PrismaClient;
   sessionLog: SessionLog<Prisma.TransactionClient>;
@@ -41,6 +45,9 @@ export function createBackgroundJobHandlers(deps: {
   secretStore: EncryptedSecretStore;
   memory: MemoryStore;
   deploymentModelKey?: string;
+  dataDir?: string;
+  decisionProviders?: HarnessDeps["decisionProviders"];
+  shutdownSignal?: AbortSignal;
   messaging?: MessagingSurface;
   /** Where link preview images are kept; without it `link.preview` jobs do nothing. */
   artifacts?: ArtifactStore;
@@ -125,6 +132,7 @@ export function createBackgroundJobHandlers(deps: {
         payload,
       );
     },
+    "memory.night": ({ userId }) => memoryNight(deps, userId),
     "history.compact": async (payload) => {
       await compactHistory(
         {

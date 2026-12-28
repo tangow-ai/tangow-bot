@@ -108,7 +108,7 @@ describe("the primary bot's delegation across spaces", () => {
   const bot = (id: string) => ({ id, name: id });
 
   it("lists every bot the person can use in their spaces, each with its space", async () => {
-    const directory = await loadBotDirectory(prisma, {
+    const { directory } = await loadBotDirectory(prisma, {
       botId: "chief",
       userId: "me",
       spaceId: "home",
@@ -231,7 +231,7 @@ describe("the primary bot's delegation across spaces", () => {
       data: { title: "Owner title", description: "Owner notes" },
     });
     await prisma.bot.update({ where: { id: "mine" }, data: { title: "Team analyst" } });
-    const directory = await loadBotDirectory(prisma, {
+    const { directory } = await loadBotDirectory(prisma, {
       botId: "chief",
       userId: "me",
       spaceId: "home",

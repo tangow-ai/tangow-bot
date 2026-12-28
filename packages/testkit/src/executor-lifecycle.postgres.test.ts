@@ -265,10 +265,250 @@ describeIntegration("run executor lifecycle", () => {
     expect(await handles.prisma.event.count({ where: { runId: seeded.run.id } })).toBe(0);
   });
 
+  it.each(["primary", "secondary", "webhook", "wake"])(
+    "scopes space memory choices, recall and corrections on a %s run",
+    async (mode) => {
+      const { me, bot, thread, run, cookie } = await seedRun(`spaces-${mode}`, "Check the room");
+      const { prisma, executor } = handles;
+      await rpc(cookie, "models/connect", {
+        provider: "scripted",
+        modelId: "scripted",
+        apiKey: "fake-model-key",
+      });
+      const { userId } = me;
+      if (mode !== "secondary")
+        await prisma.user.update({ where: { id: userId }, data: { primaryBotId: bot.id } });
+      const message = await createThreadMessage(prisma, {
+        threadId: thread.id,
+        role: "user",
+        blocks: [{ kind: "text", text: "Check the room" }],
+      });
+      const wake =
+        mode === "wake"
+          ? await prisma.routine.create({
+              data: {
+                userId,
+                spaceId: me.spaceId,
+                botId: bot.id,
+                name: "Check",
+                internal: "morning",
+                prompt: "Check",
+                crons: [],
+              },
+            })
+          : null;
+      await prisma.run.update({
+        where: { id: run.id },
+        data: {
+          requireToolApproval: false,
+          sourceMessageId: wake ? null : message.id,
+          routineId: wake?.id,
+          trigger: wake ? "routine" : mode === "webhook" ? "webhook" : "user",
+        },
+      });
+      const { organizationId } = await prisma.space.update({
+        where: { id: me.spaceId },
+        data: { name: "Personal" },
+      });
+      const studio = await rpc<{ id: string }>(cookie, "spaces/create", { name: "Studio" });
+      const second = await rpc<{ id: string }>(cookie, "spaces/create", { name: "Studio" });
+      const spaceId = studio.id;
+      const label = `Studio (${spaceId})`;
+      const otherLabel = `Studio (${second.id})`;
+      const id = mode.slice(0, 8);
+      await prisma.memory.create({ data: { id, spaceId, userId, text: "Room 1" } });
+      const colleague = await prisma.bot.create({
+        data: { userId, spaceId, name: "Proofs", color: "blue" },
+      });
+      await prisma.thread.create({ data: { userId, spaceId, botId: colleague.id } });
+      const fact = await prisma.memory.create({
+        data: {
+          id: `bot-${mode.slice(0, 4)}`,
+          spaceId,
+          userId,
+          botId: colleague.id,
+          text: "Room 3 upstairs",
+        },
+      });
+      if (mode === "primary") {
+        const other = "teammate";
+        const createdAt = new Date();
+        await prisma.user.create({
+          data: { id: other, name: "Test", email: "other@example.test" },
+        });
+        await prisma.member.create({
+          data: { id: other, userId: other, organizationId, role: "member", createdAt },
+        });
+        await prisma.spaceMember.create({
+          data: { id: other, userId: other, organizationId, spaceId, createdAt },
+        });
+        await prisma.memory.createMany({
+          data: [
+            { id: "other", spaceId, userId: other, text: "Room 2" },
+            { id: "shared", spaceId, botId: colleague.id, text: "Room 4" },
+          ],
+        });
+      }
+
+      const descriptor = handles.runtime.describe();
+      const describe = vi.spyOn(handles.runtime, "describe").mockReturnValue({
+        ...descriptor,
+        capabilities: { ...descriptor.capabilities, scripted: false, streaming: false },
+      });
+      let properties: Record<string, unknown> | undefined;
+      let sources: unknown;
+      let matches: unknown;
+      const hints: unknown[] = [];
+      let movedSpace: string | null | undefined;
+      const denied: unknown[] = [];
+      const runtime = vi
+        .spyOn(handles.runtime, "run")
+        .mockImplementation(async function* (request): AsyncIterable<AgentRuntimeEvent> {
+          if (request.answer) {
+            const { history } = JSON.parse(request.prompt);
+            if (history.length === 1) matches = history[0].result.lines;
+            yield {
+              type: "done",
+              answer: [
+                { name: "memory_grep", value: { in: "memories", pattern: "Room" } },
+                { name: "memory_read", value: { id } },
+                { name: "memory_read", value: { id: fact.id } },
+                { name: "finish", value: { answer: "Checked", sources: [id, fact.id] } },
+              ][history.length]!,
+            };
+            return;
+          }
+          properties = request.tools.find((t) => t.name === "remember")?.inputSchema
+            .properties as Record<string, unknown>;
+          let call = 0;
+          const save = (content: string, args: Record<string, unknown>) =>
+            request.executeTool!("remember", { content, ...args }, String(++call)) as Promise<{
+              id?: string;
+              error?: string;
+            }>;
+          const here = { about: "space", space: label };
+          sources = await request.executeTool!("recall", { question: "Which room?" }, "lookup");
+          if (mode !== "primary") {
+            const extra = await save("Extra", here);
+            if (mode !== "secondary") denied.push(extra);
+            denied.push(
+              await save("Edited", { replaces: id }),
+              await save("Edited", { replaces: fact.id }),
+            );
+          } else {
+            denied.push(
+              await save("Missing", { about: "space" }),
+              await save("Wrong", { about: "user", space: label }),
+            );
+            for (const replaces of ["other", "shared"])
+              denied.push(await save("Edited", { replaces }));
+            denied.push(
+              await save("Move", { replaces: fact.id, about: "bot" }),
+              await save("Move", { replaces: fact.id, ...here }),
+            );
+            for (const level of [{}, { about: "user" }, here])
+              hints.push(await save("Room 5 upstairs", level));
+            const correction = await save("Room 5 upstairs", { replaces: fact.id });
+            const first = await save("First", here);
+            const corrected = await save("Corrected", { replaces: first.id });
+            const moved = await save("Moved", { about: "space", space: otherLabel, replaces: id });
+            movedSpace = (await prisma.memory.findUniqueOrThrow({ where: { id: moved.id } }))
+              .spaceId;
+            await save("Everywhere", { about: "user", space: null, replaces: moved.id });
+            await prisma.spaceMember.delete({ where: { spaceId_userId: { spaceId, userId } } });
+            await prisma.space.update({
+              where: { id: second.id },
+              data: { deletingAt: new Date() },
+            });
+            for (const space of [label, otherLabel])
+              denied.push(await save("Lost", { about: "space", space }));
+            denied.push(
+              await save("Stale", { replaces: corrected.id, about: "user" }),
+              await save("Lost", { replaces: correction.id }),
+            );
+          }
+          yield { type: "done", text: "Checked" };
+        });
+      try {
+        await executor.continueRun(run.id, "worker");
+      } finally {
+        runtime.mockRestore();
+        describe.mockRestore();
+      }
+      expect(denied).toHaveLength(mode === "primary" ? 10 : mode === "secondary" ? 2 : 3);
+      for (const result of denied) expect(result).toHaveProperty("error");
+      const rows = await prisma.memory.findMany({
+        where: { spaceId: { in: [studio.id, second.id] } },
+      });
+      const evidence = [
+        { id, author: `memory: ${label}`, excerpt: "Room 1" },
+        { id: fact.id, author: "memory: Proofs", excerpt: "Room 3 upstairs" },
+      ];
+      if (mode === "primary" || wake) {
+        expect(matches).toEqual(
+          expect.arrayContaining(evidence.map((row) => expect.objectContaining(row))),
+        );
+        expect(matches).toHaveLength(2);
+        expect(sources).toMatchObject({ sources: evidence });
+      }
+      if (mode !== "primary") {
+        expect(properties ?? {}).not.toHaveProperty("space");
+        if (!wake)
+          expect(sources).toMatchObject(
+            mode === "webhook" ? { error: expect.any(String) } : { sources: [] },
+          );
+        expect(rows.map((row) => row.text).sort()).toEqual(["Room 1", "Room 3 upstairs"]);
+        if (mode === "secondary")
+          expect(await prisma.memory.findMany({ where: { userId, text: "Extra" } })).toMatchObject([
+            { spaceId: me.spaceId, botId: null },
+          ]);
+        return;
+      }
+      expect(properties?.space).toMatchObject({
+        enum: expect.arrayContaining(["Personal", label, otherLabel]),
+      });
+      expect(hints).toMatchObject(Array(3).fill({ similar: [{ id: fact.id }] }));
+      expect(
+        await prisma.memory.findMany({ where: { userId, text: "Room 5 upstairs" } }),
+      ).toMatchObject([{ botId: colleague.id }]);
+      expect(movedSpace).toBe(second.id);
+      const replacement = rows.find((row) => row.text === "Room 5 upstairs")!;
+      expect(replacement).toMatchObject({
+        userId,
+        spaceId,
+        botId: colleague.id,
+        sourceThreadId: thread.id,
+        sourceMessageId: message.id,
+      });
+      expect(rows.find((row) => row.id === fact.id)?.replacedById).toBe(replacement.id);
+      expect(rows.map((row) => row.text).sort()).toEqual([
+        "Corrected",
+        "First",
+        "Room 2",
+        "Room 3 upstairs",
+        "Room 4",
+        "Room 5 upstairs",
+      ]);
+      const corrected = rows.find((row) => row.text === "Corrected")!;
+      expect(corrected).toMatchObject({
+        userId,
+        spaceId,
+        botId: null,
+        sourceThreadId: thread.id,
+        sourceMessageId: message.id,
+      });
+      expect(rows.find((row) => row.text === "First")?.replacedById).toBe(corrected.id);
+      expect(await prisma.memory.findMany({ where: { userId, spaceId: null } })).toMatchObject([
+        { text: "Everywhere" },
+      ]);
+    },
+  );
+
   it.each([
     { about: "bot", overflow: false },
     { about: "bot", overflow: true },
     { about: "space", overflow: true },
+    { about: "edit", overflow: true },
   ])(
     "suggests only omitted memories at the saved level ($about, overflow $overflow)",
     async ({ about, overflow }) => {
@@ -282,6 +522,9 @@ describeIntegration("run executor lifecycle", () => {
         apiKey: "fake-model-key",
       });
       const { prisma, executor } = handles;
+      if (about !== "bot")
+        await prisma.user.update({ where: { id: me.userId }, data: { primaryBotId: bot.id } });
+      if (about === "edit") await rpc(cookie, "spaces/create", { name: "Studio" });
       const item = MEMORY_CASES.find(({ id }) => id === "E6FR")!;
       const target = item.target!;
       const content = "Amandier — La revue du mardi se tient en salle 24.";
@@ -319,16 +562,19 @@ describeIntegration("run executor lifecycle", () => {
         capabilities: { ...descriptor.capabilities, scripted: false, streaming: false },
       });
       let prompt = "";
+      let rememberSchema: unknown;
       const results: unknown[] = [];
       const runtime = vi
         .spyOn(handles.runtime, "run")
         .mockImplementation(async function* (request): AsyncIterable<AgentRuntimeEvent> {
           prompt = request.prompt;
+          rememberSchema = request.tools.find((tool) => tool.name === "remember")?.inputSchema;
           await prisma.memory.update({
             where: { id: stale.id },
             data: { replacedById: visible.id },
           });
-          const first = (await request.executeTool!("remember", { content, about }, "save")) as {
+          const args = about === "edit" ? { content, replaces: visible.id } : { content, about };
+          const first = (await request.executeTool!("remember", args, "save")) as {
             similar?: { id: string }[];
           };
           results.push(first);
@@ -346,6 +592,7 @@ describeIntegration("run executor lifecycle", () => {
         describe.mockRestore();
       }
       expect(prompt).toContain(visible.text);
+      if (about === "space") expect(rememberSchema).not.toHaveProperty("properties.space");
       const saved = await prisma.memory.findMany({
         where: { ...level, text: content, replacedById: null },
       });
@@ -360,6 +607,7 @@ describeIntegration("run executor lifecycle", () => {
       expect(results).toEqual([
         {
           id,
+          ...(about === "edit" && { replaced: visible.text }),
           similar: [{ id: old.id, date: "2026-01-01", text: target }],
           hint: expect.stringContaining("replaces"),
         },
