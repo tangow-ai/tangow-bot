@@ -4,6 +4,26 @@ import XCTest
 final class Replying: XCTestCase {
   let app = XCUIApplication()
 
+  @MainActor func testPaste() {
+    _ = open()
+    let field = app.textViews.firstMatch
+    XCTAssertTrue(field.waitForExistence(timeout: 5))
+    UIPasteboard.general.image = UIImage(systemName: "sun.max.fill")?.withTintColor(.orange)
+    field.tap()
+    field.press(forDuration: 1)
+    let paste = app.descendants(matching: .any)["Paste"].firstMatch
+    XCTAssertTrue(paste.waitForExistence(timeout: 5))
+    shot("light-paste")
+    paste.tap()
+    let remove = app.buttons.matching(
+      NSPredicate(format: "label BEGINSWITH 'Remove '")).firstMatch
+    XCTAssertTrue(remove.waitForExistence(timeout: 5))
+    shot("light-photo")
+    remove.tap()
+    XCTAssertTrue(remove.waitForNonExistence(timeout: 3))
+    close()
+  }
+
   @MainActor func testAttach() {
     _ = open()
     app.buttons["Attach file"].tap()

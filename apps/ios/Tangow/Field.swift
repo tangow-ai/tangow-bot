@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The message field: the system's text view, whose picked names are bold. What is typed is handed
 /// over at once, change by change, so that the names follow. They are dressed over the same text, so
@@ -29,6 +30,7 @@ struct Field: UIViewRepresentable {
   }
 
   func updateUIView(_ view: FieldView, context: Context) {
+    view.conversation = conversation
     view.words = covered ? nil : conversation.context
     if view.keyboardOpen { view.hand(view.words) }
     view.accessibilityLabel = conversation.prompt
@@ -233,6 +235,38 @@ extension NSAttributedString.Key {
 
 /// A new line first scrolls the text, then makes the field taller: the first line comes back.
 final class FieldView: UITextView {
+  weak var conversation: Conversation?
+
+  private var hasPhotos: Bool {
+    let board = UIPasteboard.general
+    return board.hasImages || board.types.contains { UTType($0)?.conforms(to: .image) == true }
+  }
+
+  override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+    if action == #selector(paste(_:)) {
+      guard let conversation, !conversation.dictation.on, !conversation.gone else { return false }
+      if conversation.canPick, hasPhotos { return true }
+    }
+    return super.canPerformAction(action, withSender: sender)
+  }
+
+  override func paste(_ sender: Any?) {
+    guard let conversation, !conversation.dictation.on, !conversation.gone else { return }
+    let board = UIPasteboard.general
+    guard hasPhotos else { return super.paste(sender) }
+    let providers = board.itemProviders
+    if conversation.canPick {
+      let images = providers.filter { provider in
+        provider.hasItemConformingToTypeIdentifier(UTType.image.identifier)
+      }
+      if !images.isEmpty { conversation.pickPhotos(images) }
+    }
+    // Safari also offers the picture's URL, which UIKit counts as a string.
+    if providers.contains(where: { $0.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) }) {
+      super.paste(sender)
+    }
+  }
+
   // A change far beyond the fifth line cannot change the capped height.
   var cap: (width: CGFloat, size: DynamicTypeSize, height: CGFloat)?
   var words: ReplyContext?
