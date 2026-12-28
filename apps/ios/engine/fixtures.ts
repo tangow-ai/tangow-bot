@@ -40,6 +40,7 @@ const findings = [
   firstSeenAt: "2026-03-10T12:00:00Z",
   lastSeenAt: "2026-03-12T12:00:00Z",
 }));
+let correctionAttempts = 0;
 const records = [
   {
     id: "brief",
@@ -1058,6 +1059,13 @@ const server = createServer(async (req, res) => {
         json: { code: "CONFLICT", message: "Memory changed elsewhere. Your edits weren’t saved." },
       });
     }
+    if (id === "corrected") {
+      const row = records.find((item) => item.id === "corrected" || item.id === "replacement")!;
+      row.id = "replacement";
+      row.text = text;
+      if (++correctionAttempts <= 2) return res.writeHead(503).end();
+      return reply({ json: { id: row.id } });
+    }
     const previous = records.find((row) => row.id === id);
     if (previous) {
       previous.text = text;
@@ -1071,7 +1079,11 @@ const server = createServer(async (req, res) => {
   if (req.url === "/rpc/memory/delete") {
     const { id } = JSON.parse(body).json;
     const index = records.findIndex((row) => row.id === id && row.canDelete);
-    if (index >= 0) records.splice(index, 1);
+    if (index < 0) {
+      res.statusCode = 404;
+      return reply({ json: { message: "Resource not found" } });
+    }
+    records.splice(index, 1);
     return reply({ json: { ok: true } });
   }
   if (req.url === "/rpc/memory/list") {

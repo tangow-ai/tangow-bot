@@ -955,6 +955,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Other failures, including missing save support, keep the draft and allow another attempt.
 - Cancel, swipe down and Open in chat ask before discarding changes. Keep editing stays in the sheet.
 - Confirm authorized deletes. Honor acceptance or refusal even when list refresh fails. Check the list only for an unknown result (MemoryTests.testDeleteOutcomeIgnoresListFailure).
+- If Delete and its follow-up read both lose their replies, accept a missing record on retry of the same ID. Refresh refused team rows and clear resolved warnings (MemoryTests.testDeleteOutcomeIgnoresListFailure).
 - Archived bots allow reading and opening sources, with no Save, Delete or Removed list.
 - Refresh the list on return and close the sheet on sign-out.
 - A finding still present after a missing-resource response shows the failure for the attempted action (MemoryTests.testFindings).

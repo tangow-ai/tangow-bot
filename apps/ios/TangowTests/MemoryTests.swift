@@ -83,8 +83,10 @@ import XCTest
     try? await offlineRetry.save(target, "Brief", on: page)
     reads = 0
     missing = true
-    try await offlineRetry.save(target, "Brief", on: page)
-    XCTAssertEqual(writes.count, 8)
+    try await offlineRetry.save(target, "Changed", on: page)
+    XCTAssertEqual(Array(writes.suffix(2)), [
+      ["spaceId": "lab", "text": "Brief"], ["id": "final", "text": "Changed"]
+    ])
   }
 
   func testLostCorrection() async throws {
@@ -92,20 +94,26 @@ import XCTest
     try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
     defer { try? store.clear() }
     var writes = [[String: String]]()
+    var losses = 3
     let session = Session(store: store, transport: { request in
       let input = try JSONDecoder().decode([String: [String: String]].self, from: request.httpBody!)
       writes.append(try XCTUnwrap(input["json"]))
-      if writes.count <= 2 { throw URLError(.networkConnectionLost) }
+      if writes.count <= losses { throw URLError(.networkConnectionLost) }
       return Data(#"{"json":{"id":"next"}}"#.utf8)
     })
     let page = BotModel(session, id: "")
     let save = RecordSave()
     let target = MemoryTarget.record("old", nil)
     try? await save.save(target, "Brief", on: page)
+    do {
+      try await save.save(target, "Revised", on: page)
+      XCTFail("An unresolved replay must stop the edit")
+    } catch is URLError {}
     try await save.save(target, "Revised", on: page)
-    XCTAssertEqual(writes, Array(repeating: ["id": "old", "text": "Brief"], count: 3)
+    XCTAssertEqual(writes, Array(repeating: ["id": "old", "text": "Brief"], count: 4)
       + [["id": "next", "text": "Revised"]])
     writes = []
+    losses = 2
     let deleting = RecordSave()
     try? await deleting.save(target, "Brief", on: page)
     let id = await deleting.deletionID("old", target: target, on: page)
@@ -117,24 +125,38 @@ import XCTest
     try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
     defer { try? store.clear() }
     var deletes = 0
+    var offline = true
     let session = Session(store: store, transport: { request in
-      guard request.url?.lastPathComponent == "delete" else { throw Failure.server }
+      guard request.url?.lastPathComponent == "delete" else {
+        if offline { throw Failure.server }
+        return Data(#"{"json":[]}"#.utf8)
+      }
       deletes += 1
-      if deletes.isMultiple(of: 2) { throw Failure.rejected("Resource not found") }
-      return Data(#"{"json":{"ok":true}}"#.utf8)
+      switch deletes {
+      case 1: return Data(#"{"json":{"ok":true}}"#.utf8)
+      case 3: throw URLError(.networkConnectionLost)
+      default: throw Failure.rejected("Resource not found")
+      }
     })
-    let account = BotModel(session, id: "")
-    let bot = BotModel(session, id: "writer")
-    await bot.memories.readRecords(bot)
-    for expected in [true, false] {
-      let result = await session.account.memories.forget("old", on: account)
-      XCTAssertEqual(result, expected)
+    for name in ["", "writer"] {
+      let page = BotModel(session, id: name)
+      deletes = 0
+      await page.memories.readRecords(page)
+      for expected in [true, false, false, true] {
+        let result = name.isEmpty
+          ? await session.account.memories.forget("old", on: page)
+          : await page.memories.forget("old", on: page)
+        XCTAssertEqual(result, expected, "Delete attempt \(deletes)")
+      }
+      XCTAssertEqual(deletes, 4)
+      if !name.isEmpty {
+        _ = await page.memories.forget("other", on: page)
+        XCTAssertEqual(page.memories.error, t("Could not delete memory"))
+        offline = false
+        await page.memories.readRecords(page)
+        XCTAssertNil(page.memories.error)
+      }
     }
-    for expected in [true, false] {
-      let result = await bot.memories.forget("old", on: bot)
-      XCTAssertEqual(result, expected)
-    }
-    XCTAssertEqual(deletes, 4)
   }
 
   func testLostDeleteAndStaleList() async throws {

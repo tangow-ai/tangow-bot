@@ -54,7 +54,10 @@ struct MemoryRecord: Decodable, Identifiable {
     failed = false
     let result: [MemoryRecord]? = try? await page.rpc("memory/listRecords")
     guard page.current, start == recordRead, !Task.isCancelled else { return }
-    if let result { records = result }
+    if let result {
+      records = result
+      deletion.reconcile(result)
+    }
     failed = result == nil
     if let pending, let result {
       error = result.contains { $0.id == pending } ? refusal : nil
@@ -62,33 +65,30 @@ struct MemoryRecord: Decodable, Identifiable {
     }
   }
 
+  private let deletion = MemoryDeletion()
   private var pending: String?
   private var refusal = ""
 
   @discardableResult func forget(_ id: String, on page: BotModel) async -> Bool {
-    struct Reply: Decodable { let ok: Bool }
     guard page.current, !deleting else { return false }
     deleting = true
     defer { deleting = false }
     error = nil
     pending = nil
     do {
-      let reply: Reply = try await page.rpc("memory/delete", ["id": id])
-      if !reply.ok { throw Failure.rejected("") }
+      try await deletion.send(id, on: page)
       recordRead += 1
       records?.removeAll { $0.id == id }
       return true
     } catch {
       guard page.current else { return false }
-      if NightReview.refused(error) {
-        self.error = settingsFailure(error, t("Could not delete memory"))
-        return false
-      }
+      let refused = NightReview.refused(error)
       pending = id
       refusal = settingsFailure(error, t("Could not delete memory"))
-      records = nil
+      self.error = refusal
+      if !refused { records = nil }
       await readRecords(page)
-      return !failed && pending == nil
+      return !refused && !failed && pending == nil
     }
   }
 }

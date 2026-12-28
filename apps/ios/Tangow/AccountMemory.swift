@@ -36,7 +36,30 @@ extension BotModel {
   }
 }
 
+@MainActor final class MemoryDeletion {
+  private var uncertain: String?
+
+  func reconcile(_ records: [MemoryRecord]) {
+    if records.contains(where: { $0.id == uncertain }) { uncertain = nil }
+  }
+
+  func send(_ id: String, on page: BotModel, in space: String? = nil) async throws {
+    struct Reply: Decodable { let ok: Bool }
+    do {
+      let reply: Reply = try await page.rpc("memory/delete", ["id": id], in: space)
+      guard reply.ok else { throw Failure.rejected("") }
+    } catch Failure.rejected("Resource not found") {
+      guard uncertain == id else { throw Failure.rejected(t("Could not delete memory")) }
+    } catch {
+      if !NightReview.refused(error) { uncertain = id }
+      throw error
+    }
+    uncertain = nil
+  }
+}
+
 @MainActor @Observable final class AccountMemory {
+  private let deletion = MemoryDeletion()
   let night = NightReview()
   private(set) var groups: [MemoryGroup]?
   private(set) var failed = false
@@ -52,13 +75,19 @@ extension BotModel {
   }
 
   func load(_ page: BotModel, in space: String? = nil) async {
-    guard !deleting, page.current else { return }
+    guard !deleting else { return }
+    await read(page, in: space)
+  }
+
+  private func read(_ page: BotModel, in space: String?) async {
+    guard page.current else { return }
     generation += 1
     let start = generation
     do {
       let fresh = try await page.accountGroups(in: space)
       guard page.current, generation == start, !Task.isCancelled else { return }
       groups = fresh
+      deletion.reconcile(fresh.flatMap { $0.lines.compactMap(\.record) })
       failed = false
       errors = errors.filter { record($0.key) != nil }
     } catch {
@@ -67,7 +96,6 @@ extension BotModel {
   }
 
   @discardableResult func forget(_ id: String, on page: BotModel) async -> Bool {
-    struct Reply: Decodable { let ok: Bool }
     guard page.current, !deleting else { return false }
     generation += 1
     deleting = true
@@ -78,17 +106,16 @@ extension BotModel {
       groups?[index].lines.removeAll { $0.record?.id == id }
     }
     do {
-      let reply: Reply = try await page.rpc("memory/delete", ["id": id], in: previous?.first?.legacySpace)
-      guard reply.ok else { throw Failure.rejected("") }
+      try await deletion.send(id, on: page, in: previous?.first?.legacySpace)
       accepted = true
     } catch {
       accepted = NightReview.refused(error) ? false : nil
       if accepted == false { groups = previous }
       errors[id] = settingsFailure(error, t("Could not delete memory"))
     }
+    await read(page, in: previous?.first?.legacySpace)
     deleting = false
-    await load(page, in: previous?.first?.legacySpace)
-    return accepted ?? (!failed && record(id) == nil)
+    return accepted ?? (page.current && !Task.isCancelled && !failed && record(id) == nil)
   }
 }
 
