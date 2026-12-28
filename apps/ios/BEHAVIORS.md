@@ -413,9 +413,14 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 
 ## S10a Attach photos and files
 
+- S27.1 Camera, library and paste prepare one photo at a time. Large or unsupported raster photos become upright JPEGs at quality 0.8 within 2048 pixels, with white behind transparency (Composing.testCameraPhotos, Composing.testPhotoBatch).
+- S27.2 Unlike Expo, native keeps accepted images up to 2048 pixels and GIFs of any dimensions byte for byte. Paste prefers a GIF over a still (Composing.testPhotoBatch, Composing.testPasteBatch).
+- S27.3 Keep dots in names, replace only an image extension with the actual format and skip unreadable photos by name without losing their neighbors (Composing.testPhotoBatch, Composing.testPastePreferredImage).
+- S27.4 File keeps the original bytes and name, even for photos (Selection.read, unchanged).
+
 - S25.1 System Paste in an empty message adds a removable photo (Replying.testPaste, Composing.testPastePhoto).
 - S25.2 Separate images accompany pasted words. Rich text alone keeps the system text paste. A picture’s URL and SVG markup stay out of the draft (Composing.testPasteWords, Composing.testPasteWebImage).
-- S25.3 Pasting several photos uses the library limits, preserves GIF data and converts HEIC to JPEG during an edit (Composing.testPasteBatch, Composing.testPasteDuringEdit, Composing.testPastePreferredImage, Composing.testPasteLargePhoto).
+- S25.3 Pasting several photos uses the library limits, preserves GIF data and converts HEIC to JPEG during an edit (Composing.testPasteBatch, Composing.testPasteDuringEdit, Composing.testPastePreferredImage, Composing.testPhotoBatch).
 - S25.4 Dictation and sending block image paste. A photo cannot follow a person into another space or a departed conversation (Composing.testPasteUnavailable, Composing.testPasteAway).
 
 - S10a.1 Attach offers Photo library, Camera and File (Replying.testAttach).
