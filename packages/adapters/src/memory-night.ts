@@ -566,6 +566,8 @@ async function journalContext(
       userId,
       user: { primaryBotId, dreamOn: true },
       appId: { in: visible.map((a) => a.id) },
+      // Older journals are kept, but not read here.
+      to: { gte: new Date(+now - 30 * day) },
     },
     select: { appId: true, from: true, to: true, text: true },
     orderBy: [{ to: "desc" }, { appId: "asc" }],
@@ -575,7 +577,7 @@ async function journalContext(
   let remaining = Math.min(400_000, contentLimit) - 2;
   for (const { appId, from, to, text } of rows) {
     if (!latest.has(appId)) latest.set(appId, to);
-    if (!text || to > now || +to < +now - 30 * day || remaining <= 0) continue;
+    if (!text || to > now || remaining <= 0) continue;
     const entry = { app: labels.get(appId)!, from, to, text };
     remaining -= JSON.stringify(entry).length + (journal.length ? 1 : 0);
     if (remaining >= 0) journal.push(entry);
@@ -748,7 +750,6 @@ export async function memoryNight(deps: NightDeps, userId: string, now = new Dat
   }
   await reviewApps(deps, userId, now, timezone, user.name);
   const cutoff = +now - 30 * day;
-  await prisma.appJournal.deleteMany({ where: { userId, to: { lt: new Date(cutoff) } } });
   const purge = deleted.filter(
     (row) =>
       +row.hiddenAt! < cutoff || (!tidyFailed && !pending.some((bot) => appliesTo(row, bot))),
