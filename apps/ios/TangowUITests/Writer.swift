@@ -212,12 +212,49 @@ import XCTest
       XCTAssertTrue(app.switches.matching(NSPredicate(format: "label CONTAINS %@", completed))
         .firstMatch.waitForExistence(timeout: 10))
       capture("memories")
+      if !french {
+        review.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertTrue(button("Apps,").waitForNonExistence(timeout: 5))
+        review.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertTrue(button("Apps,").waitForExistence(timeout: 5))
+      }
+      button("Apps,").tap()
+      let calendar = app.switches[french ? "Calendar, Studio, Personal" : "Calendar, Studio"].firstMatch
+      XCTAssertTrue(calendar.waitForExistence(timeout: 5))
+      capture(french ? "multiple-spaces" : "one-space")
+      calendar.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+      back()
+      XCTAssertTrue(button(french ? "Apps, 2 sur 3" : "Apps, 1 of 2").waitForExistence(timeout: 5))
+      let noticed = button(french ? "Repéré dans vos apps" : "Noticed in your apps")
+      if !noticed.exists || !noticed.isHittable { app.swipeUp() }
+      noticed.tap()
+      let remove = button(french ? "Supprimer The studio" : "Delete The studio")
+      app.swipeUp()
+      XCTAssertTrue(remove.waitForExistence(timeout: 5))
+      capture("findings")
+      remove.tap()
+      XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 3))
+      app.alerts.buttons[french ? "Supprimer" : "Cancel"].tap()
+      let origin = button("We review drafts")
+      if !origin.exists || !origin.isHittable { app.swipeDown() }
+      origin.tap()
+      XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Calendar, Mail,'"))
+        .firstMatch.waitForExistence(timeout: 5))
+      XCTAssertFalse(button(french ? "Ouvrir dans" : "Open in chat").exists)
+      capture("app-origin")
+      back()
+      if !button(model + ",").isHittable { app.swipeDown() }
       button(model + ",").tap()
       XCTAssertTrue(button("Swift").waitForExistence(timeout: 5))
       capture("night-model")
       if french { XCTAssertTrue(button("Swift").isSelected) }
       button(french ? "Celui de chaque bot" : "Swift").tap()
       XCTAssertTrue(searchModel.waitForExistence(timeout: 5))
+      button("Apps,").tap()
+      let other = app.switches[french ? "Calendar, Studio" : "Calendar, Studio, Personal"].firstMatch
+      XCTAssertTrue(other.waitForExistence(timeout: 5))
+      capture(french ? "one-space" : "multiple-spaces")
+      back()
       if !french {
         if !button("Show all 4").isHittable { app.swipeUp() }
         button("Show all 4").tap()

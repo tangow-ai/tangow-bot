@@ -196,7 +196,8 @@ class HTTP: NSObject, URLSessionTaskDelegate {
       throw Failure.server
     }
     if http.statusCode == 404, http.mimeType == "text/plain",
-      ["/rpc/memory/account", "/rpc/memory/listRecords"].contains(request.url?.path ?? "")
+      ["/rpc/memory/account", "/rpc/memory/listRecords", "/rpc/memory/nightApps",
+        "/rpc/memory/observations"].contains(request.url?.path ?? "")
     { throw Failure.missingRoute }
     if (400..<500).contains(http.statusCode), let message = refusal(data) {
       throw refusalMessage(message)

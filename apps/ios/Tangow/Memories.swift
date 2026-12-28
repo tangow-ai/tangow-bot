@@ -6,6 +6,7 @@ struct MemoryRecord: Decodable, Identifiable {
     let messageId, spaceId, botName: String?
   }
   let id, text, scope, createdAt: String
+  let origin: String?
   let source: Source?
   let canDelete: Bool
 }
@@ -153,8 +154,16 @@ struct PersonalMemory: View {
             }
           }
         }
+        if list.night.displayed { Findings(page: page, list: list.night.findings) }
       }
     }.aboveBar().navigationTitle(t("Memory")).tint(Tokens.primary)
+      .task(id: list.night.status?.enabled == true && phase == .active) {
+        if list.night.status?.enabled == true && phase == .active {
+          async let apps: Void = list.night.apps.load(page)
+          await list.night.findings.load(page)
+          await apps
+        }
+      }
       .navigationDestination(item: $detail) { id in
         MemoryDetail(page: page, list: list, id: id, open: open)
       }
@@ -199,8 +208,7 @@ private struct MemoryDetail: View {
         Section {
           VStack(alignment: .leading) {
             Text(verbatim: row.text).textSelection(.enabled)
-            if let name = row.source?.botName { Text(verbatim: name).font(.footnote).foregroundStyle(.secondary) }
-            memoryDate(row.createdAt)
+            memoryDate(row.createdAt, origin: row.origin)
           }
           if let source = row.source {
             Button(t("Open in chat")) {
@@ -286,9 +294,12 @@ struct MemoryGroups: View {
   }
 }
 
-@ViewBuilder private func memoryDate(_ raw: String) -> some View {
-  if let date = botDate(raw) ?? (try? Date(raw, strategy: .iso8601)) {
-    Text(date.formatted(.dateTime.day().month().year().locale(Language.shared.locale)))
+@ViewBuilder private func memoryDate(_ raw: String, origin: String? = nil) -> some View {
+  let date = botDate(raw) ?? (try? Date(raw, strategy: .iso8601))
+  let stamp = date?.formatted(.dateTime.day().month().year().locale(Language.shared.locale))
+  let parts = [origin, stamp].compactMap { $0 }.filter { !$0.isEmpty }
+  if !parts.isEmpty {
+    Text(verbatim: parts.joined(separator: ", "))
       .font(.footnote).foregroundStyle(.secondary)
   }
 }
@@ -302,7 +313,7 @@ private struct MemoryRow: View {
     VStack(alignment: .leading) {
       Text(verbatim: row.text).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
         .textSelection(.enabled)
-      memoryDate(row.createdAt)
+      memoryDate(row.createdAt, origin: row.origin)
       HStack {
         if let source = row.source {
           Button {

@@ -16,9 +16,10 @@ let memory = {
   updatedAt: "2026-01-01T00:00:00Z",
 };
 let nightFailed = true;
+let dreamOn = true;
 let nightModel: { provider: string; modelId: string } | null = null;
 const review = () => ({
-  dreamOn: true,
+  dreamOn,
   nightModel,
   nightFailed,
   timezone: "Europe/Paris",
@@ -27,6 +28,15 @@ const review = () => ({
 });
 let recall: { provider: string; modelId: string } | null = null;
 let personal = { ...memory, id: "personal", scope: "user", path: "Preferences" };
+let calendarRead = true;
+const findings = [
+  { id: "weekly", text: "The studio meets on Tuesday mornings.", apps: ["Calendar", "Mail"] },
+  { id: "draft", text: "The next draft is due on Friday.", apps: ["Mail"] },
+].map((row) => ({
+  ...row,
+  firstSeenAt: "2026-03-10T12:00:00Z",
+  lastSeenAt: "2026-03-12T12:00:00Z",
+}));
 const records = [
   {
     id: "brief",
@@ -39,7 +49,8 @@ const records = [
     id: "review",
     text: "We review drafts on Fridays.",
     scope: "space",
-    source: { botId: "1", messageId: null },
+    source: null,
+    apps: ["Calendar", "Mail"],
     canDelete: false,
   },
   {
@@ -945,6 +956,43 @@ const server = createServer(async (req, res) => {
         messageId: null,
       },
     });
+  if (req.url === "/rpc/memory/nightApps") {
+    const home = { spaceId: "home", space: "Personal", kind: "connection" };
+    return reply({
+      json: [
+        {
+          ...home,
+          id: "calendar",
+          name: "Calendar",
+          accountName: "Studio",
+          nightRead: calendarRead,
+        },
+        { ...home, id: "mail", name: "Mail", accountName: "Inbox", nightRead: true },
+        ...(nightModel
+          ? [
+              {
+                id: "notes",
+                name: "Notes",
+                spaceId: "lab",
+                space: "Lab",
+                kind: "mcp",
+                nightRead: false,
+              },
+            ]
+          : []),
+      ],
+    });
+  }
+  if (req.url === "/rpc/memory/setNightRead") {
+    calendarRead = JSON.parse(body).json.nightRead;
+    return reply({ json: { ok: true } });
+  }
+  if (req.url === "/rpc/memory/observations") return reply({ json: findings });
+  if (req.url === "/rpc/memory/dismissObservation") {
+    const index = findings.findIndex((row) => row.id === JSON.parse(body).json.id);
+    if (index >= 0) findings.splice(index, 1);
+    return reply({ json: { ok: true } });
+  }
   if (req.url === "/rpc/memory/account") {
     const about = records
       .filter((row) => row.scope === "user")
@@ -1233,7 +1281,8 @@ const server = createServer(async (req, res) => {
     });
   if (req.url === "/rpc/preferences/update") {
     const input = JSON.parse(body).json;
-    if (input.dreamOn) {
+    if (input.dreamOn !== undefined) {
+      dreamOn = input.dreamOn;
       nightFailed = false;
       return reply({ json: { ...review(), nightEndedAt: null } });
     }
