@@ -266,7 +266,7 @@ export function BotsSidebar(props: BotsSidebarProps) {
                     ref={everyPage ? listRef : undefined}
                     onScroll={everyPage ? syncStuckSpace : undefined}
                     data-stuck={everyPage && stuckSpace ? "" : undefined}
-                    className="rk-space-list rk-scroll flex flex-1 touch-pan-y flex-col gap-0.5 overflow-y-auto px-2.5 pt-1 pb-2.5 max-md:px-3"
+                    className="rk-space-list rk-scroll flex flex-1 touch-pan-y touch-pinch-zoom flex-col gap-0.5 overflow-y-auto px-2.5 pt-1 pb-2.5 max-md:px-3"
                   >
                     {everyPage ? (
                       spaces.map((space, index) => {

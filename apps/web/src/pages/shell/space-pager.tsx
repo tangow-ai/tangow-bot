@@ -27,7 +27,7 @@ export function SpacePager({
     <div
       ref={pager}
       data-testid="space-pager"
-      className="relative min-h-0 flex-1 touch-pan-y overflow-hidden overscroll-x-contain"
+      className="relative min-h-0 flex-1 touch-pan-y touch-pinch-zoom overflow-hidden overscroll-x-contain"
     >
       <div ref={track} className="absolute inset-0">
         {/* The neighbours are drawn only while a swipe can bring them into view. */}

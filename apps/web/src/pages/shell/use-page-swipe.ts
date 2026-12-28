@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
 import { startTransition, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { LONG_PRESS_MS } from "./use-long-press";
 
 /** Without a wheel event for this long (ms), the fingers have let go. */
 const RELEASE_MS = 120;
@@ -17,6 +18,8 @@ const FASTEST = 1.2;
 const SPEED_MS = 60;
 /** The critically damped spring a released page lands on, per ms. */
 const SPRING = 0.018;
+/** Once the page has left, this far (px) straight up or down is a scroll of its list. */
+const SCROLL_AGAIN = 12;
 /** A finger that moved this far (px) swipes; the rows' long press gives up at 10. */
 const TOUCH_SLOP = 11;
 
@@ -185,6 +188,7 @@ export function usePageSwipe(props: PageSwipe): boolean {
     let spent = 0;
     let slowest = 0;
     let pushes = 0;
+    let upright = 0;
 
     const onWheel = (event: WheelEvent) => {
       // A pinch arrives as a wheel with Ctrl held.
@@ -201,6 +205,11 @@ export function usePageSwipe(props: PageSwipe): boolean {
       // The first few pixels decide: a scroll that leans sideways stays a scroll.
       if (!axis && Math.hypot(sumX, sumY) >= 6) {
         axis = Math.abs(sumX) > Math.abs(sumY) * 1.5 ? "x" : "y";
+      }
+      if (spent) {
+        const scrolls = Math.abs(event.deltaY) > Math.abs(event.deltaX) * 1.5;
+        upright = scrolls ? upright + Math.abs(event.deltaY) : 0;
+        if (upright >= SCROLL_AGAIN) axis = "y";
       }
       if (axis === "y") return;
       // Browsers only let a whole scroll be taken over from its first event.
@@ -233,7 +242,7 @@ export function usePageSwipe(props: PageSwipe): boolean {
       if (flicked || gone >= width) {
         spent = Math.sign(offset);
         slowest = Number.POSITIVE_INFINITY;
-        pushes = 0;
+        pushes = upright = 0;
         land(Math.max(-FASTEST, Math.min(FASTEST, velocity)));
       } else {
         timer = window.setTimeout(() => land(0), RELEASE_MS);
@@ -254,7 +263,9 @@ export function usePageSwipe(props: PageSwipe): boolean {
       if (!finger.swipes) {
         const down = Math.abs(event.clientY - finger.y);
         if (Math.hypot(delta, down) < TOUCH_SLOP) return;
-        if (Math.abs(delta) <= down) {
+        // Held still for that long, it has opened a row's menu.
+        const pressed = event.timeStamp - finger.at >= LONG_PRESS_MS;
+        if (pressed || Math.abs(delta) <= down) {
           finger = null;
           return;
         }
