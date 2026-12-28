@@ -4,6 +4,7 @@ import type {
   ConnectorProvider,
   ConnectorTool,
 } from "@tangow/adapter-kit";
+import { MemoryConflictError } from "@tangow/adapter-kit";
 import {
   createMemoryStore,
   EncryptedSecretStore,
@@ -17,6 +18,7 @@ import {
   activeMemory,
   createDb,
   createThreadMessage,
+  IsolationError,
   sendUserMessage,
   visibleObservations,
 } from "@tangow/db";
@@ -39,7 +41,13 @@ import {
 } from "../../../packages/adapters/src/memory-context.js";
 import { searchMemory } from "../../../packages/adapters/src/memory-search.js";
 import { recallScope } from "../../../packages/adapters/src/recall-scope.js";
-import { accountMemories, deleteMemory, exportMemories, listMemories } from "./memories.js";
+import {
+  accountMemories,
+  deleteMemory,
+  exportMemories,
+  listMemories,
+  saveMemory,
+} from "./memories.js";
 
 const { prisma, pool } = createDb(process.env.DATABASE_URL!);
 const organizationId = "night-org";
@@ -949,8 +957,57 @@ async function sharedNight(label: string) {
   return { ...f, status: () => prisma.user.findUniqueOrThrow({ where }) };
 }
 
-it.each(["replace", "retire"])(
-  "cannot %s a later correction from another chat with an older message",
+it("adds and corrects personal memories across member spaces without changing their audience", async () => {
+  const f = await fixture("manual");
+  const peer = await fixture("manual-peer");
+  const deps = { prisma, memory: new MarkdownMemoryStore(prisma) };
+  const save = (input: Parameters<typeof saveMemory>[2]) => saveMemory(deps, f.actor, input);
+  const spaceId = "print-room";
+  await f.addSpace(spaceId);
+  const personal = await save({ spaceId: null, text: "Metric units" });
+  const space = await save({ spaceId, text: "Blue paper" });
+  const edit = { id: space.id, text: "Cream paper" };
+  const corrected = await save(edit);
+  expect(await save(edit)).toEqual(corrected);
+  await expect(save({ ...edit, text: "White paper" })).rejects.toThrow(MemoryConflictError);
+  expect(await accountMemories(prisma, f.actor)).toMatchObject([
+    { spaceId: null, records: [{ id: personal.id, text: "Metric units" }] },
+    { spaceId, records: [{ id: corrected.id, text: edit.text }] },
+  ]);
+  await expect(save({ spaceId: peer.actor.spaceId, text: "Private" })).rejects.toThrow(
+    IsolationError,
+  );
+  await expect(saveMemory(deps, peer.actor, { id: personal.id, text: "Private" })).rejects.toThrow(
+    IsolationError,
+  );
+  await prisma.memory.createMany({
+    data: [
+      { ...f.target, id: "team", userId: null, text: "Team" },
+      {
+        ...f.target,
+        id: "local",
+        text: "Morning",
+        sourceThreadId: f.threadId,
+        sourceMessageId: (await f.send("Morning")).id,
+        seenIn: ["calendar"],
+      },
+    ],
+  });
+  await expect(save({ id: "team", text: "Private" })).rejects.toThrow(IsolationError);
+  const bot = await save({ id: "local", text: "Evening" });
+  expect(await prisma.memory.findUnique({ where: bot })).toMatchObject({
+    ...f.target,
+    text: "Evening",
+    sourceThreadId: null,
+    sourceMessageId: null,
+    seenIn: [],
+  });
+  await deleteMemory(prisma, f.actor, bot.id);
+  await expect(save({ id: bot.id, text: "Morning" })).rejects.toThrow(IsolationError);
+});
+
+it.each(["replace", "retire", "manual"])(
+  "an older message cannot undo a later correction (%s)",
   async (action) => {
     const f = await sharedNight(`later-${action}`);
     const other = await f.addBot("-proofs");
@@ -966,8 +1023,8 @@ it.each(["replace", "retire"])(
         id: action,
         createdAt: new Date("2025-01-02"),
         text: "Leaf stamp",
-        sourceThreadId: f.threadId,
-        sourceMessageId: update.id,
+        sourceThreadId: action === "manual" ? null : f.threadId,
+        sourceMessageId: action === "manual" ? null : update.id,
       },
     });
     const scope = { ...other.target, threadId: other.threadId, through: 10 };
@@ -975,7 +1032,7 @@ it.each(["replace", "retire"])(
       writeNightMemory(
         prisma,
         scope,
-        action === "replace" ? { content: "Star stamp", replaces: [id], because } : { id, because },
+        action !== "retire" ? { content: "Star stamp", replaces: [id], because } : { id, because },
       );
     expect(await edit(old.id)).toHaveProperty("error");
     const latest = await other.send("We switched back to the star");
@@ -1001,6 +1058,10 @@ it("keeps facts saved elsewhere read-only at night but can learn a later change 
       { ...other.target, id: "unrel", text: "Unrelated" },
     ],
   });
+  const corrected = await prisma.memory.create({
+    data: { ...other.target, botId: null, id: "cream", text: "Cream paper" },
+  });
+  await prisma.memory.update({ where: { id: "paper" }, data: { replacedById: corrected.id } });
   const edits: unknown[] = [];
   await f.night(async (r) => {
     const { messages } = JSON.parse(r.prompt);

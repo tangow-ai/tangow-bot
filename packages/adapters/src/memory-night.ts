@@ -280,17 +280,26 @@ async function dream(
       alreadyRead.unshift(message);
     }
   }
-  const memories = await prisma.memory.findMany({
+  const rows = await prisma.memory.findMany({
     where: {
       OR: [
         activeMemories(scope, { scope: "bot", botId }),
         activeMemories(scope, { scope: "space" }),
         activeMemories(scope, { scope: "user" }),
         { userId, sourceThreadId: threadId, ...activeMemory },
+        {
+          userId,
+          sourceThreadId: threadId,
+          sourceMessageId: { in: batch.map((m) => m.id) },
+          replacedById: { not: null },
+        },
       ],
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
+  // A correction made elsewhere can lose its chat link. Keep only the original
+  // evidence for this batch, never an obsolete version of this bot's own facts.
+  const memories = rows.filter((row) => !row.replacedById || !appliesTo(row, bot));
   const prompt = JSON.stringify({
     today: date(now),
     space: bot.space.name,
