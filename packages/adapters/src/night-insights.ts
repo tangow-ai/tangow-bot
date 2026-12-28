@@ -26,7 +26,7 @@ export function insightReview(
   const text = z.string().trim().min(1).max(500);
   const seenIn = z.array(z.enum([...apps.labels.keys()])).min(1);
   const journal = z.strictObject({
-    app: z.enum([...apps.labels.keys()]),
+    app: z.enum([...windows.keys()]),
     text: z.string().max(4000).trim(),
   });
   const record = z.strictObject({ id: id.optional(), text: text.max(180), seenIn });
@@ -49,12 +49,6 @@ export function insightReview(
   });
   const tools: ConnectorTool[] = [
     {
-      name: "write_journal",
-      description:
-        "Save the journal for this app’s window after a successful read. Use empty text if nothing matters. Replaces any earlier draft for this window.",
-      inputSchema: z.toJSONSchema(journal),
-    },
-    {
       name: "record_observation",
       description:
         "Write one or two short, plain sentences for the person about what you noticed and since when. Cite the app labels from the journal or successful reads in seenIn. Supply its id to revise an existing observation.",
@@ -74,6 +68,13 @@ export function insightReview(
     },
     ...apps.tools,
   ];
+  if (windows.size)
+    tools.unshift({
+      name: "write_journal",
+      description:
+        "Save the journal for this app’s window after a successful read. Use empty text if nothing matters. Replaces any earlier draft for this window.",
+      inputSchema: z.toJSONSchema(journal),
+    });
   const current = new Map(observations.map((o) => [o.id, o.seenIn]));
   return {
     instructions,

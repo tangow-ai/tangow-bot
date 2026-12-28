@@ -548,7 +548,7 @@ async function journalContext(
   userId: string,
   primaryBotId: string,
   now: Date,
-  labels: Map<string, string>,
+  { byId: labels, readable }: Awaited<ReturnType<typeof nightReads>>,
 ) {
   const visible = (await nightApps(prisma, userId)).filter((a) => a.nightRead && labels.has(a.id));
   const rows = await prisma.appJournal.findMany({
@@ -570,11 +570,15 @@ async function journalContext(
     remaining -= JSON.stringify(entry).length + (journal.length ? 1 : 0);
     if (remaining >= 0) journal.push(entry);
   }
-  const windows = visible.flatMap(({ id }) => {
-    const last = latest.get(id);
-    const from = new Date(last ? Math.max(+last, +now - 7 * day) : +now - day);
-    return from < now ? [{ app: labels.get(id)!, from, to: now }] : [];
-  });
+  const priority = (id: string) => latest.get(id)?.getTime() ?? Number.MIN_SAFE_INTEGER;
+  const windows = visible
+    .filter(({ id }) => readable.has(id))
+    .sort((a, b) => priority(a.id) - priority(b.id))
+    .flatMap(({ id }) => {
+      const last = latest.get(id);
+      const from = new Date(last ? Math.max(+last, +now - 7 * day) : +now - day);
+      return from < now ? [{ app: labels.get(id)!, from, to: now }] : [];
+    });
   return { windows, journal: journal.reverse() };
 }
 
@@ -601,7 +605,7 @@ async function reviewApps(
     await runNight(deps, bot, async (context, secrets, contentLimit) => {
       const apps = await nightReads(deps, connector, context, secrets, enabled, contentLimit);
       read = apps.read;
-      const { windows, journal } = await journalContext(prisma, userId, bot.id, now, apps.byId);
+      const { windows, journal } = await journalContext(prisma, userId, bot.id, now, apps);
       const observations = await visibleObservations(prisma, userId);
       const dismissed = await prisma.observation.findMany({
         where: { userId, dismissedAt: { not: null } },

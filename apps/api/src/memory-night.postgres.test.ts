@@ -1733,14 +1733,18 @@ it("keeps completed journals through interruption and resumes each app at its ow
   const f = await appNight("journal");
   const { userId, spaceId } = f.target;
   const board = await prisma.mcpServer.create({
-    data: { userId, spaceId, name: "Board", slug: "board", transport: "sse" },
+    data: { userId, spaceId, name: "Work board", slug: "board", transport: "sse" },
+  });
+  const notes = await prisma.mcpServer.create({
+    data: { userId, spaceId, name: "Notes", slug: "notes", transport: "sse" },
   });
   const mail = f.seenIn[0]!;
-  const connector = journalConnector({ list_board: board.id, list_mail: mail });
+  const tools = { list_board: board.id, list_mail: mail };
   const date = (day: number) => new Date(Date.UTC(2026, 4, day));
   const reviews: string[][] = [];
   const refusals: unknown[] = [];
-  for (const day of [1, 2, 3, 4, 12, 13]) {
+  const order = new Map<number, string[]>();
+  for (const day of [1, 1, 2, 3, 4, 12, 13]) {
     if (day === 4)
       await prisma.mcpServer.update({ where: { id: board.id }, data: { nightRead: false } });
     await f.night(
@@ -1748,19 +1752,26 @@ it("keeps completed journals through interruption and resumes each app at its ow
         const { windows, journal } = JSON.parse(r.prompt);
         if (!windows) return;
         reviews.push(journal.map((entry: { text: string }) => entry.text));
+        order.set(
+          day,
+          windows.map(({ app }: { app: string }) => app.split(" (")[0]),
+        );
         const label = (name: string) =>
           windows.find((w: { app: string }) => w.app.startsWith(name)).app;
         const write = (app: string, text: string) =>
           r.executeTool!("write_journal", { app, text }, "save");
-        if (day === 2)
-          await r.executeTool!(
-            "record_observation",
-            {
-              text: "The lab schedule keeps slipping.",
-              seenIn: [journal[0].app],
-            },
-            "cite",
-          );
+        if (!windows.length) {
+          if (day === 1)
+            await r.executeTool!(
+              "record_observation",
+              {
+                text: "The lab schedule keeps slipping.",
+                seenIn: [journal[0].app],
+              },
+              "cite",
+            );
+          return;
+        }
         if (day !== 3) {
           await r.executeTool!("list_mail", {}, "mail");
           await write(label("Mail"), day === 1 ? "" : "Mail update");
@@ -1769,18 +1780,22 @@ it("keeps completed journals through interruption and resumes each app at its ow
         if (day <= 3) {
           await r.executeTool!("list_board", {}, "board");
           if (day === 3) refusals.push(await write(label("Mail"), "Unread mail"));
-          await write(label("Board"), "draft");
-          await write(label("Board"), "Board change");
+          await write(label("Work board"), "draft");
+          await write(label("Work board"), "Board change");
         }
       },
       undefined,
-      day === 12 ? journalConnector({}) : connector,
+      journalConnector(day === 12 ? {} : day === 3 ? { ...tools, list_notes: notes.id } : tools),
       date(day),
     );
   }
+  expect(order.get(3)).toEqual(["Notes", "Work board", "Mail"]);
+  expect(order.get(12)).toEqual([]);
+  expect(await prisma.appJournal.count({ where: { userId, appId: notes.id } })).toBe(0);
   expect(refusals).toMatchObject([{ error: expect.any(String) }]);
   expect(reviews).toEqual([
     [],
+    ["Board change"],
     ["Board change"],
     ["Board change", "Mail update"],
     ["Mail update"],
