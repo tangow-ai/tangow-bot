@@ -609,7 +609,7 @@ export async function updateScheduleFromTool(
   });
   if (!existing) return { error: "Routine not found." };
   if (!input.inGroup && existing.thread?.groupId) {
-    return { error: "This routine belongs to a group: change it from that group." };
+    return { error: "This routine belongs to a channel: change it from that channel." };
   }
 
   const timezone = input.timezone ?? existing.timezone;

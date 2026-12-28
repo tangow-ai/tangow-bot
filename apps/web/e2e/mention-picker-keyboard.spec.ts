@@ -27,7 +27,7 @@ test("mention picker completes with Enter and Tab", async ({ page }, testInfo) =
   const panel = page.getByTestId("side-panel");
   await panel.getByRole("button", { name: "Researcher" }).click();
   await panel.getByRole("button", { name: "Research Writer" }).click();
-  await page.getByRole("button", { name: "Create group", exact: true }).click();
+  await page.getByRole("button", { name: "Create channel", exact: true }).click();
   await page.waitForURL(/\/app\/g\/[^/]+$/);
 
   const composer = page.getByRole("combobox", { name: "Message Mention keys team" });
@@ -109,7 +109,7 @@ test("mentions stay inline where typed, in the composer and the sent bubble", as
   const panel = page.getByTestId("side-panel");
   await panel.getByRole("button", { name: "Ivy" }).click();
   await panel.getByRole("button", { name: "Atlas" }).click();
-  await page.getByRole("button", { name: "Create group", exact: true }).click();
+  await page.getByRole("button", { name: "Create channel", exact: true }).click();
   await page.waitForURL(/\/app\/g\/[^/]+$/);
 
   const composer = page.getByRole("combobox", { name: "Message Launch" });

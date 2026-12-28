@@ -502,6 +502,7 @@ import {
   skillUpdateFromTool,
   userSkillsOpenedIn,
 } from "./skill-tools.js";
+import { SlackDraftRecipients } from "./slack-draft-recipients.js";
 import type { TakeoverResumeCheckpoint } from "./takeover-resume.js";
 import {
   continueRunClaimFence,
@@ -3636,6 +3637,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           return typedYes ? createChannel(card, "denied") : { error: CONFIRM_CHANNEL_ERROR };
         };
 
+        const slackRecipients = directModel ? undefined : new SlackDraftRecipients();
         const applyTool = async (
           name: string,
           args: Record<string, unknown>,
@@ -3956,6 +3958,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
             toolRequiresExplicitApproval(name) ||
             outbound.kind !== "none";
           const route = connectorCall.route;
+          const slackRoute =
+            messageApp === "slack" && route?.connectorId === "mcp" && route.resourceId
+              ? route
+              : undefined;
           // One of the person's own apps reached by their primary bot, as opposed to Tangow's
           // built-in destinations.
           const personApp =
@@ -4370,6 +4376,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 { toolName: ownToolName, args },
                 pluginProviders,
               );
+              if (proposal?.card === "chat" && slackRoute) {
+                const name = slackRecipients?.name(slackRoute, proposal.conversation.value);
+                if (name && !containsSecret(name, runSecrets)) proposal.conversationName = name;
+              }
               prepared = proposal && acceptDraftProposal(args, proposal, schema);
             }
             drafted = prepared && draftRequest(effectRequest, CATALOG_APPROVAL_TOOL, prepared);
@@ -5979,7 +5989,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             return finish(result);
           }
           if (name === "handoff_to_bot") {
-            if (!thread.groupId) return finish({ error: "handoff_to_bot is only for group chats" });
+            if (!thread.groupId) return finish({ error: "handoff_to_bot is only for channels" });
             const result = await handoffToGroupBot(deps, run, thread.groupId, {
               bot_id: args.bot_id ? String(args.bot_id) : undefined,
               confirm_name: args.confirm_name ? String(args.confirm_name) : undefined,
@@ -6041,6 +6051,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             )) {
               if (event.type === "result") {
                 result = event.data;
+                if (slackRoute) slackRecipients?.record(slackRoute, args, result);
                 const logIds = collectLogIds(event.data);
                 for (const logId of logIds) {
                   await deps.events.append({

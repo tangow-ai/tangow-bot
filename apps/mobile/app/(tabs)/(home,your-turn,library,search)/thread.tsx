@@ -20,7 +20,11 @@ import type {
   ThreadItem,
   ThreadMessagePage,
 } from "@tangow/contracts";
-import { canReactToThreadMessage, MESSAGE_REACTIONS } from "@tangow/contracts";
+import {
+  ATTACHMENT_MAX_COUNT,
+  canReactToThreadMessage,
+  MESSAGE_REACTIONS,
+} from "@tangow/contracts";
 import type {
   ComposerMention,
   ImageStack as ImageStackModel,
@@ -248,7 +252,12 @@ import { native, useMobileTokens, useResolvedAppearance } from "../../../lib/nat
 import type { MenuAction } from "../../../lib/native-menu";
 import { openingRowCount } from "../../../lib/opening-rows";
 import type { PickedAttachment } from "../../../lib/pick-attachments";
-import { pickDocuments, pickFromLibrary, takePhoto } from "../../../lib/pick-attachments";
+import {
+  pickDocuments,
+  pickFromLibrary,
+  pickImages,
+  takePhoto,
+} from "../../../lib/pick-attachments";
 import { pinnedJumpOffset } from "../../../lib/pinned-jump";
 import { reactionPopKey, useReactionPops } from "../../../lib/reaction-pop";
 import { threadRefreshDelayMs } from "../../../lib/refresh";
@@ -1743,13 +1752,18 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     const result = await picker(activePendingAttachments.length);
     if ((groupId ?? botId) !== targetKey) return;
     if (result.attachments.length) {
-      setPendingAttachments((current) => [
-        ...current,
-        ...result.attachments.map((attachment) => ({
-          ...attachment,
-          threadKey: targetKey,
-        })),
-      ]);
+      setPendingAttachments((current) => {
+        // Another paste may have filled the last slot while the images were loading.
+        const remaining = ATTACHMENT_MAX_COUNT - attachmentsForThread(current, targetKey).length;
+        if (remaining <= 0) return current;
+        return [
+          ...current,
+          ...result.attachments.slice(0, remaining).map((attachment) => ({
+            ...attachment,
+            threadKey: targetKey,
+          })),
+        ];
+      });
     }
     setAttachmentNotice(
       result.skipped.length
@@ -2614,6 +2628,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
         focused,
         setFocused,
         textInputRef,
+        onInputLayout,
         linkPreview,
         dictation,
         releaseSmartReply,
@@ -2918,6 +2933,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
               ) : (
                 <TextInput
                   ref={textInputRef}
+                  onLayout={onInputLayout}
                   onChangeText={updateDraft}
                   onSelectionChange={(event) => trackSelection(event.nativeEvent.selection)}
                   accessibilityLabel={composerName(t, displayName, answerName)}
@@ -3245,6 +3261,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
             mentionTargets={composerMentionTargets}
             agentSkills={agentSkills}
             shared={shared}
+            onImagePaste={(images) => void addAttachments((count) => pickImages(count, images))}
             smartReply={{ rows, snapshot: snap, viewer, creatorId, botId, displayName }}
           >
             {renderComposer}
