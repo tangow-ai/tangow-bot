@@ -183,7 +183,7 @@ export default function Account() {
       setArchivedGroups((groups) => groups.filter((group) => group.id !== groupId));
     } catch (restoreError) {
       Alert.alert(
-        t("Could not restore group"),
+        t("Could not restore channel"),
         restoreError instanceof Error ? restoreError.message : t("Try again."),
       );
     }
@@ -194,11 +194,11 @@ export default function Account() {
     const remove = action === "remove";
     Alert.alert(
       group.name,
-      remove ? t("Delete this group? Bots and their solo threads are kept.") : undefined,
+      remove ? t("Delete this channel? Bots and their solo threads are kept.") : undefined,
       [
         { text: t("Cancel"), style: "cancel" },
         {
-          text: remove ? t("Delete") : t("Leave group"),
+          text: remove ? t("Delete") : t("Leave channel"),
           style: "destructive",
           onPress: () =>
             void rpc(`groups/${action}`, { groupId: group.id })
@@ -207,7 +207,7 @@ export default function Account() {
               )
               .catch((err) =>
                 Alert.alert(
-                  remove ? t("Could not delete group") : t("Could not leave group"),
+                  remove ? t("Could not delete channel") : t("Could not leave channel"),
                   err instanceof Error ? err.message : t("Try again."),
                 ),
               ),
@@ -510,7 +510,7 @@ export default function Account() {
 
         {archivedGroups.length > 0 ? (
           <View style={styles.archivedSection}>
-            <Text style={styles.sectionTitle}>{t("Archived groups")}</Text>
+            <Text style={styles.sectionTitle}>{t("Archived channels")}</Text>
             {archivedGroups.map((group) => (
               <View key={group.id} style={styles.archivedRow}>
                 <Text numberOfLines={2} style={styles.archivedName}>

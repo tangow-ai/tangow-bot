@@ -466,7 +466,7 @@ msgstr "{spaceName} içinde bir yer."
 
 #: src/pages/shell/bot-picker.tsx:105
 #: src/pages/shell/bot-picker.tsx:106
-msgid "About groups"
+msgid "About channels"
 msgstr ""
 
 #: src/pages/shell/bot-picker.tsx:133
@@ -776,7 +776,7 @@ msgid "Archive"
 msgstr "Arşivle"
 
 #: src/pages/GroupPanel.tsx:509
-msgid "Archive group"
+msgid "Archive channel"
 msgstr ""
 
 #: src/pages/shell/sidebar-footer.tsx:56
@@ -1107,9 +1107,18 @@ msgstr ""
 msgid "Changing…"
 msgstr "Değiştiriliyor…"
 
+#: src/pages/shell/thread-header.tsx:127
+msgid "Channel"
+msgstr "Kanal"
+
 #: src/components/AskCard.tsx:91
 msgid "Channel created"
-msgstr ""
+msgstr "Kanal oluşturuldu"
+
+#: src/pages/GroupPanel.tsx:391
+#: src/pages/GroupPanel.tsx:430
+msgid "Channel settings"
+msgstr "Kanal ayarları"
 
 #: src/pages/MessagingSettingsOverlay.tsx:201
 msgid "Channels"
@@ -1124,8 +1133,8 @@ msgid "Chat apps"
 msgstr "Sohbet uygulamaları"
 
 #: src/pages/SpaceGeneralSettings.tsx:40
-msgid "Chat apps, group channels, and agent connections."
-msgstr "Sohbet uygulamaları, grup kanalları ve ajan bağlantıları."
+msgid "Chat apps, group chats, and agent connections."
+msgstr "Sohbet uygulamaları, grup sohbetleri ve ajan bağlantıları."
 
 #: src/pages/shell/command-palette.tsx:244
 msgid "Chats"
@@ -1482,7 +1491,7 @@ msgid "Could not approve this server"
 msgstr "Bu sunucu onaylanamadı"
 
 #: src/pages/GroupPanel.tsx:366
-msgid "Could not archive group"
+msgid "Could not archive channel"
 msgstr ""
 
 #: src/pages/shell/message-cards.tsx:159
@@ -1558,8 +1567,8 @@ msgid "Could not create bot"
 msgstr "Bot oluşturulamadı"
 
 #: src/pages/GroupPanel.tsx:224
-msgid "Could not create group"
-msgstr "Grup oluşturulamadı"
+msgid "Could not create channel"
+msgstr "Kanal oluşturulamadı"
 
 #: src/pages/shell/dialogs.tsx:175
 msgid "Could not create section"
@@ -1574,8 +1583,8 @@ msgid "Could not delete bot"
 msgstr "Bot silinemedi"
 
 #: src/pages/shell/dialogs.tsx:553
-msgid "Could not delete group"
-msgstr "Grup silinemedi"
+msgid "Could not delete channel"
+msgstr "Kanal silinemedi"
 
 #: src/pages/shell/dialogs.tsx:556
 msgid "Could not delete routine"
@@ -1617,8 +1626,8 @@ msgstr "Yetenek içe aktarılamadı"
 
 #: src/pages/GroupPanel.tsx:369
 #: src/pages/shell/dialogs.tsx:606
-msgid "Could not leave group"
-msgstr "Gruptan ayrılınamadı"
+msgid "Could not leave channel"
+msgstr "Kanaldan ayrılınamadı"
 
 #: src/pages/bot-page/KnowledgeTab.tsx:182
 #: src/pages/bot-page/page-kit.tsx:82
@@ -1732,8 +1741,8 @@ msgid "Could not remove"
 msgstr "Kaldırılamadı"
 
 #: src/pages/GroupPanel.tsx:368
-msgid "Could not remove group"
-msgstr "Grup kaldırılamadı"
+msgid "Could not remove channel"
+msgstr "Kanal kaldırılamadı"
 
 #: src/components/ApprovalRulesSettings.tsx:84
 msgid "Could not remove rule"
@@ -1772,8 +1781,8 @@ msgid "Could not save Auto Review"
 msgstr "Otomatik inceleme kaydedilemedi"
 
 #: src/pages/GroupPanel.tsx:364
-msgid "Could not save group"
-msgstr "Grup kaydedilemedi"
+msgid "Could not save channel"
+msgstr "Kanal kaydedilemedi"
 
 #: src/pages/Onboarding.tsx:255
 msgid "Could not save model"
@@ -1938,15 +1947,11 @@ msgstr "Bot oluşturulsun mu?"
 
 #: src/lib/approval-labels.ts:18
 msgid "Create channel"
-msgstr ""
+msgstr "Kanal oluştur"
 
 #: src/components/AskCard.tsx:515
 msgid "Create channel?"
-msgstr ""
-
-#: src/pages/GroupPanel.tsx:281
-msgid "Create group"
-msgstr "Grup oluştur"
+msgstr "Kanal oluşturulsun mu?"
 
 #: src/pages/shell/bot-picker.tsx:74
 #: src/pages/shell/sidebar.tsx:294
@@ -1954,8 +1959,8 @@ msgid "Create new Bot"
 msgstr "Yeni bot oluştur"
 
 #: src/pages/shell/bot-picker.tsx:100
-msgid "Create new Group"
-msgstr "Yeni grup oluştur"
+msgid "Create new Channel"
+msgstr "Yeni kanal oluştur"
 
 #: src/pages/shell/bot-picker.tsx:128
 msgid "Create new Space"
@@ -2083,8 +2088,8 @@ msgid "Delete {0}?"
 msgstr "{0} silinsin mi?"
 
 #: src/pages/GroupPanel.tsx:518
-msgid "Delete group"
-msgstr "Grubu sil"
+msgid "Delete channel"
+msgstr "Kanalı sil"
 
 #: src/pages/shell/dialogs.tsx:476
 msgid "Delete memories too"
@@ -2555,17 +2560,12 @@ msgstr "Biraz kil al."
 msgid "Group"
 msgstr "Grup"
 
-#: src/pages/GroupPanel.tsx:391
-#: src/pages/GroupPanel.tsx:430
-msgid "Group settings"
-msgstr "Grup ayarları"
+#: src/pages/MessagingSettingsOverlay.tsx:201
+msgid "Group chats"
+msgstr "Grup sohbetleri"
 
 #: src/pages/ExternalConversationSettings.tsx:59
 msgid "Group updates"
-msgstr ""
-
-#: src/pages/shell/dialogs.tsx:133
-msgid "Groups"
 msgstr ""
 
 #: src/pages/onboarding-integrations.tsx:100
@@ -2822,8 +2822,8 @@ msgstr ""
 
 #: src/pages/BotContextMenu.tsx:242
 #: src/pages/GroupPanel.tsx:419
-msgid "Leave group"
-msgstr "Gruptan ayrıl"
+msgid "Leave channel"
+msgstr "Kanaldan ayrıl"
 
 #: src/pages/GroupPanel.tsx:419
 #: src/pages/shell/dialogs.tsx:611
@@ -3155,8 +3155,8 @@ msgid "Name this bot"
 msgstr "Bota bir ad ver"
 
 #: src/pages/GroupPanel.tsx:246
-msgid "Name this group"
-msgstr "Gruba bir ad ver"
+msgid "Name this channel"
+msgstr "Kanala bir ad ver"
 
 #: src/pages/bot-page/RoutineCreateForm.tsx:82
 msgid "Name this routine"
@@ -3183,8 +3183,8 @@ msgid "New bot"
 msgstr "Yeni bot"
 
 #: src/pages/GroupPanel.tsx:233
-msgid "New group"
-msgstr "Yeni grup"
+msgid "New channel"
+msgstr "Yeni kanal"
 
 #: src/pages/ScratchpadSection.tsx:186
 msgid "New open-work item"
@@ -3414,7 +3414,7 @@ msgid "One-time"
 msgstr "Tek seferlik"
 
 #: src/pages/shell/shell-overlays.tsx:354
-msgid "Only empty spaces can be deleted. Delete its bots and groups first."
+msgid "Only empty spaces can be deleted. Delete its bots and channels first."
 msgstr ""
 
 #: src/pages/shell/dialogs.tsx:591
@@ -3434,7 +3434,7 @@ msgstr "Aç"
 
 #: src/components/AskCard.tsx:127
 msgid "Open channel"
-msgstr ""
+msgstr "Kanalı aç"
 
 #: src/pages/bot-page/BotActivity.tsx:621
 msgid "Open in chat"
@@ -3619,7 +3619,7 @@ msgid "Private Computer"
 msgstr ""
 
 #: src/pages/shell/dialogs.tsx:139
-msgid "Private workspace with its own bots and groups."
+msgid "Private workspace with its own bots and channels."
 msgstr ""
 
 #: src/pages/settings-sections.ts:37
@@ -4886,8 +4886,8 @@ msgstr "Bu botun amacı"
 
 #: src/pages/GroupPanel.tsx:257
 #: src/pages/GroupPanel.tsx:454
-msgid "What this group is for"
-msgstr "Bu grubun amacı"
+msgid "What this channel is for"
+msgstr "Bu kanalın amacı"
 
 #: src/components/teach/SkillDraftCard.tsx:119
 msgid "What to return"

@@ -327,7 +327,7 @@ export default function Home() {
 
   const createActions: MenuAction[] = [
     { label: t("New bot"), onPress: () => void createQuickBot() },
-    { label: t("New group"), onPress: () => router.push("/new-group") },
+    { label: t("New channel"), onPress: () => router.push("/new-group") },
     { label: t("New space"), onPress: () => router.push("/new-space") },
     {
       label: t("New section"),

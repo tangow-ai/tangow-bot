@@ -352,7 +352,7 @@ export function ShellOverlays({
             item={deleteSpaceTarget}
             noun="space"
             description={
-              <Trans>Only empty spaces can be deleted. Delete its bots and groups first.</Trans>
+              <Trans>Only empty spaces can be deleted. Delete its bots and channels first.</Trans>
             }
             onCancel={() => setDeleteSpaceTarget(null)}
             onConfirm={async () => {

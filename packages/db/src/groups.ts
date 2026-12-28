@@ -174,7 +174,7 @@ async function assertUsableBots(
   const unique = [...new Set(botIds)];
   if (unique.length < GROUP_MEMBER_MIN || unique.length > GROUP_MEMBER_MAX) {
     throw new IsolationError(
-      `Groups require ${GROUP_MEMBER_MIN} to ${GROUP_MEMBER_MAX} distinct bots`,
+      `Channels require ${GROUP_MEMBER_MIN} to ${GROUP_MEMBER_MAX} distinct bots`,
     );
   }
   const added = unique.filter((botId) => !kept.includes(botId));
@@ -231,7 +231,7 @@ async function removeGroupPeople(
 /** The creator stays in their group: they archive or delete it instead of leaving. */
 export class GroupCreatorCannotLeaveError extends Error {
   constructor() {
-    super("The group's creator cannot leave it");
+    super("The channel's creator cannot leave it");
     this.name = "GroupCreatorCannotLeaveError";
   }
 }

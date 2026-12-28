@@ -124,7 +124,7 @@ export function ThreadHeader({
           ) : null}
           <span className="block min-w-0 truncate text-title text-foreground" dir="auto">
             {inGroup
-              ? (activeGroup?.name ?? activeSnapshot?.groupName ?? t`Group`)
+              ? (activeGroup?.name ?? activeSnapshot?.groupName ?? t`Channel`)
               : (active?.name ?? null)}
           </span>
           {taskCount > 0 ? <BackgroundTaskRing count={taskCount} entering={ringEntering} /> : null}

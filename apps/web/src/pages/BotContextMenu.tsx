@@ -239,7 +239,7 @@ export function BotContextMenu({
             {onLeave ? (
               <DropdownMenuItem variant="destructive" onClick={onLeave}>
                 <LogOut />
-                {t`Leave group`}
+                {t`Leave channel`}
               </DropdownMenuItem>
             ) : null}
           </>

@@ -109,7 +109,8 @@ tags:
     file: subflows/open-link.yaml
     env:
       LINK: "tangow:///new-group"
-- assertVisible: "Name this group"
+- assertVisible: "Name this channel"
+- assertVisible: "Cancel"
 - takeScreenshot: "08-new-group"
 
 - runFlow:
@@ -589,9 +590,9 @@ tags:
 - assertVisible: "Grace Hopper"
 - takeScreenshot: "20-group-settings"
 - scrollUntilVisible:
-    element: "Delete group"
+    element: "Delete channel"
     direction: DOWN
-- assertVisible: "Archive group"
+- assertVisible: "Archive channel"
 - takeScreenshot: "20b-group-settings-actions"
 
 - runFlow:
@@ -776,10 +777,10 @@ tags:
     env:
       LINK: "tangow:///group-settings?groupId=${TANGOW_SCREENSHOT_MEMBER_GROUP_ID}"
 - extendedWaitUntil:
-    visible: "Leave group"
+    visible: "Leave channel"
     timeout: 10000
 - assertVisible: "Grace Hopper"
-- assertNotVisible: "Delete group"
+- assertNotVisible: "Delete channel"
 - takeScreenshot: "35-group-settings-member"
 
 - runFlow:
@@ -790,7 +791,7 @@ tags:
     visible: "Integrations(, .*)?"
     timeout: 10000
 - scrollUntilVisible:
-    element: "Archived groups"
+    element: "Archived channels"
     direction: DOWN
 - assertVisible: "Spring offsite"
 - takeScreenshot: "10f-archived-groups"
@@ -827,7 +828,7 @@ tags:
     file: subflows/open-link.yaml
     env:
       LINK: "tangow:///new-group"
-- assertVisible: "Name this group"
+- assertVisible: "Name this channel"
 - takeScreenshot: "24-new-group-dark"
 
 - runFlow:
