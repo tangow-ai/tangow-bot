@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { ORPCError } from "@orpc/client";
+import { useNightApps, useObservations } from "@tangow/chat-ui/memory";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -295,6 +296,58 @@ it("keeps memory usable without errors on a server missing both app routes", asy
     expect(view.container.textContent).toContain("About you");
     expect(view.container.textContent).not.toMatch(/Apps|Noticed/);
     expect(view.container.querySelector('[role="alert"]')).toBeNull();
+  } finally {
+    await view.unmount();
+  }
+});
+
+it("refreshes rejected findings and rolls back a failed app switch", async () => {
+  const date = "2026-12-03T12:00:00Z";
+  const finding = {
+    id: "first",
+    text: "Early meetings",
+    apps: ["Mail"],
+    firstSeenAt: date,
+    lastSeenAt: date,
+  };
+  const next = { ...finding, id: "next", text: "Late meetings" };
+  const app = {
+    id: "mail",
+    name: "Mail",
+    kind: "connection" as const,
+    spaceId: "home",
+    space: "Home",
+    nightRead: true,
+  };
+  const readApps = async () => [app];
+  const read = vi.fn().mockResolvedValueOnce([finding]).mockResolvedValue([next]);
+  const reject = async () => {
+    throw new Error("Write failed");
+  };
+  let observations!: ReturnType<typeof useObservations>;
+  let night!: ReturnType<typeof useNightApps>;
+  function Memory() {
+    observations = useObservations(true, read);
+    night = useNightApps(true, readApps, reject);
+    return null;
+  }
+
+  const view = await mount(<Memory />);
+  try {
+    await act(() => observations.resolve(finding.id, reject));
+    expect(observations.rows).toEqual([next]);
+    await act(async () => {
+      await expect(observations.resolve(next.id, reject)).rejects.toThrow("Write failed");
+    });
+    expect(observations.rows).toEqual([next]);
+    let saving!: Promise<void>;
+    act(() => {
+      saving = night.toggle(app, false);
+    });
+    expect(night.enabled).toBe(0);
+    await act(() => saving);
+    expect(night.enabled).toBe(1);
+    expect(night.error).toBe("save");
   } finally {
     await view.unmount();
   }

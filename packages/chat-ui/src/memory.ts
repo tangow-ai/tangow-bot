@@ -47,8 +47,12 @@ export function useNightReview<T extends Review>(
     } as const;
 }
 
+export function memoryAppNames(apps: string[]) {
+  return [...new Set(apps)].join(", ");
+}
+
 export function memoryOrigin({ apps, source }: MemoryRecord) {
-  return source ? source.botName : apps?.join(", ");
+  return source ? source.botName : apps && memoryAppNames(apps);
 }
 
 function useNightRows<T>(active: boolean, read: () => Promise<T[]>) {
@@ -128,5 +132,5 @@ export function useObservations(active: boolean, read: () => Promise<MemoryObser
       setBusy(false);
     }
   }
-  return { rows, busy, failed, resolve };
+  return { rows, busy, failed: failed && rows.length === 0, resolve };
 }

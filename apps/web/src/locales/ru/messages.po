@@ -620,7 +620,7 @@ msgstr ""
 #: src/pages/KnowledgeSection.tsx:446
 #: src/pages/usage-settings.tsx:101
 msgid "All"
-msgstr ""
+msgstr "Все"
 
 #: src/pages/PluginsOverlay.tsx:254
 msgid "All integrations"

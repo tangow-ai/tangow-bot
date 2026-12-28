@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { ORPCError } from "@orpc/client";
-import { memoryDate, useNightApps, useObservations } from "@tangow/chat-ui/memory";
+import { memoryAppNames, memoryDate, useNightApps, useObservations } from "@tangow/chat-ui/memory";
 import type { AccountMemoryGroup, MemoryDocument } from "@tangow/contracts";
 import { legacyMemoryGroups, memoryGroupLines } from "@tangow/core";
 import { Button, SettingRow, Switch } from "@tangow/ui-web";
@@ -311,7 +311,7 @@ function Observations() {
                   }
                   subline={
                     <>
-                      {apps.join(", ")} · {t`since ${date}`}
+                      {memoryAppNames(apps)} · {t`since ${date}`}
                       <span className="mt-1 flex flex-wrap items-center gap-1 -ms-3">
                         <Button
                           type="button"

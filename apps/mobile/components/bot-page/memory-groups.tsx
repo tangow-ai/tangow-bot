@@ -1,4 +1,4 @@
-import { memoryDate, memoryOrigin, useObservations } from "@tangow/chat-ui/memory";
+import { memoryAppNames, memoryDate, memoryOrigin, useObservations } from "@tangow/chat-ui/memory";
 import type { BotSharing, MemoryDocument, MemoryRecord } from "@tangow/contracts";
 import { memoryGroupLines, showsTeamMemory } from "@tangow/core";
 import { useIsFocused, useNavigation, useRouter } from "expo-router";
@@ -316,7 +316,7 @@ export function Observations() {
               key={id}
               label={text}
               labelLines={0}
-              subline={`${apps.join(", ")} · ${t("since {date}", { date: memoryDate(firstSeenAt, locale) })}`}
+              subline={`${memoryAppNames(apps)} · ${t("since {date}", { date: memoryDate(firstSeenAt, locale) })}`}
               sublineLines={0}
               actions={
                 <>
