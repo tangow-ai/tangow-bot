@@ -107,7 +107,17 @@ if (args[0] === "auth") {
   const formTask = input.includes("Fill in the form");
   if (!formTask) assert.equal(option("--model"), helperTask ? "opus" : "haiku");
   let result = "Done.";
-  if (input.includes("Fill in the form by hand.")) {
+  if (input.includes("<previous_wakes>")) {
+    await call("message_user", { message: "The team needs a date." });
+    await call(
+      listed.find((name) => name.endsWith("__acme_send_mail")),
+      {
+        to: "team@example.test",
+        subject: "Schedule",
+        body: "Friday works.",
+      },
+    );
+  } else if (input.includes("Fill in the form by hand.")) {
     const look = listed.includes("computer_observe") && (await call("computer_observe", {}));
     result = JSON.stringify({ listed, saw: look ? look.content.map((part) => part.type) : [] });
   } else if (formTask) {

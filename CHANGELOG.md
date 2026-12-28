@@ -25,6 +25,10 @@ How to write an entry:
 
 - On web, desktop and mobile, your morning check-in can spot conflicts across your private bots and ask about a pattern from the past few days, even when nothing is due today.
 
+#### Fixed
+
+- On web, desktop and mobile, check-ins from Claude Code and Codex can now show a draft below the message for you to review and send.
+
 ### 2026-12-27
 
 #### Added
