@@ -3,6 +3,7 @@ import { FactualRunRecapSchema } from "@tangow/contracts";
 import type { OutboundCall, PreviousWake, WakeActivity, WakeKind } from "@tangow/core";
 import {
   buildWakePrompt,
+  connectorToolEffect,
   FIXED_WAKE_KINDS,
   FOLLOWUP_WAKE,
   isValidTimezone,
@@ -278,14 +279,12 @@ export function toolCallWrites(input: {
   effect: ToolEffect | undefined;
 }): boolean {
   if (isCatalogLookup(input.route)) return false;
-  const readOnly = input.connectorTool?.readOnly;
-  return unattendedToolWrites(
-    input.name,
-    input.viaConnector,
-    input.localTool,
-    input.effect === "consequential" ||
-      readOnly === false ||
-      (input.personApp && input.effect === undefined && readOnly !== true),
+  if (!input.viaConnector) return unattendedToolWrites(input.name, false, input.localTool);
+  return (
+    connectorToolEffect(
+      { name: input.name, readOnly: input.connectorTool?.readOnly, personApp: input.personApp },
+      input.effect ?? "unavailable",
+    ).effect === "consequential"
   );
 }
 

@@ -58,7 +58,7 @@ const UNATTENDED_SAFE_BUILTIN_TOOLS = new Set([
 
 const READ_ONLY_CONNECTOR_PATTERN = /(^|_)(get|list|search|find|read|fetch|query)(_|$)/i;
 const MUTATING_CONNECTOR_PATTERN =
-  /(^|_)(accept|add|approve|archive|assign|buy|cancel|charge|checkout|close|commit|copy|create|delete|deploy|disable|enable|execute|forward|grant|invite|link|mark|merge|modify|move|patch|pay|post|publish|purchase|put|register|reject|remove|rename|replace|reply|reset|revoke|run|schedule|send|set|share|start|stop|submit|subscribe|trigger|unassign|unlink|unsubscribe|update|upload|upsert|write)(_|$)/i;
+  /(^|_)(accept|add|approve|archive|assign|buy|cancel|charge|checkout|close|commit|copy|create|delete|deploy|disable|enable|execute|forward|grant|insert|invite|link|mark|merge|modify|move|patch|pay|post|publish|purchase|put|register|reject|remove|rename|replace|reply|reset|revoke|run|schedule|send|set|share|start|stop|submit|subscribe|trigger|unassign|unlink|unsubscribe|update|upload|upsert|write)(_|$)/i;
 const COMPOUND_CONNECTOR_ACTION_PATTERN = /_(and|or|then)_/i;
 
 const EMAIL_CONNECTOR_SLUGS = new Set(["gmail", "outlook", "microsoft_outlook"]);
@@ -103,6 +103,44 @@ export function connectorToolRequiresApproval(toolName: string): boolean {
   return !READ_ONLY_CONNECTOR_PATTERN.test(name);
 }
 
+export type ToolEffect = "consequential" | "read_only";
+
+type ConnectorDecision = { effect: ToolEffect; source: "app" | "name" | "model" | "no_model" };
+type ConnectorAction = { name: string; readOnly?: boolean; personApp?: boolean };
+
+/** A declaration can confirm a familiar read, but cannot explain away a possible write. */
+export function connectorToolEffect(
+  tool: ConnectorAction,
+): ConnectorDecision | { effect: "ask_model" };
+export function connectorToolEffect(
+  tool: ConnectorAction,
+  answer: ToolEffect | "unavailable",
+): ConnectorDecision;
+export function connectorToolEffect(
+  tool: ConnectorAction,
+  answer?: ToolEffect | "unavailable",
+): ConnectorDecision | { effect: "ask_model" } {
+  if (tool.readOnly === false) return { effect: "consequential", source: "app" };
+  const name = normalizeConnectorToolName(tool.name);
+  // Split camelCase and acronym boundaries for writes only. A camelCase read still needs confirmation.
+  const writeVerb = MUTATING_CONNECTOR_PATTERN.test(
+    name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([A-Z])([A-Z][a-z])/g, "$1_$2"),
+  );
+  if (tool.readOnly && !writeVerb && READ_ONLY_CONNECTOR_PATTERN.test(name)) {
+    return { effect: "read_only", source: "app" };
+  }
+  if (tool.readOnly === undefined && writeVerb) {
+    return { effect: "consequential", source: "name" };
+  }
+  if (!answer) return { effect: "ask_model" };
+  if (answer !== "unavailable") return { effect: answer, source: "model" };
+  return {
+    effect:
+      tool.personApp || connectorToolRequiresApproval(tool.name) ? "consequential" : "read_only",
+    source: "no_model",
+  };
+}
+
 export function toolRequiresApproval(toolName: string, viaConnector: boolean): boolean {
   if (APPROVAL_EXEMPT_TOOLS.has(toolName)) return false;
   if (toolRequiresExplicitApproval(toolName)) return true;
@@ -119,18 +157,16 @@ export function toolRequiresExplicitApproval(toolName: string): boolean {
 /**
  * External webhook runs may inspect state unattended, but side effects need the owner unless
  * the woken routine opted out, in which case the normal approval rules apply.
- * `classifiedConsequential` adds a connector call classified from its definition; it never
- * removes what the name already requires.
  */
 export function unattendedTriggerToolRequiresApproval(
   run: { trigger: string; requireToolApproval: boolean },
   toolName: string,
   viaConnector: boolean,
   localTool?: { readOnly?: boolean },
-  classifiedConsequential = false,
+  consequential?: boolean,
 ): boolean {
   if (run.trigger !== "webhook" || !run.requireToolApproval) return false;
-  return unattendedToolWrites(toolName, viaConnector, localTool, classifiedConsequential);
+  return unattendedToolWrites(toolName, viaConnector, localTool, consequential);
 }
 
 /** Whether a call made with nobody watching may change something, rather than only read. */
@@ -138,10 +174,10 @@ export function unattendedToolWrites(
   toolName: string,
   viaConnector: boolean,
   localTool?: { readOnly?: boolean },
-  classifiedConsequential = false,
+  consequential?: boolean,
 ): boolean {
   return viaConnector
-    ? classifiedConsequential || connectorToolRequiresApproval(toolName)
+    ? (consequential ?? connectorToolRequiresApproval(toolName))
     : !(localTool?.readOnly ?? UNATTENDED_SAFE_BUILTIN_TOOLS.has(toolName));
 }
 
@@ -149,10 +185,9 @@ function categoryMatches(
   category: string,
   toolName: string,
   connectorKind: string,
-  classifiedConsequential: boolean,
+  consequential: boolean,
 ): boolean {
   const normalized = category.toLowerCase();
-  const consequential = classifiedConsequential || connectorToolRequiresApproval(toolName);
   if (normalized === "email") {
     if (isEmailConnectorKind(connectorKind)) return consequential;
     return consequential && /send.*mail|gmail_send|outlook_send/i.test(toolName);
@@ -168,7 +203,7 @@ function ruleMatches(
   rule: ActionApprovalRule,
   toolName: string,
   connectorKind: string,
-  classifiedConsequential: boolean,
+  consequential: boolean,
 ): boolean {
   const value = rule.matchValue.toLowerCase();
   switch (rule.matchKind) {
@@ -177,7 +212,7 @@ function ruleMatches(
     case "connector":
       return connectorKind.toLowerCase() === value;
     case "category":
-      return categoryMatches(rule.matchValue, toolName, connectorKind, classifiedConsequential);
+      return categoryMatches(rule.matchValue, toolName, connectorKind, consequential);
     default:
       return false;
   }
@@ -206,18 +241,17 @@ export type ActionApprovalResolved = {
 
 /**
  * Deterministic rule resolution. Always-allow and require-approval both beat the default.
- * `classifiedConsequential` lets a category also match a call classified as consequential from
- * its definition; a name that already matches keeps matching.
  */
 export function resolveActionApprovalDetail(input: {
   toolName: string;
   connectorKind?: string;
   rules: ActionApprovalRule[];
-  classifiedConsequential?: boolean;
+  consequential?: boolean;
 }): ActionApprovalResolved {
   const connectorKind = input.connectorKind ?? connectorKindFromToolName(input.toolName);
+  const consequential = input.consequential ?? connectorToolRequiresApproval(input.toolName);
   const matchingRules = input.rules.filter((rule) =>
-    ruleMatches(rule, input.toolName, connectorKind, input.classifiedConsequential === true),
+    ruleMatches(rule, input.toolName, connectorKind, consequential),
   );
   if (matchingRules.length === 0) {
     return { decision: "allow", source: "default", matchingRules };

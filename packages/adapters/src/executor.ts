@@ -105,6 +105,7 @@ import {
   cardFitsArguments,
   channelOfferInstructions,
   connectorKindFromToolName,
+  connectorToolEffect,
   containsSecret,
   DEFAULT_SKILL_LEARNING,
   delegatedTools,
@@ -3920,7 +3921,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               name,
               viaConnector,
               localTools.get(name),
-              effect === "consequential",
+              effect === undefined ? undefined : effect === "consequential",
             );
           const connectorKind = connectorKindFromToolName(name, pluginProviders);
           const ownToolName = connectorCall.route?.toolName ?? name;
@@ -3945,7 +3946,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               (unattendedApprovalFor() || toolRequiresApproval(name, viaConnector)));
           const requiresMandatoryApproval =
             proposal ||
-            (!catalogLookup && unattendedApprovalFor()) ||
+            (!viaConnector && unattendedApprovalFor()) ||
             toolRequiresExplicitApproval(name) ||
             outbound.kind !== "none";
           const route = connectorCall.route;
@@ -3992,16 +3993,22 @@ export function createRunExecutor(deps: ExecutorDeps) {
               personApp,
               effect,
             });
+          const action = { name, readOnly: targetTool?.readOnly, personApp };
+          const decision = viaConnector && !catalogLookup ? connectorToolEffect(action) : undefined;
+          // An undeclared write verb still gates webhooks, categories and the primary bot.
+          // In ordinary chat only Auto Review may use a more precise model answer for it.
+          const namedWrite = decision?.effect === "consequential" && decision.source === "name";
           const gateFor = (effect?: ToolEffect) => {
+            const guarded = namedWrite ? "consequential" : effect;
             const mandatory =
-              requiresMandatoryApproval || (!catalogLookup && unattendedApprovalFor(effect));
+              requiresMandatoryApproval || (!catalogLookup && unattendedApprovalFor(guarded));
             const resolved = mandatory
               ? { decision: "ask" as const, source: "default" as const, matchingRules: [] }
               : resolveActionApprovalDetail({
                   toolName: ruleToolName,
                   connectorKind,
                   rules: approvalRules,
-                  classifiedConsequential: effect === "consequential",
+                  consequential: guarded === undefined ? undefined : guarded === "consequential",
                 });
             const plan = mandatory
               ? ("ask" as const)
@@ -4014,14 +4021,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   checkerConfigured,
                   // The primary bot asks its person before each write to one of their apps, until
                   // a rule of theirs, kept in the space where the app lives, says always.
-                  askWithoutRule: personApp && callWrites(effect),
+                  askWithoutRule: personApp && callWrites(guarded),
                 });
             return { resolved, plan };
           };
           const classifiedPath = Boolean(
             decisionProvider &&
               targetTool?.route &&
-              targetTool.readOnly === undefined &&
+              (decision?.effect === "ask_model" || (namedWrite && !wakeRun)) &&
               !approvedReplayConsumed &&
               !toolRequiresApproval(name, false),
           );
@@ -4031,7 +4038,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             consequentialGate.plan !== readOnlyGate.plan ||
             (consequentialGate.resolved.source === "always_allow") !==
               (readOnlyGate.resolved.source === "always_allow");
-          let effect: ToolEffect | undefined;
+          let answer: ToolEffect | undefined;
           // A wake refuses what writes, so it needs the classification whatever the gate says.
           if (classifiedPath && targetTool && (classificationChangesGate || wakeRun)) {
             const classified = await classifyToolEffect({
@@ -4041,9 +4048,16 @@ export function createRunExecutor(deps: ExecutorDeps) {
               context,
               trace,
             });
-            if (classified.ok) effect = classified.effect;
+            if (classified.ok) answer = classified.effect;
             else if (classified.reason === "aborted") context.signal.throwIfAborted();
           }
+          const finalDecision =
+            decision?.effect === "ask_model"
+              ? connectorToolEffect(action, answer ?? "unavailable")
+              : decision;
+          // On an unavailable answer, retain the original rule and Auto Review defaults.
+          const effect =
+            finalDecision?.source === "no_model" ? undefined : (answer ?? finalDecision?.effect);
           const { resolved: approvalResolved, plan } = gateFor(effect);
           const requiresApprovalByDefault =
             requiresNominalApprovalByDefault || effect === "consequential";
@@ -4083,9 +4097,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
               ? await keyPastAnsweredDrafts(calledKey)
               : calledKey;
           if (wakeRun && !approvedReplayConsumed) {
+            const writes = callWrites(finalDecision?.effect);
             const refusal = wakeToolRefusal({
               name,
-              writes: callWrites(effect),
+              writes,
               outbound,
               messageWritten: Boolean(wakeMessage),
               draftAlreadyPrepared:
@@ -4098,7 +4113,16 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   },
                 })) > 0,
             });
-            if (refusal) return { error: refusal };
+            if (refusal) {
+              if (writes && viaConnector) {
+                getLogger().info("wake.tool.refused", {
+                  connectorId: route?.connectorId,
+                  tool: route?.toolName,
+                  source: finalDecision?.source ?? "no_model",
+                });
+              }
+              return { error: refusal };
+            }
           }
           // A first call is validated and rate-limited before it can record an effect or show a
           // card. A resumed approval, or an effect that already exists for this key, returns its

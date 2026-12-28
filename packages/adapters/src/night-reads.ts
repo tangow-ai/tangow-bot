@@ -7,6 +7,7 @@ import type {
 import type { ActionApprovalRule } from "@tangow/core";
 import {
   connectorKindFromToolName,
+  connectorToolEffect,
   readOutboundCall,
   resolveActionApprovalDetail,
   secretRedactor,
@@ -15,33 +16,24 @@ import { nightApps } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import { BUILTIN_AGENT_TOOL_NAMES } from "./builtin-tools.js";
 import { selectAccount, toolkitAccounts } from "./composio-connector.js";
+import { sanitizeConnectorError } from "./connector-safety.js";
 import type { HarnessDeps } from "./harness-registry.js";
 import {
+  CATALOG_SEARCH,
+  CatalogArgumentError,
+  CatalogLookupError,
   catalogEntries,
   executeLazyCatalogControl,
   isCatalogLookup,
   isLazyCatalogControlRoute,
   parseConnectorToolArgs,
+  schemaFitsCatalog,
 } from "./lazy-tool-catalog.js";
 import { memoryLabels } from "./memory-tools.js";
-import { toolCallWrites } from "./primary-wakes.js";
 import { connectedAccount, loadRunConnections } from "./run-connections.js";
-import type { ToolEffect } from "./tool-approval-classification.js";
 import { classifyToolEffect } from "./tool-approval-classification.js";
 
 const refused = { error: "Unavailable for night reading." };
-
-function writes(tool: ConnectorTool, effect?: ToolEffect) {
-  return toolCallWrites({
-    name: tool.name,
-    route: tool.route,
-    localTool: undefined,
-    connectorTool: tool,
-    viaConnector: true,
-    personApp: true,
-    effect,
-  });
-}
 
 export async function nightReads(
   deps: HarnessDeps,
@@ -84,6 +76,7 @@ export async function nightReads(
     return (
       resolveActionApprovalDetail({
         toolName,
+        consequential: false,
         connectorKind: connectorKindFromToolName(toolName, providers),
         rules: policy.filter((r) => r.spaceId === spaceId) as ActionApprovalRule[],
       }).decision === "allow"
@@ -94,12 +87,16 @@ export async function nightReads(
     if (!app || (app.kind === "mcp" ? "mcp" : "composio") !== tool.route?.connectorId) return false;
     return permittedByRules(tool, app.spaceId, policy);
   }
-  function available(tool: ConnectorTool): ConnectorTool[] {
+  function decisionFor(tool: ConnectorTool) {
+    const action = { name: tool.name, readOnly: tool.readOnly, personApp: true };
+    return provider ? connectorToolEffect(action) : connectorToolEffect(action, "unavailable");
+  }
+  function available(tool: ConnectorTool, decision = decisionFor(tool)): ConnectorTool[] {
     const route = tool.route;
     if (
       !route?.resourceId ||
       BUILTIN_AGENT_TOOL_NAMES.has(tool.name) ||
-      writes(tool, provider ? "read_only" : undefined)
+      decision.effect === "consequential"
     )
       return [];
     if (route.connectorId === "mcp") return allowed(tool, route.resourceId, initial) ? [tool] : [];
@@ -123,15 +120,17 @@ export async function nightReads(
     ];
   }
   const discovered = await connector.discoverTools(context);
-  const catalogs = new Map<string, ReturnType<typeof catalogEntries>>();
+  type Entries = ReturnType<typeof catalogEntries>;
+  const catalogs = new Map<string, { entries: Entries; searchable: Entries }>();
   for (const { catalog, route } of discovered) {
-    if (catalog && route)
-      catalogs.set(route.connectorId, catalogEntries(catalog.flatMap((e) => available(e.tool))));
+    if (!catalog || !route) continue;
+    const entries = catalogEntries(catalog.flatMap((e) => available(e.tool)));
+    catalogs.set(route.connectorId, { entries, searchable: entries.filter(schemaFitsCatalog) });
   }
   const tools = discovered.flatMap((t) => {
     if (!isLazyCatalogControlRoute(t.route)) return available(t);
     if (!permittedByRules(t, spaceId, initial)) return [];
-    const entries = catalogs.get(t.route!.connectorId);
+    const entries = catalogs.get(t.route!.connectorId)?.searchable;
     return entries?.length ? [t.catalog ? { ...t, catalog: entries } : t] : [];
   });
   const read = new Set<string>();
@@ -146,40 +145,81 @@ export async function nightReads(
   }
   async function execute(name: string, args: Record<string, unknown>, executionId: string) {
     const offered = tools.find((t) => t.name === name);
-    if (!offered?.route || !remaining) return refused;
+    let loggedTool = offered;
+    function fail(
+      reason:
+        | "unknown_tool"
+        | "schema_too_large"
+        | "invalid_arguments"
+        | "writes"
+        | "not_permitted"
+        | "connector_error",
+      result = refused,
+      source?: string,
+    ) {
+      const route = loggedTool?.route;
+      getLogger().warn("memory.night.read.failed", {
+        connectorId: route?.connectorId,
+        tool: isLazyCatalogControlRoute(route) ? loggedTool?.name : route?.toolName,
+        reason,
+        source,
+      });
+      return result;
+    }
+    if (!remaining) return fail("not_permitted");
+    if (!offered?.route || (offered.catalog && !offered.catalog.some((e) => e.id === args.id))) {
+      // A caller can still try a write filtered out of the tools or catalog it was shown.
+      const original = discovered.find((t) => t.name === name);
+      const hidden = original?.catalog
+        ? original.catalog.find((entry) => entry.id === args.id)?.tool
+        : original;
+      if (hidden?.route?.resourceId) {
+        const decision = decisionFor(hidden);
+        loggedTool = hidden;
+        if (decision.effect === "consequential") return fail("writes", refused, decision.source);
+      }
+      return fail("not_permitted");
+    }
     const input: ConnectorCall = { tool: name, route: offered.route, args, executionId };
     try {
       if (
         isLazyCatalogControlRoute(input.route) &&
         !permittedByRules(offered, spaceId, await rules())
       )
-        return refused;
+        return fail("not_permitted");
       if (isCatalogLookup(input.route)) {
-        const entries = catalogs.get(offered.route.connectorId)!;
+        const catalog = catalogs.get(offered.route.connectorId)!;
+        const entries =
+          offered.route.toolName === CATALOG_SEARCH ? catalog.searchable : catalog.entries;
+        input.args = parseConnectorToolArgs(offered.inputSchema, args);
         for await (const event of executeLazyCatalogControl(input, entries, () => {
           throw new Error("Lookup only");
         })) {
-          if (event.type === "result") return bounded(event.data);
+          if (event.type !== "result") continue;
+          const result = bounded(event.data);
+          return result.error ? fail("unknown_tool", result) : result;
         }
-        return refused;
+        return fail("not_permitted");
       }
-      if (offered.catalog && !offered.catalog.some((e) => e.id === args.id)) return refused;
       const resolved = await connector.resolveCall?.(input, context);
-      if (!resolved && isLazyCatalogControlRoute(input.route)) return refused;
+      if (!resolved && isLazyCatalogControlRoute(input.route)) return fail("not_permitted");
       const tool = resolved?.tool ?? offered;
+      loggedTool = tool;
       const call = resolved?.call ?? {
         ...input,
         args: parseConnectorToolArgs(tool.inputSchema, args),
       };
       const route = call.route;
+      const decision = decisionFor(tool);
+      if (decision.effect === "consequential") return fail("writes", refused, decision.source);
       if (
         !route?.resourceId ||
-        !available(tool).length ||
+        !available(tool, decision).length ||
         route.resourceId !== tool.route?.resourceId ||
         route.toolName !== tool.route?.toolName ||
         route.connectorId !== tool.route?.connectorId
       )
-        return refused;
+        return fail("not_permitted");
       const id =
         route.connectorId === "mcp"
           ? route.resourceId
@@ -189,25 +229,29 @@ export async function nightReads(
         !id ||
         readOutboundCall({ toolName: route.toolName, args: call.args }, providers).kind !== "none"
       )
-        return refused;
-      const effect =
-        tool.readOnly === undefined
-          ? await classifyToolEffect({
-              provider: provider ?? undefined,
-              call: { publicName: name, tool, args: call.args },
-              context,
-              secrets,
-            })
-          : undefined;
-      if (writes(tool, effect?.ok ? effect.effect : undefined)) return refused;
+        return fail("not_permitted");
+      if (decision.effect === "ask_model") {
+        const classified = await classifyToolEffect({
+          provider: provider ?? undefined,
+          call: { publicName: name, tool, args: call.args },
+          context,
+          secrets,
+        });
+        signal.throwIfAborted();
+        const final = connectorToolEffect(
+          { name: tool.name, readOnly: tool.readOnly, personApp: true },
+          classified.ok ? classified.effect : "unavailable",
+        );
+        if (final.effect === "consequential") return fail("writes", refused, final.source);
+      }
       const owner = await prisma.user.findFirst({
         where: { id: userId, primaryBotId: context.botId, dreamOn: true },
         select: { id: true },
       });
-      if (!owner) return refused;
+      if (!owner) return fail("not_permitted");
       const live = await nightApps(prisma, userId);
       if (!live.some((a) => a.id === id && a.nightRead) || !allowed(tool, id, await rules()))
-        return refused;
+        return fail("not_permitted");
       signal.throwIfAborted();
       for await (const event of connector.execute({ ...call, connectionId: id }, context)) {
         if (event.type === "error") break;
@@ -216,11 +260,14 @@ export async function nightReads(
         read.add(id);
         return { app: byId.get(id), data };
       }
-    } catch {
+    } catch (error) {
       signal.throwIfAborted();
+      if (error instanceof CatalogLookupError && isCatalogLookup(input.route))
+        return fail(error.reason, { error: error.message });
+      if (error instanceof CatalogArgumentError)
+        return fail("invalid_arguments", { error: sanitizeConnectorError(error, secrets) });
     }
-    getLogger().warn("memory.night.read.failed", { tool: name });
-    return refused;
+    return fail("connector_error");
   }
   return { tools, labels, byId, read, execute };
 }

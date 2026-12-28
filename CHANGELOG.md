@@ -28,6 +28,7 @@ How to write an entry:
 #### Fixed
 
 - On web, desktop and mobile, check-ins from Claude Code and Codex can now show a draft below the message for you to review and send.
+- On web, desktop and mobile, check-ins and nightly reviews can now search public and private messages together in connected apps while still blocking writes.
 
 ### 2026-12-27
 
