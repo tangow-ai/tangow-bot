@@ -47,7 +47,9 @@ private final class ImagePasteDelegate: NSObject, UITextPasteDelegate {
     _ supporting: UITextPasteConfigurationSupporting, transform item: UITextPasteItem
   ) {
     let provider = item.itemProvider
-    let hasImage = provider.hasItemConformingToTypeIdentifier(UTType.image.identifier)
+    let imageType = provider.registeredTypeIdentifiers.compactMap { UTType($0) }.first {
+      $0.conforms(to: .image)
+    }
     // Let UIKit insert plain text at the selection, never an inline image or rich caption.
     if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
       provider.loadObject(ofClass: NSString.self) { text, _ in
@@ -57,22 +59,19 @@ private final class ImagePasteDelegate: NSObject, UITextPasteDelegate {
           item.setNoResult()
         }
       }
-    } else if hasImage {
+    } else if imageType != nil {
       item.setNoResult()
     } else {
       item.setDefaultResult()
     }
-    guard hasImage, let field = supporting as? UITextView, field.isEditable else { return }
+    guard let imageType, let field = supporting as? UITextView, field.isEditable else { return }
 
     // UIKit calls us once per item. Deliver one batch in clipboard order for the attachment limit.
     let index = images.count
     images.append([:])
     pending += 1
-    let type = provider.registeredTypeIdentifiers.compactMap { UTType($0) }.first {
-      [UTType.png, .jpeg, .gif, .webP].contains($0)
-    }
-    provider.loadFileRepresentation(forTypeIdentifier: (type ?? .image).identifier) { url, _ in
-      let image = url.flatMap { try? Self.cache($0, type: type) } ?? [:]
+    provider.loadFileRepresentation(forTypeIdentifier: imageType.identifier) { url, _ in
+      let image = url.flatMap { try? Self.cache($0) } ?? [:]
       DispatchQueue.main.async {
         self.images[index] = image
         self.pending -= 1
@@ -85,16 +84,11 @@ private final class ImagePasteDelegate: NSObject, UITextPasteDelegate {
   }
 
   // The provider's file expires as soon as its completion handler returns.
-  nonisolated private static func cache(_ file: URL, type: UTType?) throws -> [String: String]? {
+  nonisolated private static func cache(_ file: URL) throws -> [String: String] {
     let destination = URL.cachesDirectory
       .appendingPathComponent(UUID().uuidString)
-      .appendingPathExtension(type?.preferredFilenameExtension ?? "jpg")
-    if type != nil {
-      try FileManager.default.copyItem(at: file, to: destination)
-    } else {
-      guard let data = UIImage(contentsOfFile: file.path)?.jpegData(compressionQuality: 1) else { return nil }
-      try data.write(to: destination)
-    }
-    return ["uri": destination.absoluteString, "mimeType": (type ?? .jpeg).preferredMIMEType ?? "image/jpeg"]
+      .appendingPathExtension(file.pathExtension)
+    try FileManager.default.copyItem(at: file, to: destination)
+    return ["uri": destination.absoluteString]
   }
 }

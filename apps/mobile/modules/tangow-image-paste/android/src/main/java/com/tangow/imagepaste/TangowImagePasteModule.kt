@@ -29,7 +29,7 @@ class TangowImagePasteModule : Module() {
           val uri = item.uri?.takeIf { it.scheme == "content" } ?: return@mapNotNull null
           val type = runCatching { field.context.contentResolver.getType(uri) }.getOrNull()
           if (type?.startsWith("image/") != true) return@mapNotNull null
-          mapOf("uri" to uri.toString(), "mimeType" to type)
+          mapOf("uri" to uri.toString())
         }
         if (images.isEmpty()) return@setOnReceiveContentListener content
         sendEvent("onImagePaste", mapOf("viewTag" to viewTag, "images" to images))
