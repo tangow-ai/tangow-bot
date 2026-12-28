@@ -35,9 +35,18 @@ const introduction: ModelEmulatorStep = {
   response: { type: "tool", id: "intro", name: "message_user", arguments: { message: MESSAGE } },
 };
 
-const sendsDraft = (): ModelEmulatorStep[] => [
+const sendsDraft = (second?: typeof draft): ModelEmulatorStep[] => [
   introduction,
-  { expect() {}, response: { type: "tool", id: "send", name: SEND, arguments: draft } },
+  {
+    expect() {},
+    response: {
+      type: "tool",
+      id: "send",
+      name: SEND,
+      arguments: draft,
+      siblings: second && [{ id: "second", name: SEND, arguments: second }],
+    },
+  },
   prepares({
     card: "mail",
     recipients: [{ role: "to", path: ["to"], shape: "one", addresses: [draft.to] }],
@@ -219,6 +228,28 @@ it("shows the kept check-in once when the bot skips the draft and ends with NO_R
   expect(await shown(woken!.id)).toEqual([expect.stringContaining(MESSAGE)]);
   expect(pushes.map((push) => push.body)).toEqual([MESSAGE]);
 });
+
+it("shows one message and one draft when a wake calls two sends in parallel", async () => {
+  const acme = acmeApp();
+  const { run, wake, shown, pushes } = await primaryBot(
+    sendsDraft({ ...draft, to: "team@example.test" }),
+    { tools: acme.connector },
+  );
+  await acme.install(run.prisma, run, []);
+  const { id: runId } = (await wake())!;
+  await run.continueRun(runId);
+
+  expect(await shown(runId)).toEqual([expect.stringContaining(MESSAGE)]);
+  expect(
+    (await run.runEntries(runId)).filter((entry) => entry.type === "effect.requested"),
+  ).toHaveLength(1);
+  expect(pushes.map((push) => push.body)).toEqual([MESSAGE]);
+  expect(await run.prisma.externalEffect.findMany({ where: { runId } })).toMatchObject([
+    { status: "intended", draft: expect.any(Object) },
+  ]);
+  expect(acme.delivered).toEqual([]);
+  run.model.assertComplete();
+}, 60_000);
 
 it("shows a wake's message, then its one draft card, and refuses every other write", async () => {
   const acme = acmeApp();

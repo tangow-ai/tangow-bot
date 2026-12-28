@@ -2920,15 +2920,19 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 artifactIds,
               },
             });
-          const result =
-            refused ??
-            (await applyTool(name, args, executionId, log, trace).catch(async (error: unknown) => {
-              // An aborted call stays unanswered so a resumed worker replays it.
-              if (!context.signal.aborted) {
-                await answer(error instanceof Error ? error.message : String(error), true, []);
-              }
-              throw error;
-            }));
+          let result: unknown;
+          try {
+            result = refused ?? (await applyTool(name, args, executionId, log, trace));
+          } catch (error) {
+            // An aborted call stays unanswered so a resumed worker replays it.
+            if (!context.signal.aborted) {
+              await answer(error instanceof Error ? error.message : String(error), true, []);
+            }
+            throw error;
+          } finally {
+            // A saved draft now guards the wake. A failed preparation leaves room for a retry.
+            if (preparingWakeDraft === executionId) preparingWakeDraft = undefined;
+          }
           recordToolOutput(executionId, result);
           if (isToolPauseResult(result)) return result;
           await answer(result, isFailedToolResult(result), toolArtifactIds(result));
@@ -3167,6 +3171,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         // A wake keeps the introduction until the draft is ready, even on a harness that
         // reports no text before tool calls. Each attempt starts with its own message.
         let wakeMessage = "";
+        let preparingWakeDraft: string | undefined;
         const safeWakeMessage = () => {
           const text = redactSecrets(wakeMessage, runSecrets).trim();
           return containsSecret(text, runSecrets) ? "" : text;
@@ -4097,6 +4102,15 @@ export function createRunExecutor(deps: ExecutorDeps) {
               ? await keyPastAnsweredDrafts(calledKey)
               : calledKey;
           if (wakeRun && !approvedReplayConsumed) {
+            // Parallel sends can both see an empty draft count. Claim the slot before that read.
+            if (outbound.kind === "message") {
+              if (preparingWakeDraft !== undefined) {
+                return {
+                  error: "Another send is preparing a draft during this wake. Wait for its result.",
+                };
+              }
+              preparingWakeDraft = executionId;
+            }
             const writes = callWrites(finalDecision?.effect);
             const refusal = wakeToolRefusal({
               name,
