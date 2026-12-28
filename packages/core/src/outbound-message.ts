@@ -139,8 +139,8 @@ export function readOutboundCall(
 
 /**
  * The draft card of a send whose every argument the reader explains, read from where each field
- * sits, for a run with no model to fill the card in. A chat card names no conversation, and a
- * reply that also posts to the whole channel keeps the classic card.
+ * sits, for a run with no model to fill the card in. The caller can supply a known conversation
+ * name. A reply that also posts to the whole channel keeps the classic card.
  */
 export function outboundDraftProposal(
   action: OutboundAction,

@@ -31,6 +31,7 @@ How to write an entry:
 
 #### Fixed
 
+- On web, desktop and mobile, Slack direct message drafts from Claude Code and Codex now show the recipient’s name when the bot found it in a Slack lookup during the same run.
 - On web, desktop and mobile, check-ins from Claude Code and Codex can now show a draft below the message for you to review and send.
 - On web, desktop and mobile, check-ins and nightly reviews can now search public and private messages together in connected apps while still blocking writes.
 - On web, desktop and mobile, nightly reviews can read more of your connected apps after looking up how to use their tools.
