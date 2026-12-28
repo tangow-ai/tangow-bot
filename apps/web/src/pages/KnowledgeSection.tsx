@@ -23,7 +23,7 @@ import { formatBytes } from "../components/ArtifactFileCard";
 import { downloadArtifactBytes } from "../lib/artifact-open";
 import { rpc } from "../lib/rpc";
 import type { MemorySource, useMemoryRecords } from "./MemoryLines";
-import { MemoryLine, RemovedMemories } from "./MemoryLines";
+import { MemoryLine, RemovedMemories, useMemoryEditor } from "./MemoryLines";
 
 const fieldClass =
   "mt-2 w-full rounded-[11px] border border-border bg-transparent px-3.5 py-3 font-mono text-[13px] leading-relaxed text-foreground";
@@ -56,9 +56,11 @@ export function MemoryDocumentList({
   onOpen: (doc: MemoryDocument) => void;
 }) {
   const { t } = useLingui();
-  const records = memories.records.filter((row) => row.scope === scope);
   const [docs, setDocs] = useState<MemoryDocument[]>([]);
-  const [busy, setBusy] = useState(false);
+  const editor = useMemoryEditor(memories.refresh);
+  const { busy, setBusy, locked, record: opened } = editor;
+  const records = memories.records.filter((row) => row.scope === scope);
+  if (opened && !records.some((row) => row.id === opened.id)) records.push(opened);
   const [error, setError] = useState<string | null>(null);
   const generation = useRef(0);
   const loadRef = useRef(load);
@@ -114,13 +116,21 @@ export function MemoryDocumentList({
   return (
     <div data-testid={testId}>
       {error ? <div className="px-2.5 pb-2 text-[13px] text-destructive">{error}</div> : null}
-      {memories.error ? (
+      {memories.error || editor.error ? (
         <p role="alert" className="text-meta text-destructive">
-          {memories.error}
+          {memories.error ?? editor.error}
         </p>
       ) : null}
-      {records.map((record) => (
-        <MemoryLine key={record.id} record={record} remove={memories.remove} onSource={onSource} />
+      {records.map((record, index) => (
+        <div key={record.id}>
+          {index > 0 ? <div aria-hidden className="ms-2.5 h-px bg-border" /> : null}
+          <MemoryLine
+            editor={editor}
+            record={record}
+            remove={memories.remove}
+            onSource={onSource}
+          />
+        </div>
       ))}
       {docs.length === 0 &&
       !records.length &&
@@ -133,7 +143,7 @@ export function MemoryDocumentList({
         <div key={doc.id}>
           <button
             type="button"
-            disabled={busy}
+            disabled={locked}
             data-opens={`memory:${doc.id}`}
             onClick={() => onOpen(doc)}
             className={rowClass(false)}
@@ -157,7 +167,7 @@ export function MemoryDocumentList({
       {docs.length || records.length ? (
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || !!editor.openId}
           onClick={() => void exportMarkdown()}
           className="mt-2 px-2.5 text-[13px] text-muted-foreground hover:text-foreground"
         >
@@ -175,6 +185,7 @@ export function MemoryDocumentList({
 export function MemoryDocumentEditor({
   doc: initialDoc,
   account,
+  onDirty,
   onSaving,
   onConflict,
   onSaved,
@@ -182,6 +193,8 @@ export function MemoryDocumentEditor({
 }: {
   doc: MemoryDocument;
   account?: true;
+  /** Tells a list around the editor to hold its other rows while the draft is unsaved. */
+  onDirty?: (dirty: boolean) => void;
   /** Tells a list around the editor to hold its other rows while the save runs. */
   onSaving?: (saving: boolean) => void;
   onConflict?: () => Promise<void>;
@@ -232,7 +245,10 @@ export function MemoryDocumentEditor({
       <textarea
         value={draft}
         disabled={busy}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          onDirty?.(event.target.value !== doc.content);
+        }}
         rows={Math.min(16, Math.max(4, draft.split("\n").length + 1))}
         className={fieldClass}
         dir="auto"

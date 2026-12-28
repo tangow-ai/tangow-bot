@@ -2,6 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 
 const technical = new Set([
   "Invalid URL",
+  "Resource not found",
   "New Bot", // Fixed profile name in the quick-create request, as in Expo.
   "Messages",
   "Portraits/",

@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import type { PrismaClient } from "@tangow/db";
+import type { Prisma, PrismaClient } from "@tangow/db";
 import { activeMemory, IsolationError, nightApps, visibleObservations } from "@tangow/db";
 import { factKey, insertFact, lockFacts, requireMemorySpace } from "./facts.js";
 
@@ -43,6 +43,33 @@ export async function dismissObservation(
   });
 }
 
+async function lockNightOwner(tx: Prisma.TransactionClient, userId: string, botId: string) {
+  const owner = await tx.$queryRaw<
+    unknown[]
+  >`SELECT id FROM "user" WHERE id=${userId} AND "primaryBotId"=${botId} AND "dreamOn" FOR NO KEY UPDATE`;
+  return owner.length > 0;
+}
+
+export function writeJournal(
+  db: PrismaClient,
+  botId: string,
+  data: { userId: string; appId: string; from: Date; to: Date; text: string },
+) {
+  return db.$transaction(async (tx) => {
+    const refused = { error: "Journal unavailable." };
+    if (!(await lockNightOwner(tx, data.userId, botId))) return refused;
+    const apps = await nightApps(tx, data.userId);
+    if (!apps.some((a) => a.id === data.appId && a.nightRead)) return refused;
+    const { userId, appId, from, to, text } = data;
+    await tx.appJournal.upsert({
+      where: { userId_appId_from: { userId, appId, from }, to },
+      create: data,
+      update: { text },
+    });
+    return { ok: true };
+  });
+}
+
 type Insight =
   | { id?: string; text: string; seenIn: string[] }
   | { id: string; because?: string }
@@ -64,10 +91,7 @@ export function writeInsight(
   const { userId, botId, spaceId } = scope;
   const refused = { error: "Unavailable or already dismissed." };
   return db.$transaction(async (tx) => {
-    const owner = await tx.$queryRaw<
-      unknown[]
-    >`SELECT id FROM "user" WHERE id=${userId} AND "primaryBotId"=${botId} AND "dreamOn" FOR NO KEY UPDATE`;
-    if (!owner.length) return refused;
+    if (!(await lockNightOwner(tx, userId, botId))) return refused;
     if (!("seenIn" in edit)) {
       const where = { id: edit.id, userId, dismissedAt: null };
       const result = edit.because

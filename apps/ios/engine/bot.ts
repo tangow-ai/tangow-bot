@@ -6,7 +6,9 @@ import type {
   BotMcpServer,
   BotSharing,
   Me,
+  MemoryObservation,
   MemoryRecord,
+  NightApp,
   RunActivityRow,
   RunRecap,
 } from "@tangow/contracts";
@@ -41,7 +43,12 @@ import {
   showsTeamMemory,
 } from "@tangow/core";
 import { canStopTask, failureReason, isBackgroundTask, stateWord } from "expo-bot-activity";
-import { memoryDate } from "../../../packages/chat-ui/src/memory.js";
+import {
+  memoryAppNames,
+  memoryDate,
+  memoryOrigin,
+  nightAppSwitchLabel,
+} from "../../../packages/chat-ui/src/memory.js";
 import { exchange, transcript } from "./conversation.js";
 import { routineReply } from "./routines.js";
 import { getActiveUiLocale, t } from "./text.js";
@@ -69,6 +76,13 @@ export function botRequest(path: string, botId: string, args: Record<string, str
     case "agentSkills/update":
     case "agentSkills/remove":
       return wire(path, args);
+    case "memory/setNightRead":
+      return wire(path, { id: args.id, kind: args.kind, nightRead: args.nightRead === "true" });
+    case "memory/promoteObservation":
+    case "memory/dismissObservation":
+      return wire(path, { id: args.id });
+    case "memory/nightApps":
+    case "memory/observations":
     case "memory/account":
     case "spaces/list":
     case "connections/list":
@@ -200,6 +214,37 @@ export function botReply(path: string, raw: string, context: Record<string, stri
       ),
     );
   }
+  if (path === "memory/nightApps") {
+    const groups = new Map<string, NightApp[]>();
+    for (const app of unwrap<NightApp[]>(raw)) {
+      const group = groups.get(app.spaceId);
+      if (group) group.push(app);
+      else groups.set(app.spaceId, [app]);
+    }
+    return JSON.stringify(
+      [...groups].map(([id, apps]) => {
+        const label = groups.size > 1 ? apps[0]!.space : undefined;
+        return {
+          id,
+          label,
+          apps: apps.map((app) => ({ ...app, label: nightAppSwitchLabel(app, label) })),
+        };
+      }),
+    );
+  }
+  if (path === "memory/observations") {
+    return JSON.stringify(
+      unwrap<MemoryObservation[]>(raw).map(({ id, text, apps, firstSeenAt }) => ({
+        id,
+        text,
+        names: memoryAppNames(apps),
+        date: memoryDate(firstSeenAt, getActiveUiLocale()),
+      })),
+    );
+  }
+  if (path === "memory/listRecords") {
+    return JSON.stringify(unwrap<MemoryRecord[]>(raw).map(recordWithOrigin));
+  }
   if (path === "memory/account") {
     const legacy = context.records
       ? unwrap<{ current: { id: string; name: string } }>(raw).current
@@ -215,7 +260,7 @@ export function botReply(path: string, raw: string, context: Record<string, stri
         preview: memoryGroupLines(group, false).visible.length,
         lines: memoryGroupLines(group, true).visible.map((line) =>
           "text" in line
-            ? { id: line.id, record: line }
+            ? { id: line.id, record: recordWithOrigin(line) }
             : { id: line.id, note: { ...line, legacySpace: legacy?.id } },
         ),
       })),
@@ -363,4 +408,8 @@ export function botReply(path: string, raw: string, context: Record<string, stri
 export function skillIssue(text: string) {
   const result = parseSkillMd(text);
   return JSON.stringify("error" in result ? result.error : null);
+}
+
+function recordWithOrigin(record: MemoryRecord) {
+  return { ...record, origin: memoryOrigin(record) };
 }

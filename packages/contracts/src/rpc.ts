@@ -57,6 +57,7 @@ import {
   REPLY_QUOTE_MAX_LENGTH,
   ReorderBotsInput,
   RoutineSchema,
+  SaveMemorySchema,
   ScratchpadItemSchema,
   ScratchpadItemStatusSchema,
   ServerUpdateCheckSchema,
@@ -650,6 +651,7 @@ export const appContract = {
     dismissObservation: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
     promoteObservation: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
     account: oc.output(z.array(AccountMemoryGroupSchema)),
+    save: oc.input(SaveMemorySchema).output(z.object({ id: Id })),
     listRecords: oc
       .input(
         z.union([
