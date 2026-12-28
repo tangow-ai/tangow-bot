@@ -410,7 +410,12 @@ import {
   parseMcpServerToolArgs,
 } from "./mcp-server-tool.js";
 import type { OmittedMemories } from "./memory-context.js";
-import { loadAgentMemoryContext, observationContext, similarMemories } from "./memory-context.js";
+import {
+  loadAgentMemoryContext,
+  loadMorningMemoryContext,
+  observationContext,
+  similarMemories,
+} from "./memory-context.js";
 import {
   localMemoryOnly,
   memoryInstructions,
@@ -6268,10 +6273,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
         // and the history before this turn stay byte-identical and the provider can cache them.
         const clock = formatCurrentTimeInstruction(new Date(), personTime.timezone);
         const promptSecrets = runSecrets.flatMap((secret) => [secret, escapePromptData(secret)]);
+        const primaryMemory = allSpaces && canRecall() && remoteMemory;
+        const morningMemory =
+          primaryMemory && routine?.internal === "morning"
+            ? await loadMorningMemoryContext(deps, context, bot)
+            : undefined;
         const observations =
-          allSpaces &&
-          canRecall() &&
-          remoteMemory &&
+          primaryMemory &&
           ownPrivateBot &&
           !backgroundHelper &&
           (userInitiated || (wakeRun && routine?.internal === "morning"))
@@ -6279,6 +6287,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             : undefined;
         const turnHead = [
           memoryContext ? redactSecrets(memoryContext, promptSecrets) : undefined,
+          morningMemory ? redactSecrets(morningMemory, promptSecrets) : undefined,
           observations ? redactSecrets(observations, promptSecrets) : undefined,
           scratchpadContext ? redactSecrets(scratchpadContext, promptSecrets) : undefined,
         ];
