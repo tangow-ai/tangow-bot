@@ -70,6 +70,7 @@ export async function setDreamOn({ prisma, jobs }: Jobs, userId: string, dreamOn
     await jobs.cancel(key(userId));
     await prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: userId }, data: { dreamOn } });
+      await tx.appJournal.deleteMany({ where: { userId } });
       await tx.observation.deleteMany({ where: { userId, dismissedAt: { not: null } } });
       await tx.memory.deleteMany({ where: { userId, hiddenAt: { not: null } } });
     });
@@ -540,7 +541,55 @@ export async function tidyMemories(deps: NightDeps, userId: string) {
   });
 }
 
-async function reviewApps(deps: NightDeps, userId: string, now: Date, timezone: string) {
+const day = 86_400_000;
+
+async function journalContext(
+  prisma: PrismaClient,
+  userId: string,
+  primaryBotId: string,
+  now: Date,
+  { byId: labels, readable }: Awaited<ReturnType<typeof nightReads>>,
+  contentLimit: number,
+) {
+  const visible = (await nightApps(prisma, userId)).filter((a) => a.nightRead && labels.has(a.id));
+  const rows = await prisma.appJournal.findMany({
+    where: {
+      userId,
+      user: { primaryBotId, dreamOn: true },
+      appId: { in: visible.map((a) => a.id) },
+    },
+    select: { appId: true, from: true, to: true, text: true },
+    orderBy: [{ to: "desc" }, { appId: "asc" }],
+  });
+  const latest = new Map<string, Date>();
+  const journal = [];
+  let remaining = Math.min(400_000, contentLimit) - 2;
+  for (const { appId, from, to, text } of rows) {
+    if (!latest.has(appId)) latest.set(appId, to);
+    if (!text || to > now || +to < +now - 30 * day || remaining <= 0) continue;
+    const entry = { app: labels.get(appId)!, from, to, text };
+    remaining -= JSON.stringify(entry).length + (journal.length ? 1 : 0);
+    if (remaining >= 0) journal.push(entry);
+  }
+  const priority = (id: string) => latest.get(id)?.getTime() ?? Number.MIN_SAFE_INTEGER;
+  const windows = visible
+    .filter(({ id }) => readable.has(id))
+    .sort((a, b) => priority(a.id) - priority(b.id))
+    .flatMap(({ id }) => {
+      const last = latest.get(id);
+      const from = new Date(last ? Math.max(+last, +now - 7 * day) : +now - day);
+      return from < now ? [{ app: labels.get(id)!, from, to: now }] : [];
+    });
+  return { windows, journal: journal.reverse() };
+}
+
+async function reviewApps(
+  deps: NightDeps,
+  userId: string,
+  now: Date,
+  timezone: string,
+  person: string,
+) {
   const { prisma, connector } = deps;
   if (!connector) return;
   const counts = { tools: new Map<string, number>(), observations: 0, memories: 0 };
@@ -557,6 +606,14 @@ async function reviewApps(deps: NightDeps, userId: string, now: Date, timezone: 
     await runNight(deps, bot, async (context, secrets, contentLimit) => {
       const apps = await nightReads(deps, connector, context, secrets, enabled, contentLimit);
       read = apps.read;
+      const { windows, journal } = await journalContext(
+        prisma,
+        userId,
+        bot.id,
+        now,
+        apps,
+        contentLimit,
+      );
       const observations = await visibleObservations(prisma, userId);
       const dismissed = await prisma.observation.findMany({
         where: { userId, dismissedAt: { not: null } },
@@ -573,6 +630,10 @@ async function reviewApps(deps: NightDeps, userId: string, now: Date, timezone: 
         today: localIso(now, timezone),
         spaces: [...choices.keys()],
         apps: [...apps.labels.keys()],
+        person,
+        timezone,
+        windows,
+        journal,
         memories: rows.map((r) => ({
           id: r.id,
           text: r.text,
@@ -599,6 +660,8 @@ async function reviewApps(deps: NightDeps, userId: string, now: Date, timezone: 
           scope,
           now,
           apps,
+          new Map(windows.map(({ app, from }) => [app, from])),
+          new Set(journal.map((entry) => apps.labels.get(entry.app)!)),
           choices,
           observations,
           new Set(history.filter((m) => m.author === "person").map((m) => m.id)),
@@ -628,7 +691,7 @@ export async function memoryNight(deps: NightDeps, userId: string, now = new Dat
   const [user] = await prisma.user.updateManyAndReturn({
     where: { id: userId, dreamOn: true },
     data: { nightStartedAt: now, nightEndedAt: null, nightFailed: false },
-    select: { timezone: true },
+    select: { timezone: true, name: true },
   });
   if (!user) return;
   const timezone = user.timezone && isValidTimezone(user.timezone) ? user.timezone : "UTC";
@@ -674,8 +737,9 @@ export async function memoryNight(deps: NightDeps, userId: string, now = new Dat
     });
     tidyFailed = true;
   }
-  await reviewApps(deps, userId, now, timezone);
-  const cutoff = +now - 30 * 86400000;
+  await reviewApps(deps, userId, now, timezone, user.name);
+  const cutoff = +now - 30 * day;
+  await prisma.appJournal.deleteMany({ where: { userId, to: { lt: new Date(cutoff) } } });
   const purge = deleted.filter(
     (row) =>
       +row.hiddenAt! < cutoff || (!tidyFailed && !pending.some((bot) => appliesTo(row, bot))),

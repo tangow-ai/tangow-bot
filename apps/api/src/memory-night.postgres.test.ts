@@ -100,6 +100,7 @@ async function fixture(label: string) {
     step?: (request: AgentRunRequest) => Promise<void>,
     shutdownSignal?: AbortSignal,
     connector?: ConnectorProvider,
+    now?: Date,
   ) {
     runtime.run = async function* (request) {
       runs.push(request);
@@ -123,6 +124,7 @@ async function fixture(label: string) {
         decisionProviders,
       },
       userId,
+      now,
     );
   }
   return {
@@ -1552,6 +1554,9 @@ it("binds night citations to successful reads and checks effects, rules and revo
           where: { id: accounts[1]!.id },
           data: { nightRead: false },
         });
+        expect(await call("write_journal", { app: two, text: "Late edit" })).toHaveProperty(
+          "error",
+        );
         expect(await call("CAL_LIST", { composio_account: "Two" })).toHaveProperty("error");
         expect(dispatched).toEqual([accounts[1]!.id, server.id]);
         const one = labels.find((label) => label.startsWith("One"))!;
@@ -1561,8 +1566,9 @@ it("binds night citations to successful reads and checks effects, rules and revo
         const last = await readOne();
         expect(last).toMatchObject({ app: one, data: { truncated: true } });
         expect(last).toHaveProperty("data.excerpt.length", 8_000);
-        expect(await readOne()).toEqual({
-          error: "Reading limit reached. Save what you have learned, then finish.",
+        expect(await readOne()).toHaveProperty("error", expect.stringContaining("Reading limit"));
+        expect(await call("write_journal", { app: one, text: "Read cut short." })).toEqual({
+          ok: true,
         });
         expect(
           await call("record_observation", { text: "A weekly meeting", seenIn: [one] }),
@@ -1706,6 +1712,143 @@ async function appNight(label: string) {
   });
   return { ...f, seenIn: [app.id] };
 }
+
+function journalConnector(servers: Record<string, string>): ConnectorProvider {
+  return {
+    describe() {
+      throw new Error("Unused");
+    },
+    async discoverTools() {
+      return Object.entries(servers).map(([name, resourceId]) => ({
+        name,
+        description: name,
+        readOnly: true,
+        inputSchema: { type: "object" },
+        route: { connectorId: "mcp", resourceId, toolName: name },
+      }));
+    },
+    async *execute() {
+      yield { type: "result", data: [] };
+    },
+  };
+}
+
+it("keeps completed journals through interruption and resumes each app at its own boundary", async () => {
+  const f = await appNight("journal");
+  const { userId, spaceId } = f.target;
+  const board = await prisma.mcpServer.create({
+    data: { userId, spaceId, name: "Work board", slug: "board", transport: "sse" },
+  });
+  const notes = await prisma.mcpServer.create({
+    data: { userId, spaceId, name: "Notes", slug: "notes", transport: "sse" },
+  });
+  const mail = f.seenIn[0]!;
+  const tools = { list_board: board.id, list_mail: mail };
+  const date = (day: number) => new Date(Date.UTC(2026, 4, day));
+  const reviews: string[][] = [];
+  const refusals: unknown[] = [];
+  const order = new Map<number, string[]>();
+  for (const day of [1, 1, 2, 3, 4, 12, 13]) {
+    if (day === 4)
+      await prisma.mcpServer.update({ where: { id: board.id }, data: { nightRead: false } });
+    await f.night(
+      async (r) => {
+        const { windows, journal } = JSON.parse(r.prompt);
+        if (!windows) return;
+        reviews.push(journal.map((entry: { text: string }) => entry.text));
+        order.set(
+          day,
+          windows.map(({ app }: { app: string }) => app.split(" (")[0]),
+        );
+        const label = (name: string) =>
+          windows.find((w: { app: string }) => w.app.startsWith(name)).app;
+        const write = (app: string, text: string) =>
+          r.executeTool!("write_journal", { app, text }, "save");
+        if (!windows.length) {
+          if (day === 1)
+            await r.executeTool!(
+              "record_observation",
+              {
+                text: "The lab schedule keeps slipping.",
+                seenIn: [journal[0].app],
+              },
+              "cite",
+            );
+          return;
+        }
+        if (day !== 3) {
+          await r.executeTool!("list_mail", {}, "mail");
+          await write(label("Mail"), day === 1 ? "" : "Mail update");
+        }
+        if (day === 2) throw new Error("Interrupted after mail");
+        if (day <= 3) {
+          await r.executeTool!("list_board", {}, "board");
+          if (day === 3) refusals.push(await write(label("Mail"), "Unread mail"));
+          await write(label("Work board"), "draft");
+          await write(label("Work board"), "Board change");
+        }
+      },
+      undefined,
+      journalConnector(day === 12 ? {} : day === 3 ? { ...tools, list_notes: notes.id } : tools),
+      date(day),
+    );
+  }
+  expect(order.get(3)).toEqual(["Notes", "Work board", "Mail"]);
+  expect(order.get(12)).toEqual([]);
+  expect(await prisma.appJournal.count({ where: { userId, appId: notes.id } })).toBe(0);
+  expect(refusals).toMatchObject([{ error: expect.any(String) }]);
+  expect(reviews).toEqual([
+    [],
+    ["Board change"],
+    ["Board change"],
+    ["Board change", "Mail update"],
+    ["Mail update"],
+    ["Mail update", "Mail update"],
+    ["Mail update", "Mail update"],
+  ]);
+  expect(await prisma.observation.findMany({ where: { userId } })).toMatchObject([
+    { seenIn: [board.id] },
+  ]);
+  const windows = (appId: string) =>
+    prisma.appJournal.findMany({
+      where: { userId, appId },
+      orderBy: { from: "asc" },
+      select: { from: true, to: true, text: true },
+    });
+  expect(await windows(board.id)).toEqual([
+    { from: date(0), to: date(1), text: "Board change" },
+    { from: date(1), to: date(3), text: "Board change" },
+  ]);
+  expect(await windows(mail)).toEqual([
+    { from: date(0), to: date(1), text: "" },
+    { from: date(1), to: date(2), text: "Mail update" },
+    { from: date(2), to: date(4), text: "Mail update" },
+    { from: date(6), to: date(13), text: "Mail update" },
+  ]);
+  await f.night(undefined, undefined, undefined, date(44));
+  expect(await prisma.appJournal.count({ where: { userId } })).toBe(0);
+});
+
+it("turning At night off erases journals and refuses a late write after a successful read", async () => {
+  const f = await appNight("journal-off");
+  const connector = journalConnector({ list_mail: f.seenIn[0]! });
+  const results: unknown[] = [];
+  await f.night(
+    async (r) => {
+      const { windows } = JSON.parse(r.prompt);
+      if (!windows) return;
+      const { app } = windows[0];
+      await r.executeTool!("list_mail", {}, "read");
+      results.push(await r.executeTool!("write_journal", { app, text: "Mail update" }, "save"));
+      await f.toggle(false);
+      results.push(await r.executeTool!("write_journal", { app, text: "Late edit" }, "late"));
+    },
+    undefined,
+    connector,
+  );
+  expect(results).toMatchObject([{ ok: true }, { error: expect.any(String) }]);
+  expect(await prisma.appJournal.count({ where: { userId: f.userId } })).toBe(0);
+});
 
 it("keeps app corrections with the original bot or person and refuses mixed audiences", async () => {
   const f = await appNight("audiences");

@@ -135,6 +135,20 @@ export async function nightReads(
     const entries = catalogs.get(t.route!.connectorId)?.searchable;
     return entries?.length ? [t.catalog ? { ...t, catalog: entries } : t] : [];
   });
+  const readable = new Set<string>();
+  for (const offered of tools) {
+    for (const tool of offered.catalog?.map((entry) => entry.tool) ?? [offered]) {
+      const route = tool.route;
+      if (!route?.resourceId) continue;
+      if (route.connectorId === "mcp") {
+        readable.add(route.resourceId);
+      } else {
+        for (const { connectionId } of toolkitAccounts(route.resourceId, context)) {
+          if (allowed(tool, connectionId, initial)) readable.add(connectionId);
+        }
+      }
+    }
+  }
   const read = new Set<string>();
   let remaining = contentLimit;
   const redact = secretRedactor(secrets);
@@ -174,7 +188,8 @@ export async function nightReads(
     }
     if (!remaining && !isCatalogLookup(offered?.route))
       return fail("budget_reached", {
-        error: "Reading limit reached. Save what you have learned, then finish.",
+        error:
+          "Reading limit reached. Save partial journals and derive insights from the journals.",
       });
     function unavailable() {
       // A caller can still try a write filtered out of the tools or catalog it was shown.
@@ -287,5 +302,5 @@ export async function nightReads(
     }
     return fail("connector_error");
   }
-  return { tools, labels, byId, read, execute };
+  return { tools, labels, byId, readable, read, execute };
 }
