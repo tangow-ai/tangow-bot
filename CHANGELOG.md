@@ -28,6 +28,7 @@ How to write an entry:
 - On web, desktop and mobile, your morning check-in now uses the past two weeks of nightly app reviews to find unanswered requests with fewer broad searches of the same days.
 - On web, desktop and mobile, nightly reviews now pick up where each app left off and cover up to seven days of missed activity.
 - On web, desktop and mobile, your morning check-in can spot conflicts across your private bots and ask about a pattern from the past few days, even when nothing is due today.
+- On web, desktop and mobile, your bots now say “channel” for a chat you share with them, the word the app uses.
 
 #### Fixed
 

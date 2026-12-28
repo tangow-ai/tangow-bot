@@ -1835,7 +1835,7 @@ describe("a routine the user asks to change", () => {
       undefined,
       "thread-group",
       "group-1",
-      { error: "This routine belongs to a group: change it from that group." },
+      { error: "This routine belongs to a channel: change it from that channel." },
     ],
     ["a direct routine from the direct conversation", undefined, "thread-1", null, changed],
     [

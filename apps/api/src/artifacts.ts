@@ -263,7 +263,7 @@ export function buildSendPrompt(
 ) {
   const prompt = withConnectorLine(promptTextForAttachments(text, artifacts), connectorNames);
   if (groupNames.length === 0) return prompt;
-  const line = `Mentioned groups: ${groupNames.join(", ")}.`;
+  const line = `Mentioned channels: ${groupNames.join(", ")}.`;
   return prompt ? `${prompt}\n\n${line}` : line;
 }
 
