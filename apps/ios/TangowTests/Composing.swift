@@ -158,6 +158,183 @@ import XCTest
       server.bodies["routines/testRun"]?.map { $0["routineId"] as? String }, ["d-b1"])
   }
 
+  func testPastePhoto() async throws {
+    field.becomeFirstResponder()
+    UIPasteboard.general.image = UIImage(systemName: "sun.max.fill")
+    XCTAssertTrue(field.canPerformAction(#selector(UIResponderStandardEditActions.paste(_:)), withSender: nil))
+    field.paste(nil)
+    await until("photo") { !self.talk.pending.isEmpty }
+    XCTAssertNotNil(talk.pending.first?.preview)
+    XCTAssertEqual(talk.draft, "")
+  }
+
+  func testPasteWords() async throws {
+    field.becomeFirstResponder()
+    field.insertText("one two")
+    field.selectedRange = NSRange(location: 4, length: 3)
+    let png = try XCTUnwrap(UIImage(systemName: "sun.max.fill")?.pngData())
+    let words = "public.utf8-plain-text"
+    UIPasteboard.general.items = [[words: "three", "public.png": png]]
+    field.paste(nil)
+    await until("words and image") { self.talk.draft == "one three" && self.talk.pending.count == 1 }
+    XCTAssertEqual(field.selectedRange, NSRange(location: 9, length: 0))
+    UIPasteboard.general.items = [[words: " page", "public.html": Data("<p> page<img></p>".utf8)]]
+    field.paste(nil)
+    await until("page") { self.talk.draft == "one three page" }
+    XCTAssertEqual(talk.pending.count, 1)
+  }
+
+  func testPasteWebImage() async throws {
+    field.becomeFirstResponder()
+    let png = try XCTUnwrap(UIImage(systemName: "sun.max.fill")?.pngData())
+    let board = UIPasteboard.general
+    board.items = [["public.png": png, "public.url": URL(string: "https://example.invalid/photo")!]]
+    field.paste(nil)
+    await until("web image") { !self.talk.picking }
+    XCTAssertEqual(talk.pending.first?.name, "image.png")
+    XCTAssertEqual(talk.draft, "")
+    board.items = [["public.png": png], ["public.utf8-plain-text": "caption"]]
+    field.paste(nil)
+    await until("caption") { self.talk.draft == "caption" && self.talk.pending.count == 2 }
+    board.items = [["public.svg-image": Data(#"<svg xmlns="http://www.w3.org/2000/svg"/>"#.utf8)]]
+    field.paste(nil)
+    await until("unsupported") { !self.talk.picking }
+    XCTAssertEqual(talk.draft, "caption")
+    XCTAssertEqual(talk.skips, ["image.svg (unsupported type)"])
+  }
+
+  func testPastePreferredImage() async throws {
+    let image = try XCTUnwrap(UIImage(systemName: "sun.max.fill"))
+    let jpeg = try XCTUnwrap(image.jpegData(compressionQuality: 0.6))
+    let provider = NSItemProvider()
+    provider.registerDataRepresentation(forTypeIdentifier: "public.heic", visibility: .all) { done in
+      done(Data([0]), nil)
+      return nil
+    }
+    provider.registerDataRepresentation(forTypeIdentifier: "public.jpeg", visibility: .all) { done in
+      done(jpeg, nil)
+      return nil
+    }
+    talk.pickPhotos([provider])
+    await until("ready JPEG") { !self.talk.picking }
+    XCTAssertEqual(talk.pending.first?.bytes, jpeg)
+  }
+
+  func testPasteBatch() async throws {
+    field.becomeFirstResponder()
+    let image = try XCTUnwrap(UIImage(systemName: "sun.max.fill"))
+    let png = try XCTUnwrap(image.pngData())
+    let gif = try XCTUnwrap(Data(base64Encoded: "R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="))
+    UIPasteboard.general.items = [
+      ["public.png": png + Data(count: 10 * 1024 * 1024)],
+      ["com.compuserve.gif": gif], ["public.jpeg": try XCTUnwrap(image.jpegData(compressionQuality: 1))],
+      ["public.png": png], ["public.png": png], ["public.png": png],
+    ]
+    field.paste(nil)
+    field.paste(nil)
+    await until("batch") { !self.talk.picking }
+    XCTAssertEqual(talk.pending.map(\.type), ["image/gif", "image/jpeg", "image/png", "image/png"])
+    XCTAssertEqual(talk.pending.first?.bytes, gif)
+    XCTAssertEqual(talk.skips.count, 2)
+  }
+
+  func testPasteLargePhoto() async throws {
+    field.becomeFirstResponder()
+    let size = CGSize(width: 3584, height: 2560)
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    format.opaque = true
+    let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+      var seed: UInt32 = 1
+      let noise = Data((0..<65536).map { _ -> UInt8 in
+        seed = seed &* 1664525 &+ 1013904223
+        return UInt8(seed >> 24)
+      })
+      let tile = CGImage(width: 256, height: 256, bitsPerComponent: 8, bitsPerPixel: 8,
+        bytesPerRow: 256, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: [],
+        provider: CGDataProvider(data: noise as CFData)!, decode: nil, shouldInterpolate: false,
+        intent: .defaultIntent)!
+      context.cgContext.draw(tile, in: CGRect(x: 0, y: 0, width: 256, height: 256), byTiling: true)
+    }
+    UIPasteboard.general.items = [["public.heic": try XCTUnwrap(image.heicData())]]
+    field.paste(nil)
+    await until("large photo") { !self.talk.picking }
+    XCTAssertEqual(talk.pending.first?.type, "image/jpeg", talk.skips.description)
+  }
+
+  func testPasteDuringEdit() async throws {
+    let edit = try XCTUnwrap(talk.rows?.compactMap(\.edit).last)
+    talk.beginEdit(edit)
+    await rest()
+    field.becomeFirstResponder()
+    let image = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64)).image { context in
+      UIColor.orange.setFill()
+      context.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+    }
+    UIPasteboard.general.items = [["public.heic": try XCTUnwrap(image.heicData())]]
+    XCTAssertTrue(field.canPerformAction(#selector(UIResponderStandardEditActions.paste(_:)), withSender: nil))
+    field.paste(nil)
+    XCTAssertTrue(talk.picking)
+    await until("converted") { !self.talk.picking }
+    let file = try XCTUnwrap(talk.pending.first, talk.skips.description)
+    XCTAssertEqual(file.type, "image/jpeg")
+    XCTAssertEqual(file.bytes.prefix(2), Data([0xff, 0xd8]))
+    XCTAssertEqual(talk.editing?.id, edit.id)
+    XCTAssertEqual(talk.draft, edit.text)
+  }
+
+  func testPasteUnavailable() async {
+    field.becomeFirstResponder()
+    UIPasteboard.general.image = UIImage(systemName: "sun.max.fill")
+    @MainActor @Sendable func blocked() {
+      XCTAssertFalse(field.canPerformAction(#selector(UIResponderStandardEditActions.paste(_:)), withSender: nil))
+      field.paste(nil)
+      XCTAssertFalse(talk.picking)
+    }
+    talk.dictation.start()
+    await rest()
+    XCTAssertTrue(talk.dictation.on)
+    blocked()
+    UIPasteboard.general.string = "covered"
+    blocked()
+    UIPasteboard.general.image = UIImage(systemName: "sun.max.fill")
+    talk.dictation.cancel()
+    await rest()
+    server.answers["threads/get"] = { Sample.snapshot([], run: Sample.run("running")) }
+    await talk.load()
+    server.answers["threads/stop"] = {
+      await MainActor.run { blocked() }
+      return #"{"json":{}}"#
+    }
+    await talk.stop()
+    XCTAssertEqual(server.bodies["threads/stop"]?.count, 1)
+  }
+
+  func testPasteAway() async throws {
+    field.becomeFirstResponder()
+    UIPasteboard.general.image = UIImage(systemName: "sun.max.fill")
+    field.paste(nil)
+    var chat = talk.chat
+    chat.spaceId = "second"
+    talk.meet(chat)
+    await until("old photo") { !self.talk.picking }
+    XCTAssertTrue(talk.pending.isEmpty)
+    UIPasteboard.general.items = [["public.heic": Data([0])]]
+    field.paste(nil)
+    XCTAssertTrue(talk.picking)
+    chat.spaceId = "elsewhere"
+    talk.meet(chat)
+    await until("old space") { !self.talk.picking }
+    XCTAssertTrue(talk.pending.isEmpty)
+    XCTAssertTrue(talk.skips.isEmpty)
+    UIPasteboard.general.image = UIImage(systemName: "sun.max.fill")
+    field.paste(nil)
+    XCTAssertTrue(talk.picking)
+    talk.leave()
+    await until("left") { !self.talk.picking }
+    XCTAssertTrue(talk.pending.isEmpty)
+  }
+
   /// Whatever changes the words around it, a name stays the one that was picked.
   func testFollow() async throws {
     field.becomeFirstResponder()

@@ -66,21 +66,45 @@ extension Read {
 }
 
 extension Conversation {
+  var canPick: Bool { !gone && !picking && !sending && !dictation.on }
+
+  func pickPhotos(_ providers: [NSItemProvider]) {
+    guard canPick else { return }
+    let space = chat.spaceId
+    picking = true
+    skips = []
+    Task {
+      defer { picking = false }
+      for provider in providers {
+        do {
+          let item = try await provider.photo()
+          guard !gone, space == chat.spaceId else { return }
+          await attach(item)
+        } catch {
+          guard !gone, space == chat.spaceId else { return }
+          skips.append(provider.photoName)
+        }
+      }
+    }
+  }
+
   func attach(_ item: Selection) async {
     let space = chat.spaceId
     guard let engine = session?.engine, !gone else { return }
-    do {
-      let rule = try await engine.filterFile(pending.count, item.name, item.type, item.bytes.count)
-      guard !gone, space == chat.spaceId else { return }
-      if let reason = rule.reason {
-        skips.append("\(rule.name) (\(reason))")
-        return
-      }
-      guard let type = rule.type else { return }
-      let preview = await item.preview()
-      guard !gone, space == chat.spaceId else { return }
-      pending.append(PendingFile(name: rule.name, type: type, bytes: item.bytes, preview: preview))
-    } catch { skips.append(item.name) }
+    let result = try? await engine.filterFile(pending.count, item.name, item.type, item.bytes.count)
+    guard !gone, space == chat.spaceId else { return }
+    guard let rule = result else {
+      skips.append(item.name)
+      return
+    }
+    if let reason = rule.reason {
+      skips.append("\(rule.name) (\(reason))")
+      return
+    }
+    guard let type = rule.type else { return }
+    let preview = await item.preview()
+    guard !gone, space == chat.spaceId else { return }
+    pending.append(PendingFile(name: rule.name, type: type, bytes: item.bytes, preview: preview))
   }
 }
 
@@ -147,7 +171,7 @@ struct AttachButton: View {
         .contentShape(.rect)
     }
     .foregroundStyle(Tokens.foreground).accessibilityLabel(t("Attach file")).disabled(
-      conversation.picking || conversation.sending
+      !conversation.canPick
     )
     .alert(t("Skipped Camera (permission denied)"), isPresented: $denied) {
       Button(t("Settings")) { openURL(URL(string: UIApplication.openSettingsURLString)!) }
@@ -172,16 +196,7 @@ struct AttachButton: View {
     .sheet(isPresented: $photos) {
       Library { results in
         photos = false
-        Task {
-          conversation.picking = true
-          defer { conversation.picking = false }
-          conversation.skips = []
-          for result in results {
-            do { await conversation.attach(try await result.itemProvider.photo()) } catch {
-              conversation.skips.append(result.itemProvider.suggestedName ?? t("Photo library"))
-            }
-          }
-        }
+        conversation.pickPhotos(results.map(\.itemProvider))
       }
     }
     .fullScreenCover(isPresented: $camera) {
@@ -208,19 +223,43 @@ struct AttachButton: View {
 }
 
 extension NSItemProvider {
+  private var imageTypes: [UTType] {
+    registeredTypeIdentifiers.compactMap { UTType($0) }.filter { $0.conforms(to: .image) }
+  }
+
+  fileprivate var photoName: String {
+    suggestedName ?? "image." + (imageTypes.first?.preferredFilenameExtension ?? "jpg")
+  }
+
   fileprivate func photo() async throws -> Selection {
-    try await withCheckedThrowingContinuation { continuation in
-      loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, error in
+    let photoType = imageTypes.first { [.jpeg, .png, .gif, .webP].contains($0) } ?? .image
+    let name = suggestedName
+    return try await withCheckedThrowingContinuation { continuation in
+      loadFileRepresentation(forTypeIdentifier: photoType.identifier) { url, error in
         guard let url else {
           continuation.resume(throwing: error ?? Failure.server)
           return
         }
         do {
-          let type = UTType(filenameExtension: url.pathExtension)
+          let bytes = try Data(contentsOf: url, options: .mappedIfSafe)
+          let source = CGImageSourceCreateWithData(bytes as CFData, nil)
+          let type = source.flatMap { CGImageSourceGetType($0) }.flatMap { UTType($0 as String) }
+            ?? UTType(filenameExtension: url.pathExtension)
+          if type == .heic || type == .heif {
+            guard let jpeg = UIImage(data: bytes)?.jpegData(compressionQuality: 0.8) else {
+              throw Failure.server
+            }
+            continuation.resume(returning: Selection(
+              name: ((name ?? "image") as NSString).deletingPathExtension + ".jpg",
+              type: "image/jpeg", bytes: jpeg, photo: true))
+            return
+          }
+          let base = name ?? "image"
+          let suffix = type?.preferredFilenameExtension ?? url.pathExtension
+          let filename = (base as NSString).pathExtension.isEmpty ? base + "." + suffix : base
           continuation.resume(
             returning: Selection(
-              name: url.lastPathComponent, type: type?.preferredMIMEType ?? "",
-              bytes: try Data(contentsOf: url, options: .mappedIfSafe), photo: true))
+              name: filename, type: type?.preferredMIMEType ?? "", bytes: bytes, photo: true))
         } catch { continuation.resume(throwing: error) }
       }
     }
