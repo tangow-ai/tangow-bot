@@ -346,7 +346,7 @@ async function runNight(
   const controller = new AbortController();
   const signal = AbortSignal.any([
     controller.signal,
-    AbortSignal.timeout(10 * 60_000),
+    AbortSignal.timeout(60 * 60_000),
     ...(deps.shutdownSignal ? [deps.shutdownSignal] : []),
   ]);
   let actions: ReturnType<NightReview["actions"]> | undefined;
