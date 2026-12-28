@@ -5989,7 +5989,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             return finish(result);
           }
           if (name === "handoff_to_bot") {
-            if (!thread.groupId) return finish({ error: "handoff_to_bot is only for group chats" });
+            if (!thread.groupId) return finish({ error: "handoff_to_bot is only for channels" });
             const result = await handoffToGroupBot(deps, run, thread.groupId, {
               bot_id: args.bot_id ? String(args.bot_id) : undefined,
               confirm_name: args.confirm_name ? String(args.confirm_name) : undefined,
