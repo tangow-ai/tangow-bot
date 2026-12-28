@@ -22,18 +22,72 @@ struct Selection {
       bytes: try Data(contentsOf: url, options: .mappedIfSafe))
   }
 
-  func preview() async -> UIImage? {
-    guard photo, let source = CGImageSourceCreateWithData(bytes as CFData, nil),
-      let image = CGImageSourceCreateThumbnailAtIndex(
-        source, 0,
-        [
-          kCGImageSourceCreateThumbnailFromImageAlways: true,
-          kCGImageSourceCreateThumbnailWithTransform: true,
-          kCGImageSourceShouldCacheImmediately: true,
-          kCGImageSourceThumbnailMaxPixelSize: 192,
-        ] as CFDictionary)
+  static let formats: [UTType] = [.jpeg, .png, .webP, .gif]
+  private static let side = 2048
+
+  private static func thumbnail(_ source: CGImageSource, _ limit: Int) -> UIImage? {
+    guard let image = CGImageSourceCreateThumbnailAtIndex(
+      source, 0,
+      [
+        kCGImageSourceCreateThumbnailFromImageAlways: true,
+        kCGImageSourceCreateThumbnailWithTransform: true,
+        kCGImageSourceShouldCacheImmediately: true,
+        kCGImageSourceThumbnailMaxPixelSize: limit,
+      ] as CFDictionary), image.dataProvider?.data != nil
     else { return nil }
     return UIImage(cgImage: image)
+  }
+
+  func preview() async -> UIImage? {
+    guard photo, let source = CGImageSourceCreateWithData(bytes as CFData, nil) else { return nil }
+    return Self.thumbnail(source, 192)
+  }
+
+  static func camera(_ image: UIImage) throws -> Selection {
+    guard let pixels = image.cgImage else { throw Failure.server }
+    let image = UIImage(cgImage: pixels, scale: 1, orientation: image.imageOrientation)
+    let size = CGSize(width: side, height: side)
+    let large = max(pixels.width, pixels.height) > side
+    return try jpeg(large ? image.preparingThumbnail(of: size) : image, name: "")
+  }
+
+  private static func jpeg(_ image: UIImage?, name: String) throws -> Selection {
+    guard let image, let pixels = image.cgImage else { throw Failure.server }
+    let hasAlpha = ![.none, .noneSkipFirst, .noneSkipLast].contains(pixels.alphaInfo)
+    let upright: UIImage
+    if image.imageOrientation == .up, !hasAlpha {
+      upright = image
+    } else {
+      let format = image.imageRendererFormat
+      format.scale = 1
+      format.opaque = true
+      upright = UIGraphicsImageRenderer(size: image.size, format: format).image { context in
+        UIColor.white.setFill()
+        context.fill(CGRect(origin: .zero, size: image.size))
+        image.draw(at: .zero)
+      }
+    }
+    guard let bytes = upright.jpegData(compressionQuality: 0.8) else { throw Failure.server }
+    return Selection(name: name, type: "image/jpeg", bytes: bytes, photo: true)
+  }
+
+  static func photo(_ bytes: Data, name: String) throws -> Selection {
+    guard let source = CGImageSourceCreateWithData(bytes as CFData, nil),
+      let identifier = CGImageSourceGetType(source), let type = UTType(identifier as String),
+      let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+      let width = info[kCGImagePropertyPixelWidth] as? Int,
+      let height = info[kCGImagePropertyPixelHeight] as? Int
+    else { throw Failure.server }
+    let path = name as NSString
+    let base = UTType(filenameExtension: path.pathExtension)?.conforms(to: .image) == true
+      ? path.deletingPathExtension : name
+    if formats.contains(type), type == .gif || max(width, height) <= side,
+      let suffix = type == .jpeg ? "jpg" : type.preferredFilenameExtension,
+      let mime = type.preferredMIMEType
+    {
+      return Selection(name: base + "." + suffix, type: mime, bytes: bytes, photo: true)
+    }
+    return try jpeg(thumbnail(source, side), name: base + ".jpg")
   }
 }
 
@@ -69,20 +123,32 @@ extension Conversation {
   var canPick: Bool { !gone && !picking && !sending && !dictation.on }
 
   func pickPhotos(_ providers: [NSItemProvider]) {
+    pick(providers, name: { $0.photoName }, read: { try await $0.photo() })
+  }
+
+  func pickCamera(_ image: UIImage) {
+    pick([image], name: { _ in t("Camera") }) { image in
+      try await Task.detached { try Selection.camera(image) }.value
+    }
+  }
+
+  private func pick<Item>(_ items: [Item], name: @escaping (Item) -> String,
+    read: @escaping (Item) async throws -> Selection
+  ) {
     guard canPick else { return }
     let space = chat.spaceId
     picking = true
     skips = []
     Task {
       defer { picking = false }
-      for provider in providers {
+      for input in items {
         do {
-          let item = try await provider.photo()
+          let item = try await read(input)
           guard !gone, space == chat.spaceId else { return }
           await attach(item)
         } catch {
           guard !gone, space == chat.spaceId else { return }
-          skips.append(provider.photoName)
+          skips.append(name(input))
         }
       }
     }
@@ -202,21 +268,7 @@ struct AttachButton: View {
     .fullScreenCover(isPresented: $camera) {
       Camera { image in
         camera = false
-        if let image {
-          Task {
-            conversation.picking = true
-            defer { conversation.picking = false }
-            conversation.skips = []
-            if let data = await Task.detached(operation: { image.jpegData(compressionQuality: 1) })
-              .value
-            {
-              await conversation.attach(
-                Selection(name: "", type: "image/jpeg", bytes: data, photo: true))
-            } else {
-              conversation.skips.append(t("Camera"))
-            }
-          }
-        }
+        if let image { conversation.pickCamera(image) }
       }.ignoresSafeArea()
     }
   }
@@ -232,37 +284,22 @@ extension NSItemProvider {
   }
 
   fileprivate func photo() async throws -> Selection {
-    let photoType = imageTypes.first { [.jpeg, .png, .gif, .webP].contains($0) } ?? .image
-    let name = suggestedName
-    return try await withCheckedThrowingContinuation { continuation in
-      loadFileRepresentation(forTypeIdentifier: photoType.identifier) { url, error in
-        guard let url else {
-          continuation.resume(throwing: error ?? Failure.server)
-          return
-        }
-        do {
-          let bytes = try Data(contentsOf: url, options: .mappedIfSafe)
-          let source = CGImageSourceCreateWithData(bytes as CFData, nil)
-          let type = source.flatMap { CGImageSourceGetType($0) }.flatMap { UTType($0 as String) }
-            ?? UTType(filenameExtension: url.pathExtension)
-          if type == .heic || type == .heif {
-            guard let jpeg = UIImage(data: bytes)?.jpegData(compressionQuality: 0.8) else {
-              throw Failure.server
-            }
-            continuation.resume(returning: Selection(
-              name: ((name ?? "image") as NSString).deletingPathExtension + ".jpg",
-              type: "image/jpeg", bytes: jpeg, photo: true))
-            return
-          }
-          let base = name ?? "image"
-          let suffix = type?.preferredFilenameExtension ?? url.pathExtension
-          let filename = (base as NSString).pathExtension.isEmpty ? base + "." + suffix : base
-          continuation.resume(
-            returning: Selection(
-              name: filename, type: type?.preferredMIMEType ?? "", bytes: bytes, photo: true))
-        } catch { continuation.resume(throwing: error) }
+    let types = imageTypes
+    let type = types.contains(.gif) ? .gif : types.first(where: Selection.formats.contains) ?? .image
+    let name = photoName
+    let bytes: Data = try await withCheckedThrowingContinuation { continuation in
+      loadFileRepresentation(forTypeIdentifier: type.identifier) { url, error in
+        continuation.resume(with: Result {
+          guard let url else { throw error ?? Failure.server }
+          return try Data(contentsOf: url, options: .mappedIfSafe)
+        })
       }
     }
+    if types.first == .svg && type == .image {
+      let filename = (name as NSString).pathExtension.isEmpty ? name + ".svg" : name
+      return Selection(name: filename, type: "image/svg+xml", bytes: bytes)
+    }
+    return try Selection.photo(bytes, name: name)
   }
 }
 
