@@ -20,7 +20,7 @@ export default function NewBot() {
   const { t } = useI18n();
   const tokens = useMobileTokens();
   const router = useRouter();
-  const cancel = useSheetCancel(close);
+  const cancel = useSheetCancel();
   const navigation = useNavigation();
   const [name, setName] = useState("");
   const [title, setTitle] = useState("");
@@ -28,18 +28,6 @@ export default function NewBot() {
   const [computerMode, setComputerMode] = useState<ComputerMode>("team");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-
-  function close() {
-    if (router.canDismiss()) {
-      router.dismiss();
-      return;
-    }
-    if (router.canGoBack()) {
-      router.back();
-      return;
-    }
-    router.replace("/");
-  }
 
   async function create() {
     if (!name.trim() || pending) return;

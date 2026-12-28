@@ -18,7 +18,7 @@ export default function NewGroup() {
   const { t } = useI18n();
   const tokens = useMobileTokens();
   const router = useRouter();
-  const cancel = useSheetCancel(() => router.back());
+  const cancel = useSheetCancel();
   const navigation = useNavigation();
   const [bots, setBots] = useState<MobileBot[]>([]);
   const [name, setName] = useState("");

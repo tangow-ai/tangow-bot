@@ -12,7 +12,7 @@ export default function NewSpace() {
   const { t } = useI18n();
   const tokens = useMobileTokens();
   const router = useRouter();
-  const cancel = useSheetCancel(() => router.back());
+  const cancel = useSheetCancel();
   const navigation = useNavigation();
   const [name, setName] = useState("");
   const [pending, setPending] = useState(false);
