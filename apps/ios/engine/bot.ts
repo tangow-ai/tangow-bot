@@ -118,6 +118,13 @@ export function botRequest(path: string, botId: string, args: Record<string, str
       return wire(path, { id: args.id });
     case "memory/delete":
       return wire(path, { id: args.id, ...(!botId && { account: true }) });
+    case "memory/save":
+      return wire(
+        path,
+        args.id
+          ? { id: args.id, text: args.text }
+          : { spaceId: args.spaceId ?? null, text: args.text },
+      );
     case "memory/update": {
       const revision = Number(args.revision);
       if (!Number.isSafeInteger(revision) || revision < 1) throw Error();

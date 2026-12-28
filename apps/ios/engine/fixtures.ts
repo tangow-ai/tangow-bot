@@ -1016,7 +1016,7 @@ const server = createServer(async (req, res) => {
       .filter((row) => row.scope === "user")
       .map((row) => ({
         ...row,
-        source: { ...row.source, botName: "Writer", spaceId: "home" },
+        source: row.source && { ...row.source, botName: "Writer", spaceId: "home" },
       }));
     const work = records.filter((row) => row.scope === "space");
     return reply({
@@ -1049,6 +1049,24 @@ const server = createServer(async (req, res) => {
     return reply({
       json: records.filter((row) => ["bot", "team"].includes(row.scope) === Boolean(botId)),
     });
+  }
+  if (req.url === "/rpc/memory/save") {
+    const { id, text, spaceId } = JSON.parse(body).json;
+    if (id === "brief") {
+      res.statusCode = 409;
+      return reply({
+        json: { code: "CONFLICT", message: "Memory changed elsewhere. Your edits weren’t saved." },
+      });
+    }
+    const previous = records.find((row) => row.id === id);
+    if (previous) {
+      previous.text = text;
+      previous.id = "corrected";
+      return reply({ json: { id: previous.id } });
+    }
+    if (spaceId !== null) return res.writeHead(400).end();
+    records.push({ ...removedNote, id: "added", scope: "user", text });
+    return reply({ json: { id: "added" } });
   }
   if (req.url === "/rpc/memory/delete") {
     const { id } = JSON.parse(body).json;

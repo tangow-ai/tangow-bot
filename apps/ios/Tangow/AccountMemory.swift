@@ -114,3 +114,34 @@ extension BotModel {
     }
   }
 }
+
+@MainActor final class RecordSave {
+  private var uncertain: String?
+
+  func save(_ target: MemoryTarget, _ text: String, on page: BotModel) async throws {
+    struct Reply: Decodable { let id: String }
+    switch target {
+    case .note: throw Failure.server
+    case .record(let id, let space):
+      let _: Reply = try await page.rpc("memory/save", ["id": id, "text": text], in: space)
+    case .add(let spaceId, let space):
+      func alreadyAdded(_ sent: String) async throws -> Bool {
+        let groups = try await page.accountGroups(in: space)
+        guard let group = groups.first(where: { $0.id == spaceId }) else { throw Failure.server }
+        uncertain = nil
+        return group.lines.contains { $0.record?.text == sent }
+      }
+      if let uncertain, try await alreadyAdded(uncertain), uncertain == text { return }
+      var args = ["text": text]
+      args["spaceId"] = spaceId
+      do {
+        let _: Reply = try await page.rpc("memory/save", args, in: space)
+      } catch {
+        guard page.current, !NightReview.refused(error) else { throw error }
+        if case Failure.missingRoute = error { throw error }
+        uncertain = text
+        guard (try? await alreadyAdded(text)) == true else { throw error }
+      }
+    }
+  }
+}

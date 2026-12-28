@@ -2,7 +2,7 @@ import SwiftUI
 
 struct Knowledge: View {
   let page: BotModel
-  @Binding var document: MemoryDoc?
+  @Binding var document: MemoryTarget?
 
   var body: some View {
     Group {
@@ -20,43 +20,6 @@ struct MemoryDoc: Decodable, Identifiable {
   let legacySpace: String?
 }
 
-struct FreshMemory: View {
-  let page: BotModel
-  let id: String
-  var legacySpace: String? = nil
-  @Environment(\.dismiss) private var dismiss
-  @State private var fresh: MemoryDoc?
-  @State private var failed = false
-  @State private var attempt = 0
-
-  var body: some View {
-    Group {
-      if let fresh {
-        BotEditor(page: page, doc: fresh)
-      } else if failed {
-        Button(t("Try again.")) { attempt += 1 }
-      } else {
-        ProgressView(t("Loading…"))
-      }
-    }.task(id: attempt) {
-      failed = false
-      do {
-        let docs: [MemoryDoc]
-        if page.id.isEmpty {
-          docs = try await page.accountGroups(in: legacySpace).flatMap { $0.lines.compactMap(\.note) }
-        } else {
-          docs = try await page.rpc("memory/list")
-        }
-        guard let latest = docs.first(where: { $0.id == id }) else {
-          dismiss()
-          return
-        }
-        fresh = latest
-      } catch { failed = true }
-    }
-  }
-}
-
 struct FreshText: View {
   let page: BotModel
   let field: String
@@ -67,7 +30,7 @@ struct FreshText: View {
     Group {
       if let fresh {
         BotEditor(
-          page: page, doc: nil, field: field,
+          page: page, field: field,
           baseline: field == "description" ? fresh.description : fresh.settings[field])
       } else if failed {
         Button(t("Retry")) { attempt += 1 }.tint(Tokens.primary)
@@ -93,33 +56,30 @@ struct FreshText: View {
 
 struct BotEditor: View {
   let page: BotModel
-  let doc: MemoryDoc?
   @State private var clear = false
   var field = "description"
   var baseline: String? = nil
   @State private var refreshed: String?
   private var locked: Bool { page.id.isEmpty ? !page.current : page.locked }
-  private var original: String { doc?.content ?? refreshed ?? baseline ?? "" }
+  private var original: String { refreshed ?? baseline ?? "" }
   private var instructions: Bool { field == "instructions" }
   private var conflict: Bool {
-    doc == nil && draft == nil && page.edits[field] != nil
+    draft == nil && page.edits[field] != nil
       && page.drafts.originals[field] != original
   }
-  private var title: String { doc?.path ?? (instructions ? t("Instructions") : t("Description")) }
+  private var title: String { (instructions ? t("Instructions") : t("Description")) }
   @FocusState private var focused: Bool
   @State private var draft: String?
   @State private var busy = false
-  @State private var noteSave = NoteSave()
   @State private var warning: String?
   @State private var discard = false
   @Environment(\.dismiss) private var dismiss
   private var value: String {
-    draft ?? (doc == nil && !conflict ? page.edits[field] : nil) ?? original
+    draft ?? (!conflict ? page.edits[field] : nil) ?? original
   }
   private var dirty: Bool {
-    doc == nil
-      ? value.trimmingCharacters(in: .whitespacesAndNewlines)
-        != original.trimmingCharacters(in: .whitespacesAndNewlines) : value != original
+    value.trimmingCharacters(in: .whitespacesAndNewlines)
+      != original.trimmingCharacters(in: .whitespacesAndNewlines)
   }
 
   var body: some View {
@@ -141,37 +101,31 @@ struct BotEditor: View {
             text: Binding(
               get: { value },
               set: {
-                if doc != nil {
-                  draft = $0
-                } else {
-                  page.drafts.originals[field] = original
-                  page.edit(field, $0)
-                  draft = page.edits[field]
-                }
+                page.drafts.originals[field] = original
+                page.edit(field, $0)
+                draft = page.edits[field]
               })
           )
           .overlay(alignment: .topLeading) {
-            if doc == nil && value.isEmpty {
+            if value.isEmpty {
               Text(instructions ? t("How this bot should behave") : t("What this bot is for"))
                 .foregroundStyle(.secondary).padding(6).allowsHitTesting(false)
             }
           }
           .focused($focused).accessibilityLabel(title)
-          .onAppear { focused = doc == nil && value.isEmpty }
+          .onAppear { focused = value.isEmpty }
         }
-        if doc == nil {
-          HStack {
-            if !conflict, let reason = page.drafts.failures[field] {
-              SettingsError(message: reason)
-              Button(t("Retry")) { save() }
-            }
-            Spacer()
-            Text(
-              value.utf16.count.formatted(.number.locale(Language.shared.locale)) + " / "
-                + (page.profile?.limits[field] ?? 0).formatted(
-                  .number.locale(Language.shared.locale))
-            ).font(.caption)
+        HStack {
+          if !conflict, let reason = page.drafts.failures[field] {
+            SettingsError(message: reason)
+            Button(t("Retry")) { save() }
           }
+          Spacer()
+          Text(
+            value.utf16.count.formatted(.number.locale(Language.shared.locale)) + " / "
+              + (page.profile?.limits[field] ?? 0).formatted(
+                .number.locale(Language.shared.locale))
+          ).font(.caption)
         }
       }.disabled(busy).tint(Tokens.primary).padding().navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
@@ -188,7 +142,7 @@ struct BotEditor: View {
           }
           if !locked {
             ToolbarItem(placement: .confirmationAction) {
-              Button(doc == nil ? t("Done") : t("Save")) {
+              Button(t("Done")) {
                 if conflict {
                   discard = true
                   return
@@ -198,14 +152,12 @@ struct BotEditor: View {
                   dismiss()
                   return
                 }
-                if doc == nil
-                  && value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true
-                {
+                if value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true {
                   clear = true
                 } else {
                   save()
                 }
-              }.disabled((doc != nil && !dirty) || busy)
+              }.disabled(busy)
             }
           }
         }
@@ -227,7 +179,6 @@ struct BotEditor: View {
   }
 
   private func discardDraft() {
-    guard doc == nil else { return }
     page.edits[field] = nil
     page.errors.remove(field)
     page.drafts.originals[field] = nil
@@ -241,32 +192,23 @@ struct BotEditor: View {
     busy = true
     Task {
       defer { busy = false }
-      do {
-        if let doc {
-          try await noteSave.save(doc, draft, on: page)
-        } else {
-          await page.read()
-          guard !page.failed, !locked else {
-            warning = t("Could not save")
-            return
-          }
-          if page.stored(field) != original && page.stored(field) != draft {
-            refreshed = page.stored(field)
-            self.draft = nil
-            return
-          }
-          page.drafts.originals[field] = page.stored(field)
-          page.edit(field, draft)
-          await page.save(field)
-          guard !page.errors.contains(field) else {
-            return
-          }
-        }
-        dismiss()
-      } catch {
-        warning = Language.shared.template(settingsFailure(error, t("Could not save")))
-        page.memoryVersion += 1
+      await page.read()
+      guard !page.failed, !locked else {
+        warning = t("Could not save")
+        return
       }
+      if page.stored(field) != original && page.stored(field) != draft {
+        refreshed = page.stored(field)
+        self.draft = nil
+        return
+      }
+      page.drafts.originals[field] = page.stored(field)
+      page.edit(field, draft)
+      await page.save(field)
+      guard !page.errors.contains(field) else {
+        return
+      }
+      dismiss()
     }
   }
 }

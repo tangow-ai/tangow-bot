@@ -89,11 +89,11 @@ struct MemoryRecord: Decodable, Identifiable {
 
 struct PersonalMemory: View {
   @State private var page: BotModel
-  @State private var document: MemoryDoc?
+  @State private var document: MemoryTarget?
   @State private var expanded = Set<String?>()
   let list: AccountMemory
   @Environment(\.scenePhase) private var phase
-  @State private var detail: String?
+  @State private var pendingSource: MemoryRecord.Source?
   @Environment(\.dismiss) private var dismiss
   @State private var models: ModelStore
   @State private var saved: ModelChoice?
@@ -130,13 +130,14 @@ struct PersonalMemory: View {
           ProgressView(t("Loading…"))
         }
         ForEach(list.groups ?? []) { group in
-          Section(group.spaceName.map { t("About {spaceName}", ["spaceName": $0]) } ?? t("About you")) {
+          Section {
             let count = group.lines.count
             let limit = expanded.contains(group.id) ? count : group.preview
             if count == 0 { Text(t("Nothing yet")).foregroundStyle(.secondary) }
             ForEach(group.lines.prefix(limit)) { line in
               Button {
-                if let row = line.record { detail = row.id } else { document = line.note }
+                if let row = line.record { document = .record(row.id, group.legacySpace) }
+                if let note = line.note { document = .note(note.id, note.legacySpace) }
               } label: {
                 HStack {
                   VStack(alignment: .leading) {
@@ -152,6 +153,15 @@ struct PersonalMemory: View {
             if limit < count {
               Button(t("Show all {count}", ["count": String(count)])) { expanded.insert(group.id) }
             }
+          } header: {
+            HStack {
+              Text(group.spaceName.map { t("About {spaceName}", ["spaceName": $0]) } ?? t("About you"))
+              Spacer()
+              Button {
+                document = .add(group.spaceId, group.legacySpace)
+              } label: { Text(t("Add")).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
+              .buttonStyle(.borderless).tint(Tokens.primary)
+            }
           }
         }
         if list.night.displayed { Findings(page: page, list: list.night.findings) }
@@ -163,9 +173,6 @@ struct PersonalMemory: View {
           await list.night.findings.load(page)
           await apps
         }
-      }
-      .navigationDestination(item: $detail) { id in
-        MemoryDetail(page: page, list: list, id: id, open: open)
       }
       .onChange(of: page.current) {
         if !page.current {
@@ -184,63 +191,21 @@ struct PersonalMemory: View {
       }
       .task { if models.data == nil { await models.refresh() } }
       .task(id: page.memoryVersion) { await list.load(page) }
-      .sheet(item: $document, onDismiss: { page.memoryVersion += 1 }) {
-        FreshMemory(page: page, id: $0.id, legacySpace: $0.legacySpace)
+      .sheet(item: $document, onDismiss: {
+        page.memoryVersion += 1
+        defer { pendingSource = nil }
+        guard page.current, let source = pendingSource else { return }
+        open(source)
+        if let space = source.spaceId { page.session.select(space) }
+      }) { target in
+        FreshMemory(page: page, target: target) { pendingSource = $0 }
       }
-  }
-}
-
-private struct MemoryDetail: View {
-  let page: BotModel
-  let list: AccountMemory
-  let id: String
-  let open: (MemoryRecord.Source) -> Void
-  @Environment(\.dismiss) private var dismiss
-  @State private var confirm = false
-  @State private var closing: MemoryRecord?
-
-  var body: some View {
-    List {
-      if list.failed {
-        Button(t("Retry")) { Task { await list.load(page) } }
-      }
-      if let row = closing ?? list.record(id) {
-        Section {
-          VStack(alignment: .leading) {
-            Text(verbatim: row.text).textSelection(.enabled)
-            memoryDate(row.createdAt, origin: row.origin)
-          }
-          if let source = row.source {
-            Button(t("Open in chat")) {
-              open(source)
-              if let space = source.spaceId { page.session.select(space) }
-            }.accessibilityLabel(t("Open in chat") + " " + row.text)
-          }
-          if row.canDelete {
-            Button(t("Delete"), role: .destructive) { confirm = true }
-              .disabled(list.deleting)
-              .accessibilityLabel(t("Delete {name}", ["name": row.text]))
-              .alert(t("Delete this memory?"), isPresented: $confirm) {
-                Button(t("Cancel"), role: .cancel) {}
-                Button(t("Delete"), role: .destructive) {
-                  closing = row
-                  Task { await list.forget(id, on: page) }
-                  dismiss()
-                }
-              }
-          }
-        }
-      } else if !list.failed {
-        Text(t("Nothing yet")).foregroundStyle(.secondary)
-      }
-    }.aboveBar().navigationTitle(t("Memory")).tint(Tokens.primary)
-      .task { await list.load(page) }
   }
 }
 
 struct MemoryGroups: View {
   let page: BotModel
-  @Binding var document: MemoryDoc?
+  @Binding var document: MemoryTarget?
   private var list: MemoryList { page.memories }
 
   var body: some View {
@@ -273,10 +238,22 @@ struct MemoryGroups: View {
         if rows.isEmpty && notes.isEmpty && !hasRemoved {
           Text(t("Nothing remembered yet")).foregroundStyle(.secondary)
         }
-        ForEach(rows) { row in MemoryRow(page: page, row: row) }
+        ForEach(rows) { row in
+          if row.scope == "team" {
+            MemoryRow(page: page, row: row)
+          } else {
+            Button { document = .record(row.id, nil) } label: {
+              HStack {
+                Text(verbatim: row.text).fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
+              }.frame(minHeight: 44).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+          }
+        }
         ForEach(notes) { doc in
           Button {
-            document = doc
+            document = .note(doc.id, nil)
           } label: {
             HStack {
               VStack(alignment: .leading) {
@@ -294,7 +271,7 @@ struct MemoryGroups: View {
   }
 }
 
-@ViewBuilder private func memoryDate(_ raw: String, origin: String? = nil) -> some View {
+@ViewBuilder func memoryDate(_ raw: String, origin: String? = nil) -> some View {
   let date = botDate(raw) ?? (try? Date(raw, strategy: .iso8601))
   let stamp = date?.formatted(.dateTime.day().month().year().locale(Language.shared.locale))
   let parts = [origin, stamp].compactMap { $0 }.filter { !$0.isEmpty }
@@ -323,12 +300,12 @@ private struct MemoryRow: View {
           }
           .accessibilityLabel(t("Open in chat") + " " + row.text)
         }
-        if row.canDelete {
+        if row.canDelete && !page.locked {
           Spacer()
           Button {
             confirm = true
           } label: {
-            Text(t("Delete")).fontWeight(row.scope == "bot" ? .semibold : .regular).frame(minHeight: 44)
+            Text(t("Delete")).frame(minHeight: 44)
           }
           .disabled(page.memories.deleting)
           .accessibilityLabel(t("Delete {name}", ["name": row.text]))

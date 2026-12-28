@@ -637,7 +637,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Show About you and each space, including Nothing yet for empty groups.
 - Show three records or note paths per group. Show all expands just that group.
 - Refresh on return and retry failed reads. Older servers show available personal and current-space memories.
-- Open a record to read its full text, source name and local date. A missing record shows Nothing yet.
+- Open a record to read its full text, source name and local date. Close the sheet when a record has disappeared.
 - Open in chat leaves Settings for the source space and message when available.
 - Confirm permitted deletes. Back keeps pending rows hidden. Restore a refused row with its reason and reconcile lost replies.
 - Re-read account notes before editing, close missing notes, confirm discard and save explicitly with account scope and revision.
@@ -908,7 +908,7 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Only owners on supported servers see Removed after bot notes. A failed read leaves active memories and notes available (MemoryTests.testRestore).
 - Fold removed memories by default, show the count, expand to selectable text, date and Restore. Suppress the empty hint when only removed rows remain (Writer.testSettings).
 - Restore once, refresh both lists, reconcile lost replies and show refusals beside the row (MemoryTests.testRestore).
-- Emphasize Delete on bot memories and keep the destructive confirmation.
+- Confirm deletion from the memory sheet or inline for team records.
 
 ## S22b Native presentation
 
@@ -931,3 +931,19 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - In Memory detail and Knowledge, name the source apps without a chat action (MemoryTests.testAppOrigin, Writer.testSettings).
 - Keep Retry on the open Apps page after an uncertain save, show the error if the old value returns and close when the last app disappears (Writer.testSettings).
 - Ignore snapshots from before a write, refresh findings after a switch and refresh About when a later read confirms a finding disappeared (MemoryTests.testLateNightReads, MemoryTests.testNightApps, MemoryTests.testFindings).
+
+## S26 Add and correct memories
+
+- Add in each About header opens an empty sheet with the keyboard up (Writer.testSettings).
+- Send null for About you, the group’s space for a space, and only the old ID and trimmed text for a correction (MemoryTests.testMemoryWrites).
+- After a lost Add reply, check the group for the same text before retrying, even if the first check failed (MemoryTests.testLostAddAndFailedRead).
+- Open records from Settings or Knowledge in the note sheet. Read again, offer Retry on failure and close if gone. Team records stay inline.
+- Show the origin and local date below the editor. Open in chat goes to the source when present (Writer.testSettings).
+- Disable Save for blank or unchanged records and block dismissal and further writes while saving.
+- A conflict keeps the draft, shows the server’s sentence and disables Save and Delete (Writer.testSettings).
+- Other failures, including missing save support, keep the draft and allow another attempt.
+- Cancel, swipe down and Open in chat ask before discarding changes. Keep editing stays in the sheet.
+- Confirm authorized deletes and keep the sheet open if deletion fails.
+- Archived bots allow reading and opening sources, with no Save, Delete or Removed list.
+- Refresh the list on return and close the sheet on sign-out.
+- A finding still present after a missing-resource response shows the failure for the attempted action (MemoryTests.testFindings).

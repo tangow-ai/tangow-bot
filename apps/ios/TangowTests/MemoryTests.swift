@@ -3,6 +3,57 @@ import XCTest
 @testable import Tangow
 
 @MainActor final class MemoryTests: XCTestCase {
+  func testMemoryWrites() async throws {
+    let store = Vault(service: UUID().uuidString)
+    try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
+    defer { try? store.clear() }
+    var writes = 0
+    let session = Session(store: store, transport: { request in
+      let body = try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: [String: Any]]
+      let input = try XCTUnwrap(body?["json"])
+      XCTAssertEqual(request.url?.path, "/rpc/memory/save")
+      XCTAssertEqual(input.count, 2)
+      XCTAssertEqual(input["text"] as? String, "Brief")
+      switch writes {
+      case 0: XCTAssertTrue(input["spaceId"] is NSNull)
+      case 1: XCTAssertEqual(input["spaceId"] as? String, "lab")
+      default: XCTAssertEqual(input["id"] as? String, "previous")
+      }
+      writes += 1
+      return Data(#"{"json":{"id":"new"}}"#.utf8)
+    })
+    let page = BotModel(session, id: "")
+    for target in [MemoryTarget.add(nil, nil), .add("lab", nil), .record("previous", nil)] {
+      try await RecordSave().save(target, "Brief", on: page)
+    }
+    XCTAssertEqual(writes, 3)
+  }
+
+  func testLostAddAndFailedRead() async throws {
+    let store = Vault(service: UUID().uuidString)
+    try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
+    defer { try? store.clear() }
+    var writes = 0
+    var offline = true
+    let session = Session(store: store, transport: { request in
+      if request.url?.lastPathComponent == "save" {
+        writes += 1
+        throw URLError(.networkConnectionLost)
+      }
+      if offline { throw URLError(.notConnectedToInternet) }
+      return Data(#"{"json":[{"spaceId":"lab","spaceName":"Lab","records":[{"id":"new","text":"Brief","scope":"space","createdAt":"2026-03-12T12:00:00Z","canDelete":true}],"documents":[]}]}"#.utf8)
+    })
+    let page = BotModel(session, id: "")
+    let save = RecordSave()
+    do {
+      try await save.save(.add("lab", nil), "Brief", on: page)
+      XCTFail("Unconfirmed write")
+    } catch {}
+    offline = false
+    try await save.save(.add("lab", nil), "Brief", on: page)
+    XCTAssertEqual(writes, 1)
+  }
+
   func testLostDeleteAndStaleList() async throws {
     let store = Vault(service: UUID().uuidString)
     try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
@@ -142,18 +193,19 @@ import XCTest
   func testMissingMemoryRoute() async throws {
     let site = try await Site()
     defer { site.stop() }
-    let path = "/rpc/memory/account"
-    for (status, type, missing) in [
-      (404, "text/plain; charset=utf-8", true), (404, "application/json", false),
-      (500, "text/plain", false),
-    ] {
-      let body = type == "application/json" ? #"{"json":{"message":"Gone"}}"# : "Missing"
-      site.pages[path] = "\(status) Error\r\nContent-Type: \(type)\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)"
-      do {
-        _ = try await HTTP.send(post(try origin(site.address), "rpc/memory/account", body: Data()))
-        XCTFail()
-      } catch Failure.missingRoute { XCTAssertTrue(missing) }
-      catch Failure.rejected, Failure.server { XCTAssertFalse(missing) }
+    for path in ["rpc/memory/account", "rpc/memory/save"] {
+      for (status, type, missing) in [
+        (404, "text/plain; charset=utf-8", true), (404, "application/json", false),
+        (500, "text/plain", false),
+      ] {
+        let body = type == "application/json" ? #"{"json":{"message":"Gone"}}"# : "Missing"
+        site.pages["/" + path] = "\(status) Error\r\nContent-Type: \(type)\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)"
+        do {
+          _ = try await HTTP.send(post(try origin(site.address), path, body: Data()))
+          XCTFail()
+        } catch Failure.missingRoute { XCTAssertTrue(missing) }
+        catch Failure.rejected, Failure.server { XCTAssertFalse(missing) }
+      }
     }
   }
 
@@ -614,6 +666,7 @@ extension MemoryTests {
     var reads = 0
     var lost = false
     var about = 0
+    var stillListed = false
     var ids = ["first", "second"]
     let session = Session(store: store, transport: { request in
       switch request.url?.path {
@@ -629,7 +682,7 @@ extension MemoryTests {
         XCTAssertEqual(request.url?.lastPathComponent, id == "first" ? "promoteObservation" : "dismissObservation")
         if offline { throw URLError(.notConnectedToInternet) }
         if lost { offline = true; throw URLError(.networkConnectionLost) }
-        ids.removeAll { $0 == id }
+        if !stillListed { ids.removeAll { $0 == id } }
         if request.url?.lastPathComponent == "dismissObservation" { throw Failure.rejected("Resource not found") }
         return Data(#"{"json":{"ok":true}}"#.utf8)
       case "/rpc/memory/account":
@@ -670,6 +723,10 @@ extension MemoryTests {
     ids = ["second"]
     lost = false
     await list.load(page)
+    stillListed = true
+    await list.resolve("second", save: false, on: page)
+    XCTAssertEqual(list.error?.message, t("Could not delete memory"))
+    stillListed = false
     await list.resolve("second", save: false, on: page)
     XCTAssertTrue(list.rows.isEmpty)
     XCTAssertNil(list.error)
