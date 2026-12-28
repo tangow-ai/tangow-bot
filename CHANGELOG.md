@@ -26,6 +26,7 @@ How to write an entry:
 
 #### Changed
 
+- On web and desktop, group chats with your bots are now called channels everywhere, as on the card a bot shows to propose one.
 - On web, desktop and mobile, your morning check-in now uses the past two weeks of nightly app reviews to find unanswered requests with fewer broad searches of the same days.
 - On web, desktop and mobile, nightly reviews now pick up where each app left off and cover up to seven days of missed activity.
 - On web, desktop and mobile, your morning check-in can spot conflicts across your private bots and ask about a pattern from the past few days, even when nothing is due today.
