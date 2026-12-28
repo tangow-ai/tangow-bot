@@ -150,8 +150,9 @@ extension BotModel {
   private var currentID: String?
   private var uncertain: String?
 
-  func deletionID(_ original: String, target: MemoryTarget, on page: BotModel) async -> String {
-    if let uncertain { try? await save(target, uncertain, on: page) }
+  func deletionID(_ original: String, target: MemoryTarget, on page: BotModel) async throws -> String {
+    do { if let uncertain { try await save(target, uncertain, on: page) } }
+    catch Failure.missingRoute {}
     return currentID ?? original
   }
 

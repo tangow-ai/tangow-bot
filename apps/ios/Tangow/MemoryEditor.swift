@@ -152,7 +152,7 @@ struct FreshMemory: View {
       defer { busy = false }
       do {
         if delete, let row {
-          let id = await recordSave.deletionID(row.id, target: target, on: page)
+          let id = try await recordSave.deletionID(row.id, target: target, on: page)
           let deleted = page.id.isEmpty
             ? await page.session.account.memories.forget(id, on: page)
             : await page.memories.forget(id, on: page)

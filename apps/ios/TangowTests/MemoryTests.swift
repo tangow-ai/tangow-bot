@@ -94,11 +94,12 @@ import XCTest
     try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
     defer { try? store.clear() }
     var writes = [[String: String]]()
-    var losses = 3
+    var oldServer = false
     let session = Session(store: store, transport: { request in
       let input = try JSONDecoder().decode([String: [String: String]].self, from: request.httpBody!)
       writes.append(try XCTUnwrap(input["json"]))
-      if writes.count <= losses { throw URLError(.networkConnectionLost) }
+      if oldServer { throw Failure.missingRoute }
+      if writes.count <= 3 { throw URLError(.networkConnectionLost) }
       return Data(#"{"json":{"id":"next"}}"#.utf8)
     })
     let page = BotModel(session, id: "")
@@ -113,11 +114,17 @@ import XCTest
     XCTAssertEqual(writes, Array(repeating: ["id": "old", "text": "Brief"], count: 4)
       + [["id": "next", "text": "Revised"]])
     writes = []
-    losses = 2
     let deleting = RecordSave()
     try? await deleting.save(target, "Brief", on: page)
-    let id = await deleting.deletionID("old", target: target, on: page)
+    let unresolved = try? await deleting.deletionID("old", target: target, on: page)
+    XCTAssertNil(unresolved)
+    let id = try await deleting.deletionID("old", target: target, on: page)
     XCTAssertEqual(id, "next")
+    oldServer = true
+    let legacy = RecordSave()
+    try? await legacy.save(target, "Brief", on: page)
+    let original = try await legacy.deletionID("old", target: target, on: page)
+    XCTAssertEqual(original, "old")
   }
 
   func testDeleteOutcomeIgnoresListFailure() async throws {
@@ -126,12 +133,18 @@ import XCTest
     defer { try? store.clear() }
     var deletes = 0
     var offline = true
+    var listed = false
+    var denied = false
     let session = Session(store: store, transport: { request in
       guard request.url?.lastPathComponent == "delete" else {
         if offline { throw Failure.server }
+        if listed {
+          return Data(#"{"json":[{"id":"old","text":"Brief","scope":"bot","createdAt":"2026-03-12T12:00:00Z","canDelete":true}]}"#.utf8)
+        }
         return Data(#"{"json":[]}"#.utf8)
       }
       deletes += 1
+      if denied { throw Failure.rejected("Denied") }
       switch deletes {
       case 1: return Data(#"{"json":{"ok":true}}"#.utf8)
       case 3: throw URLError(.networkConnectionLost)
@@ -156,6 +169,22 @@ import XCTest
         await page.memories.readRecords(page)
         XCTAssertNil(page.memories.error)
       }
+    }
+    let bot = BotModel(session, id: "writer")
+    for scenario in ["different ID", "still listed", "denied"] {
+      deletes = 2
+      offline = true
+      denied = scenario == "denied"
+      let first = await bot.memories.forget("old", on: bot)
+      XCTAssertFalse(first)
+      denied = false
+      if scenario == "still listed" {
+        offline = false
+        listed = true
+        await bot.memories.readRecords(bot)
+      }
+      let retry = await bot.memories.forget(scenario == "different ID" ? "other" : "old", on: bot)
+      XCTAssertFalse(retry, scenario)
     }
   }
 
