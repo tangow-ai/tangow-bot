@@ -268,4 +268,4 @@ function snippet(content: string, q: string): string {
   return content.slice(Math.max(0, idx - 40), idx + q.length + 80);
 }
 
-export { dismissObservation, writeInsight } from "./observations.js";
+export { dismissObservation, writeInsight, writeJournal } from "./observations.js";

@@ -24,7 +24,7 @@ const RADIO_ITEM =
 
 /**
  * The column's head with 2+ spaces: the active space's name, which opens their menu, over a
- * dot per space that switches to it.
+ * dot per page that switches to it: a space each, then All spaces, as on the iPhone.
  */
 export function SpaceSwitcher({
   spaces,
@@ -40,13 +40,13 @@ export function SpaceSwitcher({
   onDelete: (id: string) => void;
 }) {
   const { t } = useLingui();
-  const all = activeId === ALL_SPACES;
   const active = spaces.find((space) => space.id === activeId);
-  if (!active && !all) return null;
-  const name = active ? active.name : t`All spaces`;
-  const index = spaces.findIndex((space) => space.id === activeId);
+  const pages = [...spaces, { id: ALL_SPACES, name: t`All spaces` }];
+  const index = pages.findIndex((page) => page.id === activeId);
+  const name = pages[index]?.name;
+  if (!name) return null;
   const step = (offset: number) => {
-    const next = spaces[(index + offset + spaces.length) % spaces.length];
+    const next = pages[(index + offset + pages.length) % pages.length];
     if (!next) return;
     onSelect(next.id);
     requestAnimationFrame(() =>
@@ -104,57 +104,54 @@ export function SpaceSwitcher({
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
-      {/* Each dot switches to its space; the arrows move along them. With every space shown,
-          the name says so and the dots have no place to mark. */}
-      {all ? null : (
-        <div
-          role="toolbar"
-          aria-label={t`Spaces`}
-          className="flex"
-          onKeyDown={(event) => {
-            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-            event.preventDefault();
-            step(event.key === "ArrowLeft" ? -1 : 1);
-          }}
-        >
-          {spaces.map((space) => {
-            const active = space.id === activeId;
-            return (
-              <Tooltip key={space.id}>
-                <TooltipTrigger
-                  render={
-                    <button
-                      type="button"
-                      aria-current={active ? "true" : undefined}
-                      aria-label={space.name}
-                      tabIndex={active ? 0 : -1}
-                      data-space-dot={space.id}
-                      data-active={active ? "" : undefined}
-                      onClick={() => {
-                        if (!active) onSelect(space.id);
-                      }}
-                      // A tall, gapless strip: the dot stays small, the target does not.
-                      className="group/dot grid h-6 place-items-center px-1.25 outline-none"
-                    />
-                  }
-                >
-                  <i
-                    aria-hidden="true"
-                    className={`block h-1.25 rounded-full outline-ring/60 outline-offset-2 transition-[width] group-focus-visible/dot:outline-2 ${
-                      active
-                        ? "w-3.25 bg-foreground"
-                        : "w-1.25 bg-foreground/30 group-hover/dot:bg-foreground/60"
-                    }`}
+      {/* Each dot switches to its page; the arrows move along them. */}
+      <div
+        role="toolbar"
+        aria-label={t`Spaces`}
+        className="flex"
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          event.preventDefault();
+          step(event.key === "ArrowLeft" ? -1 : 1);
+        }}
+      >
+        {pages.map((page) => {
+          const active = page.id === activeId;
+          return (
+            <Tooltip key={page.id}>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-current={active ? "true" : undefined}
+                    aria-label={page.name}
+                    tabIndex={active ? 0 : -1}
+                    data-space-dot={page.id}
+                    data-active={active ? "" : undefined}
+                    onClick={() => {
+                      if (!active) onSelect(page.id);
+                    }}
+                    // A tall, gapless strip: the dot stays small, the target does not.
+                    className="group/dot grid h-6 place-items-center px-1.25 outline-none"
                   />
-                </TooltipTrigger>
-                <TooltipContent side="bottom" sideOffset={8}>
-                  {space.name}
-                </TooltipContent>
-              </Tooltip>
-            );
-          })}
-        </div>
-      )}
+                }
+              >
+                <i
+                  aria-hidden="true"
+                  className={`block h-1.25 rounded-full outline-ring/60 outline-offset-2 transition-[width] group-focus-visible/dot:outline-2 ${
+                    active
+                      ? "w-3.25 bg-foreground"
+                      : "w-1.25 bg-foreground/30 group-hover/dot:bg-foreground/60"
+                  }`}
+                />
+              </TooltipTrigger>
+              <TooltipContent side="bottom" sideOffset={8}>
+                {page.name}
+              </TooltipContent>
+            </Tooltip>
+          );
+        })}
+      </div>
     </div>
   );
 }
