@@ -549,6 +549,7 @@ async function journalContext(
   primaryBotId: string,
   now: Date,
   { byId: labels, readable }: Awaited<ReturnType<typeof nightReads>>,
+  contentLimit: number,
 ) {
   const visible = (await nightApps(prisma, userId)).filter((a) => a.nightRead && labels.has(a.id));
   const rows = await prisma.appJournal.findMany({
@@ -562,7 +563,7 @@ async function journalContext(
   });
   const latest = new Map<string, Date>();
   const journal = [];
-  let remaining = 400_000 - 2;
+  let remaining = Math.min(400_000, contentLimit) - 2;
   for (const { appId, from, to, text } of rows) {
     if (!latest.has(appId)) latest.set(appId, to);
     if (!text || to > now || +to < +now - 30 * day || remaining <= 0) continue;
@@ -605,7 +606,14 @@ async function reviewApps(
     await runNight(deps, bot, async (context, secrets, contentLimit) => {
       const apps = await nightReads(deps, connector, context, secrets, enabled, contentLimit);
       read = apps.read;
-      const { windows, journal } = await journalContext(prisma, userId, bot.id, now, apps);
+      const { windows, journal } = await journalContext(
+        prisma,
+        userId,
+        bot.id,
+        now,
+        apps,
+        contentLimit,
+      );
       const observations = await visibleObservations(prisma, userId);
       const dismissed = await prisma.observation.findMany({
         where: { userId, dismissedAt: { not: null } },

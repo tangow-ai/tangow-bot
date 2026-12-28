@@ -1554,6 +1554,9 @@ it("binds night citations to successful reads and checks effects, rules and revo
           where: { id: accounts[1]!.id },
           data: { nightRead: false },
         });
+        expect(await call("write_journal", { app: two, text: "Late edit" })).toHaveProperty(
+          "error",
+        );
         expect(await call("CAL_LIST", { composio_account: "Two" })).toHaveProperty("error");
         expect(dispatched).toEqual([accounts[1]!.id, server.id]);
         const one = labels.find((label) => label.startsWith("One"))!;

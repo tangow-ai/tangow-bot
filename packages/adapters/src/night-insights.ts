@@ -72,7 +72,7 @@ export function insightReview(
     tools.unshift({
       name: "write_journal",
       description:
-        "Save the journal for this app’s window after a successful read. Use empty text if nothing matters. Replaces any earlier draft for this window.",
+        "Save the journal for this app’s window after a successful read. Skip this journal if a required read failed, but write it if the read was only truncated. Use empty text if nothing matters. Replaces any earlier draft for this window.",
       inputSchema: z.toJSONSchema(journal),
     });
   const current = new Map(observations.map((o) => [o.id, o.seenIn]));
