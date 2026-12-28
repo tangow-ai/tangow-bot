@@ -500,3 +500,223 @@ extension MemoryTests {
     XCTAssertTrue(list.rows.isEmpty)
   }
 }
+
+extension MemoryTests {
+  func testAppOrigin() async throws {
+    let store = Vault(service: UUID().uuidString)
+    try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
+    defer { try? store.clear() }
+    let session = Session(store: store, transport: { _ in
+      Data(#"{"json":[{"id":"row","text":"Brief","scope":"bot","createdAt":"2026-03-12T12:00:00Z","canDelete":true,"apps":["Calendar","Mail","Calendar"]}]}"#.utf8)
+    })
+    let rows: [MemoryRecord] = try await BotModel(session, id: "writer").rpc("memory/listRecords")
+    XCTAssertEqual(rows.first?.origin, "Calendar, Mail")
+  }
+
+  func testOlderNightRoutes() async throws {
+    let site = try await Site()
+    defer { site.stop() }
+    let store = Vault(service: UUID().uuidString)
+    try store.save(Credential(origin: try origin(site.address), token: "fake"))
+    defer { try? store.clear() }
+    let session = Session(store: store)
+    let page = BotModel(session, id: "")
+    let night = session.account.memories.night
+    for route in ["nightApps", "observations"] {
+      site.pages["/rpc/memory/" + route] = "404 Not Found\r\nContent-Type: text/plain\r\nContent-Length: 0\r\n\r\n"
+    }
+    await night.apps.load(page)
+    await night.findings.load(page)
+    XCTAssertFalse(night.apps.failed)
+    XCTAssertFalse(night.findings.failed)
+    XCTAssertEqual(site.asked.count, 2)
+  }
+
+  func testNightApps() async throws {
+    let store = Vault(service: UUID().uuidString)
+    try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
+    defer { try? store.clear() }
+    var enabled = true
+    var refuse = true
+    var reads = 0
+    weak var apps: NightRows<NightSpace>?
+    var offline = false
+    var resume: CheckedContinuation<Void, Never>?
+    let started = expectation(description: "Saving")
+    let session = Session(store: store, transport: { request in
+      XCTAssertNil(request.value(forHTTPHeaderField: "x-tangow-space-id"))
+      switch request.url?.path {
+      case "/rpc/memory/nightApps":
+        reads += 1
+        if !refuse && !offline && !enabled && apps?.saving == true {
+          XCTAssertEqual(apps?.rows.first?.apps.first?.nightRead, false)
+        }
+        if offline { throw URLError(.notConnectedToInternet) }
+        return Data(#"{"json":[{"id":"a","kind":"mcp","spaceId":"s","space":"Home","name":"Mail","nightRead":\#(enabled)}]}"#.utf8)
+      case "/rpc/memory/setNightRead":
+        let body = try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: [String: Any]]
+        XCTAssertEqual(body?["json"]?["id"] as? String, "a")
+        XCTAssertEqual(body?["json"]?["kind"] as? String, "mcp")
+        if refuse { throw Failure.rejected("Disabled") }
+        if !offline { await withCheckedContinuation { resume = $0; started.fulfill() } }
+        if offline { throw URLError(.networkConnectionLost) }
+        enabled = try XCTUnwrap(body?["json"]?["nightRead"] as? Bool)
+        throw URLError(.networkConnectionLost)
+      case "/rpc/memory/observations":
+        if refuse { throw Failure.server }
+        return Data((enabled ? #"{"json":[{"id":"f","text":"Brief","apps":["Mail"],"firstSeenAt":"2026-03-12T12:00:00Z"}]}"# : #"{"json":[]}"#).utf8)
+      default: throw Failure.server
+      }
+    })
+    let page = BotModel(session, id: "")
+    let night = session.account.memories.night
+    let list = night.apps
+    apps = list
+    await night.findings.load(page)
+    XCTAssertTrue(night.findings.failed)
+    await list.load(page)
+    let app = try XCTUnwrap(list.rows.first?.apps.first)
+    await list.toggle(app, on: page, to: false)
+    XCTAssertEqual(list.error?.message, "Disabled")
+    XCTAssertEqual(list.rows.first?.apps.first?.nightRead, true)
+    XCTAssertEqual(reads, 1)
+    refuse = false
+    let save = Task { await list.toggle(app, on: page, to: false) }
+    await fulfillment(of: [started], timeout: 3)
+    await list.load(BotModel(session, id: ""))
+    XCTAssertEqual(list.rows.first?.apps.first?.nightRead, false)
+    await night.findings.load(page)
+    XCTAssertEqual(night.findings.rows.count, 1)
+    resume?.resume()
+    await save.value
+    XCTAssertTrue(night.findings.rows.isEmpty)
+    XCTAssertNil(list.error)
+    XCTAssertEqual(list.rows.first?.apps.first?.nightRead, false)
+    offline = true
+    await list.toggle(app, on: page, to: true)
+    XCTAssertTrue(list.failed)
+    XCTAssertTrue(list.rows.isEmpty)
+    offline = false
+    await list.load(page)
+    XCTAssertEqual(list.error?.message, t("Could not save"))
+    enabled = true
+    await list.load(page)
+    XCTAssertNil(list.error)
+    await session.logout(revoke: false)
+    XCTAssertTrue(session.account.memories.night.apps.rows.isEmpty)
+  }
+
+  func testFindings() async throws {
+    let store = Vault(service: UUID().uuidString)
+    try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
+    defer { try? store.clear() }
+    var offline = false
+    var reads = 0
+    var lost = false
+    var about = 0
+    var ids = ["first", "second"]
+    let session = Session(store: store, transport: { request in
+      switch request.url?.path {
+      case "/rpc/memory/observations":
+        reads += 1
+        if offline { throw Failure.server }
+        return try JSONSerialization.data(withJSONObject: ["json": ids.map {
+          ["id": $0, "text": "Brief", "apps": ["Mail", "Mail"], "firstSeenAt": "2026-03-12T12:00:00Z"] as [String: Any]
+        }])
+      case "/rpc/memory/dismissObservation", "/rpc/memory/promoteObservation":
+        let body = try JSONDecoder().decode([String: [String: String]].self, from: request.httpBody!)
+        let id = try XCTUnwrap(body["json"]?["id"])
+        XCTAssertEqual(request.url?.lastPathComponent, id == "first" ? "promoteObservation" : "dismissObservation")
+        if offline { throw URLError(.notConnectedToInternet) }
+        if lost { offline = true; throw URLError(.networkConnectionLost) }
+        ids.removeAll { $0 == id }
+        if request.url?.lastPathComponent == "dismissObservation" { throw Failure.rejected("Resource not found") }
+        return Data(#"{"json":{"ok":true}}"#.utf8)
+      case "/rpc/memory/account":
+        about += 1
+        XCTAssertFalse(ids.contains("first"))
+        return Data(#"{"json":[{"spaceId":null,"spaceName":null,"documents":[],"records":[{"id":"saved","scope":"user","text":"Brief","apps":["Mail"],"canDelete":true,"createdAt":"2026-03-12T12:00:00Z"}]}]}"#.utf8)
+      default: throw Failure.server
+      }
+    })
+    let page = BotModel(session, id: "")
+    let memory = session.account.memories
+    let list = memory.night.findings
+    await memory.night.apps.load(page)
+    XCTAssertTrue(memory.night.apps.failed)
+    await list.load(page)
+    offline = true
+    await list.load(page)
+    XCTAssertTrue(list.failed)
+    XCTAssertEqual(list.rows.first?.names, "Mail")
+    await list.resolve("first", save: true, on: page)
+    XCTAssertEqual(list.error?.message, t("Could not save"))
+    XCTAssertEqual(reads, 2)
+    offline = false
+    await list.resolve("first", save: true, on: page)
+    XCTAssertEqual(memory.record("saved")?.origin, "Mail")
+    XCTAssertNil(memory.record("saved")?.source)
+    XCTAssertEqual(list.rows.map(\.id), ["second"])
+    lost = true
+    await list.resolve("second", save: false, on: page)
+    XCTAssertTrue(list.failed)
+    offline = false
+    await list.load(page)
+    XCTAssertEqual(list.error?.message, t("Could not delete memory"))
+    ids = []
+    await list.load(page)
+    XCTAssertEqual(about, 2)
+    XCTAssertNil(list.error)
+    ids = ["second"]
+    lost = false
+    await list.load(page)
+    await list.resolve("second", save: false, on: page)
+    XCTAssertTrue(list.rows.isEmpty)
+    XCTAssertNil(list.error)
+  }
+
+  func testLateNightReads() async throws {
+    let store = Vault(service: UUID().uuidString)
+    try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
+    defer { try? store.clear() }
+    var pause: CheckedContinuation<Void, Never>?
+    var blocked: XCTestExpectation?
+    let session = Session(store: store, transport: { request in
+      switch request.url?.lastPathComponent {
+      case "nightApps", "observations":
+        if let started = blocked {
+          blocked = nil
+          await withCheckedContinuation { pause = $0; started.fulfill() }
+        }
+        if request.url?.lastPathComponent == "nightApps" {
+          return Data(#"{"json":[{"id":"a","kind":"mcp","spaceId":"s","space":"Home","name":"Mail","nightRead":true}]}"#.utf8)
+        }
+        return Data(#"{"json":[{"id":"f","text":"Brief","apps":["Mail"],"firstSeenAt":"2026-03-12T12:00:00Z"}]}"#.utf8)
+      case "setNightRead", "dismissObservation": return Data(#"{"json":{"ok":true}}"#.utf8)
+      default: throw Failure.server
+      }
+    })
+    let page = BotModel(session, id: "")
+    let night = session.account.memories.night
+    for apps in [true, false] {
+      func load() async {
+        if apps { await night.apps.load(page) } else { await night.findings.load(page) }
+      }
+      await load()
+      let started = expectation(description: "Old snapshot")
+      blocked = started
+      let stale = Task { await load() }
+      await fulfillment(of: [started], timeout: 3)
+      if apps {
+        let app = try XCTUnwrap(night.apps.rows.first?.apps.first)
+        await night.apps.toggle(app, on: page, to: false)
+      } else {
+        await night.findings.resolve("f", save: false, on: page)
+      }
+      pause?.resume()
+      await stale.value
+      XCTAssertEqual(night.apps.rows.first?.apps.first?.nightRead, false)
+      if !apps { XCTAssertTrue(night.findings.rows.isEmpty) }
+    }
+  }
+}

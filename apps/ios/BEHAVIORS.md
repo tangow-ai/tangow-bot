@@ -919,3 +919,15 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 - Screen.testFace — Live portraits glance at rest, read while working and stop moving with Reduce Motion. Use shared expression cycles and tremor strength.
 - Screen.testFace and testBackgroundPortrait — Pause off screen, preserve the animations when reattached and stop in the background.
 - Screen.testProfiles — Cache distinct photos separately, reject oversized data and clear portraits when the session closes.
+
+## S24 Apps read at night
+
+- Show Apps after Model only during nightly review with connected apps. Count enabled apps or show All (Writer.testSettings).
+- Group by space in server order, heading only for multiple spaces. Show account names and announce the app, account and optional space (Writer.testSettings).
+- Keep a pending switch across Back, undo refusals and check lost replies before reporting failure (MemoryTests.testNightApps).
+- Below About, fold nonempty findings with their count, full text, distinct app names and first date (Writer.testSettings).
+- Save to memory refreshes About. Confirm Delete. Recheck a finding handled elsewhere and keep known rows on refresh failure (MemoryTests.testFindings, Writer.testSettings).
+- Older servers omit missing lists. Load apps, findings and memories independently and reset on sign-out (MemoryTests.testOlderNightRoutes, MemoryTests.testNightApps, MemoryTests.testFindings).
+- In Memory detail and Knowledge, name the source apps without a chat action (MemoryTests.testAppOrigin, Writer.testSettings).
+- Keep Retry on the open Apps page after an uncertain save, show the error if the old value returns and close when the last app disappears (Writer.testSettings).
+- Ignore snapshots from before a write, refresh findings after a switch and refresh About when a later read confirms a finding disappeared (MemoryTests.testLateNightReads, MemoryTests.testNightApps, MemoryTests.testFindings).

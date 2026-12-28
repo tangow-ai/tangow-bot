@@ -1,6 +1,9 @@
 import SwiftUI
 
 @MainActor @Observable final class NightReview {
+  let apps = NightRows<NightSpace>("memory/nightApps")
+  let findings = NightRows<Finding>("memory/observations")
+
   struct Status: Decodable {
     let enabled: Bool?
     let running, failed: Bool
@@ -53,7 +56,7 @@ import SwiftUI
     }
   }
 
-  private static func refused(_ error: Error) -> Bool {
+  static func refused(_ error: Error) -> Bool {
     if case Failure.rejected = error { return true }
     guard let network = error as? URLError else { return false }
     return [.notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed]
@@ -131,6 +134,7 @@ struct NightSettings: View {
             LabeledContent(t("Model"), value: choices.options.first { $0.value == status.model }?.label ?? choices.label)
           }
         }
+        if night.displayed { NightAppsLink(page: page, list: night.apps) }
       }.disabled(night.saving)
     } else if night.unreadable {
       Section(t("At night")) {
