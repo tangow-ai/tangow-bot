@@ -19,6 +19,8 @@ How to write an entry:
 
 #### Added
 
+- **Paste images into a conversation on iPhone and Android.** Touch and hold the message field and choose Paste to preview the image before sending it, even when the field is empty.
+
 - **Your primary bot can review connected apps at night on web, desktop and mobile.** It remembers lasting facts from your own activity and keeps other findings under “Noticed in your apps” for you to save or delete. In Settings → Memory, you can switch off nightly reading for any app.
 
 #### Changed

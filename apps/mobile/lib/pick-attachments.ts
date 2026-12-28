@@ -1,5 +1,5 @@
 import { ATTACHMENT_MAX_BYTES } from "@tangow/contracts";
-import { inferAttachmentMimeType } from "@tangow/core";
+import { attachmentExtensionForMimeType, inferAttachmentMimeType } from "@tangow/core";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
@@ -29,12 +29,29 @@ export async function pickFromLibrary(existingCount = 0): Promise<{
     quality: 1,
   });
   if (result.canceled) return { attachments: [], skipped: [] };
+  return pickImages(existingCount, result.assets);
+}
+
+export type PastedImage = { uri?: string; mimeType?: string | null };
+
+export async function pickImages(
+  existingCount: number,
+  images: (PastedImage & { fileName?: string | null; assetId?: string | null })[],
+) {
   const candidates = await Promise.all(
-    result.assets.map(async (asset) => {
-      const name = asset.fileName ?? `photo-${asset.assetId ?? Date.now()}.jpg`;
+    images.map(async (asset, index) => {
+      const extension = asset.mimeType ? attachmentExtensionForMimeType(asset.mimeType) : ".jpg";
+      const name =
+        asset.fileName ?? `photo-${asset.assetId ?? `${Date.now()}-${index}`}${extension}`;
+      const unsupported = { name, mimeType: null, size: 0, contentBase64: "" };
       const mimeType = inferAttachmentMimeType(name, asset.mimeType ?? undefined);
-      const { contentBase64, size } = await readUriAsBase64(asset.uri);
-      return { name, mimeType, size, contentBase64, previewUri: asset.uri };
+      if (!asset.uri || !mimeType) return unsupported;
+      try {
+        const { contentBase64, size } = await readUriAsBase64(asset.uri);
+        return { name, mimeType, size, contentBase64, previewUri: asset.uri };
+      } catch {
+        return unsupported;
+      }
     }),
   );
   return filterPickedAttachments(existingCount, candidates);
