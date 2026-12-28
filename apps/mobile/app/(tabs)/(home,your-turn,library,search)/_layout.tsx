@@ -25,7 +25,7 @@ export default function TabStack({ segment }: { segment: string }) {
     <Stack screenOptions={stackScreenOptions(theme)}>
       <Stack.Screen name={root} options={{ headerShown: false }} />
       <Stack.Screen name="thread" options={{ title: t("Thread") }} />
-      <Stack.Screen name="group-thread" options={{ title: t("Group") }} />
+      <Stack.Screen name="group-thread" options={{ title: t("Channel") }} />
     </Stack>
   );
 }

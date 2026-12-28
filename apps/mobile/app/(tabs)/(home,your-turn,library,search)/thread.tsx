@@ -1059,7 +1059,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       headerRight: () =>
         shared ? null : inGroup ? (
           <Pressable
-            accessibilityLabel={t("Group settings")}
+            accessibilityLabel={t("Channel settings")}
             hitSlop={8}
             onPress={() =>
               router.push({
