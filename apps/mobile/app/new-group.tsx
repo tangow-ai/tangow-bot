@@ -55,7 +55,7 @@ export default function NewGroup() {
         params: { groupId: group.id, name: group.name },
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not create group"));
+      setError(err instanceof Error ? err.message : t("Could not create channel"));
     } finally {
       setPending(false);
     }
@@ -63,7 +63,7 @@ export default function NewGroup() {
 
   return (
     <>
-      <Stack.Screen options={{ title: t("New group") }} />
+      <Stack.Screen options={{ title: t("New channel") }} />
       <ScrollView
         style={{ flex: 1, backgroundColor: tokens.background }}
         contentContainerStyle={{ padding: 24 }}
@@ -72,7 +72,7 @@ export default function NewGroup() {
         <TextInput
           value={name}
           onChangeText={setName}
-          placeholder={t("Name this group")}
+          placeholder={t("Name this channel")}
           placeholderTextColor={tokens.mutedForeground}
           style={{
             marginTop: 8,
@@ -90,7 +90,7 @@ export default function NewGroup() {
           value={description}
           maxLength={GROUP_DESCRIPTION_MAX_LENGTH}
           onChangeText={setDescription}
-          placeholder={t("What this group is for")}
+          placeholder={t("What this channel is for")}
           placeholderTextColor={tokens.mutedForeground}
           multiline
           style={{
@@ -151,7 +151,7 @@ export default function NewGroup() {
           }}
         >
           <Text style={{ color: tokens.primaryForeground, fontSize: 16, fontWeight: "600" }}>
-            {pending ? t("Creating…") : t("Create group")}
+            {pending ? t("Creating…") : t("Create channel")}
           </Text>
         </Pressable>
       </ScrollView>
