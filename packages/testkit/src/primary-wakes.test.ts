@@ -173,6 +173,45 @@ it("gives only the morning model the other private bot’s memories in a single 
   run.model.assertComplete();
 }, 60_000);
 
+it("keeps a cleared check-in out of the next morning's stored prompt", async () => {
+  const { run, wake, shown } = await primaryBot([
+    { expect() {}, response: { type: "text", text: MESSAGE } },
+  ]);
+  const { userId, spaceId, bot, thread } = run;
+  const evening = await wake(`wake-evening-${userId}`);
+  await run.continueRun(evening!.id);
+  expect((await shown(evening!.id)).join("")).toContain(MESSAGE);
+  await run.events.clearThread({ userId, spaceId, botId: bot.id, threadId: thread.id });
+  const morning = await wake();
+  const task = await run.prisma.task.findUniqueOrThrow({ where: { id: morning!.taskId } });
+  expect(task.prompt).not.toContain(MESSAGE);
+}, 60_000);
+
+it("keeps other spaces' memories out of a local-only primary model's morning", async () => {
+  const fact = "Keep the previews private.";
+  // The default worker model uses a loopback OpenAI-compatible endpoint.
+  const { run, wake } = await primaryBot([
+    {
+      expect(request) {
+        expect(seen(request)).toContain("It is the start of Worker's day.");
+        expect(seen(request)).not.toContain(fact);
+      },
+      response: { type: "text", text: "" },
+    },
+  ]);
+  const { prisma, userId } = run;
+  const { organizationId } = await prisma.space.findUniqueOrThrow({ where: { id: run.spaceId } });
+  const spaceId = "archive";
+  await prisma.space.create({ data: { id: spaceId, organizationId, name: "Archive" } });
+  await prisma.spaceMember.create({
+    data: { id: "member", organizationId, spaceId, userId, createdAt: new Date() },
+  });
+  await prisma.memory.create({ data: { id: "preview", userId, spaceId, text: fact } });
+  const morning = await wake();
+  await run.continueRun(morning!.id);
+  run.model.assertComplete();
+}, 60_000);
+
 it("shows a wake's message, then its one draft card, and refuses every other write", async () => {
   const acme = acmeApp();
   const { run, wake, pushes, answer, shown } = await primaryBot(

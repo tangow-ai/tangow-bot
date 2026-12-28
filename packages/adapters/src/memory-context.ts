@@ -100,8 +100,9 @@ export async function loadMorningMemoryContext(
         .join(" | ")
         .replace(/[\r\n]+/g, " "),
     );
-    remaining -= byteLength(line) + 1;
-    if (remaining < 0) break;
+    const size = byteLength(line) + 1;
+    if (size > remaining) continue;
+    remaining -= size;
     lines.push(line);
   }
   return lines.length ? [header, ...lines].join("\n") + closing : undefined;

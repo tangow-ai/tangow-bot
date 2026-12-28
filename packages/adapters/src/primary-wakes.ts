@@ -10,7 +10,12 @@ import {
   unattendedToolWrites,
 } from "@tangow/core";
 import type { Prisma, PrismaClient } from "@tangow/db";
-import { blocksOf, createThreadMessageInTransaction, personSpaces } from "@tangow/db";
+import {
+  blocksOf,
+  createThreadMessageInTransaction,
+  ENTRY_ON_CHAIN,
+  personSpaces,
+} from "@tangow/db";
 import { localIso } from "./current-time.js";
 import { isCatalogLookup } from "./lazy-tool-catalog.js";
 import type { ScheduleToolDeps } from "./schedule-tools.js";
@@ -18,8 +23,8 @@ import { createScheduleFromTool } from "./schedule-tools.js";
 import type { ToolEffect } from "./tool-approval-classification.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** The newest runs a wake reads in <activity>: enough for a day, bounded for the prompt. */
-const ACTIVITY_RUN_LIMIT = 40;
+/** Bound the runs read for each of <previous_wakes> and <activity> independently. */
+const WAKE_RUN_LIMIT = 40;
 const WAKE_ME_AT_DAILY_LIMIT = 5;
 const WAKE_ME_AT_MAX_AHEAD_MS = 7 * DAY_MS;
 const WAKE_REASON_MAX_LENGTH = 500;
@@ -88,6 +93,8 @@ export async function assembleWakePrompt(
         createdAt: { gte: wakeSince },
         routine: { is: { internal: { not: null } } },
       },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: WAKE_RUN_LIMIT,
       select: { id: true, routine: { select: { internal: true } } },
     }),
     prisma.run.findMany({
@@ -105,7 +112,7 @@ export async function assembleWakePrompt(
         ],
       },
       orderBy: { completedAt: "desc" },
-      take: ACTIVITY_RUN_LIMIT,
+      take: WAKE_RUN_LIMIT,
       select: {
         id: true,
         spaceId: true,
@@ -115,11 +122,17 @@ export async function assembleWakePrompt(
     }),
   ]);
   const [wakeEntries, activityEntries] = await Promise.all([
-    prisma.sessionEntry.findMany({
-      where: { runId: { in: wakeRuns.map((run) => run.id) }, type: "assistant.text" },
-      orderBy: { createdAt: "asc" },
-      select: { runId: true, payload: true, createdAt: true },
-    }),
+    // Clears and rewinds cut the thread. A wake's text can live in a child session,
+    // in which case its routine.started entry is what anchors it in the thread.
+    prisma.$queryRaw<{ runId: string; payload: Prisma.JsonValue; createdAt: Date }[]>`
+      SELECT m."runId", m.payload, m."createdAt" FROM session_entries m
+      WHERE m."runId" = ANY(${wakeRuns.map((run) => run.id)}::text[])
+        AND m.type = 'assistant.text' AND EXISTS (
+          SELECT 1 FROM session_entries e JOIN threads t ON t."sessionId" = e."sessionId"
+          WHERE e."runId" = m."runId" AND (e.type = 'routine.started' OR e.id = m.id)
+            AND ${ENTRY_ON_CHAIN}
+        )
+      ORDER BY m."createdAt", m.seq`,
     prisma.sessionEntry.findMany({
       where: {
         runId: { in: activityRuns.map((run) => run.id) },
@@ -133,7 +146,7 @@ export async function assembleWakePrompt(
   const wakeKind = new Map(wakeRuns.map((run) => [run.id, run.routine?.internal ?? ""]));
   const previousWakes: PreviousWake[] = wakeEntries.flatMap((entry) => {
     const text = textOf(entry);
-    return text ? [{ kind: wakeKind.get(entry.runId!) ?? "", at: at(entry.createdAt), text }] : [];
+    return text ? [{ kind: wakeKind.get(entry.runId) ?? "", at: at(entry.createdAt), text }] : [];
   });
   const runById = new Map(activityRuns.map((run) => [run.id, run]));
   const activity: WakeActivity[] = activityEntries.flatMap((entry): WakeActivity[] => {

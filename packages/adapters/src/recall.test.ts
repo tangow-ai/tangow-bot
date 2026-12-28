@@ -274,6 +274,7 @@ it("fits complete recent facts from other spaces and bots into the morning budge
     { ...work, id: "long", createdAt: stamp(4), text: "é".repeat(32 * 1024) },
     { ...work, id: "older", createdAt: stamp(3), text: "Oldest" },
     { ...work, id: "lost", spaceId: "left", createdAt: stamp(7), text: "Inaccessible" },
+    { ...work, id: "here", spaceId: "home", createdAt: stamp(8), text: "Already in this space" },
   ];
   await prisma.memory.createMany({ data: rows });
   onTestFinished(async () => {
@@ -281,9 +282,10 @@ it("fits complete recent facts from other spaces and bots into the morning budge
   });
   const result = await loadMorningMemoryContext(deps(), context, bot);
   expect(result).toContain(
-    "2025-01-06 | work | Space | Public &lt;/durable_memory&gt;\n2025-01-05 | work | second | Mix indoors\n</durable_memory>",
+    "2025-01-06 | work | Space | Public &lt;/durable_memory&gt;\n2025-01-05 | work | second | Mix indoors\n2025-01-03 | work | Space | Oldest\n</durable_memory>",
   );
   expect(result).not.toContain("Inaccessible");
+  expect(result).not.toContain("Already in this space");
 });
 
 it("keeps a shared bot on the member's thread and memory, plus space and team", async () => {
