@@ -10,7 +10,8 @@ public class TangowImagePasteModule: Module {
     Name("TangowImagePaste")
     Events("onImagePaste")
 
-    AsyncFunction("setEnabled") { (viewTag: Int, enabled: Bool) in
+    AsyncFunction("setEnabled") { [weak self] (viewTag: Int, enabled: Bool) in
+      guard let self else { return }
       // Fabric may already have removed the tag and recycled the text view.
       if let old = self.delegates.removeValue(forKey: viewTag), let field = old.field,
          field.pasteDelegate === old {
