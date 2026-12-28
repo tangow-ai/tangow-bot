@@ -237,10 +237,15 @@ extension NSAttributedString.Key {
 final class FieldView: UITextView {
   weak var conversation: Conversation?
 
+  private var hasPhotos: Bool {
+    let board = UIPasteboard.general
+    return board.hasImages || board.types.contains { UTType($0)?.conforms(to: .image) == true }
+  }
+
   override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
     if action == #selector(paste(_:)) {
       guard let conversation, !conversation.dictation.on, !conversation.gone else { return false }
-      if conversation.canPick, UIPasteboard.general.hasImages { return true }
+      if conversation.canPick, hasPhotos { return true }
     }
     return super.canPerformAction(action, withSender: sender)
   }
@@ -248,13 +253,14 @@ final class FieldView: UITextView {
   override func paste(_ sender: Any?) {
     guard let conversation, !conversation.dictation.on, !conversation.gone else { return }
     let board = UIPasteboard.general
-    if conversation.canPick, board.hasImages {
+    guard hasPhotos else { return super.paste(sender) }
+    if conversation.canPick {
       let images = board.itemProviders.filter { provider in
         provider.hasItemConformingToTypeIdentifier(UTType.image.identifier)
       }
       if !images.isEmpty { conversation.pickPhotos(images) }
     }
-    if board.hasStrings || !board.hasImages { super.paste(sender) }
+    if board.hasStrings { super.paste(sender) }
   }
 
   // A change far beyond the fifth line cannot change the capped height.

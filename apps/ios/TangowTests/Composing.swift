@@ -202,6 +202,51 @@ import XCTest
     XCTAssertEqual(talk.skips.count, 2)
   }
 
+  func testPasteDuringEdit() async throws {
+    let edit = try XCTUnwrap(talk.rows?.compactMap(\.edit).last)
+    talk.beginEdit(edit)
+    await rest()
+    field.becomeFirstResponder()
+    let image = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64)).image { context in
+      UIColor.orange.setFill()
+      context.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+    }
+    UIPasteboard.general.items = [["public.heic": try XCTUnwrap(image.heicData())]]
+    XCTAssertTrue(field.canPerformAction(#selector(UIResponderStandardEditActions.paste(_:)), withSender: nil))
+    field.paste(nil)
+    XCTAssertTrue(talk.picking)
+    await until("converted") { !self.talk.picking }
+    let file = try XCTUnwrap(talk.pending.first, talk.skips.description)
+    XCTAssertEqual(file.type, "image/jpeg")
+    XCTAssertEqual(file.bytes.prefix(2), Data([0xff, 0xd8]))
+    XCTAssertEqual(talk.editing?.id, edit.id)
+    XCTAssertEqual(talk.draft, edit.text)
+  }
+
+  func testPasteUnavailable() async {
+    field.becomeFirstResponder()
+    UIPasteboard.general.image = UIImage(systemName: "sun.max.fill")
+    @MainActor @Sendable func blocked() {
+      XCTAssertFalse(field.canPerformAction(#selector(UIResponderStandardEditActions.paste(_:)), withSender: nil))
+      field.paste(nil)
+      XCTAssertFalse(talk.picking)
+    }
+    talk.dictation.start()
+    await rest()
+    XCTAssertTrue(talk.dictation.on)
+    blocked()
+    talk.dictation.cancel()
+    await rest()
+    server.answers["threads/get"] = { Sample.snapshot([], run: Sample.run("running")) }
+    await talk.load()
+    server.answers["threads/stop"] = {
+      await MainActor.run { blocked() }
+      return #"{"json":{}}"#
+    }
+    await talk.stop()
+    XCTAssertEqual(server.bodies["threads/stop"]?.count, 1)
+  }
+
   func testPasteAway() async throws {
     field.becomeFirstResponder()
     UIPasteboard.general.image = UIImage(systemName: "sun.max.fill")
