@@ -24,8 +24,8 @@ export async function nightApps(
   ]);
   const byId = new Map(spaces.map((space) => [space.id, space]));
   return [
-    ...accounts.map(({ displayName, connectorId, provider, ...row }) => {
-      const name = appName?.(connectorId, provider) ?? displayName;
+    ...accounts.map(({ displayName, provider, ...row }) => {
+      const name = appName?.(row.connectorId, provider) ?? displayName;
       return {
         ...row,
         kind: "connection" as const,
