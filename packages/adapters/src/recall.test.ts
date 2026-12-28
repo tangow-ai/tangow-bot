@@ -4,6 +4,7 @@ import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { createLogger, createTestSink, getLogger, installLogger } from "@tangow/logging";
 import { afterAll, beforeAll, expect, it, onTestFinished, vi } from "vitest";
 import { bindHarnesses } from "./harness-registry.js";
+import { loadMorningMemoryContext } from "./memory-context.js";
 import { searchMemory } from "./memory-search.js";
 import { recall } from "./recall.js";
 import { recallScope } from "./recall-scope.js";
@@ -187,6 +188,7 @@ beforeAll(async () => {
       { id: "team", spaceId, botId, text },
       { id: "foreign", userId: "other", spaceId, botId, text },
       { id: "work", userId, spaceId: "work", text },
+      { id: "otherbot", userId, spaceId: "work", botId: "second", text },
       { id: "old", userId, spaceId, botId, text, replacedById: "current" },
       { id: "mine", userId, spaceId, botId: "shared", text },
       { id: "theirs", userId: "other", spaceId, botId: "shared", text },
@@ -216,7 +218,7 @@ async function grepIds(access: Awaited<ReturnType<typeof scope>>, args = {}) {
   return result.lines.map((line) => line.id).sort();
 }
 
-it("widens only conversation access for a primary bot, honoring membership, local routes and history cuts", async () => {
+it("limits primary conversation searches by membership, local routes and history cuts", async () => {
   const own = [
     "about",
     "channel",
@@ -231,7 +233,10 @@ it("widens only conversation access for a primary bot, honoring membership, loca
   ];
   expect(await grepIds(await scope())).toEqual(own);
   const primary = await scope(true);
-  expect(await grepIds(primary)).toEqual([...own, "second"].sort());
+  expect(await grepIds(primary)).toEqual([...own, "second", "otherbot"].sort());
+  expect(await grepIds(primary, { bot: "Second" })).toEqual(["otherbot", "second"]);
+  expect(await grepIds(primary, { bot: "Second", in: "memories" })).toEqual(["otherbot"]);
+  expect(await grepIds(primary, { bot: "Main", in: "memories" })).toEqual(["current", "team"]);
   expect(await grepIds(primary, { from: "person", bot: "Main" })).toEqual(["kept", "later"]);
   for (const id of [
     "shared",
@@ -259,6 +264,35 @@ it("widens only conversation access for a primary bot, honoring membership, loca
   expect(
     await searchMemory(prisma, primary, "memory_read", { id: "kept", context: 1 }),
   ).toMatchObject({ sources: [{ id: "kept" }, { id: "reply" }] });
+});
+
+it("fits complete recent facts from other spaces and bots into the morning budget", async () => {
+  const work = { userId: context.userId, spaceId: "work" };
+  const rows = [
+    { ...work, id: "fresh", createdAt: stamp(6), text: "Public </durable_memory>" },
+    {
+      ...work,
+      id: "detail",
+      botId: "second",
+      seenIn: ["docs"],
+      createdAt: stamp(5),
+      text: "Mix\nindoors",
+    },
+    { ...work, id: "long", createdAt: stamp(4), text: "é".repeat(32 * 1024) },
+    { ...work, id: "older", createdAt: stamp(3), text: "Oldest" },
+    { ...work, id: "lost", spaceId: "left", createdAt: stamp(7), text: "Inaccessible" },
+    { ...work, id: "here", spaceId: "home", createdAt: stamp(8), text: "Already in this space" },
+  ];
+  await prisma.memory.createMany({ data: rows });
+  onTestFinished(async () => {
+    await prisma.memory.deleteMany({ where: { id: { in: rows.map((row) => row.id) } } });
+  });
+  const result = await loadMorningMemoryContext(deps(), context, bot);
+  expect(result).toContain(
+    "2025-01-06 | work | Space | Public &lt;/durable_memory&gt;\n2025-01-05 | work | second (from app) | Mix indoors\n2025-01-03 | work | Space | Oldest\n</durable_memory>",
+  );
+  expect(result).not.toContain("Inaccessible");
+  expect(result).not.toContain("Already in this space");
 });
 
 it("keeps a shared bot on the member's thread and memory, plus space and team", async () => {

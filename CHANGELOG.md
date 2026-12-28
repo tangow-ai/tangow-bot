@@ -15,15 +15,27 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-28
+
+#### Added
+
+- **Your primary bot can review connected apps at night on web, desktop and mobile.** It remembers lasting facts from your own activity and keeps other findings under “Noticed in your apps” for you to save or delete. In Settings → Memory, you can switch off nightly reading for any app.
+
+#### Changed
+
+- On web, desktop and mobile, your morning check-in can spot conflicts across your private bots and ask about a pattern from the past few days, even when nothing is due today.
+
 ### 2026-12-27
 
 #### Added
 
+- **Your primary bot can find and correct facts saved by your other private bots.** Ask in your private chat on web, desktop or mobile. Corrections stay with the original bot. Scheduled check-ins can also draw on what you’ve saved in other spaces.
 - **Your primary bot can remember and correct facts for any of your spaces.** Tell it which space a fact belongs to in your private chat on web, desktop or mobile.
 - **You can turn on nightly memory reviews on web, desktop and mobile.** Choose a review model in Settings → Memory, check the last review or retry a failed one. Open Removed in a bot’s Knowledge tab to restore a memory.
 
 #### Changed
 
+- On source installations, `./tangow update` now asks Docker to trim the shared build cache to 20 GB after a successful update and keeps previous images available.
 - On web, desktop and mobile, bots now keep narrow personal details and one-off corrections with the bot you told and reserve About you for context useful across topics.
 - Nightly reviews now merge duplicate memories across private bots and move shared facts to the right space or to About you on web, desktop and mobile.
 - When one of your private bots asks another to help you, the second bot can now use your preferences and what you’ve saved about its space on web, desktop and mobile.
@@ -32,6 +44,7 @@ How to write an entry:
 
 #### Fixed
 
+- On self-hosted Docker installations, `./tangow update` no longer reports a readiness failure when the supervisor image is unchanged.
 - Nightly reviews now use dates from older notes and can save unrelated facts from one line separately so you can correct or delete each one.
 - Bots in automatic mode now use Everyday for nightly memory reviews unless you choose a review model.
 - On web, desktop and mobile, Usage now lists memory reviews and new memory searches separately under Categories.

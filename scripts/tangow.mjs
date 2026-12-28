@@ -17,6 +17,8 @@ import { dockerMigrationJournal, migrateProviderToDocker } from "./tangow-docker
 import { help, mainOptions, services } from "./tangow-options.mjs";
 import { configureSetup } from "./tangow-setup.mjs";
 
+const buildCacheLimit = "20GB";
+
 function writePrivate(filename, contents) {
   const temporary = `${filename}.tangow-${randomUUID()}`;
   try {
@@ -42,8 +44,7 @@ async function main() {
     const descriptions = {
       setup:
         "collect private deployment settings; generate missing secrets; build the current checkout without fetching or switching branches; start and verify services; optionally continue through existing E2B setup",
-      update:
-        "fetch origin/main; fast-forward a clean checkout to main; detect the private provider configuration; build the application and Docker worker/computer/supervisor or E2B worker/desktop templates; restart services; verify readiness",
+      update: `fetch origin/main; fast-forward a clean checkout to main; detect the private provider configuration; build the application and Docker worker/computer/supervisor or E2B worker/desktop templates; restart services; verify readiness; trim shared Docker build cache to ${buildCacheLimit}`,
       restart: "restart api/worker/web with the existing E2B override and verify readiness",
       status: "read application health, checkout revision and Compose service states",
       logs: `read ${subcommand ?? "api"} logs`,
@@ -125,7 +126,6 @@ async function main() {
       throw new Error("Private E2B override must configure both api and worker for E2B.");
   }
   let provider = override ? "e2b" : "docker";
-  const docker = values.sudo ? ["sudo", "-n", "docker"] : ["docker"];
   const compose = override ? composeArgs(root, ".env.e2b.compose.json") : composeArgs(root);
   const run = (
     label,
@@ -146,8 +146,20 @@ async function main() {
       );
     return result;
   };
-  const dock = (label, args, options) =>
-    run(label, docker[0], [...docker.slice(1), ...args], options);
+  const dock = (label, args, options) => {
+    // Timestamped attestations change image IDs even when Compose keeps the running
+    // container. Use the Buildx setting because Compose before 2.39 lacks --provenance.
+    const build = args[0] === "compose" && args.includes("build");
+    if (values.sudo) {
+      const env = build ? ["BUILDX_NO_DEFAULT_ATTESTATIONS=1"] : [];
+      return run(label, "sudo", ["-n", ...env, "docker", ...args], options);
+    }
+    if (!build) return run(label, "docker", args, options);
+    return run(label, "docker", args, {
+      ...options,
+      env: { ...process.env, BUILDX_NO_DEFAULT_ATTESTATIONS: "1" },
+    });
+  };
   const comp = (label, args, options) => dock(label, [...compose, ...args], options);
   const git = (args, options) => run("Git", "git", args, options).stdout?.trim();
   const sha = () => git(["rev-parse", "HEAD"]);
@@ -527,6 +539,13 @@ async function main() {
           "Service readiness is verified. After connecting a model, send a bot a message to verify a real run.",
         );
       } else {
+        const trim = dock(
+          "Build cache trim",
+          ["builder", "prune", "--force", "--max-used-space", buildCacheLimit],
+          { allowFailure: true },
+        );
+        if (trim.status !== 0)
+          console.warn("Update succeeded, but Docker could not trim the build cache.");
         console.log(
           `Updated application and ${provider === "e2b" ? "E2B templates" : "Docker worker/computer/supervisor images"}. Existing computers can be updated from Settings > Computer.`,
         );

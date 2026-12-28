@@ -104,6 +104,20 @@ export async function runTrial(
           createdAt: row.createdAt.toISOString(),
         });
     }
+    if (seed.some((row) => row.bot)) {
+      const { userId } = actors.at(-1)!;
+      const others = await handles!.prisma.memory.findMany({
+        where: { ...activeMemory, userId, botId: { not: botId } },
+        include: { bot: { select: { name: true } } },
+      });
+      for (const row of others)
+        active.push({
+          id: row.id,
+          text: row.text,
+          scope: `bot:${row.bot!.name}`,
+          createdAt: row.createdAt.toISOString(),
+        });
+    }
     if (seed.length) {
       result.replaced = seed
         .filter((row) => !active.some((item) => item.id === row.id))

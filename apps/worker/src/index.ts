@@ -14,6 +14,7 @@ import {
   createFeedbackProvider,
   createJobReconciler,
   createLinkPreviewPurge,
+  createMemoryStore,
   createMessagingContextLoader,
   createPostgresReconciliationLeadership,
   createPostgresSkillLock,
@@ -57,7 +58,6 @@ import {
 } from "@tangow/db";
 import { SERVICE_NAMES } from "@tangow/logging";
 import { createRootLogger } from "@tangow/logging/axiom";
-import { MarkdownMemoryStore } from "@tangow/memory";
 
 const logger = createRootLogger(SERVICE_NAMES.worker);
 
@@ -123,7 +123,7 @@ async function main() {
   const connector = stack.destination;
   await connector.start();
   integrationSettings.warmDirectories();
-  const memory = new MarkdownMemoryStore(prisma);
+  const memory = createMemoryStore(prisma, secrets);
   const decisionProviders = new SpaceDecisionProviderResolver(prisma, secrets);
   const home = new LocalAgentHomeStore(dataDir);
   const artifacts = new LocalArtifactStore(dataDir);
@@ -211,6 +211,7 @@ async function main() {
   });
 
   const jobHandlers = createBackgroundJobHandlers({
+    connector: stack.connector,
     executor,
     dataDir,
     decisionProviders,

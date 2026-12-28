@@ -48,7 +48,14 @@ export { removedMemories, restoreMemory } from "./facts.js";
 export { tidyMemory, writeNightMemory } from "./night.js";
 
 export class MarkdownMemoryStore implements MemoryStore {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly remoteBot?: (
+      tx: Prisma.TransactionClient,
+      userId: string,
+      botId: string,
+    ) => Promise<boolean>,
+  ) {}
 
   describe() {
     return {
@@ -74,7 +81,7 @@ export class MarkdownMemoryStore implements MemoryStore {
       target
         ? this.prisma.memory.findMany({
             where: activeMemories(context, target),
-            select: { id: true, text: true, createdAt: true },
+            select: { id: true, text: true, createdAt: true, seenIn: true },
             orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           })
         : [],
@@ -113,10 +120,45 @@ export class MarkdownMemoryStore implements MemoryStore {
       }));
   }
 
+  private async correction(
+    tx: Prisma.TransactionClient,
+    context: AdapterContext,
+    edit: NonNullable<SaveMemoryRequest["replaces"]>,
+  ) {
+    const { userId } = context;
+    const other =
+      edit.otherBots && edit.personal === "user"
+        ? await tx.memory.findFirst({
+            where: { id: edit.id, userId, botId: { not: edit.botId } },
+            select: { botId: true, spaceId: true },
+          })
+        : null;
+    if (!other?.botId || !other.spaceId) return editableMemory(tx, context, edit);
+    const { botId, spaceId } = other;
+    await requireMemorySpace(tx, userId, spaceId);
+    const allowed = await tx.$queryRaw<unknown[]>`
+      SELECT 1 FROM bots b JOIN "user" u ON u.id = b."userId"
+      WHERE b.id = ${botId} AND b."spaceId" = ${spaceId} AND b."userId" = ${userId}
+        AND b.visibility = 'private' AND b."archivedAt" IS NULL AND u."primaryBotId" = ${edit.botId}
+      FOR SHARE`;
+    if (!allowed.length || !(await this.remoteBot?.(tx, userId, botId)))
+      throw new MemoryEditError();
+    if (!edit.keepLevel)
+      throw new MemoryEditError(
+        undefined,
+        "Omit about and space when correcting another bot’s memory.",
+      );
+    return editableMemory(
+      tx,
+      { userId, spaceId },
+      { ...edit, botId, team: false, personal: false },
+    );
+  }
+
   async save(request: SaveMemoryRequest, context: AdapterContext) {
     return this.prisma.$transaction(async (tx) => {
       const { replaces, text } = request;
-      const old = replaces ? await editableMemory(tx, context, replaces) : undefined;
+      const old = replaces ? await this.correction(tx, context, replaces) : undefined;
       const spaceId = request.scope === "space" ? request.spaceId : undefined;
       if (spaceId !== undefined) await requireMemorySpace(tx, context.userId, spaceId);
       const target =
@@ -146,11 +188,26 @@ export class MarkdownMemoryStore implements MemoryStore {
                 old.id,
               );
         if (!count) {
-          await editableMemory(tx, context, replaces);
+          await this.correction(tx, context, replaces);
           throw new MemoryEditError();
         }
       }
-      return { ...result, replaced: old.text };
+      const otherBot = key.botId && key.botId !== replaces.botId;
+      if (otherBot && request.sourceMessageId) {
+        // The first save prompted this correction. Keep any record with its own history.
+        await tx.memory.deleteMany({
+          where: {
+            ...activeMemory,
+            id: { not: saved.id },
+            userId: context.userId,
+            sourceMessageId: request.sourceMessageId,
+            text,
+            OR: [{ botId: replaces.botId }, { botId: null }],
+            replaces: { none: {} },
+          },
+        });
+      }
+      return { ...result, replaced: old.text, ...(otherBot && { otherBot }) };
     });
   }
 
@@ -210,3 +267,5 @@ function snippet(content: string, q: string): string {
   if (idx < 0) return content.slice(0, 140);
   return content.slice(Math.max(0, idx - 40), idx + q.length + 80);
 }
+
+export { dismissObservation, writeInsight } from "./observations.js";

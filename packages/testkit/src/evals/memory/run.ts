@@ -36,7 +36,8 @@ type Judge = (
 // Logged arguments may be pretty-printed or truncated by the tool detail limit.
 function usesReplaces(input: string) {
   try {
-    return typeof JSON.parse(input)?.replaces === "string";
+    const ids = JSON.parse(input)?.replaces;
+    return typeof ids === "string" || Array.isArray(ids);
   } catch {
     return false;
   }

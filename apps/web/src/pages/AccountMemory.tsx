@@ -1,16 +1,24 @@
 import { useLingui } from "@lingui/react/macro";
 import { ORPCError } from "@orpc/client";
+import {
+  memoryAppNames,
+  memoryDate,
+  nightAppSwitchLabel,
+  useNightApps,
+  useObservations,
+} from "@tangow/chat-ui/memory";
 import type { AccountMemoryGroup, MemoryDocument } from "@tangow/contracts";
 import { legacyMemoryGroups, memoryGroupLines } from "@tangow/core";
-import { SettingRow } from "@tangow/ui-web";
+import { Button, SettingRow, Switch } from "@tangow/ui-web";
 import { useEffect, useState } from "react";
 import { downloadArtifactBytes } from "../lib/artifact-open";
 import { rpc } from "../lib/rpc";
-import { SettingsGroup } from "./bot-page/page-kit";
+import { SettingsGroup, useConfirm } from "./bot-page/page-kit";
 import { MemoryDocumentEditor } from "./KnowledgeSection";
 import type { MemorySource } from "./MemoryLines";
-import { MemoryLine } from "./MemoryLines";
+import { MemoryDisclosure, MemoryLine } from "./MemoryLines";
 import { MemoryModelSetting } from "./model-settings/memory-model-setting";
+import { useModelSettings } from "./model-settings/use-model-settings";
 
 async function loadGroups() {
   try {
@@ -29,7 +37,74 @@ async function loadGroups() {
   }
 }
 
-export function AccountMemory({ onSource }: { onSource: (source: MemorySource) => void }) {
+function missingRoute(error: unknown): never[] {
+  if (error instanceof ORPCError && error.status === 404) return [];
+  throw error;
+}
+
+const readApps = () => rpc.memory.nightApps().catch(missingRoute);
+const readObservations = () => rpc.memory.observations().catch(missingRoute);
+
+export function AccountMemory({
+  appsOpen,
+  onOpenApps,
+  onSource,
+}: {
+  onSource: (source: MemorySource) => void;
+  appsOpen: boolean;
+  onOpenApps: () => void;
+}) {
+  const { t } = useLingui();
+  const settings = useModelSettings();
+  const night = useNightApps(!!settings.me?.dreamOn, readApps, rpc.memory.setNightRead);
+  return (
+    <>
+      {appsOpen ? (
+        <div className="flex flex-col gap-6">
+          {night.groups.map(({ spaceId, label, apps }) => (
+            <SettingsGroup key={spaceId} phoneRows label={label}>
+              {apps.map((app) => (
+                <SettingRow key={app.id} phoneRows label={app.name} subline={app.accountName}>
+                  <Switch
+                    aria-label={nightAppSwitchLabel(app, label)}
+                    checked={app.nightRead}
+                    disabled={night.saving}
+                    onCheckedChange={(checked) => void night.toggle(app, checked)}
+                  />
+                </SettingRow>
+              ))}
+            </SettingsGroup>
+          ))}
+        </div>
+      ) : null}
+      {night.error ? (
+        <p role="alert" className="text-meta text-destructive">
+          {night.error === "save" ? t`Could not save` : t`Could not load`}
+        </p>
+      ) : null}
+      <div data-testid="account-memory" className={appsOpen ? "hidden" : "flex flex-col gap-6"}>
+        <MemoryModelSetting
+          settings={settings}
+          enabled={night.enabled}
+          total={night.total}
+          onOpenApps={onOpenApps}
+        />
+        <MemoryGroups
+          onSource={onSource}
+          showObservations={!!settings.me?.dreamOn && !appsOpen && !night.saving}
+        />
+      </div>
+    </>
+  );
+}
+
+function MemoryGroups({
+  onSource,
+  showObservations,
+}: {
+  onSource: (source: MemorySource) => void;
+  showObservations: boolean;
+}) {
   const { t } = useLingui();
   const [groups, setGroups] = useState<AccountMemoryGroup[]>([]);
   const [expanded, setExpanded] = useState(new Set<string | null>());
@@ -116,8 +191,7 @@ export function AccountMemory({ onSource }: { onSource: (source: MemorySource) =
   }
 
   return (
-    <div data-testid="account-memory" className="flex flex-col gap-6">
-      <MemoryModelSetting />
+    <>
       {error ? (
         <p role="alert" className="text-meta text-destructive">
           {error}
@@ -185,6 +259,7 @@ export function AccountMemory({ onSource }: { onSource: (source: MemorySource) =
           </SettingsGroup>
         );
       })}
+      {showObservations ? <Observations /> : null}
       {groups.some((group) => group.records.length || group.documents.length) ? (
         <button
           type="button"
@@ -193,6 +268,88 @@ export function AccountMemory({ onSource }: { onSource: (source: MemorySource) =
           onClick={() => void download()}
         >{t`Download as markdown`}</button>
       ) : null}
-    </div>
+    </>
+  );
+}
+
+function Observations() {
+  const { t, i18n } = useLingui();
+  const { rows, busy, resolve, failed } = useObservations(true, readObservations);
+  const { confirm, dialog } = useConfirm();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string>();
+  const count = rows.length;
+  if (failed) return <p role="alert" className="text-meta text-destructive">{t`Could not load`}</p>;
+  if (!count) return null;
+
+  async function act(id: string, save: boolean) {
+    if (!save && !(await confirm(t`Delete this memory?`, t`Delete`))) return;
+    setError(undefined);
+    try {
+      await resolve(id, save ? rpc.memory.promoteObservation : rpc.memory.dismissObservation);
+    } catch {
+      setError(save ? t`Could not save` : t`Could not delete memory`);
+    }
+  }
+
+  return (
+    <>
+      <SettingsGroup phoneRows>
+        <MemoryDisclosure
+          phoneRows
+          label={t`Noticed in your apps ${count}`}
+          open={open}
+          onToggle={() => setOpen(!open)}
+        />
+        {open
+          ? rows.map((row) => {
+              const { id, text, apps, firstSeenAt } = row;
+              const date = memoryDate(firstSeenAt, i18n.locale);
+              return (
+                <SettingRow
+                  key={id}
+                  phoneRows
+                  label={
+                    <span dir="auto" className="block wrap-anywhere whitespace-pre-wrap">
+                      {text}
+                    </span>
+                  }
+                  subline={
+                    <>
+                      {memoryAppNames(apps)} · {t`since ${date}`}
+                      <span className="mt-1 flex flex-wrap items-center gap-1 -ms-3">
+                        <Button
+                          type="button"
+                          variant="tertiary"
+                          size="capsule"
+                          className="text-foreground max-md:min-h-11"
+                          disabled={busy}
+                          aria-label={`${t`Save to memory`} ${text}`}
+                          onClick={() => void act(id, true)}
+                        >{t`Save to memory`}</Button>
+                        <Button
+                          type="button"
+                          variant="tertiary"
+                          size="capsule"
+                          className="text-destructive max-md:min-h-11"
+                          disabled={busy}
+                          aria-label={t`Delete ${row.text}`}
+                          onClick={() => void act(id, false)}
+                        >{t`Delete`}</Button>
+                      </span>
+                    </>
+                  }
+                />
+              );
+            })
+          : null}
+      </SettingsGroup>
+      {error ? (
+        <p role="alert" className="text-meta text-destructive">
+          {error}
+        </p>
+      ) : null}
+      {dialog}
+    </>
   );
 }

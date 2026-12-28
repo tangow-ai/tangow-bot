@@ -13,6 +13,36 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#: src/pages/model-settings/memory-model-setting.tsx:110
+msgid "Apps"
+msgstr "Uygulamalar"
+
+#: src/pages/SettingsOverlay.tsx:148
+msgid "Apps read at night"
+msgstr "Gece okunan uygulamalar"
+
+#: src/pages/SettingsOverlay.tsx:278
+#: src/pages/SettingsOverlay.tsx:319
+msgid "Back to Memory"
+msgstr "Belleğe dön"
+
+#: src/pages/AccountMemory.tsx:281
+msgid "Noticed in your apps {count}"
+msgstr "Uygulamalarında fark edilenler ({count})"
+
+#: src/pages/AccountMemory.tsx:308
+#: src/pages/AccountMemory.tsx:310
+msgid "Save to memory"
+msgstr "Belleğe kaydet"
+
+#: src/pages/AccountMemory.tsx:300
+msgid "since {date}"
+msgstr "{date} tarihinden beri"
+
+#: src/pages/model-settings/memory-model-setting.tsx:113
+msgid "{enabled} of {total}"
+msgstr "{total} uygulamadan {enabled} tanesi"
+
 #: src/pages/model-settings/memory-model-setting.tsx:66
 msgid "At night"
 msgstr "Gece"

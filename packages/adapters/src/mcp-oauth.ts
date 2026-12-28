@@ -673,7 +673,7 @@ export class McpOAuthBroker {
     serverId: string,
     material: OAuthMaterial,
     context: ActorRef,
-    incrementRevision: boolean,
+    disconnect: boolean,
     expectedEndpoint?: string | null,
   ): Promise<string | undefined> {
     return this.prisma.$transaction(async (tx) => {
@@ -738,9 +738,14 @@ export class McpOAuthBroker {
         where: { id: serverId },
         data: {
           secretId: stored?.id ?? null,
-          ...(incrementRevision ? { revision: { increment: 1 } } : {}),
+          ...(disconnect ? { revision: { increment: 1 } } : {}),
         },
       });
+      if (disconnect) {
+        await tx.observation.deleteMany({
+          where: { userId: context.userId, dismissedAt: null, seenIn: { has: serverId } },
+        });
+      }
       if (server.secretId && server.secretId !== stored?.id) {
         await tx.secret.deleteMany({ where: { id: server.secretId } });
       }

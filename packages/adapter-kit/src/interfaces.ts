@@ -207,6 +207,8 @@ export interface ManagedConnectorProvider
   listConnectedExternalIds(context: AdapterContext): Promise<string[]>;
   connectionReady(context: AdapterContext, externalId: string): Promise<boolean>;
   warmDirectory?(): Promise<void>;
+  /** Display names only. A cold directory must never trigger I/O. */
+  cachedAppName?(slug: string): string | undefined;
 }
 
 export interface MemoryStore {
@@ -221,6 +223,7 @@ export interface MemoryStore {
     scope: SaveMemoryRequest["scope"];
     spaceId: string | null;
     replaced?: string;
+    otherBot?: boolean;
   }>;
   commit(request: MemoryCommitRequest, context: AdapterContext): Promise<MemoryRevision>;
   exportMarkdown(

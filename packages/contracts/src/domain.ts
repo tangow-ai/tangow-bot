@@ -726,6 +726,7 @@ export const ImportAgentSkillInput = z.object({
 });
 
 export const MemoryRecordSchema = z.object({
+  apps: z.array(z.string()).optional(),
   endedAt: z.string().optional(),
   id: Id,
   scope: z.enum(["user", "space", "bot", "team"]),
