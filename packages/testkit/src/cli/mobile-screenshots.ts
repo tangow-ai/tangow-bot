@@ -775,9 +775,15 @@ async function seedSharedBots(app: App, cookie: string, prisma: PrismaClient, wr
     },
   });
   const [calendar, slack] = await Promise.all(
-    ["Calendar", "Slack", "Linear", "Notion"].map((displayName) =>
+    ["Work", "Slack", "Linear", "Notion"].map((displayName) =>
       prisma.connection.create({
-        data: { userId, spaceId, displayName, provider: displayName, status: "connected" },
+        data: {
+          userId,
+          spaceId,
+          displayName,
+          provider: displayName === "Work" ? "GOOGLECALENDAR" : displayName.toUpperCase(),
+          status: "connected",
+        },
       }),
     ),
   );

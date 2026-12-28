@@ -640,13 +640,13 @@ test("night apps can be switched off and observations saved or deleted", async (
   const fact = "Keeps mornings free for writing.";
   const keep = "Friday afternoon meetings are usually moved.";
   const drop = "The print deadline has slipped three times, and the newsletter depends on it.";
-  const connect = (displayName: string, spaceId: string) =>
+  const connect = (displayName: string, spaceId: string, provider = displayName.toUpperCase()) =>
     prisma.connection.create({
-      data: { userId, spaceId, displayName, provider: displayName, status: "connected" },
+      data: { userId, spaceId, displayName, provider, status: "connected" },
     });
   try {
     const thread = await prisma.thread.findUniqueOrThrow({ where: { botId: activeBotId(page) } });
-    const calendar = await connect("Calendar", spaceId);
+    const calendar = await connect("Work", spaceId, "GOOGLECALENDAR");
     const slack = await connect("Slack", spaceId);
     await connect("Gmail", spaceId);
     await connect("Linear", spaceId);
@@ -703,7 +703,7 @@ test("night apps can be switched off and observations saved or deleted", async (
     await expect(settings.getByText(fact)).toBeVisible();
     await capture(page, testInfo, "insights-memory");
     await settings.getByText(fact).click();
-    await expect(settings.getByText(/^Calendar,/)).toBeVisible();
+    await expect(settings.getByText(/^Google Calendar,/)).toBeVisible();
     await expect(settings.getByText("Open in chat")).toHaveCount(0);
     await capture(page, testInfo, "insights-origin");
     await settings.getByText(fact).click();
@@ -715,6 +715,10 @@ test("night apps can be switched off and observations saved or deleted", async (
     await apps.click();
     const gmail = settings.getByRole("switch", { name: "Gmail", exact: true });
     await expect(gmail).toBeChecked();
+    await expect(
+      settings.getByRole("switch", { name: "Google Calendar, Work", exact: true }),
+    ).toBeVisible();
+    await expect(settings.getByRole("heading", { name: "Personal", exact: true })).toHaveCount(0);
     await capture(page, testInfo, "insights-apps");
     await gmail.click();
     const back = settings.getByRole("button", { name: "Back to Memory" });
@@ -731,14 +735,29 @@ test("night apps can be switched off and observations saved or deleted", async (
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
     await expect(noticed).toHaveCount(0);
     const saved = await rpc<MemoryRecord[]>(page, "memory/listRecords", { botId: primaryBotId });
-    expect(saved.find((row) => row.text === keep)?.apps).toEqual(["Calendar"]);
+    expect(saved.find((row) => row.text === keep)?.apps).toEqual(["Google Calendar"]);
     await page.getByLabel("Close memory settings").click();
     const studio = await rpc<{ id: string }>(page, "spaces/create", { name: "Studio" });
     await connect("Gmail", studio.id);
     await openUserSettings(page, "memory");
     await settings.getByRole("button", { name: "Apps 5 of 6" }).click();
-    await expect(settings.getByRole("switch", { name: /Gmail, .*Studio/ })).toBeChecked();
+    await expect(settings.getByRole("heading", { name: /^(Personal|Studio)$/ })).toHaveText([
+      "Personal",
+      "Studio",
+    ]);
+    const homeMail = settings.getByRole("switch", { name: "Gmail, Personal", exact: true });
+    const studioMail = settings.getByRole("switch", { name: "Gmail, Studio", exact: true });
+    await expect(homeMail).not.toBeChecked();
+    await expect(studioMail).toBeChecked();
+    await expect(
+      settings.getByRole("switch", { name: "Google Calendar, Work, Personal" }),
+    ).toBeVisible();
     await capture(page, testInfo, "insights-spaces");
+    await studioMail.click();
+    await expect(studioMail).not.toBeChecked();
+    await homeMail.click();
+    await expect(homeMail).toBeChecked();
+    await expect(studioMail).not.toBeChecked();
   } finally {
     await prisma.$disconnect();
     await pool.end();

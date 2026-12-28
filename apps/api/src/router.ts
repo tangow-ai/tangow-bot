@@ -577,6 +577,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }
     });
   const repos = createRepos(deps.prisma);
+
+  const cachedAppName = (connectorId: string, provider: string) =>
+    deps.connectors.managed(connectorId)?.cachedAppName?.(provider);
   const onboardingDeps = {
     prisma: deps.prisma,
     events: deps.events,
@@ -2939,7 +2942,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
     },
     memory: {
       nightApps: authed.memory.nightApps.handler(({ context }) =>
-        nightApps(deps.prisma, context.actor.userId),
+        nightApps(deps.prisma, context.actor.userId, cachedAppName),
       ),
       setNightRead: authed.memory.setNightRead.handler(async ({ context, input }) => {
         const { userId } = context.actor;
@@ -2960,7 +2963,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         return { ok: true as const };
       }),
       observations: authed.memory.observations.handler(async ({ context }) =>
-        (await visibleObservations(deps.prisma, context.actor.userId)).map(
+        (await visibleObservations(deps.prisma, context.actor.userId, cachedAppName)).map(
           ({ id, text, apps, firstSeenAt, lastSeenAt }) => ({
             id,
             text,
@@ -2977,10 +2980,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         dismissObservation(deps.prisma, context.actor.userId, input.id, true),
       ),
       account: authed.memory.account.handler(({ context }) =>
-        accountMemories(deps.prisma, context.actor),
+        accountMemories(deps.prisma, context.actor, cachedAppName),
       ),
       listRecords: authed.memory.listRecords.handler(({ context, input }) =>
-        listMemories(deps.prisma, context.actor, input.botId, input.removed),
+        listMemories(deps.prisma, context.actor, input.botId, input.removed, cachedAppName),
       ),
       restore: authed.memory.restore.handler(({ context, input }) =>
         restoreMemory(deps.prisma, context.actor, input.id),

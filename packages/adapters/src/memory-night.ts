@@ -540,7 +540,9 @@ async function reviewApps(deps: NightDeps, userId: string, now: Date, timezone: 
   if (!connector) return;
   const counts = new Map<string, number>();
   try {
-    const enabled = (await nightApps(prisma, userId)).filter((a) => a.nightRead);
+    const enabled = (await nightApps(prisma, userId, (_, provider) => provider)).filter(
+      (a) => a.nightRead,
+    );
     if (!enabled.length) return;
     const shared = await sharedNight(deps, userId);
     if (!shared) return;

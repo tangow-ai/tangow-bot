@@ -146,6 +146,7 @@ tags:
 - extendedWaitUntil:
     visible: "Linear.*"
     timeout: 10000
+- assertVisible: "Google Calendar, Work"
 - takeScreenshot: "10b-night-apps"
 - runFlow:
     when:
@@ -162,7 +163,7 @@ tags:
     element: "Planning starts on Mondays.*"
     direction: DOWN
 - tapOn: "Planning starts on Mondays.*"
-- assertVisible: "Calendar, .*"
+- assertVisible: "Google Calendar, .*"
 - takeScreenshot: "10b-night-origin"
 - runFlow:
     when:

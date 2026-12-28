@@ -84,6 +84,14 @@ function composioSlugKey(slug: string): string {
   return slug.trim().toLowerCase();
 }
 
+export function directoryAppName(
+  directory: readonly ToolkitDirectoryEntry[] | undefined,
+  slug: string,
+) {
+  const key = composioSlugKey(slug);
+  return directory?.find((item) => composioSlugKey(item.slug) === key)?.name;
+}
+
 export type PluginConnectionRow = {
   id: string;
   provider: string;
@@ -202,6 +210,10 @@ export class ComposioConnector implements ComposioProvider {
     return filterCatalog(mergeCatalogWithConnected(directory, connected), query ?? "").map(
       (item) => ({ ...item, connectorId: "composio" }),
     );
+  }
+
+  cachedAppName(slug: string) {
+    return directoryAppName(composioToolkitDirectory.peek(), slug);
   }
 
   async warmDirectory(): Promise<void> {

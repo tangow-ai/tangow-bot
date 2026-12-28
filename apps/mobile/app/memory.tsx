@@ -1,5 +1,5 @@
 import { useHarnessSignedIn } from "@tangow/chat-ui/harness-auth";
-import { useNightApps, useNightReview } from "@tangow/chat-ui/memory";
+import { nightAppSwitchLabel, useNightApps, useNightReview } from "@tangow/chat-ui/memory";
 import { memoryModelChoices, parseModelOptionKey } from "@tangow/core";
 import { Stack, useIsFocused, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useState } from "react";
@@ -27,10 +27,9 @@ export default function MemoryScreen() {
   const review = useNightReview(view || recordId ? null : me, locale, readMe, setMe);
   const focused = useIsFocused();
   const {
-    apps,
+    groups,
     enabled,
     total,
-    showSpaces,
     saving: savingApp,
     toggle: toggleApp,
     error: appError,
@@ -81,23 +80,25 @@ export default function MemoryScreen() {
         ) : view === "apps" ? (
           <>
             <Stack.Screen options={{ title: t("Apps read at night") }} />
-            <Group>
-              {apps.map((app) => (
-                <Row
-                  key={app.id}
-                  label={app.name}
-                  subline={showSpaces ? app.space : null}
-                  control={
-                    <InkSwitch
-                      accessibilityLabel={showSpaces ? `${app.name}, ${app.space}` : app.name}
-                      value={app.nightRead}
-                      disabled={savingApp}
-                      onValueChange={(checked) => void toggleApp(app, checked)}
-                    />
-                  }
-                />
-              ))}
-            </Group>
+            {groups.map(({ spaceId, label, apps }) => (
+              <Group key={spaceId} label={label}>
+                {apps.map((app) => (
+                  <Row
+                    key={app.id}
+                    label={app.name}
+                    subline={app.accountName}
+                    control={
+                      <InkSwitch
+                        accessibilityLabel={nightAppSwitchLabel(app, label)}
+                        value={app.nightRead}
+                        disabled={savingApp}
+                        onValueChange={(checked) => void toggleApp(app, checked)}
+                      />
+                    }
+                  />
+                ))}
+              </Group>
+            ))}
           </>
         ) : view === "model" || view === "night" ? (
           <>

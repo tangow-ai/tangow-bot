@@ -80,6 +80,10 @@ function useNightRows<T>(active: boolean, read: () => Promise<T[]>) {
   return { rows, setRows, failed };
 }
 
+export function nightAppSwitchLabel(app: NightApp, space?: string) {
+  return [app.name, app.accountName, space].filter(Boolean).join(", ");
+}
+
 export function useNightApps(
   active: boolean,
   read: () => Promise<NightApp[]>,
@@ -103,14 +107,23 @@ export function useNightApps(
     }
   }
 
+  const groups = new Map<string, NightApp[]>();
+  for (const app of apps) {
+    const group = groups.get(app.spaceId);
+    if (group) group.push(app);
+    else groups.set(app.spaceId, [app]);
+  }
   return {
-    apps,
+    groups: [...groups].map(([spaceId, rows]) => ({
+      spaceId,
+      label: groups.size > 1 ? rows[0]!.space : undefined,
+      apps: rows,
+    })),
     saving,
     toggle,
     error: failed ? "load" : saveFailed ? "save" : undefined,
     enabled: apps.filter((app) => app.nightRead).length,
     total: apps.length,
-    showSpaces: apps.some((app) => app.spaceId !== apps[0]?.spaceId),
   };
 }
 

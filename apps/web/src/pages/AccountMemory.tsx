@@ -1,6 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
 import { ORPCError } from "@orpc/client";
-import { memoryAppNames, memoryDate, useNightApps, useObservations } from "@tangow/chat-ui/memory";
+import {
+  memoryAppNames,
+  memoryDate,
+  nightAppSwitchLabel,
+  useNightApps,
+  useObservations,
+} from "@tangow/chat-ui/memory";
 import type { AccountMemoryGroup, MemoryDocument } from "@tangow/contracts";
 import { legacyMemoryGroups, memoryGroupLines } from "@tangow/core";
 import { Button, SettingRow, Switch } from "@tangow/ui-web";
@@ -54,23 +60,22 @@ export function AccountMemory({
   return (
     <>
       {appsOpen ? (
-        <SettingsGroup phoneRows>
-          {night.apps.map((app) => (
-            <SettingRow
-              key={app.id}
-              phoneRows
-              label={app.name}
-              subline={night.showSpaces ? app.space : null}
-            >
-              <Switch
-                aria-label={night.showSpaces ? `${app.name}, ${app.space}` : app.name}
-                checked={app.nightRead}
-                disabled={night.saving}
-                onCheckedChange={(checked) => void night.toggle(app, checked)}
-              />
-            </SettingRow>
+        <div className="flex flex-col gap-6">
+          {night.groups.map(({ spaceId, label, apps }) => (
+            <SettingsGroup key={spaceId} phoneRows label={label}>
+              {apps.map((app) => (
+                <SettingRow key={app.id} phoneRows label={app.name} subline={app.accountName}>
+                  <Switch
+                    aria-label={nightAppSwitchLabel(app, label)}
+                    checked={app.nightRead}
+                    disabled={night.saving}
+                    onCheckedChange={(checked) => void night.toggle(app, checked)}
+                  />
+                </SettingRow>
+              ))}
+            </SettingsGroup>
           ))}
-        </SettingsGroup>
+        </div>
       ) : null}
       {night.error ? (
         <p role="alert" className="text-meta text-destructive">

@@ -628,6 +628,7 @@ export const appContract = {
           spaceId: Id,
           space: z.string(),
           name: z.string(),
+          accountName: z.string().optional(),
           nightRead: z.boolean(),
         }),
       ),
