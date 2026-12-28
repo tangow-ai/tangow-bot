@@ -251,7 +251,7 @@ import XCTest
         .firstMatch.waitForExistence(timeout: 5))
       XCTAssertFalse(button(french ? "Ouvrir dans" : "Open in chat").exists)
       capture("app-origin")
-      back()
+      app.buttons[cancel].tap()
       if !button(model + ",").isHittable { app.swipeDown() }
       button(model + ",").tap()
       XCTAssertTrue(button("Swift").waitForExistence(timeout: 5))
@@ -310,6 +310,62 @@ import XCTest
         if !memories.isHittable { app.swipeUp() }
         memories.tap()
       }
+      let add = button(french ? "Ajouter" : "Add")
+      if !add.isHittable { app.swipeDown() }
+      add.tap()
+      let save = app.buttons[french ? "Enregistrer" : "Save"]
+      XCTAssertTrue(note.waitForExistence(timeout: 5))
+      XCTAssertFalse(save.isEnabled)
+      capture("add-memory")
+      if french {
+        app.buttons[cancel].tap()
+      } else {
+        note.typeText("I prefer morning meetings.")
+        save.tap()
+        let added = button("I prefer morning")
+        XCTAssertTrue(added.waitForExistence(timeout: 5))
+        added.tap()
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        note.tap()
+        note.typeText("Weekdays only. ")
+        save.tap()
+        let revised = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Weekdays only'")).firstMatch
+        XCTAssertTrue(revised.waitForExistence(timeout: 5))
+        revised.tap()
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        note.tap()
+        note.typeText("Usually. ")
+        save.tap()
+        XCTAssertTrue(app.staticTexts["Could not save"].waitForExistence(timeout: 5))
+        button("Delete Weekdays").tap()
+        app.alerts.buttons["Delete"].tap()
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(revised.waitForNonExistence(timeout: 5))
+      }
+      button("Keep summaries").tap()
+      XCTAssertTrue(note.waitForExistence(timeout: 5))
+      XCTAssertFalse(save.isEnabled)
+      note.tap()
+      note.typeText("Weekly reports. ")
+      capture("correct-memory")
+      save.tap()
+      let conflict = french
+        ? "La mémoire a été modifiée ailleurs. Vos modifications n’ont pas été enregistrées."
+        : "Memory changed elsewhere. Your edits weren’t saved."
+      XCTAssertTrue(app.staticTexts[conflict].waitForExistence(timeout: 5))
+      XCTAssertFalse(save.isEnabled)
+      XCTAssertTrue((note.value as? String)?.contains("Weekly reports.") == true)
+      capture("memory-conflict")
+      button(french ? "Ouvrir dans" : "Open in chat").tap()
+      app.alerts.buttons[french ? "Continuer à modifier" : "Keep editing"].tap()
+      if french {
+        app.buttons[cancel].tap()
+      } else {
+        let bar = app.navigationBars["Memory"].firstMatch
+        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
+          forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)))
+      }
+      app.alerts.buttons[french ? "Abandonner" : "Discard"].tap()
       button("Keep summaries").tap()
       XCTAssertTrue(button(french ? "Supprimer Keep" : "Delete Keep").waitForExistence(timeout: 5))
       capture("detail")
@@ -323,7 +379,7 @@ import XCTest
       } else {
         app.alerts.buttons[cancel].tap()
         XCTAssertTrue(button("Delete Keep").exists)
-        back()
+        app.buttons[cancel].tap()
       }
       back()
       back()
@@ -396,7 +452,7 @@ import XCTest
       capture("share")
       app.buttons[done].tap()
       app.buttons[french ? "Connaissances" : "Knowledge"].tap()
-      XCTAssertTrue(app.staticTexts["Start each draft with an outline."].waitForExistence(timeout: 5))
+      XCTAssertTrue(button("Start each draft").waitForExistence(timeout: 5))
       let removed = button(french ? "Retirés" : "Removed")
       XCTAssertTrue(removed.waitForExistence(timeout: 5))
       let restore = button(french ? "Restaurer Send" : "Restore Send")
@@ -410,8 +466,12 @@ import XCTest
       XCTAssertTrue(restore.waitForExistence(timeout: 5))
       if french {
         restore.tap()
-        XCTAssertTrue(button("Supprimer Send").waitForExistence(timeout: 5))
+        let restored = button("Send the outline")
+        XCTAssertTrue(restored.waitForExistence(timeout: 5))
         XCTAssertFalse(removed.exists)
+        restored.tap()
+        XCTAssertTrue(button("Supprimer Send").waitForExistence(timeout: 5))
+        app.buttons[cancel].tap()
       } else {
         removed.tap()
       }

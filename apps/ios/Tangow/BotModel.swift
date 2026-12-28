@@ -51,7 +51,7 @@ struct BotActivity: Decodable {
   var current: Bool {
     session.engine === engine && engine != nil && (id.isEmpty || (session.selected == space && session.revision == generation))
   }
-  var supportsRemoved: Bool { profile?.owner == true && nightAvailable }
+  var supportsRemoved: Bool { !locked && profile?.owner == true && nightAvailable }
   var nightAvailable = false
   var viewerLoaded = false
   var viewerPrimary: String?

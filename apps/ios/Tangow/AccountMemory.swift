@@ -36,7 +36,30 @@ extension BotModel {
   }
 }
 
+@MainActor final class MemoryDeletion {
+  private var uncertain: String?
+
+  func reconcile(_ records: [MemoryRecord]) {
+    if records.contains(where: { $0.id == uncertain }) { uncertain = nil }
+  }
+
+  func send(_ id: String, on page: BotModel, in space: String? = nil) async throws {
+    struct Reply: Decodable { let ok: Bool }
+    do {
+      let reply: Reply = try await page.rpc("memory/delete", ["id": id], in: space)
+      guard reply.ok else { throw Failure.rejected("") }
+    } catch Failure.rejected("Resource not found") {
+      guard uncertain == id else { throw Failure.rejected(t("Could not delete memory")) }
+    } catch {
+      if !NightReview.refused(error) { uncertain = id }
+      throw error
+    }
+    uncertain = nil
+  }
+}
+
 @MainActor @Observable final class AccountMemory {
+  private let deletion = MemoryDeletion()
   let night = NightReview()
   private(set) var groups: [MemoryGroup]?
   private(set) var failed = false
@@ -52,13 +75,19 @@ extension BotModel {
   }
 
   func load(_ page: BotModel, in space: String? = nil) async {
-    guard !deleting, page.current else { return }
+    guard !deleting else { return }
+    await read(page, in: space)
+  }
+
+  private func read(_ page: BotModel, in space: String?) async {
+    guard page.current else { return }
     generation += 1
     let start = generation
     do {
       let fresh = try await page.accountGroups(in: space)
       guard page.current, generation == start, !Task.isCancelled else { return }
       groups = fresh
+      deletion.reconcile(fresh.flatMap { $0.lines.compactMap(\.record) })
       failed = false
       errors = errors.filter { record($0.key) != nil }
     } catch {
@@ -66,25 +95,27 @@ extension BotModel {
     }
   }
 
-  func forget(_ id: String, on page: BotModel) async {
-    struct Reply: Decodable { let ok: Bool }
-    guard page.current, !deleting, record(id)?.canDelete == true else { return }
+  @discardableResult func forget(_ id: String, on page: BotModel) async -> Bool {
+    guard page.current, !deleting else { return false }
     generation += 1
     deleting = true
     errors[id] = nil
+    let accepted: Bool?
     let previous = groups
     if let index = groups?.firstIndex(where: { $0.lines.contains { $0.record?.id == id } }) {
       groups?[index].lines.removeAll { $0.record?.id == id }
     }
     do {
-      let reply: Reply = try await page.rpc("memory/delete", ["id": id], in: previous?.first?.legacySpace)
-      if !reply.ok { throw Failure.server }
+      try await deletion.send(id, on: page, in: previous?.first?.legacySpace)
+      accepted = true
     } catch {
-      if case Failure.rejected = error { groups = previous }
+      accepted = NightReview.refused(error) ? false : nil
+      if accepted == false { groups = previous }
       errors[id] = settingsFailure(error, t("Could not delete memory"))
     }
+    await read(page, in: previous?.first?.legacySpace)
     deleting = false
-    await load(page, in: previous?.first?.legacySpace)
+    return accepted ?? (page.current && !Task.isCancelled && !failed && record(id) == nil)
   }
 }
 
@@ -111,6 +142,64 @@ extension BotModel {
       guard let saved = try? await matches(draft) else { throw error }
       uncertain = false
       if !saved { throw error }
+    }
+  }
+}
+
+@MainActor final class RecordSave {
+  private var currentID: String?
+  private var uncertain: String?
+
+  func deletionID(_ original: String, target: MemoryTarget, on page: BotModel) async throws -> String {
+    do { if let uncertain { try await save(target, uncertain, on: page) } }
+    catch Failure.missingRoute {}
+    return currentID ?? original
+  }
+
+  func save(_ target: MemoryTarget, _ text: String, on page: BotModel) async throws {
+    struct Reply: Decodable { let id: String }
+    let space: String?
+    var spaceId: String?
+    switch target {
+    case .note: throw Failure.server
+    case .record(let id, let legacy):
+      currentID = currentID ?? id
+      space = legacy
+    case .add(let group, let legacy):
+      spaceId = group
+      space = legacy
+    }
+    func send(_ value: String) async throws {
+      var args = ["text": value]
+      if let currentID { args["id"] = currentID } else { args["spaceId"] = spaceId }
+      let reply: Reply = try await page.rpc("memory/save", args, in: space)
+      currentID = reply.id
+      uncertain = nil
+    }
+    func recover(_ sent: String) async throws -> Bool {
+      if currentID != nil {
+        try await send(sent)
+      } else {
+        let groups = try await page.accountGroups(in: space)
+        currentID = groups.first { $0.id == spaceId }?.lines.first { $0.record?.text == sent }?.id
+        uncertain = nil
+      }
+      return currentID != nil
+    }
+    if let uncertain {
+      do {
+        if try await recover(uncertain), uncertain == text { return }
+      } catch {
+        if currentID != nil { throw error }
+        if uncertain != text { try await send(uncertain) }
+      }
+    }
+    do {
+      try await send(text)
+    } catch {
+      guard page.current, !NightReview.refused(error) else { throw error }
+      uncertain = text
+      guard try await recover(text) else { throw error }
     }
   }
 }

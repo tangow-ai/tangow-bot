@@ -11,7 +11,8 @@ struct BotPage: View {
   @State private var report: BotActivity.Item?
   @State private var editor: BotSettings.Editor?
   @State private var appearance = false
-  @State private var document: MemoryDoc?
+  @State private var document: MemoryTarget?
+  @State private var memorySource: MemoryRecord.Source?
   @State private var revision = 0
   @State private var sharing = false
   @State private var deleting = false
@@ -149,7 +150,13 @@ struct BotPage: View {
         report = nil
       }
     }
-    .sheet(item: $document, onDismiss: { revision += 1 }) { FreshMemory(page: page, id: $0.id) }
+    .sheet(item: $document, onDismiss: {
+      revision += 1
+      if page.current { page.memories.source = memorySource }
+      memorySource = nil
+    }) { target in
+      FreshMemory(page: page, target: target) { memorySource = $0 }
+    }
     .sheet(isPresented: $sharing, onDismiss: { revision += 1 }) { BotShare(page: page) }
     .toolbar {
       if !page.locked {

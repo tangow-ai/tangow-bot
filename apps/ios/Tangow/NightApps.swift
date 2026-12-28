@@ -73,7 +73,7 @@ private struct NightReceipt: Decodable { let ok: Bool }
   ) async -> Bool {
     let missing: Bool
     if case Failure.rejected("Resource not found") = failure { missing = true } else { missing = false }
-    let message = missing ? t("Could not save") : settingsFailure(failure, fallback)
+    let message = missing ? fallback : settingsFailure(failure, fallback)
     attempt = Attempt(key: key, message: message, pending: pending)
     if missing || !NightReview.refused(failure) {
       await read(page)
