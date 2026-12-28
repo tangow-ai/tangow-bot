@@ -122,7 +122,10 @@ export function connectorToolEffect(
 ): ConnectorDecision | { effect: "ask_model" } {
   if (tool.readOnly === false) return { effect: "consequential", source: "app" };
   const name = normalizeConnectorToolName(tool.name);
-  const writeVerb = MUTATING_CONNECTOR_PATTERN.test(name);
+  // Split camelCase and acronym boundaries for writes only. A camelCase read still needs confirmation.
+  const writeVerb = MUTATING_CONNECTOR_PATTERN.test(
+    name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([A-Z])([A-Z][a-z])/g, "$1_$2"),
+  );
   if (tool.readOnly && !writeVerb && READ_ONLY_CONNECTOR_PATTERN.test(name)) {
     return { effect: "read_only", source: "app" };
   }

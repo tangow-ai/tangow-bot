@@ -70,8 +70,12 @@ export function insightReview(
       const stopped = aborted(signal, apps);
       return serialActions(async (name, args, executionId) => {
         signal.throwIfAborted();
-        if (!tools.some((t) => t.name === name)) return { error: "Unavailable" };
-        counts.tools.set(name, (counts.tools.get(name) ?? 0) + 1);
+        const tool = tools.find((t) => t.name === name);
+        if (!tool) return { error: "Unavailable" };
+        const key = tool.route?.resourceId
+          ? `${tool.route.connectorId}:${tool.route.toolName}`
+          : tool.name;
+        counts.tools.set(key, (counts.tools.get(key) ?? 0) + 1);
         const schema =
           name === "record_observation"
             ? record

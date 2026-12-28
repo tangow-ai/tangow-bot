@@ -144,7 +144,8 @@ export async function nightReads(
     return size < raw.length ? { excerpt: raw.slice(0, size), truncated: true } : JSON.parse(raw);
   }
   async function execute(name: string, args: Record<string, unknown>, executionId: string) {
-    let toolName = name;
+    const offered = tools.find((t) => t.name === name);
+    let loggedTool = offered;
     function fail(
       reason:
         | "unknown_tool"
@@ -156,10 +157,15 @@ export async function nightReads(
       result = refused,
       source?: string,
     ) {
-      getLogger().warn("memory.night.read.failed", { tool: toolName, reason, source });
+      const route = loggedTool?.route;
+      getLogger().warn("memory.night.read.failed", {
+        connectorId: route?.connectorId,
+        tool: isLazyCatalogControlRoute(route) ? loggedTool?.name : route?.toolName,
+        reason,
+        source,
+      });
       return result;
     }
-    const offered = tools.find((t) => t.name === name);
     if (!remaining) return fail("not_permitted");
     if (!offered?.route || (offered.catalog && !offered.catalog.some((e) => e.id === args.id))) {
       // A caller can still try a write filtered out of the tools or catalog it was shown.
@@ -169,7 +175,7 @@ export async function nightReads(
         : original;
       if (hidden?.route?.resourceId) {
         const decision = decisionFor(hidden);
-        toolName = hidden.name;
+        loggedTool = hidden;
         if (decision.effect === "consequential") return fail("writes", refused, decision.source);
       }
       return fail("not_permitted");
@@ -198,7 +204,7 @@ export async function nightReads(
       const resolved = await connector.resolveCall?.(input, context);
       if (!resolved && isLazyCatalogControlRoute(input.route)) return fail("not_permitted");
       const tool = resolved?.tool ?? offered;
-      toolName = tool.name;
+      loggedTool = tool;
       const call = resolved?.call ?? {
         ...input,
         args: parseConnectorToolArgs(tool.inputSchema, args),

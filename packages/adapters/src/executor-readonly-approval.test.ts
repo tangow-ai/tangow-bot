@@ -1954,6 +1954,7 @@ describe("connector calls classified by the decision model", () => {
     ["a classified write", READ_NAME, "consequential", 1, 0],
     ["a classified read", READ_NAME, "read_only", 1, 1],
     ["a write by name", "demo_delete_item", "read_only", 0, 0],
+    ["a camelCase write", "mcp__demo__deleteItem", "read_only", 0, 0],
     ["a confirmed sync preview", WRITE_NAME, "read_only", 1, 1],
   ] as const)(
     "lets a protected webhook run %s despite an allow rule only when it reads",

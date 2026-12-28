@@ -4110,7 +4110,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
             if (refusal) {
               if (writes && viaConnector) {
                 getLogger().info("wake.tool.refused", {
-                  tool: name,
+                  connectorId: route?.connectorId,
+                  tool: route?.toolName,
                   source: finalDecision?.source ?? "no_model",
                 });
               }
