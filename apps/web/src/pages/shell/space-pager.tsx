@@ -1,12 +1,14 @@
 import type { ReactNode } from "react";
 import { useLayoutEffect, useRef } from "react";
+import { useWheelPull } from "./use-wheel-pull";
 
-// A page is chosen once its scroll rests; a browser that never says so keeps the dots and the menu.
-const SWIPES = "onscrollend" in window;
+// A finger's swipe is the browser's own scroll, and its page is chosen once that scroll rests; a
+// browser that never says so keeps the dots and the menu.
+const TOUCH_SWIPES = "onscrollend" in window && navigator.maxTouchPoints > 0;
 
 /**
- * The column's pages side by side, one shown at a time. A sideways trackpad or touch swipe is the
- * browser's own scroll, so the page follows the fingers and snaps to the next one on release.
+ * The column's pages side by side, one shown at a time. A finger on a touch screen scrolls from
+ * one to the next; on a trackpad, whose momentum would run past them, the page resists first.
  */
 export function SpacePager({
   pages,
@@ -26,6 +28,7 @@ export function SpacePager({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const near = pages.indexOf(swipeId ?? activeId);
+  const pulling = useWheelPull(ref, pages.length > 1, { pages, activeId, onSwipe, onSettle });
   // Checked after every render: a hidden column cannot scroll, so it catches up once shown.
   useLayoutEffect(() => {
     const pager = ref.current;
@@ -45,23 +48,28 @@ export function SpacePager({
         if (id && id !== swipeId && (swipeId !== null || offset > 1)) onSwipe(id);
       }}
       onScrollEnd={(event) => {
+        if (pulling.current) return;
         const id = pages[nearestPage(event.currentTarget).page];
         if (id && swipeId !== null) onSettle(id);
       }}
-      className={`flex min-h-0 flex-1 snap-x snap-mandatory overflow-y-hidden no-scrollbar overscroll-x-contain ${
-        SWIPES && pages.length > 1 ? "overflow-x-auto" : "overflow-x-hidden"
+      className={`flex min-h-0 flex-1 overflow-y-hidden no-scrollbar overscroll-x-contain ${
+        TOUCH_SWIPES && pages.length > 1
+          ? "snap-x snap-mandatory overflow-x-auto"
+          : "overflow-x-hidden"
       }`}
     >
       {pages.map((id, index) => (
         <div
           key={id}
           inert={id !== activeId || undefined}
-          className="flex min-h-0 w-full shrink-0 snap-start snap-always flex-col"
+          className="flex min-h-0 w-full shrink-0 snap-start snap-always overflow-x-clip"
         >
-          {/* The neighbours are drawn only while a swipe can bring them into view. */}
-          {index === near || (swipeId !== null && Math.abs(index - near) === 1)
-            ? children(id)
-            : null}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            {/* The neighbours are drawn only while a swipe can bring them into view. */}
+            {index === near || (swipeId !== null && Math.abs(index - near) === 1)
+              ? children(id)
+              : null}
+          </div>
         </div>
       ))}
     </div>
