@@ -65,6 +65,7 @@ test("a member's run saves for a shared bot's team, and its owner reads and dele
   await expect(teamRow).toBeVisible();
   await expect(team.getByRole("button", { name: /^Open in chat/ })).toHaveCount(0);
   await expect(knowledge.getByTestId("bot-knowledge-memory")).toContainText("MEMORY.md");
+  await knowledge.getByRole("button", { name: /start drafts with a one-line summary/ }).click();
   await expect(
     knowledge.getByTestId("bot-knowledge-memory").getByRole("button", { name: /^Open in chat/ }),
   ).toBeVisible();

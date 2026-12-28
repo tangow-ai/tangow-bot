@@ -4,7 +4,7 @@ import { memoryGroupLines, showsTeamMemory } from "@tangow/core";
 import { useIsFocused, useNavigation, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, Platform } from "react-native";
-import { accountMemory, deleteAccountMemory, observations } from "../../lib/account-memory";
+import { accountMemory, observations } from "../../lib/account-memory";
 import { rpc } from "../../lib/api";
 import { dateLocaleForUi, t, useI18n } from "../../lib/i18n";
 import { openChat } from "../../lib/tab-navigation";
@@ -14,20 +14,19 @@ export function MemoryGroups({
   botId,
   supportsRemoved,
   epoch,
-  recordId,
+  readOnly,
 }: {
   botId?: string;
   supportsRemoved?: boolean;
   epoch?: number;
-  recordId?: string;
+  readOnly?: boolean;
 }) {
   const { t, locale } = useI18n();
   const router = useRouter();
-  const navigation = useNavigation();
   const [open, setOpen] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [expanded, setExpanded] = useState(new Set<string | null>());
-  const { read, write, retry, reload } = useFocusedRead(async () => {
+  const { read, retry, reload } = useFocusedRead(async () => {
     if (!botId) return { groups: await accountMemory() };
     const [records, notes, sharing, removed] = await Promise.all([
       rpc<MemoryRecord[]>("memory/listRecords", { botId }).catch(() => null),
@@ -47,70 +46,34 @@ export function MemoryGroups({
     );
 
   const date = new Intl.DateTimeFormat(dateLocaleForUi(), { dateStyle: "medium" });
-  function forget(id: string) {
-    confirmDelete(() => {
-      const settle = write();
-      (botId ? rpc("memory/delete", { id }) : deleteAccountMemory(id))
-        .then(() => {
-          if (!botId) {
-            if (navigation.isFocused()) router.back();
-            return;
-          }
-          settle((current) =>
-            current.kind === "ready" && current.value.records
-              ? {
-                  kind: "ready",
-                  value: {
-                    ...current.value,
-                    records: current.value.records.filter((row) => row.id !== id),
-                  },
-                }
-              : current,
-          );
-        })
-        .catch(() => {
-          retry();
-          Alert.alert(t("Could not delete memory"));
-        });
-    });
+  async function deleteTeam(id: string) {
+    try {
+      await rpc("memory/delete", { id });
+      reload();
+    } catch {
+      retry();
+      Alert.alert(t("Could not delete memory"));
+    }
   }
-  function detail(record: MemoryRecord) {
-    const { id, text, source, createdAt, canDelete, scope: recordScope } = record;
-    const name = memoryOrigin(record);
+
+  function line(record: MemoryRecord) {
+    if (record.scope === "team")
+      return (
+        <MemoryDetails
+          key={record.id}
+          record={record}
+          readOnly={readOnly}
+          onDelete={() => void deleteTeam(record.id)}
+        />
+      );
     return (
       <Row
-        key={id}
-        label={text}
+        key={record.id}
+        label={record.text}
         labelLines={0}
-        subline={[name, date.format(new Date(createdAt))].filter(Boolean).join(", ")}
-        meta={
-          source ? (
-            <GroupAction
-              label={t("Open in chat")}
-              accessibilityLabel={`${t("Open in chat")} ${text}`}
-              onPress={() =>
-                openChat(router, navigation.getState(), {
-                  pathname: "/thread",
-                  params: {
-                    botId: source.botId,
-                    ...(source.spaceId && { spaceId: source.spaceId }),
-                    ...(source.messageId && { messageId: source.messageId }),
-                  },
-                })
-              }
-            />
-          ) : null
-        }
-        control={
-          canDelete ? (
-            <GroupAction
-              label={t("Delete")}
-              emphasized={recordScope === "bot"}
-              destructive={!botId}
-              accessibilityLabel={t("Delete {name}", { name: text })}
-              onPress={() => forget(id)}
-            />
-          ) : null
+        chevron
+        onPress={() =>
+          router.push({ pathname: "/bot-memory", params: { botId, recordId: record.id } })
         }
       />
     );
@@ -131,10 +94,6 @@ export function MemoryGroups({
 
   if (read.value.groups) {
     const { groups } = read.value;
-    if (recordId) {
-      const row = groups.flatMap((group) => group.records).find((record) => record.id === recordId);
-      return <Group>{row ? detail(row) : <QuietLine>{t("Nothing yet")}</QuietLine>}</Group>;
-    }
     return groups.map((group) => {
       const { spaceId, spaceName } = group;
       const { visible, count } = memoryGroupLines(group, expanded.has(spaceId));
@@ -142,21 +101,20 @@ export function MemoryGroups({
         <Group
           key={spaceId ?? "user"}
           label={spaceName === null ? t("About you") : t("About {spaceName}", { spaceName })}
+          trailing={
+            <GroupAction
+              label={t("Add")}
+              onPress={() =>
+                router.push({
+                  pathname: "/bot-memory",
+                  params: { add: "1", spaceId: spaceId ?? undefined },
+                })
+              }
+            />
+          }
         >
           {!count ? <Row muted label={t("Nothing yet")} /> : null}
-          {visible.map((line) =>
-            "text" in line ? (
-              <Row
-                key={line.id}
-                label={line.text}
-                labelLines={0}
-                chevron
-                onPress={() => router.push({ pathname: "/memory", params: { recordId: line.id } })}
-              />
-            ) : (
-              note(line)
-            ),
-          )}
+          {visible.map((item) => ("text" in item ? line(item) : note(item)))}
           {visible.length < count ? (
             <Row
               muted
@@ -190,13 +148,13 @@ export function MemoryGroups({
     showEmpty = false,
   ) {
     const rows = records?.filter((record) => record.scope === scope) ?? [];
-    const count = scope === "bot" ? removed.length : 0;
+    const count = scope === "bot" && !readOnly ? removed.length : 0;
     const empty = !rows.length && !docs.length && !count;
     if (empty && (!showEmpty || !records)) return null;
     return (
       <Group label={label}>
         {empty ? <QuietLine>{t("Nothing remembered yet")}</QuietLine> : null}
-        {rows.map(detail)}
+        {rows.map(line)}
         {docs.map(note)}
         {count ? (
           <MemoryDisclosure
@@ -246,6 +204,65 @@ export function MemoryGroups({
         !!sharing && showsTeamMemory(sharing, teamNotes),
       )}
     </>
+  );
+}
+
+export function MemoryDetails({
+  record,
+  readOnly,
+  onDelete,
+  onLeave,
+}: {
+  record: MemoryRecord;
+  readOnly?: boolean;
+  onDelete: () => void;
+  onLeave?: (leave: () => void) => void;
+}) {
+  const router = useRouter();
+  const navigation = useNavigation();
+  const { t } = useI18n();
+  const { text, source, createdAt, canDelete } = record;
+  const name = memoryOrigin(record);
+  const date = new Intl.DateTimeFormat(dateLocaleForUi(), { dateStyle: "medium" });
+  const origin = [name, date.format(new Date(createdAt))].filter(Boolean).join(", ");
+  const team = record.scope === "team";
+  function showSource() {
+    if (!source) return;
+    openChat(router, navigation.getState(), {
+      pathname: "/thread",
+      params: {
+        botId: source.botId,
+        ...(source.spaceId && { spaceId: source.spaceId }),
+        ...(source.messageId && { messageId: source.messageId }),
+      },
+    });
+  }
+  return (
+    <Row
+      label={team ? text : origin}
+      muted={!team}
+      labelLines={0}
+      subline={team ? origin : null}
+      meta={
+        source ? (
+          <GroupAction
+            label={t("Open in chat")}
+            accessibilityLabel={`${t("Open in chat")} ${text}`}
+            onPress={() => (onLeave ? onLeave(showSource) : showSource())}
+          />
+        ) : null
+      }
+      control={
+        canDelete && !readOnly ? (
+          <GroupAction
+            label={t("Delete")}
+            destructive
+            accessibilityLabel={t("Delete {name}", { name: text })}
+            onPress={() => confirmDelete(onDelete)}
+          />
+        ) : null
+      }
+    />
   );
 }
 
