@@ -1,10 +1,9 @@
 import { memoryDate, memoryOrigin, useObservations } from "@tangow/chat-ui/memory";
 import type { BotSharing, MemoryDocument, MemoryRecord } from "@tangow/contracts";
 import { memoryGroupLines, showsTeamMemory } from "@tangow/core";
-import { sizes } from "@tangow/ui-tokens";
 import { useIsFocused, useNavigation, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, Platform, View } from "react-native";
+import { Alert, Platform } from "react-native";
 import { accountMemory, deleteAccountMemory, observations } from "../../lib/account-memory";
 import { rpc } from "../../lib/api";
 import { dateLocaleForUi, t, useI18n } from "../../lib/i18n";
@@ -319,20 +318,13 @@ export function Observations() {
               labelLines={0}
               subline={`${apps.join(", ")} · ${t("since {date}", { date: memoryDate(firstSeenAt, locale) })}`}
               sublineLines={0}
-              meta={
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: sizes.stack,
-                    minHeight: sizes.mobileStack,
-                  }}
-                >
+              actions={
+                <>
                   <GroupAction
                     emphasized
                     label={t("Save to memory")}
                     accessibilityLabel={`${t("Save to memory")} ${text}`}
+                    hitSlop={13}
                     disabled={busy}
                     onPress={() => void act(id, true)}
                   />
@@ -340,10 +332,11 @@ export function Observations() {
                     destructive
                     label={t("Delete")}
                     accessibilityLabel={t("Delete {name}", { name: text })}
+                    hitSlop={13}
                     disabled={busy}
                     onPress={() => confirmDelete(() => void act(id, false))}
                   />
-                </View>
+                </>
               }
             />
           ))

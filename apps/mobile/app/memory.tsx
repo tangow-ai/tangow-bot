@@ -7,7 +7,6 @@ import { ScrollView, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ChoiceSections, Group, GroupAction, InkSwitch, Row } from "../components/bot-page/kit";
 import { MemoryGroups, Observations } from "../components/bot-page/memory-groups";
-import { ConnectorIcon } from "../components/connector-icon";
 import { useModelProviders } from "../components/providers/use-model-providers";
 import { nightApps, setNightRead } from "../lib/account-memory";
 import type { MobileMe } from "../lib/api";
@@ -87,7 +86,6 @@ export default function MemoryScreen() {
                 <Row
                   key={app.id}
                   label={app.name}
-                  leading={<ConnectorIcon name={app.name} />}
                   subline={showSpaces ? app.space : null}
                   control={
                     <InkSwitch

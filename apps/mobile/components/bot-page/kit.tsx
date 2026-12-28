@@ -1,5 +1,5 @@
 import type { FieldSaveState } from "@tangow/core";
-import { radii, tokensForAppearance } from "@tangow/ui-tokens";
+import { radii, sizes, tokensForAppearance } from "@tangow/ui-tokens";
 import { useFocusEffect } from "expo-router";
 import type { ReactNode } from "react";
 import {
@@ -163,6 +163,7 @@ export function Row({
   muted,
   subline,
   sublineAction,
+  actions,
   sublineTone = "muted",
   sublineLines = 1,
   value,
@@ -182,6 +183,7 @@ export function Row({
   muted?: boolean;
   subline?: string | null;
   sublineAction?: ReactNode;
+  actions?: ReactNode;
   sublineTone?: "muted" | "destructive";
   sublineLines?: number;
   value?: string | null;
@@ -211,7 +213,7 @@ export function Row({
   const body = (meta: ReactNode) => (
     <>
       {leading}
-      <View style={[styles.rowText, !!sublineAction && styles.withSublineAction]}>
+      <View style={[styles.rowText, !!(sublineAction || actions) && styles.withActions]}>
         <Text
           style={[styles.rowLabel, muted && styles.muted, disabled && styles.dimmed]}
           numberOfLines={labelLines}
@@ -226,6 +228,7 @@ export function Row({
         ) : (
           subtitle
         )}
+        {actions ? <View style={[styles.sublineRow, styles.actions]}>{actions}</View> : null}
         {meta}
       </View>
       {value ? (
@@ -325,6 +328,7 @@ export function InkSwitch({
   const darkOn = appearance === "dark" && value;
   return (
     <Switch
+      style={{ alignSelf: "center" }}
       accessibilityLabel={accessibilityLabel}
       value={value}
       disabled={disabled}
@@ -524,7 +528,8 @@ function createKitStyles() {
     rowLabel: { color: tokens.foreground, ...nativeTextStyle("composer") },
     dimmed: { opacity: 0.45 },
     // Native hit slop stops at parent bounds. Give the 19 pt subline a 44 pt target.
-    withSublineAction: { marginBottom: -12 },
+    withActions: { marginBottom: -12 },
+    actions: { columnGap: sizes.row },
     sublineRow: {
       flexDirection: "row",
       alignItems: "baseline",
