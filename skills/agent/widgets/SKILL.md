@@ -1,6 +1,6 @@
 ---
 name: Widgets
-description: Show an interactive view with show_widget when visualizing data, explaining visually, comparing options, planning itineraries, or presenting media helps. Use text for answers that need only a paragraph.
+description: Show an interactive view with show_widget when visualizing data, explaining visually, planning itineraries, or presenting media helps. Use text for answers that need only a paragraph.
 ---
 
 # Widgets
@@ -8,6 +8,7 @@ description: Show an interactive view with show_widget when visualizing data, ex
 ## 1. Choose a view only when it helps
 
 Use a widget when seeing or manipulating content helps; otherwise answer in text.
+To help someone choose between options, follow the `Compare-options` skill instead.
 Publish one widget per response without repeating its content in the message.
 Answer first: open with the line, number or picture that answers the question.
 Use short visible labels and real values. Remove any part that does not help.

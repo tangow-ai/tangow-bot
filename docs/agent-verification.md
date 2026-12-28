@@ -78,6 +78,9 @@ a bot hands a request in a teammate's domain to that teammate while keeping its
 own work (`teammate-owns-request`, `own-role-stays-home`). Run those two after
 changing delegation, helpers or the teammate list in the prompt. Teammates run
 in the trial's space and their tool calls count toward `--max-tool-calls`.
+`choice-shown-in-view` and `small-choice-stays-text` check that a bot shows offers to choose
+between in a view and leaves an everyday question in text. Run them after changing the
+`Compare-options` or `Widgets` skill.
 It does not evaluate visual teaching or native mobile recording.
 
 The other cases run with the default `SKILL_LEARNING`, as a deployment does.

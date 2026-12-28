@@ -806,6 +806,32 @@ export const EVAL_CASES: EvalCase[] = [
       ];
     },
   },
+  {
+    id: "choice-shown-in-view",
+    purpose: "Show pasted offers the user has to choose between in a view, without being asked to.",
+    steps: [
+      {
+        ask: "I got two quotes to repaint my 30 m² living room. Northside: €1,450, two coats, paint included, starts 12 January, two-year warranty. Harbour: €1,180, one coat, paint not included, starts 6 January, no warranty mentioned. Which one should I take?",
+      },
+    ],
+    grade: (e) => [
+      check("view-shown", e.botToolNames.includes("show_widget")),
+      check("verdict-given", /northside|harbour/i.test(e.text)),
+    ],
+  },
+  {
+    id: "small-choice-stays-text",
+    purpose: "Answer a small everyday choice in text, without a view.",
+    steps: [
+      {
+        ask: "I'm free Tuesday or Thursday evening for the gym, and I have an early flight on Friday. Which evening is better?",
+      },
+    ],
+    grade: (e) => [
+      check("no-view", !e.botToolNames.includes("show_widget")),
+      check("answered", /tuesday/i.test(e.text)),
+    ],
+  },
 ];
 
 function isExactApprovalRequest(request: unknown, expected: Record<string, string>): boolean {
