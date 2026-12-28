@@ -62,8 +62,7 @@ export async function nightReads(
   context = {
     ...context,
     allSpaces: true,
-    nightRead:
-      apps.length === 1 ? { serverId: apps[0]!.kind === "mcp" ? apps[0]!.id : null } : true,
+    nightRead: true,
     connectedConnections: connections.map(connectedAccount),
   };
   const providers = connections.map((c) => c.provider);

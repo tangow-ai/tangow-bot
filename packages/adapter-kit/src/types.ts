@@ -20,8 +20,8 @@ export interface AdapterContext {
   memberId?: string;
   /** The owner's primary bot answering them alone, which reaches their apps in all their spaces. */
   allSpaces?: boolean;
-  /** A journal reaches only its MCP server, or none for a connected account. */
-  nightRead?: boolean | { serverId: string | null };
+  /** During the nightly review, only discover and use servers opted into it. */
+  nightRead?: boolean;
   runId?: string;
   /** Opaque fence for releasing a graphical screen without tearing down its replacement. */
   screenLeaseId?: string;

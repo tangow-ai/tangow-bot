@@ -56,10 +56,17 @@ export function writeJournal(
   data: { userId: string; appId: string; from: Date; to: Date; text: string },
 ) {
   return db.$transaction(async (tx) => {
-    if (!(await lockNightOwner(tx, data.userId, botId))) return;
+    const refused = { error: "Journal unavailable." };
+    if (!(await lockNightOwner(tx, data.userId, botId))) return refused;
     const apps = await nightApps(tx, data.userId);
-    if (!apps.some((a) => a.id === data.appId && a.nightRead)) return;
-    await tx.appJournal.create({ data });
+    if (!apps.some((a) => a.id === data.appId && a.nightRead)) return refused;
+    const { userId, appId, from, to, text } = data;
+    await tx.appJournal.upsert({
+      where: { userId_appId_from: { userId, appId, from }, to },
+      create: data,
+      update: { text },
+    });
+    return { ok: true };
   });
 }
 
