@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Added
 
+- **Swipe between spaces on web and desktop.** With two fingers on the trackpad, or a finger on a touch screen, swipe the Home list sideways. On a trackpad the list resists, then glides to the next space, one space per swipe; a small swipe brings it back. Past the last space comes All spaces, as on iPhone.
 - **Your primary bot can review connected apps at night on web, desktop and mobile.** It remembers lasting facts from your own activity and keeps other findings under “Noticed in your apps” for you to save or delete. In Settings → Memory, you can switch off nightly reading for any app.
 
 #### Changed
