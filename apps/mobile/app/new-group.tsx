@@ -7,6 +7,7 @@ import { Stack, useNavigation, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput } from "react-native";
 import { BotMemberPicker, PersonPicker, useSpacePeople } from "../components/bot-member-picker";
+import { useSheetCancel } from "../components/sheet-cancel";
 import type { MobileBot } from "../lib/api";
 import { rpc } from "../lib/api";
 import { useI18n } from "../lib/i18n";
@@ -17,6 +18,7 @@ export default function NewGroup() {
   const { t } = useI18n();
   const tokens = useMobileTokens();
   const router = useRouter();
+  const cancel = useSheetCancel(() => router.back());
   const navigation = useNavigation();
   const [bots, setBots] = useState<MobileBot[]>([]);
   const [name, setName] = useState("");
@@ -63,7 +65,7 @@ export default function NewGroup() {
 
   return (
     <>
-      <Stack.Screen options={{ title: t("New channel") }} />
+      <Stack.Screen options={{ title: t("New channel"), ...cancel }} />
       <ScrollView
         style={{ flex: 1, backgroundColor: tokens.background }}
         contentContainerStyle={{ padding: 24 }}

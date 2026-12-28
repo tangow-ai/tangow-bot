@@ -2,6 +2,7 @@ import type { Space } from "@tangow/contracts";
 import { Stack, useNavigation, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, ScrollView, Text, TextInput } from "react-native";
+import { useSheetCancel } from "../components/sheet-cancel";
 import { rpc, selectSpace } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
@@ -11,6 +12,7 @@ export default function NewSpace() {
   const { t } = useI18n();
   const tokens = useMobileTokens();
   const router = useRouter();
+  const cancel = useSheetCancel(() => router.back());
   const navigation = useNavigation();
   const [name, setName] = useState("");
   const [pending, setPending] = useState(false);
@@ -37,21 +39,7 @@ export default function NewSpace() {
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          headerLeft: () => (
-            <Pressable
-              onPress={() => router.back()}
-              hitSlop={8}
-              style={{ paddingEnd: 20, paddingVertical: 8 }}
-              accessibilityRole="button"
-              accessibilityLabel={t("Cancel")}
-            >
-              <Text style={{ color: tokens.foreground, fontSize: 17 }}>{t("Cancel")}</Text>
-            </Pressable>
-          ),
-        }}
-      />
+      <Stack.Screen options={cancel} />
       <ScrollView
         style={{ flex: 1, backgroundColor: tokens.background }}
         contentContainerStyle={{ padding: 24 }}
