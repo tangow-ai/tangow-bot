@@ -1554,8 +1554,22 @@ it("binds night citations to successful reads and checks effects, rules and revo
         });
         expect(await call("CAL_LIST", { composio_account: "Two" })).toHaveProperty("error");
         expect(dispatched).toEqual([accounts[1]!.id, server.id]);
-        for (let i = 0; i < 5; i++) await call("CAL_LIST", { composio_account: "One" });
-        expect(dispatched.length).toBeLessThan(7);
+        const one = labels.find((label) => label.startsWith("One"))!;
+        // Two reads above and sixty more use 992,000 characters, leaving one partial result.
+        const readOne = () => call("CAL_LIST", { composio_account: "One" });
+        for (let i = 0; i < 60; i++) expect(await readOne()).toMatchObject({ app: one });
+        const last = await readOne();
+        expect(last).toMatchObject({ app: one, data: { truncated: true } });
+        expect(last).toHaveProperty("data.excerpt.length", 8_000);
+        expect(await readOne()).toEqual({
+          error: "Reading limit reached. Save what you have learned, then finish.",
+        });
+        expect(
+          await call("record_observation", { text: "A weekly meeting", seenIn: [one] }),
+        ).toHaveProperty("id");
+        expect(await visibleObservations(prisma, userId)).toMatchObject([
+          { seenIn: [accounts[0]!.id] },
+        ]);
         complete = true;
       } catch (error) {
         failure = error;

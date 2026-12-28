@@ -329,7 +329,9 @@ type NightReview = ReturnType<typeof tidyReview> & { prompt: string };
 async function runNight(
   deps: NightDeps,
   bot: NonNullable<Awaited<ReturnType<typeof nightBot>>>,
-  setup: NightReview | ((context: AdapterContext, secrets: string[]) => Promise<NightReview>),
+  setup:
+    | NightReview
+    | ((context: AdapterContext, secrets: string[], contentLimit: number) => Promise<NightReview>),
 ) {
   const { prisma } = deps;
   const {
@@ -344,7 +346,7 @@ async function runNight(
   const controller = new AbortController();
   const signal = AbortSignal.any([
     controller.signal,
-    AbortSignal.timeout(10 * 60_000),
+    AbortSignal.timeout(60 * 60_000),
     ...(deps.shutdownSignal ? [deps.shutdownSignal] : []),
   ]);
   let actions: ReturnType<NightReview["actions"]> | undefined;
@@ -377,7 +379,10 @@ async function runNight(
     signal.throwIfAborted();
     if (preferred === null) throw new Error("Unavailable night model");
     const runtime = preferred?.runtime ?? transport.runtime;
-    const review = typeof setup === "function" ? await setup(context, secrets) : setup;
+    // Pi's night loop does not compact its context yet. The CLIs compact automatically.
+    const contentLimit = runtime instanceof ModelCallRuntime ? 80_000 : 1_000_000;
+    const review =
+      typeof setup === "function" ? await setup(context, secrets, contentLimit) : setup;
     actions = review.actions(signal);
     signal.throwIfAborted();
     const request: AgentRunRequest = {
@@ -549,8 +554,8 @@ async function reviewApps(deps: NightDeps, userId: string, now: Date, timezone: 
     if (!shared) return;
     const { bot, rows, choices, labels, eligible } = shared;
     const scope = { userId, botId: bot.id, spaceId: bot.spaceId, sessionId: bot.thread.sessionId };
-    await runNight(deps, bot, async (context, secrets) => {
-      const apps = await nightReads(deps, connector, context, secrets, enabled);
+    await runNight(deps, bot, async (context, secrets, contentLimit) => {
+      const apps = await nightReads(deps, connector, context, secrets, enabled, contentLimit);
       read = apps.read;
       const observations = await visibleObservations(prisma, userId);
       const dismissed = await prisma.observation.findMany({
