@@ -1522,6 +1522,7 @@ it("binds night citations to successful reads and checks effects, rules and revo
         expect(await call("update_item")).toHaveProperty("error");
         const labels: string[] = JSON.parse(r.prompt).apps;
         const two = labels.find((label) => label.startsWith("Two"))!;
+        expect(two).toContain("CAL");
         const observe = (seenIn: string[], id?: string) =>
           call("record_observation", { id, text: "A recurring conflict", seenIn });
         expect(await observe([two])).toHaveProperty("error");

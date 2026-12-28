@@ -101,7 +101,10 @@ export function SettingsOverlay({
       : null,
   );
   const providerDetail = phone && section === "providers" ? chosenProvider : null;
+  const [nightApps, setNightApps] = useState(false);
+  const appsBack = usePushedFocus(nightApps ? "night-apps" : null, panelRef);
   function setSection(next: SettingsSection | null) {
+    setNightApps(false);
     setProviderDetail(null);
     setChosen(next);
   }
@@ -141,11 +144,13 @@ export function SettingsOverlay({
     updateAvailable: id === "computer" && computerUpdateAvailable,
   });
 
-  const sectionTitle = providerDetail
-    ? providerDetail.title
-    : section
-      ? navItem(section).label
-      : t`Settings`;
+  const sectionTitle = nightApps
+    ? t`Apps read at night`
+    : providerDetail
+      ? providerDetail.title
+      : section
+        ? navItem(section).label
+        : t`Settings`;
 
   const closeLabel =
     section === "models"
@@ -263,22 +268,22 @@ export function SettingsOverlay({
 
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             {phoneHeader ? (
-              <div className="relative grid h-15 shrink-0 grid-cols-3 items-center px-4 pt-4">
+              <div className="relative flex h-15 shrink-0 items-center px-4 pt-4">
                 {section ? (
                   <Button
-                    ref={back}
+                    ref={nightApps ? appsBack : back}
                     variant="ghost"
                     size="icon"
                     className="size-11 rounded-full bg-group shadow-group"
-                    aria-label={t`Settings`}
-                    onClick={() => setSection(null)}
+                    aria-label={nightApps ? t`Back to Memory` : t`Settings`}
+                    onClick={() => (nightApps ? setNightApps(false) : setSection(null))}
                   >
                     <ChevronLeft className="size-5 rtl:-scale-x-100" />
                   </Button>
                 ) : (
-                  <span />
+                  <span className="size-11" />
                 )}
-                <DialogTitle className="text-center text-composer font-semibold">
+                <DialogTitle className="me-11 flex-1 text-center text-composer font-semibold">
                   {sectionTitle}
                 </DialogTitle>
                 <div className="absolute end-2.5 top-2.5 flex h-capsule items-center">
@@ -307,6 +312,18 @@ export function SettingsOverlay({
             ) : null}
             {phoneHeader ? null : (
               <div className="flex items-start justify-between gap-4 px-6 pt-6 sm:px-8 sm:pt-7">
+                {nightApps ? (
+                  <Button
+                    ref={appsBack}
+                    variant="ghost"
+                    size="icon-sm"
+                    className="-ms-2 -me-2"
+                    aria-label={t`Back to Memory`}
+                    onClick={() => setNightApps(false)}
+                  >
+                    <ChevronLeft className="size-5 rtl:-scale-x-100" />
+                  </Button>
+                ) : null}
                 <DialogTitle className="text-2xl font-medium text-foreground">
                   {sectionTitle}
                 </DialogTitle>
@@ -377,6 +394,8 @@ export function SettingsOverlay({
               ) : null}
               {section === "memory" ? (
                 <AccountMemory
+                  appsOpen={nightApps}
+                  onOpenApps={() => setNightApps(true)}
                   onSource={(source) => {
                     const spaceId = source.spaceId ?? currentSpaceId;
                     if (!spaceId) return;

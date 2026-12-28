@@ -174,7 +174,16 @@ describeWithDatabase("Composio catalog reconciliation", () => {
     await db.user.update({ where: { id: userId }, data: { dreamOn: true } });
     const set = (nightRead: boolean, as = cookie) =>
       rpc(app, as, "memory/setNightRead", { kind: "connection", id: connectionId, nightRead });
+    const apps = () => rpc(app, cookie, "memory/nightApps");
+    expect(await apps()).toMatchObject([
+      { id: connectionId, name: "Gmail", accountName: "Mail", space: "Personal" },
+      { id: mcp.id, name: "Issues", space: "Studio" },
+    ]);
+    expect(await list()).toMatchObject([{ id, apps: ["Gmail", "Issues"] }]);
+    const cold = vi.spyOn(composio, "cachedAppName").mockReturnValue(undefined);
+    expect(await apps()).toMatchObject([{ id: connectionId, name: "Mail" }, { id: mcp.id }]);
     expect(await list()).toMatchObject([{ id, apps: ["Mail", "Issues"] }]);
+    cold.mockRestore();
     expect(await list(outsider)).toEqual([]);
     await expect(set(false, outsider)).rejects.toThrow();
     await set(false);

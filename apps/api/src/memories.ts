@@ -1,6 +1,6 @@
 import { ABOUT_YOU } from "@tangow/adapter-kit";
 import type { AccountMemoryGroup, Actor, MemoryRecord, MemoryScope } from "@tangow/contracts";
-import type { Memory, MemoryDocument, PrismaClient } from "@tangow/db";
+import type { Memory, MemoryDocument, NightAppName, PrismaClient } from "@tangow/db";
 import {
   activeMemories,
   activeMemory,
@@ -61,7 +61,7 @@ function accountRecords(actor: Actor) {
   };
 }
 
-export async function accountMemories(db: PrismaClient, actor: Actor) {
+export async function accountMemories(db: PrismaClient, actor: Actor, appName?: NightAppName) {
   const [memberships, rows, documents] = await Promise.all([
     db.spaceMember.findMany({
       where: { userId: actor.userId },
@@ -86,6 +86,7 @@ export async function accountMemories(db: PrismaClient, actor: Actor) {
     db,
     actor,
     rows,
+    appName,
     memberships.map((member) => member.spaceId),
   );
   for (const [index, row] of rows.entries()) groups.get(row.spaceId)?.records.push(records[index]!);
@@ -103,6 +104,7 @@ export async function listMemories(
   actor: Actor,
   botId?: string,
   removed = false,
+  appName?: NightAppName,
 ): Promise<MemoryRecord[]> {
   if (removed) {
     if (!botId) throw new IsolationError();
@@ -125,13 +127,14 @@ export async function listMemories(
     include: { bot: { select: { userId: true } } },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
-  return memoryRecords(db, actor, rows);
+  return memoryRecords(db, actor, rows, appName);
 }
 
 async function memoryRecords(
   db: PrismaClient,
   actor: Actor,
   rows: (Memory & { bot?: { userId: string } | null })[],
+  appName?: NightAppName,
   spaces?: string[],
 ): Promise<MemoryRecord[]> {
   const { userId } = actor;
@@ -174,7 +177,7 @@ async function memoryRecords(
     : [];
   const apps = new Map(
     rows.some((row) => row.seenIn.length)
-      ? (await nightApps(db, userId)).map((app) => [app.id, app.name])
+      ? (await nightApps(db, userId, appName)).map((app) => [app.id, app.name])
       : [],
   );
   const sessions = new Map(visible.map((entry) => [entry.id, entry.sessionId]));
@@ -188,7 +191,9 @@ async function memoryRecords(
     return {
       id: row.id,
       scope: memoryLevel(row),
-      ...(row.seenIn.length ? { apps: row.seenIn.flatMap((id) => apps.get(id) ?? []) } : {}),
+      ...(row.seenIn.length
+        ? { apps: [...new Set(row.seenIn.flatMap((id) => apps.get(id) ?? []))] }
+        : {}),
       text: row.text,
       createdAt: row.createdAt.toISOString(),
       canDelete: row.userId === userId || row.bot?.userId === userId,

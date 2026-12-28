@@ -13,6 +13,36 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#: src/pages/model-settings/memory-model-setting.tsx:110
+msgid "Apps"
+msgstr "Apps"
+
+#: src/pages/SettingsOverlay.tsx:148
+msgid "Apps read at night"
+msgstr "Apps consultées la nuit"
+
+#: src/pages/SettingsOverlay.tsx:278
+#: src/pages/SettingsOverlay.tsx:319
+msgid "Back to Memory"
+msgstr "Retour à la mémoire"
+
+#: src/pages/AccountMemory.tsx:281
+msgid "Noticed in your apps {count}"
+msgstr "Repéré dans vos apps ({count})"
+
+#: src/pages/AccountMemory.tsx:308
+#: src/pages/AccountMemory.tsx:310
+msgid "Save to memory"
+msgstr "Garder en mémoire"
+
+#: src/pages/AccountMemory.tsx:300
+msgid "since {date}"
+msgstr "depuis le {date}"
+
+#: src/pages/model-settings/memory-model-setting.tsx:113
+msgid "{enabled} of {total}"
+msgstr "{enabled} sur {total}"
+
 #: src/pages/model-settings/memory-model-setting.tsx:66
 msgid "At night"
 msgstr "La nuit"

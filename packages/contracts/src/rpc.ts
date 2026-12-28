@@ -1,3 +1,4 @@
+import type { InferContractRouterOutputs } from "@orpc/contract";
 import { eventIterator, oc } from "@orpc/contract";
 import * as z from "zod";
 import { ATTACHMENT_MAX_BASE64_LENGTH, ATTACHMENT_MAX_COUNT } from "./attachments.js";
@@ -627,6 +628,7 @@ export const appContract = {
           spaceId: Id,
           space: z.string(),
           name: z.string(),
+          accountName: z.string().optional(),
           nightRead: z.boolean(),
         }),
       ),
@@ -1126,3 +1128,7 @@ export const appContract = {
 };
 
 export type AppContract = typeof appContract;
+
+type MemoryOutputs = InferContractRouterOutputs<AppContract["memory"]>;
+export type NightApp = MemoryOutputs["nightApps"][number];
+export type MemoryObservation = MemoryOutputs["observations"][number];
