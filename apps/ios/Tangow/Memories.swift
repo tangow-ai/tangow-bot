@@ -65,24 +65,30 @@ struct MemoryRecord: Decodable, Identifiable {
   private var pending: String?
   private var refusal = ""
 
-  func forget(_ id: String, on page: BotModel) async {
+  @discardableResult func forget(_ id: String, on page: BotModel) async -> Bool {
     struct Reply: Decodable { let ok: Bool }
-    guard page.current, !deleting, records?.contains(where: { $0.id == id && $0.canDelete }) == true
-    else { return }
+    guard page.current, !deleting else { return false }
     deleting = true
     defer { deleting = false }
     error = nil
     pending = nil
     do {
-      let _: Reply = try await page.rpc("memory/delete", ["id": id])
+      let reply: Reply = try await page.rpc("memory/delete", ["id": id])
+      if !reply.ok { throw Failure.rejected("") }
       recordRead += 1
       records?.removeAll { $0.id == id }
+      return true
     } catch {
-      guard page.current else { return }
+      guard page.current else { return false }
+      if NightReview.refused(error) {
+        self.error = settingsFailure(error, t("Could not delete memory"))
+        return false
+      }
       pending = id
       refusal = settingsFailure(error, t("Could not delete memory"))
       records = nil
       await readRecords(page)
+      return !failed && pending == nil
     }
   }
 }

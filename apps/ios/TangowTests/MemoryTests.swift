@@ -33,25 +33,108 @@ import XCTest
     let store = Vault(service: UUID().uuidString)
     try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
     defer { try? store.clear() }
-    var writes = 0
-    var offline = true
+    var reads = 0
+    var writes = [[String: String]]()
+    var refuse = false
+    var missing = false
     let session = Session(store: store, transport: { request in
       if request.url?.lastPathComponent == "save" {
-        writes += 1
+        let input = try JSONDecoder().decode([String: [String: String]].self, from: request.httpBody!)
+        let write = try XCTUnwrap(input["json"])
+        writes.append(write)
+        if refuse { throw Failure.rejected("Denied") }
+        if write["id"] == "new" || missing { return Data(#"{"json":{"id":"final"}}"#.utf8) }
         throw URLError(.networkConnectionLost)
       }
-      if offline { throw URLError(.notConnectedToInternet) }
+      reads += 1
+      if reads == 1 { throw URLError(.notConnectedToInternet) }
+      if missing { return Data(#"{"json":[]}"#.utf8) }
       return Data(#"{"json":[{"spaceId":"lab","spaceName":"Lab","records":[{"id":"new","text":"Brief","scope":"space","createdAt":"2026-03-12T12:00:00Z","canDelete":true}],"documents":[]}]}"#.utf8)
     })
     let page = BotModel(session, id: "")
     let save = RecordSave()
+    let target = MemoryTarget.add("lab", nil)
     do {
-      try await save.save(.add("lab", nil), "Brief", on: page)
+      try await save.save(target, "Brief", on: page)
       XCTFail("Unconfirmed write")
     } catch {}
-    offline = false
-    try await save.save(.add("lab", nil), "Brief", on: page)
-    XCTAssertEqual(writes, 1)
+    XCTAssertEqual(reads, 1)
+    try await save.save(target, "Brief revised", on: page)
+    XCTAssertEqual(writes.last, ["id": "new", "text": "Brief revised"])
+    try await RecordSave().save(target, "Brief", on: page)
+    XCTAssertEqual(writes.count, 3)
+    refuse = true
+    let before = reads
+    do {
+      try await RecordSave().save(target, "Brief", on: page)
+      XCTFail("Refused write")
+    } catch Failure.rejected {}
+    XCTAssertEqual(reads, before)
+    refuse = false
+    let retry = RecordSave()
+    reads = 0
+    try? await retry.save(target, "Brief", on: page)
+    missing = true
+    try await retry.save(target, "Brief", on: page)
+    XCTAssertEqual(writes.count, 6)
+    let offlineRetry = RecordSave()
+    missing = false
+    reads = 0
+    try? await offlineRetry.save(target, "Brief", on: page)
+    reads = 0
+    missing = true
+    try await offlineRetry.save(target, "Brief", on: page)
+    XCTAssertEqual(writes.count, 8)
+  }
+
+  func testLostCorrection() async throws {
+    let store = Vault(service: UUID().uuidString)
+    try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
+    defer { try? store.clear() }
+    var writes = [[String: String]]()
+    let session = Session(store: store, transport: { request in
+      let input = try JSONDecoder().decode([String: [String: String]].self, from: request.httpBody!)
+      writes.append(try XCTUnwrap(input["json"]))
+      if writes.count <= 2 { throw URLError(.networkConnectionLost) }
+      return Data(#"{"json":{"id":"next"}}"#.utf8)
+    })
+    let page = BotModel(session, id: "")
+    let save = RecordSave()
+    let target = MemoryTarget.record("old", nil)
+    try? await save.save(target, "Brief", on: page)
+    try await save.save(target, "Revised", on: page)
+    XCTAssertEqual(writes, Array(repeating: ["id": "old", "text": "Brief"], count: 3)
+      + [["id": "next", "text": "Revised"]])
+    writes = []
+    let deleting = RecordSave()
+    try? await deleting.save(target, "Brief", on: page)
+    let id = await deleting.deletionID("old", target: target, on: page)
+    XCTAssertEqual(id, "next")
+  }
+
+  func testDeleteOutcomeIgnoresListFailure() async throws {
+    let store = Vault(service: UUID().uuidString)
+    try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
+    defer { try? store.clear() }
+    var deletes = 0
+    let session = Session(store: store, transport: { request in
+      guard request.url?.lastPathComponent == "delete" else { throw Failure.server }
+      deletes += 1
+      if deletes.isMultiple(of: 2) { throw Failure.rejected("Resource not found") }
+      return Data(#"{"json":{"ok":true}}"#.utf8)
+    })
+    let account = BotModel(session, id: "")
+    let bot = BotModel(session, id: "writer")
+    await bot.memories.readRecords(bot)
+    for expected in [true, false] {
+      let result = await session.account.memories.forget("old", on: account)
+      XCTAssertEqual(result, expected)
+    }
+    for expected in [true, false] {
+      let result = await bot.memories.forget("old", on: bot)
+      XCTAssertEqual(result, expected)
+    }
+    XCTAssertEqual(deletes, 4)
   }
 
   func testLostDeleteAndStaleList() async throws {
@@ -121,7 +204,8 @@ import XCTest
     await list.load(BotModel(session, id: ""))
     XCTAssertNil(list.record("0"))
     finish?.resume()
-    await delete.value
+    let deleted = await delete.value
+    XCTAssertTrue(deleted)
     pause?.resume()
     await stale.value
     XCTAssertEqual(list.groups?.first?.lines.count, 399)
@@ -358,6 +442,7 @@ extension MemoryTests {
     try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
     defer { try? store.clear() }
     var owner = true
+    var archived = false
     var modern = false
     var removedReads = 0
     var removedElsewhere = false
@@ -373,7 +458,7 @@ extension MemoryTests {
       case "/rpc/spaces/list":
         return Data(#"{"json":{"current":{"id":"s","groups":[],"bots":[]},"spaces":[{"id":"s","name":"One","botSections":[]},{"id":"other","name":"Two","botSections":[],"groups":[],"bots":[]}]}}"#.utf8)
       case "/rpc/bots/get":
-        return Data(#"{"json":{"name":"Writer","isOwner":\#(owner)}}"#.utf8)
+        return Data(#"{"json":{"name":"Writer","isOwner":\#(owner),"archivedAt":\#(archived ? "1" : "null")}}"#.utf8)
       case "/rpc/memory/listRecords":
         XCTAssertEqual(body?["json"]?["botId"] as? String, "writer")
         if body?["json"]?["removed"] as? Bool == true {
@@ -411,6 +496,11 @@ extension MemoryTests {
     await list.load(page)
     XCTAssertEqual(removedReads, 0)
     owner = true
+    archived = true
+    await page.read()
+    await list.load(page)
+    XCTAssertEqual(removedReads, 0)
+    archived = false
     await page.read()
     await list.load(page)
     await page.memories.readRecords(page)

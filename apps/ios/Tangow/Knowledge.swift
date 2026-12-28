@@ -67,7 +67,7 @@ struct BotEditor: View {
     draft == nil && page.edits[field] != nil
       && page.drafts.originals[field] != original
   }
-  private var title: String { (instructions ? t("Instructions") : t("Description")) }
+  private var title: String { instructions ? t("Instructions") : t("Description") }
   @FocusState private var focused: Bool
   @State private var draft: String?
   @State private var busy = false

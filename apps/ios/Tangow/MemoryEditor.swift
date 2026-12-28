@@ -152,18 +152,11 @@ struct FreshMemory: View {
       defer { busy = false }
       do {
         if delete, let row {
-          if page.id.isEmpty {
-            let list = page.session.account.memories
-            await list.forget(row.id, on: page)
-            if list.failed || list.record(row.id) != nil { throw Failure.server }
-          } else {
-            await page.memories.forget(row.id, on: page)
-            if page.memories.failed
-              || page.memories.records?.contains(where: { $0.id == row.id }) != false
-            {
-              throw Failure.server
-            }
-          }
+          let id = await recordSave.deletionID(row.id, target: target, on: page)
+          let deleted = page.id.isEmpty
+            ? await page.session.account.memories.forget(id, on: page)
+            : await page.memories.forget(id, on: page)
+          if !deleted { throw Failure.server }
         } else if let note {
           try await noteSave.save(note, draft, on: page)
         } else {

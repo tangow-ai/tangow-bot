@@ -941,14 +941,15 @@ Each manual check names the action to try on a seeded simulator. `testJourney`, 
 
 - Add in each About header opens an empty sheet with the keyboard up (Writer.testSettings).
 - Send null for About you, the group’s space for a space, and only the old ID and trimmed text for a correction (MemoryTests.testMemoryWrites).
-- After a lost Add reply, check the group for the same text before retrying, even if the first check failed (MemoryTests.testLostAddAndFailedRead).
+- After a lost Add reply, check the group for the same text and correct the recovered ID if the draft changed (MemoryTests.testLostAddAndFailedRead).
+- Replay a lost correction with the same text to recover its replacement ID before another edit or Delete (MemoryTests.testLostCorrection).
 - Open records from Settings or Knowledge in the note sheet. Read again, offer Retry on failure and close if gone. Team records stay inline.
 - Show the origin and local date below the editor. Open in chat goes to the source when present (Writer.testSettings).
 - Disable Save for blank or unchanged records and block dismissal and further writes while saving.
 - A conflict keeps the draft, shows the server’s sentence and disables Save and Delete (Writer.testSettings).
 - Other failures, including missing save support, keep the draft and allow another attempt.
 - Cancel, swipe down and Open in chat ask before discarding changes. Keep editing stays in the sheet.
-- Confirm authorized deletes and keep the sheet open if deletion fails.
+- Confirm authorized deletes. Honor acceptance or refusal even when list refresh fails. Check the list only for an unknown result (MemoryTests.testDeleteOutcomeIgnoresListFailure).
 - Archived bots allow reading and opening sources, with no Save, Delete or Removed list.
 - Refresh the list on return and close the sheet on sign-out.
 - A finding still present after a missing-resource response shows the failure for the attempted action (MemoryTests.testFindings).

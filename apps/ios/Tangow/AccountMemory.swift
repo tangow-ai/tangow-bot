@@ -66,25 +66,29 @@ extension BotModel {
     }
   }
 
-  func forget(_ id: String, on page: BotModel) async {
+  @discardableResult func forget(_ id: String, on page: BotModel) async -> Bool {
     struct Reply: Decodable { let ok: Bool }
-    guard page.current, !deleting, record(id)?.canDelete == true else { return }
+    guard page.current, !deleting else { return false }
     generation += 1
     deleting = true
     errors[id] = nil
+    let accepted: Bool?
     let previous = groups
     if let index = groups?.firstIndex(where: { $0.lines.contains { $0.record?.id == id } }) {
       groups?[index].lines.removeAll { $0.record?.id == id }
     }
     do {
       let reply: Reply = try await page.rpc("memory/delete", ["id": id], in: previous?.first?.legacySpace)
-      if !reply.ok { throw Failure.server }
+      guard reply.ok else { throw Failure.rejected("") }
+      accepted = true
     } catch {
-      if case Failure.rejected = error { groups = previous }
+      accepted = NightReview.refused(error) ? false : nil
+      if accepted == false { groups = previous }
       errors[id] = settingsFailure(error, t("Could not delete memory"))
     }
     deleting = false
     await load(page, in: previous?.first?.legacySpace)
+    return accepted ?? (!failed && record(id) == nil)
   }
 }
 
@@ -116,32 +120,58 @@ extension BotModel {
 }
 
 @MainActor final class RecordSave {
+  private var currentID: String?
   private var uncertain: String?
+
+  func deletionID(_ original: String, target: MemoryTarget, on page: BotModel) async -> String {
+    if let uncertain { try? await save(target, uncertain, on: page) }
+    return currentID ?? original
+  }
 
   func save(_ target: MemoryTarget, _ text: String, on page: BotModel) async throws {
     struct Reply: Decodable { let id: String }
+    let space: String?
+    var spaceId: String?
     switch target {
     case .note: throw Failure.server
-    case .record(let id, let space):
-      let _: Reply = try await page.rpc("memory/save", ["id": id, "text": text], in: space)
-    case .add(let spaceId, let space):
-      func alreadyAdded(_ sent: String) async throws -> Bool {
+    case .record(let id, let legacy):
+      currentID = currentID ?? id
+      space = legacy
+    case .add(let group, let legacy):
+      spaceId = group
+      space = legacy
+    }
+    func send(_ value: String) async throws {
+      var args = ["text": value]
+      if let currentID { args["id"] = currentID } else { args["spaceId"] = spaceId }
+      let reply: Reply = try await page.rpc("memory/save", args, in: space)
+      currentID = reply.id
+      uncertain = nil
+    }
+    func recover(_ sent: String) async throws -> Bool {
+      if currentID != nil {
+        try await send(sent)
+      } else {
         let groups = try await page.accountGroups(in: space)
-        guard let group = groups.first(where: { $0.id == spaceId }) else { throw Failure.server }
+        currentID = groups.first { $0.id == spaceId }?.lines.first { $0.record?.text == sent }?.id
         uncertain = nil
-        return group.lines.contains { $0.record?.text == sent }
       }
-      if let uncertain, try await alreadyAdded(uncertain), uncertain == text { return }
-      var args = ["text": text]
-      args["spaceId"] = spaceId
+      return currentID != nil
+    }
+    if let uncertain {
       do {
-        let _: Reply = try await page.rpc("memory/save", args, in: space)
+        if try await recover(uncertain), uncertain == text { return }
       } catch {
-        guard page.current, !NightReview.refused(error) else { throw error }
-        if case Failure.missingRoute = error { throw error }
-        uncertain = text
-        guard (try? await alreadyAdded(text)) == true else { throw error }
+        if currentID != nil { throw error }
+        if uncertain != text { try await send(uncertain) }
       }
+    }
+    do {
+      try await send(text)
+    } catch {
+      guard page.current, !NightReview.refused(error) else { throw error }
+      uncertain = text
+      guard try await recover(text) else { throw error }
     }
   }
 }
