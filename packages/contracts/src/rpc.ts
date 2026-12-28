@@ -619,6 +619,34 @@ export const appContract = {
     heartbeat: oc.input(botId).output(z.object({ ok: z.literal(true) })),
   },
   memory: {
+    nightApps: oc.output(
+      z.array(
+        z.object({
+          id: Id,
+          kind: z.enum(["connection", "mcp"]),
+          spaceId: Id,
+          space: z.string(),
+          name: z.string(),
+          nightRead: z.boolean(),
+        }),
+      ),
+    ),
+    setNightRead: oc
+      .input(z.object({ id: Id, kind: z.enum(["connection", "mcp"]), nightRead: z.boolean() }))
+      .output(z.object({ ok: z.literal(true) })),
+    observations: oc.output(
+      z.array(
+        z.object({
+          id: Id,
+          text: z.string(),
+          apps: z.array(z.string()),
+          firstSeenAt: IsoDate,
+          lastSeenAt: IsoDate,
+        }),
+      ),
+    ),
+    dismissObservation: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
+    promoteObservation: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
     account: oc.output(z.array(AccountMemoryGroupSchema)),
     listRecords: oc
       .input(

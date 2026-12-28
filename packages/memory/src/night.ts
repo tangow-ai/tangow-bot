@@ -102,10 +102,10 @@ async function changeActive(
 }
 
 function newestSource(rows: Memory[]) {
-  const { createdAt, sourceThreadId, sourceMessageId } = rows.reduce((a, b) =>
+  const { createdAt, sourceThreadId, sourceMessageId, seenIn } = rows.reduce((a, b) =>
     a.createdAt >= b.createdAt ? a : b,
   );
-  return { createdAt, sourceThreadId, sourceMessageId };
+  return { createdAt, sourceThreadId, sourceMessageId, seenIn };
 }
 
 export function tidyMemory(
@@ -254,7 +254,8 @@ export async function writeNightMemory(
       if (
         old.some(
           (row) =>
-            row.sourceThreadId && row.sourceThreadId !== threadId && row.createdAt > createdAt,
+            (row.seenIn.length || (row.sourceThreadId && row.sourceThreadId !== threadId)) &&
+            row.createdAt > createdAt,
         )
       )
         throw new Refused("A newer correction from another conversation takes precedence.");
@@ -296,11 +297,12 @@ export async function writeNightMemory(
       return { ended: edit.id };
     }
     if (!source && old.length < 2) throw new Refused("Need a person citation, note line or merge");
-    const newest = source ?? newestSource(old);
-    const { createdAt, sourceThreadId, sourceMessageId } = newest;
+    const { createdAt, sourceThreadId, sourceMessageId, seenIn } = source
+      ? { ...source, seenIn: [] }
+      : newestSource(old);
     const results = [];
     for (const key of keys)
-      results.push(await saveFact(tx, key, { sourceThreadId, sourceMessageId }, createdAt));
+      results.push(await saveFact(tx, key, { sourceThreadId, sourceMessageId, seenIn }, createdAt));
     if (Array.isArray(edit.content)) return { saved: results, revision };
     const saved = results[0]!;
     if (!saved.created && ids.length) {
@@ -310,7 +312,7 @@ export async function writeNightMemory(
           ...activeMemory,
           ...(!because && { createdAt: { lt: createdAt } }),
         },
-        data: { createdAt, sourceThreadId, sourceMessageId },
+        data: { createdAt, sourceThreadId, sourceMessageId, seenIn },
       });
     }
     for (const row of old)

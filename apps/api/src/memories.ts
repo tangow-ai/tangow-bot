@@ -10,6 +10,7 @@ import {
   isMemoryStarter,
   memoryLevel,
   memoryLine,
+  nightApps,
   Prisma,
   sharedWithFilter,
 } from "@tangow/db";
@@ -171,6 +172,11 @@ async function memoryRecords(
         SELECT e.id, e."sessionId" FROM session_entries e
         WHERE e.id IN (${Prisma.join(messages)}) AND ${ENTRY_ON_CHAIN}`
     : [];
+  const apps = new Map(
+    rows.some((row) => row.seenIn.length)
+      ? (await nightApps(db, userId)).map((app) => [app.id, app.name])
+      : [],
+  );
   const sessions = new Map(visible.map((entry) => [entry.id, entry.sessionId]));
   return rows.map((row) => {
     const thread = row.sourceThreadId ? sources.get(row.sourceThreadId) : undefined;
@@ -182,6 +188,7 @@ async function memoryRecords(
     return {
       id: row.id,
       scope: memoryLevel(row),
+      ...(row.seenIn.length ? { apps: row.seenIn.flatMap((id) => apps.get(id) ?? []) } : {}),
       text: row.text,
       createdAt: row.createdAt.toISOString(),
       canDelete: row.userId === userId || row.bot?.userId === userId,

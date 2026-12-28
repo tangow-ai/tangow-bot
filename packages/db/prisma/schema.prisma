@@ -1029,6 +1029,7 @@ model Observation {
 }
 
 model Memory {
+  seenIn          String[]      @default([])
   id              String        @id @db.VarChar(8)
   userId          String?
   user            User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
