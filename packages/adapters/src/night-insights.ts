@@ -18,7 +18,7 @@ export function insightReview(
   observations: Awaited<ReturnType<typeof visibleObservations>>,
   messages: Set<string>,
   memories: Set<string>,
-  counts: Map<string, number>,
+  counts: { tools: Map<string, number>; observations: number; memories: number },
 ) {
   const id = z.string().min(1);
   const text = z.string().trim().min(1).max(500);
@@ -71,7 +71,7 @@ export function insightReview(
       return serialActions(async (name, args, executionId) => {
         signal.throwIfAborted();
         if (!tools.some((t) => t.name === name)) return { error: "Unavailable" };
-        counts.set(name, (counts.get(name) ?? 0) + 1);
+        counts.tools.set(name, (counts.tools.get(name) ?? 0) + 1);
         const schema =
           name === "record_observation"
             ? record
@@ -103,14 +103,19 @@ export function insightReview(
         if ("content" in data) {
           if (data.replaces?.some((id) => !memories.has(id)))
             return { error: "Only replace supplied memories." };
-          return writeInsight(db, scope, now, {
+          const result = await writeInsight(db, scope, now, {
             ...data,
             seenIn,
             spaceId: data.space ? spaces.get(data.space) : undefined,
           });
+          if ("created" in result && result.created) counts.memories++;
+          return result;
         }
         const result = await writeInsight(db, scope, now, { ...data, seenIn });
-        if ("id" in result && result.id) current.set(result.id, seenIn);
+        if ("id" in result && result.id) {
+          counts.observations++;
+          current.set(result.id, seenIn);
+        }
         return result;
       });
     },
