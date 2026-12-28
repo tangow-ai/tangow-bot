@@ -48,8 +48,8 @@ const textOf = (entry: { payload: Prisma.JsonValue }) =>
 
 /**
  * The message a wake runs on: its moment's prompt and the shared rules, then what the primary bot
- * told the person over the last day, what the person's own bots reported in any of their spaces
- * since the last fixed wake, and for a check the note the bot left itself.
+ * told the person over the last day (two weeks for mornings), what their own bots reported across
+ * spaces since the last fixed wake, and for a check the note the bot left itself.
  */
 export async function assembleWakePrompt(
   prisma: PrismaClient,
@@ -71,6 +71,7 @@ export async function assembleWakePrompt(
   const timezone = user?.timezone && isValidTimezone(user.timezone) ? user.timezone : "UTC";
   const at = (date: Date) => localIso(date, timezone);
   const dayAgo = new Date(now.getTime() - DAY_MS);
+  const wakeSince = routine.internal === "morning" ? new Date(now.getTime() - 14 * DAY_MS) : dayAgo;
   const lastFixed = Math.max(...fixed.map((row) => row.lastRunAt?.getTime() ?? 0));
   const since = new Date(Math.max(lastFixed, dayAgo.getTime()));
   const spaceLabel = new Map(
@@ -82,7 +83,11 @@ export async function assembleWakePrompt(
 
   const [wakeRuns, activityRuns] = await Promise.all([
     prisma.run.findMany({
-      where: { userId, createdAt: { gte: dayAgo }, routine: { is: { internal: { not: null } } } },
+      where: {
+        userId,
+        createdAt: { gte: wakeSince },
+        routine: { is: { internal: { not: null } } },
+      },
       select: { id: true, routine: { select: { internal: true } } },
     }),
     prisma.run.findMany({

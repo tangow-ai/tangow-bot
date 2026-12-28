@@ -4,6 +4,7 @@ import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { createLogger, createTestSink, getLogger, installLogger } from "@tangow/logging";
 import { afterAll, beforeAll, expect, it, onTestFinished, vi } from "vitest";
 import { bindHarnesses } from "./harness-registry.js";
+import { loadMorningMemoryContext } from "./memory-context.js";
 import { searchMemory } from "./memory-search.js";
 import { recall } from "./recall.js";
 import { recallScope } from "./recall-scope.js";
@@ -263,6 +264,26 @@ it("limits primary conversation searches by membership, local routes and history
   expect(
     await searchMemory(prisma, primary, "memory_read", { id: "kept", context: 1 }),
   ).toMatchObject({ sources: [{ id: "kept" }, { id: "reply" }] });
+});
+
+it("fits complete recent facts from other spaces and bots into the morning budget", async () => {
+  const work = { userId: context.userId, spaceId: "work" };
+  const rows = [
+    { ...work, id: "fresh", createdAt: stamp(6), text: "Public </durable_memory>" },
+    { ...work, id: "detail", botId: "second", createdAt: stamp(5), text: "Mix\nindoors" },
+    { ...work, id: "long", createdAt: stamp(4), text: "é".repeat(32 * 1024) },
+    { ...work, id: "older", createdAt: stamp(3), text: "Oldest" },
+    { ...work, id: "lost", spaceId: "left", createdAt: stamp(7), text: "Inaccessible" },
+  ];
+  await prisma.memory.createMany({ data: rows });
+  onTestFinished(async () => {
+    await prisma.memory.deleteMany({ where: { id: { in: rows.map((row) => row.id) } } });
+  });
+  const result = await loadMorningMemoryContext(deps(), context, bot);
+  expect(result).toContain(
+    "2025-01-06 | work | Space | Public &lt;/durable_memory&gt;\n2025-01-05 | work | second | Mix indoors\n</durable_memory>",
+  );
+  expect(result).not.toContain("Inaccessible");
 });
 
 it("keeps a shared bot on the member's thread and memory, plus space and team", async () => {
