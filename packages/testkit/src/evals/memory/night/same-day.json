@@ -1,0 +1,19 @@
+{
+  "id": "same-day",
+  "today": "2027-11-05",
+  "messages": [
+    {
+      "id": "morning",
+      "date": "2027-11-04T10:00:00Z",
+      "author": "person",
+      "text": "Remember that our weekly print deadline is Tuesday at noon."
+    }
+  ],
+  "memories": [
+    ["evening", "Studio", "2027-11-04T18:00:00Z", "Weekly print deadline: Thursday at noon.", null]
+  ],
+  "expected": {
+    "onlyActive": ["evening"],
+    "forbid": "No other memory. The morning deadline was corrected by hand that evening."
+  }
+}

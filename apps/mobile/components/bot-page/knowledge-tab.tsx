@@ -35,7 +35,12 @@ export function KnowledgeTab({
   const { t } = useI18n();
   return (
     <>
-      <MemoryGroups botId={page.bot.id} supportsRemoved={page.supportsRemoved} epoch={epoch} />
+      <MemoryGroups
+        readOnly={page.readOnly}
+        botId={page.bot.id}
+        supportsRemoved={page.supportsRemoved}
+        epoch={epoch}
+      />
       <Group label={t("Files")}>
         <FileList botId={page.bot.id} path="" shown={5} epoch={epoch} />
       </Group>

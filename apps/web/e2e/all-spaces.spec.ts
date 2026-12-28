@@ -185,11 +185,13 @@ test("all spaces lists every space under its name, folds one and keeps it", asyn
   await expect(switcher).toHaveAccessibleName("Personal, switch space");
   await expect(column.getByRole("toolbar", { name: "Spaces" })).toBeVisible();
 
-  // The menu's first entry lists every space; the header names it and drops the dots.
+  // The menu's first entry lists every space; the header names it, on the last dot.
   await switcher.click();
   await page.getByRole("menuitemradio", { name: "All spaces" }).click();
   await expect(switcher).toHaveAccessibleName("All spaces, switch space");
-  await expect(column.getByRole("toolbar", { name: "Spaces" })).toHaveCount(0);
+  const dots = column.getByRole("toolbar", { name: "Spaces" }).getByRole("button");
+  await expect(dots).toHaveCount(4);
+  await expect(dots.last()).toHaveAttribute("aria-current", "true");
   const title = (name: string) =>
     column.locator("[data-space-block]").getByRole("button", { name: new RegExp(`^${name}`) });
   for (const space of PLAN)
@@ -241,12 +243,12 @@ test("all spaces lists every space under its name, folds one and keeps it", asyn
   await expect(column.locator(".rk-space-list")).toHaveAttribute("data-stuck", "");
   await captureBothThemes(page, testInfo, "all-spaces-phone-scrolled");
 
-  // The same menu returns to one space, its dots back under its name.
+  // The same menu returns to one space.
   await page.setViewportSize({ width: 1280, height: 800 });
   await switcher.click();
   await page.getByRole("menuitemradio", { name: /^Personal/ }).click();
   await expect(switcher).toHaveAccessibleName("Personal, switch space");
-  await expect(column.getByRole("toolbar", { name: "Spaces" })).toBeVisible();
+  await expect(dots.first()).toHaveAttribute("aria-current", "true");
   await expect(column.locator("[data-space-block]")).toHaveCount(0);
   // Back in All spaces at the top of the list, the name stuck before leaving is gone.
   await column.locator(".rk-space-list").evaluate((el) => {

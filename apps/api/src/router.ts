@@ -251,6 +251,7 @@ import {
   exportMemories,
   listMemories,
   personalMemory,
+  saveMemory,
 } from "./memories.js";
 import {
   chooseFocus,
@@ -2981,6 +2982,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       ),
       account: authed.memory.account.handler(({ context }) =>
         accountMemories(deps.prisma, context.actor, cachedAppName),
+      ),
+      save: authed.memory.save.handler(({ context, input }) =>
+        saveMemory(deps, context.actor, input),
       ),
       listRecords: authed.memory.listRecords.handler(({ context, input }) =>
         listMemories(deps.prisma, context.actor, input.botId, input.removed, cachedAppName),

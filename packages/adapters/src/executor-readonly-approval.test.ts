@@ -9,7 +9,7 @@ import type {
   DecisionResponse,
 } from "@tangow/adapter-kit";
 import type { AskDraftEdits, MessageBlock } from "@tangow/contracts";
-import { askDraftState } from "@tangow/contracts";
+import { ASK_DRAFT_ADDRESS_MAX_LENGTH, askDraftState } from "@tangow/contracts";
 import type { ActionApprovalRule, DraftRecord } from "@tangow/core";
 import { DRAFT_CARDS, draftWithState, editDraftRequest, valueAt, withValueAt } from "@tangow/core";
 import { approvalEffectKey, toolEffectIdempotencyKey } from "@tangow/core/node/approval-effect-key";
@@ -106,6 +106,8 @@ function fixture({
     required: ["id"],
   } as Record<string, unknown>,
   routeToolName = undefined as string | undefined,
+  connectorId = "demo",
+  lookup = undefined as { tool: ConnectorTool; result: unknown } | undefined,
   /** The tool is a catalog's own control, reached on no resource. */
   catalogControl = false,
   secrets = [] as string[],
@@ -124,11 +126,12 @@ function fixture({
     ...(readOnly === null ? {} : { readOnly }),
     inputSchema,
     route: {
-      connectorId: "demo",
+      connectorId,
       ...(catalogControl ? {} : { resourceId: "resource-1" }),
       toolName: routeToolName ?? name,
     },
   };
+  const tools = lookup ? [lookup.tool, tool] : [tool];
   const effects: Effect[] = [];
   const results: unknown[] = [];
   let claimTakenElsewhere = false;
@@ -141,6 +144,8 @@ function fixture({
     userId: "user-1",
     status: "queued",
     trigger,
+    routineId: trigger === "routine" ? "wake" : null,
+    createdAt: new Date(),
     requireToolApproval,
     leaseFence: 0,
     ...(onClaudeCode
@@ -326,7 +331,7 @@ function fixture({
     },
     connection: { findMany: vi.fn(async () => []) },
     user: { findUnique: vi.fn(async () => ({ name: "Ana Lima" })) },
-    routine: { findFirst: async () => null },
+    routine: { findFirst: async () => null, findUnique: async () => ({ internal: "morning" }) },
     spaceMember: { findUnique: async () => ({ modelAuto: false }) },
     spaceModelCategory: { findMany: async () => [] },
     spaceModelPreference: { findFirst: vi.fn(async () => null) },
@@ -357,9 +362,10 @@ function fixture({
       yield connectorFailure;
       return;
     }
-    yield { type: "result" as const, data: { item: call.args.id } };
+    const data = lookup && call.tool === lookup.tool.name ? lookup.result : { item: call.args.id };
+    yield { type: "result" as const, data };
   });
-  let calls: Array<{ args: Record<string, unknown>; executionId: string }> = [
+  let calls: Array<{ tool?: ConnectorTool; args: Record<string, unknown>; executionId: string }> = [
     { args: { id: "item-1" }, executionId: "call-1" },
   ];
   const preparations: Array<Record<string, unknown>> = [];
@@ -379,9 +385,10 @@ function fixture({
       return;
     }
     for (const call of calls) {
+      const target = call.tool ?? tool;
       const result = await request.executeTool!(
-        catalog ? "demo_execute_tool" : name,
-        catalog ? { id: `resource-1:${routeToolName ?? name}`, arguments: call.args } : call.args,
+        catalog ? `${connectorId}_execute_tool` : target.name,
+        catalog ? { id: `resource-1:${target.route!.toolName}`, arguments: call.args } : call.args,
         call.executionId,
       );
       results.push(result);
@@ -411,15 +418,15 @@ function fixture({
           : catalog
             ? [
                 {
-                  name: "demo_execute_tool",
+                  name: `${connectorId}_execute_tool`,
                   description: "Execute a catalog tool",
                   inputSchema: { type: "object" },
-                  route: { connectorId: "demo", toolName: "__catalog_execute" },
+                  route: { connectorId, toolName: "__catalog_execute" },
                 },
               ]
-            : [tool],
+            : tools,
       resolveCall: async (call: ConnectorCall) =>
-        catalog ? resolveCatalogCall(call, catalogEntries([tool])) : undefined,
+        catalog ? resolveCatalogCall(call, catalogEntries(tools)) : undefined,
       execute,
     },
     sandbox: { describe: () => ({ capabilities: { graphical: false } }) },
@@ -822,6 +829,47 @@ describe("connector read-only metadata and approval enforcement", () => {
   });
 
   describe("a chat draft", () => {
+    it.each([
+      { catalog: false, name: "Ada Example", shown: "Ada Example" },
+      { catalog: true, name: "Ada Example", shown: "Ada Example" },
+      { catalog: true, name: "A".repeat(ASK_DRAFT_ADDRESS_MAX_LENGTH + 1), shown: "U0123ABCD" },
+    ])(
+      "labels a Claude Code Slack draft with $shown and keeps the requested user id (catalog $catalog)",
+      async ({ catalog, name, shown }) => {
+        const tool: ConnectorTool = {
+          name: "mcp__slack--example__slack_search_users",
+          description: "Search users",
+          inputSchema: { type: "object" },
+          readOnly: true,
+          route: { connectorId: "mcp", resourceId: "resource-1", toolName: "slack_search_users" },
+        };
+        const results = `## Users (1 results)\n### Result 1 of 1\nName: ${name}\nUser ID: U0123ABCD\nTitle: \n---\n`;
+        const posted = fixture({
+          onClaudeCode: true,
+          catalog,
+          connectorId: "mcp",
+          name: "mcp__slack--example__slack_send_message",
+          routeToolName: "slack_send_message",
+          inputSchema: { type: "object" },
+          readOnly: false,
+          lookup: {
+            tool,
+            result: { content: [{ type: "text", text: JSON.stringify({ results }) }] },
+          },
+        });
+        posted.setCalls([
+          { tool, args: { query: "Ada" }, executionId: "search" },
+          { args: { channel: "U0123ABCD", text: "Hello" }, executionId: "send" },
+        ]);
+        await posted.run();
+        expect(posted.pauseRunForInput.mock.calls.at(-1)![0].blocks[0]).toMatchObject({
+          draft: { recipients: [{ role: "to", address: shown }] },
+        });
+        const effect = posted.effects.at(-1)!;
+        expect(valueAt(effect.request, (effect.draft as DraftRecord).chat!.path)).toBe("U0123ABCD");
+      },
+    );
+
     const post = { room: "R0TEAM", text: "Thursday instead?" };
     const f = () => {
       const posted = fixture({
@@ -1815,17 +1863,31 @@ describe("connector calls classified by the decision model", () => {
     );
 
     it.each([
-      [READ_NAME, true],
-      [READ_NAME, false],
-      [WRITE_NAME, true],
-      [WRITE_NAME, false],
-    ])("keeps the name rule for %s with readOnly hint %s", async (name, readOnly) => {
-      const decision = new FakeDecisionProvider();
-      const f = fixture({ catalog, name, readOnly, autoReview: true, decision });
+      [READ_NAME, true, false],
+      [READ_NAME, false, true],
+      [WRITE_NAME, false, true],
+    ] as const)(
+      "honors %s with readOnly=%s without classification",
+      async (name, readOnly, review) => {
+        const decision = new FakeDecisionProvider();
+        const f = fixture({ catalog, name, readOnly, autoReview: true, decision });
+        await f.run();
+        expect(decision.calls).toHaveLength(0);
+        expect(runAutoReviewJudge).toHaveBeenCalledTimes(review ? 1 : 0);
+        expect(f.execute).toHaveBeenCalledTimes(review ? 0 : 1);
+      },
+    );
+
+    it("reviews a declared sync unless a model confirms it only reads", async () => {
+      const decision = new FakeDecisionProvider({ script: [answer("read_only")] });
+      const f = fixture({ catalog, name: WRITE_NAME, autoReview: true, decision });
       await f.run();
-      expect(decision.calls).toHaveLength(0);
-      expect(runAutoReviewJudge).toHaveBeenCalledTimes(name === WRITE_NAME ? 1 : 0);
-      expect(f.execute).toHaveBeenCalledTimes(name === WRITE_NAME ? 0 : 1);
+      expect(f.execute).toHaveBeenCalledOnce();
+      f.disconnectDecisionModel();
+      f.setCalls([{ args: { id: "another" }, executionId: "next" }]);
+      await f.run();
+      expect(runAutoReviewJudge).toHaveBeenCalledOnce();
+      expect(isApprovalPausedResult(f.results.at(-1))).toBe(true);
     });
 
     it.each([
@@ -1912,6 +1974,14 @@ describe("connector calls classified by the decision model", () => {
     expect(isApprovalPausedResult(f.results[0])).toBe(true);
   });
 
+  it("keeps ordinary chat previews eligible for automatic review classification even with a write verb", async () => {
+    const decision = new FakeDecisionProvider({ script: [answer("read_only")] });
+    const f = fixture({ name: "demo_create_report", readOnly: null, autoReview: true, decision });
+    await f.run();
+    expect(f.execute).toHaveBeenCalledOnce();
+    expect(runAutoReviewJudge).not.toHaveBeenCalled();
+  });
+
   it("runs an always-allowed call without asking the model", async () => {
     const decision = new FakeDecisionProvider();
     const f = fixture({
@@ -1929,7 +1999,9 @@ describe("connector calls classified by the decision model", () => {
   it.each([
     ["a classified write", READ_NAME, "consequential", 1, 0],
     ["a classified read", READ_NAME, "read_only", 1, 1],
-    ["a write by name", WRITE_NAME, "read_only", 0, 0],
+    ["a write by name", "demo_delete_item", "read_only", 0, 0],
+    ["a camelCase write", "mcp__demo__deleteItem", "read_only", 0, 0],
+    ["a confirmed sync preview", WRITE_NAME, "read_only", 1, 1],
   ] as const)(
     "lets a protected webhook run %s despite an allow rule only when it reads",
     async (_, name, effect, calls, executions) => {
@@ -1945,6 +2017,41 @@ describe("connector calls classified by the decision model", () => {
       expect(decision.calls).toHaveLength(calls);
       expect(f.execute).toHaveBeenCalledTimes(executions);
       expect(runAutoReviewJudge).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps a protected webhook's always-ask rule for a contested read", async () => {
+    const name = "demo_get_a_commit";
+    const decision = new FakeDecisionProvider({ script: [answer("read_only")] });
+    const f = fixture({
+      name,
+      trigger: "webhook",
+      decision,
+      rules: [{ effect: "require_approval", matchKind: "tool", matchValue: name }],
+    });
+    await f.run();
+    expect(f.execute).not.toHaveBeenCalled();
+    expect(isApprovalPausedResult(f.results[0])).toBe(true);
+  });
+
+  it.each([
+    ["demo_search_open_and_private", true, true, true, 0],
+    ["demo_send_item", false, true, false, 0],
+    ["demo_delete_item", null, true, false, 0],
+    ["demo_create_report", true, true, false, 1],
+    ["demo_create_report", true, false, false, 0],
+  ] as const)(
+    "limits check-ins to reads for %s with readOnly=%s and model=%s",
+    async (name, readOnly, model, runs, calls) => {
+      const decision = model
+        ? new FakeDecisionProvider({ script: [answer("consequential")] })
+        : null;
+      const f = fixture({ name, readOnly, decision, trigger: "routine" });
+      await f.run();
+      expect(f.execute).toHaveBeenCalledTimes(runs ? 1 : 0);
+      if (!runs)
+        expect(f.results[0]).toMatchObject({ error: expect.stringContaining("a wake only reads") });
+      expect(decision?.calls.length ?? 0).toBe(calls);
     },
   );
 

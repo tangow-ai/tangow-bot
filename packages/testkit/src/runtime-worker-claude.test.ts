@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { ConnectorProvider } from "@tangow/adapter-kit";
 import {
+  CapturingNotificationProvider,
   ClaudeCodeLogins,
   claudeProfile,
   FakeDecisionProvider,
@@ -11,6 +12,7 @@ import {
 } from "@tangow/adapters";
 import type { WorkerTrace } from "@tangow/adapters/runtime-worker";
 import { expect, it, onTestFinished, vi } from "vitest";
+import { acmeApp } from "./draft-app.test-support.js";
 import { latestCard } from "./index.js";
 import { startWorkerRun } from "./worker-run-fixture.js";
 
@@ -87,10 +89,12 @@ async function startClaudeRun(
     ],
   });
   const resolve = vi.fn(async (): Promise<FakeDecisionProvider | null> => decision);
+  const notifications = new CapturingNotificationProvider();
   const run = await startWorkerRun({
     dataDir,
     steps: [],
     decisionProviders: { resolve },
+    notifications,
     trace,
     tools,
     catalogModel: withKey
@@ -110,7 +114,7 @@ async function startClaudeRun(
       data: { agentHarness: "claude-code", modelAuto: true },
     });
   await signIn(login, run.userId);
-  return { ...run, login, decision, resolve, dataDir };
+  return { ...run, login, decision, resolve, dataDir, notifications };
 }
 
 it("isolates the CLI account and fails closed after logout even with a configured model", async () => {
@@ -438,8 +442,7 @@ it("exports a Claude run with each model response, tool call and usage", async (
   ).toBe(true);
 });
 
-it("checks Claude Auto availability at wake time without classifying the run", async () => {
-  const run = await startClaudeRun();
+async function morningRoutine(run: Awaited<ReturnType<typeof startClaudeRun>>) {
   const due = new Date(Date.now() - 1_000);
   const routine = await run.prisma.routine.create({
     data: {
@@ -456,6 +459,38 @@ it("checks Claude Auto availability at wake time without classifying the run", a
       nextRunAt: due,
     },
   });
+  return { routine, due };
+}
+
+it("shows a Claude morning check-in above one unsent draft and pushes the message once", async () => {
+  const acme = acmeApp();
+  const run = await startClaudeRun(false, false, undefined, acme.connector);
+  const { prisma, userId } = run;
+  await prisma.space.update({ where: { id: run.spaceId }, data: { isDefault: true } });
+  await prisma.user.update({ where: { id: userId }, data: { primaryBotId: run.bot.id } });
+  await acme.install(prisma, run, []);
+  const { routine, due } = await morningRoutine(run);
+  await run.wakeRoutine(routine.id, due);
+  const { id } = await prisma.run.findFirstOrThrow({ where: { routineId: routine.id } });
+  await run.continueRun(id);
+
+  const entries = await run.runEntries(id);
+  expect(
+    entries.filter((e) => e.type === "assistant.text" || e.type === "effect.requested"),
+  ).toMatchObject([
+    {
+      type: "assistant.text",
+      payload: { blocks: [{ kind: "text", text: "The team needs a date." }] },
+    },
+    { type: "effect.requested", payload: { card: { draft: { body: "Friday works." } } } },
+  ]);
+  expect(run.notifications.sent.map((push) => push.body)).toEqual(["The team needs a date."]);
+  expect(acme.delivered).toEqual([]);
+});
+
+it("checks Claude Auto availability at wake time without classifying the run", async () => {
+  const run = await startClaudeRun();
+  const { routine, due } = await morningRoutine(run);
   const where = { routineId: routine.id };
   run.resolve.mockResolvedValueOnce(null);
   await run.wakeRoutine(routine.id, due);
