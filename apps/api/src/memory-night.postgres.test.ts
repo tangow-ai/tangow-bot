@@ -100,6 +100,7 @@ async function fixture(label: string) {
     step?: (request: AgentRunRequest) => Promise<void>,
     shutdownSignal?: AbortSignal,
     connector?: ConnectorProvider,
+    now?: Date,
   ) {
     runtime.run = async function* (request) {
       runs.push(request);
@@ -123,6 +124,7 @@ async function fixture(label: string) {
         decisionProviders,
       },
       userId,
+      now,
     );
   }
   return {
@@ -1706,6 +1708,123 @@ async function appNight(label: string) {
   });
   return { ...f, seenIn: [app.id] };
 }
+
+function journalConnector(servers: Record<string, string>): ConnectorProvider {
+  return {
+    describe() {
+      throw new Error("Unused");
+    },
+    async discoverTools() {
+      return Object.entries(servers).map(([name, resourceId]) => ({
+        name,
+        description: name,
+        readOnly: true,
+        inputSchema: { type: "object" },
+        route: { connectorId: "mcp", resourceId, toolName: name },
+      }));
+    },
+    async *execute() {
+      yield { type: "result", data: [] };
+    },
+  };
+}
+
+it("resumes each app from its last completed read and cites only visible journal entries", async () => {
+  const f = await appNight("journal");
+  const { userId, spaceId } = f.target;
+  const board = await prisma.mcpServer.create({
+    data: { userId, spaceId, name: "Board", slug: "board", transport: "sse" },
+  });
+  const mail = f.seenIn[0]!;
+  const connector = journalConnector({ list_board: board.id, list_mail: mail });
+  const date = (day: number) => new Date(Date.UTC(2026, 4, day));
+  const reviews: string[][] = [];
+  for (const day of [1, 2, 3, 4, 12, 13]) {
+    if (day === 4)
+      await prisma.mcpServer.update({ where: { id: board.id }, data: { nightRead: false } });
+    await f.night(
+      async (r) => {
+        const { app, journal } = JSON.parse(r.prompt);
+        if (app) {
+          const isBoard = app.startsWith("Board");
+          const read = isBoard ? "list_board" : "list_mail";
+          if (day !== 3 || isBoard) await r.executeTool!(read, {}, "read");
+          await r.executeTool!("write_journal", { text: "draft" }, "draft");
+          if (isBoard && day === 2) throw new Error("Run failed after reading");
+          const text = isBoard ? "Board change" : day === 1 ? "" : "Mail update";
+          await r.executeTool!("write_journal", { text }, "final");
+        } else if (journal) {
+          reviews.push(journal.map((entry: { text: string }) => entry.text));
+          if (day === 1)
+            await r.executeTool!(
+              "record_observation",
+              {
+                text: "The lab schedule keeps slipping.",
+                seenIn: [journal[0].app],
+              },
+              "cite",
+            );
+        }
+      },
+      undefined,
+      day === 12 ? journalConnector({}) : connector,
+      date(day),
+    );
+  }
+  expect(f.runs.filter((r) => JSON.parse(r.prompt).to === date(12).toISOString())).toHaveLength(0);
+  expect(reviews).toEqual([
+    ["Board change"],
+    ["Board change", "Mail update"],
+    ["Board change", "Mail update", "Board change"],
+    ["Mail update", "Mail update"],
+    ["Mail update", "Mail update"],
+    ["Mail update", "Mail update", "Mail update"],
+  ]);
+  expect(await prisma.observation.findMany({ where: { userId } })).toMatchObject([
+    { seenIn: [board.id] },
+  ]);
+  const windows = (appId: string) =>
+    prisma.appJournal.findMany({
+      where: { userId, appId },
+      orderBy: { from: "asc" },
+      select: { from: true, to: true, text: true },
+    });
+  expect(await windows(board.id)).toEqual([
+    { from: date(0), to: date(1), text: "Board change" },
+    { from: date(1), to: date(3), text: "Board change" },
+  ]);
+  expect(await windows(mail)).toEqual([
+    { from: date(0), to: date(1), text: "" },
+    { from: date(1), to: date(2), text: "Mail update" },
+    { from: date(2), to: date(4), text: "Mail update" },
+    { from: date(6), to: date(13), text: "Mail update" },
+  ]);
+  await f.night(undefined, undefined, undefined, date(44));
+  expect(await prisma.appJournal.count({ where: { userId } })).toBe(0);
+});
+
+it("turning At night off erases journals and rejects a completed read still in flight", async () => {
+  const f = await appNight("journal-off");
+  const { userId } = f;
+  const connector = journalConnector({ list_mail: f.seenIn[0]! });
+  const run = (day: number) =>
+    f.night(
+      async (r) => {
+        if (!JSON.parse(r.prompt).app) return;
+        await r.executeTool!("list_mail", {}, "read");
+        await r.executeTool!("write_journal", { text: "Mail update" }, "save");
+        if (day === 2) await f.toggle(false);
+      },
+      undefined,
+      connector,
+      new Date(Date.UTC(2026, 4, day)),
+    );
+  await run(1);
+  expect(await prisma.appJournal.count({ where: { userId } })).toBe(1);
+  await run(2);
+  expect((await f.status()).dreamOn).toBe(false);
+  expect(await prisma.appJournal.count({ where: { userId } })).toBe(0);
+});
 
 it("keeps app corrections with the original bot or person and refuses mixed audiences", async () => {
   const f = await appNight("audiences");
