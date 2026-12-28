@@ -185,6 +185,7 @@ export function MemoryDocumentList({
 export function MemoryDocumentEditor({
   doc: initialDoc,
   account,
+  onDirty,
   onSaving,
   onConflict,
   onSaved,
@@ -192,6 +193,8 @@ export function MemoryDocumentEditor({
 }: {
   doc: MemoryDocument;
   account?: true;
+  /** Tells a list around the editor to hold its other rows while the draft is unsaved. */
+  onDirty?: (dirty: boolean) => void;
   /** Tells a list around the editor to hold its other rows while the save runs. */
   onSaving?: (saving: boolean) => void;
   onConflict?: () => Promise<void>;
@@ -242,7 +245,10 @@ export function MemoryDocumentEditor({
       <textarea
         value={draft}
         disabled={busy}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          onDirty?.(event.target.value !== doc.content);
+        }}
         rows={Math.min(16, Math.max(4, draft.split("\n").length + 1))}
         className={fieldClass}
         dir="auto"

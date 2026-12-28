@@ -346,6 +346,7 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   await memoryRow.click();
   const marker = `Edited in e2e ${stamp}`;
   await docEditor.fill(`# Memory\n\n${marker}\n`);
+  await expect(spaceDocs.getByRole("button", { name: "I prefer short replies." })).toBeDisabled();
   await captureScreenshot(page, testInfo, "83-space-memory-editor");
   let releaseSave!: () => void;
   const saveGate = new Promise<void>((resolve) => {

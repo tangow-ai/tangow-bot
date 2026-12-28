@@ -109,7 +109,7 @@ function MemoryGroups({
   const [groups, setGroups] = useState<AccountMemoryGroup[]>([]);
   const [expanded, setExpanded] = useState(new Set<string | null>());
   const editor = useMemoryEditor(async () => setGroups(await loadGroups()));
-  const { openId, open, locked, busy, setBusy } = editor;
+  const { openId, open, locked, setDirty, busy, setBusy } = editor;
   const [error, setError] = useState<string>();
   useEffect(() => {
     let active = true;
@@ -246,6 +246,7 @@ function MemoryGroups({
                     <MemoryDocumentEditor
                       account
                       doc={line}
+                      onDirty={setDirty}
                       onSaving={setBusy}
                       onConflict={() => refreshDraft(line)}
                       onSaved={async (updated) => {
