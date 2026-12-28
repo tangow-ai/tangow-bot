@@ -9,7 +9,7 @@ import type {
   ComposioProvider,
   ConnectionScope,
 } from "./composio-connector.js";
-import { composioEntityId, filterCatalog } from "./composio-connector.js";
+import { composioEntityId, directoryAppName, filterCatalog } from "./composio-connector.js";
 import type { EmulatedGithubRelease } from "./release-watch.js";
 import {
   DEFAULT_TANGOW_EMULATED_RELEASES,
@@ -364,6 +364,10 @@ export class ComposioEmulator implements ComposioProvider {
       })),
       query ?? "",
     ).map((item) => ({ ...item, connectorId: "composio" }));
+  }
+
+  cachedAppName(slug: string) {
+    return directoryAppName(this.directory, slug);
   }
 
   async warmDirectory(): Promise<void> {}

@@ -2,6 +2,7 @@ import type { AgentRuntime, NotificationMessage } from "@tangow/adapter-kit";
 import { WAKE_SKIPPED_NOTE } from "@tangow/adapters";
 import { ONCE_ROUTINE_CRON } from "@tangow/core";
 import {
+  createGroupInTransaction,
   createThreadMessageInTransaction,
   dismissProposalWithTextInTransaction,
   syncWakeRoutines,
@@ -11,7 +12,7 @@ import { acmeApp } from "./draft-app.test-support.js";
 import { latestCard } from "./index.js";
 import type { ModelEmulatorRequest, ModelEmulatorStep } from "./model-emulator.js";
 import { prepares } from "./model-emulator.js";
-import { startWorkerRun } from "./worker-run-fixture.js";
+import { afterPrivateText, startWorkerRun } from "./worker-run-fixture.js";
 
 // The guest shows the model `mcp__acme--personal__…` with its dashes as underscores.
 const SEND = "mcp__acme__personal__acme_send_mail";
@@ -540,3 +541,52 @@ it("queues a Pi Auto wake with only a category assignment", async () => {
 
   expect(await wake()).toMatchObject({ status: "queued", modelId: null });
 });
+
+it("shows observations only to the primary in a private turn or morning, outside the stored task", async () => {
+  const marker = "Tentative lab conflict";
+  const step = (visible: boolean, text = ""): ModelEmulatorStep => ({
+    expect(request) {
+      expect(seen(request).includes(marker)).toBe(visible);
+    },
+    response: { type: "text", text },
+  });
+  const { run, wake } = await primaryBot(
+    [
+      step(true),
+      step(false),
+      step(true, "OK"),
+      afterPrivateText,
+      step(false),
+      step(false, "OK"),
+      afterPrivateText,
+    ],
+    { protocol: "anthropic" },
+  );
+  const { prisma, userId, spaceId } = run;
+  const app = await prisma.mcpServer.create({
+    data: { spaceId, userId, name: "Labs", slug: "labs", transport: "streamable_http" },
+  });
+  await prisma.user.update({ where: { id: userId }, data: { dreamOn: true } });
+  await prisma.observation.create({ data: { id: "lab", userId, text: marker, seenIn: [app.id] } });
+  const morning = await wake();
+  await run.continueRun(morning!.id);
+  await run.continueRun((await wake(`wake-midday-${userId}`))!.id);
+  await run.continueRun(await run.send("Anything I should revisit?"));
+  const group = await prisma.$transaction((tx) =>
+    createGroupInTransaction(tx, { userId, spaceId }, { name: "Workshop", botIds: [run.bot.id] }),
+  );
+  const groupTurn = await run.events.sendUserMessage({
+    spaceId,
+    userId,
+    threadId: group.thread!.id,
+    botId: run.bot.id,
+    blocks: [{ kind: "text", text: "Any news?" }],
+    prompt: "Any news?",
+    trigger: "user",
+  });
+  await run.continueRun(groupTurn.runId!);
+  await prisma.user.update({ where: { id: userId }, data: { primaryBotId: null } });
+  await run.continueRun(await run.send("Check again"));
+  run.model.assertComplete();
+  expect(await prisma.task.count({ where: { prompt: { contains: marker } } })).toBe(0);
+}, 60000);

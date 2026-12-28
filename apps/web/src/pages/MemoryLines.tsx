@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { ORPCError } from "@orpc/client";
-import { memoryDate } from "@tangow/chat-ui/memory";
+import { memoryDate, memoryOrigin } from "@tangow/chat-ui/memory";
 import type { MemoryRecord } from "@tangow/contracts";
 import { Button, SettingRow } from "@tangow/ui-web";
 import { ChevronDown, Trash2 } from "lucide-react";
@@ -78,6 +78,30 @@ export function useMemoryRecords(botId: string, owner: boolean, epoch?: number) 
   };
 }
 
+export function MemoryDisclosure({
+  label,
+  open,
+  onToggle,
+  phoneRows,
+}: {
+  label: string;
+  open: boolean;
+  onToggle: () => void;
+  phoneRows?: boolean;
+}) {
+  return (
+    <SettingRow
+      phoneRows={phoneRows}
+      className={phoneRows ? undefined : "ps-2.5 pe-2.5"}
+      label={<span className="text-muted-foreground">{label}</span>}
+      chevron={!open}
+      value={open ? <ChevronDown aria-hidden className="size-4" /> : null}
+      aria-expanded={open}
+      onClick={onToggle}
+    />
+  );
+}
+
 export function RemovedMemories({ removed, restore }: ReturnType<typeof useMemoryRecords>) {
   const { t, i18n } = useLingui();
   const [open, setOpen] = useState(false);
@@ -86,14 +110,7 @@ export function RemovedMemories({ removed, restore }: ReturnType<typeof useMemor
   if (!count) return null;
   return (
     <>
-      <SettingRow
-        className="ps-2.5 pe-2.5"
-        label={<span className="text-muted-foreground">{t`Removed ${count}`}</span>}
-        chevron={!open}
-        value={open ? <ChevronDown aria-hidden className="size-4" /> : null}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      />
+      <MemoryDisclosure label={t`Removed ${count}`} open={open} onToggle={() => setOpen(!open)} />
       {open
         ? removed.map(({ id, text, endedAt }) => {
             const date = memoryDate(endedAt!, i18n.locale);
@@ -146,7 +163,8 @@ export function MemoryLine({
   const { confirm, dialog } = useConfirm();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string>();
-  const { id, text, createdAt, source, canDelete } = record;
+  const { id, text, source, createdAt, canDelete } = record;
+  const name = memoryOrigin(record);
   async function forget() {
     if (!(await confirm(t`Delete this memory?`, t`Delete`))) return;
     setError(undefined);
@@ -165,7 +183,7 @@ export function MemoryLine({
   const metadata = (
     <span className="flex flex-wrap items-baseline gap-x-3">
       <span>
-        {source?.botName ? `${source.botName}, ` : null}
+        {name ? `${name}, ` : null}
         <time dateTime={createdAt}>
           {new Intl.DateTimeFormat(i18n.locale, { dateStyle: "medium" }).format(
             new Date(createdAt),

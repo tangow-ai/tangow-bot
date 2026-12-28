@@ -7,13 +7,22 @@ import { useState } from "react";
 import { harnessAuth, rpc } from "../../lib/rpc";
 import { SettingsGroup } from "../bot-page/page-kit";
 import { ModelPicker } from "./model-picker";
-import { useModelSettings } from "./use-model-settings";
+import type { useModelSettings } from "./use-model-settings";
 
 const readMe = () => rpc.me();
 
-export function MemoryModelSetting() {
+export function MemoryModelSetting({
+  settings,
+  enabled,
+  total,
+  onOpenApps,
+}: {
+  settings: ReturnType<typeof useModelSettings>;
+  enabled: number;
+  total: number;
+  onOpenApps: () => void;
+}) {
   const { t, i18n } = useLingui();
-  const settings = useModelSettings();
   const { me, setMe, error, setError } = settings;
   const [saving, setSaving] = useState(false);
   const signedIn = useHarnessSignedIn(me?.userId ?? "", harnessAuth);
@@ -96,6 +105,20 @@ export function MemoryModelSetting() {
             />
           </SettingRow>
           {me.dreamOn ? picker("nightModel", t`Model`) : null}
+          {me.dreamOn && total ? (
+            <SettingRow
+              phoneRows
+              label={t`Apps`}
+              value={
+                <span className="max-md:text-composer">
+                  {enabled === total ? t`All` : t`${enabled} of ${total}`}
+                </span>
+              }
+              chevron
+              data-opens="night-apps"
+              onClick={onOpenApps}
+            />
+          ) : null}
         </SettingsGroup>
       ) : null}
       {search}

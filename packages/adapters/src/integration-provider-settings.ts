@@ -78,6 +78,11 @@ export class IntegrationProviderSettings {
     this.cache.set(config.provider, { ciphertext: stored.ciphertext, adapter });
   }
 
+  cachedAppName(id: IntegrationProviderId, slug: string) {
+    const provider = this.cache.get(id)?.adapter ?? this.fallbacks[id];
+    return provider?.cachedAppName?.(slug);
+  }
+
   providers(): ManagedConnectorProvider[] {
     return IntegrationProviderIdSchema.options.map(
       (id) => new ConfiguredIntegrationProvider(id, this),
@@ -111,6 +116,9 @@ class ConfiguredIntegrationProvider implements ManagedConnectorProvider {
     const provider = await this.settings.resolve(this.id);
     if (!provider) throw new Error("Set up an integration provider in Integrations first");
     return provider;
+  }
+  cachedAppName(slug: string) {
+    return this.settings.cachedAppName(this.id, slug);
   }
   async catalog(context: AdapterContext, query?: string) {
     return (await this.settings.resolve(this.id))?.catalog(context, query) ?? [];
