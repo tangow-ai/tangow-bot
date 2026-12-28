@@ -188,7 +188,8 @@ export async function nightReads(
     }
     if (!remaining && !isCatalogLookup(offered?.route))
       return fail("budget_reached", {
-        error: "Reading limit reached. Save what you have learned, then finish.",
+        error:
+          "Reading limit reached. Save partial journals and derive insights from the journals.",
       });
     function unavailable() {
       // A caller can still try a write filtered out of the tools or catalog it was shown.
