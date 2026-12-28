@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["TangowImagePasteModule"]
+  },
+  "android": {
+    "modules": ["com.tangow.imagepaste.TangowImagePasteModule"]
+  }
+}

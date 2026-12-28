@@ -23,7 +23,7 @@ async function setupGroupComposer(page: Page) {
   await page.locator("label:has-text('Name') input").fill("Quiet composer team");
   const panel = page.getByTestId("side-panel");
   await panel.getByRole("button", { name: "Helper" }).click();
-  await page.getByRole("button", { name: "Create group", exact: true }).click();
+  await page.getByRole("button", { name: "Create channel", exact: true }).click();
   await page.waitForURL(/\/app\/g\/[^/]+$/);
 
   const composer = page.getByRole("combobox", { name: "Message Quiet composer team" });

@@ -466,7 +466,7 @@ msgstr "{spaceName} में एक जगह।"
 
 #: src/pages/shell/bot-picker.tsx:105
 #: src/pages/shell/bot-picker.tsx:106
-msgid "About groups"
+msgid "About channels"
 msgstr ""
 
 #: src/pages/shell/bot-picker.tsx:133
@@ -776,7 +776,7 @@ msgid "Archive"
 msgstr "आर्काइव करें"
 
 #: src/pages/GroupPanel.tsx:509
-msgid "Archive group"
+msgid "Archive channel"
 msgstr ""
 
 #: src/pages/shell/sidebar-footer.tsx:56
@@ -1107,9 +1107,18 @@ msgstr ""
 msgid "Changing…"
 msgstr "बदला जा रहा है…"
 
+#: src/pages/shell/thread-header.tsx:127
+msgid "Channel"
+msgstr "चैनल"
+
 #: src/components/AskCard.tsx:91
 msgid "Channel created"
-msgstr ""
+msgstr "चैनल बन गया"
+
+#: src/pages/GroupPanel.tsx:391
+#: src/pages/GroupPanel.tsx:430
+msgid "Channel settings"
+msgstr "चैनल सेटिंग्स"
 
 #: src/pages/MessagingSettingsOverlay.tsx:201
 msgid "Channels"
@@ -1124,8 +1133,8 @@ msgid "Chat apps"
 msgstr "चैट ऐप्स"
 
 #: src/pages/SpaceGeneralSettings.tsx:40
-msgid "Chat apps, group channels, and agent connections."
-msgstr "चैट ऐप्स, ग्रुप चैनल और एजेंट कनेक्शन।"
+msgid "Chat apps, group chats, and agent connections."
+msgstr "चैट ऐप्स, ग्रुप चैट और एजेंट कनेक्शन।"
 
 #: src/pages/shell/command-palette.tsx:244
 msgid "Chats"
@@ -1482,7 +1491,7 @@ msgid "Could not approve this server"
 msgstr "इस सर्वर को अनुमोदित नहीं किया जा सका"
 
 #: src/pages/GroupPanel.tsx:366
-msgid "Could not archive group"
+msgid "Could not archive channel"
 msgstr ""
 
 #: src/pages/shell/message-cards.tsx:159
@@ -1558,8 +1567,8 @@ msgid "Could not create bot"
 msgstr "बॉट नहीं बनाया जा सका"
 
 #: src/pages/GroupPanel.tsx:224
-msgid "Could not create group"
-msgstr "समूह नहीं बनाया जा सका"
+msgid "Could not create channel"
+msgstr "चैनल नहीं बनाया जा सका"
 
 #: src/pages/shell/dialogs.tsx:175
 msgid "Could not create section"
@@ -1574,8 +1583,8 @@ msgid "Could not delete bot"
 msgstr "बॉट डिलीट नहीं किया जा सका"
 
 #: src/pages/shell/dialogs.tsx:553
-msgid "Could not delete group"
-msgstr "ग्रुप हटाया नहीं जा सका"
+msgid "Could not delete channel"
+msgstr "चैनल हटाया नहीं जा सका"
 
 #: src/pages/shell/dialogs.tsx:556
 msgid "Could not delete routine"
@@ -1617,8 +1626,8 @@ msgstr "स्किल आयात नहीं की जा सकी"
 
 #: src/pages/GroupPanel.tsx:369
 #: src/pages/shell/dialogs.tsx:606
-msgid "Could not leave group"
-msgstr "समूह नहीं छोड़ा जा सका"
+msgid "Could not leave channel"
+msgstr "चैनल नहीं छोड़ा जा सका"
 
 #: src/pages/bot-page/KnowledgeTab.tsx:182
 #: src/pages/bot-page/page-kit.tsx:82
@@ -1732,8 +1741,8 @@ msgid "Could not remove"
 msgstr "हटाया नहीं जा सका"
 
 #: src/pages/GroupPanel.tsx:368
-msgid "Could not remove group"
-msgstr "समूह हटाया नहीं जा सका"
+msgid "Could not remove channel"
+msgstr "चैनल हटाया नहीं जा सका"
 
 #: src/components/ApprovalRulesSettings.tsx:84
 msgid "Could not remove rule"
@@ -1772,8 +1781,8 @@ msgid "Could not save Auto Review"
 msgstr "ऑटो रिव्यू सहेजा नहीं जा सका"
 
 #: src/pages/GroupPanel.tsx:364
-msgid "Could not save group"
-msgstr "समूह सहेजा नहीं जा सका"
+msgid "Could not save channel"
+msgstr "चैनल सहेजा नहीं जा सका"
 
 #: src/pages/Onboarding.tsx:255
 msgid "Could not save model"
@@ -1938,15 +1947,11 @@ msgstr "बॉट बनाएं?"
 
 #: src/lib/approval-labels.ts:18
 msgid "Create channel"
-msgstr ""
+msgstr "चैनल बनाएं"
 
 #: src/components/AskCard.tsx:515
 msgid "Create channel?"
-msgstr ""
-
-#: src/pages/GroupPanel.tsx:281
-msgid "Create group"
-msgstr "समूह बनाएं"
+msgstr "चैनल बनाएं?"
 
 #: src/pages/shell/bot-picker.tsx:74
 #: src/pages/shell/sidebar.tsx:294
@@ -1954,8 +1959,8 @@ msgid "Create new Bot"
 msgstr "नया बॉट बनाएं"
 
 #: src/pages/shell/bot-picker.tsx:100
-msgid "Create new Group"
-msgstr "नया समूह बनाएं"
+msgid "Create new Channel"
+msgstr "नया चैनल बनाएं"
 
 #: src/pages/shell/bot-picker.tsx:128
 msgid "Create new Space"
@@ -2083,8 +2088,8 @@ msgid "Delete {0}?"
 msgstr "{0} डिलीट करें?"
 
 #: src/pages/GroupPanel.tsx:518
-msgid "Delete group"
-msgstr "समूह डिलीट करें"
+msgid "Delete channel"
+msgstr "चैनल डिलीट करें"
 
 #: src/pages/shell/dialogs.tsx:476
 msgid "Delete memories too"
@@ -2555,17 +2560,12 @@ msgstr "थोड़ी मिट्टी उठाइए।"
 msgid "Group"
 msgstr "समूह"
 
-#: src/pages/GroupPanel.tsx:391
-#: src/pages/GroupPanel.tsx:430
-msgid "Group settings"
-msgstr "समूह सेटिंग्स"
+#: src/pages/MessagingSettingsOverlay.tsx:201
+msgid "Group chats"
+msgstr "ग्रुप चैट"
 
 #: src/pages/ExternalConversationSettings.tsx:59
 msgid "Group updates"
-msgstr ""
-
-#: src/pages/shell/dialogs.tsx:133
-msgid "Groups"
 msgstr ""
 
 #: src/pages/onboarding-integrations.tsx:100
@@ -2822,8 +2822,8 @@ msgstr ""
 
 #: src/pages/BotContextMenu.tsx:242
 #: src/pages/GroupPanel.tsx:419
-msgid "Leave group"
-msgstr "समूह छोड़ें"
+msgid "Leave channel"
+msgstr "चैनल छोड़ें"
 
 #: src/pages/GroupPanel.tsx:419
 #: src/pages/shell/dialogs.tsx:611
@@ -3155,8 +3155,8 @@ msgid "Name this bot"
 msgstr "इस बॉट को नाम दें"
 
 #: src/pages/GroupPanel.tsx:246
-msgid "Name this group"
-msgstr "इस समूह को नाम दें"
+msgid "Name this channel"
+msgstr "इस चैनल को नाम दें"
 
 #: src/pages/bot-page/RoutineCreateForm.tsx:82
 msgid "Name this routine"
@@ -3183,8 +3183,8 @@ msgid "New bot"
 msgstr "नया बॉट"
 
 #: src/pages/GroupPanel.tsx:233
-msgid "New group"
-msgstr "नया समूह"
+msgid "New channel"
+msgstr "नया चैनल"
 
 #: src/pages/ScratchpadSection.tsx:186
 msgid "New open-work item"
@@ -3414,7 +3414,7 @@ msgid "One-time"
 msgstr "एक बार"
 
 #: src/pages/shell/shell-overlays.tsx:354
-msgid "Only empty spaces can be deleted. Delete its bots and groups first."
+msgid "Only empty spaces can be deleted. Delete its bots and channels first."
 msgstr ""
 
 #: src/pages/shell/dialogs.tsx:591
@@ -3434,7 +3434,7 @@ msgstr "खोलें"
 
 #: src/components/AskCard.tsx:127
 msgid "Open channel"
-msgstr ""
+msgstr "चैनल खोलें"
 
 #: src/pages/bot-page/BotActivity.tsx:621
 msgid "Open in chat"
@@ -3619,7 +3619,7 @@ msgid "Private Computer"
 msgstr ""
 
 #: src/pages/shell/dialogs.tsx:139
-msgid "Private workspace with its own bots and groups."
+msgid "Private workspace with its own bots and channels."
 msgstr ""
 
 #: src/pages/settings-sections.ts:37
@@ -4886,8 +4886,8 @@ msgstr "यह बॉट किस लिए है"
 
 #: src/pages/GroupPanel.tsx:257
 #: src/pages/GroupPanel.tsx:454
-msgid "What this group is for"
-msgstr "यह समूह किस लिए है"
+msgid "What this channel is for"
+msgstr "यह चैनल किस लिए है"
 
 #: src/components/teach/SkillDraftCard.tsx:119
 msgid "What to return"
