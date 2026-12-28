@@ -2,8 +2,8 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { Space, SpaceBot } from "@tangow/contracts";
 import { Button, Tooltip, TooltipContent, TooltipTrigger, UserAvatar } from "@tangow/ui-web";
 import { ChevronDown, Plus, SlidersHorizontal } from "lucide-react";
-import type { Dispatch, SetStateAction } from "react";
-import { useLayoutEffect, useRef, useState } from "react";
+import type { ComponentProps, Dispatch, SetStateAction } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { desktopBridge } from "../../lib/desktop";
 import { useMediaQuery } from "../../lib/use-media-query";
 import { WindowChrome } from "../WindowChrome";
@@ -18,6 +18,8 @@ import { SidebarRoster } from "./sidebar-roster";
 import { columnGroups, spaceHasUnread } from "./space-column";
 import { SpacePager } from "./space-pager";
 import { ALL_SPACES, SpaceSwitcher } from "./space-switcher";
+import type { NearPage } from "./use-page-swipe";
+import { createNearPage } from "./use-page-swipe";
 import type { UserMenuProps } from "./user-menu";
 import { UserMenu } from "./user-menu";
 
@@ -71,9 +73,9 @@ export function BotsSidebar(props: BotsSidebarProps) {
   // "All spaces" lists every space in turn, each under its name, folded with a click on it.
   const everySpace = allSpaces && multiSpace;
   const restId = everySpace ? ALL_SPACES : activeSpaceId;
-  // A sideways swipe walks the spaces, then All spaces, as on the iPhone. The header follows it
-  // at once; the space itself switches when the swipe rests.
-  const [swipeId, setSwipeId] = useState<string | null>(null);
+  // A sideways swipe walks the spaces, then All spaces, then the first again, as on the iPhone.
+  // The header follows it at once; the space itself switches when the page lands.
+  const [nearPage] = useState(createNearPage);
   const pages = multiSpace ? [...spaces.map((space) => space.id), ALL_SPACES] : [restId];
   const foldKey = (spaceId: string) => `space:${spaceId}`;
   // The space whose chats run under the top of the list, named over its faded edge.
@@ -125,14 +127,15 @@ export function BotsSidebar(props: BotsSidebarProps) {
     if (id !== ALL_SPACES) onSelectSpace(id);
   };
   const switcher = multiSpace ? (
-    <SpaceSwitcher
+    <SwipedSpaceSwitcher
+      near={nearPage}
       spaces={spaces.map((space) => ({
         id: space.id,
         name: space.name,
         canDelete: space.canDelete === true,
         unread: spaceHasUnread(sidebarGroups, space.id),
       }))}
-      activeId={swipeId ?? restId}
+      activeId={restId}
       onSelect={selectSpaceView}
       onNew={() => setNewSpaceOpen(true)}
       onDelete={(id) => setDeleteSpaceTarget(spaces.find((space) => space.id === id) ?? null)}
@@ -242,16 +245,7 @@ export function BotsSidebar(props: BotsSidebarProps) {
           />
           {/* At phone width the rail lies over the list's foot: the last rows scroll clear of it.
               The list's titles sit 16 from the screen's edge, as content does on every page. */}
-          <SpacePager
-            pages={pages}
-            activeId={restId}
-            swipeId={swipeId}
-            onSwipe={setSwipeId}
-            onSettle={(id) => {
-              setSwipeId(null);
-              if (id !== restId) selectSpaceView(id);
-            }}
-          >
+          <SpacePager pages={pages} activeId={restId} near={nearPage} onSettle={selectSpaceView}>
             {(pageId) => {
               const everyPage = pageId === ALL_SPACES;
               const pageGroups =
@@ -272,7 +266,7 @@ export function BotsSidebar(props: BotsSidebarProps) {
                     ref={everyPage ? listRef : undefined}
                     onScroll={everyPage ? syncStuckSpace : undefined}
                     data-stuck={everyPage && stuckSpace ? "" : undefined}
-                    className="rk-space-list rk-scroll flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pt-1 pb-2.5 max-md:px-3"
+                    className="rk-space-list rk-scroll flex flex-1 touch-pan-y flex-col gap-0.5 overflow-y-auto px-2.5 pt-1 pb-2.5 max-md:px-3"
                   >
                     {everyPage ? (
                       spaces.map((space, index) => {
@@ -330,6 +324,16 @@ export function BotsSidebar(props: BotsSidebarProps) {
       </div>
     </aside>
   );
+}
+
+/** The switcher, on the page a swipe is nearest to while it runs. */
+function SwipedSpaceSwitcher({
+  near,
+  activeId,
+  ...props
+}: ComponentProps<typeof SpaceSwitcher> & { near: NearPage }) {
+  const nearId = useSyncExternalStore(near.subscribe, near.get);
+  return <SpaceSwitcher {...props} activeId={nearId ?? activeId} />;
 }
 
 /** The space whose block runs under the top of the scrolled list, if any. */

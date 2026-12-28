@@ -1,85 +1,61 @@
 import type { ReactNode } from "react";
-import { useLayoutEffect, useRef } from "react";
-import { useWheelPull } from "./use-wheel-pull";
-
-// A finger's swipe is the browser's own scroll, and its page is chosen once that scroll rests; a
-// browser that never says so keeps the dots and the menu.
-const TOUCH_SWIPES = "onscrollend" in window && navigator.maxTouchPoints > 0;
+import { memo, useRef } from "react";
+import type { NearPage } from "./use-page-swipe";
+import { pageAfter, usePageSwipe } from "./use-page-swipe";
 
 /**
- * The column's pages side by side, one shown at a time. A finger on a touch screen scrolls from
- * one to the next; on a trackpad, whose momentum would run past them, the page resists first.
+ * The column's pages, one shown at a time. A sideways swipe, on a trackpad or a touch screen,
+ * brings the next one in; the header follows it through `near`.
  */
 export function SpacePager({
   pages,
   activeId,
-  swipeId,
-  onSwipe,
+  near,
   onSettle,
   children,
 }: {
   pages: string[];
   activeId: string;
-  /** The page nearest to view while a swipe runs, else null. */
-  swipeId: string | null;
-  onSwipe: (id: string) => void;
+  near: NearPage;
   onSettle: (id: string) => void;
   children: (id: string) => ReactNode;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const near = pages.indexOf(swipeId ?? activeId);
-  const pulling = useWheelPull(ref, pages.length > 1, { pages, activeId, onSwipe, onSettle });
-  // Checked after every render: a hidden column cannot scroll, so it catches up once shown.
-  useLayoutEffect(() => {
-    const pager = ref.current;
-    const page = pager?.children[near];
-    if (!pager || !page || swipeId !== null) return;
-    const off = page.getBoundingClientRect().left - pager.getBoundingClientRect().left;
-    if (off !== 0) pager.scrollLeft += off;
-  });
+  const pager = useRef<HTMLDivElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const swiping = usePageSwipe({ pager, track, pages, activeId, near, onSettle });
   return (
     <div
-      ref={ref}
+      ref={pager}
       data-testid="space-pager"
-      onScroll={(event) => {
-        const { page, offset } = nearestPage(event.currentTarget);
-        const id = pages[page];
-        // At rest on the active page, the scroll came from the effect above, not from a swipe.
-        if (id && id !== swipeId && (swipeId !== null || offset > 1)) onSwipe(id);
-      }}
-      onScrollEnd={(event) => {
-        if (pulling.current) return;
-        const id = pages[nearestPage(event.currentTarget).page];
-        if (id && swipeId !== null) onSettle(id);
-      }}
-      className={`flex min-h-0 flex-1 overflow-y-hidden no-scrollbar overscroll-x-contain ${
-        TOUCH_SWIPES && pages.length > 1
-          ? "snap-x snap-mandatory overflow-x-auto"
-          : "overflow-x-hidden"
-      }`}
+      className="relative min-h-0 flex-1 touch-pan-y overflow-hidden overscroll-x-contain"
     >
-      {pages.map((id, index) => (
-        <div
-          key={id}
-          inert={id !== activeId || undefined}
-          className="flex min-h-0 w-full shrink-0 snap-start snap-always overflow-x-clip"
-        >
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            {/* The neighbours are drawn only while a swipe can bring them into view. */}
-            {index === near || (swipeId !== null && Math.abs(index - near) === 1)
-              ? children(id)
-              : null}
-          </div>
-        </div>
-      ))}
+      <div ref={track} className="absolute inset-0">
+        {/* The neighbours are drawn only while a swipe can bring them into view. */}
+        {(swiping ? [-1, 0, 1] : [0]).map((place) => {
+          const id = pageAfter(pages, activeId, place) ?? activeId;
+          return (
+            <div
+              key={id}
+              inert={place !== 0 || undefined}
+              className="absolute inset-0 flex flex-col"
+              style={place ? { transform: `translateX(${place * 100}%)` } : undefined}
+            >
+              <Page id={id}>{children}</Page>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
-/** The page nearest to view, and how far it still is from its place. */
-function nearestPage(pager: HTMLElement): { page: number; offset: number } {
-  // Right to left, the scroll runs below zero.
-  const scrolled = Math.abs(pager.scrollLeft);
-  const page = Math.round(scrolled / (pager.clientWidth || 1));
-  return { page, offset: Math.abs(scrolled - page * pager.clientWidth) };
-}
+/** Drawn again only when the column is, not when a swipe starts or ends. */
+const Page = memo(function Page({
+  id,
+  children,
+}: {
+  id: string;
+  children: (id: string) => ReactNode;
+}) {
+  return children(id);
+});

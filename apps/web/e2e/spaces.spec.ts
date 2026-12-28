@@ -333,65 +333,71 @@ test("a sideways trackpad swipe over the list moves from one space to the next",
     await createBotFromPicker(page, { name: bot });
   }
   await expect(title).toContainText("Scout");
-  // Real wheel input over the list. Like a trackpad's, it runs on after the fingers lift.
-  const swipe = async (distance: number, slant = 0) => {
+  // Real wheel input over the list. Like a trackpad's, a flick runs on after the fingers lift.
+  const wheel = async (deltas: number[], slant = 0) => {
     const box = (await pager.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     // Wheel events that follow at once belong to the swipe before.
     await page.waitForTimeout(300);
-    for (let left = distance; Math.abs(left) > 2; left *= 0.88) {
-      await page.mouse.wheel(left * 0.12, left * 0.12 * slant);
+    for (const delta of deltas) {
+      await page.mouse.wheel(delta, delta * slant);
+      await page.waitForTimeout(16);
     }
   };
+  const flick = (first: number) => Array.from({ length: 40 }, (_, i) => first * 0.93 ** i);
   const width = (await pager.boundingBox())!.width;
-  const position = () => pager.evaluate((el) => el.scrollLeft / el.clientWidth);
 
   // The neighbouring space opens on its own conversation, with only its chats left in the list.
-  await swipe(-width * 1.5);
+  await wheel(flick(-40));
   await expect(switcher).toHaveAccessibleName("Side, switch space");
   await expect(title).toContainText("Helper");
   await expect(sidebar.getByRole("button", { name: /^Helper/ })).toBeVisible();
   await expect(sidebar.locator("[data-roster-bot-id]")).toHaveCount(1);
   await captureScreenshot(page, testInfo, "space-swiped");
 
-  // A light swipe moves the page a little, then it comes back and nothing switches.
+  // The page stays under the fingers; let go before halfway, it comes back and nothing switches.
   const furthest = pager.evaluate(
-    (el) =>
+    (view) =>
       new Promise<number>((resolve) => {
-        let far = 1;
-        el.addEventListener("scroll", () => {
-          const at = el.scrollLeft / el.clientWidth;
+        let far = 0;
+        const look = () => {
+          const at =
+            view.getBoundingClientRect().x - view.firstElementChild!.getBoundingClientRect().x;
           far = Math.max(far, at);
-          if (far > 1.1 && at < 1.005) resolve(far);
-        });
+          if (far > 0 && at === 0) resolve(far);
+          else requestAnimationFrame(look);
+        };
+        look();
       }),
   );
-  await swipe(width * 0.6);
-  expect(await furthest).toBeLessThan(1.4);
+  await wheel(Array(12).fill(width / 40));
+  expect(await furthest).toBeCloseTo(width * 0.3, 0);
   await expect(switcher).toHaveAccessibleName("Side, switch space");
   await expect(title).toContainText("Helper");
 
   // A scroll that only leans sideways stays a scroll, however long.
-  await swipe(width * 3, 1.2);
-  expect(await position()).toBeCloseTo(1, 2);
+  await wheel(flick(60), 1.2);
+  await expect(switcher).toHaveAccessibleName("Side, switch space");
 
-  // However hard the swipe, its momentum moves one space.
-  await swipe(width * 8);
+  // However hard the flick, its momentum moves one space.
+  await wheel(flick(150));
   await expect(title).toContainText("Scout");
   await expect(switcher).toHaveAccessibleName("Work, switch space");
 
-  // Past the last space comes All spaces, where the swipe stops; one swipe back leaves it.
-  await swipe(width * 1.5);
+  // Past the last space comes All spaces, then the first space again, both ways.
+  await wheel(flick(40));
   await expect(switcher).toHaveAccessibleName("All spaces, switch space");
   await expect(sidebar.locator("[data-space-block]")).toHaveCount(3);
-  await swipe(width * 1.5);
-  await expect.poll(position).toBeCloseTo(3, 2);
-  await expect(switcher).toHaveAccessibleName("All spaces, switch space");
-  await swipe(-width * 1.5);
-  await expect(switcher).toHaveAccessibleName("Work, switch space");
+  await wheel(flick(40));
+  await expect(switcher).toHaveAccessibleName("Personal, switch space");
   await expect(sidebar.locator("[data-space-block]")).toHaveCount(0);
+  await wheel(flick(-40));
+  await expect(switcher).toHaveAccessibleName("All spaces, switch space");
+  await wheel(flick(-40));
+  await expect(switcher).toHaveAccessibleName("Work, switch space");
 
   // A dot still switches, and the list follows it.
+  await expect(sidebar.locator("[data-space-block]")).toHaveCount(0);
   await sidebar.getByRole("button", { name: "Side", exact: true }).click();
   await expect(sidebar.getByRole("button", { name: /^Helper/ })).toBeVisible();
   await expect(title).toContainText("Helper");
