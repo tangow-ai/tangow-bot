@@ -13,6 +13,36 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
+#: src/pages/model-settings/memory-model-setting.tsx:110
+msgid "Apps"
+msgstr "Приложения"
+
+#: src/pages/SettingsOverlay.tsx:148
+msgid "Apps read at night"
+msgstr "Какие приложения читать ночью"
+
+#: src/pages/SettingsOverlay.tsx:278
+#: src/pages/SettingsOverlay.tsx:319
+msgid "Back to Memory"
+msgstr "Назад к памяти"
+
+#: src/pages/AccountMemory.tsx:281
+msgid "Noticed in your apps {count}"
+msgstr "Замечено в ваших приложениях ({count})"
+
+#: src/pages/AccountMemory.tsx:308
+#: src/pages/AccountMemory.tsx:310
+msgid "Save to memory"
+msgstr "Сохранить в памяти"
+
+#: src/pages/AccountMemory.tsx:300
+msgid "since {date}"
+msgstr "с {date}"
+
+#: src/pages/model-settings/memory-model-setting.tsx:113
+msgid "{enabled} of {total}"
+msgstr "{enabled} из {total}"
+
 #: src/pages/model-settings/memory-model-setting.tsx:66
 msgid "At night"
 msgstr "Ночью"

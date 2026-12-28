@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { ORPCError } from "@orpc/client";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -15,18 +16,33 @@ const files = vi.hoisted(() => vi.fn());
 const accountMemory = vi.hoisted(() => vi.fn());
 const updateMemory = vi.hoisted(() => vi.fn());
 vi.mock("../lib/rpc", () => ({
+  harnessAuth: vi.fn(),
   rpc: {
     agentSkills: api,
     bots: { list: async () => [] },
     computer: { files },
-    memory: { account: accountMemory, update: updateMemory },
+    memory: {
+      account: accountMemory,
+      update: updateMemory,
+      nightApps: async () => {
+        throw new ORPCError("NOT_FOUND");
+      },
+      observations: async () => {
+        throw new ORPCError("NOT_FOUND");
+      },
+    },
   },
 }));
-vi.mock("./model-settings/memory-model-setting", () => ({ MemoryModelSetting: () => null }));
+vi.mock("./model-settings/use-model-settings", () => ({
+  useModelSettings: () => ({ me: { dreamOn: true } }),
+}));
 vi.mock("../components/ArtifactFileCard", () => ({ formatBytes: () => "" }));
 vi.mock("@lingui/react/macro", () => {
   const t = (parts: TemplateStringsArray) => parts.join("");
-  return { useLingui: () => ({ t }), Trans: ({ children }: { children: ReactNode }) => children };
+  return {
+    useLingui: () => ({ t, i18n: { locale: "en" } }),
+    Trans: ({ children }: { children: ReactNode }) => children,
+  };
 });
 vi.mock("@tangow/ui-web", async (importOriginal) => {
   const { SettingRow } = await importOriginal<typeof import("@tangow/ui-web")>();
@@ -267,6 +283,23 @@ it("lists the first five root files, Show more for the rest, and every file of a
   }
 });
 
+it("keeps memory usable without errors on a server missing both app routes", async () => {
+  accountMemory.mockResolvedValueOnce([
+    { spaceId: null, spaceName: null, records: [], documents: [] },
+  ]);
+  const view = await mount(
+    <AccountMemory appsOpen={false} onOpenApps={vi.fn()} onSource={vi.fn()} />,
+  );
+  try {
+    expect(view.container.textContent).toContain("Review every night");
+    expect(view.container.textContent).toContain("About you");
+    expect(view.container.textContent).not.toMatch(/Apps|Noticed/);
+    expect(view.container.querySelector('[role="alert"]')).toBeNull();
+  } finally {
+    await view.unmount();
+  }
+});
+
 it("holds the other memory rows while an inline save runs", async () => {
   const doc = (id: string, path: string) => ({
     id,
@@ -292,7 +325,9 @@ it("holds the other memory rows while an inline save runs", async () => {
       documents: [doc("doc-1", "MEMORY.md"), doc("doc-2", "people.md")],
     },
   ]);
-  const view = await mount(<AccountMemory onSource={vi.fn()} />);
+  const view = await mount(
+    <AccountMemory appsOpen={false} onOpenApps={vi.fn()} onSource={vi.fn()} />,
+  );
   try {
     await act(async () => view.button("MEMORY.md").click());
     const editor = view.container.querySelector("textarea")!;
