@@ -19,10 +19,12 @@ How to write an entry:
 
 #### Added
 
+- **You can add and correct memories on web, desktop and mobile.** In Settings → Memory, add a fact about yourself or a space, or select a memory to edit it. You can also correct a bot’s own memories on its Knowledge tab.
 - **Your primary bot can review connected apps at night on web, desktop and mobile.** It remembers lasting facts from your own activity and keeps other findings under “Noticed in your apps” for you to save or delete. In Settings → Memory, you can switch off nightly reading for any app.
 
 #### Changed
 
+- On web, desktop and mobile, your morning check-in now uses the past two weeks of nightly app reviews to find unanswered requests with fewer broad searches of the same days.
 - On web, desktop and mobile, nightly reviews now pick up where each app left off and cover up to seven days of missed activity.
 - On web, desktop and mobile, your morning check-in can spot conflicts across your private bots and ask about a pattern from the past few days, even when nothing is due today.
 

@@ -21,10 +21,10 @@ export default function MemoryScreen() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const navigation = useNavigation();
-  const { view, recordId } = useLocalSearchParams<{ view?: string; recordId?: string }>();
+  const { view } = useLocalSearchParams<{ view?: string }>();
   const settings = useModelProviders();
   const { me, setMe, error, setError } = settings;
-  const review = useNightReview(view || recordId ? null : me, locale, readMe, setMe);
+  const review = useNightReview(view ? null : me, locale, readMe, setMe);
   const focused = useIsFocused();
   const {
     groups,
@@ -34,7 +34,7 @@ export default function MemoryScreen() {
     toggle: toggleApp,
     error: appError,
   } = useNightApps(
-    focused && (view === "apps" || (!view && !recordId && !!me?.dreamOn)),
+    focused && (view === "apps" || (!view && !!me?.dreamOn)),
     nightApps,
     setNightRead,
   );
@@ -75,9 +75,7 @@ export default function MemoryScreen() {
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
-        {recordId ? (
-          <MemoryGroups recordId={recordId} />
-        ) : view === "apps" ? (
+        {view === "apps" ? (
           <>
             <Stack.Screen options={{ title: t("Apps read at night") }} />
             {groups.map(({ spaceId, label, apps }) => (

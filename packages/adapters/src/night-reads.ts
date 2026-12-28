@@ -30,7 +30,7 @@ import {
   parseConnectorToolArgs,
   schemaFitsCatalog,
 } from "./lazy-tool-catalog.js";
-import { memoryLabels } from "./memory-tools.js";
+import { nightAppLabels } from "./memory-tools.js";
 import { connectedAccount, loadRunConnections } from "./run-connections.js";
 import { classifyToolEffect } from "./tool-approval-classification.js";
 
@@ -46,16 +46,7 @@ export async function nightReads(
 ) {
   const { prisma } = deps;
   const { userId, spaceId, signal } = context;
-  const labels = memoryLabels(
-    apps.map((app) => {
-      const name =
-        app.kind === "connection" && app.accountName
-          ? `${app.accountName} · ${app.name}`
-          : app.name;
-      return { id: app.id, name: `${name} (${app.space})` };
-    }),
-  );
-  const byId = new Map([...labels].map(([label, id]) => [id, label]));
+  const { labels, byId } = nightAppLabels(apps);
   const connections = (await loadRunConnections(prisma, context, true)).filter(
     (r) => r.status === "connected" && byId.has(r.id),
   );
