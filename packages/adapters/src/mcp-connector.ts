@@ -135,7 +135,12 @@ export class McpConnector implements ConnectorProvider {
     serverId?: string,
   ): Promise<Assignment[]> {
     if (context.allSpaces && !context.memberId) {
-      return this.primaryAssignments(context.userId, serverId, context.nightRead);
+      const { nightRead } = context;
+      if (typeof nightRead === "object") {
+        if (!nightRead.serverId || (serverId && serverId !== nightRead.serverId)) return [];
+        return this.primaryAssignments(context.userId, nightRead.serverId, true);
+      }
+      return this.primaryAssignments(context.userId, serverId, nightRead);
     }
     const where = {
       botId: context.botId,
@@ -265,10 +270,11 @@ export class McpConnector implements ConnectorProvider {
             }));
         } catch (error) {
           // A single unavailable server must not hide tools from other connectors.
-          getLogger().error(
-            `mcp discovery failed for server ${assignment.server.slug}:`,
-            sanitizeConnectorError(error),
-          );
+          if (!context.nightRead)
+            getLogger().error(
+              `mcp discovery failed for server ${assignment.server.slug}:`,
+              sanitizeConnectorError(error),
+            );
           await this.evict(this.sessionKey(assignment.server, context));
           return [];
         }

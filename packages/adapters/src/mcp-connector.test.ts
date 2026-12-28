@@ -1074,14 +1074,25 @@ describe("MCP servers of a primary bot's wake", () => {
     const state = { failNext: false, initializations: 0, headers: [] as Record<string, string>[] };
     vi.stubGlobal("fetch", mcpFetch(state));
     const connector = new McpConnector(prisma, secrets, { network: TEST_NETWORK });
-    const context = (allSpaces: boolean) =>
-      ({
-        spaceId: "home",
-        userId: "me",
-        botId: bot.id,
-        ...(allSpaces ? { allSpaces } : {}),
-        signal: new AbortController().signal,
-      }) as never;
+    const context = (allSpaces: boolean) => ({
+      spaceId: "home",
+      userId: "me",
+      botId: bot.id,
+      operationId: "discovery",
+      traceId: "discovery",
+      allSpaces,
+      signal: new AbortController().signal,
+    });
+
+    const home = await prisma.mcpServer.findFirstOrThrow({ where: { spaceId: "home" } });
+    await connector.discoverTools({ ...context(true), nightRead: { serverId: null } });
+    expect(state.initializations).toBe(0);
+    const journal = await connector.discoverTools({
+      ...context(true),
+      nightRead: { serverId: home.id },
+    });
+    expect(journal.map((tool) => tool.route?.resourceId)).toEqual([home.id]);
+    expect(state.initializations).toBe(1);
 
     const tools = await connector.discoverTools(context(true));
     expect(tools.map(({ name, appName }) => [name, appName])).toEqual([
