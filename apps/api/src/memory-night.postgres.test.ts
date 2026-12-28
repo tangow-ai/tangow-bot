@@ -24,6 +24,7 @@ import {
   dismissObservation,
   MarkdownMemoryStore,
   restoreMemory,
+  writeInsight,
   writeNightMemory,
 } from "@tangow/memory";
 import { afterAll, beforeAll, expect, it, onTestFinished, vi } from "vitest";
@@ -1489,17 +1490,19 @@ it("binds night citations to successful reads and checks effects, rules and revo
       yield { type: "result", data: { body: "x".repeat(150000) } };
     },
   };
-  const rule = (matchValue: string) =>
+  const rule = (matchValue: string, effect = "require_approval") =>
     prisma.actionApprovalRule.create({
       data: {
         spaceId: work,
         createdByUserId: userId,
-        effect: "always_allow",
+        effect,
         matchKind: "tool",
         matchValue,
       },
     });
   await rule("read_private");
+  await rule("send_mail", "always_allow");
+  await rule("list_mail", "always_allow");
   let failure: unknown;
   let complete = false;
   await f.night(
@@ -1678,4 +1681,101 @@ it("promotes a visible observation once and expires only unseen observations aft
   ]);
   await f.toggle(false);
   expect(await observations()).toMatchObject([{ id: "recent" }]);
+});
+
+async function appNight(label: string) {
+  const f = await sharedNight(label);
+  const { userId, spaceId } = f.actor;
+  const app = await prisma.mcpServer.create({
+    data: { userId, spaceId, name: "Mail", slug: "mail", transport: "sse" },
+  });
+  return { ...f, seenIn: [app.id] };
+}
+
+it("keeps app corrections with the original bot or person and refuses mixed audiences", async () => {
+  const f = await appNight("audiences");
+  const { userId, seenIn } = f;
+  const other = await f.addBot("-other");
+  const createdAt = new Date("2025-01-01");
+  await prisma.memory.createMany({
+    data: [
+      { ...other.target, id: "peerfact", text: "A", createdAt },
+      { userId, id: "userfact", text: "B", createdAt },
+    ],
+  });
+  const correct = (content: string, ...replaces: string[]) =>
+    writeInsight(prisma, f.target, new Date(), {
+      content,
+      replaces,
+      about: "bot",
+      seenIn,
+      date: new Date("2025-02-01"),
+    });
+  expect(await correct("Mixed", "peerfact", "userfact")).toHaveProperty("error");
+  await correct("C", "peerfact");
+  await correct("D", "userfact");
+  expect(
+    await prisma.memory.findMany({ where: { userId, ...activeMemory }, orderBy: { text: "asc" } }),
+  ).toMatchObject([
+    { ...other.target, text: "C" },
+    { userId, spaceId: null, botId: null, text: "D" },
+  ]);
+});
+
+it("keeps deleted app facts withheld after confirmation or several chat corrections", async () => {
+  const f = await appNight("withheld");
+  const { userId, seenIn } = f;
+  const store = new MarkdownMemoryStore(prisma);
+  const say = async (text: string, id: string) =>
+    store.save(
+      {
+        scope: "bot",
+        botId: f.botId,
+        text,
+        sourceMessageId: (await f.send(text)).id,
+        sourceThreadId: f.threadId,
+        replaces: { id, botId: f.botId, personal: false, team: false, keepLevel: true },
+      },
+      { ...f.actor, operationId: "day", traceId: "test", signal: new AbortController().signal },
+    );
+  await prisma.memory.createMany({
+    data: [
+      { ...f.target, id: "confirm", text: "Same", seenIn },
+      { ...f.target, id: "change", text: "First", seenIn },
+    ],
+  });
+  const confirmed = await say("Same", "confirm");
+  const corrected = await say("Last", (await say("Second", "change")).id);
+  await deleteMemory(prisma, f.actor, confirmed.id);
+  await deleteMemory(prisma, f.actor, corrected.id);
+  await f.night();
+  await f.night();
+  const hidden = await prisma.memory.findMany({
+    where: { userId, hiddenAt: { not: null } },
+    orderBy: { text: "asc" },
+  });
+  expect(hidden).toMatchObject([{ text: "Last" }, { text: "Same", seenIn }]);
+});
+
+it("counts only visible observations and refreshes an identical one at the limit", async () => {
+  const f = await appNight("limit");
+  const { userId, seenIn } = f;
+  await prisma.observation.createMany({
+    data: Array.from({ length: 50 }, (_, i) => ({
+      id: `cap${i}`,
+      userId,
+      text: `Signal ${i}`,
+      seenIn: i === 0 ? ["missing"] : seenIn,
+    })),
+  });
+  const record = (text: string, now: Date) => writeInsight(prisma, f.target, now, { text, seenIn });
+  const first = new Date("2025-05-01"),
+    last = new Date("2025-05-03");
+  const result = await record("Last", first);
+  expect(result).toHaveProperty("id");
+  expect(await record("Last", last)).toEqual(result);
+  expect(await record("Extra", last)).toHaveProperty("error");
+  expect(await prisma.observation.findMany({ where: { userId, text: "Last" } })).toMatchObject([
+    { firstSeenAt: first, lastSeenAt: last },
+  ]);
 });

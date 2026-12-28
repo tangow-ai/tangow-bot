@@ -664,15 +664,20 @@ export async function memoryNight(deps: NightDeps, userId: string, now = new Dat
     (row) =>
       +row.hiddenAt! < cutoff || (!tidyFailed && !pending.some((bot) => appliesTo(row, bot))),
   );
-  if (purge.length)
-    await prisma.memory.deleteMany({
-      where: {
-        userId,
-        id: { in: purge.map((row) => row.id) },
-        seenIn: { isEmpty: true },
-        hiddenAt: { not: null },
-      },
-    });
+  if (purge.length) {
+    // App facts can be rediscovered even after several corrections in chat.
+    await prisma.$executeRaw`
+      WITH RECURSIVE history(root, id, apps) AS (
+        SELECT id, id, "seenIn" FROM memories
+        WHERE "userId" = ${userId} AND "hiddenAt" IS NOT NULL
+          AND id = ANY(${purge.map((row) => row.id)}::text[])
+        UNION ALL
+        SELECT h.root, m.id, m."seenIn" FROM memories m JOIN history h ON m."replacedById" = h.id
+      )
+      DELETE FROM memories WHERE id IN (
+        SELECT root FROM history GROUP BY root HAVING bool_and(cardinality(apps) = 0)
+      )`;
+  }
   await prisma.observation.deleteMany({
     where: { userId, dismissedAt: null, lastSeenAt: { lt: new Date(cutoff) } },
   });

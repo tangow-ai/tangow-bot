@@ -566,6 +566,7 @@ it("shows observations only to the primary in a private turn or morning, outside
   const app = await prisma.mcpServer.create({
     data: { spaceId, userId, name: "Labs", slug: "labs", transport: "streamable_http" },
   });
+  await prisma.user.update({ where: { id: userId }, data: { dreamOn: true } });
   await prisma.observation.create({ data: { id: "lab", userId, text: marker, seenIn: [app.id] } });
   const morning = await wake();
   await run.continueRun(morning!.id);

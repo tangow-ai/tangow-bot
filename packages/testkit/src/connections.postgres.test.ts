@@ -170,6 +170,8 @@ describeWithDatabase("Composio catalog reconciliation", () => {
       ],
     });
     const list = (as = cookie) => rpc(app, as, "memory/observations");
+    expect(await list()).toEqual([]);
+    await db.user.update({ where: { id: userId }, data: { dreamOn: true } });
     const set = (nightRead: boolean, as = cookie) =>
       rpc(app, as, "memory/setNightRead", { kind: "connection", id: connectionId, nightRead });
     expect(await list()).toMatchObject([{ id, apps: ["Mail", "Issues"] }]);

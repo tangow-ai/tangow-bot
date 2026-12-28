@@ -34,7 +34,7 @@ export async function nightApps(db: Prisma.TransactionClient, userId: string) {
 
 export async function visibleObservations(db: Prisma.TransactionClient, userId: string) {
   const rows = await db.observation.findMany({
-    where: { userId, dismissedAt: null },
+    where: { userId, dismissedAt: null, user: { dreamOn: true } },
     orderBy: { lastSeenAt: "desc" },
   });
   if (!rows.length) return [];

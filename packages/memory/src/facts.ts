@@ -47,7 +47,7 @@ export async function saveFact(
     if (!createdAt && sourceMessageId && existing.sourceMessageId !== sourceMessageId) {
       await tx.memory.update({
         where: { id: existing.id },
-        data: { createdAt: new Date(), sourceMessageId, sourceThreadId, seenIn },
+        data: { createdAt: new Date(), sourceMessageId, sourceThreadId },
       });
     }
     return { id: existing.id, created: false };
