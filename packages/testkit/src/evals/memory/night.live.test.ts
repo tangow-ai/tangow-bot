@@ -165,24 +165,28 @@ describe.skipIf(!codex && process.env.VERIFY_NIGHT_EVAL !== "1")(
       async ({ scenario, id, attempt }) => {
         const { prisma, pool } = await database(`channel_${id}_${attempt}`);
         try {
-          const { userId, groupId } = await seedChannelNight(
+          const { userId, groupId, tomorrow } = await seedChannelNight(
             prisma,
             provider,
             codex ? model : "sonnet",
             scenario,
           );
           const trial = { calls: 0, stop: new AbortController() };
-          await observer.run(trial, () =>
-            memoryNight(
-              {
-                prisma,
-                secretStore: new EncryptedSecretStore("synthetic"),
-                runtime: new ModelCallRuntime(),
-              },
-              userId,
-              new Date("2026-03-11"),
-            ),
-          );
+          const deps = {
+            prisma,
+            secretStore: new EncryptedSecretStore("synthetic"),
+            runtime: new ModelCallRuntime(),
+          };
+          const review = (day: string) =>
+            observer.run(trial, () => memoryNight(deps, userId, new Date(day)));
+          await review("2026-03-11");
+          if (tomorrow) {
+            expect(await prisma.memory.count({ where: { groupId } })).toBe(0);
+            await prisma.sessionEntry.create({
+              data: { ...tomorrow, createdAt: new Date("2026-03-11T12:00Z") },
+            });
+            await review("2026-03-12");
+          }
           const rows = await prisma.memory.findMany({
             where: { groupId, replacedById: null, endedAt: null },
             select: { text: true, sourceMessageId: true },
@@ -198,7 +202,10 @@ describe.skipIf(!codex && process.env.VERIFY_NIGHT_EVAL !== "1")(
             { mode: 0o600 },
           );
           expect(report.failed).toBe(false);
-          expect(trial).toMatchObject({ calls: 1, model });
+          expect(trial).toMatchObject({
+            calls: tomorrow || scenario.messages.length > 50 ? 2 : 1,
+            model,
+          });
           expect(rows).toHaveLength(scenario.expected ? 1 : 0);
           for (const detail of scenario.expected ?? []) expect(rows[0]!.text).toMatch(detail);
           if (scenario.expected)

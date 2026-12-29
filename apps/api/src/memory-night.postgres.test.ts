@@ -2558,3 +2558,48 @@ it("keeps the newest confirmation when a channel fact is saved again", async () 
     sourceThreadId: threadId,
   });
 });
+
+it("carries a public question across nights without exposing a hidden peer reply", async () => {
+  const { f, sessionId, fromBot } = await channelNight("overnight");
+  await prisma.run.update({ where: { id: fromBot.runId }, data: { trigger: "bot_message" } });
+  const post = (text: string) => ({ source: "app", blocks: [{ kind: "text", text }] });
+  await prisma.sessionEntry.createMany({
+    data: [
+      {
+        id: "cover",
+        sessionId,
+        seq: 1,
+        type: "user.message",
+        payload: post("Print the cover in red?"),
+      },
+      {
+        id: "internal",
+        sessionId,
+        seq: 2,
+        type: "assistant.text",
+        runId: fromBot.runId,
+        botId: f.botId,
+        payload: post("Private peer reply"),
+      },
+    ],
+  });
+  await f.night();
+  await prisma.sessionEntry.create({
+    data: {
+      id: "approval",
+      sessionId,
+      seq: 3,
+      type: "user.message",
+      payload: post("Yes, go for it."),
+    },
+  });
+  await f.night();
+  for (const r of f.runs) expect(r.prompt).not.toContain("Private peer reply");
+  expect(JSON.parse(f.runs[1]!.prompt)).toMatchObject({
+    alreadyRead: [
+      { text: "Print on blue paper" },
+      { id: "cover", text: "Print the cover in red?" },
+    ],
+    messages: [{ id: "approval", text: "Yes, go for it." }],
+  });
+});

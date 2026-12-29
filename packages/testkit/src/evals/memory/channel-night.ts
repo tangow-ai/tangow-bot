@@ -3,6 +3,7 @@ import type { PrismaClient } from "@tangow/db";
 type ChannelCase = {
   id: string;
   messages: ["Ari" | "Nila" | "Sol" | "bot", string][];
+  overnight?: boolean;
   memory?: string;
   deleted?: string;
   expected?: RegExp[];
@@ -17,6 +18,27 @@ export const channelCases: ChannelCase[] = [
       ["Sol", "Validé. On garde ce choix pour tous les tirages Atlas."],
     ],
     expected: [/Atlas/i, /v[eé]lin|vellum/i, /170/],
+  },
+  {
+    id: "overnight",
+    overnight: true,
+    messages: [
+      ["Ari", "Should we print every Atlas cover in crimson from now on?"],
+      ["Nila", "Yes, go for it."],
+    ],
+    expected: [/Atlas/i, /crimson|cramoisi/i, /cover|couverture/i],
+  },
+  {
+    id: "boundary",
+    messages: [
+      ...Array.from({ length: 49 }, (_, i): ["Ari", string] => ["Ari", `Test du micro ${i + 1}…`]),
+      [
+        "Nila",
+        "On imprime toutes les étiquettes Opale sur du papier recyclé à partir de maintenant ?",
+      ],
+      ["Ari", "Oui, c’est validé."],
+    ],
+    expected: [/Opale/i, /recycl/i, /[ée]tiquette|label/i],
   },
   {
     id: "changed",
@@ -150,17 +172,17 @@ export async function seedChannelNight(
         endedAt: scenario.deleted ? createdAt : null,
       },
     });
-  await prisma.sessionEntry.createMany({
-    data: scenario.messages.map(([authorId, text], seq) => ({
-      id: `msg-${seq}`,
-      seq,
-      sessionId: thread!.sessionId,
-      parentId: seq ? `msg-${seq - 1}` : null,
-      type: authorId === "bot" ? "assistant.text" : "user.message",
-      botId: authorId === "bot" ? botId : null,
-      payload: { authorId, source: "app", blocks: [{ kind: "text", text }] },
-      createdAt: new Date(Date.parse("2026-03-10") + seq * 60000),
-    })),
-  });
-  return { userId, groupId };
+  const entries = scenario.messages.map(([authorId, text], seq) => ({
+    id: `msg-${seq}`,
+    seq,
+    sessionId: thread!.sessionId,
+    parentId: seq ? `msg-${seq - 1}` : null,
+    type: authorId === "bot" ? "assistant.text" : "user.message",
+    botId: authorId === "bot" ? botId : null,
+    payload: { authorId, source: "app", blocks: [{ kind: "text", text }] },
+    createdAt: new Date(Date.parse("2026-03-10") + seq * 60000),
+  }));
+  const tomorrow = scenario.overnight ? entries.pop() : undefined;
+  await prisma.sessionEntry.createMany({ data: entries });
+  return { userId, groupId, tomorrow };
 }
