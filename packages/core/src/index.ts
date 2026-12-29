@@ -51,8 +51,6 @@ export * from "./field-save.js";
 export * from "./group-mentions.js";
 export * from "./group-picks.js";
 export * from "./helper-profile.js";
-export * from "./home-widget/guide.js";
-export * from "./home-widget/normalize.js";
 export * from "./http-response.js";
 export * from "./image-stack.js";
 export * from "./library-preview.js";
