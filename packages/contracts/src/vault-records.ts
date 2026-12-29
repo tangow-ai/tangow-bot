@@ -6,6 +6,7 @@ export type VaultRecordKind = z.infer<typeof VaultRecordKind>;
 
 export const vaultRecordLimits = {
   number: 32,
+  securityCode: 4,
   expiry: 9,
   name: 120,
   email: 254,
@@ -31,6 +32,8 @@ const cardNumber = z
   .max(vaultRecordLimits.number)
   .transform((value) => value.replace(/[\s-]/g, ""))
   .refine(isVaultCardNumber, "Enter a valid card number");
+
+export const VaultCardSecurityCode = z.string().regex(/^\d{3,4}$/);
 
 export const VaultCardExpiry = z
   .string()
@@ -93,14 +96,14 @@ const contactFields = z.object({
 const card = cardFields.extend({ number: cardNumber });
 
 export const VaultRecordContent = z.discriminatedUnion("kind", [
-  card,
+  card.extend({ securityCode: VaultCardSecurityCode.optional() }),
   contactFields.omit({ label: true }),
 ]);
 export type VaultRecordContent = z.infer<typeof VaultRecordContent>;
 
 export const VaultRecordKey = z.object({ id: z.string().uuid() });
 export const VaultRecordCreate = z.discriminatedUnion("kind", [
-  card.extend({ ...metadata.shape, ...billing.shape }),
+  card.extend({ ...metadata.shape, ...billing.shape, securityCode: VaultCardSecurityCode }),
   contactFields.extend(metadata.shape),
 ]);
 export type VaultRecordCreate = z.infer<typeof VaultRecordCreate>;
@@ -111,6 +114,7 @@ export const VaultRecordUpdate = z.discriminatedUnion("kind", [
     ...metadata.shape,
     ...billing.shape,
     number: z.union([z.literal(""), cardNumber]).optional(),
+    securityCode: z.union([z.literal(""), VaultCardSecurityCode]).optional(),
   }),
   contactFields.extend({ ...VaultRecordKey.shape, ...metadata.shape }),
 ]);

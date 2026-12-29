@@ -15,6 +15,7 @@ import {
   vaultRecordDraft,
   vaultRecordInput,
   vaultRecordReady,
+  vaultSecurityCodeInvalid,
 } from "@tangow/core";
 import {
   Button,
@@ -23,11 +24,12 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  InputGroupButton,
   Label,
   NativeSelect,
   NativeSelectOption,
 } from "@tangow/ui-web";
-import { Contact, CreditCard, Plus, X } from "lucide-react";
+import { Contact, CreditCard, Eye, EyeOff, Plus, X } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { rpc } from "../lib/rpc";
@@ -266,12 +268,17 @@ function VaultRecordForm({
 }) {
   const { t, i18n } = useLingui();
   const [draft, setDraft] = useState(() => vaultRecordDraft(kind, detail));
-  const [checkExpiry, setCheckExpiry] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [showCode, setShowCode] = useState(false);
   const countries = useMemo(() => vaultCountries(i18n.locale), [i18n.locale]);
   const ready = vaultRecordReady(draft, Boolean(detail));
   const expiryIssue =
     draft.kind === "card" &&
     vaultExpiryIssue(draft.expiry, detail?.kind === "card" ? detail.expiry : undefined);
+
+  const codeInvalid =
+    draft.kind === "card" &&
+    vaultSecurityCodeInvalid(draft.securityCode, !detail || Boolean(draft.number.trim()));
 
   return (
     <form
@@ -279,8 +286,8 @@ function VaultRecordForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (busy || !ready) return;
-        setCheckExpiry(true);
-        if (!expiryIssue) onSave(vaultRecordInput(draft));
+        setSubmitted(true);
+        if (!expiryIssue && !codeInvalid) onSave(vaultRecordInput(draft));
       }}
     >
       <div className="min-h-0 overflow-y-auto px-1 pb-1">
@@ -305,13 +312,39 @@ function VaultRecordForm({
                   autoComplete="cc-exp"
                   maxLength={vaultRecordLimits.expiry}
                   error={
-                    checkExpiry && expiryIssue
+                    submitted && expiryIssue
                       ? expiryIssue === "format"
                         ? t`Enter an expiry date in MM / YY format`
                         : t`Enter a current card expiry date`
                       : undefined
                   }
                   onChange={(expiry) => setDraft({ ...draft, expiry })}
+                />
+                <LabeledInput
+                  label={t`Security code`}
+                  value={draft.securityCode}
+                  type={showCode ? "text" : "password"}
+                  autoComplete="cc-csc"
+                  inputMode="numeric"
+                  maxLength={vaultRecordLimits.securityCode}
+                  hint={
+                    detail && !draft.number.trim()
+                      ? t`Leave blank to keep the security code`
+                      : undefined
+                  }
+                  error={
+                    submitted && codeInvalid ? t`Enter a 3 or 4 digit security code` : undefined
+                  }
+                  onChange={(securityCode) => setDraft({ ...draft, securityCode })}
+                  trailing={
+                    <InputGroupButton
+                      size="icon-xs"
+                      aria-label={showCode ? t`Hide security code` : t`Show security code`}
+                      onClick={() => setShowCode(!showCode)}
+                    >
+                      {showCode ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+                    </InputGroupButton>
+                  }
                 />
               </div>
               <div className="grid grid-cols-2 items-end gap-4">

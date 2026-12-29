@@ -2430,6 +2430,10 @@ msgstr ""
 msgid "Engage when... Ignore..."
 msgstr ""
 
+#: src/pages/VaultRecordDialog.tsx:336
+msgid "Enter a 3 or 4 digit security code"
+msgstr ""
+
 #: src/pages/VaultRecordDialog.tsx:311
 msgid "Enter a current card expiry date"
 msgstr ""
@@ -2770,6 +2774,10 @@ msgstr ""
 msgid "Hide password"
 msgstr "पासवर्ड छिपाएँ"
 
+#: src/pages/VaultRecordDialog.tsx:342
+msgid "Hide security code"
+msgstr ""
+
 #: src/pages/bot-page/model-options.ts:22
 #: src/pages/model-settings/model-detail.tsx:180
 msgid "High"
@@ -3018,6 +3026,10 @@ msgstr "मौजूदा नंबर रखने के लिए खाल�
 #: src/pages/VaultSettingsPanel.tsx:459
 msgid "Leave blank to keep the current value"
 msgstr "मौजूदा मान बनाए रखने के लिए खाली छोड़ें"
+
+#: src/pages/VaultRecordDialog.tsx:332
+msgid "Leave blank to keep the security code"
+msgstr ""
 
 #: src/pages/BotContextMenu.tsx:242
 #: src/pages/GroupPanel.tsx:426
@@ -4499,6 +4511,10 @@ msgstr "खोजा जा रहा है…"
 msgid "Section"
 msgstr ""
 
+#: src/pages/VaultRecordDialog.tsx:324
+msgid "Security code"
+msgstr ""
+
 #: src/pages/VaultBotPicker.tsx:28
 #: src/pages/VaultRecordDialog.tsx:213
 #: src/pages/VaultSettingsPanel.tsx:348
@@ -4662,6 +4678,10 @@ msgstr "और दिखाएँ"
 #: src/pages/Auth.tsx:150
 msgid "Show password"
 msgstr "पासवर्ड दिखाएँ"
+
+#: src/pages/VaultRecordDialog.tsx:342
+msgid "Show security code"
+msgstr ""
 
 #: src/pages/Auth.tsx:168
 #: src/pages/Auth.tsx:313

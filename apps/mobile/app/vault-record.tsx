@@ -9,10 +9,11 @@ import {
   vaultRecordDraft,
   vaultRecordInput,
   vaultRecordReady,
+  vaultSecurityCodeInvalid,
 } from "@tangow/core";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import { Alert, ScrollView, StyleSheet } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet } from "react-native";
 import {
   Group,
   GroupAction,
@@ -23,6 +24,7 @@ import {
 } from "../components/bot-page/kit";
 import { SpokenError } from "../components/bot-page/spoken-error";
 import { NativeMenu } from "../components/native-menu";
+import { NativeSymbol } from "../components/native-symbol";
 import { PreviewSheet } from "../components/preview-sheet";
 import { VaultBotPicker } from "../components/vault-bot-picker";
 import { VaultField } from "../components/vault-field";
@@ -58,7 +60,8 @@ function RecordScreen({ kind, item }: { kind: VaultRecordKind; item?: VaultRecor
   const styles = useThemedStyles(createStyles);
   const [editing, setEditing] = useState(!item);
   const [draft, setDraft] = useState(() => vaultRecordDraft(kind, item));
-  const [checkExpiry, setCheckExpiry] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [showCode, setShowCode] = useState(false);
   const botRead = useFocusedRead(readVaultBots, []);
   const contactsRead = useFocusedRead(
     () => (kind === "card" ? readVaultContacts() : Promise.resolve([])),
@@ -86,10 +89,14 @@ function RecordScreen({ kind, item }: { kind: VaultRecordKind; item?: VaultRecor
     draft.kind === "card" &&
     vaultExpiryIssue(draft.expiry, item?.kind === "card" ? item.expiry : undefined);
 
+  const codeInvalid =
+    draft.kind === "card" &&
+    vaultSecurityCodeInvalid(draft.securityCode, !item || Boolean(draft.number.trim()));
+
   async function save() {
     if (!ready || busy) return;
-    setCheckExpiry(true);
-    if (expiryIssue) return;
+    setSubmitted(true);
+    if (expiryIssue || codeInvalid) return;
     setBusy(true);
     setError("");
     try {
@@ -109,7 +116,8 @@ function RecordScreen({ kind, item }: { kind: VaultRecordKind; item?: VaultRecor
       return;
     }
     setDraft(vaultRecordDraft(kind, item));
-    setCheckExpiry(false);
+    setSubmitted(false);
+    setShowCode(false);
     setError("");
     setEditing(false);
   }
@@ -238,7 +246,7 @@ function RecordScreen({ kind, item }: { kind: VaultRecordKind; item?: VaultRecor
               textContentType="creditCardExpiration"
               keyboardType="numbers-and-punctuation"
               error={
-                checkExpiry && expiryIssue
+                submitted && expiryIssue
                   ? expiryIssue === "format"
                     ? t("Enter an expiry date in MM / YY format")
                     : t("Enter a current card expiry date")
@@ -247,6 +255,37 @@ function RecordScreen({ kind, item }: { kind: VaultRecordKind; item?: VaultRecor
               editable={!busy}
               maxLength={vaultRecordLimits.expiry}
               onChangeText={(expiry) => setDraft({ ...draft, expiry })}
+            />
+            <VaultField
+              label={t("Security code")}
+              testID="vault-card-security-code"
+              value={draft.securityCode}
+              secureTextEntry={!showCode}
+              autoComplete="cc-csc"
+              textContentType="creditCardSecurityCode"
+              keyboardType="number-pad"
+              maxLength={vaultRecordLimits.securityCode}
+              editable={!busy}
+              hint={
+                item && !draft.number.trim()
+                  ? t("Leave blank to keep the security code")
+                  : undefined
+              }
+              error={submitted && codeInvalid ? t("Enter a 3 or 4 digit security code") : undefined}
+              onChangeText={(securityCode) => setDraft({ ...draft, securityCode })}
+              trailing={
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={showCode ? t("Hide security code") : t("Show security code")}
+                  hitSlop={8}
+                  onPress={() => setShowCode(!showCode)}
+                >
+                  <NativeSymbol
+                    ios={showCode ? "eye.slash" : "eye"}
+                    android={showCode ? "eye-off-outline" : "eye-outline"}
+                  />
+                </Pressable>
+              }
             />
             <VaultField
               label={t("Name on card (Optional)")}

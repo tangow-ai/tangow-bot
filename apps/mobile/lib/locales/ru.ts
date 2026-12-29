@@ -1140,4 +1140,9 @@ export const RU_MESSAGES: Record<string, string> = {
   "Remove email": "Удалить электронную почту",
   "Remove phone": "Удалить телефон",
   "State or region": "Штат или регион",
+  "Security code": "Код безопасности",
+  "Show security code": "Показать код безопасности",
+  "Hide security code": "Скрыть код безопасности",
+  "Enter a 3 or 4 digit security code": "Введите код безопасности из 3 или 4 цифр",
+  "Leave blank to keep the security code": "Оставьте поле пустым, чтобы сохранить код безопасности",
 };

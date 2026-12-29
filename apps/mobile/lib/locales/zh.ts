@@ -1111,4 +1111,9 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Remove email": "移除邮箱",
   "Remove phone": "移除电话",
   "State or region": "州或地区",
+  "Security code": "安全码",
+  "Show security code": "显示安全码",
+  "Hide security code": "隐藏安全码",
+  "Enter a 3 or 4 digit security code": "请输入 3 或 4 位安全码",
+  "Leave blank to keep the security code": "留空以保留原安全码",
 };

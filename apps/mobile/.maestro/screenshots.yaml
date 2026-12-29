@@ -377,12 +377,15 @@ tags:
     id: "vault-card-expiry"
 - inputText: "1249"
 - tapOn:
+    id: "vault-card-security-code"
+- inputText: "007"
+- tapOn:
     id: "vault-card-nickname"
 - inputText: "Travel card"
 - hideKeyboard
 - scrollUntilVisible:
-    element: "Billing address (Optional).*"
-- tapOn: "Billing address (Optional).*"
+    element: "Billing address.*"
+- tapOn: "Billing address.*"
 - tapOn: "Alex Example"
 - tapOn: "Save"
 - extendedWaitUntil:

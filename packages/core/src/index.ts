@@ -125,6 +125,7 @@ export {
   vaultRecordDraft,
   vaultRecordInput,
   vaultRecordReady,
+  vaultSecurityCodeInvalid,
   vaultTypeView,
 } from "./vault.js";
 export * from "./waiting-ask.js";

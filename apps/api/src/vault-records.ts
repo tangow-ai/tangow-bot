@@ -15,6 +15,7 @@ import {
 import type { Prisma, PrismaClient } from "@tangow/db";
 
 type VaultRecordDeps = { prisma: PrismaClient; secrets: SecretStore };
+type RecordToSeal = VaultRecordContent & { label?: string; instructions?: string };
 type Scope = Pick<Actor, "userId" | "spaceId">;
 
 function scope({ userId, spaceId }: Scope) {
@@ -84,7 +85,7 @@ async function recordSettings(
 async function sealRecord(
   secrets: SecretStore,
   id: string,
-  input: VaultRecordCreate,
+  input: RecordToSeal,
   previous?: VaultRecordContent,
 ) {
   const displayFields =
@@ -208,12 +209,17 @@ export function updateVaultRecord(
         const row = await tx.vaultRecord.findUniqueOrThrow({ where: { id } });
         if (row.kind !== input.kind) throw new ORPCError("BAD_REQUEST");
 
-        let next: VaultRecordCreate;
+        let next: RecordToSeal;
         let previous: VaultRecordContent | undefined;
         if (input.kind === "card") {
           previous = await openRecord(secrets, row);
           if (previous.kind !== "card") throw new ORPCError("INTERNAL_SERVER_ERROR");
-          next = { ...input, number: input.number || previous.number };
+          const number = input.number || previous.number;
+          if (number !== previous.number && !input.securityCode)
+            throw new ORPCError("BAD_REQUEST", {
+              message: "Enter the security code for the new card number",
+            });
+          next = { ...input, number, securityCode: input.securityCode || previous.securityCode };
         } else {
           next = input;
         }

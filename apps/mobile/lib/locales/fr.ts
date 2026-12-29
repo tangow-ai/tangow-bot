@@ -1080,4 +1080,10 @@ export const FR_MESSAGES: Record<string, string> = {
   "Remove email": "Supprimer l’adresse e-mail",
   "Remove phone": "Supprimer le téléphone",
   "State or region": "État ou région",
+  "Security code": "Code de sécurité",
+  "Show security code": "Afficher le code de sécurité",
+  "Hide security code": "Masquer le code de sécurité",
+  "Enter a 3 or 4 digit security code": "Saisissez un code de sécurité de 3 ou 4 chiffres",
+  "Leave blank to keep the security code":
+    "Laissez ce champ vide pour conserver le code de sécurité",
 };

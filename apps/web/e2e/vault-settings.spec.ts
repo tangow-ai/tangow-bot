@@ -470,13 +470,19 @@ test("saves complete contact details and links a card from the vault", async ({
   await expect(dialog.getByRole("heading", { name: "New card" })).toBeVisible();
   await capture("vault-card-add", "Card number");
   const numberField = dialog.getByLabel("Card number", { exact: true });
+  const securityCode = dialog.getByLabel("Security code", { exact: true });
   const expiry = dialog.getByLabel("Expiry date", { exact: true });
   const billing = dialog.getByLabel("Billing address (Optional)", { exact: true });
   await numberField.fill(number);
+  await securityCode.fill("007");
   await expiry.fill("1349");
   await save.click();
   await expect(dialog.getByRole("alert")).toHaveText("Enter an expiry date in MM / YY format");
   await expiry.fill("1249");
+  await expect(securityCode).toHaveAttribute("type", "password");
+  await dialog.getByRole("button", { name: "Show security code" }).click();
+  await expect(securityCode).toHaveAttribute("type", "text");
+  await dialog.getByRole("button", { name: "Hide security code" }).click();
   await dialog.getByLabel("Name on card (Optional)").fill("Alex Example");
   await dialog.getByLabel("Nickname (Optional)").fill("Travel card");
   await billing.selectOption({ label: "Example home" });
@@ -530,6 +536,7 @@ test("saves complete contact details and links a card from the vault", async ({
 
   await edit.click();
   await expect(numberField).toHaveValue("");
+  await expect(securityCode).toHaveValue("");
   await expect(billing.locator("option:checked")).toHaveText("Example home");
   await capture("vault-card-edit", "Card number");
   await expiry.fill("11/2049");

@@ -7,7 +7,12 @@ import type {
   VaultRecordKind,
   VaultRecordSummary,
 } from "@tangow/contracts";
-import { isCurrentVaultExpiry, VaultCardExpiry, vaultCountryCodes } from "@tangow/contracts";
+import {
+  isCurrentVaultExpiry,
+  VaultCardExpiry,
+  VaultCardSecurityCode,
+  vaultCountryCodes,
+} from "@tangow/contracts";
 import { siteOrigin } from "./bot-sharing.js";
 import { previewSiteInitial } from "./link-preview.js";
 
@@ -186,6 +191,7 @@ export function vaultRecordDraft(kind: VaultRecordKind, item?: VaultRecordDetail
       ...metadata,
       kind,
       number: "",
+      securityCode: "",
       expiry: card?.expiry ?? "",
       holder: card?.holder ?? "",
       nickname: card?.nickname ?? "",
@@ -223,6 +229,10 @@ export function vaultRecordReady(draft: ReturnType<typeof vaultRecordDraft>, edi
   return draft.kind === "card"
     ? Boolean((editing || draft.number.trim()) && draft.expiry.trim())
     : Boolean(draft.fullName.trim());
+}
+
+export function vaultSecurityCodeInvalid(code: string, requiresCode: boolean) {
+  return (requiresCode || code !== "") && !VaultCardSecurityCode.safeParse(code).success;
 }
 
 export function vaultExpiryIssue(value: string, previous: string | undefined, now = new Date()) {

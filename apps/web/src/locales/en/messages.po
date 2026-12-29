@@ -2430,6 +2430,10 @@ msgstr "End call"
 msgid "Engage when... Ignore..."
 msgstr "Engage when... Ignore..."
 
+#: src/pages/VaultRecordDialog.tsx:336
+msgid "Enter a 3 or 4 digit security code"
+msgstr "Enter a 3 or 4 digit security code"
+
 #: src/pages/VaultRecordDialog.tsx:311
 msgid "Enter a current card expiry date"
 msgstr "Enter a current card expiry date"
@@ -2770,6 +2774,10 @@ msgstr "Hide key"
 msgid "Hide password"
 msgstr "Hide password"
 
+#: src/pages/VaultRecordDialog.tsx:342
+msgid "Hide security code"
+msgstr "Hide security code"
+
 #: src/pages/bot-page/model-options.ts:22
 #: src/pages/model-settings/model-detail.tsx:180
 msgid "High"
@@ -3018,6 +3026,10 @@ msgstr "Leave blank to keep the current number"
 #: src/pages/VaultSettingsPanel.tsx:459
 msgid "Leave blank to keep the current value"
 msgstr "Leave blank to keep the current value"
+
+#: src/pages/VaultRecordDialog.tsx:332
+msgid "Leave blank to keep the security code"
+msgstr "Leave blank to keep the security code"
 
 #: src/pages/BotContextMenu.tsx:242
 #: src/pages/GroupPanel.tsx:426
@@ -4499,6 +4511,10 @@ msgstr "Searching…"
 msgid "Section"
 msgstr "Section"
 
+#: src/pages/VaultRecordDialog.tsx:324
+msgid "Security code"
+msgstr "Security code"
+
 #: src/pages/VaultBotPicker.tsx:28
 #: src/pages/VaultRecordDialog.tsx:213
 #: src/pages/VaultSettingsPanel.tsx:348
@@ -4662,6 +4678,10 @@ msgstr "Show more"
 #: src/pages/Auth.tsx:150
 msgid "Show password"
 msgstr "Show password"
+
+#: src/pages/VaultRecordDialog.tsx:342
+msgid "Show security code"
+msgstr "Show security code"
 
 #: src/pages/Auth.tsx:168
 #: src/pages/Auth.tsx:313

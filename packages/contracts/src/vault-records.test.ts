@@ -6,7 +6,12 @@ import {
   vaultRecordLimits,
 } from "./vault-records.js";
 
-const card = { kind: "card", number: "4242 4242 4242 4242", expiry: "12 / 49" };
+const card = {
+  kind: "card",
+  number: "4242 4242 4242 4242",
+  securityCode: "007",
+  expiry: "12 / 49",
+};
 const contact = {
   kind: "contact",
   fullName: " Alex Example ",
@@ -21,8 +26,16 @@ describe("vault record validation", () => {
       expect(VaultRecordCreate.parse({ ...card, expiry, number: "4242-4242 4242-4242" })).toEqual({
         kind: "card",
         number: "4242424242424242",
+        securityCode: "007",
         expiry: "12/49",
       });
+    },
+  );
+
+  it.each([undefined, "", "12", "abcd", "12345"])(
+    "rejects a missing or invalid new security code %s",
+    (securityCode) => {
+      expect(VaultRecordCreate.safeParse({ ...card, securityCode }).success).toBe(false);
     },
   );
 
@@ -32,6 +45,7 @@ describe("vault record validation", () => {
         ...card,
         id: "5b892e8c-4950-4988-aa41-3eedca96cb13",
         number: "",
+        securityCode: "",
       }).success,
     ).toBe(true);
   });

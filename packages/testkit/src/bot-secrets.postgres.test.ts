@@ -35,6 +35,7 @@ const destination = {
   auth: { type: "bearer" },
 };
 const key = "fake-reusable-api-key";
+const encryptionKey = "fixture-vault-sealing-key";
 
 describeIntegration("reusable credential lifecycle", () => {
   let handles: Awaited<ReturnType<typeof createApp>>;
@@ -52,6 +53,8 @@ describeIntegration("reusable credential lifecycle", () => {
     const { createApp } = await import("../../../apps/api/src/app.ts");
     handles = await createApp({
       databaseUrl: process.env.DATABASE_URL!,
+      encryptionKey,
+      vault: { VAULT_ENGINE: "local" },
       dataDir,
       sandboxProvider: "fake",
       agentRuntime: "scripted",
@@ -536,7 +539,10 @@ describeIntegration("reusable credential lifecycle", () => {
     it("keeps private vault records outside bot credentials and the rest of the space", async () => {
       const number = "4242424242424242";
       const label = "private_card";
-      const card = { kind: "card", number, expiry: "12/49", nickname: label };
+      const code = "7628";
+      const newNumber = "4012888888881881";
+      const newCode = "027";
+      const card = { kind: "card", number, securityCode: code, expiry: "12/49", nickname: label };
       const contact = {
         kind: "contact",
         fullName: "Alex Example",
@@ -566,6 +572,11 @@ describeIntegration("reusable credential lifecycle", () => {
         expect(response.status).toBe(status);
         const body = await response.text();
         expect(body).not.toContain(number);
+        expect(body).not.toContain(newNumber);
+        expect(body).not.toContain('"securityCode"');
+        for (const secret of [code, newCode, "invalid-code-input"]) {
+          expect(body).not.toContain(JSON.stringify(secret));
+        }
         expect(body).not.toContain("4242 4242 4242 4242");
         expect(body).not.toContain("4242-4242-4242-4242");
         expect(body).not.toContain('"ciphertext"');
@@ -588,8 +599,17 @@ describeIntegration("reusable credential lifecycle", () => {
       )) as VaultRecordSummary;
       expect(saved).toMatchObject({ kind: "card", label, last4: "4242" });
       const { id } = saved;
-      const stored = await handles.prisma.vaultRecord.findUniqueOrThrow({ where: { id } });
-      expect(stored.ciphertext).not.toContain(number);
+      const recordStore = new EncryptedSecretStore(encryptionKey);
+      async function expectSealedCard(expectedNumber: string, securityCode: string) {
+        const stored = await handles.prisma.vaultRecord.findUniqueOrThrow({ where: { id } });
+        expect(stored.ciphertext).not.toContain(expectedNumber);
+        const opened = await recordStore.open(stored.ciphertext, id);
+        expect(opened.ok && JSON.parse(opened.plaintext)).toMatchObject({
+          number: expectedNumber,
+          securityCode,
+        });
+      }
+      await expectSealedCard(number, code);
       const scope = { userId: a.userId, spaceId };
       expect(
         await handles.prisma.botSecret.findMany({
@@ -663,6 +683,8 @@ describeIntegration("reusable credential lifecycle", () => {
       await recordCall(a, "update", { ...card, id, billingContactId: foreignContact.id }, 400);
       await recordCall(a, "update", { ...card, id, billingContactId: id }, 400);
       await recordCall(a, "create", { ...card, expiry: number }, 400);
+      await recordCall(a, "create", { ...card, securityCode: "invalid-code-input" }, 400);
+      await recordCall(a, "update", { ...card, id, number: newNumber, securityCode: "" }, 400);
       for (const pan of [number, "4242 4242 4242 4242", "4242-4242-4242-4242"]) {
         for (const field of ["nickname", "holder", "instructions"]) {
           await recordCall(a, "create", { ...card, [field]: pan }, 400);
@@ -674,7 +696,12 @@ describeIntegration("reusable credential lifecycle", () => {
         billingContactId: savedContact.id,
         bots: [x],
       });
-      await recordCall(a, "update", { ...card, id, bots: [], number: "", expiry: "11/49" }, 200);
+      await recordCall(
+        a,
+        "update",
+        { ...card, id, bots: [], number: "", securityCode: "", expiry: "11/49" },
+        200,
+      );
       expect(await recordCall(a, "get", { id }, 200)).toMatchObject({
         expiry: "11/49",
         last4: "4242",
@@ -685,6 +712,9 @@ describeIntegration("reusable credential lifecycle", () => {
       const listed = await recordCall(a, "list", {}, 200);
       expect(listed).toEqual(expect.arrayContaining([saved, savedContact]));
       expect(JSON.stringify(listed)).not.toContain("Example Lane");
+      await expectSealedCard(number, code);
+      await recordCall(a, "update", { ...card, id, number: newNumber, securityCode: newCode }, 200);
+      await expectSealedCard(newNumber, newCode);
       await recordCall(a, "remove", { id: savedContact.id }, 200);
       expect(await recordCall(a, "get", { id }, 200)).toMatchObject({ billingContactId: null });
       await recordCall(a, "remove", { id }, 200);
