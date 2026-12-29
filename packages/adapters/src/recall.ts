@@ -44,6 +44,7 @@ type Recall = Pick<AgentRunRequest, "botId" | "threadId" | "model"> & {
   bindRun: ReturnType<typeof bindHarnesses>;
   cli: boolean;
   secrets: string[];
+  failOnTimeout?: boolean;
   allowed(): boolean;
   usage(event: Extract<AgentRuntimeEvent, { type: "usage" }>): Promise<void>;
 };
@@ -206,6 +207,8 @@ export async function recall(
   } catch {
     context.signal.throwIfAborted();
     if (!input.allowed()) return unavailable;
+    if (signal.aborted && input.failOnTimeout)
+      return { error: "The search did not finish in time. Ask a narrower question." };
     return signal.aborted || read.size ? partial() : { error: "Recall failed." };
   } finally {
     getLogger().info("agent.recall.completed", {
@@ -230,7 +233,8 @@ export async function recallForUser(
   signal: AbortSignal,
 ) {
   const [bot] = await remoteMemoryBots(deps, userId, { id: botId, primaryFor: { id: userId } });
-  if (!bot) return { error: "The primary bot is unavailable for remote memory access." };
+  if (!bot)
+    return { error: "This bot only uses a local model, so its messages cannot be read here." };
   const target = { userId, spaceId: bot.spaceId, botId };
   const harness = await memoryHarness(deps, target, bot.choice, secrets, signal);
   const traceId = randomUUID();
@@ -245,6 +249,7 @@ export async function recallForUser(
       primary: true,
       memorySpaces: memorySpaceChoices(await personSpaces(deps.prisma, userId)),
       secrets,
+      failOnTimeout: true,
       allowed: () => true,
       usage: (event) => recordRunUsage(deps, { ...target, category: "recall" }, event),
     },

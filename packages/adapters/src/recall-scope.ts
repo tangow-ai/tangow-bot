@@ -200,7 +200,9 @@ export async function remoteMemoryBots(
       modelProvider: true,
       modelId: true,
       thinkingLevel: true,
-      space: { select: { memberships: { where: { userId }, select: memberModelSelect } } },
+      space: {
+        select: { name: true, memberships: { where: { userId }, select: memberModelSelect } },
+      },
     },
   });
   const bots = [];
@@ -244,6 +246,7 @@ export async function remoteMemoryBots(
       name: other.name,
       visibility: other.visibility,
       spaceId: other.spaceId,
+      spaceName: other.space.name,
       choice,
     });
   }
