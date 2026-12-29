@@ -1095,7 +1095,26 @@ const server = createServer(async (req, res) => {
     return reply({ json: { ok: true } });
   }
   if (req.url === "/rpc/memory/listRecords") {
-    const { botId, removed } = JSON.parse(body).json;
+    const { botId, removed, groupId } = JSON.parse(body).json;
+    if (groupId) {
+      const facts = [
+        "Launch on Friday.",
+        "Publish the guide first.",
+        "Use the blue cover.",
+        "Send a recap.",
+      ];
+      return reply({
+        json:
+          groupId === "crew"
+            ? facts.map((text, index) => ({
+                ...removedNote,
+                id: String(index),
+                scope: "group",
+                text,
+              }))
+            : [],
+      });
+    }
     if (removed)
       return reply({
         json: records.includes(removedNote)

@@ -5,6 +5,8 @@ struct GroupPage: View {
   @State private var form: GroupForm
   var open: (Chat) -> Void
   @Environment(\.dismiss) private var dismiss
+  @State private var memory: BotModel?
+  @State private var document: MemoryTarget?
   @State private var query = ""
   @State private var confirm = false
   @FocusState private var focused: Bool
@@ -13,6 +15,9 @@ struct GroupPage: View {
     self.session = session
     _form = State(initialValue: form)
     self.open = open
+    if !form.kind.id.isEmpty {
+      _memory = State(initialValue: BotModel(session, id: "", channel: form))
+    }
   }
 
   private var editing: Bool { !form.kind.id.isEmpty }
@@ -43,6 +48,7 @@ struct GroupPage: View {
           if !group.description.isEmpty { Text(group.description).textSelection(.enabled) }
         }
         members(group.people, group.bots, editable: false)
+        channelMemory
         failure("groups/leave")
         Button(t("Leave channel"), role: .destructive) { confirm = true }
       } else {
@@ -67,6 +73,7 @@ struct GroupPage: View {
           }.listRowBackground(Color.clear)
         }
         if editing {
+          channelMemory
           Section {
             failure("groups/archive")
             Button(t("Archive channel")) {
@@ -107,11 +114,37 @@ struct GroupPage: View {
         Text(t("Delete this channel? Bots and their solo threads are kept."))
       }
     }
-    .onChange(of: form.finished) { if form.finished { dismiss() } }
-    .onChange(of: session.revision) { dismiss() }
+    .sheet(item: $document, onDismiss: { memory?.memoryVersion += 1 }) { target in
+      if let memory, memory.current {
+        FreshMemory(page: memory, target: target) { _ in }
+      }
+    }
+    .onChange(of: form.finished) { if form.finished { document = nil; dismiss() } }
+    .onChange(of: session.revision) { document = nil; dismiss() }
+    .task(id: memory?.memoryVersion) {
+      if let memory { await memory.accountMemory.load(memory) }
+    }
     .task {
       if space { focused = true }
       await form.load(session)
+    }
+  }
+
+  @ViewBuilder private var channelMemory: some View {
+    if let memory, memory.current {
+      let list = memory.accountMemory
+      if list.groups != nil {
+        if list.failed { Button(t("Retry")) { memory.memoryVersion += 1 } }
+        AccountRows(page: memory, list: list, document: $document)
+      } else {
+        Section(t("Memory")) {
+          if list.failed {
+            Button(t("Retry")) { memory.memoryVersion += 1 }
+          } else {
+            ProgressView(t("Loading…"))
+          }
+        }
+      }
     }
   }
 

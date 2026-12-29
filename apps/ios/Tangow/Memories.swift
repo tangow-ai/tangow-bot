@@ -96,7 +96,6 @@ struct MemoryRecord: Decodable, Identifiable {
 struct PersonalMemory: View {
   @State private var page: BotModel
   @State private var document: MemoryTarget?
-  @State private var expanded = Set<String?>()
   let list: AccountMemory
   @Environment(\.scenePhase) private var phase
   @State private var pendingSource: MemoryRecord.Source?
@@ -135,41 +134,7 @@ struct PersonalMemory: View {
         } else if list.groups == nil {
           ProgressView(t("Loading…"))
         }
-        ForEach(list.groups ?? []) { group in
-          Section {
-            let count = group.lines.count
-            let limit = expanded.contains(group.id) ? count : group.preview
-            if count == 0 { Text(t("Nothing yet")).foregroundStyle(.secondary) }
-            ForEach(group.lines.prefix(limit)) { line in
-              Button {
-                if let row = line.record { document = .record(row.id, group.legacySpace) }
-                if let note = line.note { document = .note(note.id, note.legacySpace) }
-              } label: {
-                HStack {
-                  VStack(alignment: .leading) {
-                    Text(verbatim: line.record?.text ?? line.note?.path ?? "")
-                      .fixedSize(horizontal: false, vertical: true)
-                    if let reason = list.errors[line.id] { SettingsError(message: reason) }
-                  }
-                  Spacer()
-                  Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
-                }.frame(minHeight: 44).contentShape(Rectangle())
-              }.buttonStyle(.plain)
-            }
-            if limit < count {
-              Button(t("Show all {count}", ["count": String(count)])) { expanded.insert(group.id) }
-            }
-          } header: {
-            HStack {
-              Text(group.spaceName.map { t("About {spaceName}", ["spaceName": $0]) } ?? t("About you"))
-              Spacer()
-              Button {
-                document = .add(group.spaceId, group.legacySpace)
-              } label: { Text(t("Add")).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
-              .buttonStyle(.borderless).tint(Tokens.primary)
-            }
-          }
-        }
+        AccountRows(page: page, list: list, document: $document)
         if list.night.displayed { Findings(page: page, list: list.night.findings) }
       }
     }.aboveBar().navigationTitle(t("Memory")).tint(Tokens.primary)
@@ -206,6 +171,51 @@ struct PersonalMemory: View {
       }) { target in
         FreshMemory(page: page, target: target) { pendingSource = $0 }
       }
+  }
+}
+
+struct AccountRows: View {
+  let page: BotModel
+  let list: AccountMemory
+  @Binding var document: MemoryTarget?
+  @State private var expanded = Set<String?>()
+
+  var body: some View {
+    ForEach(list.groups ?? []) { group in
+      Section {
+        let count = group.lines.count
+        let limit = expanded.contains(group.id) ? count : group.preview
+        if count == 0 { Text(t("Nothing yet")).foregroundStyle(.secondary) }
+        ForEach(group.lines.prefix(limit)) { line in
+          Button {
+            if let row = line.record { document = .record(row.id, group.legacySpace) }
+            if let note = line.note { document = .note(note.id, note.legacySpace) }
+          } label: {
+            HStack {
+              VStack(alignment: .leading) {
+                Text(verbatim: line.record?.text ?? line.note?.path ?? "")
+                  .fixedSize(horizontal: false, vertical: true)
+                if let reason = list.errors[line.id] { SettingsError(message: reason) }
+              }
+              Spacer()
+              Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
+            }.frame(minHeight: 44).contentShape(Rectangle())
+          }.buttonStyle(.plain)
+        }
+        if limit < count {
+          Button(t("Show all {count}", ["count": String(count)])) { expanded.insert(group.id) }
+        }
+      } header: {
+        HStack {
+          Text(page.channel != nil ? t("Memory") : group.spaceName.map { t("About {spaceName}", ["spaceName": $0]) } ?? t("About you"))
+          Spacer()
+          Button {
+            document = .add(group.spaceId, group.legacySpace)
+          } label: { Text(t("Add")).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
+          .buttonStyle(.borderless).tint(Tokens.primary)
+        }
+      }
+    }
   }
 }
 
