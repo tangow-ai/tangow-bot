@@ -708,6 +708,51 @@ it("answers another user turn while a stopped helper cannot be destroyed, withou
   ]);
 });
 
+it("keeps the screen tools from the computer helper of a model that cannot see", async () => {
+  let tools: string[] = [];
+  const { run, childOf } = await fixture(
+    [
+      {
+        expect() {},
+        response: {
+          type: "tool",
+          id: "form",
+          name: "run_subagent",
+          arguments: {
+            category: "everyday",
+            name: "Form",
+            helper: "computer-use",
+            task: "Fill in the form.",
+          },
+        },
+      },
+      { expect() {}, response: say("On it.") },
+      { expect() {}, response: { type: "text", text: recap } },
+      {
+        expect(request) {
+          tools = (request.tools ?? []).map((tool) =>
+            tool.function.name.replace(/^mcp__tangow__/, ""),
+          );
+        },
+        response: { type: "text", text: "Status: done." },
+      },
+    ],
+    undefined,
+    "dedicated",
+  );
+  const parentId = await run.send("Fill in the form.");
+  await run.continueRun(parentId);
+  await run.continueRun((await childOf(parentId)).id);
+
+  run.model.assertComplete();
+  expect(tools).toContain("computer_exec");
+  expect(
+    tools.filter((name) =>
+      ["computer_observe", "computer_act", "open_path", "launch_app"].includes(name),
+    ),
+  ).toEqual([]);
+});
+
 it("fails a helper whose profile is gone and wakes the bot with why", async () => {
   const { run, runs, reports, childOf, announced } = await fixture([
     ...startedTurn,

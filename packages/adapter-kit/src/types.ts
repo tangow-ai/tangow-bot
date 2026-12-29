@@ -422,7 +422,7 @@ export interface AgentRunModel {
   baseUrl?: string;
   /** Whether this custom connection accepts standard reasoning_effort. */
   reasoning?: boolean;
-  /** Whether this custom connection accepts image input. */
+  /** Set when the connection or harness knows the model sees; otherwise the catalog decides. */
   acceptsImages?: boolean;
   /** Maximum number of image inputs the model connection accepts in one request. */
   maxImagesPerPrompt?: number;
