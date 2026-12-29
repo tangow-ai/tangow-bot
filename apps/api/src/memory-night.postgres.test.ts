@@ -769,13 +769,19 @@ it("refuses even a citation-free retirement once night access ends", async () =>
 });
 
 it("stops a member's reads and writes on unshare and resumes from the last completed batch", async () => {
-  const { member, share, send, thread } = await sharedBotNight("unshare");
+  const { member, share, send, thread, target } = await sharedBotNight("unshare");
   await member.toggle(true);
   await share("space");
   await send("First");
   await member.night();
   const next = await send("a".repeat(100000));
   const last = await send("Last");
+  await prisma.memory.createMany({
+    data: [
+      { ...target, id: "paused", text: "Last", hiddenAt: new Date(), sourceMessageId: last.id },
+      { ...target, id: "oldpause", text: "Old", hiddenAt: new Date(Date.now() - 31 * 86400000) },
+    ],
+  });
   const outcomes: unknown[] = [];
   await member.night(async (r) => {
     await share("private");
@@ -790,8 +796,12 @@ it("stops a member's reads and writes on unshare and resumes from the last compl
   ]);
   expect(member.runs).toHaveLength(2);
   expect((await prisma.thread.findUniqueOrThrow({ where: { id: thread.id } })).dreamedSeq).toBe(0);
+  expect(await prisma.memory.findMany({ where: target })).toMatchObject([{ id: "paused" }]);
+  await member.night();
   await share("space");
   await member.night();
+  expect(JSON.parse(member.runs.at(-1)!.prompt).deleted).toEqual(["Last"]);
+  expect(await prisma.memory.count({ where: target })).toBe(0);
   expect(member.runs.slice(2).map((r) => JSON.parse(r.prompt).messages[0].id)).toEqual([
     next.id,
     last.id,

@@ -905,9 +905,24 @@ export async function memoryNight(deps: NightDeps, userId: string, now = new Dat
   }
   await reviewApps(deps, userId, now, timezone, user.name);
   const cutoff = +now - 30 * day;
+  // An unshared thread keeps its cursor. Keep its deletions too until review can resume.
+  const botIds = deleted.flatMap((row) => row.botId ?? []);
+  const paused = botIds.length
+    ? await prisma.bot.findMany({
+        where: {
+          id: { in: botIds },
+          userId: { not: userId },
+          memberThreads: { none: nightThreads(userId) },
+        },
+        select: { id: true },
+      })
+    : [];
   const purge = deleted.filter(
     (row) =>
-      +row.hiddenAt! < cutoff || (!tidyFailed && !pending.some((bot) => appliesTo(row, bot))),
+      +row.hiddenAt! < cutoff ||
+      (!tidyFailed &&
+        !paused.some((bot) => bot.id === row.botId) &&
+        !pending.some((bot) => appliesTo(row, bot))),
   );
   if (purge.length) {
     // App facts can be rediscovered even after several corrections in chat.
