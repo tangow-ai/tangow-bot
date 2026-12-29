@@ -71,7 +71,8 @@ export async function encodePreviewImage(
 }
 
 /**
- * A turn image as the model will see it. One within `MODEL_IMAGE_PASSTHROUGH_BYTES` passes through
+ * A turn image as the model will see it, under the type its bytes have: a provider can refuse the
+ * whole request over one it cannot read. One within `MODEL_IMAGE_PASSTHROUGH_BYTES` passes through
  * as uploaded; a larger one is re-encoded as JPEG, the one format every vision endpoint accepts:
  * first frame, EXIF orientation applied then all metadata dropped, within `MAX_MODEL_IMAGE_SIDE`.
  * Throws `LinkPreviewError` like the others.
@@ -79,9 +80,11 @@ export async function encodePreviewImage(
 export async function encodeModelImage<T extends string>(
   image: { mimeType: T; data: Uint8Array },
   options: ImageEncodeOptions = {},
-): Promise<{ mimeType: T | "image/jpeg"; data: Uint8Array }> {
-  if (image.data.byteLength <= MODEL_IMAGE_PASSTHROUGH_BYTES) return image;
-  if (!sniffFormat(image.data)) throw new LinkPreviewError("unsupported_type");
+): Promise<{ mimeType: T | `image/${AllowedFormat}`; data: Uint8Array }> {
+  const format = sniffFormat(image.data);
+  if (!format) throw new LinkPreviewError("unsupported_type");
+  if (image.data.byteLength <= MODEL_IMAGE_PASSTHROUGH_BYTES)
+    return { mimeType: `image/${format}`, data: image.data };
   return runEncode(options, async (sharp) => {
     const data = await sharp(image.data, {
       limitInputPixels: MAX_MODEL_INPUT_PIXELS,

@@ -377,14 +377,18 @@ export async function startWorkerRun<
       return current.lifecycle;
     },
     /** A user message that starts a queued run. */
-    async send(text: string, photo?: { name: string; bytes: Uint8Array }) {
+    async send(
+      text: string,
+      attached?: { name: string; mimeType: "image/png" | "application/pdf"; bytes: Uint8Array },
+    ) {
       const blocks: MessageBlock[] = [{ kind: "text", text }];
-      if (photo) {
+      if (attached) {
+        const { name, mimeType, bytes } = attached;
         const stored = await new LocalArtifactStore(dataDir).put(
-          { name: photo.name, mimeType: "image/png", bytes: photo.bytes },
+          { name, mimeType, bytes },
           {
-            operationId: "worker-fixture-photo",
-            traceId: "worker-fixture-photo",
+            operationId: "worker-fixture-attachment",
+            traceId: "worker-fixture-attachment",
             spaceId: SPACE,
             userId: USER,
             signal: new AbortController().signal,
@@ -395,14 +399,18 @@ export async function startWorkerRun<
             spaceId: SPACE,
             userId: USER,
             botId: bot.id,
-            name: photo.name,
-            mimeType: "image/png",
-            size: photo.bytes.byteLength,
+            name,
+            mimeType,
+            size: bytes.byteLength,
             hash: stored.hash,
             storageKey: stored.id,
           },
         });
-        blocks.push({ kind: "image", artifactId: id, name: photo.name, mimeType: "image/png" });
+        blocks.push(
+          mimeType === "image/png"
+            ? { kind: "image", artifactId: id, name, mimeType }
+            : { kind: "file", artifactId: id, name, mimeType, size: bytes.byteLength },
+        );
       }
       const sent = await events.sendUserMessage({
         spaceId: SPACE,

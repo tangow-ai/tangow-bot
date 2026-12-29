@@ -286,7 +286,7 @@ describe("steering attachment hydration", () => {
 
     const partiallyHydratedImages = await loadCurrentTurnImages(
       {
-        artifacts: { get: vi.fn(async () => new Uint8Array([1])) },
+        artifacts: { get: vi.fn(async () => new Uint8Array([0xff, 0xd8, 0xff])) },
         prisma: {
           artifact: {
             findMany: vi.fn(async () => [{ id: "image-1", storageKey: "one.png" }]),
@@ -374,7 +374,7 @@ describe("steering attachment hydration", () => {
             if (storageKey === "one.png") await setImmediate();
             activeReads--;
             if (storageKey === "bad.png") throw new Error("read failed");
-            return new Uint8Array([1]);
+            return new Uint8Array([0xff, 0xd8, 0xff]);
           },
         },
         prisma: {

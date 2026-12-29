@@ -303,7 +303,7 @@ describe("createThumbnailDataUrl", () => {
 describe("encodeModelImage", () => {
   it("passes a small image through and shrinks a large photo to a JPEG within 1568 px", async () => {
     const small = { mimeType: "image/png" as const, data: await solid(64, 64).png().toBuffer() };
-    expect(await encodeModelImage(small)).toBe(small);
+    expect(await encodeModelImage(small)).toEqual(small);
 
     const noise = randomBytes(4000 * 3000 * 3);
     const photo = await sharp(noise, { raw: { width: 4000, height: 3000, channels: 3 } })
@@ -313,5 +313,15 @@ describe("encodeModelImage", () => {
     expect(encoded.mimeType).toBe("image/jpeg");
     const metadata = await sharp(encoded.data).metadata();
     expect([metadata.format, metadata.width, metadata.height]).toEqual(["jpeg", 1568, 1176]);
+  });
+
+  it("gives a small image the type its bytes have and refuses one that is no image", async () => {
+    const jpeg = await solid(64, 64).jpeg().toBuffer();
+    expect((await encodeModelImage({ mimeType: "image/png", data: jpeg })).mimeType).toBe(
+      "image/jpeg",
+    );
+    await expect(
+      encodeModelImage({ mimeType: "image/png", data: Buffer.from("not an image") }),
+    ).rejects.toMatchObject({ reason: "unsupported_type" });
   });
 });

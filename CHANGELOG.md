@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Added
 
+- **Ask privately what your channels decided on web, desktop and mobile.** Your primary bot can look up saved decisions in any channel you belong to across spaces. Other bots can look them up in channels you share with them.
 - **Share photos and text with Tangow from the iPhone share sheet.** Send up to four photos, selected text or a link to a bot or group with an optional message. Photos are sent without their location.
 - **Channels now remember decisions across bots on web, desktop and mobile.** Everyone in the channel can add, correct or delete facts in Channel settings → Memory. Bots keep personal memories out of conversations with other people.
 - **See which model a run used and every tool call it made on web, desktop and mobile.** In a bot’s Activity, open a run, even one still going, and unfold the line above its result for its model, duration, tokens and trigger, then select a tool call to read its input and output. Debug mode is no longer needed for this.

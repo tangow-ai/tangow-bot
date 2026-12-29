@@ -6741,9 +6741,37 @@ export function createRunExecutor(deps: ExecutorDeps) {
                     : [],
                 )
               : [];
+          const loadAttachments = async (blocks: MessageBlock[]) => {
+            const artifacts = deps.artifacts;
+            const { images, files, unavailableInstruction } = await settleSteeringAttachmentLoads(
+              loadCurrentTurnImages(deps, blocks, context),
+              artifacts && blocks.some((block) => block.kind === "file")
+                ? Promise.resolve().then(async () =>
+                    materializeCurrentTurnFiles(
+                      { prisma: deps.prisma, artifacts, sandbox: deps.sandbox },
+                      blocks,
+                      {
+                        context,
+                        computer: await useComputer(),
+                        computerMode: computerMode ?? "dedicated",
+                        markWorkspaceDirty: workspaceCheckpoint.markDirty,
+                      },
+                    ),
+                  )
+                : Promise.resolve([]),
+              blocks,
+              context.signal,
+            );
+            workspaceCheckpoint.markFiles(files);
+            return {
+              images,
+              filesInstruction: currentTurnFilesInstruction(files),
+              unavailableInstruction,
+            };
+          };
           const claimSteering = async (seenIds: string[]) => {
             // The run no longer reaches the person: the message waits for the run that answers it.
-            if (await wakeDraftAnswered()) return [];
+            if (handedOff || (await wakeDraftAnswered())) return [];
             const steering = await deps.events.claimSteering({
               threadId: thread.id,
               botId: bot.id,
@@ -6765,33 +6793,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
             }
             return Promise.all(
               steering.map(async (item) => {
-                const artifacts = deps.artifacts;
-                const { images, files, unavailableInstruction } =
-                  await settleSteeringAttachmentLoads(
-                    loadCurrentTurnImages(deps, item.blocks, context),
-                    artifacts && item.blocks?.some((block) => block.kind === "file")
-                      ? Promise.resolve().then(async () =>
-                          materializeCurrentTurnFiles(
-                            {
-                              prisma: deps.prisma,
-                              artifacts,
-                              sandbox: deps.sandbox,
-                            },
-                            item.blocks,
-                            {
-                              context,
-                              computer: await useComputer(),
-                              computerMode: computerMode ?? "dedicated",
-                              markWorkspaceDirty: workspaceCheckpoint.markDirty,
-                            },
-                          ),
-                        )
-                      : Promise.resolve([]),
-                    item.blocks,
-                    context.signal,
-                  );
-                workspaceCheckpoint.markFiles(files);
-                const filesInstruction = currentTurnFilesInstruction(files);
+                const { images, filesInstruction, unavailableInstruction } = await loadAttachments(
+                  item.blocks,
+                );
                 return {
                   id: item.id,
                   messageId: item.messageId,
@@ -6814,27 +6818,43 @@ export function createRunExecutor(deps: ExecutorDeps) {
               }),
             );
           };
-          // The messages a follow_up answers are its request. A CLI only reads steering with a tool
-          // result, so they and their attachments go in the prompt it starts with.
-          const openingMessages =
-            canSteer && freshHarness && run.trigger === "follow_up" && !resumesRequest
-              ? await claimSteering([])
-              : [];
-          const openingIds = new Set(openingMessages.map((message) => message.messageId));
-          // A CLI starts each attempt afresh: what an earlier one was sent is already in history, and
-          // sending it again after a tool result would ask for it twice.
-          const readBefore = resumesRequest
-            ? receivedSteering.filter(
-                (row) => row.claimedAt && runtimeHistory.some((turn) => turn.id === row.messageId),
+          // A harness without resume starts each attempt from history and a prompt, so every waiting
+          // message goes in that prompt instead of a later delivery. A routine run reads no history
+          // to repeat, and a CLI helper is never sent messages: both are left as they are.
+          const opensWithMessages =
+            canSteer && freshHarness && run.routineId == null && !backgroundHelper;
+          const readBefore = opensWithMessages
+            ? steeringActedOn(receivedSteering, historyEntries, runId).filter((row) =>
+                runtimeHistory.some((turn) => turn.id === row.messageId),
               )
-            : openingMessages;
+            : [];
+          const openingMessages = opensWithMessages
+            ? await claimSteering(readBefore.map((message) => message.id))
+            : [];
+          const deliveredIds = [...readBefore, ...openingMessages].map((message) => message.id);
+          // History only names the files of a message read before.
+          const readBeforeFiles = await loadAttachments(
+            historyEntries.flatMap((entry) =>
+              entry.type === "user.message" &&
+              readBefore.some((message) => message.messageId === entry.id)
+                ? entry.payload.blocks.filter((block) => block.kind === "file")
+                : [],
+            ),
+          );
+          const promptedIds = new Set(openingMessages.map((message) => message.messageId));
+          // The request of a messaging run is its prompt, and its history keeps it too.
+          if (opensWithMessages && run.trigger === "messaging" && run.sourceMessageId)
+            promptedIds.add(run.sourceMessageId);
           const turnImages = [
             ...(currentTurnImages ?? []),
             ...openingMessages.flatMap((message) => message.images ?? []),
           ];
-          // A follow_up's source comes with the messages it claims, which a CLI attempt after a pause
-          // no longer does.
-          const sourceSent = run.trigger === "user" || !freshHarness;
+          // Left out of the recent images: a message this run is still to be given, or was just given,
+          // comes with its own.
+          const ownImageIds = new Set(
+            receivedSteering.filter((row) => !readBefore.includes(row)).map((row) => row.messageId),
+          );
+          if (run.trigger === "user" && run.sourceMessageId) ownImageIds.add(run.sourceMessageId);
           // History names a photo without showing it. A configured image limit leaves its room to
           // this message's images and to the computer's screens.
           const recentImages =
@@ -6847,8 +6867,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   recentImageBlocks(
                     historyEntries.filter(
                       (entry) =>
-                        !openingIds.has(entry.id) &&
-                        !(sourceSent && entry.id === run.sourceMessageId),
+                        entry.type === "user.message" &&
+                        // Only the person's own photos can be loaded in a group.
+                        (entry.payload.authorId ?? thread.userId) === run.userId &&
+                        !ownImageIds.has(entry.id),
                     ),
                     turnImages.length,
                   ),
@@ -6864,10 +6886,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
               prompt:
                 helperCall?.task ??
                 [
-                  ...(recentImages.length ? [recentImagesNote(recentImages)] : []),
+                  recentImages.length ? recentImagesNote(recentImages) : "",
                   prompt,
+                  readBeforeFiles.filesInstruction,
+                  readBeforeFiles.unavailableInstruction,
                   ...openingMessages.map((message) => message.text),
-                ].join("\n\n"),
+                ]
+                  .filter(Boolean)
+                  .join("\n\n"),
               resumeEvent: [
                 takeoverResume?.promptNote ?? task.prompt,
                 persistence?.start.mode === "resume" && answeredDrafts.length > 0
@@ -6880,7 +6906,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               instructions,
               ...(harnessAddendum ? { harnessAddendum } : {}),
               ...(helperCall ? { helper: helperCall } : {}),
-              history: runtimeHistory.filter((turn) => !turn.id || !openingIds.has(turn.id)),
+              history: runtimeHistory.filter((turn) => !turn.id || !promptedIds.has(turn.id)),
               currentTurnImages: [...recentImages, ...turnImages],
               tools,
               blockedTools: MAIN_BOT_BLOCKED_TOOLS,
@@ -7102,8 +7128,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   runSecrets,
                 ),
               claimSteering: canSteer
-                ? (seenIds) =>
-                    claimSteering([...readBefore.map((message) => message.id), ...seenIds])
+                ? (seenIds) => claimSteering([...deliveredIds, ...seenIds])
                 : undefined,
             },
             context,
@@ -8270,6 +8295,30 @@ export function missingTurnImagesInstruction(
   const expected = blocks?.filter((block) => block.kind === "image").length ?? 0;
   const loaded = images?.length ?? 0;
   return expected > 0 && loaded < expected ? TURN_ATTACHMENT_UNAVAILABLE : "";
+}
+
+const RUN_ACTS = new Set<SessionEntry["type"]>([
+  "assistant.text",
+  "assistant.ask",
+  "assistant.choice",
+  "effect.requested",
+  "tool.result",
+]);
+
+/**
+ * The messages the run was given and then acted on. An attempt can die between a claim and its next
+ * step, and the one after it must still answer the message.
+ */
+function steeringActedOn<Row extends { claimedAt: Date | null }>(
+  rows: readonly Row[],
+  entries: readonly SessionEntry[],
+  runId: string,
+): Row[] {
+  const acts = entries.filter((entry) => entry.runId === runId && RUN_ACTS.has(entry.type));
+  return rows.filter(({ claimedAt }) => {
+    const claimed = claimedAt?.toISOString();
+    return claimed !== undefined && acts.some((entry) => entry.ts > claimed);
+  });
 }
 
 export async function settleSteeringAttachmentLoads<TImage, TFile>(
@@ -9658,8 +9707,12 @@ function recentImageBlocks(entries: readonly SessionEntry[], attached: number) {
     .slice(-room);
 }
 
-const recentImagesNote = (images: readonly { name: string }[]) =>
-  `The first ${images.length === 1 ? "image attached here is" : `${images.length} images attached here are`} from earlier in this conversation, oldest first: ${images.map((image) => image.name).join(", ")}. Look at them instead of asking for them again.`;
+function recentImagesNote(images: readonly { name: string }[]) {
+  const names = images.map((image) => image.name).join(", ");
+  return images.length === 1
+    ? `The first image attached here was already sent in this conversation: ${names}. Look at it instead of asking for it again.`
+    : `The first ${images.length} images attached here were already sent in this conversation, oldest first: ${names}. Look at them instead of asking for them again.`;
+}
 
 export async function loadCurrentTurnImages(
   deps: ExecutorDeps,
