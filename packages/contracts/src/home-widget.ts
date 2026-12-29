@@ -138,9 +138,11 @@ export const HomeWidgetIconName = z.enum([
 const plain = z
   .string()
   .min(1)
-  .max(512)
+  // Stop here when too long: the markup check below is quadratic.
+  .max(512, { abort: true })
+  .refine((s) => !/[\0\p{Cs}]/u.test(s), "Remove broken or null characters.")
   .refine(
-    (s) => !/(?:<\/?[a-z!][^>]*>|\]\(|[a-z][\w+.-]*:\/\/|\b(?:data|javascript):)/i.test(s),
+    (s) => !/(?:<\/?[a-z!][^>]*>|\]\(|[a-z][\w+.-]*:\/\/|\bdata:[a-z]+\/|\bjavascript:\S)/i.test(s),
     "Use plain text without markup or links.",
   );
 const summary = plain.refine((s) => s.trim().length > 0, "Write a short summary.");

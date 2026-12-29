@@ -149,3 +149,15 @@ test("returns only the first eight corrections with the offending field and a re
     ),
   });
 });
+
+test("refuses text a phone or the database cannot read, without stalling on long input", () => {
+  const refused = (value: string) => {
+    expect(draw({ type: "text", value })).toMatchObject({
+      errors: [expect.stringContaining("layout.tree.value:")],
+    });
+  };
+  for (const value of ["A\ud800B", "A\0B", "javascript:alert(1)", "a".repeat(1_000_000)])
+    refused(value);
+  for (const value of ["Data: 3 GB left", "JavaScript: lesson 4", "👩‍👩‍👧 a < b"])
+    expect(draw({ type: "text", value }), value).toHaveProperty("frames");
+});
