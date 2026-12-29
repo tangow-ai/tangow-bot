@@ -553,7 +553,7 @@ function RunReport({
   const { t } = useLingui();
   const recap = useRunRecap(row.runId);
   const { body, opensChat, jumpTo } = recapView(recap.read, {
-    failed: row.status === "failed",
+    status: row.status,
     sourceMessageId: row.sourceMessageId,
   });
   const openChat =

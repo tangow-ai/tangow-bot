@@ -463,7 +463,7 @@ function RunLine({
             runId: row.runId,
             title: name,
             meta: [time, word, reason].filter(Boolean).join(" · "),
-            failed: row.status === "failed" ? "1" : "",
+            status: row.status,
             botId: row.botId,
             botName: row.botName,
             groupId: row.groupId ?? "",

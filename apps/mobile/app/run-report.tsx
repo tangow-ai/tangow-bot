@@ -1,4 +1,5 @@
 import { ChatMarkdown, truncateMarkdownForRender } from "@tangow/chat-ui/native";
+import type { RunStatus } from "@tangow/contracts";
 import { recapView } from "@tangow/core";
 import { sizes } from "@tangow/ui-tokens";
 import type { Href } from "expo-router";
@@ -21,7 +22,7 @@ export default function RunReport() {
     runId = "",
     title = "",
     meta = "",
-    failed = "",
+    status = "completed",
     botId = "",
     botName = "",
     groupId = "",
@@ -32,7 +33,7 @@ export default function RunReport() {
     runId: string;
     title: string;
     meta: string;
-    failed: string;
+    status: RunStatus;
     botId: string;
     botName: string;
     groupId: string;
@@ -48,7 +49,7 @@ export default function RunReport() {
   const { t } = useI18n();
   const recap = useRunRecap(runId);
   const view = recapView(recap.read, {
-    failed: failed === "1",
+    status,
     sourceMessageId: sourceMessageId || null,
   });
   const { body } = view;
