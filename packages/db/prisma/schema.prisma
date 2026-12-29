@@ -472,6 +472,7 @@ model Bot {
   ledGroups              ChatGroup[]       @relation("GroupLeadBot")
   botSecrets             BotSecret[]
   allowedSecrets         BotSecretBot[]
+  allowedAgentSecrets    AgentSecretBot[]
   allowedVaultRecords    VaultRecordBot[]
   primaryFor             User?             @relation("UserPrimaryBot")
 
@@ -1773,20 +1774,33 @@ model ExternalMessage {
 }
 
 model AgentSecret {
-  id              String   @id @default(cuid())
+  id              String           @id @default(cuid())
   spaceId         String
-  space           Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  space           Space            @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   createdByUserId String
-  createdByUser   User     @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
+  createdByUser   User             @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
   name            String
-  secretId        String   @unique
-  secret          Secret   @relation(fields: [secretId], references: [id], onDelete: Cascade)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  secretId        String           @unique
+  secret          Secret           @relation(fields: [secretId], references: [id], onDelete: Cascade)
+  allBots         Boolean          @default(false)
+  allowedBots     AgentSecretBot[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
   @@unique([spaceId, name])
   @@index([spaceId, updatedAt])
   @@map("agent_secrets")
+}
+
+model AgentSecretBot {
+  secretId String
+  secret   AgentSecret @relation(fields: [secretId], references: [id], onDelete: Cascade)
+  botId    String
+  bot      Bot         @relation(fields: [botId], references: [id], onDelete: Cascade)
+
+  @@id([secretId, botId])
+  @@index([botId])
+  @@map("agent_secret_bots")
 }
 
 // Deployment-owned integration credentials; never exposed through read DTOs.

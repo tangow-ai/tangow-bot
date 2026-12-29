@@ -17,6 +17,7 @@ import {
   AccountMemoryGroupSchema,
   ActionApprovalRuleSchema,
   ActionAutoReviewSettingsSchema,
+  AgentSecretBotsInputSchema,
   AgentSecretInputSchema,
   AgentSecretSchema,
   AgentSkillCatalogEntrySchema,
@@ -1143,6 +1144,7 @@ export const appContract = {
   agentSecrets: {
     list: oc.output(z.array(AgentSecretSchema)),
     put: oc.input(AgentSecretInputSchema).output(AgentSecretSchema),
+    setBots: oc.input(AgentSecretBotsInputSchema).output(AgentSecretSchema),
     remove: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
   },
   vaultRecords: {
