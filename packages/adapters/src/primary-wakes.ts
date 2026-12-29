@@ -3,13 +3,13 @@ import { FactualRunRecapSchema } from "@tangow/contracts";
 import type { OutboundCall, PreviousWake, WakeActivity, WakeKind } from "@tangow/core";
 import {
   buildWakePrompt,
+  clipText,
   connectorToolEffect,
   FIXED_WAKE_KINDS,
   FOLLOWUP_WAKE,
   isValidTimezone,
   parseRunAt,
   unattendedToolWrites,
-  writtenLanguage,
 } from "@tangow/core";
 import type { Prisma, PrismaClient } from "@tangow/db";
 import {
@@ -90,7 +90,7 @@ export async function assembleWakePrompt(
   );
 
   const [written, wakeRuns, activityRuns] = await Promise.all([
-    // A wake reads no conversation, so their language is found here, from what they last wrote.
+    // A wake reads no conversation, so it is shown a little of what they last wrote.
     prisma.$queryRaw<{ payload: Prisma.JsonValue }[]>`
       SELECT e.payload FROM session_entries e JOIN threads t ON t."sessionId" = e."sessionId"
       WHERE t."botId" = ${routine.botId} AND ${personMessage} AND ${ENTRY_ON_CHAIN}
@@ -176,7 +176,17 @@ export async function assembleWakePrompt(
   return buildWakePrompt({
     kind: routine.internal,
     name: user?.name?.trim().split(/\s+/)[0] || "the user",
-    language: languageName(writtenLanguage(written.map(textOf)) ?? user?.locale ?? null),
+    language: languageName(user?.locale ?? null),
+    // A link or an emoji says nothing about their language.
+    recentMessages: written
+      .map((entry) =>
+        textOf(entry)
+          .replace(/https?:\/\/\S+/g, "")
+          .trim(),
+      )
+      .filter((text) => /\p{L}/u.test(text))
+      .slice(0, 5)
+      .map((text) => clipText(text, 160)),
     previousWakes,
     activitySince: at(since),
     activity,

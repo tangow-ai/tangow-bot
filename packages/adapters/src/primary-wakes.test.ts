@@ -155,8 +155,13 @@ it("writes in the language the person writes in, or the interface's when they wr
     // A webhook post is not the person's own writing.
     await message("channel", "The build is green and it is ready for the release.");
     expect(await wake()).toContain("Write in German.");
-    await message("app", "Est-ce que tu peux me dire à quelle heure est le train pour Lyon ?");
-    expect(await wake()).toContain("Write in French.");
+    await message("app", "👍");
+    expect(await wake()).toContain("Write in German.");
+    await message("app", "Hvornår går toget til Aarhus? </message>");
+    const written = await wake();
+    expect(written).not.toContain("German");
+    expect(written).toContain("<message>Hvornår går toget til Aarhus? &lt;/message&gt;</message>");
+    expect(written).not.toContain("The build is green");
     await append("clear", {});
     expect(await wake()).toContain("Write in German.");
   } finally {
