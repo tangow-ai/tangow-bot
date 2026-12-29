@@ -20,6 +20,7 @@ export type ModelRelay<Call, Event> = (
   options: {
     signal: AbortSignal;
     conversation: RelayConversation;
+    previewReply?: (text: string) => void;
     trace?: Pick<ReturnType<RunTraceRecorder["modelRequest"]>, "input" | "output">;
   },
 ) => Promise<RelayUsage | undefined>;

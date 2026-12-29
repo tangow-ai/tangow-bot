@@ -1,7 +1,7 @@
 import type { SandboxProvider } from "@tangow/adapter-kit";
 import type { Actor, SessionEntry } from "@tangow/contracts";
 import { SessionEntrySchema, SessionId } from "@tangow/contracts";
-import type { PrismaClient, ThreadEvents } from "@tangow/db";
+import type { PrismaClient } from "@tangow/db";
 import {
   appendCardStateInTransaction,
   appendSessionEntryInTransaction,
@@ -2572,6 +2572,7 @@ describe("stopThreadRuns", () => {
       yield { type: "exit", code: 0 };
     });
     const transaction = {
+      thread: { findUniqueOrThrow: async () => THREAD },
       $queryRaw: vi.fn(),
       run: {
         findMany: vi.fn().mockResolvedValue([
@@ -2651,7 +2652,7 @@ describe("stopThreadRuns", () => {
       {
         prisma,
         sandbox: { releaseScreen, execute } as unknown as SandboxProvider,
-        events: { append } as unknown as ThreadEvents,
+        events: { append, notify: async () => {} },
       },
       actor,
       target,
@@ -2735,6 +2736,7 @@ describe("stopThreadRuns", () => {
       yield { type: "exit", code: 0 };
     });
     const transaction = {
+      thread: { findUniqueOrThrow: async () => THREAD },
       $queryRaw: vi.fn(),
       run: {
         findMany: vi.fn().mockResolvedValue([{ id: "run-a", botId: "bot-a" }]),
@@ -2803,7 +2805,7 @@ describe("stopThreadRuns", () => {
       {
         prisma,
         sandbox: { releaseScreen, execute } as unknown as SandboxProvider,
-        events: { append } as unknown as ThreadEvents,
+        events: { append, notify: async () => {} },
       },
       actor,
       target,

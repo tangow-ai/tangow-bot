@@ -1,3 +1,5 @@
+import { useLingui } from "@lingui/react/macro";
+import type { DropTarget } from "@tangow/core";
 import { groupBotsForSidebar } from "@tangow/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
@@ -5,6 +7,13 @@ import { readBotsSidebarCollapsed, writeBotsSidebarCollapsed } from "../../lib/b
 import { selectedSpaceId, selectSpace } from "../../lib/rpc";
 import type { SidebarGroup } from "./layout";
 import type { Roster } from "./use-roster";
+
+function dropTargetOf(key: string): DropTarget | undefined {
+  if (key.startsWith("section:"))
+    return { kind: "section", sectionId: key.slice("section:".length) };
+  if (key === "bots") return { kind: "direct" };
+  return key === "pinned" ? { kind: "pinned" } : { kind: "unassigned" };
+}
 
 function collapsedSidebarSectionsStorageKey(userId: string | null | undefined): string | null {
   if (!userId) return null;
@@ -38,11 +47,11 @@ export function useSidebarState({
   roster: Roster;
   navigate: NavigateFunction;
 }) {
+  const { t } = useLingui();
   const { bootstrapMe, botSections, bots, groups, spaces, switchSpace } = roster;
   const [archivedOpen, setArchivedOpen] = useState(false);
   const [collapsedSidebarSections, setCollapsedSidebarSections] = useState(() => new Set<string>());
   const [botsSidebarCollapsed, setBotsSidebarCollapsed] = useState(false);
-  const [draggedBotId, setDraggedBotId] = useState<string | null>(null);
 
   useEffect(() => {
     setCollapsedSidebarSections(readCollapsedSidebarSections(userId));
@@ -88,7 +97,7 @@ export function useSidebarState({
           : [];
     const showSpaceNames = sidebarSpaces.length > 1;
     return sidebarSpaces.flatMap((space) => {
-      const sections = groupBotsForSidebar(
+      return groupBotsForSidebar(
         [
           ...space.bots.map((chat) => ({
             kind: "bot" as const,
@@ -103,37 +112,25 @@ export function useSidebarState({
           })),
         ],
         space.botSections,
-      ).map((group, index) => ({
-        ...group,
-        sectionId: group.key.startsWith("section:") ? group.key.slice("section:".length) : null,
-        key: showSpaceNames ? `space:${space.id}:${group.key}` : group.key,
-        title: showSpaceNames
-          ? group.title
-            ? `${space.name} · ${group.title}`
-            : space.name
-          : group.title,
-        emptySpaceId: undefined as string | undefined,
-        spaceId: space.id,
-        spaceName: space.name,
-        canDeleteSpace: index === 0 && space.canDelete === true,
-      }));
-      if (sections.length > 0) return sections;
-      // Keep empty spaces selectable; chat clicks are the only switch control.
-      if (!showSpaceNames) return [];
-      return [
-        {
-          key: `space:${space.id}:empty`,
-          title: space.name,
-          bots: [],
-          sectionId: null,
-          emptySpaceId: space.id,
+        (item) => item.kind === "bot",
+      )
+        .map((group) =>
+          group.key === "bots"
+            ? { ...group, title: t`Direct messages` }
+            : group.key === "unassigned" && group.title
+              ? { ...group, title: t`Unassigned` }
+              : group,
+        )
+        .map((group) => ({
+          ...group,
+          sectionId: group.key.startsWith("section:") ? group.key.slice("section:".length) : null,
+          isBotsZone: group.key === "bots",
+          drop: dropTargetOf(group.key),
+          key: showSpaceNames ? `space:${space.id}:${group.key}` : group.key,
           spaceId: space.id,
-          spaceName: space.name,
-          canDeleteSpace: space.canDelete === true,
-        },
-      ];
+        }));
     });
-  }, [bootstrapMe, botSections, bots, groups, spaces, primaryBot]);
+  }, [bootstrapMe, botSections, bots, groups, spaces, primaryBot, t]);
 
   // Every chat the sidebar shows, the primary bot above the spaces first: what search finds.
   const chatGroups = useMemo((): SidebarGroup[] => {
@@ -143,10 +140,7 @@ export function useSidebarState({
       title: null,
       bots: [{ kind: "bot", chat: primaryBot, sectionId: primaryBot.sectionId }],
       sectionId: null,
-      emptySpaceId: undefined,
       spaceId: primaryBot.spaceId,
-      spaceName: "",
-      canDeleteSpace: false,
     };
     return [above, ...sidebarGroups];
   }, [primaryBot, sidebarGroups]);
@@ -173,8 +167,10 @@ export function useSidebarState({
         return;
       }
       // The bare /app asks for the new space's home rather than a specific chat.
-      void switchSpace().then(
-        (home) => open(path === "/app" ? home : path),
+      void switchSpace(spaceId, path).then(
+        (route) => {
+          if (route !== null) open(route);
+        },
         // Fall back to a reload so the requests' space header and the UI never disagree.
         () => window.location.assign(path),
       );
@@ -212,8 +208,6 @@ export function useSidebarState({
     toggleSidebarSection,
     botsSidebarCollapsed,
     setBotsSidebarCollapsedPref,
-    draggedBotId,
-    setDraggedBotId,
     primaryBot,
     sidebarGroups,
     chatGroups,

@@ -9,6 +9,7 @@ const rpc = vi.hoisted(() => ({
   spaces: { list: vi.fn() },
   bots: { listArchived: vi.fn(async () => []), reorder: vi.fn() },
   groups: { listArchived: vi.fn(async () => []) },
+  bootstrap: vi.fn(),
 }));
 const bot = (id: string) => ({ id, name: id, unread: true });
 const BOTS = [bot("A"), bot("B")];
@@ -90,4 +91,40 @@ it("reopens the last chat, not the first bot, when the list widens to desktop", 
     await latest.refreshBots();
   });
   expect(navigate).toHaveBeenLastCalledWith("/app/B", { replace: true });
+});
+
+it("shows the chosen space before its lists load, and lets the last switch win", async () => {
+  await show("A");
+  const replies: Array<(value: unknown) => void> = [];
+  rpc.bootstrap.mockImplementation(() => new Promise((resolve) => replies.push(resolve)));
+  const lists = (spaceId: string) => ({
+    me: { spaceId },
+    bots: [bot(`${spaceId}-bot`)],
+    botSections: [],
+    archivedBots: [],
+    archivedGroups: [],
+    groups: [],
+    spaces: [],
+  });
+
+  let first: Promise<string | null> | undefined;
+  let second: Promise<string | null> | undefined;
+  act(() => {
+    first = latest.switchSpace("work");
+  });
+  expect(latest.switchingSpaceId).toBe("work");
+  act(() => {
+    second = latest.switchSpace("home");
+  });
+  expect(latest.switchingSpaceId).toBe("home");
+
+  // The earlier switch's lists arrive last-but-one: dropped, and the column stays on the target.
+  await act(async () => replies[0]?.(lists("work")));
+  expect(await first).toBeNull();
+  expect(latest.switchingSpaceId).toBe("home");
+
+  await act(async () => replies[1]?.(lists("home")));
+  expect(await second).toBe("/app");
+  expect(latest.switchingSpaceId).toBeNull();
+  expect(latest.bootstrapMe?.spaceId).toBe("home");
 });

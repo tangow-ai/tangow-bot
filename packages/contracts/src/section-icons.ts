@@ -19,6 +19,9 @@ export const SECTION_ICON_IDS = SECTION_ICONS.map((icon) => icon.id) as [
   ...SectionIconId[],
 ];
 
+/** The Bots section's own object. Not in the catalog: no section can choose it. */
+export const BOTS_SECTION_ICON = "talkie";
+
 /** Strict, for writes. Reads stay `z.string()` so an app older than the server still parses. */
 export const SectionIconIdSchema = z.enum(SECTION_ICON_IDS);
 

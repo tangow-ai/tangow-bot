@@ -285,6 +285,24 @@ export async function openUserSettings(page: Page, section?: SettingsSection) {
 }
 
 /** Create a named bot via RPC for test setup (skips the + picker). */
+/** A group chat (a channel) of two new bots, then a reload so the sidebar lists it. */
+export async function createNamedGroup(page: Page, name: string) {
+  const botIds: string[] = [];
+  for (const member of ["first", "second"]) {
+    const bot = await rpc<{ id: string }>(page, "bots/create", {
+      name: `${member} of ${name}`,
+      title: "",
+      description: "",
+      notifyOnFinish: true,
+      computerMode: "team",
+    });
+    botIds.push(bot.id);
+  }
+  const group = await rpc<{ id: string }>(page, "groups/create", { name, botIds });
+  await page.reload();
+  return group.id;
+}
+
 export async function createNamedBot(
   page: Page,
   name: string,

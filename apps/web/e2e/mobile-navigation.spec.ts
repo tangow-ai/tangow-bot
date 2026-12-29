@@ -3,7 +3,7 @@ import {
   captureBothThemes,
   captureScreenshot,
   completeOnboarding,
-  createNamedBot,
+  createNamedGroup,
   openBotPage,
   signup,
 } from "./helpers";
@@ -89,16 +89,14 @@ async function longPress(page: Page, target: Locator) {
   await target.dispatchEvent("click", point);
 }
 
-test("on the phone bot list a long press opens a bot's menu, with Move to in the menu itself", async ({
+test("on the phone bot list a long press opens a channel's menu, with Move to in the menu itself", async ({
   page,
 }, testInfo) => {
   await startOnBotList(page, `mobile-press-${Date.now()}@tangow.test`);
-  await createNamedBot(page, "Helper");
-  await page.getByRole("link", { name: "Back" }).click();
-  await page.waitForURL(/\/app$/);
+  await createNamedGroup(page, "Crew");
   const list = page.getByTestId("bots-sidebar");
-  const bot = list.getByRole("button", { name: /^Helper/ });
-  const menu = page.getByRole("menu", { name: "Actions for Helper" });
+  const bot = list.getByRole("button", { name: /^Crew/ });
+  const menu = page.getByRole("menu", { name: "Actions for Crew" });
 
   // Dragging would fight the scroll and the hold, so the phone reorders from the keyboard only.
   await expect(bot).toHaveAttribute("draggable", "false");
@@ -116,7 +114,7 @@ test("on the phone bot list a long press opens a bot's menu, with Move to in the
   await dialog.getByLabel("Name").fill("Projects");
   await dialog.getByRole("button", { name: "Create" }).click();
   const projects = list.locator('[data-sidebar-group^="section:"]');
-  await expect(projects).toContainText("Helper");
+  await expect(projects).toContainText("Crew");
   await expect(
     list.getByRole("button", { name: "Collapse Projects" }).locator("img"),
   ).toBeVisible();
@@ -131,7 +129,7 @@ test("on the phone bot list a long press opens a bot's menu, with Move to in the
 
   await longPress(page, bot);
   await menu.getByRole("menuitem", { name: "Unassigned" }).click();
-  await expect(list.locator('[data-sidebar-group="unassigned"]')).toContainText("Helper");
+  await expect(list.locator('[data-sidebar-group="unassigned"]')).toContainText("Crew");
 });
 
 async function openUserMenuEntry(page: Page, name: "Settings" | "Usage") {

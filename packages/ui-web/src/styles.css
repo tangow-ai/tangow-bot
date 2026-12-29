@@ -108,6 +108,9 @@
   --spacing-rail-avatar: var(--size-rail-avatar);
   --spacing-rail-tab: var(--size-rail-tab);
   --spacing-rail-account: var(--size-rail-account);
+  --spacing-tab-bar: var(--size-tab-bar);
+  --spacing-tab-bar-padding: var(--size-tab-bar-padding);
+  --spacing-tab-bar-inset: var(--size-tab-bar-inset);
   --spacing-mobile-stack: var(--size-mobile-stack);
   --spacing-call-button: var(--size-call-button);
   --spacing-message: var(--size-message);
@@ -559,5 +562,22 @@
   [data-long-pressing="true"] [data-slot="image-stack"] {
     transform: none;
     transition: none;
+  }
+}
+
+/* A hairline above a list row, from its text to its end; it gives way to a hovered row. */
+@utility rk-row-rule {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    top: calc(var(--size-hairline) / -2);
+    inset-inline: calc(var(--spacing) * 11.5) calc(var(--spacing) * 3);
+    border-top: var(--size-hairline) solid var(--border);
+    pointer-events: none;
+  }
+  &:hover::before,
+  :hover + &::before {
+    opacity: 0;
   }
 }

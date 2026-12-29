@@ -7,8 +7,9 @@ import clay from "@tangow/avatars/sections/clay.webp";
 import house from "@tangow/avatars/sections/house.webp";
 import safe from "@tangow/avatars/sections/safe.webp";
 import suitcase from "@tangow/avatars/sections/suitcase.webp";
+import talkie from "@tangow/avatars/sections/talkie.webp";
 import type { SectionIconId } from "@tangow/contracts";
-import { sectionIconOrDefault } from "@tangow/contracts";
+import { BOTS_SECTION_ICON, sectionIconOrDefault } from "@tangow/contracts";
 import { cn } from "@tangow/ui-web";
 
 const SOURCES: Record<SectionIconId, string> = {
@@ -26,7 +27,7 @@ const SOURCES: Record<SectionIconId, string> = {
 export function SectionIcon({ id, className }: { id: string | undefined; className?: string }) {
   return (
     <img
-      src={SOURCES[sectionIconOrDefault(id)]}
+      src={id === BOTS_SECTION_ICON ? talkie : SOURCES[sectionIconOrDefault(id)]}
       alt=""
       draggable={false}
       className={cn("size-section-icon shrink-0", className)}

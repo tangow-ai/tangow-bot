@@ -17,7 +17,7 @@ import {
   FRAME_CAPABILITY,
   WORKER_PROTOCOL_VERSION,
 } from "@tangow/adapter-kit";
-import { redactSecrets, secretRedactor } from "@tangow/core";
+import { redactSecretPrefix, redactSecrets, secretRedactor } from "@tangow/core";
 import { getLogger } from "@tangow/logging";
 import { isFailedToolResult, isToolPauseResult } from "../approval-effect.js";
 import {
@@ -161,6 +161,7 @@ export function createSession(
   const open = new Map<string, Promise<unknown>>();
   const helpers = new Map<string, Helper>();
   const relays = new Map<number, AbortController>();
+  let previewPending = false;
   const reportedSkills: WorkerSkill[] = [];
   let reportedSkillBytes = 0;
   let skillIndexEnded = false;
@@ -574,6 +575,11 @@ export function createSession(
       const call = redactTranscript(body.call, secretRedactor([...(request.secrets ?? [])]));
       // A background helper is the root of its own attempt, keyed apart from its parent's turns.
       const agentId = helper ? body.agent : request.helper ? request.runId : undefined;
+      // A retry or a failed tool validation can begin another turn without posting anything.
+      if (!agentId && previewPending) {
+        previewPending = false;
+        await events.push({ type: "reply_preview", text: "" });
+      }
       // Measurements describe the same redacted transcript the provider receives.
       prefix = measureRelayPrefix(
         {
@@ -591,6 +597,17 @@ export function createSession(
         {
           signal: abort.signal,
           trace: generation,
+          previewReply:
+            !agentId && !paused && rootTools.has("message_user") && request.freeTextIsPrivate
+              ? (text) => {
+                  if (!live() || paused || (text && abort.signal.aborted)) return;
+                  const safe = redactSecretPrefix(text, [...(request.secrets ?? [])]);
+                  if (!safe && !previewPending) return;
+                  previewPending = Boolean(safe);
+                  // Queue before the guest can announce its tool. Never stall the model on a UI update.
+                  void events.push({ type: "reply_preview", text: safe });
+                }
+              : undefined,
           conversation: {
             threadId: request.threadId,
             botId: request.botId,
@@ -711,7 +728,8 @@ export function createSession(
         await events.push({ type: "text", text: clean(body.text) });
         return { type: "ack" };
       case "progress":
-        if (paused) return { type: "ack" };
+        // Only the controller can preview a reply on runs with private narration.
+        if (paused || (request.freeTextIsPrivate && !body.activity)) return { type: "ack" };
         await events.push({
           type: "progress",
           text: clean(body.text),

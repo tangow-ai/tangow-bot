@@ -161,6 +161,16 @@ const JSON_CONTAINER_START = /^\s*[[{"]/;
  * forms are prepared once. Each string still gets its own scan budget.
  */
 export function secretRedactor(secrets: string[]): (value: string) => string {
+  return makeRedactor(secrets, false);
+}
+
+/** A snapshot can end inside a secret. Nested JSON needs its closing delimiters to be masked. */
+export function redactSecretPrefix(value: string, secrets: string[]): string {
+  if (JSON_CONTAINER_START.test(value) && secrets.some(Boolean)) return "";
+  return makeRedactor(secrets, true)(value);
+}
+
+function makeRedactor(secrets: string[], partial: boolean): (value: string) => string {
   const active = [...new Set(secrets.filter((secret) => secret.length > 0))];
   if (active.length === 0) return (value) => value;
   const variants = [
@@ -171,9 +181,24 @@ export function secretRedactor(secrets: string[]): (value: string) => string {
 
     function maskLiterals(text: string): string {
       let ends: Uint32Array | undefined;
+      let visible = text.length;
       for (const secret of variants) {
         remaining -= text.length;
         if (remaining < 0) return "[redacted]";
+        if (partial) {
+          // Look only where a match could straddle the next chunk. Keep complete overlaps
+          // in the mask below, even when they cross the withheld suffix.
+          const start = Math.max(0, text.length - secret.length + 1);
+          for (
+            let at = text.indexOf(secret[0]!, start);
+            at >= 0 && at < visible;
+            at = text.indexOf(secret[0]!, at + 1)
+          ) {
+            remaining -= text.length - at;
+            if (remaining < 0) return "";
+            if (secret.startsWith(text.slice(at))) visible = at;
+          }
+        }
         for (let at = text.indexOf(secret); at !== -1; at = text.indexOf(secret, at + 1)) {
           remaining -= secret.length;
           if (remaining < 0) return "[redacted]";
@@ -181,10 +206,10 @@ export function secretRedactor(secrets: string[]): (value: string) => string {
           ends[at] = Math.max(ends[at] ?? 0, at + secret.length);
         }
       }
-      if (!ends) return text;
+      if (!ends) return text.slice(0, visible);
       let result = "";
       let copied = 0;
-      for (let at = 0; at < text.length; at++) {
+      for (let at = 0; at < visible; at++) {
         let end = ends[at] ?? 0;
         if (end <= at) continue;
         result += `${text.slice(copied, at)}[redacted]`;
@@ -192,7 +217,7 @@ export function secretRedactor(secrets: string[]): (value: string) => string {
         copied = end;
         at = end - 1;
       }
-      return result + text.slice(copied);
+      return result + text.slice(copied, visible);
     }
 
     function redactJson(text: string, depth: number): string {
@@ -222,7 +247,7 @@ export function secretRedactor(secrets: string[]): (value: string) => string {
     }
 
     const safe = redactJson(value, 0);
-    return remaining < 0 ? "[redacted]" : safe;
+    return remaining < 0 ? (partial ? "" : "[redacted]") : safe;
   };
 }
 

@@ -7,6 +7,7 @@ import {
   endsSentence,
   humanizeToolName,
   isRunTerminalEvent,
+  redactSecretPrefix,
   redactSecrets,
   reduceLiveMessageBlocks,
   runFailureError,
@@ -65,6 +66,26 @@ describe("redactSecrets", () => {
     expect(redactSecrets("safe text", [""])).toBe("safe text");
     expect(redactSecrets("safe text", [])).toBe("safe text");
     expect(redactSecrets("", ["token"])).toBe("");
+  });
+});
+
+describe("redactSecretPrefix", () => {
+  it.each(["line\nbreak", "line\\nbreak"])(
+    "withholds every split of %j, even after a complete match",
+    (variant) => {
+      const secrets = ["line\nbreak", "breakfast"];
+      for (let split = 1; split < variant.length; split++) {
+        expect(redactSecretPrefix(`Public ${variant.slice(0, split)}`, secrets)).toBe("Public ");
+      }
+      expect(redactSecretPrefix(`Public ${variant}fa`, secrets)).toBe("Public [redacted]");
+      expect(redactSecretPrefix(`Public ${variant}fast done`, secrets)).toBe(
+        "Public [redacted] done",
+      );
+    },
+  );
+
+  it("keeps a possible nested JSON secret private until final decoding", () => {
+    expect(redactSecretPrefix('  {"value":"\\u0074oken', ["token"])).toBe("");
   });
 });
 

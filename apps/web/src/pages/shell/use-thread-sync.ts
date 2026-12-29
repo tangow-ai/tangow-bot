@@ -319,10 +319,15 @@ export function useThreadSync({
     const abort = new AbortController();
     void runThreadSubscription({
       signal: abort.signal,
-      loadInitial: () =>
-        pendingJump
-          ? rpc.threads.get({ groupId }, { signal: threadSnapshotSignal(abort.signal) })
-          : refreshGroupThread(groupId, threadSnapshotSignal(abort.signal)),
+      loadInitial: async () => {
+        const primed = store.bootstrappedThread.current;
+        store.bootstrappedThread.current = null;
+        return primed?.groupId === groupId
+          ? primed
+          : pendingJump
+            ? rpc.threads.get({ groupId }, { signal: threadSnapshotSignal(abort.signal) })
+            : refreshGroupThread(groupId, threadSnapshotSignal(abort.signal));
+      },
       loadHead: () => rpc.threads.head({ groupId }, { signal: threadSnapshotSignal(abort.signal) }),
       refresh: () => refreshGroupThread(groupId, threadSnapshotSignal(abort.signal)),
       currentSnapshot: () => snapshotRef.current,

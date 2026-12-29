@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupBotsForSidebar, reorderBotTo } from "./bot-sections.js";
+import { dropTarget, groupBotsForSidebar, reorderBotTo } from "./bot-sections.js";
 
 const sections = [
   { id: "work", name: "Work" },
@@ -16,6 +16,7 @@ describe("groupBotsForSidebar", () => {
         { id: "loose", pinned: false, sectionId: null },
       ],
       sections,
+      () => false,
     );
 
     expect(groups.map((group) => [group.title, group.bots.map((bot) => bot.id)])).toEqual([
@@ -26,10 +27,27 @@ describe("groupBotsForSidebar", () => {
     ]);
   });
 
+  it("drops empty sections by default and keeps them when asked", () => {
+    const bots = [{ id: "work", pinned: false, sectionId: "work" }];
+    expect(groupBotsForSidebar(bots, sections, () => false).map((group) => group.key)).toEqual([
+      "section:work",
+    ]);
+    expect(
+      groupBotsForSidebar(bots, sections, () => false, { keepEmpty: true }).map((group) => [
+        group.key,
+        group.bots.length,
+      ]),
+    ).toEqual([
+      ["section:work", 1],
+      ["section:home", 0],
+    ]);
+  });
+
   it("treats bots pointing at an unavailable section as unassigned", () => {
     const groups = groupBotsForSidebar(
       [{ id: "orphan", pinned: false, sectionId: "missing" }],
       sections,
+      () => false,
     );
     expect(groups).toEqual([
       {
@@ -41,8 +59,72 @@ describe("groupBotsForSidebar", () => {
   });
 
   it("does not add a heading before sections or pins exist", () => {
-    const groups = groupBotsForSidebar([{ id: "first", pinned: false, sectionId: null }], []);
+    const groups = groupBotsForSidebar(
+      [{ id: "first", pinned: false, sectionId: null }],
+      [],
+      () => false,
+    );
     expect(groups[0]?.title).toBeNull();
+  });
+});
+
+describe("groupBotsForSidebar with direct chats", () => {
+  const isDirect = (item: { id: string }) => item.id.startsWith("bot");
+
+  it("keeps a direct chat in the section it was moved to, else in a last Direct messages group", () => {
+    const groups = groupBotsForSidebar(
+      [
+        { id: "bot-pinned", pinned: true, sectionId: null },
+        { id: "bot-work", pinned: false, sectionId: "work" },
+        { id: "bot-orphan", pinned: false, sectionId: "missing" },
+        { id: "channel-work", pinned: false, sectionId: "work" },
+        { id: "channel-loose", pinned: false, sectionId: null },
+      ],
+      sections,
+      isDirect,
+    );
+
+    expect(
+      groups.map((group) => [group.key, group.title, group.bots.map((bot) => bot.id)]),
+    ).toEqual([
+      ["section:work", "Work", ["channel-work", "bot-work"]],
+      ["unassigned", "Unassigned", ["channel-loose"]],
+      ["bots", "Direct messages", ["bot-pinned", "bot-orphan"]],
+    ]);
+  });
+
+  it("lists a section's channels before its bots, each in the order given", () => {
+    const [work] = groupBotsForSidebar(
+      [
+        { id: "bot-recent", sectionId: "work" },
+        { id: "channel-a", sectionId: "work" },
+        { id: "bot-older", sectionId: "work" },
+        { id: "channel-b", sectionId: "work" },
+      ],
+      sections,
+      isDirect,
+    );
+    expect(work?.bots.map((item) => item.id)).toEqual([
+      "channel-a",
+      "channel-b",
+      "bot-recent",
+      "bot-older",
+    ]);
+  });
+
+  it("titles loose channels when Direct messages follows, and omits an empty Direct messages", () => {
+    const withBots = groupBotsForSidebar(
+      [
+        { id: "channel", sectionId: null },
+        { id: "bot", sectionId: null },
+      ],
+      [],
+      isDirect,
+    );
+    expect(withBots.map((group) => group.title)).toEqual(["Unassigned", "Direct messages"]);
+
+    const channelsOnly = groupBotsForSidebar([{ id: "channel", sectionId: null }], [], isDirect);
+    expect(channelsOnly.map((group) => group.title)).toEqual([null]);
   });
 });
 
@@ -57,5 +139,20 @@ describe("reorderBotTo", () => {
   it("leaves the list alone when either bot is missing or unchanged", () => {
     expect(reorderBotTo(bots, "a", "missing")).toBe(bots);
     expect(reorderBotTo(bots, "a", "a")).toBe(bots);
+  });
+});
+
+describe("dropTarget", () => {
+  it.each([
+    ["bot", { kind: "section", sectionId: "work" }, { sectionId: "work" }],
+    ["bot", { kind: "direct" }, { sectionId: null }],
+    ["bot", { kind: "unassigned" }, null],
+    ["bot", { kind: "pinned" }, null],
+    ["group", { kind: "section", sectionId: "work" }, { sectionId: "work" }],
+    ["group", { kind: "direct" }, null],
+    ["group", { kind: "unassigned" }, { sectionId: null }],
+    ["group", { kind: "pinned" }, null],
+  ] as const)("%s dropped on %j gives %j", (item, target, expected) => {
+    expect(dropTarget(item, target)).toEqual(expected);
   });
 });
