@@ -90,8 +90,13 @@ Content passing under the header fades out instead of meeting a band.
 - iPhone: the bar is transparent. Its back and action buttons take Liquid
   Glass natively on iOS 26. The native scroll-edge effect does not reach
   the thread's inverted list, so `ThreadScrollEdge`
-  (`apps/mobile/components/ambient-background.tsx`) lays `background` at 0.96,
-  0.85 then 0 over the bar's height plus 24 pt, as on web at phone width.
+  (`apps/mobile/components/ambient-background.tsx`) lays the ambient itself
+  back over the bar's height plus a short fade (24 pt on Home and Your turn,
+  40 pt in a conversation): opaque down to 65%, so nothing reads behind the
+  status bar or the buttons, then an eased fade to 0 in 16 strips. Each strip
+  repeats the ambient where it sits, so the edge only shows over
+  content. Don't lay `background` there: the ambient's light corner is
+  brighter, so a flat page tone reads as a band ending in a line.
   The thread sits on the narrow ambient. Its fade into the composer row ends
   on `ambientFloor`, the ambient's last stop.
 
