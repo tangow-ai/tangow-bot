@@ -1,7 +1,27 @@
+import { McpServerConfigInput } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
 import { buildMcpUpdateMaterial } from "./mcp-material.js";
 
 describe("buildMcpUpdateMaterial", () => {
+  it.each([
+    [
+      { transport: "sse", endpoint: "https://mcp.example.test" },
+      { headers: { "X-Api-Key": "old" } },
+    ],
+    [{ transport: "stdio", command: "mcp" }, { env: { API_KEY: "old" } }],
+  ])(
+    "keeps omitted credentials on rename but respects explicit empty maps for %o",
+    (target, stored) => {
+      const config = McpServerConfigInput.parse({ ...target, slug: "x", name: "Renamed" });
+      expect(buildMcpUpdateMaterial(stored, config)).toEqual({ action: "keep" });
+      const empty = target.transport === "stdio" ? { env: {} } : { headers: {} };
+      expect(buildMcpUpdateMaterial(stored, { ...config, ...empty })).toEqual({
+        action: "store",
+        material: empty,
+      });
+    },
+  );
+
   it("keeps the stored blob untouched when the update carries no credential data", () => {
     expect(
       buildMcpUpdateMaterial(
@@ -78,21 +98,24 @@ describe("buildMcpUpdateMaterial", () => {
     expect(result).toEqual({ action: "store", material: {} });
   });
 
-  it("clears endpoint-bound OAuth state while preserving static credentials", () => {
+  it("drops OAuth and headers on endpoint change while retaining the separate secret", () => {
     const result = buildMcpUpdateMaterial(
-      { secret: "token", oauth: { tokens: { access_token: "endpoint-token" } } },
+      {
+        secret: "token",
+        headers: { "X-Api-Key": "old" },
+        oauth: { tokens: { access_token: "endpoint-token" } },
+      },
       {
         transport: "streamable_http",
         slug: "x",
         name: "x",
         endpoint: "https://new-mcp.example.test",
-        headers: {},
       },
       { clearOAuth: true },
     );
     expect(result).toEqual({
       action: "store",
-      material: { secret: "token", headers: {} },
+      material: { secret: "token" },
     });
   });
 

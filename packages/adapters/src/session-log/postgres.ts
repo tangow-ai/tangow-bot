@@ -194,10 +194,23 @@ export class PostgresSessionLog implements SessionLog<Prisma.TransactionClient> 
         excerpt: string;
       };
     }> = [];
-    let after = cursor.after;
-    let more = false;
+    // One pass over the run: a join would let a bad row estimate compare every result with every call.
+    const found = await tx.$queryRaw<Array<{ id: string }>>`
+      ${chain}, records AS (
+        SELECT e.id, e.seq, e.type,
+          bool_or(e.type = 'tool.call') OVER (PARTITION BY e.payload ->> 'callId' ORDER BY e.seq) AS called
+        FROM chain c JOIN session_entries e ON e.id = c.id
+        WHERE e.seq <= ${cursor.head.seq} AND e."runId" = ${runId} AND e."botId" = ${botId}
+          AND e.type IN ('assistant.text', 'tool.call', 'tool.result', 'subagent', 'routine.finished')
+      )
+      SELECT id FROM records
+      WHERE seq > ${cursor.after} AND type <> 'tool.call' AND (type <> 'tool.result' OR called)
+      ORDER BY seq LIMIT ${RUN_SEARCH_SCAN_ENTRIES + 1}`;
+    const ids = found.slice(0, RUN_SEARCH_SCAN_ENTRIES).map((row) => row.id);
+    let more = found.length > ids.length;
     let hits = 0;
-    while (candidates.length < RUN_SEARCH_SCAN_ENTRIES) {
+    // Records reach 1 MB each, so their text is read a few at a time and only until the page fills.
+    for (let i = 0; i < ids.length && hits <= 10; i += RUN_SEARCH_BATCH_ENTRIES) {
       const rows = await tx.$queryRaw<
         Array<{
           id: string;
@@ -207,19 +220,11 @@ export class PostgresSessionLog implements SessionLog<Prisma.TransactionClient> 
           text: string | null;
         }>
       >`
-        ${chain}, candidates AS MATERIALIZED (
-          SELECT e.id, e.seq, e."createdAt", e.type,
-            CASE WHEN octet_length(e.payload::text) <= ${RUN_SEARCH_RECORD_BYTES} THEN e.payload END AS payload,
-            octet_length(e.payload::text) > ${RUN_SEARCH_RECORD_BYTES} AS oversized
-          FROM chain c JOIN session_entries e ON e.id = c.id
-          WHERE e.seq > ${after} AND e.seq <= ${cursor.head.seq}
-            AND e."runId" = ${runId} AND e."botId" = ${botId}
-            AND e.type IN ('assistant.text', 'tool.result', 'subagent', 'routine.finished')
-            AND (e.type <> 'tool.result' OR EXISTS (
-              SELECT 1 FROM chain cc JOIN session_entries call ON call.id = cc.id
-              WHERE call.type = 'tool.call' AND call."runId" = ${runId} AND call."botId" = ${botId}
-                AND call.seq < e.seq AND call.payload ->> 'callId' = e.payload ->> 'callId'))
-          ORDER BY e.seq LIMIT ${RUN_SEARCH_BATCH_ENTRIES + 1}
+        WITH candidates AS MATERIALIZED (
+          SELECT id, seq, "createdAt", type,
+            CASE WHEN octet_length(payload::text) <= ${RUN_SEARCH_RECORD_BYTES} THEN payload END AS payload,
+            octet_length(payload::text) > ${RUN_SEARCH_RECORD_BYTES} AS oversized
+          FROM session_entries WHERE id IN (${Prisma.join(ids.slice(i, i + RUN_SEARCH_BATCH_ENTRIES))})
         )
         SELECT id, seq, "createdAt", oversized, CASE type
           WHEN 'tool.result' THEN payload ->> 'output'
@@ -229,8 +234,7 @@ export class PostgresSessionLog implements SessionLog<Prisma.TransactionClient> 
             FROM jsonb_array_elements(payload -> 'blocks') WITH ORDINALITY AS blocks(b, n)
             WHERE b ->> 'kind' = 'text') END AS text
         FROM candidates ORDER BY seq`;
-      more = rows.length > RUN_SEARCH_BATCH_ENTRIES;
-      for (const row of rows.slice(0, RUN_SEARCH_BATCH_ENTRIES)) {
+      for (const row of rows) {
         if (row.oversized) limitations.push("oversized_records");
         const excerpt = row.text === null ? undefined : searchExcerpt(input, row.text);
         candidates.push({
@@ -247,14 +251,12 @@ export class PostgresSessionLog implements SessionLog<Prisma.TransactionClient> 
                 },
               }),
         });
-        after = row.seq;
         if (excerpt !== undefined) hits++;
         if (hits > 10) {
           more = true;
           break;
         }
       }
-      if (!more || hits > 10) break;
     }
     return boundedSearchPage(input, cursor, candidates, more, limitations);
   }

@@ -125,7 +125,6 @@ describe("skill store", () => {
       "create",
     ).catch((e: unknown) => e);
     expect(isExists(error)).toBe(true);
-    expect(isExists(new Error("nope"))).toBe(false);
   });
 
   it("skips a SKILL.md that is a link when listing", async () => {

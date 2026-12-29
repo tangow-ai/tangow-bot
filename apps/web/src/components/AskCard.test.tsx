@@ -324,7 +324,6 @@ describe("AskCard editable Create bot card", () => {
     expect(nameInput().value).toBe("Veille");
     expect(document.activeElement).toBe(nameInput());
     expect(instructionsField().value).toBe(spawnBot.instructions);
-    expect(instructionsField().className).toContain("max-h-72");
     const readOnly = container.querySelector("pre")?.textContent ?? "";
     expect(readOnly).toContain("Title: Veille concurrentielle");
     expect(readOnly).toContain("Computer: Private");

@@ -206,18 +206,6 @@ describe("mobile custom server UI", () => {
   const dir = path.dirname(fileURLToPath(import.meta.url));
   const read = (file: string) => readFileSync(path.join(dir, file), "utf8");
 
-  it("exposes a control that writes the stored origin", () => {
-    const sheet = read("../components/server-sheet.tsx");
-    const signIn = read("../app/sign-in.tsx");
-    const api = read("api.ts");
-    expect(signIn).toContain(`t("Server")`);
-    expect(signIn).toContain("ServerSheet");
-    expect(sheet).toContain("saveApiBase");
-    expect(sheet).toContain("probeApiBase");
-    expect(api).toContain("currentApiBase()");
-    expect(api).not.toMatch(/export const API /);
-  });
-
   it("only sends a service token while the Access toggle is on", () => {
     const sheet = read("../components/server-sheet.tsx");
     expect(sheet).toContain("Cloudflare Access protected");

@@ -110,6 +110,7 @@ test("a bot whose Claude or ChatGPT account is missing asks for it", async ({ pa
   // afterwards leaves the bot's model without its account.
   let connected = true;
   await page.route("**/rpc/models/credentials", async (route) => {
+    if (!connected) return route.fulfill({ json: { json: [] } });
     const response = await route.fetch();
     const body = await response.json();
     const chatgpt = {
@@ -119,8 +120,7 @@ test("a bot whose Claude or ChatGPT account is missing asks for it", async ({ pa
       hasKey: true,
       isDefault: false,
     };
-    const json = connected ? [...body.json, chatgpt] : [];
-    await route.fulfill({ response, json: { ...body, json } });
+    await route.fulfill({ response, json: { ...body, json: [...body.json, chatgpt] } });
   });
   const botPage = page.getByTestId("bot-page");
   const missing = botPage.getByTestId("bot-model-missing-account");
@@ -525,7 +525,6 @@ test("model settings connect, replace, and cancel provider authentication", asyn
   await expect(page.getByText(/Connected and using Scripted runtime/)).toBeVisible();
 
   await expect(page.getByRole("combobox", { name: "Model", exact: true })).toHaveCount(0);
-  await expect(page.getByText("Personal credential")).toHaveCount(0);
   await captureScreenshot(page, testInfo, "desktop-provider-detail");
   await page.getByLabel("Replace API key").fill("fake-scripted-key-two");
   await page.getByRole("button", { name: "Replace API key" }).click();

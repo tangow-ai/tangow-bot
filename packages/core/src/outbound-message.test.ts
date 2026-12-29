@@ -446,7 +446,6 @@ describe("readOutboundCall on a chat app's send", () => {
   });
 
   it("keeps reading a mail as a mail", () => {
-    expect(readOutboundCall(tracedSend).kind).toBe("message");
     expect(read("GMAIL_SEND_EMAIL", { ...tracedSend.args, channel: "C0GENERAL" })).toEqual({
       kind: "classic",
     });

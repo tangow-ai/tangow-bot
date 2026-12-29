@@ -10,6 +10,7 @@ import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
 import { dictation } from "../../lib/dictation";
 import { rpc } from "../../lib/rpc";
+import { useUnchanged } from "../../lib/use-unchanged";
 import { Composer } from "./composer";
 import { useComposerFileDrop } from "./composer-attachments";
 import { botPageFor, threadJumpLocation } from "./layout";
@@ -95,7 +96,7 @@ export function ShellMain({
   const { panelCoversColumn } = panels;
   const { callOpen, setCallOpen, voiceStatus } = voice;
   const { activeSnapshot, view } = thread;
-  const { openSettings, setPeerConversation, runView, setRunView } = overlays;
+  const { openCustomize, openSettings, setPeerConversation, runView, setRunView } = overlays;
   const { setReplyTarget, setRewindArtifacts } = draft;
   const [composerDictating, setComposerDictating] = useState(false);
   const { draggingFiles, dropHandlers } = useComposerFileDrop({
@@ -113,6 +114,7 @@ export function ShellMain({
     [showBotPage],
   );
   const openActivity = useCallback(() => showBotPage(botPageFor("header")), [showBotPage]);
+  const openIntegrations = useCallback(() => openCustomize("integrations"), [openCustomize]);
   const openSkill = useCallback(
     async (skill: SkillSourceBlock) => {
       showBotPage(await skillPageView(skill, () => rpc.agentSkills.list().catch(() => [])));
@@ -121,13 +123,14 @@ export function ShellMain({
   );
 
   // The bubbles draw in place what the composer can name.
+  const mentions = useUnchanged(mentionTargets);
   const entityMentions = useMemo<EntityMentions>(
     () => ({
-      mentions: mentionTargets,
+      mentions,
       skills: agentSkills,
       avatar: (character) => <BotAvatar character={character} size={16} />,
     }),
-    [mentionTargets, agentSkills],
+    [mentions, agentSkills],
   );
 
   const ownThreadOf = (bot: Bot | undefined) => ownThread(bot, roster.bootstrapMe, userId);
@@ -161,7 +164,8 @@ export function ShellMain({
                 botColor={active.color}
                 botAvatarCharacter={active.avatarCharacter}
                 transcribe={Boolean(voiceStatus?.transcribe)}
-                thread={activeSnapshot ? thread.callThread : null}
+                // Older messages opened from a search are not what the call follows.
+                thread={activeSnapshot && !store.pinnedAroundRef.current ? thread.callThread : null}
                 onSend={send.sendMessage}
                 onFollowUp={send.followUpMessage}
                 onAnswer={send.answerCard}
@@ -214,10 +218,11 @@ export function ShellMain({
                     // dictation in progress first (the composer restores its
                     // draft once it sees dictation get cut off from under it).
                     dictation.stop("cancel");
-                    if (!voiceStatus?.ready) {
+                    if (!voiceStatus?.ready || voice.voiceStatusRefresh.current) {
                       openSettings(voiceStatus?.configured ? "voice" : "providers");
                       return;
                     }
+                    transcriptWindow.showLatest();
                     setCallOpen(true);
                   }
                 : undefined
@@ -247,6 +252,7 @@ export function ShellMain({
               >
                 <Transcript
                   key={activeSnapshot?.threadId}
+                  today={new Date().toDateString()}
                   scrollRef={store.messageScroll}
                   followingRef={store.followingEnd}
                   artifactTarget={thread.transcriptArtifactTarget}
@@ -273,9 +279,7 @@ export function ShellMain({
                   onReact={send.reactToMessage}
                   onJumpToMessage={transcriptWindow.jumpToReplyMessage}
                   onJumpToLatest={transcriptWindow.showLatest}
-                  onOpenPeerMessages={(peer) => {
-                    setPeerConversation(peer);
-                  }}
+                  onOpenPeerMessages={setPeerConversation}
                   memberName={thread.resolveTranscriptMemberName}
                   peerBot={thread.resolveTranscriptBot}
                   onRefresh={sync.refreshActiveThread}
@@ -286,7 +290,7 @@ export function ShellMain({
                   onOpenBackgroundTask={
                     inGroup || active?.isOwner === false ? undefined : openActivity
                   }
-                  onOpenIntegrations={() => overlays.openCustomize("integrations")}
+                  onOpenIntegrations={openIntegrations}
                   onOpenSpaceChat={onOpenSpaceChat}
                   voiceReady={Boolean(voiceStatus?.ready)}
                   speakingMessageId={voice.speakingMessageId}

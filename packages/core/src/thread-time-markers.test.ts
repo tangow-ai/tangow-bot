@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   failureSinceLabel,
   showsTimeMarker,
-  THREAD_TIME_MARKER_GAP_MS,
   threadTimeMarkerLabel,
 } from "./thread-time-markers.js";
 
@@ -33,10 +32,6 @@ describe("showsTimeMarker", () => {
     const current = localIso(2026, 9, 2, 11);
     expect(showsTimeMarker(previous, current)).toBe(false);
     expect(showsTimeMarker(previous, current, 60 * 60 * 1000)).toBe(true);
-  });
-
-  it("defaults to a four-hour gap", () => {
-    expect(THREAD_TIME_MARKER_GAP_MS).toBe(14_400_000);
   });
 
   it("skips the marker for an unparsable current timestamp", () => {

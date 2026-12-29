@@ -109,7 +109,13 @@ export function rowChrome(item: ThreadItem, showSteps: boolean): "row" | "aside"
     : "row";
 }
 
-export function RowMarker({ marker }: { marker: NonNullable<ThreadRow["marker"]> }) {
+export function RowMarker({
+  marker,
+  now,
+}: {
+  marker: NonNullable<ThreadRow["marker"]>;
+  now?: Date;
+}) {
   const { t } = useLingui();
   return (
     <time
@@ -121,6 +127,7 @@ export function RowMarker({ marker }: { marker: NonNullable<ThreadRow["marker"]>
         today: t`Today`,
         yesterday: t`Yesterday`,
         withTime: marker.withTime,
+        now,
       })}
     </time>
   );

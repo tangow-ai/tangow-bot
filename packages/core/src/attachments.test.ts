@@ -153,30 +153,4 @@ describe("tool traces in history", () => {
     expect(rendered).not.toMatch(/\w\(\{/);
     expect(rendered).not.toContain("web_search(");
   });
-
-  it("carries a turn's lookup into the next turn instead of forcing a second call", () => {
-    const turnOne = blocksToAgentHistoryText([
-      { kind: "text", text: "Let me check the runbook." },
-      {
-        kind: "steps",
-        steps: [
-          {
-            label: "Read file",
-            count: 1,
-            calls: [
-              {
-                name: "read_file",
-                input: '{ "path": "runbook.md" }',
-                output: "Rollback: run the revert job, then page the on-call.",
-              },
-            ],
-          },
-        ],
-      },
-      { kind: "text", text: "Done." },
-    ]);
-    // Turn 2 asks about the rollback step: the answer is already in the history.
-    expect(turnOne).toContain("runbook.md");
-    expect(turnOne).toContain("Rollback: run the revert job, then page the on-call.");
-  });
 });

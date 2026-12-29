@@ -46,7 +46,6 @@ for (const width of [1440, 390]) {
     await expect(head).toHaveText("Format·2 more");
     await expect(card.getByRole("group", { name: "Which fridge do you have now?" })).toBeVisible();
     await expect(lines).toHaveCount(0);
-    await expect(card).not.toContainText("1/3");
     await expect(button("Freestanding, 60 cm")).toHaveAccessibleDescription(
       "Recommended · Fits most kitchens",
     );

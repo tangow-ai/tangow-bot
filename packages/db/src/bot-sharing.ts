@@ -5,6 +5,7 @@ import { cancelRunsInTransaction } from "./cancel-runs.js";
 import type { Prisma, PrismaClient } from "./client.js";
 import { expireComputerExecutionLeases } from "./computers.js";
 import { IsolationError } from "./scope.js";
+import { withTransactionRetry } from "./transaction-retry.js";
 
 export class NotBotOwnerError extends Error {
   constructor() {
@@ -169,42 +170,46 @@ export async function setBotSharing(
     Partial<Pick<BotSharing, "connectors">>,
 ): Promise<BotSharing> {
   const userIds = input.visibility === "people" ? [...new Set(input.userIds)] : [];
-  return prisma.$transaction(async (tx) => {
-    const bot = await ownedBot(tx, actor, input.botId);
-    const members = await tx.spaceMember.count({
-      where: { spaceId: actor.spaceId, userId: { in: userIds, not: actor.userId } },
-    });
-    if (members !== userIds.length) throw new NotSpaceMemberError();
-    const stored = botConnectors(bot.connectors);
-    const connectors = input.connectors ?? stored;
-    await requireOwnServers(tx, actor, input.botId, connectors, stored);
-    await tx.bot.update({
-      where: { id: input.botId },
-      data: { visibility: input.visibility, connectors },
-    });
-    await tx.botShare.deleteMany({ where: { botId: input.botId, userId: { notIn: userIds } } });
-    await tx.botShare.createMany({
-      data: userIds.map((userId) => ({ botId: input.botId, userId })),
-      skipDuplicates: true,
-    });
-    if (input.visibility !== "space") {
-      const runs = await tx.run.findMany({
-        // Their runs of the bot anywhere: their own thread with it, and every group it is in.
-        where: {
-          botId: input.botId,
-          userId: { notIn: [...userIds, actor.userId] },
-          status: { in: [...ACTIVE_RUN_STATUSES] },
-        },
-        select: { id: true, taskId: true },
+  // A run of the bot finishing at the same moment locks its thread before the bot, the reverse of
+  // this order, and Postgres then refuses one of the two.
+  return withTransactionRetry(() =>
+    prisma.$transaction(async (tx) => {
+      const bot = await ownedBot(tx, actor, input.botId);
+      const members = await tx.spaceMember.count({
+        where: { spaceId: actor.spaceId, userId: { in: userIds, not: actor.userId } },
       });
-      await cancelRunsInTransaction(tx, runs, new Date(), actor.userId);
-      // A cancelled run waiting on the screen gives the computer back at once.
-      await expireComputerExecutionLeases(tx, { runId: { in: runs.map((run) => run.id) } });
-      await tx.routine.updateMany({
-        where: { botId: input.botId, userId: { notIn: [...userIds, actor.userId] } },
-        data: { active: false, nextRunAt: null },
+      if (members !== userIds.length) throw new NotSpaceMemberError();
+      const stored = botConnectors(bot.connectors);
+      const connectors = input.connectors ?? stored;
+      await requireOwnServers(tx, actor, input.botId, connectors, stored);
+      await tx.bot.update({
+        where: { id: input.botId },
+        data: { visibility: input.visibility, connectors },
       });
-    }
-    return { visibility: input.visibility, userIds, connectors };
-  });
+      await tx.botShare.deleteMany({ where: { botId: input.botId, userId: { notIn: userIds } } });
+      await tx.botShare.createMany({
+        data: userIds.map((userId) => ({ botId: input.botId, userId })),
+        skipDuplicates: true,
+      });
+      if (input.visibility !== "space") {
+        const runs = await tx.run.findMany({
+          // Their runs of the bot anywhere: their own thread with it, and every group it is in.
+          where: {
+            botId: input.botId,
+            userId: { notIn: [...userIds, actor.userId] },
+            status: { in: [...ACTIVE_RUN_STATUSES] },
+          },
+          select: { id: true, taskId: true },
+        });
+        await cancelRunsInTransaction(tx, runs, new Date(), actor.userId);
+        // A cancelled run waiting on the screen gives the computer back at once.
+        await expireComputerExecutionLeases(tx, { runId: { in: runs.map((run) => run.id) } });
+        await tx.routine.updateMany({
+          where: { botId: input.botId, userId: { notIn: [...userIds, actor.userId] } },
+          data: { active: false, nextRunAt: null },
+        });
+      }
+      return { visibility: input.visibility, userIds, connectors };
+    }),
+  );
 }

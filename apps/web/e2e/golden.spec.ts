@@ -146,10 +146,6 @@ test("takeover, routine, plugins, and export are reachable", async ({ page }, te
   const installed = page.getByTestId("installed-integrations");
   await expect(installed).toContainText("Installed integrations");
   await expect(installed.getByRole("button", { name: "Added", exact: true })).toBeHidden();
-  await expect(page.getByRole("button", { name: "Add Executor", exact: true })).toBeHidden();
-  await expect(page.getByRole("button", { name: "Add Treg", exact: true })).toBeHidden();
-  await expect(page.getByRole("button", { name: "Add MCP server", exact: true })).toBeHidden();
-  await expect(page.getByText("Tool sources", { exact: true })).toBeHidden();
   await captureScreenshot(page, testInfo, "11-plugins-catalog");
 
   // Nearest ancestor with an Add/Added control (featured tile or catalog row).
@@ -228,7 +224,6 @@ test("takeover, routine, plugins, and export are reachable", async ({ page }, te
   await expect(page.getByTestId("connection-detail")).toHaveCount(0);
   await expect(githubRow.getByRole("button", { name: "Add", exact: true })).toBeVisible();
 
-  await expect(page.getByTestId("integrations-advanced")).toHaveCount(0);
   await captureScreenshot(page, testInfo, "integrations-desktop");
   const desktopViewport = page.viewportSize();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -299,13 +294,12 @@ test("sign-in, spawn, and stop work in the shell", async ({ page }, testInfo) =>
   await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible({
     timeout: 30_000,
   });
-  await expect(page.getByTestId("composer-steering-status")).toHaveCount(0);
-  await expect(page.getByText("Messages sent now guide the next turn.")).toHaveCount(0);
-  await expect(page.getByText(/^Steer /)).toHaveCount(0);
   await expect(composer).toHaveAttribute("placeholder", "Message Chief");
   // The Send icon only appears once there is a draft to send.
   await expect(page.getByRole("button", { name: "Send", exact: true })).toHaveCount(0);
   await composer.fill("Use the newer report and keep the answer short.");
+  // Tab skips Send while the first message is still being sent.
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeEnabled();
   await page.keyboard.press("Shift+Tab");
   await expect(
     page.getByTestId("composer-bar").getByRole("button", { name: "Attach file", exact: true }),

@@ -1,18 +1,8 @@
 import { describe, expect, it } from "vitest";
-import {
-  ACCOUNT_UI_LOCALES,
-  htmlLangForLocale,
-  isUiLocale,
-  normalizeUiLocale,
-  resolveUiLocale,
-  UI_LOCALE_LABELS,
-  UI_LOCALES,
-} from "./ui-locale";
+import { htmlLangForLocale, isUiLocale, normalizeUiLocale, resolveUiLocale } from "./ui-locale";
 
-describe("UI_LOCALES", () => {
-  it("offers every locale with a mobile catalog", () => {
-    expect([...UI_LOCALES]).toEqual(["en", "zh-CN", "ru", "fr"]);
-    expect(Object.keys(UI_LOCALE_LABELS).sort()).toEqual(["en", "fr", "ru", "zh-CN"]);
+describe("isUiLocale", () => {
+  it("accepts only supported locales", () => {
     expect(isUiLocale("de")).toBe(false);
     expect(isUiLocale("ko")).toBe(false);
     expect(isUiLocale("tr")).toBe(false);
@@ -20,13 +10,6 @@ describe("UI_LOCALES", () => {
     expect(isUiLocale("pt-BR")).toBe(false);
     expect(isUiLocale("ru")).toBe(true);
     expect(isUiLocale("fr")).toBe(true);
-  });
-});
-
-describe("ACCOUNT_UI_LOCALES", () => {
-  it("limits the Account picker to English, Simplified Chinese and French", () => {
-    expect([...ACCOUNT_UI_LOCALES]).toEqual(["en", "zh-CN", "fr"]);
-    expect(ACCOUNT_UI_LOCALES).not.toContain("ru");
   });
 });
 

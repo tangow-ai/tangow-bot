@@ -288,7 +288,7 @@ describePostgres("the Library (PostgreSQL)", () => {
 
       expect(await w.ids()).toEqual([here.id]);
       expect(await w.ids({ ...w.actor, spaceId: elsewhere })).toEqual([there.id]);
-      const fallback = await requireMembership(prisma, w.ana, foreign);
+      const fallback = await requireMembership(prisma, w.ana, w.actor.email, foreign);
       expect(fallback.spaceId).toBe(w.spaceId);
       expect(await w.ids(fallback)).toEqual([here.id]);
     });

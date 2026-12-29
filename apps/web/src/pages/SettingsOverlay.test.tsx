@@ -13,7 +13,8 @@ vi.mock("@lingui/react/macro", () => ({
 vi.mock("@lingui/core/macro", () => ({
   msg: (parts: TemplateStringsArray) => ({ message: parts.join("") }),
 }));
-vi.mock("../lib/rpc", () => ({ rpc: { computer: { list: async () => [] } } }));
+const listComputers = vi.hoisted(() => vi.fn(async (): Promise<unknown[]> => []));
+vi.mock("../lib/rpc", () => ({ rpc: { computer: { list: listComputers } } }));
 vi.mock("./AccountSettingsOverlay", () => ({
   ProfileSettingsPanels: () => <p>profile body</p>,
   UpdatesSettingsPanel: () => <p>updates body</p>,
@@ -25,7 +26,7 @@ vi.mock("./VoiceSettingsOverlay", () => ({
     return <p>voice body</p>;
   },
 }));
-vi.mock("./ComputerSettingsPanel", () => ({}));
+vi.mock("./ComputerSettingsPanel", () => ({ ComputerSettingsPanel: () => null }));
 vi.mock("./DecisionModelSettingsPanel", () => ({ DecisionModelSettingsPanel: () => null }));
 vi.mock("./MemorySettingsOverlay", () => ({}));
 vi.mock("./model-settings/use-model-settings", () => ({
@@ -124,6 +125,26 @@ it("opens a window on the profile with the nav beside it", async () => {
   expect(byTestId("settings-nav")).not.toBeNull();
   expect(byTestId("settings-list-profile")).toBeNull();
   expect(backButton()).toBeUndefined();
+  await close();
+});
+
+it("reads computer updates on opening and around the Computer section only", async () => {
+  stubViewport(false);
+  listComputers.mockClear();
+  listComputers.mockResolvedValueOnce([{ status: { updateAvailable: true } }]);
+  const updateDot = () =>
+    byTestId("settings-nav-computer")?.querySelector('[aria-label="Update available"]');
+  const close = await open();
+  expect(updateDot()).not.toBeNull();
+
+  await act(async () => byTestId("settings-nav-usage")?.click());
+  await act(async () => byTestId("settings-nav-updates")?.click());
+  expect(listComputers).toHaveBeenCalledTimes(1);
+  expect(updateDot()).not.toBeNull();
+
+  await act(async () => byTestId("settings-nav-computer")?.click());
+  expect(listComputers).toHaveBeenCalledTimes(2);
+  expect(updateDot()).toBeNull();
   await close();
 });
 

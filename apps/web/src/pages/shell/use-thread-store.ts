@@ -46,7 +46,8 @@ export function useThreadStore() {
   const openingJump = useRef<Promise<ThreadSnapshot | null> | null>(null);
   const recentThread = useRef<RecentThread>(null);
 
-  function leaveJumpWindow({ snapToEnd = false } = {}) {
+  /** Returns whether the thread showed more than its latest page. */
+  function leaveJumpWindow({ snapToEnd = false } = {}): boolean {
     const inWindow = expandedHistoryThread.current !== null || pinnedAroundRef.current !== null;
     expandedHistoryThread.current = null;
     pinnedAroundRef.current = null;
@@ -55,6 +56,7 @@ export function useThreadStore() {
       followingEnd.current = true;
       element.scrollTop = element.scrollHeight;
     }
+    return inWindow;
   }
 
   function cacheComputerFor(

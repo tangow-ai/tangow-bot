@@ -15,18 +15,9 @@ describe("resolveSandboxProvider", () => {
     );
   });
 
-  it("refuses the removed none, daytona and box providers", () => {
+  it("refuses a removed provider", () => {
     expect(() => resolveSandboxProvider({ SANDBOX_PROVIDER: "none" })).toThrow(
       "The none computer provider was removed. Set SANDBOX_PROVIDER to docker or e2b.",
-    );
-    expect(() =>
-      resolveSandboxProvider({
-        SANDBOX_PROVIDER: "daytona",
-        DAYTONA_API_KEY: "test-key",
-      }),
-    ).toThrow("The daytona computer provider was removed. Set SANDBOX_PROVIDER to docker or e2b.");
-    expect(() => resolveSandboxProvider({ SANDBOX_PROVIDER: "box" })).toThrow(
-      "The box computer provider was removed. Set SANDBOX_PROVIDER to docker or e2b.",
     );
   });
 

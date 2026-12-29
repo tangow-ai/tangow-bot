@@ -17,6 +17,9 @@ import { fileURLToPath } from "node:url";
 
 const source = fileURLToPath(new URL("./setup-e2b.mjs", import.meta.url));
 const sha = "a".repeat(40);
+/** The script retries readiness every two seconds for a minute; nothing here changes between tries. */
+const INSTANT_TIMERS =
+  "data:text/javascript,const later=setTimeout;globalThis.setTimeout=(run)=>later(run,0);";
 function fixture(t) {
   const root = mkdtempSync(path.join(tmpdir(), "tangow-setup-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -96,6 +99,8 @@ if (name === 'git') {
     spawnSync(
       process.execPath,
       [
+        "--import",
+        INSTANT_TIMERS,
         path.join(root, "infra/compose/setup-e2b.mjs"),
         "--computer-image",
         "registry.example.com/computer:local",

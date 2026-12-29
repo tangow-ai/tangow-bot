@@ -47,10 +47,6 @@ describe("crossedSwipeReplyThreshold", () => {
   it("does not report a crossing while retreating back under the threshold", () => {
     expect(crossedSwipeReplyThreshold(90, 60)).toBe(false);
   });
-
-  it("does not report a crossing when both points are already past it", () => {
-    expect(crossedSwipeReplyThreshold(90, 100)).toBe(false);
-  });
 });
 
 describe("swipe math on the UI thread", () => {

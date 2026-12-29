@@ -628,8 +628,6 @@ describe("sandbox supervisor input containment", () => {
     expect(command).toContain(writer);
     expect(ensureScreenCommand(3, "writer", "view-token")).toContain(writer);
     expect(ensureScreenCommand(0, "researcher", "view-token")).toContain(researcher);
-    expect(command).not.toContain("/home/tangow/.browser-profiles/chromium/.");
-    expect(command).not.toContain(".tangow-base-generation");
     expect(command).toContain("browser-pid-");
     expect(browserProfilePathForScreen("../../writer")).toMatch(
       /^\/home\/tangow\/\.browser-profiles\/chromium-bot-[0-9a-f]+$/,

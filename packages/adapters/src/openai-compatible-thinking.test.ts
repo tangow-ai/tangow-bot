@@ -1,5 +1,4 @@
 import type { Model } from "@earendil-works/pi-ai";
-import { Type } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildModelConnectPlaintext } from "./model-connect.js";
@@ -97,7 +96,7 @@ describe("OpenAI-compatible standard thinking transport", () => {
           {
             name: "lookup",
             description: "Look up a fixture",
-            parameters: Type.Object({ value: Type.Number() }),
+            parameters: { type: "object", properties: { value: { type: "number" } } },
           },
         ],
       },

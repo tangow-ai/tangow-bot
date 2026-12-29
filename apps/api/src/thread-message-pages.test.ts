@@ -2,7 +2,7 @@ import type { ProductEvent, SessionEntry } from "@tangow/contracts";
 import { EntryId, SessionEntrySchema, SessionId } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { describe, expect, it, vi } from "vitest";
-import { forwardedThreadEvent, isPeerRun, loadEntryPage } from "./thread-message-pages.js";
+import { forwardedThreadEvent, loadEntryPage } from "./thread-message-pages.js";
 
 const SESSION = SessionId.parse("session-main");
 const thread = { threadId: "thread-1", sessionId: SESSION };
@@ -30,6 +30,7 @@ const peerAsk = (seq: number) =>
 
 function threadDb() {
   return {
+    $queryRaw: vi.fn(async () => []),
     run: {
       findMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) =>
         where.id.in.includes("run-peer")
@@ -87,6 +88,20 @@ describe("thread entry pages", () => {
     expect(ids(overlay.entries)).toEqual(["entry-0", "entry-1", "entry-2", "entry-3"]);
   });
 
+  it("keeps the cursor across a full page of steps and a direct chat's original entries", async () => {
+    const steps = Array.from({ length: 200 }, (_, i) =>
+      entry(i + 1, "assistant.reasoning", { text: "Working" }, { botId: "bot", runId: "unknown" }),
+    );
+    const deps = { prisma: threadDb(), sessionLog: pagedLog([said(0, "Start"), ...steps]) };
+    const group = { ...thread, viewerId: "member" };
+    const tail = await loadEntryPage(deps, group, {});
+    expect(tail).toMatchObject({ entries: [], olderCursor: "entry-1" });
+    expect(ids((await loadEntryPage(deps, group, { before: tail.olderCursor! })).entries)).toEqual([
+      "entry-0",
+    ]);
+    expect(ids((await loadEntryPage(deps, thread, {})).entries)).toEqual(ids(steps));
+  });
+
   it("jumps around an entry, and to the tail when the chain no longer holds it", async () => {
     const chain = [said(0, "a"), said(1, "b"), said(2, "c")];
     const held = { prisma: threadDb(), sessionLog: pagedLog(chain, chain.slice(0, 2)) };
@@ -119,7 +134,7 @@ describe("thread feed forwarding", () => {
   });
 
   it("forwards an append without a hidden peer run's steps, and drops one with nothing else", async () => {
-    const peerRuns = new Map<string, Promise<boolean>>();
+    const peerRuns = new Map();
     const prisma = threadDb();
 
     const mixed = await forwardedThreadEvent(
@@ -134,7 +149,7 @@ describe("thread feed forwarding", () => {
   });
 
   it("keeps the other rules for a hidden peer run's events", async () => {
-    const peerRuns = new Map<string, Promise<boolean>>();
+    const peerRuns = new Map();
     const prisma = threadDb();
     const event = (type: ProductEvent["type"], runId: string): ProductEvent => ({
       ...appended([]),
@@ -160,15 +175,36 @@ describe("thread feed forwarding", () => {
     ]);
   });
 
+  it("batches a mixed group append and reuses the runs for later updates", async () => {
+    const prisma = threadDb();
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: "mine", own: true, trigger: "user" }]);
+    const cache = new Map();
+    const mine = entry(
+      1,
+      "tool.call",
+      { callId: "one", name: "search", input: "{}" },
+      { ...peer, runId: "mine" },
+    );
+    const mixed = await forwardedThreadEvent(
+      prisma,
+      appended([mine, peerStep(2)]),
+      cache,
+      "member",
+    );
+    expect(mixed?.payload.entries).toMatchObject([{ id: mine.id }]);
+    expect(await forwardedThreadEvent(prisma, appended([peerStep(3)]), cache, "member")).toBeNull();
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+  });
+
   it("caches peer-run classification for live events", async () => {
     const findMany = vi.fn(async () => [
       { id: "run-peer", bot: { parentBotId: "claudius-1" }, sourceMessageId: null },
     ]);
     const prisma = { run: { findMany } } as unknown as PrismaClient;
-    const cache = new Map<string, Promise<boolean>>();
+    const cache = new Map();
 
-    await expect(isPeerRun(prisma, "run-peer", cache)).resolves.toBe(true);
-    await expect(isPeerRun(prisma, "run-peer", cache)).resolves.toBe(true);
+    await expect(forwardedThreadEvent(prisma, appended([peerStep(1)]), cache)).resolves.toBeNull();
+    await expect(forwardedThreadEvent(prisma, appended([peerStep(1)]), cache)).resolves.toBeNull();
     expect(findMany).toHaveBeenCalledTimes(1);
   });
 
@@ -207,13 +243,25 @@ describe("thread feed forwarding", () => {
     // background-work-visibility: a top-level bot (no parent) has no orchestrator above it, so
     // the run where it carries a peer's `result` back IS its user-facing relay.
     const prisma = wokenBy("result", "Done.");
-    await expect(isPeerRun(prisma, "run-woken", new Map())).resolves.toBe(false);
+    await expect(
+      forwardedThreadEvent(
+        prisma,
+        { ...appended([]), type: "thread.progress", runId: "run-woken" },
+        new Map(),
+      ),
+    ).resolves.not.toBeNull();
   });
 
   it("hides a top-level bot's run answering a peer's own request", async () => {
     // The turn's output is returned to the peer that asked; it is not addressed to the user, so
     // it stays out of their thread and out of the live event stream.
     const prisma = wokenBy("request", "Peux-tu me donner le contexte ?");
-    await expect(isPeerRun(prisma, "run-woken", new Map())).resolves.toBe(true);
+    await expect(
+      forwardedThreadEvent(
+        prisma,
+        { ...appended([]), type: "thread.progress", runId: "run-woken" },
+        new Map(),
+      ),
+    ).resolves.toBeNull();
   });
 });
