@@ -236,6 +236,72 @@ describe("a group's people, bots and lead", () => {
     ).rejects.toBeInstanceOf(IsolationError);
   });
 
+  it("stops active and paused runs and releases the screen only when the group first becomes shared", async () => {
+    const groups = createGroupRepos(prisma);
+    const { id: groupId, threadId } = await newGroup([]);
+    const running = await startRun("creator", threadId);
+    const paused = await holdRun("creator", threadId);
+    const helper = await holdRun("creator", threadId, {
+      trigger: "helper",
+      parentRunId: paused.id,
+    });
+    const subagent = await holdRun("creator", threadId, {
+      trigger: "subagent",
+      parentRunId: helper.id,
+    });
+    await prisma.run.update({ where: { id: paused.id }, data: { status: "waiting_takeover" } });
+    const computer = await prisma.computer.create({
+      data: {
+        spaceId: space,
+        userId: "creator",
+        scopeKey: "screen",
+        homeKey: "screen",
+        kind: "fake",
+      },
+    });
+    await prisma.computerExecutionLease.create({
+      data: {
+        computerId: computer.id,
+        botId: paused.botId,
+        runId: paused.id,
+        fence: 1,
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    const share = (...userIds: string[]) =>
+      groups.updateGroup(actor("creator"), { groupId, userIds });
+    const stopped = [running.id, paused.id, helper.id, subagent.id];
+    expect((await share("ana")).cancelledRunIds.sort()).toEqual(stopped.sort());
+    for (const id of stopped) expect(await status(id)).toBe("cancelled");
+    const lease = await prisma.computerExecutionLease.findFirstOrThrow({
+      where: { runId: paused.id },
+    });
+    expect(lease.expiresAt.getTime()).toBeLessThanOrEqual(Date.now());
+    const later = await startRun("creator", threadId);
+    expect((await share("ana", "ben")).cancelledRunIds).toEqual([]);
+    expect(await status(later.id)).toBe("running");
+  });
+
+  it("does not pass private routine notes to the next shared run", async () => {
+    const { id: groupId, threadId } = await newGroup([]);
+    const routine = await prisma.routine.create({
+      data: {
+        spaceId: space,
+        threadId,
+        userId: "creator",
+        botId: creatorBot,
+        name: "Digest",
+        prompt: "Post the digest",
+        crons: ["0 9 * * *"],
+        state: "Private notes",
+      },
+    });
+    await createGroupRepos(prisma).updateGroup(actor("creator"), { groupId, userIds: ["ana"] });
+    expect(
+      (await prisma.routine.findUniqueOrThrow({ where: { id: routine.id } })).state,
+    ).toBeNull();
+  });
+
   it("stops only the runs of whoever is taken out or leaves", async () => {
     const groups = createGroupRepos(prisma);
     const group = await newGroup(["ana", "ben"]);
