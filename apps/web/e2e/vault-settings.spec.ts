@@ -17,6 +17,7 @@ test("adds, replaces and deletes a vault key without ever showing its value", as
   const second = `fake-vault-key-rotated-${stamp}`;
   await signup(page, `vault-${stamp}@tangow.test`, "password12", `Vault ${stamp}`);
   await completeOnboarding(page);
+  await createNamedBot(page, "Vault helper");
   const settings = await openUserSettings(page, "vault");
   const dialog = page.getByTestId("vault-item-dialog");
   const row = settings.getByRole("button", { name: /example_api/ });
@@ -36,7 +37,15 @@ test("adds, replaces and deletes a vault key without ever showing its value", as
   await dialog.getByLabel("Name").fill("example_api");
   await expect(dialog.getByLabel("Key")).toHaveAttribute("type", "password");
   await dialog.getByLabel("Key").fill(first);
+  await expect(dialog.getByRole("button", { name: "Bots All bots" })).toBeVisible();
   await capture("vault-add");
+  await dialog.getByRole("button", { name: "Bots All bots" }).click();
+  await expect(dialog.getByRole("switch", { name: "All bots" })).toBeChecked();
+  await dialog.getByRole("switch", { name: "All bots" }).click();
+  await dialog.getByRole("checkbox", { name: "Vault helper" }).click();
+  await expect(dialog.getByRole("button", { name: "Bots Vault helper" })).toBeVisible();
+  await capture("vault-select-bots");
+  await dialog.getByRole("button", { name: "Bots Vault helper" }).click();
   await dialog.getByRole("button", { name: "Header", exact: true }).click();
   await dialog.getByLabel("Header name").fill("X-Example-Key");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
@@ -55,17 +64,28 @@ test("adds, replaces and deletes a vault key without ever showing its value", as
   await row.click();
   await expect(dialog.getByRole("heading", { name: "example_api" })).toBeVisible();
   await expect(dialog.getByText("X-Example-Key")).toBeVisible();
+  await expect(dialog.getByText("Vault helper", { exact: true })).toBeVisible();
   await capture("vault-detail");
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(dialog).toBeHidden();
   await row.click();
   await dialog.getByRole("button", { name: "Edit" }).click();
+  await expect(dialog.getByRole("button", { name: "Bots Vault helper" })).toBeVisible();
+  await capture("vault-edit-bots");
   await expect(dialog.getByLabel("Key")).toHaveValue("");
   await dialog.getByLabel("Key").fill(second);
   await dialog.getByRole("button", { name: "Replace key" }).click();
   await expect(dialog).toBeHidden();
 
   await row.click();
+  await expect(dialog.getByText("Vault helper", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Edit" }).click();
+  await dialog.getByRole("button", { name: "Bots Vault helper" }).click();
+  await dialog.getByRole("switch", { name: "All bots" }).click();
+  await expect(dialog.getByRole("button", { name: "Bots All bots" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await row.click();
+  await expect(dialog.getByText("All bots", { exact: true })).toBeVisible();
   await expect(dialog.locator("input")).toHaveCount(0);
   for (const value of [first, second]) {
     await expect(page.locator("body")).not.toContainText(value);
@@ -129,7 +149,7 @@ test("an owner shares the key a bot saved with someone, who sees it under Shared
   await expect(key).not.toBeChecked();
   await key.click();
   await expect(key).toBeChecked();
-  await expect(sheet.getByText(/These people can use ticked keys/)).toBeVisible();
+  await expect(sheet.getByText(/These people can use ticked keys on this bot/)).toBeVisible();
   await captureScreenshot(page, testInfo, "vault-share-bot-keys");
   await page.setViewportSize({ width: 390, height: 844 });
   await captureScreenshot(page, testInfo, "vault-share-bot-keys-phone");
@@ -148,6 +168,7 @@ test("an owner shares the key a bot saved with someone, who sees it under Shared
   const dialog = page.getByTestId("vault-item-dialog");
   await dialog.getByRole("button", { name: "Edit" }).click();
   await expect(dialog.getByRole("checkbox", { name: "Grace Guest" })).toBeChecked();
+  await expect(dialog.getByText(/through the selected bots they can access/)).toBeVisible();
   await expect(dialog.getByRole("switch", { name: "Everyone in Studio" })).not.toBeChecked();
   await page.setViewportSize({ width: 390, height: 844 });
   await captureScreenshot(page, testInfo, "vault-share-list-phone");
@@ -164,6 +185,7 @@ test("an owner shares the key a bot saved with someone, who sees it under Shared
   await guestSettings.getByRole("button", { name: /example_api/ }).click();
   const sharedDetail = guest.getByTestId("vault-item-dialog");
   await expect(sharedDetail.getByText("Ada Owner")).toBeVisible();
+  await expect(sharedDetail.getByText("Selected bots")).toBeVisible();
   await expect(sharedDetail.getByRole("button", { name: "Edit" })).toHaveCount(0);
   await expect(sharedDetail.getByRole("button", { name: "Remove" })).toHaveCount(0);
   await sharedDetail.getByRole("button", { name: "Done" }).click();

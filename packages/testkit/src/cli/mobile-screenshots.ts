@@ -292,6 +292,7 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     origin: "https://api.example.test",
     auth: { type: "bearer" },
     value: "fake-fixture-api-key",
+    bots: [writer.id],
   });
   // A bot just created: its thread opens on the focus question, as after New bot.
   const planner = await rpc<{ id: string }>(app, cookie, "bots/create", {
@@ -769,8 +770,7 @@ async function seedSharedBots(app: App, cookie: string, prisma: PrismaClient, wr
     skillId: skill.id,
     bots: [{ botId: writerId, enabled: true }],
   });
-  // Writer saved the screenshot user's key, shared with the teammate; the teammate shares one back.
-  await prisma.botSecret.updateMany({ where: { userId, spaceId }, data: { botId: writerId } });
+  // Share the key limited to Writer with the teammate, who shares another key back.
   await rpc(app, cookie, "vault/share", {
     name: "example_api",
     userIds: [teammateId],

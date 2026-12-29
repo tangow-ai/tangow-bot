@@ -1,4 +1,4 @@
-import type { BotSecretDestination, VaultList } from "@tangow/contracts";
+import type { BotSecretDestination, VaultBots, VaultList } from "@tangow/contracts";
 import { previewSiteInitial } from "./link-preview.js";
 
 export function filterVault(vault: VaultList, query: string): VaultList {
@@ -17,4 +17,20 @@ export function filterVault(vault: VaultList, query: string): VaultList {
 
 export function vaultInitial(item: BotSecretDestination): string {
   return previewSiteInitial(item.origin.replace("://api.", "://"));
+}
+
+export function vaultBotLabel(
+  selection: VaultBots,
+  bots: ReadonlyArray<{ id: string; name: string }> | null,
+  labels: { all: string; none: string; selected: string },
+): string {
+  if (selection === "all") return labels.all;
+  if (selection.length === 0) return labels.none;
+  if (!bots) return labels.selected;
+  return (
+    bots
+      .filter((bot) => selection.includes(bot.id))
+      .map((bot) => bot.name)
+      .join(", ") || labels.none
+  );
 }

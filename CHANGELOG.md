@@ -467,7 +467,7 @@ How to write an entry:
 
 #### Added
 
-- **Save and share API keys in your Vault.** On web, desktop, and mobile, add a key yourself or save it when a bot asks for one, then find it in the Vault. Keep keys private or share them with people in your space without revealing the key values.
+- **Save and share API keys in your Vault.** On web, desktop, and mobile, add a key yourself or save it when a bot asks for one, then find it in the Vault. Choose which bots can use each key and whether to share it with people in your space, without revealing the key value.
 
 #### Fixed
 
