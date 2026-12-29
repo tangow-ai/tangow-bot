@@ -1480,7 +1480,11 @@ it("retries a failed shared run without messages, retains recent deletions and s
   await f.night(async () => {
     throw new Error("offline");
   });
-  expect(await f.status()).toMatchObject({ nightFailed: true, tidiedHash: null });
+  expect(await f.status()).toMatchObject({
+    nightFailed: true,
+    nightFailedBotIds: [],
+    tidiedHash: null,
+  });
   expect(await hidden()).toBe(4);
   expect(JSON.parse(f.runs[0]!.prompt).deleted.sort()).toEqual(["Expired", "Removed"]);
   await f.toggle(true);
