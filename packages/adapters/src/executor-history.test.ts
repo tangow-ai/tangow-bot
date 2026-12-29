@@ -41,9 +41,11 @@ import {
   estimateToolSchemaTokens,
 } from "./history-compaction.js";
 import { MODEL_ROUTE_TIMEOUT_MS } from "./model-route-classification.js";
+import { createMemoryStore } from "./recall-scope.js";
 import { manualLauncher, rawGuest, stillClock } from "./runtime-worker/raw-guest.test-support.js";
 import { createWorkerAgentRuntime } from "./runtime-worker/runtime.js";
 import { transcriptIngest } from "./runtime-worker/transcript.js";
+import { EncryptedSecretStore } from "./secrets.js";
 import { PostgresSessionLog } from "./session-log/postgres.js";
 import { recordingSessionLog } from "./session-log/recording.test-support.js";
 import { createInMemorySkillLock } from "./skill-lock.js";
@@ -127,6 +129,7 @@ const started = {
 function fixture(
   options: {
     withMemory?: boolean;
+    memory?: ReturnType<typeof createMemoryStore>;
     auto?: boolean;
     decision?: DecisionProvider;
     categories?: Array<{
@@ -318,6 +321,7 @@ function fixture(
     Object.assign(prisma, {
       run: db.run,
       chatGroup: db.chatGroup,
+      memory: db.memory,
       chatGroupPerson: db.chatGroupPerson,
       user: { ...prisma.user, findMany: db.user.findMany },
       spaceMember: db.spaceMember,
@@ -380,7 +384,7 @@ function fixture(
       run: runtimeRun,
     },
     sandbox: { describe: () => ({ capabilities: { graphical: false } }), ...options.sandbox },
-    memory: {
+    memory: options.memory ?? {
       read: async ({ scope, acrossSpaces }: MemoryReadRequest) => ({
         documents: options.withMemory
           ? [
@@ -2690,11 +2694,10 @@ describe("interactive executor sessions with durable history", () => {
     ).toEqual({ status: "completed", error: null });
   });
 
-  it("keeps earlier messages but hides solo run details while the group is shared", async () => {
+  async function channel() {
     const { prisma } = database;
     const spaceId = "space-1";
     const userId = "user-1";
-    await prisma.user.create({ data: { id: "other", name: "Other", email: "other@tangow.test" } });
     const group = await prisma.chatGroup.create({
       data: {
         spaceId,
@@ -2727,6 +2730,69 @@ describe("interactive executor sessions with durable history", () => {
         },
       });
     };
+    return { prisma, userId, group, thread, wake };
+  }
+
+  it("keeps solo corrections on the original bot and shares only channel decisions on the next run", async () => {
+    const { prisma, userId, group, wake } = await channel();
+    const { spaceId } = group;
+    const membership = { userId, organizationId: "org-1", createdAt: new Date(0) };
+    await prisma.member.createMany({
+      data: [{ ...membership, id: "owner", role: "owner" }],
+      skipDuplicates: true,
+    });
+    await prisma.spaceMember.createMany({
+      data: [{ ...membership, id: "owner", spaceId }],
+      skipDuplicates: true,
+    });
+    await prisma.user.update({ where: { id: userId }, data: { primaryBotId: BOT } });
+    onTestFinished(async () => {
+      await prisma.user.update({ where: { id: userId }, data: { primaryBotId: null } });
+    });
+    const memory = createMemoryStore(prisma, new EncryptedSecretStore("fixture"));
+    const remember = async (content: string, replaces?: string) =>
+      fixture({
+        database: prisma,
+        memory,
+        primary: true,
+        run: await wake(userId),
+        call: { name: "remember", args: { content, ...(replaces && { replaces }) } },
+      }).request();
+    for (const botId of [BOT, "parent-1"]) {
+      const row = await prisma.memory.create({
+        data: { id: botId, botId, userId, spaceId, text: "Draft" },
+      });
+      await remember("Private draft", row.id);
+      expect(
+        await prisma.memory.findUniqueOrThrow({
+          where: { id: row.id },
+          select: { replacedBy: true },
+        }),
+      ).toMatchObject({
+        replacedBy: { botId, userId, text: "Private draft" },
+      });
+    }
+    await remember("Use blue paper");
+    const line = await prisma.memory.findFirstOrThrow({ where: { groupId: group.id } });
+    await remember("Use cream paper", line.id);
+    await prisma.user.create({ data: { id: "guest", name: "Guest", email: "guest@example.test" } });
+    await prisma.chatGroupPerson.create({ data: { groupId: group.id, userId: "guest" } });
+    const own = await prisma.memory.findFirstOrThrow({
+      where: { botId: BOT, text: "Private draft" },
+    });
+    const { prompt } = await remember("Shared by mistake", own.id);
+    expect(prompt).toContain("## This channel");
+    expect(prompt).toContain("Use cream paper");
+    expect(prompt).not.toContain("Private draft");
+    expect(await prisma.memory.findUniqueOrThrow({ where: { id: own.id } })).toMatchObject({
+      replacedById: null,
+    });
+    expect(await prisma.memory.findFirst({ where: { text: "Shared by mistake" } })).toBeNull();
+  });
+
+  it("keeps earlier messages but hides solo run details while the group is shared", async () => {
+    const { prisma, userId, group, thread, wake } = await channel();
+    await prisma.user.create({ data: { id: "other", name: "Other", email: "other@tangow.test" } });
     const answer = async (label: string) => {
       const run = await wake(userId);
       await fixture({

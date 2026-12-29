@@ -1,3 +1,4 @@
+import type { AdapterContext } from "@tangow/adapter-kit";
 import type { Memory } from "./client.js";
 import { Prisma } from "./client.js";
 
@@ -7,9 +8,15 @@ export const activeMemorySql = Prisma.join(
   " AND ",
 );
 
-type Keys = Pick<Memory, "userId" | "spaceId" | "botId">;
+type Keys = Pick<Memory, "userId" | "spaceId" | "botId"> & { groupId?: string | null };
 
-export function memoryLevel({ userId, spaceId, botId }: Keys) {
+// Channel memories are hard-deleted. hiddenAt is only for personal review and older readers.
+export function activeFact(groupId?: string | null) {
+  return groupId ? { ...activeMemory, hiddenAt: undefined } : activeMemory;
+}
+
+export function memoryLevel({ userId, spaceId, botId, groupId }: Keys) {
+  if (groupId) return "group";
   if (botId !== null) return userId === null ? "team" : "bot";
   return spaceId === null ? "user" : "space";
 }
@@ -51,13 +58,18 @@ export function deleteActiveMemory(
 
 export function activeMemories(
   { userId, spaceId }: { userId: string; spaceId: string },
-  target: { scope: "user" | "space" } | { scope: "bot" | "team"; botId: string },
+  target:
+    | { scope: "group"; groupId: string }
+    | { scope: "user" | "space" }
+    | { scope: "bot" | "team"; botId: string },
 ) {
+  const groupId = target.scope === "group" ? target.groupId : null;
   return {
-    userId: target.scope === "team" ? null : userId,
+    groupId,
+    userId: target.scope === "team" || groupId ? null : userId,
     spaceId: target.scope === "user" ? null : spaceId,
-    botId: "botId" in target ? target.botId : null,
-    ...activeMemory,
+    botId: target.scope === "team" || target.scope === "bot" ? target.botId : null,
+    ...activeFact(groupId),
   };
 }
 
@@ -66,4 +78,42 @@ export function memoryLine(
   id?: string,
 ) {
   return `- ${id ? `[${id}] ` : ""}${createdAt.toISOString().slice(0, 10)} ${seenIn?.length ? "(from app) " : ""}${text}`;
+}
+
+export function readableMemoryGroup(
+  { userId, spaceId }: Pick<AdapterContext, "userId" | "spaceId">,
+  groupId: string,
+) {
+  return Prisma.sql`
+    SELECT g.id FROM chat_groups g JOIN chat_group_people p ON p."groupId" = g.id
+    JOIN spaces s ON s.id = g."spaceId" AND s."deletingAt" IS NULL
+    JOIN space_members sm ON sm."spaceId" = s.id AND sm."userId" = p."userId"
+    WHERE g.id = ${groupId} AND g."spaceId" = ${spaceId} AND g."archivedAt" IS NULL
+      AND p."userId" = ${userId}`;
+}
+
+export async function lockGroupMemory(
+  tx: Prisma.TransactionClient,
+  { userId, spaceId, botId, runId }: Pick<AdapterContext, "userId" | "spaceId" | "botId" | "runId">,
+  groupId: string,
+  privateSave = false,
+) {
+  // Sends and log appends take the thread before people and runs. A source FK needs it too.
+  await tx.$queryRaw`SELECT id FROM chat_groups WHERE id = ${groupId} FOR SHARE`;
+  await tx.$queryRaw`SELECT id FROM threads WHERE "groupId" = ${groupId} FOR SHARE`;
+  const people = await tx.$queryRaw<unknown[]>`
+    ${readableMemoryGroup({ userId, spaceId }, groupId)} FOR SHARE OF g, p`;
+  if (!people.length) return false;
+  if (!runId) return !botId;
+  if (!botId) return false;
+  const running = await tx.$queryRaw<unknown[]>`
+    SELECT 1 FROM runs r JOIN threads t ON t.id = r."threadId"
+    JOIN chat_group_members m ON m."groupId" = t."groupId" AND m."botId" = r."botId"
+    WHERE r.id = ${runId} AND r."userId" = ${userId} AND r."botId" = ${botId}
+      AND t."groupId" = ${groupId} AND r.status = 'running' AND r.trigger NOT IN ('webhook','messaging')
+    FOR SHARE OF r, m`;
+  return (
+    running.length > 0 &&
+    (!privateSave || (await tx.chatGroupPerson.count({ where: { groupId } })) === 1)
+  );
 }

@@ -23,6 +23,7 @@ type ScopedMemoryDocument = MemorySnapshot["documents"][number] & {
 };
 
 const headings = {
+  group: "This channel",
   user: "About the person across all spaces",
   space: "About this space",
   bot: "This bot",
@@ -37,17 +38,38 @@ export async function loadAgentMemoryContext(
   context: AdapterContext,
   {
     personal,
+    groupId,
+    groupOnly,
     maxBytes,
     includeIds = true,
     omitted,
-  }: { personal: boolean; maxBytes?: number; includeIds?: boolean; omitted?: OmittedMemories },
+  }: {
+    personal: boolean;
+    groupId?: string;
+    groupOnly?: boolean;
+    maxBytes?: number;
+    includeIds?: boolean;
+    omitted?: OmittedMemories;
+  },
 ): Promise<string | undefined> {
-  const [person, space, own, team] = await Promise.all([
+  const channel = groupId
+    ? memory.read({ scope: "group", groupId, botId: bot.id }, context)
+    : undefined;
+  if (groupOnly)
+    return formatAgentMemoryContext(
+      [],
+      maxBytes,
+      { group: (await channel)?.memories },
+      includeIds,
+      omitted,
+    );
+  const [person, space, own, team, group] = await Promise.all([
     // Another owner controls a shared bot's instructions.
     personal && bot.userId === context.userId ? memory.read(ABOUT_YOU, context) : undefined,
     personal ? memory.read({ scope: "user" }, context) : undefined,
     memory.read({ scope: "bot", botId: bot.id }, context),
     memory.read({ scope: "team", botId: bot.id }, { ...context, userId: bot.userId }),
+    channel,
   ]);
   // Keep the main files ahead of archives and other notes, even if those changed more recently.
   const documents: ScopedMemoryDocument[] = [
@@ -67,6 +89,7 @@ export async function loadAgentMemoryContext(
     ),
     maxBytes,
     {
+      group: group?.memories,
       user: person?.memories,
       space: space?.memories,
       bot: own.memories,
