@@ -1880,8 +1880,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 deps.sessionLog,
                 { ...run, sessionId: historySessionOf(loaded) },
                 channelId,
-                // In a Tangow channel, only projected turns should consume the history budget.
-                compacts(loaded) || (loaded.groupId && archiveHistory && !backgroundHelper)
+                // The budget only bounds turns before a run's own. A run that waited while its channel
+                // went on keeps the entry limit, or every later message would reach the model.
+                compacts(loaded) ||
+                  (loaded.groupId && archiveHistory && !backgroundHelper && !current.startedAt)
                   ? undefined
                   : UNCOMPACTED_HISTORY_LIMIT,
               ),

@@ -1134,14 +1134,26 @@ describe("the history a run reads from its session log", () => {
   });
 
   it.each([
-    { provider: "openai", id: "gpt-4o" },
-    { provider: "scripted", id: "scripted" },
-  ])("keeps the latest channel messages within the history budget for $id", async (model) => {
-    const history = await fixture({
+    { model: { provider: "openai", id: "gpt-4o" }, startedAt: null },
+    { model: { provider: "scripted", id: "scripted" }, startedAt: null },
+    // It waited for an answer while the channel went on.
+    { model: { provider: "openai", id: "gpt-4o" }, startedAt: new Date(0) },
+  ])("keeps the latest channel messages within the history budget: %j", async (options) => {
+    const tail = chain(0, [
+      said("Which day?"),
+      ...(options.startedAt ? [replied("Let me ask", { ...ownRun, runId: RUN })] : []),
+      ...Array.from({ length: 400 }, () => said("x".repeat(1_200))),
+      said("Latest decision"),
+    ]);
+    const f = fixture({
       groupMembers: [{ id: BOT, name: "Assistant" }],
-      model,
-      tail: chain(0, [said("x".repeat(240_000)), said("Latest decision")]),
-    }).history();
+      model: options.model,
+      run: { startedAt: options.startedAt },
+    });
+    f.log.sessionLog.readTail.mockImplementation(async (_session, read) =>
+      tail.slice(-(read?.maxEntries ?? tail.length)),
+    );
+    const history = await f.history();
 
     expect(estimateHistoryTokens(history)).toBeLessThanOrEqual(60_000);
     expect(history.at(-1)?.content).toBe("Latest decision");
