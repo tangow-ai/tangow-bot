@@ -299,7 +299,9 @@ import {
   BOT_SECRET_NOT_ALLOWED,
   findBotSecret,
   listUsableSecrets,
+  listUsableVaultRecords,
   normalizeSecretDestination,
+  readUsableContact,
   requestWithBotSecret,
   runCanUseSiteLogin,
   sameSecretDestination,
@@ -562,6 +564,7 @@ const READ_ONLY_AGENT_TOOLS = new Set([
   "web_fetch",
   "browser_snapshot",
   "list_secrets",
+  "read_contact",
 ]);
 const MAX_SETUP_ATTEMPTS = 3;
 
@@ -1214,6 +1217,8 @@ export function buildSystemInstructions(parts: SystemInstructionParts): string {
     memoryInstructions(tool, parts),
     parts.pageBrowserAllowed &&
       `On a login page, use ${tool("list_secrets")} to look for a saved login for the site, then use ${tool("browser_snapshot")} and ${tool("sign_in")}. If none is available or sign_in requests takeover, use ${tool("request_takeover")}.`,
+    parts.pageBrowserAllowed &&
+      `When a form asks for contact details, look in ${tool("list_secrets")} first, then use ${tool("read_contact")} for the matching entry and fill the form with the page tools.`,
     parts.workspaceInstruction,
     parts.attachFileOffered
       ? `The person cannot open files on this computer. When a document or file you made for the person who asked is finished, attach it with ${tool("attach_file")}; a file path in a message is not a delivery. When they ask for the file itself, attach it rather than pasting its content. Attach each finished version once; do not attach drafts or working files unless they ask. After a change they asked for, attach the new version under the same file name.${parts.groupContext ? " In a channel, everyone in it sees what you attach: attach only what someone there asked for, never other files from your computer." : ""}`
@@ -3856,14 +3861,15 @@ export function createRunExecutor(deps: ExecutorDeps) {
           ) {
             return { error: "Saved API keys can only be added on your own bots." };
           }
+          const canUseSiteLogin = () =>
+            callLog?.runId === runId &&
+            runCanUseSiteLogin(deps.prisma, run, thread, {
+              botOwnerId: bot.userId,
+              trustedRoutine: trustedRoutine && !wakeRun && routine?.userId === run.userId,
+              steeredByOthers,
+            });
           const siteLoginRefusal =
-            name === "sign_in" &&
-            (callLog?.runId !== runId ||
-              !(await runCanUseSiteLogin(deps.prisma, run, thread, {
-                botOwnerId: bot.userId,
-                trustedRoutine: trustedRoutine && !wakeRun && routine?.userId === run.userId,
-                steeredByOthers,
-              })))
+            name === "sign_in" && !(await canUseSiteLogin())
               ? {
                   error:
                     "Saved logins are only available on your own bot in a private run you started.",
@@ -5625,7 +5631,34 @@ export function createRunExecutor(deps: ExecutorDeps) {
               redact: (text) => redactSecrets(text, runSecrets),
             });
           }
-          if (name === "list_secrets") return listUsableSecrets(deps.prisma, run, bot.id);
+          if (name === "list_secrets" || name === "read_contact") {
+            // Contact values persist in tool history, so even a solo channel with
+            // channel memory is outside the private vault boundary.
+            const canUseRecords =
+              !thread.groupId &&
+              !channelId &&
+              (await canUseSiteLogin()) &&
+              (await deps.prisma.bot.count({
+                where: {
+                  id: bot.id,
+                  userId: run.userId,
+                  spaceId: run.spaceId,
+                  archivedAt: null,
+                },
+              })) === 1;
+            if (name === "read_contact") {
+              if (!canUseRecords)
+                return {
+                  error:
+                    "Saved contacts are only available on your own bot in a private run you started.",
+                };
+              return readUsableContact(deps.prisma, deps.vaultSecretStore, run, bot.id, args);
+            }
+            const credentials = await listUsableSecrets(deps.prisma, run, bot.id);
+            return canUseRecords
+              ? [...credentials, ...(await listUsableVaultRecords(deps.prisma, run, bot.id))]
+              : credentials;
+          }
           if (name === "secret_request") {
             try {
               const result = await requestWithBotSecret({

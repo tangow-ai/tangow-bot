@@ -378,6 +378,7 @@ function VaultRecordForm({
               </RecordSelect>
               <LabeledInput
                 label={t`Instructions (Optional)`}
+                hint={t`Bots read this to know when to use this entry`}
                 value={draft.instructions}
                 maxLength={vaultRecordLimits.instructions}
                 onChange={(instructions) => setDraft({ ...draft, instructions })}
@@ -396,7 +397,7 @@ function VaultRecordForm({
               <LabeledInput
                 label={t`Address`}
                 value={draft.address}
-                autoComplete="street-address"
+                autoComplete="address-line1"
                 maxLength={vaultRecordLimits.address}
                 onChange={(address) => setDraft({ ...draft, address })}
               />
@@ -464,6 +465,7 @@ function VaultRecordForm({
                 />
                 <LabeledInput
                   label={t`Instructions`}
+                  hint={t`Bots read this to know when to use this entry`}
                   value={draft.instructions}
                   maxLength={vaultRecordLimits.instructions}
                   onChange={(instructions) => setDraft({ ...draft, instructions })}
