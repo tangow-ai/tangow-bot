@@ -189,6 +189,9 @@ export const FR_MESSAGES: Record<string, string> = {
   "Team Computer": "Ordinateur d'équipe",
   "Private Computer": "Ordinateur privé",
   Bots: "Bots",
+  "All bots": "Tous les bots",
+  "No bots": "Aucun bot",
+  "Selected bots": "Bots sélectionnés",
   "Direct messages": "Messages directs",
   "Updates queued: {count}": "Mises à jour en attente : {count}",
   "Busy. Try again when idle.": "Occupé. Réessayez quand il sera inactif.",
@@ -899,10 +902,14 @@ export const FR_MESSAGES: Record<string, string> = {
     "Tous les membres actuels et futurs de {space} peuvent utiliser cette clé sur le site associé depuis leurs bots et les vôtres auxquels vous avez accès, y compris via les webhooks et les routines.",
   "These people can use this key on its site, from their bots and yours that you can see, including webhooks and routines.":
     "Ces personnes peuvent utiliser cette clé sur le site associé depuis leurs bots et les vôtres auxquels vous avez accès, y compris via les webhooks et les routines.",
-  "Every current and future member of {space} can use the keys switched on, each on its own site, from their bots and yours that you can see, including webhooks and routines.":
-    "Tous les membres actuels et futurs de {space} peuvent utiliser les clés activées, chacune sur son site, depuis leurs bots et les vôtres auxquels vous avez accès, y compris via les webhooks et les routines.",
-  "These people can use the keys switched on, each on its own site, from their bots and yours that you can see, including webhooks and routines.":
-    "Ces personnes peuvent utiliser les clés activées, chacune sur son site, depuis leurs bots et les vôtres auxquels vous avez accès, y compris via les webhooks et les routines.",
+  "Current and future members of {space} can use this key on its site through the selected bots they can access.":
+    "Les membres actuels et futurs de {space} peuvent utiliser cette clé sur son site via les bots sélectionnés auxquels ils ont accès.",
+  "These people can use this key on its site through the selected bots they can access.":
+    "Ces personnes peuvent utiliser cette clé sur son site via les bots sélectionnés auxquels elles ont accès.",
+  "Every current and future member of {space} can use the keys switched on when they use this bot. Use on other bots depends on each key’s settings in Vault.":
+    "Les membres actuels et futurs de {space} peuvent utiliser les clés activées avec ce bot. Leur utilisation avec d’autres bots dépend du réglage de chaque clé dans le coffre.",
+  "These people can use the keys switched on when they use this bot. Use on other bots depends on each key’s settings in Vault.":
+    "Ces personnes peuvent utiliser les clés activées avec ce bot. Leur utilisation avec d’autres bots dépend du réglage de chaque clé dans le coffre.",
   "A new key is on its way.": "Une nouvelle clé est en route.",
   "Couldn't reach the server.": "Impossible de joindre le serveur.",
   "Wrong email or password.": "E-mail ou mot de passe incorrect.",

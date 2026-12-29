@@ -60,6 +60,9 @@ export const RU_MESSAGES: Record<string, string> = {
   Complex: "Сложно",
   "Private Computer": "Личный компьютер",
   Bots: "Боты",
+  "All bots": "Все боты",
+  "No bots": "Нет ботов",
+  "Selected bots": "Выбранные боты",
   "Direct messages": "Личные сообщения",
   "Busy. Try again when idle.": "Занят. Повторите, когда освободится.",
   "Could not queue update. Try again.":
@@ -959,10 +962,14 @@ export const RU_MESSAGES: Record<string, string> = {
     "Все нынешние и будущие участники {space} могут использовать этот ключ на его сайте из своих и ваших ботов, которые вы видите, включая вебхуки и регулярные задачи.",
   "These people can use this key on its site, from their bots and yours that you can see, including webhooks and routines.":
     "Эти люди могут использовать этот ключ на его сайте из своих и ваших ботов, которые вы видите, включая вебхуки и регулярные задачи.",
-  "Every current and future member of {space} can use the keys switched on, each on its own site, from their bots and yours that you can see, including webhooks and routines.":
-    "Все нынешние и будущие участники {space} могут использовать включённые ключи, каждый на своём сайте, из своих и ваших ботов, которые вы видите, включая вебхуки и регулярные задачи.",
-  "These people can use the keys switched on, each on its own site, from their bots and yours that you can see, including webhooks and routines.":
-    "Эти люди могут использовать включённые ключи, каждый на своём сайте, из своих и ваших ботов, которые вы видите, включая вебхуки и регулярные задачи.",
+  "Current and future members of {space} can use this key on its site through the selected bots they can access.":
+    "Нынешние и будущие участники пространства {space} могут использовать этот ключ на его сайте через выбранных ботов, к которым у них есть доступ.",
+  "These people can use this key on its site through the selected bots they can access.":
+    "Эти люди могут использовать этот ключ на его сайте через выбранных ботов, к которым у них есть доступ.",
+  "Every current and future member of {space} can use the keys switched on when they use this bot. Use on other bots depends on each key’s settings in Vault.":
+    "Нынешние и будущие участники пространства {space} могут использовать включённые ключи при работе с этим ботом. Доступ через других ботов зависит от настроек каждого ключа в хранилище.",
+  "These people can use the keys switched on when they use this bot. Use on other bots depends on each key’s settings in Vault.":
+    "Эти люди могут использовать включённые ключи при работе с этим ботом. Доступ через других ботов зависит от настроек каждого ключа в хранилище.",
   "A new key is on its way.": "Новый ключ уже в пути.",
   "Couldn't reach the server.": "Не удалось связаться с сервером.",
   "Wrong email or password.": "Неверная почта или пароль.",
