@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -24,6 +23,7 @@ import {
 } from "../evals/approval-classification/model-run.js";
 import type { Metrics, Prediction, Report } from "../evals/approval-classification/report.js";
 import { buildReport, HOLDOUT_GATE, scoreCases } from "../evals/approval-classification/report.js";
+import { gitSha } from "../evals/report.js";
 
 const MODES = ["heuristic", "model"] as const;
 const SPLITS = ["all", "development", "holdout"] as const;
@@ -34,17 +34,6 @@ function choice<T extends string>(flag: string, value: string, allowed: readonly
   const match = allowed.find((option) => option === value);
   if (!match) throw new Error(`Unknown ${flag} "${value}"; use one of ${allowed.join(", ")}`);
   return match;
-}
-
-function gitSha(): string | null {
-  try {
-    return execFileSync("git", ["rev-parse", "HEAD"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-  } catch {
-    return null;
-  }
 }
 
 function percent(ratio: { numerator: number; denominator: number; value: number | null }) {
