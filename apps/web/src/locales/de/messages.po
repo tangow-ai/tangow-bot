@@ -474,9 +474,9 @@ msgstr "Originalgröße"
 msgid "Add"
 msgstr "Hinzufügen"
 
-#: src/pages/VaultSettingsPanel.tsx:133
-msgid "Add a login or an API key."
-msgstr ""
+#: src/pages/VaultSettingsPanel.tsx:175
+msgid "Add a key, or let a bot ask you for one."
+msgstr "Füge einen Schlüssel hinzu oder lass einen Bot danach fragen."
 
 #: src/components/AutoReviewSettings.tsx:79
 msgid "Add a model in Settings to use this."
@@ -553,6 +553,11 @@ msgstr "Agenten"
 #: src/pages/usage-settings.tsx:103
 msgid "All"
 msgstr "Alle"
+
+#. placeholder {0}: view.counts.all
+#: src/pages/VaultSettingsPanel.tsx:126
+msgid "All {0}"
+msgstr "Alle {0}"
 
 #: src/pages/VaultSettingsPanel.tsx:240
 #: src/pages/VaultSettingsPanel.tsx:245
@@ -671,6 +676,11 @@ msgstr "Die API ist wieder da, aber das Update wurde nicht abgeschlossen. Prüfe
 #: src/pages/VaultSettingsPanel.tsx:456
 msgid "API key"
 msgstr "API-Schlüssel"
+
+#. placeholder {0}: view.counts.api
+#: src/pages/VaultSettingsPanel.tsx:127
+msgid "API keys {0}"
+msgstr "API-Schlüssel {0}"
 
 #: src/pages/custom-apps/AppEditor.tsx:125
 #: src/pages/custom-apps/CustomApps.tsx:180
@@ -1975,10 +1985,6 @@ msgstr "Erstellt"
 msgid "Creating…"
 msgstr "Wird erstellt…"
 
-#: src/pages/VaultSettingsPanel.tsx:444
-msgid "Credential type"
-msgstr ""
-
 #: src/pages/RoutineSchedule.tsx:153
 msgid "Cron"
 msgstr "Cron"
@@ -2966,7 +2972,12 @@ msgstr "Abmelden"
 #: src/pages/VaultSettingsPanel.tsx:151
 #: src/pages/VaultSettingsPanel.tsx:455
 msgid "Login"
-msgstr ""
+msgstr "Anmeldedaten"
+
+#. placeholder {0}: view.counts.login
+#: src/pages/VaultSettingsPanel.tsx:129
+msgid "Logins {0}"
+msgstr "Anmeldedaten {0}"
 
 #: src/pages/Auth.tsx:217
 msgid "Lost the key?"
@@ -3254,7 +3265,7 @@ msgstr ""
 
 #: src/pages/VaultSettingsPanel.tsx:432
 msgid "New API key"
-msgstr ""
+msgstr "Neuer API-Schlüssel"
 
 #: src/pages/shell/bot-panel.tsx:99
 msgid "New bot"
@@ -3266,7 +3277,7 @@ msgstr "Neuer Kanal"
 
 #: src/pages/VaultSettingsPanel.tsx:432
 msgid "New login"
-msgstr ""
+msgstr "Neue Anmeldedaten"
 
 #: src/pages/ScratchpadSection.tsx:186
 msgid "New open-work item"
@@ -4735,10 +4746,6 @@ msgstr ""
 msgid "The API did not come back. Refresh this page."
 msgstr "Die API ist nicht zurückgekehrt. Lade diese Seite neu."
 
-#: src/pages/VaultSettingsPanel.tsx:534
-msgid "The bot’s computer receives this password."
-msgstr ""
-
 #: src/pages/VaultSettingsPanel.tsx:711
 msgid "These people can use this key on its site through the selected bots they can access."
 msgstr ""
@@ -4861,6 +4868,10 @@ msgstr "Auslöser"
 #: src/pages/ProvidersSettings.tsx:395
 msgid "Try again"
 msgstr "Erneut versuchen"
+
+#: src/pages/VaultSettingsPanel.tsx:121
+msgid "Type"
+msgstr "Typ"
 
 #: src/components/ask/QuestionCard.tsx:314
 msgid "Type your answer"
@@ -5008,6 +5019,11 @@ msgstr "Dieses Modell verwenden"
 msgid "Username"
 msgstr ""
 
+#: src/pages/VaultSettingsPanel.tsx:338
+#: src/pages/VaultSettingsPanel.tsx:529
+msgid "Username or email"
+msgstr "Benutzername oder E-Mail"
+
 #. placeholder {0}: total - at
 #. placeholder {0}: total - index
 #: src/pages/shell/library.tsx:137
@@ -5077,6 +5093,11 @@ msgstr "Warten…"
 #: src/pages/bot-page/RoutineTriggers.tsx:143
 msgid "Webhook"
 msgstr "Webhook"
+
+#: src/pages/VaultSettingsPanel.tsx:321
+#: src/pages/VaultSettingsPanel.tsx:496
+msgid "Website"
+msgstr "Website"
 
 #: src/pages/bot-page/RoutineTriggers.tsx:82
 #: src/pages/RoutineSchedule.tsx:37
@@ -5176,6 +5197,14 @@ msgstr "Du kannst dieses Fenster schließen."
 msgid "You have control"
 msgstr "Du hast die Kontrolle"
 
+#: src/pages/VaultSettingsPanel.tsx:559
+msgid "You will not see this key again after saving"
+msgstr "Nach dem Speichern wird dieser Schlüssel nicht mehr angezeigt"
+
+#: src/pages/VaultSettingsPanel.tsx:558
+msgid "You will not see this password again after saving"
+msgstr "Nach dem Speichern wird dieses Passwort nicht mehr angezeigt"
+
 #: src/components/AutoReviewSettings.tsx:81
 msgid "You'll be asked to confirm actions flagged as dangerous."
 msgstr "Du wirst gebeten, als gefährlich markierte Aktionen zu bestätigen."
@@ -5183,6 +5212,10 @@ msgstr "Du wirst gebeten, als gefährlich markierte Aktionen zu bestätigen."
 #: src/components/ask/AskSettled.tsx:47
 msgid "Your answer: {answer}"
 msgstr ""
+
+#: src/pages/VaultSettingsPanel.tsx:584
+msgid "Your bots can use this login to sign in for you"
+msgstr "Deine Bots können sich damit für dich anmelden"
 
 #: src/pages/model-settings/routing-settings.tsx:55
 #: src/pages/model-settings/routing-settings.tsx:57

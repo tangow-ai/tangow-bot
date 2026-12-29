@@ -1,10 +1,13 @@
 import type { BotSecretDestination, SharedVaultItem, VaultItem } from "@tangow/contracts";
-import { filterVault, keyAudienceLabel, vaultInitial } from "@tangow/core";
+import type { VaultEntryKind } from "@tangow/core";
+import { keyAudienceLabel, vaultInitial, vaultTypeView } from "@tangow/core";
 import { radii, sizes } from "@tangow/ui-tokens";
 import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Group, LoadFailed, LoadingRows, Row, useFocusedRead } from "../components/bot-page/kit";
+import { SegmentedPicker } from "../components/segmented-picker";
+import { VaultAddMenu } from "../components/vault-add-menu";
 import { mobileTokens } from "../lib/appearance";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens, useThemedStyles } from "../lib/native";
@@ -18,11 +21,13 @@ export default function Vault() {
   const styles = useThemedStyles(createVaultStyles);
   const { read, retry } = useFocusedRead(readVaultScreen, []);
   const [query, setQuery] = useState("");
+  const [type, setType] = useState<"all" | VaultEntryKind>("all");
   const vault = read.kind === "ready" ? read.value.vault : null;
-  const visible = vault && filterVault(vault, query);
+  const view = vault && vaultTypeView(vault, query, type);
   const hasItems = vault !== null && (vault.mine.length > 0 || vault.shared.length > 0);
-  const open = (item?: VaultItem | SharedVaultItem) =>
-    router.push({ pathname: "/vault-item", params: item ? { item: JSON.stringify(item) } : {} });
+  const open = (item: VaultItem | SharedVaultItem) =>
+    router.push({ pathname: "/vault-item", params: { item: JSON.stringify(item) } });
+  const add = (kind: VaultEntryKind) => router.push({ pathname: "/vault-item", params: { kind } });
 
   const tile = (item: BotSecretDestination) => (
     <View
@@ -38,9 +43,7 @@ export default function Vault() {
     <>
       <Stack.Screen
         options={{
-          unstable_headerRightItems: () => [
-            { type: "button", label: t("Add"), onPress: () => open() },
-          ],
+          headerRight: () => <VaultAddMenu onAdd={add} />,
         }}
       />
       <ScrollView
@@ -52,8 +55,25 @@ export default function Vault() {
           <LoadingRows />
         ) : read.kind === "failed" ? (
           <LoadFailed onRetry={retry} />
-        ) : visible && hasItems ? (
+        ) : view && hasItems ? (
           <>
+            <SegmentedPicker
+              label={t("Type")}
+              selection={type}
+              onChange={setType}
+              options={[
+                { value: "all", label: t("All {count}", { count: view.counts.all }) },
+                { value: "api", label: t("API keys {count}", { count: view.counts.api }) },
+                ...(view.hasLogins
+                  ? [
+                      {
+                        value: "login" as const,
+                        label: t("Logins {count}", { count: view.counts.login }),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
             <TextInput
               accessibilityLabel={t("Search the vault")}
               placeholder={t("Search")}
@@ -66,34 +86,48 @@ export default function Vault() {
               returnKeyType="search"
               style={styles.search}
             />
-            {visible.mine.length === 0 && visible.shared.length === 0 ? (
-              <Text style={styles.note} accessibilityLiveRegion="polite">
-                {t("No match")}
-              </Text>
+            {view.visible.mine.length === 0 && view.visible.shared.length === 0 ? (
+              <View style={styles.empty}>
+                <Text style={styles.emptyTitle} accessibilityLiveRegion="polite">
+                  {t("No match")}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.action}
+                  onPress={() => {
+                    setQuery("");
+                    setType("all");
+                  }}
+                >
+                  <Text style={styles.actionLabel}>{t("Clear")}</Text>
+                </Pressable>
+              </View>
             ) : null}
-            <Group>
-              {visible.mine.map((item) => (
-                <Row
-                  key={item.name}
-                  leading={tile(item)}
-                  label={item.name}
-                  subline={[
-                    new URL(item.origin).host,
-                    item.auth.type === "login" ? t("Login") : t("API key"),
-                    item.auth.type === "login"
-                      ? ""
-                      : keyAudienceLabel(item, read.value.people, t("Everyone")),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                  chevron
-                  onPress={() => open(item)}
-                />
-              ))}
-            </Group>
-            {visible.shared.length > 0 ? (
+            {view.visible.mine.length > 0 ? (
+              <Group>
+                {view.visible.mine.map((item) => (
+                  <Row
+                    key={item.name}
+                    leading={tile(item)}
+                    label={item.name}
+                    subline={[
+                      new URL(item.origin).host,
+                      item.auth.type === "login" ? t("Login") : t("API key"),
+                      item.auth.type === "login"
+                        ? ""
+                        : keyAudienceLabel(item, read.value.people, t("Everyone")),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    chevron
+                    onPress={() => open(item)}
+                  />
+                ))}
+              </Group>
+            ) : null}
+            {view.visible.shared.length > 0 ? (
               <Group label={t("Shared with you")}>
-                {visible.shared.map((item) => (
+                {view.visible.shared.map((item) => (
                   <Row
                     key={`${item.ownerName}:${item.name}:${item.origin}`}
                     leading={tile(item)}
@@ -109,7 +143,7 @@ export default function Vault() {
         ) : (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>{t("Nothing in your vault yet")}</Text>
-            <Text style={styles.note}>{t("Add a login or an API key.")}</Text>
+            <Text style={styles.note}>{t("Add a key, or let a bot ask you for one.")}</Text>
           </View>
         )}
       </ScrollView>
@@ -130,7 +164,16 @@ function createVaultStyles() {
       color: tokens.foreground,
       ...nativeTextStyle("body"),
     },
-    empty: { alignItems: "center", paddingVertical: 32, paddingHorizontal: 16, gap: 8 },
+    empty: {
+      alignItems: "center",
+      paddingVertical: 32,
+      paddingHorizontal: 16,
+      gap: 4,
+      borderRadius: radii.card,
+      backgroundColor: tokens.group,
+    },
+    action: { minHeight: sizes.mobileStack, paddingHorizontal: 12, justifyContent: "center" },
+    actionLabel: { color: tokens.foreground, ...nativeTextStyle("body") },
     emptyTitle: { color: tokens.foreground, textAlign: "center", ...nativeTextStyle("body") },
     note: { color: tokens.mutedForeground, textAlign: "center", ...nativeTextStyle("meta") },
     tile: {

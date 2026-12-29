@@ -2,6 +2,28 @@ import type { BotSecretDestination, VaultBots, VaultList } from "@tangow/contrac
 import { siteOrigin } from "./bot-sharing.js";
 import { previewSiteInitial } from "./link-preview.js";
 
+export type VaultEntryKind = "api" | "login";
+
+export function vaultTypeView(vault: VaultList, query: string, type: "all" | VaultEntryKind) {
+  const found = filterVault(vault, query);
+  const items = [...found.mine, ...found.shared];
+  const logins = items.filter((item) => item.auth.type === "login").length;
+  const hasLogins = vault.mine.some((item) => item.auth.type === "login");
+  const matches = (item: BotSecretDestination) =>
+    (item.auth.type === "login" ? "login" : "api") === type;
+  return {
+    hasLogins,
+    counts: { all: items.length, api: items.length - logins, login: logins },
+    visible:
+      type === "all"
+        ? found
+        : {
+            mine: found.mine.filter(matches),
+            shared: found.shared.filter(matches),
+          },
+  };
+}
+
 export function filterVault(vault: VaultList, query: string): VaultList {
   const search = query.trim().toLowerCase();
   if (!search) return vault;

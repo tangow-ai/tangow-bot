@@ -1,6 +1,7 @@
 import type { BotSecretDestination, VaultItem as Key, VaultBots } from "@tangow/contracts";
 import { SharedVaultItem, VaultItem as VaultItemSchema } from "@tangow/contracts";
 import { keyName, loginSiteOrigin, siteOrigin, vaultBotLabel } from "@tangow/core";
+import { radii } from "@tangow/ui-tokens";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
@@ -53,14 +54,13 @@ export default function VaultItem() {
   const router = useRouter();
   const tokens = useMobileTokens();
   const styles = useThemedStyles(createVaultItemStyles);
-  const params = useLocalSearchParams<{ item?: string }>();
+  const params = useLocalSearchParams<{ item?: string; kind?: string }>();
   const selected = readItem(params.item);
   const item = selected && !("ownerName" in selected) ? selected : null;
   const { read, retry } = useFocusedRead(readVaultBots, []);
   const bots = read.kind === "ready" ? read.value : null;
-  const [kind, setKind] = useState<"login" | "api">("login");
-  const login = item ? item.auth.type === "login" : kind === "login";
-  const [allowedBots, setAllowedBots] = useState<VaultBots>(item?.bots ?? []);
+  const login = item ? item.auth.type === "login" : params.kind !== "api";
+  const [allowedBots, setAllowedBots] = useState<VaultBots>(item?.bots ?? (login ? [] : "all"));
   const [botsPending, setBotsPending] = useState(false);
   const botsLabel = vaultBotLabel(allowedBots, bots, {
     all: t("All bots"),
@@ -183,7 +183,10 @@ export default function VaultItem() {
           contentInsetAdjustmentBehavior="automatic"
         >
           <Group>
-            <Row label={t("Site")} subline={new URL(selected.origin).host} />
+            <Row
+              label={auth.type === "login" ? t("Website") : t("Site")}
+              subline={new URL(selected.origin).host}
+            />
             {auth.type !== "login" ? (
               <Row
                 label={t("Sent as")}
@@ -194,7 +197,10 @@ export default function VaultItem() {
             ) : null}
             {auth.type === "header" ? <Row label={t("Header name")} subline={auth.name} /> : null}
             {auth.type === "basic" || auth.type === "login" ? (
-              <Row label={t("Username")} subline={auth.username} />
+              <Row
+                label={auth.type === "login" ? t("Username or email") : t("Username")}
+                subline={auth.username}
+              />
             ) : null}
             <Row label={auth.type === "login" ? t("Password") : t("Key")} subline="••••••••••••" />
             <Row
@@ -233,22 +239,27 @@ export default function VaultItem() {
     text: string,
     onChange: (next: string) => void,
     extra: Partial<ComponentProps<typeof TextInput>> = {},
+    hint?: string,
   ) => (
-    <Group label={label}>
-      <View style={styles.field}>
-        <TextInput
-          accessibilityLabel={label}
-          autoCapitalize="none"
-          autoCorrect={false}
-          editable={!busy}
-          value={text}
-          onChangeText={onChange}
-          placeholderTextColor={tokens.mutedForeground}
-          style={styles.input}
-          {...extra}
-        />
-      </View>
-    </Group>
+    <View style={styles.fieldGroup}>
+      <Group label={label}>
+        <View style={styles.field}>
+          <TextInput
+            accessibilityLabel={label}
+            accessibilityHint={hint}
+            autoCapitalize="none"
+            autoCorrect={false}
+            editable={!busy}
+            value={text}
+            onChangeText={onChange}
+            placeholderTextColor={tokens.mutedForeground}
+            style={styles.input}
+            {...extra}
+          />
+        </View>
+      </Group>
+      {hint ? <Text style={styles.note}>{hint}</Text> : null}
+    </View>
   );
 
   return (
@@ -287,24 +298,8 @@ export default function VaultItem() {
       >
         {item ? null : (
           <>
-            <SegmentedPicker
-              label={t("Credential type")}
-              selection={kind}
-              onChange={(next) => {
-                if (busy) return;
-                setKind(next);
-                setAuthField("");
-                setValue("");
-                setAllowedBots(next === "login" ? [] : "all");
-                setError(null);
-              }}
-              options={[
-                { value: "login", label: t("Login") },
-                { value: "api", label: t("API key") },
-              ]}
-            />
-            {field(t("Site"), site, setSite, {
-              placeholder: login ? "https://app.example.com" : "api.example.com",
+            {field(login ? t("Website") : t("Site"), site, setSite, {
+              placeholder: login ? "example.com" : "api.example.com",
               keyboardType: "url",
             })}
             {field(t("Name"), name, (next) => setName(keyName(next)), {
@@ -312,27 +307,25 @@ export default function VaultItem() {
             })}
             {login ? null : (
               <Group label={t("Sent as")}>
-                {(
-                  [
-                    ["bearer", "Bearer"],
-                    ["header", t("Header")],
-                    ["basic", "Basic"],
-                  ] as const
-                ).map(([type, label]) => (
-                  <Row
-                    key={type}
-                    label={label}
-                    checked={authType === type}
-                    onPress={() => {
-                      setAuthType(type);
-                      setAuthField("");
-                    }}
-                  />
-                ))}
+                <SegmentedPicker
+                  label={t("Sent as")}
+                  selection={authType}
+                  onChange={(next) => {
+                    setAuthType(next);
+                    setAuthField("");
+                  }}
+                  options={[
+                    { value: "bearer", label: "Bearer" },
+                    { value: "header", label: t("Header") },
+                    { value: "basic", label: "Basic" },
+                  ]}
+                />
               </Group>
             )}
             {login || authType === "basic"
-              ? field(t("Username"), authField, setAuthField)
+              ? field(login ? t("Username or email") : t("Username"), authField, setAuthField, {
+                  placeholder: login ? "name@example.com" : undefined,
+                })
               : authType === "header"
                 ? field(t("Header name"), authField, setAuthField, { placeholder: "X-Api-Key" })
                 : null}
@@ -343,10 +336,15 @@ export default function VaultItem() {
             <Row label={t("Username")} subline={item.auth.username} />
           </Group>
         ) : null}
-        {field(login ? t("Password") : t("Key"), value, setValue, {
-          secureTextEntry: true,
-          autoComplete: "off",
-        })}
+        {field(
+          login ? t("Password") : t("Key"),
+          value,
+          setValue,
+          { secureTextEntry: true, autoComplete: "off" },
+          login
+            ? t("You will not see this password again after saving")
+            : t("You will not see this key again after saving"),
+        )}
         <VaultBotPicker
           selection={allowedBots}
           allowAll={!login}
@@ -358,8 +356,8 @@ export default function VaultItem() {
           onChange={(next) => void changeBots(next)}
         />
         {item && !login ? <KeySharing item={item} allBots={allowedBots === "all"} /> : null}
-        {login ? (
-          <Text style={styles.note}>{t("The bot’s computer receives this password.")}</Text>
+        {login && allowedBots !== "all" && allowedBots.length > 0 ? (
+          <Text style={styles.info}>{t("Your bots can use this login to sign in for you")}</Text>
         ) : null}
         <SpokenError>{error}</SpokenError>
       </ScrollView>
@@ -556,12 +554,20 @@ function createVaultItemStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: tokens.background },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 48, gap: 28 },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 48, gap: 16 },
+    fieldGroup: { gap: 8 },
     field: { paddingHorizontal: 16, paddingVertical: 14 },
     input: { padding: 0, color: tokens.foreground, ...nativeTextStyle("composer") },
     delete: { alignSelf: "center", paddingVertical: 10, paddingHorizontal: 16 },
     deleteLabel: { color: tokens.destructive, ...nativeTextStyle("body") },
     pressed: { opacity: 0.6 },
+    info: {
+      borderRadius: radii.row,
+      backgroundColor: tokens.muted,
+      color: tokens.foreground,
+      padding: 12,
+      ...nativeTextStyle("meta"),
+    },
     note: {
       paddingHorizontal: 16,
       color: tokens.mutedForeground,

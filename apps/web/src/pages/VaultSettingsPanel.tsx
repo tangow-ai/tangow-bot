@@ -8,14 +8,15 @@ import type {
   VaultItem,
   VaultList,
 } from "@tangow/contracts";
+import type { VaultEntryKind } from "@tangow/core";
 import {
-  filterVault,
   keyAudienceLabel,
   keyName,
   loginSiteOrigin,
   siteOrigin,
   vaultBotLabel,
   vaultInitial,
+  vaultTypeView,
 } from "@tangow/core";
 import {
   Button,
@@ -25,6 +26,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   Input,
   Label,
   SegmentedControl,
@@ -32,7 +37,7 @@ import {
   Switch,
   UserAvatar,
 } from "@tangow/ui-web";
-import { Plus, Search } from "lucide-react";
+import { ChevronDown, KeyRound, LockKeyhole, Plus, Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useId, useState } from "react";
 import { rpc } from "../lib/rpc";
@@ -45,7 +50,7 @@ type VaultBot = Pick<Bot, "id" | "name">;
 type Member = SpaceMembers["members"][number];
 type Space = { id: string; name: string };
 type VaultDialog =
-  | { kind: "new" }
+  | { kind: "new"; type: VaultEntryKind }
   | { kind: "detail"; item: VaultItem | SharedVaultItem }
   | { kind: "edit"; item: VaultItem };
 
@@ -69,12 +74,19 @@ export function VaultSettingsPanel({
   const [failed, setFailed] = useState(false);
   const [selection, setSelection] = useState<VaultDialog | null>(null);
   const [query, setQuery] = useState("");
-  const visible = vault && filterVault(vault, query);
+  const [type, setType] = useState<"all" | VaultEntryKind>("all");
+  const view = vault && vaultTypeView(vault, query, type);
+  const visible = view?.visible;
   const hasItems = vault !== null && (vault.mine.length > 0 || vault.shared.length > 0);
+
+  function clearFilters() {
+    setQuery("");
+    setType("all");
+  }
 
   function onSaved() {
     setSelection(null);
-    setQuery("");
+    clearFilters();
     load();
   }
 
@@ -103,9 +115,24 @@ export function VaultSettingsPanel({
 
   return (
     <div data-testid="vault-settings" className="flex flex-col gap-4">
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {hasItems && view ? (
+          <SegmentedControl
+            aria-label={t`Type`}
+            className="me-auto"
+            value={type}
+            onValueChange={setType}
+            options={[
+              { value: "all", label: t`All ${view.counts.all}` },
+              { value: "api", label: t`API keys ${view.counts.api}` },
+              ...(view.hasLogins
+                ? [{ value: "login" as const, label: t`Logins ${view.counts.login}` }]
+                : []),
+            ]}
+          />
+        ) : null}
         {hasItems ? (
-          <div className="relative min-w-0 flex-1 sm:max-w-56">
+          <div className="relative min-w-36 flex-1 sm:max-w-60">
             <Search
               className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden
@@ -120,22 +147,38 @@ export function VaultSettingsPanel({
             />
           </div>
         ) : null}
-        <Button onClick={() => setSelection({ kind: "new" })}>
-          <Plus />
-          {t`Add`}
-        </Button>
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger render={<Button />}>
+            <Plus />
+            {t`Add`}
+            <ChevronDown aria-hidden />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-auto">
+            {(
+              [
+                { type: "api", label: t`API key`, Icon: KeyRound },
+                { type: "login", label: t`Login`, Icon: LockKeyhole },
+              ] as const
+            ).map(({ type, label, Icon }) => (
+              <DropdownMenuItem key={type} onClick={() => setSelection({ kind: "new", type })}>
+                <Icon aria-hidden />
+                {label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       {!visible ? (
         <PendingRead failed={failed} onRetry={load} />
       ) : !hasItems ? (
         <div className="flex flex-col items-center gap-1 rounded-card bg-group px-6 py-8 text-center shadow-group">
           <p className="text-row-name">{t`Nothing in your vault yet`}</p>
-          <p className="text-meta text-muted-foreground">{t`Add a login or an API key.`}</p>
+          <p className="text-meta text-muted-foreground">{t`Add a key, or let a bot ask you for one.`}</p>
         </div>
       ) : visible.mine.length === 0 && visible.shared.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 py-6">
-          <p className="text-meta text-muted-foreground" role="status">{t`No match`}</p>
-          <Button variant="ghost" onClick={() => setQuery("")}>{t`Clear`}</Button>
+        <div className="flex flex-col items-center gap-2 rounded-card bg-group px-6 py-8 shadow-group">
+          <p className="text-row-name" role="status">{t`No match`}</p>
+          <Button variant="ghost" onClick={clearFilters}>{t`Clear`}</Button>
         </div>
       ) : (
         <>
@@ -188,7 +231,7 @@ export function VaultSettingsPanel({
         />
       ) : selection ? (
         <VaultItemDialog
-          item={selection.kind === "edit" ? selection.item : null}
+          selection={selection}
           space={space}
           people={people}
           bots={ownedBots}
@@ -201,7 +244,7 @@ export function VaultSettingsPanel({
   );
 }
 
-const vaultDialogClass = "max-h-11/12 overflow-y-auto sm:max-w-md";
+const vaultDialogClass = "max-h-11/12 overflow-y-auto";
 
 function VaultTile({ item }: { item: BotSecretDestination }) {
   return (
@@ -274,32 +317,32 @@ function VaultDetailDialog({
           <VaultTile item={item} />
           <DialogTitle className="break-all">{item.name}</DialogTitle>
         </DialogHeader>
-        <SettingsGroup>
-          <SettingRow label={t`Site`} subline={new URL(item.origin).host} className="break-all" />
+        <dl className="divide-y divide-border overflow-hidden rounded-card border border-border">
+          <VaultDetailRow label={auth.type === "login" ? t`Website` : t`Site`}>
+            {new URL(item.origin).host}
+          </VaultDetailRow>
           {auth.type !== "login" ? (
-            <SettingRow
-              label={t`Sent as`}
-              subline={
-                auth.type === "bearer" ? "Bearer" : auth.type === "basic" ? "Basic" : t`Header`
-              }
-            />
+            <VaultDetailRow label={t`Sent as`}>
+              {auth.type === "bearer" ? "Bearer" : auth.type === "basic" ? "Basic" : t`Header`}
+            </VaultDetailRow>
           ) : null}
           {auth.type === "header" ? (
-            <SettingRow label={t`Header name`} subline={auth.name} className="break-all" />
+            <VaultDetailRow label={t`Header name`}>{auth.name}</VaultDetailRow>
           ) : null}
           {auth.type === "basic" || auth.type === "login" ? (
-            <SettingRow label={t`Username`} subline={auth.username} className="break-all" />
+            <VaultDetailRow label={auth.type === "login" ? t`Username or email` : t`Username`}>
+              {auth.username}
+            </VaultDetailRow>
           ) : null}
-          <SettingRow
-            label={auth.type === "login" ? t`Password` : t`Key`}
-            subline={<span aria-hidden>••••••••••••</span>}
-          />
-          <SettingRow label={t`Bots`} subline={botsLabel} />
+          <VaultDetailRow label={auth.type === "login" ? t`Password` : t`Key`}>
+            <span aria-hidden>••••••••••••</span>
+          </VaultDetailRow>
+          <VaultDetailRow label={t`Bots`}>{botsLabel}</VaultDetailRow>
           {"ownerName" in item ? (
-            <SettingRow label={t`Shared by`} subline={item.ownerName} />
+            <VaultDetailRow label={t`Shared by`}>{item.ownerName}</VaultDetailRow>
           ) : null}
-          {sharedWith ? <SettingRow label={t`Shared with`} subline={sharedWith} /> : null}
-        </SettingsGroup>
+          {sharedWith ? <VaultDetailRow label={t`Shared with`}>{sharedWith}</VaultDetailRow> : null}
+        </dl>
         {error ? (
           <p role="alert" className="text-meta text-destructive">
             {error}
@@ -329,8 +372,17 @@ function VaultDetailDialog({
   );
 }
 
+function VaultDetailRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-3 gap-4 px-3.5 py-3">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="col-span-2 min-w-0 wrap-anywhere">{children}</dd>
+    </div>
+  );
+}
+
 function VaultItemDialog({
-  item,
+  selection,
   space,
   people,
   bots,
@@ -338,7 +390,7 @@ function VaultItemDialog({
   onClose,
   onSaved,
 }: {
-  item: VaultItem | null;
+  selection: Exclude<VaultDialog, { kind: "detail" }>;
   space?: Space;
   people: Member[];
   bots: readonly VaultBot[];
@@ -347,9 +399,10 @@ function VaultItemDialog({
   onSaved: () => void;
 }) {
   const { t } = useLingui();
-  const [kind, setKind] = useState<"login" | "api">("login");
-  const login = item ? item.auth.type === "login" : kind === "login";
-  const [allowedBots, setAllowedBots] = useState<VaultBots>(item?.bots ?? []);
+  const item = selection.kind === "edit" ? selection.item : null;
+  const login =
+    selection.kind === "edit" ? selection.item.auth.type === "login" : selection.type === "login";
+  const [allowedBots, setAllowedBots] = useState<VaultBots>(item?.bots ?? (login ? [] : "all"));
   const [botsPending, setBotsPending] = useState(false);
   const [site, setSite] = useState("");
   const [name, setName] = useState("");
@@ -438,106 +491,107 @@ function VaultItemDialog({
             save();
           }}
         >
-          {item ? null : (
-            <>
-              <SegmentedControl
-                aria-label={t`Credential type`}
-                disabled={busy}
-                value={kind}
-                onValueChange={(next) => {
-                  setKind(next);
-                  setAuthField("");
-                  setValue("");
-                  setAllowedBots(next === "login" ? [] : "all");
-                  setError(null);
-                }}
-                options={[
-                  { value: "login", label: t`Login` },
-                  { value: "api", label: t`API key` },
-                ]}
-                className="self-start"
-              />
-              <LabeledInput
-                label={t`Site`}
-                value={site}
-                onChange={setSite}
-                placeholder={login ? "https://app.example.com" : "api.example.com"}
-                autoFocus
-              />
-              <LabeledInput
-                label={t`Name`}
-                value={name}
-                onChange={(next) => setName(keyName(next))}
-                placeholder={login ? "example" : "example_api"}
-              />
-              {login ? null : (
-                <div className="flex flex-col gap-2">
-                  <Label>{t`Sent as`}</Label>
-                  <SegmentedControl
-                    aria-label={t`Sent as`}
-                    value={authType}
-                    onValueChange={(next) => {
-                      setAuthType(next);
-                      setAuthField("");
-                    }}
-                    options={[
-                      { value: "bearer", label: "Bearer" },
-                      { value: "header", label: t`Header` },
-                      { value: "basic", label: "Basic" },
-                    ]}
-                    className="self-start"
-                  />
-                </div>
-              )}
-              {login || authType === "basic" ? (
-                <LabeledInput label={t`Username`} value={authField} onChange={setAuthField} />
-              ) : authType === "header" ? (
+          <div className={item ? "flex flex-col gap-4" : "flex min-h-120 flex-col gap-4"}>
+            {item ? null : (
+              <>
                 <LabeledInput
-                  label={t`Header name`}
-                  value={authField}
-                  onChange={setAuthField}
-                  placeholder="X-Api-Key"
+                  label={login ? t`Website` : t`Site`}
+                  value={site}
+                  onChange={setSite}
+                  placeholder={login ? "example.com" : "api.example.com"}
+                  autoFocus
                 />
-              ) : null}
-            </>
-          )}
-          {item?.auth.type === "login" ? (
-            <SettingsGroup>
-              <SettingRow label={t`Username`} subline={item.auth.username} className="break-all" />
-            </SettingsGroup>
-          ) : null}
-          <LabeledInput
-            label={login ? t`Password` : t`Key`}
-            type="password"
-            autoComplete="new-password"
-            value={value}
-            onChange={setValue}
-            autoFocus={item !== null}
-          />
-          <VaultBotPicker
-            selection={allowedBots}
-            allowAll={!login}
-            bots={bots}
-            disabled={busy || botsPending}
-            onChange={(next) => void changeBots(next)}
-          />
-          {item && item.auth.type !== "login" && space && people.length > 0 ? (
-            <KeySharing
-              item={item}
-              allBots={allowedBots === "all"}
-              space={space}
-              people={people}
-              onShared={onShared}
+                <LabeledInput
+                  label={t`Name`}
+                  value={name}
+                  onChange={(next) => setName(keyName(next))}
+                  placeholder={login ? "example" : "example_api"}
+                />
+                {login ? null : (
+                  <div className="flex flex-col gap-2">
+                    <Label>{t`Sent as`}</Label>
+                    <SegmentedControl
+                      aria-label={t`Sent as`}
+                      value={authType}
+                      onValueChange={(next) => {
+                        setAuthType(next);
+                        setAuthField("");
+                      }}
+                      options={[
+                        { value: "bearer", label: "Bearer" },
+                        { value: "header", label: t`Header` },
+                        { value: "basic", label: "Basic" },
+                      ]}
+                      className="self-start"
+                    />
+                  </div>
+                )}
+                {login || authType === "basic" ? (
+                  <LabeledInput
+                    label={login ? t`Username or email` : t`Username`}
+                    placeholder={login ? "name@example.com" : undefined}
+                    value={authField}
+                    onChange={setAuthField}
+                  />
+                ) : authType === "header" ? (
+                  <LabeledInput
+                    label={t`Header name`}
+                    value={authField}
+                    onChange={setAuthField}
+                    placeholder="X-Api-Key"
+                  />
+                ) : null}
+              </>
+            )}
+            {item?.auth.type === "login" ? (
+              <SettingsGroup>
+                <SettingRow
+                  label={t`Username`}
+                  subline={item.auth.username}
+                  className="break-all"
+                />
+              </SettingsGroup>
+            ) : null}
+            <LabeledInput
+              label={login ? t`Password` : t`Key`}
+              type="password"
+              hint={
+                login
+                  ? t`You will not see this password again after saving`
+                  : t`You will not see this key again after saving`
+              }
+              autoComplete="new-password"
+              value={value}
+              onChange={setValue}
+              autoFocus={item !== null}
             />
-          ) : null}
-          {login ? (
-            <p className="text-meta text-muted-foreground">{t`The bot’s computer receives this password.`}</p>
-          ) : null}
-          {error ? (
-            <p role="alert" className="text-meta text-destructive">
-              {error}
-            </p>
-          ) : null}
+            <VaultBotPicker
+              selection={allowedBots}
+              allowAll={!login}
+              bots={bots}
+              disabled={busy || botsPending}
+              onChange={(next) => void changeBots(next)}
+            />
+            {item && item.auth.type !== "login" && space && people.length > 0 ? (
+              <KeySharing
+                item={item}
+                allBots={allowedBots === "all"}
+                space={space}
+                people={people}
+                onShared={onShared}
+              />
+            ) : null}
+            {login && allowedBots !== "all" && allowedBots.length > 0 ? (
+              <p className="rounded-row bg-muted px-4 py-3 text-meta text-foreground">
+                {t`Your bots can use this login to sign in for you`}
+              </p>
+            ) : null}
+            {error ? (
+              <p role="alert" className="text-meta text-destructive">
+                {error}
+              </p>
+            ) : null}
+          </div>
           <DialogFooter className="flex-row justify-end">
             <Button
               type="button"
@@ -718,10 +772,12 @@ function KeySharing({
 
 function LabeledInput({
   label,
+  hint,
   onChange,
   ...props
 }: {
   label: ReactNode;
+  hint?: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
@@ -733,7 +789,17 @@ function LabeledInput({
   return (
     <div className="flex flex-col gap-2">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} onChange={(event) => onChange(event.target.value)} {...props} />
+      <Input
+        id={id}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        onChange={(event) => onChange(event.target.value)}
+        {...props}
+      />
+      {hint ? (
+        <p id={`${id}-hint`} className="text-meta text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
     </div>
   );
 }
