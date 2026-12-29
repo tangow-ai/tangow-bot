@@ -17,6 +17,10 @@ How to write an entry:
 
 ### 2026-12-29
 
+#### Added
+
+- **See which model a run used and every tool call it made on web, desktop and mobile.** In a bot’s Activity, open a run, even one still going, and unfold the line above its result for its model, duration, tokens and trigger, then select a tool call to read its input and output. Debug mode is no longer needed for this.
+
 #### Changed
 
 - On web, desktop and mobile, bots can now use memory in a channel while you’re the only person there, and adding another person stops ongoing runs and turns memory off.

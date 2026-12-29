@@ -2703,7 +2703,7 @@ msgstr ""
 
 #: src/components/AgentSteps.tsx:96
 msgid "Input"
-msgstr ""
+msgstr "Входные данные"
 
 #: src/components/teach/SkillDraftCard.tsx:88
 msgid "Inputs"
@@ -3516,7 +3516,7 @@ msgstr ""
 
 #: src/components/AgentSteps.tsx:97
 msgid "Output"
-msgstr ""
+msgstr "Результат"
 
 #: src/pages/SpaceGeneralSettings.tsx:227
 msgid "Owner"

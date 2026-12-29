@@ -226,7 +226,7 @@ const RECAPS: Record<string, string | null> = {
   "run-07": null,
 };
 
-/** A chat run's log, for the run dialog: its start, its words, one tool call and its end. */
+/** A run's log, for the run dialog: its start, its words, one tool call and its end once it has one. */
 function runLog(row: RunActivityRow): SessionEntry[] {
   const finishedAt = row.completedAt ?? row.updatedAt;
   const base = (seq: number, ts: string) => ({
@@ -240,7 +240,7 @@ function runLog(row: RunActivityRow): SessionEntry[] {
   });
   const started = row.startedAt ?? row.createdAt;
   const step = (seq: number) => new Date(Date.parse(started) + seq * 4_000).toISOString();
-  return [
+  const log = [
     {
       ...base(0, started),
       type: "run.started",
@@ -278,6 +278,7 @@ function runLog(row: RunActivityRow): SessionEntry[] {
           : { status: "completed", usage: { inputTokens: 12_480, outputTokens: 612 } },
     },
   ] as SessionEntry[];
+  return row.status === "running" ? log.slice(0, 3) : log;
 }
 
 type Entry = { at: string; id: string; item: BotActivityItem };
