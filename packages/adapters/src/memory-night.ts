@@ -33,13 +33,19 @@ import {
 import { getLogger } from "@tangow/logging";
 import { localIso } from "./current-time.js";
 import type { HarnessDeps } from "./harness-registry.js";
-import { agentModelChoice, bindHarnesses, memberModelSelect } from "./harness-registry.js";
+import {
+  agentModelChoice,
+  bindHarnesses,
+  defaultHarness,
+  memberModelSelect,
+} from "./harness-registry.js";
 import { memoryLabels } from "./memory-tools.js";
 import { ModelCallRuntime } from "./model-call-runtime.js";
 import { insightReview } from "./night-insights.js";
 import { nightPi } from "./night-pi.js";
 import { nightReads } from "./night-reads.js";
 import { nightActions, nightGoal, nightTools, tidyReview } from "./night-tools.js";
+import { ModelSignInError } from "./pi-oauth.js";
 import { memoryModel, remoteMemoryBots } from "./recall-scope.js";
 
 const key = (userId: string) => `memory.night:${userId}`;
@@ -378,16 +384,36 @@ async function runNight(
     const prepare = await loadModel(scope);
     signal.throwIfAborted();
     const secrets: string[] = [];
-    const selected = await prepare({
-      hasImages: false,
-      secrets,
-      classify: "everyday",
+    const ownModel = async () => {
+      const selected = await prepare({
+        hasImages: false,
+        secrets,
+        classify: "everyday",
+      });
+      if (!("error" in selected)) return selected.model;
+      // Claude Code and Codex are always hosted. A missing connection may have been local.
+      throw choice.harness === defaultHarness
+        ? new Error(selected.error)
+        : new ModelSignInError(selected.error);
+    };
+    // A signed-out hosted model must not block the night model the person chose.
+    const own = await ownModel().catch((error: unknown) => {
+      if (error instanceof ModelSignInError) return error;
+      throw error;
     });
     signal.throwIfAborted();
-    if ("error" in selected) throw new Error(selected.error);
-    const preferred = await memoryModel("night", deps, scope, selected.model, bindRun, secrets);
+    const preferred = await memoryModel(
+      "night",
+      deps,
+      scope,
+      own instanceof ModelSignInError ? undefined : own,
+      bindRun,
+      secrets,
+    );
     signal.throwIfAborted();
     if (preferred === null) throw new Error("Unavailable night model");
+    const model = preferred?.model ?? own;
+    if (model instanceof ModelSignInError) throw model;
     const runtime = preferred?.runtime ?? transport.runtime;
     // Pi's night loop does not compact its context yet. The CLIs compact automatically.
     const contentLimit = runtime instanceof ModelCallRuntime ? 80_000 : 1_000_000;
@@ -399,7 +425,7 @@ async function runNight(
       runId,
       botId,
       threadId,
-      model: preferred?.model ?? selected.model,
+      model,
       secrets,
       instructions: review.instructions,
       history: [],
@@ -684,7 +710,7 @@ async function reviewApps(
   } catch (error) {
     deps.shutdownSignal?.throwIfAborted();
     getLogger().warn("memory.night.apps.failed", {
-      error: error instanceof Error ? error.name : "Unknown",
+      reason: error instanceof Error ? error.name : "Unknown",
     });
   } finally {
     if (read)
@@ -732,7 +758,7 @@ export async function memoryNight(deps: NightDeps, userId: string, now = new Dat
       deps.shutdownSignal?.throwIfAborted();
       getLogger().warn("memory.night.failed", {
         botId: bot.id,
-        error: error instanceof Error ? error.name : "Unknown",
+        reason: error instanceof Error ? error.name : "Unknown",
       });
       pending.push(bot);
     }
@@ -744,7 +770,7 @@ export async function memoryNight(deps: NightDeps, userId: string, now = new Dat
   } catch (error) {
     deps.shutdownSignal?.throwIfAborted();
     getLogger().warn("memory.night.tidy.failed", {
-      error: error instanceof Error ? error.name : "Unknown",
+      reason: error instanceof Error ? error.name : "Unknown",
     });
     tidyFailed = true;
   }

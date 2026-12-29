@@ -9,16 +9,19 @@ import { localMemoryOnly, memoryLabels } from "./memory-tools.js";
 import { connectedModelIssue } from "./model-selection.js";
 import { parseModelSecret } from "./pi-oauth.js";
 
-/** Undefined keeps the default. Null signals an unavailable saved model. */
+/**
+ * Undefined keeps the default. Null signals an unavailable saved model.
+ * Pass no parent only when the bot's own model is known to be hosted.
+ */
 export async function memoryModel(
   purpose: "search" | "night",
   { prisma }: ModelAccess,
   actor: { userId: string; spaceId: string },
-  parent: AgentRunModel,
+  parent: AgentRunModel | undefined,
   bindRun: ReturnType<typeof bindHarnesses>,
   secrets: string[],
 ) {
-  if (localMemoryOnly(parent)) return;
+  if (parent && localMemoryOnly(parent)) return;
   const { userId } = actor;
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: userId },

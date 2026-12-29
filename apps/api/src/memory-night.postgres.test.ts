@@ -883,6 +883,51 @@ it("keeps a local bot local and never falls back from an unavailable review mode
   expect((await prisma.user.findUniqueOrThrow({ where: { id: userId } })).nightFailed).toBe(true);
 });
 
+it("reviews signed-out hosted bots with the chosen night model, never bots that may be local", async () => {
+  const f = await fixture("signed-out");
+  const { userId } = f.actor;
+  const key = await new EncryptedSecretStore("fixture").put(
+    JSON.stringify({ type: "oauth", access: "old", refresh: "old", expires: 0 }),
+    { ...f.actor, traceId: "test", operationId: "test", signal: new AbortController().signal },
+  );
+  await prisma.secret.create({ data: { ...key, kind: "model", userId } });
+  await prisma.userModelCredential.create({
+    data: { userId, provider: "xai", label: "Expired", secretId: key.id },
+  });
+  const codex = await f.addBot("-codex");
+  const unknown = await f.addBot("-unknown");
+  for (const [id, modelProvider, modelId] of [
+    [f.botId, "xai", "grok-4.6"],
+    [codex.botId, "codex", "gpt-6-sol"],
+    [unknown.botId, "openai-compatible", "disconnected"],
+  ] as const)
+    await prisma.bot.update({ where: { id }, data: { modelProvider, modelId } });
+  const claude = harnessRegistry["claude-code"];
+  const { models } = harnessRegistry.codex;
+  if (claude.models.kind !== "managed" || claude.transport.kind !== "controller")
+    throw new Error("Missing CLI");
+  if (models.kind !== "managed") throw new Error("Missing CLI");
+  vi.spyOn(claude.models, "access").mockResolvedValue({});
+  vi.spyOn(claude.transport, "create").mockReturnValue(f.runtime);
+  vi.spyOn(models, "access").mockResolvedValue({ error: "Sign in again" });
+  vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Offline"));
+  onTestFinished(() => vi.restoreAllMocks());
+  for (const bot of [f, codex, unknown]) await bot.send("Review this");
+  await f.toggle(true);
+  await f.night();
+  expect(f.runs).toEqual([]);
+  await prisma.user.update({
+    where: { id: userId },
+    data: { nightModelProvider: "claude-code", nightModelId: "sonnet" },
+  });
+  await f.night();
+  expect(f.runs.map((r) => [r.botId, r.model.id])).toEqual([
+    [f.botId, "sonnet"],
+    [codex.botId, "sonnet"],
+  ]);
+  expect(await unknown.cursor()).toBeNull();
+});
+
 it("only lets the bot owner recover retired note lines, preserving their date and empty source", async () => {
   const f = await fixture("retire");
   const peer = await fixture("visitor");
