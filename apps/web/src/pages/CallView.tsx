@@ -141,8 +141,9 @@ export function CallView({
   }
 
   async function handleTranscript(text: string) {
-    if (closing.current || !text.trim()) {
-      void listen();
+    if (closing.current) return;
+    if (!text.trim()) {
+      if (phaseRef.current === "listening" && !mutedRef.current) void listen();
       return;
     }
     dictation.stop("submit");

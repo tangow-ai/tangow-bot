@@ -223,6 +223,7 @@ export class Dictation {
      * dictate in the language they write in rather than the browser's own
      * language (see `dictationLangFor`). */
     recentTexts?: readonly string[];
+    /** Endpoint mode also reports empty recordings so the call can listen again. */
     onFinal: (text: string) => void;
   }): Promise<void> {
     this.stop("replace");
@@ -312,7 +313,7 @@ export class Dictation {
       this.silenceTimer = setTimeout(() => {
         if (this.token !== mine) return;
         const text = this.snapshot.transcript.trim();
-        this.finish(text, mine);
+        if (text) this.finish(text, mine, mode);
       }, endpointMs);
     };
     rec.onerror = (event) => {
@@ -359,12 +360,12 @@ export class Dictation {
         return;
       }
       if (mode === "hold") {
-        this.finish(this.snapshot.transcript, mine);
+        this.finish(this.snapshot.transcript, mine, mode);
         return;
       }
       const text = this.snapshot.transcript.trim();
       if (text) {
-        this.finish(text, mine);
+        this.finish(text, mine, mode);
         return;
       }
       try {
@@ -433,7 +434,7 @@ export class Dictation {
       for (const track of stream.getTracks()) track.stop();
       if (this.token !== mine) return;
       this.stopVad();
-      void this.transcribeChunks(mine, spaceId);
+      void this.transcribeChunks(mine, spaceId, mode);
     };
     media.start(mode === "endpoint" ? 250 : undefined);
   }
@@ -655,18 +656,24 @@ export class Dictation {
     if (ctx) void ctx.close().catch(() => undefined);
   }
 
-  private async transcribeChunks(mine: number, spaceId: string | null) {
+  private async transcribeChunks(mine: number, spaceId: string | null, mode: DictationMode) {
     if (this.token !== mine) return;
     const blob = new Blob(this.chunks, { type: this.chunks[0]?.type || "audio/webm" });
     this.chunks = [];
-    if (!blob.size) {
-      this.set(IDLE);
+    let text = "";
+    if (blob.size) {
+      this.set({ status: "transcribing", transcript: this.snapshot.transcript });
+      const result = await this.transcribeBlob(blob, spaceId, mine);
+      if (this.token !== mine || !result.ok) return;
+      text = result.text;
+    }
+    if (!text && mode === "endpoint") {
+      // A recorder can stop immediately without data. Pace retries and let
+      // stop() cancel the pending restart just like a Web Speech endpoint.
+      this.silenceTimer = setTimeout(() => this.finish("", mine, mode), 250);
       return;
     }
-    this.set({ status: "transcribing", transcript: this.snapshot.transcript });
-    const result = await this.transcribeBlob(blob, spaceId, mine);
-    if (this.token !== mine || !result.ok) return;
-    this.finish(result.text, mine);
+    this.finish(text, mine, mode);
   }
 
   /**
@@ -739,15 +746,15 @@ export class Dictation {
       this.media.stop();
       return;
     }
-    this.finish(this.snapshot.transcript, this.token);
+    this.finish(this.snapshot.transcript, this.token, "hold");
   }
 
-  private finish(text: string, mine: number) {
+  private finish(text: string, mine: number, mode: DictationMode) {
     if (this.token !== mine) return;
     const trimmed = text.trim();
     const onFinal = this.onFinal;
     this.stop("submit");
-    if (trimmed) onFinal?.(trimmed);
+    if (trimmed || mode === "endpoint") onFinal?.(trimmed);
   }
 }
 

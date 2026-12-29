@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
 
-import type { SessionEntry } from "@tangow/contracts";
-import { SessionEntrySchema } from "@tangow/contracts";
-import { drawsNothing, projectThreadView } from "@tangow/core";
+import type { BackgroundTask, ProductEvent, Run, SessionEntry } from "@tangow/contracts";
+import { SessionEntrySchema, toThreadEntry } from "@tangow/contracts";
+import {
+  applyEntryEvent,
+  drawsNothing,
+  projectThreadView,
+  threadEntriesOf,
+  withOlderEntries,
+} from "@tangow/core";
 import type { ComponentProps, ReactNode } from "react";
 import { act, createRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -28,7 +34,11 @@ vi.mock("../../lib/rpc", () => ({
 import streamedReply from "../../../../../packages/core/src/session-log/fixtures/streamed-reply.jsonl?raw";
 import { setDebugMode } from "../../lib/debug-mode";
 import { hasRenderableBlock } from "../../lib/message-blocks";
+import type { ThreadState } from "../../lib/thread-events";
+import type { MessageItem } from "../../lib/thread-items";
 import { Transcript } from "./transcript";
+import type { Roster } from "./use-roster";
+import { useThreadView } from "./use-thread-view";
 
 const fixture = streamedReply
   .trim()
@@ -93,6 +103,7 @@ async function renderThread(
   await act(async () => {
     root.render(
       <Transcript
+        today={new Date().toDateString()}
         scrollRef={createRef<HTMLDivElement>()}
         followingRef={{ current: true }}
         artifactTarget={{ botId: "bot_ada" }}
@@ -390,6 +401,179 @@ describe("the transcript", () => {
 
       expect(landed).not.toHaveBeenCalled();
       expect(following.current).toBe(true);
+    });
+  });
+
+  describe("while a reply is being written", () => {
+    // The run that asked in the thread still waits, and another writes. In a group, the first is Sam's.
+    const run = (id: string, userId: string) =>
+      ({ id, userId, botId: "bot_ada", status: "running", createdAt: fixture[0]!.ts }) as Run;
+    const task = {
+      runId: "run_task",
+      label: "Watch prices",
+      createdAt: fixture[0]!.ts,
+      parentRunId: "run_live",
+    } satisfies BackgroundTask;
+
+    function opened(
+      entries: readonly SessionEntry[],
+      inGroup: boolean,
+      olderCursor: ThreadState["olderCursor"] = null,
+    ): ThreadState {
+      return {
+        ...threadEntriesOf({ progress: [], entries: entries.map(toThreadEntry), olderCursor }),
+        botId: "bot_ada",
+        ...(inGroup
+          ? { groupId: "group_1", people: [{ userId: "sam", name: "Sam", image: null }] }
+          : {}),
+        activeRuns: [run("run_str_1", inGroup ? "sam" : "me"), run("run_live", "me")],
+        backgroundTasks: [task],
+      } as unknown as ThreadState;
+    }
+
+    let seq = 0;
+    const event = (type: string, payload: object) =>
+      ({
+        id: `evt-${seq}`,
+        seq: seq++,
+        type,
+        botId: "bot_ada",
+        runId: "run_live",
+        createdAt: "2026-10-10T09:01:00.000Z",
+        payload,
+      }) as unknown as ProductEvent;
+    const writes = (thread: ThreadState, delta: string) =>
+      applyEntryEvent(thread, event("thread.progress", { delta }));
+
+    /** Shows the thread as the shell does; `drawn` collects the message rows each render draws. */
+    function thread(inGroup: boolean) {
+      const roster = {
+        inGroup,
+        groupId: inGroup ? "group_1" : undefined,
+        active: inGroup ? undefined : { id: "bot_ada" },
+        bootstrapMe: { userId: "me" },
+      };
+      const drawn = new Set<string>();
+      const stable = {
+        scrollRef: createRef<HTMLDivElement>(),
+        followingRef: { current: true },
+        personOf: (message: MessageItem) => {
+          drawn.add(message.id);
+          return undefined;
+        },
+        act: async () => undefined,
+        none: () => undefined,
+      };
+      function Thread({
+        snapshot,
+        bots,
+        today,
+      }: {
+        snapshot: ThreadState;
+        bots: object[];
+        today: string;
+      }) {
+        const { view, waitingOn, transcriptArtifactTarget, resolveTranscriptBot } = useThreadView(
+          snapshot,
+          { ...roster, bots } as unknown as Roster,
+        );
+        return (
+          <Transcript
+            today={today}
+            scrollRef={stable.scrollRef}
+            followingRef={stable.followingRef}
+            artifactTarget={transcriptArtifactTarget}
+            inGroup={inGroup}
+            view={view}
+            waitingOn={waitingOn}
+            personOf={stable.personOf}
+            backgroundTasks={snapshot.backgroundTasks}
+            olderCursor={null}
+            loadingOlder={false}
+            running
+            workingBots={[]}
+            onLoadOlder={stable.none}
+            onOpenBot={stable.none}
+            onAnswer={stable.act}
+            onReply={stable.none}
+            rewindFromItemId={null}
+            onReact={stable.act}
+            onJumpToMessage={stable.none}
+            onOpenPeerMessages={stable.none}
+            peerBot={resolveTranscriptBot}
+            onRefresh={stable.act}
+            onBotChanged={stable.act}
+            onAddRoutine={stable.none}
+            voiceReady={false}
+            speakingMessageId={null}
+            onSpeak={stable.none}
+          />
+        );
+      }
+      const noBots: object[] = [];
+      return async (
+        snapshot: ThreadState,
+        bots = noBots,
+        today = new Date(fixture[0]!.ts).toDateString(),
+      ) => {
+        drawn.clear();
+        await act(async () =>
+          root.render(<Thread snapshot={snapshot} bots={bots} today={today} />),
+        );
+        return [...drawn];
+      };
+    }
+
+    it.each([
+      ["a bot's thread", false],
+      ["a group where someone else's card waits", true],
+    ])("draws only that reply again in %s", async (_name, inGroup) => {
+      const show = thread(inGroup);
+      const writing = writes(opened(fixture.slice(0, 8), inGroup), "Globex");
+      expect((await show(writing)).length).toBeGreaterThan(2);
+
+      expect(await show(writes(writing, " makes hammocks"))).toEqual(["progress:run_live"]);
+      expect(document.body.textContent).toContain("Globex makes hammocks");
+    });
+
+    it("says Yesterday once the day has turned, with nothing new in the thread", async () => {
+      const show = thread(false);
+      const quiet = opened(fixture.slice(0, 8), false);
+      await show(quiet);
+      expect(text("time.self-center")[0]).toMatch(/^Today /);
+
+      const next = new Date(fixture[0]!.ts);
+      next.setDate(next.getDate() + 1);
+      await show(quiet, undefined, next.toDateString());
+      expect(text("time.self-center")[0]).toMatch(/^Yesterday /);
+    });
+
+    it("draws the rows again for a bot's new name, not for its new status", async () => {
+      const show = thread(false);
+      const writing = writes(opened(fixture.slice(0, 8), false), "Globex");
+      const ada = { id: "bot_ada", name: "Ada", status: "idle" };
+      const rows = await show(writing, [ada]);
+
+      expect(await show(writing, [{ ...ada, status: "running" }])).toEqual([]);
+      expect(await show(writing, [{ ...ada, name: "Ada L." }])).toEqual(rows);
+    });
+
+    it("still draws what changes in the rows above it", async () => {
+      const show = thread(false);
+      // The reply at str-08 quotes a message that only an older page brings.
+      const latest = writes(opened(fixture.slice(8, 10), false, fixture[7]!.id), "Globex");
+      await show(latest);
+      const quotes = () => text('[data-testid="reply-parent-preview"]');
+      expect(quotes()).toEqual(["Earlier message"]);
+      const page = { entries: fixture.slice(0, 8).map(toThreadEntry), olderCursor: null };
+      const loaded = withOlderEntries(latest, page);
+      await show(loaded);
+      expect(quotes()).toEqual(["Acme, Globex, Initech"]);
+
+      const taskLines = () => document.body.textContent?.includes("Watch prices");
+      expect(taskLines()).toBe(true);
+      await show({ ...loaded, backgroundTasks: [] });
+      expect(taskLines()).toBe(false);
     });
   });
 
