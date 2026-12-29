@@ -21,7 +21,7 @@ import {
   Prisma,
   withTransactionRetry,
 } from "@tangow/db";
-import { editableMemory, factKey, lockFacts, saveFact } from "./facts.js";
+import { editableMemory, factKey, lockFacts, requireMemorySpace, saveFact } from "./facts.js";
 
 function memoryLocation(request: MemoryReadRequest, context: AdapterContext) {
   if (request.acrossSpaces) {
@@ -45,7 +45,7 @@ function memoryLocation(request: MemoryReadRequest, context: AdapterContext) {
 import { writeRevision } from "./revision.js";
 
 export { removedMemories, restoreMemory } from "./facts.js";
-export { writeNightMemory } from "./night.js";
+export { tidyMemory, writeNightMemory } from "./night.js";
 
 export class MarkdownMemoryStore implements MemoryStore {
   constructor(private readonly prisma: PrismaClient) {}
@@ -117,27 +117,40 @@ export class MarkdownMemoryStore implements MemoryStore {
     return this.prisma.$transaction(async (tx) => {
       const { replaces, text } = request;
       const old = replaces ? await editableMemory(tx, context, replaces) : undefined;
-      const target = old && replaces?.keepLevel ? old : activeMemories(context, request);
+      const spaceId = request.scope === "space" ? request.spaceId : undefined;
+      if (spaceId !== undefined) await requireMemorySpace(tx, context.userId, spaceId);
+      const target =
+        old && replaces?.keepLevel
+          ? old
+          : activeMemories(
+              { userId: context.userId, spaceId: spaceId ?? context.spaceId },
+              request,
+            );
       const key = factKey(target, text);
       await lockFacts(tx, old ? [key, factKey(old, old.text)] : [key]);
       const saved = await saveFact(tx, key, request);
       const scope = memoryLevel(key);
-      if (!old || !replaces) return { id: saved.id, scope } as const;
+      const result = { id: saved.id, scope, spaceId: key.spaceId } as const;
+      if (!old || !replaces) return result;
       if (old.id !== saved.id) {
-        // Only versions at the same level share a history. Moving also requires delete rights.
+        // Only versions with the same audience share a history. Moving also requires delete rights.
         const { count } =
-          scope === memoryLevel(old)
+          scope === memoryLevel(old) && key.spaceId === old.spaceId
             ? await tx.memory.updateMany({
                 where: { id: old.id, ...activeMemory },
                 data: { replacedById: saved.id },
               })
-            : await deleteActiveMemory(tx, context, old.id);
+            : await deleteActiveMemory(
+                tx,
+                { userId: context.userId, spaceId: old.spaceId ?? context.spaceId },
+                old.id,
+              );
         if (!count) {
           await editableMemory(tx, context, replaces);
           throw new MemoryEditError();
         }
       }
-      return { id: saved.id, scope, replaced: old.text } as const;
+      return { ...result, replaced: old.text };
     });
   }
 

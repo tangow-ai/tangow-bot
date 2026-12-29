@@ -418,6 +418,7 @@ import { loadAgentMemoryContext, similarMemories } from "./memory-context.js";
 import {
   localMemoryOnly,
   memoryInstructions,
+  memorySpaceChoices,
   memoryToolUnavailable,
   rememberForRun,
   rememberReminder,
@@ -1079,6 +1080,7 @@ export type SystemInstructionParts = {
   browserRunAllowed?: boolean;
   rememberExposed?: boolean;
   userRemember?: boolean;
+  memorySpaces?: ReadonlyMap<string, string>;
   scratchpadExposed?: boolean;
   recallExposed?: boolean;
   searchRunsExposed?: boolean;
@@ -1837,7 +1839,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             )?.primaryBotId === loaded.id,
         );
         // A run that answers its person alone: their own message, reaction, skill or routine, or a
-        // wake. Only such a run reads personal memory and what the wakes found.
+        // wake. Only such a run reads what the wakes found.
         const ownerRunLoad =
           run.trigger === "follow_up"
             ? Promise.resolve(sourceRole === "user")
@@ -2107,16 +2109,28 @@ export function createRunExecutor(deps: ExecutorDeps) {
           entry.type === "user.message" ? [entry.id] : [],
         );
         const batchEnd = run.trigger === "follow_up" ? sourceMessage?.seq : undefined;
-        const receivedSteering = await deps.prisma.steeringMessage.findMany({
+        const steeringRows = await deps.prisma.steeringMessage.findMany({
           where: {
-            runId,
             OR: [
-              { claimedAt: { not: null } },
-              { messageId: { in: receivedIds } },
-              ...(batchEnd != null ? [{ message: { seq: { lte: batchEnd } } }] : []),
+              {
+                runId,
+                OR: [
+                  { claimedAt: { not: null } },
+                  { messageId: { in: receivedIds } },
+                  ...(batchEnd != null ? [{ message: { seq: { lte: batchEnd } } }] : []),
+                ],
+              },
+              {
+                botId: run.botId,
+                userId: run.userId,
+                runId: null,
+                untrusted: true,
+                message: { sessionId },
+              },
             ],
           },
           select: {
+            runId: true,
             messageId: true,
             untrusted: true,
             claimedAt: true,
@@ -2124,6 +2138,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
           },
           orderBy: { message: { seq: "desc" } },
         });
+        // A previous turn can leave outside posts for this run to claim. They block private
+        // delegation even before the claim, but only received steering changes tool permissions.
+        const receivedSteering = steeringRows.filter((item) => item.runId === runId);
+        const pendingOutside = steeringRows.some((item) => item.runId === null);
         const outsideSteering = receivedSteering.filter((item) => item.untrusted);
         // Claimed messages survive a pause, even when compaction removed them from history.
         const latest = receivedSteering[0];
@@ -2230,16 +2248,34 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ? `Update from ${peerMessage.fromBotName}: ${peerMessage.text}`
             : "The delegated bot completed its turn without a written summary."
           : undefined;
-        // A helper's report wakes the original conversation without a new source message.
+        const ownPrivateBot = bot.visibility === "private" && bot.userId === run.userId;
+        const privateSource =
+          !pendingOutside &&
+          (sourceEntry
+            ? privateSinceDelivery(historyEntries, sessionId, sourceEntry)
+            : !run.sourceMessageId && run.trigger !== "user");
+        const privateDelegation =
+          run.trigger === "bot_message" &&
+          ownPrivateBot &&
+          privateSource &&
+          sourceEntry?.type === "bot.message.received" &&
+          sourceEntry.payload.privateDelegation;
         const personalMemory =
           ownerRun ||
           Boolean(
             !memoryDisabled &&
               !backgroundHelper &&
-              origin &&
               !steeredByOthers &&
-              (await privateHelperWake(deps.prisma, sessionId, origin)),
+              (privateDelegation ||
+                (origin && (await privateHelperWake(deps.prisma, sessionId, origin)))),
           );
+        // Steering can arrive after the prompt. Carry the decision on each delivery, including
+        // automatic replies, whose sending run has already closed and lost its steering rows.
+        const sendingRun = () => ({
+          ...run,
+          privateDelegation:
+            personalMemory && !memoryDisabled && !steeredByOthers && ownPrivateBot && privateSource,
+        });
         const omitted: OmittedMemories = {};
         const [discovered, currentTurnImages, memoryContext, scratchpadContext] = await Promise.all(
           [
@@ -2301,7 +2337,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (run.trigger === "bot_message") {
             await returnBotMessageOutcome(
               deps,
-              { ...run, sourceMessageId: run.sourceMessageId },
+              sendingRun(),
               { id: bot.id, name: bot.name },
               `Could not complete the delegated request: ${modelError}`,
               "status",
@@ -2475,6 +2511,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const teamRemember = bot.visibility !== "private" && originTrigger !== "bot_message";
         // Tools are fixed for the attempt. Later steering is checked again on each call.
         const userRemember = userInitiated && !steeredByOthers && !localMemoryOnly(runtimeModel);
+        const memorySpaces =
+          allSpaces && userRemember && !memoryDisabled
+            ? memorySpaceChoices(await personSpaces(deps.prisma, run.userId))
+            : undefined;
         const canRecall = () => ownerRun && !memoryDisabled && !steeredByOthers;
         const builtins = [
           ...selectBuiltinToolsForRun({
@@ -2483,6 +2523,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             groupId: thread.groupId,
             ...memoryAccess,
             userRemember,
+            memorySpaces,
             recallExposed: canRecall(),
             searchRunsExposed: archiveHistory,
             browserRunAllowed: Boolean(decisionProvider),
@@ -3120,7 +3161,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
         let handedOff = false;
         const scripted = runtime.describe().capabilities.scripted;
         const canSteer = !scripted && (declaration?.capabilities.includes("steering") ?? true);
-        const script = scripted ? inferScript(task.prompt, takeoverResume?.checkpoint) : undefined;
+        const script = scripted
+          ? inferScript(
+              task.prompt,
+              takeoverResume?.checkpoint,
+              memorySpaces && [...memorySpaces].find(([, id]) => id === run.spaceId)?.[0],
+            )
+          : undefined;
         // Text the model writes outside message_user is never shown: drop what accumulated
         // before a tool call so it cannot reach the final reply either.
         let droppedNarration = false;
@@ -4873,10 +4920,19 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (name === "remember") {
             const id = args.replaces;
             const canEditPersonal = userRemember && !steeredByOthers && callLog?.runId === runId;
+            const spaceId =
+              typeof args.space === "string" ? memorySpaces?.get(args.space) : undefined;
+            if (memorySpaces) {
+              if (args.space != null && (!canEditPersonal || args.about !== "space"))
+                return finish({ error: 'Use space only with about: "space" when offered.' });
+              if (args.about === "space" && !spaceId)
+                return finish({ error: 'Choose a listed space with about: "space".' });
+            }
             const access = {
               botId: bot.id,
               team:
                 teamRemember || (bot.userId === context.userId && originTrigger !== "bot_message"),
+              allSpaces: canEditPersonal && !!memorySpaces,
               personal: canEditPersonal
                 ? bot.userId === context.userId
                   ? ("user" as const)
@@ -4899,7 +4955,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 {
                   ...(destination === "bot" || destination === "team"
                     ? { scope: destination, botId: bot.id }
-                    : { scope: destination }),
+                    : { scope: destination, ...(spaceId && { spaceId }) }),
                   ...(id
                     ? {
                         replaces: {
@@ -4916,7 +4972,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 context,
               );
               if (saved.scope === "team") teamFacts.push(fact);
-              const ids = omitted[saved.scope];
+              const ids =
+                saved.scope === "space" && saved.spaceId !== context.spaceId
+                  ? undefined
+                  : omitted[saved.scope];
               const similar =
                 ids && callLog?.runId === runId && !steeredByOthers
                   ? await similarMemories(deps.prisma, ids, saved.id, fact).catch(() => {
@@ -5367,6 +5426,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 ownerId: bot.userId,
                 threadId: thread.id,
                 primary: allSpaces,
+                memorySpaces,
                 model: runtimeModel,
                 bindRun,
                 cli: transport.kind === "controller",
@@ -5817,7 +5877,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (name === "message_bot") {
             const sent = await messageBot(
               deps,
-              { ...run, sourceMessageId: run.sourceMessageId },
+              sendingRun(),
               { id: bot.id, name: bot.name },
               {
                 bot_id: args.bot_id ? String(args.bot_id) : undefined,
@@ -6386,6 +6446,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             pageBrowserAllowed: pageBrowserAllowed && offered("browser_navigate"),
             browserRunAllowed: tools.some((tool) => tool.name === "browser_run"),
             userRemember,
+            memorySpaces,
             rememberExposed,
             scratchpadExposed: tools.some((tool) => tool.name === "scratchpad_add"),
             recallExposed: tools.some((tool) => tool.name === "recall"),
@@ -7006,7 +7067,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 if (run.trigger === "bot_message") {
                   await returnBotMessageOutcome(
                     deps,
-                    { ...run, sourceMessageId: run.sourceMessageId },
+                    sendingRun(),
                     { id: bot.id, name: bot.name },
                     stuckText,
                   ).catch((error) => getLogger().error("bot message loop-guard return", error));
@@ -7252,7 +7313,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             // so a crash or failed delivery stays visible to the reconciler.
             await returnBotMessageOutcome(
               deps,
-              { ...run, sourceMessageId: run.sourceMessageId },
+              sendingRun(),
               { id: bot.id, name: bot.name },
               botMessageOutcome.text,
               botMessageOutcome.intent,
@@ -7338,7 +7399,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (run.trigger === "bot_message") {
             await returnBotMessageOutcome(
               deps,
-              { ...run, sourceMessageId: run.sourceMessageId },
+              sendingRun(),
               { id: bot.id, name: bot.name },
               `Could not complete the delegated request: ${message}`,
               "status",
@@ -7701,6 +7762,7 @@ export function selectBuiltinToolsForRun(options: {
   /** On a shared bot, how `remember` saves for its team. */
   teamRemember?: boolean;
   userRemember?: boolean;
+  memorySpaces?: ReadonlyMap<string, string>;
   /** The run is the primary bot's, for its owner, outside a group: it may schedule its own checks. */
   primaryBot?: boolean;
   /** The primary bot may propose a channel here (see proposeChannel). */
@@ -7778,6 +7840,28 @@ async function activeInteractiveHistory(
       .filter((entry) => entry.id !== compaction?.id)
       .sort((a, b) => a.ts.localeCompare(b.ts)),
   ];
+}
+
+// An outside delivery or an unrelated report can enter history while a run is queued without
+// a steering row. If compaction or truncation hid part of the interval, we cannot prove it.
+function privateSinceDelivery(
+  entries: readonly SessionEntry[],
+  sessionId: SessionId,
+  source: SessionEntry,
+) {
+  if (source.sessionId !== sessionId || !entries.includes(source)) return false;
+  return !entries.some(
+    (entry) =>
+      entry.sessionId === sessionId &&
+      entry.seq > source.seq &&
+      ((entry.type === "bot.message.received" && !entry.payload.privateDelegation) ||
+        entry.type === "handoff" ||
+        entry.type === "helper.report" ||
+        entry.type === "helper.question" ||
+        (entry.type === "user.message" &&
+          entry.payload.source !== "app" &&
+          entry.payload.source !== "card")),
+  );
 }
 
 /** A card records its own reply. A composer send can answer several asks in one
