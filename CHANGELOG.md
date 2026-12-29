@@ -15,6 +15,13 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-26
+
+#### Fixed
+
+- In group chats, bots no longer use your memory, the team's memory or your scratchpad, and for now they save nothing from the group to memory.
+- Mobile notifications reach all your signed-in phones and tablets, and signing out on one leaves the others connected.
+
 ### 2026-12-25
 
 #### Changed

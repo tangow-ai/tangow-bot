@@ -2,6 +2,12 @@ import type { ConnectorTool } from "@tangow/adapter-kit";
 
 const SEMANTIC_MEMORY_TOOL_NAMES = new Set(["recall_memory", "save_memory", "forget_memory"]);
 
+export function isMemoryTool(name: string): boolean {
+  return (
+    name === "remember" || SEMANTIC_MEMORY_TOOL_NAMES.has(name) || name.startsWith("scratchpad_")
+  );
+}
+
 /** With `keepRemember`, a shared bot keeps `remember` for its team beside semantic memory. */
 export function selectMemoryTools(
   tools: ConnectorTool[],
