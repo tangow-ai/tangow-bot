@@ -1,0 +1,180 @@
+import CryptoKit
+import Foundation
+import WidgetKit
+
+struct Conversation {
+  let bot: String
+  let space: String
+  let character: String?
+
+  init?(_ data: Object?) {
+    guard let bot = data?["botId"] as? String, !bot.isEmpty,
+      let space = data?["spaceId"] as? String, !space.isEmpty
+    else { return nil }
+    self.bot = bot
+    self.space = space
+    character = data?["avatarCharacter"] as? String
+  }
+
+  // Expo Router's thread screen selects this space before loading the bot's chat.
+  var url: URL? {
+    var link = URLComponents()
+    link.scheme = "tangow"
+    link.host = "thread"
+    link.queryItems = [
+      URLQueryItem(name: "botId", value: bot), URLQueryItem(name: "spaceId", value: space),
+    ]
+    return link.url
+  }
+}
+
+struct HomeEntry: TimelineEntry {
+  enum State {
+    case loading, signedOut, empty, gallery
+    case drawing(Drawing)
+  }
+  let date: Date
+  let state: State
+  let destination: Conversation?
+
+  init(_ state: State, at date: Date = .now, destination: Conversation? = nil) {
+    self.date = date
+    self.state = state
+    self.destination = destination
+  }
+}
+
+struct HomeSchedule {
+  static let format = 1
+  let data: Object
+
+  init(_ response: Object, cached: HomeSchedule? = nil) {
+    guard let format = response["format"] as? NSNumber, CFGetTypeID(format) != CFBooleanGetTypeID(),
+      format == NSNumber(value: Self.format)
+    else {
+      data = response.filter { $0.key == "primaryBot" }
+      return
+    }
+    if response["unchanged"] as? NSNumber === kCFBooleanTrue,
+      let version = response["versionId"] as? String, version == cached?.version,
+      var previous = cached?.data
+    {
+      if let primary = response["primaryBot"] { previous["primaryBot"] = primary }
+      data = previous
+    } else {
+      data = response
+    }
+  }
+
+  var version: String? { data["versionId"] as? String }
+
+  func entries(now: Date) -> [HomeEntry] {
+    let primary = Conversation(data["primaryBot"] as? Object)
+    let empty = HomeEntry(.empty, at: now, destination: primary)
+    let parser = ISO8601DateFormatter()
+    parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    func date(_ value: Any?) -> Date? {
+      guard let string = value as? String, string.count <= 40 else { return nil }
+      return parser.date(from: string) ?? ISO8601DateFormatter().date(from: string)
+    }
+    guard version != nil, let expiry = date(data["expiresAt"]), expiry > now,
+      let frames = data["frames"] as? [Object], (1...8).contains(frames.count),
+      let source = Conversation(data)
+    else { return [empty] }
+
+    var entries: [HomeEntry] = []
+    var previous = Date.distantPast
+    for frame in frames {
+      guard let at = date(frame["at"]), at > previous, at < expiry, let drawing = Drawing(frame)
+      else { return [empty] }
+      previous = at
+      if at <= now { entries.removeAll() }
+      entries.append(HomeEntry(.drawing(drawing), at: max(now, at), destination: source))
+    }
+    if entries.first?.date != now { entries.insert(empty, at: 0) }
+    entries.append(HomeEntry(.empty, at: expiry, destination: primary))
+    return entries
+  }
+}
+
+extension ExtensionSession {
+  fileprivate var owner: String {
+    let key = base + "\u{0}" + (headers["authorization"] ?? "")
+    return Data(SHA256.hash(data: Data(key.utf8))).base64EncodedString()
+  }
+}
+
+enum HomeTimeline {
+  private static var file: URL { URL.cachesDirectory.appending(path: "home-widget.json") }
+  private static let limit = 256 * 1024
+
+  private static func read(owner: String) -> HomeSchedule? {
+    guard let data = try? Data(contentsOf: file), data.count <= limit,
+      let saved = try? JSONSerialization.jsonObject(with: data) as? Object,
+      saved["owner"] as? String == owner, let json = saved["json"] as? Object
+    else { return nil }
+    return HomeSchedule(json)
+  }
+
+  private static func save(_ schedule: HomeSchedule, owner: String) {
+    do {
+      let bytes = try JSONSerialization.data(withJSONObject: [
+        "owner": owner, "json": schedule.data,
+      ])
+      try bytes.write(
+        to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    } catch {
+      try? FileManager.default.removeItem(at: file)
+    }
+  }
+
+  static func entries(refresh: Bool) async -> [HomeEntry] {
+    do {
+      guard let session = try ExtensionSession.load() else { return signedOut() }
+      let cached = read(owner: session.owner)
+      guard refresh else { return cached?.entries(now: .now) ?? [HomeEntry(.loading)] }
+      let result = try? await fetch(session, known: cached?.version)
+      // A sign-out or server switch while the request was in flight wins.
+      guard let current = try ExtensionSession.load() else { return signedOut() }
+      guard current.owner == session.owner else { return [HomeEntry(.loading)] }
+      guard let result else { return cached?.entries(now: .now) ?? [HomeEntry(.empty)] }
+      if result.status == 401 { return signedOut() }
+      let schedule = HomeSchedule(result.json, cached: cached)
+      save(schedule, owner: session.owner)
+      return schedule.entries(now: .now)
+    } catch {
+      // Before first unlock even the owner is unknown. Leave the file alone.
+      return [HomeEntry(.loading)]
+    }
+  }
+
+  private static func signedOut() -> [HomeEntry] {
+    try? FileManager.default.removeItem(at: file)
+    return [HomeEntry(.signedOut)]
+  }
+
+  private static func fetch(_ session: ExtensionSession, known: String?) async throws -> (
+    status: Int, json: Object
+  ) {
+    guard let url = URL(string: session.base + "/rpc/homeWidget/get") else {
+      throw URLError(.badURL)
+    }
+    var input: Object = ["format": HomeSchedule.format]
+    input["knownVersionId"] = known
+    let request = try session.request(url, input)
+    let client = URLSession(configuration: .ephemeral)
+    defer { client.invalidateAndCancel() }
+    let (bytes, response) = try await client.bytes(for: request, delegate: NoRedirect())
+    guard let status = (response as? HTTPURLResponse)?.statusCode, status < 500,
+      status != 429, status != 408
+    else { throw URLError(.badServerResponse) }
+    guard status == 200 else { return (status, [:]) }
+    var buffer = Data()
+    for try await byte in bytes {
+      guard buffer.count < limit else { return (status, [:]) }
+      buffer.append(byte)
+    }
+    let envelope = try? JSONSerialization.jsonObject(with: buffer) as? Object
+    return (status, envelope?["json"] as? Object ?? [:])
+  }
+}

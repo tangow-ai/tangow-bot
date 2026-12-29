@@ -30,7 +30,8 @@ struct ExtensionSession {
     // An endpoint change clears the bearer before writing the new address.
     // Retry later if our reads straddled that change or the initial migration.
     guard try read(Key.apiBase) == stored,
-      try Keychain.read(Key.apiBase, service: service) == address else {
+      try Keychain.read(Key.apiBase, service: service) == address
+    else {
       throw Keychain.Unavailable()
     }
     let info = containingAppInfo()
@@ -38,7 +39,8 @@ struct ExtensionSession {
     let base = stored ?? defaultBase
     guard let url = URL(string: base), ["https", "http"].contains(url.scheme),
       url.host != nil, url.user == nil, url.password == nil, url.path.isEmpty,
-      url.query == nil, url.fragment == nil else { throw Keychain.Unavailable() }
+      url.query == nil, url.fragment == nil
+    else { throw Keychain.Unavailable() }
     var headers = [
       "content-type": "application/json",
       "origin": "tangow://",
@@ -119,7 +121,8 @@ enum Keychain {
 
 /// Access headers are credentials too. Never follow a redirect with them.
 final class NoRedirect: NSObject, URLSessionTaskDelegate {
-  func urlSession(_ session: URLSession, task: URLSessionTask,
+  func urlSession(
+    _ session: URLSession, task: URLSessionTask,
     willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
     completionHandler: @escaping (URLRequest?) -> Void
   ) {
