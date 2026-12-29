@@ -23,6 +23,16 @@ final class Spaces: XCTestCase {
     menu.name = "Spaces"
     menu.lifetime = .keepAlways
     add(menu)
+    app.buttons.matching(NSPredicate(format: "label CONTAINS 'All spaces'")).firstMatch.tap()
+    let writer = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Writer'")).firstMatch
+    XCTAssertTrue(writer.wait(for: \.isHittable, toEqual: true, timeout: 5))
+    // Folded, the empty space also trapped larger screens in an endless layout.
+    app.scrollViews.buttons["Lab"].tap()
+    app.swipeUp()
+    XCTAssertFalse(writer.isHittable)
+    app.bar.buttons["Home"].tap()
+    XCTAssertTrue(writer.wait(for: \.isHittable, toEqual: true, timeout: 5))
+    app.navigationBars.buttons["All spaces"].tap()
     personal.tap()
     XCTAssertTrue(planner.wait(for: \.isHittable, toEqual: true, timeout: 4))
 

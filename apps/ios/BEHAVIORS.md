@@ -702,6 +702,7 @@ People read “channel” everywhere, as in Expo since #952. The code and the se
 - S16b · testOrganizeHome and manual checks — Keep activity order inside each section and pinned groups above sections.
 - S16b · testRefusedFiling and testQueuedFiling — Show a move immediately and reverse a refused move with a retry beside the row.
 - S16b · testCombinedHome — Offer All spaces last in the pager and switcher only with multiple spaces.
+- S16b · testSwitch — After switching from an empty space to All spaces, scroll through chats and tap Home to return to the top.
 - S16b · testCombinedHome — Fold a space independently of its sections and show unread activity behind a fold.
 - S16b · testOrganizeHome and manual checks — Keep the space name visible as its chats scroll.
 - S16b · testCombinedHome — Remember All spaces and folds on this device. Opening a chat changes the active space.
