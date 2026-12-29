@@ -903,11 +903,12 @@ it("reviews signed-out hosted bots with the chosen night model, never bots that 
   ] as const)
     await prisma.bot.update({ where: { id }, data: { modelProvider, modelId } });
   const claude = harnessRegistry["claude-code"];
-  const { models } = harnessRegistry.codex;
+  const { models, transport } = harnessRegistry.codex;
   if (claude.models.kind !== "managed" || claude.transport.kind !== "controller")
     throw new Error("Missing CLI");
-  if (models.kind !== "managed") throw new Error("Missing CLI");
-  vi.spyOn(claude.models, "access").mockResolvedValue({});
+  if (models.kind !== "managed" || transport.kind !== "controller") throw new Error("Missing CLI");
+  const access = vi.spyOn(claude.models, "access").mockResolvedValue({ error: "Unavailable" });
+  vi.spyOn(transport, "create").mockReturnValue(f.runtime);
   vi.spyOn(claude.transport, "create").mockReturnValue(f.runtime);
   vi.spyOn(models, "access").mockResolvedValue({ error: "Sign in again" });
   vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Offline"));
@@ -920,6 +921,9 @@ it("reviews signed-out hosted bots with the chosen night model, never bots that 
     where: { id: userId },
     data: { nightModelProvider: "claude-code", nightModelId: "sonnet" },
   });
+  await f.night();
+  expect(f.runs).toEqual([]);
+  access.mockResolvedValue({});
   await f.night();
   expect(f.runs.map((r) => [r.botId, r.model.id])).toEqual([
     [f.botId, "sonnet"],
