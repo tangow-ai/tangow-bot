@@ -100,6 +100,7 @@ type TranscriptProps = {
   rewindFromItemId: string | null;
   onReact: (message: MessageItem, reaction: MessageReaction) => Promise<void>;
   onJumpToMessage: (messageId: string, mount: PrepareJump) => void;
+  onJumpToLatest?: () => void;
   onOpenPeerMessages: (peer: { peerBotId: string; peerBotName: string }) => void;
   memberName?: (botId: string | undefined) => string | undefined;
   peerBot: RowContext["peerBot"];
@@ -299,6 +300,7 @@ export const Transcript = memo(function Transcript({
   rewindFromItemId,
   onReact,
   onJumpToMessage,
+  onJumpToLatest,
   onOpenPeerMessages,
   memberName,
   peerBot,
@@ -335,6 +337,7 @@ export const Transcript = memo(function Transcript({
       mount,
       onLoadOlder,
       onJumpToMessage,
+      onJumpToLatest,
     });
   useImperativeHandle(prepareJumpRef, () => prepareJump, [prepareJump]);
   const {
@@ -351,10 +354,14 @@ export const Transcript = memo(function Transcript({
     () => rows.flatMap((row) => (row.item.kind === "message" ? [row.item] : [])),
     [rows],
   );
-  // The rows a jump puts in place are not arrivals, nor are the ones it left when they come back.
+  // The rows a jump puts in place are not arrivals, nor are the ones it left when they come back,
+  // nor the end a link opened far from, which nobody has seen yet.
   const baseline = useRef<{ page: number; ids: Set<string> } | null>(null);
   const shownRows = useRef(rows);
-  if (baseline.current?.page !== historyPage) {
+  const seen = (id: string) =>
+    baseline.current?.ids.has(id) || shownRows.current.some((row) => row.item.id === id);
+  const replaced = shownRows.current.length > 0 && !rows.some((row) => seen(row.item.id));
+  if (baseline.current?.page !== historyPage || replaced) {
     const ids = new Set(baseline.current?.ids);
     for (const row of [...shownRows.current, ...rows]) ids.add(row.item.id);
     baseline.current = { page: historyPage, ids };

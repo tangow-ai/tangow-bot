@@ -19,7 +19,13 @@ import type {
   MobileSpace,
   MobileSpaceNavigation,
 } from "../../lib/api";
-import { fetchProfileImage, loadSessionToken, rpc, selectInitialSpace } from "../../lib/api";
+import {
+  fetchProfileImage,
+  groupFromServer,
+  loadSessionToken,
+  rpc,
+  selectInitialSpace,
+} from "../../lib/api";
 import { subscribeBotSaved, withSavedAvatar } from "../../lib/bot-page-state";
 import { syncDeviceContext } from "../../lib/device-context";
 import { useI18n } from "../../lib/i18n";
@@ -101,7 +107,7 @@ function useInboxState() {
       currentSpaceId.current = navigation.current.id;
       setBots(navigation.current.bots);
       setBotSections(navigation.current.botSections);
-      setGroups(navigation.current.groups);
+      setGroups(navigation.current.groups.map(groupFromServer));
       setSpaces(navigation.spaces);
       setMe(nextMe);
       syncDeviceContext(nextMe);
@@ -270,14 +276,30 @@ function useInboxState() {
 type Inbox = ReturnType<typeof useInboxState>;
 
 const InboxContext = createContext<Inbox | null>(null);
+const InboxNowContext = createContext<(() => Inbox) | null>(null);
 
 /** The one inbox the tabs read: sessions, spaces, bots, groups and what waits for the person. */
 export function InboxProvider({ children }: { children: ReactNode }) {
-  return <InboxContext.Provider value={useInboxState()}>{children}</InboxContext.Provider>;
+  const inbox = useInboxState();
+  const latest = useRef(inbox);
+  latest.current = inbox;
+  const now = useCallback(() => latest.current, []);
+  return (
+    <InboxNowContext.Provider value={now}>
+      <InboxContext.Provider value={inbox}>{children}</InboxContext.Provider>
+    </InboxNowContext.Provider>
+  );
 }
 
 export function useInbox(): Inbox {
   const inbox = useContext(InboxContext);
   if (!inbox) throw new Error("useInbox needs an InboxProvider");
   return inbox;
+}
+
+/** Reads the inbox once, for a screen that must not render again at each of its reloads. */
+export function useInboxNow(): () => Inbox {
+  const now = useContext(InboxNowContext);
+  if (!now) throw new Error("useInboxNow needs an InboxProvider");
+  return now;
 }

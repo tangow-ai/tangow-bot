@@ -25,7 +25,9 @@ export function buildComputers({ provider, values, override, run, dock }) {
   }
   dock("Computer image build", [
     "build",
-    ...(provider === "e2b" ? ["--platform", "linux/amd64"] : []),
+    // The default provenance is timestamped: it gives an unchanged image a new ID on every build,
+    // and a computer is replaced when its image ID changes.
+    ...(provider === "e2b" ? ["--platform", "linux/amd64"] : ["--provenance=false"]),
     "-t",
     image,
     "infra/sandboxes/computer",

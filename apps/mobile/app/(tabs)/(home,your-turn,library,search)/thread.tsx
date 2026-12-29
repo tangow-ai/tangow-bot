@@ -135,6 +135,7 @@ import { ComputerCard } from "../../../components/computer-card";
 import { DictationPreview } from "../../../components/dictation-preview";
 import { useReduceTransparency } from "../../../components/glass";
 import { GroupAvatar } from "../../../components/group-avatar";
+import { useInboxNow } from "../../../components/home/inbox-provider";
 import { useTabBarTop } from "../../../components/home/tab-bar";
 import { ImageStack } from "../../../components/image-stack";
 import { HandoffDivider, Interstitial } from "../../../components/interstitial";
@@ -529,10 +530,21 @@ function Thread() {
       ? { botId }
       : undefined;
   const [snap, setSnap] = useState<MobileSnapshot | null>(null);
+  // Everything the messages do not need waits until they have loaded, or failed to.
+  const [settledThread, setSettledThread] = useState<string | null>(null);
+  const threadSettled = threadKey !== undefined && settledThread === threadKey;
   const activeThreadId = useRef<string | undefined>(undefined);
   const [agentSkills, setAgentSkills] = useState<AgentSkillCatalogEntry[]>([]);
-  const [mentionBots, setMentionBots] = useState<MobileBot[]>([]);
-  const [mentionGroups, setMentionGroups] = useState<MobileGroup[]>([]);
+  // The inbox already knows this chat: its bot's picture and its group's people need not wait.
+  const inboxNow = useInboxNow();
+  const [opening] = useState(() => {
+    const { bots, groups } = inboxNow();
+    // Opening a chat of another space selects it before the inbox reloads.
+    const here = (chat: { spaceId?: string }) => chat.spaceId === selectedSpaceId();
+    return { bots: bots.filter(here), groups: groups.filter(here) };
+  });
+  const [mentionBots, setMentionBots] = useState<MobileBot[]>(opening.bots);
+  const [mentionGroups, setMentionGroups] = useState<MobileGroup[]>(opening.groups);
   const [mentionRoutines, setMentionRoutines] = useState<Array<Routine & { botName?: string }>>([]);
   const [mentionConnectors, setMentionConnectors] = useState<
     Array<{
@@ -748,10 +760,11 @@ function Thread() {
       : undefined;
 
   useEffect(() => {
+    if (!threadSettled) return;
     void rpc<AgentSkillCatalogEntry[]>("agentSkills/list")
       .then(setAgentSkills)
       .catch(() => setAgentSkills([]));
-  }, []);
+  }, [threadSettled]);
 
   useEffect(() => {
     setThreadScrollState(scrollBehavior.current.state());
@@ -802,10 +815,8 @@ function Thread() {
   );
 
   useEffect(() => {
-    void refreshMentionBots();
-  }, [refreshMentionBots]);
-
-  useEffect(() => {
+    // The opening roster is only what the inbox held: the one loaded after the messages follows.
+    if (mentionBots === opening.bots) return;
     if (mentionBots.length === 0) {
       setMentionRoutines([]);
       setMentionConnectors([]);
@@ -868,7 +879,7 @@ function Thread() {
     return () => {
       cancelled = true;
     };
-  }, [mentionBots]);
+  }, [mentionBots, opening]);
 
   function isCurrentTarget(targetBotId: string | undefined, targetGroupId: string | undefined) {
     return activeBotId.current === targetBotId && activeGroupId.current === targetGroupId;
@@ -1217,13 +1228,19 @@ function Thread() {
           threadId: notificationThreadId,
         }).catch(() => undefined);
       }
-      void refreshMentionBots();
-      void refreshGroups();
-      markReadIfVisible();
       return () => {
         void setOpenNotificationThread(null).catch(() => undefined);
       };
-    }, [botId, markReadIfVisible, notificationThreadId, refreshMentionBots, refreshGroups]),
+    }, [botId, notificationThreadId]),
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!threadSettled) return;
+      void refreshMentionBots();
+      void refreshGroups();
+      markReadIfVisible();
+    }, [threadSettled, markReadIfVisible, refreshMentionBots, refreshGroups]),
   );
 
   useEffect(() => {
@@ -1269,6 +1286,8 @@ function Thread() {
             return null;
           });
       if (abort.signal.aborted) return;
+      // A jump settles with its own page, below.
+      if (!messageId) setSettledThread(groupId ?? botId ?? null);
       let cursor = next?.cursor ?? -1;
       let retryMs = 250;
       while (!abort.signal.aborted) {
@@ -1359,11 +1378,17 @@ function Thread() {
 
   useEffect(() => {
     if ((!botId && !groupId) || !messageId) return;
-    void applyMessageJump(groupId ? { groupId, messageId } : { botId: botId!, messageId }).catch(
-      (err) => {
+    let left = false;
+    void applyMessageJump(groupId ? { groupId, messageId } : { botId: botId!, messageId })
+      .catch((err) => {
         setError(err instanceof Error ? err.message : t("Could not open message"));
-      },
-    );
+      })
+      .finally(() => {
+        if (!left) setSettledThread(groupId ?? botId ?? null);
+      });
+    return () => {
+      left = true;
+    };
   }, [botId, groupId, messageId]);
 
   useEffect(() => {

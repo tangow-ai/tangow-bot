@@ -22,6 +22,7 @@ export function useTranscriptFollow({
   mount,
   onLoadOlder,
   onJumpToMessage,
+  onJumpToLatest,
 }: {
   scrollRef: RefObject<HTMLDivElement | null>;
   followingRef: RefObject<boolean>;
@@ -34,6 +35,7 @@ export function useTranscriptFollow({
   mount: PrepareJump;
   onLoadOlder: () => void | Promise<void>;
   onJumpToMessage: (messageId: string, mount: PrepareJump) => void;
+  onJumpToLatest?: () => void;
 }) {
   const [atEnd, setAtEnd] = useState(true);
   const following = followingRef;
@@ -99,6 +101,7 @@ export function useTranscriptFollow({
     const element = scrollRef.current;
     if (!element) return;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    onJumpToLatest?.();
     pendingJump.current = null;
     following.current = true;
     autoScrolling.current = !reducedMotion;
@@ -115,7 +118,7 @@ export function useTranscriptFollow({
       },
       reducedMotion ? 0 : 2_000,
     );
-  }, [scrollRef, pendingJump]);
+  }, [scrollRef, pendingJump, onJumpToLatest]);
 
   useLayoutEffect(() => {
     if (following.current) snapToEnd();

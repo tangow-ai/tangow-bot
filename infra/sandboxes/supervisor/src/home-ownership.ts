@@ -1,177 +1,47 @@
+import { execFile } from "node:child_process";
 import type { Stats } from "node:fs";
-import { constants } from "node:fs";
-import type { FileHandle } from "node:fs/promises";
-import { lstat, open, opendir, readlink } from "node:fs/promises";
-import path from "node:path";
+import { lstat } from "node:fs/promises";
+import { promisify } from "node:util";
 
-const DIRECTORY_OPEN_FLAGS = constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW;
+const run = promisify(execFile);
 
-function hasPermissions(stat: Stats, uid: number, gid: number, required: number): boolean {
-  const shift = stat.uid === uid ? 6 : stat.gid === gid ? 3 : 0;
-  return ((stat.mode >> shift) & required) === required;
+/** `find` tests for permission bits held by an identity: owner first, then group, then others. */
+function permits(uid: number, gid: number, bits: number): string[] {
+  const mode = (shift: number) => `-0${(bits << shift).toString(8)}`;
+  return [
+    ...["(", "-uid", `${uid}`, "-perm", mode(6)],
+    ...["-o", "!", "-uid", `${uid}`, "-gid", `${gid}`, "-perm", mode(3)],
+    ...["-o", "!", "-uid", `${uid}`, "!", "-gid", `${gid}`, "-perm", mode(0), ")"],
+  ];
 }
 
-/** Git and similar tools keep owned files read-only on purpose; the owner can still chmod them. */
-function isFileUsable(stat: Stats, uid: number, gid: number): boolean {
-  return stat.uid === uid || hasPermissions(stat, uid, gid, 0b010);
-}
-
-function isMissingOrNotDirectory(error: unknown): boolean {
-  const code = (error as NodeJS.ErrnoException).code;
-  return code === "ENOENT" || code === "ELOOP" || code === "ENOTDIR";
-}
-
-function isPathInside(root: string, candidate: string): boolean {
-  const normalizedRoot = path.resolve(root);
-  const normalizedCandidate = path.resolve(candidate);
-  return (
-    normalizedCandidate === normalizedRoot ||
-    normalizedCandidate.startsWith(`${normalizedRoot}${path.sep}`)
-  );
-}
-
-async function resolveFdPath(fd: number): Promise<string> {
-  return readlink(`/proc/self/fd/${fd}`);
-}
-
-async function assertFdBeneathRoot(handle: FileHandle, rootPath: string): Promise<void> {
-  const currentPath = await resolveFdPath(handle.fd);
-  if (!isPathInside(rootPath, currentPath)) {
-    throw new Error(`computer home check escaped validated root ${rootPath}; saw ${currentPath}`);
-  }
-}
-
-function writabilityError(target: string, root: string, uid: number, gid: number): Error {
-  return new Error(
-    `computer home entry ${target} is not writable by uid ${uid}; run sudo chown -R ${uid}:${gid} ${JSON.stringify(root)} or use Compose data-init`,
-  );
-}
-
-/** Pathname walk for non-Linux hosts without /proc/self/fd containment. */
-async function assertWritableEntry(
-  target: string,
-  root: string,
-  uid: number,
-  gid: number,
-  isRoot = false,
-): Promise<void> {
-  let stat: Stats;
+/**
+ * The first entry the computer cannot use. `find` never follows a symbolic link, and walks a home
+ * of tens of thousands of browser files in about a second, where one `lstat` per file from Node
+ * took over a minute.
+ */
+async function findUnusableEntry(root: string, uid: number, gid: number): Promise<string> {
+  const args = [
+    root,
+    // A deleted file fails every test: `-perm -0`, true for any file still there, keeps it from
+    // reading as unusable.
+    ...["-ignore_readdir_race", "-perm", "-0"],
+    ...["!", "-type", "l", "("],
+    ...["-type", "d", "!", ...permits(uid, gid, 0b111)],
+    // Git and similar tools keep owned files read-only on purpose; the owner can still chmod them.
+    ...["-o", "!", "-type", "d", "!", "-uid", `${uid}`, "!", ...permits(uid, gid, 0b010)],
+    ...[")", "-print", "-quit"],
+  ];
   try {
-    stat = await lstat(target);
+    return (await run("find", args, { env: { ...process.env, LC_ALL: "C" } })).stdout;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT" && !isRoot) return;
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      throw new Error(`computer home ${root} does not exist`);
-    }
+    // Browsers in a running computer delete folders during the walk. `find` reports each one and
+    // checks the rest.
+    const { code, stdout, stderr } = error as { code?: unknown; stdout?: string; stderr?: string };
+    if (stdout) return stdout;
+    if (code === 1 && stderr && /^(find: .*: No such file or directory\n)+$/.test(stderr))
+      return "";
     throw error;
-  }
-  if (stat.isSymbolicLink()) {
-    if (isRoot) throw new Error(`computer home ${root} must not be a symbolic link`);
-    return;
-  }
-  if (isRoot && !stat.isDirectory()) {
-    throw new Error(`computer home ${root} must be a directory`);
-  }
-
-  if (!stat.isDirectory()) {
-    if (!isFileUsable(stat, uid, gid)) throw writabilityError(target, root, uid, gid);
-    return;
-  }
-  if (!hasPermissions(stat, uid, gid, 0b111)) {
-    throw writabilityError(target, root, uid, gid);
-  }
-
-  const directory = await opendir(target);
-  for await (const entry of directory) {
-    await assertWritableEntry(path.join(target, entry.name), root, uid, gid);
-  }
-}
-
-async function assertWritableDirectory(
-  handle: FileHandle,
-  rootPath: string,
-  root: string,
-  uid: number,
-  gid: number,
-): Promise<void> {
-  await assertFdBeneathRoot(handle, rootPath);
-  const stat = await handle.stat();
-  const displayPath = await resolveFdPath(handle.fd);
-  if (!hasPermissions(stat, uid, gid, 0b111)) {
-    throw writabilityError(displayPath, root, uid, gid);
-  }
-
-  const descriptorPath = `/proc/self/fd/${handle.fd}`;
-  const directory = await opendir(descriptorPath);
-  for await (const entry of directory) {
-    const childPath = path.join(descriptorPath, entry.name);
-    let childDir: FileHandle | undefined;
-    try {
-      childDir = await open(childPath, DIRECTORY_OPEN_FLAGS);
-    } catch (error) {
-      if (!isMissingOrNotDirectory(error)) throw error;
-    }
-    if (childDir) {
-      try {
-        await assertFdBeneathRoot(childDir, rootPath);
-        await assertWritableDirectory(childDir, rootPath, root, uid, gid);
-      } finally {
-        await childDir.close();
-      }
-      continue;
-    }
-
-    let childStat: Stats;
-    try {
-      childStat = await lstat(childPath);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
-      throw error;
-    }
-    if (childStat.isSymbolicLink()) continue;
-    if (childStat.isDirectory()) {
-      throw new Error(`computer home ${root} changed during validation; retry the request`);
-    }
-    if (!isFileUsable(childStat, uid, gid)) {
-      throw writabilityError(path.join(displayPath, entry.name), root, uid, gid);
-    }
-  }
-
-  await assertFdBeneathRoot(handle, rootPath);
-}
-
-async function assertWritableLinux(root: string, uid: number, gid: number): Promise<void> {
-  let rootStat: Stats;
-  try {
-    rootStat = await lstat(root);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      throw new Error(`computer home ${root} does not exist`);
-    }
-    throw error;
-  }
-  if (rootStat.isSymbolicLink()) {
-    throw new Error(`computer home ${root} must not be a symbolic link`);
-  }
-  if (!rootStat.isDirectory()) {
-    throw new Error(`computer home ${root} must be a directory`);
-  }
-
-  let handle: FileHandle;
-  try {
-    handle = await open(root, DIRECTORY_OPEN_FLAGS);
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code === "ENOENT") throw new Error(`computer home ${root} does not exist`);
-    if (code === "ELOOP") throw new Error(`computer home ${root} must not be a symbolic link`);
-    if (code === "ENOTDIR") throw new Error(`computer home ${root} must be a directory`);
-    throw error;
-  }
-  try {
-    const rootPath = await resolveFdPath(handle.fd);
-    await assertWritableDirectory(handle, rootPath, root, uid, gid);
-  } finally {
-    await handle.close();
   }
 }
 
@@ -181,17 +51,22 @@ export async function assertComputerHomeWritable(
   uid: number,
   gid: number,
 ): Promise<void> {
-  if (process.platform === "linux") {
-    await assertWritableLinux(root, uid, gid);
-    return;
+  let stat: Stats;
+  try {
+    stat = await lstat(root);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      throw new Error(`computer home ${root} does not exist`);
+    }
+    throw error;
   }
-  await assertWritableEntry(root, root, uid, gid, true);
-}
+  if (stat.isSymbolicLink()) throw new Error(`computer home ${root} must not be a symbolic link`);
+  if (!stat.isDirectory()) throw new Error(`computer home ${root} must be a directory`);
 
-/** Exported for regression coverage of the moved-directory escape check. */
-export async function assertOpenedDirectoryBeneathRoot(
-  handle: FileHandle,
-  rootPath: string,
-): Promise<void> {
-  await assertFdBeneathRoot(handle, rootPath);
+  const entry = (await findUnusableEntry(root, uid, gid)).replace(/\n$/, "");
+  if (entry) {
+    throw new Error(
+      `computer home entry ${entry} is not writable by uid ${uid}; run sudo chown -R ${uid}:${gid} ${JSON.stringify(root)} or use Compose data-init`,
+    );
+  }
 }

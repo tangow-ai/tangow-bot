@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { text } from "node:stream/consumers";
 
@@ -37,7 +37,6 @@ if (args[0] === "auth") {
   assert(args.includes("--restricted") && !args.includes("--bare"));
   // Without it the CLI prints no final usage per response.
   assert(args.includes("--include-partial-messages"));
-  assert.equal(option("--tools"), "");
   const url = JSON.parse(option("--mcp-config")).mcpServers.tangow.url;
   async function rpc(method, params) {
     const res = await fetch(url, {
@@ -83,6 +82,14 @@ if (args[0] === "auth") {
     return result;
   }
   const input = JSON.parse(await text(process.stdin)).message.content[0].text;
+  // Only the web search is ever native, and it replaces Tangow's own.
+  const listed = (await rpc("tools/list", {})).tools.map((tool) => tool.name);
+  const webSearch = option("--tools") === "WebSearch";
+  if (!webSearch) assert.equal(option("--tools"), "");
+  assert.equal(option("--allowedTools"), webSearch ? "mcp__tangow,WebSearch" : "mcp__tangow");
+  assert(!listed.includes("web_search"));
+  const instructions = readFileSync(option("--system-prompt-file"), "utf8");
+  assert(!instructions.includes("mcp__tangow__web_search"));
   if (input.includes("Pick a city.") || input.includes("Paris")) {
     assert.equal(option("--effort"), "high");
     assert.equal(key, "sk-ant-test-member");
@@ -94,8 +101,9 @@ if (args[0] === "auth") {
     assert.notEqual(realpathSync(home), process.cwd());
     assert(existsSync(marker));
   }
-  const helperTask =
-    input.includes("Check with a helper.") || input.includes("Check earlier work.");
+  const helperTask = ["Check with a helper.", "Check earlier work.", "trains"].some((part) =>
+    input.includes(part),
+  );
   assert.equal(option("--model"), helperTask ? "opus" : "haiku");
   let result = "Done.";
   if (input.includes("Check earlier work.")) {
@@ -104,6 +112,20 @@ if (args[0] === "auth") {
     // request goes out right away.
     respond([{ type: "text", text: "Looking." }]);
     result = "Checked.";
+  } else if (input.includes("Ask a helper for trains.")) {
+    await call("run_subagent", { category: "everyday", name: "Finder", task: "Find trains." });
+    await call("message_user", { message: "Hourly." });
+  } else if (input.includes("Find trains.")) {
+    assert(webSearch);
+    const id = `toolu_search_${process.pid}`;
+    respond([{ type: "tool_use", id, name: "WebSearch", input: { query: "trains" } }]);
+    const content = "Links: https://example.test/";
+    emit({
+      type: "user",
+      message: { content: [{ type: "tool_result", tool_use_id: id, content }] },
+    });
+    if (listed.includes("message_user")) await call("message_user", { message: "Hourly." });
+    result = "Hourly.";
   } else if (input.includes("Check with a helper.")) {
     const answer = await call("run_subagent", {
       category: "everyday",
