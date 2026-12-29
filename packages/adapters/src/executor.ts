@@ -2489,7 +2489,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const memoryAccess = {
           channelRemember: memoryGroupId
             ? !steeredByOthers &&
-              (userInitiated || run.trigger === "routine" || sourceMessage?.type === "handoff")
+              (userInitiated || trustedRoutine || sourceMessage?.type === "handoff")
             : undefined,
           memoryDisabled,
           trigger: run.trigger,

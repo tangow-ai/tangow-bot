@@ -26,6 +26,7 @@ function fixture(options: {
   channelId?: string;
   source?: "channel" | "app";
   untrustedSteering?: boolean;
+  untrustedPrompt?: boolean;
   trigger?: string;
   model?: { provider: string; baseUrl?: string };
   tools?: string[];
@@ -40,6 +41,8 @@ function fixture(options: {
     spaceId: "space-1",
     userId: options.runUserId,
     status: "queued",
+    createdAt: new Date(0),
+    routineId: options.untrustedPrompt === undefined ? null : "routine-1",
     trigger: options.trigger ?? (options.channelId ? "messaging" : "user"),
     sourceMessageId: options.channelId || options.source ? "post" : null,
     leaseFence: 0,
@@ -135,7 +138,10 @@ function fixture(options: {
       }),
     },
     chatGroupPerson: { findMany: async () => people },
-    routine: { findFirst: async () => null },
+    routine: {
+      findFirst: async () => null,
+      findUnique: async () => ({ untrustedPrompt: options.untrustedPrompt, crons: [] }),
+    },
     task: {
       create: async () => ({ id: "helper-task" }),
       findUniqueOrThrow: vi.fn(async () => ({ id: run.taskId, prompt: "Remember" })),
@@ -591,6 +597,15 @@ describe("memory isolation in group chats", () => {
     await f.execute();
     expect(f.save.mock.calls[0]?.[0].scope).toBe("user");
   });
+
+  it.each([true, false])(
+    "limits channel writes to trusted routines (untrusted=%s)",
+    async (untrustedPrompt) => {
+      const f = fixture({ ...shared, people: ["owner"], trigger: "routine", untrustedPrompt });
+      await f.execute();
+      expect(f.save).toHaveBeenCalledTimes(untrustedPrompt ? 0 : 1);
+    },
+  );
 
   it.each([
     { trigger: "webhook" },
