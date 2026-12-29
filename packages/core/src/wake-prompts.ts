@@ -175,7 +175,7 @@ export function routineStateBlock(state: string | null, saveTool: string): strin
     "The user already has what earlier runs sent them: tell them something again only if it changed.",
     // A run told of a card writes it down, and the note outlives the card.
     state
-      ? "If these notes say a card is waiting, it still is only when <pending_cards> lists it. Otherwise the user has dealt with it: check whether the matter is settled, and tell them if it is not."
+      ? "When these notes say a card is waiting, first ask whose it is. Another bot's: trust the note and do not offer the same thing. Yours: a draft or approval waits only while <pending_cards> lists it, so once it is gone, check whether the matter is settled and tell them if it is not. A question you asked is never listed and may still be open."
       : undefined,
   ]
     .filter((line) => line !== undefined)
