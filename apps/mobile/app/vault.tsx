@@ -1,7 +1,13 @@
-import type { BotSecretDestination, SharedVaultItem, VaultItem } from "@tangow/contracts";
-import type { VaultEntryKind } from "@tangow/core";
+import type {
+  BotSecretDestination,
+  SharedVaultItem,
+  VaultItem,
+  VaultRecordKind,
+} from "@tangow/contracts";
+import type { VaultEntryKind, VaultFilter } from "@tangow/core";
 import {
   keyAudienceLabel,
+  maskedVaultCard,
   vaultInitial,
   vaultItemTitle,
   vaultLoginSubtitle,
@@ -12,6 +18,7 @@ import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Group, LoadFailed, LoadingRows, Row, useFocusedRead } from "../components/bot-page/kit";
+import { NativeSymbol } from "../components/native-symbol";
 import { SegmentedPicker } from "../components/segmented-picker";
 import { VaultAddMenu } from "../components/vault-add-menu";
 import { mobileTokens } from "../lib/appearance";
@@ -27,10 +34,15 @@ export default function Vault() {
   const styles = useThemedStyles(createVaultStyles);
   const { read, retry } = useFocusedRead(readVaultScreen, []);
   const [query, setQuery] = useState("");
-  const [type, setType] = useState<"all" | VaultEntryKind>("all");
+  const [type, setType] = useState<VaultFilter>("all");
   const vault = read.kind === "ready" ? read.value.vault : null;
-  const view = vault && vaultTypeView(vault, query, type);
-  const hasItems = vault !== null && (vault.mine.length > 0 || vault.shared.length > 0);
+  const view =
+    read.kind === "ready" && vaultTypeView(read.value.vault, read.value.records, query, type);
+  const hasItems =
+    vault !== null &&
+    (vault.mine.length > 0 ||
+      vault.shared.length > 0 ||
+      (read.kind === "ready" && read.value.records.length > 0));
   const open = (item: VaultItem | SharedVaultItem) =>
     router.push({
       pathname: "/vault-item",
@@ -39,7 +51,15 @@ export default function Vault() {
           ? { name: item.name, owner: item.ownerName, origin: item.origin }
           : { name: item.name },
     });
-  const add = (kind: VaultEntryKind) => router.push({ pathname: "/vault-item", params: { kind } });
+  const add = (kind: VaultEntryKind | VaultRecordKind) => {
+    setType("all");
+    setQuery("");
+    if (kind === "card" || kind === "contact") {
+      router.push({ pathname: "/vault-record", params: { kind } });
+    } else {
+      router.push({ pathname: "/vault-item", params: { kind } });
+    }
+  };
 
   const tile = (item: BotSecretDestination) => (
     <View
@@ -71,7 +91,7 @@ export default function Vault() {
           <>
             <SegmentedPicker
               label={t("Type")}
-              selection={type}
+              selection={view.filter}
               onChange={setType}
               options={[
                 { value: "all", label: t("All {count}", { count: view.counts.all }) },
@@ -81,6 +101,22 @@ export default function Vault() {
                       {
                         value: "login" as const,
                         label: t("Logins {count}", { count: view.counts.login }),
+                      },
+                    ]
+                  : []),
+                ...(view.hasCards
+                  ? [
+                      {
+                        value: "card" as const,
+                        label: t("Cards {count}", { count: view.counts.card }),
+                      },
+                    ]
+                  : []),
+                ...(view.hasContacts
+                  ? [
+                      {
+                        value: "contact" as const,
+                        label: t("Contacts {count}", { count: view.counts.contact }),
                       },
                     ]
                   : []),
@@ -98,7 +134,9 @@ export default function Vault() {
               returnKeyType="search"
               style={styles.search}
             />
-            {view.visible.mine.length === 0 && view.visible.shared.length === 0 ? (
+            {view.visible.mine.length === 0 &&
+            view.visible.shared.length === 0 &&
+            view.records.length === 0 ? (
               <View style={styles.empty}>
                 <Text style={styles.emptyTitle} accessibilityLiveRegion="polite">
                   {t("No match")}
@@ -115,8 +153,34 @@ export default function Vault() {
                 </Pressable>
               </View>
             ) : null}
-            {view.visible.mine.length > 0 ? (
+            {view.visible.mine.length + view.records.length > 0 ? (
               <Group>
+                {view.records.map((item) => (
+                  <Row
+                    key={item.id}
+                    leading={
+                      <View
+                        style={styles.tile}
+                        accessibilityElementsHidden
+                        importantForAccessibility="no-hide-descendants"
+                      >
+                        <NativeSymbol
+                          ios={item.kind === "card" ? "creditcard" : "person.crop.rectangle"}
+                          android={item.kind === "card" ? "card" : "person"}
+                          color={tokens.mutedForeground}
+                        />
+                      </View>
+                    }
+                    label={item.label || t("Card")}
+                    subline={
+                      item.kind === "card" ? maskedVaultCard(item.last4) : t("Contact details")
+                    }
+                    chevron
+                    onPress={() =>
+                      router.push({ pathname: "/vault-record", params: { id: item.id } })
+                    }
+                  />
+                ))}
                 {view.visible.mine.map((item) => (
                   <Row
                     key={item.name}

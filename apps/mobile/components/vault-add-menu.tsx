@@ -1,3 +1,4 @@
+import type { VaultRecordKind } from "@tangow/contracts";
 import type { VaultEntryKind } from "@tangow/core";
 import { sizes } from "@tangow/ui-tokens";
 import { Text } from "react-native";
@@ -6,7 +7,11 @@ import { useMobileTokens } from "../lib/native";
 import { nativeTextStyle } from "../lib/typography";
 import { NativeMenu } from "./native-menu";
 
-export function VaultAddMenu({ onAdd }: { onAdd: (kind: VaultEntryKind) => void }) {
+export function VaultAddMenu({
+  onAdd,
+}: {
+  onAdd: (kind: VaultEntryKind | VaultRecordKind) => void;
+}) {
   const { t } = useI18n();
   const tokens = useMobileTokens();
   return (
@@ -15,6 +20,12 @@ export function VaultAddMenu({ onAdd }: { onAdd: (kind: VaultEntryKind) => void 
       actions={[
         { label: t("API key"), systemImage: "key", onPress: () => onAdd("api") },
         { label: t("Login"), systemImage: "lock", onPress: () => onAdd("login") },
+        { label: t("Card"), systemImage: "creditcard", onPress: () => onAdd("card") },
+        {
+          label: t("Contact details"),
+          systemImage: "person.crop.rectangle",
+          onPress: () => onAdd("contact"),
+        },
       ]}
       accessibilityLabel={t("Add")}
       style={{ minHeight: sizes.mobileStack, paddingHorizontal: 12, justifyContent: "center" }}

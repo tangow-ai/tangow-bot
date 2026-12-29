@@ -1,16 +1,17 @@
-import type { SpaceMembers, VaultList } from "@tangow/contracts";
+import type { SpaceMembers, VaultList, VaultRecordSummary } from "@tangow/contracts";
 import type { MobileSpaceNavigation } from "./api";
 import { rpc } from "./api";
 import { readViewer } from "./bot-page";
 
 export type VaultScreen = {
   vault: VaultList;
+  records: VaultRecordSummary[];
   space: { id: string; name: string };
   people: SpaceMembers["members"];
 };
 
 /** The active space and its other members, the people a key can be shared with. */
-export async function readSpacePeople(): Promise<Omit<VaultScreen, "vault">> {
+export async function readSpacePeople(): Promise<Omit<VaultScreen, "vault" | "records">> {
   const [navigation, me] = await Promise.all([
     rpc<MobileSpaceNavigation>("spaces/list"),
     readViewer(),
@@ -22,6 +23,10 @@ export async function readSpacePeople(): Promise<Omit<VaultScreen, "vault">> {
 
 /** The person's keys, the keys shared with them, and the other members a key can be shared with. */
 export async function readVaultScreen(): Promise<VaultScreen> {
-  const [vault, others] = await Promise.all([rpc<VaultList>("vault/list"), readSpacePeople()]);
-  return { vault, ...others };
+  const [vault, records, others] = await Promise.all([
+    rpc<VaultList>("vault/list"),
+    rpc<VaultRecordSummary[]>("vaultRecords/list"),
+    readSpacePeople(),
+  ]);
+  return { vault, records, ...others };
 }

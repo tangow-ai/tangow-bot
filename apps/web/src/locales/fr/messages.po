@@ -5260,3 +5260,94 @@ msgstr "À toi"
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr "À toi, {yourTurnCount, plural, one {# en attente} other {# en attente}}"
+
+#: src/pages/VaultRecordDialog.tsx:215
+msgid "Add a billing address (Optional)"
+msgstr "Ajouter une adresse de facturation (facultatif)"
+
+#: src/pages/VaultRecordDialog.tsx:235
+msgid "Address (Optional)"
+msgstr "Adresse (facultatif)"
+
+#: src/pages/VaultRecordDialog.tsx:134
+msgid "Address"
+msgstr "Adresse"
+
+#: src/pages/VaultRecordDialog.tsx:208
+msgid "Billing address (Optional)"
+msgstr "Adresse de facturation (facultatif)"
+
+#: src/pages/VaultRecordDialog.tsx:127
+msgid "Billing address"
+msgstr "Adresse de facturation"
+
+#: src/pages/VaultRecordDialog.tsx:123
+#: src/pages/VaultRecordDialog.tsx:184
+msgid "Card number"
+msgstr "Numéro de carte"
+
+#: src/pages/VaultRecordDialog.tsx:48
+#: src/pages/VaultSettingsPanel.tsx:193
+#: src/pages/VaultSettingsPanel.tsx:222
+msgid "Card"
+msgstr "Carte"
+
+#. placeholder {0}: view.counts.card
+#: src/pages/VaultSettingsPanel.tsx:149
+msgid "Cards {0}"
+msgstr "Cartes {0}"
+
+#: src/pages/VaultRecordDialog.tsx:72
+msgid "Check the fields and try again."
+msgstr "Vérifiez les champs et réessayez."
+
+#: src/pages/VaultSettingsPanel.tsx:197
+#: src/pages/VaultSettingsPanel.tsx:223
+msgid "Contact details"
+msgstr "Coordonnées"
+
+#. placeholder {0}: view.counts.contact
+#: src/pages/VaultSettingsPanel.tsx:152
+msgid "Contacts {0}"
+msgstr "Contacts {0}"
+
+#: src/pages/VaultRecordDialog.tsx:125
+msgid "Expires"
+msgstr "Expire le"
+
+#: src/pages/VaultRecordDialog.tsx:192
+msgid "Expiry date"
+msgstr "Date d’expiration"
+
+#: src/pages/VaultRecordDialog.tsx:221
+msgid "Full name"
+msgstr "Nom complet"
+
+#: src/pages/VaultRecordDialog.tsx:188
+msgid "Leave blank to keep the current number"
+msgstr "Laissez vide pour garder le numéro actuel"
+
+#: src/pages/VaultRecordDialog.tsx:198
+msgid "Name on card (Optional)"
+msgstr "Nom sur la carte (facultatif)"
+
+#: src/pages/VaultRecordDialog.tsx:124
+msgid "Name on card"
+msgstr "Nom sur la carte"
+
+#: src/pages/VaultRecordDialog.tsx:49
+msgid "New card"
+msgstr "Nouvelle carte"
+
+#: src/pages/VaultRecordDialog.tsx:49
+msgid "New contact details"
+msgstr "Nouvelles coordonnées"
+
+#: src/pages/VaultRecordDialog.tsx:202
+msgid "Nickname (Optional)"
+msgstr "Surnom (facultatif)"
+
+#: src/pages/VaultRecordDialog.tsx:133
+#: src/pages/VaultRecordDialog.tsx:230
+msgid "Phone"
+msgstr "Téléphone"

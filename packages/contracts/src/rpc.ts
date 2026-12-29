@@ -1,5 +1,5 @@
 import type { InferContractRouterOutputs } from "@orpc/contract";
-import { eventIterator, oc } from "@orpc/contract";
+import { eventIterator, type as inputType, oc } from "@orpc/contract";
 import * as z from "zod";
 import { ATTACHMENT_MAX_BASE64_LENGTH, ATTACHMENT_MAX_COUNT } from "./attachments.js";
 import {
@@ -129,6 +129,8 @@ import {
 import { SearchQueryOutputSchema } from "./search.js";
 import { SectionIconIdSchema } from "./section-icons.js";
 import { EntryId, SessionEntrySchema, SessionId } from "./session-log.js";
+import type { VaultRecordCreate, VaultRecordUpdate } from "./vault-records.js";
+import { VaultRecordDetail, VaultRecordSummary } from "./vault-records.js";
 
 const SectionNameSchema = z.string().trim().min(1).max(60);
 
@@ -1142,6 +1144,13 @@ export const appContract = {
     list: oc.output(z.array(AgentSecretSchema)),
     put: oc.input(AgentSecretInputSchema).output(AgentSecretSchema),
     remove: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
+  },
+  vaultRecords: {
+    list: oc.output(z.array(VaultRecordSummary)),
+    get: oc.input(inputType<{ id: string }>()).output(VaultRecordDetail),
+    create: oc.input(inputType<VaultRecordCreate>()).output(VaultRecordSummary),
+    update: oc.input(inputType<VaultRecordUpdate>()).output(VaultRecordSummary),
+    remove: oc.input(inputType<{ id: string }>()).output(z.object({ ok: z.literal(true) })),
   },
   vault: {
     list: oc.output(VaultList),

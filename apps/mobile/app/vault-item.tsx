@@ -24,7 +24,8 @@ import { radii } from "@tangow/ui-tokens";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import type { ComponentProps, ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import type { TextInput } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text } from "react-native";
 import {
   Group,
   GroupAction,
@@ -37,12 +38,13 @@ import {
 import { SpokenError } from "../components/bot-page/spoken-error";
 import { SegmentedPicker } from "../components/segmented-picker";
 import { UserAvatar } from "../components/user-avatar";
+import { VaultField } from "../components/vault-field";
 import type { MobileBot } from "../lib/api";
 import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
 import { useI18n } from "../lib/i18n";
 import { userInitials } from "../lib/inbox";
-import { useMobileTokens, useThemedStyles } from "../lib/native";
+import { useThemedStyles } from "../lib/native";
 import { serverMessage } from "../lib/server-error";
 import { nativeTextStyle } from "../lib/typography";
 import type { VaultScreen } from "../lib/vault";
@@ -111,7 +113,6 @@ function VaultItemScreen({
 }) {
   const { t } = useI18n();
   const router = useRouter();
-  const tokens = useMobileTokens();
   const styles = useThemedStyles(createVaultItemStyles);
   const item = selected && !("ownerName" in selected) ? selected : null;
   const { read, retry } = useFocusedRead(readVaultBots, []);
@@ -343,25 +344,16 @@ function VaultItemScreen({
     trailing?: ReactNode,
     key?: number,
   ) => (
-    <View key={key} style={styles.fieldGroup}>
-      <Group label={label} trailing={trailing}>
-        <View style={styles.field}>
-          <TextInput
-            accessibilityLabel={label}
-            accessibilityHint={hint}
-            autoCapitalize="none"
-            autoCorrect={false}
-            editable={!busy}
-            value={text}
-            onChangeText={onChange}
-            placeholderTextColor={tokens.mutedForeground}
-            style={styles.input}
-            {...extra}
-          />
-        </View>
-      </Group>
-      {hint ? <Text style={styles.note}>{hint}</Text> : null}
-    </View>
+    <VaultField
+      key={key}
+      label={label}
+      hint={hint}
+      trailing={trailing}
+      editable={!busy}
+      value={text}
+      onChangeText={onChange}
+      {...extra}
+    />
   );
 
   return (
@@ -590,7 +582,7 @@ function VaultBotPicker({
 function KeySharing({ item, allBots }: { item: Key; allBots: boolean }) {
   const { t } = useI18n();
   const styles = useThemedStyles(createVaultItemStyles);
-  const [others, setOthers] = useState<Omit<VaultScreen, "vault"> | null>(null);
+  const [others, setOthers] = useState<Omit<VaultScreen, "vault" | "records"> | null>(null);
   const [share, setShare] = useState({ userIds: item.userIds, space: item.space });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -696,9 +688,6 @@ function createVaultItemStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: tokens.background },
     content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 48, gap: 16 },
-    fieldGroup: { gap: 8 },
-    field: { paddingHorizontal: 16, paddingVertical: 14 },
-    input: { padding: 0, color: tokens.foreground, ...nativeTextStyle("composer") },
     delete: { alignSelf: "center", paddingVertical: 10, paddingHorizontal: 16 },
     deleteLabel: { color: tokens.destructive, ...nativeTextStyle("body") },
     pressed: { opacity: 0.6 },

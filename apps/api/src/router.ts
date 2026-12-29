@@ -309,6 +309,13 @@ import {
   updateVaultItem,
 } from "./vault.js";
 import {
+  createVaultRecord,
+  getVaultRecord,
+  listVaultRecords,
+  removeVaultRecord,
+  updateVaultRecord,
+} from "./vault-records.js";
+import {
   disconnectVoiceCredential,
   listVoiceCatalog,
   loadDefaultVoiceCredential,
@@ -4885,6 +4892,35 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       ),
       remove: authed.agentSecrets.remove.handler(async ({ context, input }) =>
         deleteAgentSecret({ prisma: deps.prisma, secrets: deps.secrets }, context.actor, input.id),
+      ),
+    },
+    vaultRecords: {
+      list: authed.vaultRecords.list.handler(({ context }) =>
+        listVaultRecords({ prisma: deps.prisma, secrets: deps.vaultSecrets }, context.actor),
+      ),
+      get: authed.vaultRecords.get.handler(({ context, input }) =>
+        getVaultRecord({ prisma: deps.prisma, secrets: deps.vaultSecrets }, context.actor, input),
+      ),
+      create: authed.vaultRecords.create.handler(({ context, input }) =>
+        createVaultRecord(
+          { prisma: deps.prisma, secrets: deps.vaultSecrets },
+          context.actor,
+          input,
+        ),
+      ),
+      update: authed.vaultRecords.update.handler(({ context, input }) =>
+        updateVaultRecord(
+          { prisma: deps.prisma, secrets: deps.vaultSecrets },
+          context.actor,
+          input,
+        ),
+      ),
+      remove: authed.vaultRecords.remove.handler(({ context, input }) =>
+        removeVaultRecord(
+          { prisma: deps.prisma, secrets: deps.vaultSecrets },
+          context.actor,
+          input,
+        ),
       ),
     },
     vault: {

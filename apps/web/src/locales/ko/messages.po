@@ -5260,3 +5260,94 @@ msgstr ""
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
+
+#: src/pages/VaultRecordDialog.tsx:215
+msgid "Add a billing address (Optional)"
+msgstr "청구지 주소 추가(선택 사항)"
+
+#: src/pages/VaultRecordDialog.tsx:235
+msgid "Address (Optional)"
+msgstr "주소(선택 사항)"
+
+#: src/pages/VaultRecordDialog.tsx:134
+msgid "Address"
+msgstr "주소"
+
+#: src/pages/VaultRecordDialog.tsx:208
+msgid "Billing address (Optional)"
+msgstr "청구지 주소(선택 사항)"
+
+#: src/pages/VaultRecordDialog.tsx:127
+msgid "Billing address"
+msgstr "청구지 주소"
+
+#: src/pages/VaultRecordDialog.tsx:123
+#: src/pages/VaultRecordDialog.tsx:184
+msgid "Card number"
+msgstr "카드 번호"
+
+#: src/pages/VaultRecordDialog.tsx:48
+#: src/pages/VaultSettingsPanel.tsx:193
+#: src/pages/VaultSettingsPanel.tsx:222
+msgid "Card"
+msgstr "카드"
+
+#. placeholder {0}: view.counts.card
+#: src/pages/VaultSettingsPanel.tsx:149
+msgid "Cards {0}"
+msgstr "카드 {0}"
+
+#: src/pages/VaultRecordDialog.tsx:72
+msgid "Check the fields and try again."
+msgstr "입력값을 확인하고 다시 시도하세요."
+
+#: src/pages/VaultSettingsPanel.tsx:197
+#: src/pages/VaultSettingsPanel.tsx:223
+msgid "Contact details"
+msgstr "연락처 정보"
+
+#. placeholder {0}: view.counts.contact
+#: src/pages/VaultSettingsPanel.tsx:152
+msgid "Contacts {0}"
+msgstr "연락처 {0}"
+
+#: src/pages/VaultRecordDialog.tsx:125
+msgid "Expires"
+msgstr "만료일"
+
+#: src/pages/VaultRecordDialog.tsx:192
+msgid "Expiry date"
+msgstr "만료일"
+
+#: src/pages/VaultRecordDialog.tsx:221
+msgid "Full name"
+msgstr "전체 이름"
+
+#: src/pages/VaultRecordDialog.tsx:188
+msgid "Leave blank to keep the current number"
+msgstr "현재 번호를 유지하려면 비워 두세요"
+
+#: src/pages/VaultRecordDialog.tsx:198
+msgid "Name on card (Optional)"
+msgstr "카드에 표시된 이름(선택 사항)"
+
+#: src/pages/VaultRecordDialog.tsx:124
+msgid "Name on card"
+msgstr "카드에 표시된 이름"
+
+#: src/pages/VaultRecordDialog.tsx:49
+msgid "New card"
+msgstr "새 카드"
+
+#: src/pages/VaultRecordDialog.tsx:49
+msgid "New contact details"
+msgstr "새 연락처 정보"
+
+#: src/pages/VaultRecordDialog.tsx:202
+msgid "Nickname (Optional)"
+msgstr "별명(선택 사항)"
+
+#: src/pages/VaultRecordDialog.tsx:133
+#: src/pages/VaultRecordDialog.tsx:230
+msgid "Phone"
+msgstr "전화번호"

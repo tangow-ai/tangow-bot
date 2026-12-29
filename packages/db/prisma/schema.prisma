@@ -49,6 +49,7 @@ model User {
   actionAutoReviewPreferences ActionAutoReviewPreference[]
   createdSpaces               Space[]                      @relation("SpaceCreator")
   botSecrets                  BotSecret[]
+  vaultRecords                VaultRecord[]
   agentSecrets                AgentSecret[]
   spaceInvitations            SpaceInvitation[]
   botShares                   BotShare[]
@@ -228,6 +229,7 @@ model Space {
   secrets                     Secret[]
   chatGroups                  ChatGroup[]
   botSecrets                  BotSecret[]
+  vaultRecords                VaultRecord[]
   externalConversations       ExternalConversation[]
   agentSecrets                AgentSecret[]
   linkPreviewCache            LinkPreviewCache[]
@@ -1642,6 +1644,29 @@ model BotSecret {
   @@index([botId])
   @@index([spaceId])
   @@map("bot_secrets")
+}
+
+enum VaultRecordKind {
+  card
+  contact
+}
+
+model VaultRecord {
+  id         String          @id
+  userId     String
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  spaceId    String
+  space      Space           @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  kind       VaultRecordKind
+  label      String
+  last4      String?
+  ciphertext String
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@index([userId, spaceId])
+  @@index([spaceId])
+  @@map("vault_records")
 }
 
 model BotSecretBot {

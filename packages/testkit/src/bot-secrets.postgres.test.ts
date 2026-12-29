@@ -9,7 +9,7 @@ import {
   ScriptedAgentRuntime,
   storeBotSecret,
 } from "@tangow/adapters";
-import type { VaultList } from "@tangow/contracts";
+import type { VaultList, VaultRecordSummary } from "@tangow/contracts";
 import { SessionId } from "@tangow/contracts";
 import {
   answerRunInput,
@@ -19,7 +19,12 @@ import {
 } from "@tangow/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { createApp } from "../../../apps/api/src/app.ts";
-import { listUsableSecrets, runCanUseSiteLogin } from "../../adapters/src/bot-secrets.js";
+import {
+  listUsableSecrets,
+  runCanUseSiteLogin,
+  signInWithBotSecret,
+  usableSecretsWhere,
+} from "../../adapters/src/bot-secrets.js";
 import { latestCard } from "./index.js";
 
 const hasDb = process.env.VERIFY_DATABASE === "1" && Boolean(process.env.DATABASE_URL);
@@ -527,6 +532,94 @@ describeIntegration("reusable credential lifecycle", () => {
         sentTo: sent ? new URL(String(sent[0])).origin : null,
       };
     }
+
+    it("keeps private vault records outside bot credentials and the rest of the space", async () => {
+      const number = "4242424242424242";
+      const label = "private_card";
+      const card = { kind: "card", number, expiry: "12/49", nickname: label };
+      const contact = {
+        kind: "contact",
+        fullName: "Alex Example",
+        email: "alex@example.test",
+        phone: "+1 202 555 0100",
+      };
+
+      async function recordCall(person: Person, method: string, input: unknown, status: number) {
+        const response = await handles.app.request(`/rpc/vaultRecords/${method}`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            origin: "http://127.0.0.1:5173",
+            cookie: person.cookie,
+            "x-tangow-space-id": spaceId,
+          },
+          body: JSON.stringify({ json: input }),
+        });
+        expect(response.status).toBe(status);
+        const body = await response.text();
+        expect(body).not.toContain(number);
+        expect(body).not.toContain('"ciphertext"');
+        return (JSON.parse(body) as { json: unknown }).json;
+      }
+
+      const saved = (await recordCall(a, "create", card, 200)) as VaultRecordSummary;
+      expect(saved).toMatchObject({ kind: "card", label, last4: "4242" });
+      const { id } = saved;
+      const savedContact = (await recordCall(a, "create", contact, 200)) as VaultRecordSummary;
+      const stored = await handles.prisma.vaultRecord.findUniqueOrThrow({ where: { id } });
+      expect(stored.ciphertext).not.toContain(number);
+      const scope = { userId: a.userId, spaceId };
+      expect(
+        await handles.prisma.botSecret.findMany({
+          where: await usableSecretsWhere(handles.prisma, scope, x),
+        }),
+      ).not.toEqual(expect.arrayContaining([expect.objectContaining({ name: label })]));
+      const tools = await use(a, x, label);
+      expect(tools.listed).not.toContain(label);
+      expect(tools.answer).toContain("Credential is unavailable");
+      expect(tools.sent).toBeNull();
+
+      const secrets = new EncryptedSecretStore("fixture");
+      const open = vi.spyOn(secrets, "open");
+      const signIn = vi.fn(async () => ({ ok: true as const }));
+      await expect(
+        signInWithBotSecret({
+          prisma: handles.prisma,
+          secretStore: secrets,
+          run: scope,
+          botId: x,
+          args: { name: label, passwordRef: "password" },
+          registerRedactions: () => undefined,
+          signIn,
+        }),
+      ).resolves.toMatchObject({ error: "No available login with this name. Check list_secrets." });
+      expect(open).not.toHaveBeenCalled();
+      expect(signIn).not.toHaveBeenCalled();
+      expect(await vault(a)).toEqual({ mine: [], shared: [] });
+      expect(await recordCall(b, "list", {}, 200)).toEqual([]);
+      for (const [recordId, fields] of [
+        [id, card],
+        [savedContact.id, contact],
+      ] as const) {
+        await recordCall(b, "get", { id: recordId }, 404);
+        await recordCall(b, "update", { ...fields, id: recordId }, 404);
+        await recordCall(b, "remove", { id: recordId }, 404);
+      }
+
+      await recordCall(a, "create", { ...card, expiry: number }, 400);
+      await recordCall(a, "create", { ...card, nickname: number }, 400);
+      await recordCall(a, "update", { ...card, id, number: "", expiry: "11/49" }, 200);
+      expect(await recordCall(a, "get", { id }, 200)).toMatchObject({
+        expiry: "11/49",
+        last4: "4242",
+      });
+      expect(await recordCall(a, "get", { id: savedContact.id }, 200)).toMatchObject(contact);
+      expect(await recordCall(a, "list", {}, 200)).toHaveLength(2);
+      await recordCall(a, "remove", { id }, 200);
+      await recordCall(a, "get", { id }, 404);
+      expect(await handles.prisma.vaultRecord.findUnique({ where: { id } })).toBeNull();
+      await recordCall(a, "remove", { id: savedContact.id }, 200);
+    });
 
     it("serves a key only by the rule, with one refusal for every key outside it", async () => {
       await put(a, "a_private", "fake-a-private");
