@@ -57,7 +57,7 @@ This boundary supports authenticated HTTP requests. Injecting credentials into a
 
 ## Website logins
 
-A website login keeps a name, an exact HTTPS origin (including port), a username, and a sealed password in the vault. When saving through the vault API, use `auth: { "type": "login", "username": "demo@example.test" }` and pass the password as the write-only value. Choose the bots allowed to use it. A new login with no bot selection is available to no bots. Logins are private to the owner, and an item keeps its type until it is deleted.
+A website login keeps a name, an exact HTTPS origin (including port), a username, and a sealed password in the vault. On web, desktop and mobile, open **Settings > Vault > Add**, choose **Login**, and enter the site address, a name, username and password. You can paste the full HTTPS login page URL. Tangow saves only its origin. Choose the bots allowed to use the login. A new login with no bots selected is available to no bots. Logins are private to the owner. Open a login and choose **Edit** to change its bots or **Replace password** to save a new value. The saved password is never shown. An item keeps its type until it is deleted.
 
 On a login page, the bot checks `list_secrets` for the site, gets field refs from `browser_snapshot`, and calls `sign_in` with the saved name, the password field ref, and optionally the username field ref. For a login split across two pages, the username-only page uses the ordinary browser tools. The bot fills saved logins without an approval prompt by default. An explicit approval rule still applies. The bot can then submit the form.
 

@@ -102,7 +102,7 @@ msgstr "此服务器未设置邮件发送。"
 msgid " (unread)"
 msgstr "（未读）"
 
-#: src/components/AgentSteps.tsx:117
+#: src/components/AgentSteps.tsx:122
 msgid "(empty)"
 msgstr "（空）"
 
@@ -131,7 +131,7 @@ msgid "{0, plural, one {# routine} other {# routines}}"
 msgstr "{0, plural, one {# 个例行任务} other {# 个例行任务}}"
 
 #. placeholder {0}: runs.length
-#: src/pages/bot-page/BotActivity.tsx:678
+#: src/pages/bot-page/BotActivity.tsx:702
 msgid "{0, plural, one {# run} other {# runs}}"
 msgstr ""
 
@@ -195,7 +195,7 @@ msgstr ""
 
 #. placeholder {0}: run.usage.inputTokens.toLocaleString()
 #. placeholder {1}: run.usage.outputTokens.toLocaleString()
-#: src/pages/shell/session-view.tsx:235
+#: src/components/RunFacts.tsx:44
 msgid "{0} in · {1} out"
 msgstr "输入 {0} · 输出 {1}"
 
@@ -297,7 +297,7 @@ msgstr ""
 msgid "{inviterName} sent you a gift."
 msgstr "{inviterName} 送了你一份礼物。"
 
-#: src/pages/bot-page/BotActivity.tsx:342
+#: src/pages/bot-page/BotActivity.tsx:376
 msgid "{name} created"
 msgstr "{name} 已创建"
 
@@ -337,7 +337,8 @@ msgstr "{schedules} · 下次{next}"
 msgid "{size} B"
 msgstr "{size} B"
 
-#: src/components/AgentSteps.tsx:55
+#: src/components/AgentSteps.tsx:101
+#: src/components/RunFacts.tsx:27
 msgid "{stepCount, plural, one {# step} other {# steps}}"
 msgstr ""
 
@@ -349,7 +350,7 @@ msgstr ""
 msgid "{what} · paused"
 msgstr "{what} · 已暂停"
 
-#: src/pages/quick-bar/QuickBarPage.tsx:252
+#: src/pages/quick-bar/QuickBarPage.tsx:255
 #: src/pages/shell/transcript.tsx:469
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} 正在工作"
@@ -380,7 +381,7 @@ msgstr "新钥匙正在路上。"
 msgid "A seat in {spaceName}."
 msgstr "{spaceName} 里有你的位子。"
 
-#: src/pages/AccountMemory.tsx:130
+#: src/pages/AccountMemory.tsx:134
 msgid "About {spaceName}"
 msgstr "关于{spaceName}"
 
@@ -394,7 +395,7 @@ msgstr ""
 msgid "About spaces"
 msgstr ""
 
-#: src/pages/AccountMemory.tsx:130
+#: src/pages/AccountMemory.tsx:134
 msgid "About you"
 msgstr "关于你"
 
@@ -406,7 +407,7 @@ msgid "Access token"
 msgstr "访问令牌"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/SettingsOverlay.tsx:103
+#: src/pages/SettingsOverlay.tsx:105
 msgid "Account"
 msgstr "账户"
 
@@ -463,18 +464,18 @@ msgstr "动态，上次运行失败"
 msgid "Actual size"
 msgstr "实际大小"
 
-#: src/pages/AccountMemory.tsx:216
+#: src/pages/AccountMemory.tsx:220
 #: src/pages/custom-apps/AppEditor.tsx:160
 #: src/pages/custom-apps/CustomApps.tsx:239
 #: src/pages/PluginsOverlay.tsx:72
 #: src/pages/ScratchpadSection.tsx:196
 #: src/pages/shell/message-cards.tsx:201
-#: src/pages/VaultSettingsPanel.tsx:104
+#: src/pages/VaultSettingsPanel.tsx:125
 msgid "Add"
 msgstr "添加"
 
-#: src/pages/VaultSettingsPanel.tsx:112
-msgid "Add a key, or let a bot ask you for one."
+#: src/pages/VaultSettingsPanel.tsx:133
+msgid "Add a login or an API key."
 msgstr ""
 
 #: src/components/AutoReviewSettings.tsx:79
@@ -552,6 +553,14 @@ msgstr "智能体"
 #: src/pages/usage-settings.tsx:103
 msgid "All"
 msgstr "全部"
+
+#: src/pages/VaultSettingsPanel.tsx:240
+#: src/pages/VaultSettingsPanel.tsx:245
+#: src/pages/VaultSettingsPanel.tsx:576
+#: src/pages/VaultSettingsPanel.tsx:594
+#: src/pages/VaultSettingsPanel.tsx:597
+msgid "All bots"
+msgstr ""
 
 #: src/pages/PluginsOverlay.tsx:254
 msgid "All integrations"
@@ -658,6 +667,8 @@ msgstr "API 已恢复，但更新未完成。请查看宿主日志。"
 #: src/pages/onboarding-integrations.tsx:148
 #: src/pages/Onboarding.tsx:342
 #: src/pages/ProvidersSettings.tsx:296
+#: src/pages/VaultSettingsPanel.tsx:151
+#: src/pages/VaultSettingsPanel.tsx:456
 msgid "API key"
 msgstr "API 密钥"
 
@@ -701,7 +712,7 @@ msgstr "批准此服务器后，Agent 才能使用它的工具。"
 msgid "Apps"
 msgstr "应用"
 
-#: src/pages/SettingsOverlay.tsx:151
+#: src/pages/SettingsOverlay.tsx:153
 msgid "Apps read at night"
 msgstr "夜间读取的应用"
 
@@ -714,7 +725,7 @@ msgstr ""
 msgid "Archive"
 msgstr "归档"
 
-#: src/pages/GroupPanel.tsx:509
+#: src/pages/GroupPanel.tsx:517
 msgid "Archive channel"
 msgstr ""
 
@@ -726,7 +737,7 @@ msgstr "已归档"
 msgid "Archived. Chat, memory, and files kept."
 msgstr "已归档。对话、记忆和文件保留。"
 
-#: src/pages/GroupPanel.tsx:509
+#: src/pages/GroupPanel.tsx:517
 msgid "Archiving…"
 msgstr ""
 
@@ -860,8 +871,8 @@ msgstr "返回"
 msgid "Back to all usage"
 msgstr ""
 
-#: src/pages/SettingsOverlay.tsx:281
-#: src/pages/SettingsOverlay.tsx:324
+#: src/pages/SettingsOverlay.tsx:283
+#: src/pages/SettingsOverlay.tsx:326
 msgid "Back to Memory"
 msgstr "返回记忆"
 
@@ -949,6 +960,8 @@ msgstr "要关联的 Bot"
 #: src/pages/shell/command-palette.tsx:241
 #: src/pages/shell/library.tsx:420
 #: src/pages/usage-settings.tsx:68
+#: src/pages/VaultSettingsPanel.tsx:297
+#: src/pages/VaultSettingsPanel.tsx:587
 msgid "Bots"
 msgstr ""
 
@@ -995,7 +1008,7 @@ msgstr "无法连接服务器。"
 #: src/pages/custom-apps/CustomApps.tsx:255
 #: src/pages/KnowledgeSection.tsx:258
 #: src/pages/KnowledgeSection.tsx:723
-#: src/pages/MemoryLines.tsx:360
+#: src/pages/MemoryLines.tsx:368
 #: src/pages/Onboarding.tsx:401
 #: src/pages/Onboarding.tsx:434
 #: src/pages/ProvidersSettings.tsx:378
@@ -1006,7 +1019,7 @@ msgstr "无法连接服务器。"
 #: src/pages/shell/dialogs.tsx:487
 #: src/pages/shell/dialogs.tsx:540
 #: src/pages/shell/dialogs.tsx:597
-#: src/pages/VaultSettingsPanel.tsx:422
+#: src/pages/VaultSettingsPanel.tsx:548
 msgid "Cancel"
 msgstr "取消"
 
@@ -1023,7 +1036,7 @@ msgid "Cancel reply"
 msgstr "取消回复"
 
 #: src/components/AskCard.tsx:49
-#: src/pages/bot-page/BotActivity.tsx:366
+#: src/pages/bot-page/BotActivity.tsx:400
 #: src/pages/run-status-label.ts:21
 msgid "Cancelled"
 msgstr "已取消"
@@ -1032,7 +1045,7 @@ msgstr "已取消"
 msgid "Categories"
 msgstr ""
 
-#: src/pages/shell/session-view.tsx:229
+#: src/components/RunFacts.tsx:38
 msgid "Category"
 msgstr "类别"
 
@@ -1065,8 +1078,8 @@ msgstr "频道"
 msgid "Channel created"
 msgstr "频道已创建"
 
-#: src/pages/GroupPanel.tsx:391
-#: src/pages/GroupPanel.tsx:430
+#: src/pages/GroupPanel.tsx:397
+#: src/pages/GroupPanel.tsx:437
 msgid "Channel settings"
 msgstr "频道设置"
 
@@ -1136,7 +1149,7 @@ msgstr ""
 
 #: src/pages/bot-page/page-kit.tsx:182
 #: src/pages/shell/dialogs.tsx:411
-#: src/pages/VaultSettingsPanel.tsx:117
+#: src/pages/VaultSettingsPanel.tsx:138
 msgid "Clear"
 msgstr "清空"
 
@@ -1163,14 +1176,14 @@ msgstr "清空指令？"
 msgid "Clearing…"
 msgstr "正在清空…"
 
-#: src/pages/bot-page/BotActivity.tsx:583
+#: src/pages/bot-page/BotActivity.tsx:597
 #: src/pages/CustomizeOverlay.tsx:141
 #: src/pages/KnowledgeSection.tsx:723
 #: src/pages/KnowledgeSection.tsx:879
 #: src/pages/MessagingSettingsOverlay.tsx:374
 #: src/pages/PeerMessagesOverlay.tsx:156
 #: src/pages/PeerMessagesOverlay.tsx:159
-#: src/pages/shell/session-view.tsx:108
+#: src/pages/shell/session-view.tsx:102
 #: src/pages/shell/thread-header.tsx:204
 #: src/pages/shell/thread-header.tsx:205
 #: src/pages/shell/widget-block.tsx:195
@@ -1194,7 +1207,7 @@ msgstr "关闭图片预览"
 msgid "Close integrations"
 msgstr "关闭集成"
 
-#: src/pages/SettingsOverlay.tsx:162
+#: src/pages/SettingsOverlay.tsx:164
 msgid "Close memory settings"
 msgstr "关闭记忆设置"
 
@@ -1202,7 +1215,7 @@ msgstr "关闭记忆设置"
 msgid "Close messaging settings"
 msgstr "关闭消息设置"
 
-#: src/pages/SettingsOverlay.tsx:160
+#: src/pages/SettingsOverlay.tsx:162
 msgid "Close model settings"
 msgstr "关闭模型设置"
 
@@ -1219,11 +1232,11 @@ msgstr "关闭预览"
 msgid "Close skills"
 msgstr "关闭技能"
 
-#: src/pages/SettingsOverlay.tsx:165
+#: src/pages/SettingsOverlay.tsx:167
 msgid "Close user settings"
 msgstr "关闭用户设置"
 
-#: src/pages/SettingsOverlay.tsx:164
+#: src/pages/SettingsOverlay.tsx:166
 #: src/pages/VoiceSettingsOverlay.tsx:141
 msgid "Close voice settings"
 msgstr "关闭语音设置"
@@ -1425,7 +1438,7 @@ msgstr "复制"
 msgid "Copy {label}"
 msgstr ""
 
-#: src/pages/shell/session-view.tsx:277
+#: src/pages/shell/session-view.tsx:202
 msgid "Copy diagnostic"
 msgstr "复制诊断信息"
 
@@ -1441,7 +1454,7 @@ msgstr "无法添加"
 msgid "Could not approve this server"
 msgstr "无法批准此服务器"
 
-#: src/pages/GroupPanel.tsx:366
+#: src/pages/GroupPanel.tsx:367
 msgid "Could not archive channel"
 msgstr ""
 
@@ -1517,7 +1530,7 @@ msgstr "无法继续"
 msgid "Could not create bot"
 msgstr "无法创建 Bot"
 
-#: src/pages/GroupPanel.tsx:224
+#: src/pages/GroupPanel.tsx:225
 msgid "Could not create channel"
 msgstr "无法创建频道"
 
@@ -1537,8 +1550,8 @@ msgstr "无法删除 Bot"
 msgid "Could not delete channel"
 msgstr "无法删除频道"
 
-#: src/pages/AccountMemory.tsx:307
-#: src/pages/MemoryLines.tsx:258
+#: src/pages/AccountMemory.tsx:314
+#: src/pages/MemoryLines.tsx:266
 msgid "Could not delete memory"
 msgstr "无法删除记忆"
 
@@ -1580,17 +1593,17 @@ msgstr "无法下载 {name}。请重试。"
 msgid "Could not import skill"
 msgstr "无法导入技能"
 
-#: src/pages/GroupPanel.tsx:369
+#: src/pages/GroupPanel.tsx:370
 #: src/pages/shell/dialogs.tsx:606
 msgid "Could not leave channel"
 msgstr "无法退出频道"
 
-#: src/pages/AccountMemory.tsx:82
-#: src/pages/AccountMemory.tsx:121
-#: src/pages/AccountMemory.tsx:150
-#: src/pages/AccountMemory.tsx:187
-#: src/pages/AccountMemory.tsx:258
-#: src/pages/AccountMemory.tsx:298
+#: src/pages/AccountMemory.tsx:83
+#: src/pages/AccountMemory.tsx:124
+#: src/pages/AccountMemory.tsx:154
+#: src/pages/AccountMemory.tsx:191
+#: src/pages/AccountMemory.tsx:265
+#: src/pages/AccountMemory.tsx:305
 #: src/pages/bot-page/KnowledgeTab.tsx:155
 #: src/pages/bot-page/page-kit.tsx:112
 #: src/pages/KnowledgeSection.tsx:78
@@ -1599,13 +1612,13 @@ msgstr "无法退出频道"
 #: src/pages/KnowledgeSection.tsx:353
 #: src/pages/KnowledgeSection.tsx:393
 #: src/pages/KnowledgeSection.tsx:792
-#: src/pages/MemoryLines.tsx:46
-#: src/pages/MemoryLines.tsx:63
-#: src/pages/MemoryLines.tsx:172
+#: src/pages/MemoryLines.tsx:47
+#: src/pages/MemoryLines.tsx:64
+#: src/pages/MemoryLines.tsx:173
 msgid "Could not load"
 msgstr "无法加载"
 
-#: src/pages/bot-page/BotActivity.tsx:296
+#: src/pages/bot-page/BotActivity.tsx:322
 msgid "Could not load · Retry"
 msgstr "无法加载 · 重试"
 
@@ -1658,7 +1671,7 @@ msgid "Could not load the Library."
 msgstr "无法加载资料库。"
 
 #: src/pages/PeerMessagesOverlay.tsx:170
-#: src/pages/shell/session-view.tsx:122
+#: src/pages/shell/session-view.tsx:116
 msgid "Could not load this chat."
 msgstr "无法加载此对话。"
 
@@ -1701,16 +1714,13 @@ msgid "Could not read this file"
 msgstr "无法读取此文件"
 
 #: src/pages/ScratchpadSection.tsx:97
+#: src/pages/VaultSettingsPanel.tsx:256
 msgid "Could not remove"
 msgstr "无法移除"
 
-#: src/pages/GroupPanel.tsx:368
+#: src/pages/GroupPanel.tsx:369
 msgid "Could not remove channel"
 msgstr "无法移除频道"
-
-#: src/pages/VaultSettingsPanel.tsx:218
-msgid "Could not remove key"
-msgstr ""
 
 #: src/components/ApprovalRulesSettings.tsx:84
 msgid "Could not remove rule"
@@ -1737,16 +1747,16 @@ msgstr "无法撤销连接"
 msgid "Could not run routine"
 msgstr "无法运行例行任务"
 
-#: src/pages/AccountMemory.tsx:82
-#: src/pages/AccountMemory.tsx:307
+#: src/pages/AccountMemory.tsx:83
+#: src/pages/AccountMemory.tsx:314
 #: src/pages/bot-page/page-kit.tsx:53
 #: src/pages/bot-page/RoutineDetail.tsx:88
 #: src/pages/ExternalConversationSettings.tsx:250
 #: src/pages/KnowledgeSection.tsx:231
-#: src/pages/MemoryLines.tsx:61
-#: src/pages/MemoryLines.tsx:245
+#: src/pages/MemoryLines.tsx:62
+#: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
-#: src/pages/VaultSettingsPanel.tsx:323
+#: src/pages/VaultSettingsPanel.tsx:374
 msgid "Could not save"
 msgstr "无法保存"
 
@@ -1754,7 +1764,7 @@ msgstr "无法保存"
 msgid "Could not save Auto Review"
 msgstr "无法保存自动审核"
 
-#: src/pages/GroupPanel.tsx:364
+#: src/pages/GroupPanel.tsx:365
 msgid "Could not save channel"
 msgstr "无法保存频道"
 
@@ -1880,7 +1890,8 @@ msgstr ""
 #: src/pages/ShareBotDialog.tsx:128
 #: src/pages/ShareBotDialog.tsx:143
 #: src/pages/ShareBotDialog.tsx:156
-#: src/pages/VaultSettingsPanel.tsx:464
+#: src/pages/VaultSettingsPanel.tsx:392
+#: src/pages/VaultSettingsPanel.tsx:653
 msgid "Couldn't save"
 msgstr ""
 
@@ -1922,7 +1933,7 @@ msgid "Create bot?"
 msgstr "创建 Bot？"
 
 #: src/lib/approval-labels.ts:18
-#: src/pages/GroupPanel.tsx:281
+#: src/pages/GroupPanel.tsx:282
 msgid "Create channel"
 msgstr "创建频道"
 
@@ -1957,12 +1968,16 @@ msgid "Created"
 msgstr "已创建"
 
 #: src/components/AskCard.tsx:100
-#: src/pages/GroupPanel.tsx:281
+#: src/pages/GroupPanel.tsx:282
 #: src/pages/shell/bot-panel.tsx:160
 #: src/pages/shell/dialogs.tsx:93
 #: src/pages/shell/dialogs.tsx:204
 msgid "Creating…"
 msgstr "正在创建…"
+
+#: src/pages/VaultSettingsPanel.tsx:444
+msgid "Credential type"
+msgstr ""
 
 #: src/pages/RoutineSchedule.tsx:153
 msgid "Cron"
@@ -1975,6 +1990,11 @@ msgstr "Cron {expression}"
 #: src/pages/RoutineSchedule.tsx:309
 msgid "Cron expression"
 msgstr "Cron 表达式"
+
+#. placeholder {0}: space.name
+#: src/pages/VaultSettingsPanel.tsx:705
+msgid "Current and future members of {0} can use this key on its site through the selected bots they can access."
+msgstr ""
 
 #: src/pages/AccountProfileSettings.tsx:194
 msgid "Current password"
@@ -2039,14 +2059,14 @@ msgstr "默认"
 msgid "Default ({0})"
 msgstr ""
 
-#: src/pages/AccountMemory.tsx:302
-#: src/pages/AccountMemory.tsx:354
+#: src/pages/AccountMemory.tsx:309
+#: src/pages/AccountMemory.tsx:361
 #: src/pages/bot-page/BotPage.tsx:392
 #: src/pages/BotContextMenu.tsx:236
 #: src/pages/custom-apps/CustomApps.tsx:348
 #: src/pages/KnowledgeSection.tsx:718
-#: src/pages/MemoryLines.tsx:251
-#: src/pages/MemoryLines.tsx:299
+#: src/pages/MemoryLines.tsx:259
+#: src/pages/MemoryLines.tsx:307
 #: src/pages/shell/dialogs.tsx:501
 #: src/pages/shell/dialogs.tsx:562
 #: src/pages/shell/sidebar-footer.tsx:88
@@ -2057,8 +2077,8 @@ msgstr "删除"
 #. placeholder {0}: bot.name
 #. placeholder {0}: group.name
 #. placeholder {0}: record.text
-#: src/pages/AccountMemory.tsx:352
-#: src/pages/MemoryLines.tsx:296
+#: src/pages/AccountMemory.tsx:359
+#: src/pages/MemoryLines.tsx:304
 #: src/pages/shell/sidebar-footer.tsx:87
 #: src/pages/shell/sidebar-footer.tsx:120
 msgid "Delete {0}"
@@ -2071,7 +2091,7 @@ msgstr "删除 {0}"
 msgid "Delete {0}?"
 msgstr "删除 {0}？"
 
-#: src/pages/GroupPanel.tsx:518
+#: src/pages/GroupPanel.tsx:526
 msgid "Delete channel"
 msgstr "删除频道"
 
@@ -2087,8 +2107,8 @@ msgstr "删除例行任务"
 msgid "Delete space"
 msgstr ""
 
-#: src/pages/AccountMemory.tsx:302
-#: src/pages/MemoryLines.tsx:251
+#: src/pages/AccountMemory.tsx:309
+#: src/pages/MemoryLines.tsx:259
 msgid "Delete this memory?"
 msgstr "删除这条记忆？"
 
@@ -2101,7 +2121,7 @@ msgstr ""
 msgid "Deleted bot"
 msgstr ""
 
-#: src/pages/GroupPanel.tsx:518
+#: src/pages/GroupPanel.tsx:526
 #: src/pages/shell/dialogs.tsx:501
 #: src/pages/shell/dialogs.tsx:562
 msgid "Deleting…"
@@ -2125,8 +2145,8 @@ msgstr "描述这个 Bot 做什么"
 
 #: src/pages/bot-page/SettingDetails.tsx:59
 #: src/pages/bot-page/SettingsTab.tsx:28
-#: src/pages/GroupPanel.tsx:251
-#: src/pages/GroupPanel.tsx:448
+#: src/pages/GroupPanel.tsx:252
+#: src/pages/GroupPanel.tsx:455
 #: src/pages/shell/bot-panel.tsx:136
 msgid "Description"
 msgstr "描述"
@@ -2208,10 +2228,10 @@ msgid "Don’t have an account?"
 msgstr "还没有账户？"
 
 #: src/components/ComputerUpdateProgress.tsx:207
-#: src/pages/bot-page/BotActivity.tsx:364
+#: src/pages/bot-page/BotActivity.tsx:398
 #: src/pages/bot-page/RoutineTriggers.tsx:313
 #: src/pages/run-status-label.ts:17
-#: src/pages/VaultSettingsPanel.tsx:280
+#: src/pages/VaultSettingsPanel.tsx:324
 msgid "Done"
 msgstr "完成"
 
@@ -2230,7 +2250,7 @@ msgstr "下载 {0}"
 msgid "Download {name}"
 msgstr "下载 {name}"
 
-#: src/pages/AccountMemory.tsx:285
+#: src/pages/AccountMemory.tsx:292
 #: src/pages/KnowledgeSection.tsx:174
 msgid "Download as markdown"
 msgstr "下载为 Markdown"
@@ -2271,7 +2291,7 @@ msgstr ""
 
 #: src/components/AskCard.tsx:441
 #: src/pages/custom-apps/CustomApps.tsx:315
-#: src/pages/VaultSettingsPanel.tsx:277
+#: src/pages/VaultSettingsPanel.tsx:321
 msgid "Edit"
 msgstr "编辑"
 
@@ -2301,7 +2321,7 @@ msgstr ""
 msgid "Editing message from {rewindTime} · {0} messages after it will be removed"
 msgstr "正在编辑 {rewindTime} 的消息 · 其后的 {0} 条消息将被移除"
 
-#: src/pages/shell/session-view.tsx:226
+#: src/components/RunFacts.tsx:35
 msgid "Effort"
 msgstr "思考强度"
 
@@ -2335,6 +2355,10 @@ msgstr "请输入 1 到 {MAX_MODEL_MAX_TOKENS} 之间的整数作为最大输出
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "请输入 1 到 1000 之间的整数作为图像限制。"
 
+#: src/pages/VaultSettingsPanel.tsx:408
+msgid "Enter an HTTPS site address."
+msgstr ""
+
 #. placeholder {0}: oauth.verificationUri.replace(/^https:\/\//, "")
 #: src/pages/model-settings/subscription-sign-in.tsx:72
 #: src/pages/Onboarding.tsx:509
@@ -2351,12 +2375,12 @@ msgid "every {intervalAmountSelect} {intervalUnitSelect}"
 msgstr "每 {intervalAmountSelect} {intervalUnitSelect}"
 
 #. placeholder {0}: space.name
-#: src/pages/VaultSettingsPanel.tsx:514
+#: src/pages/VaultSettingsPanel.tsx:704
 msgid "Every current and future member of {0} can use this key on its site, from their bots and yours that you can see, including webhooks and routines."
 msgstr ""
 
 #: src/pages/ShareBotDialog.tsx:258
-msgid "Every current and future member of {spaceName} can use ticked keys on their sites, from their bots and yours that you can see, including webhooks and routines."
+msgid "Every current and future member of {spaceName} can use ticked keys on this bot. Use on other bots depends on each key’s settings in Vault."
 msgstr ""
 
 #: src/pages/bot-page/RoutineTriggers.tsx:81
@@ -2390,13 +2414,13 @@ msgstr "每周"
 msgid "Everyday"
 msgstr "日常"
 
-#: src/pages/VaultSettingsPanel.tsx:81
+#: src/pages/VaultSettingsPanel.tsx:102
 msgid "Everyone"
 msgstr ""
 
 #. placeholder {0}: space.name
-#: src/pages/VaultSettingsPanel.tsx:474
-#: src/pages/VaultSettingsPanel.tsx:476
+#: src/pages/VaultSettingsPanel.tsx:663
+#: src/pages/VaultSettingsPanel.tsx:665
 msgid "Everyone in {0}"
 msgstr ""
 
@@ -2432,7 +2456,7 @@ msgstr ""
 msgid "Extra high"
 msgstr "极高"
 
-#: src/pages/bot-page/BotActivity.tsx:365
+#: src/pages/bot-page/BotActivity.tsx:399
 #: src/pages/bot-page/routine-copy.ts:47
 #: src/pages/run-status-label.ts:19
 #: src/pages/shell/routine-run-line.tsx:48
@@ -2449,7 +2473,7 @@ msgstr "{when}失败"
 msgid "Failed to send message"
 msgstr "发送消息失败"
 
-#: src/pages/bot-page/BotActivity.tsx:428
+#: src/pages/bot-page/BotActivity.tsx:462
 #: src/pages/quick-bar/use-quick-bar-thread.ts:206
 #: src/pages/shell/use-thread-send.ts:309
 #: src/pages/shell/use-thread-send.ts:328
@@ -2465,7 +2489,7 @@ msgstr "失败。"
 msgid "Failure handling"
 msgstr "失败处理"
 
-#: src/pages/shell/session-view.tsx:230
+#: src/components/RunFacts.tsx:39
 msgid "Fallback"
 msgstr "回退"
 
@@ -2600,14 +2624,14 @@ msgstr "请挂断，然后输入屏幕上的代码。"
 msgid "header"
 msgstr "请求头"
 
-#: src/pages/VaultSettingsPanel.tsx:244
-#: src/pages/VaultSettingsPanel.tsx:393
+#: src/pages/VaultSettingsPanel.tsx:283
+#: src/pages/VaultSettingsPanel.tsx:485
 msgid "Header"
 msgstr ""
 
 #: src/pages/custom-apps/AppEditor.tsx:133
-#: src/pages/VaultSettingsPanel.tsx:248
-#: src/pages/VaultSettingsPanel.tsx:401
+#: src/pages/VaultSettingsPanel.tsx:288
+#: src/pages/VaultSettingsPanel.tsx:496
 msgid "Header name"
 msgstr "请求头名称"
 
@@ -2718,11 +2742,11 @@ msgstr "导入"
 msgid "Improve accuracy by setting up a decision model."
 msgstr "设置决策模型可以更准确地标记操作。"
 
-#: src/pages/bot-page/BotActivity.tsx:272
+#: src/pages/bot-page/BotActivity.tsx:299
 msgid "In progress"
 msgstr ""
 
-#: src/components/AgentSteps.tsx:96
+#: src/components/AgentSteps.tsx:58
 msgid "Input"
 msgstr "输入"
 
@@ -2799,8 +2823,8 @@ msgstr "保留记忆"
 msgid "key"
 msgstr "密钥"
 
-#: src/pages/VaultSettingsPanel.tsx:253
-#: src/pages/VaultSettingsPanel.tsx:412
+#: src/pages/VaultSettingsPanel.tsx:294
+#: src/pages/VaultSettingsPanel.tsx:510
 msgid "Key"
 msgstr ""
 
@@ -2839,7 +2863,7 @@ msgstr "上次运行失败"
 msgid "Later"
 msgstr ""
 
-#: src/pages/GroupPanel.tsx:473
+#: src/pages/GroupPanel.tsx:480
 msgid "Lead bot"
 msgstr "主导机器人"
 
@@ -2860,11 +2884,11 @@ msgid "Leave {0}?"
 msgstr ""
 
 #: src/pages/BotContextMenu.tsx:242
-#: src/pages/GroupPanel.tsx:419
+#: src/pages/GroupPanel.tsx:426
 msgid "Leave channel"
 msgstr "退出频道"
 
-#: src/pages/GroupPanel.tsx:419
+#: src/pages/GroupPanel.tsx:426
 #: src/pages/shell/dialogs.tsx:611
 msgid "Leaving…"
 msgstr "正在退出…"
@@ -2930,7 +2954,7 @@ msgstr "正在加载语音提供方…"
 #: src/App.tsx:79
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:165
-#: src/pages/shell/session-view.tsx:129
+#: src/pages/shell/session-view.tsx:123
 #: src/pages/shell/transcript.tsx:515
 msgid "Loading…"
 msgstr "加载中…"
@@ -2938,6 +2962,11 @@ msgstr "加载中…"
 #: src/pages/shell/user-menu.tsx:95
 msgid "Log out"
 msgstr "退出登录"
+
+#: src/pages/VaultSettingsPanel.tsx:151
+#: src/pages/VaultSettingsPanel.tsx:455
+msgid "Login"
+msgstr ""
 
 #: src/pages/Auth.tsx:217
 msgid "Lost the key?"
@@ -2992,23 +3021,24 @@ msgstr "这是 {name}。"
 msgid "Members"
 msgstr ""
 
-#: src/pages/GroupPanel.tsx:461
+#: src/pages/GroupPanel.tsx:468
 msgid "Members ({GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX})"
 msgstr "成员（{GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX}）"
 
-#: src/pages/GroupPanel.tsx:264
+#: src/pages/GroupPanel.tsx:265
 msgid "Members (pick {GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX})"
 msgstr "成员（选择 {GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX} 个）"
 
+#: src/pages/AccountMemory.tsx:133
 #: src/pages/bot-page/KnowledgeTab.tsx:40
 #: src/pages/KnowledgeSection.tsx:104
-#: src/pages/MemoryLines.tsx:331
+#: src/pages/MemoryLines.tsx:339
 #: src/pages/settings-sections.ts:44
 msgid "Memory"
 msgstr "记忆"
 
 #: src/pages/KnowledgeSection.tsx:228
-#: src/pages/MemoryLines.tsx:245
+#: src/pages/MemoryLines.tsx:253
 msgid "Memory changed elsewhere. Your edits weren’t saved."
 msgstr "记忆已在别处更新。你的修改未保存。"
 
@@ -3028,7 +3058,7 @@ msgstr "提及"
 msgid "Mentions only"
 msgstr ""
 
-#: src/pages/bot-page/BotActivity.tsx:376
+#: src/pages/bot-page/BotActivity.tsx:410
 #: src/pages/shell/composer.tsx:372
 #: src/pages/shell/message-view.tsx:92
 #: src/pages/shell/message-view.tsx:306
@@ -3104,6 +3134,7 @@ msgstr "分钟"
 msgid "minutes"
 msgstr "分钟"
 
+#: src/components/RunFacts.tsx:34
 #: src/pages/bot-page/SettingDetails.tsx:146
 #: src/pages/bot-page/SettingsTab.tsx:30
 #: src/pages/DecisionModelSettingsPanel.tsx:158
@@ -3113,7 +3144,6 @@ msgstr "分钟"
 #: src/pages/Onboarding.tsx:554
 #: src/pages/Onboarding.tsx:572
 #: src/pages/Onboarding.tsx:601
-#: src/pages/shell/session-view.tsx:225
 msgid "Model"
 msgstr "模型"
 
@@ -3183,14 +3213,14 @@ msgstr ""
 #: src/pages/bot-page/BotHero.tsx:38
 #: src/pages/bot-page/RoutineCreateForm.tsx:76
 #: src/pages/bot-page/RoutineDetail.tsx:112
-#: src/pages/GroupPanel.tsx:241
-#: src/pages/GroupPanel.tsx:439
+#: src/pages/GroupPanel.tsx:242
+#: src/pages/GroupPanel.tsx:446
 #: src/pages/shell/bot-panel.tsx:114
 #: src/pages/shell/dialogs.tsx:74
 #: src/pages/shell/dialogs.tsx:189
 #: src/pages/shell/dialogs.tsx:252
 #: src/pages/SpaceGeneralSettings.tsx:118
-#: src/pages/VaultSettingsPanel.tsx:377
+#: src/pages/VaultSettingsPanel.tsx:468
 msgid "Name"
 msgstr "名称"
 
@@ -3198,7 +3228,7 @@ msgstr "名称"
 msgid "Name this bot"
 msgstr "给这个 Bot 命名"
 
-#: src/pages/GroupPanel.tsx:246
+#: src/pages/GroupPanel.tsx:247
 msgid "Name this channel"
 msgstr "给这个频道命名"
 
@@ -3222,7 +3252,7 @@ msgstr "需要你处理"
 msgid "Needs your call"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:355
+#: src/pages/VaultSettingsPanel.tsx:432
 msgid "New API key"
 msgstr ""
 
@@ -3230,9 +3260,13 @@ msgstr ""
 msgid "New bot"
 msgstr "新建 Bot"
 
-#: src/pages/GroupPanel.tsx:233
+#: src/pages/GroupPanel.tsx:234
 msgid "New channel"
 msgstr "新建频道"
+
+#: src/pages/VaultSettingsPanel.tsx:432
+msgid "New login"
+msgstr ""
 
 #: src/pages/ScratchpadSection.tsx:186
 msgid "New open-work item"
@@ -3276,7 +3310,7 @@ msgstr "下一个 Bot"
 msgid "Next image"
 msgstr "下一张图片"
 
-#: src/pages/bot-page/BotActivity.tsx:252
+#: src/pages/bot-page/BotActivity.tsx:273
 msgid "No activity yet"
 msgstr "暂无动态"
 
@@ -3287,6 +3321,11 @@ msgstr "还没有 Agent 连接。"
 #: src/pages/PluginsOverlay.tsx:247
 msgid "No apps match your search."
 msgstr "没有匹配的应用。"
+
+#: src/pages/VaultSettingsPanel.tsx:241
+#: src/pages/VaultSettingsPanel.tsx:577
+msgid "No bots"
+msgstr ""
 
 #: src/pages/shell/bot-picker.tsx:63
 msgid "No bots match"
@@ -3330,7 +3369,7 @@ msgstr "已停用"
 msgid "No managed app catalog is configured on this deployment."
 msgstr "此部署未配置托管应用目录。"
 
-#: src/pages/VaultSettingsPanel.tsx:116
+#: src/pages/VaultSettingsPanel.tsx:137
 msgid "No match"
 msgstr ""
 
@@ -3350,7 +3389,7 @@ msgstr "没有可用的模型目录。"
 msgid "No model connected"
 msgstr "未连接模型"
 
-#: src/pages/bot-page/BotActivity.tsx:604
+#: src/pages/bot-page/BotActivity.tsx:636
 msgid "No report"
 msgstr "无报告"
 
@@ -3409,7 +3448,7 @@ msgstr ""
 msgid "Not sent"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:111
+#: src/pages/VaultSettingsPanel.tsx:132
 msgid "Nothing in your vault yet"
 msgstr ""
 
@@ -3426,11 +3465,11 @@ msgstr "手头没事儿。"
 msgid "Nothing remembered yet"
 msgstr "暂无记忆"
 
-#: src/pages/AccountMemory.tsx:223
+#: src/pages/AccountMemory.tsx:229
 msgid "Nothing yet"
 msgstr "暂无内容"
 
-#: src/pages/AccountMemory.tsx:316
+#: src/pages/AccountMemory.tsx:323
 msgid "Noticed in your apps {count}"
 msgstr "在你的应用中发现 {count} 条"
 
@@ -3496,9 +3535,9 @@ msgstr "打开"
 msgid "Open channel"
 msgstr "打开频道"
 
-#: src/pages/bot-page/BotActivity.tsx:611
-#: src/pages/MemoryLines.tsx:283
-#: src/pages/MemoryLines.tsx:285
+#: src/pages/bot-page/BotActivity.tsx:643
+#: src/pages/MemoryLines.tsx:291
+#: src/pages/MemoryLines.tsx:293
 msgid "Open in chat"
 msgstr "在聊天中打开"
 
@@ -3510,7 +3549,7 @@ msgstr "全屏打开"
 msgid "Open in full window"
 msgstr "在完整窗口中打开"
 
-#: src/pages/quick-bar/QuickBarPage.tsx:268
+#: src/pages/quick-bar/QuickBarPage.tsx:272
 msgid "Open in Tangow"
 msgstr ""
 
@@ -3576,7 +3615,7 @@ msgstr "其他模型…"
 msgid "Other…"
 msgstr ""
 
-#: src/components/AgentSteps.tsx:97
+#: src/components/AgentSteps.tsx:59
 msgid "Output"
 msgstr "输出"
 
@@ -3593,6 +3632,8 @@ msgstr "搁置"
 #: src/pages/AccountProfileSettings.tsx:180
 #: src/pages/Auth.tsx:197
 #: src/pages/Auth.tsx:341
+#: src/pages/VaultSettingsPanel.tsx:294
+#: src/pages/VaultSettingsPanel.tsx:510
 msgid "Password"
 msgstr "密码"
 
@@ -3630,7 +3671,7 @@ msgstr "粘贴你的 API 密钥"
 msgid "Paused"
 msgstr "已暂停"
 
-#: src/pages/GroupPanel.tsx:133
+#: src/pages/GroupPanel.tsx:134
 msgid "People"
 msgstr "成员"
 
@@ -3845,8 +3886,8 @@ msgstr ""
 #: src/pages/plugins/connection-detail.tsx:110
 #: src/pages/ScratchpadSection.tsx:165
 #: src/pages/SpaceGeneralSettings.tsx:244
-#: src/pages/VaultSettingsPanel.tsx:211
-#: src/pages/VaultSettingsPanel.tsx:272
+#: src/pages/VaultSettingsPanel.tsx:249
+#: src/pages/VaultSettingsPanel.tsx:316
 msgid "Remove"
 msgstr "移除"
 
@@ -3858,7 +3899,7 @@ msgid "Remove {0}"
 msgstr "移除 {0}"
 
 #. placeholder {0}: owned.name
-#: src/pages/VaultSettingsPanel.tsx:211
+#: src/pages/VaultSettingsPanel.tsx:249
 msgid "Remove {0}?"
 msgstr ""
 
@@ -3887,11 +3928,11 @@ msgstr "移除预览"
 msgid "Remove webhook?"
 msgstr "移除 Webhook？"
 
-#: src/pages/MemoryLines.tsx:113
+#: src/pages/MemoryLines.tsx:114
 msgid "Removed {count}"
 msgstr "已移除 {count} 条"
 
-#: src/pages/MemoryLines.tsx:129
+#: src/pages/MemoryLines.tsx:130
 msgid "Removed {date}"
 msgstr "移除于 {date}"
 
@@ -3925,9 +3966,13 @@ msgid "Replace API key"
 msgstr "替换 API 密钥"
 
 #: src/pages/ProvidersSettings.tsx:316
-#: src/pages/VaultSettingsPanel.tsx:425
+#: src/pages/VaultSettingsPanel.tsx:551
 msgid "Replace key"
 msgstr "替换密钥"
+
+#: src/pages/VaultSettingsPanel.tsx:551
+msgid "Replace password"
+msgstr ""
 
 #: src/components/DraftCard.tsx:239
 msgid "Replaced"
@@ -3951,7 +3996,7 @@ msgstr "正在回复 {replyName}"
 msgid "Request"
 msgstr "请求"
 
-#: src/pages/shell/session-view.tsx:228
+#: src/components/RunFacts.tsx:37
 msgid "Requested"
 msgstr "请求"
 
@@ -3986,7 +4031,7 @@ msgid "Restart to update"
 msgstr ""
 
 #: src/pages/bot-page/BotPage.tsx:360
-#: src/pages/MemoryLines.tsx:142
+#: src/pages/MemoryLines.tsx:143
 #: src/pages/shell/sidebar-footer.tsx:82
 #: src/pages/shell/sidebar-footer.tsx:113
 msgid "Restore"
@@ -3999,7 +4044,7 @@ msgstr "恢复"
 msgid "Restore {0}"
 msgstr ""
 
-#: src/pages/MemoryLines.tsx:137
+#: src/pages/MemoryLines.tsx:138
 msgid "Restore {text}"
 msgstr "恢复 {text}"
 
@@ -4037,7 +4082,7 @@ msgstr "重试"
 
 #: src/App.tsx:208
 #: src/pages/PeerMessagesOverlay.tsx:176
-#: src/pages/shell/session-view.tsx:124
+#: src/pages/shell/session-view.tsx:118
 msgid "Retry now"
 msgstr "立即重试"
 
@@ -4083,17 +4128,17 @@ msgstr "轮换密钥"
 msgid "Rotate key?"
 msgstr ""
 
-#: src/pages/bot-page/BotActivity.tsx:376
+#: src/pages/bot-page/BotActivity.tsx:410
 #: src/pages/bot-page/RoutineCreateForm.tsx:46
 msgid "Routine"
 msgstr "例行任务"
 
 #: src/components/AskCard.tsx:112
-#: src/pages/bot-page/BotActivity.tsx:333
+#: src/pages/bot-page/BotActivity.tsx:367
 msgid "Routine created"
 msgstr "例行任务已创建"
 
-#: src/pages/bot-page/BotActivity.tsx:333
+#: src/pages/bot-page/BotActivity.tsx:367
 msgid "Routine created by {by}"
 msgstr "{by} 创建的例行任务"
 
@@ -4106,11 +4151,11 @@ msgstr "例行任务已更新"
 msgid "Routines"
 msgstr "例行任务"
 
-#: src/pages/shell/session-view.tsx:227
+#: src/components/RunFacts.tsx:36
 msgid "Routing"
 msgstr "路由"
 
-#: src/pages/shell/session-view.tsx:269
+#: src/components/RunFacts.tsx:68
 msgid "Run"
 msgstr "运行"
 
@@ -4122,7 +4167,7 @@ msgstr "运行时间"
 msgid "Run time must be in the future."
 msgstr "运行时间必须是将来的时间。"
 
-#: src/pages/bot-page/BotActivity.tsx:367
+#: src/pages/bot-page/BotActivity.tsx:401
 #: src/pages/run-status-label.ts:11
 #: src/pages/shell/message-view.tsx:306
 msgid "Running"
@@ -4144,18 +4189,18 @@ msgstr ""
 #: src/components/teach/SkillDraftCard.tsx:142
 #: src/pages/custom-apps/AppEditor.tsx:160
 #: src/pages/ExternalConversationSettings.tsx:255
-#: src/pages/GroupPanel.tsx:499
+#: src/pages/GroupPanel.tsx:506
 #: src/pages/KnowledgeSection.tsx:266
 #: src/pages/KnowledgeSection.tsx:737
-#: src/pages/MemoryLines.tsx:368
+#: src/pages/MemoryLines.tsx:376
 #: src/pages/model-settings/model-detail.tsx:289
 #: src/pages/shell/dialogs.tsx:268
-#: src/pages/VaultSettingsPanel.tsx:425
+#: src/pages/VaultSettingsPanel.tsx:551
 msgid "Save"
 msgstr "保存"
 
-#: src/pages/AccountMemory.tsx:343
-#: src/pages/AccountMemory.tsx:345
+#: src/pages/AccountMemory.tsx:350
+#: src/pages/AccountMemory.tsx:352
 msgid "Save to memory"
 msgstr "存入记忆"
 
@@ -4195,7 +4240,7 @@ msgstr ""
 #: src/components/AskCard.tsx:522
 #: src/components/teach/SkillDraftCard.tsx:142
 #: src/pages/bot-page/page-kit.tsx:51
-#: src/pages/GroupPanel.tsx:499
+#: src/pages/GroupPanel.tsx:506
 #: src/pages/model-settings/model-detail.tsx:287
 #: src/pages/shell/dialogs.tsx:268
 msgid "Saving…"
@@ -4217,7 +4262,7 @@ msgstr "屏幕"
 #: src/pages/shell/command-palette.tsx:221
 #: src/pages/shell/sidebar-rail.tsx:265
 #: src/pages/shell/sidebar-rail.tsx:281
-#: src/pages/VaultSettingsPanel.tsx:95
+#: src/pages/VaultSettingsPanel.tsx:116
 msgid "Search"
 msgstr "搜索"
 
@@ -4249,7 +4294,7 @@ msgstr "搜索模型"
 msgid "Search skills"
 msgstr "搜索技能"
 
-#: src/pages/VaultSettingsPanel.tsx:94
+#: src/pages/VaultSettingsPanel.tsx:115
 msgid "Search the vault"
 msgstr ""
 
@@ -4259,6 +4304,12 @@ msgstr "正在搜索…"
 
 #: src/components/AskCard.tsx:193
 msgid "Section"
+msgstr ""
+
+#: src/pages/VaultSettingsPanel.tsx:242
+#: src/pages/VaultSettingsPanel.tsx:246
+#: src/pages/VaultSettingsPanel.tsx:578
+msgid "Selected bots"
 msgstr ""
 
 #: src/components/ask/QuestionCard.tsx:209
@@ -4294,9 +4345,9 @@ msgstr "正在发送…"
 msgid "Sent"
 msgstr "已发送"
 
-#: src/pages/VaultSettingsPanel.tsx:242
-#: src/pages/VaultSettingsPanel.tsx:383
-#: src/pages/VaultSettingsPanel.tsx:385
+#: src/pages/VaultSettingsPanel.tsx:281
+#: src/pages/VaultSettingsPanel.tsx:475
+#: src/pages/VaultSettingsPanel.tsx:477
 msgid "Sent as"
 msgstr ""
 
@@ -4329,10 +4380,10 @@ msgstr "设置"
 
 #: src/pages/bot-page/BotPage.tsx:104
 #: src/pages/MessagingSettingsOverlay.tsx:374
-#: src/pages/SettingsOverlay.tsx:156
-#: src/pages/SettingsOverlay.tsx:230
-#: src/pages/SettingsOverlay.tsx:281
-#: src/pages/SettingsOverlay.tsx:308
+#: src/pages/SettingsOverlay.tsx:158
+#: src/pages/SettingsOverlay.tsx:232
+#: src/pages/SettingsOverlay.tsx:283
+#: src/pages/SettingsOverlay.tsx:310
 #: src/pages/shell/command-palette.tsx:281
 #: src/pages/shell/user-menu.tsx:63
 #: src/pages/shell/user-menu.tsx:70
@@ -4362,7 +4413,7 @@ msgstr ""
 msgid "Share {0}"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:255
+#: src/pages/VaultSettingsPanel.tsx:299
 msgid "Shared by"
 msgstr ""
 
@@ -4370,12 +4421,12 @@ msgstr ""
 msgid "Shared chat with 2-6 bots. They all reply in the same thread."
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:257
-#: src/pages/VaultSettingsPanel.tsx:472
+#: src/pages/VaultSettingsPanel.tsx:301
+#: src/pages/VaultSettingsPanel.tsx:661
 msgid "Shared with"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:139
+#: src/pages/VaultSettingsPanel.tsx:164
 msgid "Shared with you"
 msgstr ""
 
@@ -4387,7 +4438,7 @@ msgstr ""
 msgid "Show agent steps and run logs."
 msgstr "显示智能体步骤和运行日志。"
 
-#: src/pages/AccountMemory.tsx:271
+#: src/pages/AccountMemory.tsx:278
 msgid "Show all {count}"
 msgstr "显示全部 {count} 条"
 
@@ -4395,7 +4446,7 @@ msgstr "显示全部 {count} 条"
 msgid "Show direct messages"
 msgstr ""
 
-#: src/pages/bot-page/BotActivity.tsx:296
+#: src/pages/bot-page/BotActivity.tsx:322
 msgid "Show earlier"
 msgstr "显示更早的"
 
@@ -4435,20 +4486,25 @@ msgstr "登录"
 msgid "Sign up"
 msgstr "注册"
 
+#: src/pages/quick-bar/QuickBarPage.tsx:254
+#: src/pages/shell/transcript.tsx:474
+msgid "Signing in"
+msgstr ""
+
 #: src/pages/BotContextMenu.tsx:168
 msgid "Silence notifications"
 msgstr ""
 
-#: src/pages/AccountMemory.tsx:335
+#: src/pages/AccountMemory.tsx:342
 msgid "since {date}"
 msgstr "自 {date} 起"
 
-#: src/pages/bot-page/BotActivity.tsx:418
+#: src/pages/bot-page/BotActivity.tsx:452
 msgid "Since {time}"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:240
-#: src/pages/VaultSettingsPanel.tsx:370
+#: src/pages/VaultSettingsPanel.tsx:278
+#: src/pages/VaultSettingsPanel.tsx:461
 msgid "Site"
 msgstr ""
 
@@ -4532,7 +4588,7 @@ msgstr "指定智能体"
 msgid "Start recording"
 msgstr "开始录制"
 
-#: src/pages/shell/session-view.tsx:238
+#: src/components/RunFacts.tsx:47
 msgid "Started"
 msgstr "开始"
 
@@ -4557,7 +4613,7 @@ msgstr "stdio 命令"
 msgid "Steps"
 msgstr "步骤"
 
-#: src/pages/bot-page/BotActivity.tsx:438
+#: src/pages/bot-page/BotActivity.tsx:472
 #: src/pages/shell/composer.tsx:378
 #: src/pages/shell/side-panel.tsx:362
 #: src/pages/shell/side-panel.tsx:367
@@ -4609,7 +4665,7 @@ msgstr "支持图片"
 msgid "Supports thinking"
 msgstr "支持思考"
 
-#: src/pages/SettingsOverlay.tsx:599
+#: src/pages/SettingsOverlay.tsx:601
 msgid "Switch space"
 msgstr "切换空间"
 
@@ -4679,12 +4735,20 @@ msgstr ""
 msgid "The API did not come back. Refresh this page."
 msgstr "API 未恢复。请刷新此页面。"
 
-#: src/pages/VaultSettingsPanel.tsx:518
+#: src/pages/VaultSettingsPanel.tsx:534
+msgid "The bot’s computer receives this password."
+msgstr ""
+
+#: src/pages/VaultSettingsPanel.tsx:711
+msgid "These people can use this key on its site through the selected bots they can access."
+msgstr ""
+
+#: src/pages/VaultSettingsPanel.tsx:710
 msgid "These people can use this key on its site, from their bots and yours that you can see, including webhooks and routines."
 msgstr ""
 
 #: src/pages/ShareBotDialog.tsx:259
-msgid "These people can use ticked keys on their sites, from their bots and yours that you can see, including webhooks and routines."
+msgid "These people can use ticked keys on this bot. Use on other bots depends on each key’s settings in Vault."
 msgstr ""
 
 #: src/pages/bot-page/SettingDetails.tsx:189
@@ -4699,7 +4763,7 @@ msgstr "此访问令牌被拒绝。"
 msgid "This app needs an access token."
 msgstr "此应用需要访问令牌。"
 
-#: src/components/AgentSteps.tsx:101
+#: src/components/AgentSteps.tsx:63
 msgid "This call ran before step details were recorded."
 msgstr "此调用发生在记录步骤详情之前。"
 
@@ -4737,7 +4801,7 @@ msgstr "没有 Bot 就无法分配此服务器。"
 msgid "This subscription sign-in is not available in Tangow yet. Use a deployment credential or choose another provider."
 msgstr "此订阅登录在 Tangow 中尚不可用。请使用部署凭据或选择其他提供方。"
 
-#: src/components/AgentSteps.tsx:57
+#: src/components/AgentSteps.tsx:103
 msgid "Thought for {duration} · {stepCount, plural, one {# step} other {# steps}}"
 msgstr ""
 
@@ -4762,7 +4826,7 @@ msgstr ""
 msgid "To:"
 msgstr "至:"
 
-#: src/pages/bot-page/BotActivity.tsx:268
+#: src/pages/bot-page/BotActivity.tsx:295
 #: src/pages/PeerMessagesOverlay.tsx:205
 #: src/pages/shell/image-viewer.tsx:265
 #: src/pages/shell/library.tsx:148
@@ -4770,7 +4834,7 @@ msgstr "至:"
 msgid "Today"
 msgstr "今天"
 
-#: src/pages/shell/session-view.tsx:233
+#: src/components/RunFacts.tsx:42
 msgid "Tokens"
 msgstr "令牌"
 
@@ -4786,7 +4850,7 @@ msgstr "传输方式"
 msgid "Treat like a person"
 msgstr ""
 
-#: src/pages/shell/session-view.tsx:231
+#: src/components/RunFacts.tsx:40
 msgid "Trigger"
 msgstr "触发"
 
@@ -4849,8 +4913,8 @@ msgstr ""
 
 #: src/components/ComputerMaintenanceActions.tsx:116
 #: src/components/SoftwareUpdateSection.tsx:260
-#: src/pages/SettingsOverlay.tsx:467
-#: src/pages/SettingsOverlay.tsx:467
+#: src/pages/SettingsOverlay.tsx:469
+#: src/pages/SettingsOverlay.tsx:469
 #: src/pages/shell/computer-preview.tsx:104
 msgid "Update available"
 msgstr "有可用更新"
@@ -4938,8 +5002,9 @@ msgstr "使用 socks5://、http:// 或 https://，需包含主机和端口，不
 msgid "Use this model"
 msgstr "使用此模型"
 
-#: src/pages/VaultSettingsPanel.tsx:251
-#: src/pages/VaultSettingsPanel.tsx:407
+#: src/pages/VaultSettingsPanel.tsx:291
+#: src/pages/VaultSettingsPanel.tsx:493
+#: src/pages/VaultSettingsPanel.tsx:506
 msgid "Username"
 msgstr ""
 
@@ -4980,7 +5045,7 @@ msgstr "语音"
 msgid "Voice and replies"
 msgstr "语音与回复"
 
-#: src/pages/bot-page/BotActivity.tsx:368
+#: src/pages/bot-page/BotActivity.tsx:402
 msgid "Waiting"
 msgstr "等待中"
 
@@ -5045,8 +5110,8 @@ msgstr "每次运行时，这个例行任务应做什么？"
 msgid "What this bot is for"
 msgstr "这个 Bot 是做什么的"
 
-#: src/pages/GroupPanel.tsx:257
-#: src/pages/GroupPanel.tsx:454
+#: src/pages/GroupPanel.tsx:258
+#: src/pages/GroupPanel.tsx:461
 msgid "What this channel is for"
 msgstr "这个频道是做什么的"
 
@@ -5075,7 +5140,7 @@ msgstr "何时使用"
 msgid "Workspace root"
 msgstr "工作区根目录"
 
-#: src/pages/bot-page/BotActivity.tsx:350
+#: src/pages/bot-page/BotActivity.tsx:384
 msgid "Write its first instructions"
 msgstr "编写它的第一份指令"
 
@@ -5083,7 +5148,7 @@ msgstr "编写它的第一份指令"
 msgid "Yearly on {date} at {time}"
 msgstr "每年{date} {time}"
 
-#: src/pages/bot-page/BotActivity.tsx:269
+#: src/pages/bot-page/BotActivity.tsx:296
 #: src/pages/PeerMessagesOverlay.tsx:206
 #: src/pages/shell/image-viewer.tsx:266
 #: src/pages/shell/library.tsx:149
@@ -5131,40 +5196,4 @@ msgstr ""
 
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
-msgstr ""
-
-#: src/pages/VaultSettingsPanel.tsx:245
-#: src/pages/VaultSettingsPanel.tsx:250
-#: src/pages/VaultSettingsPanel.tsx:544
-#: src/pages/VaultSettingsPanel.tsx:562
-#: src/pages/VaultSettingsPanel.tsx:565
-msgid "All bots"
-msgstr ""
-
-#. placeholder {0}: space.name
-#: src/pages/VaultSettingsPanel.tsx:677
-msgid "Current and future members of {0} can use this key on its site through the selected bots they can access."
-msgstr ""
-
-#: src/pages/ShareBotDialog.tsx:258
-msgid "Every current and future member of {spaceName} can use ticked keys on this bot. Use on other bots depends on each key’s settings in Vault."
-msgstr ""
-
-#: src/pages/VaultSettingsPanel.tsx:246
-#: src/pages/VaultSettingsPanel.tsx:545
-msgid "No bots"
-msgstr ""
-
-#: src/pages/VaultSettingsPanel.tsx:247
-#: src/pages/VaultSettingsPanel.tsx:251
-#: src/pages/VaultSettingsPanel.tsx:546
-msgid "Selected bots"
-msgstr ""
-
-#: src/pages/VaultSettingsPanel.tsx:683
-msgid "These people can use this key on its site through the selected bots they can access."
-msgstr ""
-
-#: src/pages/ShareBotDialog.tsx:259
-msgid "These people can use ticked keys on this bot. Use on other bots depends on each key’s settings in Vault."
 msgstr ""

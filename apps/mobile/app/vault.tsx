@@ -79,7 +79,10 @@ export default function Vault() {
                   label={item.name}
                   subline={[
                     new URL(item.origin).host,
-                    keyAudienceLabel(item, read.value.people, t("Everyone")),
+                    item.auth.type === "login" ? t("Login") : t("API key"),
+                    item.auth.type === "login"
+                      ? ""
+                      : keyAudienceLabel(item, read.value.people, t("Everyone")),
                   ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -106,7 +109,7 @@ export default function Vault() {
         ) : (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>{t("Nothing in your vault yet")}</Text>
-            <Text style={styles.note}>{t("Add a key, or let a bot ask you for one.")}</Text>
+            <Text style={styles.note}>{t("Add a login or an API key.")}</Text>
           </View>
         )}
       </ScrollView>
