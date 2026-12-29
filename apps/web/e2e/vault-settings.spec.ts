@@ -398,19 +398,33 @@ test("an owner shares the key a bot saved with someone, who sees it under Shared
   await guestContext.close();
 });
 
-test("keeps cards and contact details private and editable in the vault", async ({
+test("saves complete contact details and links a card from the vault", async ({
   page,
 }, testInfo) => {
-  const number = "4242424242424242";
+  const number = "4242-4242-4242-4242";
   await signup(page, `vault-records-${Date.now()}@tangow.test`, "password12", "Vault owner");
   await completeOnboarding(page);
+  const botId = await createNamedBot(page, "Vault helper");
+  await rpc(page, "vault/put", {
+    name: "example_api",
+    origin: "https://api.example.test",
+    auth: { type: "bearer" },
+    value: "fake-api-key",
+  });
+  await rpc(page, "vault/put", {
+    name: "example_login",
+    origin: "https://app.example.test",
+    auth: { type: "login" },
+    value: "fake-password",
+    bots: [botId],
+  });
   const settings = await openUserSettings(page, "vault");
   const dialog = page.getByTestId("vault-item-dialog");
   const save = dialog.getByRole("button", { name: "Save", exact: true });
   const edit = dialog.getByRole("button", { name: "Edit", exact: true });
   const done = dialog.getByRole("button", { name: "Done", exact: true });
   const card = settings.getByRole("button", { name: /Travel card/ });
-  const contact = settings.getByRole("button", { name: /Alex Example/ });
+  const contact = settings.getByRole("button", { name: /Example home/ });
   const search = settings.getByRole("searchbox", { name: "Search the vault" });
 
   async function add(type: "Card" | "Contact details") {
@@ -418,90 +432,115 @@ test("keeps cards and contact details private and editable in the vault", async 
     await page.getByRole("menuitem", { name: type, exact: true }).click();
   }
 
-  async function capture(name: string) {
+  async function capture(name: string, scrollTo?: string) {
     await page.setViewportSize({ width: 1280, height: 720 });
+    if (scrollTo) await dialog.getByLabel(scrollTo, { exact: true }).scrollIntoViewIfNeeded();
     await captureScreenshot(page, testInfo, name);
     await page.setViewportSize({ width: 390, height: 844 });
+    if (scrollTo) await dialog.getByLabel(scrollTo, { exact: true }).scrollIntoViewIfNeeded();
     await captureScreenshot(page, testInfo, `${name}-phone`);
     await page.setViewportSize({ width: 1280, height: 720 });
   }
 
-  await add("Card");
-  await expect(dialog.getByRole("heading", { name: "New card" })).toBeVisible();
-  await capture("vault-card-add");
-  const numberField = dialog.getByLabel("Card number", { exact: true });
-  await numberField.fill(number);
-  await dialog.getByLabel("Expiry date").fill("12 / 49");
-  await dialog.getByLabel("Name on card (Optional)").fill("Alex Example");
-  await dialog.getByLabel("Nickname (Optional)").fill("Travel card");
-  await dialog.getByRole("button", { name: "Add a billing address (Optional)" }).click();
-  await dialog.getByLabel("Billing address (Optional)", { exact: true }).fill("42 Example Lane");
-  await save.click();
-  await expect(card).toContainText("•••• 4242");
-
   await add("Contact details");
   await expect(dialog.getByRole("heading", { name: "New contact details" })).toBeVisible();
-  await capture("vault-contact-add");
+  await capture("vault-contact-add", "Full name");
+  await capture("vault-contact-add-bottom", "Instructions");
   await dialog.getByLabel("Full name").fill("Alex Example");
-  await dialog.getByLabel("Email", { exact: true }).fill("alex@example.test");
+  await expect(save).toBeEnabled();
+  await dialog.getByLabel("Address", { exact: true }).fill("42 Example Lane");
+  await dialog.getByLabel("Address line 2").fill("Unit 5");
+  await dialog.getByLabel("City").fill("Example City");
+  await dialog.getByLabel("State or region").fill("Example Region");
+  await dialog.getByLabel("Country").selectOption("US");
+  await dialog.getByLabel("Postal code").fill("01234");
   await dialog.getByLabel("Phone", { exact: true }).fill("+1 202 555 0100");
-  await dialog.getByLabel("Address (Optional)", { exact: true }).fill("42 Example Lane");
+  await dialog.getByRole("button", { name: "Add a phone" }).click();
+  await dialog.getByLabel("Phone 2").fill("+1 202 555 0101");
+  await dialog.getByLabel("Email", { exact: true }).fill("alex@example.test");
+  await dialog.getByRole("button", { name: "Add an email" }).click();
+  await dialog.getByLabel("Email 2").fill("alt@example.test");
+  await dialog.getByLabel("Label", { exact: true }).fill("Example home");
+  await dialog.getByLabel("Instructions", { exact: true }).fill("Use for personal deliveries.");
+  await expect(dialog.getByRole("button", { name: "Bots No bots" })).toBeVisible();
   await save.click();
   await expect(contact).toBeVisible();
+
+  await add("Card");
+  await expect(dialog.getByRole("heading", { name: "New card" })).toBeVisible();
+  await capture("vault-card-add", "Card number");
+  const numberField = dialog.getByLabel("Card number", { exact: true });
+  const expiry = dialog.getByLabel("Expiry date", { exact: true });
+  const billing = dialog.getByLabel("Billing address (Optional)", { exact: true });
+  await numberField.fill(number);
+  await expiry.fill("1349");
+  await save.click();
+  await expect(dialog.getByRole("alert")).toHaveText("Enter an expiry date in MM / YY format");
+  await expiry.fill("1249");
+  await dialog.getByLabel("Name on card (Optional)").fill("Alex Example");
+  await dialog.getByLabel("Nickname (Optional)").fill("Travel card");
+  await billing.selectOption({ label: "Example home" });
+  await dialog.getByLabel("Instructions (Optional)").fill("Use for travel bookings.");
+  await dialog.getByRole("button", { name: "Bots No bots" }).click();
+  const helper = dialog.getByRole("checkbox", { name: "Vault helper" });
+  await expect(helper).not.toBeChecked();
+  await helper.click();
+  await save.click();
+  await expect(card).toContainText("•••• 4242");
   await capture("vault-records-filters");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const filters = settings.getByRole("group", { name: "Type" });
+  const all = await filters.getByRole("button", { name: "All 4" }).boundingBox();
+  const contacts = filters.getByRole("button", { name: "Contacts 1", exact: true });
+  const contactsBox = await contacts.boundingBox();
+  expect(contactsBox?.y).toBe(all?.y);
+  await contacts.click();
+  await expect(card).toBeHidden();
+  await capture("vault-contact-list");
+
+  await search.fill("example home");
+  await contact.click();
+  await expect(dialog.getByText("alt@example.test", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("+1 202 555 0101", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("United States")).toBeVisible();
+  await expect(dialog.getByText("42 Example Lane")).toBeVisible();
+  await capture("vault-contact-detail");
+
+  await edit.click();
+  await expect(dialog.getByLabel("Email 2")).toHaveValue("alt@example.test");
+  await capture("vault-contact-edit", "Full name");
+  await capture("vault-contact-edit-bottom", "Instructions");
+  await dialog.getByRole("button", { name: "Remove email" }).click();
+  await save.click();
+  await contact.click();
+  await expect(dialog.getByText("alt@example.test", { exact: false })).toBeHidden();
+  await done.click();
 
   await settings.getByRole("button", { name: "Cards 1", exact: true }).click();
   await expect(contact).toBeHidden();
+  await capture("vault-card-list");
   await search.fill("4242");
   await card.click();
   await expect(dialog.getByText("•••• 4242")).toBeVisible();
-  await expect(dialog.getByText("Alex Example", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("42 Example Lane")).toBeVisible();
+  await expect(dialog.getByText("Example home", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Vault helper", { exact: true })).toBeVisible();
   await expect(dialog).not.toContainText(number);
   await capture("vault-card-detail");
 
   await edit.click();
   await expect(numberField).toHaveValue("");
-  await expect(dialog.getByLabel("Billing address (Optional)", { exact: true })).toHaveValue(
-    "42 Example Lane",
-  );
-  await expect(dialog.getByLabel("Nickname (Optional)")).toHaveValue("Travel card");
-  await capture("vault-card-edit");
-  await dialog.getByLabel("Expiry date").fill("11 / 49");
+  await expect(billing.locator("option:checked")).toHaveText("Example home");
+  await capture("vault-card-edit", "Card number");
+  await expiry.fill("11/2049");
+  await dialog.getByLabel("Nickname (Optional)").clear();
   await save.click();
-  await card.click();
+  const renamedCard = settings.getByRole("button", { name: /Alex Example.*4242/ });
+  await renamedCard.click();
   await expect(dialog.getByText("11/49")).toBeVisible();
-  await expect(dialog.getByText("•••• 4242")).toBeVisible();
-  await done.click();
-
-  await settings.getByRole("button", { name: "Contacts 1", exact: true }).click();
-  await expect(card).toBeHidden();
-  await search.fill("alex");
-  await contact.click();
-  await expect(dialog.getByText("alex@example.test")).toBeVisible();
-  await expect(dialog.getByText("+1 202 555 0100")).toBeVisible();
-  await expect(dialog.getByText("42 Example Lane")).toBeVisible();
-  await capture("vault-contact-detail");
-
-  await edit.click();
-  await expect(dialog.getByLabel("Email", { exact: true })).toHaveValue("alex@example.test");
-  await dialog.getByLabel("Phone", { exact: true }).fill("+1 202 555 0101");
-  await save.click();
-  await contact.click();
-  await expect(dialog.getByText("+1 202 555 0101")).toBeVisible();
-
-  async function remove() {
-    await dialog.getByRole("button", { name: "Remove", exact: true }).click();
-    await page
-      .getByRole("alertdialog")
-      .getByRole("button", { name: "Remove", exact: true })
-      .click();
-    await expect(dialog).toBeHidden();
-  }
-
-  await remove();
-  await expect(contact).toBeHidden();
-  await card.click();
-  await remove();
-  await expect(settings.getByText("Nothing in your vault yet")).toBeVisible();
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  const confirmation = page.getByRole("alertdialog");
+  await expect(confirmation).toContainText("Remove Alex Example •••• 4242?");
+  await confirmation.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(renamedCard).toBeHidden();
 });

@@ -38,8 +38,8 @@ import {
 import { SpokenError } from "../components/bot-page/spoken-error";
 import { SegmentedPicker } from "../components/segmented-picker";
 import { UserAvatar } from "../components/user-avatar";
+import { VaultBotPicker } from "../components/vault-bot-picker";
 import { VaultField } from "../components/vault-field";
-import type { MobileBot } from "../lib/api";
 import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
 import { useI18n } from "../lib/i18n";
@@ -48,14 +48,7 @@ import { useThemedStyles } from "../lib/native";
 import { serverMessage } from "../lib/server-error";
 import { nativeTextStyle } from "../lib/typography";
 import type { VaultScreen } from "../lib/vault";
-import { readSpacePeople } from "../lib/vault";
-
-type VaultBot = Pick<MobileBot, "id" | "name">;
-
-async function readVaultBots() {
-  const bots = await rpc<MobileBot[]>("bots/list");
-  return bots.filter((bot) => bot.isOwner && !bot.archivedAt);
-}
+import { readSpacePeople, readVaultBots } from "../lib/vault";
 
 export default function VaultItem() {
   const { name, owner, origin, kind } = useLocalSearchParams<{
@@ -495,83 +488,6 @@ function VaultItemScreen({
         <SpokenError>{error}</SpokenError>
       </ScrollView>
     </>
-  );
-}
-
-function VaultBotPicker({
-  selection,
-  allowAll,
-  label,
-  bots,
-  failed,
-  onRetry,
-  disabled,
-  onChange,
-}: {
-  selection: VaultBots;
-  allowAll: boolean;
-  label: string;
-  bots: readonly VaultBot[] | null;
-  failed: boolean;
-  onRetry: () => void;
-  disabled: boolean;
-  onChange: (selection: VaultBots) => void;
-}) {
-  const { t } = useI18n();
-  const [open, setOpen] = useState(false);
-  const selected =
-    bots?.filter((bot) => selection !== "all" && selection.includes(bot.id)).map((bot) => bot.id) ??
-    [];
-
-  return (
-    <Group>
-      <Row
-        label={t("Bots")}
-        subline={label}
-        chevron={open ? "down" : true}
-        expanded={open}
-        onPress={() => setOpen(!open)}
-      />
-      {open && (allowAll || selection === "all") ? (
-        <Row
-          label={t("All bots")}
-          control={
-            <InkSwitch
-              accessibilityLabel={t("All bots")}
-              value={selection === "all"}
-              disabled={disabled}
-              onValueChange={(checked) => onChange(checked ? "all" : [])}
-            />
-          }
-        />
-      ) : null}
-      {open && selection !== "all" ? (
-        bots ? (
-          bots.map((bot) => (
-            <Row
-              key={bot.id}
-              label={bot.name}
-              control={
-                <InkSwitch
-                  accessibilityLabel={bot.name}
-                  value={selected.includes(bot.id)}
-                  disabled={disabled}
-                  onValueChange={(checked) =>
-                    onChange(
-                      checked ? [...selected, bot.id] : selected.filter((id) => id !== bot.id),
-                    )
-                  }
-                />
-              }
-            />
-          ))
-        ) : failed ? (
-          <LoadFailed onRetry={onRetry} />
-        ) : (
-          <LoadingRows />
-        )
-      ) : null}
-    </Group>
   );
 }
 

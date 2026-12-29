@@ -323,25 +323,75 @@ tags:
 - takeScreenshot: "10h4-vault-edit-login"
 - tapOn: "Cancel"
 - tapOn: "Add"
+- tapOn: "Contact details"
+- assertVisible: "New contact details"
+- takeScreenshot: "10l-vault-add-contact"
+- tapOn:
+    id: "vault-contact-name"
+- inputText: "Alex Example"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "vault-contact-phone"
+- tapOn:
+    id: "vault-contact-phone"
+- inputText: "+1 202 555 0100"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Add a phone"
+- tapOn: "Add a phone"
+- scrollUntilVisible:
+    element:
+      id: "vault-contact-phone1"
+- tapOn:
+    id: "vault-contact-phone1"
+- inputText: "+1 202 555 0101"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "vault-contact-email"
+- tapOn:
+    id: "vault-contact-email"
+- inputText: "alex@example.test"
+- hideKeyboard
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Alex Example(, .*)?"
+    timeout: 10000
+- tapOn: "Alex Example(, .*)?"
+- assertVisible: ".*alex@example.test.*"
+- takeScreenshot: "10m-vault-contact-detail"
+- tapOn: "Edit"
+- assertVisible: "Full name"
+- takeScreenshot: "10n-vault-edit-contact"
+- tapOn: "Cancel"
+- tapOn: "Done"
+- tapOn: "Add"
 - tapOn: "Card"
 - assertVisible: "New card"
 - takeScreenshot: "10i-vault-add-card"
 - tapOn:
     id: "vault-card-number"
-- inputText: "4242424242424242"
+- inputText: "4242-4242-4242-4242"
 - tapOn:
     id: "vault-card-expiry"
-- inputText: "12/49"
+- inputText: "1249"
 - tapOn:
     id: "vault-card-nickname"
 - inputText: "Travel card"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Billing address (Optional).*"
+- tapOn: "Billing address (Optional).*"
+- tapOn: "Alex Example"
 - tapOn: "Save"
 - extendedWaitUntil:
     visible: "Travel card(, .*)?"
     timeout: 10000
-- tapOn: "Cards 1"
+- takeScreenshot: "10o-vault-record-list"
 - tapOn: "Travel card(, .*)?"
 - assertVisible: ".*4242.*"
+- assertVisible: ".*Alex Example.*"
 - takeScreenshot: "10j-vault-card-detail"
 - tapOn: "Edit"
 - assertVisible: "Leave blank to keep the current number"
@@ -349,27 +399,7 @@ tags:
 - tapOn: "Cancel"
 - tapOn: "Remove"
 - tapOn: "Remove"
-- tapOn: "Add"
-- tapOn: "Contact details"
-- assertVisible: "New contact details"
-- takeScreenshot: "10l-vault-add-contact"
-- tapOn:
-    id: "vault-contact-name"
-- inputText: "Alex Example"
-- tapOn:
-    id: "vault-contact-email"
-- inputText: "alex@example.test"
-- tapOn:
-    id: "vault-contact-phone"
-- inputText: "+1 202 555 0100"
-- tapOn: "Save"
-- extendedWaitUntil:
-    visible: "Alex Example(, .*)?"
-    timeout: 10000
-- tapOn: "Contacts 1"
 - tapOn: "Alex Example(, .*)?"
-- assertVisible: ".*alex@example.test.*"
-- takeScreenshot: "10m-vault-contact-detail"
 - tapOn: "Remove"
 - tapOn: "Remove"
 - runFlow:

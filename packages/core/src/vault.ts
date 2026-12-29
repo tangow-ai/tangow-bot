@@ -7,6 +7,7 @@ import type {
   VaultRecordKind,
   VaultRecordSummary,
 } from "@tangow/contracts";
+import { isCurrentVaultExpiry, VaultCardExpiry, vaultCountryCodes } from "@tangow/contracts";
 import { siteOrigin } from "./bot-sharing.js";
 import { previewSiteInitial } from "./link-preview.js";
 
@@ -178,28 +179,69 @@ export function loginSiteOrigin(site: string): string | null {
 }
 
 export function vaultRecordDraft(kind: VaultRecordKind, item?: VaultRecordDetail) {
-  return kind === "card"
-    ? {
-        kind,
-        number: "",
-        expiry: item?.kind === "card" ? item.expiry : "",
-        holder: item?.kind === "card" ? (item.holder ?? "") : "",
-        nickname: item?.kind === "card" ? (item.nickname ?? "") : "",
-        billingAddress: item?.kind === "card" ? (item.billingAddress ?? "") : "",
-      }
+  const metadata = { instructions: item?.instructions ?? "", bots: item?.bots ?? ([] as string[]) };
+  if (kind === "card") {
+    const card = item?.kind === kind ? item : undefined;
+    return {
+      ...metadata,
+      kind,
+      number: "",
+      expiry: card?.expiry ?? "",
+      holder: card?.holder ?? "",
+      nickname: card?.nickname ?? "",
+      billingContactId: card?.billingContactId ?? null,
+    };
+  }
+  const contact = item?.kind === kind ? item : undefined;
+  return {
+    ...metadata,
+    kind,
+    fullName: contact?.fullName ?? "",
+    label: contact?.contactLabel ?? "",
+    address: contact?.address ?? "",
+    addressLine2: contact?.addressLine2 ?? "",
+    city: contact?.city ?? "",
+    region: contact?.region ?? "",
+    country: contact?.country ?? "",
+    postalCode: contact?.postalCode ?? "",
+    phones: contact?.phones?.length ? contact.phones : [""],
+    emails: contact?.emails?.length ? contact.emails : [""],
+  };
+}
+
+export function vaultRecordInput(draft: ReturnType<typeof vaultRecordDraft>) {
+  return draft.kind === "card"
+    ? { ...draft, number: draft.number.trim() }
     : {
-        kind,
-        fullName: item?.kind === "contact" ? item.fullName : "",
-        email: item?.kind === "contact" ? item.email : "",
-        phone: item?.kind === "contact" ? item.phone : "",
-        address: item?.kind === "contact" ? (item.address ?? "") : "",
+        ...draft,
+        phones: draft.phones.filter((value) => value.trim()),
+        emails: draft.emails.filter((value) => value.trim()),
       };
 }
 
 export function vaultRecordReady(draft: ReturnType<typeof vaultRecordDraft>, editing: boolean) {
   return draft.kind === "card"
     ? Boolean((editing || draft.number.trim()) && draft.expiry.trim())
-    : Boolean(draft.fullName.trim() && draft.email.trim() && draft.phone.trim());
+    : Boolean(draft.fullName.trim());
+}
+
+export function vaultExpiryIssue(value: string, previous: string | undefined, now = new Date()) {
+  const expiry = VaultCardExpiry.safeParse(value);
+  if (!expiry.success) return "format";
+  if (expiry.data !== previous && !isCurrentVaultExpiry(expiry.data, now)) return "expired";
+  return null;
+}
+
+export function vaultCountries(locale: string) {
+  const names = new Intl.DisplayNames(locale, { type: "region" });
+  const collator = new Intl.Collator(locale);
+  return vaultCountryCodes
+    .map((value) => ({ value, label: names.of(value) ?? value }))
+    .sort((a, b) => collator.compare(a.label, b.label));
+}
+
+export function vaultCountryName(code: string | undefined, locale: string) {
+  return code ? new Intl.DisplayNames(locale, { type: "region" }).of(code) : undefined;
 }
 
 export function maskedVaultCard(last4: string): string {

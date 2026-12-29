@@ -113,6 +113,9 @@ export {
   maxVaultSites,
   vaultAuthField,
   vaultBotLabel,
+  vaultCountries,
+  vaultCountryName,
+  vaultExpiryIssue,
   vaultFormAuth,
   vaultInitial,
   vaultInstructionsChange,
@@ -120,6 +123,7 @@ export {
   vaultLoginSubtitle,
   vaultNeedsNewValue,
   vaultRecordDraft,
+  vaultRecordInput,
   vaultRecordReady,
   vaultTypeView,
 } from "./vault.js";

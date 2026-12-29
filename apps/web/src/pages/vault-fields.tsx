@@ -6,7 +6,7 @@ export function VaultDetailRow({ label, children }: { label: string; children: R
   return (
     <div className="grid grid-cols-3 gap-4 px-3.5 py-3">
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className="col-span-2 min-w-0 wrap-anywhere">{children}</dd>
+      <dd className="col-span-2 min-w-0 wrap-anywhere whitespace-pre-line">{children}</dd>
     </div>
   );
 }
@@ -14,11 +14,14 @@ export function VaultDetailRow({ label, children }: { label: string; children: R
 export function LabeledInput({
   label,
   hint,
+  error,
   onChange,
   ...props
 }: {
   label: ReactNode;
   hint?: string;
+  error?: string;
+  required?: boolean;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
@@ -35,11 +38,16 @@ export function LabeledInput({
       <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
-        aria-describedby={hint ? `${id}-hint` : undefined}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error || hint ? `${id}-hint` : undefined}
         onChange={(event) => onChange(event.target.value)}
         {...props}
       />
-      {hint ? (
+      {error ? (
+        <p id={`${id}-hint`} role="alert" className="text-meta text-destructive">
+          {error}
+        </p>
+      ) : hint ? (
         <p id={`${id}-hint`} className="text-meta text-muted-foreground">
           {hint}
         </p>

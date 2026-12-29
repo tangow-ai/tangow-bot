@@ -482,6 +482,10 @@ msgstr "Ajoutez une clé ou laissez un bot vous en demander une."
 msgid "Add a model in Settings to use this."
 msgstr "Ajoutez un modèle dans les réglages pour utiliser cette option."
 
+#: src/pages/VaultRecordDialog.tsx:528
+msgid "Add a phone"
+msgstr "Ajouter un téléphone"
+
 #: src/pages/bot-page/routine-copy.ts:87
 msgid "Add a run time for this one-shot."
 msgstr "Ajoutez une heure d'exécution pour cette routine ponctuelle."
@@ -493,6 +497,10 @@ msgstr "Ajoutez un déclencheur : planification, webhook, GitHub ou message"
 #: src/pages/VaultSettingsPanel.tsx:588
 msgid "Add a website"
 msgstr "Ajouter un site"
+
+#: src/pages/VaultRecordDialog.tsx:528
+msgid "Add an email"
+msgstr "Ajouter un e-mail"
 
 #: src/pages/plugins/connection-detail.tsx:122
 msgid "Add another"
@@ -532,6 +540,15 @@ msgstr "Ajouté"
 msgid "Adding…"
 msgstr "Ajout…"
 
+#: src/pages/VaultRecordDialog.tsx:134
+msgid "Address"
+msgstr "Adresse"
+
+#: src/pages/VaultRecordDialog.tsx:189
+#: src/pages/VaultRecordDialog.tsx:371
+msgid "Address line 2"
+msgstr "Ligne d’adresse 2"
+
 #: src/pages/DecisionModelSettingsPanel.tsx:134
 #: src/pages/model-settings/model-detail.tsx:168
 #: src/pages/model-settings/routing-settings.tsx:106
@@ -563,11 +580,12 @@ msgstr "Tout"
 msgid "All {0}"
 msgstr "Tout {0}"
 
-#: src/pages/VaultSettingsPanel.tsx:290
-#: src/pages/VaultSettingsPanel.tsx:295
-#: src/pages/VaultSettingsPanel.tsx:720
-#: src/pages/VaultSettingsPanel.tsx:738
-#: src/pages/VaultSettingsPanel.tsx:741
+#: src/pages/VaultBotPicker.tsx:26
+#: src/pages/VaultBotPicker.tsx:44
+#: src/pages/VaultBotPicker.tsx:47
+#: src/pages/VaultRecordDialog.tsx:211
+#: src/pages/VaultSettingsPanel.tsx:346
+#: src/pages/VaultSettingsPanel.tsx:351
 msgid "All bots"
 msgstr "Tous les bots"
 
@@ -912,6 +930,14 @@ msgstr "Bonnets"
 msgid "Billed to your Anthropic account."
 msgstr "Facturé sur votre compte Anthropic."
 
+#: src/pages/VaultRecordDialog.tsx:127
+msgid "Billing address"
+msgstr "Adresse de facturation"
+
+#: src/pages/VaultRecordDialog.tsx:208
+msgid "Billing address (Optional)"
+msgstr "Adresse de facturation (facultatif)"
+
 #: src/components/section-icon.tsx:54
 msgid "Book"
 msgstr "Livre"
@@ -974,8 +1000,9 @@ msgstr "Bot à associer"
 #: src/pages/shell/command-palette.tsx:241
 #: src/pages/shell/library.tsx:420
 #: src/pages/usage-settings.tsx:68
-#: src/pages/VaultSettingsPanel.tsx:365
-#: src/pages/VaultSettingsPanel.tsx:731
+#: src/pages/VaultBotPicker.tsx:37
+#: src/pages/VaultRecordDialog.tsx:209
+#: src/pages/VaultSettingsPanel.tsx:421
 msgid "Bots"
 msgstr "Bots"
 
@@ -1037,7 +1064,8 @@ msgstr "Impossible de joindre le serveur."
 #: src/pages/shell/dialogs.tsx:487
 #: src/pages/shell/dialogs.tsx:540
 #: src/pages/shell/dialogs.tsx:597
-#: src/pages/VaultSettingsPanel.tsx:692
+#: src/pages/VaultRecordDialog.tsx:461
+#: src/pages/VaultSettingsPanel.tsx:739
 msgid "Cancel"
 msgstr "Annuler"
 
@@ -1058,6 +1086,22 @@ msgstr "Annuler la réponse"
 #: src/pages/run-status-label.ts:21
 msgid "Cancelled"
 msgstr "Annulé"
+
+#: src/pages/VaultRecordDialog.tsx:48
+#: src/pages/VaultSettingsPanel.tsx:193
+#: src/pages/VaultSettingsPanel.tsx:222
+msgid "Card"
+msgstr "Carte"
+
+#: src/pages/VaultRecordDialog.tsx:123
+#: src/pages/VaultRecordDialog.tsx:184
+msgid "Card number"
+msgstr "Numéro de carte"
+
+#. placeholder {0}: view.counts.card
+#: src/pages/VaultSettingsPanel.tsx:149
+msgid "Cards {0}"
+msgstr "Cartes {0}"
 
 #: src/pages/usage-settings.tsx:70
 msgid "Categories"
@@ -1135,6 +1179,10 @@ msgstr "Rechercher des mises à jour"
 msgid "Check in."
 msgstr "Point d'étape."
 
+#: src/pages/VaultRecordDialog.tsx:72
+msgid "Check the fields and try again."
+msgstr "Vérifiez les champs et réessayez."
+
 #: src/pages/Auth.tsx:263
 msgid "Check your email.<0/>The clay will keep."
 msgstr "Consultez vos e-mails.<0/>La pâte ne sèchera pas."
@@ -1155,6 +1203,11 @@ msgstr "Choisir un bot…"
 #: src/pages/DecisionModelSettingsPanel.tsx:91
 msgid "Choose models for Claude Auto and help classify actions for approvals and Auto Review."
 msgstr "Choisissez les modèles pour Claude Auto et aidez à classer les actions pour les approbations et la vérification automatique."
+
+#: src/pages/VaultRecordDialog.tsx:190
+#: src/pages/VaultRecordDialog.tsx:379
+msgid "City"
+msgstr "Ville"
 
 #: src/pages/Onboarding.tsx:451
 #: src/pages/ProvidersSettings.tsx:95
@@ -1415,6 +1468,16 @@ msgstr "La connexion à {0} est toujours en attente. Vous pouvez fermer et véri
 #: src/pages/VoiceSettingsOverlay.tsx:154
 msgid "Connections"
 msgstr "Connexions"
+
+#: src/pages/VaultSettingsPanel.tsx:197
+#: src/pages/VaultSettingsPanel.tsx:223
+msgid "Contact details"
+msgstr "Coordonnées"
+
+#. placeholder {0}: view.counts.contact
+#: src/pages/VaultSettingsPanel.tsx:152
+msgid "Contacts {0}"
+msgstr "Contacts {0}"
 
 #: src/pages/KnowledgeSection.tsx:689
 msgid "Content lives on the shared volume."
@@ -1732,7 +1795,8 @@ msgid "Could not read this file"
 msgstr "Impossible de lire ce fichier"
 
 #: src/pages/ScratchpadSection.tsx:97
-#: src/pages/VaultSettingsPanel.tsx:306
+#: src/pages/VaultRecordDialog.tsx:123
+#: src/pages/VaultSettingsPanel.tsx:362
 msgid "Could not remove"
 msgstr "Impossible de retirer"
 
@@ -1924,6 +1988,11 @@ msgstr "Impossible de préparer {name}."
 #: src/pages/MessagingSettingsOverlay.tsx:73
 msgid "Couldn't update messaging settings"
 msgstr "Impossible de mettre à jour les réglages de messagerie"
+
+#: src/pages/VaultRecordDialog.tsx:192
+#: src/pages/VaultRecordDialog.tsx:395
+msgid "Country"
+msgstr "Pays"
 
 #: src/pages/bot-page/RoutineCreateForm.tsx:152
 #: src/pages/shell/bot-panel.tsx:160
@@ -2245,7 +2314,8 @@ msgstr "Vous n'avez pas de compte ?"
 #: src/pages/bot-page/BotActivity.tsx:398
 #: src/pages/bot-page/RoutineTriggers.tsx:313
 #: src/pages/run-status-label.ts:17
-#: src/pages/VaultSettingsPanel.tsx:392
+#: src/pages/VaultRecordDialog.tsx:236
+#: src/pages/VaultSettingsPanel.tsx:448
 msgid "Done"
 msgstr "Terminé"
 
@@ -2305,7 +2375,8 @@ msgstr "Messages précédents résumés"
 
 #: src/components/AskCard.tsx:441
 #: src/pages/custom-apps/CustomApps.tsx:315
-#: src/pages/VaultSettingsPanel.tsx:389
+#: src/pages/VaultRecordDialog.tsx:235
+#: src/pages/VaultSettingsPanel.tsx:445
 msgid "Edit"
 msgstr "Modifier"
 
@@ -2342,6 +2413,8 @@ msgstr "Effort"
 #: src/pages/Auth.tsx:187
 #: src/pages/Auth.tsx:246
 #: src/pages/Auth.tsx:330
+#: src/pages/VaultRecordDialog.tsx:195
+#: src/pages/VaultRecordDialog.tsx:492
 msgid "Email"
 msgstr "E-mail"
 
@@ -2357,6 +2430,10 @@ msgstr "Raccrocher"
 msgid "Engage when... Ignore..."
 msgstr "Intervenir quand... Ignorer..."
 
+#: src/pages/VaultRecordDialog.tsx:311
+msgid "Enter a current card expiry date"
+msgstr "Saisissez une date d’expiration en cours de validité"
+
 #: src/pages/model-settings/use-model-settings.ts:271
 msgid "Enter a whole number from 1 to {MAX_MODEL_CONTEXT_WINDOW} for the context limit."
 msgstr "Saisissez un nombre entier de 1 à {MAX_MODEL_CONTEXT_WINDOW} pour la limite de contexte."
@@ -2368,6 +2445,10 @@ msgstr "Saisissez un nombre entier de 1 à {MAX_MODEL_MAX_TOKENS} pour le nombre
 #: src/pages/model-settings/use-model-settings.ts:255
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "Saisissez un nombre entier de 1 à 1000 pour la limite d'images."
+
+#: src/pages/VaultRecordDialog.tsx:310
+msgid "Enter an expiry date in MM / YY format"
+msgstr "Saisissez une date au format MM / AA"
 
 #: src/pages/VaultSettingsPanel.tsx:498
 msgid "Enter an HTTPS site address."
@@ -2459,6 +2540,14 @@ msgstr "Toute personne qui utilise ce bot peut voir ses fichiers et ses connexio
 #: src/pages/shell/sidebar-roster.tsx:269
 msgid "Expand {0}"
 msgstr "Développer {0}"
+
+#: src/pages/VaultRecordDialog.tsx:125
+msgid "Expires"
+msgstr "Expire le"
+
+#: src/pages/VaultRecordDialog.tsx:192
+msgid "Expiry date"
+msgstr "Date d’expiration"
 
 #: src/pages/bot-page/BotPage.tsx:374
 msgid "Export"
@@ -2576,6 +2665,10 @@ msgstr "Gratuit"
 #: src/components/DraftCard.tsx:338
 msgid "From"
 msgstr "De"
+
+#: src/pages/VaultRecordDialog.tsx:221
+msgid "Full name"
+msgstr "Nom complet"
 
 #: src/pages/WindowChrome.tsx:33
 msgid "Fullscreen"
@@ -2792,11 +2885,14 @@ msgstr "Instruction"
 #: src/components/AskCard.tsx:480
 #: src/pages/bot-page/SettingDetails.tsx:59
 #: src/pages/bot-page/SettingsTab.tsx:27
-#: src/pages/VaultSettingsPanel.tsx:361
+#: src/pages/VaultRecordDialog.tsx:207
+#: src/pages/VaultRecordDialog.tsx:433
+#: src/pages/VaultSettingsPanel.tsx:417
 msgid "Instructions"
 msgstr "Instructions"
 
-#: src/pages/VaultSettingsPanel.tsx:643
+#: src/pages/VaultRecordDialog.tsx:347
+#: src/pages/VaultSettingsPanel.tsx:690
 msgid "Instructions (Optional)"
 msgstr "Instructions (facultatif)"
 
@@ -2863,6 +2959,11 @@ msgstr "Clés"
 msgid "Knowledge"
 msgstr "Connaissances"
 
+#: src/pages/VaultRecordDialog.tsx:196
+#: src/pages/VaultRecordDialog.tsx:427
+msgid "Label"
+msgstr "Libellé"
+
 #: src/pages/AccountSettingsOverlay.tsx:106
 #: src/pages/AccountSettingsOverlay.tsx:269
 #: src/pages/AccountSettingsOverlay.tsx:286
@@ -2909,6 +3010,10 @@ msgstr "Quitter {0}"
 #: src/pages/shell/dialogs.tsx:588
 msgid "Leave {0}?"
 msgstr "Quitter {0} ?"
+
+#: src/pages/VaultRecordDialog.tsx:188
+msgid "Leave blank to keep the current number"
+msgstr "Laissez vide pour garder le numéro actuel"
 
 #: src/pages/VaultSettingsPanel.tsx:459
 msgid "Leave blank to keep the current value"
@@ -3259,6 +3364,14 @@ msgstr "Couper le micro"
 msgid "Name"
 msgstr "Nom"
 
+#: src/pages/VaultRecordDialog.tsx:124
+msgid "Name on card"
+msgstr "Nom sur la carte"
+
+#: src/pages/VaultRecordDialog.tsx:198
+msgid "Name on card (Optional)"
+msgstr "Nom sur la carte (facultatif)"
+
 #: src/pages/shell/bot-panel.tsx:120
 msgid "Name this bot"
 msgstr "Nommez ce bot"
@@ -3295,9 +3408,17 @@ msgstr "Nouvelle clé API"
 msgid "New bot"
 msgstr "Nouveau bot"
 
+#: src/pages/VaultRecordDialog.tsx:49
+msgid "New card"
+msgstr "Nouvelle carte"
+
 #: src/pages/GroupPanel.tsx:234
 msgid "New channel"
 msgstr "Nouveau canal"
+
+#: src/pages/VaultRecordDialog.tsx:49
+msgid "New contact details"
+msgstr "Nouvelles coordonnées"
 
 #: src/pages/VaultSettingsPanel.tsx:538
 msgid "New login"
@@ -3345,6 +3466,14 @@ msgstr "Bot suivant"
 msgid "Next image"
 msgstr "Image suivante"
 
+#: src/pages/VaultRecordDialog.tsx:176
+msgid "Nickname"
+msgstr "Surnom"
+
+#: src/pages/VaultRecordDialog.tsx:202
+msgid "Nickname (Optional)"
+msgstr "Surnom (facultatif)"
+
 #: src/pages/bot-page/BotActivity.tsx:273
 msgid "No activity yet"
 msgstr "Aucune activité pour l'instant"
@@ -3357,8 +3486,13 @@ msgstr "Aucune connexion d'agent pour l'instant."
 msgid "No apps match your search."
 msgstr "Aucune app ne correspond à votre recherche."
 
-#: src/pages/VaultSettingsPanel.tsx:291
-#: src/pages/VaultSettingsPanel.tsx:721
+#: src/pages/VaultRecordDialog.tsx:339
+msgid "No billing address"
+msgstr "Aucune adresse de facturation"
+
+#: src/pages/VaultBotPicker.tsx:27
+#: src/pages/VaultRecordDialog.tsx:212
+#: src/pages/VaultSettingsPanel.tsx:347
 msgid "No bots"
 msgstr "Aucun bot"
 
@@ -3714,6 +3848,11 @@ msgstr "Personnes"
 msgid "Period"
 msgstr "Période"
 
+#: src/pages/VaultRecordDialog.tsx:133
+#: src/pages/VaultRecordDialog.tsx:230
+msgid "Phone"
+msgstr "Téléphone"
+
 #: src/pages/BotContextMenu.tsx:162
 msgid "Pin"
 msgstr "Épingler"
@@ -3729,6 +3868,11 @@ msgstr "Branchez un cerveau."
 #: src/pages/bot-page/RoutineTriggers.tsx:386
 msgid "POST to"
 msgstr "POST vers"
+
+#: src/pages/VaultRecordDialog.tsx:193
+#: src/pages/VaultRecordDialog.tsx:408
+msgid "Postal code"
+msgstr "Code postal"
 
 #: src/pages/DesktopShortcutRow.tsx:91
 msgid "Press keys…"
@@ -3921,8 +4065,10 @@ msgstr "Libérer l'ordinateur interrompu ?"
 #: src/pages/plugins/connection-detail.tsx:110
 #: src/pages/ScratchpadSection.tsx:165
 #: src/pages/SpaceGeneralSettings.tsx:244
-#: src/pages/VaultSettingsPanel.tsx:299
-#: src/pages/VaultSettingsPanel.tsx:384
+#: src/pages/VaultRecordDialog.tsx:116
+#: src/pages/VaultRecordDialog.tsx:229
+#: src/pages/VaultSettingsPanel.tsx:355
+#: src/pages/VaultSettingsPanel.tsx:440
 msgid "Remove"
 msgstr "Retirer"
 
@@ -3942,6 +4088,14 @@ msgstr "Retirer {0} ?"
 msgid "Remove {address}"
 msgstr "Retirer {address}"
 
+#: src/pages/VaultRecordDialog.tsx:116
+msgid "Remove {name}?"
+msgstr ""
+
+#: src/pages/VaultRecordDialog.tsx:512
+msgid "Remove email"
+msgstr "Supprimer l’adresse e-mail"
+
 #: src/pages/bot-page/RoutineTriggers.tsx:244
 msgid "Remove Git event?"
 msgstr "Retirer l'événement Git ?"
@@ -3949,6 +4103,10 @@ msgstr "Retirer l'événement Git ?"
 #: src/pages/bot-page/RoutineTriggers.tsx:245
 msgid "Remove message trigger?"
 msgstr "Retirer le déclencheur de message ?"
+
+#: src/pages/VaultRecordDialog.tsx:512
+msgid "Remove phone"
+msgstr "Supprimer le téléphone"
 
 #: src/pages/shell/composer-attachments.tsx:173
 #: src/pages/shell/message-actions-sheet.tsx:84
@@ -4229,7 +4387,8 @@ msgstr "Coffre"
 #: src/pages/MemoryLines.tsx:376
 #: src/pages/model-settings/model-detail.tsx:289
 #: src/pages/shell/dialogs.tsx:268
-#: src/pages/VaultSettingsPanel.tsx:695
+#: src/pages/VaultRecordDialog.tsx:462
+#: src/pages/VaultSettingsPanel.tsx:742
 msgid "Save"
 msgstr "Enregistrer"
 
@@ -4340,9 +4499,10 @@ msgstr "Recherche…"
 msgid "Section"
 msgstr "Section"
 
-#: src/pages/VaultSettingsPanel.tsx:292
-#: src/pages/VaultSettingsPanel.tsx:296
-#: src/pages/VaultSettingsPanel.tsx:722
+#: src/pages/VaultBotPicker.tsx:28
+#: src/pages/VaultRecordDialog.tsx:213
+#: src/pages/VaultSettingsPanel.tsx:348
+#: src/pages/VaultSettingsPanel.tsx:352
 msgid "Selected bots"
 msgstr "Bots sélectionnés"
 
@@ -4634,6 +4794,11 @@ msgstr "Démarrage"
 #: src/pages/model-settings/subscription-sign-in.tsx:101
 msgid "Starting…"
 msgstr "Démarrage…"
+
+#: src/pages/VaultRecordDialog.tsx:191
+#: src/pages/VaultRecordDialog.tsx:386
+msgid "State or region"
+msgstr "État ou région"
 
 #: src/pages/shell/thread-row.tsx:399
 msgid "Status"
@@ -5260,94 +5425,3 @@ msgstr "À toi"
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr "À toi, {yourTurnCount, plural, one {# en attente} other {# en attente}}"
-
-#: src/pages/VaultRecordDialog.tsx:215
-msgid "Add a billing address (Optional)"
-msgstr "Ajouter une adresse de facturation (facultatif)"
-
-#: src/pages/VaultRecordDialog.tsx:235
-msgid "Address (Optional)"
-msgstr "Adresse (facultatif)"
-
-#: src/pages/VaultRecordDialog.tsx:134
-msgid "Address"
-msgstr "Adresse"
-
-#: src/pages/VaultRecordDialog.tsx:208
-msgid "Billing address (Optional)"
-msgstr "Adresse de facturation (facultatif)"
-
-#: src/pages/VaultRecordDialog.tsx:127
-msgid "Billing address"
-msgstr "Adresse de facturation"
-
-#: src/pages/VaultRecordDialog.tsx:123
-#: src/pages/VaultRecordDialog.tsx:184
-msgid "Card number"
-msgstr "Numéro de carte"
-
-#: src/pages/VaultRecordDialog.tsx:48
-#: src/pages/VaultSettingsPanel.tsx:193
-#: src/pages/VaultSettingsPanel.tsx:222
-msgid "Card"
-msgstr "Carte"
-
-#. placeholder {0}: view.counts.card
-#: src/pages/VaultSettingsPanel.tsx:149
-msgid "Cards {0}"
-msgstr "Cartes {0}"
-
-#: src/pages/VaultRecordDialog.tsx:72
-msgid "Check the fields and try again."
-msgstr "Vérifiez les champs et réessayez."
-
-#: src/pages/VaultSettingsPanel.tsx:197
-#: src/pages/VaultSettingsPanel.tsx:223
-msgid "Contact details"
-msgstr "Coordonnées"
-
-#. placeholder {0}: view.counts.contact
-#: src/pages/VaultSettingsPanel.tsx:152
-msgid "Contacts {0}"
-msgstr "Contacts {0}"
-
-#: src/pages/VaultRecordDialog.tsx:125
-msgid "Expires"
-msgstr "Expire le"
-
-#: src/pages/VaultRecordDialog.tsx:192
-msgid "Expiry date"
-msgstr "Date d’expiration"
-
-#: src/pages/VaultRecordDialog.tsx:221
-msgid "Full name"
-msgstr "Nom complet"
-
-#: src/pages/VaultRecordDialog.tsx:188
-msgid "Leave blank to keep the current number"
-msgstr "Laissez vide pour garder le numéro actuel"
-
-#: src/pages/VaultRecordDialog.tsx:198
-msgid "Name on card (Optional)"
-msgstr "Nom sur la carte (facultatif)"
-
-#: src/pages/VaultRecordDialog.tsx:124
-msgid "Name on card"
-msgstr "Nom sur la carte"
-
-#: src/pages/VaultRecordDialog.tsx:49
-msgid "New card"
-msgstr "Nouvelle carte"
-
-#: src/pages/VaultRecordDialog.tsx:49
-msgid "New contact details"
-msgstr "Nouvelles coordonnées"
-
-#: src/pages/VaultRecordDialog.tsx:202
-msgid "Nickname (Optional)"
-msgstr "Surnom (facultatif)"
-
-#: src/pages/VaultRecordDialog.tsx:133
-#: src/pages/VaultRecordDialog.tsx:230
-msgid "Phone"
-msgstr "Téléphone"
