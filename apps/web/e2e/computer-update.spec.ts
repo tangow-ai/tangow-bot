@@ -60,6 +60,11 @@ test("global Computer settings updates idle computers without taking control and
   await expect(
     reset.getByText("Restore the last saved workspace. Unsaved work on the computer is lost."),
   ).toBeVisible();
+  const desktop = page.viewportSize()!;
+  await captureScreenshot(page, testInfo, "computer-reset-confirmation");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureScreenshot(page, testInfo, "computer-reset-confirmation-phone");
+  await page.setViewportSize(desktop);
   await reset.getByRole("button", { name: "Cancel", exact: true }).click();
   await captureScreenshot(page, testInfo, "computer-settings-desktop");
   await page.setViewportSize({ width: 390, height: 844 });
