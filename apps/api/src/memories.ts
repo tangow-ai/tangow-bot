@@ -1,5 +1,12 @@
-import { ABOUT_YOU } from "@tangow/adapter-kit";
-import type { AccountMemoryGroup, Actor, MemoryRecord, MemoryScope } from "@tangow/contracts";
+import type { MemoryStore, SaveMemoryRequest } from "@tangow/adapter-kit";
+import { ABOUT_YOU, MemoryConflictError, MemoryEditError } from "@tangow/adapter-kit";
+import type {
+  AccountMemoryGroup,
+  Actor,
+  MemoryRecord,
+  MemoryScope,
+  SaveMemory,
+} from "@tangow/contracts";
 import type { Memory, MemoryDocument, NightAppName, PrismaClient } from "@tangow/db";
 import {
   activeMemories,
@@ -210,6 +217,60 @@ async function memoryRecords(
           : null,
     };
   });
+}
+
+export async function saveMemory(
+  { prisma, memory }: { prisma: PrismaClient; memory: MemoryStore },
+  actor: Actor,
+  input: SaveMemory,
+) {
+  const { text } = input;
+  let replaces: SaveMemoryRequest["replaces"];
+  if ("id" in input) {
+    const row = await prisma.memory.findFirst({
+      where: {
+        id: input.id,
+        userId: actor.userId,
+        OR: [{ botId: null }, { bot: { archivedAt: null } }],
+      },
+      select: { botId: true },
+    });
+    if (!row) throw new IsolationError();
+    replaces = {
+      id: input.id,
+      botId: row.botId ?? "",
+      personal: "user",
+      allSpaces: true,
+      team: false,
+      keepLevel: true,
+    };
+  }
+  try {
+    const { id } = await memory.save(
+      {
+        ...("spaceId" in input && input.spaceId !== null
+          ? { scope: "space" as const, spaceId: input.spaceId }
+          : { scope: "user" as const }),
+        text,
+        replaces,
+        sourceThreadId: null,
+        sourceMessageId: null,
+      },
+      {
+        userId: actor.userId,
+        spaceId: actor.spaceId,
+        operationId: "mem",
+        traceId: "mem",
+        signal: new AbortController().signal,
+      },
+    );
+    return { id };
+  } catch (error) {
+    if (!(error instanceof MemoryEditError)) throw error;
+    if (!error.current) throw new IsolationError();
+    if (error.current.text === text) return { id: error.current.id };
+    throw new MemoryConflictError();
+  }
 }
 
 export async function deleteMemory(db: PrismaClient, actor: Actor, id: string, account = false) {

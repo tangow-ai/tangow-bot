@@ -404,6 +404,11 @@ it("keeps notes on a failed memory read and reconciles a deletion on another dev
   expect(section.textContent).toContain("MEMORY.md");
   await render(view, { activityEpoch: 1 });
   await act(async () =>
+    [...section.querySelectorAll("button")]
+      .find((button) => button.textContent === "Use metric")!
+      .click(),
+  );
+  await act(async () =>
     section.querySelector<HTMLButtonElement>('[aria-label="Delete Use metric"]')!.click(),
   );
   await act(async () =>
@@ -413,6 +418,37 @@ it("keeps notes on a failed memory read and reconciles a deletion on another dev
   );
   expect(section.textContent).not.toContain("Use metric");
   expect(section.textContent).toContain("MEMORY.md");
+});
+
+it("keeps an open memory draft when a refresh no longer lists the memory", async () => {
+  api.agentSkills.list.mockResolvedValue([]);
+  api.computer.files.mockResolvedValue([]);
+  api.scratchpad.list.mockResolvedValue([]);
+  api.memory.list.mockResolvedValue([]);
+  const row = { id: "record01", scope: "bot", canDelete: true, createdAt: "2026-06-02" };
+  api.memory.listRecords
+    .mockResolvedValueOnce([{ ...row, text: "Use metric" }])
+    .mockResolvedValueOnce([{ ...row, id: "record02", text: "Use imperial" }]);
+  const view = { tab: "knowledge", detail: null } as const;
+  await renderKnowledge(view);
+  const section = container.querySelector('[data-testid="bot-knowledge-memory"]')!;
+  const button = (text: string) =>
+    [...section.querySelectorAll("button")].find((item) => item.textContent === text)!;
+  await act(async () => button("Use metric").click());
+  const field = section.querySelector("textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
+      field,
+      "Use metric at work",
+    );
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await render(view, { activityEpoch: 1 });
+  expect(section.querySelector("textarea")!.value).toBe("Use metric at work");
+  expect(button("Use imperial").disabled).toBe(true);
+  await act(async () => button("Cancel").click());
+  expect(section.textContent).not.toContain("Use metric");
+  expect(button("Download as markdown").disabled).toBe(false);
 });
 
 it("edits a memory document in the wide detail, saved only by Save, then focuses its row", async () => {

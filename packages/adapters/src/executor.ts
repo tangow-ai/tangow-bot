@@ -416,6 +416,7 @@ import {
 } from "./mcp-server-tool.js";
 import type { OmittedMemories } from "./memory-context.js";
 import {
+  journalContext,
   loadAgentMemoryContext,
   loadMorningMemoryContext,
   observationContext,
@@ -505,6 +506,7 @@ import {
   skillUpdateFromTool,
   userSkillsOpenedIn,
 } from "./skill-tools.js";
+import { SlackDraftRecipients } from "./slack-draft-recipients.js";
 import type { TakeoverResumeCheckpoint } from "./takeover-resume.js";
 import {
   continueRunClaimFence,
@@ -1862,7 +1864,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const [
           bot,
           thread,
-          historyEntries,
+          unfilteredHistory,
           peerMessage,
           task,
           storedConnections,
@@ -1908,7 +1910,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
               if (!(await ownerRunLoad)) {
                 entries = await withoutWakes(deps.prisma, run.botId, entries);
               }
-              if (loaded.groupId) entries = await groupHistory(deps.prisma, run.userId, entries);
               historyMs = performance.now() - historyStartedAt;
               return entries;
             }),
@@ -1950,9 +1951,19 @@ export function createRunExecutor(deps: ExecutorDeps) {
               ),
           readUserTimeContext(deps.prisma, run.userId),
         ]);
-        // Even a group with one person can gain members later.
+        const group = thread.groupId
+          ? await loadGroupContext(
+              deps.prisma,
+              { groupId: thread.groupId, sessionId: thread.sessionId },
+              { id: bot.id, name: bot.name },
+              run.userId,
+            )
+          : undefined;
+        const viewer = thread.groupId ? (group?.viewer ?? null) : undefined;
+        const historyEntries = await groupHistory(deps.prisma, viewer, unfilteredHistory);
         // A queued channel post wakes a follow_up instead of a messaging run.
-        const memoryDisabled = Boolean(channelId) || thread.groupId != null;
+        const memoryDisabled =
+          Boolean(channelId) || viewer === null || Boolean(viewer?.sharedSince);
         const agentEnvironment = decryptAgentEnvironment(agentSecretRows, deps.secretStore);
         runSecrets.push(...Object.values(agentEnvironment));
         const agentEnvironmentInstruction = formatAgentEnvironmentInstruction(agentEnvironment);
@@ -2154,20 +2165,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const discoveredPromise = deps.connector
           ? deps.connector.discoverTools(context)
           : Promise.resolve([]);
-        // Loaded before history so a member's turn can be attributed to its author; the
-        // rendered half feeds the group prompt further down.
-        const group = thread.groupId
-          ? await loadGroupContext(
-              deps.prisma,
-              { groupId: thread.groupId, sessionId: thread.sessionId },
-              { id: bot.id, name: bot.name },
-              run.userId,
-            )
-          : undefined;
         const projectStartedAt = performance.now();
         const [first] = historyEntries;
         const compaction = first?.type === "compaction" ? first : undefined;
-        const groupViewerId = thread.groupId ? run.userId : undefined;
         const offChain = await readEntriesOffChain(
           deps.sessionLog,
           sessionId,
@@ -2175,9 +2175,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           run.sourceMessageId,
         );
         const outside = new Map<string, SessionEntry>(
-          (groupViewerId ? await groupHistory(deps.prisma, groupViewerId, offChain) : offChain).map(
-            (entry) => [entry.id, entry],
-          ),
+          (await groupHistory(deps.prisma, viewer, offChain)).map((entry) => [entry.id, entry]),
         );
         const freshHarness = Boolean(nativeLoop) && !declaration?.capabilities.includes("resume");
         const projectHistory = (entries: readonly SessionEntry[]) => {
@@ -2510,10 +2508,15 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const canRecall = () => ownerRun && !memoryDisabled && !steeredByOthers;
         const remoteMemory = !localMemoryOnly(runtimeModel);
         const userRemember = userInitiated && !steeredByOthers && remoteMemory;
-        const roster = thread.groupId ? undefined : await loadBotDirectory(deps.prisma, run);
-        const correctOtherBots = allSpaces && userRemember && !memoryDisabled;
+        // Alone in a channel, the primary bot's memory reaches as far as in its own thread. Apps from
+        // the person's other spaces still stay in that thread.
+        const allMemory =
+          allSpaces || (primaryBot && ownerRun && Boolean(thread.groupId) && !memoryDisabled);
+        const roster =
+          thread.groupId && !allMemory ? undefined : await loadBotDirectory(deps.prisma, run);
+        const correctOtherBots = allMemory && userRemember && !memoryDisabled;
         const recallSpaces =
-          allSpaces && canRecall() && remoteMemory && (userInitiated || wakeRun)
+          allMemory && canRecall() && remoteMemory && (userInitiated || wakeRun)
             ? memorySpaceChoices(await personSpaces(deps.prisma, run.userId))
             : undefined;
         const memorySpaces = correctOtherBots ? recallSpaces : undefined;
@@ -3642,6 +3645,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           return typedYes ? createChannel(card, "denied") : { error: CONFIRM_CHANNEL_ERROR };
         };
 
+        const slackRecipients = directModel ? undefined : new SlackDraftRecipients();
         const applyTool = async (
           name: string,
           args: Record<string, unknown>,
@@ -3962,6 +3966,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
             toolRequiresExplicitApproval(name) ||
             outbound.kind !== "none";
           const route = connectorCall.route;
+          const slackRoute =
+            messageApp === "slack" && route?.connectorId === "mcp" && route.resourceId
+              ? route
+              : undefined;
           // One of the person's own apps reached by their primary bot, as opposed to Tangow's
           // built-in destinations.
           const personApp =
@@ -4376,6 +4384,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 { toolName: ownToolName, args },
                 pluginProviders,
               );
+              if (proposal?.card === "chat" && slackRoute) {
+                const name = slackRecipients?.name(slackRoute, proposal.conversation.value);
+                if (name && !containsSecret(name, runSecrets)) proposal.conversationName = name;
+              }
               prepared = proposal && acceptDraftProposal(args, proposal, schema);
             }
             drafted = prepared && draftRequest(effectRequest, CATALOG_APPROVAL_TOOL, prepared);
@@ -5479,7 +5491,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 botId: bot.id,
                 ownerId: bot.userId,
                 threadId: thread.id,
-                primary: allSpaces,
+                primary: allMemory,
                 memorySpaces: recallSpaces,
                 model: runtimeModel,
                 bindRun,
@@ -5985,7 +5997,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             return finish(result);
           }
           if (name === "handoff_to_bot") {
-            if (!thread.groupId) return finish({ error: "handoff_to_bot is only for group chats" });
+            if (!thread.groupId) return finish({ error: "handoff_to_bot is only for channels" });
             const result = await handoffToGroupBot(deps, run, thread.groupId, {
               bot_id: args.bot_id ? String(args.bot_id) : undefined,
               confirm_name: args.confirm_name ? String(args.confirm_name) : undefined,
@@ -6047,6 +6059,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             )) {
               if (event.type === "result") {
                 result = event.data;
+                if (slackRoute) slackRecipients?.record(slackRoute, args, result);
                 const logIds = collectLogIds(event.data);
                 for (const logId of logIds) {
                   await deps.events.append({
@@ -6316,28 +6329,30 @@ export function createRunExecutor(deps: ExecutorDeps) {
           deps.prisma,
           thread.id,
           run.sourceMessageId,
-          groupViewerId,
+          viewer,
         );
         // What changes between turns goes in the turn prompt, so the instructions, the tool schemas
         // and the history before this turn stay byte-identical and the provider can cache them.
         const clock = formatCurrentTimeInstruction(new Date(), personTime.timezone);
         const promptSecrets = runSecrets.flatMap((secret) => [secret, escapePromptData(secret)]);
-        const primaryMemory = allSpaces && canRecall() && remoteMemory;
+        const primaryMemory = allMemory && canRecall() && remoteMemory;
         const morningMemory =
           primaryMemory && routine?.internal === "morning"
             ? await loadMorningMemoryContext(deps, context, bot)
             : undefined;
+        const privateMemory = primaryMemory && ownPrivateBot && !backgroundHelper;
+        const morningWake = wakeRun && routine?.internal === "morning";
         const observations =
-          primaryMemory &&
-          ownPrivateBot &&
-          !backgroundHelper &&
-          (userInitiated || (wakeRun && routine?.internal === "morning"))
+          privateMemory && (userInitiated || morningWake)
             ? await observationContext(deps.prisma, run.userId)
             : undefined;
+        const journal =
+          privateMemory && morningWake ? await journalContext(deps.prisma, run.userId) : undefined;
         const turnHead = [
           memoryContext ? redactSecrets(memoryContext, promptSecrets) : undefined,
           morningMemory ? redactSecrets(morningMemory, promptSecrets) : undefined,
           observations ? redactSecrets(observations, promptSecrets) : undefined,
+          journal ? redactSecrets(journal, promptSecrets) : undefined,
           scratchpadContext ? redactSecrets(scratchpadContext, promptSecrets) : undefined,
         ];
         const activeHelpers =
@@ -6524,7 +6539,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             catalogIndex: catalogIndexText(tools),
             agentSkillsLine,
             taughtSkillsLine,
-            botDirectory: roster?.directory,
+            botDirectory: thread.groupId ? undefined : roster?.directory,
             userTurn,
             offerProposals: userTurn && !thread.groupId,
             messageUserExposed,
@@ -6987,7 +7002,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                                     deps.prisma,
                                     thread.id,
                                     item.messageId,
-                                    groupViewerId,
+                                    viewer,
                                   ),
                                   item.text,
                                 ]

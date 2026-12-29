@@ -96,7 +96,15 @@ test("a failed nightly review can be retried and a removed memory restored in pl
   await capture(page, testInfo, "night-removed");
   await memory.getByRole("button", { name: `Restore ${first}` }).click();
   await expect(memory.getByRole("button", { name: "Removed 1" })).toBeVisible();
+  await expect(memory.getByRole("button", { name: first })).toBeVisible();
+  await capture(page, testInfo, "memory-bot");
+  await memory.getByRole("button", { name: first }).click();
   await expect(memory.getByRole("button", { name: `Delete ${first}` })).toBeVisible();
+  await memory
+    .getByRole("textbox", { name: "Memory" })
+    .fill("The spring catalogue is due on 14 March.");
+  await memory.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(memory.getByText("The spring catalogue is due on 14 March.")).toBeVisible();
 });
 
 test("the memory search model persists and can return to each bot's own", async ({
@@ -208,6 +216,38 @@ test("account memory expands independently and opens a message in another space"
   await memory.getByRole("button", { name: "Show all 4" }).click();
   await expect(memory.getByText(preferences[0]!)).toBeVisible();
   await capture("memory-expanded");
+  const field = memory.getByRole("textbox", { name: "Memory", exact: true });
+  const save = memory.getByRole("button", { name: "Save", exact: true });
+  await memory.getByRole("button", { name: "Add", exact: true }).first().click();
+  await expect(save).toBeDisabled();
+  const added = "Use plain language.";
+  await field.fill(added);
+  await capture("memory-adding");
+  await field.press("Enter");
+  await memory.getByText(added).click();
+  await expect(save).toBeDisabled();
+  await field.press("Escape");
+  await expect(memory.getByText(added)).toBeVisible();
+  await memory.getByText(preferences[1]!).click();
+  await field.fill("Start with a short summary.");
+  await expect(memory.getByRole("button", { name: added })).toBeDisabled();
+  await capture("memory-editing");
+  await save.click();
+  await memory.getByText("Start with a short summary.").click();
+  await expect(memory.getByText("Open in chat")).toHaveCount(0);
+  const records = await rpc<MemoryRecord[]>(page, "memory/listRecords", {});
+  const id = records.find((row) => row.text === "Start with a short summary.")!.id;
+  await rpc(page, "memory/save", { id, text: "Summarize in a sentence." });
+  await field.fill("Summarize in a paragraph.");
+  await save.click();
+  await expect(memory.getByRole("alert")).toHaveText(
+    "Memory changed elsewhere. Your edits weren’t saved.",
+  );
+  await expect(field).toHaveValue("Summarize in a paragraph.");
+  await expect(save).toBeDisabled();
+  await expect(field).toBeFocused();
+  await memory.getByRole("button", { name: "Cancel" }).press("Escape");
+  await expect(memory.getByText("Summarize in a sentence.")).toBeVisible();
   await memory.getByText("Planning starts on Mondays.").click();
   await capture("memory-line");
   // The thread consumes the message parameter as soon as the jump finishes.
@@ -238,7 +278,7 @@ test("account memory expands independently and opens a message in another space"
   await memory.getByRole("button", { name: /^Delete Designs/ }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(memory.getByRole("alert")).toHaveText("Could not delete memory");
-  await expect(studioLine).toBeVisible();
+  await expect(field).toHaveValue("Designs are reviewed on Friday.");
 });
 
 test("memory and skills are readable and editable in the app", async ({ page }, testInfo) => {
@@ -306,6 +346,7 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   await memoryRow.click();
   const marker = `Edited in e2e ${stamp}`;
   await docEditor.fill(`# Memory\n\n${marker}\n`);
+  await expect(spaceDocs.getByRole("button", { name: "I prefer short replies." })).toBeDisabled();
   await captureScreenshot(page, testInfo, "83-space-memory-editor");
   let releaseSave!: () => void;
   const saveGate = new Promise<void>((resolve) => {
@@ -706,12 +747,12 @@ test("night apps can be switched off and observations saved or deleted", async (
     await expect(settings.getByText(/^Google Calendar,/)).toBeVisible();
     await expect(settings.getByText("Open in chat")).toHaveCount(0);
     await capture(page, testInfo, "insights-origin");
-    await settings.getByText(fact).click();
+    await settings.getByRole("button", { name: "Cancel" }).click();
     const confirmed = settings.getByText("Planning starts on Mondays.");
     await confirmed.click();
     await expect(settings.getByText("Open in chat")).toBeVisible();
     await expect(settings.getByText(/^Chief,/)).toBeVisible();
-    await confirmed.click();
+    await settings.getByRole("button", { name: "Cancel" }).click();
     await apps.click();
     const gmail = settings.getByRole("switch", { name: "Gmail", exact: true });
     await expect(gmail).toBeChecked();

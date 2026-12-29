@@ -28,6 +28,7 @@
   "dependencies": {
     "@expo/metro-runtime": "57.0.19",
     "@expo/ui": "57.0.26",
+    "@react-native-masked-view/masked-view": "0.3.2",
     "@tangow/avatars": "workspace:*",
     "@tangow/chat-ui": "workspace:*",
     "@tangow/contracts": "workspace:*",

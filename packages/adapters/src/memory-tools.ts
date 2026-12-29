@@ -1,4 +1,5 @@
 import type { AgentRunModel, ConnectorTool } from "@tangow/adapter-kit";
+import type { nightApps } from "@tangow/db";
 import { isPrivateOpenAiCompatibleHostname } from "./openai-compatible-url.js";
 import { LOCAL_PROVIDER_ID } from "./pi-local-provider.js";
 
@@ -81,6 +82,20 @@ export function memoryLabels(items: { id: string; name: string }[]) {
     choices.set(label, id);
   }
   return choices;
+}
+
+export function nightAppLabels(apps: Awaited<ReturnType<typeof nightApps>>) {
+  const labels = memoryLabels(
+    apps.map((app) => {
+      const name =
+        app.kind === "connection" && app.accountName
+          ? `${app.accountName} · ${app.name}`
+          : app.name;
+      return { id: app.id, name: `${name} (${app.space})` };
+    }),
+  );
+  const byId = new Map([...labels].map(([label, id]) => [id, label]));
+  return { labels, byId };
 }
 
 export function rememberForRun(

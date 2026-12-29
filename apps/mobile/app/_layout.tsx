@@ -191,7 +191,7 @@ export default function Layout() {
               <Stack.Screen
                 name="new-group"
                 options={{
-                  title: t("New group"),
+                  title: t("New channel"),
                   presentation: "modal",
                   gestureEnabled: true,
                 }}
@@ -205,7 +205,7 @@ export default function Layout() {
                   headerBackVisible: false,
                 }}
               />
-              <Stack.Screen name="group-settings" options={{ title: t("Group settings") }} />
+              <Stack.Screen name="group-settings" options={{ title: t("Channel settings") }} />
               <Stack.Screen
                 name="bot"
                 options={{

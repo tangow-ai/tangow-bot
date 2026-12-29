@@ -710,7 +710,7 @@ export async function compactHistory(
   historyBudget?: number,
 ): Promise<void> {
   const thread = await deps.prisma.thread.findUniqueOrThrow({ where: { id: threadId } });
-  // A thread without an owning bot (a group, a team chat) has no memory to write to.
+  // A thread without an owning bot (a group, a team chat) has no bot memory to write to.
   const botId = thread.botId ?? thread.memberBotId;
   if (!botId) return;
   const botThread: CompactionThread = {
