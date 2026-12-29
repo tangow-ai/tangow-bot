@@ -53,7 +53,13 @@ export async function setDreamOn({ prisma, jobs }: Jobs, userId: string, dreamOn
         id: userId,
         OR: [{ dreamOn: false }, { nightStartedAt: null }, { nightEndedAt: { not: null } }],
       },
-      data: { dreamOn, nightStartedAt: new Date(), nightEndedAt: null, nightFailed: false },
+      data: {
+        dreamOn,
+        nightStartedAt: new Date(),
+        nightEndedAt: null,
+        nightFailed: false,
+        nightFailedBotIds: [],
+      },
     });
     if (!count) return;
     try {
@@ -774,6 +780,10 @@ export async function memoryNight(deps: NightDeps, userId: string, now = new Dat
   deps.shutdownSignal?.throwIfAborted();
   await prisma.user.updateMany({
     where: { id: userId, nightStartedAt: now },
-    data: { nightEndedAt: new Date(), nightFailed: tidyFailed || pending.length > 0 },
+    data: {
+      nightEndedAt: new Date(),
+      nightFailed: tidyFailed || pending.length > 0,
+      nightFailedBotIds: pending.map((bot) => bot.id),
+    },
   });
 }

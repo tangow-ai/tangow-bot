@@ -136,7 +136,7 @@ tags:
     visible: "About you"
     timeout: 10000
 - assertVisible: "Search model.*Each bot's own.*"
-- assertVisible: "Last review failed"
+- assertVisible: "Last review failed for Writer"
 - takeScreenshot: "10b-night-failed"
 - tapOn:
     text: "Add"

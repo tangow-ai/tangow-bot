@@ -64,6 +64,11 @@ msgstr "Son inceleme {0}"
 msgid "Last review failed"
 msgstr "Son inceleme başarısız oldu"
 
+#. placeholder {0}: review.bots
+#: src/pages/model-settings/memory-model-setting.tsx:89
+msgid "Last review failed for {0}"
+msgstr "Son inceleme başarısız oldu: {0}"
+
 #: src/pages/MemoryLines.tsx:83
 msgid "Removed {count}"
 msgstr "Kaldırılanlar ({count})"

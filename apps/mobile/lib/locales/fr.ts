@@ -58,6 +58,7 @@ export const FR_MESSAGES: Record<string, string> = {
   "Reviewing now": "Révision en cours",
   "Last review {date}": "Dernière révision le {date}",
   "Last review failed": "Échec de la dernière révision",
+  "Last review failed for {bots}": "Échec de la dernière révision pour {bots}",
   "Removed {count}": "Retirés ({count})",
   "Removed {count}, collapsed": "Retirés ({count}), liste réduite",
   "Removed {date}": "Retiré le {date}",

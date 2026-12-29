@@ -64,6 +64,11 @@ msgstr "마지막 검토 {0}"
 msgid "Last review failed"
 msgstr "마지막 검토 실패"
 
+#. placeholder {0}: review.bots
+#: src/pages/model-settings/memory-model-setting.tsx:89
+msgid "Last review failed for {0}"
+msgstr "{0} 마지막 검토 실패"
+
 #: src/pages/MemoryLines.tsx:83
 msgid "Removed {count}"
 msgstr "삭제됨 {count}개"

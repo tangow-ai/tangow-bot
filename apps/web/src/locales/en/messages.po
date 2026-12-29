@@ -64,6 +64,11 @@ msgstr "Last review {0}"
 msgid "Last review failed"
 msgstr "Last review failed"
 
+#. placeholder {0}: review.bots
+#: src/pages/model-settings/memory-model-setting.tsx:89
+msgid "Last review failed for {0}"
+msgstr "Last review failed for {0}"
+
 #: src/pages/MemoryLines.tsx:83
 msgid "Removed {count}"
 msgstr "Removed {count}"

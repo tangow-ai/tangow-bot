@@ -30,6 +30,7 @@ How to write an entry:
 
 #### Fixed
 
+- On web, desktop and mobile, a failed nightly memory review now names the bots it could not review.
 - On web, desktop and mobile, bots no longer lose the start of a busy channel conversation while there is still room for it.
 - On iPhone, messages scrolling under the top of a conversation, Home, Your turn and the Library now fade out smoothly instead of showing horizontal lines.
 

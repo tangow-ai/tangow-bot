@@ -425,6 +425,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Reviewing now": "正在回顾",
   "Last review {date}": "上次回顾 {date}",
   "Last review failed": "上次回顾失败",
+  "Last review failed for {bots}": "{bots} 上次回顾失败",
   "Removed {count}": "已移除 {count} 条",
   "Removed {count}, collapsed": "已移除 {count} 条，已折叠",
   "Removed {date}": "移除于 {date}",

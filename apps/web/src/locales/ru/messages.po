@@ -64,6 +64,11 @@ msgstr "Последняя проверка {0}"
 msgid "Last review failed"
 msgstr "Не удалось завершить проверку"
 
+#. placeholder {0}: review.bots
+#: src/pages/model-settings/memory-model-setting.tsx:89
+msgid "Last review failed for {0}"
+msgstr "Не удалось завершить проверку: {0}"
+
 #: src/pages/MemoryLines.tsx:83
 msgid "Removed {count}"
 msgstr "Удалено {count}"

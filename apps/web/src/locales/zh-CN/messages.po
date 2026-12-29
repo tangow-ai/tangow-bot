@@ -64,6 +64,11 @@ msgstr "上次回顾 {0}"
 msgid "Last review failed"
 msgstr "上次回顾失败"
 
+#. placeholder {0}: review.bots
+#: src/pages/model-settings/memory-model-setting.tsx:89
+msgid "Last review failed for {0}"
+msgstr "{0} 上次回顾失败"
+
 #: src/pages/MemoryLines.tsx:83
 msgid "Removed {count}"
 msgstr "已移除 {count} 条"
