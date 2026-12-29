@@ -5,6 +5,7 @@ import type { InboxSpaceItem } from "@tangow/core";
 import {
   applyCollapsedSections,
   canDeleteInboxSpace,
+  canOpenBotSharing,
   deviceContextUpdate,
   inboxBlocks,
   isPreviewablePdf,
@@ -314,6 +315,7 @@ function chatRow(
 }
 
 const botRow = (bot: Bot) => ({
+  isShared: bot.isShared,
   shared: bot.isOwner === false,
   ...chatRow(bot, bot.title),
   canMute: typeof bot.notifyOnFinish === "boolean" && bot.isOwner !== false,
@@ -471,10 +473,10 @@ export function candidates(path: string, raw: string, name: string) {
 
 import { threadBotActions } from "expo-thread-menu";
 
-export function threadMenu(shared: boolean) {
+export function threadMenu(shared: boolean, primary: boolean, isShared: boolean) {
   const actions = threadBotActions(shared, {
     openSettings: () => "settings",
-    share: () => "share",
+    ...(canOpenBotSharing({ isShared }, primary) ? { share: () => "share" } : {}),
     openComputer: () => "computer",
     clear: () => "clear",
     archive: () => "archive",

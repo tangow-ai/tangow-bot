@@ -82,6 +82,57 @@ import XCTest
     session = nil
     talk = nil
   }
+  func testStopSharingChangedAudience() async throws {
+    server.answers["bots/get"] = { #"{"json":{"name":"Scout","isOwner":true,"isShared":true}}"# }
+    let page = BotModel(session, id: "b")
+    await page.read()
+    page.viewerPrimary = "b"
+    server.answers["bots/sharing"] = { #"{"json":{"visibility":"space","userIds":[],"connectors":[]}}"# }
+    let shown: BotSharing = try await page.rpc("bots/sharing")
+    server.answers["bots/sharing"] = { #"{"json":{"visibility":"people","userIds":["a"],"connectors":[]}}"# }
+    server.answers["bots/share"] = { throw Failure.server }
+    do {
+      _ = try await page.changeSharing(shown, ["stop": "true"])
+      XCTFail("The server did not finish releasing control")
+    } catch Failure.server {}
+    server.answers["bots/share"] = { throw URLError(.notConnectedToInternet) }
+    do {
+      _ = try await page.changeSharing(shown, ["stop": "true"])
+      XCTFail("Other people still have access")
+    } catch Failure.rejected {}
+    server.answers["bots/sharing"] = { #"{"json":{"visibility":"private","userIds":[],"connectors":[]}}"# }
+    server.answers["bots/share"] = { #"{"json":{"visibility":"private","userIds":[],"connectors":[]}}"# }
+    let saved = try await page.changeSharing(shown, ["stop": "true"])
+    XCTAssertEqual(saved.visibility, "private")
+    let sent = server.bodies["bots/share"] ?? []
+    XCTAssertEqual(sent.compactMap { $0["userIds"] as? [String] }, [[], [], []])
+    XCTAssertEqual(sent.compactMap { $0["visibility"] as? String }, ["private", "private", "private"])
+  }
+
+  func testPrimaryRelease() async throws {
+    server.answers["bots/get"] = { #"{"json":{"name":"Scout","isOwner":true,"isShared":true}}"# }
+    await session.refresh()
+    server.answers["me"] = { #"{"json":{"name":"Sam","spaceId":"s","primaryBotId":"b"}}"# }
+    server.answers["spaces/list"] = {
+      #"{"json":{"current":{"id":"s","groups":[],"bots":[{"id":"b","name":"Scout","spaceId":"s","preview":"","isOwner":true}]},"spaces":[{"id":"s","name":"Personal","botSections":[]}]}}"#
+    }
+    server.answers["bots/setPrimary"] = { throw Failure.server }
+    let page = BotModel(session, id: "b")
+    await page.read()
+    page.personal = true
+    await page.makePrimary(stopSharing: true)
+    XCTAssertNotNil(page.issue)
+    await session.refresh(again: true)
+    XCTAssertEqual(session.primary?.id, "b")
+    server.answers["bots/setPrimary"] = nil
+    let refreshed = expectation(description: "Home rereads the roster after release")
+    server.answers["spaces/list"] = { refreshed.fulfill(); throw Failure.server }
+    await page.makePrimary(stopSharing: true)
+    XCTAssertEqual(server.bodies["bots/setPrimary"]?.compactMap { $0["stopSharing"] as? Bool }, [true, true])
+    XCTAssertNil(page.issue)
+    await fulfillment(of: [refreshed], timeout: 2)
+  }
+
   func testReadMessage() async throws {
     server.answers["threads/get"] = {
       Sample.snapshot([Sample.user(1, "Question"), Sample.entry(2, "assistant.text", ["blocks": [
@@ -197,6 +248,16 @@ import XCTest
     XCTAssertEqual(talk.error, "Unavailable")
     XCTAssertEqual(talk.lines?.first?.copyText, "Go")
     XCTAssertEqual(server.asked.last, "threads/get")
+  }
+
+  func testClearBeforeReading() async throws {
+    server.answers["threads/get"] = {
+      Sample.snapshot([Sample.entry(1, "clear", [:]), Sample.bot(2, "Still here")])
+    }
+    server.answers["threads/clear"] = { throw Failure.rejected("Unavailable") }
+    await talk.clearConversation()
+    XCTAssertEqual(talk.refusal, "Unavailable")
+    XCTAssertEqual(talk.lines?.last?.copyText, "Still here")
   }
 
   func start() {

@@ -125,6 +125,9 @@ function travelEntry(type: string, payload: object) {
 let proposals = false;
 let approved = false;
 let reads = 0;
+let sharedPrimary = false;
+let sharedHelper = false;
+let stopFailed = false;
 let starting = false;
 let executor = false;
 let needsModel = false;
@@ -658,6 +661,9 @@ const server = createServer(async (req, res) => {
     }
     res.setHeader("Set-Cookie", "ignored=yes; Path=/");
     executor = false;
+    sharedHelper = false;
+    stopFailed = false;
+    sharedPrimary = password === "sharing";
     starting = password === "onboard";
     needsModel = starting;
     firstName = "Chief";
@@ -838,10 +844,38 @@ const server = createServer(async (req, res) => {
     }
     if (req.url?.startsWith("/rpc/onboarding/")) return reply({ json: { ok: true } });
   }
-  if (req.url === "/rpc/bots/get")
+  if (req.url === "/rpc/bots/share" || req.url === "/rpc/bots/sharing") {
+    const input = JSON.parse(body).json;
+    if (input.botId === "extra5") {
+      if (req.url === "/rpc/bots/share") sharedHelper = input.visibility === "space";
+      return reply({
+        json: { visibility: sharedHelper ? "space" : "private", userIds: [], connectors: [] },
+      });
+    }
+    if (
+      req.url === "/rpc/bots/share" &&
+      input.botId === "main" &&
+      input.visibility === "private" &&
+      input.userIds.length === 0 &&
+      sharedPrimary
+    ) {
+      // Only a second request stops sharing. Reading again is not enough.
+      if (!stopFailed) {
+        stopFailed = true;
+        return res.writeHead(500).end();
+      }
+      sharedPrimary = false;
+    }
+    return reply({
+      json: { visibility: sharedPrimary ? "space" : "private", userIds: [], connectors: [] },
+    });
+  }
+  if (req.url === "/rpc/bots/get") {
+    const { botId } = JSON.parse(body).json;
     return reply({
       json: {
-        name: "Writer",
+        name: botId === "main" ? "Main bot" : botId === "extra5" ? "Helper 5" : "Writer",
+        isShared: botId === "extra5" ? sharedHelper : botId === "main" && sharedPrimary,
         spaceId: "home",
         title: "Drafts notes and replies",
         description: "Prepares weekly updates and customer replies for review.",
@@ -850,6 +884,7 @@ const server = createServer(async (req, res) => {
         isOwner: true,
       },
     });
+  }
   const createdAt = "2026-01-05T10:30:00.000Z";
   if (req.url === "/rpc/messaging/status") return reply({ json: { providers: ["slack"] } });
   if (req.url === "/rpc/routines/list") {
@@ -1478,6 +1513,7 @@ const server = createServer(async (req, res) => {
       ...Array.from({ length: 12 }, (_, n) => ({
         id: `extra${n}`,
         name: `Helper ${n}`,
+        isShared: n === 5 && sharedHelper,
         preview: "",
         avatarCharacter: "punk",
         notifyOnFinish: true,
@@ -1491,6 +1527,7 @@ const server = createServer(async (req, res) => {
       },
       {
         id: "main",
+        isShared: sharedPrimary,
         name: starting ? firstName : "Main bot",
         preview: "",
         avatarCharacter: "punk",
@@ -1716,6 +1753,7 @@ const server = createServer(async (req, res) => {
     chosen = true;
     return reply({ json: { ok: true } });
   }
+  if (req.url === "/rpc/threads/clear") return res.writeHead(500).end();
   if (req.url?.startsWith("/rpc/threads/")) {
     if (JSON.parse(body).json.botId === "extra4" && req.url.endsWith("/react"))
       return reply({ json: { ok: true } });

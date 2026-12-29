@@ -10,6 +10,63 @@ import XCTest
     XCTAssertTrue(parts.allSatisfy { $0.utf16.count < 17000 })
   }
 
+  func testPrimaryConsent() async throws {
+    let store = Vault(service: UUID().uuidString)
+    try store.save(Credential(origin: try origin("example.invalid"), token: "fake"))
+    defer { try? store.clear() }
+    var writes: [Bool?] = []
+    var flag = #","isShared":true"#
+    var primary = "other"
+    let session = Session(store: store, transport: { request in
+      switch request.url?.path {
+      case "/rpc/bots/get":
+        return Data(#"{"json":{"name":"Writer","isOwner":true\#(flag)}}"#.utf8)
+      case "/rpc/me":
+        return Data(#"{"json":{"primaryBotId":"\#(primary)"}}"#.utf8)
+      case "/rpc/bots/setPrimary":
+        let body = try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: [String: Any]]
+        writes.append(body?["json"]?["stopSharing"] as? Bool)
+        if writes.count == 1 {
+          throw Failure.rejected("Confirm that you want to stop sharing this bot before making it primary.")
+        }
+        if writes.count == 3 { primary = "b" }
+        if writes.count == 4 { return Data(#"{"json":{"ok":true}}"#.utf8) }
+        throw URLError(.timedOut)
+      default: throw URLError(.notConnectedToInternet)
+      }
+    })
+    let page = BotModel(session, id: "b")
+    await page.read()
+    page.personal = true
+    await page.makePrimary()
+    XCTAssertEqual(writes, [])
+    XCTAssertTrue(page.confirmPrimary)
+    page.confirmPrimary = false
+    flag = #","isShared":false"#
+    await page.read()
+    await page.makePrimary()
+    XCTAssertTrue(page.confirmPrimary)
+    XCTAssertEqual(writes, [nil])
+    page.confirmPrimary = false
+    await page.makePrimary(stopSharing: true)
+    XCTAssertNotNil(page.issue)
+    let consent = try XCTUnwrap(page.retryConsent)
+    await page.makePrimary(stopSharing: consent)
+    XCTAssertNil(page.issue)
+    XCTAssertTrue(page.isPrimary)
+    XCTAssertFalse(page.canShare)
+    XCTAssertEqual(writes, [nil, true, true])
+
+    flag = ""
+    let older = BotModel(session, id: "c")
+    await older.read()
+    older.personal = true
+    await older.makePrimary()
+    XCTAssertTrue(older.isPrimary)
+    XCTAssertFalse(older.canShare)
+    XCTAssertEqual(writes, [nil, true, true, nil])
+  }
+
   func testSharingPayload() async throws {
     let engine = Engine()
     let sharing =

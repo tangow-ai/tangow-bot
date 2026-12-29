@@ -6,6 +6,7 @@ struct BotProfile: Decodable {
   var avatar: String
   let status: String
   let topLevel, owner: Bool
+  var access: BotAccess
   let spaceId: String
   let characters: [CharacterOption]
   var settings: [String: String]
@@ -59,6 +60,10 @@ struct BotActivity: Decodable {
   var nightAvailable = false
   var viewerLoaded = false
   var viewerPrimary: String?
+  var isPrimary: Bool { viewerPrimary == id || session.primary?.id == id }
+  var canShare: Bool { !isPrimary || profile?.access.canShareAsPrimary == true }
+  var confirmPrimary = false
+  var retryConsent: Bool?
   var personal = false
   var profile: BotProfile?
   var locked: Bool { profile?.readOnly != false || !current || gone }

@@ -25,7 +25,9 @@ import {
 import type { ActivityRead } from "@tangow/core";
 import {
   botModelKey,
+  canOpenBotSharing,
   channelMemoryGroup,
+  choosePrimaryBot,
   connectorKey,
   dayMarkers,
   declareApp,
@@ -60,9 +62,32 @@ import { routineReply } from "./routines.js";
 import { getActiveUiLocale, t } from "./text.js";
 import { unwrap, wire } from "./wire.js";
 
+function botAccess(isShared = false) {
+  return { shared: isShared, canShareAsPrimary: canOpenBotSharing({ isShared }, true) };
+}
+
+// JavaScriptCore drains promises when the call returns. Read the decision on reentry.
+export function primaryDecision(isShared: boolean, refusal: string) {
+  let decision: string | undefined;
+  void choosePrimaryBot({ isShared }, async () => {
+    if (refusal) throw new Error(refusal);
+  }).then(
+    (result) => {
+      decision = result;
+    },
+    () => {
+      decision = "failed";
+    },
+  );
+  return () => decision;
+}
+
 export function botRequest(path: string, botId: string, args: Record<string, string>) {
   switch (path) {
+    case "bots/setPrimary":
+      return wire(path, { botId, stopSharing: args.stopSharing === "true" || undefined });
     case "bots/share": {
+      if (args.stop === "true") return wire(path, { botId, ...shareWithSpace(false) });
       const current: BotSharing = JSON.parse(args.sharing!);
       const enabled = args.enabled === "true";
       const next = args.app
@@ -296,6 +321,7 @@ export function botReply(path: string, raw: string, context: Record<string, stri
   if (path === "bots/share" || path === "bots/sharing") {
     const state = unwrap<BotSharing>(raw);
     return JSON.stringify({
+      access: botAccess(state.visibility !== "private"),
       visibility: state.visibility,
       showEmptyTeam: showsTeamMemory(state, []),
       userIds: state.userIds,
@@ -345,6 +371,7 @@ export function botReply(path: string, raw: string, context: Record<string, stri
       configured: !!bot.webhookConfigured,
       archived: !!bot.archivedAt,
       owner: bot.isOwner === true,
+      access: botAccess(bot.isShared),
       topLevel: bot.isOwner === true && !bot.parentBotId,
       name: bot.name,
       title: bot.title ?? "",

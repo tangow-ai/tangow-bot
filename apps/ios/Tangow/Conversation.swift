@@ -59,6 +59,8 @@ import SwiftUI
     defer { clearing = false }
     refusal = nil
     let previous = clearID
+    // Before a first read, an older clear cannot be told from this one.
+    let known = live != nil
     let api = Services(session, chat: chat)
     var failure: Error?
     do {
@@ -68,7 +70,7 @@ import SwiftUI
     guard !gone, (try? api.check()) != nil else { return }
     let loaded = await load()
     guard !gone, (try? api.check()) != nil else { return }
-    guard clearID == previous else { return }
+    guard clearID == previous || (failure != nil && !known) else { return }
     if let failure {
       refusal = settingsFailure(failure, t("Could not confirm whether the conversation was cleared."))
     } else {
@@ -344,7 +346,7 @@ import SwiftUI
   /// Reactions leave one after the other, in the order they were chosen.
   @ObservationIgnored private var leaving: [(key: [String], task: Task<Void, Never>)] = []
   private(set) var sending = false
-  private var refusal: String?
+  private(set) var refusal: String?
   private var failure: Failed?
   private var dismissed: String?
   /// The messages tried since one last left. The server may hold any of them, its answer lost, so

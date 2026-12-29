@@ -15,6 +15,7 @@ struct BotPage: View {
   @State private var memorySource: MemoryRecord.Source?
   @State private var revision = 0
   @State private var sharing = false
+  @State private var clearing = false
   @State private var deleting = false
   @FocusState private var field: String?
   @Environment(\.dismiss) private var dismiss
@@ -79,6 +80,7 @@ struct BotPage: View {
         dismiss()
       }
     }
+    .onChange(of: page.session.primary?.id) { _, id in page.viewerPrimary = id }
     .task { await page.routines.read(page) }
     .task(id: tab == .knowledge ? page.memoryVersion + revision : nil) {
       if tab == .knowledge { await page.memories.load(page) }
@@ -161,11 +163,12 @@ struct BotPage: View {
     .toolbar {
       if !page.locked {
         Menu(t("Actions for {name}", ["name": page.value("name")]), systemImage: "ellipsis") {
-          Button(t("Share")) { sharing = true }
-          if page.session.primary?.id != page.id {
-            if page.personal && page.profile?.topLevel == true {
-              Button(t("Set as primary bot")) { Task { await page.makePrimary() } }
-            }
+          if page.canShare { Button(t("Share")) { sharing = true } }
+          if !page.isPrimary && page.personal && page.profile?.topLevel == true {
+            Button(t("Set as primary bot")) { Task { await page.makePrimary() } }
+          }
+          Button(t("Clear conversation"), role: .destructive) { clearing = true }
+          if !page.isPrimary {
             Button(t("Archive"), systemImage: "archivebox") {
               Task { await page.remove(memories: nil) }
             }
@@ -174,13 +177,36 @@ struct BotPage: View {
         }.disabled(page.busy)
       }
     }
+    .confirmClear($clearing) {
+      guard let chat = page.chat, !page.locked else { return }
+      let conversation = page.session.conversation(with: chat)
+      page.busy = true
+      Task {
+        defer { page.busy = false }
+        await conversation.clearConversation()
+        page.issue = conversation.refusal
+      }
+    }
     .confirmBotRemoval(page.value("name"), deleting: $deleting) { memories in
       Task { await page.remove(memories: memories) }
+    }
+    .alert(t("Set {name} as primary bot?", ["name": page.value("name")]),
+      isPresented: Bindable(page).confirmPrimary) {
+      Button(t("Cancel"), role: .cancel) {}
+      Button(t("Set as primary")) { Task { await page.makePrimary(stopSharing: true) } }
+    } message: {
+      Text(t("{name} will no longer be shared. Other people will lose access.",
+        ["name": page.value("name")]))
     }
     .alert(
       page.issue ?? "",
       isPresented: Binding(get: { page.issue != nil }, set: { _ in page.issue = nil })
-    ) {}
+    ) {
+      if let consent = page.retryConsent {
+        Button(t("Cancel"), role: .cancel) { page.retryConsent = nil }
+        Button(t("Retry")) { Task { await page.makePrimary(stopSharing: consent) } }
+      }
+    }
   }
 
   private var labels: [String] {
