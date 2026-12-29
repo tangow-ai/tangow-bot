@@ -41,7 +41,7 @@ export function memoryInstructions(
     "One clear correction is enough; a mild question is only a hint, but the same kind of question coming back is a lesson.",
     "A change that comes from the item itself (its facts, its medium, the room it must fit in) is not a lesson.",
     userRemember
-      ? 'Use about: "user" for what is true of the person everywhere, and about: "space" for lasting facts several of their bots need in this space only, such as who does what in the team or what a client always wants. Keep the details and decisions of one project, and anything in doubt, with this bot.'
+      ? 'Use about: "user" for what helps nearly every bot across topics (language, home town, occupation, general work and reply preferences), and about: "space" for lasting facts several bots need in this space only, like team roles or client preferences. Keep narrow personal details with this bot, including family and household facts unless bots and memories clearly identify a family space.'
       : "",
     memorySpaces
       ? 'A lasting fact about one space goes to that space, never to "user". If you cannot tell which space, keep it with this bot.'
@@ -65,10 +65,14 @@ export function memoryToolUnavailable(
 
 export function memorySpaceChoices(spaces: { id: string; name: string }[]) {
   if (spaces.length < 2) return undefined;
+  return memoryLabels(spaces);
+}
+
+export function memoryLabels(items: { id: string; name: string }[]) {
   const names = new Map<string, number>();
-  for (const { name } of spaces) names.set(name, (names.get(name) ?? 0) + 1);
+  for (const { name } of items) names.set(name, (names.get(name) ?? 0) + 1);
   const choices = new Map<string, string>();
-  for (const { id, name } of spaces) {
+  for (const { id, name } of items) {
     let label = name;
     if (names.get(name)! > 1) {
       label = `${name} (${id})`;
@@ -83,18 +87,23 @@ export function rememberForRun(
   tool: ConnectorTool,
   options: {
     teamRemember?: boolean;
+    correctOtherBots?: boolean;
     userRemember?: boolean;
     memorySpaces?: ReadonlyMap<string, string>;
   },
 ): ConnectorTool {
   if (tool.name !== "remember") return tool;
   const properties = { ...(tool.inputSchema.properties as Record<string, unknown>) };
+  const description = options.correctOtherBots
+    ? "Correct another private bot’s memory directly, even when named. Never use message_bot for this. Call recall, then remember with only content and replaces. " +
+      tool.description
+    : tool.description;
   if (options.userRemember) {
     properties.about = {
       type: "string",
       enum: ["user", "space", "bot"],
       description:
-        `Use "user" for the person everywhere or "space" for their bots in ${options.memorySpaces ? "one" : "this"} space only. Omit for this bot, or to keep the level of the memory you replace.` +
+        `Use "user" for core context and general preferences across topics, never personal trivia, or "space" for their bots in ${options.memorySpaces ? "one" : "this"} space only. Omit for this bot (one-off corrections, project specifics, anything in doubt) or to keep the level of the memory you replace.` +
         (options.teamRemember ? " Cannot be combined with team." : ""),
     };
   }
@@ -112,5 +121,5 @@ export function rememberForRun(
       description: "Save it for everyone this bot is shared with. Leave it off for personal facts.",
     };
   }
-  return { ...tool, inputSchema: { ...tool.inputSchema, properties } };
+  return { ...tool, description, inputSchema: { ...tool.inputSchema, properties } };
 }

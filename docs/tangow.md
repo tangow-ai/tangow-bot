@@ -26,6 +26,11 @@ It reads the ignored `.env.e2b.compose.json` used by the deployment:
 It then starts the services and checks the actual API revision and provider, application images,
 web readiness and, on Docker, the supervisor image. It never resets local commits or deletes data.
 
+After a successful update, Tangow asks Docker to trim the build cache to 20 GB, dropping the least
+recently used entries first. All projects on the same Docker builder share this cache, so other
+projects may need to rebuild some layers. The trim leaves images, containers and volumes alone.
+If Docker cannot trim the cache or lacks `--max-used-space`, Tangow warns and the update still succeeds.
+
 Every real run uses the same worker agent loop: Docker starts one `tangow/worker` container per
 attempt through the supervisor, and E2B starts a worker VM. There is no in-process Pi runtime.
 `AGENT_RUNTIME=pi` is obsolete; Tangow removes that legacy entry from `.env` during update.
@@ -244,6 +249,14 @@ A failed application build leaves running services alone, although Git may have 
 failure may leave published E2B templates or restarted services in place. Tangow identifies the
 failed step. Recovery is forward only; do not roll back configuration, code, templates or databases. Fix the problem and rerun `update`.
 Keep template and application upgrades within a maintenance window.
+
+If the first Docker update after switching to stable image IDs fails readiness because the running
+supervisor still has its old image ID, rebuild and recreate only that service from the updated checkout,
+then rerun `./tangow update`. If you use a local override, add `-f .env.tangow.compose.yml` before `up`.
+
+```bash
+BUILDX_NO_DEFAULT_ATTESTATIONS=1 docker compose --env-file .env -f infra/compose/docker-compose.yml up -d --no-deps --force-recreate --build --pull never supervisor
+```
 
 If home migration fails, rerun the same `provider e2b` command. Do not manually start services while
 `.env.e2b.upgrade.json` exists; other Tangow mutations refuse an incomplete migration.

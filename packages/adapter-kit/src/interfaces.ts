@@ -222,6 +222,7 @@ export interface MemoryStore {
     scope: SaveMemoryRequest["scope"];
     spaceId: string | null;
     replaced?: string;
+    otherBot?: boolean;
   }>;
   commit(request: MemoryCommitRequest, context: AdapterContext): Promise<MemoryRevision>;
   exportMarkdown(
