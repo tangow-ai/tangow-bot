@@ -84,4 +84,12 @@ Add a card or contact in **Settings → Vault → Add**. Use **Cards** and **Con
 
 Contacts require a full name. Add a structured address, up to five phones and five emails, an optional label, and instructions. A card can link to one of your saved contacts for billing. Removing that contact clears the link from any cards that use it.
 
-Tangow seals card numbers and contact details with the Vault secret store. Display labels, instructions, billing links, bot selections and a card’s last four digits are stored separately. Card details show the last four digits. Leave the card number blank in Edit to keep it. Tangow seals the security code with the card number and never shows the saved code. Leave the security code blank to keep it, or enter it again when changing the card number. Only you can open your cards or contacts. The **Bots** row saves your choices. Bots currently have no access to cards or contacts.
+Tangow seals card numbers and contact details with the Vault secret store. Display labels, instructions, billing links, bot selections and a card’s last four digits are stored separately. Card details show the last four digits. Leave the card number blank in Edit to keep it. Tangow seals the security code with the card number and never shows the saved code. Leave the security code blank to keep it, or enter it again when changing the card number. Keep the card security code out of instructions.
+
+In a private conversation with your own bot, `list_secrets` shows only cards and contacts allowed for that bot in the current space. Channels cannot use them. Trusted routines set up in a private conversation can also use those entries. A card's billing contact ID appears only when the bot can use that contact too.
+
+Bots can use `read_contact` to read one allowed contact and fill a form. Contact fields pass through the model and can remain in run history, traces and your personal memory.
+
+For a purchase you request, an allowed bot can fill a saved card on the intended HTTPS checkout, including embedded payment forms. The number, expiry and security code go directly to the page. The run records the last four digits. A card field can pass the visibility check while another element covers it, and run activity shows the exact sites that received the card. Tangow notifies you after a card fill in a routine, and routines can make purchases while you're away. Your space's approval rules for tools still apply.
+
+A deceptive checkout can collect the card. Allow only bots you trust and prefer a virtual card or one with a spending limit. After a fill, a screenshot of the bot's computer can show the number to the model. The number is masked in text, and image pixels remain visible.

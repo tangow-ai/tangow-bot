@@ -335,6 +335,7 @@ function RecordScreen({ kind, item }: { kind: VaultRecordKind; item?: VaultRecor
             )}
             <VaultField
               label={t("Instructions (Optional)")}
+              hint={t("Bots read this to know when to use this entry")}
               value={draft.instructions}
               editable={!busy}
               maxLength={vaultRecordLimits.instructions}
@@ -357,7 +358,7 @@ function RecordScreen({ kind, item }: { kind: VaultRecordKind; item?: VaultRecor
             <VaultField
               label={t("Address")}
               value={draft.address}
-              autoComplete="street-address"
+              autoComplete="address-line1"
               textContentType="streetAddressLine1"
               editable={!busy}
               maxLength={vaultRecordLimits.address}
@@ -425,6 +426,7 @@ function RecordScreen({ kind, item }: { kind: VaultRecordKind; item?: VaultRecor
             />
             <VaultField
               label={t("Instructions")}
+              hint={t("Bots read this to know when to use this entry")}
               value={draft.instructions}
               editable={!busy}
               maxLength={vaultRecordLimits.instructions}

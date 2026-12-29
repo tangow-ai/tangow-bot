@@ -6,6 +6,7 @@ import type { AgentRuntimeEvent } from "@tangow/adapter-kit";
 import {
   ComputerBrowserProvider,
   EncryptedSecretStore,
+  ExpoPushProvider,
   ScriptedAgentRuntime,
   storeBotSecret,
 } from "@tangow/adapters";
@@ -1540,6 +1541,563 @@ describeIntegration("reusable credential lifecycle", () => {
         }
       },
     );
+  });
+
+  describe("vault details in a run", () => {
+    it.each([
+      "selected bot",
+      "all bots",
+      "bot not selected",
+      "permission revoked after listing",
+      "archived bot",
+      "another member",
+      "another space",
+      "webhook",
+      "external contact",
+      "shared channel",
+      "solo channel with shared memory",
+      "card ID",
+      "contact store unavailable",
+    ] as const)("enforces the contact boundary for %s", async (scenario) => {
+      const { cookie, me, bot, thread, run, task } = await seedRun(
+        `details-${scenario.replaceAll(" ", "-")}`,
+        "Fill the form",
+      );
+      const { prisma } = handles;
+      const allowsContact = scenario === "selected bot" || scenario === "all bots";
+      const listsRecords =
+        allowsContact ||
+        scenario === "card ID" ||
+        scenario === "permission revoked after listing" ||
+        scenario === "contact store unavailable";
+      const contactFields = {
+        kind: "contact",
+        fullName: "Alex Example",
+        address: "42 Example Lane",
+        addressLine2: "Unit 5",
+        city: "Example City",
+        country: "US",
+        postalCode: "01234",
+        phones: ["+1 202 555 0100"],
+        emails: ["alex@example.test"],
+      };
+
+      let recordOwner = cookie;
+      let recordSpace = me.spaceId;
+      let runThread = thread;
+      if (scenario === "another space") {
+        recordSpace = (await rpc<{ id: string }>(cookie, "spaces/create", { name: "Other" })).id;
+      }
+      if (scenario === "another member" || scenario === "shared channel") {
+        const email = `details-guest-${scenario.replaceAll(" ", "-")}-${stamp}@tangow.test`;
+        const { invitations } = await rpc<{ invitations: Array<{ id: string }> }>(
+          cookie,
+          "spaces/createInvite",
+          { spaceId: me.spaceId, emails: [email] },
+        );
+        recordOwner = await signup(email, "Vault guest");
+        await rpc(recordOwner, "spaces/acceptInvite", { token: invitations[0]!.id });
+      }
+      if (scenario === "shared channel" || scenario === "solo channel with shared memory") {
+        const group = await rpc<{ id: string; threadId: string }>(cookie, "groups/create", {
+          name: "Form help",
+          botIds: [bot.id],
+        });
+        runThread = await prisma.thread.findUniqueOrThrow({ where: { id: group.threadId } });
+        if (scenario === "shared channel") {
+          const guest = await rpc<{ userId: string }>(recordOwner, "me", {}, me.spaceId);
+          await prisma.chatGroupPerson.create({
+            data: { groupId: group.id, userId: guest.userId },
+          });
+          recordOwner = cookie;
+        }
+        await prisma.task.update({ where: { id: task.id }, data: { threadId: runThread.id } });
+      }
+      const blocks = [{ kind: "text" as const, text: "Fill the form" }];
+      const source =
+        scenario === "external contact"
+          ? await prisma.$transaction((tx) =>
+              appendSessionEntryInTransaction(tx, {
+                sessionId: SessionId.parse(runThread.sessionId),
+                botId: bot.id,
+                type: "user.message",
+                payload: { blocks, source: "channel" },
+              }),
+            )
+          : await createThreadMessage(prisma, {
+              threadId: runThread.id,
+              feedBotId: bot.id,
+              authorId: me.userId,
+              blocks,
+              role: "user",
+            });
+      await prisma.run.update({
+        where: { id: run.id },
+        data: {
+          threadId: runThread.id,
+          sourceMessageId: source.id,
+          trigger: scenario === "webhook" ? "webhook" : "user",
+        },
+      });
+
+      const bots =
+        scenario === "bot not selected" ? [] : scenario === "selected bot" ? [bot.id] : "all";
+      const contact = await rpc<VaultRecordSummary>(
+        recordOwner,
+        "vaultRecords/create",
+        {
+          ...contactFields,
+          label: "Home",
+          instructions: "For personal deliveries",
+          bots,
+        },
+        recordSpace,
+      );
+      const card = await rpc<VaultRecordSummary>(
+        recordOwner,
+        "vaultRecords/create",
+        {
+          kind: "card",
+          nickname: "Travel",
+          instructions: "For travel",
+          number: "4242424242424242",
+          expiry: "12/49",
+          securityCode: "073",
+          bots,
+        },
+        recordSpace,
+      );
+
+      const open = vi.spyOn(EncryptedSecretStore.prototype, "open");
+      if (scenario === "contact store unavailable") {
+        open.mockResolvedValueOnce({ ok: false, reason: "unavailable" });
+      }
+      const runtime = vi
+        .spyOn(ScriptedAgentRuntime.prototype, "run")
+        .mockImplementation(async function* () {
+          if (scenario === "archived bot") {
+            await prisma.bot.update({ where: { id: bot.id }, data: { archivedAt: new Date() } });
+          }
+          yield { type: "tool", name: "list_secrets", args: {}, executionId: "details-list" };
+          if (scenario === "permission revoked after listing") {
+            await prisma.vaultRecord.update({
+              where: { id: contact.id },
+              data: { allBots: false },
+            });
+          }
+          yield {
+            type: "tool",
+            name: "read_contact",
+            args: { id: scenario === "card ID" ? card.id : contact.id },
+            executionId: "details-read",
+          };
+          yield { type: "done", text: "Done" };
+        });
+      try {
+        await handles.executor.continueRun(run.id, "test-worker");
+        const entries = await prisma.sessionEntry.findMany({
+          where: { runId: run.id, type: "tool.result" },
+        });
+        const outputs = new Map(
+          entries.map(({ payload }) => {
+            const { callId, output } = payload as { callId: string; output: string };
+            return [callId, JSON.parse(output)] as const;
+          }),
+        );
+        const listed = outputs.get("details-list");
+        if (listsRecords) {
+          expect(listed).toHaveLength(2);
+          expect(listed).toEqual(
+            expect.arrayContaining([
+              {
+                type: "card",
+                id: card.id,
+                label: "Travel",
+                last4: "4242",
+                instructions: "For travel",
+              },
+              {
+                type: "contact",
+                id: contact.id,
+                label: "Home",
+                instructions: "For personal deliveries",
+              },
+            ]),
+          );
+        } else {
+          expect(listed).toEqual([]);
+        }
+        if (allowsContact) {
+          expect(outputs.get("details-read")).toEqual(contactFields);
+          expect(open).toHaveBeenCalledExactlyOnceWith(expect.any(String), contact.id);
+        } else if (scenario === "contact store unavailable") {
+          expect(outputs.get("details-read")).toEqual({
+            error: "Saved contacts are temporarily unavailable",
+          });
+          expect(open).toHaveBeenCalledExactlyOnceWith(expect.any(String), contact.id);
+        } else {
+          expect(outputs.get("details-read")).toEqual({ error: expect.any(String) });
+          expect(open).not.toHaveBeenCalled();
+        }
+        expect(await prisma.externalEffect.count({ where: { runId: run.id } })).toBe(0);
+      } finally {
+        runtime.mockRestore();
+        open.mockRestore();
+      }
+    });
+  });
+
+  describe("saved card fill", () => {
+    it.each([
+      "default",
+      "routine",
+      "ask",
+      "denied",
+      "revoked while waiting",
+      "revoked after preflight",
+      "bot not selected",
+      "another member",
+      "another member’s card",
+      "webhook",
+      "messaging",
+      "channel",
+      "child run",
+      "steered by others",
+      "fourth fill",
+      "retry after frame timeout",
+      "uncertain",
+      "old image",
+      "expired",
+    ] as const)("enforces the card-use policy and private delivery (%s)", async (scenario) => {
+      const { cookie, me, bot, thread, task, run } = await seedRun(
+        `card-${scenario.replace(/[^a-z0-9]+/g, "-")}`,
+        "Fill the card to check out",
+      );
+      const { prisma } = handles;
+      const number = "4242424242424242";
+      const code = "9731";
+      const expiry = "12/49";
+      const origin = "https://xn--bcher-kva.example";
+      const paymentOrigin = "https://payments.example";
+      const billing = await rpc<VaultRecordSummary>(cookie, "vaultRecords/create", {
+        kind: "contact",
+        fullName: "Example Customer",
+        bots: scenario === "default" ? [bot.id] : [],
+      });
+      let targetThread = thread;
+      let userId = me.userId;
+      let cardOwner = cookie;
+      const guestUsesBot = scenario === "another member";
+      if (guestUsesBot || scenario === "another member’s card") {
+        const email = `card-guest-${guestUsesBot ? "runs" : "owns"}-${stamp}@tangow.test`;
+        const { invitations } = await rpc<{ invitations: { id: string }[] }>(
+          cookie,
+          "spaces/createInvite",
+          {
+            spaceId: me.spaceId,
+            emails: [email],
+          },
+        );
+        const guest = await signup(email, "Card guest");
+        await rpc(guest, "spaces/acceptInvite", { token: invitations[0]!.id });
+        if (guestUsesBot) {
+          userId = (await rpc<{ userId: string }>(guest, "me", {}, me.spaceId)).userId;
+          await prisma.run.update({
+            where: { id: run.id },
+            data: { status: "completed", completedAt: new Date() },
+          });
+          await rpc(cookie, "bots/share", { botId: bot.id, visibility: "space", userIds: [] });
+          await rpc(guest, "bots/list", {}, me.spaceId);
+          targetThread = await prisma.thread.findFirstOrThrow({
+            where: { memberBotId: bot.id, userId },
+          });
+        } else {
+          cardOwner = guest;
+        }
+      }
+      const card = await rpc<VaultRecordSummary>(
+        cardOwner,
+        "vaultRecords/create",
+        {
+          kind: "card",
+          number,
+          expiry,
+          securityCode: code,
+          billingContactId: cardOwner === cookie ? billing.id : undefined,
+          bots: scenario === "bot not selected" ? [] : cardOwner === cookie ? [bot.id] : "all",
+        },
+        me.spaceId,
+      );
+      if (scenario === "expired") {
+        const ciphertext = await new EncryptedSecretStore(encryptionKey).seal(
+          JSON.stringify({ kind: "card", number, expiry: "12/00", securityCode: code }),
+          card.id,
+        );
+        await prisma.vaultRecord.update({ where: { id: card.id }, data: { ciphertext } });
+      }
+      if (scenario === "channel") {
+        const group = await rpc<{ threadId: string }>(cookie, "groups/create", {
+          name: "Checkout channel",
+          botIds: [bot.id],
+        });
+        targetThread = await prisma.thread.findUniqueOrThrow({ where: { id: group.threadId } });
+      }
+      const source = await createThreadMessage(prisma, {
+        threadId: targetThread.id,
+        feedBotId: bot.id,
+        authorId: userId,
+        blocks: [{ kind: "text", text: "Fill the card to check out" }],
+        role: "user",
+      });
+      const parent =
+        scenario === "child run"
+          ? await prisma.run.create({
+              data: {
+                spaceId: me.spaceId,
+                botId: bot.id,
+                threadId: thread.id,
+                taskId: task.id,
+                userId: me.userId,
+                trigger: "user",
+                status: "completed",
+                completedAt: new Date(),
+              },
+            })
+          : undefined;
+      await prisma.task.update({
+        where: { id: task.id },
+        data: { userId, threadId: targetThread.id },
+      });
+      const routine =
+        scenario === "routine"
+          ? await prisma.routine.create({
+              data: {
+                spaceId: me.spaceId,
+                botId: bot.id,
+                userId,
+                threadId: targetThread.id,
+                name: "Test checkout",
+                prompt: "Fill the card to check out",
+                crons: [],
+              },
+            })
+          : undefined;
+      await prisma.run.update({
+        where: { id: run.id },
+        data: {
+          userId,
+          status: "queued",
+          completedAt: null,
+          routineId: routine?.id,
+          threadId: targetThread.id,
+          sourceMessageId: source.id,
+          trigger:
+            scenario === "webhook" || scenario === "messaging" || scenario === "routine"
+              ? scenario
+              : "user",
+          parentRunId: parent?.id,
+        },
+      });
+      if (scenario === "steered by others") {
+        await prisma.steeringMessage.create({
+          data: { runId: run.id, messageId: source.id, botId: bot.id, userId, untrusted: true },
+        });
+      }
+      const asks = ["ask", "denied", "revoked while waiting"].includes(scenario);
+      if (asks) {
+        await prisma.actionApprovalRule.create({
+          data: {
+            spaceId: me.spaceId,
+            createdByUserId: me.userId,
+            effect: "require_approval",
+            matchKind: "tool",
+            matchValue: "fill_card",
+          },
+        });
+      }
+      const revoke = () => prisma.vaultRecordBot.deleteMany({ where: { recordId: card.id } });
+      const notify = vi.spyOn(ExpoPushProvider.prototype, "send").mockResolvedValue(undefined);
+      const open = vi.spyOn(EncryptedSecretStore.prototype, "open");
+      const fill = vi
+        .spyOn(ComputerBrowserProvider.prototype, "fillProtected")
+        .mockImplementation(async (_computer, request) => {
+          if (request.values) {
+            expect(request.values).toEqual([number, expiry, code]);
+            expect(request.pageOrigin).toBe(origin);
+            expect(request.fields.map(({ origin }) => origin)).toEqual([
+              paymentOrigin,
+              origin,
+              paymentOrigin,
+            ]);
+            return scenario === "uncertain"
+              ? { ok: false, uncertain: true }
+              : { ok: true, filled: true };
+          }
+          if (scenario === "revoked after preflight") await revoke();
+          if (scenario === "old image") return { ok: false, fallback: "request_takeover" };
+          if (scenario === "retry after frame timeout" && request.fields[0]?.ref === "number-0") {
+            return { ok: false, frameUnresponsive: true, fallback: "request_takeover" };
+          }
+          return {
+            ok: true,
+            pageOrigin: origin,
+            fieldOrigins: [paymentOrigin, origin, paymentOrigin],
+          };
+        });
+      const grouped = number.replace(/(.{4})(?!$)/g, "$1 ");
+      const echoes = [
+        number,
+        grouped,
+        grouped.replaceAll(" ", "-"),
+        Buffer.from(number).toString("base64"),
+        encodeURIComponent(grouped),
+      ];
+      const snapshot = vi.spyOn(ComputerBrowserProvider.prototype, "snapshot").mockResolvedValue({
+        url: origin,
+        title: "Test",
+        tree: "Form",
+        elements: [],
+      });
+      const runtime = vi
+        .spyOn(ScriptedAgentRuntime.prototype, "run")
+        .mockImplementation(async function* (request): AsyncIterable<AgentRuntimeEvent> {
+          yield { type: "tool", name: "browser_snapshot", args: {}, executionId: "card-snapshot" };
+          yield { type: "tool", name: "list_secrets", args: {}, executionId: "card-list" };
+          const count =
+            scenario === "fourth fill" || scenario === "retry after frame timeout"
+              ? 4
+              : scenario === "uncertain"
+                ? 2
+                : 1;
+          for (let i = 0; i < count; i++) {
+            yield {
+              type: "tool",
+              name: "fill_card",
+              args: {
+                id: card.id,
+                fields: { numberRef: `number-${i}`, expiryRef: "expiry", securityCodeRef: "code" },
+              },
+              executionId: `card-fill-${i}`,
+            };
+          }
+          if (scenario === "expired") {
+            for (const value of [number, "12/00", code])
+              expect(request.secrets).not.toContain(value);
+          }
+          if (scenario === "default") {
+            expect(request.secrets).not.toContain(expiry);
+            expect(request.secrets).not.toContain(code);
+            snapshot.mockResolvedValueOnce({
+              url: origin,
+              title: "Test",
+              tree: JSON.stringify(echoes),
+              elements: [],
+            });
+            yield { type: "tool", name: "browser_snapshot", args: {}, executionId: "card-echo" };
+          }
+          yield { type: "done", text: "Done" };
+        });
+      try {
+        await handles.executor.continueRun(run.id, "test-worker");
+        if (asks) {
+          expect(fill).not.toHaveBeenCalled();
+          expect(open).not.toHaveBeenCalled();
+          const waiting = await prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+          expect(browserApprovalCheckpointOf(waiting.checkpoint)).not.toBeNull();
+          const approval = await latestCard(prisma, run.id);
+          if (scenario === "revoked while waiting") await revoke();
+          expect(
+            await answerRunInput(prisma, {
+              spaceId: me.spaceId,
+              threadId: thread.id,
+              runId: run.id,
+              messageId: approval.id,
+              answeredByUserId: me.userId,
+              answer: scenario === "denied" ? "deny" : "allow",
+            }),
+          ).toBe(true);
+          await handles.executor.continueRun(run.id, "test-worker");
+        }
+        const fills =
+          scenario === "fourth fill" || scenario === "retry after frame timeout"
+            ? 3
+            : ["default", "ask", "routine", "uncertain"].includes(scenario)
+              ? 1
+              : 0;
+        expect(open).toHaveBeenCalledTimes(scenario === "expired" ? 1 : fills);
+        expect(fill.mock.calls.filter(([, request]) => request.values)).toHaveLength(fills);
+        if (scenario === "expired") {
+          expect(fill).toHaveBeenCalledExactlyOnceWith(
+            expect.anything(),
+            expect.not.objectContaining({ values: expect.anything() }),
+            expect.anything(),
+          );
+        }
+        const entries = await prisma.sessionEntry.findMany({
+          where: { runId: run.id, type: "tool.result" },
+        });
+        const log = JSON.stringify(entries.map(({ payload }) => payload)).replace(
+          /\b[\da-f-]{20,}\b/g,
+          (value) => (/^[0-9]+$/.test(value) ? value : "[ref]"),
+        );
+        for (const value of [...echoes, expiry, code]) expect(log).not.toContain(value);
+        const effects = await prisma.externalEffect.findMany({
+          where: { runId: run.id, kind: "fill_card" },
+        });
+        if (["default", "ask", "routine", "fourth fill"].includes(scenario)) {
+          expect(
+            effects.filter(({ result }) => (result as { filled?: boolean })?.filled),
+          ).toHaveLength(fills);
+          expect(log).toContain("•••• 4242");
+          expect(log).toContain("https://bücher.example");
+          expect(log).toContain(origin);
+          expect(log).toContain(paymentOrigin);
+          if (scenario === "default") {
+            expect(JSON.stringify(entries.map(({ payload }) => payload))).toContain(billing.id);
+          } else {
+            expect(JSON.stringify(entries.map(({ payload }) => payload))).not.toContain(billing.id);
+          }
+        }
+        if (scenario === "routine") {
+          expect(notify).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+              body: expect.stringContaining(
+                `Filled card •••• 4242 on https://bücher.example (${origin}) (embedded frames: ${paymentOrigin})`,
+              ),
+            }),
+            expect.objectContaining({ userId: me.userId }),
+          );
+        }
+        if (scenario === "fourth fill") expect(log).toContain("filled three times");
+        if (scenario === "retry after frame timeout") {
+          expect(log).toContain("embedded frame did not respond");
+          expect(log).not.toContain("filled three times");
+        }
+        if (scenario === "uncertain") expect(log).toContain("last card fill may have reached");
+        if (scenario === "denied") expect(effects[0]?.status).toBe("denied");
+        if (guestUsesBot) {
+          expect(log).toContain(
+            "Saved cards are only available on your own bot in a private run you started.",
+          );
+          expect(fill).not.toHaveBeenCalled();
+        }
+        if (scenario === "another member’s card") {
+          expect(log).toContain("No available card with this ID. Check list_secrets.");
+          expect(fill).not.toHaveBeenCalled();
+        }
+
+        if (!fills && scenario !== "denied")
+          expect(log).toMatch(
+            /No available card|Saved cards are only available|Cannot verify the card fields|saved card has expired/,
+          );
+      } finally {
+        runtime.mockRestore();
+        snapshot.mockRestore();
+        fill.mockRestore();
+        open.mockRestore();
+        notify.mockRestore();
+      }
+    });
   });
 
   describe("webhook key", () => {

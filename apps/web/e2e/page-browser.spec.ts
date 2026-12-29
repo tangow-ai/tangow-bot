@@ -4,6 +4,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { captureScreenshot } from "./helpers";
 import { chromium, expect, test } from "./test";
 
 const execute = promisify(execFile);
@@ -75,7 +76,13 @@ test("live page helper preserves identity, masks passwords, and reports partial 
       return JSON.parse((await result).stdout);
     }
     const page = context.pages()[0]!;
-    await page.goto(`http://127.0.0.1:${address.port}`);
+    // Give the offline login fixture a secure origin without a certificate exception.
+    // These controls are loaded once, so bypassing the HTTP cache has no effect on the test.
+    await context.route("https://fixture.test/", async (route) => {
+      const fixture = await fetch(`http://127.0.0.1:${address.port}`);
+      await route.fulfill({ contentType: "text/html", body: await fixture.text() });
+    });
+    await page.goto("https://fixture.test/");
     const snapshot = await command("snapshot");
     expect(snapshot.ok).toBe(true);
     expect(snapshot.title).toBe("Fixture");
@@ -327,5 +334,253 @@ test("live page helper preserves identity, masks passwords, and reports partial 
     await rm(profile, { recursive: true, force: true });
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test("fills protected checkout fields only on the verified HTTPS documents", async ({
+  viewport,
+}, testInfo) => {
+  const profile = await mkdtemp(path.join(os.tmpdir(), "protected-checkout-"));
+  const browser = await chromium.launchPersistentContext(profile, {
+    headless: true,
+    channel: "chromium",
+    viewport,
+    args: ["--remote-debugging-port=0", "--site-per-process"],
+  });
+  const merchant = "https://merchant.test";
+  const processor = "https://processor.test";
+  const verification = "https://verification.test";
+  const number = "4242424242424242";
+  const code = "9731";
+  const document = (
+    body: string,
+  ) => `<!doctype html><meta name="viewport" content="width=device-width">
+    <title>Test checkout</title><style>
+      html { font: 16px system-ui; } input, select { font: inherit; max-width: 90%; }
+      input { -webkit-text-security: disc; } iframe { display: block; border: 0; width: 100%; }
+      label { display: block; }
+    </style>${body}`;
+  const month = `<select aria-label="Month"><option value="">Month</option><option value="12">December</option></select>`;
+  const year = `<select aria-label="Year"><option value="">Year</option><option value="2049">2049</option></select>`;
+  const cardField = '<label>Card number <input type="tel"></label>';
+  const codeField = '<label>Security code <input type="tel"></label>';
+  const expiryField = '<label>Expiry <input placeholder="MM / YY"></label>';
+  const fixtures = new Map([
+    [`${merchant}/`, document(`<h1>Test checkout</h1>${cardField}${expiryField}${codeField}`)],
+    [
+      `${merchant}/split`,
+      document(`<h1>Test checkout</h1>${cardField}
+      <label>Month <input type="number"></label><label>Year <input placeholder="YYYY"></label>`),
+    ],
+    [
+      `${merchant}/framed`,
+      document(`<h1>Test checkout</h1><iframe id="number" src="${processor}/"></iframe>
+      <iframe id="verification" src="${verification}/"></iframe>${month}${year}`),
+    ],
+    [`${processor}/`, document(cardField)],
+    [`${verification}/`, document(codeField)],
+    [`http://insecure.test/`, document(cardField + expiryField)],
+  ]);
+  const page = browser.pages()[0]!;
+  try {
+    // Intercept the fixture documents to give Chromium independent HTTPS origins offline.
+    // The test navigates between isolated documents and does not depend on the HTTP cache.
+    await browser.route("**/*", (route) => {
+      const body = fixtures.get(route.request().url());
+      return body ? route.fulfill({ contentType: "text/html", body }) : route.abort();
+    });
+    const port = (await readFile(path.join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0];
+    const command = async (
+      name: string,
+      args: Record<string, unknown> = {},
+      values?: string[] | null,
+    ) => {
+      const run = execute("python3", [helper, name, JSON.stringify(args)], {
+        env: { ...process.env, TANGOW_CDP_PORT: port },
+        timeout: 25_000,
+      });
+      if (values !== undefined) run.child.stdin?.end(`${JSON.stringify(values)}\n`);
+      const result = await run;
+      for (const secret of [
+        number,
+        code,
+        Buffer.from(number).toString("base64"),
+        "4242 4242 4242 4242",
+        "4242-4242-4242-4242",
+      ]) {
+        expect((result.stdout + result.stderr).replace(/e[0-9a-f]{32}/g, "")).not.toContain(secret);
+      }
+      return JSON.parse(result.stdout);
+    };
+    const prepare = async (pairs: [string, string][]) => {
+      const snap = await command("snapshot");
+      const fields = pairs.map(([label, kind]) => ({
+        kind,
+        ref: snap.elements.find((node: { name: string }) => node.name === label)?.ref,
+      }));
+      expect(fields.every(({ ref }) => ref)).toBe(true);
+      const check = () => command("fill_protected", { fields }, null);
+      const bind = (verified: { pageOrigin: string; fieldOrigins: string[] }) => ({
+        pageOrigin: verified.pageOrigin,
+        fields: fields.map((field, i) => ({ ...field, origin: verified.fieldOrigins[i] })),
+      });
+      return { check, bind };
+    };
+
+    await page.goto("http://insecure.test/");
+    const insecure = await prepare([
+      ["Card number", "number"],
+      ["Expiry", "expiry"],
+    ]);
+    expect(await insecure.check()).toMatchObject({ ok: false });
+    await expect(page.getByLabel("Card number")).toBeEmpty();
+
+    await page.goto(merchant);
+    const simple = await prepare([
+      ["Card number", "number"],
+      ["Expiry", "expiry"],
+      ["Security code", "securityCode"],
+    ]);
+    const verifiedSimple = await simple.check();
+    expect(verifiedSimple).toMatchObject({ ok: true, pageOrigin: merchant });
+    await expect(page.getByLabel("Card number")).toBeEmpty();
+    const boundSimple = simple.bind(verifiedSimple);
+    await page.getByLabel("Expiry").evaluate((el) => {
+      Object.assign(el.parentElement!.style, { height: "0", overflow: "hidden" });
+    });
+    expect(await command("fill_protected", boundSimple, [number, "12/49", code])).toMatchObject({
+      ok: false,
+      uncertain: false,
+    });
+    await page.getByLabel("Expiry").evaluate((el) => {
+      Object.assign(el.parentElement!.style, { height: "", overflow: "" });
+    });
+    await page.getByLabel("Expiry").evaluate((el) => {
+      el.style.opacity = "0";
+    });
+    expect(await command("fill_protected", boundSimple, [number, "12/49", code])).toMatchObject({
+      ok: false,
+      uncertain: false,
+    });
+    await expect(page.getByLabel("Card number")).toBeEmpty();
+    await page.getByLabel("Expiry", { exact: true }).evaluate((el) => {
+      el.style.opacity = "1";
+      el.style.transform = "translateY(4000px)";
+    });
+    expect(await command("fill_protected", boundSimple, [number, "12/49", code])).toMatchObject({
+      ok: false,
+      uncertain: false,
+    });
+    await page.getByLabel("Expiry", { exact: true }).evaluate((el) => {
+      el.style.transform = "";
+    });
+    expect(await command("fill_protected", boundSimple, [number, "12/49", code])).toEqual({
+      ok: true,
+      filled: true,
+    });
+    await expect(page.getByLabel("Card number")).toHaveValue(number);
+    await expect(page.getByLabel("Expiry")).toHaveValue("12 / 49");
+    await expect(page.getByLabel("Security code")).toHaveValue(code);
+    expect(JSON.stringify(await command("snapshot"))).not.toContain("12 / 49");
+
+    await page.goto(merchant);
+    const partial = await prepare([
+      ["Card number", "number"],
+      ["Expiry", "expiry"],
+    ]);
+    const checkedPartial = await partial.check();
+    expect(checkedPartial.ok).toBe(true);
+    await page.getByLabel("Card number").evaluate((el) => {
+      el.addEventListener("input", () =>
+        document.querySelector('[placeholder="MM / YY"]')?.remove(),
+      );
+    });
+    const uncertain = await command("fill_protected", partial.bind(checkedPartial), [
+      number,
+      "12/49",
+    ]);
+    expect(uncertain).toMatchObject({ ok: false, uncertain: true });
+    await expect(page.getByLabel("Card number")).toHaveValue(number);
+    expect(JSON.stringify(await command("snapshot"))).not.toContain(number);
+
+    await page.goto(`${merchant}/split`);
+    const split = await prepare([
+      ["Card number", "number"],
+      ["Month", "expiryMonth"],
+      ["Year", "expiryYear"],
+    ]);
+    const verifiedSplit = await split.check();
+    expect(verifiedSplit.ok).toBe(true);
+    expect(
+      await command("fill_protected", split.bind(verifiedSplit), [number, "12", "49"]),
+    ).toEqual({ ok: true, filled: true });
+    await expect(page.getByLabel("Month")).toHaveValue("12");
+    await expect(page.getByLabel("Year")).toHaveValue("2049");
+
+    await page.goto(`${merchant}/framed`);
+    const pairs: [string, string][] = [
+      ["Card number", "number"],
+      ["Security code", "securityCode"],
+      ["Month", "expiryMonth"],
+      ["Year", "expiryYear"],
+    ];
+    const framed = await prepare(pairs);
+    const verifiedFramed = await framed.check();
+    expect(verifiedFramed).toEqual({
+      ok: true,
+      pageOrigin: merchant,
+      fieldOrigins: [processor, verification, merchant, merchant],
+    });
+    const boundFramed = framed.bind(verifiedFramed);
+    const values = [number, code, "12", "49"];
+    await page.locator("#verification").evaluate((el) => {
+      el.style.opacity = "0";
+    });
+    expect(await command("fill_protected", boundFramed, values)).toMatchObject({
+      ok: false,
+      uncertain: false,
+    });
+    await page.locator("#verification").evaluate((el) => {
+      el.style.opacity = "1";
+      el.style.transform = "translateY(4000px)";
+    });
+    expect(await command("fill_protected", boundFramed, values)).toMatchObject({
+      ok: false,
+      uncertain: false,
+    });
+    await page.locator("#verification").evaluate((el) => {
+      el.style.transform = "";
+    });
+    await expect(page.frameLocator("#number").getByLabel("Card number")).toBeEmpty();
+    const navigation = page.waitForEvent(
+      "framenavigated",
+      (frame) => frame.url() === `${verification}/`,
+    );
+    await page.locator("#number").evaluate((el: HTMLIFrameElement, url) => {
+      el.src = url;
+    }, verification);
+    await navigation;
+    expect(await command("fill_protected", boundFramed, values)).toMatchObject({
+      ok: false,
+      uncertain: false,
+    });
+    await expect(page.frameLocator("#verification").getByLabel("Security code")).toBeEmpty();
+
+    await page.goto(`${merchant}/framed`);
+    const refreshed = await prepare(pairs);
+    expect(
+      await command("fill_protected", refreshed.bind(await refreshed.check()), values),
+    ).toEqual({ ok: true, filled: true });
+    await expect(page.frameLocator("#number").getByLabel("Card number")).toHaveValue(number);
+    await expect(page.frameLocator("#verification").getByLabel("Security code")).toHaveValue(code);
+    await expect(page.getByLabel("Month")).toHaveValue("12");
+    await expect(page.getByLabel("Year")).toHaveValue("2049");
+    expect(JSON.stringify(await command("snapshot"))).not.toContain("2049");
+    await captureScreenshot(page, testInfo, "protected-checkout-desktop");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await captureScreenshot(page, testInfo, "protected-checkout-phone");
+  } finally {
+    await browser.close();
+    await rm(profile, { recursive: true, force: true });
   }
 });

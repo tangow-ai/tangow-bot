@@ -121,6 +121,12 @@ it.each([
     passwordRef: "e2",
     password: "dummy-login-value",
   },
+  {
+    command: "fill_protected",
+    pageOrigin: "https://example.test",
+    fields: [{ kind: "number", ref: "e2", origin: "https://example.test" }],
+    values: ["4242424242424242"],
+  },
 ])("closes helper stdin on cancellation of $command", async (body) => {
   const stream = new PassThrough();
   const controller = new AbortController();
@@ -154,9 +160,13 @@ it.each([
     body: JSON.stringify(body),
   });
   await ready;
-  if (body.command === "sign_in") {
-    await vi.waitFor(() => expect(write).toHaveBeenCalledExactlyOnceWith('"dummy-login-value"\n'));
-    expect(JSON.stringify(mock.exec.mock.calls)).not.toContain("dummy-login-value");
+  if (body.password || body.values) {
+    await vi.waitFor(() =>
+      expect(write).toHaveBeenCalledExactlyOnceWith(
+        `${JSON.stringify(body.password ?? body.values)}\n`,
+      ),
+    );
+    expect(JSON.stringify(mock.exec.mock.calls)).not.toMatch(/dummy-login-value|4242424242424242/);
   }
   controller.abort();
   expect(await (await response).json()).toMatchObject({ ok: false, uncertain: true });

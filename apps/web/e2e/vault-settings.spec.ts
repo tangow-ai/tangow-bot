@@ -426,6 +426,7 @@ test("saves complete contact details and links a card from the vault", async ({
   const card = settings.getByRole("button", { name: /Travel card/ });
   const contact = settings.getByRole("button", { name: /Example home/ });
   const search = settings.getByRole("searchbox", { name: "Search the vault" });
+  const instructionsHelp = "Bots read this to know when to use this entry";
 
   async function add(type: "Card" | "Contact details") {
     await settings.getByRole("button", { name: "Add", exact: true }).click();
@@ -434,10 +435,14 @@ test("saves complete contact details and links a card from the vault", async ({
 
   async function capture(name: string, scrollTo?: string) {
     await page.setViewportSize({ width: 1280, height: 720 });
-    if (scrollTo) await dialog.getByLabel(scrollTo, { exact: true }).scrollIntoViewIfNeeded();
+    const target =
+      scrollTo === instructionsHelp
+        ? dialog.getByText(instructionsHelp, { exact: true })
+        : scrollTo && dialog.getByLabel(scrollTo, { exact: true });
+    if (target) await target.scrollIntoViewIfNeeded();
     await captureScreenshot(page, testInfo, name);
     await page.setViewportSize({ width: 390, height: 844 });
-    if (scrollTo) await dialog.getByLabel(scrollTo, { exact: true }).scrollIntoViewIfNeeded();
+    if (target) await target.scrollIntoViewIfNeeded();
     await captureScreenshot(page, testInfo, `${name}-phone`);
     await page.setViewportSize({ width: 1280, height: 720 });
   }
@@ -445,7 +450,10 @@ test("saves complete contact details and links a card from the vault", async ({
   await add("Contact details");
   await expect(dialog.getByRole("heading", { name: "New contact details" })).toBeVisible();
   await capture("vault-contact-add", "Full name");
-  await capture("vault-contact-add-bottom", "Instructions");
+  await expect(dialog.getByLabel("Instructions", { exact: true })).toHaveAccessibleDescription(
+    instructionsHelp,
+  );
+  await capture("vault-contact-add-bottom", instructionsHelp);
   await dialog.getByLabel("Full name").fill("Alex Example");
   await expect(save).toBeEnabled();
   await dialog.getByLabel("Address", { exact: true }).fill("42 Example Lane");
@@ -469,6 +477,10 @@ test("saves complete contact details and links a card from the vault", async ({
   await add("Card");
   await expect(dialog.getByRole("heading", { name: "New card" })).toBeVisible();
   await capture("vault-card-add", "Card number");
+  await expect(dialog.getByLabel("Instructions (Optional)")).toHaveAccessibleDescription(
+    instructionsHelp,
+  );
+  await capture("vault-card-add-bottom", instructionsHelp);
   const numberField = dialog.getByLabel("Card number", { exact: true });
   const securityCode = dialog.getByLabel("Security code", { exact: true });
   const expiry = dialog.getByLabel("Expiry date", { exact: true });

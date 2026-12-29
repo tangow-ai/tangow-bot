@@ -90,6 +90,9 @@ const pageBrowserResultSchema = z.object({
   error: z.string().optional(),
   fallback: z.enum(["computer_act", "request_takeover"]).optional(),
   filled: z.literal(true).optional(),
+  pageOrigin: z.string().optional(),
+  fieldOrigins: z.array(z.string()).optional(),
+  frameUnresponsive: z.literal(true).optional(),
 });
 
 /** Provider SDKs supply only command execution, workspace paths, and protected port URLs. */
@@ -214,8 +217,15 @@ export class LinuxDesktop {
       const { env, key } = await Promise.race([this.ensure(computer, boundedContext), cancelled]);
       signal.throwIfAborted();
       const timeoutMs = Math.max(1, deadline - Date.now());
-      const { password, ...command } =
-        request.command === "sign_in" ? request : { ...request, password: undefined };
+      const { password, values, ...command } = {
+        password: undefined,
+        values: undefined,
+        ...request,
+      };
+      const protectedInput =
+        request.command === "sign_in" || request.command === "fill_protected"
+          ? `${JSON.stringify(password ?? values ?? null)}\n`
+          : "";
       const result = await this.host.run(
         computer,
         managedDesktopOperationCommand(
@@ -227,7 +237,7 @@ export class LinuxDesktop {
         ),
         boundedContext,
         {
-          input: `${DESKTOP_OPERATION_PERMIT}\n${request.command === "sign_in" ? `${JSON.stringify(password ?? null)}\n` : ""}`,
+          input: `${DESKTOP_OPERATION_PERMIT}\n${protectedInput}`,
           deadline,
           maxOutputBytes: 512 * 1024,
         },
@@ -235,8 +245,8 @@ export class LinuxDesktop {
       inputDispatched = result.inputDispatched === true;
       signal.throwIfAborted();
       const parsed = pageBrowserResultSchema.parse(JSON.parse(result.stdout));
-      if (request.command === "sign_in") {
-        if (result.code !== 0) throw new Error("Page sign-in unavailable");
+      if (request.command === "sign_in" || request.command === "fill_protected") {
+        if (result.code !== 0) throw new Error("Protected browser fill unavailable");
         return parsed;
       }
       if (
@@ -272,11 +282,15 @@ export class LinuxDesktop {
       }
       return parsed.ok ? parsed : { ...parsed, fallback: "computer_act" };
     } catch (error) {
-      if (request.command === "sign_in") {
+      if (request.command === "sign_in" || request.command === "fill_protected") {
         return {
           ok: false,
           fallback: "request_takeover",
-          uncertain: request.password !== undefined && inputDispatched,
+          uncertain:
+            inputDispatched &&
+            (request.command === "sign_in"
+              ? request.password !== undefined
+              : request.values !== undefined),
         };
       }
       context.signal.throwIfAborted();

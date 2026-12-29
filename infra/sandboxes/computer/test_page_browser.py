@@ -238,7 +238,16 @@ class PageBrowserTest(unittest.TestCase):
                     self.assertEqual([el["name"] for el in snapshot["elements"]], ["main", "healthy"])
                     note = "1 embedded frame is" if count == 1 else f"{count} embedded frames are"
                     self.assertIn(f"{note} not listed", snapshot["tree"])
-                    self.assertLessEqual(elapsed(), 3)
+                    self.assertLessEqual(elapsed(), 10)
+
+    def test_unresponsive_frame_has_a_bounded_probe_and_distinct_refusal(self):
+        client, _, elapsed = self.silent_frames(24)
+        with patch.object(helper.time, "time", elapsed), patch.object(helper.time, "monotonic", elapsed):
+            result = helper.act(client, "main", [{"kind": "click", "ref": "snapshot.silent-1"}])
+        self.assertEqual(result["completed"], 0)
+        self.assertFalse(result["uncertain"])
+        self.assertIn("embedded frame did not respond", result["error"])
+        self.assertLessEqual(elapsed(), 10)
 
     def test_main_action_dispatches_before_probing_silent_frames(self):
         client, requests, elapsed = self.silent_frames(1)

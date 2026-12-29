@@ -174,6 +174,7 @@ export function createVaultRecord(
   return protectRecordValues(async () => {
     const input = checkRecordInput(VaultRecordCreate.safeParse(raw));
     const id = randomUUID();
+    const data = await sealRecord(secrets, id, input);
     return prisma.$transaction(async (tx) => {
       const settings = await recordSettings(
         tx,
@@ -181,7 +182,6 @@ export function createVaultRecord(
         input.bots ?? [],
         input.kind === "card" ? (input.billingContactId ?? null) : null,
       );
-      const data = await sealRecord(secrets, id, input);
       return summary(
         await tx.vaultRecord.create({
           data: { id, ...scope(actor), kind: input.kind, ...data, ...settings },

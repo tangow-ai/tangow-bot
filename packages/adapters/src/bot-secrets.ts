@@ -1,12 +1,22 @@
 import { randomBytes } from "node:crypto";
-import type { BrowserSignInRequest, PageBrowserResult, SecretStore } from "@tangow/adapter-kit";
+import { domainToUnicode } from "node:url";
+import type {
+  BrowserProtectedFillRequest,
+  BrowserSignInRequest,
+  PageBrowserResult,
+  SecretStore,
+} from "@tangow/adapter-kit";
 import type { VaultBots, VaultSetBotsInput } from "@tangow/contracts";
 import {
   ApiSecretDestination,
   BotSecretDestination,
+  FillCardInput,
+  isCurrentVaultExpiry,
   SecretHttpRequest,
   SignInInput,
   VaultPutInput,
+  VaultRecordContent,
+  VaultRecordKey,
   VaultUpdateInput,
 } from "@tangow/contracts";
 import type { Prisma, PrismaClient } from "@tangow/db";
@@ -226,6 +236,68 @@ export async function listUsableSecrets(
     }
   }
   return [...byName.values()].sort((a, b) => (a.name < b.name ? -1 : 1)).slice(0, 100);
+}
+
+function usableVaultRecordsWhere(run: BotSecretScope, botId: string): Prisma.VaultRecordWhereInput {
+  return {
+    ...scopeFields(run),
+    OR: [{ allBots: true }, { allowedBots: { some: { botId } } }],
+  };
+}
+
+export async function listUsableVaultRecords(
+  prisma: PrismaClient,
+  run: BotSecretScope,
+  botId: string,
+) {
+  const rows = await prisma.vaultRecord.findMany({
+    where: usableVaultRecordsWhere(run, botId),
+    select: {
+      kind: true,
+      id: true,
+      label: true,
+      last4: true,
+      instructions: true,
+      billingContactId: true,
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+  });
+  const contactIds = new Set(rows.filter(({ kind }) => kind === "contact").map(({ id }) => id));
+  return rows.map(({ kind, id, label, last4, instructions, billingContactId }) => ({
+    type: kind,
+    id,
+    label,
+    ...(kind === "card" ? { last4 } : {}),
+    ...(billingContactId && contactIds.has(billingContactId) ? { billingContactId } : {}),
+    instructions,
+  }));
+}
+
+export async function readUsableContact(
+  prisma: PrismaClient,
+  secretStore: SecretStore,
+  run: BotSecretScope,
+  botId: string,
+  args: unknown,
+) {
+  const unavailable = { error: "No available contact with this ID. Check list_secrets." };
+  const storageUnavailable = { error: "Saved contacts are temporarily unavailable" };
+  const key = VaultRecordKey.strict().safeParse(args);
+  if (!key.success) return unavailable;
+  try {
+    const row = await prisma.vaultRecord.findFirst({
+      where: { ...usableVaultRecordsWhere(run, botId), id: key.data.id, kind: "contact" },
+      select: { id: true, ciphertext: true },
+    });
+    if (!row) return unavailable;
+    const opened = await secretStore.open(row.ciphertext, row.id);
+    if (!opened.ok) return opened.reason === "unavailable" ? storageUnavailable : unavailable;
+    const parsed = VaultRecordContent.safeParse(JSON.parse(opened.plaintext));
+    if (!parsed.success || parsed.data.kind !== "contact") return unavailable;
+    return parsed.data;
+  } catch {
+    return storageUnavailable;
+  }
 }
 
 async function findUsableSecret(
@@ -690,6 +762,204 @@ export async function signInWithBotSecret(input: {
   }
   return {
     error: "Could not fill the saved login. Ask the user to take over.",
+    fallback: TAKEOVER,
+  };
+}
+
+const CARD_FRAME_UNRESPONSIVE =
+  "An embedded frame did not respond. Take a fresh snapshot or ask the user to take over.";
+
+export const SAVED_CARD_REFUSAL = {
+  error: "Saved cards are only available on your own bot in a private run you started.",
+};
+
+function exactHttpsOrigin(value: string | undefined): value is string {
+  return (
+    typeof value === "string" &&
+    value.startsWith("https://") &&
+    URL.canParse(value) &&
+    new URL(value).origin === value
+  );
+}
+
+function displayOrigin(origin: string): string {
+  const { host, hostname } = new URL(origin);
+  const decoded = domainToUnicode(hostname);
+  return decoded && decoded !== hostname
+    ? `https://${decoded}${host.slice(hostname.length)} (${origin})`
+    : origin;
+}
+
+function cardNumberRedactions(number: string): string[] {
+  const groups = number.match(/.{1,4}/g) ?? [number];
+  const layouts = [groups];
+  if (number.length === 15)
+    layouts.push([number.slice(0, 4), number.slice(4, 10), number.slice(10)]);
+  const variants = [number, ...layouts.flatMap((parts) => [parts.join(" "), parts.join("-")])];
+  return [
+    ...new Set(
+      variants.flatMap((value) => [
+        value,
+        JSON.stringify(value).slice(1, -1),
+        Buffer.from(value).toString("base64"),
+        encodeURIComponent(value),
+        Array.from(value, (character) => `%${character.charCodeAt(0).toString(16)}`).join(""),
+        new URLSearchParams({ value }).toString().slice("value=".length),
+      ]),
+    ),
+  ];
+}
+
+export async function fillCardWithVaultRecord(input: {
+  prisma: PrismaClient;
+  secretStore: SecretStore;
+  run: BotSecretScope;
+  botId: string;
+  args: unknown;
+  canUseRecords: () => Promise<boolean>;
+  previousUses: (id: string) => Promise<{ count: number; uncertain: boolean }>;
+  registerRedactions: (values: string[]) => void;
+  fillProtected: (request: BrowserProtectedFillRequest) => Promise<PageBrowserResult>;
+}) {
+  const parsed = FillCardInput.safeParse(input.args);
+  if (!parsed.success)
+    return {
+      error: "Pass a saved card ID, number field ref, and expiry field ref or month and year refs.",
+    };
+  if (!(await input.canUseRecords())) return SAVED_CARD_REFUSAL;
+  const { id, fields: refs } = parsed.data;
+  const where: Prisma.VaultRecordWhereInput = {
+    ...usableVaultRecordsWhere(input.run, input.botId),
+    id,
+    kind: "card",
+  };
+  const missing = {
+    error: "No available card with this ID. Check list_secrets.",
+    fallback: TAKEOVER,
+  };
+  const fields: BrowserProtectedFillRequest["fields"] = [{ kind: "number", ref: refs.numberRef }];
+  if (refs.expiryRef) fields.push({ kind: "expiry", ref: refs.expiryRef });
+  if (refs.expiryMonthRef && refs.expiryYearRef) {
+    fields.push(
+      { kind: "expiryMonth", ref: refs.expiryMonthRef },
+      { kind: "expiryYear", ref: refs.expiryYearRef },
+    );
+  }
+  if (refs.securityCodeRef) fields.push({ kind: "securityCode", ref: refs.securityCodeRef });
+  if (refs.nameRef) fields.push({ kind: "name", ref: refs.nameRef });
+  if (new Set(fields.map(({ ref }) => ref)).size !== fields.length) {
+    return { error: "Use a different field ref for each card detail." };
+  }
+  const uses = await input.previousUses(id);
+  if (uses.uncertain) {
+    return {
+      error: "The last card fill may have reached the page. Ask the user to take over.",
+      fallback: TAKEOVER,
+    };
+  }
+  if (uses.count >= 3) {
+    return {
+      error: "This card has been filled three times in this run. Ask the user to take over.",
+      fallback: TAKEOVER,
+    };
+  }
+  if (!(await input.prisma.vaultRecord.findFirst({ where, select: { id: true } }))) return missing;
+  const checked = await input.fillProtected({ fields }).catch(() => undefined);
+  const pageOrigin = checked?.pageOrigin;
+  const fieldOrigins = checked?.fieldOrigins;
+  if (
+    !checked?.ok ||
+    checked.filled ||
+    checked.uncertain ||
+    !exactHttpsOrigin(pageOrigin) ||
+    !fieldOrigins ||
+    fieldOrigins.length !== fields.length ||
+    !fieldOrigins.every(exactHttpsOrigin)
+  ) {
+    return {
+      error: checked?.frameUnresponsive
+        ? CARD_FRAME_UNRESPONSIVE
+        : "Cannot verify the card fields on this HTTPS page. Ask the user to take over.",
+      fallback: TAKEOVER,
+    };
+  }
+  if (!(await input.canUseRecords())) return SAVED_CARD_REFUSAL;
+  const row = await input.prisma.vaultRecord.findFirst({
+    where,
+    select: { id: true, ciphertext: true, last4: true },
+  });
+  if (!row?.last4 || !/^\d{4}$/.test(row.last4)) return missing;
+  let card: Extract<VaultRecordContent, { kind: "card" }>;
+  try {
+    const opened = await input.secretStore.open(row.ciphertext, row.id);
+    if (!opened.ok) {
+      return {
+        error:
+          opened.reason === "unavailable"
+            ? "Saved cards are temporarily unavailable"
+            : "The saved card could not be opened.",
+        fallback: TAKEOVER,
+      };
+    }
+    const content = VaultRecordContent.parse(JSON.parse(opened.plaintext));
+    if (content.kind !== "card") return missing;
+    card = content;
+  } catch {
+    return { error: "The saved card could not be opened.", fallback: TAKEOVER };
+  }
+  if (!isCurrentVaultExpiry(card.expiry, new Date())) {
+    return { error: "This saved card has expired. Ask the user to take over.", fallback: TAKEOVER };
+  }
+  const [expiryMonth, expiryYear] = card.expiry.split("/");
+  const details = {
+    number: card.number,
+    expiry: card.expiry,
+    expiryMonth,
+    expiryYear,
+    securityCode: card.securityCode,
+    name: card.holder,
+  };
+  const values = fields.map(({ kind }) => details[kind]);
+  if (!values.every((value): value is string => Boolean(value))) {
+    return {
+      error: "The saved card is missing a requested detail. Ask the user to take over.",
+      fallback: TAKEOVER,
+    };
+  }
+  input.registerRedactions(cardNumberRedactions(card.number));
+  const result = await input
+    .fillProtected({
+      pageOrigin,
+      fields: fields.map((field, i) => ({ ...field, origin: fieldOrigins[i] })),
+      values,
+    })
+    .catch(() => undefined);
+  const cardLabel = `•••• ${row.last4}`;
+  const site = displayOrigin(pageOrigin);
+  const frames = [...new Set(fieldOrigins.filter((origin) => origin !== pageOrigin))].map(
+    displayOrigin,
+  );
+  const destination = `${site}${frames.length ? ` (embedded frames: ${frames.join(", ")})` : ""}`;
+  if (result?.ok && result.filled && !result.uncertain) {
+    return {
+      filled: true,
+      card: cardLabel,
+      site,
+      frames,
+      message: `Filled card ${cardLabel} on ${destination}.`,
+    } as const;
+  }
+  if (result?.uncertain !== false) {
+    return {
+      error: `Card ${cardLabel} may have been filled on ${destination}. Ask the user to take over.`,
+      uncertain: true,
+      fallback: TAKEOVER,
+    };
+  }
+  return {
+    error: result.frameUnresponsive
+      ? CARD_FRAME_UNRESPONSIVE
+      : "Could not fill the saved card. Ask the user to take over.",
     fallback: TAKEOVER,
   };
 }
