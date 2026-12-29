@@ -12,6 +12,7 @@ export type TrialResult = {
   cleanupFailed: boolean;
   latencyMs: number;
   toolCalls: number;
+  rememberInputs?: string[];
   inputTokens: number | null;
   outputTokens: number | null;
   costUsd: null;
