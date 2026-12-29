@@ -250,6 +250,14 @@ export async function writeNightMemory(
           AND b.id = ${botId} AND b."spaceId" = ${spaceId} AND b."userId" = ${userId} AND b.visibility = 'private'
           AND e.id = ${because} AND e.seq <= ${through} AND ${personMessage} AND ${ENTRY_ON_CHAIN}`;
       if (!source) throw new Refused("Need an eligible message written by this person");
+      const { createdAt } = source;
+      if (
+        old.some(
+          (row) =>
+            row.sourceThreadId && row.sourceThreadId !== threadId && row.createdAt > createdAt,
+        )
+      )
+        throw new Refused("A newer correction from another conversation takes precedence.");
     }
     let revision: number | undefined;
     if (edit.fromNote) {

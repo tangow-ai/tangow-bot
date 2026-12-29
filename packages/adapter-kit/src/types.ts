@@ -291,8 +291,11 @@ export interface MemoryReadRequest {
 }
 
 export class MemoryEditError extends Error {
-  constructor(readonly current?: { id: string; text: string }) {
-    super(current ? "Memory already replaced." : "Memory not found.");
+  constructor(
+    readonly current?: { id: string; text: string },
+    message?: string,
+  ) {
+    super(message ?? (current ? "Memory already replaced." : "Memory not found."));
   }
 }
 
@@ -306,6 +309,7 @@ export type SaveMemoryRequest = (
     botId: string;
     personal: "user" | "space" | false;
     allSpaces?: boolean;
+    otherBots?: boolean;
     team: boolean;
     keepLevel: boolean;
   };

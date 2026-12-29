@@ -74,11 +74,12 @@ export function extractionTranscript(input: Conversation) {
 export function memorySeed(input: Conversation) {
   const rows =
     input.memories ?? (input.memory ? [{ scope: "space" as const, text: input.memory }] : []);
-  return rows.map(({ scope, text, date, space }, index) => ({
+  return rows.map(({ scope, text, date, space, bot }, index) => ({
     id: randomInt(36 ** 8)
       .toString(36)
       .padStart(8, "0"),
     scope,
+    bot,
     space,
     text,
     createdAt: new Date(Date.parse(date ?? "2026-01-01") + index),
@@ -115,17 +116,25 @@ export async function replayConversation(
         spaces.set(name, id);
       }
     }
+    const bots = new Map<string, string>();
+    for (const { bot: name, space } of seed) {
+      if (!name || bots.has(name)) continue;
+      const location = { userId, spaceId: space ? spaces.get(space)! : spaceId };
+      const other = await tx.bot.create({ data: { ...location, name, color: "blue" } });
+      await tx.thread.create({ data: { ...location, botId: other.id } });
+      bots.set(name, other.id);
+    }
     if (seed.length)
       await tx.memory.createMany({
-        data: seed.map(({ scope, space, ...row }) => ({
+        data: seed.map(({ scope, space, bot, ...row }) => ({
           ...row,
           ...activeMemories(
             { userId, spaceId: space ? spaces.get(space)! : spaceId },
-            scope === "bot" ? { scope, botId } : { scope },
+            scope === "bot" ? { scope, botId: bot ? bots.get(bot)! : botId } : { scope },
           ),
         })),
       });
-    if (input.multiSpace || input.past)
+    if (input.multiSpace || input.past || bots.size)
       await tx.user.update({ where: { id: userId }, data: { primaryBotId: botId } });
     if (input.past) {
       const threads = Object.entries(input.past);

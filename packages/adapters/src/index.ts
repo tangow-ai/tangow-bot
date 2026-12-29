@@ -111,6 +111,7 @@ export * from "./pi-run-trace.js";
 export * from "./primary-wakes.js";
 export * from "./push-registrations.js";
 export * from "./realtime.js";
+export { createMemoryStore } from "./recall-scope.js";
 export * from "./release-watch.js";
 export * from "./remote-mcp.js";
 export * from "./run-secret.js";
