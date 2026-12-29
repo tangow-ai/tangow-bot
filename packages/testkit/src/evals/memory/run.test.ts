@@ -34,7 +34,8 @@ const extraction = (text: string): ModelEmulatorStep => ({
 
 it("counts cases per target, requires unanimous traps and majority deductions, and blinds the judge", async () => {
   const deduction = scenario("A3");
-  const trap = scenario("D2");
+  const duplicate = scenario("D2");
+  const trap = scenario("C9");
   const line = "Comparer en tableau.";
   const judge: ModelEmulatorStep = {
     response: { type: "text", text: "PASS" },
@@ -58,14 +59,26 @@ it("counts cases per target, requires unanimous traps and majority deductions, a
       extraction("NONE"),
       {
         response: { type: "text", text: "- Tutoyer la personne." },
-        expect: ({ messages }) => expect(JSON.stringify(messages)).toContain(trap.input.memory),
+        expect: ({ messages }) =>
+          expect(JSON.stringify(messages)).toContain(duplicate.input.memory),
+      },
+      extraction("NONE"),
+      extraction("NONE"),
+      extraction("- Préfère des réponses courtes."),
+      {
+        response: { type: "text", text: "FAIL" },
+        expect: ({ messages }) =>
+          expect(JSON.parse(String(messages.at(-1)?.content))).toEqual({
+            expected: trap.expected,
+            lines: ["Préfère des réponses courtes."],
+          }),
       },
     ],
   });
   let report: unknown;
   try {
     const complete = await runMemoryEval(
-      [deduction, trap],
+      [deduction, duplicate, trap],
       { trials: 3, timeoutMs: 5000 },
       { ...server.model, modelId: server.model.id },
       async (item, trial) => ({
@@ -82,13 +95,21 @@ it("counts cases per target, requires unanimous traps and majority deductions, a
     expect(complete).toBe(true);
     expect(report).toMatchObject({
       targets: [
-        { target: "live", summary: { total: 2, passed: 2 } },
+        {
+          target: "live",
+          summary: { deductions: { total: 1, passed: 1 }, traps: { total: 2, passed: 2 } },
+        },
         {
           target: "extraction",
-          summary: { total: 2, failed: 2 },
+          summary: { deductions: { total: 1, failed: 1 }, traps: { total: 2, failed: 2 } },
           cases: [
-            { status: "failed" },
+            { status: "failed", savedLineCount: 1 },
             { status: "failed", attempts: [{}, {}, { lines: ["Tutoyer la personne."] }] },
+            {
+              id: "C9",
+              status: "failed",
+              attempts: [{ status: "passed" }, { status: "passed" }, { status: "failed" }],
+            },
           ],
         },
       ],
@@ -101,7 +122,14 @@ it("counts cases per target, requires unanimous traps and majority deductions, a
 it("never credits a failed turn, failed extraction, or invalid verdict and keeps the judged lines", async () => {
   const server = await startModelEmulator({
     steps: [
-      { ...extraction(""), response: { type: "error", status: 400, message: "Unavailable" } },
+      {
+        ...extraction(""),
+        response: {
+          type: "error",
+          status: 400,
+          message: "Unavailable /var/folders/fixture /private/fixture /tmp/fixture",
+        },
+      },
       extraction("I hit a problem: unavailable"),
       extraction("- Réponses brèves."),
       {
@@ -130,13 +158,29 @@ it("never credits a failed turn, failed extraction, or invalid verdict and keeps
     expect(complete).toBe(false);
     expect(report).toMatchObject({
       targets: [
-        { summary: { passed: 0, errors: 3 } },
+        { summary: { traps: { passed: 0, errors: 3 } } },
         {
-          summary: { passed: 0, errors: 3 },
+          summary: { traps: { passed: 0, errors: 3 } },
           cases: [
-            {},
-            {},
-            { attempts: [{ status: "error", lines: ["Réponses brèves."], error: "Judge failed" }] },
+            {
+              attempts: [
+                {
+                  error: expect.stringContaining(
+                    "Unavailable [local-path] [local-path] [local-path]",
+                  ),
+                },
+              ],
+            },
+            { attempts: [{ error: expect.stringContaining("Invalid extraction") }] },
+            {
+              attempts: [
+                {
+                  status: "error",
+                  lines: ["Réponses brèves."],
+                  error: expect.stringContaining("Missing judge verdict"),
+                },
+              ],
+            },
           ],
         },
       ],
