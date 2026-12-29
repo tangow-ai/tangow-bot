@@ -24,7 +24,7 @@ const SPEC_FILE = /^apps\/web\/e2e\/([^/]+\.spec\.ts)$/;
 /**
  * First match wins. A traced file runs each spec it is, the specs whose recorded
  * coverage includes it, and the specs that reach it through imports. When none
- * does, an optional file (mobile, desktop, docs, tests, deploy infra) is ignored
+ * does, an optional file (mobile, desktop, docs, tests, testkit, deploy infra) is ignored
  * and any other file runs the full suite: it may be read from disk at runtime,
  * so nothing proves it unaffected.
  */
@@ -38,6 +38,8 @@ const RULES: ReadonlyArray<readonly [RegExp, Effect]> = [
   [/^packages\/db\/prisma\//, full("database schema changed")],
   [/^skills\/agent\//, runtime],
   [/(\.test\.tsx?|\.test-d\.ts|\.md)$/, optional],
+  [/\.(native|ios|android)\.tsx?$/, optional],
+  [/^packages\/testkit\//, optional],
   [/^apps\/web\/e2e\/([^/]+\.spec\.ts|impact-map\.json)$/, optional],
   [
     /^(apps\/(mobile|desktop|desktop-new|www)|infra\/(compose|systemd|updater)|docs|scripts|skills\/computer|\.github|\.agents|\.claude|\.scratch|\.ship)\//,
@@ -57,13 +59,7 @@ export function selectSpecs(input: {
   importers: Importers;
 }): Selection {
   const { changed, map, specsOnDisk, importers } = input;
-  if (!map) {
-    return {
-      kind: "full",
-      reason: "no readable impact map; run pnpm test:e2e:impact-map to record one",
-      uncovered: [],
-    };
-  }
+  if (!map) return selectWithoutMap(changed, specsOnDisk, importers);
   const because = new Map<string, string[]>();
   const select = (spec: string, why: string) =>
     because.set(spec, [...(because.get(spec) ?? []), why]);
@@ -93,6 +89,36 @@ export function selectSpecs(input: {
     because: Object.fromEntries(specs.map((spec) => [spec, because.get(spec)!])),
     ignored,
   };
+}
+
+/**
+ * Without recorded coverage, only changes that no web runtime file imports can be
+ * narrowed: they run the specs they are or that import them, and nothing else.
+ */
+function selectWithoutMap(
+  changed: readonly string[],
+  specsOnDisk: readonly string[],
+  importers: Importers,
+): Selection {
+  const because: Record<string, string[]> = {};
+  const ignored: string[] = [];
+  for (const file of [...changed].sort()) {
+    const reached = new Set([file]);
+    for (const current of reached) {
+      if (effectOf(current) !== optional) {
+        const reason = `no readable impact map, and ${file} reaches the web app`;
+        return { kind: "full", reason, uncovered: [] };
+      }
+      for (const importer of importers.get(current) ?? []) reached.add(importer);
+    }
+    const specs = [...reached]
+      .map((name) => SPEC_FILE.exec(name)?.[1])
+      .filter((spec) => spec !== undefined && specsOnDisk.includes(spec)) as string[];
+    for (const spec of specs) because[spec] = [...(because[spec] ?? []), file];
+    if (specs.length === 0) ignored.push(file);
+  }
+  const specs = Object.keys(because).sort();
+  return specs.length > 0 ? { kind: "specs", specs, because, ignored } : { kind: "none", ignored };
 }
 
 /**

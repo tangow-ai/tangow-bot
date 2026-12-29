@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Bot, BotMcpServer, DeclaredMcp, McpServer } from "@tangow/contracts";
-import { deriveMcpApp } from "@tangow/core";
+import { deriveMcpApp } from "@tangow/core/mcp-app";
 import {
   Button,
   Card,

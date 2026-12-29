@@ -86,7 +86,7 @@ export function SettingsOverlay({
   onSwitchSpace: (spaceId: string) => void;
   onSpaceRenamed?: () => void | Promise<void>;
   onClose: () => void;
-  onVoiceStatusMaybeChanged?: () => void | Promise<void>;
+  onVoiceStatusMaybeChanged?: () => void;
 }) {
   const { t } = useLingui();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -114,6 +114,7 @@ export function SettingsOverlay({
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [providersBusy, setProvidersBusy] = useState(false);
   const [computerUpdateAvailable, setComputerUpdateAvailable] = useState(false);
+  const computerOpen = section === "computer";
   useEffect(() => {
     let active = true;
     void rpc.computer
@@ -125,7 +126,7 @@ export function SettingsOverlay({
     return () => {
       active = false;
     };
-  }, [section, currentSpaceId]);
+  }, [computerOpen, currentSpaceId]);
   const panelBusy = memoryBusy || decisionModelBusy || voiceBusy || providersBusy;
 
   useEffect(() => {
@@ -160,13 +161,10 @@ export function SettingsOverlay({
           ? t`Close voice settings`
           : t`Close user settings`;
 
-  async function refreshVoiceStatus() {
-    await onVoiceStatusMaybeChanged?.();
-  }
-
   function leaveSettings(next: () => void) {
     if (panelBusy) return;
-    void refreshVoiceStatus().finally(next);
+    onVoiceStatusMaybeChanged?.();
+    next();
   }
 
   function requestClose() {

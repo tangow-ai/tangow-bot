@@ -652,7 +652,8 @@ export const appContract = {
     disconnectProvider: oc.output(z.object({ ok: z.literal(true) })),
   },
   routines: {
-    list: oc.input(botId).output(z.array(RoutineSchema)),
+    /** Without a bot: the routines of every active bot the person owns in the space. */
+    list: oc.input(botId.partial()).output(z.array(RoutineSchema)),
     create: oc.input(CreateRoutineInput).output(RoutineSchema),
     update: oc
       .input(

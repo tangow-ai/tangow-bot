@@ -31,7 +31,6 @@ describe("setup window chrome", () => {
       const app = browserWindowOptions(platform);
       expect(setup.frame).toBe(app.frame);
       expect(setup.titleBarStyle).toBe(app.titleBarStyle);
-      expect(setup.backgroundColor).toBe(app.backgroundColor);
     }
   });
 

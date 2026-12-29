@@ -111,6 +111,46 @@ export function resolveRuntimeModel(modelConfig: AgentRunRequest["model"]): {
   return { provider, modelId, models, model, apiKey };
 }
 
+type AnthropicBlock = { type: string; text?: string; cache_control?: unknown };
+type AnthropicPayload = {
+  tools?: AnthropicBlock[];
+  system?: AnthropicBlock[];
+  messages: { role: string; content: string | AnthropicBlock[] }[];
+};
+const ANTHROPIC_MAX_CACHE_MARKERS = 4;
+
+/**
+ * pi-ai marks the newest message for Anthropic's prompt cache, but a turn's prompt carries context
+ * (the time, memory) that later turns do not replay, so the next turn misses that entry and pays
+ * to write the whole history again. Marking the last block before the prompt gives it one to read.
+ */
+function cacheAnthropicHistory(payload: unknown): undefined {
+  const { tools = [], system = [], messages } = payload as AnthropicPayload;
+  const markers = [
+    ...tools,
+    ...system,
+    ...messages.flatMap(({ content }) => (typeof content === "string" ? [] : content)),
+  ].flatMap((block) => block.cache_control ?? []);
+  if (markers.length === 0 || markers.length >= ANTHROPIC_MAX_CACHE_MARKERS) return;
+  // Within a tool loop the prompt is followed by the calls and their results.
+  const prompt = messages.findLastIndex(
+    ({ role, content }) =>
+      role === "user" &&
+      (typeof content === "string" || !content.some((block) => block.type === "tool_result")),
+  );
+  for (let index = prompt - 1; index >= 0; index -= 1) {
+    const message = messages[index]!;
+    if (typeof message.content === "string") {
+      message.content = [{ type: "text", text: message.content }];
+    }
+    // Anthropic refuses a marker on a thinking block.
+    const block = message.content.findLast(({ type }) => !type.endsWith("thinking"));
+    if (!block) continue;
+    block.cache_control = markers[0];
+    return;
+  }
+}
+
 /**
  * One model call as the runtime makes it, with the key this process holds: what a relay runs
  * for a guest that has no key. Throws for a model the catalog does not know.
@@ -124,6 +164,8 @@ export function streamRunModel(
   if (!selected.model) throw new Error(`Unknown model ${selected.provider}/${selected.modelId}`);
   const model = modelForCompletion(selected.model, config.maxTokens);
   const thinkingLevel = thinkingLevelFor(model, config.thinkingLevel);
+  const cachesHistory =
+    model.api === "anthropic-messages" && model.provider === "anthropic" && selected.apiKey;
   const stream = selected.models.streamSimple(model, context, {
     ...reliableStreamOptions(
       model,
@@ -131,6 +173,7 @@ export function streamRunModel(
       config.maxTokens,
     ),
     apiKey: selected.apiKey,
+    ...(cachesHistory ? { onPayload: cacheAnthropicHistory } : {}),
   });
   return { model, stream };
 }

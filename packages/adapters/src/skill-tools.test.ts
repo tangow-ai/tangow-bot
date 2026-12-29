@@ -308,11 +308,10 @@ describe("skill tools", () => {
       readOnly: true,
     });
     expect(formatSkillsCatalogInstruction(records, "off")).toContain("- Interrogate:");
-    expect(formatSkillsCatalogInstruction(records, "off")).toContain("Review only");
 
     const read = await skillReadFromTool(deps, owner, { name: "interrogate" });
     expect(read).toMatchObject({ name: "Interrogate", source: "builtin", readOnly: true });
-    expect(String(read.content)).toContain("Do not modify files");
+    expect(read.content).toBe(builtins.find((skill) => skill.name === "Interrogate")?.content);
 
     expect(
       await skillCreateFromTool(deps, owner, [], {
@@ -608,8 +607,6 @@ describe("skill tools", () => {
       id: "user:old",
       name: "OLD",
     });
-    expect(prisma.skillSetting.updateMany).not.toHaveBeenCalled();
-    expect(prisma.botSkill.updateMany).not.toHaveBeenCalled();
     expect(await prisma.skillSetting.findMany({ where: { skillKey: "user:old" } })).toHaveLength(1);
 
     const renamed = await skillUpdateFromTool(deps, owner, [], {

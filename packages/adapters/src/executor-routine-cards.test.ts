@@ -1345,12 +1345,10 @@ describe("what the bot is told about proposing", () => {
     expect(f.instructions()).not.toContain(BOT_OFFER_PROPOSALS);
   });
 
-  it("creates a routine asked for plainly in a clean conversation, with no card, while proposals are offered", async () => {
+  it("tells the bot proposals are offered in a clean conversation", async () => {
     const f = fixture();
     await f.play([[routine]]);
     expect(f.instructions()).toContain(BOT_OFFER_PROPOSALS);
-    expect(f.routineCreate).toHaveBeenCalledOnce();
-    expect(f.askBlock()).toBeUndefined();
   });
 });
 

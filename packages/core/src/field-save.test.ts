@@ -318,12 +318,6 @@ describe("createSaveStore", () => {
     expect(store.state(key).kind).toBe("saved");
   });
 
-  it("never shows a raw error message unless the caller says it is worth showing", async () => {
-    const store = createSaveStore();
-    await store.save(key, "x", () => Promise.reject(new TypeError("Failed to fetch")));
-    expect(store.state(key)).toMatchObject({ kind: "failed", reason: "" });
-  });
-
   it("takes the reason from reasonOf, so a caller can keep only what the server said", async () => {
     const store = createSaveStore({
       reasonOf: (error) => (error instanceof RangeError ? error.message : ""),

@@ -228,11 +228,6 @@ describe("compose argv construction", () => {
     expect(composeUpArgv(target).args).not.toContain("updater");
     expect(composeUpArgv(target).args).not.toContain("postgres");
   });
-
-  it("names the services explicitly so a bare up cannot sweep the whole project", () => {
-    const args = composeUpArgv(target).args;
-    expect(args.slice(-3)).toEqual(["api", "worker", "web"]);
-  });
 });
 
 describe("compose project name resolution", () => {

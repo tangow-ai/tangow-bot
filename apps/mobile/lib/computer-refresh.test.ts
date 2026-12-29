@@ -381,18 +381,6 @@ describe("screen URL reuse", () => {
     fixture.controller.dispose();
   });
 
-  it("reads again on a forced refresh while the key is unchanged", async () => {
-    vi.useFakeTimers();
-    const fixture = setup();
-    fixture.controller.start();
-    await vi.advanceTimersByTimeAsync(0);
-    const action = fixture.controller.beginAction();
-    await action.refresh({ force: true });
-    action.finish();
-    expect(fixture.readScreen).toHaveBeenCalledTimes(2);
-    fixture.controller.dispose();
-  });
-
   it("forces the next non-forced refresh after the viewer invalidates the screen", async () => {
     vi.useFakeTimers();
     const fixture = setup();

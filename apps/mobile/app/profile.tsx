@@ -38,6 +38,7 @@ import { setUiLocale, useI18n } from "../lib/i18n";
 import { userInitials } from "../lib/inbox";
 import { native, useThemedStyles } from "../lib/native";
 import {
+  loadProfilePhoto,
   PROFILE_PHOTO_SIZE,
   profilePhotoDataUrl,
   setProfilePhoto,
@@ -333,9 +334,7 @@ function ProfilePhoto({ initials }: { initials: string }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void fetchProfileImage()
-      .then(setProfilePhoto)
-      .catch(() => undefined);
+    void loadProfilePhoto(fetchProfileImage).catch(() => undefined);
   }, []);
 
   async function save(image: string | null) {

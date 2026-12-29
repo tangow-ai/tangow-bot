@@ -2,7 +2,6 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import { Type } from "@earendil-works/pi-ai";
 import type { AgentSession, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import type { AgentSteeringMessage } from "@tangow/adapter-kit";
 import { afterEach, beforeEach } from "vitest";
@@ -125,7 +124,14 @@ export function tool(
   execute: ToolDefinition["execute"],
   extra: Partial<ToolDefinition> = {},
 ): ToolDefinition {
-  return { name, label: name, description: name, parameters: Type.Object({}), execute, ...extra };
+  return {
+    name,
+    label: name,
+    description: name,
+    parameters: { type: "object", properties: {} },
+    execute,
+    ...extra,
+  };
 }
 export const done = (value: string) => ({
   content: [{ type: "text" as const, text: value }],

@@ -206,10 +206,10 @@ export class E2BSandboxProvider implements SandboxProvider {
         browserProfilesDir: `${E2B_LOCAL_PROFILES}/${context.botId}`,
       };
     },
-    run: async (computer, command, context, options) => {
+    run: async (computer, command, context, options, extraTimeoutMs) => {
       const desktop = await this.box(computer);
       if (options) return this.runDesktopOperation(desktop, command, context.signal, options);
-      const result = await this.runSetupCommand(desktop, command, context.signal);
+      const result = await this.runSetupCommand(desktop, command, context.signal, extraTimeoutMs);
       return { code: result.exitCode, stdout: result.stdout, stderr: result.stderr };
     },
     screenUrl: async (computer, port) => e2bScreenUrl((await this.box(computer)).getHost(port)),
@@ -731,12 +731,13 @@ export class E2BSandboxProvider implements SandboxProvider {
     desktop: Sandbox,
     command: string,
     signal?: AbortSignal,
+    extraTimeoutMs = 0,
   ): Promise<CommandResult> {
     try {
       // E2B's outer login shell can fail its logout hook under `set -e`, even after `exit 0`.
       return await desktop.commands.run(`bash -c ${shellQuote(command)}`, {
         ...(signal ? { signal } : {}),
-        timeoutMs: boundedSandboxCommandTimeoutMs(undefined),
+        timeoutMs: boundedSandboxCommandTimeoutMs(undefined) + extraTimeoutMs,
       });
     } catch (error) {
       if (error instanceof TimeoutError) {

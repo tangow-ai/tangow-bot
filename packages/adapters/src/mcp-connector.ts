@@ -1,3 +1,4 @@
+import type { ListToolsResult } from "@modelcontextprotocol/sdk/types.js";
 import type {
   AdapterContext,
   ConnectorCall,
@@ -27,7 +28,16 @@ import { McpSession } from "./mcp-transport.js";
 import type { RemoteTransportDependencies } from "./remote-mcp.js";
 import type { EncryptedSecretStore } from "./secrets.js";
 
-type SessionEntry = { session: McpSession; revision: number; material: OAuthMaterial };
+/** How long a run's catalog lookups reuse the list a server last gave this session. */
+const TOOL_LIST_REUSE_MS = 60_000;
+
+type SessionEntry = {
+  session: McpSession;
+  revision: number;
+  material: OAuthMaterial;
+  /** Everything the server offers: each lookup filters it by the assignment as it is then. */
+  listed?: { tools: ListToolsResult["tools"]; at: number };
+};
 type Assignment = {
   serverId: string;
   server: McpServer;
@@ -36,7 +46,7 @@ type Assignment = {
   /** Set when a primary bot reaches every space: its tool names always carry their server's space. */
   space?: { suffix: string; label?: string };
 };
-type PendingSession = { revision: number; promise: Promise<McpSession> };
+type PendingSession = { revision: number; promise: Promise<SessionEntry> };
 
 /** Runtime MCP connector. Authorization is re-checked against the bot assignment on every call. */
 /**
@@ -112,7 +122,7 @@ export class McpConnector implements ConnectorProvider {
   ): Promise<{ call: ConnectorCall; tool: ConnectorTool } | undefined> {
     // Wrappers have no resourceId; real tools always do.
     if (call.route?.resourceId || call.route?.toolName !== CATALOG_EXECUTE) return undefined;
-    return resolveCatalogCall(call, catalogEntries(await this.authorizedTools(context)));
+    return resolveCatalogCall(call, catalogEntries(await this.authorizedTools(context, true)));
   }
 
   /**
@@ -200,15 +210,24 @@ export class McpConnector implements ConnectorProvider {
     });
   }
 
-  private async authorizedTools(context: AdapterContext): Promise<ConnectorTool[]> {
+  private async authorizedTools(
+    context: AdapterContext,
+    reuseLists = false,
+  ): Promise<ConnectorTool[]> {
     if (!context.botId) return [];
     const assignments = await this.assignments({ ...context, botId: context.botId });
     const groups = await Promise.all(
       assignments.map(async (assignment): Promise<ConnectorTool[]> => {
         try {
-          const session = await this.sessionFor(assignment.server, context);
-          const listed = await session.listTools({ signal: context.signal });
-          reportAllowlistDrift(assignment, listed.tools, context);
+          const entry = await this.sessionFor(assignment.server, context);
+          let listed = reuseLists ? entry.listed : undefined;
+          if (!listed || Date.now() - listed.at >= TOOL_LIST_REUSE_MS) {
+            const at = Date.now();
+            const { tools } = await entry.session.listTools({ signal: context.signal });
+            listed = { tools, at };
+            entry.listed = listed;
+            reportAllowlistDrift(assignment, tools, context);
+          }
           const { server, space } = assignment;
           const group = space ? `${server.slug}--${space.suffix}` : server.slug;
           return listed.tools
@@ -266,7 +285,7 @@ export class McpConnector implements ConnectorProvider {
       try {
         yield* executeLazyCatalogControl(
           call,
-          catalogEntries(await this.authorizedTools(context)),
+          catalogEntries(await this.authorizedTools(context, true)),
           (resolved) => this.execute(resolved, context),
         );
       } catch (error) {
@@ -311,7 +330,7 @@ export class McpConnector implements ConnectorProvider {
     // oauthMaterialSecrets(material) so in-place token refresh stays covered.
     let material: OAuthMaterial | undefined;
     try {
-      const session = await this.sessionFor(assignment.server, context);
+      const { session } = await this.sessionFor(assignment.server, context);
       material = this.sessions.get(this.sessionKey(assignment.server, context))?.material;
       const result = await session.callTool(call.route.toolName, call.args, {
         signal: context.signal,
@@ -351,13 +370,13 @@ export class McpConnector implements ConnectorProvider {
     await entry.session.close();
   }
 
-  private async sessionFor(server: McpServer, runContext: AdapterContext): Promise<McpSession> {
+  private async sessionFor(server: McpServer, runContext: AdapterContext): Promise<SessionEntry> {
     // A server is reached as its own space's, whichever space the run is in: its secret, OAuth
     // and session all belong there.
     const context = { ...runContext, spaceId: server.spaceId };
     const sessionKey = this.sessionKey(server, context);
     const existing = this.sessions.get(sessionKey);
-    if (existing && existing.revision === server.revision) return existing.session;
+    if (existing && existing.revision === server.revision) return existing;
     const pending = this.connecting.get(sessionKey);
     if (pending?.revision === server.revision) return pending.promise;
     if (pending) {
@@ -368,8 +387,9 @@ export class McpConnector implements ConnectorProvider {
     if (existing) await this.evict(sessionKey);
 
     const promise = this.connectSession(server, context).then(({ session, material }) => {
-      this.sessions.set(sessionKey, { session, revision: server.revision, material });
-      return session;
+      const entry: SessionEntry = { session, revision: server.revision, material };
+      this.sessions.set(sessionKey, entry);
+      return entry;
     });
     this.connecting.set(sessionKey, { revision: server.revision, promise });
     try {

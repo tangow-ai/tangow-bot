@@ -88,29 +88,38 @@ async function findArtifactMessages(
     target === "bot"
       ? Prisma.sql`t."userId" = ${actor.userId}`
       : groupPersonSql(actor.userId, Prisma.sql`t."groupId"`);
-  const candidates = Prisma.join(
-    artifacts.map(({ id, targetId }) => Prisma.sql`(${id}, ${targetId})`),
-  );
+  const ids = artifacts.map(({ id }) => id);
+  const targetIds = artifacts.map(({ targetId }) => targetId);
+  // One read of each of these threads, however many files are looked up. OFFSET 0 keeps the chain
+  // check, the costly part, for the few messages that hold one of the files.
   const rows = await prisma.$queryRaw<Array<EntryColumns & { artifactId: string }>>(
     Prisma.sql`
-      SELECT candidate."artifactId", message.*
-      FROM (VALUES ${candidates}) AS candidate("artifactId", "targetId")
-      CROSS JOIN LATERAL (
-        SELECT ${ENTRY_COLUMNS}
-        FROM session_entries e
-        INNER JOIN sessions s ON s.id = e."sessionId" AND s.kind = 'thread'
-        INNER JOIN threads t ON t.id = s."threadId"
+      SELECT * FROM (
+        SELECT e.*, row_number() OVER (PARTITION BY e."artifactId" ORDER BY e.seq DESC) AS nth
+        FROM threads t
+        INNER JOIN sessions s ON s."threadId" = t.id AND s.kind = 'thread'
+        CROSS JOIN LATERAL (
+          SELECT file."artifactId", ${ENTRY_COLUMNS}
+          FROM session_entries e
+          CROSS JOIN LATERAL (
+            SELECT DISTINCT id #>> '{}' AS "artifactId"
+            FROM jsonb_path_query(e.payload, '$.blocks[*].artifactId') id
+          ) file
+          WHERE e."sessionId" = s.id
+            AND e.type IN ${MESSAGE_ENTRY_TYPES}
+            AND e.payload @? '$.blocks[*].artifactId'
+            AND ${targetColumn} =
+              (${targetIds}::text[])[array_position(${ids}::text[], file."artifactId")]
+          OFFSET 0
+        ) e
         WHERE t."spaceId" = ${actor.spaceId}
           AND ${threadOwner}
-          AND ${targetColumn} = candidate."targetId"
+          AND ${targetColumn} = ANY(${targetIds}::text[])
           AND ${ownBotThread(sharedBotIds)}
-          AND e.type IN ${MESSAGE_ENTRY_TYPES}
-          AND (e.payload -> 'blocks')::text ILIKE ('%' || candidate."artifactId" || '%')
           AND ${ENTRY_ON_CHAIN}
-        ORDER BY e.seq DESC
-        LIMIT ${SEARCH_LIMIT}
       ) message
-      ORDER BY candidate."artifactId", message.seq DESC
+      WHERE nth <= ${SEARCH_LIMIT}
+      ORDER BY "artifactId", seq DESC
     `,
   );
   // Each file's newest message the thread shows: one a hidden peer run wrote does not count.

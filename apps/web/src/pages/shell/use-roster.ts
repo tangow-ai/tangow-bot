@@ -21,6 +21,21 @@ import { firstThreadRoute, PHONE_MEDIA } from "./layout";
 /** A space's section order, with where Direct messages sits among them. */
 type SectionOrder = { sectionIds: string[]; directMessagesAt: number };
 
+/**
+ * The list just read, keeping the previous object of every item that reads the same, and the
+ * previous list when nothing changed: a poll then redraws only what it changed.
+ */
+function keepUnchanged<T extends { id: string }>(previous: T[], next: T[]): T[] {
+  const shown = new Map(previous.map((item) => [item.id, item]));
+  const list = next.map((item) => {
+    const kept = shown.get(item.id);
+    return kept && JSON.stringify(kept) === JSON.stringify(item) ? kept : item;
+  });
+  return list.length === previous.length && list.every((item, index) => item === previous[index])
+    ? previous
+    : list;
+}
+
 /** The other space holding the route's chat, when the active space does not hold it. */
 function otherSpaceOf(
   spaces: Space[],
@@ -71,6 +86,8 @@ export function useRoster({
   const [archivedGroups, setArchivedGroups] = useState<Group[]>([]);
   const [initialBotsLoaded, setInitialBotsLoaded] = useState(false);
   const [bootstrapMe, setBootstrapMe] = useState<Me | null>();
+  // Redraws the times on screen ("Yesterday", "5 min. ago") each minute, even when no list changed.
+  const [, setListsReadAtMinute] = useState(0);
   const botsRefreshEpoch = useRef(0);
   const botsRefreshApplied = useRef(0);
   const archivedBotsRefreshEpoch = useRef(0);
@@ -178,7 +195,7 @@ export function useRoster({
           botOrderEpoch === botOrderEpochRef.current &&
           (replaceBotOrder || (!preserveBotOrder && !savingBotOrderRef.current))
         ) {
-          setBots(list);
+          setBots((current) => keepUnchanged(current, list));
         }
         // A list read before a section move saved would put the old order back.
         const keepSectionOrder =
@@ -187,18 +204,26 @@ export function useRoster({
           sectionOrderEpoch !== sectionOrderEpochRef.current;
         if (keepSectionOrder) {
           setSpaces((current) =>
-            navigation.spaces.map((space) => {
-              const shown = current.find((item) => item.id === space.id);
-              return shown
-                ? { ...space, botSections: shown.botSections, directMessages: shown.directMessages }
-                : space;
-            }),
+            keepUnchanged(
+              current,
+              navigation.spaces.map((space) => {
+                const shown = current.find((item) => item.id === space.id);
+                return shown
+                  ? {
+                      ...space,
+                      botSections: shown.botSections,
+                      directMessages: shown.directMessages,
+                    }
+                  : space;
+              }),
+            ),
           );
         } else {
-          setBotSections(sections);
-          setSpaces(navigation.spaces);
+          setBotSections((current) => keepUnchanged(current, sections));
+          setSpaces((current) => keepUnchanged(current, navigation.spaces));
         }
-        setGroups(groupList);
+        setGroups((current) => keepUnchanged(current, groupList));
+        setListsReadAtMinute(Math.floor(Date.now() / 60_000));
         setInitialBotsLoaded(true);
         botsRefreshApplied.current = request;
         const currentGroupId = routeGroupId.current;

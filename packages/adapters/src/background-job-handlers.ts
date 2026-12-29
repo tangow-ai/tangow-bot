@@ -70,10 +70,11 @@ export function createBackgroundJobHandlers(deps: {
       // Automatic messaging mirror: once the run's bot messages are durable,
       // copy them into the outbox. Never let mirror failures fail the run.
       if (deps.messaging) {
-        await mirrorMessagingOutbound(
+        const eligible = await mirrorMessagingOutbound(
           { prisma: deps.prisma, messaging: deps.messaging, events: deps.events, jobs: deps.jobs },
           payload.runId,
         );
+        if (!eligible) return;
         await deps.jobs.enqueue(messagingDeliverJob()).catch(async (error) => {
           getLogger().error("messaging.deliver enqueue error", error);
           await deliverMessaging();

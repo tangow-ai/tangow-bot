@@ -195,6 +195,9 @@ test("computer maintenance shows durable background progress and failure recover
   await expect(
     settings.getByRole("button", { name: "Update all computers", exact: true }),
   ).toHaveCount(0);
+  await expect(
+    settings.getByTestId("settings-nav-computer").getByRole("img", { name: "Update available" }),
+  ).toHaveCount(0);
   await settings.getByRole("button", { name: "Close user settings" }).click();
   await expect(settings).not.toBeVisible();
   await page.getByRole("button", { name: /Computer updated/ }).click();

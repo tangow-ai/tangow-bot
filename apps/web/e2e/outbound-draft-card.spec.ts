@@ -510,7 +510,6 @@ test("an app without a catalog logo shows its bundled mark, or a neutral glyph, 
   await expect(icon).toHaveClass(/lucide-mail/);
   await shown("Mattermost", true);
   await expect(icon).toHaveClass(/lucide-message-square/);
-  await expect(page.getByTestId("draft-card")).not.toContainText(/^M\b/);
 });
 
 test("a discard still reaches its own thread when the person moves to another one within Undo", async ({

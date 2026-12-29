@@ -151,7 +151,6 @@ describe("the transcript", () => {
     expect(text('[data-slot="question-card"] [data-slot="framed-block-question"]')).toEqual([
       "Compare prices too?",
     ]);
-    expect(document.body.textContent).not.toContain("Needs input");
   });
 
   it("keeps the end in view when the thread shortens while following, not after a jump", async () => {

@@ -155,6 +155,17 @@ describe("thread event reduction", () => {
     );
   });
 
+  it("takes a run handed back while disconnected as running again", () => {
+    const run = threadRun("run-1");
+    const reconciled = reconcileRefreshedThread(
+      { ...state(), cursor: 10, run: { ...run, status: "waiting_takeover" } },
+      { ...wire(), cursor: 12, run, activeRuns: [run] },
+      null,
+    );
+
+    expect(reconciled.snapshot.run?.status).toBe("running");
+  });
+
   it("clears the busy banner of a lagging status read while the run waits for takeover", () => {
     const lagging = computer({ busyBotName: "Chief" });
 
