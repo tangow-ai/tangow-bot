@@ -1,4 +1,4 @@
-import type { BrowserSignInRequest, SecretStore } from "@tangow/adapter-kit";
+import type { BrowserSignInRequest, PageBrowserResult, SecretStore } from "@tangow/adapter-kit";
 import type { BotSecretDestination } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { describe, expect, it, vi } from "vitest";
@@ -19,7 +19,15 @@ async function fixture(auth: BotSecretDestination["auth"] = destination.auth) {
   const id = "secret-1";
   const ciphertext = await secretStore.seal(secret, id);
   // Which rows a run may use is usableSecretsWhere's job, covered against Postgres in testkit.
-  const row = { ...run, ...destination, auth, id, ciphertext, createdAt: new Date() };
+  const row = {
+    ...run,
+    ...destination,
+    otherOrigins: [] as string[],
+    auth,
+    id,
+    ciphertext,
+    createdAt: new Date(),
+  };
   const prisma = {
     bot: { findFirst: async () => ({ userId: run.userId, visibility: "private", shares: [] }) },
     spaceMember: { count: async () => 1 },
@@ -165,23 +173,73 @@ describe("authenticated secret requests", () => {
 describe("saved website login", () => {
   const login = { type: "login", username: "test@example.test" } as const;
 
-  it.each(["wrong origin", "old helper"])("does not open the vault with %s", async (reason) => {
-    const { input } = await fixture(login);
+  const otherSite = "https://login.example.test";
+  const args = { name: destination.name, passwordRef: "password", usernameRef: "username" };
+
+  it("checks only saved sites and never opens a login on a page outside the list", async () => {
+    const { input, row } = await fixture(login);
+    row.otherOrigins = [otherSite];
     const open = vi.fn(secretStore.open.bind(secretStore));
-    const signIn = vi.fn(async (_request: BrowserSignInRequest) => ({ ok: false, error: reason }));
+    const pageOrigin = "https://outside.example.test";
+    const signIn = vi.fn(async (request: BrowserSignInRequest) => ({
+      ok: request.origin === pageOrigin,
+      url: pageOrigin,
+    }));
     expect(
       await signInWithBotSecret({
         ...input,
         secretStore: { open, seal: secretStore.seal.bind(secretStore) },
-        args: { name: destination.name, passwordRef: "password" },
+        args,
         signIn,
       }),
     ).toMatchObject({ fallback: "request_takeover" });
-    expect(signIn).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ origin: destination.origin }),
-    );
-    expect(signIn.mock.calls[0]?.[0]).not.toHaveProperty("password");
+    expect(signIn.mock.calls.map(([request]) => request.origin)).toEqual([
+      destination.origin,
+      otherSite,
+    ]);
+    for (const [request] of signIn.mock.calls) expect(request).not.toHaveProperty("password");
     expect(open).not.toHaveBeenCalled();
+  });
+
+  it("opens only after checking the matching secondary site and omits the username field when absent", async () => {
+    const { input, row } = await fixture({ type: "login" });
+    row.otherOrigins = [otherSite];
+    const open = vi.fn(secretStore.open.bind(secretStore));
+    const signIn = vi.fn(async (request: BrowserSignInRequest): Promise<PageBrowserResult> => {
+      if (request.origin !== otherSite) return { ok: false };
+      if (request.password === undefined) {
+        expect(open).not.toHaveBeenCalled();
+        return { ok: true };
+      }
+      return { ok: true, filled: true };
+    });
+    expect(
+      await signInWithBotSecret({
+        ...input,
+        secretStore: { open, seal: secretStore.seal.bind(secretStore) },
+        args,
+        signIn,
+      }),
+    ).toEqual({ filled: true });
+    expect(signIn.mock.calls.flat()).toEqual([
+      { origin: destination.origin, passwordRef: "password" },
+      { origin: otherSite, passwordRef: "password" },
+      { origin: otherSite, passwordRef: "password", password: secret },
+    ]);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports an interrupted fill and never retries on another site", async () => {
+    const { input, row } = await fixture(login);
+    row.otherOrigins = [otherSite];
+    const signIn = vi
+      .fn<(request: BrowserSignInRequest) => Promise<PageBrowserResult>>()
+      .mockResolvedValueOnce({ ok: true })
+      .mockRejectedValueOnce(new Error(secret));
+    expect(await signInWithBotSecret({ ...input, args, signIn })).toMatchObject({
+      uncertain: true,
+    });
+    expect(signIn).toHaveBeenCalledTimes(2);
   });
 
   it("restricts login and API credential use to their own tools", async () => {

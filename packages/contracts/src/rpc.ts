@@ -10,6 +10,7 @@ import {
   VaultPutInput,
   VaultSetBotsInput,
   VaultShareInput,
+  VaultUpdateInput,
 } from "./bot-secrets.js";
 import { BrowserProxySettingSchema } from "./browser-proxy.js";
 import {
@@ -1147,6 +1148,7 @@ export const appContract = {
     listForBot: oc.input(z.object({ botId: Id })).output(z.array(VaultItem)),
     setBots: oc.input(VaultSetBotsInput).output(z.object({ ok: z.literal(true) })),
     put: oc.input(VaultPutInput).output(BotSecretDestination),
+    update: oc.input(VaultUpdateInput).output(z.object({ ok: z.literal(true) })),
     remove: oc.input(z.object({ name: BotSecretName })).output(z.object({ ok: z.literal(true) })),
     share: oc.input(VaultShareInput).output(z.object({ ok: z.literal(true) })),
   },

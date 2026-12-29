@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { BotSecretDestination, SecretHttpRequest } from "./bot-secrets.js";
+import {
+  ApiSecretDestination,
+  BotSecretDestination,
+  SecretHttpRequest,
+  VaultPutInput,
+  VaultUpdateInput,
+} from "./bot-secrets.js";
 
 const destination = {
   name: "example_api",
@@ -12,6 +18,7 @@ describe("credential contracts", () => {
     "http://api.example.test",
     "https://user:pass@api.example.test",
     "https://api.example.test/path",
+    "https://api.example.test/path/..",
     "https://api.example.test?query=1",
     "https://api.example.test#fragment",
   ])("rejects non-origin destination %s", (origin) => {
@@ -41,6 +48,49 @@ describe("credential contracts", () => {
       }).success,
     ).toBe(false);
   });
+  it("accepts a nameless login with five sites and no username", () => {
+    expect(
+      VaultPutInput.safeParse({
+        origin: "https://login.example.test",
+        auth: { type: "login" },
+        value: "fake-password",
+        otherOrigins: [1, 2, 3, 4].map((i) => `https://login${i}.example.test`),
+        instructions: "x".repeat(500),
+      }).success,
+    ).toBe(true);
+    expect(
+      VaultPutInput.safeParse({ ...destination, name: undefined, value: "fake-key" }).success,
+    ).toBe(false);
+    expect(
+      BotSecretDestination.safeParse({ ...destination, auth: { type: "basic" } }).success,
+    ).toBe(false);
+  });
+
+  it.each(
+    [
+      ["http://login.example.test"],
+      ["https://login.example.test/path"],
+      ["https://API.example.test:443/"],
+      ["https://login.example.test:443", "https://login.example.test/"],
+      [1, 2, 3, 4, 5].map((i) => `https://login${i}.example.test`),
+    ].map((sites) => ({ sites })),
+  )("rejects invalid additional sites $sites", ({ sites }) => {
+    expect(
+      VaultUpdateInput.safeParse({ ...destination, auth: { type: "login" }, otherOrigins: sites })
+        .success,
+    ).toBe(false);
+  });
+
+  it("rejects secondary origins on API credentials and bounds the instructions", () => {
+    const invalid = { ...destination, otherOrigins: ["https://other.example.test"] };
+    expect(ApiSecretDestination.safeParse(invalid).success).toBe(false);
+    expect(VaultPutInput.safeParse({ ...invalid, value: "fake-key" }).success).toBe(false);
+    expect(VaultUpdateInput.safeParse(invalid).success).toBe(false);
+    expect(
+      VaultUpdateInput.safeParse({ ...destination, instructions: "x".repeat(501) }).success,
+    ).toBe(false);
+  });
+
   it("accepts ordinary authentication and bounds request inputs", () => {
     expect(BotSecretDestination.parse(destination)).toEqual(destination);
     expect(

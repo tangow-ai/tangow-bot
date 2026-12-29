@@ -306,6 +306,7 @@ import {
   removeVaultItem,
   setVaultItemBots,
   shareVaultItem,
+  updateVaultItem,
 } from "./vault.js";
 import {
   disconnectVoiceCredential,
@@ -4902,6 +4903,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       ),
       put: authed.vault.put.handler(async ({ context, input }) =>
         putVaultItem({ prisma: deps.prisma, secrets: deps.vaultSecrets }, context.actor, input),
+      ),
+      update: authed.vault.update.handler(async ({ context, input }) =>
+        updateVaultItem({ prisma: deps.prisma, secrets: deps.vaultSecrets }, context.actor, input),
       ),
       remove: authed.vault.remove.handler(async ({ context, input }) =>
         removeVaultItem(

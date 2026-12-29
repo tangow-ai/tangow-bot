@@ -12,6 +12,7 @@ export {
   setBotSecretBots,
   shareBotSecret,
   storeBotSecret,
+  updateBotSecret,
 } from "./bot-secrets.js";
 export { recoverBrowserApprovalScreens } from "./browser-approval.js";
 export * from "./browser-emulator.js";

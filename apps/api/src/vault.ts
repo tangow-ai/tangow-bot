@@ -8,6 +8,7 @@ import {
   setBotSecretBots,
   shareBotSecret,
   storeBotSecret,
+  updateBotSecret,
 } from "@tangow/adapters";
 import type {
   Actor,
@@ -17,9 +18,11 @@ import type {
   VaultPutInput,
   VaultSetBotsInput,
   VaultShareInput,
+  VaultUpdateInput,
 } from "@tangow/contracts";
 import { ApiSecretDestination } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
+import { InvalidAnswerError } from "@tangow/db";
 
 type VaultDeps = { prisma: PrismaClient; secrets: SecretStore };
 
@@ -42,6 +45,8 @@ export async function listVault(deps: VaultDeps, actor: Actor): Promise<VaultLis
 function vaultItem(row: Awaited<ReturnType<typeof listBotSecrets>>[number]): VaultItem {
   return {
     ...normalizeSecretDestination(row),
+    otherOrigins: row.otherOrigins,
+    instructions: row.instructions,
     bots: row.allBots ? "all" : row.allowedBots.map(({ botId }) => botId),
     userIds: row.shares.map((share) => share.userId),
     space: row.sharedWithSpace,
@@ -82,10 +87,10 @@ export async function shareVaultItem(deps: VaultDeps, actor: Actor, input: Vault
 export async function putVaultItem(
   deps: VaultDeps,
   actor: Actor,
-  { value, bots, ...destination }: VaultPutInput,
+  { value, bots, instructions, ...destination }: VaultPutInput,
 ): Promise<BotSecretDestination> {
   try {
-    await deps.prisma.$transaction((tx) =>
+    return await deps.prisma.$transaction((tx) =>
       storeBotSecret({
         tx,
         secretStore: deps.secrets,
@@ -93,15 +98,21 @@ export async function putVaultItem(
         destination,
         plaintext: value,
         bots,
+        instructions,
       }),
     );
   } catch (error) {
-    // The store's errors describe the destination or the limit, never the value.
-    throw new ORPCError("BAD_REQUEST", {
-      message: error instanceof Error ? error.message : "Could not save",
-    });
+    throw vaultUpdateError(error instanceof InvalidAnswerError ? error : undefined);
   }
-  return normalizeSecretDestination(destination);
+}
+
+export async function updateVaultItem(deps: VaultDeps, actor: Actor, input: VaultUpdateInput) {
+  try {
+    await updateBotSecret(deps.prisma, deps.secrets, actor, input);
+  } catch (error) {
+    throw vaultUpdateError(error instanceof InvalidAnswerError ? error : undefined);
+  }
+  return { ok: true as const };
 }
 
 export async function removeVaultItem(deps: VaultDeps, actor: Actor, name: string) {

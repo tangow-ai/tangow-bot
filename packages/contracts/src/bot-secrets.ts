@@ -26,27 +26,30 @@ const ApiSecretAuth = z.discriminatedUnion("type", [
   }),
 ]);
 
+const SecretOrigin = z
+  .string()
+  .max(2048)
+  .refine((value) => {
+    try {
+      const url = new URL(value);
+      return (
+        /^https:\/\/[^/?#\\\s]+\/?$/i.test(value) &&
+        url.protocol === "https:" &&
+        !url.username &&
+        !url.password &&
+        !value.includes("@") &&
+        url.pathname === "/"
+      );
+    } catch {
+      return false;
+    }
+  }, "Expected an HTTPS origin without a path, credentials, query, or fragment");
+
 export const ApiSecretDestination = z.object({
   name: BotSecretName,
-  origin: z
-    .string()
-    .max(2048)
-    .refine((value) => {
-      try {
-        const url = new URL(value);
-        return (
-          url.protocol === "https:" &&
-          !url.username &&
-          !url.password &&
-          !url.search &&
-          !url.hash &&
-          url.pathname === "/"
-        );
-      } catch {
-        return false;
-      }
-    }, "Expected an HTTPS origin without a path, credentials, query, or fragment"),
+  origin: SecretOrigin,
   auth: ApiSecretAuth,
+  otherOrigins: z.array(z.string()).max(0).optional(),
 });
 export const BotSecretAuth = z.discriminatedUnion("type", [
   ...ApiSecretAuth.options,
@@ -56,11 +59,41 @@ export const BotSecretAuth = z.discriminatedUnion("type", [
       .string()
       .min(1)
       .max(200)
-      .regex(/^[^\r\n]+$/),
+      .regex(/^[^\r\n]+$/)
+      .optional(),
   }),
 ]);
 
-export const BotSecretDestination = ApiSecretDestination.extend({ auth: BotSecretAuth });
+const SecretDestinationFields = ApiSecretDestination.extend({
+  auth: BotSecretAuth,
+  otherOrigins: z.array(SecretOrigin).max(4).optional(),
+});
+
+function validateSites(
+  { origin, otherOrigins = [], auth }: Omit<z.infer<typeof SecretDestinationFields>, "name">,
+  ctx: z.RefinementCtx,
+) {
+  if (otherOrigins.length === 0) return;
+  if (auth.type !== "login") {
+    ctx.addIssue({
+      code: "custom",
+      path: ["otherOrigins"],
+      message: "Only logins can have additional sites",
+    });
+    return;
+  }
+  const sites = [origin, ...otherOrigins];
+  const canonical = sites.map((site) => URL.parse(site)?.origin);
+  if (canonical.every(Boolean) && new Set(canonical).size !== sites.length) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["otherOrigins"],
+      message: "Each site must have a different origin",
+    });
+  }
+}
+
+export const BotSecretDestination = SecretDestinationFields.superRefine(validateSites);
 export type BotSecretDestination = z.infer<typeof BotSecretDestination>;
 
 export const SignInInput = z.object({
@@ -73,23 +106,42 @@ export const SignInInput = z.object({
 export const VaultBots = z.union([z.literal("all"), z.array(z.string().min(1).max(200)).max(1000)]);
 export type VaultBots = z.infer<typeof VaultBots>;
 
-/** The value is write-only. The bot choice is only used when creating the key. */
-export const VaultPutInput = BotSecretDestination.extend({
-  value: z.string().min(1).max(16_384),
+const SecretValue = z.string().min(1).max(16_384);
+const SecretInstructions = z.string().max(500).nullable();
+
+/** The value is write-only. Bots and instructions are only used when creating the item. */
+export const VaultPutInput = SecretDestinationFields.extend({
+  name: BotSecretName.optional(),
+  value: SecretValue,
+  instructions: SecretInstructions.optional(),
   bots: VaultBots.optional(),
+}).superRefine((item, ctx) => {
+  validateSites(item, ctx);
+  if (item.name === undefined && item.auth.type !== "login") {
+    ctx.addIssue({ code: "custom", path: ["name"], message: "An API key requires a name" });
+  }
 });
 export type VaultPutInput = z.infer<typeof VaultPutInput>;
 
-/** One of the person's own keys: where it goes, which bots can use it, and who it is shared with. */
-export const VaultItem = BotSecretDestination.extend({
+/** Full destination and auth. Omit instructions to keep them, or send null to clear them. */
+export const VaultUpdateInput = SecretDestinationFields.extend({
+  value: SecretValue.optional(),
+  instructions: SecretInstructions.optional(),
+}).superRefine(validateSites);
+export type VaultUpdateInput = z.infer<typeof VaultUpdateInput>;
+
+/** One of the person's own items and who can use it. */
+export const VaultItem = SecretDestinationFields.extend({
+  otherOrigins: z.array(SecretOrigin).max(4),
+  instructions: SecretInstructions,
   bots: VaultBots,
   userIds: z.array(z.string()),
   space: z.boolean(),
-});
+}).superRefine(validateSites);
 export type VaultItem = z.infer<typeof VaultItem>;
 
 /** A key another member shares with the person. Read-only for them. */
-export const SharedVaultItem = ApiSecretDestination.extend({
+export const SharedVaultItem = ApiSecretDestination.omit({ otherOrigins: true }).extend({
   ownerName: z.string(),
   allBots: z.boolean(),
 });
