@@ -287,49 +287,26 @@ private struct SpaceList: View {
   let active: Bool
   @Binding var bot: Chat?
   @State private var position = ScrollPosition(edge: .top)
-  @State private var tops = [String: CGFloat]()
-  @State private var stuck: String?
   @Environment(\.accessibilityReduceMotion) private var reduced
 
   var body: some View {
     ScrollView {
-      LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
+      Group {
         if let page {
-          blocks(page)
+          LazyVStack(spacing: 0) { blocks(page) }
         } else {
-          ForEach(session.pages) { space in
-            Color.clear.frame(height: 0)
-              .onGeometryChange(for: CGFloat.self) {
-                $0.frame(in: .named("spaces")).minY
-              } action: {
-                tops[space.id] = $0
-              }
-            Section {
-              if !space.folded {
-                blocks(space)
-                Color.clear.frame(height: 52)
-              }
-            } header: {
-              Button {
-                let top = stuck == space.id ? tops[space.id] : nil
-                Task {
-                  await session.fold(space.foldKey)
-                  if let top { position.scrollTo(y: top) }
+          // Lazy height estimates can loop during a swipe between short and tall spaces.
+          VStack(spacing: 0) {
+            ForEach(session.pages) { space in
+              VStack(spacing: 0) {
+                SpaceHeading(space: space, session: session, position: $position)
+                  .zIndex(1)
+                if !space.folded {
+                  blocks(space)
+                  Color.clear.frame(height: 52)
                 }
-              } label: {
-                HStack {
-                  Text(space.name).font(.title2.bold())
-                  Spacer()
-                  if space.foldNews { Circle().frame(width: 10, height: 10) }
-                  Image(systemName: space.folded ? "chevron.forward" : "chevron.down")
-                    .foregroundStyle(Tokens.mutedForeground)
-                }.padding(.horizontal, Measure.margin).frame(minHeight: Measure.row)
-                  .background { if stuck == space.id { Rectangle().fill(.regularMaterial) } }
-                  .contentShape(.rect)
-              }.buttonStyle(.plain).accessibilityAddTraits(.isHeader)
-                .accessibilityValue(
-                  space.folded
-                    ? space.foldNews ? t("Collapsed, unread") : t("Collapsed") : t("Expanded"))
+              }
+              .coordinateSpace(name: "space")
             }
           }
         }
@@ -340,14 +317,6 @@ private struct SpaceList: View {
       .animation(reduced ? nil : .smooth(duration: 0.25), value: page?.sections.map(\.folded))
     }
     .scrollPosition($position)
-    .onScrollGeometryChange(for: CGFloat.self) {
-      page == nil ? $0.contentOffset.y + $0.contentInsets.top : 0
-    } action: { _, offset in
-      // Kept as a name, not an offset, so scrolling does not redraw the list.
-      let name =
-        offset > 2 ? session.pages.last { (tops[$0.id] ?? .infinity) <= offset + 4 }?.id : nil
-      if stuck != name { stuck = name }
-    }
     .refreshable { await session.refresh() }
     .onChange(of: taps) { old, new in
       if active && session.homeID == (page?.id ?? session.pages.first?.allKey) && new > old {
@@ -365,6 +334,57 @@ private struct SpaceList: View {
     ForEach(page.sections) {
       SectionBlock(bot: $bot, section: $0, today: today, session: session, page: page)
     }
+  }
+}
+
+/// The heading travels only as far as the bottom of its own space.
+private struct SpaceHeading: View {
+  let space: SpacePage
+  let session: Session
+  @Binding var position: ScrollPosition
+  // Only the tap reads this. Scrolling must not invalidate the list.
+  @State private var pinnedTop: CGFloat?
+
+  var body: some View {
+    Button {
+      let top = pinnedTop
+      Task {
+        await session.fold(space.foldKey)
+        if let top { position.scrollTo(y: top) }
+      }
+    } label: {
+      HStack {
+        Text(space.name).font(.title2.bold())
+        Spacer()
+        if space.foldNews { Circle().frame(width: 10, height: 10) }
+        Image(systemName: space.folded ? "chevron.forward" : "chevron.down")
+          .foregroundStyle(Tokens.mutedForeground)
+      }.padding(.horizontal, Measure.margin).frame(minHeight: Measure.row)
+        .background {
+          Rectangle().fill(.regularMaterial)
+            .visualEffect { effect, geometry in
+              effect.opacity(
+                geometry.frame(in: .scrollView(axis: .vertical)).minY
+                  + (geometry.bounds(of: .named("space"))?.minY ?? 0) < 0 ? 1 : 0)
+            }
+        }
+        .contentShape(.rect)
+    }.buttonStyle(.plain).accessibilityAddTraits(.isHeader)
+      .accessibilityValue(
+        space.folded
+          ? space.foldNews ? t("Collapsed, unread") : t("Collapsed") : t("Expanded")
+      )
+      .visualEffect { effect, geometry in
+        let y = geometry.frame(in: .scrollView(axis: .vertical)).minY
+        let height = geometry.bounds(of: .named("space"))?.height ?? 0
+        return effect.offset(y: max(0, min(-y, height - geometry.size.height)))
+      }
+      .onGeometryChange(for: CGFloat?.self) { geometry in
+        geometry.frame(in: .scrollView(axis: .vertical)).minY < 0
+          ? geometry.frame(in: .named("spaces")).minY : nil
+      } action: {
+        pinnedTop = $0
+      }
   }
 }
 

@@ -84,9 +84,6 @@ import XCTest
       XCTAssertTrue(button("Design").wait(for: \.isHittable, toEqual: true, timeout: 5))
       shot("all")
       if !french {
-        app.bar.buttons["Library"].tap()
-        app.bar.buttons["Home"].tap()
-        XCTAssertTrue(app.navigationBars.buttons[all].waitForExistence(timeout: 5))
         tap("Design")
         XCTAssertTrue(app.navigationBars.buttons["Design"].waitForExistence(timeout: 6))
         app.navigationBars.buttons.firstMatch.tap()
@@ -98,6 +95,10 @@ import XCTest
         let pinned = button("Personal")
         XCTAssertTrue(pinned.wait(for: \.isHittable, toEqual: true, timeout: 4))
         let top = pinned.frame.minY
+        app.bar.buttons["Library"].tap()
+        app.bar.buttons["Home"].tap()
+        XCTAssertTrue(app.navigationBars.buttons[all].waitForExistence(timeout: 5))
+        XCTAssertEqual(pinned.frame.minY, top, accuracy: 10)
         pinned.tap()
         XCTAssertTrue(button("Archive").wait(for: \.isHittable, toEqual: true, timeout: 4))
         XCTAssertTrue(pinned.isHittable)
