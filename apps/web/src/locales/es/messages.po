@@ -13,6 +13,23 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: src/pages/shell/dialogs.tsx:385
+msgid "Set {name} as primary bot?"
+msgstr "¿Establecer a {name} como bot principal?"
+
+#: src/pages/shell/dialogs.tsx:388
+msgid "{name} will no longer be shared. Other people will lose access."
+msgstr "Se dejará de compartir a {name}. Las demás personas perderán el acceso."
+
+#: src/pages/shell/dialogs.tsx:411
+msgctxt "confirmation"
+msgid "Set as primary bot"
+msgstr "Establecer como bot principal"
+
+#: src/pages/ShareBotDialog.tsx:163
+msgid "Stop sharing"
+msgstr "Dejar de compartir"
+
 #: src/pages/model-settings/memory-model-setting.tsx:110
 msgid "Apps"
 msgstr "Aplicaciones"
@@ -4202,7 +4219,7 @@ msgstr "URL del servidor"
 
 #: src/pages/BotContextMenu.tsx:217
 msgid "Set as primary bot"
-msgstr ""
+msgstr "Establecer como bot principal"
 
 #: src/components/AutoReviewSettings.tsx:98
 msgid "Set up"

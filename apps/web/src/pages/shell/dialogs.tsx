@@ -22,6 +22,7 @@ import {
 import { Check, Lock, Users } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { SectionIcon, useSectionIconName } from "../../components/section-icon";
+import { saveFailureReason } from "../../lib/save-store";
 
 /** Each dialog is mounted only while open, so `open` is always true and the
  * parent unmounts it from `onCancel`. Escape and backdrop presses are ignored
@@ -361,6 +362,57 @@ export function ChangeBotSectionIconDialog({
         {error ? <p className="text-meta text-destructive">{error}</p> : null}
       </DialogContent>
     </Dialog>
+  );
+}
+
+export function PrimaryBotDialog({
+  name,
+  onCancel,
+  onConfirm,
+}: {
+  name: string;
+  onCancel: () => void;
+  onConfirm: () => Promise<void>;
+}) {
+  const { t } = useLingui();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <AlertDialog open onOpenChange={closeUnlessBusy(saving, onCancel)}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className="break-words">
+            <Trans>Set {name} as primary bot?</Trans>
+          </AlertDialogTitle>
+          <AlertDialogDescription className="break-words">
+            <Trans>{name} will no longer be shared. Other people will lose access.</Trans>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {error ? (
+          <p role="alert" className="text-meta text-destructive">
+            {error}
+          </p>
+        ) : null}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={saving}>
+            <Trans>Cancel</Trans>
+          </AlertDialogCancel>
+          <AlertDialogAction
+            disabled={saving}
+            onClick={() => {
+              setSaving(true);
+              setError(null);
+              void onConfirm().catch((failure) => {
+                setError(saveFailureReason(failure) || t`Couldn't save`);
+                setSaving(false);
+              });
+            }}
+          >
+            <Trans context="confirmation">Set as primary bot</Trans>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
