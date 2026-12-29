@@ -84,6 +84,7 @@ function renderSidebar(overrides: Partial<ComponentProps<typeof BotsSidebar>> = 
     spaces: [],
     reorderRosterBot: vi.fn(),
     moveChatToSection: vi.fn(),
+    reorderSections: vi.fn(),
     bootstrapMe: null,
     botMenuAnchor: ref,
     setBotMenu: vi.fn(),

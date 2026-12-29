@@ -636,6 +636,27 @@ describe("show_widget", () => {
     },
   );
 
+  it("publishes markdown as the kit page it compiles to", async () => {
+    const results: unknown[] = [];
+    const f = fixture({
+      requireToolApproval: false,
+      async *runtimeRun(request) {
+        const input = {
+          title: "Units",
+          markdown: "Keep **100vh** out of CSS.\n\n<Badge>Done</Badge>",
+        };
+        yield { type: "tool", name: "show_widget", args: input, executionId: "widget-0" };
+        results.push(await request.executeTool!("show_widget", input, "widget-0"));
+        yield { type: "done" };
+      },
+    });
+    await f.run();
+    expect(results).toEqual([{ ok: true }]);
+    const [html] = [...f.widgetBytes.values()].map((bytes) => new TextDecoder().decode(bytes));
+    expect(html).toContain("<strong>100vh</strong>");
+    expect(html).toMatch(/class="badge"[^>]*>Done</);
+  });
+
   it("embeds computer images at publish and leaves https images alone", async () => {
     const f = fixture({
       requireToolApproval: false,
@@ -653,6 +674,30 @@ describe("show_widget", () => {
     expect([...f.widgetBytes.values()].map((bytes) => new TextDecoder().decode(bytes))).toEqual([
       '<img src="data:image/png;base64,iVBORw==" alt="a"><img src="https://example.com/x.png" alt="b">',
     ]);
+  });
+
+  it("reads a computer image whose escaped name holds an ampersand or apostrophe", async () => {
+    const f = fixture({
+      requireToolApproval: false,
+      async *runtimeRun(request) {
+        const input = {
+          title: "Chart",
+          markdown: `<Media src="/home/user/Q&A's chart.png" alt="Chart"/>`,
+        };
+        yield { type: "tool", name: "show_widget", args: input, executionId: "widget-0" };
+        await request.executeTool!("show_widget", input, "widget-0");
+        yield { type: "done" };
+      },
+    });
+    await f.run();
+    expect(f.readFile).toHaveBeenCalledWith(
+      expect.anything(),
+      "/home/user/Q&A's chart.png",
+      expect.anything(),
+      expect.anything(),
+    );
+    const [html] = [...f.widgetBytes.values()].map((bytes) => new TextDecoder().decode(bytes));
+    expect(html).toContain('src="data:image/png;base64,iVBORw=="');
   });
 
   it("refuses a missing image and a body over 2 MiB once images are embedded", async () => {
@@ -692,6 +737,8 @@ describe("show_widget", () => {
           { title: "Neither" },
           { title: "Too big", html: "é".repeat(1024 * 1024 + 1) },
           { title: "Missing", path: "missing.html" },
+          { title: "Script", markdown: "<script>alert(1)</script>" },
+          { title: "Blank", markdown: " \n " },
           ...["100vh", "10dvh", "3.5svh", ".5lvh"].map((unit) => ({
             title: "Viewport",
             html: `<div style="height: ${unit}"></div>`,
@@ -708,10 +755,12 @@ describe("show_widget", () => {
     expect(results).toEqual([
       { error: "title is required" },
       { error: "title is required" },
-      { error: "Provide exactly one of html or path" },
-      { error: "Provide exactly one of html or path" },
+      { error: "Provide exactly one of markdown, html or path" },
+      { error: "Provide exactly one of markdown, html or path" },
       { error: "Widget exceeds the 2 MiB limit" },
       { error: "file not found" },
+      { error: expect.stringContaining("script") },
+      { error: "markdown must be a nonempty string" },
       ...Array.from({ length: 4 }, () => ({
         error: "Viewport height units are not supported. Use fixed pixel heights instead.",
       })),

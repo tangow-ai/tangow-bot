@@ -3,7 +3,7 @@
 ## Structure
 
 Use **hero, facts, days, places**. Let the app show the title; start with a `.media` hero,
-then a `.row` of `.badge` facts, day `.tabs`, and place `.card`s in a `.grid`.
+then a `.row` of `.badge` facts, day tabs (`data-kit="tabs"`), and place `.card`s in a `.grid`.
 Keep one day visible. Link to OpenStreetMap outside the widget instead of embedding a map.
 
 ## Phone interactions
@@ -17,53 +17,30 @@ Copy this example route. Title: `Two days near Nyhavn`. Its photo comes from the
 ```html
 <main class="stack">
   <div class="grid">
-  <figure class="media">
-    <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Nyhavn_Copenhagen_2.jpg/960px-Nyhavn_Copenhagen_2.jpg"
-      alt="Boats along the canal beside Nyhavn's colorful waterfront buildings">
-    <figcaption>Photo: <a href="https://commons.wikimedia.org/wiki/File:Nyhavn_Copenhagen_2.jpg">kallerna, CC BY-SA 4.0</a></figcaption>
-  </figure>
-  <div class="stack"><div class="row"><span class="badge">2 days</span><span class="badge">On foot</span></div>
-  <div class="tabs" role="tablist" aria-label="Itinerary days">
-    <button id="day-one" type="button" role="tab" aria-selected="true"
-      aria-controls="one" tabindex="0">Day 1</button>
-    <button id="day-two" type="button" role="tab" aria-selected="false"
-      aria-controls="two" tabindex="-1">Day 2</button>
+    <figure class="media">
+      <img src="https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Nyhavn_Copenhagen_2.jpg/960px-Nyhavn_Copenhagen_2.jpg"
+        alt="Boats along the canal beside Nyhavn's colorful waterfront buildings">
+      <figcaption>Photo: <a href="https://commons.wikimedia.org/wiki/File:Nyhavn_Copenhagen_2.jpg">kallerna, CC BY-SA 4.0</a></figcaption>
+    </figure>
+    <div class="stack">
+      <div class="row"><span class="badge">2 days</span><span class="badge">On foot</span></div>
+      <div data-kit="tabs" aria-label="Itinerary days">
+        <section data-tab="Day 1" class="grid">
+          <article class="card stack">
+            <h1>Canal walk</h1><p>Start beside the boats. Leave time to pause along the water.</p>
+            <a class="button secondary" href="https://www.openstreetmap.org/relation/6476337">Nyhavn map</a>
+          </article>
+        </section>
+        <section data-tab="Day 2" class="grid">
+          <article class="card stack">
+            <h1>Waterfront details</h1><p>Return for a slower walk and look at the house fronts.</p>
+            <a class="button secondary" href="https://www.openstreetmap.org/relation/6476337">Nyhavn map</a>
+          </article>
+        </section>
+      </div>
+    </div>
   </div>
-  <section id="one" role="tabpanel" aria-labelledby="day-one" tabindex="0" class="grid">
-    <article class="card stack">
-      <h1>Canal walk</h1><p>Start beside the boats. Leave time to pause along the water.</p>
-      <a class="button secondary" href="https://www.openstreetmap.org/relation/6476337">Nyhavn map</a>
-    </article>
-  </section>
-  <section id="two" role="tabpanel" aria-labelledby="day-two" tabindex="0" class="grid" hidden>
-    <article class="card stack">
-      <h1>Waterfront details</h1><p>Return for a slower walk and look at the house fronts.</p>
-      <a class="button secondary" href="https://www.openstreetmap.org/relation/6476337">Nyhavn map</a>
-    </article>
-  </section>
-  </div></div>
 </main>
-<script>
-  const tabs = [...document.querySelectorAll('[role="tab"]')];
-  function selectDay(index) {
-    tabs.forEach((tab, i) => {
-      tab.setAttribute('aria-selected', String(i === index));
-      tab.tabIndex = i === index ? 0 : -1;
-      document.getElementById(tab.getAttribute('aria-controls')).hidden = i !== index;
-    });
-  }
-  tabs.forEach((tab, i) => {
-    tab.addEventListener('click', () => selectDay(i));
-    tab.addEventListener('keydown', event => {
-      const indexes = {ArrowRight: (i + 1) % tabs.length,
-        ArrowLeft: (i + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1};
-      if (!(event.key in indexes)) return;
-      event.preventDefault();
-      selectDay(indexes[event.key]);
-      tabs[indexes[event.key]].focus();
-    });
-  });
-</script>
 ```
 
 ## Media

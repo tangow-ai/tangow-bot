@@ -146,4 +146,6 @@ export type SidebarGroup = {
   /** What dropping a chat here means, for groups that can receive one. */
   drop?: DropTarget;
   spaceId: string;
+  /** Direct messages hidden by the person: still searched and counted, never drawn. */
+  hidden?: boolean;
 };

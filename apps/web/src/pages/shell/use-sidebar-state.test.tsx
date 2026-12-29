@@ -15,7 +15,7 @@ const bot = (id: string, spaceId: string) => ({
   id,
   spaceId,
   name: id,
-  sectionId: null,
+  sectionId: null as string | null,
   unread: false,
 });
 const space = (id: string, bots: ReturnType<typeof bot>[]) => ({
@@ -27,6 +27,7 @@ const space = (id: string, bots: ReturnType<typeof bot>[]) => ({
   groups: [],
   botSections: [],
   externalConversations: [],
+  directMessages: { position: null, hidden: false },
 });
 
 it("puts the primary bot alone above every space, wherever it lives", async () => {
@@ -63,6 +64,42 @@ it("puts the primary bot alone above every space, wherever it lives", async () =
   ]);
   // Each space's Direct messages heading keeps its object, even though its key now names the space.
   expect(state?.sidebarGroups.map((group) => group.isBotsZone)).toEqual([true, true]);
+  act(() => root.unmount());
+  vi.unstubAllGlobals();
+});
+
+it("keeps hidden Direct messages for search but does not draw them once a section shows", async () => {
+  const filed = { ...bot("Filed", "team"), sectionId: "work" };
+  const loose = bot("Loose", "team");
+  const sections = [{ id: "work", name: "Work", icon: "bulb" }];
+  const roster = {
+    bootstrapMe: { userId: "ana", spaceId: "team", primaryBotId: null },
+    bots: [filed, loose],
+    groups: [],
+    botSections: sections,
+    spaces: [
+      {
+        ...space("team", [filed, loose]),
+        botSections: sections,
+        directMessages: { position: 0, hidden: true },
+      },
+    ],
+    switchSpace: vi.fn(),
+  } as unknown as Roster;
+  let state: ReturnType<typeof useSidebarState> | undefined;
+  function Sidebar() {
+    state = useSidebarState({ userId: "ana", roster, navigate: vi.fn() });
+    return null;
+  }
+
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const root = createRoot(document.createElement("div"));
+  await act(async () => root.render(createElement(Sidebar)));
+
+  expect(state?.sidebarGroups.map((group) => [group.key, group.hidden])).toEqual([
+    ["bots", true],
+    ["section:work", false],
+  ]);
   act(() => root.unmount());
   vi.unstubAllGlobals();
 });

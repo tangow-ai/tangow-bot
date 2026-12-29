@@ -128,3 +128,113 @@ test("caps and shrinks content height, then hides a widget that navigates its ow
   await frame.getByRole("button", { name: "Leave" }).click();
   await expect(page.locator("iframe")).toBeHidden();
 });
+
+test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays readable when it does not fit", async ({
+  page,
+}, testInfo) => {
+  const kit = `
+<div class="stack">
+  <div data-kit="tabs" aria-label="Trip days">
+    <section data-tab="Day 1"><p>Canal walk</p></section>
+    <section data-tab="Day 2"><p>Museum</p></section>
+    <section data-tab="Day 3"><p>Gardens</p></section>
+  </div>
+  <table data-kit="chart sort">
+    <caption>Units by region</caption>
+    <thead><tr><th>Region</th><th>March</th><th>February</th></tr></thead>
+    <tbody>
+      <tr><th>South</th><td>240</td><td>220</td></tr>
+      <tr><th>North</th><td>1,320</td><td>280</td></tr>
+      <tr><th>West</th><td>180</td><td>200</td></tr>
+    </tbody>
+  </table>
+  <div data-kit="tabs"><section data-tab="Only"><p>Single panel</p></section></div>
+  <div data-kit="tabs">
+    <table data-tab="Share" data-kit="chart" hidden>
+      <caption>Share of time</caption>
+      <thead><tr><th>Task</th><th>Share</th></tr></thead>
+      <tbody><tr><th>Reading</th><td>0.125</td></tr><tr><th>Writing</th><td data-value="0.5">half</td></tr></tbody>
+    </table>
+    <section data-tab="Notes"><p>Notes panel</p><pre><code>const total = rows.map((row) => row.cells[1].textContent).filter(Boolean).reduce(add, 0);</code></pre></section>
+  </div>
+  <table data-kit="chart"><thead><tr><th>Fund</th><th>Value</th></tr></thead><tbody><tr><th>Main</th><td>$123,456,789.00</td></tr></tbody></table>
+</div>`;
+  // Interception supplies the artifact bytes; this spec checks the kit's behaviour, not caching.
+  await page.route("**/rpc/artifacts/get", (route) =>
+    route.fulfill({ json: { json: { contentBase64: Buffer.from(kit).toString("base64") } } }),
+  );
+  await page.goto("/e2e/fixtures/widget.html");
+  const frame = page.frameLocator("iframe");
+  const tabs = frame.getByRole("tablist", { name: "Trip days" });
+  const trip = frame.locator('[aria-label="Trip days"][data-kit]');
+  await expect(tabs.getByRole("tab")).toHaveText(["Day 1", "Day 2", "Day 3"]);
+  await expect(trip.getByRole("tabpanel")).toHaveText("Canal walk");
+  await tabs.getByRole("tab", { name: "Day 1" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tabs.getByRole("tab", { name: "Day 2" })).toBeFocused();
+  await expect(trip.getByRole("tabpanel")).toHaveText("Museum");
+  await page.keyboard.press("End");
+  await expect(trip.getByRole("tabpanel")).toHaveText("Gardens");
+  await tabs.getByRole("tab", { name: "Day 1" }).click();
+  await expect(trip.getByRole("tabpanel")).toHaveText("Canal walk");
+  expect(
+    await tabs
+      .getByRole("tab", { name: "Day 1" })
+      .evaluate((tab) => tab.getBoundingClientRect().height),
+  ).toBeGreaterThanOrEqual(44);
+
+  // One panel is not a tab set: it stays as written.
+  await expect(frame.getByText("Single panel")).toBeVisible();
+  await expect(frame.getByRole("tab", { name: "Only" })).toHaveCount(0);
+
+  const bars = frame.locator("figure:not([role=img])").first().locator(".kit-chart-bar");
+  await expect(bars).toHaveText(["240", "220", "1,320", "280", "180", "200"]);
+  const widths = await bars.evaluateAll((elements) =>
+    elements.map((element) => Number.parseFloat(getComputedStyle(element, "::before").width)),
+  );
+  expect(widths[2]).toBeGreaterThan(widths[0]!);
+  expect(widths[0]).toBeGreaterThan(widths[4]!);
+  await expect(
+    frame.locator("figure:not([role=img])").first().locator(".kit-chart-legend span"),
+  ).toHaveText(["March", "February"]);
+
+  const region = () => frame.locator("table[data-kit~=sort] tbody th").allTextContents();
+  const march = frame.getByRole("columnheader", { name: "March" });
+  await march.getByRole("button").click();
+  await expect(march).toHaveAttribute("aria-sort", "descending");
+  expect(await region()).toEqual(["North", "South", "West"]);
+  await march.getByRole("button").click();
+  await expect(march).toHaveAttribute("aria-sort", "ascending");
+  expect(await region()).toEqual(["West", "South", "North"]);
+  const name = frame.getByRole("columnheader", { name: "Region" });
+  await name.getByRole("button").click();
+  await expect(name).toHaveAttribute("aria-sort", "ascending");
+  await expect(march).toHaveAttribute("aria-sort", "none");
+  expect(await region()).toEqual(["North", "South", "West"]);
+
+  // A hidden table charted as a tab panel: its chart stays in the panel and carries the data.
+  const share = frame.getByRole("img", { name: /Share of time/ });
+  await expect(share).toHaveAccessibleName(
+    "Share of time. Reading: Share 0.125. Writing: Share half",
+  );
+  const shares = await share
+    .locator(".kit-chart-bar")
+    .evaluateAll((elements) =>
+      elements.map((element) => Number.parseFloat(getComputedStyle(element, "::before").width)),
+    );
+  expect(shares[1]! / shares[0]!).toBeCloseTo(4, 1);
+  await frame.getByRole("tab", { name: "Notes" }).click();
+  await expect(share).toBeHidden();
+  await expect(frame.getByText("Notes panel")).toBeVisible();
+  await frame.getByRole("tab", { name: "Share" }).click();
+
+  await captureScreenshot(page, testInfo, "widget-kit-desktop");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await frame.getByRole("tab", { name: "Notes" }).click();
+  // A long line of code and a long chart value wrap instead of widening the page on a phone.
+  expect(await frame.locator("html").evaluate((root) => root.scrollWidth <= root.clientWidth)).toBe(
+    true,
+  );
+  await frame.getByRole("tab", { name: "Share" }).click();
+  await captureScreenshot(page, testInfo, "widget-kit-phone");
+});

@@ -193,6 +193,118 @@ test("bots and channels can be dragged onto a section, and bots back onto Direct
   await page.getByRole("link", { name: "Back" }).click();
   await expect(projects).toBeVisible();
   await captureBothThemes(page, testInfo, "drag-to-section-phone-list");
+
+  // A mouse still drags in a phone-wide window: only touch gives the hold to the menu.
+  await row("Rover").dragTo(projectsHeader);
+  await expect(projects).toContainText("Rover");
+  await page.reload();
+  await expect(projects).toContainText("Rover");
+});
+
+test("sections sort by their header, Direct messages included, and Direct messages hide", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `sort-sections-${Date.now()}@tangow.test`, "password12", "Sort User");
+  await completeOnboarding(page);
+  await page.goto("/app");
+  await page.waitForURL(/\/app\/[^/]+$/);
+  const helperId = await createNamedBot(page, "Helper");
+  const scoutId = await createNamedBot(page, "Scout");
+  await createNamedBot(page, "Pilot");
+  const projects = await rpc<{ id: string }>(page, "botSections/create", {
+    botId: helperId,
+    name: "Projects",
+  });
+  const ops = await rpc<{ id: string }>(page, "botSections/create", {
+    botId: scoutId,
+    name: "Ops",
+  });
+  await page.reload();
+
+  const sidebar = page.locator("aside").first();
+  const order = () =>
+    sidebar
+      .locator("[data-sidebar-group]")
+      .evaluateAll((groups) => groups.map((group) => group.getAttribute("data-sidebar-group")));
+  const header = (name: string) =>
+    sidebar.getByRole("button", { name: `Collapse ${name}`, exact: true });
+  const saved = () =>
+    page.waitForResponse(
+      (response) => response.url().includes("/rpc/botSections/") && response.ok(),
+    );
+  const P = `section:${projects.id}`;
+  const O = `section:${ops.id}`;
+  await expect.poll(order).toEqual([P, O, "bots"]);
+
+  // Hold Direct messages over Ops: a line between the two sections shows where it lands.
+  const from = await header("Direct messages").boundingBox();
+  const to = await header("Ops").boundingBox();
+  if (!from || !to) throw new Error("headers not laid out");
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 - 4);
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+  await page.mouse.move(to.x + to.width / 2 + 4, to.y + to.height / 2);
+  // Captured in place: the pointer has to stay over Projects for the drop.
+  await captureScreenshot(page, testInfo, "sort-sections-drop-line-light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+  await captureScreenshot(page, testInfo, "sort-sections-drop-line-dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
+  const dropSaved = saved();
+  await page.mouse.up();
+  await dropSaved;
+  await expect.poll(order).toEqual([P, "bots", O]);
+  await page.reload();
+  await expect.poll(order).toEqual([P, "bots", O]);
+
+  await header("Projects").focus();
+  const keySaved = saved();
+  await page.keyboard.press("Alt+ArrowDown");
+  await keySaved;
+  await expect.poll(order).toEqual(["bots", P, O]);
+  await expect(header("Projects")).toBeFocused();
+  await page.reload();
+  await expect.poll(order).toEqual(["bots", P, O]);
+
+  await header("Direct messages").click({ button: "right" });
+  const hide = page.getByRole("menuitem", { name: "Hide direct messages", exact: true });
+  await expect(hide).toBeVisible();
+  await captureBothThemes(page, testInfo, "hide-direct-messages-menu");
+  const hideSaved = saved();
+  await hide.click();
+  await hideSaved;
+  await expect.poll(order).toEqual([P, O]);
+  await page.reload();
+  await expect.poll(order).toEqual([P, O]);
+
+  await header("Projects").click({ button: "right" });
+  const show = page.getByRole("menuitem", { name: "Show direct messages", exact: true });
+  await captureBothThemes(page, testInfo, "show-direct-messages-menu");
+  await show.click();
+  await expect.poll(order).toEqual(["bots", P, O]);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect(header("Direct messages")).toBeVisible();
+  await captureBothThemes(page, testInfo, "sorted-sections-phone-list");
+
+  // A mouse still sorts sections in a phone-wide window.
+  const opsBox = await header("Ops").boundingBox();
+  const dmBox = await header("Direct messages").boundingBox();
+  if (!opsBox || !dmBox) throw new Error("headers not laid out");
+  await page.mouse.move(opsBox.x + opsBox.width / 2, opsBox.y + opsBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(opsBox.x + opsBox.width / 2, opsBox.y + opsBox.height / 2 - 4);
+  await page.mouse.move(dmBox.x + dmBox.width / 2, dmBox.y + dmBox.height / 2, { steps: 8 });
+  await page.mouse.move(dmBox.x + dmBox.width / 2 + 4, dmBox.y + dmBox.height / 2);
+  const phoneSaved = saved();
+  await page.mouse.up();
+  await phoneSaved;
+  await expect.poll(order).toEqual([O, "bots", P]);
+  await page.reload();
+  await expect.poll(order).toEqual([O, "bots", P]);
 });
 
 test("bots can be reordered by drag or keyboard and keep that order", async ({ page }) => {
