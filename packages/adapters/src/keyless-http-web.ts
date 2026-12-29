@@ -133,7 +133,7 @@ export function parseDuckDuckGoResults(html: string, maxResults: number): WebSea
   const document = dom.window.document;
   if (document.querySelector("form#challenge-form")) {
     throw new Error(
-      "DuckDuckGo answered with a bot challenge instead of results, so this search did not run. Do not retry web_search with reworded queries. Open https://html.duckduckgo.com/html/?q=<your query> with browser_navigate, call request_takeover so the user can solve the challenge on your computer, then read the results with browser_snapshot.",
+      "DuckDuckGo answered with a bot challenge instead of results, so this search did not run. Do not retry web_search with reworded queries, and do not ask the user to solve the challenge. Open the likely sources directly with web_fetch or browser_navigate, then answer with what you found.",
     );
   }
   const results: WebSearchHit[] = [];

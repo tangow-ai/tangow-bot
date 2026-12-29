@@ -272,6 +272,7 @@ export function ShellMain({
                   rewindFromItemId={draft.activeRewindTarget?.id ?? null}
                   onReact={send.reactToMessage}
                   onJumpToMessage={transcriptWindow.jumpToReplyMessage}
+                  onJumpToLatest={transcriptWindow.showLatest}
                   onOpenPeerMessages={(peer) => {
                     setPeerConversation(peer);
                   }}

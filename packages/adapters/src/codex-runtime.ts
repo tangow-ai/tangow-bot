@@ -30,10 +30,24 @@ const disabled = [
   "hooks",
 ];
 
+/** The search tool Codex runs itself, and the provider path it calls for it. */
+const WEB_SEARCH = "web__run";
+const SEARCH_PATH = "/alpha/search";
+
 const eventSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("item.completed"),
-    item: z.object({ type: z.literal("agent_message"), text: z.string() }),
+    item: z.discriminatedUnion("type", [
+      z.object({ type: z.literal("agent_message"), text: z.string() }),
+      z.object({
+        type: z.literal("web_search"),
+        call_id: z.string(),
+        /** A search, or a page it opened: `type` and what it asked for. */
+        action: z.record(z.string(), z.unknown()),
+        /** Absent when the search failed or the provider answered with text only. */
+        results: z.unknown().optional(),
+      }),
+    ]),
   }),
   z.object({
     type: z.literal("turn.completed"),
@@ -83,10 +97,12 @@ export function createCodexRuntime(trace?: WorkerTrace): AgentRuntime {
 }
 
 export function codexRuntimeAt(baseUrl: string, trace?: WorkerTrace): AgentRuntime {
-  const endpoint = new URL(`${baseUrl}/responses`);
+  const upstreamUrl = (path: string) => new URL(`${baseUrl}${path}`);
+  const endpoint = upstreamUrl("/responses");
   const request = endpoint.protocol === "https:" ? httpsRequest : httpRequest;
   return createCliRuntime({
     declaration: CODEX_HARNESS,
+    webSearch: WEB_SEARCH,
     trace,
     failed: "Codex could not complete the run. Try again.",
     helperStopped: "Codex helper stopped.",
@@ -98,7 +114,7 @@ export function codexRuntimeAt(baseUrl: string, trace?: WorkerTrace): AgentRunti
     },
     async start(
       { token, account },
-      { cwd, mcpUrl, instructions, prompt, images, model, signal, maxTurns },
+      { cwd, mcpUrl, instructions, prompt, images, model, signal, maxTurns, webSearch },
     ) {
       const binary = codexBinary();
       if (!binary) throw new Error("Missing Codex binary");
@@ -123,7 +139,7 @@ export function codexRuntimeAt(baseUrl: string, trace?: WorkerTrace): AgentRunti
         "-c",
         `model_instructions_file=${JSON.stringify(instructions)}`,
         "-c",
-        'web_search="disabled"',
+        `web_search="${webSearch ? "live" : "disabled"}"`,
         "-c",
         "skills.include_instructions=false",
         "-c",
@@ -157,7 +173,7 @@ export function codexRuntimeAt(baseUrl: string, trace?: WorkerTrace): AgentRunti
         const localUrl = `http://127.0.0.1:${address.port}`;
         args.push(
           "-c",
-          `model_providers.chatgpt={name="ChatGPT",base_url=${JSON.stringify(localUrl)},env_key="TANGOW_CODEX_TOKEN",wire_api="responses",env_http_headers={"chatgpt-account-id"="TANGOW_CODEX_ACCOUNT"}}`,
+          `model_providers.chatgpt={name="ChatGPT",base_url=${JSON.stringify(localUrl)},env_key="TANGOW_CODEX_TOKEN",wire_api="responses",env_http_headers={"chatgpt-account-id"="TANGOW_CODEX_ACCOUNT"},supports_standalone_web_search=${webSearch}}`,
         );
         const child = spawn(binary, [...args, "-"], {
           cwd,
@@ -171,12 +187,12 @@ export function codexRuntimeAt(baseUrl: string, trace?: WorkerTrace): AgentRunti
             TANGOW_CODEX_ACCOUNT: account,
           },
         });
-        // exec --json omits code-mode calls. Count actual Responses requests, including retries.
+        // exec --json omits code-mode calls. Count actual requests, searches and retries included.
         let remaining = maxTurns;
         server.on("request", (req, res) => {
           if (
             req.method !== "POST" ||
-            req.url !== "/responses" ||
+            !(req.url === "/responses" || (webSearch && req.url === SEARCH_PATH)) ||
             req.headers.authorization !== `Bearer ${token}`
           ) {
             res.writeHead(404).end();
@@ -188,7 +204,7 @@ export function codexRuntimeAt(baseUrl: string, trace?: WorkerTrace): AgentRunti
             return;
           }
           const upstream = request(
-            endpoint,
+            upstreamUrl(req.url),
             {
               method: "POST",
               headers: { ...req.headers, host: endpoint.host },
@@ -211,12 +227,24 @@ export function codexRuntimeAt(baseUrl: string, trace?: WorkerTrace): AgentRunti
         throw error;
       }
     },
-    createReader() {
+    createReader(trace) {
       // Codex reports transient reconnects as `error` events; only a completed turn counts.
       let text = "";
       return (event) => {
         const { data } = eventSchema.safeParse(event);
-        if (data?.type === "item.completed") text = data.item.text;
+        if (data?.type === "item.completed") {
+          const { item } = data;
+          if (item.type === "agent_message") text = item.text;
+          else {
+            // Codex names what it searched for only once it is done.
+            const { type: _, ...args } = item.action;
+            trace.searchStarted(item.call_id, args);
+            const output = item.results
+              ? JSON.stringify(item.results)
+              : "Codex reported no results for this search.";
+            trace.resultRead(item.call_id, output, false);
+          }
+        }
         if (data?.type !== "turn.completed") return null;
         return {
           text,
