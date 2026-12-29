@@ -11,7 +11,7 @@ export async function lockBotVisibility(
   botId: string,
 ) {
   const [bot] = await tx.$queryRaw<{ visibility: string }[]>`
-    SELECT visibility FROM bots WHERE id = ${botId} AND "userId" = ${ownerId} FOR UPDATE`;
+    SELECT visibility FROM bots WHERE id = ${botId} AND "userId" = ${ownerId} FOR NO KEY UPDATE`;
   return bot?.visibility;
 }
 

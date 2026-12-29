@@ -286,9 +286,16 @@ describePostgres("thread lock order (PostgreSQL)", () => {
       { botId: bot.id, visibility: "private", userIds: [] },
     );
     await waitForLockWaiter();
+    // A concurrent send needs this foreign-key lock to insert its task while it holds the thread.
+    const canReferenceBot = await prisma.$queryRaw`
+      SELECT id FROM bots WHERE id = ${bot.id} FOR KEY SHARE NOWAIT`.then(
+      () => true,
+      () => false,
+    );
     release();
 
     await Promise.all([finishing, unshared]);
+    expect(canReferenceBot).toBe(true);
     expect(await prisma.run.findUniqueOrThrow({ where: { id: run.id } })).toMatchObject({
       status: "cancelled",
     });
