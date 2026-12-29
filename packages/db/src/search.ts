@@ -20,6 +20,8 @@ export function botMessages(userId: string, sharedBotIds: string[]) {
       AND e.type IN ${MESSAGE_ENTRY_TYPES}`;
 }
 
-export const personMessage = Prisma.sql`e.type = 'user.message'
-  AND e.payload->>'source' IN ('app', 'card', 'steering')
+export const channelPersonMessage = Prisma.sql`e.type = 'user.message'
+  AND e.payload->>'source' IN ('app', 'card', 'steering')`;
+
+export const personMessage = Prisma.sql`${channelPersonMessage}
   AND coalesce(e.payload->>'authorId', t."userId") = t."userId"`;
