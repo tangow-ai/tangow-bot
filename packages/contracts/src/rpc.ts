@@ -5,8 +5,10 @@ import { ATTACHMENT_MAX_BASE64_LENGTH, ATTACHMENT_MAX_COUNT } from "./attachment
 import {
   BotSecretDestination,
   BotSecretName,
+  VaultItem,
   VaultList,
   VaultPutInput,
+  VaultSetBotsInput,
   VaultShareInput,
 } from "./bot-secrets.js";
 import { BrowserProxySettingSchema } from "./browser-proxy.js";
@@ -1136,6 +1138,8 @@ export const appContract = {
   },
   vault: {
     list: oc.output(VaultList),
+    listForBot: oc.input(z.object({ botId: Id })).output(z.array(VaultItem)),
+    setBots: oc.input(VaultSetBotsInput).output(z.object({ ok: z.literal(true) })),
     put: oc.input(VaultPutInput).output(BotSecretDestination),
     remove: oc.input(z.object({ name: BotSecretName })).output(z.object({ ok: z.literal(true) })),
     share: oc.input(VaultShareInput).output(z.object({ ok: z.literal(true) })),

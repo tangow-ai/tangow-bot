@@ -422,7 +422,7 @@ that merely narrate internal operations.`,
   {
     name: "request_secret",
     description:
-      "Collect a credential in a masked field. Supply credential to save a named API credential for this bot and user at one HTTPS origin, or connectionId for a one-use connector code. Existing named credentials are reused unless replace is true. For website logins, CAPTCHA, passkeys, or anything that needs the live desktop, call request_takeover instead.",
+      "Collect a credential in a masked field. Supply credential to save a named API credential for the user at one HTTPS origin, initially allowed only on this bot, or connectionId for a one-use connector code. Use list_secrets to find available names. Only credentials already allowed on this bot can be reused or have their value replaced with replace: true. For website logins, CAPTCHA, passkeys, or anything that needs the live desktop, call request_takeover instead.",
     // Exactly one destination: credential XOR connectionId. Sibling optionals
     // looked schema-valid to models but the executor rejects both and neither.
     inputSchema: {

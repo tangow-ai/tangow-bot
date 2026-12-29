@@ -190,6 +190,9 @@ describeIntegration("reusable credential lifecycle", () => {
           userId: seeded.me.userId,
           spaceId: seeded.me.spaceId,
         });
+        expect(await rpc(seeded.cookie, "vault/list")).toMatchObject({
+          mine: [{ name: destination.name, bots: [seeded.bot.id] }],
+        });
         expect(stored.ciphertext).toMatch(/^v2:/);
         expect(stored.ciphertext).not.toContain(key);
         expect(
@@ -309,7 +312,7 @@ describeIntegration("reusable credential lifecycle", () => {
     const saved = await rpc(owner.cookie, "vault/put", { ...destination, value: vaultKey });
     const listed = await rpc(owner.cookie, "vault/list");
     expect(listed).toEqual({
-      mine: [{ ...destination, botId: null, userIds: [], space: false }],
+      mine: [{ ...destination, bots: "all", userIds: [], space: false }],
       shared: [],
     });
     expect(JSON.stringify({ saved, listed })).not.toContain(vaultKey);
@@ -556,6 +559,87 @@ describeIntegration("reusable credential lifecycle", () => {
       expect((await use(a, x, "b_private")).sent).toBeNull();
     });
 
+    it("intersects people sharing with bot selection and preserves it when rotating a value", async () => {
+      const credential = { ...destination, name: "github" };
+      const save = (value: string, bots: "all" | string[]) =>
+        rpc(a.cookie, "vault/put", { ...credential, value, bots }, spaceId);
+      const setBots = (person: Person, bots: "all" | string[]) =>
+        rpc(person.cookie, "vault/setBots", { name: credential.name, bots }, spaceId);
+      values.add("fake-github");
+      values.add("fake-github-rotated");
+      await save("fake-github", [x]);
+      await share(a, credential.name, [b.userId]);
+      await save("fake-github-rotated", "all");
+
+      expect((await use(b, x, credential.name)).sent).toBe("Bearer fake-github-rotated");
+      expect(await use(b, z, credential.name)).toMatchObject({
+        listed: expect.not.stringContaining(credential.name),
+        sent: null,
+      });
+      const forBot = (botId: string) =>
+        rpc<Array<{ name: string }>>(a.cookie, "vault/listForBot", { botId }, spaceId);
+      expect((await forBot(x)).map(({ name }) => name)).toContain(credential.name);
+      expect((await forBot(z)).map(({ name }) => name)).not.toContain(credential.name);
+      await expect(setBots(b, "all")).rejects.toThrow("(404)");
+      const foreign = await rpc<{ id: string }>(
+        b.cookie,
+        "bots/create",
+        { name: "Foreign", title: "", description: "", instructions: "", notifyOnFinish: false },
+        spaceId,
+      );
+      await expect(setBots(a, [foreign.id])).rejects.toThrow("(400)");
+
+      const request = (replace: boolean) => ({
+        name: "request_secret",
+        args: { label: "API key", purpose: "api_key", credential, replace },
+      });
+      for (const replace of [false, true]) {
+        const denied = await use(a, z, credential.name, undefined, [request(replace)]);
+        expect(denied.outputs[2]).toContain("list_secrets");
+        expect(denied.outputs[2]).toContain("Settings > Vault");
+        expect(denied.outputs[2]).not.toContain('"saved":true');
+      }
+
+      // The owner can revoke access while a replacement card is waiting for input.
+      await setBots(a, [x, z]);
+      const pending = await use(a, z, credential.name, undefined, [request(true)]);
+      const card = await latestCard(handles.prisma, pending.runId);
+      expect(card.block).toMatchObject({ input: "secret", credential, status: "pending" });
+      await setBots(a, [x]);
+      await expect(
+        rpc(
+          a.cookie,
+          "threads/answer",
+          {
+            botId: z,
+            runId: pending.runId,
+            messageId: card.id,
+            answer: "fake-denied-rotation",
+          },
+          spaceId,
+        ),
+      ).rejects.toThrow("Settings > Vault");
+      expect((await use(b, x, credential.name)).sent).toBe("Bearer fake-github-rotated");
+
+      const disposable = await rpc<{ id: string }>(
+        a.cookie,
+        "bots/create",
+        { name: "Disposable", title: "", description: "", instructions: "", notifyOnFinish: false },
+        spaceId,
+      );
+      await setBots(a, [disposable.id]);
+      await rpc(a.cookie, "bots/archive", { botId: disposable.id }, spaceId);
+      await expect(setBots(a, [disposable.id])).rejects.toThrow("(400)");
+      await handles.prisma.bot.delete({ where: { id: disposable.id } });
+      expect((await vault(a)).mine.find(({ name }) => name === credential.name)).toMatchObject({
+        bots: [],
+      });
+      expect((await use(a, x, credential.name)).sent).toBeNull();
+      await setBots(a, []);
+      await setBots(a, "all");
+      expect((await use(b, z, credential.name)).sent).toBe("Bearer fake-github-rotated");
+    });
+
     it("marks a key someone else owns as shared when listing, without naming them", async () => {
       // B's run on A's bot: A's key shared with B, and B's own key shared with A.
       const { listed } = await use(b, x, "a_shared");
@@ -635,7 +719,7 @@ describeIntegration("reusable credential lifecycle", () => {
       const later = await join("share-d");
       expect((await use(later, z, "everyone")).sent).toBe("Bearer fake-everyone");
       expect((await vault(later)).shared).toEqual([
-        { ...destination, name: "everyone", ownerName: "Executor share-a" },
+        { ...destination, name: "everyone", ownerName: "Executor share-a", allBots: true },
       ]);
 
       await rpc(a.cookie, "spaces/removeMember", { spaceId, userId: later.userId }, spaceId);

@@ -1,13 +1,15 @@
 import { randomBytes } from "node:crypto";
 import type { SecretStore } from "@tangow/adapter-kit";
+import type { VaultBots, VaultSetBotsInput } from "@tangow/contracts";
 import { BotSecretDestination, SecretHttpRequest } from "@tangow/contracts";
 import type { Prisma, PrismaClient } from "@tangow/db";
+import { InvalidAnswerError } from "@tangow/db";
 import { combineSignals, redactConnectorPayload } from "./connector-safety.js";
 import type { RemoteTransportDependencies } from "./remote-mcp.js";
 import { createSafeRemoteFetch } from "./remote-mcp.js";
 import { readBodyCapped, withAbort } from "./web-ssrf.js";
 
-/** A credential belongs to a person in a space; every bot of theirs there can use it. */
+/** A credential belongs to a person in a space. */
 export type BotSecretScope = { userId: string; spaceId: string };
 function scopeFields({ userId, spaceId }: BotSecretScope): BotSecretScope {
   return { userId, spaceId };
@@ -53,12 +55,30 @@ export function sameSecretDestination(
   );
 }
 
-export async function findBotSecret(prisma: PrismaClient, scope: BotSecretScope, name: string) {
+export const BOT_SECRET_NOT_ALLOWED =
+  "This bot cannot use the saved credential. Call list_secrets to find its available names, use a different name, or ask the user to allow this bot in Settings > Vault.";
+
+function allowedOnBot(botId: string): Prisma.BotSecretWhereInput {
+  return { OR: [{ allBots: true }, { allowedBots: { some: { botId } } }] };
+}
+
+export async function findBotSecret(
+  prisma: PrismaClient,
+  scope: BotSecretScope,
+  name: string,
+  botId: string,
+) {
   const row = await prisma.botSecret.findFirst({
     where: { ...scopeFields(scope), name },
-    select: metadata,
+    select: { ...metadata, id: true },
   });
-  return row ? normalizeSecretDestination(row) : null;
+  return row
+    ? {
+        destination: normalizeSecretDestination(row),
+        allowed:
+          (await prisma.botSecret.count({ where: { id: row.id, ...allowedOnBot(botId) } })) === 1,
+      }
+    : null;
 }
 
 /**
@@ -75,6 +95,7 @@ const nothing: Prisma.BotSecretWhereInput = { id: { in: [] } };
  * - own: R, X's owner and K's owner are the same person; or
  * - shared: R and X's owner are members, K's owner is a member who can see X, and R and X's owner
  *   are each K's owner, a person K is shared with, or (K shared with the whole space) any member.
+ * The key must also allow all bots or explicitly allow X.
  * Leaving the space, unsharing the bot or the key, or archiving the bot ends access on the next call.
  */
 export async function usableSecretsWhere(
@@ -126,7 +147,7 @@ export async function usableSecretsWhere(
         ]
       : []),
   ];
-  return usable.length > 0 ? { spaceId, OR: usable } : nothing;
+  return usable.length > 0 ? { spaceId, AND: [{ OR: usable }, allowedOnBot(botId)] } : nothing;
 }
 
 /** The run user's own key first, then everyone else's oldest first, so a name always resolves the same way. */
@@ -180,6 +201,40 @@ async function findUsableSecret(
   return byPreference(rows, run.userId)[0];
 }
 
+async function ownedBotIds(tx: Prisma.TransactionClient, scope: BotSecretScope, bots: VaultBots) {
+  if (bots === "all") return [];
+  const ids = [...new Set(bots)];
+  const count = await tx.bot.count({
+    where: { ...scopeFields(scope), id: { in: ids }, archivedAt: null },
+  });
+  if (count !== ids.length) throw new Error("Choose active bots you own in this space");
+  return ids;
+}
+
+export async function setBotSecretBots(
+  prisma: PrismaClient,
+  scope: BotSecretScope,
+  { name, bots }: VaultSetBotsInput,
+): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    await lockScope(tx, scope);
+    const secret = await tx.botSecret.findFirst({
+      where: { ...scopeFields(scope), name },
+      select: { id: true },
+    });
+    if (!secret) throw new Error("Credential not found");
+    const botIds = await ownedBotIds(tx, scope, bots);
+    await tx.botSecretBot.deleteMany({ where: { secretId: secret.id } });
+    await tx.botSecret.update({
+      where: { id: secret.id },
+      data: {
+        allBots: bots === "all",
+        allowedBots: { create: botIds.map((botId) => ({ botId })) },
+      },
+    });
+  });
+}
+
 export async function storeBotSecret(input: {
   tx: Prisma.TransactionClient;
   secretStore: SecretStore;
@@ -187,8 +242,9 @@ export async function storeBotSecret(input: {
   destination: BotSecretDestination;
   plaintext: string;
   createdByBotId?: string;
+  bots?: VaultBots;
 }): Promise<void> {
-  const { tx, secretStore, scope, plaintext } = input;
+  const { tx, secretStore, scope, plaintext, createdByBotId } = input;
   if (!plaintext || plaintext.length > 16_384) throw new Error("Invalid credential length");
   const destination = normalizeSecretDestination(input.destination);
   credentialHeader(destination, plaintext);
@@ -196,12 +252,31 @@ export async function storeBotSecret(input: {
   const existing = await tx.botSecret.findFirst({
     where: { ...scopeFields(scope), name: destination.name },
   });
+  if (createdByBotId) {
+    const own = await tx.bot.count({
+      where: { ...scopeFields(scope), id: createdByBotId, archivedAt: null },
+    });
+    if (own !== 1)
+      throw new InvalidAnswerError("Saved API keys can only be added on your own bots.");
+    if (
+      existing &&
+      !(await tx.botSecret.count({ where: { id: existing.id, ...allowedOnBot(createdByBotId) } }))
+    ) {
+      throw new InvalidAnswerError(BOT_SECRET_NOT_ALLOWED);
+    }
+  }
   if (existing && !sameSecretDestination(normalizeSecretDestination(existing), destination)) {
     throw new Error("Remove the existing credential before changing its destination");
   }
   if (!existing && (await tx.botSecret.count({ where: scopeFields(scope) })) >= 100) {
     throw new Error("Credential limit reached");
   }
+  const bots = createdByBotId ? [createdByBotId] : (input.bots ?? "all");
+  const botIds = createdByBotId
+    ? [createdByBotId]
+    : existing
+      ? []
+      : await ownedBotIds(tx, scope, bots);
   const id = existing?.id ?? randomBytes(12).toString("hex");
   const ciphertext = await secretStore.seal(plaintext, id);
   if (existing) {
@@ -211,7 +286,9 @@ export async function storeBotSecret(input: {
       data: {
         id,
         ...scopeFields(scope),
-        botId: input.createdByBotId ?? null,
+        botId: createdByBotId ?? null,
+        allBots: bots === "all",
+        allowedBots: { create: botIds.map((botId) => ({ botId })) },
         ...destination,
         ciphertext,
       },
@@ -220,12 +297,16 @@ export async function storeBotSecret(input: {
 }
 
 /** The person's own keys in the space and who each is shared with; never a value. */
-export function listBotSecrets(prisma: PrismaClient, scope: BotSecretScope) {
+export async function listBotSecrets(prisma: PrismaClient, scope: BotSecretScope, botId?: string) {
   return prisma.botSecret.findMany({
-    where: scopeFields(scope),
+    where: {
+      ...scopeFields(scope),
+      ...(botId ? await usableSecretsWhere(prisma, scope, botId) : {}),
+    },
     select: {
       ...metadata,
-      botId: true,
+      allBots: true,
+      allowedBots: { select: { botId: true }, orderBy: { botId: "asc" } },
       sharedWithSpace: true,
       shares: { select: { userId: true }, orderBy: { createdAt: "asc" } },
     },
@@ -252,7 +333,7 @@ export function listSecretsSharedWith(prisma: PrismaClient, scope: BotSecretScop
         },
       ],
     },
-    select: { ...metadata, user: { select: { name: true } } },
+    select: { ...metadata, allBots: true, user: { select: { name: true } } },
     orderBy: [{ name: "asc" }, { createdAt: "asc" }],
     take: 100,
   });

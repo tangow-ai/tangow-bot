@@ -6,7 +6,7 @@ const key = (name: string, origin: string): VaultItem => ({
   name,
   origin,
   auth: { type: "bearer" },
-  botId: null,
+  bots: "all",
   userIds: [],
   space: false,
 });
@@ -22,7 +22,7 @@ describe("vaultInitial", () => {
 describe("filterVault", () => {
   const vault: VaultList = {
     mine: [key("github", "https://api.github.com"), key("stripe", "https://api.stripe.com")],
-    shared: [{ ...key("linear", "https://api.linear.app"), ownerName: "Ada" }],
+    shared: [{ ...key("linear", "https://api.linear.app"), allBots: true, ownerName: "Ada" }],
   };
 
   it("keeps the keys whose name, site or owner contains the query", () => {

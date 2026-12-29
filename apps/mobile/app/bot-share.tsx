@@ -1,4 +1,4 @@
-import type { AgentSkillCatalogEntry, BotSharing, VaultItem, VaultList } from "@tangow/contracts";
+import type { AgentSkillCatalogEntry, BotSharing, VaultItem } from "@tangow/contracts";
 import type { ShareableApp } from "@tangow/core";
 import {
   connectorKey,
@@ -67,8 +67,8 @@ export default function BotShareScreen() {
         (list) => live && setApps(list),
         () => undefined,
       );
-    rpc<VaultList>("vault/list").then(
-      (vault) => live && setKeys(vault.mine.filter((key) => key.botId === botId)),
+    rpc<VaultItem[]>("vault/listForBot", { botId }).then(
+      (keys) => live && setKeys(keys),
       () => undefined,
     );
     return () => {
