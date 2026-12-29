@@ -21,7 +21,9 @@ describe("vaultInitial", () => {
 
 describe("filterVault", () => {
   const vault: VaultList = {
-    mine: [key("github", "https://api.github.com"), key("stripe", "https://api.stripe.com")],
+    mine: [key("github", "https://api.github.com"), key("stripe", "https://api.stripe.com")].map(
+      (item) => ({ ...item, otherOrigins: [], instructions: null }),
+    ),
     shared: [{ ...key("linear", "https://api.linear.app"), allBots: true, ownerName: "Ada" }],
   };
 

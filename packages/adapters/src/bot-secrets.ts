@@ -6,6 +6,8 @@ import {
   BotSecretDestination,
   SecretHttpRequest,
   SignInInput,
+  VaultPutInput,
+  VaultUpdateInput,
 } from "@tangow/contracts";
 import type { Prisma, PrismaClient } from "@tangow/db";
 import { InvalidAnswerError } from "@tangow/db";
@@ -26,6 +28,7 @@ async function lockScope(tx: Prisma.TransactionClient, { userId, spaceId }: BotS
 }
 
 const metadata = { name: true, origin: true, auth: true } as const;
+const ownMetadata = { ...metadata, otherOrigins: true, instructions: true } as const;
 
 function credentialHeader(
   auth: Exclude<BotSecretDestination["auth"], { type: "login" }>,
@@ -42,14 +45,31 @@ function credentialHeader(
     const headers = new Headers({ [name]: value });
     if (headers.get(name) !== value) throw new Error("Header value was normalized");
   } catch {
-    throw new Error("Credential cannot be used with this authentication method");
+    throw new InvalidAnswerError("Credential cannot be used with this authentication method");
   }
   return { name, value };
 }
 
 export function normalizeSecretDestination(value: unknown): BotSecretDestination {
-  const destination = BotSecretDestination.parse(value);
-  return { ...destination, origin: new URL(destination.origin).origin };
+  const { otherOrigins, ...destination } = BotSecretDestination.parse(value);
+  return {
+    ...destination,
+    origin: new URL(destination.origin).origin,
+    ...(otherOrigins?.length
+      ? { otherOrigins: otherOrigins.map((site) => new URL(site).origin) }
+      : {}),
+  };
+}
+
+function sameSecretSites(
+  { origin, otherOrigins = [] }: BotSecretDestination,
+  { origin: nextOrigin, otherOrigins: nextOrigins = [] }: BotSecretDestination,
+): boolean {
+  return (
+    origin === nextOrigin &&
+    otherOrigins.length === nextOrigins.length &&
+    otherOrigins.every((site) => nextOrigins.includes(site))
+  );
 }
 
 export function sameSecretDestination(
@@ -58,7 +78,7 @@ export function sameSecretDestination(
 ): boolean {
   return (
     left.name === right.name &&
-    left.origin === right.origin &&
+    sameSecretSites(left, right) &&
     JSON.stringify(left.auth) === JSON.stringify(right.auth)
   );
 }
@@ -78,7 +98,7 @@ export async function findBotSecret(
 ) {
   const row = await prisma.botSecret.findFirst({
     where: { ...scopeFields(scope), name },
-    select: { ...metadata, id: true },
+    select: { ...metadata, otherOrigins: true, id: true },
   });
   return row
     ? {
@@ -186,17 +206,22 @@ export async function listUsableSecrets(
   prisma: PrismaClient,
   run: BotSecretScope,
   botId: string,
-): Promise<Array<BotSecretDestination & { shared: boolean }>> {
+): Promise<Array<BotSecretDestination & { shared: boolean; instructions?: string }>> {
   const rows = await prisma.botSecret.findMany({
     where: await usableSecretsWhere(prisma, run, botId),
-    select: { ...metadata, id: true, userId: true, createdAt: true },
+    select: { ...ownMetadata, id: true, userId: true, createdAt: true },
   });
-  const byName = new Map<string, BotSecretDestination & { shared: boolean }>();
+  const byName = new Map<
+    string,
+    BotSecretDestination & { shared: boolean; instructions?: string }
+  >();
   for (const row of byPreference(rows, run.userId)) {
     if (!byName.has(row.name)) {
+      const shared = row.userId !== run.userId;
       byName.set(row.name, {
         ...normalizeSecretDestination(row),
-        shared: row.userId !== run.userId,
+        shared,
+        ...(!shared && row.instructions !== null ? { instructions: row.instructions } : {}),
       });
     }
   }
@@ -221,7 +246,8 @@ async function ownedBotIds(tx: Prisma.TransactionClient, scope: BotSecretScope, 
   const count = await tx.bot.count({
     where: { ...scopeFields(scope), id: { in: ids }, archivedAt: null },
   });
-  if (count !== ids.length) throw new Error("Choose active bots you own in this space");
+  if (count !== ids.length)
+    throw new InvalidAnswerError("Choose active bots you own in this space");
   return ids;
 }
 
@@ -249,27 +275,65 @@ export async function setBotSecretBots(
   });
 }
 
+/** Called under lockScope, so concurrent creates cannot pick the same name. */
+async function loginName(tx: Prisma.TransactionClient, scope: BotSecretScope, origin: string) {
+  const names = new Set(
+    (await tx.botSecret.findMany({ where: scopeFields(scope), select: { name: true } })).map(
+      ({ name }) => name,
+    ),
+  );
+  const host = new URL(origin).hostname.replace(/^www\./, "");
+  const slug = host.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  const base = /^[a-z]/.test(slug) ? slug : `login_${slug}`;
+  let name = base.slice(0, 64);
+  for (let i = 2; names.has(name); i++) {
+    const suffix = `_${i}`;
+    name = base.slice(0, 64 - suffix.length) + suffix;
+  }
+  return name;
+}
+
+function checkInstructions(instructions: string | null | undefined, plaintext: string) {
+  if (instructions?.includes(plaintext)) {
+    throw new InvalidAnswerError("Instructions cannot contain the credential value");
+  }
+}
+
 export async function storeBotSecret(input: {
   tx: Prisma.TransactionClient;
   secretStore: SecretStore;
   scope: BotSecretScope;
-  destination: BotSecretDestination;
+  destination: Omit<BotSecretDestination, "name"> & { name?: string };
   plaintext: string;
   createdByBotId?: string;
   bots?: VaultBots;
-}): Promise<void> {
+  instructions?: string | null;
+}): Promise<BotSecretDestination> {
   const { tx, secretStore, scope, plaintext, createdByBotId } = input;
-  if (!plaintext || plaintext.length > 16_384) throw new Error("Invalid credential length");
-  const destination = normalizeSecretDestination(input.destination);
-  if (destination.auth.type === "login") {
+  const parsed = VaultPutInput.safeParse({
+    ...input.destination,
+    value: plaintext,
+    instructions: input.instructions,
+    bots: input.bots,
+  });
+  if (!parsed.success) throw new InvalidAnswerError("Invalid credential details");
+  const { name, origin, auth, otherOrigins, instructions, bots: selectedBots } = parsed.data;
+  if (auth.type === "login") {
     if (createdByBotId) throw new InvalidAnswerError("Website logins must be saved in the vault.");
   } else {
-    credentialHeader(destination.auth, plaintext);
+    credentialHeader(auth, plaintext);
   }
+  checkInstructions(instructions, plaintext);
   await lockScope(tx, scope);
-  const existing = await tx.botSecret.findFirst({
-    where: { ...scopeFields(scope), name: destination.name },
+  const destination = normalizeSecretDestination({
+    name: name ?? (await loginName(tx, scope, origin)),
+    origin,
+    auth,
+    otherOrigins,
   });
+  const existing = name
+    ? await tx.botSecret.findFirst({ where: { ...scopeFields(scope), name } })
+    : null;
   if (createdByBotId) {
     const own = await tx.bot.count({
       where: { ...scopeFields(scope), id: createdByBotId, archivedAt: null },
@@ -284,14 +348,17 @@ export async function storeBotSecret(input: {
     }
   }
   if (existing && !sameSecretDestination(normalizeSecretDestination(existing), destination)) {
-    throw new Error("Remove the existing credential before changing its destination");
+    throw new InvalidAnswerError(
+      "Use the vault update operation to change the credential destination",
+    );
   }
   if (!existing && (await tx.botSecret.count({ where: scopeFields(scope) })) >= 100) {
-    throw new Error("Credential limit reached");
+    throw new InvalidAnswerError("Credential limit reached");
   }
+  checkInstructions(existing?.instructions, plaintext);
   const bots = createdByBotId
     ? [createdByBotId]
-    : (input.bots ?? (destination.auth.type === "login" ? [] : "all"));
+    : (selectedBots ?? (auth.type === "login" ? [] : "all"));
   const botIds = createdByBotId
     ? [createdByBotId]
     : existing
@@ -310,10 +377,61 @@ export async function storeBotSecret(input: {
         allBots: bots === "all",
         allowedBots: { create: botIds.map((botId) => ({ botId })) },
         ...destination,
+        instructions,
         ciphertext,
       },
     });
   }
+  return destination;
+}
+
+export async function updateBotSecret(
+  prisma: PrismaClient,
+  secretStore: SecretStore,
+  scope: BotSecretScope,
+  input: VaultUpdateInput,
+): Promise<void> {
+  const parsed = VaultUpdateInput.safeParse(input);
+  if (!parsed.success) throw new InvalidAnswerError("Invalid credential details");
+  const { name, value, instructions, origin, auth, otherOrigins } = parsed.data;
+  const destination = normalizeSecretDestination({ name, origin, auth, otherOrigins });
+  await prisma.$transaction(async (tx) => {
+    await lockScope(tx, scope);
+    const row = await tx.botSecret.findFirst({ where: { ...scopeFields(scope), name } });
+    if (!row) throw new InvalidAnswerError("Credential not found");
+    const previous = normalizeSecretDestination(row);
+    const login = auth.type === "login";
+    if (login !== (previous.auth.type === "login")) {
+      throw new InvalidAnswerError("Credential type cannot change");
+    }
+    const requiresValue = login
+      ? !sameSecretSites(previous, destination)
+      : !sameSecretDestination(previous, destination);
+    if (requiresValue && value === undefined) {
+      throw new InvalidAnswerError("Enter the credential value to change where or how it is sent");
+    }
+
+    let ciphertext: string | undefined;
+    if (value !== undefined) {
+      if (auth.type !== "login") credentialHeader(auth, value);
+      checkInstructions(instructions === undefined ? row.instructions : instructions, value);
+      ciphertext = await secretStore.seal(value, row.id);
+    } else if (instructions) {
+      const opened = await secretStore.open(row.ciphertext, row.id);
+      if (!opened.ok) throw new InvalidAnswerError("Could not verify the credential instructions");
+      checkInstructions(instructions, opened.plaintext);
+    }
+
+    await tx.botSecret.update({
+      where: { id: row.id },
+      data: {
+        ...destination,
+        otherOrigins: destination.otherOrigins ?? [],
+        instructions,
+        ciphertext,
+      },
+    });
+  });
 }
 
 /** The person's own keys in the space and who each is shared with; never a value. */
@@ -324,7 +442,7 @@ export async function listBotSecrets(prisma: PrismaClient, scope: BotSecretScope
       ...(botId ? { AND: [await usableSecretsWhere(prisma, scope, botId), shareableSecret] } : {}),
     },
     select: {
-      ...metadata,
+      ...ownMetadata,
       allBots: true,
       allowedBots: { select: { botId: true }, orderBy: { botId: "asc" } },
       sharedWithSpace: true,
@@ -524,14 +642,22 @@ export async function signInWithBotSecret(input: {
   }
   const destination = normalizeSecretDestination(row);
   if (destination.auth.type !== "login") return { error: "Use secret_request for an API key." };
-  const request = {
-    origin: destination.origin,
-    username: usernameRef ? destination.auth.username : undefined,
-    usernameRef,
-    passwordRef,
-  };
-  const checked = await input.signIn(request).catch(() => undefined);
-  if (!checked?.ok || checked.filled || checked.uncertain) {
+  const username = destination.auth.username;
+  let request: BrowserSignInRequest | undefined;
+  for (const origin of [destination.origin, ...(destination.otherOrigins ?? [])]) {
+    const candidate = {
+      origin,
+      passwordRef,
+      ...(usernameRef && username ? { usernameRef, username } : {}),
+    };
+    const checked = await input.signIn(candidate).catch(() => undefined);
+    if (!checked || checked.filled || checked.uncertain) break;
+    if (checked.ok) {
+      request = candidate;
+      break;
+    }
+  }
+  if (!request) {
     return {
       error: "Cannot verify the login fields on the saved site. Ask the user to take over.",
       fallback: TAKEOVER,

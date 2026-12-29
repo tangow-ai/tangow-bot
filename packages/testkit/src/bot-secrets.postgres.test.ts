@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AgentRuntimeEvent } from "@tangow/adapter-kit";
@@ -7,6 +7,7 @@ import {
   ComputerBrowserProvider,
   EncryptedSecretStore,
   ScriptedAgentRuntime,
+  storeBotSecret,
 } from "@tangow/adapters";
 import type { VaultList } from "@tangow/contracts";
 import { SessionId } from "@tangow/contracts";
@@ -324,7 +325,16 @@ describeIntegration("reusable credential lifecycle", () => {
     const saved = await rpc(owner.cookie, "vault/put", { ...destination, value: vaultKey });
     const listed = await rpc(owner.cookie, "vault/list");
     expect(listed).toEqual({
-      mine: [{ ...destination, bots: "all", userIds: [], space: false }],
+      mine: [
+        {
+          ...destination,
+          otherOrigins: [],
+          instructions: null,
+          bots: "all",
+          userIds: [],
+          space: false,
+        },
+      ],
       shared: [],
     });
     expect(JSON.stringify({ saved, listed })).not.toContain(vaultKey);
@@ -751,6 +761,106 @@ describeIntegration("reusable credential lifecycle", () => {
       b = await join("share-b", b.email);
       expect((await use(a, z, "b_shared")).sent).toBe("Bearer fake-b-shared");
     });
+    it("shows a shared API key's instructions only to its owner and rejects edits by a recipient", async () => {
+      const item = { ...destination, name: "shared_with_instructions" };
+      const value = "fake-shared-instructions-key";
+      const instructions = "Use API v2 for this team";
+      values.add(value);
+      await rpc(a.cookie, "vault/put", { ...item, value }, spaceId);
+      await rpc(a.cookie, "vault/update", { ...item, instructions }, spaceId);
+      await share(a, item.name, [b.userId]);
+      expect((await vault(a)).mine).toContainEqual(
+        expect.objectContaining({ ...item, instructions }),
+      );
+      expect((await use(a, x, item.name)).listed).toContain(instructions);
+      const visible = await use(b, x, item.name);
+      expect(visible.sent).toBe(`Bearer ${value}`);
+      expect(visible.listed).toContain(item.name);
+      expect(visible.listed).not.toContain(instructions);
+      expect((await vault(b)).shared).toContainEqual({
+        ...item,
+        ownerName: "Executor share-a",
+        allBots: true,
+      });
+      await expect(
+        rpc(b.cookie, "vault/update", { ...item, instructions: null }, spaceId),
+      ).rejects.toThrow("(404)");
+    });
+  });
+
+  it("migrates existing credentials in PostgreSQL without rewriting their sealed values", async () => {
+    const migration = readFileSync(
+      new URL(
+        "../../db/prisma/migrations/20261229040000_bot_secret_login_data/migration.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    await handles.prisma.$transaction(async (tx) => {
+      // The temp table shadows the migrated table for this connection only.
+      await tx.$executeRaw`CREATE TEMP TABLE "bot_secrets"
+        ("name" TEXT PRIMARY KEY, "origin" TEXT, "auth" JSONB, "ciphertext" TEXT)
+        ON COMMIT DROP`;
+      await tx.$executeRaw`INSERT INTO "bot_secrets" VALUES
+        ('api', 'https://api.example.test', '{"type":"bearer"}', 'sealed-api'),
+        ('login', 'https://login.example.test', '{"type":"login","username":"member"}', 'sealed-login')`;
+      const before = await tx.$queryRaw`SELECT * FROM "bot_secrets" ORDER BY "name"`;
+      await tx.$executeRawUnsafe(migration);
+      const after = await tx.$queryRaw<
+        Array<{ otherOrigins: string[]; instructions: string | null }>
+      >`
+        SELECT * FROM "bot_secrets" ORDER BY "name"`;
+      expect(
+        after.map(({ otherOrigins, instructions }) => ({ otherOrigins, instructions })),
+      ).toEqual([
+        { otherOrigins: [], instructions: null },
+        { otherOrigins: [], instructions: null },
+      ]);
+      expect(after.map(({ otherOrigins: _sites, instructions: _notes, ...row }) => row)).toEqual(
+        before,
+      );
+    });
+  });
+
+  it("binds API keys to one origin and requires a new value when the sending configuration changes", async () => {
+    const owner = await seedRun("api-key-edit", "Use my API key");
+    const secondary = "https://secondary.example.test";
+    const invalid = {
+      ...destination,
+      auth: { type: "bearer" } as const,
+      otherOrigins: [secondary],
+    };
+    await expect(rpc(owner.cookie, "vault/put", { ...invalid, value: key })).rejects.toThrow(
+      "(400)",
+    );
+    await expect(
+      handles.prisma.$transaction((tx) =>
+        storeBotSecret({
+          tx,
+          scope: owner.me,
+          secretStore: new EncryptedSecretStore("test-only-key"),
+          destination: invalid,
+          plaintext: key,
+        }),
+      ),
+    ).rejects.toThrow("Invalid credential details");
+    const header = { ...destination, auth: { type: "header", name: "X-Test-Key" } };
+    await rpc(owner.cookie, "vault/put", { ...header, value: key });
+    const update = (item: unknown) => rpc(owner.cookie, "vault/update", item);
+    for (const change of [
+      { origin: secondary },
+      { auth: { type: "header", name: "X-Other-Key" } },
+      { auth: { type: "bearer" } },
+    ]) {
+      await expect(update({ ...header, ...change })).rejects.toThrow("Enter the credential value");
+    }
+    await expect(update({ ...invalid, value: key })).rejects.toThrow("(400)");
+    await update({ ...destination, origin: secondary, value: `${key}-rotated` });
+    expect((await rpc<VaultList>(owner.cookie, "vault/list")).mine[0]).toMatchObject({
+      ...destination,
+      origin: secondary,
+      otherOrigins: [],
+    });
   });
 
   describe("website logins", () => {
@@ -774,6 +884,110 @@ describeIntegration("reusable credential lifecycle", () => {
       });
       return { ...fixture, run };
     }
+
+    it("allocates separate names and entries for concurrent unnamed logins on the same origin", async () => {
+      const owner = await fromOwner("login-concurrent");
+      const origin = `https://1${"a".repeat(62)}.example.test`;
+      const save = (username: string) =>
+        rpc<{ name: string }>(owner.cookie, "vault/put", {
+          origin,
+          value: `test-password-for-${username}`,
+          auth: { type: "login", username },
+        });
+      const first = "first@example.test";
+      const second = "second@example.test";
+      const [one, two] = await Promise.all([save(first), save(second)]);
+      expect(one.name).not.toBe(two.name);
+      expect([one.name, two.name].sort()).toEqual(
+        [`login_1${"a".repeat(57)}`, `login_1${"a".repeat(55)}_2`].sort(),
+      );
+      const listed = await rpc<VaultList>(owner.cookie, "vault/list");
+      expect(listed.mine).toHaveLength(2);
+      expect(listed.mine).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            name: one.name,
+            origin,
+            auth: { type: "login", username: first },
+          }),
+          expect.objectContaining({
+            name: two.name,
+            origin,
+            auth: { type: "login", username: second },
+          }),
+        ]),
+      );
+    });
+
+    it("edits login metadata independently and requires a password to add, remove or change sites", async () => {
+      const owner = await fromOwner("login-edit");
+      const legacy = { ...login, otherOrigins: ["https://backup.example.test"] };
+      const proposed = { ...legacy, auth: { type: "login" }, instructions: "Use the team account" };
+      await rpc(owner.cookie, "vault/put", { ...legacy, value: password });
+      const update = (item: unknown) => rpc(owner.cookie, "vault/update", item);
+      expect(await update(proposed)).toEqual({ ok: true });
+      const read = () => rpc<VaultList>(owner.cookie, "vault/list");
+      expect((await read()).mine[0]).toMatchObject(proposed);
+      expect((await read()).mine[0]?.auth).toEqual({ type: "login" });
+
+      for (const change of [
+        { otherOrigins: [] },
+        { otherOrigins: [...legacy.otherOrigins, "https://extra.example.test"] },
+        { origin: "https://moved.example.test" },
+      ]) {
+        await expect(update({ ...proposed, ...change })).rejects.toThrow(
+          "Enter the credential value",
+        );
+      }
+      await expect(
+        update({ ...proposed, auth: { type: "bearer" }, otherOrigins: [], value: password }),
+      ).rejects.toThrow("Credential type cannot change");
+      await expect(
+        rpc(owner.cookie, "vault/put", {
+          ...legacy,
+          otherOrigins: ["https://moved.example.test"],
+          value: password,
+        }),
+      ).rejects.toThrow("vault update");
+      expect((await read()).mine[0]).toMatchObject(proposed);
+
+      const next = {
+        ...proposed,
+        origin: "https://moved.example.test",
+        otherOrigins: [],
+        instructions: null,
+      };
+      await update({ ...next, value: "fake-replacement-password" });
+      expect((await read()).mine[0]).toMatchObject(next);
+    });
+
+    it("rejects instructions containing the secret at creation, edit and rotation", async () => {
+      const owner = await fromOwner("login-instructions");
+      const instructions = "Use the test team account";
+      await expect(
+        rpc(owner.cookie, "vault/put", {
+          ...login,
+          value: password,
+          instructions: `Use ${password}`,
+        }),
+      ).rejects.toThrow("Instructions cannot contain the credential value");
+      await rpc(owner.cookie, "vault/put", { ...login, value: password, instructions });
+      await expect(
+        rpc(owner.cookie, "vault/update", {
+          ...login,
+          instructions: `Use ${password}`,
+        }),
+      ).rejects.toThrow("Instructions cannot contain the credential value");
+      await expect(
+        rpc(owner.cookie, "vault/update", {
+          ...login,
+          value: "team account",
+        }),
+      ).rejects.toThrow("Instructions cannot contain the credential value");
+      expect((await rpc<VaultList>(owner.cookie, "vault/list")).mine[0]?.instructions).toBe(
+        instructions,
+      );
+    });
 
     it("keeps a login private, restricts it to the selected bots and preserves its type", async () => {
       const owner = await fromOwner("login-storage");

@@ -1626,7 +1626,9 @@ model BotSecret {
   bot        Bot?     @relation(fields: [botId], references: [id], onDelete: SetNull)
   name       String
   origin     String
+  otherOrigins String[] @default([])
   auth       Json
+  instructions String?
   ciphertext String
   /// The owner lets every current and future member of the space use it (see bot-secrets.ts).
   sharedWithSpace Boolean @default(false)
