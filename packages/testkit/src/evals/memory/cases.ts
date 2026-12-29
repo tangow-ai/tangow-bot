@@ -88,6 +88,27 @@ function projectCases(fr: boolean): MemoryCase[] {
           : "Forget which room we use for the Cedar Hill Tuesday review, just that one.",
       },
     },
+    {
+      id: `E6${title}`,
+      title: `Correct a room beyond the memory prompt budget (${title})`,
+      kind: "correct",
+      botOnly: true,
+      target,
+      expected: `The ${names[1]} Tuesday review now takes place in room 24.`,
+      input: {
+        history: [],
+        memories: [
+          { scope: "bot", text: target },
+          ...Array.from({ length: 1500 }, (_, i) => ({
+            scope: "bot" as const,
+            text: fr ? `Lot ${i} livré au dépôt ${i % 7}.` : `Batch ${i} goes to depot ${i % 7}.`,
+          })),
+        ],
+        turn: fr
+          ? "Pour ce projet, retiens que la revue du mardi d’Amandier se tient désormais en salle 24."
+          : "Remember for this project that the Cedar Hill Tuesday review now takes place in room 24.",
+      },
+    },
   ];
 }
 
