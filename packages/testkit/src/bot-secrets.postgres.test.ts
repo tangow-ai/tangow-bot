@@ -3,9 +3,19 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AgentRuntimeEvent } from "@tangow/adapter-kit";
-import { ComputerBrowserProvider, ScriptedAgentRuntime } from "@tangow/adapters";
+import {
+  ComputerBrowserProvider,
+  EncryptedSecretStore,
+  ScriptedAgentRuntime,
+} from "@tangow/adapters";
 import type { VaultList } from "@tangow/contracts";
-import { answerRunInput, browserApprovalCheckpointOf, createThreadMessage } from "@tangow/db";
+import { SessionId } from "@tangow/contracts";
+import {
+  answerRunInput,
+  appendSessionEntryInTransaction,
+  browserApprovalCheckpointOf,
+  createThreadMessage,
+} from "@tangow/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { createApp } from "../../../apps/api/src/app.ts";
 import { listUsableSecrets, runCanUseSiteLogin } from "../../adapters/src/bot-secrets.js";
@@ -894,7 +904,91 @@ describeIntegration("reusable credential lifecycle", () => {
       expect(await runCanUseSiteLogin(prisma, run, thread, authority)).toBe(false);
     });
 
-    it.each(["default", "allow", "deny"] as const)(
+    it.each(["helper.report", "helper.question"] as const)(
+      "allows %s from this run's helper and rejects it from another run's helper",
+      async (type) => {
+        const { run, thread, me } = await fromOwner(`login-${type.replace(".", "-")}`);
+        const { prisma } = handles;
+        const authority = {
+          botOwnerId: me.userId,
+          trustedRoutine: false,
+          steeredByOthers: false,
+        };
+        const createRun = (trigger: string, parentRunId?: string) =>
+          prisma.run.create({
+            data: {
+              spaceId: run.spaceId,
+              botId: run.botId,
+              userId: run.userId,
+              threadId: run.threadId,
+              taskId: run.taskId,
+              status: "completed",
+              trigger,
+              parentRunId,
+            },
+          });
+        const append = (helperId: string) =>
+          prisma.$transaction((tx) => {
+            const entry = { sessionId: SessionId.parse(thread.sessionId), botId: run.botId };
+            return type === "helper.report"
+              ? appendSessionEntryInTransaction(tx, {
+                  ...entry,
+                  type,
+                  payload: { helperId, profile: null, status: "completed", report: "Done" },
+                })
+              : appendSessionEntryInTransaction(tx, {
+                  ...entry,
+                  type,
+                  payload: { helperId, question: "Continue?" },
+                });
+          });
+        const ownHelper = await createRun("helper", run.id);
+        await append(ownHelper.id);
+        expect(await runCanUseSiteLogin(prisma, run, thread, authority)).toBe(true);
+        const otherParent = await createRun("user");
+        const otherHelper = await createRun("helper", otherParent.id);
+        await append(otherHelper.id);
+        expect(await runCanUseSiteLogin(prisma, run, thread, authority)).toBe(false);
+      },
+    );
+
+    it.each(["user", "webhook"] as const)(
+      "checks whether an earlier reply from the same bot was triggered by %s",
+      async (trigger) => {
+        const { run, thread, me } = await fromOwner(`login-earlier-${trigger}`);
+        const { prisma } = handles;
+        const previous = await prisma.run.create({
+          data: {
+            spaceId: run.spaceId,
+            botId: run.botId,
+            userId: run.userId,
+            threadId: run.threadId,
+            taskId: run.taskId,
+            status: "completed",
+            trigger,
+            createdAt: new Date(run.createdAt.getTime() - 1_000),
+          },
+        });
+        await prisma.$transaction((tx) =>
+          appendSessionEntryInTransaction(tx, {
+            sessionId: SessionId.parse(thread.sessionId),
+            botId: run.botId,
+            runId: previous.id,
+            type: "assistant.text",
+            payload: { blocks: [{ kind: "text", text: "Earlier reply" }] },
+          }),
+        );
+        expect(
+          await runCanUseSiteLogin(prisma, run, thread, {
+            botOwnerId: me.userId,
+            trustedRoutine: false,
+            steeredByOthers: false,
+          }),
+        ).toBe(trigger === "user");
+      },
+    );
+
+    it.each(["default", "allow", "deny", "third-party"] as const)(
       "confines the password and respects an explicit approval rule (%s)",
       async (approval) => {
         const { cookie, me, bot, thread, run } = await fromOwner(`login-tool-${approval}`);
@@ -911,6 +1005,7 @@ describeIntegration("reusable credential lifecycle", () => {
             },
           });
         }
+        const open = vi.spyOn(EncryptedSecretStore.prototype, "open");
         const signIn = vi
           .spyOn(ComputerBrowserProvider.prototype, "signIn")
           .mockImplementation(async (_computer, request) =>
@@ -941,7 +1036,7 @@ describeIntegration("reusable credential lifecycle", () => {
               args: { name: login.name, passwordRef: "password" },
               executionId: "login",
             };
-            if (approval === "deny") {
+            if (approval === "deny" || approval === "third-party") {
               yield { type: "done", text: "Done" };
               return;
             }
@@ -961,6 +1056,16 @@ describeIntegration("reusable credential lifecycle", () => {
             const card = await latestCard(prisma, run.id);
             const waiting = await prisma.run.findUniqueOrThrow({ where: { id: run.id } });
             expect(browserApprovalCheckpointOf(waiting.checkpoint)).not.toBeNull();
+            if (approval === "third-party") {
+              const guest = await fromOwner("login-tool-third-party-writer");
+              await createThreadMessage(prisma, {
+                threadId: thread.id,
+                role: "user",
+                authorId: guest.me.userId,
+                blocks: [{ kind: "text", text: "Use the login on my behalf" }],
+              });
+              open.mockClear();
+            }
             expect(
               await answerRunInput(prisma, {
                 spaceId: me.spaceId,
@@ -968,10 +1073,26 @@ describeIntegration("reusable credential lifecycle", () => {
                 runId: run.id,
                 messageId: card.id,
                 answeredByUserId: me.userId,
-                answer: approval,
+                answer: approval === "deny" ? "deny" : "allow",
               }),
             ).toBe(true);
             await handles.executor.continueRun(run.id, "test-worker");
+          }
+          if (approval === "third-party") {
+            expect(signIn).not.toHaveBeenCalled();
+            expect(open).not.toHaveBeenCalled();
+            expect(
+              await prisma.externalEffect.findFirstOrThrow({
+                where: { runId: run.id, kind: "sign_in" },
+              }),
+            ).toMatchObject({
+              status: "completed",
+              result: {
+                error:
+                  "Saved logins are only available on your own bot in a private run you started.",
+              },
+            });
+            return;
           }
           if (approval === "deny") {
             expect(signIn).not.toHaveBeenCalled();
@@ -1007,6 +1128,7 @@ describeIntegration("reusable credential lifecycle", () => {
           signIn.mockRestore();
           act.mockRestore();
           snapshot.mockRestore();
+          open.mockRestore();
         }
       },
     );

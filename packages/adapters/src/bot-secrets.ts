@@ -466,14 +466,41 @@ export async function runCanUseSiteLogin(
         ],
       },
     },
-    select: { type: true, payload: true, runId: true, botId: true },
+    select: { type: true, payload: true, runId: true },
   });
-  return entries.every((entry) =>
-    entry.type === "user.message"
-      ? isOwnerMessage(entry.payload)
-      : entry.type === "assistant.text" || entry.type === "bot.text"
-        ? entry.botId === run.botId || entry.runId === run.id
-        : false,
+  const writers: Array<{ id: string; helperOnly: boolean }> = [];
+  for (const entry of entries) {
+    switch (entry.type) {
+      case "user.message":
+        if (!isOwnerMessage(entry.payload)) return false;
+        break;
+      case "helper.report":
+      case "helper.question": {
+        const payload = entry.payload as { helperId?: unknown } | null;
+        if (typeof payload?.helperId !== "string") return false;
+        writers.push({ id: payload.helperId, helperOnly: true });
+        break;
+      }
+      case "assistant.text":
+      case "bot.text":
+        if (!entry.runId) return false;
+        if (entry.runId !== run.id) writers.push({ id: entry.runId, helperOnly: false });
+        break;
+      default:
+        return false;
+    }
+  }
+  if (!writers.length) return true;
+  const eligible = await prisma.run.findMany({
+    where: {
+      id: { in: [...new Set(writers.map(({ id }) => id))] },
+      OR: [{ parentRunId: run.id }, { botId: run.botId, userId: run.userId, trigger: "user" }],
+    },
+    select: { id: true, parentRunId: true },
+  });
+  const parents = new Map(eligible.map(({ id, parentRunId }) => [id, parentRunId]));
+  return writers.every(({ id, helperOnly }) =>
+    helperOnly ? parents.get(id) === run.id : parents.has(id),
   );
 }
 
