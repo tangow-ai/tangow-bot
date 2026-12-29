@@ -163,7 +163,11 @@ if (args[0] === "auth") {
   } else if (input.includes("Look up the itinerary.")) {
     const reply = await call("search_runs", { query: "itinerary" });
     const sent = reply.content.slice(1);
-    const train = sent.some((part) => part.text?.includes("Include the train."));
+    // Only the tag the prompt names marks a message of the conversation.
+    const tag = input.match(/between <(message_[^>]+)>/)[1];
+    const train = sent.some(
+      ({ text }) => text?.startsWith(`<${tag}>`) && text.includes("Include the train."),
+    );
     const photo = sent.some((part) => part.type === "image");
     await call("message_user", {
       message: train ? `Train included${photo ? " from your photo" : ""}.` : "No updates.",
