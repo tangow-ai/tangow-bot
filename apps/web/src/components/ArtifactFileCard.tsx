@@ -7,6 +7,7 @@ import {
   fileTypeLabel,
   isPreviewablePdf,
   libraryPreviewText,
+  opensInReader,
 } from "@tangow/core";
 import { Button, Dialog, DialogClose, DialogContent, DialogTitle, Surface } from "@tangow/ui-web";
 import { Download, FileText, X } from "lucide-react";
@@ -28,7 +29,7 @@ export function ArtifactFileCard(props: ArtifactFileCardProps) {
   const { t } = useLingui();
   // A PDF is read by the platform's viewer; where there is none, it stays a download.
   const pdf = isPreviewablePdf(props) && pdfOpening() !== "download";
-  const markdown = props.mimeType === "text/markdown" || libraryPreviewText(props) === "csv" || pdf;
+  const markdown = opensInReader(props, pdf);
   const previewButton = useRef<HTMLButtonElement>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);

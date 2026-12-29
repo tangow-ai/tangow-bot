@@ -1,5 +1,5 @@
 import type { LibraryArtifact } from "@tangow/contracts";
-import { groupLibraryShelves, libraryPreviewFamily, libraryPreviewText } from "@tangow/core";
+import { groupLibraryShelves, libraryPreviewFamily, opensInReader } from "@tangow/core";
 import type { MobileSpace } from "./api";
 import type { MobileArtifactTarget } from "./artifact-open";
 import { opensPdfInApp } from "./pdf-preview";
@@ -74,11 +74,11 @@ export function libraryView(
     for (const shelf of shelves) {
       const title =
         shelf.key === "unassigned"
-          ? shelf.title && titles.other
+          ? titles.other
           : shelf.key === "bots"
             ? titles.bots
             : shelf.title;
-      if (title) {
+      if (shelf.titled && title) {
         const icon = space.botSections.find((s) => `section:${s.id}` === shelf.key)?.icon ?? null;
         items.push({
           type: "title",
@@ -107,9 +107,7 @@ export function libraryViewer(
   if (family === "widget") return "widget";
   if (family === "photo") return "image";
   if (opensPdfInApp(entry)) return "pdf";
-  return entry.mimeType === "text/markdown" || libraryPreviewText(entry) === "csv"
-    ? "markdown"
-    : "file";
+  return opensInReader(entry, false) ? "markdown" : "file";
 }
 
 /** The card's one line under its name: its versions, else its bot, else its date. */

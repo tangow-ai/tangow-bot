@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Platform,
   Pressable,
   RefreshControl,
   Text,
@@ -19,7 +20,10 @@ import { createHomeStyles } from "../../../components/home/styles";
 import { useTabBarClearance } from "../../../components/home/tab-bar";
 import { CARD_WIDTH, LibraryCard } from "../../../components/library/library-card";
 import { useLibrary } from "../../../components/library/use-library";
-import { LibraryVersionMenu } from "../../../components/library/version-menu";
+import {
+  LibraryVersionMenu,
+  libraryVersionOptions,
+} from "../../../components/library/version-menu";
 import { MarkdownArtifactPreview } from "../../../components/markdown-artifact-preview";
 import { NativeMenu } from "../../../components/native-menu";
 import { NativeSymbol } from "../../../components/native-symbol";
@@ -177,18 +181,32 @@ export default function LibraryTab() {
       setImageViewerPayload(payload);
       router.push(IMAGE_VIEWER_HREF);
     } else if (viewer === "file") {
+      const openFile = (version: LibraryEntry) =>
+        void openMobileArtifact(target, version.id, version.name, version.mimeType).catch((err) =>
+          Alert.alert(
+            t("Could not open file"),
+            err instanceof Error ? err.message : t("Try again."),
+          ),
+        );
       // A file opens in the system's share sheet, which has no room for the action: offer it first.
       Alert.alert(entry.name, undefined, [
-        {
-          text: t("Open"),
-          onPress: () =>
-            void openMobileArtifact(target, entry.id, entry.name, entry.mimeType).catch((err) =>
-              Alert.alert(
-                t("Could not open file"),
-                err instanceof Error ? err.message : t("Try again."),
-              ),
-            ),
-        },
+        { text: t("Open"), onPress: () => openFile(entry) },
+        // Android shows three alert buttons at most, so it keeps opening the newest version.
+        ...(entry.versions.length > 1 && Platform.OS === "ios"
+          ? [
+              {
+                text: t("Versions"),
+                onPress: () =>
+                  Alert.alert(entry.name, undefined, [
+                    ...libraryVersionOptions(entry, t).map(({ value, label }) => ({
+                      text: label,
+                      onPress: () => openFile(libraryVersion(entry, value)),
+                    })),
+                    { text: t("Cancel"), style: "cancel" as const },
+                  ]),
+              },
+            ]
+          : []),
         { text: t("Show in conversation"), onPress: () => showInConversation(entry) },
         { text: t("Cancel"), style: "cancel" },
       ]);

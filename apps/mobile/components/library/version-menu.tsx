@@ -1,8 +1,24 @@
 import { threadTimeMarkerLabel } from "@tangow/core";
 import type { ReactNode } from "react";
+import type { t as translate } from "../../lib/i18n";
 import { dateLocaleForUi, useI18n } from "../../lib/i18n";
 import type { LibraryEntry } from "../../lib/library";
 import { NativeMenu } from "../native-menu";
+
+/** A pile's versions as pickable rows, numbered and dated, newest first. */
+export function libraryVersionOptions(entry: LibraryEntry, t: typeof translate) {
+  const total = entry.versions.length;
+  // Numbered as on web: two versions saved the same minute would otherwise read the same.
+  return entry.versions.map((version, index) => ({
+    value: version.id,
+    label: `${t("v{n}", { n: total - index })} · ${threadTimeMarkerLabel(version.createdAt, {
+      locale: dateLocaleForUi(),
+      today: t("Today"),
+      yesterday: t("Yesterday"),
+      withTime: true,
+    })}`,
+  }));
+}
 
 /** Lists a pile's versions, numbered and dated, newest first, with the one on screen checked. */
 export function LibraryVersionMenu({
@@ -31,16 +47,7 @@ export function LibraryVersionMenu({
       round={round}
       title={entry.name}
       accessibilityLabel={t("Version {n} of {total}", { n: total - at, total })}
-      // Numbered as on web: two versions saved the same minute would otherwise read the same.
-      options={entry.versions.map((version, index) => ({
-        value: version.id,
-        label: `${t("v{n}", { n: total - index })} · ${threadTimeMarkerLabel(version.createdAt, {
-          locale: dateLocaleForUi(),
-          today: t("Today"),
-          yesterday: t("Yesterday"),
-          withTime: true,
-        })}`,
-      }))}
+      options={libraryVersionOptions(entry, t)}
       selected={shown}
       onSelect={onSelect}
     >

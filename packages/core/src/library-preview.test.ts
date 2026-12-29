@@ -8,6 +8,7 @@ import {
   libraryPreviewTable,
   libraryPreviewText,
   libraryPreviewTitle,
+  opensInReader,
 } from "./library-preview.js";
 
 const kind = (mimeType: string, name = "file", isWidget = false) => ({ mimeType, name, isWidget });
@@ -101,6 +102,24 @@ describe("isPreviewablePdf", () => {
     expect(isPreviewablePdf({ name: "plan.docx", mimeType: "application/octet-stream" })).toBe(
       false,
     );
+  });
+});
+
+describe("opensInReader", () => {
+  it("reads Markdown whatever its charset suffix or its bytes-only type, and a CSV as a table", () => {
+    expect(opensInReader({ name: "n", mimeType: "text/markdown" }, false)).toBe(true);
+    expect(opensInReader({ name: "n", mimeType: "text/markdown; charset=utf-8" }, false)).toBe(
+      true,
+    );
+    expect(opensInReader({ name: "n.md", mimeType: "application/octet-stream" }, false)).toBe(true);
+    expect(opensInReader({ name: "t.csv", mimeType: "text/csv" }, false)).toBe(true);
+    expect(opensInReader({ name: "n.txt", mimeType: "text/plain" }, false)).toBe(false);
+  });
+
+  it("reads a PDF only where the platform does", () => {
+    const pdf = { name: "plan.pdf", mimeType: "application/pdf" };
+    expect(opensInReader(pdf, true)).toBe(true);
+    expect(opensInReader(pdf, false)).toBe(false);
   });
 });
 

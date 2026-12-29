@@ -1,5 +1,5 @@
 import type { LibraryArtifact, Space } from "@tangow/contracts";
-import type { BotListSection } from "@tangow/core";
+import type { LibraryShelf } from "@tangow/core";
 import { groupLibraryShelves } from "@tangow/core";
 
 export const ALL_SPACES = "all";
@@ -39,7 +39,7 @@ export type LibraryResult =
 export type LibrarySpace = {
   space: Space;
   state: LibraryResult["status"];
-  shelves: BotListSection<LibraryObject>[];
+  shelves: LibraryShelf<LibraryObject>[];
 };
 
 /**

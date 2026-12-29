@@ -55,6 +55,12 @@ export function isPreviewablePdf(object: Previewable): boolean {
   return typeOf(object) === "application/pdf";
 }
 
+/** Whether a file opens in the Markdown reader: Markdown, a CSV as a table, or a PDF where the platform reads it in the reader. */
+export function opensInReader(object: Previewable, pdfInReader: boolean): boolean {
+  const text = libraryPreviewText(object);
+  return text === "markdown" || text === "csv" || (pdfInReader && isPreviewablePdf(object));
+}
+
 /** A widget is a static card: its script must not run before the viewer opens it. */
 export function libraryPreviewFamily(object: Previewable): LibraryPreviewFamily {
   if (object.isWidget) return "widget";

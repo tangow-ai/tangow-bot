@@ -13,6 +13,7 @@ import {
   WIDGET_READ_BYTES,
   widgetPreviewPage,
 } from "@tangow/core/widget";
+import { sizes } from "@tangow/ui-tokens";
 import { cn } from "@tangow/ui-web";
 import { FileText, Image, LayoutDashboard, Table2 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -152,8 +153,8 @@ function Grid({ table }: { table: { header: string[]; rows: string[][] } | null 
 }
 
 // A widget page is laid out narrow, then scaled down so its text reads like a paper card's.
-const CARD_WIDTH = 148;
-const CARD_HEIGHT = 184;
+const CARD_WIDTH = sizes.libraryCard;
+const CARD_HEIGHT = sizes.libraryPreview;
 
 function WidgetPage({ html }: { html: string }) {
   const theme = useDocumentTheme();

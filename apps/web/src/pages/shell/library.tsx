@@ -5,7 +5,7 @@ import { EntryId } from "@tangow/contracts";
 import {
   isPreviewablePdf,
   libraryPreviewFamily,
-  libraryPreviewText,
+  opensInReader,
   threadTimeMarkerLabel,
 } from "@tangow/core";
 import {
@@ -158,10 +158,6 @@ function VersionPicker({
   );
 }
 
-/** Only the desktop app reads a PDF in a dialog; a browser opens it in its own tab. */
-const isPdfDialog = (object: LibraryObject) =>
-  isPreviewablePdf(object) && pdfOpening() === "dialog";
-
 /**
  * An object opened in the viewer of its family, with the way back to its conversation; a pile
  * opens on its newest version, and any other can be picked.
@@ -246,8 +242,8 @@ function LibraryViewer({
     size: object.size,
   };
   // The card decided it reads as Markdown or a CSV table; the viewer follows the same rule.
-  const text = libraryPreviewText(object);
-  if (text === "markdown" || text === "csv" || isPdfDialog(object)) {
+  // Only the desktop app reads a PDF in a dialog; a browser opens it in its own tab.
+  if (opensInReader(object, pdfOpening() === "dialog")) {
     return <MarkdownPreviewDialog {...file} open onOpenChange={onOpenChange} actions={show()} />;
   }
   // Any other file has no viewer here: the sheet shows the conversation's own card, which
@@ -412,21 +408,23 @@ export function LibraryPage({
                   )?.icon;
                   return (
                     <div key={shelf.key} className="pb-6">
-                      <h2 className="flex items-center gap-2 pb-3 text-shelf-title text-foreground">
-                        {icon ? (
-                          <SectionIcon id={icon} className="size-library-shelf-icon" />
-                        ) : null}
-                        <span dir="auto" className="min-w-0 truncate">
-                          {shelf.key === "unassigned"
-                            ? t`Other`
-                            : shelf.key === "bots"
-                              ? t`Bots`
-                              : shelf.title}
-                        </span>
-                        <span className="text-body font-normal text-muted-foreground tabular-nums">
-                          {shelf.bots.length}
-                        </span>
-                      </h2>
+                      {shelf.titled ? (
+                        <h2 className="flex items-center gap-2 pb-3 text-shelf-title text-foreground">
+                          {icon ? (
+                            <SectionIcon id={icon} className="size-library-shelf-icon" />
+                          ) : null}
+                          <span dir="auto" className="min-w-0 truncate">
+                            {shelf.key === "unassigned"
+                              ? t`Other`
+                              : shelf.key === "bots"
+                                ? t`Bots`
+                                : shelf.title}
+                          </span>
+                          <span className="text-body font-normal text-muted-foreground tabular-nums">
+                            {shelf.bots.length}
+                          </span>
+                        </h2>
+                      ) : null}
                       <ul className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3.5 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] md:-mx-8 md:scroll-px-8 md:px-8 [&::-webkit-scrollbar]:hidden">
                         {shelf.bots.map((object) => (
                           <LibraryCard
