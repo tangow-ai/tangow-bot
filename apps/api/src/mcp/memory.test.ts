@@ -429,6 +429,28 @@ it("reads only eligible own bots by id or exact name and disambiguates across sp
 });
 
 describe("reading messages", () => {
+  it("returns a routine's visible report without exposing failed work", async () => {
+    const { sessionId, botId } = person;
+    const usage = { inputTokens: 4, outputTokens: 2 };
+    for (const payload of [
+      { status: "completed", usage, result: "Two meetings today." },
+      { status: "failed", usage, error: "Timed out", result: "Incomplete draft" },
+    ] as const) {
+      const run = await startRun({ trigger: "routine" });
+      await commit((tx) =>
+        appendSessionEntryInTransaction(tx, {
+          sessionId,
+          botId,
+          runId: run.id,
+          type: "routine.finished",
+          payload,
+        }),
+      );
+    }
+    const read = await result("read_messages", { bot: botId });
+    expect(read.messages).toMatchObject([{ from: "bot", text: "Two meetings today." }]);
+  });
+
   it("finds messages behind more tool steps than a thread page holds", async () => {
     const run = await startRun();
     await commit(async (tx) => {

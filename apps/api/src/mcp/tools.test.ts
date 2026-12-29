@@ -289,6 +289,21 @@ describe("MCP configuration tools", () => {
       crons: ["0 9 * * 1"],
     });
     const routineId = routine.structuredContent!.result.id as string;
+    expect(routine.structuredContent!.result).toEqual({
+      id: routineId,
+      botId,
+      name: "Morning",
+      prompt: "Summarize the news",
+      crons: ["0 9 * * 1"],
+      timezone: "Asia/Tokyo",
+      active: false,
+      notify: false,
+      webhookEnabled: false,
+      githubEnabled: false,
+      nextRunAt: null,
+      lastRunAt: null,
+      lastRunStatus: null,
+    });
     expect
       .soft((await tool("update_routine", { routineId, crons: ["85 9 * * *"] })).content[0]?.text)
       .toContain("Unknown timezone or schedule");
@@ -299,9 +314,7 @@ describe("MCP configuration tools", () => {
       timezone: "Asia/Tokyo",
     });
     const routines = await tool("list_routines", { botId });
-    expect(routines.structuredContent!.result.map((item: { id: string }) => item.id)).toEqual([
-      routineId,
-    ]);
+    expect(routines.structuredContent!.result).toEqual([edited.structuredContent!.result]);
 
     const skill = await tool("create_skill", {
       name: "greeter",
