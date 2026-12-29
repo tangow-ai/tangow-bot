@@ -20,6 +20,7 @@ import type { ReactNode } from "react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { rpc } from "../lib/rpc";
 import { userInitials } from "../lib/user-initials";
+import { MemoryGroups } from "./AccountMemory";
 
 function validSelection(name: string, selected: readonly string[]) {
   return (
@@ -383,6 +384,11 @@ export function GroupSettings({
     });
   }
 
+  const memory = (
+    <div className="mt-5" data-testid="channel-memory">
+      <MemoryGroups key={group.id} groupId={group.id} />
+    </div>
+  );
   if (!group.canManage) {
     return (
       <div>
@@ -408,6 +414,7 @@ export function GroupSettings({
             />
           ))}
         </div>
+        {memory}
         <div className="-me-3 mt-5 flex justify-end">
           <Button
             variant="tertiary"
@@ -499,6 +506,7 @@ export function GroupSettings({
           {pending === "save" ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
         </Button>
       </div>
+      {memory}
       <div className="-me-3 mt-8 flex justify-end gap-1">
         <Button
           variant="tertiary"

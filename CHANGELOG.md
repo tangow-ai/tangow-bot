@@ -17,9 +17,13 @@ How to write an entry:
 
 ### 2026-12-29
 
+#### Added
+
+- **Channels now remember decisions across bots on web, desktop and mobile.** Everyone in the channel can add, correct or delete facts in Channel settings → Memory. Bots keep personal memories out of conversations with other people.
+
 #### Changed
 
-- On web, desktop and mobile, bots can now use memory in a channel while you’re the only person there, and adding another person stops ongoing runs and turns memory off.
+- On web, desktop and mobile, bots can now use memory in a channel while you’re the only person there, and adding another person stops ongoing runs and turns private memory off.
 
 #### Fixed
 

@@ -1,4 +1,5 @@
 import type { MemoryDocument, MemoryRecord } from "@tangow/contracts";
+import { channelMemoryGroup, memorySaveInput } from "@tangow/core";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
@@ -25,12 +26,14 @@ const conflictMessage = "Memory changed elsewhere. Your edits weren’t saved.";
 export default function BotMemoryScreen() {
   const {
     botId = "",
+    groupId,
     documentId,
     recordId,
     add,
     spaceId,
   } = useLocalSearchParams<{
     botId?: string;
+    groupId?: string;
     documentId?: string;
     recordId?: string;
     add?: string;
@@ -67,9 +70,11 @@ export default function BotMemoryScreen() {
     async function load() {
       if (add && !botId) return null;
       if (recordId) {
-        const records = botId
-          ? await rpc<MemoryRecord[]>("memory/listRecords", { botId })
-          : (await accountMemory()).flatMap((group) => group.records);
+        const records = groupId
+          ? channelMemoryGroup(await rpc<MemoryRecord[]>("memory/listRecords", { groupId })).records
+          : botId
+            ? await rpc<MemoryRecord[]>("memory/listRecords", { botId })
+            : (await accountMemory()).flatMap((group) => group.records);
         return records.find((item) => item.id === recordId && item.scope !== "team");
       }
       const docs = botId
@@ -93,7 +98,7 @@ export default function BotMemoryScreen() {
     return () => {
       cancelled = true;
     };
-  }, [botId, documentId, recordId, add, attempt]);
+  }, [botId, groupId, documentId, recordId, add, attempt]);
 
   const item = read.kind === "ready" ? read.item : null;
   const doc = item && "content" in item ? item : null;
@@ -115,10 +120,7 @@ export default function BotMemoryScreen() {
           revision: doc.revision,
         });
       } else {
-        await rpc(
-          "memory/save",
-          record ? { id: record.id, text } : { spaceId: spaceId ?? null, text },
-        );
+        await rpc("memory/save", memorySaveInput(text, record?.id, groupId, spaceId));
       }
       if (mounted.current) router.back();
     } catch (error) {
@@ -135,7 +137,7 @@ export default function BotMemoryScreen() {
     if (!record || busy || readOnly) return;
     setBusy(true);
     try {
-      if (botId) await rpc("memory/delete", { id: record.id });
+      if (groupId || botId) await rpc("memory/delete", { id: record.id, groupId });
       else await deleteAccountMemory(record.id);
       if (mounted.current) router.back();
     } catch {

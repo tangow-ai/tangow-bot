@@ -590,6 +590,14 @@ tags:
 - assertVisible: "Grace Hopper"
 - takeScreenshot: "20-group-settings"
 - scrollUntilVisible:
+    element: "Launch on Thursday.*"
+    direction: DOWN
+- takeScreenshot: "20a-channel-memory"
+- tapOn: "Launch on Thursday.*"
+- assertVisible: "Delete Launch on Thursday.*"
+- takeScreenshot: "20a-channel-memory-editor"
+- tapOn: "Cancel"
+- scrollUntilVisible:
     element: "Delete channel"
     direction: DOWN
 - assertVisible: "Archive channel"
