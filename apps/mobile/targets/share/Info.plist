@@ -8,6 +8,11 @@
     <dict>
       <key>NSExtensionActivationRule</key>
       <dict>
+        <key>NSExtensionActivationSupportsText</key>
+        <true/>
+        <!-- Let the sheet explain oversized selections before loading any photos. -->
+        <key>NSExtensionActivationSupportsImageWithMaxCount</key>
+        <integer>999</integer>
         <key>NSExtensionActivationSupportsWebURLWithMaxCount</key>
         <integer>1</integer>
       </dict>
