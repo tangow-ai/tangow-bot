@@ -3,7 +3,6 @@ import XCTest
 final class Spaces: XCTestCase {
   @MainActor func testSwitch() {
     continueAfterFailure = false
-    executionTimeAllowance = 120
     let app = XCUIApplication()
     app.launch()
     signIn(app, password: "spaces")
@@ -27,6 +26,8 @@ final class Spaces: XCTestCase {
     app.buttons.matching(NSPredicate(format: "label CONTAINS 'All spaces'")).firstMatch.tap()
     let writer = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Writer'")).firstMatch
     XCTAssertTrue(writer.wait(for: \.isHittable, toEqual: true, timeout: 5))
+    // Folded, the empty space also trapped larger screens in an endless layout.
+    app.scrollViews.buttons["Lab"].tap()
     app.swipeUp()
     XCTAssertFalse(writer.isHittable)
     app.bar.buttons["Home"].tap()
