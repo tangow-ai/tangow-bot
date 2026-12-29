@@ -46,6 +46,7 @@ import {
   guestExitCode,
   inspectSupervisorContainer,
   isTangowContainer,
+  joinComputerNetwork,
   relayWorkerGuest,
   removeBotNetwork,
   sandboxUser,
@@ -231,17 +232,18 @@ export function createDockerComputerRuntime(options: {
     spec: ComputerSpec,
     existing?: Pick<Computer, "id" | "running" | "releaseRef"> & { replace: boolean },
   ) {
+    const settings = await preparedFor(spec);
+    const { runtimeInfo, networkMode, hostUid, hostGid } = settings;
     if (existing && !existing.replace) {
       if (!existing.running) await docker.getContainer(existing.id).start();
+      await joinComputerNetwork(runtimeInfo, networkMode);
       return { id: existing.id, releaseRef: existing.releaseRef, resumed: true };
     }
-    const settings = await preparedFor(spec);
     const spaceComputerLimit = resolveSpaceComputerLimit();
     if (!existing && spaceComputerLimit > 0) {
       const currentCount = await countSpaceContainers(spec.spaceId);
       if (currentCount >= spaceComputerLimit) throw new ComputerLimitError(spaceComputerLimit);
     }
-    const { runtimeInfo, hostUid, hostGid } = settings;
     // Existing containers with the current image already use the selected user.
     // Before replacing or creating a container, validate its home without
     // privileged filesystem mutations that could escape via concurrent renames.
@@ -275,7 +277,7 @@ export function createDockerComputerRuntime(options: {
           ...settings.storage,
           volumeHome: settings.volumeHome,
           user: settings.computerUser,
-          networkMode: settings.networkMode,
+          networkMode,
           controlToken: randomUUID(),
           skillsBinds: settings.skillsBinds,
           publishControlPort: controlViaLoopback,
@@ -289,6 +291,7 @@ export function createDockerComputerRuntime(options: {
       await createdNetwork?.remove().catch(() => undefined);
       throw error;
     }
+    await joinComputerNetwork(runtimeInfo, networkMode);
     return { id: container.id, releaseRef: (await container.inspect()).Image, resumed: false };
   }
 

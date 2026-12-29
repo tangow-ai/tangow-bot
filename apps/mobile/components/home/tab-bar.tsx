@@ -2,7 +2,7 @@ import { motion, sizes } from "@tangow/ui-tokens";
 import type { Tabs } from "expo-router";
 import type { ComponentProps } from "react";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 import Animated, {
   Easing,
@@ -186,7 +186,9 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
     }
   }
 
-  if (keyboardVisible) return null;
+  // On iOS the keyboard slides over the bar, which shows through its glass: nothing hides or
+  // reappears. Android's keyboard is opaque and resizes the window, which would lift the bar onto it.
+  if (keyboardVisible && Platform.OS === "android") return null;
 
   return (
     <>
@@ -196,7 +198,7 @@ export function HomeTabBar({ state, navigation }: TabBarProps) {
         height={bottom + BAR_HEIGHT + 24}
         fade={Math.round((bottom + BAR_HEIGHT + 24) / 2)}
       />
-      <View style={[styles.row, { bottom }]}>
+      <View style={[styles.row, { bottom }]} accessibilityElementsHidden={keyboardVisible}>
         {principal && principalRoute ? (
           <View style={styles.principal}>
             <GlassBackdrop radius={BAR_HEIGHT / 2} />

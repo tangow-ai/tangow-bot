@@ -141,7 +141,7 @@ async function connectedModel(
     maxImagesPerPrompt: resolved.maxImagesPerPrompt,
     thinkingLevel: snapshot ? thinkingLevel : (thinkingLevel ?? resolved.thinkingLevel ?? null),
     oauth: resolved.oauth
-      ? { credential: resolved.oauth, persist: resolved.persistOAuth }
+      ? { credential: resolved.oauth, update: resolved.updateOAuth }
       : undefined,
   };
 }

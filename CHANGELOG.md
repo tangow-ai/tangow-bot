@@ -15,6 +15,17 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-22
+
+#### Changed
+
+- On iPhone, the keyboard now slides over the tab bar, which stays visible blurred beneath it, instead of the bar vanishing late when the keyboard opens and reappearing late when it closes.
+
+#### Fixed
+
+- On iPhone, the keyboard now opens without a pause the first time you tap the message field in a chat, and the chat keeps up while you type long messages.
+- A bot that hands a request to the teammate who owns it now leaves the work to that teammate, instead of also searching the web itself and sending you a second "checking" message.
+
 ### 2026-12-21
 
 #### Added
@@ -33,6 +44,9 @@ How to write an entry:
 - After a computer's browser restarts, a bot can browse web pages again instead of failing while the browser's reopened background tabs are still unloaded.
 - On the web at phone width, the chat list now lines up 16 from the screen's edge, like every other page.
 - On the web at phone width, the chat list now fades out above the tab bar instead of showing beside and under it.
+- After Tangow is updated, bots can click, type and scroll on their computer again right away, where every click used to fail until someone opened the computer's screen.
+- A long task no longer stops midway with a Claude sign-in error when the Claude subscription token renews, even when a helper or another bot on the same sign-in renewed it first.
+- Someone the server's owner invites to a space by link can now create their account on the web when sign-up is limited to an allowlist, including on a server with no email delivery set up.
 
 ### 2026-12-20
 

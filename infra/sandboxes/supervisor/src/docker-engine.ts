@@ -111,6 +111,17 @@ export function computerNetworkName(botId: string, info: Docker.ContainerInspect
   return computerNetworkNameFor(botId);
 }
 
+// A recreated supervisor is no longer on the computers' isolated networks, so
+// computer control would time out until someone opens a screen.
+export async function joinComputerNetwork(
+  info: Docker.ContainerInspectInfo | undefined,
+  networkName: string | undefined,
+) {
+  if (screenNetworkMode === "isolated" && info && networkName) {
+    await connectToNetwork(networkName, [info.Id]);
+  }
+}
+
 export async function connectComposeScreenPeers(
   networkName: string,
   info: Docker.ContainerInspectInfo,
@@ -126,11 +137,15 @@ export async function connectComposeScreenPeers(
     });
     for (const container of webContainers) peerIds.add(container.Id);
   }
+  await connectToNetwork(networkName, peerIds);
+}
+
+async function connectToNetwork(networkName: string, containerIds: Iterable<string>) {
   const network = docker.getNetwork(networkName);
   const networkInfo = await network.inspect();
   const connectedIds = new Set(Object.keys(networkInfo.Containers ?? {}));
   await Promise.all(
-    [...peerIds]
+    [...containerIds]
       .filter((containerId) => !connectedIds.has(containerId))
       .map((containerId) =>
         network.connect({ Container: containerId }).catch((error) => {
