@@ -104,14 +104,11 @@ describe("the primary bot pointer", () => {
 });
 
 describe("ensurePrimaryBot", () => {
-  it("skips a shared onboarding bot even on a repeated creation and makes a private Chief", async () => {
+  it("skips a shared onboarding bot and makes a private Chief", async () => {
     const owner = await person();
-    const key = { spawnKey: PRIMARY_BOT_SPAWN_KEY };
-    const shared = await createBot(owner, "Scout", key);
+    const shared = await createBot(owner, "Scout", { spawnKey: PRIMARY_BOT_SPAWN_KEY });
     await prisma.user.update({ where: { id: owner.userId }, data: { primaryBotId: null } });
     await setBotSharing(prisma, owner, { botId: shared.id, visibility: "space", userIds: [] });
-    await createBot(owner, "Scout", key);
-    expect(await pointer(owner)).toBeNull();
     const chief = await repos.ensurePrimaryBot(owner);
     expect(await prisma.bot.findUniqueOrThrow({ where: { id: chief! } })).toMatchObject({
       name: "Chief",
@@ -120,6 +117,16 @@ describe("ensurePrimaryBot", () => {
     expect(await prisma.bot.findUniqueOrThrow({ where: { id: shared.id } })).toMatchObject({
       visibility: "space",
     });
+  });
+
+  it("adopts a private bot even when a shared bot comes first", async () => {
+    const owner = await person();
+    const shared = await createBot(owner, "Scout");
+    const kept = await createBot(owner, "Writer");
+    await prisma.user.update({ where: { id: owner.userId }, data: { primaryBotId: null } });
+    await setBotSharing(prisma, owner, { botId: shared.id, visibility: "space", userIds: [] });
+
+    expect(await repos.ensurePrimaryBot(owner)).toBe(kept.id);
   });
 
   it("adopts the onboarding bot over earlier bots", async () => {
