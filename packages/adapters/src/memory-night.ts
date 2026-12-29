@@ -319,8 +319,11 @@ async function dream(
   const page = await nightBatch(prisma, scope, dreamedSeq, end, timezone, now);
   const { batch, through, date, alreadyRead, finished } = page;
   if (!batch.length && !(oldNote && dreamedSeq === null)) return true;
+  const own = bot.userId === userId;
   const rows = await prisma.memory.findMany({
     where: {
+      // Keep account-wide facts out of member reviews, even those sourced from this thread.
+      spaceId: own ? undefined : { not: null },
       OR: [
         activeMemories(scope, { scope: "bot", botId }),
         activeMemories(scope, { scope: "space" }),
@@ -357,7 +360,9 @@ async function dream(
     oldNote,
     alreadyRead,
     messages: batch,
-    deleted: deleted.filter((row) => appliesTo(row, bot)).map((row) => row.text),
+    deleted: deleted
+      .filter((row) => (own || row.spaceId) && appliesTo(row, bot))
+      .map((row) => row.text),
   });
   await runNight(deps, bot, {
     prompt,

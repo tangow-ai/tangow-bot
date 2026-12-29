@@ -725,8 +725,8 @@ it("hides whole histories and ended rows across reads, purges after success or o
   expect(await prisma.memory.findUnique({ where: { id: "off" } })).toBeNull();
 });
 
-async function sharedBotNight(label: string) {
-  const owner = await fixture(label);
+async function sharedBotNight(label: string, existingOwner?: Awaited<ReturnType<typeof fixture>>) {
+  const owner = existingOwner ?? (await fixture(label));
   const member = await fixture(`${label}-member`);
   const { spaceId, botId } = owner.target;
   const { userId } = member;
@@ -808,6 +808,12 @@ it("keeps a shared bot's nightly evidence, search, model and usage personal", as
     where: { id: botId },
     data: { visibility: "people", shares: { create: { userId } } },
   });
+  const third = await sharedBotNight("third", owner);
+  await third.member.toggle(true);
+  const other = await third.send("Third message");
+  await third.member.night();
+  expect(third.member.runs).toHaveLength(0);
+  await prisma.botShare.create({ data: { botId, userId: third.member.userId } });
   const theirs = await owner.send("Owner message");
   const mine = await send("Member message");
   await prisma.sessionEntry.create({
@@ -826,14 +832,25 @@ it("keeps a shared bot's nightly evidence, search, model and usage personal", as
     data: [
       { ...owner.target, id: "ownfact", text: "Owner fact", createdAt },
       { ...target, id: "myfact", text: "Member fact", createdAt },
+      { id: "ownall", userId: owner.userId, text: "Owner account", createdAt },
+      { id: "ownpast", userId: owner.userId, text: "Owner removed", hiddenAt: new Date() },
+      { id: "myall", userId, text: "Member account", sourceThreadId: thread.id },
+      { id: "mypast", userId, text: "Member removed", hiddenAt: new Date() },
+      { id: "myspace", userId, spaceId: target.spaceId, text: "Member space", createdAt },
       { ...target, id: "teamfact", userId: null, text: "Team fact" },
       { ...target, id: "hidefact", text: "Member deletion", hiddenAt: new Date() },
     ],
   });
+  await prisma.memoryDocument.create({
+    data: { ...owner.target, scope: "team", path: "MEMORY.md", content: "Team note" },
+  });
+  await third.member.night();
+  expect(third.member.runs).toMatchObject([{ threadId: third.thread.id }]);
+  expect(JSON.parse(third.member.runs[0]!.prompt).messages).toMatchObject([{ id: other.id }]);
   await member.night();
   expect(member.runs).toHaveLength(0);
   const search = (r: AgentRunRequest) =>
-    r.executeTool!("memory_grep", { in: "all", pattern: "Owner|Member|Team" }, "search");
+    r.executeTool!("memory_grep", { in: "all", pattern: "Owner|Member|Team|Third" }, "search");
   const searches: unknown[] = [];
   await owner.night(async (r) => {
     searches.push(await search(r));
@@ -842,8 +859,10 @@ it("keeps a shared bot's nightly evidence, search, model and usage personal", as
   expect(JSON.parse(owner.runs[1]!.prompt)).toMatchObject({
     messages: [{ id: theirs.id }],
     alreadyRead: [{ text: "Before sharing" }],
+    memories: [{ text: "Owner account" }, { text: "Owner fact" }],
+    deleted: ["Owner removed"],
   });
-  expect(owner.runs[1]!.prompt).not.toMatch(/Member|Team/);
+  expect(owner.runs[1]!.prompt).not.toMatch(/Member|Team|Third/);
   await owner.toggle(false);
   await member.toggle(true);
   const { models, transport } = harnessRegistry["claude-code"];
@@ -868,16 +887,28 @@ it("keeps a shared bot's nightly evidence, search, model and usage personal", as
       );
   });
   expect(member.runs).toMatchObject([{ threadId: thread.id, model: { id: "opus" } }]);
-  expect(member.runs[0]!.prompt).not.toMatch(/Owner|Team/);
+  expect(member.runs[0]!.prompt).not.toMatch(/Owner|Team|Third/);
   expect(JSON.parse(member.runs[0]!.prompt)).toMatchObject({
     messages: [{ id: mine.id }, { text: "Printed" }],
-    memories: [{ text: "Member fact" }],
+    memories: [{ text: "Member fact" }, { text: "Member space" }],
     deleted: ["Member deletion"],
   });
   expect(await prisma.memory.count({ where: { id: "hidefact" } })).toBe(0);
   expect(searches).toMatchObject([
-    { lines: [{ excerpt: "Owner message" }, { excerpt: "Owner fact" }] },
-    { lines: [{ excerpt: "Member message" }, { excerpt: "Member fact" }] },
+    {
+      lines: [
+        { excerpt: "Owner message" },
+        { excerpt: "Owner account" },
+        { excerpt: "Owner fact" },
+      ],
+    },
+    {
+      lines: [
+        { excerpt: "Member message" },
+        { excerpt: "Member fact" },
+        { excerpt: "Member space" },
+      ],
+    },
   ]);
   expect(results).toMatchObject([
     { error: expect.any(String) },

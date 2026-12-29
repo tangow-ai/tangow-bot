@@ -103,7 +103,7 @@ function records(scope: MemorySearchScope, filter: Filter) {
   const { userId, spaceId, botId, ownerId } = scope;
   const queries: Prisma.Sql[] = [];
   const all = !filter.in || filter.in === "all";
-  const personal = !!scope.night || userId === ownerId;
+  const personal = userId === ownerId;
   if (!filter.near && !filter.from) {
     if (all || filter.in === "memories") {
       if (!scope.night && !filter.bot)
