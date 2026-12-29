@@ -113,7 +113,6 @@ describe("no consumer of a message's blocks repeats a preview's title (CA 12, CA
           read: vi.fn(async () => ({ documents: [] })),
           commit: vi.fn(),
         } as unknown as MemoryStore,
-        memoryProviders: { resolve: vi.fn(async () => null) },
         deploymentModelKey: "key",
       },
       "t1",

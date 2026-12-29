@@ -1781,6 +1781,10 @@ describeJourneys("required product journeys", () => {
       instructions: "",
       notifyOnFinish: true,
     });
+    await sendAndWait(app, cookie, bot.id, "Remember about me that I prefer short replies.");
+    expect(await prisma.memoryDocument.count({ where: { userId: me.userId, spaceId: null } })).toBe(
+      1,
+    );
     await prisma.volume.createMany({
       data: [
         {

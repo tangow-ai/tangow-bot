@@ -50,15 +50,9 @@ import type {
   PortableFile,
   ProcessEvent,
   SandboxCapabilities,
+  SaveMemoryRequest,
   ScreenRequest,
   ScreenSession,
-  SemanticMemoryCapabilities,
-  SemanticMemoryForgetRequest,
-  SemanticMemoryPurgeHistoryRequest,
-  SemanticMemoryRecallRequest,
-  SemanticMemoryResponse,
-  SemanticMemoryResult,
-  SemanticMemorySaveRequest,
   SnapshotRef,
   SpeechClip,
   TransactionalEmail,
@@ -212,12 +206,24 @@ export interface ManagedConnectorProvider
   listConnectedExternalIds(context: AdapterContext): Promise<string[]>;
   connectionReady(context: AdapterContext, externalId: string): Promise<boolean>;
   warmDirectory?(): Promise<void>;
+  /** Display names only. A cold directory must never trigger I/O. */
+  cachedAppName?(slug: string): string | undefined;
 }
 
 export interface MemoryStore {
   describe(): AdapterDescriptor<MemoryCapabilities>;
   read(request: MemoryReadRequest, context: AdapterContext): Promise<MemorySnapshot>;
   search(request: MemorySearchRequest, context: AdapterContext): Promise<MemorySearchResult[]>;
+  save(
+    request: SaveMemoryRequest,
+    context: AdapterContext,
+  ): Promise<{
+    id: string;
+    scope: SaveMemoryRequest["scope"];
+    spaceId: string | null;
+    replaced?: string;
+    otherBot?: boolean;
+  }>;
   commit(request: MemoryCommitRequest, context: AdapterContext): Promise<MemoryRevision>;
   exportMarkdown(
     request: MemoryExportRequest,
@@ -227,28 +233,6 @@ export interface MemoryStore {
     files: AsyncIterable<PortableFile>,
     context: AdapterContext,
   ): Promise<MemoryRevision>;
-}
-
-/** Optional semantic memory. Durable Markdown memory remains owned by MemoryStore. */
-export interface SemanticMemoryProvider {
-  describe(): AdapterDescriptor<SemanticMemoryCapabilities>;
-  recall(
-    request: SemanticMemoryRecallRequest,
-    context: AdapterContext,
-  ): Promise<SemanticMemoryResponse<SemanticMemoryResult[]>>;
-  save(
-    request: SemanticMemorySaveRequest,
-    context: AdapterContext,
-  ): Promise<SemanticMemoryResponse>;
-  purgeHistory(
-    request: SemanticMemoryPurgeHistoryRequest,
-    context: AdapterContext,
-  ): Promise<SemanticMemoryResponse>;
-  /** Optional durable forget. Providers without a forget verb omit this. */
-  forget?(
-    request: SemanticMemoryForgetRequest,
-    context: AdapterContext,
-  ): Promise<SemanticMemoryResponse<{ id: string; expired: boolean; reason: string | null }>>;
 }
 
 export interface AgentRuntime {

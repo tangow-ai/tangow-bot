@@ -87,6 +87,7 @@ export function agentTools(
   tools: readonly ConnectorTool[],
   harness: HarnessDeclaration,
   rule: ToolRule,
+  helper = false,
 ) {
   const nativeNames = new Set(nativeToolsForHarness(harness.name).map((tool) => tool.name));
   return selectTools(
@@ -95,11 +96,18 @@ export function agentTools(
         const needed = TOOL_CAPABILITY[tool.name];
         return !needed || harness.capabilities.includes(needed);
       })
-      .map((tool) => ({
-        ...tool,
-        ...(tool.catalog ? { catalog: tool.catalog.filter(keepsEntry(rule)) } : {}),
-        where: nativeNames.has(tool.name) ? ("guest" as const) : ("controller" as const),
-      })),
+      .map((tool) => {
+        // A helper gets the parent's tools, but the person did not start its run.
+        if (helper && tool.name === "remember" && tool.inputSchema.properties) {
+          const { about, ...properties } = tool.inputSchema.properties as Record<string, unknown>;
+          if (about) tool = { ...tool, inputSchema: { ...tool.inputSchema, properties } };
+        }
+        return {
+          ...tool,
+          ...(tool.catalog ? { catalog: tool.catalog.filter(keepsEntry(rule)) } : {}),
+          where: nativeNames.has(tool.name) ? ("guest" as const) : ("controller" as const),
+        };
+      }),
     rule,
   );
 }
@@ -275,6 +283,7 @@ export function helperRunInput(
     request.tools,
     harness,
     helper.profile ?? mainBotRule(request, harness),
+    true,
   ).filter((tool) => offered(tool.name));
   const parent = workerStart(
     envelope,

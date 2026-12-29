@@ -65,7 +65,6 @@ import {
   resealLegacySecrets,
   SmtpEmailProvider,
   SpaceDecisionProviderResolver,
-  SpaceMemoryProviderResolver,
   toTeamChatInbound,
 } from "@tangow/adapters";
 import type { GuestConnector } from "@tangow/adapters/runtime-worker";
@@ -240,7 +239,6 @@ export async function createApp(
       e2bApiKey: env.e2bApiKey,
     });
   const mcpOAuth = new McpOAuthBroker(prisma, secrets, remoteConnectors);
-  const memoryProviders = new SpaceMemoryProviderResolver(prisma, secrets);
   const decisionProviders = new SpaceDecisionProviderResolver(prisma, secrets);
   const oauthLogins = new PiOAuthLogins();
   const harnessLogins = new ClaudeCodeLogins(env.dataDir);
@@ -362,8 +360,7 @@ export async function createApp(
           ),
         ),
       );
-      // What remains is their memory in Spaces they joined: their own there, and their private
-      // memory of bots shared with them. Team memory is stored under each bot's owner.
+      // Includes About you (no space) and private memory in spaces they joined.
       await prisma.memoryDocument.deleteMany({ where: { userId } });
       // Deleting those organizations deletes their spaces, which a volume row would block.
       const spaces = await prisma.space.findMany({
@@ -402,7 +399,6 @@ export async function createApp(
     trace,
     sandbox,
     memory,
-    memoryProviders,
     decisionProviders,
     home,
     artifacts,
@@ -452,7 +448,6 @@ export async function createApp(
     runtime,
     secretStore: secrets,
     memory,
-    memoryProviders,
     deploymentModelKey: env.deploymentModelKey,
     messaging,
     artifacts,
@@ -491,7 +486,6 @@ export async function createApp(
     jobs,
     sandbox,
     memory,
-    memoryProviders,
     home,
     secrets,
     vaultSecrets,

@@ -1,10 +1,12 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { expect, it } from "vitest";
+import { EVAL_CASES } from "./cases.js";
+import { MEMORY_CASES } from "./memory/cases.js";
 
 it.each([
-  { flags: [], example: "workspace-memory-isolation:", count: 32 },
-  { flags: ["--memory"], example: "C12c:", count: 18 },
+  { flags: [], example: "workspace-memory-isolation:", count: EVAL_CASES.length },
+  { flags: ["--memory"], example: "C12c:", count: MEMORY_CASES.length },
 ])(
   "lists $count cases offline without a generated database client or adapters",
   ({ flags, example, count }) => {

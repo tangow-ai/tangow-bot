@@ -4,7 +4,7 @@
 import type { McpTransport } from "@tangow/contracts";
 import { McpRemoteEndpointSchema, McpTransportSchema } from "@tangow/contracts";
 import { deriveMcpSlug } from "@tangow/core";
-import { toStringRecord } from "./memory-provider-factory.js";
+import { toStringRecord } from "./string-record.js";
 
 export { deriveMcpSlug } from "@tangow/core";
 

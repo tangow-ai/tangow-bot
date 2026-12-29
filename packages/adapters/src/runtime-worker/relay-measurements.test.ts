@@ -73,27 +73,6 @@ describe("relay prefix measurements", () => {
     },
   );
 
-  it("recognizes the controller's recalled-memory history block", () => {
-    const conversation = { threadId: "recalled", botId: "bot", attemptId: "attempt" };
-    measureRelayPrefix(conversation, {
-      context: {
-        messages: [
-          { role: "user", content: "Memory recalled.\n<recalled_memory>first</recalled_memory>" },
-        ],
-      },
-      options: {},
-    });
-    const changed = measureRelayPrefix(conversation, {
-      context: {
-        messages: [
-          { role: "user", content: "Memory recalled.\n<recalled_memory>second</recalled_memory>" },
-        ],
-      },
-      options: {},
-    });
-    expect(changed?.firstDivergingSection).toBe("recall");
-  });
-
   it("skips an oversized or malformed measurement without retaining a stale predecessor", () => {
     const conversation = { threadId: "oversized", botId: "bot", attemptId: "attempt" };
     measureRelayPrefix(conversation, call);

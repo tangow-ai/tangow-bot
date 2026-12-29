@@ -8,8 +8,8 @@ import {
 import type { Actor } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { findSpaceDecisionConfig, Prisma } from "@tangow/db";
-import { requireSpaceOwner } from "./memory-provider-config.js";
 import { withSerializableRetry } from "./serializable-retry.js";
+import { requireSpaceOwner } from "./space-owner.js";
 
 export interface DecisionProviderConfigDeps {
   prisma: PrismaClient;

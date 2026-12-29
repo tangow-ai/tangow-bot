@@ -180,7 +180,6 @@ describe("run tool selection", () => {
         graphicalToolsAllowed: false,
         groupId: null,
         trigger: "routine",
-        semanticMemoryEnabled: false,
         memoryDisabled: false,
         routineState: on,
       }).map((tool) => tool.name);
@@ -194,7 +193,6 @@ describe("run tool selection", () => {
       pageBrowserAllowed: page,
       groupId: null,
       trigger: "message",
-      semanticMemoryEnabled: false,
       memoryDisabled: false,
     }).map((tool) => tool.name);
     expect(names.includes("browser_snapshot")).toBe(page);
@@ -211,7 +209,6 @@ describe("run tool selection", () => {
       pageBrowserAllowed: options?.pageBrowserAllowed ?? true,
       groupId,
       trigger,
-      semanticMemoryEnabled: false,
       memoryDisabled: groupId != null,
     }).map((tool) => tool.name);
 
@@ -258,7 +255,6 @@ describe("run tool selection", () => {
       graphicalToolsAllowed: true,
       groupId: null,
       trigger: "user",
-      semanticMemoryEnabled: false,
       memoryDisabled: false,
     });
     const schedule = tools.find((tool) => tool.name === "schedule_create");
@@ -603,12 +599,9 @@ describe("createRunExecutor", () => {
       graphicalToolsAllowed: false,
       groupId: null,
       trigger: "messaging",
-      semanticMemoryEnabled: true,
       memoryDisabled: true,
     }).map((tool) => tool.name);
-    expect(tools).not.toContain("recall_memory");
     expect(tools).not.toContain("remember");
-    expect(tools).not.toContain("save_memory");
     expect(tools.some((tool) => tool.startsWith("scratchpad_"))).toBe(false);
     expect(tools).toContain("web_fetch");
   });
@@ -1240,11 +1233,11 @@ description: Prepare standup notes
             modelProvider: null,
             modelId: null,
             thinkingLevel: null,
-            memoryScope: "isolated",
             computer: { id: "computer-1", scope: "private" },
           },
     );
     const prisma = {
+      steeringMessage: { findMany: async () => [] },
       run: {
         findUnique: vi.fn(async () => run),
         findUniqueOrThrow: vi.fn(async () => ({ status: "leased", startedAt: null })),
@@ -1283,7 +1276,6 @@ description: Prepare standup notes
         describe: () => ({ capabilities: { scripted: false } }),
         run: runtimeRun,
       },
-      memoryProviders: { resolve: vi.fn(async () => null) },
       memory: { read: vi.fn(async () => ({ documents: [] })) },
       events: { append: vi.fn(async () => undefined), finalizeRun },
       jobs: { enqueue: vi.fn(async () => undefined) },
@@ -1749,7 +1741,6 @@ describe("buildSystemInstructions", () => {
         expect(instructions).not.toMatch(new RegExp(`(?<![A-Za-z0-9_])${name}\\b`));
       }
     }
-    expect(instructions).toContain("Call mcp__tangow__remember the moment");
     expect(instructions).toContain("remember that when you can");
     expect(instructions).toContain("Use native read, write, edit and bash");
     expect(instructions).not.toContain("mcp__tangow__bash");
@@ -1923,10 +1914,18 @@ describe("buildSystemInstructions", () => {
     expect(instructions.startsWith(parts.botInstructions)).toBe(true);
   });
 
-  it("promises remember only when the tool is exposed, and says when to call it", () => {
+  it("names the available memory tools for each runtime", () => {
     const exposed = buildSystemInstructions(parts);
-    expect(exposed).toContain("Call remember the moment the user states a preference");
-    expect(exposed).toContain("not at the end of the conversation");
+    expect(exposed).toContain("remember");
+    expect(exposed).not.toContain('about: "user"');
+    expect(buildSystemInstructions({ ...parts, scratchpadExposed: false })).not.toContain(
+      "scratchpad_add",
+    );
+    for (const harness of ["claude-code", "codex"] as const) {
+      const instructions = buildHarnessAddendum({ ...parts, userRemember: true }, harness);
+      expect(instructions).toContain("mcp__tangow__remember");
+      expect(instructions).toContain('about: "user"');
+    }
 
     expect(buildSystemInstructions({ ...parts, rememberExposed: false })).not.toContain("remember");
   });
