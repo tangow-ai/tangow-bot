@@ -218,7 +218,7 @@ export async function similarMemories(
     FROM memories m
     CROSS JOIN LATERAL regexp_split_to_table(lower(m.text), '[^[:alnum:]]+') AS word
     JOIN keywords USING (word)
-    WHERE m."groupId" IS NULL AND m.id = ANY(${omittedIds}::text[] ${others}) AND m.id <> ${savedId} AND ${activeMemorySql}
+    WHERE m.id = ANY(${omittedIds}::text[] ${others}) AND m.id <> ${savedId} AND ${activeMemorySql}
     GROUP BY m.id
     HAVING count(DISTINCT word) >= 2
     ORDER BY count(DISTINCT word) DESC, m."createdAt" DESC, m.id DESC

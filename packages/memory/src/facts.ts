@@ -67,14 +67,14 @@ export async function insertFact(
 ) {
   // A pre-channel server would accept a known channel id as a space correction.
   // Its edit and history lookups both stop at hidden rows, including after a rollback.
-  if (data.groupId) data.hiddenAt = new Date();
+  const hiddenAt = data.groupId ? new Date() : data.hiddenAt;
   // The primary key is the only unique constraint. Retry a short id collision.
   for (;;) {
     const id = randomInt(36 ** 8)
       .toString(36)
       .padStart(8, "0");
     const [saved] = await tx.memory.createManyAndReturn({
-      data: [{ ...data, id }],
+      data: [{ ...data, id, hiddenAt }],
       skipDuplicates: true,
     });
     if (saved) return { id: saved.id, created: true };
