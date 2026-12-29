@@ -343,6 +343,8 @@ const EntryShapes = z.discriminatedUnion("type", [
       from: Peer,
       fromSessionId: SessionId.optional(),
       fromEntryId: EntryId.optional(),
+      /** Only a private chain answering the same person can pass on a personal memory read. */
+      privateDelegation: z.literal(true).optional(),
       text: z.string(),
       intent: BotMessageIntent,
       hop: BotMessageHop,
