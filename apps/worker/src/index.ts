@@ -218,6 +218,7 @@ async function main() {
   });
 
   const jobHandlers = createBackgroundJobHandlers({
+    connector: stack.connector,
     executor,
     dataDir,
     decisionProviders,

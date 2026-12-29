@@ -174,7 +174,6 @@ import {
   secretRedactor,
   skillsReferencedInPrompt,
   skillWriteRefusal,
-  spaceLabel,
   spawnBotToolArgs,
   toolRequiresApproval,
   toolRequiresExplicitApproval,
@@ -322,6 +321,7 @@ import {
 } from "./browser-tools.js";
 import {
   agentConnectionTools,
+  BUILTIN_AGENT_TOOL_NAMES,
   builtinAgentTools,
   COMPUTER_COMMAND_TOOLS,
   computerExecTool,
@@ -410,7 +410,12 @@ import {
   parseMcpServerToolArgs,
 } from "./mcp-server-tool.js";
 import type { OmittedMemories } from "./memory-context.js";
-import { loadAgentMemoryContext, similarMemories } from "./memory-context.js";
+import {
+  loadAgentMemoryContext,
+  loadMorningMemoryContext,
+  observationContext,
+  similarMemories,
+} from "./memory-context.js";
 import {
   localMemoryOnly,
   memoryInstructions,
@@ -445,6 +450,7 @@ import { recallScope } from "./recall-scope.js";
 import type { RemoteTransportDependencies } from "./remote-mcp.js";
 import { loadReplyContext } from "./reply-context.js";
 import { createRunComputer } from "./run-computer.js";
+import { connectedAccount, loadRunConnections } from "./run-connections.js";
 import { searchRunsFromTool } from "./run-search-tools.js";
 import {
   commitConsumedRunSecret,
@@ -556,10 +562,6 @@ const MAX_SETUP_ATTEMPTS = 3;
 const TURN_ATTACHMENT_UNAVAILABLE =
   "An attachment in this message could not be loaded. Tell the user the attachment was unavailable and do not guess its contents.";
 const STEERING_ATTACHMENT_UNAVAILABLE = TURN_ATTACHMENT_UNAVAILABLE;
-const BUILTIN_AGENT_TOOL_NAMES = new Set(
-  [...builtinAgentTools, computerExecTool].map((tool) => tool.name),
-);
-
 /** Avoid an expensive remote workspace export when a turn never touched the computer. */
 export function createRunWorkspaceCheckpoint(checkpoint: () => Promise<unknown>) {
   let dirty = false;
@@ -2004,14 +2006,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           runId,
           screenLeaseId: screenLeaseIdForRun(null, runId, fence),
           signal: runAbortController.signal,
-          connectedConnections: connectedPlugins.map((row) => ({
-            id: row.id,
-            connectorId: row.connectorId,
-            externalId: row.provider,
-            displayName: row.displayName,
-            providerRef: row.providerRef ?? undefined,
-            ...(row.spaceLabel ? { spaceId: row.spaceId, spaceLabel: row.spaceLabel } : {}),
-          })),
+          connectedConnections: connectedPlugins.map(connectedAccount),
           connectedProviders: connectedComposio.map((row) => row.provider),
         };
         // A background helper is no turn of the thread: the person sees only its parent's words.
@@ -6278,8 +6273,22 @@ export function createRunExecutor(deps: ExecutorDeps) {
         // and the history before this turn stay byte-identical and the provider can cache them.
         const clock = formatCurrentTimeInstruction(new Date(), personTime.timezone);
         const promptSecrets = runSecrets.flatMap((secret) => [secret, escapePromptData(secret)]);
+        const primaryMemory = allSpaces && canRecall() && remoteMemory;
+        const morningMemory =
+          primaryMemory && routine?.internal === "morning"
+            ? await loadMorningMemoryContext(deps, context, bot)
+            : undefined;
+        const observations =
+          primaryMemory &&
+          ownPrivateBot &&
+          !backgroundHelper &&
+          (userInitiated || (wakeRun && routine?.internal === "morning"))
+            ? await observationContext(deps.prisma, run.userId)
+            : undefined;
         const turnHead = [
           memoryContext ? redactSecrets(memoryContext, promptSecrets) : undefined,
+          morningMemory ? redactSecrets(morningMemory, promptSecrets) : undefined,
+          observations ? redactSecrets(observations, promptSecrets) : undefined,
           scratchpadContext ? redactSecrets(scratchpadContext, promptSecrets) : undefined,
         ];
         const activeHelpers =
@@ -9434,54 +9443,6 @@ async function runSandboxCommand(
 
 /** The connectors of a person's own apps, as opposed to Tangow's built-in destinations. */
 const PERSON_APP_CONNECTORS = new Set(["composio", "mcp"]);
-
-/**
- * The run's person's accounts in the run's space. Their primary bot answering them adds their Composio accounts
- * in every other live space they belong to, each labeled with its space, but only those connected
- * to a real account: one without would fall back to the run space's account when called.
- */
-export async function loadRunConnections(
-  prisma: PrismaClient,
-  run: { userId: string; spaceId: string },
-  allSpaces: boolean,
-) {
-  const others = allSpaces
-    ? (await personSpaces(prisma, run.userId)).filter((space) => space.id !== run.spaceId)
-    : [];
-  const rows = await prisma.connection.findMany({
-    where: others.length
-      ? {
-          userId: run.userId,
-          OR: [
-            { spaceId: run.spaceId },
-            {
-              spaceId: { in: others.map((space) => space.id) },
-              connectorId: "composio",
-              status: "connected",
-              providerRef: { not: null },
-            },
-          ],
-        }
-      : { userId: run.userId, spaceId: run.spaceId },
-    select: {
-      id: true,
-      spaceId: true,
-      connectorId: true,
-      provider: true,
-      providerRef: true,
-      displayName: true,
-      status: true,
-    },
-    orderBy: { id: "asc" },
-  });
-  const labels = new Map(others.map((space) => [space.id, spaceLabel(space)]));
-  return rows.flatMap((row): Array<(typeof rows)[number] & { spaceLabel?: string }> => {
-    const label = labels.get(row.spaceId);
-    if (!label) return [row];
-    const ref = row.providerRef?.trim().toLowerCase();
-    return ref && ref !== row.provider.trim().toLowerCase() ? [{ ...row, spaceLabel: label }] : [];
-  });
-}
 
 /** The owner keeps every app; anyone else running the bot gets only the apps its owner declared. */
 export function declaredOnly<T extends { connectorId: string; provider: string }>(

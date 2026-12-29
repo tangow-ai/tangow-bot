@@ -137,6 +137,107 @@ describeWithDatabase("Composio catalog reconciliation", () => {
     ).resolves.toEqual([]);
   });
 
+  it("checks all cited apps across live memberships and remembers a disconnect opt-out", async () => {
+    const cookie = await signup(app, `night-${stamp}@example.test`, "Night");
+    const outsider = await signup(app, `outside-${stamp}@example.test`, "Outside");
+    const { userId, spaceId } = await rpc<Actor>(app, cookie, "me");
+    const second = await rpc<Space>(app, cookie, "spaces/create", { name: "Studio" });
+    const db = handles.prisma;
+    const connect = () =>
+      rpc<{ connectionId: string }>(
+        app,
+        cookie,
+        "connections/begin",
+        { connectorId: "composio", provider: "GMAIL", displayName: "Mail" },
+        spaceId,
+      );
+    const { connectionId } = await connect();
+    const mcp = await db.mcpServer.create({
+      data: {
+        spaceId: second.id,
+        userId,
+        name: "Issues",
+        slug: "issues",
+        transport: "streamable_http",
+      },
+    });
+    const seenIn = [connectionId, mcp.id];
+    const id = "recent";
+    await db.observation.createMany({
+      data: [
+        { id, userId, text: "A conflict", seenIn },
+        { id: "empty", userId, text: "No source", seenIn: [] },
+      ],
+    });
+    const list = (as = cookie) => rpc(app, as, "memory/observations");
+    expect(await list()).toEqual([]);
+    await db.user.update({ where: { id: userId }, data: { dreamOn: true } });
+    const set = (nightRead: boolean, as = cookie) =>
+      rpc(app, as, "memory/setNightRead", { kind: "connection", id: connectionId, nightRead });
+    const apps = () => rpc(app, cookie, "memory/nightApps");
+    expect(await apps()).toMatchObject([
+      { id: connectionId, name: "Gmail", accountName: "Mail", space: "Personal" },
+      { id: mcp.id, name: "Issues", space: "Studio" },
+    ]);
+    expect(await list()).toMatchObject([{ id, apps: ["Gmail", "Issues"] }]);
+    const cold = vi.spyOn(composio, "cachedAppName").mockReturnValue(undefined);
+    expect(await apps()).toMatchObject([{ id: connectionId, name: "Mail" }, { id: mcp.id }]);
+    expect(await list()).toMatchObject([{ id, apps: ["Mail", "Issues"] }]);
+    cold.mockRestore();
+    expect(await list(outsider)).toEqual([]);
+    await expect(set(false, outsider)).rejects.toThrow();
+    await set(false);
+    expect(await list()).toEqual([]);
+    await set(true);
+    await db.mcpServer.update({ where: { id: mcp.id }, data: { enabled: false } });
+    expect(await list()).toEqual([]);
+    await db.mcpServer.update({ where: { id: mcp.id }, data: { enabled: true } });
+    await db.space.update({ where: { id: second.id }, data: { deletingAt: new Date() } });
+    expect(await list()).toEqual([]);
+    await db.space.update({ where: { id: second.id }, data: { deletingAt: null } });
+    expect(await list()).toMatchObject([{ id }]);
+    await set(false);
+    await rpc(app, cookie, "connections/revoke", { connectionId }, spaceId);
+    const replacement = await connect();
+    expect(await rpc(app, cookie, "memory/nightApps")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: replacement.connectionId, nightRead: false }),
+        expect.objectContaining({ id: mcp.id, nightRead: true }),
+      ]),
+    );
+    expect(await list()).toEqual([]);
+    await db.observation.update({ where: { id }, data: { seenIn: [mcp.id] } });
+    await db.spaceMember.deleteMany({ where: { userId, spaceId: second.id } });
+    expect(await list()).toEqual([]);
+  });
+
+  it("forgets only active observations citing an explicitly disconnected OAuth server", async () => {
+    const cookie = await signup(app, `disconnect-${stamp}@example.test`, "Disconnect");
+    const { userId, spaceId } = await rpc<Actor>(app, cookie, "me");
+    const db = handles.prisma;
+    const owner = { userId, spaceId };
+    const secret = await new EncryptedSecretStore(TEST_ENCRYPTION_KEY).put(
+      JSON.stringify({ oauth: { tokens: { access_token: "test" } } }),
+      { ...owner, operationId: "test", traceId: "test", signal: new AbortController().signal },
+    );
+    await db.secret.create({ data: { ...owner, ...secret, kind: "mcp" } });
+    const server = await db.mcpServer.create({
+      data: { ...owner, name: "Docs", slug: "docs", secretId: secret.id, transport: "sse" },
+    });
+    const seenIn = [server.id, "mail"];
+    await db.observation.createMany({
+      data: [
+        { id: "shared", userId, text: "Shared", seenIn },
+        { id: "denied", userId, text: "Denied", seenIn, dismissedAt: new Date() },
+        { id: "other", userId, text: "Other", seenIn: ["mail"] },
+      ],
+    });
+    await rpc(app, cookie, "mcp/oauth/disconnect", { serverId: server.id });
+    expect(
+      await db.observation.findMany({ where: { userId }, orderBy: { id: "asc" } }),
+    ).toMatchObject([{ id: "denied", dismissedAt: expect.any(Date) }, { id: "other" }]);
+  });
+
   it("keeps a second connected account for the same provider and renames it", async () => {
     const cookie = await signup(app, `multi-account-${stamp}@tangow.test`, "Multi Account");
     const first = await rpc<{ connectionId: string }>(app, cookie, "connections/begin", {
