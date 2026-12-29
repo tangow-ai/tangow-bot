@@ -2988,13 +2988,20 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         saveMemory(deps, context.actor, input),
       ),
       listRecords: authed.memory.listRecords.handler(({ context, input }) =>
-        listMemories(deps.prisma, context.actor, input.botId, input.removed, cachedAppName),
+        "groupId" in input
+          ? listMemories(deps.prisma, context.actor, input)
+          : listMemories(deps.prisma, context.actor, input.botId, input.removed, cachedAppName),
       ),
       restore: authed.memory.restore.handler(({ context, input }) =>
         restoreMemory(deps.prisma, context.actor, input.id),
       ),
       delete: authed.memory.delete.handler(({ context, input }) =>
-        deleteMemory(deps.prisma, context.actor, input.id, input.account),
+        deleteMemory(
+          deps.prisma,
+          context.actor,
+          input.id,
+          "groupId" in input ? input : input.account,
+        ),
       ),
       list: authed.memory.list.handler(async ({ context, input }) => {
         const docs = await deps.prisma.memoryDocument.findMany({

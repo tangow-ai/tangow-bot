@@ -284,7 +284,16 @@ export type MarkdownMemoryScope = "bot" | "user" | "team";
 
 export const ABOUT_YOU = { scope: "user", path: "About you.md", acrossSpaces: true } as const;
 
-export interface MemoryReadRequest {
+export type MemoryReadRequest =
+  | MarkdownReadRequest
+  | {
+      scope: "group";
+      groupId: string;
+      botId: string;
+      acrossSpaces?: never;
+    };
+
+export interface MarkdownReadRequest {
   /** Only the About you document lives outside the current space. */
   acrossSpaces?: true;
   scope: MarkdownMemoryScope;
@@ -302,10 +311,13 @@ export class MemoryEditError extends Error {
 }
 
 export type SaveMemoryRequest = (
+  | { scope: "group"; groupId: string }
   | { scope: "user" }
   | { scope: "space"; spaceId?: string }
   | { scope: "bot" | "team"; botId: string }
 ) & {
+  /** A channel run needs live membership even for an explicit private save. */
+  sourceGroupId?: string;
   replaces?: {
     id: string;
     botId: string;
@@ -343,7 +355,7 @@ export interface MemorySearchResult {
   score: number;
 }
 
-export interface MemoryCommitRequest extends MemoryReadRequest {
+export interface MemoryCommitRequest extends MarkdownReadRequest {
   path: string;
   content: string;
   /**

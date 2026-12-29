@@ -727,6 +727,7 @@ export const ImportAgentSkillInput = z.object({
 
 const memoryText = z.string().trim().min(1);
 export const SaveMemorySchema = z.union([
+  z.strictObject({ text: memoryText, groupId: Id, id: Id.optional() }),
   z.strictObject({ text: memoryText, spaceId: Id.nullable() }),
   z.strictObject({ text: memoryText, id: Id }),
 ]);
@@ -736,7 +737,7 @@ export const MemoryRecordSchema = z.object({
   apps: z.array(z.string()).optional(),
   endedAt: z.string().optional(),
   id: Id,
-  scope: z.enum(["user", "space", "bot", "team"]),
+  scope: z.enum(["user", "space", "bot", "team", "group"]),
   text: z.string(),
   createdAt: z.string(),
   canDelete: z.boolean(),
