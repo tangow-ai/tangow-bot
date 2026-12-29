@@ -1,12 +1,21 @@
 import { useLingui } from "@lingui/react/macro";
 import type {
+  Bot,
   BotSecretDestination,
   SharedVaultItem,
   SpaceMembers,
+  VaultBots,
   VaultItem,
   VaultList,
 } from "@tangow/contracts";
-import { filterVault, keyAudienceLabel, keyName, siteOrigin, vaultInitial } from "@tangow/core";
+import {
+  filterVault,
+  keyAudienceLabel,
+  keyName,
+  siteOrigin,
+  vaultBotLabel,
+  vaultInitial,
+} from "@tangow/core";
 import {
   Button,
   Checkbox,
@@ -31,6 +40,7 @@ import { PendingRead, SettingsGroup, useConfirm } from "./bot-page/page-kit";
 
 type AuthType = BotSecretDestination["auth"]["type"];
 
+type VaultBot = Pick<Bot, "id" | "name">;
 type Member = SpaceMembers["members"][number];
 type Space = { id: string; name: string };
 type VaultDialog =
@@ -42,10 +52,19 @@ type VaultDialog =
  * The person's credentials in this space, then the ones others share with them (read-only).
  * Values are write-only: never read back.
  */
-export function VaultSettingsPanel({ space, userId }: { space?: Space; userId?: string }) {
+export function VaultSettingsPanel({
+  space,
+  userId,
+  bots,
+}: {
+  space?: Space;
+  userId?: string;
+  bots: readonly Bot[];
+}) {
   const { t } = useLingui();
   const [vault, setVault] = useState<VaultList | null>(null);
   const [people, setPeople] = useState<Member[]>([]);
+  const ownedBots = bots.filter((bot) => bot.isOwner && !bot.archivedAt);
   const [failed, setFailed] = useState(false);
   const [selection, setSelection] = useState<VaultDialog | null>(null);
   const [query, setQuery] = useState("");
@@ -155,6 +174,7 @@ export function VaultSettingsPanel({ space, userId }: { space?: Space; userId?: 
       {selection?.kind === "detail" ? (
         <VaultDetailDialog
           item={selection.item}
+          bots={ownedBots}
           sharedWith={"ownerName" in selection.item ? "" : sharedWith(selection.item)}
           onClose={() => setSelection(null)}
           onRemoved={onSaved}
@@ -165,6 +185,7 @@ export function VaultSettingsPanel({ space, userId }: { space?: Space; userId?: 
           item={selection.kind === "edit" ? selection.item : null}
           space={space}
           people={people}
+          bots={ownedBots}
           onShared={load}
           onClose={() => setSelection(null)}
           onSaved={onSaved}
@@ -190,12 +211,14 @@ function VaultTile({ item }: { item: BotSecretDestination }) {
 function VaultDetailDialog({
   item,
   sharedWith,
+  bots,
   onClose,
   onRemoved,
   onEdit,
 }: {
   item: VaultItem | SharedVaultItem;
   sharedWith: string;
+  bots: readonly VaultBot[];
   onClose: () => void;
   onRemoved: () => void;
   onEdit: (item: VaultItem) => void;
@@ -206,6 +229,15 @@ function VaultDetailDialog({
   const [error, setError] = useState<string | null>(null);
   const owned = "ownerName" in item ? null : item;
   const auth = item.auth;
+  const botsLabel = owned
+    ? vaultBotLabel(owned.bots, bots, {
+        all: t`All bots`,
+        none: t`No bots`,
+        selected: t`Selected bots`,
+      })
+    : "allBots" in item && item.allBots
+      ? t`All bots`
+      : t`Selected bots`;
 
   async function remove() {
     if (!owned || busy || !(await confirm(t`Remove ${owned.name}?`, t`Remove`))) return;
@@ -251,6 +283,7 @@ function VaultDetailDialog({
             <SettingRow label={t`Username`} subline={auth.username} className="break-all" />
           ) : null}
           <SettingRow label={t`Key`} subline={<span aria-hidden>••••••••••••</span>} />
+          <SettingRow label={t`Bots`} subline={botsLabel} />
           {"ownerName" in item ? (
             <SettingRow label={t`Shared by`} subline={item.ownerName} />
           ) : null}
@@ -289,6 +322,7 @@ function VaultItemDialog({
   item,
   space,
   people,
+  bots,
   onShared,
   onClose,
   onSaved,
@@ -296,11 +330,14 @@ function VaultItemDialog({
   item: VaultItem | null;
   space?: Space;
   people: Member[];
+  bots: readonly VaultBot[];
   onShared: () => void;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const { t } = useLingui();
+  const [allowedBots, setAllowedBots] = useState<VaultBots>(item?.bots ?? "all");
+  const [botsPending, setBotsPending] = useState(false);
   const [site, setSite] = useState("");
   const [name, setName] = useState("");
   const [authType, setAuthType] = useState<AuthType>("bearer");
@@ -325,15 +362,36 @@ function VaultItemDialog({
     }
   }
 
+  async function changeBots(next: VaultBots) {
+    if (busy || botsPending) return;
+    if (!item) {
+      setAllowedBots(next);
+      return;
+    }
+    setBotsPending(true);
+    setError(null);
+    try {
+      await rpc.vault.setBots({ name: item.name, bots: next });
+      setAllowedBots(next);
+      onShared();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t`Couldn't save`);
+    } finally {
+      setBotsPending(false);
+    }
+  }
+
   function save() {
-    if (!ready || busy) return;
+    if (!ready || busy || botsPending) return;
     const auth: BotSecretDestination["auth"] =
       authType === "header"
         ? { type: "header", name: authField.trim() }
         : authType === "basic"
           ? { type: "basic", username: authField.trim() }
           : { type: "bearer" };
-    const destination = item ?? { name, origin: siteOrigin(site), auth };
+    const destination = item
+      ? { name: item.name, origin: item.origin, auth: item.auth }
+      : { name, origin: siteOrigin(site), auth, bots: allowedBots };
     // Cleared before the request, so the value is never shown again.
     setValue("");
     void run(() => rpc.vault.put({ ...destination, value }));
@@ -343,7 +401,7 @@ function VaultItemDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !busy) onClose();
+        if (!open && !busy && !botsPending) onClose();
       }}
     >
       <DialogContent
@@ -354,8 +412,20 @@ function VaultItemDialog({
         <DialogHeader>
           <DialogTitle>{item ? item.name : t`New API key`}</DialogTitle>
         </DialogHeader>
+        <VaultBotPicker
+          selection={allowedBots}
+          bots={bots}
+          disabled={busy || botsPending}
+          onChange={(next) => void changeBots(next)}
+        />
         {item && space && people.length > 0 ? (
-          <KeySharing item={item} space={space} people={people} onShared={onShared} />
+          <KeySharing
+            item={item}
+            allBots={allowedBots === "all"}
+            space={space}
+            people={people}
+            onShared={onShared}
+          />
         ) : null}
         <form
           className="flex flex-col gap-4"
@@ -418,10 +488,15 @@ function VaultItemDialog({
           />
           {error ? <p className="text-meta text-destructive">{error}</p> : null}
           <DialogFooter className="flex-row justify-end">
-            <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy || botsPending}
+              onClick={onClose}
+            >
               {t`Cancel`}
             </Button>
-            <Button type="submit" disabled={busy || !ready}>
+            <Button type="submit" disabled={busy || botsPending || !ready}>
               {item ? t`Replace key` : t`Save`}
             </Button>
           </DialogFooter>
@@ -431,17 +506,78 @@ function VaultItemDialog({
   );
 }
 
+function VaultBotPicker({
+  selection,
+  bots,
+  disabled,
+  onChange,
+}: {
+  selection: VaultBots;
+  bots: readonly VaultBot[];
+  disabled: boolean;
+  onChange: (selection: VaultBots) => void;
+}) {
+  const { t } = useLingui();
+  const [open, setOpen] = useState(false);
+  const label = vaultBotLabel(selection, bots, {
+    all: t`All bots`,
+    none: t`No bots`,
+    selected: t`Selected bots`,
+  });
+  const selected = bots
+    .filter((bot) => selection !== "all" && selection.includes(bot.id))
+    .map((bot) => bot.id);
+
+  return (
+    <SettingsGroup>
+      <SettingRow
+        label={t`Bots`}
+        subline={label}
+        chevron
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      />
+      {open ? (
+        <SettingRow label={t`All bots`}>
+          <Switch
+            checked={selection === "all"}
+            aria-label={t`All bots`}
+            disabled={disabled}
+            onCheckedChange={(checked) => onChange(checked ? "all" : [])}
+          />
+        </SettingRow>
+      ) : null}
+      {open && selection !== "all"
+        ? bots.map((bot) => (
+            <SettingRow key={bot.id} label={bot.name}>
+              <Checkbox
+                aria-label={bot.name}
+                checked={selected.includes(bot.id)}
+                disabled={disabled}
+                onCheckedChange={(checked) =>
+                  onChange(checked ? [...selected, bot.id] : selected.filter((id) => id !== bot.id))
+                }
+              />
+            </SettingRow>
+          ))
+        : null}
+    </SettingsGroup>
+  );
+}
+
 /**
  * Who the owner shares one key with; each change saves itself. "Everyone" is the owner's explicit
  * choice and also covers people who join the space later.
  */
 function KeySharing({
   item,
+  allBots,
   space,
   people,
   onShared,
 }: {
   item: VaultItem;
+  allBots: boolean;
   space: Space;
   people: Member[];
   onShared: () => void;
@@ -511,11 +647,15 @@ function KeySharing({
       </SettingsGroup>
       {share.space ? (
         <p className="text-meta text-muted-foreground">
-          {t`Every current and future member of ${space.name} can use this key on its site, from their bots and yours that you can see, including webhooks and routines.`}
+          {allBots
+            ? t`Every current and future member of ${space.name} can use this key on its site, from their bots and yours that you can see, including webhooks and routines.`
+            : t`Current and future members of ${space.name} can use this key on its site through the selected bots they can access.`}
         </p>
       ) : share.userIds.length > 0 ? (
         <p className="text-meta text-muted-foreground">
-          {t`These people can use this key on its site, from their bots and yours that you can see, including webhooks and routines.`}
+          {allBots
+            ? t`These people can use this key on its site, from their bots and yours that you can see, including webhooks and routines.`
+            : t`These people can use this key on its site through the selected bots they can access.`}
         </p>
       ) : null}
       {error ? <p className="text-meta text-destructive">{error}</p> : null}

@@ -1,13 +1,21 @@
-import type { BotSecretDestination, VaultItem as Key } from "@tangow/contracts";
+import type { BotSecretDestination, VaultItem as Key, VaultBots } from "@tangow/contracts";
 import { SharedVaultItem, VaultItem as VaultItemSchema } from "@tangow/contracts";
-import { keyName, siteOrigin } from "@tangow/core";
+import { keyName, siteOrigin, vaultBotLabel } from "@tangow/core";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { Group, InkSwitch, Row } from "../components/bot-page/kit";
+import {
+  Group,
+  InkSwitch,
+  LoadFailed,
+  LoadingRows,
+  Row,
+  useFocusedRead,
+} from "../components/bot-page/kit";
 import { SpokenError } from "../components/bot-page/spoken-error";
 import { UserAvatar } from "../components/user-avatar";
+import type { MobileBot } from "../lib/api";
 import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
 import { useI18n } from "../lib/i18n";
@@ -19,6 +27,13 @@ import type { VaultScreen } from "../lib/vault";
 import { readSpacePeople } from "../lib/vault";
 
 type AuthType = BotSecretDestination["auth"]["type"];
+
+type VaultBot = Pick<MobileBot, "id" | "name">;
+
+async function readVaultBots() {
+  const bots = await rpc<MobileBot[]>("bots/list");
+  return bots.filter((bot) => bot.isOwner && !bot.archivedAt);
+}
 
 function readItem(param?: string) {
   if (!param) return null;
@@ -40,6 +55,15 @@ export default function VaultItem() {
   const params = useLocalSearchParams<{ item?: string }>();
   const selected = readItem(params.item);
   const item = selected && !("ownerName" in selected) ? selected : null;
+  const { read, retry } = useFocusedRead(readVaultBots, []);
+  const bots = read.kind === "ready" ? read.value : null;
+  const [allowedBots, setAllowedBots] = useState<VaultBots>(item?.bots ?? "all");
+  const [botsPending, setBotsPending] = useState(false);
+  const botsLabel = vaultBotLabel(allowedBots, bots, {
+    all: t("All bots"),
+    none: t("No bots"),
+    selected: t("Selected bots"),
+  });
   const [editing, setEditing] = useState(false);
   const [site, setSite] = useState("");
   const [name, setName] = useState("");
@@ -70,8 +94,26 @@ export default function VaultItem() {
     }
   }
 
+  async function changeBots(next: VaultBots) {
+    if (busy || botsPending) return;
+    if (!item) {
+      setAllowedBots(next);
+      return;
+    }
+    setBotsPending(true);
+    setError(null);
+    try {
+      await rpc("vault/setBots", { name: item.name, bots: next });
+      setAllowedBots(next);
+    } catch (cause) {
+      setError(serverMessage(cause) || t("Could not save"));
+    } finally {
+      setBotsPending(false);
+    }
+  }
+
   function save() {
-    if (!ready || busy) return;
+    if (!ready || busy || botsPending) return;
     const auth: BotSecretDestination["auth"] =
       authType === "header"
         ? { type: "header", name: authField.trim() }
@@ -80,7 +122,7 @@ export default function VaultItem() {
           : { type: "bearer" };
     const destination = item
       ? { name: item.name, origin: item.origin, auth: item.auth }
-      : { name, origin: siteOrigin(site), auth };
+      : { name, origin: siteOrigin(site), auth, bots: allowedBots };
     // Cleared before the request, so the value is never shown again.
     setValue("");
     void run(() => rpc("vault/put", { ...destination, value }), t("Could not save"));
@@ -126,7 +168,11 @@ export default function VaultItem() {
             ],
           }}
         />
-        <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        <ScrollView
+          style={styles.screen}
+          contentContainerStyle={styles.content}
+          contentInsetAdjustmentBehavior="automatic"
+        >
           <Group>
             <Row label={t("Site")} subline={new URL(selected.origin).host} />
             <Row
@@ -138,6 +184,17 @@ export default function VaultItem() {
             {auth.type === "header" ? <Row label={t("Header name")} subline={auth.name} /> : null}
             {auth.type === "basic" ? <Row label={t("Username")} subline={auth.username} /> : null}
             <Row label={t("Key")} subline="••••••••••••" />
+            <Row
+              label={t("Bots")}
+              subline={
+                "allBots" in selected
+                  ? selected.allBots
+                    ? t("All bots")
+                    : t("Selected bots")
+                  : botsLabel
+              }
+              sublineLines={2}
+            />
             {"ownerName" in selected ? (
               <Row label={t("Shared by")} subline={selected.ownerName} />
             ) : null}
@@ -193,7 +250,7 @@ export default function VaultItem() {
               label: t("Cancel"),
               variant: "plain",
               hidesSharedBackground: true,
-              disabled: busy,
+              disabled: busy || botsPending,
               onPress: close,
             },
           ],
@@ -202,7 +259,7 @@ export default function VaultItem() {
               type: "button",
               label: item ? t("Replace key") : t("Save"),
               variant: "done",
-              disabled: busy || !ready,
+              disabled: busy || botsPending || !ready,
               onPress: save,
             },
           ],
@@ -211,15 +268,24 @@ export default function VaultItem() {
       <ScrollView
         style={styles.screen}
         contentContainerStyle={styles.content}
+        contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
       >
+        <VaultBotPicker
+          selection={allowedBots}
+          label={botsLabel}
+          bots={bots}
+          failed={read.kind === "failed"}
+          onRetry={retry}
+          disabled={busy || botsPending}
+          onChange={(next) => void changeBots(next)}
+        />
         {item ? null : (
           <>
             {field(t("Site"), site, setSite, {
               placeholder: "api.example.com",
               keyboardType: "url",
-              autoFocus: true,
             })}
             {field(t("Name"), name, (next) => setName(keyName(next)), {
               placeholder: "example_api",
@@ -250,11 +316,10 @@ export default function VaultItem() {
                 : null}
           </>
         )}
-        {item ? <KeySharing item={item} /> : null}
+        {item ? <KeySharing item={item} allBots={allowedBots === "all"} /> : null}
         {field(t("Key"), value, setValue, {
           secureTextEntry: true,
           autoComplete: "off",
-          autoFocus: item !== null,
         })}
         <SpokenError>{error}</SpokenError>
       </ScrollView>
@@ -262,11 +327,86 @@ export default function VaultItem() {
   );
 }
 
+function VaultBotPicker({
+  selection,
+  label,
+  bots,
+  failed,
+  onRetry,
+  disabled,
+  onChange,
+}: {
+  selection: VaultBots;
+  label: string;
+  bots: readonly VaultBot[] | null;
+  failed: boolean;
+  onRetry: () => void;
+  disabled: boolean;
+  onChange: (selection: VaultBots) => void;
+}) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const selected =
+    bots?.filter((bot) => selection !== "all" && selection.includes(bot.id)).map((bot) => bot.id) ??
+    [];
+
+  return (
+    <Group>
+      <Row
+        label={t("Bots")}
+        subline={label}
+        chevron={open ? "down" : true}
+        expanded={open}
+        onPress={() => setOpen(!open)}
+      />
+      {open ? (
+        <Row
+          label={t("All bots")}
+          control={
+            <InkSwitch
+              accessibilityLabel={t("All bots")}
+              value={selection === "all"}
+              disabled={disabled}
+              onValueChange={(checked) => onChange(checked ? "all" : [])}
+            />
+          }
+        />
+      ) : null}
+      {open && selection !== "all" ? (
+        bots ? (
+          bots.map((bot) => (
+            <Row
+              key={bot.id}
+              label={bot.name}
+              control={
+                <InkSwitch
+                  accessibilityLabel={bot.name}
+                  value={selected.includes(bot.id)}
+                  disabled={disabled}
+                  onValueChange={(checked) =>
+                    onChange(
+                      checked ? [...selected, bot.id] : selected.filter((id) => id !== bot.id),
+                    )
+                  }
+                />
+              }
+            />
+          ))
+        ) : failed ? (
+          <LoadFailed onRetry={onRetry} />
+        ) : (
+          <LoadingRows />
+        )
+      ) : null}
+    </Group>
+  );
+}
+
 /**
  * Who the owner shares one key with; each change saves itself. "Everyone" is the owner's explicit
  * choice and also covers people who join the space later.
  */
-function KeySharing({ item }: { item: Key }) {
+function KeySharing({ item, allBots }: { item: Key; allBots: boolean }) {
   const { t } = useI18n();
   const styles = useThemedStyles(createVaultItemStyles);
   const [others, setOthers] = useState<Omit<VaultScreen, "vault"> | null>(null);
@@ -344,16 +484,25 @@ function KeySharing({ item }: { item: Key }) {
       </Group>
       {share.space ? (
         <Text style={styles.note}>
-          {t(
-            "Every current and future member of {space} can use this key on its site, from their bots and yours that you can see, including webhooks and routines.",
-            { space: others.space.name },
-          )}
+          {allBots
+            ? t(
+                "Every current and future member of {space} can use this key on its site, from their bots and yours that you can see, including webhooks and routines.",
+                { space: others.space.name },
+              )
+            : t(
+                "Current and future members of {space} can use this key on its site through the selected bots they can access.",
+                { space: others.space.name },
+              )}
         </Text>
       ) : share.userIds.length > 0 ? (
         <Text style={styles.note}>
-          {t(
-            "These people can use this key on its site, from their bots and yours that you can see, including webhooks and routines.",
-          )}
+          {allBots
+            ? t(
+                "These people can use this key on its site, from their bots and yours that you can see, including webhooks and routines.",
+              )
+            : t(
+                "These people can use this key on its site through the selected bots they can access.",
+              )}
         </Text>
       ) : null}
       <SpokenError>{error}</SpokenError>

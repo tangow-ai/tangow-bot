@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import type { ComputerListItem } from "@tangow/contracts";
+import type { Bot, ComputerListItem } from "@tangow/contracts";
 import type { MissingModelAccount } from "@tangow/core";
 import {
   Button,
@@ -67,6 +67,7 @@ export function SettingsOverlay({
   onClose,
   onVoiceStatusMaybeChanged,
   userId,
+  bots = [],
 }: {
   email?: string | null;
   name: string;
@@ -86,6 +87,7 @@ export function SettingsOverlay({
   onClose: () => void;
   onVoiceStatusMaybeChanged?: () => void;
   userId?: string;
+  bots?: readonly Bot[];
 }) {
   const { t } = useLingui();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -387,7 +389,7 @@ export function SettingsOverlay({
               ) : null}
               {section === "usage" ? <UsageSettingsPanel panelRef={usageRef} /> : null}
               {section === "vault" ? (
-                <VaultSettingsPanel space={currentSpace} userId={userId} />
+                <VaultSettingsPanel space={currentSpace} userId={userId} bots={bots} />
               ) : null}
               {section === "computer" ? (
                 <ComputerSettingsPanel onUpdateAvailableChange={setComputerUpdateAvailable} />

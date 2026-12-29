@@ -591,6 +591,7 @@ export function ShellOverlays({
             initials={initials}
             image={userImage}
             userId={bootstrapMe?.userId}
+            bots={bots}
             email={email}
             initialSection={overlays.settingsSection}
             initialAccount={overlays.settingsAccount}

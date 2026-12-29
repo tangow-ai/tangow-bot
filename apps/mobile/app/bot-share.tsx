@@ -30,7 +30,7 @@ import { nativeTextStyle } from "../lib/typography";
  * Who besides its owner uses the bot: everyone in the Space, or the people switched on. Each change
  * saves itself; nobody on means only the owner. Once shared, the bot uses only the skills switched
  * on for it, and a member's run only the apps and MCP servers switched on, with the member's own
- * accounts and credentials. The keys this bot saved can be shared with the same audience, one
+ * accounts and credentials. The owner’s keys this bot can use can be shared with the same audience, one
  * explicit switch each. Mirrors web's share sheet; the rules are `@tangow/core`'s.
  */
 export default function BotShareScreen() {
@@ -250,11 +250,11 @@ export default function BotShareScreen() {
                 <Text style={styles.note}>
                   {everyone
                     ? t(
-                        "Every current and future member of {space} can use the keys switched on, each on its own site, from their bots and yours that you can see, including webhooks and routines.",
+                        "Every current and future member of {space} can use the keys switched on when they use this bot. Use on other bots depends on each key’s settings in Vault.",
                         { space: spaceName },
                       )
                     : t(
-                        "These people can use the keys switched on, each on its own site, from their bots and yours that you can see, including webhooks and routines.",
+                        "These people can use the keys switched on when they use this bot. Use on other bots depends on each key’s settings in Vault.",
                       )}
                 </Text>
               </>

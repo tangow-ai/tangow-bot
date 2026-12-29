@@ -5132,3 +5132,39 @@ msgstr ""
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
+
+#: src/pages/VaultSettingsPanel.tsx:245
+#: src/pages/VaultSettingsPanel.tsx:250
+#: src/pages/VaultSettingsPanel.tsx:544
+#: src/pages/VaultSettingsPanel.tsx:562
+#: src/pages/VaultSettingsPanel.tsx:565
+msgid "All bots"
+msgstr ""
+
+#. placeholder {0}: space.name
+#: src/pages/VaultSettingsPanel.tsx:677
+msgid "Current and future members of {0} can use this key on its site through the selected bots they can access."
+msgstr ""
+
+#: src/pages/ShareBotDialog.tsx:258
+msgid "Every current and future member of {spaceName} can use ticked keys on this bot. Use on other bots depends on each key’s settings in Vault."
+msgstr ""
+
+#: src/pages/VaultSettingsPanel.tsx:246
+#: src/pages/VaultSettingsPanel.tsx:545
+msgid "No bots"
+msgstr ""
+
+#: src/pages/VaultSettingsPanel.tsx:247
+#: src/pages/VaultSettingsPanel.tsx:251
+#: src/pages/VaultSettingsPanel.tsx:546
+msgid "Selected bots"
+msgstr ""
+
+#: src/pages/VaultSettingsPanel.tsx:683
+msgid "These people can use this key on its site through the selected bots they can access."
+msgstr ""
+
+#: src/pages/ShareBotDialog.tsx:259
+msgid "These people can use ticked keys on this bot. Use on other bots depends on each key’s settings in Vault."
+msgstr ""

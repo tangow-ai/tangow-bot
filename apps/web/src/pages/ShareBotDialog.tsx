@@ -51,7 +51,7 @@ async function givenServers(botId: string) {
  * Who besides its owner uses the bot: everyone in the Space, or the people ticked. Each change
  * saves itself; no one ticked means only the owner. Once shared, the bot uses only the skills
  * ticked for it, and a member's run only the apps and MCP servers ticked, with the member's own
- * accounts and credentials. The keys this bot saved can be shared with the same audience, one
+ * accounts and credentials. The owner’s keys this bot can use can be shared with the same audience, one
  * explicit tick each.
  */
 export function ShareBotDialog({
@@ -255,8 +255,8 @@ export function ShareBotDialog({
                 </SettingsGroup>
                 <p className="text-meta text-muted-foreground">
                   {everyone
-                    ? t`Every current and future member of ${spaceName} can use ticked keys on their sites, from their bots and yours that you can see, including webhooks and routines.`
-                    : t`These people can use ticked keys on their sites, from their bots and yours that you can see, including webhooks and routines.`}
+                    ? t`Every current and future member of ${spaceName} can use ticked keys on this bot. Use on other bots depends on each key’s settings in Vault.`
+                    : t`These people can use ticked keys on this bot. Use on other bots depends on each key’s settings in Vault.`}
                 </p>
               </div>
             ) : null}

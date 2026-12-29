@@ -56,6 +56,9 @@ export const ZH_MESSAGES: Record<string, string> = {
   Complex: "复杂",
   "Private Computer": "专用电脑",
   Bots: "机器人",
+  "All bots": "所有机器人",
+  "No bots": "无机器人",
+  "Selected bots": "选定的机器人",
   "Direct messages": "私信",
   "Busy. Try again when idle.": "正在使用。请在空闲时重试。",
   "Could not queue update. Try again.": "无法将更新加入队列。请重试。",
@@ -939,10 +942,14 @@ export const ZH_MESSAGES: Record<string, string> = {
     "{space} 的所有现有和未来成员都可以在该密钥的网站上使用它，来源包括你能看到的他们的和你的机器人，以及 Webhook 和例行任务。",
   "These people can use this key on its site, from their bots and yours that you can see, including webhooks and routines.":
     "这些人可以在该密钥的网站上使用它，来源包括你能看到的他们的和你的机器人，以及 Webhook 和例行任务。",
-  "Every current and future member of {space} can use the keys switched on, each on its own site, from their bots and yours that you can see, including webhooks and routines.":
-    "{space} 的所有现有和未来成员都可以使用已开启的密钥，每个仅用于其网站，来源包括你能看到的他们的和你的机器人，以及 Webhook 和例行任务。",
-  "These people can use the keys switched on, each on its own site, from their bots and yours that you can see, including webhooks and routines.":
-    "这些人可以使用已开启的密钥，每个仅用于其网站，来源包括你能看到的他们的和你的机器人，以及 Webhook 和例行任务。",
+  "Current and future members of {space} can use this key on its site through the selected bots they can access.":
+    "{space} 的当前和未来成员均可通过他们有权使用的选定机器人，在该密钥对应的网站上使用此密钥。",
+  "These people can use this key on its site through the selected bots they can access.":
+    "这些人可通过他们有权使用的选定机器人，在该密钥对应的网站上使用此密钥。",
+  "Every current and future member of {space} can use the keys switched on when they use this bot. Use on other bots depends on each key’s settings in Vault.":
+    "{space} 的当前和未来成员均可在使用此机器人时使用已启用的密钥。能否通过其他机器人使用密钥取决于保险库中各密钥的设置。",
+  "These people can use the keys switched on when they use this bot. Use on other bots depends on each key’s settings in Vault.":
+    "这些人可在使用此机器人时使用已启用的密钥。能否通过其他机器人使用密钥取决于保险库中各密钥的设置。",
   "A new key is on its way.": "新钥匙正在路上。",
   "Couldn't reach the server.": "无法连接服务器。",
   "Wrong email or password.": "电子邮件或密码错误。",

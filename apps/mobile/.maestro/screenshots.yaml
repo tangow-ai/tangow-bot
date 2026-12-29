@@ -259,8 +259,16 @@ tags:
 - assertVisible: "Shared with you"
 - assertVisible: "release_api(, .*)?"
 - takeScreenshot: "10f-vault"
+- tapOn: "Add"
+- assertVisible: "New API key"
+- assertVisible: "Bots(, .*)?"
+- assertVisible: ".*All bots.*"
+- takeScreenshot: "10f2-vault-add-all-bots"
+- tapOn: "Cancel"
 - tapOn: "example_api(, .*)?"
 - assertVisible: "Site"
+- assertVisible: "Bots"
+- assertVisible: "Writer"
 - assertVisible: "Remove"
 - takeScreenshot: "10g-vault-detail"
 - tapOn: "Edit"
@@ -270,6 +278,9 @@ tags:
     timeout: 10000
 - assertVisible: "Grace Hopper(, .*)?"
 - takeScreenshot: "10h-vault-replace"
+- tapOn: "Bots(, .*)?"
+- assertVisible: "All bots"
+- takeScreenshot: "10h2-vault-edit-bots"
 - tapOn: "Cancel"
 - runFlow:
     file: subflows/open-link.yaml
