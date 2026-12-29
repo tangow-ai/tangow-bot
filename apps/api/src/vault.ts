@@ -18,6 +18,7 @@ import type {
   VaultSetBotsInput,
   VaultShareInput,
 } from "@tangow/contracts";
+import { ApiSecretDestination } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 
 type VaultDeps = { prisma: PrismaClient; secrets: SecretStore };
@@ -31,7 +32,7 @@ export async function listVault(deps: VaultDeps, actor: Actor): Promise<VaultLis
   return {
     mine: mine.map(vaultItem),
     shared: shared.map((row) => ({
-      ...normalizeSecretDestination(row),
+      ...ApiSecretDestination.parse(normalizeSecretDestination(row)),
       ownerName: row.user.name,
       allBots: row.allBots,
     })),

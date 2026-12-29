@@ -1,7 +1,12 @@
 import { randomBytes } from "node:crypto";
-import type { SecretStore } from "@tangow/adapter-kit";
+import type { BrowserSignInRequest, PageBrowserResult, SecretStore } from "@tangow/adapter-kit";
 import type { VaultBots, VaultSetBotsInput } from "@tangow/contracts";
-import { BotSecretDestination, SecretHttpRequest } from "@tangow/contracts";
+import {
+  ApiSecretDestination,
+  BotSecretDestination,
+  SecretHttpRequest,
+  SignInInput,
+} from "@tangow/contracts";
 import type { Prisma, PrismaClient } from "@tangow/db";
 import { InvalidAnswerError } from "@tangow/db";
 import { combineSignals, redactConnectorPayload } from "./connector-safety.js";
@@ -22,13 +27,16 @@ async function lockScope(tx: Prisma.TransactionClient, { userId, spaceId }: BotS
 
 const metadata = { name: true, origin: true, auth: true } as const;
 
-function credentialHeader(destination: BotSecretDestination, plaintext: string) {
-  const name = destination.auth.type === "header" ? destination.auth.name : "Authorization";
+function credentialHeader(
+  auth: Exclude<BotSecretDestination["auth"], { type: "login" }>,
+  plaintext: string,
+) {
+  const name = auth.type === "header" ? auth.name : "Authorization";
   const value =
-    destination.auth.type === "bearer"
+    auth.type === "bearer"
       ? `Bearer ${plaintext}`
-      : destination.auth.type === "basic"
-        ? `Basic ${Buffer.from(`${destination.auth.username}:${plaintext}`).toString("base64")}`
+      : auth.type === "basic"
+        ? `Basic ${Buffer.from(`${auth.username}:${plaintext}`).toString("base64")}`
         : plaintext;
   try {
     const headers = new Headers({ [name]: value });
@@ -88,12 +96,17 @@ export async function findBotSecret(
 export const SHARING_ROLES = ["owner", "member"];
 
 const nothing: Prisma.BotSecretWhereInput = { id: { in: [] } };
+const shareableSecret: Prisma.BotSecretWhereInput = {
+  OR: ApiSecretDestination.shape.auth.options.map((auth) => ({
+    auth: { path: ["type"], equals: auth.shape.type.value },
+  })),
+};
 
 /**
  * The only rule for which saved keys a run may use on a bot, evaluated on every call. A key K is
  * usable by run R on bot X, all three in R's space, when either:
  * - own: R, X's owner and K's owner are the same person; or
- * - shared: R and X's owner are members, K's owner is a member who can see X, and R and X's owner
+ * - shared (API keys only): R and X's owner are members, K's owner is a member who can see X, and R and X's owner
  *   are each K's owner, a person K is shared with, or (K shared with the whole space) any member.
  * The key must also allow all bots or explicitly allow X.
  * Leaving the space, unsharing the bot or the key, or archiving the bot ends access on the next call.
@@ -130,6 +143,7 @@ export async function usableSecretsWhere(
       ? [
           {
             ...seeBot,
+            AND: [shareableSecret],
             user: {
               members: {
                 some: { spaceMemberships: { some: { spaceId, role: { in: SHARING_ROLES } } } },
@@ -247,7 +261,11 @@ export async function storeBotSecret(input: {
   const { tx, secretStore, scope, plaintext, createdByBotId } = input;
   if (!plaintext || plaintext.length > 16_384) throw new Error("Invalid credential length");
   const destination = normalizeSecretDestination(input.destination);
-  credentialHeader(destination, plaintext);
+  if (destination.auth.type === "login") {
+    if (createdByBotId) throw new InvalidAnswerError("Website logins must be saved in the vault.");
+  } else {
+    credentialHeader(destination.auth, plaintext);
+  }
   await lockScope(tx, scope);
   const existing = await tx.botSecret.findFirst({
     where: { ...scopeFields(scope), name: destination.name },
@@ -271,7 +289,9 @@ export async function storeBotSecret(input: {
   if (!existing && (await tx.botSecret.count({ where: scopeFields(scope) })) >= 100) {
     throw new Error("Credential limit reached");
   }
-  const bots = createdByBotId ? [createdByBotId] : (input.bots ?? "all");
+  const bots = createdByBotId
+    ? [createdByBotId]
+    : (input.bots ?? (destination.auth.type === "login" ? [] : "all"));
   const botIds = createdByBotId
     ? [createdByBotId]
     : existing
@@ -301,7 +321,7 @@ export async function listBotSecrets(prisma: PrismaClient, scope: BotSecretScope
   return prisma.botSecret.findMany({
     where: {
       ...scopeFields(scope),
-      ...(botId ? await usableSecretsWhere(prisma, scope, botId) : {}),
+      ...(botId ? { AND: [await usableSecretsWhere(prisma, scope, botId), shareableSecret] } : {}),
     },
     select: {
       ...metadata,
@@ -321,6 +341,7 @@ export function listSecretsSharedWith(prisma: PrismaClient, scope: BotSecretScop
   return prisma.botSecret.findMany({
     where: {
       spaceId,
+      AND: [shareableSecret],
       userId: { not: userId },
       user: {
         members: { some: { spaceMemberships: { some: { spaceId, role: { in: SHARING_ROLES } } } } },
@@ -352,7 +373,7 @@ export async function shareBotSecret(
   await prisma.$transaction(async (tx) => {
     await lockScope(tx, scope);
     const secret = await tx.botSecret.findFirst({
-      where: { ...scopeFields(scope), name: input.name },
+      where: { ...scopeFields(scope), name: input.name, ...shareableSecret },
       select: { id: true },
     });
     if (!secret) throw new Error("Credential not found");
@@ -379,6 +400,147 @@ export async function removeBotSecret(prisma: PrismaClient, scope: BotSecretScop
   });
 }
 
+/** Use the stored delivery and session, since other writers can bypass the steering queue. */
+export async function runCanUseSiteLogin(
+  prisma: PrismaClient,
+  run: {
+    id: string;
+    userId: string;
+    botId: string;
+    trigger: string;
+    sourceMessageId: string | null;
+    parentRunId: string | null;
+    createdAt: Date;
+  },
+  thread: { userId: string; groupId: string | null; sessionId: string },
+  authority: { botOwnerId: string; trustedRoutine: boolean; steeredByOthers: boolean },
+): Promise<boolean> {
+  if (
+    run.userId !== authority.botOwnerId ||
+    run.parentRunId ||
+    authority.steeredByOthers ||
+    (!authority.trustedRoutine && run.trigger !== "user" && run.trigger !== "follow_up")
+  )
+    return false;
+  const [delivery, otherPerson, outsideSteering] = await Promise.all([
+    !authority.trustedRoutine && run.sourceMessageId
+      ? prisma.sessionEntry.findFirst({
+          where: { id: run.sourceMessageId, sessionId: thread.sessionId, type: "user.message" },
+          select: { seq: true, payload: true },
+        })
+      : null,
+    thread.groupId
+      ? prisma.chatGroupPerson.findFirst({
+          where: { groupId: thread.groupId, userId: { not: run.userId } },
+          select: { userId: true },
+        })
+      : null,
+    prisma.steeringMessage.findFirst({
+      where: { runId: run.id, untrusted: true },
+      select: { id: true },
+    }),
+  ]);
+  if (otherPerson || outsideSteering) return false;
+  const isOwnerMessage = (payload: unknown) => {
+    const data = payload as { source?: string; authorId?: string } | null;
+    return (
+      (data?.authorId ?? thread.userId) === run.userId &&
+      (data?.source === "app" || data?.source === "card")
+    );
+  };
+  if (!authority.trustedRoutine && (!delivery || !isOwnerMessage(delivery.payload))) return false;
+
+  const entries = await prisma.sessionEntry.findMany({
+    where: {
+      sessionId: thread.sessionId,
+      ...(delivery ? { seq: { gt: delivery.seq } } : { createdAt: { gte: run.createdAt } }),
+      type: {
+        in: [
+          "user.message",
+          "bot.message.received",
+          "handoff",
+          "helper.report",
+          "helper.question",
+          "assistant.text",
+          "bot.text",
+        ],
+      },
+    },
+    select: { type: true, payload: true, runId: true, botId: true },
+  });
+  return entries.every((entry) =>
+    entry.type === "user.message"
+      ? isOwnerMessage(entry.payload)
+      : entry.type === "assistant.text" || entry.type === "bot.text"
+        ? entry.botId === run.botId || entry.runId === run.id
+        : false,
+  );
+}
+
+const TAKEOVER = "request_takeover" as const;
+
+export async function signInWithBotSecret(input: {
+  prisma: PrismaClient;
+  secretStore: SecretStore;
+  run: BotSecretScope;
+  botId: string;
+  args: unknown;
+  registerRedactions: (values: string[]) => void;
+  signIn: (request: BrowserSignInRequest) => Promise<PageBrowserResult>;
+}) {
+  const parsed = SignInInput.safeParse(input.args);
+  if (!parsed.success) return { error: "Pass a saved login name and a password field ref." };
+  const { name, passwordRef, usernameRef } = parsed.data;
+  const row = await findUsableSecret(input.prisma, input.run, input.botId, name);
+  if (!row) {
+    return { error: "No available login with this name. Check list_secrets.", fallback: TAKEOVER };
+  }
+  const destination = normalizeSecretDestination(row);
+  if (destination.auth.type !== "login") return { error: "Use secret_request for an API key." };
+  const request = {
+    origin: destination.origin,
+    username: usernameRef ? destination.auth.username : undefined,
+    usernameRef,
+    passwordRef,
+  };
+  const checked = await input.signIn(request).catch(() => undefined);
+  if (!checked?.ok || checked.filled || checked.uncertain) {
+    return {
+      error: "Cannot verify the login fields on the saved site. Ask the user to take over.",
+      fallback: TAKEOVER,
+    };
+  }
+  const opened = await input.secretStore.open(row.ciphertext, row.id);
+  if (!opened.ok) {
+    return {
+      error:
+        opened.reason === "unavailable"
+          ? "Credential storage is temporarily unavailable."
+          : "The saved login could not be opened.",
+      fallback: TAKEOVER,
+    };
+  }
+  const password = opened.plaintext;
+  input.registerRedactions([
+    password,
+    JSON.stringify(password).slice(1, -1),
+    Buffer.from(password).toString("base64"),
+    encodeURIComponent(password),
+  ]);
+  const result = await input.signIn({ ...request, password }).catch(() => undefined);
+  if (result?.ok && result.filled && !result.uncertain) return { filled: true } as const;
+  if (result?.uncertain !== false) {
+    return {
+      error: "Sign-in may have filled the fields. Inspect the page before continuing.",
+      uncertain: true,
+    };
+  }
+  return {
+    error: "Could not fill the saved login. Ask the user to take over.",
+    fallback: TAKEOVER,
+  };
+}
+
 /** Credentials are resolved only inside this destination-bound HTTP boundary. */
 export async function requestWithBotSecret(input: {
   prisma: PrismaClient;
@@ -395,6 +557,7 @@ export async function requestWithBotSecret(input: {
   // Missing, someone's private key, or a shared key outside the rule: one answer, no owner.
   if (!row) return { error: "Credential is unavailable. Use request_secret to save it first." };
   const destination = normalizeSecretDestination(row);
+  if (destination.auth.type === "login") return { error: "Use sign_in for a saved website login." };
   const url = new URL(request.url);
   if (url.origin !== destination.origin || url.username || url.password || url.hash) {
     return { error: "This credential cannot be sent to that destination." };
@@ -410,7 +573,7 @@ export async function requestWithBotSecret(input: {
   }
   const { plaintext } = opened;
   const headers = new Headers({ accept: "application/json", "content-type": request.contentType });
-  const { name: headerName, value: headerValue } = credentialHeader(destination, plaintext);
+  const { name: headerName, value: headerValue } = credentialHeader(destination.auth, plaintext);
   const redactions = [
     ...new Set([
       plaintext,

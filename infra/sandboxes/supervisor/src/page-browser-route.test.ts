@@ -104,9 +104,18 @@ it.each(["http", "https"])(
   },
 );
 
-it("closes helper stdin when the request is cancelled", async () => {
+it.each([
+  { command: "act", actions: [{ kind: "click", ref: "test-ref" }] },
+  {
+    command: "sign_in",
+    origin: "https://example.test",
+    passwordRef: "e2",
+    password: "dummy-login-value",
+  },
+])("closes helper stdin on cancellation of $command", async (body) => {
   const stream = new PassThrough();
   const controller = new AbortController();
+  const write = vi.spyOn(stream, "write");
   let started!: () => void;
   const ready = new Promise<void>((resolve) => {
     started = resolve;
@@ -133,9 +142,13 @@ it("closes helper stdin when the request is cancelled", async () => {
       "x-tangow-bot-id": "home",
       "x-tangow-space-id": "space",
     },
-    body: JSON.stringify({ command: "act", actions: [{ kind: "click", ref: "test-ref" }] }),
+    body: JSON.stringify(body),
   });
   await ready;
+  if (body.command === "sign_in") {
+    await vi.waitFor(() => expect(write).toHaveBeenCalledExactlyOnceWith('"dummy-login-value"\n'));
+    expect(JSON.stringify(mock.exec.mock.calls)).not.toContain("dummy-login-value");
+  }
   controller.abort();
   expect(await (await response).json()).toMatchObject({ ok: false, uncertain: true });
   expect(stream.destroyed).toBe(true);

@@ -1,4 +1,4 @@
-# Reusable API credentials
+# Saved credentials
 
 Ask a bot to connect an API using a key or password. It calls `request_secret` with a reference name and an HTTPS service origin. The protected card shows that origin before you save. Web, Electron and mobile use the same backend; the value is cleared from the input when submission starts and is omitted from messages, events and model input.
 
@@ -53,4 +53,16 @@ Calling `request_secret` again with the same name and configuration returns the 
 
 The model has no tool for reading these values, and the backend removes direct and common encoded echoes from API responses. The approved service still receives the credential: redaction cannot defend against a malicious service deliberately transforming it. Choose a service you trust and use appropriately scoped credentials.
 
-This boundary supports authenticated HTTP requests. Injecting credentials into arbitrary AI-controlled shell commands, files or environment variables would let those commands read them, so those paths are not exposed. APIs needing request signing, OAuth refresh, multiple credentials or custom protocols should use a connector adapter. Existing `request_secret` calls with a `connectionId` retain their one-use connector-code flow; website sign-in uses `request_takeover`.
+This boundary supports authenticated HTTP requests. Injecting credentials into arbitrary AI-controlled shell commands, files or environment variables would let those commands read them, so those paths are not exposed. APIs needing request signing, OAuth refresh, multiple credentials or custom protocols should use a connector adapter. Existing `request_secret` calls with a `connectionId` retain their one-use connector-code flow.
+
+## Website logins
+
+A website login keeps a name, an exact HTTPS origin (including port), a username, and a sealed password in the vault. When saving through the vault API, use `auth: { "type": "login", "username": "demo@example.test" }` and pass the password as the write-only value. Choose the bots allowed to use it. A new login with no bot selection is available to no bots. Logins are private to the owner, and an item keeps its type until it is deleted.
+
+On a login page, the bot checks `list_secrets` for the site, gets field refs from `browser_snapshot`, and calls `sign_in` with the saved name, the password field ref, and optionally the username field ref. For a login split across two pages, the username-only page uses the ordinary browser tools. The bot fills saved logins without an approval prompt by default. An explicit approval rule still applies. The bot can then submit the form.
+
+A login is usable only on its owner's bot, in a run started by their message or a trusted routine, without input from any third party during the run. A Tangow channel is eligible when its only person is the owner. Webhooks, external contacts and runs delegated by another bot cannot use logins. `request_secret` and `secret_request` still serve API credentials.
+
+The live browser checks the exact origin, top-level page and password input before the backend opens the vault value. It checks them again as it fills. The browser's password manager is disabled. The bot asks for takeover if there is no usable login, the page fails the checks, or the computer image is too old. An interrupted fill has an uncertain outcome. The bot inspects the page before trying again.
+
+The bot's computer receives the password to fill the page. A site can run its own scripts or submit the form to a different origin. A bot steered by page content could read a filled password from its computer, and a password left visible in the page can be read by a later run. A browser session on a shared computer can outlive the run and benefit other bots. Revoking vault access or deleting an entry does not close an open session. Remove saved logins before downgrading to a version that predates this credential type.

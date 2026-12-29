@@ -38,7 +38,7 @@ import { rpc } from "../lib/rpc";
 import { userInitials } from "../lib/user-initials";
 import { PendingRead, SettingsGroup, useConfirm } from "./bot-page/page-kit";
 
-type AuthType = BotSecretDestination["auth"]["type"];
+type AuthType = Exclude<BotSecretDestination["auth"]["type"], "login">;
 
 type VaultBot = Pick<Bot, "id" | "name">;
 type Member = SpaceMembers["members"][number];
@@ -270,19 +270,24 @@ function VaultDetailDialog({
         </DialogHeader>
         <SettingsGroup>
           <SettingRow label={t`Site`} subline={new URL(item.origin).host} className="break-all" />
-          <SettingRow
-            label={t`Sent as`}
-            subline={
-              auth.type === "bearer" ? "Bearer" : auth.type === "basic" ? "Basic" : t`Header`
-            }
-          />
+          {auth.type !== "login" ? (
+            <SettingRow
+              label={t`Sent as`}
+              subline={
+                auth.type === "bearer" ? "Bearer" : auth.type === "basic" ? "Basic" : t`Header`
+              }
+            />
+          ) : null}
           {auth.type === "header" ? (
             <SettingRow label={t`Header name`} subline={auth.name} className="break-all" />
           ) : null}
-          {auth.type === "basic" ? (
+          {auth.type === "basic" || auth.type === "login" ? (
             <SettingRow label={t`Username`} subline={auth.username} className="break-all" />
           ) : null}
-          <SettingRow label={t`Key`} subline={<span aria-hidden>••••••••••••</span>} />
+          <SettingRow
+            label={auth.type === "login" ? t`Password` : t`Key`}
+            subline={<span aria-hidden>••••••••••••</span>}
+          />
           <SettingRow label={t`Bots`} subline={botsLabel} />
           {"ownerName" in item ? (
             <SettingRow label={t`Shared by`} subline={item.ownerName} />
@@ -418,7 +423,7 @@ function VaultItemDialog({
           disabled={busy || botsPending}
           onChange={(next) => void changeBots(next)}
         />
-        {item && space && people.length > 0 ? (
+        {item && item.auth.type !== "login" && space && people.length > 0 ? (
           <KeySharing
             item={item}
             allBots={allowedBots === "all"}
@@ -479,7 +484,7 @@ function VaultItemDialog({
             </>
           )}
           <LabeledInput
-            label={t`Key`}
+            label={item?.auth.type === "login" ? t`Password` : t`Key`}
             type="password"
             autoComplete="new-password"
             value={value}
@@ -497,7 +502,7 @@ function VaultItemDialog({
               {t`Cancel`}
             </Button>
             <Button type="submit" disabled={busy || botsPending || !ready}>
-              {item ? t`Replace key` : t`Save`}
+              {item && item.auth.type !== "login" ? t`Replace key` : t`Save`}
             </Button>
           </DialogFooter>
         </form>

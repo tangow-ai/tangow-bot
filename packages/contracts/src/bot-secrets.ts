@@ -13,7 +13,7 @@ const SecretHeaderName = z
     "Unsupported credential header",
   );
 
-export const BotSecretAuth = z.discriminatedUnion("type", [
+const ApiSecretAuth = z.discriminatedUnion("type", [
   z.object({ type: z.literal("bearer") }),
   z.object({ type: z.literal("header"), name: SecretHeaderName }),
   z.object({
@@ -26,7 +26,7 @@ export const BotSecretAuth = z.discriminatedUnion("type", [
   }),
 ]);
 
-export const BotSecretDestination = z.object({
+export const ApiSecretDestination = z.object({
   name: BotSecretName,
   origin: z
     .string()
@@ -46,9 +46,28 @@ export const BotSecretDestination = z.object({
         return false;
       }
     }, "Expected an HTTPS origin without a path, credentials, query, or fragment"),
-  auth: BotSecretAuth,
+  auth: ApiSecretAuth,
 });
+export const BotSecretAuth = z.discriminatedUnion("type", [
+  ...ApiSecretAuth.options,
+  z.object({
+    type: z.literal("login"),
+    username: z
+      .string()
+      .min(1)
+      .max(200)
+      .regex(/^[^\r\n]+$/),
+  }),
+]);
+
+export const BotSecretDestination = ApiSecretDestination.extend({ auth: BotSecretAuth });
 export type BotSecretDestination = z.infer<typeof BotSecretDestination>;
+
+export const SignInInput = z.object({
+  name: BotSecretName,
+  passwordRef: z.string().min(1).max(200),
+  usernameRef: z.string().min(1).max(200).optional(),
+});
 
 /** All eligible bots, or an explicit selection of the owner's bots in the space. */
 export const VaultBots = z.union([z.literal("all"), z.array(z.string().min(1).max(200)).max(1000)]);
@@ -70,7 +89,7 @@ export const VaultItem = BotSecretDestination.extend({
 export type VaultItem = z.infer<typeof VaultItem>;
 
 /** A key another member shares with the person. Read-only for them. */
-export const SharedVaultItem = BotSecretDestination.extend({
+export const SharedVaultItem = ApiSecretDestination.extend({
   ownerName: z.string(),
   allBots: z.boolean(),
 });
@@ -91,7 +110,7 @@ export const VaultSetBotsInput = z.object({ name: BotSecretName, bots: VaultBots
 export type VaultSetBotsInput = z.infer<typeof VaultSetBotsInput>;
 
 /** Written atomically with the protected value, distinct from action approval. */
-export const BotSecretSubmission = z.object({ credentialSaved: BotSecretDestination });
+export const BotSecretSubmission = z.object({ credentialSaved: ApiSecretDestination });
 
 export const SecretHttpRequest = z
   .object({

@@ -50,7 +50,7 @@ describe.skipIf(process.env.VERIFY_DOCKER_TEAM_SCREENS !== "1")(
           (await f.exec("sha256sum /usr/local/bin/tangow-page-browser")).stdout.split(" ")[0],
         ).toBe(createHash("sha256").update(localHelper).digest("hex"));
         const html =
-          "<title>Browser form</title><h1>Browser agreement</h1><label>Name<input id=\"name\"></label><button onclick=\"document.title='Saved '+document.querySelector('#name').value;document.querySelector('h1').textContent=document.title\">Save</button>";
+          "<title>Browser form</title><h1>Browser agreement</h1><label>Name<input id=\"name\"></label><label>Password<input id=\"password\" type=\"password\"></label><button onclick=\"document.title='Saved '+document.querySelector('#name').value+(document.querySelector('#password').value==='dummy-login-value'?' with password':'');document.querySelector('h1').textContent=document.title\">Save</button>";
         const server = `from http.server import BaseHTTPRequestHandler, HTTPServer\nclass Handler(BaseHTTPRequestHandler):\n def do_GET(self):\n  self.send_response(200); self.end_headers(); self.wfile.write(${JSON.stringify(html)}.encode())\nHTTPServer(('127.0.0.1',8123),Handler).serve_forever()`;
         expect(
           (await f.exec(`python3 -c ${shellQuote(server)} </dev/null >/tmp/form.log 2>&1 &`))
@@ -78,24 +78,78 @@ describe.skipIf(process.env.VERIFY_DOCKER_TEAM_SCREENS !== "1")(
         const save = before.elements?.find((node) => node.name === "Save");
         expect(name?.ref).toBeTruthy();
         expect(save?.ref).toBeTruthy();
+        const passwordRef = before.elements?.find((node) => node.password)?.ref;
+        expect(passwordRef).toBeTruthy();
+        // HTTP is only used by this direct helper test. The provider route accepts saved HTTPS origins.
+        const origin = "http://127.0.0.1:8123";
+        const password = "dummy-login-value";
+        const signIn = async (target: string, value: string | null, ref = passwordRef) => {
+          const result = await f.exec(
+            `printf '%s\\n' ${shellQuote(JSON.stringify(value))} | TANGOW_CDP_PORT=9241 tangow-page-browser sign_in ${shellQuote(
+              JSON.stringify({
+                origin: target,
+                usernameRef: name!.ref,
+                username: "Ada",
+                passwordRef: ref,
+              }),
+            )}`,
+          );
+          expect(result.exitCode, result.stderr).toBe(0);
+          expect(result.stdout + result.stderr).not.toContain(password);
+          return JSON.parse(result.stdout);
+        };
+        expect(await signIn("https://example.test", null)).toMatchObject({ ok: false });
+        expect(await signIn(origin, null, name!.ref)).toMatchObject({ ok: false });
+        expect(await signIn(origin, null)).toEqual({ ok: true });
+        expect(await signIn(origin, password)).toEqual({ ok: true, filled: true });
         const acted = await provider.pageBrowser(
           computer,
           {
             command: "act",
-            actions: [
-              { kind: "fill", ref: name!.ref, text: "Ada" },
-              { kind: "click", ref: save!.ref },
-            ],
+            actions: [{ kind: "click", ref: save!.ref }],
           },
           context,
         );
-        expect(acted).toMatchObject({ ok: true, completed: 2, title: "Saved Ada" });
-        expect(acted.tree).toContain("Saved Ada");
+        expect(acted).toMatchObject({ ok: true, completed: 1, title: "Saved Ada with password" });
+        expect(JSON.stringify(acted)).not.toContain(password);
+        expect(
+          JSON.stringify(await provider.pageBrowser(computer, { command: "snapshot" }, context)),
+        ).not.toContain(password);
         await ready(f, "DISPLAY=:20 xdotool getactivewindow getwindowname | grep -q 'Saved Ada'");
         const observation = await provider.observe(computer, context);
         expect(observation.image.length).toBeGreaterThan(1000);
         if (process.env.COMPUTER_BROWSER_PROOF_PNG)
           await writeFile(process.env.COMPUTER_BROWSER_PROOF_PNG, observation.image);
+        const policy = `
+import runpy
+helper = runpy.run_path("/usr/local/bin/tangow-page-browser")
+client = helper["CdpClient"](helper["discover_ws_url"](9241))
+client.connect()
+session = helper["attach_page"](client)
+client.call("Page.navigate", {"url": "chrome://policy"}, session_id=session)
+import time
+for _ in range(100):
+    try:
+        helper["ensure_world"](client, session)
+        row = helper["eval_json"](client, session, """
+          (() => {
+            const find = (root) => Array.from(root.querySelectorAll("*")).flatMap(el =>
+              el.localName === "policy-row" ? [el] : el.shadowRoot ? find(el.shadowRoot) : []);
+            const rows = Array.from(document.querySelectorAll("*")).flatMap(el =>
+              el.shadowRoot ? find(el.shadowRoot) : []);
+            return rows.map(el => el.shadowRoot?.textContent || el.textContent)
+              .find(text => text.includes("PasswordManagerEnabled"));
+          })()
+        """)
+        if row:
+            print(row)
+            break
+    except RuntimeError:
+        pass
+    time.sleep(0.1)
+`;
+        const effectivePolicy = await f.exec(`python3 -c ${shellQuote(policy)}`);
+        expect(effectivePolicy.stdout).toMatch(/PasswordManagerEnabled[\s\S]*false/i);
       } finally {
         await f.close();
       }

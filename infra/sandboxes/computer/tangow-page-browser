@@ -547,6 +547,31 @@ EVAL_HELPERS = r"""
       if (!el) throw new Error(`Unknown element ref: ${ref}`);
       return this.fill(ref, `${"value" in el ? el.value : el.textContent || ""}${text}`);
     },
+    signIn(origin, passwordRef, usernameRef, username, password) {
+      if (window !== window.top || location.origin !== origin) return false;
+      const passwordField = () => {
+        const el = this.resolve(passwordRef);
+        return el instanceof HTMLInputElement && el.type === "password" && !el.readOnly ? el : null;
+      };
+      if (!passwordField()) return false;
+      if (usernameRef) {
+        const el = this.resolve(usernameRef);
+        if (!(el instanceof HTMLInputElement) || el.readOnly ||
+            !["text", "email", "tel", "search", "url"].includes(el.type)) return false;
+      }
+      if (password === null) return true;
+      if (usernameRef) this.fill(usernameRef, username);
+      // Focusing the field can run site code synchronously. Check again before setting its value.
+      const field = passwordField();
+      if (!field) return false;
+      field.focus();
+      if (passwordField() !== field || location.origin !== origin) return false;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, password);
+      if (field.value !== password) return false;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    },
   };
   return true;
 })()
@@ -648,6 +673,46 @@ def act(client: CdpClient, session_id: str, actions: list[dict[str, Any]]) -> di
                 "error": str(exc), "fallback": "computer_act"}
 
 
+def sign_in(client: CdpClient, session_id: str, args: dict[str, Any], password: str | None) -> dict[str, Any]:
+    ensure_helpers(client, session_id)
+    result = client.call(
+        "Runtime.callFunctionOn",
+        {
+            "executionContextId": client.context_id,
+            "functionDeclaration": "function (...args) { return window.__tangowPageBrowser.signIn(...args); }",
+            "arguments": [{"value": value} for value in (
+                args["origin"], args["passwordRef"], args.get("usernameRef"), args.get("username"), password
+            )],
+            "returnByValue": True,
+        },
+        session_id=session_id,
+    )
+    if result.get("exceptionDetails") or result.get("result", {}).get("value") is not True:
+        return sign_in_failure(password is not None)
+    return {"ok": True, **({"filled": True} if password is not None else {})}
+
+
+def sign_in_failure(uncertain: bool) -> dict[str, Any]:
+    return {"ok": False, "error": "The saved login could not be filled on this page.",
+            "fallback": "request_takeover", "uncertain": uncertain}
+
+
+def read_password() -> str | None:
+    # Leave the pipe open for the supervisor's EOF watcher after the first line.
+    line = bytearray()
+    while len(line) <= 100_000:
+        byte = os.read(0, 1)
+        if byte == b"\n":
+            value = json.loads(line.decode("utf-8"))
+            if value is None or isinstance(value, str) and value:
+                return value
+            break
+        if not byte:
+            break
+        line.extend(byte)
+    raise ValueError("Invalid sign-in payload")
+
+
 def exit_when_stdin_closes() -> None:
     """The supervisor owns this pipe; losing it cancels this helper, not Chromium."""
     try:
@@ -658,6 +723,13 @@ def exit_when_stdin_closes() -> None:
 
 
 def run(argv: list[str]) -> int:
+    password = None
+    if len(argv) >= 2 and argv[1] == "sign_in":
+        try:
+            password = read_password()
+        except Exception:
+            print(json.dumps(sign_in_failure(False)))
+            return 0
     if os.environ.get("TANGOW_BROWSER_WATCH_STDIN") == "1":
         threading.Thread(target=exit_when_stdin_closes, daemon=True).start()
     if len(argv) < 2:
@@ -692,6 +764,8 @@ def run(argv: list[str]) -> int:
                 if not isinstance(actions, list):
                     raise RuntimeError("actions must be an array")
                 result = act(client, session_id, actions)
+            elif command == "sign_in":
+                result = sign_in(client, session_id, args, password)
             else:
                 result = {
                     "ok": False,
@@ -705,6 +779,9 @@ def run(argv: list[str]) -> int:
         finally:
             client.close()
     except Exception as exc:  # noqa: BLE001
+        if command == "sign_in":
+            print(json.dumps(sign_in_failure(password is not None)))
+            return 0
         print(json.dumps({"ok": False, "error": str(exc), "fallback": "computer_act",
                               "uncertain": command == "act"}))
         return 0

@@ -86,7 +86,8 @@ const pageBrowserResultSchema = z.object({
   completed: z.number().int().nonnegative().optional(),
   uncertain: z.boolean().optional(),
   error: z.string().optional(),
-  fallback: z.literal("computer_act").optional(),
+  fallback: z.enum(["computer_act", "request_takeover"]).optional(),
+  filled: z.literal(true).optional(),
 });
 
 /** Provider SDKs supply only command execution, workspace paths, and protected port URLs. */
@@ -211,21 +212,31 @@ export class LinuxDesktop {
       const { env, key } = await Promise.race([this.ensure(computer, boundedContext), cancelled]);
       signal.throwIfAborted();
       const timeoutMs = Math.max(1, deadline - Date.now());
+      const { password, ...command } =
+        request.command === "sign_in" ? request : { ...request, password: undefined };
       const result = await this.host.run(
         computer,
         managedDesktopOperationCommand(
           key,
           context.screenLeaseId,
           env,
-          ["/usr/local/bin/tangow-page-browser", request.command, JSON.stringify(request)],
+          ["/usr/local/bin/tangow-page-browser", request.command, JSON.stringify(command)],
           timeoutMs,
         ),
         boundedContext,
-        { input: `${DESKTOP_OPERATION_PERMIT}\n`, deadline, maxOutputBytes: 512 * 1024 },
+        {
+          input: `${DESKTOP_OPERATION_PERMIT}\n${request.command === "sign_in" ? `${JSON.stringify(password ?? null)}\n` : ""}`,
+          deadline,
+          maxOutputBytes: 512 * 1024,
+        },
       );
       inputDispatched = result.inputDispatched === true;
       signal.throwIfAborted();
       const parsed = pageBrowserResultSchema.parse(JSON.parse(result.stdout));
+      if (request.command === "sign_in") {
+        if (result.code !== 0) throw new Error("Page sign-in unavailable");
+        return parsed;
+      }
       if (
         request.command === "act" &&
         (parsed.completed === undefined ||
@@ -259,6 +270,13 @@ export class LinuxDesktop {
       }
       return parsed.ok ? parsed : { ...parsed, fallback: "computer_act" };
     } catch (error) {
+      if (request.command === "sign_in") {
+        return {
+          ok: false,
+          fallback: "request_takeover",
+          uncertain: request.password !== undefined && inputDispatched,
+        };
+      }
       context.signal.throwIfAborted();
       return {
         ok: false,

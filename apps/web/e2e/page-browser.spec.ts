@@ -38,12 +38,13 @@ test("live page helper preserves identity, masks passwords, and reports partial 
       port = (await readFile(path.join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0];
       expect(port).toMatch(/^\d+$/);
     }).toPass({ timeout: 5_000 });
-    async function command(name: string, args: Record<string, unknown> = {}) {
-      const { stdout } = await execute("python3", [helper, name, JSON.stringify(args)], {
+    async function command(name: string, args: Record<string, unknown> = {}, input?: string) {
+      const result = execute("python3", [helper, name, JSON.stringify(args)], {
         env: { ...process.env, TANGOW_CDP_PORT: port },
         timeout: 30_000,
       });
-      return JSON.parse(stdout);
+      if (input !== undefined) result.child.stdin?.end(input);
+      return JSON.parse((await result).stdout);
     }
     const page = context.pages()[0]!;
     await page.goto(`http://127.0.0.1:${address.port}`);
@@ -77,6 +78,17 @@ test("live page helper preserves identity, masks passwords, and reports partial 
     ).toEqual(["Month"]);
     const ref = (snapshot: { elements: { name: string; ref: string }[] }, name: string) =>
       snapshot.elements.find((element) => element.name === name)!.ref;
+    const login = {
+      origin: new URL(page.url()).origin,
+      passwordRef: ref(snapshot, "Password"),
+    };
+    expect(await command("sign_in", login, "null\n")).toMatchObject({ ok: true });
+    // The old ref cannot target its replacement between verification and fill.
+    await page.getByLabel("Password").evaluate((el) => el.replaceWith(el.cloneNode()));
+    expect(await command("sign_in", login, '"dummy-replacement-test"\n')).toMatchObject({
+      ok: false,
+    });
+    await expect(page.getByLabel("Password")).toHaveValue("fake-test-password");
     const result = await command("act", {
       actions: [
         { kind: "fill", ref: ref(snapshot, "Name"), text: "Example" },

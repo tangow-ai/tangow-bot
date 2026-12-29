@@ -123,6 +123,9 @@ COPY --chmod=755 control.py /usr/local/bin/tangow-computer-control
 COPY --from=capture-builder /build/libtangow-xcapture.so /usr/local/lib/libtangow-xcapture.so
 COPY --chmod=755 tangow-browser /usr/local/bin/tangow-browser
 COPY --chmod=755 tangow-page-browser /usr/local/bin/tangow-page-browser
+RUN install -d -m 755 /etc/opt/chrome/policies/managed \
+  && chmod 755 /etc/opt/chrome /etc/opt/chrome/policies
+COPY --chmod=644 chrome-password-policy.json /etc/opt/chrome/policies/managed/tangow-passwords.json
 COPY --chmod=755 tangow-terminal /usr/local/bin/tangow-terminal
 COPY --chmod=755 tangow-files /usr/local/bin/tangow-files
 COPY --chmod=644 terminalrc /etc/xdg/xfce4/terminal/terminalrc

@@ -183,6 +183,34 @@ describe("E2B page browser transport boundary", () => {
     );
   });
 
+  it("passes the password only on stdin and returns uncertainty after an interrupted fill", async () => {
+    const password = 'fake"sealed\\password';
+    const f = fixture({
+      send: () => {
+        throw new Error("permit acknowledgement lost");
+      },
+    });
+    expect(
+      await f.provider.pageBrowser(
+        computer,
+        {
+          command: "sign_in",
+          origin: "https://example.test",
+          passwordRef: "e2",
+          password,
+        },
+        context,
+      ),
+    ).toMatchObject({ ok: false, uncertain: true, fallback: "request_takeover" });
+    expect(f.handle.sendStdin).toHaveBeenCalledExactlyOnceWith(
+      `TANGOW_DESKTOP_OPERATION\n${JSON.stringify(password)}\n`,
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(JSON.stringify(vi.mocked(f.machine.sandbox.commands.run).mock.calls)).not.toContain(
+      "fake",
+    );
+  });
+
   it("treats an ambiguous permit send as uncertain and never retries it", async () => {
     const f = fixture({
       send: () => {

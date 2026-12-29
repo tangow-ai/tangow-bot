@@ -1,8 +1,8 @@
-import type { SecretStore } from "@tangow/adapter-kit";
+import type { BrowserSignInRequest, SecretStore } from "@tangow/adapter-kit";
 import type { BotSecretDestination } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { describe, expect, it, vi } from "vitest";
-import { requestWithBotSecret } from "./bot-secrets.js";
+import { requestWithBotSecret, signInWithBotSecret } from "./bot-secrets.js";
 import { EncryptedSecretStore } from "./secrets.js";
 
 const run = { userId: "user-1", spaceId: "space-1" };
@@ -15,7 +15,7 @@ const secretStore = new EncryptedSecretStore("test-only-encryption-key");
 const secret = "fake-key-with+/special=characters";
 const publicResolver = async () => [{ address: "8.8.8.8", family: 4 as const }];
 
-async function fixture(auth = destination.auth) {
+async function fixture(auth: BotSecretDestination["auth"] = destination.auth) {
   const id = "secret-1";
   const ciphertext = await secretStore.seal(secret, id);
   // Which rows a run may use is usableSecretsWhere's job, covered against Postgres in testkit.
@@ -159,5 +159,46 @@ describe("authenticated secret requests", () => {
     controller.abort();
     expect(await pending).toMatchObject({ error: expect.any(String) });
     expect(cancel).toHaveBeenCalled();
+  });
+});
+
+describe("saved website login", () => {
+  const login = { type: "login", username: "test@example.test" } as const;
+
+  it.each(["wrong origin", "old helper"])("does not open the vault with %s", async (reason) => {
+    const { input } = await fixture(login);
+    const open = vi.fn(secretStore.open.bind(secretStore));
+    const signIn = vi.fn(async (_request: BrowserSignInRequest) => ({ ok: false, error: reason }));
+    expect(
+      await signInWithBotSecret({
+        ...input,
+        secretStore: { open, seal: secretStore.seal.bind(secretStore) },
+        args: { name: destination.name, passwordRef: "password" },
+        signIn,
+      }),
+    ).toMatchObject({ fallback: "request_takeover" });
+    expect(signIn).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ origin: destination.origin }),
+    );
+    expect(signIn.mock.calls[0]?.[0]).not.toHaveProperty("password");
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("restricts login and API credential use to their own tools", async () => {
+    const { input: api } = await fixture();
+    const { input, fetch } = await fixture(login);
+    const signIn = vi.fn();
+    expect(
+      await signInWithBotSecret({
+        ...api,
+        args: { name: destination.name, passwordRef: "password" },
+        signIn,
+      }),
+    ).toMatchObject({ error: expect.stringContaining("secret_request") });
+    expect(await requestWithBotSecret(input)).toMatchObject({
+      error: expect.stringContaining("sign_in"),
+    });
+    expect(signIn).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
