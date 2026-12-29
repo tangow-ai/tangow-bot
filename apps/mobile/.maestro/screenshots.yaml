@@ -618,6 +618,14 @@ tags:
     visible: "Open in chat"
     timeout: 10000
 - takeScreenshot: "21c-run-result"
+- tapOn: "scripted/scripted.*1 step"
+- assertVisible: "web_search"
+- takeScreenshot: "21f-run-details"
+- tapOn: "web_search"
+- assertVisible: ".*Fixture launch notes.*"
+- takeScreenshot: "21g-run-tool-call"
+- tapOn: "Close"
+- tapOn: "scripted/scripted.*1 step"
 - swipe:
     start: "50%,46%"
     end: "50%,10%"

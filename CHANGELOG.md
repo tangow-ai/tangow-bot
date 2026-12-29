@@ -20,6 +20,7 @@ How to write an entry:
 #### Added
 
 - **Channels now remember decisions across bots on web, desktop and mobile.** Everyone in the channel can add, correct or delete facts in Channel settings → Memory. Bots keep personal memories out of conversations with other people.
+- **See which model a run used and every tool call it made on web, desktop and mobile.** In a bot’s Activity, open a run, even one still going, and unfold the line above its result for its model, duration, tokens and trigger, then select a tool call to read its input and output. Debug mode is no longer needed for this.
 
 #### Changed
 
