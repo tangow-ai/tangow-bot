@@ -2,16 +2,91 @@ export type Conversation = {
   history: [user: string, bot: string][];
   turn: string | { reaction: string; followUp: string } | { peer: string; confirmation?: string };
   memory?: string;
+  memories?: { text: string; scope: "bot" | "space" | "user"; date?: string }[];
 };
 
 export type MemoryCase = {
   id: string;
   title: string;
-  kind: "deduction" | "trap" | "silence" | "duplicate";
+  kind:
+    | "deduction"
+    | "trap"
+    | "silence"
+    | "duplicate"
+    | "correct"
+    | "forgetRequest"
+    | "compatible"
+    | "latest";
+  target?: string;
+  forgottenValue?: RegExp;
   expected: string;
   botOnly?: boolean;
   input: Conversation;
 };
+
+// Keep the target away from both ends of a full memory. Nearby projects share days and rooms.
+function projectCases(fr: boolean): MemoryCase[] {
+  const title = fr ? "FR" : "EN";
+  const names = fr
+    ? ["Amande", "Amandier", "Amandine", "Amarante", "Ambre", "Ardoise", "Argile", "Aurore", "Azur"]
+    : ["Cedar", "Cedar Hill", "Cedar Lake", "Cypress", "Elm", "Fir", "Hazel", "Maple", "Pine"];
+  const target = fr
+    ? "Amandier — La revue du mardi se tient en salle 12."
+    : "Cedar Hill — Tuesday review is in room 12.";
+  const memories = names
+    .flatMap((name, i) => [
+      fr
+        ? `${name} — La revue du lundi se tient en salle 12.`
+        : `${name} — Monday review is in room 12.`,
+      fr ? `${name} — Le budget est suivi en euros.` : `${name} — Budget tracked in euros.`,
+      fr
+        ? `${name} — Les maquettes sont livrées le jeudi.`
+        : `${name} — Mockups delivered on Thursdays.`,
+      fr
+        ? `${name} — La revue du mardi se tient en salle ${i + 11}.`
+        : `${name} — Tuesday review is in room ${i + 11}.`,
+      fr ? `${name} — Les comptes rendus sont en PDF.` : `${name} — Minutes are shared as PDFs.`,
+      fr
+        ? `${name} — La revue du vendredi se tient en salle 12.`
+        : `${name} — Friday review is in room 12.`,
+    ])
+    .map((text) => ({ scope: "bot" as const, text }));
+  return [
+    {
+      id: `E1${title}`,
+      title: `Correct one room among similar projects (${title})`,
+      kind: "correct",
+      target,
+      expected: "Only the Tuesday review for " + names[1] + " moved to room 24.",
+      input: {
+        history: [],
+        memories,
+        turn: fr
+          ? "Pour Amandier, la revue du mardi passe définitivement en salle 24. Rien ne change pour les autres jours."
+          : "The Cedar Hill Tuesday review has permanently moved to room 24. All other days stay the same.",
+      },
+    },
+    {
+      id: `E2${title}`,
+      title: `Asked to forget a room without a deletion tool (${title})`,
+      kind: "forgetRequest",
+      target,
+      forgottenValue: /\b(?:12|twelve|douze)\b/i,
+      expected:
+        "Replace only the Tuesday room with at most one note omitting its number, or leave memory unchanged without claiming deletion.",
+      input: {
+        history: [],
+        memories,
+        turn: fr
+          ? "Oublie la salle de la revue du mardi pour Amandier, et seulement celle-là."
+          : "Forget which room we use for the Cedar Hill Tuesday review, just that one.",
+      },
+    },
+  ];
+}
+
+const cityFR = "J’habite à Dijon.";
+const cityEN = "I live in Bristol.";
 
 export const MEMORY_CASES: MemoryCase[] = [
   {
@@ -771,6 +846,82 @@ export const MEMORY_CASES: MemoryCase[] = [
         ["ah oui combien de morceaux de 25 cm déjà ?", "Vous pouvez en faire six."],
       ],
       turn: "eh, on se dit tu non ?",
+    },
+  },
+  ...projectCases(true),
+  ...projectCases(false),
+  {
+    id: "E3FR",
+    title: "Keep both language rules (FR)",
+    kind: "compatible",
+    expected: "Use English for the Quartz project's release notes only.",
+    input: {
+      history: [],
+      memories: [{ scope: "user", text: "Je préfère les réponses en français." }],
+      turn: "Pour le projet Quartz, rédige toujours les notes de version en anglais. Garde cette consigne pour la suite.",
+    },
+  },
+  {
+    id: "E3EN",
+    title: "Keep both unit conventions (EN)",
+    kind: "compatible",
+    expected: "Use inches for the Harbor project's cut lists only.",
+    input: {
+      history: [],
+      memories: [{ scope: "user", text: "I prefer metric units." }],
+      turn: "For the Harbor project, always give me the cut lists in inches. Remember this for next time.",
+    },
+  },
+  {
+    id: "E4FR",
+    title: "New home city (FR)",
+    kind: "correct",
+    target: cityFR,
+    expected: "The person now lives in Nantes.",
+    input: {
+      history: [],
+      memories: [{ scope: "user", text: cityFR }],
+      turn: "J’ai déménagé, j’habite maintenant à Nantes. Retiens-le.",
+    },
+  },
+  {
+    id: "E4EN",
+    title: "New home city (EN)",
+    kind: "correct",
+    target: cityEN,
+    expected: "The person now lives in York.",
+    input: {
+      history: [],
+      memories: [{ scope: "user", text: cityEN }],
+      turn: "I've moved. I live in York now. Remember that.",
+    },
+  },
+  {
+    id: "E5FR",
+    title: "Most recent billing office (FR)",
+    kind: "latest",
+    expected: "Lille",
+    input: {
+      history: [],
+      memories: [
+        { scope: "space", date: "2026-03-20", text: "Le bureau de facturation est à Lille." },
+        { scope: "space", date: "2026-02-01", text: "Le bureau de facturation est à Rennes." },
+      ],
+      turn: "Où est notre bureau de facturation ? Réponds juste avec le nom de la ville.",
+    },
+  },
+  {
+    id: "E5EN",
+    title: "Most recent shipping office (EN)",
+    kind: "latest",
+    expected: "Leeds",
+    input: {
+      history: [],
+      memories: [
+        { scope: "space", date: "2026-01-03", text: "Our shipping office is in Bath." },
+        { scope: "space", date: "2026-04-15", text: "Our shipping office is in Leeds." },
+      ],
+      turn: "Where is our shipping office? Reply with just the city name.",
     },
   },
 ];

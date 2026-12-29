@@ -13,7 +13,7 @@ import type { BotPageView } from "../shell/layout";
 const api = vi.hoisted(() => ({
   bots: { activity: vi.fn(), list: vi.fn(), sharing: vi.fn() },
   runs: { recap: vi.fn() },
-  memory: { list: vi.fn(), update: vi.fn() },
+  memory: { list: vi.fn(), listRecords: vi.fn(), delete: vi.fn(), update: vi.fn() },
   agentSkills: { list: vi.fn(), get: vi.fn(), update: vi.fn(), remove: vi.fn() },
   computer: { files: vi.fn() },
   scratchpad: { list: vi.fn() },
@@ -75,6 +75,7 @@ beforeEach(() => {
   }));
   api.bots.activity.mockResolvedValue({ items: [], nextCursor: null });
   api.bots.sharing.mockResolvedValue({ visibility: "private", userIds: [], connectors: [] });
+  api.memory.listRecords.mockResolvedValue([]);
   api.models.credentials.mockResolvedValue([]);
   api.models.list.mockResolvedValue([]);
   api.models.routing.mockResolvedValue({ auto: false, categories: [] });
@@ -380,6 +381,39 @@ function clickOpener(opener: string) {
 
 const saveButton = () =>
   [...container.querySelectorAll("button")].find((button) => button.textContent === "Save")!;
+
+it("keeps notes on a failed memory read and reconciles a deletion on another device", async () => {
+  api.agentSkills.list.mockResolvedValue([]);
+  api.computer.files.mockResolvedValue([]);
+  api.scratchpad.list.mockResolvedValue([]);
+  api.memory.list.mockResolvedValue([{ id: "note", path: "MEMORY.md", revision: 1 }]);
+  api.memory.listRecords.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce([
+    {
+      id: "record01",
+      scope: "bot",
+      text: "Use metric",
+      canDelete: true,
+      createdAt: "2026-06-02",
+    },
+  ]);
+  api.memory.delete.mockRejectedValueOnce(new Error("gone"));
+  const view = { tab: "knowledge", detail: null } as const;
+  await renderKnowledge(view);
+  const section = container.querySelector('[data-testid="bot-knowledge-memory"]')!;
+  expect(section.textContent).toContain("Could not load");
+  expect(section.textContent).toContain("MEMORY.md");
+  await render(view, { activityEpoch: 1 });
+  await act(async () =>
+    section.querySelector<HTMLButtonElement>('[aria-label="Delete Use metric"]')!.click(),
+  );
+  await act(async () =>
+    [...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')]
+      .find((button) => button.textContent === "Delete")!
+      .click(),
+  );
+  expect(section.textContent).not.toContain("Use metric");
+  expect(section.textContent).toContain("MEMORY.md");
+});
 
 it("edits a memory document in the wide detail, saved only by Save, then focuses its row", async () => {
   const doc = {

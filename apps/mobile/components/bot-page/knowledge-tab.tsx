@@ -1,11 +1,11 @@
-import type { AgentSkillCatalogEntry, BotSharing, MemoryDocument } from "@tangow/contracts";
-import { filterSkillList, showsTeamMemory } from "@tangow/core";
+import type { AgentSkillCatalogEntry } from "@tangow/contracts";
+import { filterSkillList } from "@tangow/core";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { rpc } from "../../lib/api";
 import type { BotPageContext } from "../../lib/bot-page";
 import { useBotField } from "../../lib/bot-page";
-import { dateLocaleForUi, useI18n } from "../../lib/i18n";
+import { useI18n } from "../../lib/i18n";
 import { FileList } from "./files";
 import {
   Group,
@@ -19,6 +19,7 @@ import {
   Separated,
   useFocusedRead,
 } from "./kit";
+import { MemoryGroups } from "./memory-groups";
 import { ScratchpadGroup } from "./scratchpad";
 
 /** What the bot knows: its memory, the files on its computer, its skills, and open work. */
@@ -34,8 +35,7 @@ export function KnowledgeTab({
   const { t } = useI18n();
   return (
     <>
-      <MemoryGroup botId={page.bot.id} epoch={epoch} />
-      <TeamMemoryGroup botId={page.bot.id} epoch={epoch} />
+      <MemoryGroups botId={page.bot.id} epoch={epoch} />
       <Group label={t("Files")}>
         <FileList botId={page.bot.id} path="" shown={5} epoch={epoch} />
       </Group>
@@ -47,78 +47,6 @@ export function KnowledgeTab({
         onAddFocus={onAddFocus}
       />
     </>
-  );
-}
-
-/** `epoch` changes when a run ends: the bot may have written to its memory. */
-function MemoryGroup({ botId, epoch }: { botId: string; epoch: number }) {
-  const { t } = useI18n();
-  const router = useRouter();
-  const { read, retry } = useFocusedRead(
-    () => rpc<MemoryDocument[]>("memory/list", { botId, scope: "bot" }),
-    [botId, epoch],
-  );
-  const date = new Intl.DateTimeFormat(dateLocaleForUi(), { day: "numeric", month: "short" });
-  return (
-    <Group label={t("Memory")}>
-      {read.kind === "loading" ? (
-        <LoadingRows />
-      ) : read.kind === "failed" ? (
-        <LoadFailed onRetry={retry} />
-      ) : read.value.length === 0 ? (
-        <QuietLine>{t("Nothing remembered yet")}</QuietLine>
-      ) : (
-        read.value.map((doc) => (
-          <Row
-            key={doc.id}
-            label={doc.path}
-            subline={date.format(new Date(doc.updatedAt))}
-            chevron
-            onPress={() =>
-              router.push({ pathname: "/bot-memory", params: { botId, documentId: doc.id } })
-            }
-          />
-        ))
-      )}
-    </Group>
-  );
-}
-
-/**
- * What a run saved for everyone a shared bot is shared with, under the owner's own memory of it:
- * shown on a shared bot, and on any bot that still has some, since unsharing keeps it.
- */
-function TeamMemoryGroup({ botId, epoch }: { botId: string; epoch: number }) {
-  const { t } = useI18n();
-  const router = useRouter();
-  const { read } = useFocusedRead(
-    () =>
-      Promise.all([
-        rpc<BotSharing>("bots/sharing", { botId }),
-        rpc<MemoryDocument[]>("memory/list", { botId, scope: "team" }),
-      ]).then(([sharing, docs]) => (showsTeamMemory(sharing, docs) ? docs : null)),
-    [botId, epoch],
-  );
-  if (read.kind !== "ready" || read.value === null) return null;
-  const date = new Intl.DateTimeFormat(dateLocaleForUi(), { day: "numeric", month: "short" });
-  return (
-    <Group label={t("Team memory")}>
-      {read.value.length === 0 ? (
-        <QuietLine>{t("Nothing remembered yet")}</QuietLine>
-      ) : (
-        read.value.map((doc) => (
-          <Row
-            key={doc.id}
-            label={doc.path}
-            subline={date.format(new Date(doc.updatedAt))}
-            chevron
-            onPress={() =>
-              router.push({ pathname: "/bot-memory", params: { botId, documentId: doc.id } })
-            }
-          />
-        ))
-      )}
-    </Group>
   );
 }
 

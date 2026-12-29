@@ -54,6 +54,9 @@ describe("prompt bytes at the provider boundary", () => {
             : [],
       }),
       search: async () => [],
+      save: async () => {
+        throw new Error("Unexpected memory write");
+      },
       commit: async () => {
         throw new Error("Unexpected write");
       },
