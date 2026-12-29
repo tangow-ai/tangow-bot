@@ -9,6 +9,7 @@ fallback computer_act.
 from __future__ import annotations
 
 import base64
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -72,6 +73,9 @@ def discover_ws_url(port: int) -> str:
 
 WORLD_NAME = "tangow-page-browser"
 TAB_PROBE_TIMEOUT_S = 3.0
+FRAME_CALL_TIMEOUT_S = 0.25
+FRAME_DISCOVERY_BUDGET_S = 1.0
+FRAME_PROBE_BUDGET_S = 2.5
 FRAME_ELEMENT_LIMIT = 60
 MAIN_ELEMENT_LIMIT = 80
 # Reserve room for embedded forms below the transports' 512 KiB response limit.
@@ -92,6 +96,7 @@ class CdpClient:
         self._sock: socket.socket | None = None
         self._buf = bytearray()
         self._next_id = 1
+        self._frame_probe_deadline: float | None = None
         self._pending: dict[int, dict[str, Any] | None] = {}
         # Worlds live in Chromium until navigation; rediscover them per CLI process.
         self._contexts: dict[tuple[str | None, int], dict[str, Any]] = {}
@@ -270,6 +275,15 @@ class CdpClient:
             return context_id
         return None
 
+    @contextmanager
+    def frame_probe(self, deadline: float) -> Iterator[None]:
+        previous = self._frame_probe_deadline
+        self._frame_probe_deadline = deadline
+        try:
+            yield
+        finally:
+            self._frame_probe_deadline = previous
+
     def call(
         self,
         method: str,
@@ -278,9 +292,20 @@ class CdpClient:
         session_id: str | None = None,
         timeout_s: float = 30.0,
     ) -> dict[str, Any]:
+        assert self._sock is not None
+        deadline = self._frame_probe_deadline
+        if deadline is not None:
+            deadline = min(deadline, time.monotonic() + FRAME_CALL_TIMEOUT_S)
+            timeout_s = min(timeout_s, deadline - time.monotonic())
+            if timeout_s <= 0:
+                raise TimeoutError("Frame probe budget exhausted")
+        self._sock.settimeout(timeout_s)
         msg_id = self.send(method, params, session_id=session_id)
+        if deadline is not None:
+            timeout_s = min(timeout_s, deadline - time.monotonic())
         response = self.wait([msg_id], timeout_s).get(msg_id)
         if response is None:
+            self._pending.pop(msg_id, None)
             raise TimeoutError(f"CDP call timed out: {method}")
         if "error" in response:
             raise RuntimeError(f"{method} failed: {response['error']}")
@@ -302,16 +327,17 @@ class CdpClient:
         """Returns the responses that arrive before the deadline; missing ids timed out."""
         assert self._sock is not None
         responses: dict[int, dict[str, Any]] = {}
-        deadline = time.time() + timeout_s
+        deadline = time.monotonic() + timeout_s
         while True:
             for msg_id in msg_ids:
                 pending = self._pending.get(msg_id)
                 if pending is not None:
                     responses[msg_id] = pending
                     self._pending.pop(msg_id, None)
-            if len(responses) == len(msg_ids) or time.time() >= deadline:
+            remaining = deadline - time.monotonic()
+            if len(responses) == len(msg_ids) or remaining <= 0:
                 return responses
-            self._sock.settimeout(max(0.1, deadline - time.time()))
+            self._sock.settimeout(remaining)
             try:
                 frame = self._read_frame()
             except socket.timeout:
@@ -369,8 +395,10 @@ def main_frame(client: CdpClient, session_id: str) -> Frame:
     return make_frame(client.call("Page.getFrameTree", session_id=session_id)["frameTree"], session_id)
 
 
-def page_frames(client: CdpClient, session_id: str) -> list[Frame]:
-    frames: dict[str, Frame] = {}
+def page_frames(client: CdpClient, main: Frame, deadline: float) -> list[Frame]:
+    frames = {main.id: main}
+    # Leave time to inspect controls even if several targets never answer discovery.
+    discovery_deadline = min(deadline, time.monotonic() + FRAME_DISCOVERY_BUDGET_S)
     visited: set[str] = set()
 
     def add_tree(node: dict[str, Any], session: str, parent_id: str | None) -> None:
@@ -388,14 +416,19 @@ def page_frames(client: CdpClient, session_id: str) -> list[Frame]:
         tree = client.call("Page.getFrameTree", session_id=session)
         add_tree(tree["frameTree"], session, parent_id)
         for child, (parent_session, parent_frame) in list(client.frame_sessions.items()):
+            if time.monotonic() >= discovery_deadline:
+                break
             if parent_session == session and child not in visited:
                 try:
                     visit(child, parent_frame)
-                except RuntimeError:
-                    # An iframe can disappear or swap renderers while inspecting the page.
+                except (RuntimeError, TimeoutError):
                     continue
 
-    visit(session_id)
+    with client.frame_probe(discovery_deadline):
+        try:
+            visit(main.session_id)
+        except (RuntimeError, TimeoutError):
+            pass
     return list(frames.values())
 
 
@@ -551,7 +584,7 @@ EVAL_HELPERS = r"""
         elements,
         text: document.body ? textOf(document.body).slice(0, textLimit) : "",
         fallbackFrames: [...document.querySelectorAll("iframe,frame")]
-          .filter(frame => frameVisibility(frame) === true).length,
+          .filter(frame => frameVisibility(frame) !== null).length,
       };
     },
     hasRef(ref) {
@@ -690,7 +723,7 @@ def frame_visibility(client: CdpClient, frame: Frame, parent: Frame, context_id:
     return result.get("result", {}).get("value")
 
 
-def visible_frames(client: CdpClient, frames: list[Frame], root_context: int
+def visible_frames(client: CdpClient, frames: list[Frame], root_context: int, deadline: float
                    ) -> Iterator[tuple[Frame, int, bool]]:
     root = frames[0]
     children: dict[str, list[Frame]] = {}
@@ -700,12 +733,15 @@ def visible_frames(client: CdpClient, frames: list[Frame], root_context: int
 
     def visit(parent: Frame, context_id: int) -> Iterator[tuple[Frame, int, bool]]:
         for frame in children.get(parent.id, []):
+            if time.monotonic() >= deadline:
+                return
             try:
-                visibility = frame_visibility(client, frame, parent, context_id)
-                if visibility is None:
-                    continue
-                child_context = ensure_helpers(client, frame)
-            except RuntimeError:
+                with client.frame_probe(deadline):
+                    visibility = frame_visibility(client, frame, parent, context_id)
+                    if visibility is None:
+                        continue
+                    child_context = ensure_helpers(client, frame)
+            except (RuntimeError, TimeoutError):
                 continue
             yield frame, child_context, visibility
             yield from visit(frame, child_context)
@@ -767,8 +803,7 @@ def snapshot_part(client: CdpClient, frame: Frame, context_id: int, key: str | N
 
 
 def snapshot(client: CdpClient, session_id: str) -> dict[str, Any]:
-    frames = page_frames(client, session_id)
-    main = frames[0]
+    main = main_frame(client, session_id)
     context_id = ensure_helpers(client, main)
     data, lines, _ = snapshot_part(client, main, context_id, None, MAIN_ELEMENT_LIMIT,
                                    12000, MAIN_SNAPSHOT_BYTES)
@@ -776,21 +811,26 @@ def snapshot(client: CdpClient, session_id: str) -> dict[str, Any]:
     unlisted = data["fallbackFrames"]
     budget = FRAME_SNAPSHOT_BYTES
     frame_limit = FRAME_ELEMENT_LIMIT
-    for frame, child_context, prominent in visible_frames(client, frames, context_id):
+    deadline = time.monotonic() + FRAME_PROBE_BUDGET_S
+    frames = page_frames(client, main, deadline)
+    for frame, child_context, prominent in visible_frames(client, frames, context_id, deadline):
         if not frame_limit or budget < 1024:
             break
         try:
-            child, child_lines, used = snapshot_part(client, frame, child_context, data["key"],
-                                                     min(20, frame_limit), min(2000, budget // 12), budget)
-        except RuntimeError:
+            with client.frame_probe(deadline):
+                child, child_lines, used = snapshot_part(client, frame, child_context, data["key"],
+                                                         min(20, frame_limit), min(2000, budget // 12), budget)
+        except (RuntimeError, TimeoutError):
             continue
+        unlisted += child["fallbackFrames"]
         if not child["elements"] and not child["text"]:
+            unlisted -= int(not prominent)
             continue
         elements.extend(child["elements"])
         lines.extend(child_lines)
         frame_limit -= len(child["elements"])
         budget -= used
-        unlisted += child["fallbackFrames"] - int(prominent)
+        unlisted -= 1
     if not elements:
         lines.append("(no interactive elements)")
     if unlisted:
@@ -800,17 +840,19 @@ def snapshot(client: CdpClient, session_id: str) -> dict[str, Any]:
             "elements": elements, "tree": "\n".join(lines)}
 
 
-def find_ref(client: CdpClient, frames: list[Frame], root_context: int, ref: str) -> tuple[str, int]:
-    main = frames[0]
+def find_ref(client: CdpClient, main: Frame, root_context: int, ref: str,
+             deadline: float) -> tuple[Frame, int]:
     quoted = json.dumps(ref)
     if frame_expression(client, main, root_context, f"ownsSnapshot({quoted})"):
         if frame_expression(client, main, root_context, f"hasRef({quoted})"):
-            return main.session_id, root_context
-        for frame, context_id, _ in visible_frames(client, frames, root_context):
+            return main, root_context
+        frames = page_frames(client, main, deadline)
+        for frame, context_id, _ in visible_frames(client, frames, root_context, deadline):
             try:
-                if frame_expression(client, frame, context_id, f"hasRef({quoted})"):
-                    return frame.session_id, context_id
-            except RuntimeError:
+                with client.frame_probe(deadline):
+                    if frame_expression(client, frame, context_id, f"hasRef({quoted})"):
+                        return frame, context_id
+            except (RuntimeError, TimeoutError):
                 continue
     raise RuntimeError("Stale element ref. Take a fresh snapshot.")
 
@@ -825,24 +867,34 @@ def act(client: CdpClient, session_id: str, actions: list[dict[str, Any]]) -> di
             raise RuntimeError("Element ref is required")
         if step["kind"] != "click" and not isinstance(step.get("text"), str):
             raise RuntimeError("Text is required")
-    frames = page_frames(client, session_id)
-    root_context = ensure_helpers(client, frames[0])
+    main = main_frame(client, session_id)
+    root_context = ensure_helpers(client, main)
+    deadline = time.monotonic() + FRAME_PROBE_BUDGET_S
     completed = 0
     uncertain = False
     try:
         for step in actions:
             kind, ref = step["kind"], step["ref"]
             # Preflight catches stale refs before a mutation is dispatched.
-            action_session, context_id = find_ref(client, frames, root_context, ref)
-            if not eval_json(client, action_session, context_id, f"Boolean(window.__tangowPageBrowser.resolve({json.dumps(ref)}))"):
+            frame, context_id = find_ref(client, main, root_context, ref, deadline)
+            expression = f"Boolean(window.__tangowPageBrowser.resolve({json.dumps(ref)}))"
+            if frame != main:
+                with client.frame_probe(deadline):
+                    resolved = eval_json(client, frame.session_id, context_id, expression)
+            else:
+                resolved = eval_json(client, frame.session_id, context_id, expression)
+            if not resolved:
                 raise RuntimeError("Stale element ref. Take a fresh snapshot.")
             arguments = json.dumps(ref)
             if kind != "click":
                 arguments += ", " + json.dumps(step["text"])
             uncertain = True
-            data = eval_json(client, action_session, context_id, f"window.__tangowPageBrowser.{kind}({arguments})")
+            dispatched_at = time.monotonic()
+            data = eval_json(client, frame.session_id, context_id, f"window.__tangowPageBrowser.{kind}({arguments})")
             if not isinstance(data, dict):
                 raise RuntimeError("Action response unavailable")
+            # Mutation acknowledgements do not spend the read-only frame probe budget.
+            deadline += time.monotonic() - dispatched_at
             completed += 1
             uncertain = False
         snap = snapshot(client, session_id)
