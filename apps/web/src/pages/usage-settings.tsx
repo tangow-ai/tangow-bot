@@ -28,7 +28,7 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
     // A failed fetch must not leave another period's figures under this one.
     setCells(null);
     void rpc.usage
-      .breakdown({ period })
+      .breakdown({ period, memoryCategories: true })
       .then((next) => {
         if (current) setCells(next);
       })
@@ -46,6 +46,8 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
       complex: t`Complex`,
       fixed: t`Fixed`,
       compaction: t`Compaction`,
+      night: t`Memory review`,
+      recall: t`Memory search`,
       unrecorded: t`Not recorded`,
     })[category];
   const rowLabel = (row: UsageRow, by: UsageDimension) =>

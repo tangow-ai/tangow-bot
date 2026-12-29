@@ -135,11 +135,22 @@ tags:
     visible: "About you"
     timeout: 10000
 - assertVisible: "Search model.*Each bot's own.*"
-- assertVisible: "About Studio"
+- assertVisible: "Last review failed"
+- takeScreenshot: "10b-night-failed"
+- tapOn: "Retry"
+- extendedWaitUntil:
+    visible: "Last review [0-9].*"
+    timeout: 30000
 - takeScreenshot: "10b-memory"
+- scrollUntilVisible:
+    element: "About Studio"
+    direction: DOWN
 - tapOn: "Show all 4.*"
 - assertVisible: "I use metric units.*"
 - takeScreenshot: "10b-memory-expanded"
+- scrollUntilVisible:
+    element: "Search model.*"
+    direction: UP
 - tapOn: "Search model.*"
 - extendedWaitUntil:
     visible: "Haiku.*"
@@ -170,6 +181,10 @@ tags:
     visible: "Model spend uses your provider keys."
     timeout: 10000
 - takeScreenshot: "10d-usage"
+- tapOn: "Categories"
+- assertVisible: "Memory review.*"
+- assertVisible: "Memory search.*"
+- takeScreenshot: "10e-usage-categories"
 - runFlow:
     file: subflows/open-link.yaml
     env:
@@ -427,6 +442,17 @@ tags:
       platform: Android
     commands:
       - back
+
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///bot?botId=${TANGOW_SCREENSHOT_BOT_ID}&tab=activity"
+- extendedWaitUntil:
+    visible: "Check deadlines.*"
+    timeout: 10000
+- assertVisible: "Summarize the fixture launch checklist.*"
+- assertVisible: "Weekly fixture review, Done.*"
+- takeScreenshot: "16b-bot-activity"
 
 - runFlow:
     file: subflows/open-link.yaml
@@ -712,6 +738,11 @@ tags:
     visible: "Release notes go out on Thursdays.*"
     timeout: 10000
 - takeScreenshot: "34-team-memory"
+- tapOn: "Removed 2.*"
+- assertVisible: "Restore The spring catalogue.*"
+- takeScreenshot: "34-removed"
+- tapOn: "Restore The spring catalogue.*"
+- assertVisible: "Delete The spring catalogue.*"
 - tapOn:
     text: "MEMORY[.]md.*"
     index: 0

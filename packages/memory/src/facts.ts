@@ -1,8 +1,8 @@
 import { randomInt } from "node:crypto";
 import type { AdapterContext, SaveMemoryRequest } from "@tangow/adapter-kit";
 import { MemoryEditError } from "@tangow/adapter-kit";
-import type { activeMemories, Prisma } from "@tangow/db";
-import { activeMemory, activeMemorySql, memoryLevel } from "@tangow/db";
+import type { activeMemories, Prisma, PrismaClient } from "@tangow/db";
+import { activeMemory, activeMemorySql, IsolationError, memoryLevel } from "@tangow/db";
 
 export function factKey(
   {
@@ -51,17 +51,46 @@ export async function saveFact(
     }
     return { id: existing.id, created: false };
   }
+  return insertFact(tx, { ...key, createdAt, sourceThreadId, sourceMessageId });
+}
+
+export async function insertFact(
+  tx: Prisma.TransactionClient,
+  data: Omit<Prisma.MemoryCreateManyInput, "id">,
+) {
   // The primary key is the only unique constraint. Retry a short id collision.
   for (;;) {
     const id = randomInt(36 ** 8)
       .toString(36)
       .padStart(8, "0");
     const [saved] = await tx.memory.createManyAndReturn({
-      data: [{ ...key, id, createdAt, sourceThreadId, sourceMessageId }],
+      data: [{ ...data, id }],
       skipDuplicates: true,
     });
     if (saved) return { id: saved.id, created: true };
   }
+}
+
+type Owner = Pick<AdapterContext, "userId" | "spaceId">;
+
+export function removedMemories({ userId, spaceId }: Owner) {
+  return { userId, spaceId, bot: { userId, spaceId }, ...activeMemory, endedAt: { not: null } };
+}
+
+export async function restoreMemory(db: PrismaClient, actor: Owner, id: string) {
+  return db.$transaction(async (tx) => {
+    const where = { id, ...removedMemories(actor) };
+    const row = await tx.memory.findFirst({ where });
+    if (!row) throw new IsolationError();
+    const key = factKey(row, row.text);
+    await lockFacts(tx, [key]);
+    const existing = await tx.memory.findFirst({ where: key });
+    const { count } = existing
+      ? await tx.memory.deleteMany({ where })
+      : await tx.memory.updateMany({ where, data: { endedAt: null } });
+    if (!count) throw new IsolationError();
+    return { ok: true as const };
+  });
 }
 
 // Follow stale ids for an actionable error, checking the stored audience at every hop.

@@ -41,6 +41,22 @@ const CELLS: UsageCell[] = [
     outputTokens: 90_000,
   }),
   cell({
+    bot: atlas,
+    category: "night",
+    hasRun: false,
+    runs: 0,
+    inputTokens: 240_000,
+    outputTokens: 30_000,
+  }),
+  cell({
+    bot: atlas,
+    category: "recall",
+    hasRun: false,
+    runs: 0,
+    inputTokens: 60_000,
+    outputTokens: 10_000,
+  }),
+  cell({
     bot: nova,
     model: "claude-haiku-5-5",
     category: "everyday",
@@ -66,6 +82,7 @@ test("usage settings break spend down by bot, model and category, input and outp
   await signup(page, `usage-settings-${stamp}@tangow.test`, "password12", `Usage ${stamp}`);
   await completeOnboarding(page);
   const periods: string[] = [];
+  // Simulate a month of spend across models. This screen does not depend on HTTP caching.
   await page.route("**/rpc/usage/breakdown", async (route) => {
     periods.push(route.request().postData() ?? "");
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({ json: CELLS }) });
@@ -74,8 +91,8 @@ test("usage settings break spend down by bot, model and category, input and outp
   const settings = await openUserSettings(page, "usage");
   const usage = settings.getByTestId("usage-settings");
   const rows = usage.getByTestId("usage-rows");
-  await expect(usage.getByTestId("usage-totals")).toContainText("10.6M in");
-  await expect(usage.getByTestId("usage-totals")).toContainText("1.65M out");
+  await expect(usage.getByTestId("usage-totals")).toContainText("10.9M in");
+  await expect(usage.getByTestId("usage-totals")).toContainText("1.69M out");
   await expect(usage.getByTestId("usage-totals")).toContainText("14 compactions");
   await expect(rows.getByRole("button")).toHaveCount(3);
   await expect(rows.getByRole("button").first()).toContainText("Atlas");
@@ -92,13 +109,16 @@ test("usage settings break spend down by bot, model and category, input and outp
   await usage.getByRole("button", { name: "Categories", exact: true }).click();
   const compaction = rows.getByRole("button", { name: /Compaction/ });
   await expect(compaction).toContainText("14 compactions · 114K in · 6.43K out / compaction");
+  await expect(rows.getByRole("button", { name: /Memory review/ })).toContainText("240K in");
+  await expect(rows.getByRole("button", { name: /Memory search/ })).toContainText("60K in");
   await captureScreenshot(page, testInfo, "usage-settings-bot-categories");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureScreenshot(page, testInfo, "usage-settings-bot-categories-phone");
 
   await usage.getByRole("button", { name: "Back to all usage" }).click();
   await usage.getByRole("button", { name: "7d", exact: true }).click();
   await expect.poll(() => periods.at(-1)).toContain("7d");
 
-  await page.setViewportSize({ width: 390, height: 844 });
   await usage.getByRole("button", { name: "Models", exact: true }).click();
   await expect(rows.getByRole("button").first()).toContainText("claude-haiku-5-5");
   await captureScreenshot(page, testInfo, "usage-settings-models-phone");

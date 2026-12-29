@@ -16,6 +16,8 @@ import {
   sharedWithFilter,
 } from "@tangow/db";
 
+import { webhookEventTitle } from "./webhook-inbound.js";
+
 const RECENT_LIMIT = 20;
 export const TERMINAL_STATUSES = ["completed", "failed", "cancelled"] as const;
 
@@ -26,12 +28,44 @@ function promptSnippet(prompt: string, max = 120): string {
 }
 
 export function activityPromptSnippet(
-  input: { trigger: string; prompt: string; source?: SessionEntry | null },
+  input: {
+    trigger: string;
+    prompt: string;
+    source?: SessionEntry | null;
+    externalConversation?: { displayName: string | null } | null;
+  },
   max = 120,
 ): string {
-  if (input.trigger !== "bot_message") return promptSnippet(input.prompt, max);
+  if (input.source?.type === "user.message" && input.source.payload.source === "channel") {
+    // A delivery queued behind a busy bot resumes as a follow-up.
+    const first = input.source.payload.blocks.find((block) => block.kind === "text");
+    const event = first && webhookEventTitle(first.text);
+    if (event) return promptSnippet(event, max);
+  }
+  if (input.trigger === "helper") return promptSnippet(input.prompt, max);
+  if (input.externalConversation)
+    return promptSnippet(input.externalConversation.displayName ?? "", max);
+  if (input.trigger === "spawn") return promptSnippet(input.prompt, max);
+  if (input.trigger === "follow_up" && input.source?.type === "handoff")
+    return promptSnippet(input.source.payload.text, max);
+  if (input.trigger === "skill") {
+    return promptSnippet(/^Run taught skill: (.+)/.exec(input.prompt)?.[1] ?? "", max);
+  }
+  if (input.trigger !== "bot_message") {
+    if (input.source?.type !== "user.message") return "";
+    const { blocks } = input.source.payload;
+    const channel = blocks.find((block) => block.kind === "channel_message");
+    if (channel) return promptSnippet(`${channel.fromLabel}: ${channel.text}`, max);
+    const text = blocks
+      .flatMap((block) => (block.kind === "text" ? [block.text] : []))
+      .join(" ")
+      .trim()
+      // The composer appends this paragraph for connectors still awaiting authorization.
+      .replace(/(?:^|\n\n)Use these connectors if relevant: [^\n]+\.$/, "");
+    return promptSnippet(text || blocks.find((block) => block.kind === "file")?.name || "", max);
+  }
   const message = input.source?.type === "bot.message.received" ? input.source.payload : undefined;
-  if (!message) return "Message from another agent";
+  if (!message) return "";
   const name = message.from.name.trim() || "Another agent";
   const label =
     message.intent === "result" || message.intent === "status" || message.intent === "fyi"
@@ -47,6 +81,7 @@ export const RUN_INCLUDE = {
   sourceMessage: true,
   thread: {
     select: {
+      externalConversation: { select: { displayName: true } },
       groupId: true,
       // Who silenced the group, to tell whether the run's own person did.
       group: {
@@ -75,6 +110,7 @@ export function mapRun(row: RunRow): RunActivityRow {
       muted: row.thread.group?.people.some((person) => person.userId === row.userId) ?? false,
     }),
     promptSnippet: activityPromptSnippet({
+      externalConversation: row.thread.externalConversation,
       trigger: row.trigger,
       prompt: row.task.prompt,
       source: row.sourceMessage && sessionEntryFromRow(row.sourceMessage),
@@ -87,7 +123,7 @@ export function mapRun(row: RunRow): RunActivityRow {
     ).toISOString(),
     routineId: row.routineId,
     routineName: row.routine?.name ?? null,
-    sourceMessageId: row.sourceMessageId,
+    sourceMessageId: row.thread.externalConversation ? null : row.sourceMessageId,
     startedAt: row.startedAt?.toISOString() ?? null,
     completedAt: row.completedAt?.toISOString() ?? null,
     failureKind: classifyRunFailure(status, row.error),

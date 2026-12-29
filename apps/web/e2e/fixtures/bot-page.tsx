@@ -28,10 +28,10 @@ import "../../src/styles.css";
  *   tab=activity|routines|knowledge|settings
  *   detail=instructions|description|model|voice|routine|routine-new   routine=<id>
  *   new=1 (a bot just created by hand: no instructions, only its birth)   busy=1 (the bot is working)
- *   activity=empty|error (what reading the activity answers; by default 39 routine runs
+ *   activity=empty|error (what reading the activity answers; by default chat replies, tasks, routine runs
  *   and 3 creations, 30 a page; a routine's page reads only its runs)
  *   fail=1 (every save fails)   refuse=1 (the server refuses a computer change)   theme=dark
- *   debug=1 (debug mode: Activity also lists the runs started from chat, and a run opens its log)
+ *   debug=1 (debug mode: a run opens its log)
  *   read=loading|error (the page's read of the bot and its routines never answers, or fails
  *   until "Fail reads" is unchecked; the routines stay unknown until a read answers)
  * Writes go through in-memory commands that answer after 400 ms; reads are
@@ -179,11 +179,12 @@ const RUNS: RunActivityRow[] = NEW
       ),
     ];
 
-/** Runs started from chat, which only debug mode lists. */
+/** Runs started from chat. */
 const chat = { trigger: "user" } as const;
 const CHAT_RUNS: RunActivityRow[] = NEW
   ? []
   : [
+      run(54, 0.25, { trigger: "helper", helperName: "Check hotel availability" }),
       run(50, 0.5, {
         ...chat,
         promptSnippet: "Compare flights from Paris to Copenhagen on Nov 14",
@@ -198,11 +199,12 @@ const CHAT_RUNS: RunActivityRow[] = NEW
         status: "failed",
         failureKind: "missing_model",
       }),
-      run(53, 25.5, { ...chat, promptSnippet: "Find a slot with Lea next week" }),
+      run(53, 27.5, { ...chat, promptSnippet: "Find a slot with Lea next week" }),
     ];
 
 /** What each run left in its thread; run-07 said nothing. */
 const RECAPS: Record<string, string | null> = {
+  "run-50": "The morning flight is the cheapest.",
   "run-01":
     "**2 invoices** arrived from Northwind.\n\n- INV-2041 · 1,280 € · due Oct 20\n- INV-2042 · 640 € · due Oct 27\n\nBoth match the purchase orders. Nothing to approve today.",
   "run-04": [
@@ -317,7 +319,7 @@ const CREATIONS: Entry[] = [
 const ACTIVE = new Set(["queued", "leased", "running", "waiting_input", "waiting_takeover"]);
 
 function listActivity(input: BotActivityInput) {
-  const runs = (input.allRuns && !input.routineId ? [...RUNS, ...CHAT_RUNS] : RUNS).filter(
+  const runs = [...RUNS, ...CHAT_RUNS].filter(
     (row) => !input.routineId || row.routineId === input.routineId,
   );
   const entries: Entry[] = [
@@ -607,7 +609,7 @@ function Fixture() {
   const size = panelSizeFor("bot", view);
   return (
     <div className="flex h-dvh bg-background text-foreground">
-      <main className="flex flex-1 items-start p-4">
+      <main className="hidden flex-1 items-start p-4 sm:flex">
         <label className="flex items-center gap-2 text-meta text-muted-foreground">
           <input
             type="checkbox"
@@ -632,7 +634,7 @@ function Fixture() {
         data-panel="bot"
         data-detail={view.detail?.kind}
         data-size={size}
-        className={`flex min-h-0 shrink-0 flex-col overflow-hidden border-s border-border bg-surface shadow-card ${
+        className={`flex min-h-0 max-w-full shrink-0 flex-col overflow-hidden border-s border-border bg-surface shadow-card ${
           size === "wide" ? "w-panel-wide" : "w-panel"
         }`}
       >

@@ -146,28 +146,43 @@ it("reads the list again when a run ends", async () => {
   expect(lines()).toEqual([expect.stringMatching(/^Routine, Done, /)]);
 });
 
-it("opens a run's whole recap in a dialog, then the chat at the message it posted", async () => {
-  api.bots.activity.mockResolvedValueOnce(page([run("run-7", 5)]));
-  api.runs.recap.mockResolvedValueOnce({ text: "**3 invoices** are late", messageId: "m-9" });
-  await render();
-  expect(firstRun().getAttribute("aria-haspopup")).toBe("dialog");
-  expect(firstRun().hasAttribute("aria-expanded")).toBe(false);
-  expect(api.runs.recap).not.toHaveBeenCalled();
+it.each([null, "group-1"])(
+  "opens a chat reply at the posted message, group %s",
+  async (groupId) => {
+    api.bots.activity.mockResolvedValueOnce(
+      page([
+        run("run-7", 5, {
+          trigger: "user",
+          routineId: null,
+          routineName: null,
+          promptSnippet: "Check invoices",
+          groupId,
+        }),
+      ]),
+    );
+    api.runs.recap.mockResolvedValueOnce({ text: "**3 invoices** are late", messageId: "m-9" });
+    await render();
+    expect(firstRun().getAttribute("aria-haspopup")).toBe("dialog");
+    expect(firstRun().hasAttribute("aria-expanded")).toBe(false);
+    expect(api.runs.recap).not.toHaveBeenCalled();
 
-  await openFirstRun();
+    await openFirstRun();
 
-  expect(api.runs.recap).toHaveBeenCalledWith({ runId: "run-7" });
-  expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe("Sweep");
-  expect(report()?.textContent).toMatch(/\d.* · Done/);
-  expect(report()?.querySelector("strong")?.textContent).toBe("3 invoices");
-  expect(container.querySelector("strong")).toBeNull();
-  expect(openRun).not.toHaveBeenCalled();
+    expect(api.runs.recap).toHaveBeenCalledWith({ runId: "run-7" });
+    expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe(
+      "Check invoices",
+    );
+    expect(report()?.textContent).toMatch(/\d.* · Done/);
+    expect(report()?.querySelector("strong")?.textContent).toBe("3 invoices");
+    expect(container.querySelector("strong")).toBeNull();
+    expect(openRun).not.toHaveBeenCalled();
 
-  await act(async () => reportButton("Open in chat")?.click());
+    await act(async () => reportButton("Open in chat")?.click());
 
-  expect(openRun.mock.calls).toEqual([[{ botId: "bot-1", groupId: null, sourceMessageId: "m-9" }]]);
-  expect(report()).toBeNull();
-});
+    expect(openRun.mock.calls).toEqual([[{ botId: "bot-1", groupId, sourceMessageId: "m-9" }]]);
+    expect(report()).toBeNull();
+  },
+);
 
 it("says a failed run's reason in its subtitle and shows only what it wrote below", async () => {
   api.bots.activity.mockResolvedValueOnce(
@@ -371,7 +386,7 @@ it("offers a retry when the list cannot be read", async () => {
   expect(container.textContent).toContain("No activity yet");
 });
 
-it("in debug mode, lists every run by the message that started it and opens its whole log", async () => {
+it("opens the whole chat run log in debug mode", async () => {
   setDebugMode(true);
   const chat = { trigger: "user" as const, routineId: null, routineName: null };
   api.bots.activity.mockResolvedValueOnce(
@@ -379,7 +394,7 @@ it("in debug mode, lists every run by the message that started it and opens its 
   );
   await render();
 
-  expect(api.bots.activity).toHaveBeenCalledWith({ botId: "bot-1", allRuns: true });
+  expect(api.bots.activity).toHaveBeenCalledWith({ botId: "bot-1" });
   expect(lines()).toEqual([expect.stringMatching(/^Compare flights to Copenhagen, Done, /)]);
 
   await act(async () =>

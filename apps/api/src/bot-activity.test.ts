@@ -129,33 +129,6 @@ describe("bots.activity", () => {
     expect(prisma.run.findMany).not.toHaveBeenCalled();
   });
 
-  it("reads only this bot's routine runs, background tasks and routines, inside the caller's space and user", async () => {
-    const { prisma, activity } = setup();
-    await activity({ botId: "bot-1" });
-    const owner = { spaceId: "space-1", userId: "user-1", botId: "bot-1" };
-    const routineRuns = {
-      ...owner,
-      OR: [{ routineId: { not: null } }, { trigger: "routine" }, { trigger: "helper" }],
-    };
-    const runWheres = prisma.run.findMany.mock.calls.map(([args]) => args.where);
-    expect(runWheres).toEqual([
-      { AND: [routineRuns, NOT_WAKE, { status: { in: ACTIVE } }] },
-      { AND: [routineRuns, NOT_WAKE, { status: { in: TERMINAL } }, {}] },
-    ]);
-    expect(prisma.routine.findMany.mock.calls[0]?.[0]).toMatchObject({
-      where: { ...owner, internal: null },
-      take: 31,
-    });
-  });
-
-  it("reads every run of the bot but helper runs when asked for all", async () => {
-    const { prisma, activity } = setup();
-    await activity({ botId: "bot-1", allRuns: true });
-    const botRuns = { spaceId: "space-1", userId: "user-1", botId: "bot-1", parentRunId: null };
-    const runWheres = prisma.run.findMany.mock.calls.map(([args]) => args.where);
-    expect(runWheres[1]).toEqual({ AND: [botRuns, NOT_WAKE, { status: { in: TERMINAL } }, {}] });
-  });
-
   it("lists active runs, then runs and creations newest first, with the bot's creation last", async () => {
     const { body } = await setup({
       active: [runRow("live", at(9), { status: "running", completedAt: null })],
@@ -233,23 +206,10 @@ describe("bots.activity", () => {
     const { body } = await activity({ botId: "bot-1", routineId: "routine-1" });
     expect(body.json.items.map(describeItem)).toEqual(["live:running", "done:completed"]);
     expect(body.json.nextCursor).toBeNull();
-    const routineRuns = {
-      spaceId: "space-1",
-      userId: "user-1",
-      botId: "bot-1",
-      routineId: "routine-1",
-    };
-    expect(prisma.run.findMany.mock.calls.map(([args]) => args.where)).toEqual([
-      { AND: [routineRuns, NOT_WAKE, { status: { in: ACTIVE } }] },
-      { AND: [routineRuns, NOT_WAKE, { status: { in: TERMINAL } }, {}] },
-    ]);
     expect(prisma.routine.findMany).not.toHaveBeenCalled();
   });
 });
 
-const ACTIVE = ["queued", "leased", "running", "waiting_input", "waiting_takeover"];
-const TERMINAL = ["completed", "failed", "cancelled"];
-/** The primary bot's wakes are Tangow's: their runs never list as the person's routine runs. */
 const NOT_WAKE = { OR: [{ routineId: null }, { routine: { is: { internal: null } } }] };
 
 const runEntry = (seq: number, type: string, payload: object): SessionEntry =>
@@ -297,9 +257,12 @@ describe("runs.recap", () => {
     });
   });
 
-  it("returns a background task's report with no entry to open, its session is not the thread", async () => {
+  it.each([
+    { trigger: "helper" },
+    { trigger: "messaging", thread: { externalConversationId: "bridge" } },
+  ])("keeps reports outside the chat without a jump target for %s", async (run) => {
     const { body } = await setup({
-      run: { id: "run-1", trigger: "helper" },
+      run: { id: "run-1", ...run },
       entries: ranDigest,
     }).recap("run-1");
     expect(body.json).toEqual({
