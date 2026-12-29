@@ -397,7 +397,11 @@ export function botReply(path: string, raw: string, context: Record<string, stri
   if (path === "runs/recap") {
     const view = recapView(
       { kind: "ready", recap: unwrap<RunRecap>(raw) },
-      { failed: context.state === "failed", sourceMessageId: context.source || null },
+      {
+        status:
+          context.state === "failed" || context.state === "running" ? context.state : "completed",
+        sourceMessageId: context.source || null,
+      },
     );
     return JSON.stringify({
       text:

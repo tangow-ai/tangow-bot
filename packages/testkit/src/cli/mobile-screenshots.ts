@@ -667,6 +667,21 @@ async function seedRoutineResult(
       runId: run.id,
       payload: { trigger: { kind: "routine", ...started }, model, effort: null },
     });
+    const callId = "call-1";
+    await appendSessionEntryInTransaction(tx, {
+      type: "tool.call",
+      sessionId,
+      botId,
+      runId: run.id,
+      payload: { callId, name: "web_search", input: '{"query":"fixture launch"}' },
+    });
+    await appendSessionEntryInTransaction(tx, {
+      type: "tool.result",
+      sessionId,
+      botId,
+      runId: run.id,
+      payload: { callId, output: "Fixture launch notes", isError: false, artifactIds: [] },
+    });
     await appendRunFinishedInTransaction(
       tx,
       run.id,

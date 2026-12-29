@@ -1,5 +1,6 @@
-import type { MessageBlock, SessionId } from "@tangow/contracts";
-import { stepCallTitle } from "@tangow/core";
+import type { SessionId } from "@tangow/contracts";
+import type { StepCall, StepsBlock } from "@tangow/core";
+import { stepCalls } from "@tangow/core";
 import { useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -11,91 +12,45 @@ import { nativeTextStyle } from "../lib/typography";
 import { NativeSymbol } from "./native-symbol";
 import { ShimmerText } from "./shimmer-text";
 
-type StepsBlock = Extract<MessageBlock, { kind: "steps" }>;
-type StepCall = NonNullable<StepsBlock["steps"][number]["calls"]>[number];
-
-/** Flattens collapsed steps back to one entry per call, detail-free calls included. */
-export function stepCalls(block: StepsBlock): StepCall[] {
-  return block.steps.flatMap((step) =>
-    step.calls?.length
-      ? step.calls.map((call) => ({ ...call, name: stepCallTitle(call) }))
-      : Array.from({ length: step.count }, () => ({ name: step.label, input: "", output: "" })),
-  );
-}
-
 /**
- * What the bot thought, folded away until someone asks: "Thought for 41s · 4
- * steps" over the tools it used, each name opening its own sheet with that
- * call's input and output, a helper's its own session. The native counterpart
- * of `ReasoningDisclosure`; web counterpart: apps/web/src/components/AgentSteps.tsx.
+ * A line per tool call, each opening its own sheet with that call's input and output, a helper's
+ * its own session when `onOpenSession` can show it.
  */
-export function AgentSteps({
-  block,
+export function StepCalls({
+  calls,
   live = false,
   onOpenSession,
 }: {
-  block: StepsBlock;
+  calls: readonly StepCall[];
   live?: boolean;
   onOpenSession?: (sessionId: SessionId, title: string) => void;
 }) {
   const { t } = useI18n();
   const styles = useThemedStyles(createAgentStepsStyles);
-  const tokens = useMobileTokens();
-  const [expanded, setExpanded] = useState(false);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
-  const calls = stepCalls(block);
-  if (calls.length === 0) return null;
   const openCall = openIndex === null ? undefined : calls[openIndex];
-  const stepsLabel = calls.length === 1 ? t("1 step") : t("{count} steps", { count: calls.length });
-  const toggleLabel =
-    block.durationMs === undefined
-      ? stepsLabel
-      : t("Thought for {duration} · {steps}", {
-          duration: formatShortDuration(block.durationMs),
-          steps: stepsLabel,
-        });
   const lastIndex = calls.length - 1;
   return (
-    <View style={styles.container}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={toggleLabel}
-        accessibilityState={{ expanded }}
-        hitSlop={8}
-        onPress={() => setExpanded((open) => !open)}
-        style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}
-      >
-        <NativeSymbol
-          ios={expanded ? "chevron.down" : "chevron.right"}
-          android={expanded ? "chevron-down-outline" : "chevron-forward-outline"}
-          size={12}
-          color={tokens.mutedForeground}
-        />
-        <Text style={styles.toggleLabel}>{toggleLabel}</Text>
-      </Pressable>
-      {expanded ? (
-        <View style={styles.callList}>
-          {calls.map((call, index) => (
-            <Pressable
-              key={`${call.name}-${index}`}
-              accessibilityRole="button"
-              accessibilityLabel={call.name}
-              hitSlop={8}
-              onPress={() => {
-                if (call.sessionId && onOpenSession) onOpenSession(call.sessionId, call.name);
-                else setOpenIndex(index);
-              }}
-              style={({ pressed }) => [styles.call, pressed && styles.pressed]}
-            >
-              {live && index === lastIndex ? (
-                <ShimmerText style={styles.callName}>{call.name}</ShimmerText>
-              ) : (
-                <Text style={styles.callName}>{call.name}</Text>
-              )}
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
+    <>
+      {calls.map((call, index) => (
+        <Pressable
+          key={`${call.name}-${index}`}
+          accessibilityRole="button"
+          accessibilityLabel={call.name}
+          hitSlop={8}
+          onPress={() => {
+            if (call.sessionId && onOpenSession) onOpenSession(call.sessionId, call.name);
+            else setOpenIndex(index);
+          }}
+          style={({ pressed }) => [styles.call, pressed && styles.pressed]}
+        >
+          {live && index === lastIndex ? (
+            <ShimmerText style={styles.callName}>{call.name}</ShimmerText>
+          ) : (
+            <Text style={styles.callName}>{call.name}</Text>
+          )}
+        </Pressable>
+      ))}
       {openCall ? (
         <Modal
           animationType="slide"
@@ -131,6 +86,62 @@ export function AgentSteps({
           </SafeAreaView>
         </Modal>
       ) : null}
+    </>
+  );
+}
+
+/**
+ * What the bot thought, folded away until someone asks: "Thought for 41s · 4
+ * steps" over the tools it used, each name opening its own sheet with that
+ * call's input and output, a helper's its own session. The native counterpart
+ * of `ReasoningDisclosure`; web counterpart: apps/web/src/components/AgentSteps.tsx.
+ */
+export function AgentSteps({
+  block,
+  live = false,
+  onOpenSession,
+}: {
+  block: StepsBlock;
+  live?: boolean;
+  onOpenSession?: (sessionId: SessionId, title: string) => void;
+}) {
+  const { t } = useI18n();
+  const styles = useThemedStyles(createAgentStepsStyles);
+  const tokens = useMobileTokens();
+  const [expanded, setExpanded] = useState(false);
+  const calls = stepCalls(block);
+  if (calls.length === 0) return null;
+  const stepsLabel = calls.length === 1 ? t("1 step") : t("{count} steps", { count: calls.length });
+  const toggleLabel =
+    block.durationMs === undefined
+      ? stepsLabel
+      : t("Thought for {duration} · {steps}", {
+          duration: formatShortDuration(block.durationMs),
+          steps: stepsLabel,
+        });
+  return (
+    <View style={styles.container}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={toggleLabel}
+        accessibilityState={{ expanded }}
+        hitSlop={8}
+        onPress={() => setExpanded((open) => !open)}
+        style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}
+      >
+        <NativeSymbol
+          ios={expanded ? "chevron.down" : "chevron.right"}
+          android={expanded ? "chevron-down-outline" : "chevron-forward-outline"}
+          size={12}
+          color={tokens.mutedForeground}
+        />
+        <Text style={styles.toggleLabel}>{toggleLabel}</Text>
+      </Pressable>
+      {expanded ? (
+        <View style={styles.callList}>
+          <StepCalls calls={calls} live={live} onOpenSession={onOpenSession} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -157,7 +168,7 @@ function StepPayload({
   );
 }
 
-function createAgentStepsStyles() {
+export function createAgentStepsStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     container: { alignItems: "flex-start", gap: 6 },

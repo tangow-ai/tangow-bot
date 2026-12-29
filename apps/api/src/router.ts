@@ -1790,6 +1790,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             deps.jobs.cancel(runJobKey(runId)).catch(() => undefined),
           ),
         );
+        await recoverBrowserApprovalScreens(deps, { runIds: updated.cancelledRunIds });
         return updated.group;
       }),
       archive: authed.groups.archive.handler(async ({ context, input }) => {
