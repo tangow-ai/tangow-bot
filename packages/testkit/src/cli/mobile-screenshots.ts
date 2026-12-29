@@ -787,9 +787,10 @@ async function seedSharedBots(app: App, cookie: string, prisma: PrismaClient, wr
     bots: [{ botId: writerId, enabled: true }],
   });
   await rpc(app, cookie, "vault/put", {
-    name: "example_login",
     origin: "https://app.example.test",
+    otherOrigins: ["https://docs.example.test"],
     auth: { type: "login", username: "demo@example.test" },
+    instructions: "Use for the documentation dashboard.",
     value: "fake-screenshot-password",
     bots: [writerId],
   });

@@ -261,7 +261,7 @@ tags:
 - takeScreenshot: "10f-vault"
 - tapOn: "API keys 2"
 - assertVisible: "release_api(, .*)?"
-- assertNotVisible: "example_login(, .*)?"
+- assertNotVisible: 'app\.example\.test(, .*)?'
 - takeScreenshot: "10f4-vault-filtered"
 - tapOn: "All 3"
 - tapOn: "Add"
@@ -271,29 +271,34 @@ tags:
 - tapOn: "Login"
 - assertVisible: "New login"
 - assertVisible: "Website"
-- assertVisible: "Username or email"
+- assertVisible: 'Username or email \(Optional\)'
 - assertVisible: "You will not see this password again after saving"
-- assertVisible: ".*No bots.*"
 - takeScreenshot: "10f3-vault-add-login"
+- tapOn: "Add a website"
+- assertVisible: "Website 2"
+- takeScreenshot: "10f5-vault-two-websites"
+- tapOn: "Remove website 2"
+- assertNotVisible: "Website 2"
 - tapOn: "Cancel"
 - tapOn: "Add"
 - tapOn: "API key"
 - assertVisible: "New API key"
 - assertVisible: "You will not see this key again after saving"
-- assertVisible: "Bots(, .*)?"
-- assertVisible: ".*All bots.*"
 - takeScreenshot: "10f2-vault-add-all-bots"
 - tapOn: "Cancel"
 - tapOn: "example_api(, .*)?"
-- assertVisible: "Site"
+- extendedWaitUntil:
+    visible: "Site"
+    timeout: 10000
 - assertVisible: "Bots"
 - assertVisible: "Writer"
 - assertVisible: "Remove"
 - takeScreenshot: "10g-vault-detail"
 - tapOn: "Edit"
 - assertVisible: "Key"
-- extendedWaitUntil:
-    visible: "Shared with"
+- scrollUntilVisible:
+    element: "Shared with"
+    direction: DOWN
     timeout: 10000
 - assertVisible: "Grace Hopper(, .*)?"
 - takeScreenshot: "10h-vault-replace"
@@ -301,18 +306,21 @@ tags:
 - assertVisible: "All bots"
 - takeScreenshot: "10h2-vault-edit-bots"
 - tapOn: "Cancel"
-- tapOn: "example_login(, .*)?"
-- assertVisible: "Username"
+- tapOn: 'app\.example\.test(, .*)?'
+- extendedWaitUntil:
+    visible: "Website 2"
+    timeout: 10000
+- assertVisible: "docs.example.test"
 - assertVisible: "demo@example.test"
 - assertVisible: "Password"
 - assertVisible: "Writer"
 - assertNotVisible: "Shared with"
 - takeScreenshot: "10h3-vault-login-detail"
 - tapOn: "Edit"
-- assertVisible: "Replace password"
+- assertVisible: "Save"
 - assertVisible: "Password"
-- assertVisible: ".*Writer.*"
-- takeScreenshot: "10h4-vault-replace-password"
+- assertVisible: "Leave blank to keep the current value"
+- takeScreenshot: "10h4-vault-edit-login"
 - tapOn: "Cancel"
 - runFlow:
     file: subflows/open-link.yaml

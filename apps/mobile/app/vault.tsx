@@ -1,6 +1,12 @@
 import type { BotSecretDestination, SharedVaultItem, VaultItem } from "@tangow/contracts";
 import type { VaultEntryKind } from "@tangow/core";
-import { keyAudienceLabel, vaultInitial, vaultTypeView } from "@tangow/core";
+import {
+  keyAudienceLabel,
+  vaultInitial,
+  vaultItemTitle,
+  vaultLoginSubtitle,
+  vaultTypeView,
+} from "@tangow/core";
 import { radii, sizes } from "@tangow/ui-tokens";
 import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
@@ -26,7 +32,13 @@ export default function Vault() {
   const view = vault && vaultTypeView(vault, query, type);
   const hasItems = vault !== null && (vault.mine.length > 0 || vault.shared.length > 0);
   const open = (item: VaultItem | SharedVaultItem) =>
-    router.push({ pathname: "/vault-item", params: { item: JSON.stringify(item) } });
+    router.push({
+      pathname: "/vault-item",
+      params:
+        "ownerName" in item
+          ? { name: item.name, owner: item.ownerName, origin: item.origin }
+          : { name: item.name },
+    });
   const add = (kind: VaultEntryKind) => router.push({ pathname: "/vault-item", params: { kind } });
 
   const tile = (item: BotSecretDestination) => (
@@ -109,16 +121,18 @@ export default function Vault() {
                   <Row
                     key={item.name}
                     leading={tile(item)}
-                    label={item.name}
-                    subline={[
-                      new URL(item.origin).host,
-                      item.auth.type === "login" ? t("Login") : t("API key"),
+                    label={vaultItemTitle(item)}
+                    subline={
                       item.auth.type === "login"
-                        ? ""
-                        : keyAudienceLabel(item, read.value.people, t("Everyone")),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
+                        ? vaultLoginSubtitle(item)
+                        : [
+                            new URL(item.origin).host,
+                            t("API key"),
+                            keyAudienceLabel(item, read.value.people, t("Everyone")),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")
+                    }
                     chevron
                     onPress={() => open(item)}
                   />

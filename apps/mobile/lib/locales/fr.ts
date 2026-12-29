@@ -888,6 +888,19 @@ export const FR_MESSAGES: Record<string, string> = {
   "Could not delete space": "Impossible de supprimer l'espace",
   "Could not play that clip.": "Impossible de lire cet extrait.",
   Vault: "Coffre",
+  "Add a website": "Ajouter un site",
+  "Website {number}": "Site web {number}",
+  "Remove website {number}": "Retirer le site web {number}",
+  "Username or email (Optional)": "Nom d’utilisateur ou e-mail (facultatif)",
+  "Instructions (Optional)": "Instructions (facultatif)",
+  "Bots read this to know when to use this entry":
+    "Les bots lisent ce texte pour savoir quand utiliser cette entrée",
+  "Leave blank to keep the current value":
+    "Laissez ce champ vide pour conserver la valeur actuelle",
+  "Enter the password to change websites": "Saisissez le mot de passe pour modifier les sites",
+  "Enter the key to change where or how it is sent":
+    "Saisissez la clé pour modifier sa destination ou son mode d’envoi",
+
   "New login": "Nouvel identifiant",
   Login: "Identifiant",
   "Replace password": "Remplacer le mot de passe",

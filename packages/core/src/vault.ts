@@ -1,8 +1,67 @@
-import type { BotSecretDestination, VaultBots, VaultList } from "@tangow/contracts";
+import type { BotSecretDestination, VaultBots, VaultItem, VaultList } from "@tangow/contracts";
 import { siteOrigin } from "./bot-sharing.js";
 import { previewSiteInitial } from "./link-preview.js";
 
 export type VaultEntryKind = "api" | "login";
+type VaultAuth = BotSecretDestination["auth"];
+export type VaultApiAuthType = Exclude<VaultAuth["type"], "login">;
+
+export const maxVaultSites = 5;
+export const maxVaultInstructions = 500;
+
+export function vaultItemTitle(item: BotSecretDestination): string {
+  return item.auth.type === "login" ? new URL(item.origin).host : item.name;
+}
+
+export function vaultLoginSubtitle(item: BotSecretDestination): string {
+  return item.auth.type === "login" ? item.auth.username || item.name : "";
+}
+
+export function vaultAuthField(auth?: VaultAuth): string {
+  if (auth?.type === "header") return auth.name;
+  return auth?.type === "basic" || auth?.type === "login" ? (auth.username ?? "") : "";
+}
+
+export function vaultFormAuth(
+  type: VaultAuth["type"],
+  field: string,
+  initial?: VaultAuth,
+): VaultAuth {
+  if (initial?.type === type && field === vaultAuthField(initial)) return initial;
+  const text = field.trim();
+  switch (type) {
+    case "login":
+      return { type, username: text || undefined };
+    case "basic":
+      return { type, username: text };
+    case "header":
+      return { type, name: text };
+    case "bearer":
+      return { type };
+  }
+}
+
+export function vaultNeedsNewValue(
+  item: VaultItem,
+  origin: string,
+  otherOrigins: readonly string[],
+  auth: VaultAuth,
+): boolean {
+  return (
+    item.origin !== origin ||
+    item.otherOrigins.length !== otherOrigins.length ||
+    item.otherOrigins.some((site) => !otherOrigins.includes(site)) ||
+    (item.auth.type !== "login" &&
+      (item.auth.type !== auth.type || vaultAuthField(item.auth) !== vaultAuthField(auth)))
+  );
+}
+
+export function vaultInstructionsChange(item: VaultItem | null, instructions: string) {
+  const text = instructions.trim();
+  if (!item) return text || undefined;
+  if (instructions === (item.instructions ?? "") || text === item.instructions) return undefined;
+  return text || null;
+}
 
 export function vaultTypeView(vault: VaultList, query: string, type: "all" | VaultEntryKind) {
   const found = filterVault(vault, query);
@@ -31,7 +90,14 @@ export function filterVault(vault: VaultList, query: string): VaultList {
   const matches = (...fields: string[]) => fields.join(" ").toLowerCase().includes(search);
 
   return {
-    mine: vault.mine.filter((item) => matches(item.name, new URL(item.origin).host)),
+    mine: vault.mine.filter((item) =>
+      matches(
+        item.name,
+        new URL(item.origin).host,
+        ...item.otherOrigins.map((site) => new URL(site).host),
+        item.auth.type === "login" ? (item.auth.username ?? "") : "",
+      ),
+    ),
     shared: vault.shared.filter((item) =>
       matches(item.name, new URL(item.origin).host, item.ownerName),
     ),

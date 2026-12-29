@@ -949,6 +949,18 @@ export const RU_MESSAGES: Record<string, string> = {
   "Remove {address}": "Удалить {address}",
   "Not an email address": "Это не адрес электронной почты",
   Vault: "Хранилище",
+  "Add a website": "Добавить сайт",
+  "Website {number}": "Сайт {number}",
+  "Remove website {number}": "Удалить сайт {number}",
+  "Username or email (Optional)": "Имя пользователя или электронная почта (необязательно)",
+  "Instructions (Optional)": "Инструкции (необязательно)",
+  "Bots read this to know when to use this entry":
+    "Боты читают этот текст, чтобы знать, когда использовать эту запись",
+  "Leave blank to keep the current value": "Оставьте поле пустым, чтобы сохранить текущее значение",
+  "Enter the password to change websites": "Введите пароль, чтобы изменить сайты",
+  "Enter the key to change where or how it is sent":
+    "Введите ключ, чтобы изменить, куда или как он отправляется",
+
   "New login": "Новые данные для входа",
   Login: "Данные для входа",
   "Replace password": "Заменить пароль",
