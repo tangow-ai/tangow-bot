@@ -2363,13 +2363,30 @@ it("reviews only public channel messages and requires a person's on-chain eviden
   ]);
 });
 
-it.each(["left", "archived"])(
+async function fillChannel(sessionId: string) {
+  await prisma.sessionEntry.createMany({
+    data: Array.from({ length: 50 }, (_, i) => ({
+      id: `${sessionId}-${i}`,
+      sessionId,
+      seq: i + 1,
+      type: "user.message",
+      payload: { source: "app", blocks: [{ kind: "text", text: `Post ${i}` }] },
+    })),
+  });
+}
+
+it.each(["left", "archived", "switched off"])(
   "refuses a channel write after the creator has %s",
   async (change) => {
-    const { f, groupId, write } = await channelNight(`${change}-during`);
+    const { f, groupId, write, save, sessionId } = await channelNight(`${change}-during`);
+    const deleted = await save("Deleted");
+    await deleteGroupMemory(prisma, f.actor, { groupId, ...deleted });
+    await fillChannel(sessionId);
     let result: unknown;
     await f.night(async (r) => {
-      if (change === "left") await prisma.chatGroupPerson.deleteMany({ where: { groupId } });
+      if (change === "switched off")
+        await prisma.user.update({ where: { id: f.userId }, data: { dreamOn: false } });
+      else if (change === "left") await prisma.chatGroupPerson.deleteMany({ where: { groupId } });
       else
         await prisma.chatGroup.update({ where: { id: groupId }, data: { archivedAt: new Date() } });
       result = await r.executeTool!(
@@ -2379,7 +2396,11 @@ it.each(["left", "archived"])(
       );
     });
     expect(result).toHaveProperty("error");
-    expect(await prisma.memory.count({ where: { groupId } })).toBe(0);
+    expect(f.runs).toHaveLength(1);
+    expect(await prisma.thread.findUniqueOrThrow({ where: { sessionId } })).toMatchObject({
+      dreamedSeq: null,
+    });
+    expect(await prisma.memory.findMany({ where: { groupId } })).toMatchObject([deleted]);
   },
 );
 

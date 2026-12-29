@@ -215,9 +215,9 @@ function appliesTo(row: Deleted, bot: { id: string; spaceId: string }) {
 const messageLimit = 50;
 const characterLimit = 100_000;
 
-async function nightBot(prisma: PrismaClient, userId: string, botId: string) {
+async function nightBot(prisma: PrismaClient, userId: string, botId: string, primary = false) {
   const bot = await prisma.bot.findFirst({
-    where: { ...privateBot(userId), id: botId },
+    where: { ...privateBot(userId), id: botId, primaryFor: primary ? { id: userId } : undefined },
     include: {
       thread: true,
       space: {
@@ -487,15 +487,14 @@ async function reviewChannels(
   now: Date,
 ) {
   const { prisma } = deps;
-  const bot = await nightBot(prisma, userId, primaryBotId);
-  if (!bot) return false;
+  const readable = {
+    userId,
+    archivedAt: null,
+    people: { some: { userId } },
+    space: { deletingAt: null, memberships: { some: { userId } } },
+  };
   const groups = await prisma.chatGroup.findMany({
-    where: {
-      userId,
-      archivedAt: null,
-      people: { some: { userId } },
-      space: { deletingAt: null, memberships: { some: { userId } } },
-    },
+    where: readable,
     select: {
       id: true,
       name: true,
@@ -526,7 +525,16 @@ async function reviewChannels(
       const ids = members.map(({ botId }) => botId);
       const localOnly =
         ids.length > 0 && !(await remoteMemoryBots(deps, userId, { id: { in: ids } })).length;
-      while (cursor < end) {
+      let finished = cursor >= end;
+      for (;;) {
+        // Recheck access after each model call before committing progress or reading more.
+        const bot = await nightBot(prisma, userId, primaryBotId, true);
+        if (!bot) return failed;
+        if (!(await prisma.chatGroup.count({ where: { ...readable, id: groupId } })))
+          continue channels;
+        if (cursor !== (thread.dreamedSeq ?? -1))
+          await prisma.thread.update({ where: { id: threadId }, data: { dreamedSeq: cursor } });
+        if (finished) break;
         const page = await messages(
           prisma,
           { userId, sessionId, groupId, people },
@@ -551,9 +559,8 @@ async function reviewChannels(
           ...channelReview(prisma, { userId, spaceId, groupId, threadId, through }),
         });
         if (!reviewed) continue channels;
-        await prisma.thread.update({ where: { id: threadId }, data: { dreamedSeq: through } });
         cursor = through;
-        if (batch.length === page.length) break;
+        finished = batch.length === page.length;
       }
       if (deleted.length)
         await prisma.memory.deleteMany({
