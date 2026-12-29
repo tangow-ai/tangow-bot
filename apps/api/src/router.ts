@@ -1638,7 +1638,13 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         return { ok: true as const };
       }),
       setPrimary: authed.bots.setPrimary.handler(async ({ context, input }) => {
-        await setPrimaryBot(deps.prisma, context.actor.userId, input.botId);
+        const unsharedIn = await setPrimaryBot(
+          deps.prisma,
+          context.actor.userId,
+          input.botId,
+          input.stopSharing,
+        );
+        if (unsharedIn) await endCancelledRunControl(deps, unsharedIn);
         return { ok: true as const };
       }),
       restore: authed.bots.restore.handler(async ({ context, input }) => {
@@ -1731,6 +1737,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           await endCancelledRunControl(deps, context.actor.spaceId);
           return sharing;
         }
+        await assertReachableByOthers(deps.prisma, input.botId);
         // A shared bot runs on its own computer, restarted without the owner's /workspace/shared.
         const bot = await repos.getBot(context.actor, input.botId);
         return switchBotComputer(context.actor, bot, "dedicated", share);

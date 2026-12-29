@@ -6,6 +6,7 @@ import { clearThread } from "./events.js";
 import { createGroupRepos, markThreadsUnread } from "./groups.js";
 import { lockGroupMemory } from "./memories.js";
 import { createBotMessageInTransaction } from "./messages.js";
+import { PrimaryBotError, setPrimaryBot } from "./primary-bot.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const describePostgres =
@@ -61,12 +62,12 @@ describePostgres("thread lock order (PostgreSQL)", () => {
     return { threadId: thread.id, groupId: group.id, botId: bot.id };
   }
 
-  async function waitForLockWaiter(): Promise<void> {
+  async function waitForLockWaiter(count = 1): Promise<void> {
     for (let attempt = 0; attempt < 500; attempt += 1) {
       const [row] = await prisma.$queryRaw<Array<{ waiting: number }>>`
         SELECT count(*)::int AS waiting FROM pg_stat_activity
         WHERE datname = current_database() AND wait_event_type = 'Lock'`;
-      if (row!.waiting > 0) return;
+      if (row!.waiting >= count) return;
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
     throw new Error("The operation never waited for the thread lock");
@@ -198,6 +199,46 @@ describePostgres("thread lock order (PostgreSQL)", () => {
     expect(await prisma.run.findUniqueOrThrow({ where: { id: runId } })).toMatchObject({
       status: "cancelled",
     });
+  });
+
+  it("serializes sharing and choosing the same bot as primary", async () => {
+    const owner = `${id}-owner`;
+    const actor = {
+      userId: owner,
+      spaceId: id,
+      email: `${owner}@tangow.test`,
+      isDeploymentOwner: false,
+    };
+    await prisma.user.create({ data: { id: owner, name: "Owner", email: actor.email } });
+    await prisma.space.update({ where: { id }, data: { isDefault: true } });
+    const membership = {
+      userId: owner,
+      organizationId: id,
+      createdAt: new Date(),
+      role: "owner",
+      id: owner,
+    };
+    await prisma.member.create({ data: membership });
+    await prisma.spaceMember.create({ data: { ...membership, spaceId: id } });
+    const { id: botId } = await prisma.bot.create({
+      data: { userId: owner, spaceId: id, name: "Scout", color: "#00C46A" },
+    });
+    let requests!: Promise<PromiseSettledResult<unknown>[]>;
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM bots WHERE id = ${botId} FOR UPDATE`;
+      requests = Promise.allSettled([
+        setBotSharing(prisma, actor, { botId, visibility: "space", userIds: [] }),
+        setPrimaryBot(prisma, owner, botId),
+      ]);
+      await waitForLockWaiter(2);
+    }, TRANSACTION);
+    const results = await requests;
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: owner } });
+    const bot = await prisma.bot.findUniqueOrThrow({ where: { id: botId } });
+    expect(bot.visibility).toBe(user.primaryBotId === botId ? "private" : "space");
+    expect(results.filter((result) => result.status === "rejected")).toEqual([
+      { status: "rejected", reason: expect.any(PrimaryBotError) },
+    ]);
   });
 
   it("takes a bot back while a member's run of it finishes, which locks the thread first", async () => {

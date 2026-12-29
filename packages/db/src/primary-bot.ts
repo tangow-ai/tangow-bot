@@ -1,7 +1,10 @@
+import { PRIMARY_BOT_SHARING_CONFLICT } from "@tangow/contracts";
 import type { ChannelPlace, PersonSpace } from "@tangow/core";
 import { FIXED_WAKE_KINDS, FIXED_WAKES, isValidTimezone, nextCronDate } from "@tangow/core";
+import { lockBotVisibility, writeBotSharing } from "./bot-visibility.js";
 import type { Prisma, PrismaClient } from "./client.js";
 import { followUpSourceRole } from "./messages.js";
+import { withTransactionRetry } from "./transaction-retry.js";
 
 export { PRIMARY_BOT_SPAWN_KEY } from "@tangow/contracts";
 export const PRIMARY_BOT_NAME = "Chief";
@@ -87,17 +90,25 @@ export function eligiblePrimaryBots(userId: string, spaceId: string) {
 }
 
 /** Points the person at `botId` only while they have no primary bot yet. */
-export async function claimPrimaryBot(db: Db, userId: string, botId: string): Promise<void> {
-  const claimed = await db.user.updateMany({
-    where: { id: userId, primaryBotId: null },
-    data: { primaryBotId: botId },
+export async function claimPrimaryBot(
+  db: PrismaClient,
+  userId: string,
+  botId: string,
+): Promise<boolean> {
+  return db.$transaction(async (tx) => {
+    if ((await lockBotVisibility(tx, userId, botId)) !== "private") return false;
+    const claimed = await tx.user.updateMany({
+      where: { id: userId, primaryBotId: null },
+      data: { primaryBotId: botId },
+    });
+    if (claimed.count === 1) await syncWakeRoutines(tx, userId);
+    return true;
   });
-  if (claimed.count === 1) await syncWakeRoutines(db, userId);
 }
 
 /** Makes a newly created bot its owner's primary when they have none and it is eligible. */
 export async function claimPrimaryBotIfUnset(
-  db: Db,
+  db: PrismaClient,
   bot: { id: string; userId: string; spaceId: string; parentBotId: string | null },
 ): Promise<void> {
   if (bot.parentBotId) return;
@@ -193,22 +204,38 @@ export async function assertPrimaryBotsOnlyWithOwner(
   }
 }
 
-/** Makes one of the person's eligible bots their primary bot. */
-export async function setPrimaryBot(db: Db, userId: string, botId: string): Promise<void> {
-  const spaceId = await personalSpaceId(db, userId);
-  const bot = spaceId
-    ? await db.bot.findFirst({
-        where: { id: botId, ...eligiblePrimaryBots(userId, spaceId) },
-        select: { id: true },
-      })
-    : null;
-  if (!bot) {
-    throw new PrimaryBotError(
-      "Only a bot of yours in your personal space can be your primary bot.",
-    );
-  }
-  await db.user.update({ where: { id: userId }, data: { primaryBotId: bot.id } });
-  await syncWakeRoutines(db, userId);
+/** Returns the space where cancelled runs may still hold computer control, after commit. */
+export async function setPrimaryBot(
+  db: PrismaClient,
+  userId: string,
+  botId: string,
+  stopSharing = false,
+): Promise<string | null> {
+  return withTransactionRetry(() =>
+    db.$transaction(async (tx) => {
+      const spaceId = await personalSpaceId(tx, userId);
+      const visibility = await lockBotVisibility(tx, userId, botId);
+      const bot =
+        spaceId &&
+        visibility &&
+        (await tx.bot.findFirst({
+          where: { id: botId, ...eligiblePrimaryBots(userId, spaceId) },
+          select: { id: true },
+        }));
+      if (!bot) {
+        throw new PrimaryBotError(
+          "Only a bot of yours in your personal space can be your primary bot.",
+        );
+      }
+      if (visibility !== "private") {
+        if (!stopSharing) throw new PrimaryBotError(PRIMARY_BOT_SHARING_CONFLICT);
+        await writeBotSharing(tx, userId, botId, { visibility: "private", userIds: [] });
+      }
+      await tx.user.update({ where: { id: userId }, data: { primaryBotId: botId } });
+      await syncWakeRoutines(tx, userId);
+      return visibility === "private" ? null : spaceId;
+    }),
+  );
 }
 
 /**

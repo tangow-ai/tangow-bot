@@ -7,7 +7,14 @@ import {
   respondAgentConnection,
 } from "@tangow/adapters";
 import type { Actor } from "@tangow/contracts";
-import { bootstrapUserSpace, createRepos, setPrimaryBot } from "@tangow/db";
+import {
+  bootstrapUserSpace,
+  createRepos,
+  createThreadEvents,
+  setBotSharing,
+  setPrimaryBot,
+  sharedBotThread,
+} from "@tangow/db";
 import type { PgliteDatabase } from "@tangow/db/pglite.test-support";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -28,7 +35,8 @@ beforeAll(async () => {
   const deps = {
     prisma: database.prisma,
     env: { agentRuntime: "worker", sandboxProvider: "fake" },
-    jobs: { enqueue: async () => undefined },
+    jobs: { enqueue: async () => undefined, cancel: async () => undefined },
+    events: createThreadEvents(database.prisma),
     dataDir: "/tmp/tangow-primary-owner-only-test",
   } as unknown as RouterDeps;
   handler = new RPCHandler(createRouter(deps)) as RPCHandler<never>;
@@ -123,6 +131,104 @@ const outboundTo = (identityId: string) =>
   database.prisma.messagingOutbound.findMany({ where: { identityId }, select: { body: true } });
 
 describe("the primary bot talks only to its owner and other Tangow bots", () => {
+  it("refuses sharing before moving the primary bot to another computer", async () => {
+    const { actor, primary } = await person();
+    const where = { id: primary.id };
+    const { computerId } = await database.prisma.bot.findUniqueOrThrow({ where });
+    expect(
+      await call(actor, "bots/share", { botId: primary.id, visibility: "space", userIds: [] }),
+    ).toMatchObject({ status: 409, body: { message: OWNER_ONLY } });
+    expect(await database.prisma.bot.findUniqueOrThrow({ where })).toMatchObject({
+      visibility: "private",
+      computerId,
+    });
+  });
+
+  it("keeps the previous primary and sharing until the owner agrees to stop sharing", async () => {
+    const { actor, primary, other } = await person();
+    const { prisma } = database;
+    const botId = other.id;
+    await setBotSharing(prisma, actor, { botId, visibility: "space", userIds: [] });
+
+    expect(await call(actor, "bots/setPrimary", { botId })).toMatchObject({
+      status: 409,
+      body: { message: expect.stringMatching(/sharing/i) },
+    });
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: actor.userId } })).toMatchObject({
+      primaryBotId: primary.id,
+    });
+    expect(await prisma.bot.findUniqueOrThrow({ where: { id: botId } })).toMatchObject({
+      visibility: "space",
+    });
+  });
+
+  it("ends sharing and releases a member's computer when confirmed", async () => {
+    const { actor, other } = await person();
+    const { prisma } = database;
+    const { userId } = (await person()).actor;
+    const { spaceId } = actor;
+    const botId = other.id;
+    const membership = { userId, organizationId: spaceId, createdAt: new Date(), role: "member" };
+    await prisma.member.create({ data: { ...membership, id: userId } });
+    await prisma.spaceMember.create({ data: { ...membership, id: userId, spaceId } });
+    await setBotSharing(prisma, actor, { botId, visibility: "people", userIds: [userId] });
+    const member = { ...actor, userId };
+    const shared = await sharedBotThread(prisma, member, botId);
+    const owned = { botId, userId, spaceId, threadId: shared!.thread.id };
+    const task = await prisma.task.create({
+      data: { ...owned, prompt: "Work", status: "running" },
+    });
+    const run = await prisma.run.create({
+      data: { ...owned, taskId: task.id, status: "waiting_takeover", trigger: "user" },
+    });
+    const routine = await prisma.routine.create({
+      data: {
+        ...owned,
+        name: "Check",
+        prompt: "Work",
+        crons: [],
+        active: true,
+        nextRunAt: new Date(),
+      },
+    });
+    const computerId = shared!.bot.computerId!;
+    await prisma.computer.update({
+      where: { id: computerId },
+      data: {
+        controlHolder: "user",
+        controlRunId: run.id,
+        controlBotId: botId,
+        controlLeaseId: "lease",
+      },
+    });
+    const lease = await prisma.computerExecutionLease.create({
+      data: { botId, computerId, runId: run.id, expiresAt: new Date(Date.now() + 60_000) },
+    });
+
+    expect(await call(actor, "bots/setPrimary", { botId, stopSharing: true })).toMatchObject({
+      status: 200,
+    });
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: actor.userId } })).toMatchObject({
+      primaryBotId: botId,
+    });
+    expect(await prisma.botShare.count({ where: { botId } })).toBe(0);
+    expect(await sharedBotThread(prisma, member, botId)).toBeNull();
+    expect(await prisma.thread.findUnique({ where: { id: owned.threadId } })).not.toBeNull();
+    expect(await prisma.run.findUniqueOrThrow({ where: { id: run.id } })).toMatchObject({
+      status: "cancelled",
+    });
+    expect(await prisma.routine.findUniqueOrThrow({ where: { id: routine.id } })).toMatchObject({
+      active: false,
+      nextRunAt: null,
+    });
+    expect(
+      await prisma.computerExecutionLease.findUniqueOrThrow({ where: { id: lease.id } }),
+    ).toMatchObject({ expiresAt: new Date(0) });
+    expect(await prisma.computer.findUniqueOrThrow({ where: { id: computerId } })).toMatchObject({
+      controlHolder: "none",
+    });
+  });
+
   it("joins no group chat, and hears none it was already in", async () => {
     const { prisma } = database;
     const ana = await person();
