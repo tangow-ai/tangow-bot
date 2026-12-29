@@ -253,6 +253,71 @@ it("shows one message and one draft when a wake calls two sends in parallel", as
   run.model.assertComplete();
 }, 60_000);
 
+it("silently sets, keeps and clears the widget on wakes, then corrects a bad drawing in chat", async () => {
+  const name = "set_home_widget";
+  const layout = { tree: { type: "text", value: "Platform 17" } };
+  const at = new Date(Date.now() + 3600000).toISOString();
+  const input = {
+    layout,
+    summary: "Train & bus",
+    expires_at: IN_TWO_DAYS,
+    later: [{ at, layout, summary: "Bus > station" }],
+  };
+  const quiet: ModelEmulatorStep = { expect() {}, response: { type: "text", text: "NO_REPLY" } };
+  const empty = (request: ModelEmulatorRequest) => {
+    expect(offered(request)).toContain(name);
+    expect(seen(request)).toContain("<home_widget>empty</home_widget>");
+  };
+  const { run, wake, shown, pushes } = await primaryBot([
+    { expect: empty, response: { type: "tool", name, id: "set", arguments: input } },
+    quiet,
+    {
+      expect(request) {
+        const block = seen(request).split("<home_widget>").at(-1)?.split("</home_widget>")[0];
+        expect(block).toContain("Train &amp; bus");
+        expect(block).toContain(IN_TWO_DAYS);
+        expect(block).toContain(`${at}: Bus &gt; station`);
+        expect(block).not.toContain("Platform 17");
+      },
+      response: { type: "text", text: "" },
+    },
+    { expect() {}, response: { type: "tool", name, id: "clear", arguments: { layout: null } } },
+    quiet,
+    {
+      expect: empty,
+      response: {
+        type: "tool",
+        name,
+        id: "bad",
+        arguments: {
+          ...input,
+          layout: { tree: { type: "path", d: "broken" } },
+        },
+      },
+    },
+    {
+      expect: (request) => said(request, "layout.tree.d"),
+      response: { type: "tool", name, id: "fixed", arguments: input },
+    },
+    { expect() {}, response: { type: "text", text: "Done" } },
+    afterPrivateText,
+  ]);
+  const versions = () => run.prisma.homeWidgetVersion.findMany({ orderBy: { id: "asc" } });
+  for (const kind of ["morning", "midday", "evening"]) {
+    const { id } = (await wake(`wake-${kind}-${run.userId}`))!;
+    await run.continueRun(id);
+    expect(await shown(id)).toEqual([]);
+  }
+  expect(pushes).toEqual([]);
+  expect(await versions()).toMatchObject([
+    { input, summary: input.summary },
+    { input: { layout: null }, frames: [], expiresAt: null },
+  ]);
+  await run.continueRun(await run.send("Show my departure again."));
+  run.model.assertComplete();
+  expect((await versions()).slice(2)).toMatchObject([{ input }]);
+}, 60_000);
+
 it("shows a wake's message, then its one draft card, and refuses every other write", async () => {
   const acme = acmeApp();
   const { run, wake, pushes, answer, shown } = await primaryBot(

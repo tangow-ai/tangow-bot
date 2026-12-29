@@ -227,6 +227,7 @@ function fixture(
       findFirst: vi.fn(async () => ({ visibility: "private" })),
       findUniqueOrThrow: vi.fn(async () => ({
         id: run.botId,
+        spaceId: "space-1",
         userId: "user-1",
         parentBotId: options.parentBotId,
         name: "Assistant",
@@ -248,9 +249,10 @@ function fixture(
       findUniqueOrThrow: vi.fn(async () =>
         options.groupMembers
           ? { id: run.threadId, botId: null, groupId: "group-1" }
-          : { id: run.threadId, botId: BOT, groupId: null },
+          : { id: run.threadId, botId: BOT, groupId: null, userId: "user-1", spaceId: "space-1" },
       ),
     },
+    homeWidget: options.database?.homeWidget ?? { findUnique: async () => null },
     chatGroup: {
       findUnique: vi.fn(async () => ({
         name: "Launch",
@@ -1236,6 +1238,34 @@ describe("wake_me_at for the primary bot", () => {
   it("is neither offered nor described in a group", async () => {
     await expect(offered([])).resolves.toEqual({ tool: false, prompt: false });
   });
+});
+
+describe("default home widget access", () => {
+  it.each([
+    ["another bot", { primary: false }],
+    ["a group", { groupMembers: [] }],
+    ["a webhook", { run: { trigger: "webhook", requireToolApproval: false } }],
+    ["an external message", { run: { trigger: "messaging" } }],
+    ["another person", { run: { userId: "other" } }],
+    ["another space", { run: { spaceId: "other" } }],
+  ] satisfies [string, Parameters<typeof fixture>[0]][])(
+    "withholds state and rejects a direct call from %s",
+    async (_, options) => {
+      let result: unknown;
+      const request = await fixture({
+        primary: true,
+        ...options,
+        runtime: async function* (request) {
+          result = await request.executeTool!("set_home_widget", { layout: null }, "clear");
+          yield { type: "done" };
+        },
+      }).request();
+      expect(request.tools.map((tool) => tool.name)).not.toContain("set_home_widget");
+      expect(request.prompt).not.toContain("<home_widget>");
+      expect(request.instructions).not.toContain("<home_widget>");
+      expect(result).toMatchObject({ error: expect.stringContaining("unavailable") });
+    },
+  );
 });
 
 describe("external messaging history", () => {
