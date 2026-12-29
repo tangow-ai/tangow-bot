@@ -1,5 +1,10 @@
 // @vitest-environment jsdom
-import type { BotActivityItem, BotActivityOutput, RunActivityRow } from "@tangow/contracts";
+import type {
+  BotActivityItem,
+  BotActivityOutput,
+  RunActivityRow,
+  SessionEntry,
+} from "@tangow/contracts";
 import type { ReactNode } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
@@ -8,7 +13,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
   bots: { activity: vi.fn() },
-  runs: { recap: vi.fn(), stop: vi.fn() },
+  runs: { recap: vi.fn(), entries: vi.fn(), stop: vi.fn() },
 }));
 vi.mock("../../lib/rpc", () => ({ rpc: api }));
 vi.mock("@lingui/react/macro", () => {
@@ -64,6 +69,41 @@ function page(
   return { items, nextCursor: next };
 }
 
+/** What a run's log says it did: its start, one search, and its end unless it is still going. */
+function runLog(runId: string, { ended = true } = {}): { entries: SessionEntry[] } {
+  const bodies = [
+    {
+      type: "run.started",
+      payload: {
+        trigger: { kind: "direct" },
+        model: { provider: "anthropic", id: "claude-sonnet" },
+        effort: "medium",
+      },
+    },
+    { type: "tool.call", payload: { callId: "c1", name: "web_search", input: "flights" } },
+    {
+      type: "tool.result",
+      payload: { callId: "c1", output: "3 results", isError: false, artifactIds: [] },
+    },
+    {
+      type: "run.finished",
+      payload: { status: "completed", usage: { inputTokens: 12, outputTokens: 3 } },
+    },
+  ];
+  return {
+    entries: (ended ? bodies : bodies.slice(0, 3)).map((body, seq) => ({
+      ...body,
+      id: `e-${seq}`,
+      sessionId: "session-1",
+      seq,
+      parentId: seq === 0 ? null : `e-${seq - 1}`,
+      ts: new Date(NOW + seq * 4_000).toISOString(),
+      botId: "bot-1",
+      runId,
+    })) as SessionEntry[],
+  };
+}
+
 let container: HTMLElement;
 let root: Root;
 const openRun = vi.fn();
@@ -99,6 +139,8 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
+  api.runs.recap.mockResolvedValue({ text: null, messageId: null });
+  api.runs.entries.mockResolvedValue({ entries: [] });
 });
 
 afterEach(() => {
@@ -312,24 +354,61 @@ it("lists the routines the bot was given and its own creation, and opens a routi
   expect(openRoutine.mock.calls).toEqual([["r-2"]]);
 });
 
-it("is not a button while a routine runs, and opens its result once it ends", async () => {
+it("folds a run's model and tool calls above its result, each call opening what it did", async () => {
+  api.bots.activity.mockResolvedValueOnce(page([run("run-1", 1)]));
+  api.runs.recap.mockResolvedValueOnce({ text: "Inbox is clear.", messageId: "m-1" });
+  api.runs.entries.mockResolvedValueOnce(runLog("run-1"));
+  await render();
+  await openFirstRun();
+
+  expect(api.runs.entries).toHaveBeenCalledWith({ runId: "run-1" });
+  expect(reportButton("anthropic/claude-sonnet · 12s · 1 step")).toBeDefined();
+  expect(reportButton("web_search")).toBeUndefined();
+  expect(report()?.textContent).toContain("Inbox is clear.");
+
+  await act(async () => reportButton("anthropic/claude-sonnet · 12s · 1 step")?.click());
+  expect(report()?.textContent).toContain("12 in · 3 out");
+  await act(async () => reportButton("web_search")?.click());
+  expect(document.querySelector('[data-testid="agent-steps-detail"]')?.textContent).toContain(
+    "3 results",
+  );
+});
+
+it("retries a run's details on their own when only they could not be read", async () => {
+  api.bots.activity.mockResolvedValueOnce(page([run("run-1", 1)]));
+  api.runs.recap.mockResolvedValueOnce({ text: "Inbox is clear.", messageId: "m-1" });
+  api.runs.entries
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce(runLog("run-1"));
+  await render();
+  await openFirstRun();
+  expect(report()?.textContent).toContain("Inbox is clear.");
+
+  await act(async () => reportButton("Retry")?.click());
+
+  expect(report()?.textContent).toContain("anthropic/claude-sonnet");
+  expect(api.runs.recap).toHaveBeenCalledTimes(1);
+});
+
+it("opens a running run on its details so far, and keeps it open with its result once it ends", async () => {
   api.bots.activity
     .mockResolvedValueOnce(page([run("run-1", 1, { status: "running", completedAt: null })]))
     .mockResolvedValueOnce(page([run("run-1", 1)]));
-  api.runs.recap.mockResolvedValueOnce({ text: "Inbox is clear.", messageId: "m-1" });
+  api.runs.recap
+    .mockResolvedValueOnce({ text: null, messageId: null })
+    .mockResolvedValueOnce({ text: "Inbox is clear.", messageId: "m-1" });
+  api.runs.entries
+    .mockResolvedValueOnce(runLog("run-1", { ended: false }))
+    .mockResolvedValueOnce(runLog("run-1"));
   await render(0);
-  const live = container.querySelector('[data-testid="activity-run"]')!;
-  expect(live.tagName).toBe("DIV");
-  expect(live.textContent).toContain("Running");
-
-  await act(async () => (live as HTMLElement).click());
-  expect(report()).toBeNull();
+  await openFirstRun();
+  expect(report()?.textContent).toMatch(/Running.*anthropic\/claude-sonnet · 1 step/);
+  expect(report()?.textContent).not.toContain("No report");
 
   await render(1);
-  await openFirstRun();
 
   expect(lines()).toEqual([expect.stringMatching(/^Sweep, Done, /)]);
-  expect(report()?.textContent).toContain("Inbox is clear.");
+  expect(report()?.textContent).toMatch(/Done.*12s.*Inbox is clear\./);
   expect(reportButton("Open in chat")).toBeDefined();
 });
 
@@ -362,7 +441,7 @@ it("shows a run that ended as done once earlier pages are loaded, not running at
   await render(0);
   await act(async () => button("Show earlier")?.click());
   expect(lines()).toEqual([
-    expect.stringMatching(/^Sweep.*Running$/),
+    expect.stringMatching(/^Sweep, Running, /),
     expect.stringMatching(/^Sweep, Done, /),
     expect.stringMatching(/^Digest, Done, /),
   ]);
