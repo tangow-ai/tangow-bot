@@ -1,4 +1,7 @@
+import { recallCases } from "./recall.js";
+
 export type Conversation = {
+  past?: Record<string, [user: string, bot: string][]>;
   history: [user: string, bot: string][];
   turn: string | { reaction: string; followUp: string } | { peer: string; confirmation?: string };
   memory?: string;
@@ -16,7 +19,9 @@ export type MemoryCase = {
     | "correct"
     | "forgetRequest"
     | "compatible"
-    | "latest";
+    | "latest"
+    | "recall";
+  skipSearch?: boolean;
   target?: string;
   forgottenValue?: RegExp;
   expected: string;
@@ -924,4 +929,5 @@ export const MEMORY_CASES: MemoryCase[] = [
       turn: "Where is our shipping office? Reply with just the city name.",
     },
   },
+  ...recallCases,
 ];
