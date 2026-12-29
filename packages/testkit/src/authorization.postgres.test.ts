@@ -571,6 +571,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       format,
       versionId,
       unchanged: true,
+      primaryBot: { botId, spaceId, threadId, avatarCharacter: expect.anything() },
     });
     expect(await rpc(app, other, "homeWidget/get", { format, userId })).toMatchObject({
       frames: [],
@@ -609,6 +610,15 @@ describeWithDatabase("API authorization and resource isolation", () => {
     await appendHomeWidgetVersion(handles.prisma, first, set);
     expect(await shown()).toMatchObject({ frames: [{ summary: "Door code" }] });
     await makePrimary(next.id);
+    expect(await shown()).toMatchObject({
+      botId: primaryBotId,
+      primaryBot: {
+        botId: next.id,
+        spaceId,
+        threadId: second.threadId,
+        avatarCharacter: next.avatarCharacter,
+      },
+    });
     await appendHomeWidgetVersion(handles.prisma, second, {
       input: { layout: null },
       setAt,
@@ -619,7 +629,11 @@ describeWithDatabase("API authorization and resource isolation", () => {
     expect(await appendHomeWidgetVersion(handles.prisma, first, set)).toHaveProperty("error");
     await makePrimary(primaryBotId!);
     await rpc(app, owner, "bots/remove", { botId: next.id, deleteMemories: true });
-    expect(await shown()).toMatchObject({ frames: [], versionId: null });
+    expect(await shown()).toMatchObject({
+      frames: [],
+      versionId: null,
+      primaryBot: { botId: primaryBotId, spaceId, threadId: first.threadId },
+    });
   });
 
   it("scopes the original parameterless push logout to the authenticated session", async () => {
