@@ -14,14 +14,18 @@ import {
 import type {
   AccountMemoryGroup,
   appContract,
+  Me,
   MemoryDocument,
   MemoryRecord,
   Space,
   SpaceNavigation,
 } from "@tangow/contracts";
+import { HOME_WIDGET_FORMAT } from "@tangow/contracts";
 import { resolveEncryptionKey, resolveScreenProxySecret } from "@tangow/core";
+import { normalizeHomeWidget } from "@tangow/core/home-widget";
 import { SCREEN_TARGET_ENDPOINT } from "@tangow/core/node/screen-capability";
 import {
+  appendHomeWidgetVersion,
   claimEmptySpaceDeletionForMember,
   deleteEmptySpaceForMember,
   pauseRunForTakeover,
@@ -218,6 +222,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["artifacts/list"],
       ["usage/breakdown", { period: "30d" }],
       ["export/bot", { botId: "missing-bot" }],
+      ["homeWidget/get", { format: HOME_WIDGET_FORMAT }],
       ["notifications/registerPush", { token: "first-device" }],
       ["notifications/unregisterPush"],
       ["search/query", { q: "anything" }],
@@ -512,6 +517,71 @@ describeWithDatabase("API authorization and resource isolation", () => {
       deleteMemories: true,
     });
     expect(await handles.prisma.bot.findUnique({ where: { id: ownerBot.id } })).not.toBeNull();
+  });
+
+  it("serves only the owner the current and upcoming frames of the last concurrent write", async () => {
+    const owner = await signup(app, `widget-${stamp}@tangow.test`, "Owner");
+    const other = await signup(app, `widget-other-${stamp}@tangow.test`, "Other");
+    const { userId, spaceId, primaryBotId: botId } = await rpc<Me>(app, owner, "me");
+    const { id: threadId } = await handles.prisma.thread.findUniqueOrThrow({
+      where: { botId: botId! },
+    });
+    const run = await finishedRun(spaceId, botId!, userId, threadId);
+    const format = HOME_WIDGET_FORMAT;
+    const now = Date.now();
+    const at = (hours: number) => new Date(now + hours * 3600000).toISOString();
+    const setAt = new Date(at(-3));
+    const write = (summary: string, expiry = 2) => {
+      const layout = { tree: { type: "text", value: summary } };
+      const input = {
+        layout,
+        summary,
+        expires_at: at(expiry),
+        later:
+          expiry > 0
+            ? [
+                { at: at(-1), layout, summary: `${summary} now` },
+                { at: at(1), layout, summary: `${summary} later` },
+              ]
+            : [],
+      };
+      const normalized = normalizeHomeWidget(input, setAt);
+      if ("errors" in normalized) throw new Error(normalized.errors.join());
+      return appendHomeWidgetVersion(handles.prisma, run, { input, setAt, ...normalized });
+    };
+    await Promise.all([write("Train"), write("Ferry")]);
+    const versions = await handles.prisma.homeWidgetVersion.findMany({
+      where: { widget: { userId } },
+      orderBy: { id: "desc" },
+    });
+    expect(versions).toHaveLength(2);
+    const latest = versions[0]!;
+    const versionId = String(latest.id);
+    expect(await rpc(app, owner, "homeWidget/get", { format })).toMatchObject({
+      format,
+      versionId,
+      setAt: at(-3),
+      expiresAt: at(2),
+      botId,
+      spaceId,
+      threadId,
+      frames: [{ summary: `${latest.summary} now` }, { summary: `${latest.summary} later` }],
+    });
+    expect(await rpc(app, owner, "homeWidget/get", { format, knownVersionId: versionId })).toEqual({
+      format,
+      versionId,
+      unchanged: true,
+    });
+    expect(await rpc(app, other, "homeWidget/get", { format, userId })).toMatchObject({
+      frames: [],
+      versionId: null,
+      threadId: null,
+    });
+    expect(
+      await rpc(app, owner, "homeWidget/get", { format: format + 1, knownVersionId: versionId }),
+    ).toMatchObject({ frames: [] });
+    await write("Expired", -1);
+    expect(await rpc(app, owner, "homeWidget/get", { format })).toMatchObject({ frames: [] });
   });
 
   it("scopes the original parameterless push logout to the authenticated session", async () => {
