@@ -211,6 +211,13 @@ export class MarkdownMemoryStore implements MemoryStore {
         createdAt = proof.createdAt;
       }
       const saved = await saveFact(tx, key, request, createdAt);
+      if (createdAt && !saved.created) {
+        const { sourceThreadId, sourceMessageId } = request;
+        await tx.memory.updateMany({
+          where: { id: saved.id, createdAt: { lt: createdAt } },
+          data: { createdAt, sourceThreadId, sourceMessageId },
+        });
+      }
       if (night?.replaces) {
         const ids = [...new Set(night.replaces)].filter((id) => id !== saved.id);
         const { count } = await tx.memory.updateMany({

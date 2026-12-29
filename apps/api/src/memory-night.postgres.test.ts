@@ -2528,3 +2528,33 @@ it("shows deleted correction histories in every batch and retains late deletions
     .toEqual(["Black ink", "Blue paper", "Green paper", "Red paper"]);
   expect(await prisma.memory.findMany({ where: { groupId } })).toMatchObject([late]);
 });
+
+it("keeps the newest confirmation when a channel fact is saved again", async () => {
+  const { f, save, write, sessionId, threadId } = await channelNight("reconfirm");
+  const existing = await save(write.text);
+  await prisma.memory.update({ where: existing, data: { createdAt: new Date("2025-01-01") } });
+  const latest = new Date("2025-03-01");
+  await prisma.sessionEntry.update({
+    where: { id: write.sourceMessageId },
+    data: { createdAt: new Date("2025-02-01") },
+  });
+  await prisma.sessionEntry.create({
+    data: {
+      id: "confirmation",
+      sessionId,
+      seq: 1,
+      type: "user.message",
+      createdAt: latest,
+      payload: { source: "app", blocks: [{ kind: "text", text: write.text }] },
+    },
+  });
+  await f.night(async (r) => {
+    for (const because of ["confirmation", write.sourceMessageId])
+      await r.executeTool!("remember", { content: write.text, because }, because);
+  });
+  expect(await prisma.memory.findUniqueOrThrow({ where: existing })).toMatchObject({
+    createdAt: latest,
+    sourceMessageId: "confirmation",
+    sourceThreadId: threadId,
+  });
+});
