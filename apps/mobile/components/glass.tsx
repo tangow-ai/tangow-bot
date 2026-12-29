@@ -1,9 +1,10 @@
-import { materials } from "@tangow/ui-tokens";
+import { materials, tokensForAppearance } from "@tangow/ui-tokens";
 import { BlurView } from "expo-blur";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { useEffect, useState } from "react";
 import { AccessibilityInfo, Platform, StyleSheet, View } from "react-native";
-import { useMobileTokens, useResolvedAppearance } from "../lib/native";
+import type { ResolvedAppearance } from "../lib/appearance";
+import { useResolvedAppearance } from "../lib/native";
 
 // The setting can only be read asynchronously: the last value read seeds every later mount, so
 // only the very first one can show glass for a frame before turning opaque.
@@ -32,12 +33,19 @@ export function useReduceTransparency(): boolean {
  * The `control` material behind a control, drawn under its content: Liquid Glass on iOS 26 and
  * later, the system chrome blur before that, and the material's opaque fallback under Reduce
  * Transparency and on Android. The container keeps its own layout, edge and shadow; this fills
- * it at the given radius.
+ * it at the given radius. A surface that is dark in both themes forces `appearance`.
  */
-export function GlassBackdrop({ radius }: { radius: number }) {
+export function GlassBackdrop({
+  radius,
+  appearance: forced,
+}: {
+  radius: number;
+  appearance?: ResolvedAppearance;
+}) {
   const material = materials.control;
-  const tokens = useMobileTokens();
-  const appearance = useResolvedAppearance();
+  const resolved = useResolvedAppearance();
+  const appearance = forced ?? resolved;
+  const tokens = tokensForAppearance(appearance);
   const reduced = useReduceTransparency();
   const shape = [StyleSheet.absoluteFill, { borderRadius: radius }];
   if (Platform.OS !== "ios" || reduced) {

@@ -15,6 +15,23 @@ describe("widget document", () => {
     expect(document).toContain('<base target="_blank">');
   });
 
+  it("builds a preview with a stricter CSP first in head and no script of ours", () => {
+    const document = buildWidgetDocument({ html: "<p>Hi</p>", theme: "dark", preview: true });
+    const head = document.slice(document.indexOf("<head>") + 6);
+    expect(head).toMatch(/^<meta http-equiv="Content-Security-Policy" content="([^"]*)">/);
+    expect(/^<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(head)?.[1]).toBe(
+      "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'",
+    );
+    expect(document).not.toContain("<script");
+    expect(document).toContain("<p>Hi</p>");
+  });
+
+  it("fades only a preview's foot, into the page's own background", () => {
+    const preview = buildWidgetDocument({ html: "<p>Hi</p>", theme: "light", preview: true });
+    expect(preview).toContain("mask-image");
+    expect(buildWidgetDocument({ html: "<p>Hi</p>", theme: "light" })).not.toContain("mask-image");
+  });
+
   it("accepts only finite positive height messages encoded as JSON strings", () => {
     expect(parseWidgetHeightMessage('{"tangowWidgetHeight":215}')).toBe(215);
     for (const message of [

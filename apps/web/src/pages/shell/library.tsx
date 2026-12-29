@@ -2,11 +2,15 @@ import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Space } from "@tangow/contracts";
 import { EntryId } from "@tangow/contracts";
-import { libraryPreviewFamily, libraryPreviewText, threadTimeMarkerLabel } from "@tangow/core";
+import {
+  isPreviewablePdf,
+  libraryPreviewFamily,
+  libraryPreviewText,
+  threadTimeMarkerLabel,
+} from "@tangow/core";
 import {
   Button,
   Dialog,
-  DialogClose,
   DialogContent,
   DialogTitle,
   DropdownMenu,
@@ -17,12 +21,12 @@ import {
   DropdownMenuTrigger,
   Spinner,
 } from "@tangow/ui-web";
-import { Check, ChevronDown, Library, X } from "lucide-react";
+import { Check, ChevronDown, Library } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { formatBytes, MarkdownPreviewDialog } from "../../components/ArtifactFileCard";
+import { ArtifactFileCard, MarkdownPreviewDialog } from "../../components/ArtifactFileCard";
 import { SectionIcon } from "../../components/section-icon";
-import { downloadArtifact } from "../../lib/artifact-open";
+import { fetchArtifactBytes } from "../../lib/artifact-open";
 import type { LibraryObject, LibraryResult } from "../../lib/library";
 import {
   ALL_SPACES,
@@ -31,6 +35,7 @@ import {
   readLibraryFilter,
   writeLibraryFilter,
 } from "../../lib/library";
+import { openPdfInTab, pdfOpening } from "../../lib/pdf-open";
 import { relativeTime } from "../../lib/relative-time";
 import { rpc } from "../../lib/rpc";
 import { ImageViewer } from "./image-viewer";
@@ -120,18 +125,23 @@ function VersionPicker({
 }) {
   const { t, i18n } = useLingui();
   const total = versions.length;
+  const label = t`Version ${total - at} of ${total}`;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={<Button variant="capsuleSecondary" size="capsule" className={className} />}
       >
-        {t`Version ${total - at} of ${total}`}
+        {/* A phone shows the version alone, so the way back to the conversation fits beside it;
+            its name keeps both, so the visible word still reaches voice control. */}
+        <span className="max-sm:sr-only">{label} </span>
+        <span className="sm:hidden">{t`v${total - at}`}</span>
         <ChevronDown aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-auto min-w-(--anchor-width)">
         <DropdownMenuRadioGroup value={at} onValueChange={(index: number) => onPick(index)}>
           {versions.map((version, index) => (
             <DropdownMenuRadioItem key={version.id} value={index} closeOnClick>
+              <span className="text-muted-foreground tabular-nums">{t`v${total - index}`}</span>
               <span className="whitespace-nowrap">
                 {threadTimeMarkerLabel(version.createdAt, {
                   locale: i18n.locale || "en",
@@ -147,6 +157,10 @@ function VersionPicker({
     </DropdownMenu>
   );
 }
+
+/** Only the desktop app reads a PDF in a dialog; a browser opens it in its own tab. */
+const isPdfDialog = (object: LibraryObject) =>
+  isPreviewablePdf(object) && pdfOpening() === "dialog";
 
 /**
  * An object opened in the viewer of its family, with the way back to its conversation; a pile
@@ -167,7 +181,7 @@ function LibraryViewer({
   const object: LibraryObject = { ...pile, ...version };
   const target = targetOf(object);
   const family = libraryPreviewFamily(object);
-  const [downloadError, setDownloadError] = useState(false);
+  const sheet = useRef<HTMLDivElement>(null);
   // Over a picture the actions take the media backdrop's controls, in both themes.
   const show = (className?: string) => (
     <>
@@ -231,43 +245,21 @@ function LibraryViewer({
     mimeType: object.mimeType,
     size: object.size,
   };
-  // The card decided it reads as Markdown; the viewer follows the same rule.
-  if (libraryPreviewText(object) === "markdown") {
+  // The card decided it reads as Markdown or a CSV table; the viewer follows the same rule.
+  const text = libraryPreviewText(object);
+  if (text === "markdown" || text === "csv" || isPdfDialog(object)) {
     return <MarkdownPreviewDialog {...file} open onOpenChange={onOpenChange} actions={show()} />;
   }
-  // Any other file has no viewer here: the sheet downloads it, as a tap on its card does in a thread.
+  // Any other file has no viewer here: the sheet shows the conversation's own card, which
+  // downloads it. Focus rests on the sheet, so no control wears a focus ring until Tab.
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="gap-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <DialogTitle className="truncate text-row-name">{object.name}</DialogTitle>
-            <p className="text-meta text-muted-foreground">
-              {object.mimeType} · {formatBytes(object.size)}
-            </p>
-          </div>
-          <DialogClose aria-label={t`Close`} render={<Button variant="ghost" size="icon-sm" />}>
-            <X />
-          </DialogClose>
-        </div>
-        {downloadError ? (
-          <p role="alert" className="text-meta text-destructive">
-            {t`Could not download ${object.name}. Try again.`}
-          </p>
-        ) : null}
-        <div className="flex gap-2">
-          <Button
-            variant="capsule"
-            size="capsule"
-            onClick={() => {
-              setDownloadError(false);
-              downloadArtifact(target, object.id, object.name, object.mimeType).catch(() =>
-                setDownloadError(true),
-              );
-            }}
-          >
-            {t`Download`}
-          </Button>
+      <DialogContent showCloseButton={false} initialFocus={sheet} ref={sheet} className="gap-4">
+        <DialogTitle className="sr-only">{object.name}</DialogTitle>
+        <ArtifactFileCard key={object.id} {...file} />
+        {/* Escape or a press outside closes it; the way back to the conversation comes last, and
+            on a phone it fills the row beside the version picker. */}
+        <div className="flex flex-wrap items-center gap-2 max-sm:gap-3.5 max-sm:[&>:last-child]:grow sm:[&>:last-child]:ms-auto">
           {show()}
         </div>
       </DialogContent>
@@ -312,6 +304,19 @@ export function LibraryPage({
     states.length > 0 &&
     states.every((state) => state === "ready") &&
     library.every((entry) => entry.shelves.length === 0);
+
+  // A browser reads a lone PDF in a new tab, so no sheet opens; a pile keeps the sheet for its
+  // other versions and the way back, and the file sheet also catches a tab that fails.
+  function open(pile: LibraryObject) {
+    const object: LibraryObject = { ...pile, ...pile.versions[0] };
+    if (pile.versions.length > 1 || !isPreviewablePdf(object) || pdfOpening() !== "tab") {
+      return setOpened(pile);
+    }
+    const target = targetOf(object);
+    void openPdfInTab(object.name, () => fetchArtifactBytes(target, object.id))
+      .then((opened) => opened || setOpened(pile))
+      .catch(() => setOpened(pile));
+  }
 
   function viewInConversation(object: LibraryObject) {
     const { pathname, search } = threadJumpLocation({
@@ -427,7 +432,7 @@ export function LibraryPage({
                           <LibraryCard
                             key={object.id}
                             object={object}
-                            onOpen={() => setOpened(object)}
+                            onOpen={() => open(object)}
                           />
                         ))}
                       </ul>

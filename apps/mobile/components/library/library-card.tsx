@@ -34,15 +34,20 @@ function Pile() {
   );
 }
 
-/** One object on a shelf, drawn by what it is. `visible` lets a text object read its first lines. */
+/**
+ * One object on a shelf, drawn by what it is. `visible` lets an object read its first lines;
+ * `live`, true only while the card is near the screen, lets a widget draw its page.
+ */
 export function LibraryCard({
   entry,
   visible,
+  live,
   onOpen,
   onShowInConversation,
 }: {
   entry: LibraryEntry;
   visible: boolean;
+  live: boolean;
   onOpen: () => void;
   onShowInConversation: () => void;
 }) {
@@ -70,7 +75,7 @@ export function LibraryCard({
     >
       <View>
         {entry.versions.length > 1 ? <Pile /> : null}
-        <LibraryCardPreview entry={entry} visible={visible} />
+        <LibraryCardPreview entry={entry} visible={visible} live={live} />
       </View>
       <View style={styles.caption}>
         <Text numberOfLines={2} style={[styles.name, { color: native.label }]}>

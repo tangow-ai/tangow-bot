@@ -1,7 +1,8 @@
 import type { LibraryArtifact } from "@tangow/contracts";
-import { groupLibraryShelves, libraryPreviewFamily } from "@tangow/core";
+import { groupLibraryShelves, libraryPreviewFamily, libraryPreviewText } from "@tangow/core";
 import type { MobileSpace } from "./api";
 import type { MobileArtifactTarget } from "./artifact-open";
+import { opensPdfInApp } from "./pdf-preview";
 
 /** The filter's value for every space at once; any other value is a space id. */
 export const ALL_SPACES = "all";
@@ -96,8 +97,8 @@ export function libraryView(
   return failed > 0 ? { status: "ready", items } : { status: "empty" };
 }
 
-/** How an object opens: a widget runs, an image pages, Markdown reads, anything else is a file. */
-export type LibraryViewer = "widget" | "image" | "markdown" | "file";
+/** How an object opens: a widget runs, an image pages, Markdown and CSV read (a CSV as a table), a PDF previews, anything else is a file. */
+export type LibraryViewer = "widget" | "image" | "markdown" | "pdf" | "file";
 
 export function libraryViewer(
   entry: Pick<LibraryEntry, "isWidget" | "mimeType" | "name">,
@@ -105,7 +106,10 @@ export function libraryViewer(
   const family = libraryPreviewFamily(entry);
   if (family === "widget") return "widget";
   if (family === "photo") return "image";
-  return entry.mimeType === "text/markdown" ? "markdown" : "file";
+  if (opensPdfInApp(entry)) return "pdf";
+  return entry.mimeType === "text/markdown" || libraryPreviewText(entry) === "csv"
+    ? "markdown"
+    : "file";
 }
 
 /** The card's one line under its name: its versions, else its bot, else its date. */

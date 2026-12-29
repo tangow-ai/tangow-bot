@@ -6,9 +6,10 @@ import {
   libraryPreviewText,
   libraryPreviewTitle,
 } from "@tangow/core";
+import { WIDGET_READ_BYTES, widgetPreviewPage } from "@tangow/core/widget";
 import { radii, sizes, typography } from "@tangow/ui-tokens";
-import type { ComponentProps } from "react";
-import { useEffect, useState } from "react";
+import type { ComponentProps, ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 import { readMobileArtifactHead } from "../../lib/artifact-open";
 import type { LibraryEntry } from "../../lib/library";
@@ -17,23 +18,24 @@ import { useMobileTokens, useResolvedAppearance } from "../../lib/native";
 import { nativeTextStyle } from "../../lib/typography";
 import { useArtifactImage } from "../link-preview-card";
 import { NativeSymbol } from "../native-symbol";
+import { WidgetCardPage } from "./widget-card-page";
 
 /** The start of a text object, read once its card is near the screen. Nothing if it cannot be read. */
-function useHead(entry: LibraryEntry, enabled: boolean): string | null {
+function useHead(entry: LibraryEntry, enabled: boolean, bytes: number): string | null {
   const [text, setText] = useState<string | null>(null);
   // The list rebuilds its entries on each focus: their fields, not their identity, mean a new file.
   useEffect(() => {
     const target = libraryTarget(entry);
     if (!enabled || !target) return;
     let live = true;
-    readMobileArtifactHead(target, entry.id, entry.mimeType, LIBRARY_PREVIEW_CHARS).then(
+    readMobileArtifactHead(target, entry.id, entry.mimeType, bytes).then(
       (head) => live && setText(head),
       () => undefined,
     );
     return () => {
       live = false;
     };
-  }, [enabled, entry.id, entry.botId, entry.groupId, entry.spaceId, entry.mimeType]);
+  }, [enabled, bytes, entry.id, entry.botId, entry.groupId, entry.spaceId, entry.mimeType]);
   return text;
 }
 
@@ -57,15 +59,34 @@ const previewText = nativeTextStyle("previewText");
 const previewTitle = nativeTextStyle("previewTitle");
 
 /**
- * What a card draws of its object, by family. A widget is a static tile: it is neither read nor
- * run before the viewer opens it.
+ * What a card draws of its object, by family. A widget is read once its card is near the screen
+ * and drawn as its page, scaled down, while the card is `live`; its code never runs, and a page
+ * that only code draws keeps the icon tile.
  */
-export function LibraryCardPreview({ entry, visible }: { entry: LibraryEntry; visible: boolean }) {
+export function LibraryCardPreview({
+  entry,
+  visible,
+  live,
+}: {
+  entry: LibraryEntry;
+  visible: boolean;
+  live: boolean;
+}) {
   const tokens = useMobileTokens();
   const edge = usePaperEdge();
   const family = libraryPreviewFamily(entry);
   const kind = libraryPreviewText(entry);
-  const text = useHead(entry, visible && kind !== null);
+  const widget = family === "widget";
+  const text = useHead(
+    entry,
+    visible && (kind !== null || widget),
+    widget ? WIDGET_READ_BYTES : LIBRARY_PREVIEW_CHARS,
+  );
+  // Parsed once per read: the list rebuilds its entries on each focus.
+  const page = useMemo(
+    () => (widget && text !== null ? widgetPreviewPage(text) : null),
+    [widget, text],
+  );
   const target = libraryTarget(entry);
   // A picture is fetched whole, so only once its card has been near the screen, like the text.
   const image = useArtifactImage(
@@ -150,8 +171,12 @@ export function LibraryCardPreview({ entry, visible }: { entry: LibraryEntry; vi
       </View>
     );
   }
-  if (family === "widget") {
-    return <Tile glyph="square.grid.2x2" android="apps-outline" label={entry.name} />;
+  if (widget) {
+    return (
+      <Tile glyph="square.grid.2x2" android="apps-outline" label={entry.name}>
+        {page !== null && live ? <WidgetCardPage html={page} /> : null}
+      </Tile>
+    );
   }
   return <Tile glyph="doc" android="document-outline" />;
 }
@@ -161,11 +186,14 @@ function Tile({
   android,
   label,
   paper,
+  children,
 }: {
   glyph: string;
   android: ComponentProps<typeof NativeSymbol>["android"];
   label?: string;
   paper?: boolean;
+  /** Drawn over the tile, which stays underneath until it has painted. */
+  children?: ReactNode;
 }) {
   const tokens = useMobileTokens();
   const edge = usePaperEdge();
@@ -192,6 +220,7 @@ function Tile({
           {label}
         </Text>
       ) : null}
+      {children}
     </View>
   );
 }

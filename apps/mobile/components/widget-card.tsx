@@ -23,6 +23,7 @@ import { useResolvedAppearance } from "../lib/native";
 import { nativeTextStyle } from "../lib/typography";
 import { NativeSymbol } from "./native-symbol";
 import { Surface } from "./surface";
+import { ViewerHeader } from "./viewer-header";
 
 function openWidgetLink(url: string) {
   if (url.startsWith("https:")) void Linking.openURL(url).catch(() => undefined);
@@ -166,41 +167,12 @@ function WidgetFullscreen({
       onRequestClose={onClose}
     >
       <SafeAreaView style={[styles.fullscreen, { backgroundColor: tokens.background }]}>
-        <View style={styles.header}>
-          <Text
-            numberOfLines={1}
-            style={{ flex: 1, color: tokens.foreground, ...nativeTextStyle("title") }}
-          >
-            {title}
-          </Text>
-          {headerAccessory}
-          {onShowInConversation ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("Show in conversation")}
-              onPress={() => {
-                onClose();
-                onShowInConversation();
-              }}
-              style={styles.close}
-            >
-              <NativeSymbol
-                ios="text.bubble"
-                android="chatbubble-outline"
-                size={19}
-                color={tokens.foreground}
-              />
-            </Pressable>
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("Close preview")}
-            onPress={onClose}
-            style={styles.close}
-          >
-            <NativeSymbol ios="xmark" android="close" size={19} color={tokens.foreground} />
-          </Pressable>
-        </View>
+        <ViewerHeader
+          title={title}
+          onClose={onClose}
+          versions={headerAccessory}
+          onShowInConversation={onShowInConversation}
+        />
         {visible && html !== undefined ? (
           <WidgetWebView key={artifactId} html={html} fullscreen />
         ) : null}
@@ -231,7 +203,7 @@ export function WidgetViewer({
   title: string;
   onClose: () => void;
   onShowInConversation?: () => void;
-  /** Sits before the header's actions: the Library puts its version picker here. */
+  /** Leads the header's actions: the Library puts its version picker here. */
   headerAccessory?: ReactNode;
 }) {
   const state = useWidgetHtml(target, artifactId);
@@ -329,6 +301,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  header: { flexDirection: "row", alignItems: "center", paddingHorizontal: 12 },
-  close: { padding: 12 },
 });

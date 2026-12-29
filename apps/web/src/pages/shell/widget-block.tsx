@@ -115,7 +115,7 @@ function useWidgetHtml(artifactTarget: ArtifactTarget, artifactId: string) {
   return state;
 }
 
-function useDocumentTheme() {
+export function useDocumentTheme() {
   const [theme, setTheme] = useState<"light" | "dark">(() =>
     document.documentElement.dataset.theme === "light" ? "light" : "dark",
   );
@@ -149,9 +149,13 @@ function WidgetDialog({
   actions?: ReactNode;
 }) {
   const { t } = useLingui();
+  // Focus rests on the window, so no control wears a focus ring until Tab.
+  const popup = useRef<HTMLDivElement>(null);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        ref={popup}
+        initialFocus={popup}
         showCloseButton={false}
         className="flex h-[92dvh] w-[94vw] max-w-none flex-col overflow-hidden p-2 sm:max-w-none"
       >
