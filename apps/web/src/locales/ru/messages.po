@@ -13,6 +13,15 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
+#: src/pages/model-settings/memory-model-setting.tsx:16
+msgid "Each bot's own"
+msgstr "Модель каждого бота"
+
+#: src/pages/model-settings/memory-model-setting.tsx:36
+#: src/pages/model-settings/memory-model-setting.tsx:38
+msgid "Search model"
+msgstr "Модель поиска"
+
 #: src/pages/MemoryLines.tsx:56
 msgid "About you"
 msgstr "О вас"

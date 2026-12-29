@@ -1,8 +1,9 @@
-import type { AgentRuntime } from "@tangow/adapter-kit";
+import type { AgentRunModel, AgentRuntime } from "@tangow/adapter-kit";
 import type { Prisma, PrismaClient } from "@tangow/db";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { createLogger, createTestSink, getLogger, installLogger } from "@tangow/logging";
 import { afterAll, beforeAll, expect, it, onTestFinished, vi } from "vitest";
+import { bindHarnesses } from "./harness-registry.js";
 import { searchMemory } from "./memory-search.js";
 import { recall } from "./recall.js";
 import { recallScope } from "./recall-scope.js";
@@ -315,6 +316,7 @@ function run(
     { ...context, signal },
     {
       runtime,
+      bindRun: bindHarnesses({ ...deps(), runtime }),
       cli,
       usage: billed,
       allowed,
@@ -357,7 +359,7 @@ it("runs the CLI with only the search tools and copies the cited excerpt from th
       },
     ],
   });
-  expect(billed).toHaveBeenCalledWith(usage);
+  expect(billed).toHaveBeenCalledWith(usage, undefined);
 });
 
 it("passes each result to the next schema call and rejects a citation seen only in grep", async () => {
@@ -500,11 +502,82 @@ it("continues after missing or malformed actions until one valid finish", async 
   expect(billed).toHaveBeenCalledTimes(3);
 });
 
-it("propagates parent cancellation instead of returning partial evidence", async () => {
+async function selectCustomModel() {
+  const where = { id: context.userId };
+  await prisma.user.update({
+    where,
+    data: { memoryModelProvider: "openai-compatible", memoryModelId: "fixed" },
+  });
+  onTestFinished(async () => {
+    await prisma.user.update({ where, data: { memoryModelProvider: null, memoryModelId: null } });
+  });
+}
+
+it.each(["hang", "mid-search error", "no lookup", "invalid citation"])(
+  "starts a clean search on the bot model after a selected model's %s",
+  async (failure) => {
+    await selectCustomModel();
+    const deadline = new AbortController();
+    const timeout = AbortSignal.timeout;
+    const timer = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockImplementation((ms) => (ms === 20_000 ? deadline.signal : timeout(ms)));
+    const logger = getLogger();
+    const sink = createTestSink();
+    installLogger(createLogger({ service: "test", sinks: [sink] }));
+    onTestFinished(() => {
+      timer.mockRestore();
+      installLogger(logger);
+    });
+    const attempts: string[] = [];
+    const { result } = run(false, async function* ({ model, prompt }) {
+      const { history } = JSON.parse(prompt);
+      if (!history.length) attempts.push(model.id);
+      if (model.id === "fixed") {
+        if (failure === "hang") {
+          deadline.abort();
+          await new Promise(() => {});
+        }
+        if (failure === "mid-search error") {
+          if (history.length) throw new Error("Lost connection");
+          yield { type: "done", answer: { name: "memory_read", value: { id: "kept" } } };
+          return;
+        }
+        const sources = failure === "invalid citation" ? ["kept"] : [];
+        yield {
+          type: "done",
+          answer: { name: "finish", value: { answer: "Unsupported", sources } },
+        };
+        return;
+      }
+      const answer = history.length
+        ? { name: "finish", value: { answer: "Verified", sources: ["current", "kept"] } }
+        : { name: "memory_read", value: { id: "current" } };
+      yield { type: "done", answer };
+    });
+    expect(await result).toMatchObject({ answer: "Verified", sources: [{ id: "current" }] });
+    expect(attempts).toEqual(["fixed", "small"]);
+    expect(sink.events).toContainEqual(
+      expect.objectContaining({
+        message: "agent.recall.completed",
+        model: "small",
+        fallback: true,
+        toolCalls: 1,
+        partial: false,
+      }),
+    );
+  },
+  3000,
+);
+
+it("propagates parent cancellation without retrying on the bot model", async () => {
+  await selectCustomModel();
+  const attempts: string[] = [];
   const parent = new AbortController();
   const { result } = run(
     false,
-    async function* () {
+    async function* ({ model }) {
+      attempts.push(model.id);
       parent.abort(new Error("Parent cancelled"));
       yield { type: "done", text: "Too late" };
     },
@@ -513,6 +586,7 @@ it("propagates parent cancellation instead of returning partial evidence", async
     parent.signal,
   );
   await expect(result).rejects.toThrow("Parent cancelled");
+  expect(attempts).toEqual(["fixed"]);
 });
 
 it("limits PostgreSQL execution to two seconds inside the grep transaction only", async () => {
@@ -567,4 +641,79 @@ it("masks both cut ends of excerpts before returning them to either model", asyn
       { id: "edges", excerpt: expect.stringMatching(/^\[redacted\] +marker +\[redacted\]$/) },
     ],
   });
+});
+
+it("uses the author's connection on a shared bot, keeps local runs local and falls back when the model disappears", async () => {
+  const where = { id: context.userId };
+  const secret = await secretStore.put("fixture-model-key", context);
+  await prisma.secret.create({ data: { ...secret, userId: context.userId, kind: "model" } });
+  const credential = await prisma.userModelCredential.create({
+    data: { userId: context.userId, provider: "scripted", label: "Test", secretId: secret.id },
+  });
+  const select = (memoryModelId: string | null) =>
+    prisma.user.update({
+      where,
+      data: { memoryModelProvider: memoryModelId ? "scripted" : null, memoryModelId },
+    });
+  onTestFinished(async () => {
+    await select(null);
+  });
+  await select("scripted");
+  const runtime = new ScriptedAgentRuntime();
+  const seen: AgentRunModel[] = [];
+  runtime.run = async function* ({ model, prompt }) {
+    if (!JSON.parse(prompt).history.length) {
+      yield {
+        type: "done",
+        answer: { name: "memory_grep", value: { pattern: "changed", in: "all" } },
+      };
+      return;
+    }
+    seen.push(model);
+    yield { ...usage, provider: model.provider, model: model.id };
+    yield { type: "done", answer: { name: "finish", value: { answer: "Found", sources: [] } } };
+  };
+  const billed = vi.fn(async () => {});
+  const parent = { provider: "test", id: "parent" };
+  async function search(model: AgentRunModel = parent) {
+    const result = await recall(
+      deps(),
+      context,
+      {
+        runtime,
+        bindRun: bindHarnesses({ ...deps(), runtime }),
+        cli: false,
+        model,
+        usage: billed,
+        allowed: () => true,
+        secrets: [],
+        threadId: "member",
+        botId: "shared",
+        ownerId: "other",
+        primary: false,
+      },
+      "What changed?",
+    );
+    expect(result).toMatchObject({ answer: "Found" });
+    return seen.pop();
+  }
+  expect(await search()).toMatchObject({
+    provider: "scripted",
+    id: "scripted",
+    apiKey: "fixture-model-key",
+  });
+  expect(billed).toHaveBeenCalledWith(
+    expect.objectContaining({ provider: "scripted", model: "scripted" }),
+    "fixed",
+  );
+  for (const local of [
+    { provider: "local", id: "local" },
+    { provider: "openai-compatible", id: "custom", baseUrl: "http://127.0.0.1" },
+  ])
+    expect(await search(local)).toEqual(local);
+  await select("retired");
+  expect(await search()).toEqual(parent);
+  await select("scripted");
+  await prisma.userModelCredential.delete({ where: { id: credential.id } });
+  expect(await search()).toEqual(parent);
 });

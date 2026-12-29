@@ -1447,7 +1447,13 @@ export const ServerUpdateRequestSchema = z.object({
 });
 export type ServerUpdateRequest = z.infer<typeof ServerUpdateRequestSchema>;
 
+export const MemoryModelSchema = z.object({
+  provider: z.string().trim().min(1),
+  modelId: z.string().trim().min(1),
+});
+
 export const MeSchema = z.object({
+  memoryModel: MemoryModelSchema.nullable().optional(),
   userId: Id,
   email: z.string().email(),
   name: z.string(),

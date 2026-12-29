@@ -41,6 +41,7 @@ import {
   McpServerConfigInput,
   McpServerSchema,
   MemoryDocumentSchema,
+  MemoryModelSchema,
   MemoryRecordSchema,
   MeSchema,
   MessagingAgentConnectionSchema,
@@ -234,6 +235,7 @@ export const appContract = {
     update: oc
       .input(
         z.object({
+          memoryModel: MemoryModelSchema.nullable().optional(),
           avatarStyle: AvatarStyleSchema.optional(),
           timezone: z.string().max(100).optional(),
           locale: z.string().max(35).optional(),

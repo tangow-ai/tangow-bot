@@ -403,6 +403,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "Message…": "Сообщение…",
   Message: "Сообщение",
   "Message {name}": "Написать {name}",
+  "Search model": "Модель поиска",
+  "Each bot's own": "Модель каждого бота",
   Model: "Модель",
   "Model id": "Идентификатор модели",
   "Model updated.": "Модель обновлена.",

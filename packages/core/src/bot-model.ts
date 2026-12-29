@@ -31,7 +31,7 @@ export type ModelCatalog = {
   routing?: ModelRouting;
   credentials: ModelCredential[];
   catalog: ModelCatalogEntry[];
-  me: Pick<Me, "defaultProvider" | "defaultModel"> | null;
+  me: Pick<Me, "defaultProvider" | "defaultModel" | "memoryModel"> | null;
 };
 
 function modelOptionKey(provider: string, modelId: string): string {
@@ -131,15 +131,24 @@ export function modelChoiceGroups(
   const choices = connectedChoices(catalog, signedIn, labels.auto, piOptions(catalog));
   choices.unshift({ value: "", group: "", label: defaultModelLabel(catalog, labels) });
   if (saved && !choices.some((choice) => choice.value === saved)) {
-    const pair = parseModelOptionKey(saved);
-    const id =
-      (pair && catalogLabel(catalog.catalog, pair.provider, pair.modelId, catalog.routing)) ??
-      pair?.modelId ??
-      saved;
-    const label = signedIn === undefined ? id : `${id} · ${labels.unavailable}`;
+    const label = unavailableModelLabel(catalog, saved, signedIn, labels.unavailable);
     choices.splice(1, 0, { value: saved, group: "", label });
   }
   return choices;
+}
+
+function unavailableModelLabel(
+  catalog: ModelCatalog,
+  saved: string,
+  signedIn: boolean | undefined,
+  unavailable: string,
+) {
+  const pair = parseModelOptionKey(saved);
+  const label =
+    (pair && catalogLabel(catalog.catalog, pair.provider, pair.modelId, catalog.routing)) ??
+    pair?.modelId ??
+    saved;
+  return signedIn === undefined ? label : `${label} · ${unavailable}`;
 }
 
 /** The space itself cannot inherit. Its Auto routes only among connected Pi models. */
@@ -167,17 +176,43 @@ export function spaceModelChoices(catalog: ModelCatalog, signedIn: boolean, auto
   return { value, label, options, categoryOptions };
 }
 
+/** Recall pins one model, never a routing mode. Keep a stale pick visible only on the row. */
+export function memoryModelChoices(
+  catalog: ModelCatalog,
+  signedIn: boolean | undefined,
+  labels: { own: string; unavailable: string },
+) {
+  const saved = catalog.me?.memoryModel;
+  if (saved === undefined) return null;
+  const credentials = catalog.credentials
+    .filter((credential) => !credential.needsReconnect)
+    .map((credential) =>
+      credential.provider === OPENAI_COMPATIBLE_PROVIDER_ID
+        ? credential
+        : { ...credential, modelId: undefined },
+    );
+  const available = { ...catalog, credentials };
+  const options = connectedChoices(available, signedIn, null, piOptions(available));
+  if (!saved && !options.length) return null;
+  options.unshift({ value: "", group: "", label: labels.own });
+  const value = saved ? modelOptionKey(saved.provider, saved.modelId) : "";
+  const selected = options.find((option) => option.value === value);
+  const label =
+    selected?.label ?? unavailableModelLabel(catalog, value, signedIn, labels.unavailable);
+  return { value, label, options };
+}
+
 function connectedChoices(
   catalog: ModelCatalog,
   signedIn: boolean | undefined,
-  autoLabel: string,
+  autoLabel: string | null,
   connected: ModelOption[],
 ): ModelChoice[] {
   const choices: ModelChoice[] = [];
   const harnesses = catalog.routing?.harnesses ?? [];
   for (const { id, label: group, models, auto } of harnesses) {
     if (models.kind !== "managed" || !managedVisible(id, catalog.credentials, signedIn)) continue;
-    if (auto === "available") {
+    if (autoLabel && auto === "available") {
       choices.push({ value: modelOptionKey(id, "auto"), group, label: autoLabel });
     }
     for (const model of models.options) {
