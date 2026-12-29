@@ -210,7 +210,7 @@ export async function setPrimaryBot(
   userId: string,
   botId: string,
   stopSharing = false,
-): Promise<string | null> {
+): Promise<string> {
   return withTransactionRetry(() =>
     db.$transaction(async (tx) => {
       const spaceId = await personalSpaceId(tx, userId);
@@ -220,7 +220,7 @@ export async function setPrimaryBot(
         visibility &&
         (await tx.bot.findFirst({
           where: { id: botId, ...eligiblePrimaryBots(userId, spaceId) },
-          select: { id: true },
+          select: { spaceId: true },
         }));
       if (!bot) {
         throw new PrimaryBotError(
@@ -233,7 +233,7 @@ export async function setPrimaryBot(
       }
       await tx.user.update({ where: { id: userId }, data: { primaryBotId: botId } });
       await syncWakeRoutines(tx, userId);
-      return visibility === "private" ? null : spaceId;
+      return bot.spaceId;
     }),
   );
 }

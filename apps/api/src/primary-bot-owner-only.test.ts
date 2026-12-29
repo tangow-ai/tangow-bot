@@ -25,6 +25,7 @@ import { TeamChatBridge } from "./team-chat-bridge.js";
 import { loadWebhookTarget, WEBHOOK_SECRET_KIND } from "./webhook-inbound.js";
 
 const OWNER_ONLY = "Your primary bot only talks to you.";
+const setScreenControl = vi.fn(async () => {});
 
 let database: PgliteDatabase;
 let handler: RPCHandler<never>;
@@ -35,6 +36,7 @@ beforeAll(async () => {
   const deps = {
     prisma: database.prisma,
     env: { agentRuntime: "worker", sandboxProvider: "fake" },
+    sandbox: { setScreenControl },
     jobs: { enqueue: async () => undefined, cancel: async () => undefined },
     events: createThreadEvents(database.prisma),
     dataDir: "/tmp/tangow-primary-owner-only-test",
@@ -162,7 +164,7 @@ describe("the primary bot talks only to its owner and other Tangow bots", () => 
     });
   });
 
-  it("ends sharing and releases a member's computer when confirmed", async () => {
+  it("ends sharing on confirmation and retries a failed screen release after commit", async () => {
     const { actor, other } = await person();
     const { prisma } = database;
     const { userId } = (await person()).actor;
@@ -196,6 +198,7 @@ describe("the primary bot talks only to its owner and other Tangow bots", () => 
       where: { id: computerId },
       data: {
         controlHolder: "user",
+        providerRef: "fixture-computer",
         controlRunId: run.id,
         controlBotId: botId,
         controlLeaseId: "lease",
@@ -205,9 +208,9 @@ describe("the primary bot talks only to its owner and other Tangow bots", () => 
       data: { botId, computerId, runId: run.id, expiresAt: new Date(Date.now() + 60_000) },
     });
 
-    expect(await call(actor, "bots/setPrimary", { botId, stopSharing: true })).toMatchObject({
-      status: 200,
-    });
+    const confirm = () => call(actor, "bots/setPrimary", { botId, stopSharing: true });
+    setScreenControl.mockRejectedValueOnce(new Error("Screen unavailable"));
+    expect((await confirm()).status).toBe(500);
     expect(await prisma.user.findUniqueOrThrow({ where: { id: actor.userId } })).toMatchObject({
       primaryBotId: botId,
     });
@@ -224,6 +227,12 @@ describe("the primary bot talks only to its owner and other Tangow bots", () => 
     expect(
       await prisma.computerExecutionLease.findUniqueOrThrow({ where: { id: lease.id } }),
     ).toMatchObject({ expiresAt: new Date(0) });
+    expect(await prisma.computer.findUniqueOrThrow({ where: { id: computerId } })).toMatchObject({
+      controlHolder: "user",
+    });
+
+    expect((await confirm()).status).toBe(200);
+    expect(setScreenControl).toHaveBeenCalledTimes(2);
     expect(await prisma.computer.findUniqueOrThrow({ where: { id: computerId } })).toMatchObject({
       controlHolder: "none",
     });

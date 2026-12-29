@@ -1638,13 +1638,14 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         return { ok: true as const };
       }),
       setPrimary: authed.bots.setPrimary.handler(async ({ context, input }) => {
-        const unsharedIn = await setPrimaryBot(
+        const spaceId = await setPrimaryBot(
           deps.prisma,
           context.actor.userId,
           input.botId,
           input.stopSharing,
         );
-        if (unsharedIn) await endCancelledRunControl(deps, unsharedIn);
+        // A retry after a failed release finds the bot already private.
+        if (input.stopSharing) await endCancelledRunControl(deps, spaceId);
         return { ok: true as const };
       }),
       restore: authed.bots.restore.handler(async ({ context, input }) => {
