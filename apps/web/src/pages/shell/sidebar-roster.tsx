@@ -203,14 +203,16 @@ export function SidebarRoster({
                 const time = item.chat.updatedAt
                   ? chatRowTime(item.chat.updatedAt, i18n.locale)
                   : "";
+                // The server moves only the active space's chats; All spaces lists the others too.
+                const movable = !bootstrapMe || item.chat.spaceId === bootstrapMe.spaceId;
                 return (
                   <button
                     key={`${item.kind}:${item.chat.id}`}
                     type="button"
-                    draggable={!phone}
+                    draggable={!phone && movable}
                     data-roster-bot-id={item.kind === "bot" ? item.chat.id : undefined}
                     aria-keyshortcuts={
-                      item.kind === "bot" ? "Alt+ArrowUp Alt+ArrowDown" : undefined
+                      item.kind === "bot" && movable ? "Alt+ArrowUp Alt+ArrowDown" : undefined
                     }
                     onDragStart={(event) => {
                       setDragged({
@@ -246,6 +248,7 @@ export function SidebarRoster({
                     onKeyDown={(event) => {
                       if (
                         item.kind !== "bot" ||
+                        !movable ||
                         !event.altKey ||
                         (event.key !== "ArrowUp" && event.key !== "ArrowDown")
                       )

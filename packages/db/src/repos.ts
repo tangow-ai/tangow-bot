@@ -325,7 +325,11 @@ export function createRepos(prisma: PrismaClient) {
       });
     },
 
-    async reorderBotSections(actor: Actor, sectionIds: string[]): Promise<BotSection[]> {
+    async reorderBotSections(
+      actor: Actor,
+      sectionIds: string[],
+      directMessagesAt?: number,
+    ): Promise<BotSection[]> {
       return prisma.$transaction(async (tx) => {
         const owned = await tx.botSection.findMany({
           where: { spaceId: actor.spaceId, userId: actor.userId },
@@ -343,14 +347,50 @@ export function createRepos(prisma: PrismaClient) {
           const section = await tx.botSection.update({ where: { id }, data: { position } });
           result.push(toBotSection(section));
         }
+        if (directMessagesAt !== undefined) {
+          await tx.spaceMember.update({
+            where: { spaceId_userId: { spaceId: actor.spaceId, userId: actor.userId } },
+            data: {
+              directMessagesPosition:
+                directMessagesAt === sectionIds.length ? null : directMessagesAt,
+            },
+          });
+        }
         return result;
       });
     },
 
     async removeBotSection(actor: Actor, sectionId: string): Promise<void> {
-      // Bot.sectionId and ChatGroupPerson.sectionId are onDelete: SetNull.
-      const { count } = await prisma.botSection.deleteMany({
-        where: { id: sectionId, spaceId: actor.spaceId, userId: actor.userId },
+      await prisma.$transaction(async (tx) => {
+        const owned = await tx.botSection.findMany({
+          where: { spaceId: actor.spaceId, userId: actor.userId },
+          orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+          select: { id: true },
+        });
+        const rank = owned.findIndex((section) => section.id === sectionId);
+        if (rank < 0) throw new IsolationError();
+        // Bot.sectionId and ChatGroupPerson.sectionId are onDelete: SetNull.
+        const { count } = await tx.botSection.deleteMany({ where: { id: sectionId } });
+        if (count === 0) throw new IsolationError();
+        // "Direct messages" stays after the same sections, and turns last when none follow it.
+        const where = { spaceId_userId: { spaceId: actor.spaceId, userId: actor.userId } };
+        const { directMessagesPosition: position } = await tx.spaceMember.findUniqueOrThrow({
+          where,
+          select: { directMessagesPosition: true },
+        });
+        if (position === null) return;
+        const next = position > rank ? position - 1 : position;
+        await tx.spaceMember.update({
+          where,
+          data: { directMessagesPosition: next >= owned.length - 1 ? null : next },
+        });
+      });
+    },
+
+    async setDirectMessagesHidden(actor: Actor, hidden: boolean): Promise<void> {
+      const { count } = await prisma.spaceMember.updateMany({
+        where: { spaceId: actor.spaceId, userId: actor.userId },
+        data: { directMessagesHidden: hidden },
       });
       if (count === 0) throw new IsolationError();
     },

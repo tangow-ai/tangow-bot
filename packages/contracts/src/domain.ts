@@ -240,6 +240,12 @@ export const BotSectionSchema = z.object({
 });
 export type BotSection = z.infer<typeof BotSectionSchema>;
 
+/** Where the person shows a space's "Direct messages" group: after `position` sections, last when null. */
+export const DirectMessagesPlacementSchema = z.object({
+  position: z.number().int().nonnegative().nullable(),
+  hidden: z.boolean(),
+});
+
 /**
  * A space is a real privacy boundary, not just sidebar organization.
  * Bots are included so clients can keep every space visible without granting
@@ -376,6 +382,7 @@ export const SpaceSchema = z.object({
   groups: z.array(SpaceGroupSchema),
   externalConversations: z.array(ExternalConversationSchema),
   botSections: z.array(BotSectionSchema),
+  directMessages: DirectMessagesPlacementSchema,
   /** What waits on the person in this space, oldest first. */
   pending: z.array(PendingItemSchema),
 });

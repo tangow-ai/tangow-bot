@@ -17,6 +17,10 @@ How to write an entry:
 
 ### 2026-12-17
 
+#### Added
+
+- **See every space at once on web and desktop.** Pick All spaces at the top of the space name's menu: the list shows each space under its name, which stays at the top while you scroll its chats. Click a name to fold that space, marked with a dot when something new waits in it.
+
 #### Changed
 
 - On web and desktop, switching spaces, or opening Tangow on a channel, shows the conversation about half a second sooner: it now arrives with the space's lists instead of after them.
@@ -24,6 +28,7 @@ How to write an entry:
 - On iPhone, each section's chats now sit in a card under its object, as in Settings, one line per chat with a # for a channel and a face for a bot, its name in bold when there is something new.
 - On web and desktop, each conversation in the list is now one line, with a bold name and time when it has something new and a # for a channel, and the list runs a little wider.
 - In a section of the list, on web, desktop and iPhone, channels now come before bots.
+- On iPhone, the dots under the space's name now only show which space you are in. Something new in another space shows as a small dot after its name in the space menu.
 
 ### 2026-12-16
 
