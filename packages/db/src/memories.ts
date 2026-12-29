@@ -10,7 +10,7 @@ export const activeMemorySql = Prisma.join(
 
 type Keys = Pick<Memory, "userId" | "spaceId" | "botId"> & { groupId?: string | null };
 
-// Channel memories are hard-deleted. hiddenAt is only for personal review and older readers.
+// Channel deletions use endedAt. hiddenAt protects channel rows from older readers.
 export function activeFact(groupId?: string | null) {
   return groupId ? { ...activeMemory, hiddenAt: undefined } : activeMemory;
 }
