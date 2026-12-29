@@ -1,6 +1,7 @@
 import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setTimeout } from "node:timers/promises";
 import type { ConnectorProvider } from "@tangow/adapter-kit";
 import {
   CapturingNotificationProvider,
@@ -18,6 +19,10 @@ import { startWorkerRun } from "./worker-run-fixture.js";
 
 /** The text of each user turn the Claude CLIs were sent, in order. */
 const cliInputs = vi.hoisted((): string[] => []);
+/** Called when a Claude CLI is told that no more turns follow. */
+const inputEnded = vi.hoisted(() => vi.fn());
+/** What a user turn waits for before it is written to a Claude CLI. */
+const beforeWrite = vi.hoisted(() => vi.fn<() => Promise<void> | undefined>());
 
 vi.mock("node:child_process", async (importOriginal) => {
   const real = await importOriginal<typeof import("node:child_process")>();
@@ -33,10 +38,14 @@ vi.mock("node:child_process", async (importOriginal) => {
       });
       if (args[0] !== "auth") {
         const write = child.stdin.write.bind(child.stdin);
-        child.stdin.write = ((line: string) => {
+        child.stdin.write = ((line: string, written: () => void) => {
           cliInputs.push(JSON.parse(line).message.content[0].text);
-          return write(line);
+          const wait = beforeWrite();
+          if (!wait) return write(line, written);
+          void wait.then(() => write(line, written));
+          return false;
         }) as typeof child.stdin.write;
+        child.stdin.once("finish", inputEnded);
       }
       return child;
     },
@@ -72,6 +81,9 @@ it("removes the profile folder of an abandoned first login so a saved key still 
   await vi.waitFor(async () => expect(await readdir(folder)).toEqual([]));
 });
 
+/** A value the bot must never see. */
+const SECRET = "fixture-secret-value";
+
 async function startClaudeRun(
   override = false,
   withKey = false,
@@ -92,6 +104,7 @@ async function startClaudeRun(
   const run = await startWorkerRun({
     dataDir,
     steps: [],
+    secrets: [SECRET],
     decisionProviders: { resolve },
     notifications,
     trace,
@@ -226,17 +239,107 @@ it.each([
     const run = await startClaudeRun(false, false, undefined, app.connector);
     const send = () => {
       if (fails) vi.spyOn(run.events, "claimSteering").mockRejectedValueOnce(new Error("Busy"));
-      return run.send("Include the train.", photo);
+      return run.send(`Include the train. The code is ${SECRET}.`, photo);
     };
     const runId = await run.send("Look up the itinerary.");
     const started = cliInputs.length;
     await run.continueRun(runId);
     const [prompt, ...turns] = cliInputs.slice(started);
     expect(prompt).not.toContain("Include the train.");
-    expect(turns).toEqual([expect.stringContaining("Include the train.")]);
+    expect(turns).toEqual([expect.stringContaining("Include the train. The code is")]);
+    expect(turns[0]).not.toContain(SECRET);
     expect(await saidIn(run, runId)).toEqual(["Train asked 1 time, photos seen: 1."]);
   },
 );
+
+it("returns a tool result to Claude only once the photo sent meanwhile is written", async () => {
+  const written = Promise.withResolvers<void>();
+  const held = vi.fn(() => written.promise);
+  const lookUp = vi.fn(async () => {
+    if (lookUp.mock.calls.length > 1) return;
+    beforeWrite.mockImplementationOnce(held);
+    await run.send("Is this one better?", photo);
+  });
+  const run = await startClaudeRun(false, false, undefined, notesApp(lookUp).connector);
+  const done = run.continueRun(await run.send("Write the brief."));
+  await vi.waitFor(() => expect(held).toHaveBeenCalled(), 10_000);
+  await setTimeout(100);
+  expect(lookUp).toHaveBeenCalledTimes(1);
+  written.resolve();
+  await done;
+  expect(lookUp).toHaveBeenCalledTimes(2);
+});
+
+it.each(["user", "routine"])(
+  "keeps both answers and their usage when Claude reads a photo after its final one (%s run)",
+  async (trigger) => {
+    let sent: Promise<string> | undefined;
+    const app = notesApp(() => (sent ??= run.send("Is this one better?", photo)));
+    const run = await startClaudeRun(false, false, undefined, app.connector);
+    const runId = await run.send("Write the brief.");
+    if (trigger === "routine") {
+      const { routine } = await morningRoutine(run, null);
+      await run.prisma.run.update({
+        where: { id: runId },
+        data: { trigger, routineId: routine.id },
+      });
+    }
+    await run.continueRun(runId);
+    const entries = await run.runEntries(runId);
+    if (trigger === "routine") {
+      // The thread shows what a routine ends on.
+      expect(JSON.stringify(entries)).toMatch(/Brief written.*Photo judged/);
+    } else {
+      // A conversation keeps the closing record alone.
+      expect(entries.find((entry) => entry.type === "run.recap")?.payload).toMatchObject({
+        recap: { state: "available", facts: { results: ["Photo judged."] } },
+      });
+    }
+    expect(
+      await run.prisma.usageRecord.findMany({
+        where: { runId },
+        select: { inputTokens: true, outputTokens: true },
+      }),
+    ).toEqual([{ inputTokens: 210, outputTokens: 2 }]);
+  },
+);
+
+it("leaves a message sent after Claude's last result to a follow-up run", async () => {
+  const ended = new Promise<void>((resolve) => inputEnded.mockImplementationOnce(resolve));
+  const app = notesApp(async () => {
+    await ended;
+    await run.send("Include the train.");
+  });
+  const run = await startClaudeRun(false, false, undefined, app.connector);
+  const started = cliInputs.length;
+  await run.continueRun(await run.send("Give up on the lookup."));
+  expect(cliInputs.slice(started)).toEqual([expect.stringContaining("Give up on the lookup.")]);
+  expect(await run.prisma.run.count({ where: { trigger: "follow_up", status: "queued" } })).toBe(1);
+});
+
+it("keeps the request of a messaging run once its question is answered", async () => {
+  const run = await startClaudeRun(false, true);
+  await run.prisma.bot.update({ where: { id: run.bot.id }, data: { thinkingLevel: "high" } });
+  await run.login.auth(run.userId, { action: "logout" });
+  const runId = await run.send("1. Pick a city.\n2. Ask me.\n3. Confirm.");
+  await run.prisma.run.update({ where: { id: runId }, data: { trigger: "messaging" } });
+  await run.continueRun(runId);
+  expect(cliInputs.at(-1)!.split("Pick a city.")).toHaveLength(2);
+  const card = await latestCard(run.prisma, runId);
+  await run.events.answerRunInput({
+    spaceId: run.spaceId,
+    threadId: run.thread.id,
+    runId,
+    messageId: card.id,
+    answeredByUserId: run.userId,
+    answer: "choice-1",
+  });
+  const started = cliInputs.length;
+  await run.continueRun(runId);
+  const [resumed] = cliInputs.slice(started);
+  expect(resumed!.split("Pick a city.")).toHaveLength(2);
+  expect(resumed!.indexOf("Pick a city.")).toBeLessThan(resumed!.lastIndexOf("Paris"));
+});
 
 it.each([
   ["a run just started", "user", false],
@@ -538,7 +641,10 @@ it("exports a Claude run with each model response, tool call and usage", async (
   ).toBe(true);
 });
 
-async function morningRoutine(run: Awaited<ReturnType<typeof startClaudeRun>>) {
+async function morningRoutine(
+  run: Awaited<ReturnType<typeof startClaudeRun>>,
+  internal: string | null = "morning",
+) {
   const due = new Date(Date.now() - 1_000);
   const routine = await run.prisma.routine.create({
     data: {
@@ -546,7 +652,7 @@ async function morningRoutine(run: Awaited<ReturnType<typeof startClaudeRun>>) {
       userId: run.userId,
       botId: run.bot.id,
       threadId: run.thread.id,
-      internal: "morning",
+      internal,
       name: "morning",
       prompt: "",
       crons: ["0 8 * * *"],

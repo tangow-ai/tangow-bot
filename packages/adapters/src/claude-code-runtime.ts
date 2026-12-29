@@ -78,6 +78,7 @@ const streamSchema = z.object({
 const present = (usage: Record<string, unknown> = {}) =>
   Object.fromEntries(Object.entries(usage).filter(([, value]) => value != null));
 
+/** Claude reports cached prompt tokens apart; a run's input counts them. */
 function tokens(usage: z.infer<typeof usageSchema>) {
   const cacheRead = usage.cache_read_input_tokens ?? 0;
   const cacheWrite = usage.cache_creation_input_tokens ?? 0;
@@ -98,7 +99,9 @@ function send(input: Writable, text: string, images: AgentInputImage[] | undefin
       source: { type: "base64", media_type: mimeType, data },
     })),
   ];
-  input.write(`${JSON.stringify({ type: "user", message: { role: "user", content } })}\n`);
+  const line = `${JSON.stringify({ type: "user", message: { role: "user", content } })}\n`;
+  // Called with an error when the CLI is gone.
+  return new Promise<void>((resolve) => input.write(line, () => resolve()));
 }
 
 export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): AgentRuntime {
@@ -158,11 +161,14 @@ export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): A
         cwd,
         model.apiKey,
       );
-      send(child.stdin, prompt, images);
+      void send(child.stdin, prompt, images);
       return child;
     },
     createReader(trace, input) {
       let response: { id: string; model?: string; usage?: Record<string, unknown> } | undefined;
+      // A message read after the final answer gets a turn, and a result, of its own.
+      const texts: string[] = [];
+      const total = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
       return (event) => {
         if (initSchema.safeParse(event).success) trace.started();
         const stream = streamSchema.safeParse(event);
@@ -205,19 +211,13 @@ export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): A
         const result = resultSchema.safeParse(event);
         if (!result.success || result.data.result?.startsWith("Not logged in ·")) return null;
         const { result: text, usage } = result.data;
-        return {
-          text: text ?? "",
-          usage: usage && {
-            // Claude reports cached prompt tokens apart; a run's input counts them.
-            inputTokens:
-              usage.input_tokens +
-              (usage.cache_read_input_tokens ?? 0) +
-              (usage.cache_creation_input_tokens ?? 0),
-            outputTokens: usage.output_tokens,
-            cacheReadTokens: usage.cache_read_input_tokens ?? undefined,
-            cacheWriteTokens: usage.cache_creation_input_tokens ?? undefined,
-          },
-        };
+        if (text) texts.push(text);
+        if (usage) {
+          const counted = tokens(usage);
+          for (const key of Object.keys(total) as Array<keyof typeof total>)
+            total[key] += counted[key];
+        }
+        return { text: texts.join("\n\n"), last: text ?? "", usage: usage && { ...total } };
       };
     },
   });

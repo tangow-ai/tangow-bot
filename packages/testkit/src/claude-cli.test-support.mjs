@@ -122,6 +122,37 @@ if (args[0] === "auth") {
     await nextMessage();
     process.exit(1);
   }
+  const finish = () =>
+    emit({
+      type: "result",
+      is_error: false,
+      result,
+      usage: {
+        input_tokens: 10,
+        output_tokens: 1,
+        cache_read_input_tokens: 90,
+        cache_creation_input_tokens: 5,
+      },
+    });
+  if (input.includes("Give up on the lookup.")) {
+    // The real CLI can end its turn while a tool it stopped waiting for still runs.
+    const late = call("look_up", {});
+    finish();
+    assert.equal(await nextMessage(), undefined);
+    await late;
+    process.exit(0);
+  }
+  if (input.includes("Write the brief.")) {
+    await call("look_up", {});
+    await call("look_up", {});
+    // Read after the final answer, the message sent meanwhile gets a turn and a result of its own.
+    result = JSON.stringify({ version: 1, results: ["Brief written."], references: [] });
+    finish();
+    assert((await nextMessage())[0].text.includes("Is this one better?"));
+    result = JSON.stringify({ version: 1, results: ["Photo judged."], references: [] });
+    finish();
+    process.exit(0);
+  }
   if (input.includes("<previous_wakes>")) {
     await call("message_user", { message: "The team needs a date." });
     await call(
@@ -199,19 +230,7 @@ if (args[0] === "auth") {
     await call("ask_user", { message: "Which city?", options: ["Paris", "Lyon"] });
   }
   respond([{ type: "text", text: result }]);
-  console.log(
-    JSON.stringify({
-      type: "result",
-      is_error: false,
-      result,
-      usage: {
-        input_tokens: 10,
-        output_tokens: 1,
-        cache_read_input_tokens: 90,
-        cache_creation_input_tokens: 5,
-      },
-    }),
-  );
+  finish();
   // The real CLI answers what still waits in its input, and ends once that input is closed.
   while (await nextMessage()) await call("message_user", { message: "Asked again." });
 }
