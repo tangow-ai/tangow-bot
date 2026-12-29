@@ -1,8 +1,8 @@
 import { ORPCError } from "@orpc/server";
 import type { EncryptedSecretStore } from "@tangow/adapters";
-import type { Actor } from "@tangow/contracts";
+import type { Actor, AgentSecret, AgentSecretInput, VaultBots } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
-import { Prisma, withTransactionRetry } from "@tangow/db";
+import { Prisma, usableBotIds, withTransactionRetry } from "@tangow/db";
 import { requireSpaceOwner } from "./space-owner.js";
 
 type AgentSecretDeps = {
@@ -10,10 +10,17 @@ type AgentSecretDeps = {
   secrets: Pick<EncryptedSecretStore, "put">;
 };
 
-function agentSecretDto(row: { id: string; name: string; createdAt: Date; updatedAt: Date }) {
+const botSelection = {
+  allowedBots: { select: { botId: true }, orderBy: { botId: "asc" } },
+} satisfies Prisma.AgentSecretInclude;
+
+function agentSecretDto(
+  row: Prisma.AgentSecretGetPayload<{ include: typeof botSelection }>,
+): AgentSecret {
   return {
     id: row.id,
     name: row.name,
+    bots: row.allBots ? "all" : row.allowedBots.map(({ botId }) => botId),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -24,15 +31,27 @@ export async function listAgentSecrets(deps: AgentSecretDeps, actor: Actor) {
   const rows = await deps.prisma.agentSecret.findMany({
     where: { spaceId: actor.spaceId },
     orderBy: [{ name: "asc" }],
-    select: { id: true, name: true, createdAt: true, updatedAt: true },
+    include: botSelection,
   });
   return rows.map(agentSecretDto);
+}
+
+async function botSettings(tx: Prisma.TransactionClient, actor: Actor, bots: VaultBots) {
+  const ids = bots === "all" ? [] : [...new Set(bots)];
+  const usable = await usableBotIds(tx, actor.userId, actor.spaceId, ids);
+  if (usable.size !== ids.length) {
+    throw new ORPCError("BAD_REQUEST", { message: "Choose active bots you can use in this space" });
+  }
+  return {
+    allBots: bots === "all",
+    allowedBots: { create: ids.map((botId) => ({ botId })) },
+  };
 }
 
 export async function putAgentSecret(
   deps: AgentSecretDeps,
   actor: Actor,
-  input: { name: string; value: string },
+  input: AgentSecretInput,
   signal = new AbortController().signal,
 ) {
   await requireSpaceOwner(deps.prisma, actor);
@@ -49,8 +68,13 @@ export async function putAgentSecret(
       async (tx) => {
         const existing = await tx.agentSecret.findUnique({
           where: { spaceId_name: { spaceId: actor.spaceId, name: input.name } },
-          select: { secretId: true },
+          select: { id: true, secretId: true },
         });
+        const settings =
+          input.bots === undefined ? undefined : await botSettings(tx, actor, input.bots);
+        if (existing && settings) {
+          await tx.agentSecretBot.deleteMany({ where: { secretId: existing.id } });
+        }
         await tx.secret.create({
           data: {
             id: stored.id,
@@ -67,11 +91,13 @@ export async function putAgentSecret(
             createdByUserId: actor.userId,
             name: input.name,
             secretId: stored.id,
+            ...settings,
           },
           update: {
-            createdByUserId: actor.userId,
             secretId: stored.id,
+            ...(settings && { createdByUserId: actor.userId, ...settings }),
           },
+          include: botSelection,
         });
         if (existing && existing.secretId !== stored.id) {
           await tx.secret.deleteMany({
@@ -79,6 +105,32 @@ export async function putAgentSecret(
           });
         }
         return updated;
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    ),
+  );
+  return agentSecretDto(row);
+}
+
+export async function setAgentSecretBots(
+  prisma: PrismaClient,
+  actor: Actor,
+  input: { id: string; bots: VaultBots },
+) {
+  await requireSpaceOwner(prisma, actor);
+  const row = await withTransactionRetry(() =>
+    prisma.$transaction(
+      async (tx) => {
+        const where = { id: input.id, spaceId: actor.spaceId };
+        const existing = await tx.agentSecret.findUnique({ where, select: { id: true } });
+        if (!existing) throw new ORPCError("NOT_FOUND");
+        const settings = await botSettings(tx, actor, input.bots);
+        await tx.agentSecretBot.deleteMany({ where: { secretId: existing.id } });
+        return tx.agentSecret.update({
+          where,
+          data: { createdByUserId: actor.userId, ...settings },
+          include: botSelection,
+        });
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     ),
