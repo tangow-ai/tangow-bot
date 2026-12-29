@@ -1,23 +1,17 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ChatMarkdown, truncateMarkdownForRender } from "@tangow/chat-ui/web";
-import type { SessionEntry, SessionEntryOf } from "@tangow/contracts";
+import type { SessionEntry } from "@tangow/contracts";
 import {
   classifyRunFailure,
   drawsNothing,
   projectThreadView,
+  runDetails,
   unshownRunReport,
 } from "@tangow/core";
-import {
-  Button,
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTitle,
-  formatShortDuration,
-  ReasoningDisclosure,
-} from "@tangow/ui-web";
+import { Button, Dialog, DialogClose, DialogContent, DialogTitle } from "@tangow/ui-web";
 import { Check, Copy, X } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { RunFacts } from "../../components/RunFacts";
 import { useDebugMode } from "../../lib/debug-mode";
 import { hasRenderableBlock } from "../../lib/message-blocks";
 import { rpc } from "../../lib/rpc";
@@ -110,7 +104,7 @@ export function SessionView({
           </DialogClose>
         </div>
         {showSteps && read.entries ? (
-          <RunDetails
+          <RunDiagnostic
             key={current.kind === "run" ? current.runId : current.sessionId}
             entries={read.entries}
             truncated={read.truncated}
@@ -172,7 +166,7 @@ function withoutRawErrors(_key: string, value: unknown): unknown {
  * Debug mode's facts about the run the view shows (the named one, else the session's first),
  * read from its own log, and a copy of them with the entries to hand to someone.
  */
-function RunDetails({
+function RunDiagnostic({
   entries,
   truncated,
   runId,
@@ -181,65 +175,17 @@ function RunDetails({
   truncated?: true;
   runId?: string;
 }) {
-  const { t } = useLingui();
   const [copied, setCopied] = useState(false);
-  const [open, setOpen] = useState(false);
+  const details = useMemo(() => runDetails(entries, runId), [entries, runId]);
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(false), 2000);
     return () => clearTimeout(timer);
   }, [copied]);
-  const started = entries.find(
-    (entry): entry is SessionEntryOf<"run.started"> =>
-      entry.type === "run.started" && (!runId || entry.runId === runId),
-  );
-  // A run past the read's cap lost its start: nothing to say about it.
-  if (!started) return null;
-  const finished = entries.find(
-    (entry): entry is SessionEntryOf<"run.finished"> =>
-      entry.type === "run.finished" && entry.runId === started.runId,
-  );
-  const outcome = finished?.payload;
-  const durationMs = finished ? Date.parse(finished.ts) - Date.parse(started.ts) : null;
-  const routing = started.payload.routing;
-  const run = {
-    runId: started.runId,
-    model: started.payload.model,
-    effort: started.payload.effort,
-    ...(routing ? { routing } : {}),
-    trigger: started.payload.trigger.kind,
-    startedAt: started.ts,
-    status: outcome?.status ?? "running",
-    failureKind: outcome?.status === "failed" ? classifyRunFailure("failed", outcome.error) : null,
-    usage: outcome?.usage ?? null,
-    durationMs,
-  };
-  const model = routing
-    ? `${routing.provider}/${routing.modelId}`
-    : `${run.model.provider}/${run.model.id}`;
-  const summary = [model, run.status, durationMs === null ? null : formatShortDuration(durationMs)]
-    .filter((fact) => fact !== null)
-    .join(" · ");
-  // What the run recorded, as recorded: only the labels are translated.
-  const rows: [label: string, value: string | null | undefined][] = [
-    [t`Model`, model],
-    [t`Effort`, run.effort ?? "—"],
-    [t`Routing`, routing?.mode],
-    [t`Requested`, routing?.requestedCategory],
-    [t`Category`, routing?.category],
-    [t`Fallback`, routing?.fallback],
-    [t`Trigger`, run.trigger],
-    [
-      t`Tokens`,
-      run.usage
-        ? t`${run.usage.inputTokens.toLocaleString()} in · ${run.usage.outputTokens.toLocaleString()} out`
-        : null,
-    ],
-    [t`Started`, new Date(run.startedAt).toLocaleTimeString()],
-  ];
+  if (!details) return null;
   const copy = () =>
     void navigator.clipboard
-      ?.writeText(JSON.stringify({ run, truncated, entries }, withoutRawErrors, 2))
+      ?.writeText(JSON.stringify({ run: details.run, truncated, entries }, withoutRawErrors, 2))
       .then(
         () => setCopied(true),
         () => undefined,
@@ -249,28 +195,7 @@ function RunDetails({
       data-testid="run-details"
       className="flex items-start justify-between gap-3 text-meta text-muted-foreground"
     >
-      <ReasoningDisclosure
-        className="min-w-0"
-        open={open}
-        onToggle={() => setOpen((value) => !value)}
-        summary={<span className="text-start wrap-anywhere">{summary}</span>}
-        toggleProps={{ "data-testid": "run-details-toggle" }}
-      >
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
-          {rows.map(([label, value]) =>
-            value ? (
-              <Fragment key={label}>
-                <dt>{label}</dt>
-                <dd className="break-words text-foreground">{value}</dd>
-              </Fragment>
-            ) : null,
-          )}
-          <dt>
-            <Trans>Run</Trans>
-          </dt>
-          <dd className="truncate font-mono text-mono text-foreground select-all">{run.runId}</dd>
-        </dl>
-      </ReasoningDisclosure>
+      <RunFacts details={details} inLog />
       <Button variant="outline" size="sm" onClick={copy}>
         {copied ? <Check /> : <Copy />}
         <span className="max-sm:sr-only">
