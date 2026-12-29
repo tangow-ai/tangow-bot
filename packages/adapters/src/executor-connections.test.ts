@@ -2,11 +2,8 @@ import type { PrismaClient } from "@tangow/db";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { describe, expect, it, vi } from "vitest";
 import { mergeConnectedPlugins } from "./composio-connector.js";
-import {
-  loadRunConnections,
-  persistLivePluginConnections,
-  selectRunConnections,
-} from "./executor.js";
+import { persistLivePluginConnections, selectRunConnections } from "./executor.js";
+import { loadRunConnections } from "./run-connections.js";
 
 describe("run connection selection", () => {
   it("uses synchronized account statuses in the current run", async () => {

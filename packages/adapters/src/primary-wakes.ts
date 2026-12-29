@@ -3,6 +3,7 @@ import { FactualRunRecapSchema } from "@tangow/contracts";
 import type { OutboundCall, PreviousWake, WakeActivity, WakeKind } from "@tangow/core";
 import {
   buildWakePrompt,
+  connectorToolEffect,
   FIXED_WAKE_KINDS,
   FOLLOWUP_WAKE,
   isValidTimezone,
@@ -10,7 +11,12 @@ import {
   unattendedToolWrites,
 } from "@tangow/core";
 import type { Prisma, PrismaClient } from "@tangow/db";
-import { blocksOf, createThreadMessageInTransaction, personSpaces } from "@tangow/db";
+import {
+  blocksOf,
+  createThreadMessageInTransaction,
+  ENTRY_ON_CHAIN,
+  personSpaces,
+} from "@tangow/db";
 import { localIso } from "./current-time.js";
 import { isCatalogLookup } from "./lazy-tool-catalog.js";
 import type { ScheduleToolDeps } from "./schedule-tools.js";
@@ -18,8 +24,8 @@ import { createScheduleFromTool } from "./schedule-tools.js";
 import type { ToolEffect } from "./tool-approval-classification.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** The newest runs a wake reads in <activity>: enough for a day, bounded for the prompt. */
-const ACTIVITY_RUN_LIMIT = 40;
+/** Bound the runs read for each of <previous_wakes> and <activity> independently. */
+const WAKE_RUN_LIMIT = 40;
 const WAKE_ME_AT_DAILY_LIMIT = 5;
 const WAKE_ME_AT_MAX_AHEAD_MS = 7 * DAY_MS;
 const WAKE_REASON_MAX_LENGTH = 500;
@@ -48,8 +54,8 @@ const textOf = (entry: { payload: Prisma.JsonValue }) =>
 
 /**
  * The message a wake runs on: its moment's prompt and the shared rules, then what the primary bot
- * told the person over the last day, what the person's own bots reported in any of their spaces
- * since the last fixed wake, and for a check the note the bot left itself.
+ * told the person over the last day (two weeks for mornings), what their own bots reported across
+ * spaces since the last fixed wake, and for a check the note the bot left itself.
  */
 export async function assembleWakePrompt(
   prisma: PrismaClient,
@@ -71,6 +77,7 @@ export async function assembleWakePrompt(
   const timezone = user?.timezone && isValidTimezone(user.timezone) ? user.timezone : "UTC";
   const at = (date: Date) => localIso(date, timezone);
   const dayAgo = new Date(now.getTime() - DAY_MS);
+  const wakeSince = routine.internal === "morning" ? new Date(now.getTime() - 14 * DAY_MS) : dayAgo;
   const lastFixed = Math.max(...fixed.map((row) => row.lastRunAt?.getTime() ?? 0));
   const since = new Date(Math.max(lastFixed, dayAgo.getTime()));
   const spaceLabel = new Map(
@@ -82,7 +89,13 @@ export async function assembleWakePrompt(
 
   const [wakeRuns, activityRuns] = await Promise.all([
     prisma.run.findMany({
-      where: { userId, createdAt: { gte: dayAgo }, routine: { is: { internal: { not: null } } } },
+      where: {
+        userId,
+        createdAt: { gte: wakeSince },
+        routine: { is: { internal: { not: null } } },
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: WAKE_RUN_LIMIT,
       select: { id: true, routine: { select: { internal: true } } },
     }),
     prisma.run.findMany({
@@ -100,7 +113,7 @@ export async function assembleWakePrompt(
         ],
       },
       orderBy: { completedAt: "desc" },
-      take: ACTIVITY_RUN_LIMIT,
+      take: WAKE_RUN_LIMIT,
       select: {
         id: true,
         spaceId: true,
@@ -110,11 +123,17 @@ export async function assembleWakePrompt(
     }),
   ]);
   const [wakeEntries, activityEntries] = await Promise.all([
-    prisma.sessionEntry.findMany({
-      where: { runId: { in: wakeRuns.map((run) => run.id) }, type: "assistant.text" },
-      orderBy: { createdAt: "asc" },
-      select: { runId: true, payload: true, createdAt: true },
-    }),
+    // Clears and rewinds cut the thread. A wake's text can live in a child session,
+    // in which case its routine.started entry is what anchors it in the thread.
+    prisma.$queryRaw<{ runId: string; payload: Prisma.JsonValue; createdAt: Date }[]>`
+      SELECT m."runId", m.payload, m."createdAt" FROM session_entries m
+      WHERE m."runId" = ANY(${wakeRuns.map((run) => run.id)}::text[])
+        AND m.type = 'assistant.text' AND EXISTS (
+          SELECT 1 FROM session_entries e JOIN threads t ON t."sessionId" = e."sessionId"
+          WHERE e."runId" = m."runId" AND (e.type = 'routine.started' OR e.id = m.id)
+            AND ${ENTRY_ON_CHAIN}
+        )
+      ORDER BY m."createdAt", m.seq`,
     prisma.sessionEntry.findMany({
       where: {
         runId: { in: activityRuns.map((run) => run.id) },
@@ -128,7 +147,7 @@ export async function assembleWakePrompt(
   const wakeKind = new Map(wakeRuns.map((run) => [run.id, run.routine?.internal ?? ""]));
   const previousWakes: PreviousWake[] = wakeEntries.flatMap((entry) => {
     const text = textOf(entry);
-    return text ? [{ kind: wakeKind.get(entry.runId!) ?? "", at: at(entry.createdAt), text }] : [];
+    return text ? [{ kind: wakeKind.get(entry.runId) ?? "", at: at(entry.createdAt), text }] : [];
   });
   const runById = new Map(activityRuns.map((run) => [run.id, run]));
   const activity: WakeActivity[] = activityEntries.flatMap((entry): WakeActivity[] => {
@@ -212,8 +231,8 @@ export const WAKE_NO_DRAFT_REFUSAL =
 
 /**
  * Why a tool call is refused during a wake, if it is: reads run freely and wake_me_at schedules
- * the bot's own checks; one send that opens a draft card is allowed per run, written right after
- * the message that introduces it, and nothing else that writes, delegates or sends.
+ * the bot's own checks. One send can open a draft card after message_user supplied its introduction.
+ * Nothing else may write, delegate or send.
  */
 export function wakeToolRefusal(input: {
   name: string;
@@ -221,7 +240,7 @@ export function wakeToolRefusal(input: {
   writes: boolean;
   outbound: OutboundCall;
   draftAlreadyPrepared: boolean;
-  /** The model wrote text right before this call, in the same reply. */
+  /** The model supplied a message with message_user in this attempt. */
   messageWritten: boolean;
 }): string | undefined {
   if (input.name === "wake_me_at") return undefined;
@@ -233,7 +252,7 @@ export function wakeToolRefusal(input: {
     }
     return input.messageWritten
       ? undefined
-      : "Write your message to the user first, in the same reply as this send, then call it again.";
+      : "Call message_user with your whole message first, then call this send again.";
   }
   if (input.outbound.kind !== "none") {
     return "This app has no draft card, so nothing can be sent from it during a wake. Mention it in your message instead.";
@@ -260,14 +279,12 @@ export function toolCallWrites(input: {
   effect: ToolEffect | undefined;
 }): boolean {
   if (isCatalogLookup(input.route)) return false;
-  const readOnly = input.connectorTool?.readOnly;
-  return unattendedToolWrites(
-    input.name,
-    input.viaConnector,
-    input.localTool,
-    input.effect === "consequential" ||
-      readOnly === false ||
-      (input.personApp && input.effect === undefined && readOnly !== true),
+  if (!input.viaConnector) return unattendedToolWrites(input.name, false, input.localTool);
+  return (
+    connectorToolEffect(
+      { name: input.name, readOnly: input.connectorTool?.readOnly, personApp: input.personApp },
+      input.effect ?? "unavailable",
+    ).effect === "consequential"
   );
 }
 

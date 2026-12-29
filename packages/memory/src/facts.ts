@@ -29,7 +29,8 @@ export async function saveFact(
   {
     sourceThreadId,
     sourceMessageId,
-  }: Pick<SaveMemoryRequest, "sourceThreadId" | "sourceMessageId">,
+    seenIn = [],
+  }: Pick<SaveMemoryRequest, "sourceThreadId" | "sourceMessageId"> & { seenIn?: string[] },
   createdAt?: Date,
 ) {
   const existing = await tx.memory.findFirst({ where: key });
@@ -51,7 +52,7 @@ export async function saveFact(
     }
     return { id: existing.id, created: false };
   }
-  return insertFact(tx, { ...key, createdAt, sourceThreadId, sourceMessageId });
+  return insertFact(tx, { ...key, createdAt, sourceThreadId, sourceMessageId, seenIn });
 }
 
 export async function insertFact(

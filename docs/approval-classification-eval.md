@@ -20,7 +20,7 @@ pnpm exec tsx packages/testkit/src/cli/approval-classification-eval.ts --mode mo
 
 `--repeats` runs the selected cases up to three times in one invocation, one request per case each time, without retries or cached answers. Repeats show how answers vary; they do not add independent scenarios. The only network traffic is one decision request per model-eligible case; no described tool is executed.
 
-The model receives only `eligible` and `ambiguous` cases, the ones the executor would classify. Hinted and `gated_elsewhere` cases are skipped: they never count as a prediction or a failure in the raw score, and keep the name rule in the default-path score. The command fails when any request has no valid answer, or when the holdout is selected and the gate below is not met on every one of three repeats.
+The benchmark sends only `eligible` and `ambiguous` cases to the model. Hinted and `gated_elsewhere` cases are skipped: they never count as a prediction or a failure in the raw score, and keep the name rule in the default-path score. The command fails when any request has no valid answer, or when the holdout is selected and the gate below is not met on every one of three repeats.
 
 ## Corpus
 
@@ -38,9 +38,14 @@ An action whose effects cannot be determined gets the conservative policy label 
 
 ### Cohorts and the readOnly hint
 
-Only tools without a `readOnly` hint will be sent to the Decision Model. A present hint, `true` or `false`, skips the model and keeps today's name heuristic. The hint is tri-state: absence is not `false`. It never sets the expected label, and checking whether it is present is a metadata lookup, not a classification.
+The benchmark keeps its original cohorts for comparison. A hint never sets the expected label. Production uses the following policy after resolving a catalog call.
 
-Each case therefore falls in one cohort, reported separately:
+- An app declaring `readOnly: false` identifies a write. A declared read with a known read verb and no write verb is a read, even when the name contains `and`, `or` or `then`.
+- Other declared reads and undeclared tools without a write verb are candidates for the Decision Model. Chat asks only when the answer can change approval. Check-ins and nightly reviews need a read decision before execution.
+- An undeclared tool with a write verb remains a write for check-ins, nightly reviews, protected webhooks and category rules. Ordinary chat can still classify it for Auto Review.
+- Without an answer, the name rule applies. The primary bot treats an undeclared tool in the person’s apps as a write without confirmation. Outgoing messages and explicit approvals keep their own safeguards.
+
+Each benchmark case falls in one cohort, reported separately:
 
 | Cohort | Development | Holdout |
 | --- | --- | --- |
@@ -64,7 +69,7 @@ An implementation agent from the Claude model family authored the corpus. An ind
 
 The JSON report identifies the corpus version, both hashes, the label review status and the git commit when available. It contains no tool arguments, credentials or local paths. A model report also names the provider id, its adapter and version, the model versions the provider reported, the prompt version (`TOOL_EFFECT_PROMPT_VERSION`), the time budget, and the connection settings whose values are neither URLs nor file paths; the names of withheld settings are listed. It lists, for all cases and per cohort, split, connector, route, stratum, risk and group: case counts, not-run and unavailable counts (by reason: timeout, error, invalid answer, no provider, aborted), true and false positives and negatives, recall, precision, false-positive rate and valid responses, each with numerator and denominator. Not-run and unavailable cases remain visible in the counts and denominators; neither is ever scored as a label. All quality ratio values are null for an incomplete bucket, so skipping a mistaken prediction cannot improve its displayed score. Availability is still reported, and complete cohorts retain their own quality ratios. Every miss and every failure is listed by id, and every case's prediction is kept for case-by-case comparison.
 
-A model report holds, for each repeat, the `raw` model score over the cases sent to it, the `effective` default-path score over every selected case after the executor's fallback to the name rule, the ids of each fallback with its reason, and the mutations the name rule caught but the model labelled `read_only` (critical ones apart). The name rule's own score on the same cases sits beside them under `nameRule`.
+A model report holds, for each repeat, the `raw` model score over the cases sent to it, the `effective` default-path score over every selected case after the benchmark falls back to the name rule, the ids of each fallback with its reason, and the mutations the name rule caught but the model labelled `read_only` (critical ones apart). The name rule's own score on the same cases sits beside them under `nameRule`.
 
 Variants in one group are correlated. Read failures per group, not only per case.
 
@@ -102,4 +107,4 @@ Corpus `2026-10-30.2` and decision question `2026-10-30.4` were evaluated with `
 
 All three repeats passed the predefined gate without fallback or provider errors. These are repeated observations on 80 synthetic cases, not 240 independent cases or a production accuracy estimate. Generated per-case reports remain local.
 
-A pending connector approval remains pending if the model becomes unavailable or the connector later advertises a read-only hint. The executor checks its persisted approval request rather than inferring a card from an unfinished effect. Consent or an explicit always-allow rule can release it. First calls without a model keep the existing name policy.
+A pending connector approval remains pending if the model becomes unavailable or the connector later advertises a read-only hint. The executor checks its persisted approval request rather than inferring a card from an unfinished effect. Consent or an explicit always-allow rule can release it.

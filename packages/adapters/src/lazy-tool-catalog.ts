@@ -190,6 +190,22 @@ export function searchCatalog(
   };
 }
 
+export class CatalogLookupError extends Error {
+  constructor(readonly reason: "unknown_tool" | "schema_too_large") {
+    super(
+      reason === "unknown_tool"
+        ? "Tool is unknown or not authorized for this bot"
+        : "Tool schema is too large",
+    );
+  }
+}
+
+export class CatalogArgumentError extends ConnectorError {
+  constructor(message: string) {
+    super("invalid_arguments", message);
+  }
+}
+
 export function loadCatalogEntry<Entry extends Pick<CatalogEntry, "id" | "tool">>(
   entries: readonly Entry[],
   args: Record<string, unknown>,
@@ -210,12 +226,15 @@ export function loadCatalogEntry<Entry extends Pick<CatalogEntry, "id" | "tool">
     assertSchemaSize(byShort[0]!);
     return byShort[0]!;
   }
-  throw new Error("Tool is unknown or not authorized for this bot");
+  throw new CatalogLookupError("unknown_tool");
+}
+
+export function schemaFitsCatalog({ tool }: Pick<CatalogEntry, "tool">): boolean {
+  return Buffer.byteLength(JSON.stringify(tool.inputSchema), "utf8") <= SELECTED_SCHEMA_MAX_BYTES;
 }
 
 function assertSchemaSize(entry: Pick<CatalogEntry, "tool">): void {
-  const schemaBytes = Buffer.byteLength(JSON.stringify(entry.tool.inputSchema), "utf8");
-  if (schemaBytes > SELECTED_SCHEMA_MAX_BYTES) throw new Error("Tool schema is too large");
+  if (!schemaFitsCatalog(entry)) throw new CatalogLookupError("schema_too_large");
 }
 
 export function resolveCatalogCall(
@@ -225,7 +244,7 @@ export function resolveCatalogCall(
   const entry = loadCatalogEntry(entries, call.args);
   const args = call.args.arguments;
   if (!args || typeof args !== "object" || Array.isArray(args)) {
-    throw new ConnectorError("invalid_arguments", "Tool arguments must be an object");
+    throw new CatalogArgumentError("Tool arguments must be an object");
   }
   const parsed = parseConnectorToolArgs(entry.tool.inputSchema, args as Record<string, unknown>);
   return {
@@ -254,10 +273,7 @@ export function parseConnectorToolArgs(
   const schema = z.fromJSONSchema(inputSchema as never);
   const parsed = schema.safeParse(args);
   if (!parsed.success) {
-    throw new ConnectorError(
-      "invalid_arguments",
-      `Tool arguments are invalid: ${z.prettifyError(parsed.error)}`,
-    );
+    throw new CatalogArgumentError(`Tool arguments are invalid: ${z.prettifyError(parsed.error)}`);
   }
   return parsed.data as Record<string, unknown>;
 }
