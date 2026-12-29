@@ -131,6 +131,7 @@ import {
   isWakeKind,
   LIVE_WORKER_STATES,
   MAIN_BOT_BLOCKED_TOOLS,
+  MAX_SANDBOX_COMMAND_TIMEOUT_MS,
   messagingChannelId,
   messagingChannelPrivacyBlock,
   messagingDmSurfaceNote,
@@ -4923,6 +4924,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               cwd,
               agentEnvironment,
               context,
+              commandTimeoutMs(args.timeout_seconds),
             );
             const redacted = redactAgentCommandResult(result, runSecrets);
             return finish({
@@ -9528,6 +9530,13 @@ function uncertainEffectError(toolName: string): Error {
   );
 }
 
+/** The agent's `timeout_seconds`, held to the longest a command may run; anything else keeps the default. */
+function commandTimeoutMs(seconds: unknown): number {
+  const ms = Math.round(Number(seconds) * 1000);
+  if (!Number.isFinite(ms) || ms <= 0) return sandboxCommandTimeoutMs();
+  return Math.min(ms, MAX_SANDBOX_COMMAND_TIMEOUT_MS);
+}
+
 async function runSandboxCommand(
   sandbox: SandboxProvider,
   computer: ComputerRef,
@@ -9543,6 +9552,7 @@ async function runSandboxCommand(
     runId?: string;
     signal: AbortSignal;
   },
+  timeoutMs = sandboxCommandTimeoutMs(),
 ) {
   let stdout = "";
   let stderr = "";
@@ -9553,7 +9563,7 @@ async function runSandboxCommand(
       argv,
       cwd,
       env: Object.keys(env).length > 0 ? env : undefined,
-      timeoutMs: sandboxCommandTimeoutMs(),
+      timeoutMs,
     },
     context,
   )) {

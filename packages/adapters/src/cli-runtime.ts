@@ -19,7 +19,7 @@ import type {
 import { TANGOW_TOOL_PREFIX } from "@tangow/adapter-kit";
 import type { ThinkingLevel } from "@tangow/contracts";
 import type { HelperProfile } from "@tangow/core";
-import { redactSecrets, secretRedactor } from "@tangow/core";
+import { MAX_SANDBOX_COMMAND_TIMEOUT_MS, redactSecrets, secretRedactor } from "@tangow/core";
 import { redactSensitiveText } from "@tangow/logging";
 import { stripModelControlTokens } from "./agent-text-policy.js";
 import { isFailedToolResult, isToolPauseResult } from "./approval-effect.js";
@@ -49,6 +49,9 @@ import { tangowMcpHandler } from "./tangow-mcp.js";
 
 /** Tangow's name for a web search, which its log and steps use whoever ran it. */
 const WEB_SEARCH = "web_search";
+
+/** How long a CLI waits on one Tangow tool call: a command may run an hour, past the CLIs' defaults. */
+export const CLI_TOOL_TIMEOUT_MS = MAX_SANDBOX_COMMAND_TIMEOUT_MS + 120_000;
 
 type CliUsage = Omit<Extract<AgentRuntimeEvent, { type: "usage" }>, "type" | "provider" | "model">;
 

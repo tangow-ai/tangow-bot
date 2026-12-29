@@ -665,6 +665,29 @@ describe("computer_exec", () => {
     );
   });
 
+  it("gives a command the time its agent asks for", async () => {
+    let timeoutMs: number | undefined;
+    vi.spyOn(VolumeComputer.prototype, "execute").mockImplementation(async function* (_, request) {
+      timeoutMs = request.timeoutMs;
+      yield { type: "exit", code: 0 };
+    });
+    const bot = await botRun([
+      {
+        expect() {},
+        response: {
+          type: "tool",
+          id: "scrape",
+          name: "computer_exec",
+          arguments: { command: "python3 scrape.py", timeout_seconds: 1200 },
+        },
+      },
+      ...finish,
+    ]);
+    await bot.start();
+
+    expect(timeoutMs).toBe(1_200_000);
+  });
+
   it("refuses a command that could stop the desktop, as shell does", async () => {
     let result: unknown;
     const bot = await botRun([
