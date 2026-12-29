@@ -217,7 +217,12 @@ import {
 } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import { dismissObservation, restoreMemory } from "@tangow/memory";
-import { deleteAgentSecret, listAgentSecrets, putAgentSecret } from "./agent-secrets.js";
+import {
+  deleteAgentSecret,
+  listAgentSecrets,
+  putAgentSecret,
+  setAgentSecretBots,
+} from "./agent-secrets.js";
 import { createAgentSkillsService } from "./agent-skills.js";
 import {
   buildFollowUpBlocks,
@@ -4889,6 +4894,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           input,
           signal,
         ),
+      ),
+      setBots: authed.agentSecrets.setBots.handler(async ({ context, input }) =>
+        setAgentSecretBots(deps.prisma, context.actor, input),
       ),
       remove: authed.agentSecrets.remove.handler(async ({ context, input }) =>
         deleteAgentSecret({ prisma: deps.prisma, secrets: deps.secrets }, context.actor, input.id),

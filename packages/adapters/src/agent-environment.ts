@@ -1,5 +1,7 @@
 import { AgentSecretInputSchema } from "@tangow/contracts";
 import { redactSecrets } from "@tangow/core";
+import type { PrismaClient, Run } from "@tangow/db";
+import { usableBotIds } from "@tangow/db";
 
 type EncryptedAgentSecret = {
   name: string;
@@ -20,6 +22,49 @@ export function decryptAgentEnvironment(
       return [row.name, secrets.load(row.secret.ciphertext, row.secret.id)];
     }),
   );
+}
+
+export async function allowedAgentEnvironment(
+  prisma: PrismaClient,
+  run: Pick<Run, "botId" | "spaceId" | "userId">,
+  rows: Array<{
+    name: string;
+    allBots: boolean;
+    createdByUserId: string;
+    allowedBots: Array<{ botId: string }>;
+  }>,
+  values: Record<string, string>,
+): Promise<Record<string, string>> {
+  const selected = rows.filter(({ allBots, allowedBots }) => allBots || allowedBots.length > 0);
+  if (selected.length === 0) return {};
+  const { botId, spaceId, userId } = run;
+  const member = await prisma.spaceMember.findUnique({
+    where: { spaceId_userId: { spaceId, userId } },
+    select: { id: true },
+  });
+  if (!member || !(await usableBotIds(prisma, userId, spaceId, [botId])).has(botId)) return {};
+
+  const selectors = new Set(
+    selected
+      .filter((row) => !row.allBots && row.createdByUserId !== userId)
+      .map((row) => row.createdByUserId),
+  );
+  const stillShared = new Set(
+    await Promise.all(
+      [...selectors].map(async (selector) =>
+        (await usableBotIds(prisma, selector, spaceId, [botId])).has(botId) ? selector : null,
+      ),
+    ),
+  );
+  const names = new Set(
+    selected
+      .filter(
+        (row) =>
+          row.allBots || row.createdByUserId === userId || stillShared.has(row.createdByUserId),
+      )
+      .map(({ name }) => name),
+  );
+  return Object.fromEntries(Object.entries(values).filter(([name]) => names.has(name)));
 }
 
 export function formatAgentEnvironmentInstruction(

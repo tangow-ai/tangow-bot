@@ -247,6 +247,7 @@ import {
   respondAgentConnection,
 } from "./agent-connections.js";
 import {
+  allowedAgentEnvironment,
   decryptAgentEnvironment,
   formatAgentEnvironmentInstruction,
   redactAgentCommandResult,
@@ -1938,6 +1939,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
             where: { spaceId: run.spaceId },
             select: {
               name: true,
+              allBots: true,
+              createdByUserId: true,
+              allowedBots: { where: { botId: run.botId }, select: { botId: true } },
               secret: { select: { id: true, ciphertext: true } },
             },
           }),
@@ -1969,9 +1973,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const memoryGroupId = viewer && !channelId ? thread.groupId : null;
         const memoryDisabled =
           Boolean(channelId) || viewer === null || Boolean(viewer?.sharedSince);
-        const agentEnvironment = decryptAgentEnvironment(agentSecretRows, deps.secretStore);
-        runSecrets.push(...Object.values(agentEnvironment));
-        const agentEnvironmentInstruction = formatAgentEnvironmentInstruction(agentEnvironment);
+        const spaceEnvironment = decryptAgentEnvironment(agentSecretRows, deps.secretStore);
+        runSecrets.push(...Object.values(spaceEnvironment));
         runAbortController = new AbortController();
         if (!leaseValid) runAbortController.abort();
         // A shutdown before the guest began gives the run up like a lost lease: `finally` hands it
@@ -2168,6 +2171,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
         if (answer && (!latest || answer.seq > latest.message.seq)) memorySource = answer.id;
         if (backgroundHelper) memorySource = null;
         let steeredByOthers = outsideSteering.length > 0;
+        const agentEnvironment =
+          (userInitiated || trustedRoutine) && !steeredByOthers
+            ? await allowedAgentEnvironment(deps.prisma, run, agentSecretRows, spaceEnvironment)
+            : {};
         const steeredBeforePause = outsideSteering.some(
           ({ claimedAt, message }) => claimedAt || message.seq < (run.historyThroughSeq ?? 0),
         );
@@ -4973,7 +4980,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 command,
               ],
               cwd,
-              agentEnvironment,
+              steeredByOthers ? {} : agentEnvironment,
               context,
             );
             const redacted = redactAgentCommandResult(result, runSecrets);
@@ -6658,7 +6665,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
             searchRunsExposed: tools.some((tool) => tool.name === "search_runs"),
             workspaceInstruction,
             attachFileOffered: Boolean(storedComputer) && offered("attach_file"),
-            agentEnvironmentInstruction,
+            agentEnvironmentInstruction: formatAgentEnvironmentInstruction(
+              steeredByOthers ? {} : agentEnvironment,
+            ),
             pluginLine,
             catalogIndex: catalogIndexText(tools),
             agentSkillsLine,

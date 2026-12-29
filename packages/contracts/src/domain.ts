@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { AvatarCharacterIdSchema } from "./avatar-characters.js";
+import { VaultBots } from "./bot-secrets.js";
 import { AskBlock, ProductEventSchema } from "./events.js";
 import {
   AVATAR_SHAPE_COUNT,
@@ -52,6 +53,7 @@ export const AGENT_SECRET_NAME_PATTERN = /^[A-Z_][A-Z0-9_]{0,63}$/;
 export const AgentSecretSchema = z.object({
   id: Id,
   name: z.string().regex(AGENT_SECRET_NAME_PATTERN),
+  bots: VaultBots,
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -59,9 +61,12 @@ export type AgentSecret = z.infer<typeof AgentSecretSchema>;
 
 export const AgentSecretInputSchema = z.object({
   name: z.string().trim().regex(AGENT_SECRET_NAME_PATTERN),
+  bots: VaultBots.optional(),
   value: z.string().min(1).max(16_384),
 });
 export type AgentSecretInput = z.infer<typeof AgentSecretInputSchema>;
+
+export const AgentSecretBotsInputSchema = z.object({ id: Id, bots: VaultBots });
 
 export const BotSchema = z.object({
   id: Id,

@@ -1,0 +1,242 @@
+import type { AgentRunRequest, CommandRequest, ProcessEvent } from "@tangow/adapter-kit";
+import type { RunTrigger } from "@tangow/contracts";
+import { SessionId } from "@tangow/contracts";
+import { appendSessionEntryInTransaction, createThreadEvents } from "@tangow/db";
+import type { PgliteDatabase } from "@tangow/db/pglite.test-support";
+import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import type * as ComputerLifecycle from "./computer-lifecycle.js";
+import type * as ComputerWorkspace from "./computer-workspace.js";
+import { createRunExecutor } from "./executor.js";
+import { EncryptedSecretStore } from "./secrets.js";
+import { PostgresSessionLog } from "./session-log/postgres.js";
+import { workerFixture } from "./worker-fixture.test-support.js";
+
+vi.mock("./computer-lifecycle.js", async (original) => ({
+  ...(await original<typeof ComputerLifecycle>()),
+  acquireComputerExecutionLease: async () => null,
+  provisionComputer: async () => ({ id: "fake-computer", kind: "fake" }),
+}));
+
+vi.mock("./computer-workspace.js", async (original) => ({
+  ...(await original<typeof ComputerWorkspace>()),
+  checkpointRunComputerWorkspace: async () => undefined,
+}));
+
+const name = "EXAMPLE_TOKEN";
+const value = "example-test-value-for-redaction";
+const secretStore = new EncryptedSecretStore("example-test-key");
+let database: PgliteDatabase;
+
+beforeAll(async () => {
+  database = await openPgliteDatabase();
+  const model = { defaultModelProvider: "scripted", defaultModelId: "scripted" };
+  await database.prisma.deploymentSettings.upsert({
+    where: { id: "default" },
+    create: model,
+    update: model,
+  });
+}, 60_000);
+afterAll(() => database?.close());
+
+type Options = {
+  trigger?: RunTrigger;
+  source?: "app" | "channel";
+  untrustedPrompt?: boolean;
+  unselected?: boolean;
+  allBots?: boolean;
+  nonMember?: boolean;
+  outsideSteering?: "initial" | "in-flight";
+  unshare?: boolean;
+};
+
+async function execute(options: Options = {}) {
+  const { prisma } = database;
+  const owner = workerFixture(prisma);
+  const person = options.unshare ? workerFixture(prisma) : owner;
+  await owner.seedOwner();
+  const spaceId = await owner.seedSpace();
+  if (!options.nonMember) await owner.seedMembership(spaceId);
+  if (options.unshare) {
+    await person.seedOwner();
+    const { organizationId } = await prisma.space.findUniqueOrThrow({ where: { id: spaceId } });
+    const data = { organizationId, userId: person.userId, role: "member", createdAt: new Date() };
+    await prisma.member.create({ data: { ...data, id: person.unique("member") } });
+    await prisma.spaceMember.create({
+      data: { ...data, id: person.unique("space_member"), spaceId },
+    });
+  }
+  const computer = await person.seedComputer(spaceId, { kind: "fake", scope: "dedicated" });
+  const bot = await person.seedBot(spaceId, computer.id);
+  if (options.unshare)
+    await prisma.bot.update({ where: { id: bot.id }, data: { visibility: "space" } });
+  const stored = await secretStore.put(value, owner.context);
+  const secret = await prisma.secret.create({
+    data: { ...stored, spaceId, userId: owner.userId, kind: "agent-environment" },
+  });
+  await prisma.agentSecret.create({
+    data: {
+      spaceId,
+      name,
+      createdByUserId: owner.userId,
+      secretId: secret.id,
+      allBots: options.allBots,
+      allowedBots:
+        options.unselected || options.allBots ? undefined : { create: { botId: bot.id } },
+    },
+  });
+  const trigger = options.trigger ?? "user";
+  const routine =
+    trigger === "routine" || trigger === "webhook"
+      ? await prisma.routine.create({
+          data: {
+            spaceId,
+            botId: bot.id,
+            userId: person.userId,
+            name: "Test",
+            prompt: "Check the file",
+            crons: ["0 9 * * *"],
+            untrustedPrompt: options.untrustedPrompt ?? false,
+          },
+        })
+      : null;
+  let instructions = "";
+  const commands: CommandRequest[] = [];
+  const outputs: unknown[] = [];
+  const runtime = vi.fn(async function* (request: AgentRunRequest) {
+    instructions = request.instructions;
+    expect(request.tools.map((tool) => tool.name)).toContain("shell");
+    outputs.push(await request.executeTool!("shell", { command: "cat example.txt" }, "one"));
+    if (options.outsideSteering === "in-flight") {
+      const queued = await appendOutside(run);
+      expect(await request.claimSteering!([])).toEqual([
+        expect.objectContaining({ messageId: queued.id }),
+      ]);
+      outputs.push(await request.executeTool!("shell", { command: "cat example.txt" }, "two"));
+    }
+    yield { type: "done" as const, text: "Done" };
+  });
+  const events = createThreadEvents(prisma);
+  const executor = createRunExecutor({
+    prisma,
+    sessionLog: new PostgresSessionLog(prisma),
+    runtime: { describe: () => ({ capabilities: { scripted: false } }), run: runtime },
+    sandbox: {
+      describe: () => ({ capabilities: { graphical: false } }),
+      async *execute(_computer: unknown, command: CommandRequest): AsyncIterable<ProcessEvent> {
+        commands.push(command);
+        yield { type: "stdout", data: `file contents: ${value}` };
+        yield { type: "exit", code: 0 };
+      },
+    },
+    skillLearning: "off",
+    secretStore,
+    memory: { read: async () => ({ documents: [] }) },
+    jobs: { enqueue: async () => undefined },
+    events,
+    secrets: [],
+  } as unknown as Parameters<typeof createRunExecutor>[0]);
+
+  const makeRun = async () => {
+    const seeded = await person.seedRun(bot, { status: "queued" });
+    const source = options.source && (await appendMessage(seeded.sessionId, options.source));
+    return prisma.run.update({
+      where: { id: seeded.id },
+      data: {
+        trigger,
+        requireToolApproval: false,
+        routineId: routine?.id,
+        sourceMessageId: source ? source.id : undefined,
+      },
+    });
+  };
+  const appendMessage = (sessionId: string, source: "app" | "channel") =>
+    prisma.$transaction((tx) =>
+      appendSessionEntryInTransaction(tx, {
+        type: "user.message",
+        sessionId: SessionId.parse(sessionId),
+        botId: bot.id,
+        payload: { source, blocks: [{ kind: "text", text: "Check the file" }] },
+      }),
+    );
+  const appendOutside = async (target: { id: string; sessionId: string }) => {
+    const message = await appendMessage(target.sessionId, "channel");
+    await prisma.steeringMessage.create({
+      data: {
+        runId: target.id,
+        botId: bot.id,
+        userId: person.userId,
+        messageId: message.id,
+        untrusted: true,
+      },
+    });
+    return message;
+  };
+
+  let run = await makeRun();
+  if (options.outsideSteering === "initial") await appendOutside(run);
+  if (options.unshare) {
+    await executor.continueRun(run.id, "worker");
+    expect(commands[0]?.env).toEqual({ [name]: value });
+    commands.length = 0;
+    outputs.length = 0;
+    run = await makeRun();
+    await prisma.bot.update({ where: { id: bot.id }, data: { visibility: "private" } });
+  }
+  await executor.continueRun(run.id, "worker");
+  const outcome = await prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+  expect(outcome.status, outcome.error ?? undefined).toBe("completed");
+  return { instructions, commands, outputs };
+}
+
+const cases: Array<[string, Options, boolean]> = [
+  ["a direct request", {}, true],
+  ["a secret set to all bots", { allBots: true }, true],
+  ["a reaction", { trigger: "reaction" }, true],
+  ["a skill", { trigger: "skill" }, true],
+  ["an in-app follow-up", { trigger: "follow_up", source: "app" }, true],
+  ["a trusted routine", { trigger: "routine" }, true],
+  ["an untrusted routine", { trigger: "routine", untrustedPrompt: true }, false],
+  ["a webhook", { trigger: "webhook" }, false],
+  ["external messaging", { trigger: "messaging", source: "channel" }, false],
+  ["an external follow-up", { trigger: "follow_up", source: "channel" }, false],
+  [
+    "a follow-up with outside steering already present",
+    {
+      trigger: "follow_up",
+      source: "app",
+      outsideSteering: "initial",
+    },
+    false,
+  ],
+  ["a background helper", { trigger: "helper" }, false],
+  ["a helper's follow-up", { trigger: "follow_up" }, false],
+  ["a direct request with outside steering already present", { outsideSteering: "initial" }, false],
+  ["a bot message", { trigger: "bot_message" }, false],
+  ["a spawned run", { trigger: "spawn" }, false],
+  ["a bot outside the selection", { unselected: true }, false],
+  ["a person outside the space", { nonMember: true }, false],
+  ["a bot no longer shared with the selector", { unshare: true }, false],
+];
+
+it.each(cases)(
+  "%s gets shell credentials only when authorized and always masks them",
+  async (_, options, allowed) => {
+    const { instructions, commands, outputs } = await execute(options);
+    expect(commands).toHaveLength(1);
+    expect(commands[0]?.env).toEqual(allowed ? { [name]: value } : undefined);
+    expect(instructions.includes(name)).toBe(allowed);
+    expect(instructions).not.toContain(value);
+    expect(outputs).toEqual([{ stdout: "file contents: [redacted]", stderr: "", code: 0 }]);
+  },
+);
+
+it("cuts off shell credentials after an outside message steers a run and keeps masking their values", async () => {
+  const { instructions, commands, outputs } = await execute({ outsideSteering: "in-flight" });
+  expect(instructions).toContain(name);
+  expect(commands.map(({ env }) => env)).toEqual([{ [name]: value }, undefined]);
+  expect(outputs).toEqual([
+    { stdout: "file contents: [redacted]", stderr: "", code: 0 },
+    { stdout: "file contents: [redacted]", stderr: "", code: 0 },
+  ]);
+});
