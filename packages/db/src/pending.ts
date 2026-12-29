@@ -59,13 +59,12 @@ export async function listPendingForSpaces(
 
 /**
  * The approval cards the bot's paused runs in this thread wait on, oldest first, for the person the
- * run is for. A check-in's cards are its owner's alone, so they are left out unless asked for, and
- * those from before `since`, when others joined the conversation, always are.
+ * run is for. A check-in's cards are its owner's alone, so they are left out unless asked for.
  */
 export async function pendingApprovalCards(
   prisma: PrismaClient,
   run: { threadId: string; botId: string; userId: string },
-  options: { checkIns: boolean; since?: Date },
+  options: { checkIns: boolean },
 ): Promise<Extract<MessageBlock, { kind: "ask" }>[]> {
   const waiting = await prisma.run.findMany({
     where: {
@@ -73,7 +72,6 @@ export async function pendingApprovalCards(
       botId: run.botId,
       userId: run.userId,
       status: "waiting_input",
-      ...(options.since ? { createdAt: { gte: options.since } } : {}),
       ...(options.checkIns
         ? {}
         : { OR: [{ routineId: null }, { routine: { is: { internal: null } } }] }),

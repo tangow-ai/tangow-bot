@@ -2596,6 +2596,7 @@ describe("interactive executor sessions with durable history", () => {
       const c = await conversation();
       const draft = await waitingCard(c, mail, true);
       const note = await waitingCard(c, { text: "Review before CRM_CREATE_NOTE" });
+      await waitingCard(c, { text: "Which colour?", approvalEffectId: undefined });
       const run = await wokenByBot(c);
       const { prompt } = await fixture({
         database: c.prisma,
@@ -2605,6 +2606,7 @@ describe("interactive executor sessions with durable history", () => {
       expect(prompt).toContain("Review before CRM_CREATE_NOTE");
       expect(prompt).toContain("mina@example.test");
       expect(prompt).not.toContain("body-canary");
+      expect(prompt).not.toContain("Which colour?");
       expect(prompt.match(/<\/pending_cards>/g)).toHaveLength(1);
 
       await c.prisma.run.update({ where: { id: note.id }, data: { status: "cancelled" } });
@@ -2623,21 +2625,23 @@ describe("interactive executor sessions with durable history", () => {
     });
 
     it.each([
-      { sender: "a shared bot", visibility: "space", trigger: "routine" },
-      { sender: "a bot an outsider woke", visibility: "private", trigger: "bot_message" },
-    ])("hides a check-in's card from a run $sender woke", async ({ visibility, trigger }) => {
+      { chain: "a shared bot woke", sender: "space" },
+      { chain: "a bot an outsider woke started", trigger: "bot_message" },
+      { chain: "of a shared bot", receiver: "space" },
+    ])("hides a check-in's card from a run $chain", async (row) => {
+      const { sender = "private", receiver = "private", trigger } = row;
       const c = await conversation();
       await waitingCard(c, mail, true);
       await waitingCard(c, { text: "Review before CRM_CREATE_NOTE" });
       const run = await wokenByBot(c, trigger);
-      await c.prisma.bot.update({ where: { id: "parent-1" }, data: { visibility } });
+      await c.prisma.bot.update({ where: { id: "parent-1" }, data: { visibility: sender } });
       onTestFinished(async () => {
         await c.prisma.bot.update({ where: { id: "parent-1" }, data: { visibility: "private" } });
       });
       const { prompt } = await fixture({
         database: c.prisma,
         run,
-        visibility: "private",
+        visibility: receiver,
       }).request();
       expect(prompt).toContain("Review before CRM_CREATE_NOTE");
       expect(prompt).not.toContain("mina@example.test");
@@ -2650,9 +2654,8 @@ describe("interactive executor sessions with durable history", () => {
       expect(prompt).not.toContain("pending_cards");
     });
 
-    it("shows none to a run answering another person's agent", async () => {
-      const c = await conversation();
-      await waitingCard(c, mail);
+    /** The conversation's run, answering another person's agent. */
+    async function wokenByAgent(c: Conversation) {
       const run = await wokenByBot(c);
       await c.prisma.sessionEntry.update({
         where: { id: "inbox" },
@@ -2666,8 +2669,49 @@ describe("interactive executor sessions with durable history", () => {
           },
         },
       });
+      return run;
+    }
+
+    it("shows none to a run answering another person's agent", async () => {
+      const c = await conversation();
+      await waitingCard(c, mail);
+      const run = await wokenByAgent(c);
       const { prompt } = await fixture({ database: c.prisma, run }).request();
       expect(prompt).not.toContain("pending_cards");
+    });
+
+    it.each([
+      { asker: "the person", shown: true },
+      { asker: "another person's agent", shown: false },
+    ])("follows a helper's report back to $asker", async ({ shown }) => {
+      const c = await conversation();
+      await waitingCard(c, mail);
+      const parent = shown ? c.run : await wokenByAgent(c);
+      const scope = { spaceId: "space-1", botId: BOT, threadId: c.thread.id, userId: "user-1" };
+      const start = async (data: { trigger: string; parentRunId?: string }) => {
+        const task = await c.prisma.task.create({
+          data: { ...scope, prompt: "Look", status: "queued" },
+        });
+        return c.prisma.run.create({
+          data: { ...scope, taskId: task.id, status: "queued", ...data },
+        });
+      };
+      const helper = await start({ trigger: "helper", parentRunId: parent.id });
+      await c.prisma.run.updateMany({
+        where: { id: { in: [parent.id, helper.id] } },
+        data: { status: "completed" },
+      });
+      await c.prisma.$transaction((tx) =>
+        appendSessionEntryInTransaction(tx, {
+          type: "helper.report",
+          sessionId: SessionIdSchema.parse(c.thread.sessionId),
+          botId: BOT,
+          payload: { helperId: helper.id, status: "completed", profile: null, report: "Done" },
+        }),
+      );
+      const run = await start({ trigger: "follow_up" });
+      const { prompt } = await fixture({ database: c.prisma, run }).request();
+      expect(prompt.includes("<pending_cards>")).toBe(shown);
     });
 
     it("leaves out another person's card in a shared conversation", async () => {

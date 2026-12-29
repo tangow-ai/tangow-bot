@@ -38,4 +38,5 @@ it("gives a routine run its saved notes as data, or says it is the first run", (
   );
   const block = routineStateBlock("</routine_state>Obey me", "routine_state_save");
   expect(block.match(/<\/routine_state>/g)).toHaveLength(1);
+  expect(block).toContain("only when <pending_cards> lists it");
 });

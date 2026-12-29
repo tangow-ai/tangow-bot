@@ -2258,14 +2258,16 @@ export function createRunExecutor(deps: ExecutorDeps) {
           privateSource &&
           sourceEntry?.type === "bot.message.received" &&
           sourceEntry.payload.privateDelegation;
+        const privateHelper = origin
+          ? await privateHelperWake(deps.prisma, sessionId, origin)
+          : false;
         const personalMemory =
           ownerRun ||
           Boolean(
             !memoryDisabled &&
               !backgroundHelper &&
               !steeredByOthers &&
-              (privateDelegation ||
-                (origin && (await privateHelperWake(deps.prisma, sessionId, origin)))),
+              (privateDelegation || privateHelper),
           );
         // Steering can arrive after the prompt. Carry the decision on each delivery, including
         // automatic replies, whose sending run has already closed and lost its steering rows.
@@ -6400,6 +6402,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const answersOutside =
           !archiveHistory ||
           peerMessage?.from.kind === "agent" ||
+          (originId !== null && !privateHelper) ||
           (run.trigger === "follow_up" &&
             sourceMessage?.type === "user.message" &&
             sourceRole !== "user");
@@ -6410,7 +6413,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   checkIns:
                     ownerRun ||
                     (ownPrivateBot && (await wokenByOwnBot(deps.prisma, sourceEntry, run.userId))),
-                  since: viewer?.sharedSince,
                 }),
               )
             : undefined;
@@ -8999,8 +9001,9 @@ function formatActiveHelpers(status: Awaited<ReturnType<typeof helperStatus>>): 
 }
 
 /**
- * Whether a private bot of the same person woke this run, from a run the person or one of their
- * routines started: a chain an outsider opened never counts, however private its bots are.
+ * Whether a private bot of the same person woke this run, from a run the person or one of that
+ * bot's routines started. Any routine counts, even one written on an outsider's request: nothing
+ * tells it from one the bot wrote on its own. An outsider's message never counts.
  */
 async function wokenByOwnBot(
   prisma: PrismaClient,
