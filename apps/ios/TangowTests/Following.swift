@@ -280,3 +280,45 @@ extension Following {
     XCTAssertEqual(sheet.rows.compactMap(\.activity?.report?.id), ["child"])
   }
 }
+
+extension Following {
+  func testRunFacts() async throws {
+    let start = Sample.entry(1, "run.started", [
+      "model": ["provider": "local", "id": "swift"], "trigger": ["kind": "routine"]
+    ], run: "r")
+    let raw = Sample.snapshot([start])
+    let facts: RunFacts? = try await engine.botReply("runs/entries", raw, ["facts": "r", "key": "report"])
+    XCTAssertEqual(facts?.summary, "local/swift")
+    XCTAssertFalse(try XCTUnwrap(facts).rows.contains { $0.label == "Routing" })
+    let missing: RunFacts? = try await engine.botReply("runs/entries", raw, ["facts": "other", "key": "report"])
+    XCTAssertNil(missing)
+  }
+
+  func testRoutedRunAtLogLimit() async throws {
+    let start = Sample.entry(1, "run.started", [
+      "model": ["provider": "local", "id": "default"], "trigger": ["kind": "direct"],
+      "routing": ["provider": "local", "modelId": "scribe", "mode": "auto",
+                  "category": "writing", "requestedCategory": "editing", "fallback": "busy"],
+    ], run: "r")
+    let long = String(repeating: "x", count: 8192)
+    let messages = (2...999).map { i in
+      let call = ["name": "Read", "input": long, "output": "Result \(i)" + long]
+      let step: [String: Any] = ["label": "Read", "count": 1, "calls": [call]]
+      return Sample.bot(i, [["kind": "steps", "steps": [step]]], run: "r")
+    }
+    let finish = Sample.entry(1000, "run.finished", [
+      "status": "completed", "usage": ["inputTokens": 12345, "outputTokens": 6],
+    ], run: "r", minute: 1000)
+    let raw = Sample.snapshot([start] + messages + [finish])
+    let clock = ContinuousClock.now
+    let facts: RunFacts = try await engine.botReply(
+      "runs/entries", raw, ["facts": "r", "key": "report"])
+    print("Run facts at 1,000 entries", clock.duration(to: .now))
+    XCTAssertEqual(facts.summary, "local/scribe · 999m 00s · 998 steps")
+    XCTAssertEqual(facts.rows.first { $0.label == "Fallback" }?.value, "busy")
+    XCTAssertEqual(facts.rows.first { $0.label == "Tokens" }?.value, "12,345 in · 6 out")
+    XCTAssertEqual(facts.calls.count, 998)
+    let call = try await engine.reportCall("report", 997)
+    XCTAssertEqual(call.output, "Result 999" + long)
+  }
+}

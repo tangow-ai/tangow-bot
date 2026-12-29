@@ -66,15 +66,24 @@ struct BotHistory: View {
       } label: {
         content(row)
       }
-    } else if row.state != nil && row.state != "running" && row.stop != true {
-      Button {
-        report = row
-      } label: {
-        HStack {
-          content(row)
-          Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
+    } else if row.status != nil {
+      HStack {
+        Button {
+          report = row
+        } label: {
+          HStack {
+            content(row)
+            Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(.tertiary)
+          }.contentShape(Rectangle())
+        }.buttonStyle(.plain)
+        if row.stop == true && !page.locked {
+          Button(role: .destructive) {
+            Task { await page.stop(row) }
+          } label: {
+            Text(t("Stop")).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+          }.buttonStyle(.borderless).disabled(page.stopping.contains(row.id))
         }
-      }.buttonStyle(.plain)
+      }
     } else {
       let layout =
         size.isAccessibilitySize
@@ -85,10 +94,6 @@ struct BotHistory: View {
           Button(action: write) {
             Text(t("Write its first instructions")).frame(minHeight: 44).contentShape(Rectangle())
           }.buttonStyle(.borderless).tint(Tokens.primary)
-        }
-        if row.stop == true && !page.locked {
-          Button(t("Stop"), role: .destructive) { Task { await page.stop(row) } }
-            .buttonStyle(.borderless).disabled(page.stopping.contains(row.id))
         }
       }
     }
@@ -133,12 +138,18 @@ struct RunReport: View {
   @State private var report: Report?
   @State private var failed = false
   @State private var attempt = 0
+  @State private var detailsAttempt = 0
+  @State private var detailsFailed = false
+  @State private var detailsLoaded = false
+  @State private var facts: RunFacts?
+  @State private var selected: StepCall?
+  @State private var storage = ReportStorage()
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
     NavigationStack {
       ScrollView {
-        VStack(alignment: .leading, spacing: 12) {
+        LazyVStack(alignment: .leading, spacing: 12) {
           Text(item.title).font(.title2.bold())
           Text(meta(item)).foregroundStyle(.secondary)
           if let reason = item.reason { Text(reason).foregroundStyle(.secondary) }
@@ -149,27 +160,62 @@ struct RunReport: View {
           {
             Button(t("Open in chat")) { open(chat, jump) }
           }
+          if let facts {
+            FactList(facts: facts, storage: storage, selected: $selected)
+          } else if detailsFailed {
+            if !failed { retry }
+          } else if !detailsLoaded {
+            ProgressView()
+          }
           if report != nil {
             ForEach(content.indices, id: \.self) { BlockView(block: content[$0]) }
           } else if failed {
-            Button(t("Try again.")) { attempt += 1 }
+            retry
           } else {
             ProgressView(t("Loading…"))
           }
         }.frame(maxWidth: .infinity, alignment: .leading).padding()
       }
       .tint(Tokens.primary)
+      .sheet(item: $selected) { CallDetail(call: $0).tint(Tokens.primary) }
       .toolbar { Button(t("Close")) { dismiss() } }
+      .task(id: detailsAttempt) {
+        guard !detailsLoaded else { return }
+        detailsFailed = false
+        let owner = storage
+        owner.engine = page.session.engine
+        do {
+          facts = try await page.rpc(
+            "runs/entries", ["runId": item.id], context: ["facts": item.id, "key": owner.key])
+          detailsLoaded = true
+        } catch { detailsFailed = !Task.isCancelled }
+      }
       .task(id: attempt) {
+        guard report == nil else { return }
         failed = false
         do {
           let result: Report = try await page.rpc(
             "runs/recap", ["runId": item.id],
-            context: ["source": item.source ?? "", "state": item.state ?? ""])
+            context: ["source": item.source ?? "", "status": item.status ?? ""])
           content = await page.session.engine?.reportBlocks(result.text ?? "") ?? []
           report = result
-        } catch { failed = true }
+        } catch { failed = !Task.isCancelled }
       }
+    }
+  }
+
+  private var retry: some View {
+    Button {
+      if failed {
+        failed = false
+        attempt += 1
+      }
+      if detailsFailed {
+        detailsFailed = false
+        detailsAttempt += 1
+      }
+    } label: {
+      Text(t("Try again.")).frame(minHeight: 44).contentShape(Rectangle())
     }
   }
 }

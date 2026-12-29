@@ -31,6 +31,7 @@ export * from "./bot.js";
 export * from "./connectors.js";
 export * from "./conversation.js";
 export * from "./face.js";
+export { releaseReport, reportCall } from "./follow.js";
 export * from "./mentions.js";
 export * from "./models.js";
 export * from "./writing.js";

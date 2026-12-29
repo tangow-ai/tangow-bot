@@ -20,7 +20,7 @@ struct BotActivity: Decodable {
   }
   struct Item: Decodable, Identifiable {
     let id, title: String
-    let time, state, detail, reason, source, group: String?
+    let time, state, status, detail, reason, source, group: String?
     let routineId: String?
     let stop, helper, creation: Bool?
     let runs: [Item]?
