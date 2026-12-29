@@ -2,22 +2,28 @@ import { randomInt } from "node:crypto";
 import type { AdapterContext, SaveMemoryRequest } from "@tangow/adapter-kit";
 import { MemoryEditError } from "@tangow/adapter-kit";
 import type { activeMemories, Prisma, PrismaClient } from "@tangow/db";
-import { activeMemory, activeMemorySql, IsolationError, memoryLevel } from "@tangow/db";
+import { activeFact, activeMemory, IsolationError, memoryLevel } from "@tangow/db";
 
 export function factKey(
   {
     userId,
     spaceId,
     botId,
-  }: Pick<ReturnType<typeof activeMemories>, "userId" | "spaceId" | "botId">,
+    groupId = null,
+  }: Pick<ReturnType<typeof activeMemories>, "userId" | "spaceId" | "botId"> & {
+    groupId?: string | null;
+  },
   text: string,
 ) {
-  return { userId, spaceId, botId, ...activeMemory, text };
+  return { userId, spaceId, botId, ...activeFact(groupId), text, groupId };
 }
 
 export async function lockFacts(tx: Prisma.TransactionClient, keys: ReturnType<typeof factKey>[]) {
+  // Keep the lock names of existing levels stable across a rolling upgrade.
   // Corrections and merges can target the same texts in different orders.
-  for (const value of new Set(keys.map((key) => JSON.stringify(key)).sort())) {
+  for (const value of new Set(
+    keys.map(({ groupId, ...key }) => JSON.stringify(groupId ? { ...key, groupId } : key)).sort(),
+  )) {
     const lock = `memory:${value}`;
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lock}, 0))`;
   }
@@ -38,9 +44,9 @@ export async function saveFact(
   if (
     existing &&
     (
-      await tx.$queryRaw<
-        unknown[]
-      >`SELECT id FROM memories WHERE id = ${existing.id} AND ${activeMemorySql} FOR UPDATE`
+      await tx.$queryRaw<unknown[]>`SELECT id FROM memories WHERE id = ${existing.id}
+        AND "replacedById" IS NULL AND "endedAt" IS NULL
+        AND ("groupId" IS NOT NULL OR "hiddenAt" IS NULL) FOR UPDATE`
     ).length
   ) {
     // Only a new message confirms a fact again. Compaction may rediscover an old fact.
@@ -59,13 +65,16 @@ export async function insertFact(
   tx: Prisma.TransactionClient,
   data: Omit<Prisma.MemoryCreateManyInput, "id">,
 ) {
+  // A pre-channel server would accept a known channel id as a space correction.
+  // Its edit and history lookups both stop at hidden rows, including after a rollback.
+  const hiddenAt = data.groupId ? new Date() : data.hiddenAt;
   // The primary key is the only unique constraint. Retry a short id collision.
   for (;;) {
     const id = randomInt(36 ** 8)
       .toString(36)
       .padStart(8, "0");
     const [saved] = await tx.memory.createManyAndReturn({
-      data: [{ ...data, id }],
+      data: [{ ...data, id, hiddenAt }],
       skipDuplicates: true,
     });
     if (saved) return { id: saved.id, created: true };
@@ -112,6 +121,7 @@ export async function editableMemory(
   context: Pick<AdapterContext, "userId" | "spaceId">,
   edit: NonNullable<SaveMemoryRequest["replaces"]>,
   deleted?: Error,
+  groupId?: string,
 ) {
   let id = edit.id;
   for (;;) {
@@ -120,6 +130,7 @@ export async function editableMemory(
     const level = memoryLevel(row);
     const acrossSpaces = level === "space" && edit.personal === "user" && edit.allSpaces;
     if (
+      (row.groupId ?? null) !== (groupId ?? null) ||
       (row.botId !== null && row.botId !== edit.botId) ||
       (row.spaceId !== null && row.spaceId !== context.spaceId && !acrossSpaces) ||
       (row.userId !== null && row.userId !== context.userId) ||
@@ -130,7 +141,7 @@ export async function editableMemory(
       throw new MemoryEditError();
     if (acrossSpaces && row.spaceId !== null)
       await requireMemorySpace(tx, context.userId, row.spaceId);
-    if (row.hiddenAt) throw deleted ?? new MemoryEditError();
+    if (!groupId && row.hiddenAt) throw deleted ?? new MemoryEditError();
     if (row.replacedById) {
       id = row.replacedById;
       continue;

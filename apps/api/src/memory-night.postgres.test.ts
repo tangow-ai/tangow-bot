@@ -16,6 +16,7 @@ import {
 } from "@tangow/adapters";
 import {
   activeMemory,
+  createBotMessageInTransaction,
   createDb,
   createThreadMessage,
   IsolationError,
@@ -44,8 +45,10 @@ import { searchMemory } from "../../../packages/adapters/src/memory-search.js";
 import { recallScope } from "../../../packages/adapters/src/recall-scope.js";
 import {
   accountMemories,
+  deleteGroupMemory,
   deleteMemory,
   exportMemories,
+  listGroupMemories,
   listMemories,
   saveMemory,
 } from "./memories.js";
@@ -2064,4 +2067,174 @@ it("counts only visible observations and refreshes an identical one at the limit
   expect(await prisma.observation.findMany({ where: { userId, text: "Last" } })).toMatchObject([
     { firstSeenAt: first, lastSeenAt: last },
   ]);
+});
+
+async function channelRun(label: string) {
+  const f = await fixture(label);
+  const second = await f.addBot("-second");
+  const { spaceId, userId } = f.actor;
+  const memory = new MarkdownMemoryStore(prisma);
+  const context = {
+    ...f.actor,
+    operationId: "channel",
+    traceId: "test",
+    signal: new AbortController().signal,
+  };
+  const makeChannel = () =>
+    prisma.chatGroup.create({
+      data: {
+        userId,
+        spaceId,
+        name: "Print",
+        people: { create: { userId } },
+        members: { create: [{ botId: f.botId }, { botId: second.botId }] },
+        thread: { create: { userId, spaceId } },
+      },
+      include: { thread: true },
+    });
+  const { id: groupId, thread } = await makeChannel();
+  const text = "Print on blue paper";
+  const task = await prisma.task.create({
+    data: { ...f.target, threadId: thread!.id, prompt: text, status: "running" },
+  });
+  const run = await prisma.run.create({
+    data: {
+      ...f.target,
+      threadId: thread!.id,
+      taskId: task.id,
+      status: "running",
+      trigger: "user",
+    },
+  });
+  const source = await createThreadMessage(prisma, {
+    threadId: thread!.id,
+    role: "user",
+    feedBotId: f.botId,
+    blocks: [{ kind: "text", text }],
+  });
+  const write = {
+    scope: "group" as const,
+    groupId,
+    text,
+    sourceThreadId: thread!.id,
+    sourceMessageId: source.id,
+  };
+  const fromBot = { ...context, botId: f.botId, runId: run.id };
+  return { f, second, memory, context, makeChannel, write, fromBot };
+}
+
+it("saves a channel decision while a bot is writing a message on the same thread", async () => {
+  const { memory, write, fromBot } = await channelRun("concurrent");
+  const threadId = write.sourceThreadId;
+  const locked = Promise.withResolvers<void>();
+  const message = prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM threads WHERE id = ${threadId} FOR UPDATE`;
+    locked.resolve();
+    // Resume the bot only once the save is blocked on this transaction.
+    await vi.waitFor(
+      async () => {
+        const waiting = await tx.$queryRaw`
+        SELECT 1 FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`;
+        expect(waiting).not.toHaveLength(0);
+      },
+      { timeout: 3000 },
+    );
+    return createBotMessageInTransaction(tx, {
+      threadId,
+      botId: fromBot.botId,
+      blocks: [{ kind: "text", text: "Agreed." }],
+    });
+  });
+  const [sent, saved] = await Promise.all([
+    message,
+    locked.promise.then(() => memory.save(write, fromBot)),
+  ]);
+  expect(sent).toBeDefined();
+  expect(saved.scope).toBe("group");
+});
+
+it("shares channel decisions across bots and members but never across audiences", async () => {
+  const { f, second, memory, context, makeChannel, write, fromBot } = await channelRun("channel");
+  const { spaceId, userId } = f.actor;
+  const { groupId, text } = write;
+  const deps = { prisma, memory };
+  const peer = await fixture("guest");
+  const guest = { ...peer.actor, spaceId };
+  const outsider = (await fixture("outsider")).actor;
+  const other = await makeChannel();
+  const personal = await saveMemory(deps, f.actor, { spaceId, text: "Private draft" });
+  const line = await memory.save(write, fromBot);
+  expect(await prisma.memory.findUnique({ where: { id: line.id } })).toMatchObject({
+    sourceMessageId: write.sourceMessageId,
+    sourceThreadId: write.sourceThreadId,
+    userId: null,
+    botId: null,
+    hiddenAt: expect.any(Date),
+  });
+  const twin = await saveMemory(deps, f.actor, { groupId: other.id, text });
+  expect(twin.id).not.toBe(line.id);
+  const list = (actor: typeof guest) => listGroupMemories(prisma, actor, groupId);
+  const denied = async (actor: typeof guest, id = line.id) => {
+    await expect(list(actor)).rejects.toThrow(IsolationError);
+    await expect(saveMemory(deps, actor, { groupId, text })).rejects.toThrow(IsolationError);
+    await expect(saveMemory(deps, actor, { groupId, id, text: "Changed" })).rejects.toThrow(
+      IsolationError,
+    );
+    await expect(deleteGroupMemory(prisma, actor, { groupId, id })).rejects.toThrow(IsolationError);
+  };
+  await denied(outsider);
+  await prisma.spaceMember.create({
+    data: { id: "joined", organizationId, spaceId, userId: guest.userId, createdAt },
+  });
+  await denied(guest);
+  const person = await prisma.chatGroupPerson.create({ data: { groupId, userId: guest.userId } });
+  expect(await list(guest)).toMatchObject([{ id: line.id, scope: "group", text, canDelete: true }]);
+  const prompt = await loadAgentMemoryContext(
+    memory,
+    { id: second.botId, userId },
+    { ...context, ...guest },
+    { personal: false, groupId, groupOnly: true },
+  );
+  expect(prompt).toContain("## This channel");
+  expect(prompt).toContain(text);
+  expect(prompt).not.toContain("Private draft");
+  const replaces = {
+    id: line.id,
+    botId: f.botId,
+    team: true,
+    personal: "user" as const,
+    keepLevel: true,
+  };
+  await expect(
+    memory.save({ ...write, replaces: { ...replaces, id: personal.id } }, fromBot),
+  ).rejects.toThrow("Memory not found");
+  await expect(
+    memory.save({ ...write, scope: "bot", botId: f.botId, replaces }, context),
+  ).rejects.toThrow("Memory not found");
+  await expect(
+    saveMemory(deps, f.actor, { groupId: other.id, id: line.id, text: "Other" }),
+  ).rejects.toThrow(IsolationError);
+  expect(
+    await writeNightMemory(
+      prisma,
+      { ...f.target, threadId: f.threadId, through: 1 },
+      { content: "White paper", replaces: [line.id], because: (await f.send("White paper")).id },
+    ),
+  ).toHaveProperty("error");
+  expect(JSON.stringify(await exportMemories(prisma, f.actor))).not.toContain(text);
+  await prisma.run.update({ where: { id: fromBot.runId }, data: { status: "cancelled" } });
+  await expect(memory.save(write, fromBot)).rejects.toThrow("Memory not found");
+  await prisma.run.update({ where: { id: fromBot.runId }, data: { status: "running" } });
+  await prisma.chatGroupMember.deleteMany({ where: { groupId, botId: f.botId } });
+  await expect(memory.save(write, fromBot)).rejects.toThrow("Memory not found");
+  const correction = await saveMemory(deps, guest, { groupId, id: line.id, text: "Cream paper" });
+  await expect(
+    saveMemory(deps, f.actor, { groupId, id: line.id, text: "White paper" }),
+  ).rejects.toThrow(MemoryConflictError);
+  await prisma.chatGroupPerson.delete({ where: { id: person.id } });
+  await denied(guest, correction.id);
+  await deleteGroupMemory(prisma, f.actor, { groupId, id: correction.id });
+  expect(await list(f.actor)).toEqual([]);
+  await prisma.chatGroup.delete({ where: { id: other.id } });
+  expect(await prisma.memory.findUnique({ where: twin })).toBeNull();
 });

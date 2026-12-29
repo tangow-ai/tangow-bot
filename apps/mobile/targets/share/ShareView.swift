@@ -7,11 +7,11 @@ final class ShareModel: ObservableObject {
   enum Phase {
     case loading
     case signedOut
-    case ready
-    case failed(String)
+    case ready(SharedContent)
+    case failed(Error)
   }
 
-  let link: SharedLink
+  let items: [NSExtensionItem]
   /// The target id of the share sheet suggestion the person tapped, if any.
   let suggested: String?
   @Published var phase = Phase.loading
@@ -22,15 +22,20 @@ final class ShareModel: ObservableObject {
   @Published var sendError: String?
 
   private var client: ShareClient?
-  /// The extension's own memory of where the last link went; empty before the first share.
+  private var uploadTarget: ShareTarget?
+  private var artifactIds: [String] = []
+  // After an ambiguous send, retry the same draft. The server replays by conversation and nonce.
+  @Published private(set) var pendingNonce: String?
+  /// The extension's own memory of where the last message went; empty before the first share.
   private static let lastTargetKey = "lastShareTarget"
 
-  init(link: SharedLink, suggested: String?) {
-    self.link = link
+  init(items: [NSExtensionItem], suggested: String?) {
+    self.items = items
     self.suggested = suggested
   }
 
   func load() async {
+    phase = .loading
     guard let session = ShareSession.load() else {
       phase = .signedOut
       return
@@ -38,29 +43,44 @@ final class ShareModel: ObservableObject {
     let client = ShareClient(session: session)
     self.client = client
     do {
+      let content = try await SharedContent.load(items)
       targets = try await client.targets()
       let last = UserDefaults.standard.string(forKey: Self.lastTargetKey)
       target = targets.first { $0.id == suggested } ?? targets.first { $0.id == last }
-      phase = .ready
+      phase = .ready(content)
     } catch {
-      phase = .failed(error.localizedDescription)
+      phase = .failed(error)
     }
   }
 
   func send() async -> Bool {
-    guard let client, let target, !sending else { return false }
+    guard case .ready(let content) = phase, let client, let target, !sending else { return false }
     sending = true
     sendError = nil
-    defer { sending = false }
-    let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
-    let text = trimmed.isEmpty ? link.url.absoluteString : "\(trimmed)\n\n\(link.url.absoluteString)"
+    if uploadTarget != target {
+      artifactIds = []
+      uploadTarget = target
+    }
+    var attemptedNonce: String?
     do {
-      try await client.send(text, to: target)
+      while artifactIds.count < content.photos.count {
+        let index = artifactIds.count
+        let id = try await client.upload(content.photos[index], number: index + 1, to: target)
+        artifactIds.append(id)
+      }
+      let nonce = pendingNonce ?? UUID().uuidString
+      attemptedNonce = nonce
+      try await client.send(content.message(note: note), artifactIds: artifactIds, nonce: nonce, to: target)
       UserDefaults.standard.set(target.id, forKey: Self.lastTargetKey)
       await Self.donate(target)
       return true
     } catch {
-      sendError = error.localizedDescription
+      if let nonce = attemptedNonce, (error as? ShareError)?.refused != true {
+        pendingNonce = nonce
+      }
+      sending = false
+      sendError = pendingNonce == nil ? error.localizedDescription
+        : String(localized: "Couldn’t confirm delivery. Tap Send to retry.")
       return false
     }
   }
@@ -101,7 +121,7 @@ struct ShareView: View {
       .background(Tokens.background.ignoresSafeArea())
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel", action: onCancel)
+          Button("Cancel", action: onCancel).disabled(model.sending)
         }
         ToolbarItem(placement: .confirmationAction) {
           if model.sending {
@@ -122,6 +142,7 @@ struct ShareView: View {
       }
       .navigationBarTitleDisplayMode(.inline)
     }
+    .interactiveDismissDisabled(model.sending)
     .tint(Tokens.foreground)
     .task { await model.load() }
   }
@@ -132,31 +153,54 @@ struct ShareView: View {
       ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
     case .signedOut:
       Notice(text: Text("Sign in to Tangow"))
-    case .failed(let message):
-      Notice(text: Text(message))
-    case .ready:
-      Card {
-        NavigationLink {
-          TargetPicker(targets: model.targets, selection: $model.target)
-        } label: {
-          ToRow(target: model.target)
-        }
+    case .failed(let error):
+      Notice(text: Text(error.localizedDescription))
+      if (error as? ShareError)?.canRetry != false {
+        Button("Try again") { Task { await model.load() } }
+          .controlSize(.large).buttonStyle(.bordered)
       }
-      Card {
-        VStack(alignment: .leading, spacing: 12) {
-          TextField("Message…", text: $model.note, axis: .vertical)
-            .lineLimit(3...8)
-            .focused($noteFocused)
-            .onAppear { noteFocused = true }
-            .foregroundStyle(Tokens.foreground)
-          LinkTile(link: model.link)
-        }
-        .padding(16)
-      }
+    case .ready(let content):
       if let error = model.sendError {
         Text(error).font(.footnote).foregroundStyle(Tokens.destructive)
-          .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16)
+          .frame(maxWidth: .infinity, alignment: .leading)
       }
+      Group {
+        Card {
+          NavigationLink {
+            TargetPicker(targets: model.targets, selection: $model.target)
+          } label: {
+            ToRow(target: model.target)
+          }
+        }
+        Card {
+          VStack(alignment: .leading, spacing: 12) {
+            TextField("Message…", text: $model.note, axis: .vertical)
+              .lineLimit(3...8)
+              .focused($noteFocused)
+              .onAppear { noteFocused = true }
+              .foregroundStyle(Tokens.foreground)
+            if !content.photos.isEmpty {
+              ScrollView(.horizontal, showsIndicators: false) {
+                HStack {
+                  ForEach(content.photos.indices, id: \.self) { index in
+                    Image(uiImage: content.photos[index].thumbnail)
+                      .resizable().scaledToFill()
+                      .frame(width: Tokens.photoSize, height: Tokens.photoSize)
+                      .clipShape(RoundedRectangle(cornerRadius: Tokens.cardRadius))
+                  }
+                }
+              }
+            }
+            if !content.text.isEmpty {
+              Text(content.text).font(.subheadline).foregroundStyle(Tokens.mutedForeground)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            if let link = content.link { LinkTile(link: link) }
+          }
+          .padding(16)
+        }
+      }
+      .disabled(model.sending || model.pendingNonce != nil)
     }
   }
 }

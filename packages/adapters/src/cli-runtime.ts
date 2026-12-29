@@ -94,6 +94,8 @@ type Cli<Auth> = {
   declaration: HarnessDeclaration;
   /** What the CLI calls its own web search, which stands in for Tangow's `web_search`. */
   webSearch: string;
+  /** What this CLI's models must also be told to read a message sent mid-run. */
+  sentMessageNote?: string;
   failed: string;
   helperStopped: string;
   authorize(request: AgentRunRequest, userId?: string): Promise<Auth>;
@@ -510,6 +512,7 @@ async function execute<Auth>(
             agent.instructions.replaceAll(`${TANGOW_TOOL_PREFIX}${WEB_SEARCH}`, cli.webSearch),
             !helper && profiles.length ? availableHelpers(profiles) : "",
             takesMessages ? SENT_MESSAGE_RULE : "",
+            (takesMessages && cli.sentMessageNote) || "",
             `Use only ${TANGOW_TOOL_PREFIX}<name> tools${webSearch ? ` and ${cli.webSearch}` : ""}. Commands and files belong to the Tangow computer.`,
           ]
             .filter(Boolean)
