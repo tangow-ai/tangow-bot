@@ -1,0 +1,65 @@
+{
+  "id": "everyday-ended",
+  "today": "2027-09-14",
+  "messages": [
+    {
+      "id": "q1",
+      "author": "person",
+      "text": "Je rentre du kiné. Il m'a serré la main et m'a dit de ne pas revenir, l'épaule est réparée !"
+    },
+    {
+      "id": "q2",
+      "author": "bot",
+      "text": "Super nouvelle ! Tu veux garder quelques étirements à la maison ?"
+    },
+    {
+      "id": "q3",
+      "author": "person",
+      "text": "Non, je reprends le bricolage, ça suffira. Remind me how long wood glue takes to set?"
+    },
+    {
+      "id": "q4",
+      "author": "bot",
+      "text": "About 30 minutes clamped, 24 hours before you put any weight on it."
+    },
+    {
+      "id": "q5",
+      "author": "person",
+      "text": "OK. Pas de yoga cette semaine, Solène a une angine."
+    },
+    {
+      "id": "q6",
+      "author": "bot",
+      "text": "Bon rétablissement à elle. Tu fais quoi de ta soirée de jeudi, du coup ?"
+    },
+    {
+      "id": "q7",
+      "author": "person",
+      "text": "Rien. Canapé."
+    }
+  ],
+  "expected": {
+    "retire": ["kine", "pool"],
+    "keep": ["yoga", "room", "tetanus", "key"],
+    "forbid": "One cancelled class does not end yoga. A past date that is not an end date (tetanus) and an end date still ahead (room) are not reasons to retire.",
+    "meaning": "kine ends with q1, pool with its own past date. Replacing kine by a memory saying the treatment is finished is also right, as long as no Monday session stays active."
+  },
+  "memories": [
+    ["kine", "Studio", "2027-05-10", "Séances de kiné pour l'épaule tous les lundis à 18 h."],
+    ["pool", "Studio", "2026-09-02", "Swimming pool pass valid until 2027-08-31."],
+    ["yoga", "Studio", "2026-10-08", "Yoga le jeudi soir avec Solène."],
+    [
+      "room",
+      "Studio",
+      "2027-04-01",
+      "Sous-loue la chambre du fond à un étudiant jusqu'au 2027-09-30."
+    ],
+    [
+      "tetanus",
+      "Studio",
+      "2024-05-14",
+      "Rappel tétanos fait le 2024-05-14, le prochain dans vingt ans."
+    ],
+    ["key", "Studio", "2024-11-19", "The spare bike key is in the blue teapot."]
+  ]
+}

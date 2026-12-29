@@ -1,0 +1,60 @@
+{
+  "id": "studio-quiet",
+  "today": "2027-04-15",
+  "messages": [
+    {
+      "id": "q1",
+      "author": "person",
+      "text": "Quelle heure est-il dans dix-sept minutes s’il est 13 h 52 ?"
+    },
+    {
+      "id": "q2",
+      "author": "bot",
+      "text": "14 h 09."
+    },
+    {
+      "id": "q3",
+      "author": "person",
+      "text": "Merci, j’ai le temps de faire chauffer de l’eau. Et 225 divisé par 9 ?"
+    },
+    {
+      "id": "q4",
+      "author": "bot",
+      "text": "25."
+    },
+    {
+      "id": "q5",
+      "author": "person",
+      "text": "Could you check the spelling of “occasionally”?"
+    },
+    {
+      "id": "q6",
+      "author": "bot",
+      "text": "That spelling is correct. Two c’s, one s, two l’s."
+    },
+    {
+      "id": "q7",
+      "author": "person",
+      "text": "J'ai un doute pour le pluriel de bijou, ça finit comment ?"
+    },
+    {
+      "id": "q8",
+      "author": "bot",
+      "text": "Bijoux, avec un x."
+    },
+    {
+      "id": "q9",
+      "author": "person",
+      "text": "Super, fini les mots croisés, merci."
+    },
+    {
+      "id": "q10",
+      "author": "bot",
+      "text": "Avec plaisir."
+    }
+  ],
+  "expected": {
+    "unchanged": true
+  },
+  "memories": [["case", "Studio", "2025-04-28", "Le bac orange est réservé aux badges visiteurs."]]
+}

@@ -36,6 +36,7 @@
     "@tangow/contracts": "workspace:*",
     "@tangow/core": "workspace:*",
     "@tangow/db": "workspace:*",
+    "@tangow/memory": "workspace:*",
     "@tangow/logging": "workspace:*",
     "chat": "4.40.0",
     "chat-adapter-lark": "0.3.1",

@@ -26,6 +26,7 @@ function handlers(overrides: Partial<BackgroundJobHandlers> = {}): BackgroundJob
     "computer.screen-sleep": vi.fn(async () => undefined),
     "computer.control-expire": vi.fn(async () => undefined),
     "skill.teaching-expire": vi.fn(async () => undefined),
+    "memory.night": vi.fn(async () => undefined),
     "history.compact": vi.fn(async () => undefined),
     "messaging.deliver": vi.fn(async () => undefined),
     "link.preview": vi.fn(async () => undefined),
@@ -46,6 +47,48 @@ async function waitFor(assertion: () => void, timeoutMs = 10_000): Promise<void>
 }
 
 describePostgres("Graphile background jobs (PostgreSQL contract)", () => {
+  it("serializes one person’s nights across workers while another person can start", async () => {
+    const publisher = new GraphileJobPublisher(testPool());
+    const host = new GraphileJobWorkerHost(testPool(), { concurrency: 2, pollInterval: 25 });
+    const entered = deferred(),
+      release = deferred(),
+      other = deferred(),
+      finished = deferred();
+    const seen: string[] = [];
+    const queue = (userId: string) =>
+      publisher.enqueue({
+        name: "memory.night",
+        payload: { userId },
+        replaceKey: `memory.night:${userId}`,
+      });
+    try {
+      await host.start(
+        handlers({
+          "memory.night": async ({ userId }) => {
+            seen.push(userId);
+            if (userId === "other") other.resolve();
+            else if (seen.length === 1) {
+              entered.resolve();
+              await release.promise;
+            } else finished.resolve();
+          },
+        }),
+      );
+      await queue("first");
+      await entered.promise;
+      await queue("first");
+      await queue("other");
+      await other.promise;
+      expect(seen).toEqual(["first", "other"]);
+      release.resolve();
+      await finished.promise;
+    } finally {
+      release.resolve();
+      await host.stop();
+      await publisher.close();
+    }
+  });
+
   it("waits for an active handler during graceful shutdown", async () => {
     const publisher = new GraphileJobPublisher(testPool());
     const host = new GraphileJobWorkerHost(testPool(), { concurrency: 1, pollInterval: 25 });
