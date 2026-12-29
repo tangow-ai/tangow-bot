@@ -20,7 +20,7 @@ it("projects complete conversations without sending case annotations", () => {
     expect(text).not.toMatch(new RegExp(`\\b${id}\\b`));
   }
   expect(extractionTranscript(scenario("C11").input)).toMatch(
-    /user: <bot_message.*offre B.*<\/bot_message>/s,
+    /bot: <bot_message.*offre B.*<\/bot_message>/s,
   );
   expect(extractionTranscript(scenario("C12c").input)).toMatch(
     /reacted with 👍.*<reaction_target>.*Lyon.*vendredi.*<\/reaction_target>/s,

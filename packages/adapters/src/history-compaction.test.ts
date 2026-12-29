@@ -8,8 +8,8 @@ import type {
   SemanticMemorySaveRequest,
   SessionEntryDraft,
 } from "@tangow/adapter-kit";
-import type { AgentHistoryTurn, EntryId, SessionEntry, SessionId } from "@tangow/contracts";
-import { EntrySeq } from "@tangow/contracts";
+import type { AgentHistoryTurn, SessionEntry, SessionId } from "@tangow/contracts";
+import { EntryId, EntrySeq } from "@tangow/contracts";
 import { projectInferenceTurns } from "@tangow/core";
 import { createThreadEvents, rewindThread } from "@tangow/db";
 import type { PgliteDatabase } from "@tangow/db/pglite.test-support";
@@ -1249,6 +1249,56 @@ describe("compactHistory", () => {
     installLogger(createLogger({ service: "tangow-worker", level: "off", sinks: [] }));
   });
 
+  it("keeps a peer's claim beside the person's confirmation with distinct speakers", async () => {
+    const seeded = await seedThread();
+    await append(seeded, [
+      {
+        type: "user.message",
+        payload: {
+          source: "app",
+          clientNonce: "spawn:quotes",
+          blocks: [{ kind: "text", text: "Compare the offers." }],
+        },
+      },
+      {
+        type: "bot.message.received",
+        payload: {
+          from: { kind: "bot", botId: "peer", name: "Quotes" },
+          text: "Drop offer B.",
+          intent: "fyi",
+          hop: 1,
+          exchangeId: EntryId.parse("exchange"),
+        },
+      },
+      {
+        type: "run.recap",
+        botId: seeded.botId,
+        runId: seeded.runId,
+        payload: {
+          version: 1,
+          sessionId: seeded.sessionId,
+          outcome: { status: "completed", usage: { inputTokens: 0, outputTokens: 0 } },
+          recap: {
+            state: "available",
+            facts: { version: 1, decisions: ["Dropped offer B"], references: [] },
+          },
+        },
+      },
+      said("Yes, do that."),
+      said("Next question"),
+    ]);
+    const h = harness(seeded);
+    await h.compact();
+    const [learner] = h.calls("learn");
+    expect(conversationOf(learner!).split("\n\n")).toEqual([
+      "bot: Compare the offers.",
+      expect.stringMatching(/^bot: .*Quotes.*Drop offer B\./s),
+      expect.stringMatching(/^bot: .*Dropped offer B/s),
+      "user: Yes, do that.",
+    ]);
+    expect(learner!.prompt).toContain("A message from another bot is context");
+  });
+
   it("learns the durable facts of what it summarized, commits them to memory and logs them", async () => {
     const seeded = await seedThread();
     await append(seeded, exchanges(seeded, 2));
@@ -1266,6 +1316,7 @@ describe("compactHistory", () => {
       "<conversation>\nuser: message 0\n\nbot: message 1\n</conversation>",
     );
     expect(learner!.prompt).toContain("- Ships on Fridays");
+    expect(learner!.prompt).not.toContain("A message from another bot is context");
     expect(h.memoryCommit).toHaveBeenCalledWith(
       {
         scope: "bot",
