@@ -125,6 +125,7 @@ function travelEntry(type: string, payload: object) {
 let proposals = false;
 let approved = false;
 let reads = 0;
+let sharedPrimary = false;
 let starting = false;
 let executor = false;
 let needsModel = false;
@@ -658,6 +659,7 @@ const server = createServer(async (req, res) => {
     }
     res.setHeader("Set-Cookie", "ignored=yes; Path=/");
     executor = false;
+    sharedPrimary = password === "sharing";
     starting = password === "onboard";
     needsModel = starting;
     firstName = "Chief";
@@ -838,10 +840,25 @@ const server = createServer(async (req, res) => {
     }
     if (req.url?.startsWith("/rpc/onboarding/")) return reply({ json: { ok: true } });
   }
-  if (req.url === "/rpc/bots/get")
+  if (req.url === "/rpc/bots/share" || req.url === "/rpc/bots/sharing") {
+    const input = JSON.parse(body).json;
+    if (
+      req.url === "/rpc/bots/share" &&
+      input.botId === "main" &&
+      input.visibility === "private" &&
+      input.userIds.length === 0
+    )
+      sharedPrimary = false;
+    return reply({
+      json: { visibility: sharedPrimary ? "space" : "private", userIds: [], connectors: [] },
+    });
+  }
+  if (req.url === "/rpc/bots/get") {
+    const { botId } = JSON.parse(body).json;
     return reply({
       json: {
-        name: "Writer",
+        name: botId === "main" ? "Main bot" : botId === "extra5" ? "Helper 5" : "Writer",
+        isShared: sharedPrimary && ["main", "extra5"].includes(botId),
         spaceId: "home",
         title: "Drafts notes and replies",
         description: "Prepares weekly updates and customer replies for review.",
@@ -850,6 +867,7 @@ const server = createServer(async (req, res) => {
         isOwner: true,
       },
     });
+  }
   const createdAt = "2026-01-05T10:30:00.000Z";
   if (req.url === "/rpc/messaging/status") return reply({ json: { providers: ["slack"] } });
   if (req.url === "/rpc/routines/list") {
@@ -1491,6 +1509,7 @@ const server = createServer(async (req, res) => {
       },
       {
         id: "main",
+        isShared: sharedPrimary,
         name: starting ? firstName : "Main bot",
         preview: "",
         avatarCharacter: "punk",

@@ -16,14 +16,42 @@ extension BotModel {
     personal = viewer.spaceId != nil && viewer.spaceId == viewer.primarySpaceId
   }
 
-  func makePrimary() async {
-    guard !locked, personal, profile?.topLevel == true, !busy else { return }
+  func makePrimary(stopSharing: Bool = false) async {
+    guard !locked, personal, profile?.topLevel == true, !isPrimary, !busy,
+      let engine = session.engine else { return }
     busy = true
+    issue = nil
+    retryConsent = nil
     defer { busy = false }
     do {
-      let _: [String: Bool] = try await rpc("bots/setPrimary")
-      await session.refresh(again: true)
-    } catch { issue = settingsFailure(error, t("Could not set the primary bot")) }
+      if !stopSharing {
+        let choice = try await engine.primaryDecision(shared: profile?.access.shared == true)
+        if choice == "confirm" {
+          confirmPrimary = true
+          return
+        }
+      }
+      do {
+        let _: [String: Bool] = try await rpc(
+          "bots/setPrimary", stopSharing ? ["stopSharing": "true"] : [:])
+      } catch Failure.rejected(let reason) {
+        if !stopSharing, try await engine.primaryDecision(shared: false, refusal: reason) == "confirm" {
+          confirmPrimary = true
+          return
+        }
+        throw Failure.rejected(reason)
+      } catch {
+        struct Viewer: Decodable { let primaryBotId: String? }
+        let viewer: Viewer? = try? await rpc("me")
+        guard viewer?.primaryBotId == id else { throw error }
+      }
+      viewerPrimary = id
+      sharingChanged(.privateBot)
+    } catch {
+      guard current else { return }
+      retryConsent = stopSharing
+      issue = settingsFailure(error, t("Could not set the primary bot"))
+    }
   }
 
   func retry(_ field: String) async {

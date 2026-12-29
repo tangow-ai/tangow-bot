@@ -33,6 +33,7 @@ struct Chat: Decodable, Hashable, Identifiable {
   var sectionId: String? = nil
   var pinned: Bool? = nil
   var shared: Bool? = nil
+  var isShared: Bool? = nil
   var canMute: Bool? = nil
   var spaceId: String? = nil
   /// The bots of a group; none for a chat with one bot.
@@ -135,6 +136,12 @@ actor Engine {
   private var context: JSContext?
 
   private func call<T: Decodable>(_ name: String, _ arguments: [Any]) throws -> T {
+    let value = try invoke(name, arguments)
+    guard value.isString, let string = value.toString() else { throw CocoaError(.coderInvalidValue) }
+    return try JSONDecoder().decode(T.self, from: Data(string.utf8))
+  }
+
+  private func invoke(_ name: String, _ arguments: [Any]) throws -> JSValue {
     if context == nil {
       guard let js = JSContext(),
         let url = Bundle.main.url(forResource: "engine", withExtension: "js")
@@ -154,9 +161,17 @@ actor Engine {
     guard let js = context,
       let value = js.objectForKeyedSubscript("engine")?.invokeMethod(
         name, withArguments: arguments),
-      js.exception == nil, value.isString, let string = value.toString()
+      js.exception == nil
     else { throw CocoaError(.coderInvalidValue) }
-    return try JSONDecoder().decode(T.self, from: Data(string.utf8))
+    return value
+  }
+
+  func primaryDecision(shared: Bool, refusal: String = "") throws -> String {
+    let read = try invoke("primaryDecision", [shared, refusal])
+    guard let result = read.call(withArguments: []), result.isString else {
+      throw CocoaError(.coderInvalidValue)
+    }
+    return result.toString()
   }
 
   /// An address as the browser's `URL` words it.
@@ -185,8 +200,8 @@ actor Engine {
     try call("preference", [locale, me, zone])
   }
 
-  func threadMenu(shared: Bool) throws -> [ThreadAction] {
-    try call("threadMenu", [shared])
+  func threadMenu(shared: Bool, primary: Bool = false, isShared: Bool = false) throws -> [ThreadAction] {
+    try call("threadMenu", [shared, primary, isShared])
   }
 
   func request(_ name: String) throws -> Read { try call("request", [name]) }

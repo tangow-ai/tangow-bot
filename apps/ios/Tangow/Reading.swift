@@ -18,6 +18,7 @@ struct ConversationTitle<Heading: View>: View {
 
   var body: some View {
     let chat = conversation.chat
+    let primary = conversation.session?.primary?.id == chat.id
     heading
       .contextMenu {
         ForEach(actions) { action in
@@ -34,10 +35,11 @@ struct ConversationTitle<Heading: View>: View {
           }.disabled(conversation.clearing || page?.busy == true)
         }
       }
-      .task(id: chat.shared) {
+      .task(id: [chat.shared, chat.isShared, primary]) {
         guard let session = conversation.session else { return }
         page = BotModel(session, id: chat.id, chat: chat)
-        actions = (try? await session.engine?.threadMenu(shared: chat.shared == true)) ?? []
+        actions = (try? await session.engine?.threadMenu(
+          shared: chat.shared == true, primary: primary, isShared: chat.isShared == true)) ?? []
       }
       .sheet(isPresented: $sharing) { if let page { BotShare(page: page) } }
       .alert(t("Clear conversation?"), isPresented: $clearing) {

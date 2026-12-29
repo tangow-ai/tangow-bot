@@ -79,6 +79,7 @@ struct BotPage: View {
         dismiss()
       }
     }
+    .onChange(of: page.session.primary?.id) { _, id in page.viewerPrimary = id }
     .task { await page.routines.read(page) }
     .task(id: tab == .knowledge ? page.memoryVersion + revision : nil) {
       if tab == .knowledge { await page.memories.load(page) }
@@ -159,10 +160,10 @@ struct BotPage: View {
     }
     .sheet(isPresented: $sharing, onDismiss: { revision += 1 }) { BotShare(page: page) }
     .toolbar {
-      if !page.locked {
+      if !page.locked && page.canShare {
         Menu(t("Actions for {name}", ["name": page.value("name")]), systemImage: "ellipsis") {
           Button(t("Share")) { sharing = true }
-          if page.session.primary?.id != page.id {
+          if !page.isPrimary {
             if page.personal && page.profile?.topLevel == true {
               Button(t("Set as primary bot")) { Task { await page.makePrimary() } }
             }
@@ -177,10 +178,23 @@ struct BotPage: View {
     .confirmBotRemoval(page.value("name"), deleting: $deleting) { memories in
       Task { await page.remove(memories: memories) }
     }
+    .alert(t("Set {name} as primary bot?", ["name": page.value("name")]),
+      isPresented: Bindable(page).confirmPrimary) {
+      Button(t("Cancel"), role: .cancel) {}
+      Button(t("Set as primary")) { Task { await page.makePrimary(stopSharing: true) } }
+    } message: {
+      Text(t("{name} will no longer be shared. Other people will lose access.",
+        ["name": page.value("name")]))
+    }
     .alert(
       page.issue ?? "",
       isPresented: Binding(get: { page.issue != nil }, set: { _ in page.issue = nil })
-    ) {}
+    ) {
+      if let consent = page.retryConsent {
+        Button(t("Cancel"), role: .cancel) { page.retryConsent = nil }
+        Button(t("Retry")) { Task { await page.makePrimary(stopSharing: consent) } }
+      }
+    }
   }
 
   private var labels: [String] {

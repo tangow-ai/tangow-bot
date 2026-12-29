@@ -18,8 +18,8 @@ import XCTest
       signOut(app)
     }
     if app.buttons["Réglages"].waitForExistence(timeout: 1) { resetLanguage() }
-    signIn(app)
     for mode in ["light", "dark"] {
+      signIn(app, password: "sharing")
       let french = mode == "dark"
       func capture(_ name: String) {
         let photo = XCTAttachment(screenshot: app.screenshot())
@@ -75,7 +75,30 @@ import XCTest
       capture("clear")
       cancel.tap()
       XCTAssertTrue(last.exists)
-      app.navigationBars.buttons.firstMatch.tap()
+      button("Helper 5").tap()
+      button(french ? "Actions pour" : "Actions for").tap()
+      app.buttons[french ? "Définir comme bot principal" : "Set as primary bot"].tap()
+      XCTAssertTrue(cancel.waitForExistence(timeout: 4))
+      capture("consent")
+      cancel.tap()
+      app.bar.buttons["Main bot"].tap()
+      let main = app.navigationBars.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Main bot'")).firstMatch
+      main.press(forDuration: 0.7)
+      let share = app.buttons[french ? "Partager" : "Share"]
+      share.tap()
+      let stop = app.buttons[french ? "Arrêter le partage" : "Stop sharing"]
+      XCTAssertTrue(stop.waitForExistence(timeout: 5))
+      capture("stop")
+      stop.tap()
+      XCTAssertTrue(main.wait(for: \.isHittable, toEqual: true, timeout: 5))
+      main.press(forDuration: 0.7)
+      XCTAssertTrue(clear.waitForExistence(timeout: 4))
+      XCTAssertFalse(share.exists)
+      capture("private")
+      clear.tap()
+      cancel.tap()
+      app.bar.buttons[french ? "Accueil" : "Home"].tap()
+      for _ in 0..<2 { app.navigationBars.buttons.firstMatch.tap() }
     }
     resetLanguage()
   }

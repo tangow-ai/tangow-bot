@@ -1,6 +1,12 @@
 import SwiftUI
 
+struct BotAccess: Decodable {
+  let shared, canShareAsPrimary: Bool
+  static let privateBot = BotAccess(shared: false, canShareAsPrimary: false)
+}
+
 struct BotSharing: Decodable {
+  let access: BotAccess
   let visibility, snapshot: String
   let keys, userIds: [String]
 }
@@ -8,6 +14,13 @@ struct BotSharing: Decodable {
 private struct UnknownSharing: Error {}
 
 extension BotModel {
+  func sharingChanged(_ access: BotAccess) {
+    drafts.version += 1
+    profile?.access = access
+    memoryVersion += 1
+    Task { await session.refresh(again: true) }
+  }
+
   func changeSharing(_ shown: BotSharing, _ fields: [String: String]) async throws -> BotSharing {
     guard !locked else { throw CancellationError() }
     let current: BotSharing = try await rpc("bots/sharing")
@@ -59,7 +72,7 @@ struct BotShare: View {
       return Person(userId: $0.userId, name: $0.name, photo: $0.image.flatMap(AccountState.decode))
     }
   }
-  struct Viewer: Decodable { let userId: String }
+  struct Viewer: Decodable { let userId: String; let primaryBotId: String? }
   struct Named: Decodable, Identifiable {
     let id, name: String
     let value: String?
@@ -80,6 +93,8 @@ struct BotShare: View {
       Form {
         if busy {
           ProgressView(t("Saving…"))
+        } else if let sharing, page.isPrimary {
+          Button(t("Stop sharing")) { save(sharing, ["enabled": "false"]) }
         } else if let sharing {
           Section {
             toggle(t("Everyone in {space}", ["space": space]), sharing.visibility == "space", [:])
@@ -121,6 +136,7 @@ struct BotShare: View {
         t("Share {name}", ["name": page.value("name")])
       )
       .navigationBarTitleDisplayMode(size.isAccessibilitySize ? .inline : .automatic)
+      .tint(Tokens.primary)
       .toolbar { Button(t("Done")) { dismiss() } }
       .task(id: attempt) { await load() }
     }
@@ -132,22 +148,29 @@ struct BotShare: View {
       isOn: Binding(
         get: { on },
         set: { enabled in
-          guard !busy, !page.locked, let sharing else { return }
-          busy = true
-          error = nil
-          Task {
-            defer { busy = false }
-            do {
-              var fields = args
-              fields["enabled"] = String(enabled)
-              self.sharing = try await page.changeSharing(sharing, fields)
-              page.memoryVersion += 1
-            } catch {
-              if error is UnknownSharing { self.sharing = nil }
-              self.error = settingsFailure(error, t("Could not save"))
-            }
-          }
+          guard let sharing else { return }
+          var fields = args
+          fields["enabled"] = String(enabled)
+          save(sharing, fields)
         }))
+  }
+
+  func save(_ shown: BotSharing, _ fields: [String: String]) {
+    guard !busy, !page.locked else { return }
+    busy = true
+    error = nil
+    Task {
+      defer { busy = false }
+      do {
+        let saved = try await page.changeSharing(shown, fields)
+        sharing = saved
+        page.sharingChanged(saved.access)
+        if page.isPrimary && saved.visibility == "private" { dismiss() }
+      } catch {
+        if error is UnknownSharing { sharing = nil }
+        self.error = settingsFailure(error, t("Could not save"))
+      }
+    }
   }
 
   func load() async {
@@ -160,6 +183,15 @@ struct BotShare: View {
       }
       page.profile = bot
       let viewer: Viewer = try await page.rpc("me")
+      page.viewerPrimary = viewer.primaryBotId
+      if page.isPrimary {
+        let state: BotSharing = try await page.rpc("bots/sharing")
+        if state.visibility == "private" {
+          page.sharingChanged(state.access)
+          dismiss()
+        } else { sharing = state }
+        return
+      }
       let members = try await page.session.ask(
         for: page.chat,
         { try await $0.botRequest("spaces/members", page.id, ["spaceId": bot.spaceId]) },

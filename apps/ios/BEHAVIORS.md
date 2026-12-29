@@ -992,3 +992,11 @@ People read “channel” everywhere, as in Expo since #952. The code and the se
 - Keep drafts on refusal, block a conflicting correction and reconcile a lost reply in the same channel (CreationTests.testChannelMemory).
 - Keep rows and Add with Retry after a network or server failure. Clear channel rows on refusal. Channel deletion leaves personal memory intact (CreationTests.testChannelMemory).
 - Drop the channel and editor when access, space or session changes.
+
+## S31 Private primary bots
+
+- Set a private bot as primary immediately, including when an older server omits the sharing flag.
+- Ask before removing access for a shared bot or after a sharing conflict. Cancel sends nothing (ReadingJourney.testRead).
+- Send consent only on confirmation and retain it on Retry. Check the current primary after a lost reply (BotSettingsTests.testPrimaryConsent).
+- Hide Share on the bot page and conversation menu for a private primary bot.
+- A shared primary bot offers only Stop sharing. Close after it becomes private and refresh Home and both menus (ReadingJourney.testRead).
