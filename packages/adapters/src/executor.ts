@@ -236,6 +236,7 @@ import {
   sessionEntryFromRow,
   sharedWithFilter,
   threadEventSeq,
+  trustedHelperQuestionReply,
   usableBots,
   withoutWakes,
 } from "@tangow/db";
@@ -5605,13 +5606,22 @@ export function createRunExecutor(deps: ExecutorDeps) {
             const helperId = String(args.helperId ?? "");
             const text = String(args.message ?? "").trim();
             if (!text) return finish({ error: "Write a message." });
+            const trustedSender = await canUseAgentEnvironment();
             const routed = await messageHelper(deps.prisma, {
               threadId: run.threadId,
               botId: run.botId,
               userId: run.userId,
               helperId,
               text,
-              environmentSecretsAllowed: await canUseAgentEnvironment(),
+              trustedSender,
+              trustAnswer:
+                run.trigger === "follow_up" && !run.sourceMessageId && !wakeRun
+                  ? async (tx, helper) =>
+                      !steeredByOthers &&
+                      (await helperEnvironmentAuthorized(tx, helper)) &&
+                      (await trustedHelperQuestionReply(tx, { ...run, sessionId }, helperId)) &&
+                      !steeredByOthers
+                  : undefined,
             });
             if (routed === "answered") await deps.jobs.enqueue(runContinueJob(helperId));
             return finish(

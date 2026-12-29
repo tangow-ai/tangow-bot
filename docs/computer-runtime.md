@@ -63,7 +63,7 @@ To let a bot use GitHub, store a token as the `GH_TOKEN` environment secret and 
 
 Only a space owner can manage environment secrets. A new secret starts with no bots unless the owner chooses some. Existing secrets are migrated to all bots. A selected bot receives the variable when a current space member starts the run in Tangow or when a trusted routine runs on behalf of a current member. If an outside message steers that run, subsequent commands stop receiving the variable. This applies to existing secrets too. Removing a person’s or bot’s access takes effect the next time the bot runs.
 
-A background helper can receive variables when its parent is authorized at launch and the helper still meets the space and bot rules. A message or answer from an unauthorized run cuts off the helper's access. Synchronous subagents use the parent run's tools and follow its access rules.
+A background helper can receive variables when its parent is authorized at launch and the helper still meets the space and bot rules. Outside messages and answers cut off the helper's access. When a helper's question wakes the parent of a request started in Tangow, the parent can answer that question without cutting access if the conversation has received no outside input. Replies after a wake from a trusted routine's helper cut off access. Synchronous subagents use the parent run's tools and follow its access rules.
 
 Webhooks, external messaging, follow-ups to outside messages, tasks sent by another bot, newly spawned bots' first tasks, and routines created by a bot outside a user-initiated run do not receive these variables. A turn woken by a background helper's report also starts without them.
 

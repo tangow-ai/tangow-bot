@@ -1809,7 +1809,11 @@ export async function messageHelper(
     userId: string;
     helperId: string;
     text: string;
-    environmentSecretsAllowed?: boolean;
+    trustedSender?: boolean;
+    trustAnswer?: (
+      tx: Prisma.TransactionClient,
+      helper: Pick<Run, "id" | "sessionId">,
+    ) => Promise<boolean>;
   },
 ): Promise<"answered" | "steered" | "ended" | "unknown"> {
   return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
@@ -1827,8 +1831,9 @@ export async function messageHelper(
     });
     if (!helper) return "unknown";
     const sessionId = helper.sessionId as SessionId;
-    const untrusted = input.environmentSecretsAllowed !== true;
     if (helper.status === "waiting_input") {
+      const trusted =
+        input.trustedSender || (await input.trustAnswer?.(tx, { id: input.helperId, sessionId }));
       const asked = await tx.sessionEntry.findFirstOrThrow({
         where: {
           sessionId,
@@ -1849,7 +1854,7 @@ export async function messageHelper(
           output: input.text,
           isError: false,
           artifactIds: [],
-          ...(untrusted ? { environmentSecretsAllowed: false as const } : {}),
+          ...(!trusted ? { environmentSecretsAllowed: false as const } : {}),
         },
       });
       await tx.run.update({ where: { id: input.helperId }, data: { status: "queued" } });
@@ -1868,7 +1873,7 @@ export async function messageHelper(
         botId: input.botId,
         userId: helper.userId,
         runId: input.helperId,
-        untrusted,
+        untrusted: input.trustedSender !== true,
       },
     });
     return "steered";
@@ -2486,9 +2491,9 @@ async function newestHelperEntry(
   scope: { threadId: string; botId: string },
   userId: string,
   { createdAtOrBefore }: { createdAtOrBefore?: Date } = {},
-): Promise<{ seq: number; helperId: string } | undefined> {
-  const [entry] = await tx.$queryRaw<Array<{ seq: number; helperId: string }>>`
-    SELECT e.seq, helper.id AS "helperId" FROM session_entries e
+): Promise<{ seq: number; helperId: string; type: string } | undefined> {
+  const [entry] = await tx.$queryRaw<Array<{ seq: number; helperId: string; type: string }>>`
+    SELECT e.seq, e.type, helper.id AS "helperId" FROM session_entries e
     JOIN sessions s ON s.id = e."sessionId"
     JOIN runs helper ON helper.id = e.payload ->> 'helperId'
     WHERE e."botId" = ${scope.botId} AND e.type IN ('helper.report', 'helper.question')
@@ -2502,7 +2507,7 @@ async function newestHelperEntry(
  * The run that started a helper chain. Start with the helper's parent or the wake itself.
  * Each hop goes back in time through the helper whose report or question caused the wake.
  */
-export async function helperOrigin(prisma: PrismaClient, runId: string) {
+export async function helperOrigin(prisma: Prisma.TransactionClient, runId: string) {
   const select = {
     id: true,
     threadId: true,
@@ -2514,12 +2519,14 @@ export async function helperOrigin(prisma: PrismaClient, runId: string) {
   } as const;
   let origin = await prisma.run.findUniqueOrThrow({ where: { id: runId }, select });
   const parentIds: string[] = [];
+  let wakeEntry: Awaited<ReturnType<typeof newestHelperEntry>>;
   for (let hop = 0; origin.trigger === "follow_up" && !origin.sourceMessage; hop++) {
     if (hop === 8) return undefined;
     const entry = await newestHelperEntry(prisma, origin, origin.userId, {
       createdAtOrBefore: origin.createdAt,
     });
     if (!entry) return undefined;
+    wakeEntry ??= entry;
     const helper = await prisma.run.findUnique({
       where: { id: entry.helperId },
       select: { parentRun: { select } },
@@ -2528,14 +2535,14 @@ export async function helperOrigin(prisma: PrismaClient, runId: string) {
     origin = helper.parentRun;
     parentIds.push(origin.id);
   }
-  return { ...origin, parentIds };
+  return { ...origin, parentIds, wakeEntry };
 }
 
 // Steering rows disappear when a turn ends. The session keeps the original posts, including
 // those that arrived after launch. A batch's source is its last post, so check the whole session
 // for a batched origin. A single wake can also answer reports from unrelated helper chains.
 export async function privateHelperWake(
-  prisma: PrismaClient,
+  prisma: Prisma.TransactionClient,
   sessionId: string,
   origin: NonNullable<Awaited<ReturnType<typeof helperOrigin>>>,
 ) {
@@ -2565,6 +2572,52 @@ export async function privateHelperWake(
         )))
     LIMIT 1`;
   return outside.length === 0;
+}
+
+export async function trustedHelperQuestionReply(
+  tx: Prisma.TransactionClient,
+  run: Pick<Run, "id" | "botId" | "userId" | "threadId" | "createdAt" | "sessionId">,
+  helperId: string,
+): Promise<boolean> {
+  const origin = await helperOrigin(tx, run.id);
+  if (origin?.wakeEntry?.type !== "helper.question") return false;
+  const earlier = await tx.run.aggregate({
+    where: {
+      ...conversationRunFilter,
+      botId: run.botId,
+      threadId: run.threadId,
+      userId: run.userId,
+      id: { not: run.id },
+      createdAt: { lte: run.createdAt },
+    },
+    _max: { historyThroughSeq: true },
+  });
+  const question = await tx.sessionEntry.findFirst({
+    where: {
+      sessionId: run.sessionId,
+      type: "helper.question",
+      payload: { path: ["helperId"], equals: helperId },
+    },
+    orderBy: { seq: "desc" },
+    select: { seq: true },
+  });
+  if (
+    !question ||
+    question.seq < (earlier._max.historyThroughSeq ?? 0) ||
+    question.seq > origin.wakeEntry.seq
+  )
+    return false;
+  const pendingOutside = await tx.steeringMessage.findFirst({
+    where: {
+      botId: run.botId,
+      userId: run.userId,
+      runId: null,
+      untrusted: true,
+      message: { sessionId: run.sessionId },
+    },
+    select: { id: true },
+  });
+  return !pendingOutside && (await privateHelperWake(tx, run.sessionId, origin));
 }
 
 // A helper reads only its own session and its wake may see a compacted thread.

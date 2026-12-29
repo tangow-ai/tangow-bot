@@ -36,7 +36,7 @@ export async function hasAgentEnvironmentAccess(
 }
 
 export async function helperEnvironmentAuthorized(
-  prisma: PrismaClient,
+  prisma: Pick<PrismaClient, "sessionEntry">,
   { id: runId, sessionId }: Pick<Run, "id" | "sessionId">,
 ): Promise<boolean> {
   const entries = await prisma.sessionEntry.findMany({
@@ -56,6 +56,7 @@ export async function helperEnvironmentAuthorized(
   );
 }
 
+/** The caller must first verify hasAgentEnvironmentAccess. */
 export async function allowedAgentEnvironment(
   prisma: PrismaClient,
   run: Pick<Run, "botId" | "spaceId" | "userId">,
