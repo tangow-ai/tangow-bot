@@ -1,5 +1,5 @@
 import type { AgentRuntime } from "@tangow/adapter-kit";
-import { CapturingNotificationProvider, WAKE_SKIPPED_NOTE } from "@tangow/adapters";
+import { CapturingNotificationProvider, localIso, WAKE_SKIPPED_NOTE } from "@tangow/adapters";
 import { ONCE_ROUTINE_CRON } from "@tangow/core";
 import {
   createGroupInTransaction,
@@ -275,8 +275,9 @@ it("silently sets, keeps and clears the widget on wakes, then corrects a bad dra
       expect(request) {
         const block = seen(request).split("<home_widget>").at(-1)?.split("</home_widget>")[0];
         expect(block).toContain("Train &amp; bus");
-        expect(block).toContain(IN_TWO_DAYS);
-        expect(block).toContain(`${at}: Bus &gt; station`);
+        // The person's clock, not UTC: a late frame must show their own date.
+        expect(block).toContain(`Expires: ${localIso(new Date(IN_TWO_DAYS), "Europe/Paris")}`);
+        expect(block).toContain(`${localIso(new Date(at), "Europe/Paris")}: Bus &gt; station`);
         expect(block).not.toContain("Platform 17");
       },
       response: { type: "text", text: "" },
@@ -313,6 +314,16 @@ it("silently sets, keeps and clears the widget on wakes, then corrects a bad dra
     { input, summary: input.summary },
     { input: { layout: null }, frames: [], expiresAt: null },
   ]);
+  // An "ask first" rule never pauses the widget: nothing leaves the person's own phone.
+  await run.prisma.actionApprovalRule.create({
+    data: {
+      spaceId: run.spaceId,
+      createdByUserId: run.userId,
+      effect: "require_approval",
+      matchKind: "tool",
+      matchValue: name,
+    },
+  });
   await run.continueRun(await run.send("Show my departure again."));
   run.model.assertComplete();
   expect((await versions()).slice(2)).toMatchObject([{ input }]);

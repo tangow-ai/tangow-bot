@@ -15,21 +15,23 @@ export function homeWidgetRule(tool: string) {
 - The look serves the fact. Make the main one readable in one second at arm's length in light and dark mode. Keep drawings clear of text and leave room for the longest line.`;
 }
 
+/** `localTime` writes a moment on the person's own clock, as the rest of the prompt does. */
 export function homeWidgetBlock(
   widget: {
     frames: HomeWidgetFrame[];
     setAt: string;
     expiresAt: string | null;
   } | null,
+  localTime: (iso: string) => string,
 ) {
   const [current, ...later] = widget?.frames ?? [];
   if (!widget || !current) return "<home_widget>empty</home_widget>";
   return [
     "<home_widget>",
     `Now: ${escapeDirectoryField(current.summary)}`,
-    `Set: ${widget.setAt}`,
-    `Expires: ${widget.expiresAt}`,
-    ...later.map((frame) => `${frame.at}: ${escapeDirectoryField(frame.summary)}`),
+    `Set: ${localTime(widget.setAt)}`,
+    `Expires: ${widget.expiresAt && localTime(widget.expiresAt)}`,
+    ...later.map((frame) => `${localTime(frame.at)}: ${escapeDirectoryField(frame.summary)}`),
     "</home_widget>",
   ].join("\n");
 }

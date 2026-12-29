@@ -128,6 +128,7 @@ import {
   isSecretAskBlock,
   isTerminal,
   isUserOpenedTrigger,
+  isValidTimezone,
   isWakeKind,
   LIVE_WORKER_STATES,
   MAIN_BOT_BLOCKED_TOOLS,
@@ -362,7 +363,7 @@ import {
   redactTranscript,
   sanitizeConnectorError,
 } from "./connector-safety.js";
-import { formatCurrentTimeInstruction, readUserTimeContext } from "./current-time.js";
+import { formatCurrentTimeInstruction, localIso, readUserTimeContext } from "./current-time.js";
 import type { DecisionProviderResolver } from "./decision-provider-factory.js";
 import { onOwnBot } from "./decision-provider-factory.js";
 import { resolveDeploymentModel } from "./deployment-model.js";
@@ -6415,10 +6416,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const journal =
           privateMemory && morningWake ? await journalContext(deps.prisma, run.userId) : undefined;
         const homeWidget = offered("set_home_widget");
+        const personZone =
+          personTime.timezone && isValidTimezone(personTime.timezone) ? personTime.timezone : "UTC";
         const turnHead = [
           homeWidget
             ? redactSecrets(
-                homeWidgetBlock(await readHomeWidget(deps.prisma, run.userId)),
+                homeWidgetBlock(await readHomeWidget(deps.prisma, run.userId), (iso) =>
+                  localIso(new Date(iso), personZone),
+                ),
                 promptSecrets,
               )
             : undefined,

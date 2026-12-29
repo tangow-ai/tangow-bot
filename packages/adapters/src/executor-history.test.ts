@@ -147,6 +147,8 @@ function fixture(
     groupMembers?: Array<{ id: string; name: string }>;
     /** The bot is its owner's primary bot. */
     primary?: boolean;
+    /** Someone else's message was steered into the run. */
+    steeredByOthers?: boolean;
     compaction?: boolean;
     model?: { provider: string; id: string };
     botModel?: { modelProvider: string; modelId: string; thinkingLevel: string | null };
@@ -191,7 +193,20 @@ function fixture(
       ...log.sessionEntry,
       findUnique: vi.fn(async () => options.source ?? null),
     },
-    steeringMessage: { findMany: async () => [] },
+    steeringMessage: {
+      findMany: async () =>
+        options.steeredByOthers
+          ? [
+              {
+                messageId: "e-9",
+                runId: RUN,
+                untrusted: true,
+                claimedAt: null,
+                message: { seq: 9 },
+              },
+            ]
+          : [],
+    },
     $queryRaw: log.queryRaw,
     $transaction: async (work: (tx: unknown) => unknown) => work(prisma),
     run: {
@@ -1248,6 +1263,7 @@ describe("default home widget access", () => {
     ["an external message", { run: { trigger: "messaging" } }],
     ["another person", { run: { userId: "other" } }],
     ["another space", { run: { spaceId: "other" } }],
+    ["a run steered by someone else", { steeredByOthers: true }],
   ] satisfies [string, Parameters<typeof fixture>[0]][])(
     "withholds state and rejects a direct call from %s",
     async (_, options) => {
@@ -2492,6 +2508,7 @@ describe("interactive executor sessions with durable history", () => {
     const remember = request.tools.find((tool) => tool.name === "remember")!;
     expect(Object.hasOwn(remember.inputSchema.properties as object, "about")).toBe(!untrusted);
     expect(f.allSpaces()).toBe(ownStart);
+    expect(request.tools.some((tool) => tool.name === "set_home_widget")).toBe(!untrusted);
     expect
       .soft(skill)
       .toMatchObject(
