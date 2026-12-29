@@ -1,6 +1,7 @@
 # Production bot vault
 
-The production Compose stack starts OpenBao on its internal data network.
+The production Compose stack starts OpenBao on its internal data network after
+the `migrate` service completes successfully.
 OpenBao initializes Transit and AppRole on first boot and stores their state
 in the production Postgres database in `openbao_kv_store`. The API and worker
 start after the OpenBao container starts. They can serve other features while
