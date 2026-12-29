@@ -4,6 +4,7 @@ import type { Actor, EntryId, MessageBlock, ThreadEntry, ThreadEntryOf } from "@
 import { routineShownText, secretRedactor } from "@tangow/core";
 import { ENTRY_ON_CHAIN } from "@tangow/db";
 import type { z } from "zod";
+import { webhookEventTitle } from "../webhook-inbound.js";
 import type { answer, TOOLS } from "./schemas.js";
 import type { Client } from "./tools.js";
 
@@ -160,11 +161,18 @@ function messagesOf(entries: readonly ThreadEntry[], clean: (value: string) => s
 
 function writtenBlocks(entry: ThreadEntry): MessageBlock[] {
   switch (entry.type) {
-    case "user.message":
-      // `card` repeats an answer its card holds; `parent` is a bot writing to its helper.
-      return entry.payload.source === "card" || entry.payload.source === "parent"
-        ? []
-        : entry.payload.blocks;
+    case "user.message": {
+      const { source, blocks } = entry.payload;
+      if (source === "parent") return [];
+      // Direct chat and automated deliveries share a source in the session log.
+      if (source === "channel") {
+        const first = blocks.find((block) => block.kind === "text");
+        if (first && webhookEventTitle(first.text)) return [];
+      }
+      return blocks;
+    }
+    case "effect.requested":
+      return entry.payload.card ? [entry.payload.card] : [];
     case "assistant.text":
     case "bot.text":
       return entry.payload.blocks;

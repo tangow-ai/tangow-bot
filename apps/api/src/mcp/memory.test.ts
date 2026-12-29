@@ -20,6 +20,7 @@ import { Hono } from "hono";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
+import { formatWebhookPrompt } from "../webhook-inbound.js";
 import { mountMcp } from "./http.js";
 
 const env = { signupsEnabled: "true", signupAllowlist: undefined };
@@ -449,6 +450,42 @@ describe("reading messages", () => {
     }
     const read = await result("read_messages", { bot: botId });
     expect(read.messages).toMatchObject([{ from: "bot", text: "Two meetings today." }]);
+  });
+
+  it("keeps card text, answers and direct chat but excludes delivery payloads and private proposals", async () => {
+    const { sessionId, botId } = person;
+    await commit(async (tx) => {
+      await appendSessionEntryInTransaction(tx, {
+        sessionId,
+        botId,
+        type: "effect.requested",
+        payload: {
+          effectId: "approve",
+          effectKind: "send_email",
+          proposal: { to: "private@example.test" },
+          card: { kind: "ask", text: "Send the report?" },
+        },
+      });
+      for (const [source, text] of [
+        ["card", "Yes"],
+        ["channel", formatWebhookPrompt({ event: "build", payload: "Delivery data" })],
+        ["channel", "Got it"],
+        ["parent", "Internal request"],
+      ] as const) {
+        await appendSessionEntryInTransaction(tx, {
+          sessionId,
+          botId,
+          type: "user.message",
+          payload: { source, blocks: TEXT(text) },
+        });
+      }
+    });
+    const read = await result("read_messages", { bot: botId });
+    expect(read.messages).toMatchObject([
+      { from: "bot", text: "Send the report?" },
+      { from: "user", text: "Yes" },
+      { from: "user", text: "Got it" },
+    ]);
   });
 
   it("finds messages behind more tool steps than a thread page holds", async () => {
