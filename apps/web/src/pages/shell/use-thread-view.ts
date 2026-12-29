@@ -22,7 +22,6 @@ import { activeThreadRuns } from "../../lib/thread-events";
 import type { CardAnswerTarget, MessageItem } from "../../lib/thread-items";
 import { useUnchanged } from "../../lib/use-unchanged";
 import type { CallThread } from "../CallView";
-import { memberName } from "../GroupPanel";
 import type { Roster } from "./use-roster";
 
 export function isWorking(
@@ -234,7 +233,8 @@ export function useThreadView(snapshot: ThreadState | null, roster: Roster) {
   }, [view.open, view.rows, currentRuns, othersRuns, snapshotPeople, groupPeople]);
   const waitingOn = useUnchanged(currentWaitingOn);
   const resolveTranscriptMemberName = useCallback(
-    (botId: string | undefined) => memberName(transcriptMembers, botId),
+    (botId: string | undefined) =>
+      transcriptMembers?.find((member) => member.botId === botId)?.name,
     [transcriptMembers],
   );
 

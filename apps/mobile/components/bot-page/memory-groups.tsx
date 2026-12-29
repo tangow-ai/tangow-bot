@@ -1,6 +1,6 @@
 import { memoryAppNames, memoryDate, memoryOrigin, useObservations } from "@tangow/chat-ui/memory";
 import type { BotSharing, MemoryDocument, MemoryRecord } from "@tangow/contracts";
-import { memoryGroupLines, showsTeamMemory } from "@tangow/core";
+import { channelMemoryGroup, memoryGroupLines, showsTeamMemory } from "@tangow/core";
 import { useIsFocused, useNavigation, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, Platform } from "react-native";
@@ -12,11 +12,13 @@ import { Group, GroupAction, LoadFailed, LoadingRows, QuietLine, Row, useFocused
 
 export function MemoryGroups({
   botId,
+  groupId,
   supportsRemoved,
   epoch,
   readOnly,
 }: {
   botId?: string;
+  groupId?: string;
   supportsRemoved?: boolean;
   epoch?: number;
   readOnly?: boolean;
@@ -27,6 +29,10 @@ export function MemoryGroups({
   const [restoring, setRestoring] = useState(false);
   const [expanded, setExpanded] = useState(new Set<string | null>());
   const { read, retry, reload } = useFocusedRead(async () => {
+    if (groupId)
+      return {
+        groups: [channelMemoryGroup(await rpc<MemoryRecord[]>("memory/listRecords", { groupId }))],
+      };
     if (!botId) return { groups: await accountMemory() };
     const [records, notes, sharing, removed] = await Promise.all([
       rpc<MemoryRecord[]>("memory/listRecords", { botId }).catch(() => null),
@@ -37,7 +43,7 @@ export function MemoryGroups({
         : [],
     ]);
     return { records, notes, sharing, removed };
-  }, [botId, epoch, supportsRemoved]);
+  }, [botId, groupId, epoch, supportsRemoved]);
   if (read.kind !== "ready")
     return (
       <Group label={t("Memory")}>
@@ -73,7 +79,7 @@ export function MemoryGroups({
         labelLines={0}
         chevron
         onPress={() =>
-          router.push({ pathname: "/bot-memory", params: { botId, recordId: record.id } })
+          router.push({ pathname: "/bot-memory", params: { botId, groupId, recordId: record.id } })
         }
       />
     );
@@ -100,14 +106,20 @@ export function MemoryGroups({
       return (
         <Group
           key={spaceId ?? "user"}
-          label={spaceName === null ? t("About you") : t("About {spaceName}", { spaceName })}
+          label={
+            groupId
+              ? t("Memory")
+              : spaceName === null
+                ? t("About you")
+                : t("About {spaceName}", { spaceName })
+          }
           trailing={
             <GroupAction
               label={t("Add")}
               onPress={() =>
                 router.push({
                   pathname: "/bot-memory",
-                  params: { add: "1", spaceId: spaceId ?? undefined },
+                  params: { add: "1", groupId, spaceId: spaceId ?? undefined },
                 })
               }
             />
