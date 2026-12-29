@@ -52,7 +52,7 @@ struct FreshMemory: View {
           if let row {
             memoryDate(row.createdAt, origin: row.origin)
             HStack {
-              if let source = row.source {
+              if page.channel == nil, let source = row.source {
                 Button {
                   leave(source)
                 } label: {
@@ -154,7 +154,7 @@ struct FreshMemory: View {
         if delete, let row {
           let id = try await recordSave.deletionID(row.id, target: target, on: page)
           let deleted = page.id.isEmpty
-            ? await page.session.account.memories.forget(id, on: page)
+            ? await (page.channelMemory ?? page.session.account.memories).forget(id, on: page)
             : await page.memories.forget(id, on: page)
           if !deleted { throw Failure.server }
         } else if let note {

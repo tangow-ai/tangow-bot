@@ -56,6 +56,52 @@ import XCTest
     XCTAssertTrue(session.forms.isEmpty)
   }
 
+  func testChannelMemory() async throws {
+    let form = session.form(.edit("crew"), in: "t")
+    let page = BotModel(session, id: "", channel: form)
+    let list = try XCTUnwrap(page.channelMemory)
+    let personal = #"{"id":"mine","scope":"user","text":"Brief","createdAt":"","canDelete":true}"#
+    server.answers["memory/listRecords"] = { #"{"json":[\#(personal)]}"# }
+    await list.load(page)
+    XCTAssertEqual(list.groups?.first?.lines.count, 0)
+    server.answers["memory/save"] = { throw Failure.rejected("Invalid input") }
+    do {
+      try await RecordSave().save(.add(nil, nil), "Brief", on: page)
+      XCTFail("An old server rejected this channel input")
+    } catch Failure.rejected {}
+    XCTAssertEqual(server.bodies["memory/save"] as? [[String: String]], [
+      ["groupId": "crew", "text": "Brief"]
+    ])
+    server.answers["memory/save"] = { [server] in
+      server.answers["memory/listRecords"] = {
+        #"{"json":[\#(personal),{"id":"new","scope":"group","text":"Brief","createdAt":"","canDelete":true}]}"#
+      }
+      throw URLError(.networkConnectionLost)
+    }
+    let save = RecordSave()
+    try await save.save(.add(nil, nil), "Brief", on: page)
+    server.answers["memory/save"] = { throw Failure.rejected("Memory changed elsewhere. Your edits weren’t saved.") }
+    do {
+      try await save.save(.add(nil, nil), "Changed", on: page)
+      XCTFail("Overwrote a newer correction")
+    } catch Failure.rejected(let reason) {
+      XCTAssertEqual(reason, "Memory changed elsewhere. Your edits weren’t saved.")
+    }
+    XCTAssertEqual(server.bodies["memory/save"]?.last as? [String: String],
+      ["groupId": "crew", "id": "new", "text": "Changed"])
+    await list.forget("new", on: page)
+    XCTAssertEqual(server.bodies["memory/delete"]?.first as? [String: String],
+      ["groupId": "crew", "id": "new"])
+    for body in try XCTUnwrap(server.bodies["memory/listRecords"]) {
+      XCTAssertEqual(body as? [String: String], ["groupId": "crew"])
+    }
+    for path in ["memory/listRecords", "memory/save", "memory/delete"] {
+      XCTAssertEqual(server.spaces[path], "t")
+    }
+    form.finished = true
+    XCTAssertFalse(page.current)
+  }
+
   func testGroupUpdateAfterDeparture() async throws {
     let draft = session.form(.edit("g"), in: "s")
     server.answers["groups/list"] = {

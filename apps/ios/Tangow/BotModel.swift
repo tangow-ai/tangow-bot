@@ -45,11 +45,15 @@ struct BotActivity: Decodable {
   let session: Session
   let id: String
   let chat: Chat?
+  let channel: GroupForm?
+  let channelMemory: AccountMemory?
   private weak var engine: Engine?
   let space: String?
   private let generation: Int
   var current: Bool {
-    session.engine === engine && engine != nil && (id.isEmpty || (session.selected == space && session.revision == generation))
+    guard session.engine === engine, engine != nil else { return false }
+    if let channel { return !channel.finished && session.revision == generation }
+    return id.isEmpty || (session.selected == space && session.revision == generation)
   }
   var supportsRemoved: Bool { !locked && profile?.owner == true && nightAvailable }
   var nightAvailable = false
@@ -88,7 +92,9 @@ struct BotActivity: Decodable {
   var memoryVersion = 0
   var scratchDraft = ""
 
-  init(_ session: Session, id: String, chat: Chat? = nil) {
+  init(_ session: Session, id: String, chat: Chat? = nil, channel: GroupForm? = nil) {
+    self.channel = channel
+    channelMemory = channel == nil ? nil : AccountMemory()
     self.session = session
     self.id = id
     drafts = session.botDrafts[id] ?? BotDrafts()
@@ -104,8 +110,14 @@ struct BotActivity: Decodable {
     context: [String: String] = [:], in fixedSpace: String? = nil
   ) async throws -> T {
     guard current, !gone else { throw CancellationError() }
+    var input = args
+    if let channel {
+      guard !channel.kind.id.isEmpty else { throw CancellationError() }
+      input["groupId"] = channel.kind.id
+    }
     let result: T = try await session.ask(
-      for: chat, in: fixedSpace, accountOnly: id.isEmpty, { try await $0.botRequest(path, id, args) },
+      for: chat, in: channel?.key.space ?? fixedSpace, accountOnly: id.isEmpty && channel == nil,
+      { try await $0.botRequest(path, id, input) },
       then: { try await $0.botReply(path, $1, context) })
     guard current, !gone else { throw CancellationError() }
     return result
