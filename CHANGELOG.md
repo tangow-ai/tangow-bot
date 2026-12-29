@@ -28,7 +28,7 @@ How to write an entry:
 
 #### Changed
 
-- On web, desktop and mobile, bots now receive environment secrets only for eligible runs started in Tangow or by trusted routines, so webhooks, outside messages and background helpers lose shell access to these variables, including for existing secrets.
+- On web, desktop and mobile, bots now receive environment secrets only for eligible runs started in Tangow or by trusted routines and their authorized background helpers, so webhooks and outside messages lose shell access to these variables, including for existing secrets.
 - Bots can now fill embedded website forms on web, desktop and mobile.
 - On web, desktop and mobile, bots can now use memory in a channel while you’re the only person there, and adding another person stops ongoing runs and turns private memory off.
 

@@ -248,6 +248,8 @@ const EntryShapes = z.discriminatedUnion("type", [
       replaces: EntryId.optional(),
       /** The session of the background helper the call started. */
       sessionId: SessionId.optional(),
+      /** A background helper received its answer from a run without environment access. */
+      environmentSecretsAllowed: z.literal(false).optional(),
     }),
   ),
   runEntry(
@@ -257,6 +259,8 @@ const EntryShapes = z.discriminatedUnion("type", [
       model: RunModel,
       effort: ThinkingLevelSchema.nullable(),
       routing: RunModelDecisionSchema.optional(),
+      /** The server authorized this background helper to use its bot's environment secrets. */
+      environmentSecretsAllowed: z.literal(true).optional(),
     }),
   ),
   runEntry("run.finished", RunOutcome),
