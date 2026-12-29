@@ -118,6 +118,34 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
     }
   });
 
+  it("bounds stored registration metadata and rejects misleading names", async () => {
+    const agent = new Agent(h.handler);
+    const register = (fields: Record<string, unknown>) =>
+      agent.post("/api/auth/oauth2/register", {
+        redirect_uris: [CALLBACK],
+        token_endpoint_auth_method: "none",
+        ...fields,
+      });
+    const good = await register({ client_name: "A".repeat(80) });
+    expect(good.status).toBe(201);
+    const before = await prisma.oauthClient.count();
+    for (const fields of [
+      { client_name: "A".repeat(81) },
+      { client_name: "Bot\nName" },
+      { client_name: "Bot\u202eName" },
+      { client_name: "Bot\u200bName" },
+      { redirect_uris: Array.from({ length: 11 }, (_, i) => CALLBACK + i) },
+      { redirect_uris: [CALLBACK + "a".repeat(2048)] },
+      { software_id: "s".repeat(2049) },
+      { contacts: Array(11).fill("bot@example.test") },
+      { metadata: { description: "x".repeat(32 * 1024) } },
+    ]) {
+      const response = await register(fields);
+      expect.soft(response.status).toBe(400);
+    }
+    expect(await prisma.oauthClient.count()).toBe(before);
+  });
+
   it("refuses a foreign resource, unusable scopes and prompts other than consent", async () => {
     const client = await h.register();
     const { challenge } = pkce();

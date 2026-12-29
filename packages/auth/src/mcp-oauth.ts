@@ -89,6 +89,20 @@ function returnDestination(query: URLSearchParams) {
   return { kind: "scheme", scheme: uri.protocol.slice(0, -1) };
 }
 
+// Bound the public registration record, including optional lists and nested client metadata.
+function boundedRegistration(body: Fields) {
+  const name = body.client_name;
+  if (
+    name !== undefined &&
+    (typeof name !== "string" || name.length > 80 || /[\p{Cc}\p{Cf}]/u.test(name))
+  )
+    return false;
+  const fits = (value: unknown) => typeof value !== "string" || value.length <= 2048;
+  return Object.values(body).every((value) =>
+    Array.isArray(value) ? value.length <= 10 && value.every(fits) : fits(value),
+  );
+}
+
 function hasOAuthQueryField(contentType: string, text: string): boolean {
   if (contentType.includes("json")) {
     try {
@@ -219,6 +233,9 @@ export function createMcpOAuthHandler(
     const body = await readJson(request);
     if ("oauth_query" in body) throw invalidRequest();
     const method = body.token_endpoint_auth_method;
+    const metadata = JSON.stringify(body);
+    if (Buffer.byteLength(metadata) > 32 * 1024 || !boundedRegistration(body))
+      throw new HttpError(400, "invalid_client_metadata");
     if (
       method !== undefined &&
       !(typeof method === "string" && (MCP_AUTH_METHODS as readonly string[]).includes(method))
@@ -227,7 +244,7 @@ export function createMcpOAuthHandler(
     }
     const headers = withoutCookies(request);
     headers.delete("authorization");
-    return callProvider(requestWith(request, headers, JSON.stringify(body)));
+    return callProvider(requestWith(request, headers, metadata));
   };
 
   const formEndpoint = async (request: Request, fields: readonly string[], source: boolean) => {
