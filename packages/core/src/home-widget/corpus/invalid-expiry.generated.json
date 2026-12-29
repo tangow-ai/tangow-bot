@@ -1,0 +1,27 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Départ",
+    "layout": {
+      "tree": {
+        "type": "text",
+        "value": "Départ"
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z",
+    "later": [
+      {
+        "at": "2026-03-12T23:59:00.000Z",
+        "layout": {
+          "tree": {
+            "type": "text",
+            "value": "Départ"
+          }
+        }
+      }
+    ]
+  },
+  "expected": {
+    "errors": ["later[0].at: Choose a time before expires_at."]
+  }
+}

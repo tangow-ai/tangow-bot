@@ -1,0 +1,251 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Départ pour Lisbonne le 24 mars, dans 12 jours, pour 5 nuits, 22 degrés prévus.",
+    "layout": {
+      "background": {
+        "linear": ["#0B5C8C", "#E8864A"],
+        "from": [0, 0],
+        "to": [1, 1]
+      },
+      "tree": {
+        "type": "vstack",
+        "align": "leading",
+        "spacing": 4,
+        "padding": 16,
+        "width": "fill",
+        "height": "fill",
+        "children": [
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "icon",
+                "name": "plane-takeoff",
+                "size": 15,
+                "color": "#FFFFFF",
+                "accent": true
+              },
+              {
+                "type": "text",
+                "value": "Lisbonne",
+                "size": 17,
+                "weight": "semibold",
+                "color": "#FFFFFF"
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "text",
+                "value": "24 mars",
+                "size": 15,
+                "weight": "medium",
+                "color": "#FFFFFF"
+              }
+            ]
+          },
+          {
+            "type": "spacer"
+          },
+          {
+            "type": "text",
+            "value": "J-12",
+            "size": 56,
+            "weight": "bold",
+            "design": "rounded",
+            "color": "#FFFFFF",
+            "accent": true
+          },
+          {
+            "type": "spacer"
+          },
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "icon",
+                "name": "moon-star",
+                "size": 14,
+                "color": "#FFFFFF"
+              },
+              {
+                "type": "text",
+                "value": "5 nuits",
+                "size": 15,
+                "color": "#FFFFFF"
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "icon",
+                "name": "sun",
+                "size": 14,
+                "color": "#FFFFFF"
+              },
+              {
+                "type": "text",
+                "value": "22° prévus",
+                "size": 15,
+                "color": "#FFFFFF"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Départ pour Lisbonne le 24 mars, dans 12 jours, pour 5 nuits, 22 degrés prévus.",
+        "background": {
+          "from": [0, 0],
+          "to": [1, 1],
+          "linear": ["#0B5C8C", "#E8864A"]
+        },
+        "tree": {
+          "type": "vstack",
+          "align": "leading",
+          "spacing": 4,
+          "padding": 16,
+          "width": "fill",
+          "height": "fill",
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "path",
+                  "accent": true,
+                  "width": 15,
+                  "height": 15,
+                  "viewBox": [24, 24],
+                  "d": "M2 22H22 M6.36 17.4L4 17 2 13 3.1 12.45C3.666 12.165 4.334 12.165 4.9 12.45L5.07 12.55C5.636 12.835 6.304 12.835 6.87 12.55L8 12 5 6 5.9 5.55C6.578 5.216 7.387 5.294 7.99 5.75L12.01 8.75C12.615 9.21 13.429 9.288 14.11 8.95L18.3 6.89C18.835 6.62 19.452 6.559 20.03 6.72L21 7C21.406 7.113 21.739 7.402 21.908 7.788 22.077 8.174 22.063 8.616 21.87 8.99L21.49 9.75C21.26 10.21 20.89 10.59 20.42 10.83L7.58 17.2C7.202 17.387 6.775 17.45 6.36 17.38Z",
+                  "stroke": "#FFFFFF",
+                  "strokeWidth": 1.25,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 17,
+                  "weight": "semibold",
+                  "color": "#FFFFFF",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Lisbonne",
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 15,
+                  "weight": "medium",
+                  "color": "#FFFFFF",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "24 mars",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            },
+            {
+              "type": "spacer",
+              "frameAlign": "center"
+            },
+            {
+              "size": 56,
+              "weight": "bold",
+              "color": "#FFFFFF",
+              "design": "rounded",
+              "tracking": 0,
+              "lines": 1,
+              "align": "leading",
+              "type": "text",
+              "value": "J-12",
+              "accent": true,
+              "frameAlign": "leading"
+            },
+            {
+              "type": "spacer",
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "path",
+                  "width": 14,
+                  "height": 14,
+                  "viewBox": [24, 24],
+                  "d": "M18 5H22 M20 3V7 M20.985 12.486C20.724 17.323 16.68 21.086 11.837 20.999 6.993 20.913 3.087 17.007 3 12.163 2.912 7.32 6.675 3.276 11.512 3.014 11.917 2.992 12.129 3.474 11.914 3.817 10.433 6.186 10.784 9.264 12.759 11.24 14.735 13.215 17.813 13.566 20.182 12.085 20.526 11.87 21.007 12.081 20.985 12.486",
+                  "stroke": "#FFFFFF",
+                  "strokeWidth": 1.1666666666666667,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 15,
+                  "weight": "regular",
+                  "color": "#FFFFFF",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "5 nuits",
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "path",
+                  "width": 14,
+                  "height": 14,
+                  "viewBox": [24, 24],
+                  "d": "M8 12C8 14.209 9.791 16 12 16 14.209 16 16 14.209 16 12 16 9.791 14.209 8 12 8 9.791 8 8 9.791 8 12Z M12 2V4 M12 20V22 M4.93 4.93L6.34 6.34 M17.66 17.66L19.07 19.07 M2 12H4 M20 12H22 M6.34 17.66L4.93 19.07 M19.07 4.93L17.66 6.34",
+                  "stroke": "#FFFFFF",
+                  "strokeWidth": 1.1666666666666667,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 15,
+                  "weight": "regular",
+                  "color": "#FFFFFF",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "22° prévus",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            }
+          ],
+          "frameAlign": "leading"
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}

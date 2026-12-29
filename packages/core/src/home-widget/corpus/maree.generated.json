@@ -1,0 +1,472 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Marées du jeudi 12 mars : basse à 05:12 (0,8 m), haute à 11:24 (4,6 m), basse à 17:41 (1,1 m), haute à 23:50 (4,3 m).",
+    "layout": {
+      "background": {
+        "light": "#F2F8FC",
+        "dark": "#0B1D2A"
+      },
+      "tree": {
+        "type": "vstack",
+        "align": "leading",
+        "spacing": 10,
+        "padding": 16,
+        "width": "fill",
+        "height": "fill",
+        "children": [
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "icon",
+                "name": "waves-horizontal",
+                "size": 15,
+                "color": {
+                  "light": "#0A6FB0",
+                  "dark": "#5CC0F5"
+                }
+              },
+              {
+                "type": "text",
+                "value": "Marées",
+                "size": 15,
+                "weight": "semibold",
+                "color": "foreground"
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "text",
+                "value": "jeu. 12 mars",
+                "size": 13,
+                "color": "muted"
+              }
+            ]
+          },
+          {
+            "type": "path",
+            "d": "M65 46 C104 46 104 4 143 4 C182 4 182 43 221 43 C260 43 260 7 298 7",
+            "viewBox": [300, 50],
+            "stroke": {
+              "light": "#0A6FB0",
+              "dark": "#5CC0F5"
+            },
+            "strokeWidth": 2.5,
+            "width": "fill",
+            "height": 42,
+            "accent": true
+          },
+          {
+            "type": "hstack",
+            "children": [
+              {
+                "type": "vstack",
+                "align": "leading",
+                "spacing": 1,
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "Basse",
+                    "size": 11,
+                    "color": "muted"
+                  },
+                  {
+                    "type": "text",
+                    "value": "05:12",
+                    "size": 18,
+                    "weight": "semibold",
+                    "design": "rounded",
+                    "color": "foreground"
+                  },
+                  {
+                    "type": "text",
+                    "value": "0,8 m",
+                    "size": 12,
+                    "color": "muted"
+                  }
+                ]
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "vstack",
+                "align": "leading",
+                "spacing": 1,
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "Haute",
+                    "size": 11,
+                    "color": "muted"
+                  },
+                  {
+                    "type": "text",
+                    "value": "11:24",
+                    "size": 18,
+                    "weight": "semibold",
+                    "design": "rounded",
+                    "color": "foreground"
+                  },
+                  {
+                    "type": "text",
+                    "value": "4,6 m",
+                    "size": 12,
+                    "color": "muted"
+                  }
+                ]
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "vstack",
+                "align": "leading",
+                "spacing": 1,
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "Basse",
+                    "size": 11,
+                    "color": "muted"
+                  },
+                  {
+                    "type": "text",
+                    "value": "17:41",
+                    "size": 18,
+                    "weight": "semibold",
+                    "design": "rounded",
+                    "color": "foreground"
+                  },
+                  {
+                    "type": "text",
+                    "value": "1,1 m",
+                    "size": 12,
+                    "color": "muted"
+                  }
+                ]
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "vstack",
+                "align": "leading",
+                "spacing": 1,
+                "children": [
+                  {
+                    "type": "text",
+                    "value": "Haute",
+                    "size": 11,
+                    "color": "muted"
+                  },
+                  {
+                    "type": "text",
+                    "value": "23:50",
+                    "size": 18,
+                    "weight": "semibold",
+                    "design": "rounded",
+                    "color": "foreground"
+                  },
+                  {
+                    "type": "text",
+                    "value": "4,3 m",
+                    "size": 12,
+                    "color": "muted"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Marées du jeudi 12 mars : basse à 05:12 (0,8 m), haute à 11:24 (4,6 m), basse à 17:41 (1,1 m), haute à 23:50 (4,3 m).",
+        "background": {
+          "light": "#F2F8FC",
+          "dark": "#0B1D2A"
+        },
+        "tree": {
+          "type": "vstack",
+          "align": "leading",
+          "spacing": 10,
+          "padding": 16,
+          "width": "fill",
+          "height": "fill",
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "path",
+                  "width": 15,
+                  "height": 15,
+                  "viewBox": [24, 24],
+                  "d": "M2 12Q4.5 14 7 12 9.5 10 12 12 14.5 14 17 12 19.5 10 22 12 M2 19Q4.5 21 7 19 9.5 17 12 19 14.5 21 17 19 19.5 17 22 19 M2 5Q4.5 7 7 5 9.5 3 12 5 14.5 7 17 5 19.5 3 22 5",
+                  "stroke": {
+                    "light": "#0A6FB0",
+                    "dark": "#5CC0F5"
+                  },
+                  "strokeWidth": 1.25,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 15,
+                  "weight": "semibold",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Marées",
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 13,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "jeu. 12 mars",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            },
+            {
+              "type": "path",
+              "d": "M65 46 C104 46 104 4 143 4 C182 4 182 43 221 43 C260 43 260 7 298 7",
+              "viewBox": [300, 50],
+              "stroke": {
+                "light": "#0A6FB0",
+                "dark": "#5CC0F5"
+              },
+              "strokeWidth": 2.5,
+              "width": "fill",
+              "height": 42,
+              "accent": true,
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "children": [
+                {
+                  "type": "vstack",
+                  "align": "leading",
+                  "spacing": 1,
+                  "children": [
+                    {
+                      "size": 11,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Basse",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 18,
+                      "weight": "semibold",
+                      "color": "foreground",
+                      "design": "rounded",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "05:12",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 12,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "0,8 m",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "vstack",
+                  "align": "leading",
+                  "spacing": 1,
+                  "children": [
+                    {
+                      "size": 11,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Haute",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 18,
+                      "weight": "semibold",
+                      "color": "foreground",
+                      "design": "rounded",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "11:24",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 12,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "4,6 m",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "vstack",
+                  "align": "leading",
+                  "spacing": 1,
+                  "children": [
+                    {
+                      "size": 11,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Basse",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 18,
+                      "weight": "semibold",
+                      "color": "foreground",
+                      "design": "rounded",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "17:41",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 12,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "1,1 m",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "vstack",
+                  "align": "leading",
+                  "spacing": 1,
+                  "children": [
+                    {
+                      "size": 11,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Haute",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 18,
+                      "weight": "semibold",
+                      "color": "foreground",
+                      "design": "rounded",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "23:50",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 12,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "4,3 m",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "spacing": 0,
+              "frameAlign": "center"
+            }
+          ],
+          "frameAlign": "leading"
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}
