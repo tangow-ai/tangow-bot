@@ -201,7 +201,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
         { effect: "require_approval", matchKind: "category", matchValue: "email" },
       ],
       ["approvalRules/remove", { id: "missing-rule" }],
-      ["artifacts/list", { botId: "missing-bot" }],
+      ["artifacts/list"],
       ["usage/breakdown", { period: "30d" }],
       ["export/bot", { botId: "missing-bot" }],
       ["notifications/registerPush", { token: "ExponentPushToken[not-real]" }],
@@ -371,7 +371,6 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["scratchpad/create", { botId: ownerBot.id, title: "Stolen item" }],
       ["skills/list", { botId: ownerBot.id }],
       ["skills/start", { botId: ownerBot.id, goal: "Intruder demo" }],
-      ["artifacts/list", { botId: ownerBot.id }],
       [
         "artifacts/create",
         {

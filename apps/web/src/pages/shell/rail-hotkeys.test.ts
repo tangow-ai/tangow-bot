@@ -11,6 +11,8 @@ describe("railHotkey", () => {
     expect(railHotkey(key({ metaKey: true, key: "j", code: "KeyJ" }), true)).toBe("primary");
     expect(railHotkey(key({ metaKey: true, key: "1", code: "Digit1" }), true)).toBe("home");
     expect(railHotkey(key({ metaKey: true, key: "2", code: "Digit2" }), true)).toBe("your-turn");
+    // AZERTY types '"' for 3: the key's place still opens the Library.
+    expect(railHotkey(key({ metaKey: true, key: '"', code: "Digit3" }), true)).toBe("library");
     expect(railHotkey(key({ metaKey: true, ctrlKey: true, key: "s", code: "KeyS" }), true)).toBe(
       "toggle-column",
     );

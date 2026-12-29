@@ -1,6 +1,13 @@
 import { rpc } from "./rpc";
 
-export type ArtifactTarget = { botId: string } | { groupId: string };
+/** Where an artifact is read: its thread, and when it is not the current space's, that space. */
+export type ArtifactTarget = ({ botId: string } | { groupId: string }) & { spaceId?: string };
+
+/** Reads an artifact in its own space, whichever space the sidebar shows. */
+export function readArtifact({ spaceId, ...thread }: ArtifactTarget, artifactId: string) {
+  const input = { ...thread, artifactId };
+  return spaceId ? rpc.artifacts.get(input, { context: { spaceId } }) : rpc.artifacts.get(input);
+}
 
 export function decodeArtifactBase64(contentBase64: string): Uint8Array {
   const binary = atob(contentBase64);
@@ -15,7 +22,7 @@ export async function fetchArtifactBytes(
   target: ArtifactTarget,
   artifactId: string,
 ): Promise<Uint8Array> {
-  const artifact = await rpc.artifacts.get({ ...target, artifactId });
+  const artifact = await readArtifact(target, artifactId);
   return decodeArtifactBase64(artifact.contentBase64);
 }
 

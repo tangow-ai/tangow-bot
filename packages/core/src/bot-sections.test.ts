@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { dropTarget, groupBotsForSidebar, reorderBotTo } from "./bot-sections.js";
+import {
+  DIRECT_MESSAGES_SLOT,
+  dropTarget,
+  groupBotsForSidebar,
+  groupLibraryShelves,
+  moveSection,
+  reorderBotTo,
+  sectionSlots,
+} from "./bot-sections.js";
 
 const sections = [
   { id: "work", name: "Work" },
@@ -191,6 +199,73 @@ describe("reorderBotTo", () => {
   it("leaves the list alone when either bot is missing or unchanged", () => {
     expect(reorderBotTo(bots, "a", "missing")).toBe(bots);
     expect(reorderBotTo(bots, "a", "a")).toBe(bots);
+  });
+});
+
+describe("moveSection", () => {
+  const three = [{ id: "a" }, { id: "b" }, { id: "c" }];
+
+  it("places Direct messages among the sections, last when it has no place", () => {
+    expect(sectionSlots(three, { position: 1 })).toEqual(["a", DIRECT_MESSAGES_SLOT, "b", "c"]);
+    expect(sectionSlots(three, { position: null })).toEqual(["a", "b", "c", DIRECT_MESSAGES_SLOT]);
+    expect(sectionSlots(three, { position: 9 })).toEqual(["a", "b", "c", DIRECT_MESSAGES_SLOT]);
+  });
+
+  it("reorders the sections around Direct messages and says where it lands", () => {
+    const slots = sectionSlots(three, { position: 1 });
+    expect(moveSection(slots, "c", "a")).toEqual({
+      sectionIds: ["c", "a", "b"],
+      directMessagesAt: 2,
+    });
+    expect(moveSection(slots, DIRECT_MESSAGES_SLOT, "c")).toEqual({
+      sectionIds: ["a", "b", "c"],
+      directMessagesAt: 3,
+    });
+    expect(moveSection(slots, "a", "a")).toBeNull();
+  });
+});
+
+describe("groupLibraryShelves", () => {
+  it("shelves a channel's object by the channel's section, and what bots handed over directly under Bots", () => {
+    const shelves = groupLibraryShelves(
+      [
+        { id: "trip-plan", botId: "boba", groupId: "trip" },
+        { id: "brief", botId: "chief", groupId: null },
+        { id: "shared-bot-file", botId: "shared", groupId: null },
+        { id: "loose-channel-file", botId: "boba", groupId: "loose" },
+        { id: "report", botId: "warren", groupId: null },
+      ],
+      {
+        groups: [
+          { id: "trip", sectionId: "home" },
+          { id: "loose", sectionId: null },
+        ],
+        botSections: sections,
+      },
+    );
+
+    expect(shelves.map((shelf) => [shelf.key, shelf.bots.map((object) => object.id)])).toEqual([
+      ["section:home", ["trip-plan"]],
+      ["unassigned", ["loose-channel-file"]],
+      ["bots", ["brief", "shared-bot-file", "report"]],
+    ]);
+  });
+
+  it("titles the unassigned shelf only when it is not alone", () => {
+    const space = { groups: [{ id: "loose", sectionId: null }], botSections: [] };
+    const alone = groupLibraryShelves([{ id: "f", botId: "boba", groupId: "loose" }], space);
+    expect(alone.map((shelf) => [shelf.key, shelf.titled])).toEqual([["unassigned", false]]);
+    const withBots = groupLibraryShelves(
+      [
+        { id: "f", botId: "boba", groupId: "loose" },
+        { id: "g", botId: "chief", groupId: null },
+      ],
+      space,
+    );
+    expect(withBots.map((shelf) => [shelf.key, shelf.titled])).toEqual([
+      ["unassigned", true],
+      ["bots", true],
+    ]);
   });
 });
 

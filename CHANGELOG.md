@@ -15,6 +15,254 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-29
+
+#### Changed
+
+- On web, desktop and mobile, bots can now use memory in a channel while you’re the only person there, and adding another person stops ongoing runs and turns memory off.
+
+#### Fixed
+
+- On iPhone, messages scrolling under the top of a conversation, Home, Your turn and the Library now fade out smoothly instead of showing horizontal lines.
+
+### 2026-12-28
+
+#### Added
+
+- **Paste images into a conversation on iPhone and Android.** Touch and hold the message field and choose Paste to preview the image before sending it, even when the field is empty.
+- **Swipe between spaces on web and desktop.** Swipe the Home list sideways with two fingers on the trackpad, or one on a touch screen: as on iPhone, it follows your fingers and moves one space at a time. All spaces now has its own dot, after the spaces’.
+- **You can add and correct memories on web, desktop and mobile.** In Settings → Memory, add a fact about yourself or a space, or select a memory to edit it. You can also correct a bot’s own memories on its Knowledge tab.
+- **Your primary bot can review connected apps at night on web, desktop and mobile.** It remembers lasting facts from your own activity and keeps other findings under “Noticed in your apps” for you to save or delete. In Settings → Memory, you can switch off nightly reading for any app.
+
+#### Changed
+
+- On web and desktop, group chats with your bots are now called channels everywhere, as on the card a bot shows to propose one.
+- On web, desktop and mobile, your morning check-in now uses the past two weeks of nightly app reviews to find unanswered requests with fewer broad searches of the same days.
+- On web, desktop and mobile, nightly reviews now pick up where each app left off and cover up to seven days of missed activity.
+- On mobile, group chats with your bots are now called channels everywhere, as on the card a bot shows to propose one.
+- On web, desktop and mobile, your morning check-in can spot conflicts across your private bots and ask about a pattern from the past few days, even when nothing is due today.
+- On web, desktop and mobile, your bots now say “channel” for a chat you share with them, the word the app uses.
+
+#### Fixed
+
+- On web, desktop and mobile, Slack direct message drafts from Claude Code and Codex now show the recipient’s name when the bot found it in a Slack lookup during the same run.
+- On web, desktop and mobile, check-ins from Claude Code and Codex can now show a draft below the message for you to review and send.
+- On web, desktop and mobile, check-ins and nightly reviews can now search public and private messages together in connected apps while still blocking writes.
+- On web, desktop and mobile, nightly reviews can read more of your connected apps after looking up how to use their tools.
+- On mobile, the screen for a new channel now has a close button; on iPhone it is a cross, which the new space and new bot screens now use too.
+- On iPhone, photos taken with the camera or picked from the library now attach instead of being skipped as too large or as an unsupported type.
+
+### 2026-12-27
+
+#### Added
+
+- **Your primary bot can find and correct facts saved by your other private bots.** Ask in your private chat on web, desktop or mobile. Corrections stay with the original bot. Scheduled check-ins can also draw on what you’ve saved in other spaces.
+- **Your primary bot can remember and correct facts for any of your spaces.** Tell it which space a fact belongs to in your private chat on web, desktop or mobile.
+- **You can turn on nightly memory reviews on web, desktop and mobile.** Choose a review model in Settings → Memory, check the last review or retry a failed one. Open Removed in a bot’s Knowledge tab to restore a memory.
+
+#### Changed
+
+- On source installations, `./tangow update` now asks Docker to trim the shared build cache to 20 GB after a successful update and keeps previous images available.
+- On web, desktop and mobile, bots now keep narrow personal details and one-off corrections with the bot you told and reserve About you for context useful across topics.
+- Nightly reviews now merge duplicate memories across private bots and move shared facts to the right space or to About you on web, desktop and mobile.
+- When one of your private bots asks another to help you, the second bot can now use your preferences and what you’ve saved about its space on web, desktop and mobile.
+- A bot’s Activity now shows chat replies, routine runs and background tasks together on web, desktop and mobile, whether debug mode is on or off.
+- Self-hosted installations no longer include the standalone command for converting older memory notes, which remain editable.
+
+#### Fixed
+
+- On self-hosted Docker installations, `./tangow update` no longer reports a readiness failure when the supervisor image is unchanged.
+- Nightly reviews now use dates from older notes and can save unrelated facts from one line separately so you can correct or delete each one.
+- Bots in automatic mode now use Everyday for nightly memory reviews unless you choose a review model.
+- On web, desktop and mobile, Usage now lists memory reviews and new memory searches separately under Categories.
+
+### 2026-12-26
+
+#### Added
+
+- **Choose which model searches your memory.** In Settings → Memory on web, desktop and mobile, pick a connected model or leave each bot on its own. Local bots always search locally.
+- **Your bot can look up past decisions in a private chat.** On web, desktop and mobile, it can check saved memories, notes and earlier messages before answering. Your primary bot can also check your conversations with your other bots across spaces, except those using local models.
+- **Your bot can correct what it remembers.** When a meeting moves, tell your bot the new room in a web, desktop or mobile chat. It can update the saved location instead of keeping both rooms.
+- **You can open the conversation behind a memory and delete individual memories.** On web, desktop and mobile, find dated personal and space memories in Settings and bot and team memories in Knowledge. Existing notes stay editable.
+- **Your bots can remember your preferences across spaces.** On web, desktop and mobile, a preference you share in a private chat with your own bot can help your other bots everywhere. Details about a team or client stay in that space, and project decisions and lessons learned by local models stay with the bot you told.
+
+#### Changed
+
+- When you delete a bot and keep memories, each person keeps their own notes and memories, and the bot’s team memory is deleted.
+- Bots answering another bot, a linked phone or a team chat no longer read the private memories you keep for a space.
+
+#### Reverted
+
+- Tangow now saves memories only in its own database. Upgrading deletes your saved Supermemory and Serenity keys, and bots stop reading facts from those services. To delete data held by either service, remove it from your account there.
+
+#### Fixed
+
+- On web, desktop and mobile, Memory now sits under your account in Settings and shows your personal memories from all your spaces together.
+- Your bot can now correct an older memory even when it has too many memories to read them all at once.
+- Bots are less likely to save a one-off request as a lasting preference or save a preference they already know.
+- In a private chat, your bot now remembers your preferences and space details when it picks up where a background helper left off.
+- When your bot catches up on messages, it now respects which requests came from you when saving skills, setting up routines and offering to create a bot.
+- On web, desktop and mobile, saving an older memory draft now keeps your edits open and warns you if a bot or another editor has saved changes since you opened it.
+- Bots now wait for your confirmation before remembering a decision another bot reported.
+- In group chats, bots no longer use your memory, the team's memory or your scratchpad, and for now they save nothing from the group to memory.
+- Mobile notifications reach all your signed-in phones and tablets, and signing out on one leaves the others connected.
+
+### 2026-12-25
+
+#### Changed
+
+- Model pickers now offer the newest models from each provider and no longer list retired ones such as OpenAI o3, GPT-5 and Claude Sonnet 4.5, so a bot set to a retired model needs a new one.
+- On the web, opening Tangow for the first time downloads about 18% less code before the app appears.
+- On the web and desktop, a bot's computer you left open in a hidden tab or window now goes to sleep when idle, once any control you took has ended; open it again to wake it.
+- On the web and desktop, Settings now closes at once instead of waiting for the server to answer.
+- With your own Anthropic API key, continuing a long conversation within a few minutes costs less, because Anthropic charges the earlier messages at its lower cached price instead of as new text.
+- Bots with many connector tools find and run one faster, because they no longer ask every connected MCP server for its tools again at each step.
+- With many bots, opening the app, switching spaces and, on the iPhone and Android, opening a chat or getting a reply no longer hold up everything else while every bot's routines load for `@`.
+- On the web and desktop, a conversation you had open shows what you missed much faster when your connection comes back after many replies.
+- On the web and desktop, typing and scrolling stay smooth while a bot writes its reply, even in a long conversation or with hundreds of bots.
+
+#### Fixed
+
+- A bot you hand a task to in a channel, or one that finishes work it started in the background for you, now posts its answer in the conversation instead of staying silent.
+- If a saved model is no longer listed by its provider, the run now stops instead of sending that provider’s API key to OpenRouter.
+- When you ask a bot a follow-up in a group chat, it uses the shared conversation and the details of its earlier work for you.
+- In a group chat, everyone can follow the conversation and see approval cards, while detailed steps and approval arguments stay with the person who asked the bot.
+- With Auto on and no model assigned to a category, bots start answering up to five seconds sooner, because they no longer ask the Decision Model a question that could not change the model used.
+- Bots running on Claude Code can now see and click their computer's screen, so a form field the page tools cannot fill no longer stops them.
+- When a message to a linked chat such as Slack or WhatsApp fails to send, another conversation or routine finishing in the app no longer replaces its retry, which could delay the message by up to 30 seconds.
+- On web and desktop calls, Tangow keeps listening after a cough or other background noise so you can keep talking without muting and unmuting.
+- On web and desktop calls, every reply is now read aloud in turn, including one that arrives after your microphone has reopened, and waits if you are talking.
+- A bot can now search inside one of its long past runs, even one with hundreds of tool results, which used to fail after five seconds and held up any message you sent meanwhile.
+- On the web and desktop, an open conversation no longer stutters every few seconds on a slower computer while nothing in the sidebar changes.
+- On the web and desktop, renaming a custom app no longer erases its saved credentials when you leave the access token blank.
+- Opening a long conversation while its bot works is faster, and no longer times out on a server whose database was just restored.
+- The Library opens much faster when your conversations are long and hold many files, and a file always leads to the message that shows it, not to a later one that only mentions its id.
+- Making a shared bot private while it is finishing a reply to someone no longer fails with an error.
+- On a self-hosted server, `pnpm compose:down` now stops Tangow without deleting its database.
+
+### 2026-12-24
+
+#### Changed
+
+- On the iPhone and Android, opening a conversation now loads its messages before anything else, and the bot's picture is in the header from the start.
+- Bots running on Claude Code or Codex now search the web with Claude's or ChatGPT's own search instead of DuckDuckGo, which had stopped answering many servers.
+
+#### Fixed
+
+- On the iPhone and Android, a conversation no longer freezes partway through its slide when its messages arrive, and a group you open from the inbox shows its pictures in the header from the start.
+- When DuckDuckGo blocks a search, bots on other models go straight to likely websites instead of asking you to solve a puzzle on their computer.
+- The first message or routine after an update no longer waits a minute or more when bots have many browser files on their computer.
+- On the iPhone and Android, the icon of a link in a bot's message no longer blinks just after you open the conversation.
+
+### 2026-12-23
+
+#### Changed
+
+- On the web and desktop, a long conversation opens on its latest messages first and fills in the earlier ones above right after, without moving the line you are reading.
+- On the web and desktop, jumping to a distant reply or search result takes you straight to the message without scrolling through every screen in between.
+- On the web and desktop, going back to the bot chat you just left shows its latest messages right away, instead of an empty page while it loads.
+
+#### Fixed
+
+- On the web and desktop, following a link or a search result to an older message no longer replays the arrival animation on every message around it.
+- On the web and desktop, leaving a conversation while a link to one of its messages is still loading no longer brings you back to it.
+- On the web and desktop, moving quickly between two chats no longer leaves out what arrived in the first one meanwhile.
+- On the web and desktop, a link or a search result to an old message in another chat no longer falls back to the latest ones a moment after opening, including when the link opens a group directly.
+- On the web and desktop, a message that arrives while you jump to an older one no longer goes missing from the conversation.
+- On the web and desktop, Jump to latest, or sending a message, now takes you from an old message to the real end of the conversation, even while the bot is writing, and wins over a jump still loading.
+- On the web and desktop, jumping to a message while earlier ones are still loading no longer shows distant parts of a conversation as if they followed each other.
+- Conversations now open without waiting for the check for computer updates, so a slow computer provider no longer delays your messages.
+
+### 2026-12-22
+
+#### Changed
+
+- On iPhone, the keyboard now slides over the tab bar, which stays visible blurred beneath it, instead of the bar vanishing late when the keyboard opens and reappearing late when it closes.
+
+#### Fixed
+
+- On iPhone, the keyboard now opens without a pause the first time you tap the message field in a chat, and the chat keeps up while you type long messages.
+- A bot that hands a request to the teammate who owns it now leaves the work to that teammate, instead of also searching the web itself and sending you a second "checking" message.
+
+### 2026-12-21
+
+#### Added
+
+- **Route a computer's browser through your own proxy, on iPhone, web and desktop.** In Computer settings, each computer has a Browser proxy field (a socks5, http or https address with a host and port) that applies the next time the computer starts, for a self-hosted proxy or a provider that allows by IP. Addresses with a username or password are refused for now.
+- **Organize your sections and chats in one list on iPhone.** The Sections screen is now Organize, where each section's heading sits above its chats and every row has a ≡ handle. Drag a heading by its handle and its chats fold into it, so the section lands only between sections, or drag a bot or channel under another heading, an empty section included; the row lifts as a card and the list opens a space where it will land.
+- **See every space at once on iPhone.** On Home, swipe past your last space, or pick All spaces in the space name's menu: each space is listed under its name, which stays at the top while you scroll its chats. Tap a name to fold that space, marked with a dot when something new waits in it.
+
+#### Changed
+
+- Bots in a channel now follow its description as guidance for how the team works, on every surface, instead of reading it only as background.
+- On iPhone, Direct messages sits where you placed it among your sections, moves like a section on the Organize screen, and hides or shows from a heading's menu or its switch on Organize.
+
+#### Fixed
+
+- On iPhone, desktop and web, creating or deleting a space or a bot no longer fails now and then, or leaves the list empty or stale, when another change lands at the same moment.
+- After a computer's browser restarts, a bot can browse web pages again instead of failing while the browser's reopened background tabs are still unloaded.
+- On the web at phone width, the chat list now lines up 16 from the screen's edge, like every other page.
+- On the web at phone width, the chat list now fades out above the tab bar instead of showing beside and under it.
+- After Tangow is updated, bots can click, type and scroll on their computer again right away, where every click used to fail until someone opened the computer's screen.
+- A long task no longer stops midway with a Claude sign-in error when the Claude subscription token renews, even when a helper or another bot on the same sign-in renewed it first.
+- Someone the server's owner invites to a space by link can now create their account on the web when sign-up is limited to an allowlist, including on a server with no email delivery set up.
+
+### 2026-12-20
+
+#### Added
+
+- **Widgets can compare two or three options side by side, on iPhone, web and desktop.** A bot can line up quotes from several agencies or hotels criterion by criterion, with the deciding values in bold and what they share set apart; on iPhone three options stack per criterion.
+- **Widgets can lay out a day hour by hour, on iPhone, web and desktop.** A bot can show a trip's programme as a timeline of times, places and details, with journeys between places marked, and one tab per day.
+- **Widgets can show progress toward a target, on iPhone, web and desktop.** A bot can show a budget, savings or a goal as an amount on a bar, with the percentage reached and an optional marker such as the spend planned to date.
+- **Widgets can show a checklist, on iPhone, web and desktop.** A bot can list what is done and what is left, such as a packing list or a routine, with a count and a progress bar; the ticks are read-only.
+
+#### Changed
+
+- On iPhone, web and desktop, a widget now sits in the thread like the bot's other messages, under a row with its title and an always-visible full-screen button; its tabs look like the app's segmented control, bars run along full-width tracks with their values at the end, line charts shade the area under the line, and a widget that could not load offers Retry on web and desktop.
+
+#### Fixed
+
+- ChatGPT, GitHub Copilot and SuperGrok sign-in keep token responses out of error messages, and a failed or incomplete refresh no longer overwrites a saved connection.
+
+### 2026-12-19
+
+#### Added
+
+- **Widgets can show places and products as rows and as a sideways rail of photo cards, on iPhone, web and desktop.** A row carries a thumbnail, a detail and a price or other value, and can open a link; status badges can carry a coloured dot.
+- **Widgets can draw a trend as a line chart, on iPhone, web and desktop.** It leads with the latest value and reads times like 25:40, so a bot can plot run times, prices or temperatures over time.
+
+#### Changed
+
+- On iPhone, web and desktop, you can now switch widget tabs by tapping or using the arrow keys, sort tables by any column heading and compare values in bar charts drawn from the same table.
+- On iPhone, web and desktop, widgets have a quieter, denser design: figures sit side by side without boxes, bar charts and tables are compact, numbered lists read as steps, and cards, tabs and buttons match the app.
+- Bots build most widgets faster, about a quarter quicker in our tests, and a wide table in a widget now scrolls on its own instead of widening the page on iPhone.
+
+#### Fixed
+
+- On iPhone and on touch screens, a widget's full-screen button now sits under the widget instead of covering the content in its top corner.
+- A routine of a bot on the Claude Code engine that has nothing new to report stays quiet again, instead of posting a line such as "I'm ending this turn without a reply." and notifying you about it.
+- A bot that works for another bot no longer sends you a notification for an update meant for that bot, which then appeared in none of your conversations.
+
+### 2026-12-18
+
+#### Added
+
+- **Find everything your bots handed over in a Library, on iPhone, web and desktop.** Files, images and widgets from your conversations and channels are shelved by section, across your spaces, and a file a bot revised keeps every version to pick from. A widget's card shows its page, with its code never run. Open one to view it (a PDF opens as a preview, a CSV as a table), or jump back to the message that carried it; on web and desktop the Library is a tab on the rail, also ⌘3 (Ctrl+3 on Windows and Linux).
+- **Sort your sections, Direct messages included, on web and desktop.** Drag a section's heading to a new place, or press Alt+↑ or Alt+↓ on a focused heading. Direct messages can be hidden from its heading's menu and shown again from any section's.
+
+#### Changed
+
+- In Your turn on iPhone, desktop and web, a mail or message draft now shows in full, so you can edit it, send it or discard it there instead of opening its conversation first.
+- In Your turn on iPhone, desktop and web, the line above each card now ends with a chevron after its time, so you can see it opens that card's conversation.
+- Bots running on E2B can reply and start tools sooner when the model sends many small updates in quick succession.
+
+#### Fixed
+
+- On web, desktop and iPhone, a mail or chat message a bot running on Claude Code or Codex proposes to send now opens as an editable draft instead of the Allow once / Deny card, as do mail tools whose copy fields accept either one address or a list.
+- On iPhone, desktop and web, opening a space on an older server no longer crashes the app when the server omits the list of cards waiting for you.
+- After you approve or refuse an action, a bot on the Claude Code or Codex engine no longer offers to do it again or says it did not happen.
+- On iPhone, a file you share or save to Files from a conversation or the Library now keeps its own name and extension, such as "memo.docx", instead of an internal code.
+
 ### 2026-12-17
 
 #### Added
@@ -23,6 +271,7 @@ How to write an entry:
 
 #### Changed
 
+- OpenRouter decisions now use Jev 1.16 by default, up from 1.13, unless you selected a specific model.
 - On web and desktop, switching spaces, or opening Tangow on a channel, shows the conversation about half a second sooner: it now arrives with the space's lists instead of after them.
 - On web and desktop, the Home list now shows one space at a time, with its name and a dot per space at the top, the longer one for the space you are in: click a dot, or pick a space from the name's menu, to switch, and each space reopens the conversation you last had in it. Something new in another space shows as a dot beside its name in that menu.
 - On iPhone, each section's chats now sit in a card under its object, as in Settings, one line per chat with a # for a channel and a face for a bot, its name in bold when there is something new.

@@ -1,6 +1,4 @@
-import { RPCHandler } from "@orpc/server/fetch";
 import type { Actor } from "@tangow/contracts";
-import type { PrismaClient } from "@tangow/db";
 import { IsolationError } from "@tangow/db";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -9,8 +7,6 @@ import {
   resolveGroupSendAttachments,
   resolveSendAttachments,
 } from "./artifacts.js";
-import type { RouterDeps } from "./router.js";
-import { createRouter } from "./router.js";
 
 const actor = { spaceId: "space-1", userId: "user-1" } as Actor;
 const stranger = { spaceId: "space-2", userId: "user-9" } as Actor;
@@ -94,38 +90,6 @@ describe("card images are not files (CA 44)", () => {
         ["file-1"],
       ),
     ).resolves.toMatchObject({ artifacts: [{ id: "file-1" }] });
-  });
-
-  it("is left out of the file list", async () => {
-    const artifact = artifactTable([
-      ...stored,
-      {
-        ...stored[0]!,
-        id: "widget-1",
-        isLinkPreview: false,
-        isWidget: true,
-        mimeType: "text/html",
-        name: "report.html",
-      },
-      { ...stored[0]!, id: "file-1", isLinkPreview: false, name: "report.txt" },
-    ]);
-    const prisma = {
-      bot: { findFirst: vi.fn(async () => ({ id: "bot-1", thread: { id: "thread-1" } })) },
-      artifact,
-    } as unknown as PrismaClient;
-    const handler = new RPCHandler(createRouter({ prisma } as unknown as RouterDeps));
-
-    const { response } = await handler.handle(
-      new Request("http://127.0.0.1/rpc/artifacts/list", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ json: { botId: "bot-1" } }),
-      }),
-      { prefix: "/rpc", context: { actor } },
-    );
-
-    const body = (await response!.json()) as { json: Array<{ id: string }> };
-    expect(body.json.map((file) => file.id)).toEqual(["file-1"]);
   });
 });
 

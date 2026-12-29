@@ -43,6 +43,7 @@ import {
   ExternalConversationPolicySchema,
   GroupSchema,
   ImportAgentSkillInput,
+  LibraryArtifactSchema,
   McpServerConfigInput,
   McpServerSchema,
   MemoryDocumentSchema,
@@ -971,7 +972,7 @@ export const appContract = {
     set: oc.input(z.object({ enabled: z.boolean() })).output(ActionAutoReviewSettingsSchema),
   },
   artifacts: {
-    list: oc.input(botId).output(z.array(ArtifactSchema)),
+    list: oc.output(z.array(LibraryArtifactSchema)),
     create: oc
       .input(
         threadTarget.and(

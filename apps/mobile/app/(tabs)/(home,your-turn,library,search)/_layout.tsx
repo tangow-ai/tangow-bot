@@ -6,6 +6,7 @@ import { stackScreenOptions } from "../../../lib/stack-screen-options";
 export const unstable_settings = {
   initialRouteName: "index",
   "your-turn": { initialRouteName: "your-turn" },
+  library: { initialRouteName: "library" },
   search: { initialRouteName: "search" },
 };
 
@@ -13,7 +14,13 @@ export default function TabStack({ segment }: { segment: string }) {
   const theme = useTheme();
   const { t } = useI18n();
   const root =
-    segment === "(your-turn)" ? "your-turn" : segment === "(search)" ? "search" : "index";
+    segment === "(your-turn)"
+      ? "your-turn"
+      : segment === "(library)"
+        ? "library"
+        : segment === "(search)"
+          ? "search"
+          : "index";
   return (
     <Stack screenOptions={stackScreenOptions(theme)}>
       <Stack.Screen name={root} options={{ headerShown: false }} />

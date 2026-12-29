@@ -1,4 +1,5 @@
 import { ChatMarkdown } from "@tangow/chat-ui/native";
+import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { Alert, Modal, Pressable, SafeAreaView, ScrollView, Text, View } from "react-native";
 import { mobileTokens } from "../lib/appearance";
@@ -20,10 +21,16 @@ export function MarkdownArtifactPreview({
   threadTarget,
   target,
   onClose,
+  onShowInConversation,
+  headerAccessory,
 }: {
   threadTarget: MobileArtifactTarget;
   target: MarkdownArtifactPreviewTarget;
   onClose: () => void;
+  /** Offered in the header when the viewer is opened outside its conversation. */
+  onShowInConversation?: () => void;
+  /** Sits before the header's actions: the Library puts its version picker here. */
+  headerAccessory?: ReactNode;
 }) {
   const { t } = useI18n();
   const colorScheme = useResolvedAppearance();
@@ -35,11 +42,15 @@ export function MarkdownArtifactPreview({
   >({ status: "loading" });
   const targetBotId = "botId" in threadTarget ? threadTarget.botId : undefined;
   const targetGroupId = "groupId" in threadTarget ? threadTarget.groupId : undefined;
+  const targetSpaceId = threadTarget.spaceId;
 
   useEffect(() => {
     let cancelled = false;
+    setState({ status: "loading" });
     const requestTarget: MobileArtifactTarget =
-      targetBotId !== undefined ? { botId: targetBotId } : { groupId: targetGroupId! };
+      targetBotId !== undefined
+        ? { botId: targetBotId, spaceId: targetSpaceId }
+        : { groupId: targetGroupId!, spaceId: targetSpaceId };
     void readMobileArtifactText(requestTarget, target.artifactId, target.mimeType)
       .then((markdown) => {
         if (!cancelled) setState({ status: "ready", markdown });
@@ -54,7 +65,7 @@ export function MarkdownArtifactPreview({
     return () => {
       cancelled = true;
     };
-  }, [targetBotId, targetGroupId, target.artifactId, target.mimeType]);
+  }, [targetBotId, targetGroupId, targetSpaceId, target.artifactId, target.mimeType]);
 
   return (
     <Modal animationType="fade" presentationStyle="fullScreen" onRequestClose={onClose}>
@@ -75,6 +86,25 @@ export function MarkdownArtifactPreview({
           >
             {target.name}
           </Text>
+          {headerAccessory}
+          {onShowInConversation ? (
+            <Pressable
+              accessibilityLabel={t("Show in conversation")}
+              hitSlop={8}
+              onPress={() => {
+                onClose();
+                onShowInConversation();
+              }}
+              style={{ padding: 10 }}
+            >
+              <NativeSymbol
+                ios="text.bubble"
+                android="chatbubble-outline"
+                size={19}
+                color={tokens.mutedForeground}
+              />
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityLabel={t("Share {name}", { name: target.name })}
             hitSlop={8}

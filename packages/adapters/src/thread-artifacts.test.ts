@@ -7,9 +7,12 @@ import type {
 import type { MessageBlock } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { describe, expect, it, vi } from "vitest";
+import { computerObservation } from "./computer-support.js";
 import {
   attachWorkspaceFileToThread,
+  captureFileName,
   currentTurnFilesInstruction,
+  isCaptureArtifact,
   materializeCurrentTurnFiles,
   ZIP_ARCHIVE_INSTRUCTION,
 } from "./thread-artifacts.js";
@@ -172,5 +175,51 @@ describe("current-turn thread files", () => {
 
     expect(files).toEqual([]);
     expect(findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("isCaptureArtifact", () => {
+  const frame = new Uint8Array([9, 8, 7]);
+
+  it("recognises a screenshot the way computer_observe attach posts it, and nothing else", async () => {
+    const stored: Array<{ name: string; hash: string }> = [];
+    const prisma = {
+      artifact: {
+        create: vi.fn(async ({ data }) => {
+          stored.push(data);
+          return { id: "artifact-1", ...data };
+        }),
+      },
+    } as unknown as PrismaClient;
+    const artifacts = {
+      put: vi.fn().mockResolvedValue({ id: "stored-1" }),
+    } as unknown as ArtifactStore;
+    const { frameId } = computerObservation(frame, {
+      mimeType: "image/png",
+      width: 1,
+      height: 1,
+      activeWindow: { id: "w", title: "w" },
+    });
+    for (const mimeType of ["image/png", "image/jpeg"]) {
+      await attachWorkspaceFileToThread(
+        { prisma, artifacts },
+        {
+          spaceId: "space-1",
+          userId: "user-1",
+          botId: "bot-1",
+          runId: "run-1",
+          filePath: captureFileName(frameId, mimeType),
+          bytes: frame,
+          operationId: "op-1",
+        },
+      );
+    }
+    expect(stored).toHaveLength(2);
+    for (const row of stored) expect(isCaptureArtifact(row)).toBe(true);
+
+    const { hash } = stored[0]!;
+    expect(isCaptureArtifact({ name: "screen-notes.md", hash })).toBe(false);
+    expect(isCaptureArtifact({ name: `screen-${hash.slice(0, 12)}.pdf`, hash })).toBe(false);
+    expect(isCaptureArtifact({ name: "screen-abcdef123456.png", hash })).toBe(false);
   });
 });

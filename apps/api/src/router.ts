@@ -13,7 +13,9 @@ import type {
   SessionLog,
 } from "@tangow/adapter-kit";
 import {
+  ABOUT_YOU,
   computerControlExpireJobKey,
+  MemoryConflictError,
   messagingDeliverJob,
   routineJobKey,
   routineWakeupJob,
@@ -28,7 +30,6 @@ import type {
   DecisionProviderResolver,
   EncryptedSecretStore,
   IntegrationProviderSettings,
-  MemoryProviderResolver,
   PiOAuthLogins,
   RemoteTransportDependencies,
   SkillOwnerLock,
@@ -68,7 +69,6 @@ import {
   managedModel,
   mapScratchpadItem,
   modelCredentialDto,
-  onOwnBot,
   parseModelSecret,
   planLiveConnectionSync,
   probeOpenAiCompatibleModels,
@@ -90,6 +90,7 @@ import {
   screenLeaseIdForRun,
   scriptedCatalogEntry,
   serializeModelSecret,
+  setDreamOn,
   settleCancelledRunCards,
   takeoverLeaseMs,
   toComputerRef,
@@ -165,7 +166,6 @@ import {
   findModelCategories,
   findModelCredential,
   findSpaceDecisionConfig,
-  findSpaceMemoryConfig,
   formatMessagingLinkCode,
   GroupCreatorCannotLeaveError,
   getBotSharing,
@@ -182,6 +182,7 @@ import {
   NotSpaceOwnerError,
   newestModelCredentialOrder,
   newestVoiceCredentialOrder,
+  nightApps,
   OwnerWorkerLiveError,
   PrimaryBotError,
   Prisma,
@@ -212,8 +213,10 @@ import {
   touchGroupUpdatedAt,
   usableBotIds,
   usageBreakdown,
+  visibleObservations,
 } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
+import { dismissObservation, restoreMemory } from "@tangow/memory";
 import { deleteAgentSecret, listAgentSecrets, putAgentSecret } from "./agent-secrets.js";
 import { createAgentSkillsService } from "./agent-skills.js";
 import {
@@ -243,11 +246,14 @@ import { previewLinkForComposer, removeMessageLinkPreview } from "./link-preview
 import { buildMcpUpdateMaterial } from "./mcp-material.js";
 import { createMcpServer, mcpServerDto } from "./mcp-servers.js";
 import {
-  disconnectMemoryProvider,
-  persistMemoryProviderConfig,
-  serializeSpaceMemoryConfig,
-  updateMemoryProviderDefaultScope,
-} from "./memory-provider-config.js";
+  accountMemories,
+  deleteMemory,
+  documentDto,
+  exportMemories,
+  listMemories,
+  personalMemory,
+  saveMemory,
+} from "./memories.js";
 import {
   chooseFocus,
   dismissFocus,
@@ -259,7 +265,7 @@ import {
 import type { RoutineLastRun } from "./runs.js";
 import { lastRunsByRoutine, listSpaceRuns, NO_LAST_RUN, stopBackgroundTask } from "./runs.js";
 import { addScreenProxyCapability } from "./screen-proxy.js";
-import { querySpaceSearch } from "./search.js";
+import { listLibraryArtifacts, querySpaceSearch } from "./search.js";
 import { withSerializableRetry } from "./serializable-retry.js";
 import type { UpdaterProxyConfig } from "./server-update.js";
 import {
@@ -269,6 +275,7 @@ import {
   UpdaterProxyError,
 } from "./server-update.js";
 import { assertTeachingSendAllowed, createTaughtSkillsService } from "./taught-skills.js";
+import type { ThreadRunCache } from "./thread-message-pages.js";
 import {
   forwardedThreadEvent,
   loadChain,
@@ -277,7 +284,6 @@ import {
   threadSessionId,
   withoutHiddenPeerRuns,
 } from "./thread-message-pages.js";
-import type { ThreadTarget } from "./thread-target.js";
 import {
   enqueueLinkPreview,
   groupSendBots,
@@ -291,7 +297,6 @@ import {
   threadHead,
   threadSnapshot,
 } from "./thread-target.js";
-import { userFileArtifact } from "./user-file-artifact.js";
 import { listVault, putVaultItem, removeVaultItem, shareVaultItem } from "./vault.js";
 import {
   disconnectVoiceCredential,
@@ -418,45 +423,6 @@ function computerContext(
   };
 }
 
-/**
- * Durable memories remain in their Space-private containers. Truncating history only removes the
- * conversation-derived summaries filed under the generation it ended; a compaction still saving
- * under that generation purges it again once it sees a clear or a rewind moved the generation on.
- */
-async function purgeCompactedHistoryMemory(
-  deps: RouterDeps,
-  actor: Actor,
-  target: ThreadTarget,
-  generation: number,
-  reason: string,
-): Promise<void> {
-  if (target.kind !== "bot") return;
-  const configuredMemory = await onOwnBot(
-    { userId: actor.userId, botUserId: target.bot.userId },
-    () => deps.memoryProviders.resolve(actor.spaceId, actor.userId),
-  ).catch((error) => {
-    getLogger().error(`semantic memory resolution after ${reason} failed`, error);
-    return null;
-  });
-  if (!configuredMemory) return;
-  // Best effort: the conversation rows are already deleted, so failing the request here would
-  // help nothing — a failed purge only leaves stale summaries recallable.
-  try {
-    const purged = await configuredMemory.provider.purgeHistory(
-      {
-        botId: target.botId,
-        generations: [generation],
-      },
-      computerContext(actor, target.botId, `${reason}:${target.threadId}`),
-    );
-    if (!purged.ok) {
-      getLogger().error(`semantic memory purge after ${reason} failed`, purged.error);
-    }
-  } catch (error) {
-    getLogger().error(`semantic memory purge after ${reason} failed`, error);
-  }
-}
-
 function connectionContext(
   actor: Pick<Actor, "spaceId" | "userId">,
   operationId: string,
@@ -502,7 +468,6 @@ export interface RouterDeps {
   sandbox: SandboxProvider;
   workerLifecycle?: Pick<WorkerLifecycle, "releaseOwnerWorkers" | "sweepVolumes">;
   memory: MemoryStore;
-  memoryProviders: MemoryProviderResolver;
   home: AgentHomeStore;
   secrets: EncryptedSecretStore;
   /** Seals and opens saved API keys (`bot_secrets`); every other secret uses `secrets`. */
@@ -598,7 +563,7 @@ function mapSpaceLifecycleError(error: unknown): unknown {
   return error;
 }
 
-type RouterContext = { actor: Actor | null; signal?: AbortSignal };
+type RouterContext = { actor: Actor | null; authSessionId?: string; signal?: AbortSignal };
 
 export function createRouter(deps: RouterDeps): Router<typeof appContract, RouterContext> {
   const os = implement(appContract)
@@ -610,13 +575,16 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         if (error instanceof IsolationError && error.message === RESOURCE_NOT_FOUND) {
           throw new ORPCError("NOT_FOUND", { message: RESOURCE_NOT_FOUND, cause: error });
         }
-        if (error instanceof PrimaryBotError) {
+        if (error instanceof PrimaryBotError || error instanceof MemoryConflictError) {
           throw new ORPCError("CONFLICT", { message: error.message, cause: error });
         }
         throw error;
       }
     });
   const repos = createRepos(deps.prisma);
+
+  const cachedAppName = (connectorId: string, provider: string) =>
+    deps.connectors.managed(connectorId)?.cachedAppName?.(provider);
   const onboardingDeps = {
     prisma: deps.prisma,
     events: deps.events,
@@ -769,15 +737,57 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
     }),
     preferences: {
       update: authed.preferences.update.handler(async ({ context, input }): Promise<Me> => {
+        const { memoryModel, nightModel, dreamOn } = input;
+        for (const model of [memoryModel, nightModel]) {
+          if (!model) continue;
+          const { provider, modelId } = model;
+          const harness = managedHarness(provider);
+          if (harness) {
+            if (modelId === "auto")
+              throw new ORPCError("BAD_REQUEST", { message: UNKNOWN_MODEL_MESSAGE });
+            await validateManagedModel(deps, context.actor, harness, modelId);
+            const setup = await modelSetup(deps, context.actor, {
+              userId: context.actor.userId,
+              modelProvider: provider,
+              modelId,
+              thinkingLevel: null,
+            });
+            const issue = await agentModelIssue(
+              { ...deps, secretStore: deps.secrets },
+              context.actor,
+              [setup],
+            );
+            if (issue) throw new ORPCError("BAD_REQUEST", { message: issue });
+          } else {
+            assertPiProvider(provider);
+            const error = await validateConnectedModelChoice(
+              deps.prisma,
+              context.actor,
+              provider,
+              modelId,
+              "memory",
+            );
+            if (error) throw new ORPCError("BAD_REQUEST", { message: error });
+          }
+        }
         await deps.prisma.user.update({
           where: { id: context.actor.userId },
           data: {
+            ...(nightModel !== undefined && {
+              nightModelProvider: nightModel?.provider ?? null,
+              nightModelId: nightModel?.modelId ?? null,
+            }),
+            ...(memoryModel !== undefined && {
+              memoryModelProvider: memoryModel?.provider ?? null,
+              memoryModelId: memoryModel?.modelId ?? null,
+            }),
             avatarStyle: input.avatarStyle,
             timezone:
               input.timezone && isValidTimezone(input.timezone) ? input.timezone : undefined,
             locale: isUiLocale(input.locale) ? input.locale : undefined,
           },
         });
+        if (dreamOn !== undefined) await setDreamOn(deps, context.actor.userId, dreamOn);
         // The primary bot's wakes start with the first time zone and follow every change.
         if (input.timezone) await syncWakeRoutines(deps.prisma, context.actor.userId);
         return meDto(deps, context.actor);
@@ -1313,7 +1323,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             return persistModelCredential(deps, context.actor, {
               provider: login.provider,
               plaintext: serializeModelSecret({ kind: "oauth", credential: login.credential }),
-              label: login.label ?? "ChatGPT Plus/Pro",
+              label: login.label,
               modelId: login.modelId,
               signal: login.signal,
             });
@@ -1584,7 +1594,6 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             color: input.color,
             shapeSeed: input.shapeSeed,
             avatarCharacter: input.avatarCharacter,
-            memoryScope: input.memoryScope,
             sectionId: input.sectionId,
             voiceId: input.voiceId,
             autoSpeak: input.autoSpeak,
@@ -1785,6 +1794,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             deps.jobs.cancel(runJobKey(runId)).catch(() => undefined),
           ),
         );
+        await recoverBrowserApprovalScreens(deps, { runIds: updated.cancelledRunIds });
         return updated.group;
       }),
       archive: authed.groups.archive.handler(async ({ context, input }) => {
@@ -1878,7 +1888,15 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       messages: authed.threads.messages.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
         const sessionId = await threadSessionId(deps.prisma, target.threadId);
-        return loadEntryPage(deps, { threadId: target.threadId, sessionId }, input);
+        return loadEntryPage(
+          deps,
+          {
+            threadId: target.threadId,
+            sessionId,
+            viewerId: target.kind === "group" ? target.viewerId : undefined,
+          },
+          input,
+        );
       }),
       peerMessages: authed.threads.peerMessages.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, {
@@ -1889,7 +1907,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       subscribe: authed.threads.subscribe.handler(async function* ({ context, input }) {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
-        const peerRuns = new Map<string, Promise<boolean>>();
+        const runs: ThreadRunCache = new Map();
         // A person removed from a group, or who left it, stops seeing it at once.
         const allowed =
           target.kind === "group"
@@ -1907,7 +1925,12 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           context.signal,
           allowed,
         )) {
-          const forwarded = await forwardedThreadEvent(deps.prisma, event, peerRuns);
+          const forwarded = await forwardedThreadEvent(
+            deps.prisma,
+            event,
+            runs,
+            target.kind === "group" ? target.viewerId : undefined,
+          );
           if (forwarded) yield forwarded;
         }
       }),
@@ -1978,7 +2001,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
         const contextBotId = target.kind === "bot" ? target.botId : target.memberBotIds[0];
         if (!contextBotId) throw new IsolationError();
-        const { cancelledRunIds, historyGeneration } = await deps.events
+        const { cancelledRunIds } = await deps.events
           .clearThread({
             spaceId: context.actor.spaceId,
             threadId: target.threadId,
@@ -1991,13 +2014,6 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           cancelledRunIds.map((runId) => deps.jobs.cancel(runJobKey(runId)).catch(() => undefined)),
         );
         await recoverBrowserApprovalScreens(deps, { runIds: cancelledRunIds });
-        await purgeCompactedHistoryMemory(
-          deps,
-          context.actor,
-          target,
-          historyGeneration,
-          "thread-clear",
-        );
         return { ok: true as const };
       }),
       rewind: authed.threads.rewind.handler(async ({ context, input }) => {
@@ -2029,15 +2045,6 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           ),
         );
         await recoverBrowserApprovalScreens(deps, { runIds: rewound.cancelledRunIds });
-        if (rewound.historyGeneration !== undefined) {
-          await purgeCompactedHistoryMemory(
-            deps,
-            context.actor,
-            target,
-            rewound.historyGeneration,
-            "thread-rewind",
-          );
-        }
         return { ok: true as const };
       }),
       followUp: authed.threads.followUp.handler(async ({ context, input }) => {
@@ -2228,7 +2235,13 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               userId: context.actor.userId,
             });
           }
-          result.push({ botId: bot.id, name: bot.name, bots: computer.bots, status });
+          result.push({
+            botId: bot.id,
+            name: bot.name,
+            bots: computer.bots,
+            status,
+            browserProxy: computer.browserProxy,
+          });
         }
         return result;
       }),
@@ -2297,6 +2310,15 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           await releaseComputerExecutionLease(deps.prisma, lease);
         }
         return computerStatus(deps, context.actor, input.botId);
+      }),
+      // The owner of an active bot sets it; it applies at the computer's next start.
+      setBrowserProxy: authed.computer.setBrowserProxy.handler(async ({ context, input }) => {
+        const bot = await repos.getBot(context.actor, input.botId);
+        if (!bot.computer) throw new IsolationError();
+        // Raw on purpose: a Prisma update bumps updatedAt, the fence of in-flight boot and suspend claims.
+        await deps.prisma
+          .$executeRaw`UPDATE "computers" SET "browserProxy" = ${input.browserProxy} WHERE "id" = ${bot.computer.id}`;
+        return { browserProxy: input.browserProxy };
       }),
       stop: authed.computer.stop.handler(async ({ context, input }) => {
         const bot = await repos.getBot(context.actor, input.botId);
@@ -2925,31 +2947,74 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
     },
     memory: {
+      nightApps: authed.memory.nightApps.handler(({ context }) =>
+        nightApps(deps.prisma, context.actor.userId, cachedAppName),
+      ),
+      setNightRead: authed.memory.setNightRead.handler(async ({ context, input }) => {
+        const { userId } = context.actor;
+        const where = {
+          id: input.id,
+          userId,
+          space: { deletingAt: null, memberships: { some: { userId } } },
+        };
+        const data = { nightRead: input.nightRead };
+        const { count } =
+          input.kind === "mcp"
+            ? await deps.prisma.mcpServer.updateMany({ where: { ...where, enabled: true }, data })
+            : await deps.prisma.connection.updateMany({
+                where: { ...where, status: "connected" },
+                data,
+              });
+        if (!count) throw new IsolationError();
+        return { ok: true as const };
+      }),
+      observations: authed.memory.observations.handler(async ({ context }) =>
+        (await visibleObservations(deps.prisma, context.actor.userId, cachedAppName)).map(
+          ({ id, text, apps, firstSeenAt, lastSeenAt }) => ({
+            id,
+            text,
+            apps,
+            firstSeenAt: firstSeenAt.toISOString(),
+            lastSeenAt: lastSeenAt.toISOString(),
+          }),
+        ),
+      ),
+      dismissObservation: authed.memory.dismissObservation.handler(({ context, input }) =>
+        dismissObservation(deps.prisma, context.actor.userId, input.id),
+      ),
+      promoteObservation: authed.memory.promoteObservation.handler(({ context, input }) =>
+        dismissObservation(deps.prisma, context.actor.userId, input.id, true),
+      ),
+      account: authed.memory.account.handler(({ context }) =>
+        accountMemories(deps.prisma, context.actor, cachedAppName),
+      ),
+      save: authed.memory.save.handler(({ context, input }) =>
+        saveMemory(deps, context.actor, input),
+      ),
+      listRecords: authed.memory.listRecords.handler(({ context, input }) =>
+        listMemories(deps.prisma, context.actor, input.botId, input.removed, cachedAppName),
+      ),
+      restore: authed.memory.restore.handler(({ context, input }) =>
+        restoreMemory(deps.prisma, context.actor, input.id),
+      ),
+      delete: authed.memory.delete.handler(({ context, input }) =>
+        deleteMemory(deps.prisma, context.actor, input.id, input.account),
+      ),
       list: authed.memory.list.handler(async ({ context, input }) => {
         const docs = await deps.prisma.memoryDocument.findMany({
           where: {
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
+            ...personalMemory(context.actor),
             ...(input.botId ? { botId: input.botId } : {}),
             ...(input.scope ? { scope: input.scope } : {}),
           },
         });
-        return docs.map((doc) => ({
-          id: doc.id,
-          scope: doc.scope as MemoryScope,
-          botId: doc.botId,
-          path: doc.path,
-          content: doc.content,
-          revision: doc.revision,
-          updatedAt: doc.updatedAt.toISOString(),
-        }));
+        return docs.map(documentDto);
       }),
       update: authed.memory.update.handler(async ({ context, input }) => {
         const doc = await deps.prisma.memoryDocument.findFirst({
           where: {
             id: input.documentId,
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
+            ...personalMemory(context.actor, input.account),
           },
         });
         if (!doc) throw new IsolationError();
@@ -2958,12 +3023,14 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             scope: doc.scope as MemoryScope,
             botId: doc.botId ?? undefined,
             path: doc.path,
+            ...(doc.spaceId === null && ABOUT_YOU),
             content: input.content,
+            expectedRevision: input.revision,
           },
           {
             operationId: "mem",
             traceId: "mem",
-            spaceId: context.actor.spaceId,
+            spaceId: doc.spaceId ?? context.actor.spaceId,
             userId: context.actor.userId,
             signal: new AbortController().signal,
           },
@@ -2978,29 +3045,18 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           updatedAt: new Date().toISOString(),
         };
       }),
+      // Installed mobile apps still check for a provider when opening Knowledge.
+      providerConfig: authed.memory.providerConfig.handler(() => null),
       exportMarkdown: authed.memory.exportMarkdown.handler(async ({ context, input }) => {
         const docs = await deps.prisma.memoryDocument.findMany({
           where: {
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
+            ...personalMemory(context.actor),
             ...(input.botId ? { botId: input.botId } : {}),
           },
         });
-        return docs.map((d) => `# ${d.path}\n\n${d.content}`).join("\n\n");
+        const records = await exportMemories(deps.prisma, context.actor, input.botId);
+        return [...records, ...docs].map((d) => `# ${d.path}\n\n${d.content}`).join("\n\n");
       }),
-      providerConfig: authed.memory.providerConfig.handler(async ({ context }) => {
-        const config = await findSpaceMemoryConfig(deps.prisma, context.actor.spaceId);
-        return config ? serializeSpaceMemoryConfig(config) : null;
-      }),
-      connectProvider: authed.memory.connectProvider.handler(async ({ context, input }) =>
-        persistMemoryProviderConfig(deps, context.actor, input),
-      ),
-      setDefaultScope: authed.memory.setDefaultScope.handler(async ({ context, input }) =>
-        updateMemoryProviderDefaultScope(deps, context.actor, input.defaultMemoryScope),
-      ),
-      disconnectProvider: authed.memory.disconnectProvider.handler(async ({ context }) =>
-        disconnectMemoryProvider(deps, context.actor),
-      ),
     },
     decision: {
       providerConfig: authed.decision.providerConfig.handler(async ({ context }) => {
@@ -3016,7 +3072,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
     },
     routines: {
       list: authed.routines.list.handler(async ({ context, input }) => {
-        await repos.getBot(context.actor, input.botId);
+        if (input.botId !== undefined) await repos.getBot(context.actor, input.botId);
         return listRoutinesDto(deps, context.actor, input.botId);
       }),
       create: authed.routines.create.handler(async ({ context, input }) => {
@@ -3511,6 +3567,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             const nextEndpoint = "endpoint" in config ? config.endpoint : null;
             const update = buildMcpUpdateMaterial(existingMaterial, config, {
               clearOAuth: existing.endpoint !== nextEndpoint,
+              resetMaps:
+                existing.transport !== config.transport ||
+                (config.transport === "stdio" &&
+                  (existing.command !== config.command ||
+                    JSON.stringify(existing.args) !== JSON.stringify(config.args))),
             });
             const stored =
               update.action === "store" && Object.keys(update.material).length > 0
@@ -3541,12 +3602,14 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
                 endpoint: nextEndpoint,
                 command: "command" in config ? config.command : null,
                 args: ("args" in config ? config.args : []) as Prisma.InputJsonValue,
-                env: ("env" in config
-                  ? Object.fromEntries(Object.keys(config.env).map((key) => [key, true]))
-                  : {}) as Prisma.InputJsonValue,
-                headers: ("headers" in config
-                  ? Object.fromEntries(Object.keys(config.headers).map((key) => [key, true]))
-                  : {}) as Prisma.InputJsonValue,
+                ...(update.action === "store" && {
+                  env: Object.fromEntries(
+                    Object.keys(update.material.env ?? {}).map((key) => [key, true]),
+                  ),
+                  headers: Object.fromEntries(
+                    Object.keys(update.material.headers ?? {}).map((key) => [key, true]),
+                  ),
+                }),
                 enabled: config.enabled,
                 revision: { increment: 1 },
                 ...(stored ? { secretId: stored.id } : clearing ? { secretId: null } : {}),
@@ -3900,12 +3963,21 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         // row that is inserted after SELECT FOR UPDATE and before remote revoke.
         const row = await deps.prisma.$transaction(async (tx) => {
           await lockProviderConnectionScope(tx, context.actor, input.connectorId, input.provider);
+          const scope = {
+            spaceId: context.actor.spaceId,
+            userId: context.actor.userId,
+            connectorId: input.connectorId,
+          };
+          const previous = await tx.connection.findFirst({
+            where: { ...scope, provider: { equals: input.provider, mode: "insensitive" } },
+            orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+            select: { nightRead: true },
+          });
           return tx.connection.create({
             data: {
-              spaceId: context.actor.spaceId,
-              userId: context.actor.userId,
-              connectorId: input.connectorId,
+              ...scope,
               provider: input.provider,
+              nightRead: previous?.nightRead,
               displayName: input.displayName,
               status: "pending",
             },
@@ -4898,29 +4970,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
     },
     artifacts: {
-      list: authed.artifacts.list.handler(async ({ context, input }) => {
-        await repos.getBot(context.actor, input.botId);
-        const rows = await deps.prisma.artifact.findMany({
-          where: {
-            botId: input.botId,
-            groupId: null,
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
-            // Card images of link previews are not files the person owns.
-            ...userFileArtifact,
-          },
-        });
-        return rows.map((row) => ({
-          id: row.id,
-          botId: row.botId,
-          groupId: row.groupId,
-          runId: row.runId,
-          name: row.name,
-          mimeType: row.mimeType,
-          size: row.size,
-          createdAt: row.createdAt.toISOString(),
-        }));
-      }),
+      list: authed.artifacts.list.handler(({ context }) =>
+        listLibraryArtifacts(deps.prisma, context.actor),
+      ),
       create: authed.artifacts.create.handler(async ({ context, input }) => {
         // A bot shared with the actor is reached through their own thread with it; the artifact
         // is theirs, as every file of a thread is its person's.
@@ -4965,9 +5017,15 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
     },
     usage: {
-      breakdown: authed.usage.breakdown.handler(({ context, input }) =>
-        usageBreakdown(deps.prisma, context.actor, input.period),
-      ),
+      breakdown: authed.usage.breakdown.handler(async ({ context, input }) => {
+        const cells = await usageBreakdown(deps.prisma, context.actor, input.period);
+        // Older clients have no label for an unfamiliar category.
+        if (!input.memoryCategories) {
+          for (const cell of cells)
+            if (cell.category === "night" || cell.category === "recall") cell.category = null;
+        }
+        return cells;
+      }),
     },
     export: {
       bot: authed.export.bot.handler(async ({ context, input }) => {
@@ -4981,7 +5039,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           userId: context.actor.userId,
           signal: new AbortController().signal,
         };
-        const [memory, routines, files, history] = await Promise.all([
+        const [records, memory, routines, files, history] = await Promise.all([
+          exportMemories(deps.prisma, context.actor, input.botId),
           // The owner's own memory of the bot and its team memory, never a member's.
           deps.prisma.memoryDocument.findMany({
             where: {
@@ -5023,10 +5082,13 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             description: bot.description,
             instructions: bot.instructions,
           },
-          memory: memory.map((m) => ({
-            path: m.scope === "team" ? `team/${m.path}` : m.path,
-            content: m.content,
-          })),
+          memory: [
+            ...records,
+            ...memory.map((m) => ({
+              path: m.scope === "team" ? `team/${m.path}` : m.path,
+              content: m.content,
+            })),
+          ],
           routines: routines.map((r) => ({
             name: r.name,
             prompt: r.prompt,
@@ -5040,11 +5102,13 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
     },
     notifications: {
       registerPush: authed.notifications.registerPush.handler(async ({ context, input }) => {
-        await savePushToken(deps.dataDir, context.actor.userId, input.token);
+        if (!context.authSessionId) throw new ORPCError("UNAUTHORIZED");
+        await savePushToken(deps.prisma, context.actor.userId, context.authSessionId, input.token);
         return { ok: true as const };
       }),
       unregisterPush: authed.notifications.unregisterPush.handler(async ({ context }) => {
-        await deletePushToken(deps.dataDir, context.actor.userId);
+        if (!context.authSessionId) throw new ORPCError("UNAUTHORIZED");
+        await deletePushToken(deps.prisma, context.actor.userId, context.authSessionId);
         return { ok: true as const };
       }),
     },
@@ -5256,7 +5320,7 @@ async function spaceNavigationDto(
   repos: ReturnType<typeof createRepos>,
   groupRepos: ReturnType<typeof createGroupRepos>,
 ): Promise<SpaceNavigation> {
-  const memberships = await deps.prisma.spaceMember.findMany({
+  const rows = await deps.prisma.spaceMember.findMany({
     where: { userId: actor.userId },
     select: {
       spaceId: true,
@@ -5267,6 +5331,8 @@ async function spaceNavigationDto(
     },
     orderBy: { createdAt: "asc" },
   });
+  // A space deleted between the read of the memberships and the read of their spaces is gone.
+  const memberships = rows.filter((row) => row.space);
   const spaceIds = memberships.map((membership) => membership.spaceId);
   const inactiveSpaceIds = spaceIds.filter((spaceId) => spaceId !== actor.spaceId);
   const [
@@ -5444,6 +5510,18 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
         : (setup.credential?.defaultModel ??
           setup.settings?.defaultModelId ??
           deps.env.defaultModel),
+    dreamOn: user.dreamOn,
+    nightStartedAt: user.nightStartedAt?.toISOString() ?? null,
+    nightEndedAt: user.nightEndedAt?.toISOString() ?? null,
+    nightFailed: user.nightFailed,
+    nightModel:
+      user.nightModelProvider && user.nightModelId
+        ? { provider: user.nightModelProvider, modelId: user.nightModelId }
+        : null,
+    memoryModel:
+      user.memoryModelProvider && user.memoryModelId
+        ? { provider: user.memoryModelProvider, modelId: user.memoryModelId }
+        : null,
     sandboxProvider: deps.env.sandboxProvider,
     avatarStyle: user.avatarStyle === "robot" ? "robot" : "organic",
     timezone: user.timezone,
@@ -5526,6 +5604,7 @@ function listAccessibleComputers(prisma: PrismaClient, actor: Actor) {
       kind: true,
       providerRef: true,
       releaseRef: true,
+      browserProxy: true,
       bots: {
         where: ownedActiveBot,
         select: { id: true, name: true },
@@ -6000,10 +6079,19 @@ function mapRoutine(
   };
 }
 
-/** The actor's routines on their bot: those of the people it is shared with stay theirs. */
-async function listRoutinesDto(deps: RouterDeps, actor: Actor, botId: string) {
+/**
+ * The actor's routines on their bot: those of the people it is shared with stay theirs. Without a
+ * bot, on every bot `repos.getBot` would let them read.
+ */
+async function listRoutinesDto(deps: RouterDeps, actor: Actor, botId?: string) {
+  const { spaceId, userId } = actor;
   const rows = await deps.prisma.routine.findMany({
-    where: { botId, spaceId: actor.spaceId, userId: actor.userId, internal: null },
+    where: {
+      ...(botId === undefined ? { bot: { spaceId, userId, archivedAt: null } } : { botId }),
+      spaceId,
+      userId,
+      internal: null,
+    },
   });
   const lastRuns = await lastRunsByRoutine(
     deps.prisma,

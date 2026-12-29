@@ -25,6 +25,8 @@ export type ColorTokens = {
   secondaryForeground: string;
   /** A bot's words: the paper every bot bubble, and what the bot produces, sits on. */
   chatBot: string;
+  /** A fill on the bot's paper: a widget's card, code block, chart track or picture placeholder. */
+  chatBotFill: string;
   chatUser: string;
   chatUserForeground: string;
   mentionChip: string;
@@ -60,6 +62,11 @@ export type ColorTokens = {
   inboxCard: string;
   /** Reading matter and fields inside a decision card; a file's or the computer's icon tile. */
   well: string;
+  /** A Library card's sheet of paper and the ink on it: white in both appearances, like paper. */
+  paper: string;
+  paperInk: string;
+  paperText: string;
+  paperRule: string;
   success: string;
   warning: string;
   overlay: string;
@@ -98,6 +105,7 @@ export const darkTokens = {
   secondary: "#56565A",
   secondaryForeground: "#F5F5F7",
   chatBot: "#2C2C2F",
+  chatBotFill: "#363639",
   chatUser: "#636366",
   chatUserForeground: "#F5F5F7",
   mentionChip: "#3A3A3D",
@@ -124,6 +132,10 @@ export const darkTokens = {
   group: "#333336",
   inboxCard: "#262628",
   well: "#4E4E50",
+  paper: "#FFFFFF",
+  paperInk: "#1D1D1F",
+  paperText: "#3A3A3C",
+  paperRule: "#E3E3E6",
   success: "#4ECB71",
   warning: "#E9C46A",
   overlay: "rgba(4, 4, 5, 0.72)",
@@ -152,6 +164,7 @@ export const lightTokens = {
   secondary: "#E8E8EA",
   secondaryForeground: "#1D1D1F",
   chatBot: "#FFFFFF",
+  chatBotFill: "#F5F5F7",
   chatUser: "#1D1D1F",
   chatUserForeground: "#FFFFFF",
   mentionChip: "#EDEDF0",
@@ -178,6 +191,10 @@ export const lightTokens = {
   group: "#FFFFFF",
   inboxCard: "#FFFFFF",
   well: "#EEEEF1",
+  paper: "#FFFFFF",
+  paperInk: "#1D1D1F",
+  paperText: "#3A3A3C",
+  paperRule: "#E3E3E6",
   success: "#228B3B",
   warning: "#B7791F",
   overlay: "rgba(20, 20, 22, 0.45)",
@@ -245,6 +262,11 @@ export const typography = {
   largeTitleCompact: { size: 30, leading: 33 / 30, tracking: "-0.025em", weight: 650 },
   /** The welcome statement at phone width; wider screens scale it with the column. */
   poster: { size: 60, leading: 0.94, tracking: "-0.045em", weight: 760 },
+  /** A Library shelf's section name. */
+  shelfTitle: { size: 22, leading: 28 / 22, tracking: "-0.01em", weight: 700 },
+  /** The title and the lines of a Library card's sheet of paper, drawn small. */
+  previewTitle: { size: 11, leading: 13 / 11, tracking: "0", weight: 700 },
+  previewText: { size: 8, leading: 11 / 8, tracking: "0", weight: 400 },
   /** A link standing alone under an onboarding step's main button. */
   link: { size: 15, leading: 20 / 15, tracking: "0", weight: 400 },
 } as const satisfies Record<string, TypographyToken>;
@@ -321,6 +343,8 @@ export const lightShadows = {
     "0 0 0 1px rgba(0, 0, 0, 0.07), 0 2px 8px -2px rgba(0, 0, 0, 0.08), 0 24px 48px -24px rgba(0, 0, 0, 0.22)",
   /** A group's hairline on its sheet. */
   group: "0 0 0 1px rgba(0, 0, 0, 0.05)",
+  /** The edge of a Library card's sheet of paper, and of the sheets piled behind it. */
+  paperEdge: "0 0 0 0.5px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.08)",
   /** A Home card's edge on iPhone: a half-point hairline and a breath of lift. */
   inboxCard: "0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05)",
 } as const satisfies Record<string, string>;
@@ -340,6 +364,7 @@ export const darkShadows = {
   sheet:
     "0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 48px -20px rgba(0, 0, 0, 0.7)",
   group: "0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.04)",
+  paperEdge: "0 0 0 1px rgba(255, 255, 255, 0.2)",
   inboxCard: "0 0 0 0.5px rgba(255, 255, 255, 0.07)",
 } as const satisfies ShadowTokens;
 
@@ -495,6 +520,10 @@ export const sizes = {
   /** A section's clay object in the sidebar header, and in the grid where it is chosen. */
   sectionIcon: 20,
   sectionIconChoice: 56,
+  /** A Library card: its width, its preview's height, and the section object heading its shelf. */
+  libraryCard: 148,
+  libraryPreview: 184,
+  libraryShelfIcon: 26,
   /** Height of a share bar: the usage screen's split of spend. */
   shareBar: 8,
   /** A field with a floating label, and the same on a short phone screen. */

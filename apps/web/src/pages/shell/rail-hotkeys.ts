@@ -7,7 +7,7 @@ function letterOf(event: KeyboardEvent): string | null {
 }
 
 /**
- * The rail's shortcuts: ⌘J the primary bot, ⌘1 Home, ⌘2 Your turn, ⌃⌘S the column (Ctrl and
+ * The rail's shortcuts: ⌘J the primary bot, ⌘1 Home, ⌘2 Your turn, ⌘3 the Library, ⌃⌘S the column (Ctrl and
  * Ctrl+Shift+S off Apple). Digits are read by their key's place, since AZERTY types "&" for 1.
  */
 export function railHotkey(event: KeyboardEvent, apple: boolean): RailCommand | null {
@@ -20,6 +20,7 @@ export function railHotkey(event: KeyboardEvent, apple: boolean): RailCommand | 
   if (event.shiftKey || (apple ? event.ctrlKey : event.metaKey)) return null;
   if (event.code === "Digit1") return "home";
   if (event.code === "Digit2") return "your-turn";
+  if (event.code === "Digit3") return "library";
   return letter === "j" ? "primary" : null;
 }
 
