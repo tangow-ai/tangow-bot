@@ -14,7 +14,8 @@ struct Drawing {
       JSONSerialization.isValidJSONObject(frame),
       let bytes = try? JSONSerialization.data(
         withJSONObject: frame, options: .withoutEscapingSlashes),
-      bytes.count <= 24 * 1024
+      // Foundation writes 0.3 as 0.29999999999999999, so allow more than the server's 24 KiB.
+      bytes.count <= 64 * 1024
     else { return nil }
     var remaining = 200
     func supported(_ node: Object, depth: Int) -> Bool {

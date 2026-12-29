@@ -97,7 +97,7 @@ import SwiftUI
     precondition(
       Drawing([
         "summary": "Oversized",
-        "tree": ["type": "text", "value": String(repeating: "x", count: 25000)],
+        "tree": ["type": "text", "value": String(repeating: "x", count: 70000)],
       ]) == nil)
   }
 }

@@ -133,13 +133,20 @@ enum HomeTimeline {
       guard let session = try ExtensionSession.load() else { return signedOut() }
       let cached = read(owner: session.owner)
       guard refresh else { return cached?.entries(now: .now) ?? [HomeEntry(.loading)] }
-      let result = try? await fetch(session, known: cached?.version)
+      let result: Result<Object?, Error>
+      do {
+        result = .success(try await fetch(session, known: cached?.version))
+      } catch {
+        result = .failure(error)
+      }
       // A sign-out or server switch while the request was in flight wins.
       guard let current = try ExtensionSession.load() else { return signedOut() }
       guard current.owner == session.owner else { return [HomeEntry(.loading)] }
-      guard let result else { return cached?.entries(now: .now) ?? [HomeEntry(.empty)] }
-      if result.status == 401 { return signedOut() }
-      let schedule = HomeSchedule(result.json, cached: cached)
+      guard case .success(let answer) = result else {
+        return cached?.entries(now: .now) ?? [HomeEntry(.loading)]
+      }
+      guard let json = answer else { return signedOut() }
+      let schedule = HomeSchedule(json, cached: cached)
       save(schedule, owner: session.owner)
       return schedule.entries(now: .now)
     } catch {
@@ -153,9 +160,9 @@ enum HomeTimeline {
     return [HomeEntry(.signedOut)]
   }
 
-  private static func fetch(_ session: ExtensionSession, known: String?) async throws -> (
-    status: Int, json: Object
-  ) {
+  /// Nil when the server refuses the session. Any other answer that isn't Tangow's, such as a
+  /// proxy page, throws so the current drawing stays.
+  private static func fetch(_ session: ExtensionSession, known: String?) async throws -> Object? {
     guard let url = URL(string: session.base + "/rpc/homeWidget/get") else {
       throw URLError(.badURL)
     }
@@ -165,16 +172,17 @@ enum HomeTimeline {
     let client = URLSession(configuration: .ephemeral)
     defer { client.invalidateAndCancel() }
     let (bytes, response) = try await client.bytes(for: request, delegate: NoRedirect())
-    guard let status = (response as? HTTPURLResponse)?.statusCode, status < 500,
-      status != 429, status != 408
-    else { throw URLError(.badServerResponse) }
-    guard status == 200 else { return (status, [:]) }
+    let status = (response as? HTTPURLResponse)?.statusCode
+    if status == 401 { return nil }
+    guard status == 200 else { throw URLError(.badServerResponse) }
     var buffer = Data()
     for try await byte in bytes {
-      guard buffer.count < limit else { return (status, [:]) }
+      guard buffer.count < limit else { throw URLError(.dataLengthExceedsMaximum) }
       buffer.append(byte)
     }
-    let envelope = try? JSONSerialization.jsonObject(with: buffer) as? Object
-    return (status, envelope?["json"] as? Object ?? [:])
+    guard let envelope = try JSONSerialization.jsonObject(with: buffer) as? Object,
+      let json = envelope["json"] as? Object
+    else { throw URLError(.cannotParseResponse) }
+    return json
   }
 }
