@@ -128,7 +128,7 @@ test("saves a private website login and reopens it at phone width without its pa
   await expect(dialog.getByRole("heading", { name: "New login" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Bots No bots" })).toBeVisible();
   await dialog.getByLabel("Site").fill("http://app.example.test/account/sign-in");
-  await dialog.getByLabel("Name").fill("example_login");
+  await dialog.getByLabel("Name", { exact: true }).fill("example_login");
   await dialog.getByLabel("Username").fill("demo@example.test");
   await dialog.getByLabel("Password", { exact: true }).fill(password);
   const save = dialog.getByRole("button", { name: "Save", exact: true });
