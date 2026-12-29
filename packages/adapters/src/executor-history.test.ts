@@ -1122,33 +1122,34 @@ describe("the history a run reads from its session log", () => {
       }).flat(),
       said("Which day did we pick?"),
     ]);
-    const f = fixture({ groupMembers: [{ id: BOT, name: "Assistant" }] });
+    const f = fixture({
+      groupMembers: [{ id: BOT, name: "Assistant" }],
+      run: { sourceMessageId: tail.at(-1)!.id },
+    });
     f.log.sessionLog.readTail.mockImplementation(async (_session, options) =>
       tail.slice(-(options?.maxEntries ?? tail.length)),
     );
 
-    expect((await f.history()).map((turn) => turn.content)).toEqual([
-      "Ship on Tuesday",
-      "Which day did we pick?",
-    ]);
+    expect((await f.history()).map((turn) => turn.content)).toEqual(["Ship on Tuesday"]);
   });
 
   it.each([
-    { model: { provider: "openai", id: "gpt-4o" }, startedAt: null },
-    { model: { provider: "scripted", id: "scripted" }, startedAt: null },
-    // It waited for an answer while the channel went on.
-    { model: { provider: "openai", id: "gpt-4o" }, startedAt: new Date(0) },
+    { model: { provider: "openai", id: "gpt-4o" } },
+    { model: { provider: "scripted", id: "scripted" } },
+    // The channel went on for long after the run's request, or while the run waited for an answer.
+    { model: { provider: "openai", id: "gpt-4o" }, sourceMessageId: "e-0" },
+    { model: { provider: "openai", id: "gpt-4o" }, asked: true },
   ])("keeps the latest channel messages within the history budget: %j", async (options) => {
     const tail = chain(0, [
       said("Which day?"),
-      ...(options.startedAt ? [replied("Let me ask", { ...ownRun, runId: RUN })] : []),
+      ...(options.asked ? [replied("Let me ask", { ...ownRun, runId: RUN })] : []),
       ...Array.from({ length: 400 }, () => said("x".repeat(1_200))),
       said("Latest decision"),
     ]);
     const f = fixture({
       groupMembers: [{ id: BOT, name: "Assistant" }],
       model: options.model,
-      run: { startedAt: options.startedAt },
+      run: { sourceMessageId: options.sourceMessageId ?? null },
     });
     f.log.sessionLog.readTail.mockImplementation(async (_session, read) =>
       tail.slice(-(read?.maxEntries ?? tail.length)),

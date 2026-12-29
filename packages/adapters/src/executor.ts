@@ -1880,12 +1880,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 deps.sessionLog,
                 { ...run, sessionId: historySessionOf(loaded) },
                 channelId,
-                // The budget only bounds turns before a run's own. A run that waited while its channel
-                // went on keeps the entry limit, or every later message would reach the model.
-                compacts(loaded) ||
-                  (loaded.groupId && archiveHistory && !backgroundHelper && !current.startedAt)
-                  ? undefined
-                  : UNCOMPACTED_HISTORY_LIMIT,
+                compacts(loaded) ? undefined : UNCOMPACTED_HISTORY_LIMIT,
+                Boolean(loaded.groupId) && archiveHistory && !backgroundHelper,
               ),
             )
             .then(async (entries) => {
@@ -8047,15 +8043,26 @@ function latestQuestionAnswer(
 
 async function readRunHistory(
   log: SessionLog<Prisma.TransactionClient>,
-  run: { id: string; sessionId: string; routineId: string | null },
+  run: { id: string; sessionId: string; routineId: string | null; sourceMessageId: string | null },
   channelId: string | undefined,
   maxEntries: number | undefined,
+  group: boolean,
 ): Promise<SessionEntry[]> {
   if (run.routineId != null) return [];
   const sessionId = run.sessionId as SessionId;
   if (!channelId) {
-    const tail = await log.readTail(sessionId, { maxEntries });
-    return maxEntries === undefined ? tail : stepAlignedHistory(tail, maxEntries, run.id);
+    let tail = await log.readTail(sessionId, { maxEntries: group ? undefined : maxEntries });
+    if (maxEntries === undefined) return tail;
+    if (group) {
+      // The token budget only bounds the turns before the run's request. When more than the limit
+      // followed it, as after a long wait, the limit applies instead.
+      const start = tail.findIndex(
+        (entry) => entry.id === run.sourceMessageId || entry.runId === run.id,
+      );
+      if (start < 0 || tail.length - start <= maxEntries) return tail;
+      tail = tail.slice(-maxEntries);
+    }
+    return stepAlignedHistory(tail, maxEntries, run.id);
   }
   const kept: SessionEntry[] = [];
   let before: EntryId | undefined;
