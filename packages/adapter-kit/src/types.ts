@@ -1031,7 +1031,8 @@ export type PageBrowserCommand =
   | { command: "navigate"; url: string }
   | { command: "snapshot" }
   | { command: "act"; actions: BrowserActStep[] }
-  | ({ command: "sign_in" } & BrowserSignInRequest);
+  | ({ command: "sign_in" } & BrowserSignInRequest)
+  | ({ command: "fill_protected" } & BrowserProtectedFillRequest);
 
 export type PageBrowserResult = Omit<
   Partial<BrowserSnapshotResult & BrowserActResult>,
@@ -1040,6 +1041,9 @@ export type PageBrowserResult = Omit<
   ok: boolean;
   fallback?: "computer_act" | "request_takeover";
   filled?: true;
+  pageOrigin?: string;
+  fieldOrigins?: string[];
+  frameUnresponsive?: true;
 };
 
 export interface BrowserSignInRequest {
@@ -1049,6 +1053,17 @@ export interface BrowserSignInRequest {
   username?: string;
   /** Omit to check the destination and refs without filling. */
   password?: string;
+}
+
+export interface BrowserProtectedFillRequest {
+  pageOrigin?: string;
+  fields: {
+    ref: string;
+    origin?: string;
+    kind: "number" | "expiry" | "expiryMonth" | "expiryYear" | "securityCode" | "name";
+  }[];
+  /** Omit to check refs and discover their origins without filling. */
+  values?: string[];
 }
 
 /** Typed questions about a text state, answered with probabilities. Not a text generator. */

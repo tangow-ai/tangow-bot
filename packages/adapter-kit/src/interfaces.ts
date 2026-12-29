@@ -14,6 +14,7 @@ import type {
   BrowserCapabilities,
   BrowserNavigateRequest,
   BrowserNavigateResult,
+  BrowserProtectedFillRequest,
   BrowserSignInRequest,
   BrowserSnapshotRequest,
   BrowserSnapshotResult,
@@ -498,6 +499,11 @@ export interface BrowserProvider {
     request: BrowserActRequest,
     context: AdapterContext,
   ): Promise<BrowserActResult>;
+  fillProtected?(
+    computer: ComputerRef,
+    request: BrowserProtectedFillRequest,
+    context: AdapterContext,
+  ): Promise<PageBrowserResult>;
   signIn?(
     computer: ComputerRef,
     request: BrowserSignInRequest,

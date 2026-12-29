@@ -248,6 +248,7 @@ const TOOL_ACTIVITY = new Map<string, string>([
   ["browser_act", "Clicking through a site"],
   ["browser_run", "Clicking through a site"],
   ["sign_in", "Signing in"],
+  ["fill_card", "Filling a saved card"],
   ["computer_observe", "Glancing at the screen"],
   ["computer_act", "Taking the mouse"],
   ["run_subagent", "Briefing a helper"],

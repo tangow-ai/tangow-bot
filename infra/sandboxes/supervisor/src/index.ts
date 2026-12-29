@@ -415,6 +415,15 @@ app.post("/computers/:id/browser", async (c) => {
   // Read eagerly so the Node HTTP adapter observes disconnects during screen setup too.
   const signal = c.req.raw.signal;
   signal.throwIfAborted();
+  const httpsOrigin = z
+    .string()
+    .max(2048)
+    .refine(
+      (value) =>
+        URL.canParse(value) &&
+        new URL(value).protocol === "https:" &&
+        new URL(value).origin === value,
+    );
   const parsed = z
     .discriminatedUnion("command", [
       z.object({
@@ -448,26 +457,41 @@ app.post("/computers/:id/browser", async (c) => {
       }),
       z.object({
         command: z.literal("sign_in"),
-        origin: z
-          .string()
-          .max(2048)
-          .refine(
-            (value) =>
-              URL.canParse(value) &&
-              new URL(value).protocol === "https:" &&
-              new URL(value).origin === value,
-          ),
+        origin: httpsOrigin,
         passwordRef: z.string().min(1).max(200),
         usernameRef: z.string().min(1).max(200).optional(),
         username: z.string().max(200).optional(),
         password: z.string().min(1).max(16_384).optional(),
       }),
+      z.object({
+        command: z.literal("fill_protected"),
+        pageOrigin: httpsOrigin.optional(),
+        fields: z
+          .array(
+            z.object({
+              ref: z.string().min(1).max(200),
+              origin: httpsOrigin.optional(),
+              kind: z.enum([
+                "number",
+                "expiry",
+                "expiryMonth",
+                "expiryYear",
+                "securityCode",
+                "name",
+              ]),
+            }),
+          )
+          .min(1)
+          .max(5),
+        values: z.array(z.string().max(200)).min(1).max(5).optional(),
+      }),
     ])
     .safeParse(await c.req.json().catch(() => undefined));
   if (!parsed.success) return c.json({ error: "Invalid page browser request." }, 400);
   const body = parsed.data;
-  const { password, ...command } =
-    body.command === "sign_in" ? body : { ...body, password: undefined };
+  const { password, values, ...command } = { password: undefined, values: undefined, ...body };
+  const protectedFill = body.command === "sign_in" || body.command === "fill_protected";
+  const sentValues = password !== undefined || values !== undefined;
   let inputDispatched = false;
   try {
     const { container, layout } = await managedScreen(
@@ -489,9 +513,9 @@ app.post("/computers/:id/browser", async (c) => {
         ],
         timeoutMs: 25_000,
         signal,
-        ...(body.command === "sign_in"
+        ...(protectedFill
           ? {
-              stdin: `${JSON.stringify(password ?? null)}\n`,
+              stdin: `${JSON.stringify(password ?? values ?? null)}\n`,
               onInput: () => {
                 inputDispatched = true;
               },
@@ -504,23 +528,33 @@ app.post("/computers/:id/browser", async (c) => {
       throw new Error("Page browser unavailable or interrupted");
     }
     const response = JSON.parse(result.stdout);
-    if (body.command === "sign_in") {
-      if (response.ok === true && (response.filled === true) === (password !== undefined)) {
-        return c.json(password === undefined ? { ok: true } : { ok: true, filled: true });
+    if (protectedFill) {
+      if (response.ok === true && (response.filled === true) === sentValues) {
+        if (sentValues) return c.json({ ok: true, filled: true });
+        if (body.command === "sign_in") return c.json({ ok: true });
+        return c.json({
+          ok: true,
+          pageOrigin: httpsOrigin.parse(response.pageOrigin),
+          fieldOrigins: z
+            .array(httpsOrigin)
+            .length(body.fields.length)
+            .parse(response.fieldOrigins),
+        });
       }
       return c.json({
         ok: false,
         fallback: "request_takeover",
-        uncertain: password !== undefined && response.uncertain !== false,
+        uncertain: sentValues && response.uncertain !== false,
+        ...(response.frameUnresponsive === true ? { frameUnresponsive: true } : {}),
       });
     }
     return c.json(response);
   } catch {
-    if (body.command === "sign_in") {
+    if (protectedFill) {
       return c.json({
         ok: false,
         fallback: "request_takeover",
-        uncertain: password !== undefined && inputDispatched,
+        uncertain: sentValues && inputDispatched,
       });
     }
     return c.json({

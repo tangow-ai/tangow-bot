@@ -4,6 +4,7 @@ import type {
   BrowserActResult,
   BrowserNavigateRequest,
   BrowserNavigateResult,
+  BrowserProtectedFillRequest,
   BrowserProvider,
   BrowserSignInRequest,
   BrowserSnapshotNode,
@@ -181,6 +182,39 @@ export class ComputerBrowserProvider implements BrowserProvider {
     return { ok: false, fallback: "request_takeover", uncertain: passwordSent };
   }
 
+  async fillProtected(
+    computer: ComputerRef,
+    request: BrowserProtectedFillRequest,
+    context: AdapterContext,
+  ): Promise<PageBrowserResult> {
+    const sentValues = request.values !== undefined;
+    if (!this.canUseInProcess(computer)) {
+      const result = await this.runLive(
+        computer,
+        { command: "fill_protected", ...request },
+        context,
+      );
+      if (result.ok && !result.uncertain) {
+        if (sentValues && result.filled) return { ok: true, filled: true };
+        if (
+          !sentValues &&
+          !result.filled &&
+          result.pageOrigin &&
+          result.fieldOrigins?.length === request.fields.length
+        ) {
+          return { ok: true, pageOrigin: result.pageOrigin, fieldOrigins: result.fieldOrigins };
+        }
+      }
+      return {
+        ok: false,
+        fallback: "request_takeover",
+        uncertain: sentValues && result.uncertain !== false,
+        ...(result.frameUnresponsive === true ? { frameUnresponsive: true } : {}),
+      };
+    }
+    return { ok: false, fallback: "request_takeover", uncertain: sentValues };
+  }
+
   private canUseInProcess(computer: ComputerRef): boolean {
     return computer.kind === "fake";
   }
@@ -202,7 +236,11 @@ export class ComputerBrowserProvider implements BrowserProvider {
               fallback: "computer_act" as const,
               uncertain: false,
             };
-      if (result?.ok === true && request.command !== "sign_in") {
+      if (
+        result?.ok === true &&
+        request.command !== "sign_in" &&
+        request.command !== "fill_protected"
+      ) {
         if (typeof result.url !== "string" || typeof result.title !== "string") {
           throw new Error("Incomplete page browser response");
         }
@@ -223,11 +261,14 @@ export class ComputerBrowserProvider implements BrowserProvider {
       }
       return result;
     } catch (error) {
-      if (request.command === "sign_in") {
+      if (request.command === "sign_in" || request.command === "fill_protected") {
         return {
           ok: false,
           fallback: "request_takeover",
-          uncertain: request.password !== undefined,
+          uncertain:
+            request.command === "sign_in"
+              ? request.password !== undefined
+              : request.values !== undefined,
         };
       }
       context.signal.throwIfAborted();
