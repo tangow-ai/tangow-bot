@@ -164,6 +164,21 @@ describePostgres("model category settings (PostgreSQL)", () => {
     expect((await update({ nightModel: null })).body.json.nightModel).toBeNull();
   });
 
+  it("names only the caller's current bots after a failed night review", async () => {
+    const add = (id: string, owner: string, archivedAt: Date | null = null) =>
+      prisma.bot.create({
+        data: { id, name: id, userId: owner, spaceId, color: "blue", archivedAt },
+      });
+    await add("Unread", userId);
+    await add("Archived", userId, new Date());
+    await add("Foreign", otherUserId);
+    await prisma.user.update({
+      where: { id: userId },
+      data: { nightFailed: true, nightFailedBotIds: ["Unread", "Archived", "Foreign", "Deleted"] },
+    });
+    expect((await rpc("preferences/update", {})).body.json.nightFailedBots).toEqual(["Unread"]);
+  });
+
   it("requires a working connection for memory while keeping Auto assignments editable", async () => {
     const model = { provider: "scripted", modelId: "scripted" };
     const where = { id: credentialId };

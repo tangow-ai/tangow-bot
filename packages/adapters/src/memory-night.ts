@@ -707,7 +707,7 @@ export async function memoryNight(deps: NightDeps, userId: string, now = new Dat
   const { prisma } = deps;
   const [user] = await prisma.user.updateManyAndReturn({
     where: { id: userId, dreamOn: true },
-    data: { nightStartedAt: now, nightEndedAt: null, nightFailed: false },
+    data: { nightStartedAt: now, nightEndedAt: null, nightFailed: false, nightFailedBotIds: [] },
     select: { timezone: true, name: true },
   });
   if (!user) return;

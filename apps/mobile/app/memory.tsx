@@ -132,6 +132,7 @@ export default function MemoryScreen() {
                           : null
                   }
                   sublineTone={review?.state === "failed" ? "destructive" : "muted"}
+                  sublineLines={0}
                   sublineAction={
                     review?.state === "failed" ? (
                       <GroupAction

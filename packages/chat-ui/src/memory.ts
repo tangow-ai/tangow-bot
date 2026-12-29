@@ -43,7 +43,7 @@ export function useNightReview<T extends Review>(
   if (!me?.dreamOn) return;
   if (running) return { state: "running" } as const;
   if (me.nightFailed) {
-    const bots = me.nightFailedBots ?? [];
+    const bots = [...new Set(me.nightFailedBots)];
     // Past a few bots the review itself is at fault, not one of them.
     return { state: "failed", bots: bots.length <= 3 ? bots.join(", ") : "" } as const;
   }
