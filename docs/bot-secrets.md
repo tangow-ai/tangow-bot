@@ -90,6 +90,6 @@ In a private conversation with your own bot, `list_secrets` shows only cards and
 
 Bots can use `read_contact` to read one allowed contact and fill a form. Contact fields pass through the model and can remain in run history, traces and your personal memory.
 
-For a purchase you request, an allowed bot can fill a saved card on the intended HTTPS checkout, including embedded payment forms. The number, expiry and security code go directly to the page. The run records the last four digits and the exact sites that received the card. Tangow notifies you after a card fill in a routine, and routines can make purchases while you're away. Your space's approval rules for tools still apply.
+For a purchase you request, an allowed bot can fill a saved card on the intended HTTPS checkout, including embedded payment forms. The number, expiry and security code go directly to the page. The run records the last four digits. A card field can pass the visibility check while another element covers it, and run activity shows the exact sites that received the card. Tangow notifies you after a card fill in a routine, and routines can make purchases while you're away. Your space's approval rules for tools still apply.
 
 A deceptive checkout can collect the card. Allow only bots you trust and prefer a virtual card or one with a spending limit. After a fill, a screenshot of the bot's computer can show the number to the model. The number is masked in text, and image pixels remain visible.

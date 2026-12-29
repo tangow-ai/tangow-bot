@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import {
+  browserLauncherPath,
   managedDesktopOperationCommand,
   shellQuote,
   stopAllDesktopBrowsersCommand,
@@ -62,16 +63,13 @@ describe.skipIf(process.env.VERIFY_DOCKER_TEAM_SCREENS !== "1")(
           ).exitCode,
         ).toBe(0);
         const provider = new E2BSandboxProvider("test-key", f.sdk);
-        await provider.act(
-          computer,
-          { actions: [{ kind: "launch", application: "terminal" }], observe: false },
-          context,
-        );
+        await provider.act(computer, { actions: [], observe: false }, context);
         // Trust only this offline fixture's certificate in the browser on the assigned display.
         expect(
           (
-            await f.exec(`pin=$(openssl x509 -in /tmp/login.crt -pubkey -noout | openssl pkey -pubin -outform DER | openssl dgst -sha256 -binary | openssl base64 -A)
-          DISPLAY=:20 HOME=/home/user tangow-browser --ignore-certificate-errors-spki-list="$pin" ${origin} </dev/null >/tmp/form-browser.log 2>&1 &`)
+            await f.exec(`${stopAllDesktopBrowsersCommand(environment)}
+          pin=$(openssl x509 -in /tmp/login.crt -pubkey -noout | openssl pkey -pubin -outform DER | openssl dgst -sha256 -binary | openssl base64 -A)
+          nohup ${browserLauncherPath(20)} --ignore-certificate-errors-spki-list="$pin" ${origin} </dev/null >/tmp/form-browser.log 2>&1 &`)
           ).exitCode,
         ).toBe(0);
         await ready(f, "curl -fsS http://127.0.0.1:9241/json/version >/dev/null");
