@@ -161,23 +161,26 @@ if (args[0] === "auth") {
     assert.equal(answer.content[0].text, "Checked.");
     await call("message_user", { message: "Finished." });
   } else if (input.includes("Look up the itinerary.")) {
-    const reply = await call("search_runs", { query: "itinerary" });
-    const sent = reply.content.slice(1);
+    // Two calls of one response, which end together.
+    const replies = await Promise.all([call("look_up", {}), call("look_up", {})]);
+    const sent = replies.flatMap((reply) => reply.content.slice(1));
     // Only the tag the prompt names marks a message of the conversation.
     const tag = input.match(/between <(message_[^>]+)>/)[1];
-    const train = sent.some(
+    const delivered = sent.filter(
       ({ text }) => text?.startsWith(`<${tag}>`) && text.includes("Include the train."),
-    );
-    const photo = sent.some((part) => part.type === "image");
-    await call("message_user", {
-      message: train ? `Train included${photo ? " from your photo" : ""}.` : "No updates.",
-    });
+    ).length;
+    const asked = delivered + input.split("Include the train.").length - 1;
+    const seen = photos.length + sent.filter((part) => part.type === "image").length;
+    await call("message_user", { message: `Train asked ${asked} time, photos seen: ${seen}.` });
   } else if (input.includes("Publish the plan.")) {
     // The approval pause ends this CLI; a later attempt reads how the call came out.
     if (input.includes("published") || input.includes("User denied")) {
       const { content } = await call("message_user", { message: "Done." });
       if (content.length > 1) await call("message_user", { message: "Asked again." });
-    } else await call("publish_note", { title: "Plan" });
+    } else {
+      if (listed.includes("look_up")) await call("look_up", {});
+      await call("publish_note", { title: "Plan" });
+    }
   } else if (input.includes("Paris")) {
     await call("message_user", { message: "Selected." });
   } else {

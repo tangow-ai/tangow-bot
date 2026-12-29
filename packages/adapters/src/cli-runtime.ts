@@ -12,6 +12,7 @@ import type {
   AgentRunRequest,
   AgentRuntime,
   AgentRuntimeEvent,
+  AgentSteeringMessage,
   HarnessDeclaration,
   HarnessTranscriptEntry,
   SubagentLog,
@@ -20,7 +21,7 @@ import { TANGOW_TOOL_PREFIX } from "@tangow/adapter-kit";
 import type { ThinkingLevel } from "@tangow/contracts";
 import type { HelperProfile } from "@tangow/core";
 import { redactSecrets, secretRedactor } from "@tangow/core";
-import { redactSensitiveText } from "@tangow/logging";
+import { getLogger, redactSensitiveText } from "@tangow/logging";
 import { stripModelControlTokens } from "./agent-text-policy.js";
 import { isFailedToolResult, isToolPauseResult } from "./approval-effect.js";
 import {
@@ -406,6 +407,23 @@ async function execute<Auth>(
     );
     const takesMessages = !helper && Boolean(request.claimSteering);
     const sentTag = `message_${randomUUID()}`;
+    let claims: Promise<AgentSteeringMessage[]> = Promise.resolve([]);
+    /** One claim at a time: calls that end together would each take the same message. */
+    function claimMessages() {
+      claims = claims
+        .then(async () => {
+          if (helper || paused) return [];
+          const messages = (await request.claimSteering?.(seen)) ?? [];
+          seen.push(...messages.map((message) => message.id));
+          return messages;
+        })
+        .catch((error) => {
+          // The message waits for the next call, and this one still returns what it did.
+          getLogger().error("steering claim", error);
+          return [];
+        });
+      return claims;
+    }
     const rule = agent.profile ?? rootRule;
     const offered = agentTools(request.tools, cli.declaration, rule, helper).filter(
       (tool) => !helper || (request.helper ? isBackgroundHelperTool : isHelperTool)(tool.name),
@@ -458,9 +476,7 @@ async function execute<Auth>(
           return result;
         }),
         async userMessages() {
-          const steering = helper || paused ? [] : ((await request.claimSteering?.(seen)) ?? []);
-          seen.push(...steering.map((message) => message.id));
-          return steering.flatMap(({ text, images }) => [
+          return (await claimMessages()).flatMap(({ text, images }) => [
             { type: "text", text: `<${sentTag}>\n${text}\n</${sentTag}>` },
             ...base64Images(images).map(({ mimeType, data }) => ({
               type: "image",

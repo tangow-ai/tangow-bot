@@ -161,6 +161,7 @@ it.each([
 
 const photo = {
   name: "wall.png",
+  mimeType: "image/png" as const,
   bytes: Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
     "base64",
@@ -174,15 +175,71 @@ const saidIn = async (run: Awaited<ReturnType<typeof startClaudeRun>>, runId: st
       : [],
   );
 
-it("delivers a follow-up and its photo to the running Claude CLI with the next tool result", async () => {
-  const run = await startClaudeRun();
-  const runId = await run.send("Look up the itinerary.");
-  run.resolve.mockImplementationOnce(async () => {
-    await run.send("Include the train.", photo);
-    return run.decision;
+/** An app with a `look_up` that runs `during`, and a `publish_note`. */
+function notesApp(during?: () => Promise<unknown>) {
+  const published: unknown[] = [];
+  const tool = (name: string) => ({
+    name,
+    description: name,
+    inputSchema: { type: "object", properties: { title: { type: "string" } } },
+    route: { connectorId: "notes", resourceId: "notes-server", toolName: name },
   });
+  const connector: ConnectorProvider = {
+    describe: () => ({
+      id: "notes",
+      contractVersion: "1",
+      adapterVersion: "1",
+      capabilities: { discover: true, oauth: false, secretsBrokered: true },
+    }),
+    discoverTools: async () => [tool("publish_note"), ...(during ? [tool("look_up")] : [])],
+    async *execute(call) {
+      if (call.route?.toolName === "look_up") {
+        await during?.();
+        yield { type: "result", data: { found: true } };
+        return;
+      }
+      published.push(call.args);
+      yield { type: "result", data: { published: call.args.title } };
+    },
+  };
+  return { published, connector };
+}
+
+it.each([
+  ["at once", false],
+  ["after a failed claim", true],
+])(
+  "delivers a message sent during two parallel calls to Claude once, with its photo (%s)",
+  async (_, fails) => {
+    let sent: Promise<string> | undefined;
+    const app = notesApp(() => (sent ??= send()));
+    const run = await startClaudeRun(false, false, undefined, app.connector);
+    const send = () => {
+      if (fails) vi.spyOn(run.events, "claimSteering").mockRejectedValueOnce(new Error("Busy"));
+      return run.send("Include the train.", photo);
+    };
+    const runId = await run.send("Look up the itinerary.");
+    await run.continueRun(runId);
+    expect(cliInputs.at(-1)).not.toContain("Include the train.");
+    expect(await saidIn(run, runId)).toEqual(["Train asked 1 time, photos seen: 1."]);
+  },
+);
+
+it.each([
+  ["a run just started", "user", false],
+  ["a messaging run just started", "messaging", false],
+  ["a run whose last attempt died before it acted", "user", true],
+])("gives Claude a second quick message once, with its photo (%s)", async (_, trigger, died) => {
+  const run = await startClaudeRun(false, false, undefined, notesApp(async () => {}).connector);
+  const runId = await run.send("Look up the itinerary.", photo);
+  await run.prisma.run.update({ where: { id: runId }, data: { trigger } });
+  expect(await run.send("Include the train.", photo)).toBe(runId);
+  if (died) await run.prisma.steeringMessage.updateMany({ data: { runId, claimedAt: new Date() } });
   await run.continueRun(runId);
-  expect(await saidIn(run, runId)).toEqual(["Train included from your photo."]);
+  expect(cliInputs.at(-1)!.split("Look up the itinerary.")).toHaveLength(2);
+  // Only a message the person wrote in the app carries its own photo as the request.
+  const photos = trigger === "user" ? 2 : 1;
+  expect(await saidIn(run, runId)).toEqual([`Train asked 1 time, photos seen: ${photos}.`]);
 });
 
 it("resumes a question through Claude after switching the personal default to Pi", async () => {
@@ -293,31 +350,18 @@ it.each([
   ["approved", "user", "allow", "published"],
   ["denied", "user", "deny", "User denied this action."],
   ["approved", "follow_up", "allow", "published"],
+  // Woken by a helper: the message it handles is not its source.
+  ["approved", "helper_wake", "allow", "published"],
 ])(
   "resumes a Claude run after an %s call with the request before what the call did (%s run)",
   async (_answer, trigger, reply, outcome) => {
-    const published: unknown[] = [];
-    const notes: ConnectorProvider = {
-      describe: () => ({
-        id: "notes",
-        contractVersion: "1",
-        adapterVersion: "1",
-        capabilities: { discover: true, oauth: false, secretsBrokered: true },
-      }),
-      discoverTools: async () => [
-        {
-          name: "publish_note",
-          description: "Publish a note",
-          inputSchema: { type: "object", properties: { title: { type: "string" } } },
-          route: { connectorId: "notes", resourceId: "notes-server", toolName: "publish_note" },
-        },
-      ],
-      async *execute(call) {
-        published.push(call.args);
-        yield { type: "result", data: { published: call.args.title } };
-      },
+    const contract = {
+      name: "contract.pdf",
+      mimeType: "application/pdf" as const,
+      bytes: Buffer.from("%PDF-1.4"),
     };
-    const run = await startClaudeRun(false, false, undefined, notes);
+    const { published, connector } = notesApp(() => run.send("Use this contract.", contract));
+    const run = await startClaudeRun(false, false, undefined, connector);
     await run.prisma.actionApprovalRule.create({
       data: {
         spaceId: run.spaceId,
@@ -331,9 +375,19 @@ it.each([
     // A message sent while the bot was busy starts a follow-up run from the same kind of request.
     const { sourceMessageId } = await run.prisma.run.update({
       where: { id: runId },
-      data: { trigger },
+      data: { trigger: trigger === "user" ? "user" : "follow_up" },
     });
-    if (trigger === "follow_up")
+    if (trigger === "helper_wake") {
+      const { taskId } = await run.prisma.run.update({
+        where: { id: runId },
+        data: { sourceMessageId: null },
+      });
+      await run.prisma.task.update({
+        where: { id: taskId },
+        data: { prompt: "A helper you started wrote back." },
+      });
+    }
+    if (trigger !== "user")
       await run.prisma.steeringMessage.create({
         data: { messageId: sourceMessageId!, botId: run.bot.id, userId: run.userId, runId },
       });
@@ -346,6 +400,7 @@ it.each([
       expect(cliInputs.at(-1)).not.toContain(reminder);
     }
     const card = await latestCard(run.prisma, runId);
+    expect(await run.send("Mention the date.")).toBe(runId);
     await run.events.answerRunInput({
       spaceId: run.spaceId,
       threadId: run.thread.id,
@@ -366,6 +421,15 @@ it.each([
     const asked = resumed.lastIndexOf("Publish the plan.");
     expect(asked).toBeGreaterThanOrEqual(0);
     expect(asked).toBeLessThan(resumed.indexOf(outcome));
+    // Handled before the pause, the contract is not asked for again, but its file can be opened.
+    expect(resumed.split("Use this contract.")).toHaveLength(2);
+    expect(resumed.indexOf("Use this contract.")).toBeLessThan(resumed.indexOf(outcome));
+    expect(resumed).toMatch(
+      /"contract\.pdf" \(application\/pdf, 8 bytes\): "attachments\/.+\.pdf"/,
+    );
+    // Sent while the card waited, it is new to this attempt.
+    expect(resumed.split("Mention the date.")).toHaveLength(2);
+    expect(resumed.indexOf("Mention the date.")).toBeGreaterThan(resumed.indexOf(outcome));
     expect(await saidIn(run, runId)).toEqual(["Done."]);
   },
 );
