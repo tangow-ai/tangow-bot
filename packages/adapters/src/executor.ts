@@ -52,6 +52,7 @@ import type {
 import {
   AskBlock,
   ATTACHMENT_MAX_BYTES,
+  ATTACHMENT_MAX_COUNT,
   BOT_DESCRIPTION_MAX_LENGTH,
   BOT_NAME_MAX_LENGTH,
   BOT_TITLE_MAX_LENGTH,
@@ -6771,6 +6772,28 @@ export function createRunExecutor(deps: ExecutorDeps) {
               ? await claimSteering([])
               : [];
           const openingIds = new Set(openingMessages.map((message) => message.messageId));
+          const turnImages = [
+            ...(currentTurnImages ?? []),
+            ...openingMessages.flatMap((message) => message.images ?? []),
+          ];
+          // History names a photo without showing it. A configured image limit leaves its room to
+          // this message's images and to the computer's screens.
+          const recentImages =
+            (run.trigger === "user" || run.trigger === "follow_up") &&
+            acceptsImages &&
+            runtimeModel.maxImagesPerPrompt === undefined &&
+            persistence?.start.mode !== "resume"
+              ? ((await loadCurrentTurnImages(
+                  deps,
+                  recentImageBlocks(
+                    historyEntries.filter(
+                      (entry) => entry.id !== run.sourceMessageId && !openingIds.has(entry.id),
+                    ),
+                    turnImages.length,
+                  ),
+                  context,
+                )) ?? [])
+              : [];
           const runtimeEvents = runtime.run(
             {
               botId: bot.id,
@@ -6779,7 +6802,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
               sourceMessageId: run.sourceMessageId,
               prompt:
                 helperCall?.task ??
-                [prompt, ...openingMessages.map((message) => message.text)].join("\n\n"),
+                [
+                  ...(recentImages.length ? [recentImagesNote(recentImages)] : []),
+                  prompt,
+                  ...openingMessages.map((message) => message.text),
+                ].join("\n\n"),
               resumeEvent: [
                 takeoverResume?.promptNote ?? task.prompt,
                 persistence?.start.mode === "resume" && answeredDrafts.length > 0
@@ -6793,9 +6820,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               ...(harnessAddendum ? { harnessAddendum } : {}),
               ...(helperCall ? { helper: helperCall } : {}),
               history: runtimeHistory.filter((turn) => !turn.id || !openingIds.has(turn.id)),
-              currentTurnImages: openingMessages.length
-                ? openingMessages.flatMap((message) => message.images ?? [])
-                : currentTurnImages,
+              currentTurnImages: [...recentImages, ...turnImages],
               tools,
               blockedTools: MAIN_BOT_BLOCKED_TOOLS,
               helperProfiles: helpers ? HELPER_PROFILES : [],
@@ -9545,6 +9570,26 @@ export function selectRunConnections<
       (row.status === "connected" || activeKeys.has(`${row.connectorId}:${row.provider}`)),
   );
 }
+
+const RECENT_IMAGE_MESSAGES = 5;
+
+/**
+ * The newest images of the last few user messages, oldest first, for a question asked after them.
+ * With the turn's own `attached` images they stay within one message's worth, which the worker
+ * frame has room for.
+ */
+function recentImageBlocks(entries: readonly SessionEntry[], attached: number) {
+  const room = ATTACHMENT_MAX_COUNT - attached;
+  if (room <= 0) return [];
+  return entries
+    .filter((entry) => entry.type === "user.message")
+    .slice(-RECENT_IMAGE_MESSAGES)
+    .flatMap((entry) => entry.payload.blocks.filter((block) => block.kind === "image"))
+    .slice(-room);
+}
+
+const recentImagesNote = (images: readonly { name: string }[]) =>
+  `The first ${images.length === 1 ? "image attached here is" : `${images.length} images attached here are`} from earlier in this conversation, oldest first: ${images.map((image) => image.name).join(", ")}. Look at them instead of asking for them again.`;
 
 export async function loadCurrentTurnImages(
   deps: ExecutorDeps,

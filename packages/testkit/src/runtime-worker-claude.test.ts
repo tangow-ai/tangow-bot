@@ -532,6 +532,15 @@ it("answers a photo sent after the person discarded the morning draft", async ()
   expect(await prisma.run.count({ where: { trigger: "follow_up" } })).toBe(1);
 });
 
+it("still sees a photo when the person asks about it in their next message", async () => {
+  const run = await startClaudeRun();
+  await run.continueRun(await run.send("Can I tile this?", photo));
+  const next = await run.send("Same wall. Can I tile this?");
+  await run.continueRun(next);
+  expect(await saidIn(run, next)).toEqual(["Photos seen: 1."]);
+  expect(cliInputs.at(-1)).toContain(photo.name);
+});
+
 it("checks Claude Auto availability at wake time without classifying the run", async () => {
   const run = await startClaudeRun();
   const { routine, due } = await morningRoutine(run);

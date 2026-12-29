@@ -27,6 +27,7 @@ How to write an entry:
 
 #### Fixed
 
+- Bots can still see the photos from your last few messages when you ask another question about them, instead of asking you to send them again.
 - Bots on Claude Code or ChatGPT now see a photo you send while they are working, and a message sent right after you answer the draft of a morning check-in gets a reply instead of being lost.
 - On iPhone, messages scrolling under the top of a conversation, Home, Your turn and the Library now fade out smoothly instead of showing horizontal lines.
 
