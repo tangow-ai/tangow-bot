@@ -12,6 +12,7 @@ import {
   ScriptedVoiceProvider,
 } from "@tangow/adapters";
 import type {
+  AccountMemoryGroup,
   appContract,
   MemoryDocument,
   MemoryRecord,
@@ -163,6 +164,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["computer/screenUrl", { botId: "missing-bot" }],
       ["computer/heartbeat", { botId: "missing-bot" }],
       ["memory/list", {}],
+      ["memory/account", {}],
       ["memory/listRecords", {}],
       ["memory/delete", { id: "missing" }],
       ["memory/update", { documentId: "missing-memory", content: "Nope" }],
@@ -1924,6 +1926,89 @@ describeWithDatabase("API authorization and resource isolation", () => {
     expect(await names(dana.cookie, elsewhere.spaceId)).not.toContain("In another space");
   });
 
+  it("limits personal settings to the current member's own memories across spaces", async () => {
+    const { space, dana, sam, bot } = await sharedBotSpace("personal-settings");
+    const { userId, cookie } = dana;
+    const home = (await rpc<Actor>(app, cookie, "me")).spaceId;
+    const db = handles.prisma;
+    const studio = { spaceId: space, userId };
+    await db.memory.createMany({
+      data: [
+        { id: "global01", userId, text: "Short replies" },
+        { id: "home0001", userId, spaceId: home, text: "Weekly shopping" },
+        { id: "studio01", ...studio, text: "Monday meetings" },
+        { id: "studio02", ...studio, text: "Daily review" },
+        { id: "private1", spaceId: space, userId: sam.userId, text: "Someone else's" },
+        { id: "botonly1", ...studio, botId: bot.id, text: "Project" },
+        { id: "teamonly", spaceId: space, botId: bot.id, text: "Team" },
+      ],
+    });
+    const note = (owner: string, scope: string) =>
+      db.memoryDocument.create({
+        data: {
+          spaceId: space,
+          userId: owner,
+          scope,
+          botId: scope === "user" ? null : bot.id,
+          path: "notes.md",
+          content: "Original",
+        },
+      });
+    await db.memoryDocument.createMany({
+      data: [
+        { ...studio, scope: "user", path: "starter.md", content: "# Space memory" },
+        { ...studio, scope: "user", path: "blank.md", content: "  " },
+        { userId, scope: "user", path: "About you.md", content: "One global note" },
+      ],
+    });
+    const mine = await note(userId, "user");
+    const other = await note(sam.userId, "user");
+    const project = await note(userId, "bot");
+    const account = (active = home) =>
+      rpc<AccountMemoryGroup[]>(app, cookie, "memory/account", {}, active);
+    const groups = await account();
+    expect(groups).toEqual(await account(space));
+    expect(groups.map((group) => [group.spaceId, group.records.map((row) => row.id)])).toEqual([
+      [null, ["global01"]],
+      [home, ["home0001"]],
+      [space, ["studio02", "studio01"]],
+    ]);
+
+    expect(groups[0]?.documents).toMatchObject([{ content: "One global note" }]);
+    expect(groups.find((group) => group.spaceId === space)).toMatchObject({
+      spaceName: "Studio",
+      documents: [{ id: mine.id }],
+    });
+
+    const edit = { documentId: mine.id, content: "Revised", revision: 1 };
+    expect(
+      await rpc<MemoryRecord[]>(app, cookie, "memory/listRecords", {}, home),
+    ).not.toContainEqual(expect.objectContaining({ id: "studio01" }));
+    expect(
+      await rpc<MemoryDocument[]>(app, cookie, "memory/list", { scope: "user" }, home),
+    ).not.toContainEqual(expect.objectContaining({ id: mine.id }));
+    expect((await raw(app, cookie, "memory/update", edit, home)).status).toBe(404);
+    expect((await raw(app, cookie, "memory/delete", { id: "studio01" }, home)).status).toBe(404);
+    const update = (documentId: string) =>
+      raw(app, cookie, "memory/update", { ...edit, documentId, account: true }, home);
+    const remove = (id: string) => raw(app, cookie, "memory/delete", { id, account: true }, home);
+    for (const id of ["private1", "botonly1", "teamonly"])
+      expect((await remove(id)).status).toBe(404);
+    for (const doc of [other, project]) expect((await update(doc.id)).status).toBe(404);
+    expect((await update(mine.id)).status).toBe(200);
+    expect((await update(mine.id)).status).toBe(409);
+    expect((await remove("studio01")).status).toBe(200);
+    expect((await account()).find((group) => group.spaceId === space)).toMatchObject({
+      records: [{ id: "studio02" }],
+      documents: [{ id: mine.id, content: "Revised", revision: 2 }],
+    });
+
+    await db.spaceMember.deleteMany({ where: studio });
+    expect((await account()).map((group) => group.spaceId)).toEqual([null, home]);
+    expect((await remove("studio02")).status).toBe(404);
+    expect((await update(mine.id)).status).toBe(404);
+  });
+
   it("carries preferences across spaces only to the person's own bots and keeps shared bot saves in the space", async () => {
     const { owner, space, dana, bot } = await sharedBotSpace("live-memory");
     await rpc(app, owner, "bots/share", { botId: bot.id, visibility: "space", userIds: [] }, space);
@@ -2003,7 +2088,25 @@ describeWithDatabase("API authorization and resource isolation", () => {
       const records = (cookie: string, spaceId: string) =>
         rpc<MemoryRecord[]>(app, cookie, "memory/listRecords", {}, spaceId);
       const [preference] = await records(dana.cookie, elsewhere.spaceId);
-      expect(preference).toMatchObject({ scope: "user", text: "Use UTC." });
+      expect(preference).toMatchObject({ scope: "user", text: "Use UTC.", source: null });
+      const account = await rpc<AccountMemoryGroup[]>(
+        app,
+        dana.cookie,
+        "memory/account",
+        {},
+        elsewhere.spaceId,
+      );
+      expect(account[0]?.records).toMatchObject([
+        {
+          id: preference!.id,
+          source: {
+            botId: other.id,
+            botName: "Other",
+            spaceId: space,
+            messageId: expect.any(String),
+          },
+        },
+      ]);
       expect(await records(dana.cookie, space)).toEqual(
         expect.arrayContaining([
           expect.objectContaining({

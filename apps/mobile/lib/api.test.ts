@@ -6,6 +6,7 @@ import type {
 } from "@tangow/contracts";
 import * as SecureStore from "expo-secure-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { accountMemory } from "./account-memory.js";
 import type { MobileSnapshot } from "./api.js";
 import {
   adoptDeletedSpaceFallback,
@@ -69,6 +70,29 @@ describe("mobile API authentication", () => {
     vi.mocked(SecureStore.deleteItemAsync).mockReset();
     vi.mocked(resumeLiveNotifications).mockClear();
     await restoreSessionToken("");
+  });
+
+  it("shows legacy notes without a records endpoint but surfaces a failed records read", async () => {
+    let recordsStatus = 404;
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url.endsWith("/spaces/list")) {
+        return jsonResponse({ json: { current: { id: "home", name: "Home" } } });
+      }
+      if (url.endsWith("/memory/list")) {
+        return jsonResponse({ json: [{ scope: "user", path: "notes.md", content: "My notes" }] });
+      }
+      if (url.endsWith("/memory/account")) return new Response("404 Not Found", { status: 404 });
+      if (url.endsWith("/memory/listRecords"))
+        return new Response("Unavailable", { status: recordsStatus });
+      throw new Error("Unexpected RPC");
+    });
+
+    expect(await accountMemory()).toMatchObject([
+      { spaceId: null, records: [] },
+      { spaceId: "home", documents: [{ content: "My notes" }] },
+    ]);
+    recordsStatus = 503;
+    await expect(accountMemory()).rejects.toThrow();
   });
 
   it("persists a successful sign-in token and sends the native origin", async () => {

@@ -37,6 +37,7 @@ How to write an entry:
 
 #### Fixed
 
+- On web, desktop and mobile, Memory now sits under your account in Settings and shows your personal memories from all your spaces together.
 - Your bot can now correct an older memory even when it has too many memories to read them all at once.
 - Bots are less likely to save a one-off request as a lasting preference or save a preference they already know.
 - In a private chat, your bot now remembers your preferences and space details when it picks up where a background helper left off.
