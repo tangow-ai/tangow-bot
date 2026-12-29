@@ -165,7 +165,7 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   expect(exported).toContain("I prefer short replies.");
   expect(exported).toContain("Planning starts on Mondays.");
   expect(exported).not.toContain(draft);
-  expect(exported).not.toContain("# Chief");
+  expect(exported.match(/^# MEMORY\.md$/gm)).toHaveLength(1);
   await spaceDocs
     .getByRole("button", { name: "Delete I prefer short replies.", exact: true })
     .click();
@@ -189,8 +189,7 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   const knowledge = botPage.getByTestId("bot-knowledge");
   await expect(knowledge).toBeVisible();
 
-  // Bot creation seeds MEMORY.md (`# Chief`). It opens in the wide panel with its
-  // own Save and Cancel: leaving the field saves nothing.
+  // The empty bot note opens in the wide panel. Leaving the field saves nothing.
   const panel = page.getByTestId("side-panel");
   const botMemory = knowledge.getByTestId("bot-knowledge-memory");
   const botMemoryRow = botMemory.getByRole("button", { name: /MEMORY\.md/ });
@@ -199,7 +198,7 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   await expect(panel).toHaveAttribute("data-detail", "memory");
   await expect(panel).toHaveAttribute("data-size", "wide");
   const botDocEditor = panel.locator("textarea");
-  await expect(botDocEditor).toHaveValue(/# Chief/);
+  await expect(botDocEditor).toHaveValue("");
   const botMarker = `Bot memory e2e ${stamp}`;
   await botDocEditor.fill(`# Chief\n\n${botMarker}\n`);
   await botDocEditor.blur();
