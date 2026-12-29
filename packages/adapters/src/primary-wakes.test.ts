@@ -1,4 +1,5 @@
 import type { Actor } from "@tangow/contracts";
+import type { Prisma } from "@tangow/db";
 import { bootstrapUserSpace, createRepos } from "@tangow/db";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { expect, it } from "vitest";
@@ -118,7 +119,7 @@ it("reads what the person's own bots did in every space, never a teammate's", as
   }
 }, 30_000);
 
-it("names the interface language only while the person has written nothing", async () => {
+it("writes in the language the person writes in, or the interface's when they wrote nothing", async () => {
   const database = await openPgliteDatabase();
   const { prisma } = database;
   try {
@@ -141,20 +142,22 @@ it("names the interface language only while the person has written nothing", asy
         { userId: "ana", botId: bot.id, internal: "morning", prompt: "", createdAt: new Date() },
         new Date(),
       );
-    const append = async (type: "user.message" | "clear") => {
+    const append = async (type: "user.message" | "clear", payload: Prisma.InputJsonObject) => {
       const seq = await prisma.sessionEntry.count({ where: { sessionId: sessionId! } });
-      const payload = type === "clear" ? {} : { blocks: [{ kind: "text", text: "Bonjour" }] };
       await prisma.sessionEntry.create({
         data: { id: crypto.randomUUID(), sessionId: sessionId!, seq, type, payload },
       });
     };
+    const message = (source: string, text: string) =>
+      append("user.message", { source, blocks: [{ kind: "text", text }] });
 
     expect(await wake()).toContain("Write in German.");
-    await append("user.message");
-    const written = await wake();
-    expect(written).toContain("Write in the language Ana writes to you in");
-    expect(written).not.toContain("German");
-    await append("clear");
+    // A webhook post is not the person's own writing.
+    await message("channel", "The build is green and it is ready for the release.");
+    expect(await wake()).toContain("Write in German.");
+    await message("app", "Est-ce que tu peux me dire à quelle heure est le train pour Lyon ?");
+    expect(await wake()).toContain("Write in French.");
+    await append("clear", {});
     expect(await wake()).toContain("Write in German.");
   } finally {
     await database.close();

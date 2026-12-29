@@ -9,12 +9,14 @@ import {
   isValidTimezone,
   parseRunAt,
   unattendedToolWrites,
+  writtenLanguage,
 } from "@tangow/core";
 import type { Prisma, PrismaClient } from "@tangow/db";
 import {
   blocksOf,
   createThreadMessageInTransaction,
   ENTRY_ON_CHAIN,
+  personMessage,
   personSpaces,
 } from "@tangow/db";
 import { localIso } from "./current-time.js";
@@ -87,11 +89,12 @@ export async function assembleWakePrompt(
     ]),
   );
 
-  const [[theirMessage], wakeRuns, activityRuns] = await Promise.all([
-    prisma.$queryRaw<{ id: string }[]>`
-      SELECT e.id FROM session_entries e JOIN threads t ON t."sessionId" = e."sessionId"
-      WHERE t."botId" = ${routine.botId} AND e.type = 'user.message' AND ${ENTRY_ON_CHAIN}
-      LIMIT 1`,
+  const [written, wakeRuns, activityRuns] = await Promise.all([
+    // A wake reads no conversation, so their language is found here, from what they last wrote.
+    prisma.$queryRaw<{ payload: Prisma.JsonValue }[]>`
+      SELECT e.payload FROM session_entries e JOIN threads t ON t."sessionId" = e."sessionId"
+      WHERE t."botId" = ${routine.botId} AND ${personMessage} AND ${ENTRY_ON_CHAIN}
+      ORDER BY e.seq DESC LIMIT 20`,
     prisma.run.findMany({
       where: {
         userId,
@@ -173,8 +176,7 @@ export async function assembleWakePrompt(
   return buildWakePrompt({
     kind: routine.internal,
     name: user?.name?.trim().split(/\s+/)[0] || "the user",
-    // Their own messages show their language; the interface's is only a guess without any.
-    ...(theirMessage ? {} : { language: languageName(user?.locale ?? null) }),
+    language: languageName(writtenLanguage(written.map(textOf)) ?? user?.locale ?? null),
     previousWakes,
     activitySince: at(since),
     activity,
