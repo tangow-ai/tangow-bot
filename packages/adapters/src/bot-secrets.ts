@@ -7,6 +7,8 @@ import {
   SecretHttpRequest,
   SignInInput,
   VaultPutInput,
+  VaultRecordContent,
+  VaultRecordKey,
   VaultUpdateInput,
 } from "@tangow/contracts";
 import type { Prisma, PrismaClient } from "@tangow/db";
@@ -226,6 +228,58 @@ export async function listUsableSecrets(
     }
   }
   return [...byName.values()].sort((a, b) => (a.name < b.name ? -1 : 1)).slice(0, 100);
+}
+
+function usableVaultRecordsWhere(run: BotSecretScope, botId: string): Prisma.VaultRecordWhereInput {
+  return {
+    ...scopeFields(run),
+    OR: [{ allBots: true }, { allowedBots: { some: { botId } } }],
+  };
+}
+
+export async function listUsableVaultRecords(
+  prisma: PrismaClient,
+  run: BotSecretScope,
+  botId: string,
+) {
+  const rows = await prisma.vaultRecord.findMany({
+    where: usableVaultRecordsWhere(run, botId),
+    select: { kind: true, id: true, label: true, last4: true, instructions: true },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+  });
+  return rows.map(({ kind, id, label, last4, instructions }) => ({
+    type: kind,
+    id,
+    label,
+    ...(kind === "card" ? { last4 } : {}),
+    instructions,
+  }));
+}
+
+export async function readUsableContact(
+  prisma: PrismaClient,
+  secretStore: SecretStore,
+  run: BotSecretScope,
+  botId: string,
+  args: unknown,
+) {
+  const unavailable = { error: "No available contact with this ID. Check list_secrets." };
+  const key = VaultRecordKey.strict().safeParse(args);
+  if (!key.success) return unavailable;
+  try {
+    const row = await prisma.vaultRecord.findFirst({
+      where: { ...usableVaultRecordsWhere(run, botId), id: key.data.id, kind: "contact" },
+      select: { id: true, ciphertext: true },
+    });
+    if (!row) return unavailable;
+    const opened = await secretStore.open(row.ciphertext, row.id);
+    if (!opened.ok) return unavailable;
+    const parsed = VaultRecordContent.safeParse(JSON.parse(opened.plaintext));
+    if (!parsed.success || parsed.data.kind !== "contact") return unavailable;
+    return parsed.data;
+  } catch {
+    return unavailable;
+  }
 }
 
 async function findUsableSecret(

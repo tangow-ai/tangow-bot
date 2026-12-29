@@ -1542,6 +1542,198 @@ describeIntegration("reusable credential lifecycle", () => {
     );
   });
 
+  describe("vault details in a run", () => {
+    it.each([
+      "selected bot",
+      "all bots",
+      "bot not selected",
+      "permission revoked after listing",
+      "archived bot",
+      "another member",
+      "another space",
+      "webhook",
+      "external contact",
+      "shared channel",
+      "solo channel with shared memory",
+      "card ID",
+    ] as const)("enforces the contact boundary for %s", async (scenario) => {
+      const { cookie, me, bot, thread, run, task } = await seedRun(
+        `details-${scenario.replaceAll(" ", "-")}`,
+        "Fill the form",
+      );
+      const { prisma } = handles;
+      const allowsContact = scenario === "selected bot" || scenario === "all bots";
+      const listsRecords =
+        allowsContact || scenario === "card ID" || scenario === "permission revoked after listing";
+      const contactFields = {
+        kind: "contact",
+        fullName: "Alex Example",
+        address: "42 Example Lane",
+        addressLine2: "Unit 5",
+        city: "Example City",
+        country: "US",
+        postalCode: "01234",
+        phones: ["+1 202 555 0100"],
+        emails: ["alex@example.test"],
+      };
+
+      let recordOwner = cookie;
+      let recordSpace = me.spaceId;
+      let runThread = thread;
+      if (scenario === "another space") {
+        recordSpace = (await rpc<{ id: string }>(cookie, "spaces/create", { name: "Other" })).id;
+      }
+      if (scenario === "another member" || scenario === "shared channel") {
+        const email = `details-guest-${scenario.replaceAll(" ", "-")}-${stamp}@tangow.test`;
+        const { invitations } = await rpc<{ invitations: Array<{ id: string }> }>(
+          cookie,
+          "spaces/createInvite",
+          { spaceId: me.spaceId, emails: [email] },
+        );
+        recordOwner = await signup(email, "Vault guest");
+        await rpc(recordOwner, "spaces/acceptInvite", { token: invitations[0]!.id });
+      }
+      if (scenario === "shared channel" || scenario === "solo channel with shared memory") {
+        const group = await rpc<{ id: string; threadId: string }>(cookie, "groups/create", {
+          name: "Form help",
+          botIds: [bot.id],
+        });
+        runThread = await prisma.thread.findUniqueOrThrow({ where: { id: group.threadId } });
+        if (scenario === "shared channel") {
+          const guest = await rpc<{ userId: string }>(recordOwner, "me", {}, me.spaceId);
+          await prisma.chatGroupPerson.create({
+            data: { groupId: group.id, userId: guest.userId },
+          });
+          recordOwner = cookie;
+        }
+        await prisma.task.update({ where: { id: task.id }, data: { threadId: runThread.id } });
+      }
+      const blocks = [{ kind: "text" as const, text: "Fill the form" }];
+      const source =
+        scenario === "external contact"
+          ? await prisma.$transaction((tx) =>
+              appendSessionEntryInTransaction(tx, {
+                sessionId: SessionId.parse(runThread.sessionId),
+                botId: bot.id,
+                type: "user.message",
+                payload: { blocks, source: "channel" },
+              }),
+            )
+          : await createThreadMessage(prisma, {
+              threadId: runThread.id,
+              feedBotId: bot.id,
+              authorId: me.userId,
+              blocks,
+              role: "user",
+            });
+      await prisma.run.update({
+        where: { id: run.id },
+        data: {
+          threadId: runThread.id,
+          sourceMessageId: source.id,
+          trigger: scenario === "webhook" ? "webhook" : "user",
+        },
+      });
+
+      const bots =
+        scenario === "bot not selected" ? [] : scenario === "selected bot" ? [bot.id] : "all";
+      const contact = await rpc<VaultRecordSummary>(
+        recordOwner,
+        "vaultRecords/create",
+        {
+          ...contactFields,
+          label: "Home",
+          instructions: "For personal deliveries",
+          bots,
+        },
+        recordSpace,
+      );
+      const card = await rpc<VaultRecordSummary>(
+        recordOwner,
+        "vaultRecords/create",
+        {
+          kind: "card",
+          nickname: "Travel",
+          instructions: "For travel",
+          number: "4242424242424242",
+          expiry: "12/49",
+          securityCode: "073",
+          bots,
+        },
+        recordSpace,
+      );
+
+      const open = vi.spyOn(EncryptedSecretStore.prototype, "open");
+      const runtime = vi
+        .spyOn(ScriptedAgentRuntime.prototype, "run")
+        .mockImplementation(async function* () {
+          if (scenario === "archived bot") {
+            await prisma.bot.update({ where: { id: bot.id }, data: { archivedAt: new Date() } });
+          }
+          yield { type: "tool", name: "list_secrets", args: {}, executionId: "details-list" };
+          if (scenario === "permission revoked after listing") {
+            await prisma.vaultRecord.update({
+              where: { id: contact.id },
+              data: { allBots: false },
+            });
+          }
+          yield {
+            type: "tool",
+            name: "read_contact",
+            args: { id: scenario === "card ID" ? card.id : contact.id },
+            executionId: "details-read",
+          };
+          yield { type: "done", text: "Done" };
+        });
+      try {
+        await handles.executor.continueRun(run.id, "test-worker");
+        const entries = await prisma.sessionEntry.findMany({
+          where: { runId: run.id, type: "tool.result" },
+        });
+        const outputs = new Map(
+          entries.map(({ payload }) => {
+            const { callId, output } = payload as { callId: string; output: string };
+            return [callId, JSON.parse(output)] as const;
+          }),
+        );
+        const listed = outputs.get("details-list");
+        if (listsRecords) {
+          expect(listed).toHaveLength(2);
+          expect(listed).toEqual(
+            expect.arrayContaining([
+              {
+                type: "card",
+                id: card.id,
+                label: "Travel",
+                last4: "4242",
+                instructions: "For travel",
+              },
+              {
+                type: "contact",
+                id: contact.id,
+                label: "Home",
+                instructions: "For personal deliveries",
+              },
+            ]),
+          );
+        } else {
+          expect(listed).toEqual([]);
+        }
+        if (allowsContact) {
+          expect(outputs.get("details-read")).toEqual(contactFields);
+          expect(open).toHaveBeenCalledExactlyOnceWith(expect.any(String), contact.id);
+        } else {
+          expect(outputs.get("details-read")).toEqual({ error: expect.any(String) });
+          expect(open).not.toHaveBeenCalled();
+        }
+        expect(await prisma.externalEffect.count({ where: { runId: run.id } })).toBe(0);
+      } finally {
+        runtime.mockRestore();
+        open.mockRestore();
+      }
+    });
+  });
+
   describe("webhook key", () => {
     async function keyedBot(label: string) {
       const cookie = await signup(`webhook-${label}-${stamp}@tangow.test`, `Webhook ${label}`);

@@ -354,6 +354,9 @@ tags:
     id: "vault-contact-email"
 - inputText: "alex@example.test"
 - hideKeyboard
+- scrollUntilVisible:
+    element: "Bots read this to know when to use this entry"
+- takeScreenshot: "10l2-vault-contact-instructions"
 - tapOn: "Save"
 - extendedWaitUntil:
     visible: "Alex Example(, .*)?"
@@ -370,6 +373,13 @@ tags:
 - tapOn: "Card"
 - assertVisible: "New card"
 - takeScreenshot: "10i-vault-add-card"
+- scrollUntilVisible:
+    element: "Bots read this to know when to use this entry"
+- takeScreenshot: "10i2-vault-card-instructions"
+- scrollUntilVisible:
+    element:
+      id: "vault-card-number"
+    direction: UP
 - tapOn:
     id: "vault-card-number"
 - inputText: "4242-4242-4242-4242"

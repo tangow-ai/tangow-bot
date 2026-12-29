@@ -7,6 +7,7 @@ import {
   SignInInput,
   SPAWN_BOT_INSTRUCTIONS_MAX_LENGTH,
   SPAWN_BOT_PROMPT_MAX_LENGTH,
+  VaultRecordKey,
 } from "@tangow/contracts";
 import type { HelperProfile } from "@tangow/core";
 import { BOT_SKILL_DESCRIPTION_MAX_LENGTH } from "@tangow/core";
@@ -464,8 +465,15 @@ that merely narrate internal operations.`,
   {
     name: "list_secrets",
     description:
-      "List saved credential names and destinations available to this user in this space. Values are never returned. A credential marked shared belongs to someone else, who chose the site it is sent to.",
+      "List available credential names and destinations, plus metadata for saved cards and contacts this bot can use in a private run. Use read_contact with a contact ID. Cards are listed for reference only: bots cannot fill saved cards yet. Use request_takeover if card entry is required and never ask for the number in chat. A credential marked shared belongs to someone else, who chose the site it is sent to.",
     inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "read_contact",
+    description:
+      "Read one contact from list_secrets by ID for use in a form. Only available in private runs on your own bot.",
+    inputSchema: z.toJSONSchema(VaultRecordKey.strict(), { io: "input" }),
+    readOnly: true,
   },
   {
     name: "secret_request",

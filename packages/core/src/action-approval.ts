@@ -43,6 +43,7 @@ const UNATTENDED_SAFE_BUILTIN_TOOLS = new Set([
   "computer_observe",
   "list_files",
   "list_secrets",
+  "read_contact",
   "read_file",
   "grep",
   "request_takeover",
