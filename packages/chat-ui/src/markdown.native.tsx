@@ -5,6 +5,7 @@ import type {
 } from "@ronradtke/react-native-markdown-display";
 import Markdown, {
   createMarkdownIt,
+  renderRules as libraryRules,
   MarkdownStream,
 } from "@ronradtke/react-native-markdown-display";
 import type { ColorTokens, ResolvedAppearance } from "@tangow/ui-tokens";
@@ -292,6 +293,20 @@ function withTables(base: RenderRules, palette: ColorTokens, bleed: number): Ren
   };
 }
 
+/**
+ * The library gives every node a new key on each render, so any change would unmount the whole
+ * text and its icons would blink. A node keeps its place's key instead, the library's own rules
+ * included: one renamed parent is enough to unmount what it holds.
+ */
+function withStableKeys(rules: RenderRules): RenderRules {
+  return Object.fromEntries(
+    Object.entries({ ...libraryRules(Text), ...rules }).map(([type, rule]) => [
+      type,
+      rule && ((node, ...rest) => rule({ ...node, key: `${node.type}_${node.index}` }, ...rest)),
+    ]),
+  );
+}
+
 export const ChatMarkdown = memo(function ChatMarkdown({
   children,
   streaming = false,
@@ -326,11 +341,11 @@ export const ChatMarkdown = memo(function ChatMarkdown({
       palette,
       bleed ?? (inBubble ? 14 : 0),
     );
-    return {
+    return withStableKeys({
       ...base,
       ...(mentions ? { link: mentionLinkRule(mentions, palette) } : {}),
       ...(entities?.mentions.length ? { text: entityTextRule(entities, palette) } : {}),
-    };
+    });
   }, [imagePolicy.blockImages, palette, inBubble, bleed, mentions, entities]);
   const sharedProps = {
     colorScheme,
