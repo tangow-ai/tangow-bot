@@ -1,5 +1,5 @@
 import type { JobPublisher, JobWorkerHost } from "@tangow/adapter-kit";
-import { ISOLATED_JOB_NAMES, LINK_PREVIEW_JOB_CONCURRENCY } from "@tangow/adapter-kit";
+import { ISOLATED_JOB_CONCURRENCY, ISOLATED_JOB_NAMES } from "@tangow/adapter-kit";
 import { ComposioConnector, IntegrationProviderSettings } from "@tangow/adapters";
 import { loadRootEnv } from "@tangow/core/node/load-root-env";
 
@@ -150,25 +150,16 @@ async function main() {
     inMemoryJobs ??
     new GraphileJobWorkerHost(pool, {
       concurrency: parsePositiveInteger(process.env.GRAPHILE_WORKER_CONCURRENCY, 4),
-      except: [...ISOLATED_JOB_NAMES, "memory.night"],
+      except: ISOLATED_JOB_NAMES,
       // stop() below owns shutdown: graphile's own handler would kill the process mid-way.
       noHandleSignals: true,
     });
-  // Link previews read third-party pages: they get a runner of their own, so they can never
-  // take a slot a bot run is waiting for (and a slow site can only slow other previews). The
-  // in-memory driver (`WAKEUP_DRIVER=memory`, development only) has one queue for every job: no
-  // separate runner, so no isolation, and no `maxAttempts` either.
-  const previewHost: JobWorkerHost | undefined = inMemoryJobs
+  // Previews and nightly memory share a runner so neither can take a live run's slot.
+  const isolatedHost: JobWorkerHost | undefined = inMemoryJobs
     ? undefined
     : new GraphileJobWorkerHost(pool, {
-        concurrency: LINK_PREVIEW_JOB_CONCURRENCY,
+        concurrency: ISOLATED_JOB_CONCURRENCY,
         only: ISOLATED_JOB_NAMES,
-        noHandleSignals: true,
-      });
-  const nightHost = inMemoryJobs
-    ? undefined
-    : new GraphileJobWorkerHost(pool, {
-        only: ["memory.night"],
         noHandleSignals: true,
       });
   // Its own small pool: a held skill lock must never take a connection the change itself needs.
@@ -272,8 +263,7 @@ async function main() {
     }
   }
   await startWithCapacityRetry(jobHost, jobHandlers);
-  if (previewHost) await startWithCapacityRetry(previewHost, jobHandlers);
-  if (nightHost) await startWithCapacityRetry(nightHost, jobHandlers);
+  if (isolatedHost) await startWithCapacityRetry(isolatedHost, jobHandlers);
   const reconciler = createJobReconciler({
     scheduleMemoryNights: () => scheduleMemoryNights({ prisma, jobs }),
     prisma,
@@ -301,8 +291,7 @@ async function main() {
       shutdown.abort();
       await reconciler.stop();
       await jobHost.stop();
-      await previewHost?.stop();
-      await nightHost?.stop();
+      await isolatedHost?.stop();
       await jobs.close();
       await realtime.close();
       await connector.stop();

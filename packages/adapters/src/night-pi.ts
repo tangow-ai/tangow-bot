@@ -1,15 +1,16 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
-import { agentLoop } from "@earendil-works/pi-agent-core";
+import { runAgentLoop } from "@earendil-works/pi-agent-core";
 import { normalizeContext } from "@earendil-works/pi-ai";
 import type { AgentRunRequest, AgentRuntimeEvent } from "@tangow/adapter-kit";
 import { guestRuntimeModel, streamRunModel } from "./pi-run-model.js";
 import { billedPromptTokens } from "./pi-runtime-limits.js";
 
 // Run the Pi loop on the controller. No guest, native tools, files or computer lease.
-export async function* nightPi(
+export async function nightPi(
   request: AgentRunRequest,
   signal: AbortSignal,
-): AsyncGenerator<AgentRuntimeEvent> {
+  record: (event: AgentRuntimeEvent) => Promise<void>,
+) {
   const model = guestRuntimeModel(request.model);
   const tools: AgentTool[] = request.tools.map(({ name, description, inputSchema }) => ({
     name,
@@ -26,7 +27,7 @@ export async function* nightPi(
     messages: [],
     tools,
   });
-  const events = agentLoop(
+  await runAgentLoop(
     [{ role: "user", content: request.prompt, timestamp: Date.now() }],
     { messages, tools },
     {
@@ -40,26 +41,26 @@ export async function* nightPi(
             m.role === "toolResult",
         ),
     },
+    async (event) => {
+      signal.throwIfAborted();
+      if (event.type !== "message_end" || event.message.role !== "assistant") return;
+      const message = event.message;
+      await record({
+        type: "usage",
+        ...billedPromptTokens(message.usage),
+        provider: model.provider,
+        model: model.id,
+      });
+      if (
+        message.stopReason === "error" ||
+        message.stopReason === "aborted" ||
+        message.stopReason === "length"
+      )
+        throw new Error("Incomplete memory run");
+    },
     signal,
     (_, context) =>
       streamRunModel(request.model, context, { signal, sessionId: request.runId }).stream,
   );
-  for await (const event of events) {
-    if (event.type !== "message_end" || event.message.role !== "assistant") continue;
-    const message = event.message;
-    yield {
-      type: "usage",
-      ...billedPromptTokens(message.usage),
-      provider: model.provider,
-      model: model.id,
-    };
-    if (
-      message.stopReason === "error" ||
-      message.stopReason === "aborted" ||
-      message.stopReason === "length"
-    )
-      throw new Error("Incomplete memory run");
-  }
-  signal.throwIfAborted();
-  yield { type: "done" };
+  await record({ type: "done" });
 }
