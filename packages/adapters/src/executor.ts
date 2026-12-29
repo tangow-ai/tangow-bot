@@ -5026,9 +5026,20 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   : teamRemember && args.team === true
                     ? "team"
                     : "bot";
+              const keepLevel = args.about === undefined && args.team !== true;
+              // Solo corrections keep their original audience, including another private bot.
+              const channelSave =
+                memoryGroupId &&
+                keepLevel &&
+                (!id ||
+                  memoryDisabled ||
+                  (await deps.prisma.memory.findFirst({
+                    where: { id, groupId: memoryGroupId },
+                    select: { id: true },
+                  })));
               const saved = await deps.memory.save(
                 {
-                  ...(memoryGroupId && args.about === undefined && args.team !== true
+                  ...(channelSave
                     ? { scope: "group" as const, groupId: memoryGroupId }
                     : destination === "bot" || destination === "team"
                       ? { scope: destination, botId: bot.id }
@@ -5039,7 +5050,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                           ...access,
                           id,
                           otherBots,
-                          keepLevel: args.about === undefined && args.team !== true,
+                          keepLevel,
                         },
                       }
                     : {}),

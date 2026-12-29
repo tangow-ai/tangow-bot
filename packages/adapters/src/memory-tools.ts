@@ -134,7 +134,7 @@ export function rememberForRun(
   if (tool.name !== "remember") return tool;
   const properties = { ...(tool.inputSchema.properties as Record<string, unknown>) };
   const description = options.groupId
-    ? "Save one lasting fact stated in this channel for everyone here. Omit the destination to save or correct a channel fact."
+    ? "Save one lasting fact stated in this channel for everyone here. Omit the destination for new channel facts and to preserve the audience of a correction."
     : options.correctOtherBots
       ? "Correct another private bot’s memory directly, even when named. Never use message_bot for this. Call recall, then remember with only content and replaces. " +
         tool.description
@@ -144,7 +144,7 @@ export function rememberForRun(
       type: "string",
       enum: ["user", "space", "bot"],
       description: options.groupId
-        ? 'Use "bot", "user" or "space" only for private memories. Specify the level when replacing a private memory.'
+        ? 'Use "bot", "user" or "space" only for private memories.'
         : `Use "user" for core context and general preferences across topics, never personal trivia, or "space" for their bots in ${options.memorySpaces ? "one" : "this"} space only. Omit for this bot (one-off corrections, project specifics, anything in doubt) or to keep the level of the memory you replace.` +
           (options.teamRemember ? " Cannot be combined with team." : ""),
     };
