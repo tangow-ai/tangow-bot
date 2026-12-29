@@ -62,9 +62,9 @@ Use this when no case fits (a timeline, a checklist, a calculator, a
 schedule…) and as the baseline for every template.
 
 - **Know the canvas.** The frame is the reply column: about 800px on desktop and
-  360px on phones, on the thread surface. The app draws the frame and 16px body
-  padding; the `title` you pass names the widget in full screen and for screen
-  readers. You draw only the content inside.
+  360px on phones, on the thread surface. The app draws the frame, a row with
+  the `title` you pass above the content, and 16px body padding (8px at the top,
+  under that row). You draw only the content inside.
 - **Answer first.** Open with the one line, number or picture that answers the
   question; detail follows. One heading (`h2`) at most, then `h3` for sections.
 - **Build from primitives.** `.stack` for vertical flow, `.row` for inline items,

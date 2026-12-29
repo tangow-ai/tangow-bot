@@ -135,6 +135,7 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   const photo = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"><rect width="4" height="3" fill="#8a9a7b"/></svg>')}`;
   const kit = `
 <div class="stack">
+  <div class="checklist"><div class="checklist-head"><strong>Before you go</strong><small>2/4</small></div><div class="track" aria-hidden="true" style="--kit-value:0.5"></div><ul class="tasks" role="list"><li class="task"><input type="checkbox" disabled checked aria-labelledby="kit-task-1"><div id="kit-task-1"><p>Passport valid until 2030</p></div></li><li class="task"><input type="checkbox" disabled checked aria-labelledby="kit-task-2"><div id="kit-task-2"><p>Rail pass ordered</p></div></li><li class="task"><input type="checkbox" disabled aria-labelledby="kit-task-3"><div id="kit-task-3"><p>Activate the eSIM</p></div></li><li class="task"><input type="checkbox" disabled aria-labelledby="kit-task-4"><div id="kit-task-4"><p>Plug adapter, type A</p></div></li></ul></div>
   <div data-kit="tabs" aria-label="Trip days">
     <section data-tab="Day 1"><p>Canal walk</p></section>
     <section data-tab="Day 2"><p>Museum</p></section>
@@ -219,7 +220,7 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   const bars = frame.locator("figure:not([role=img])").first().locator(".kit-chart-bar");
   await expect(bars).toHaveText(["240", "220", "1,320", "280", "180", "200"]);
   const widths = await bars.evaluateAll((elements) =>
-    elements.map((element) => Number.parseFloat(getComputedStyle(element, "::before").width)),
+    elements.map((element) => Number.parseFloat(getComputedStyle(element, "::after").width)),
   );
   expect(widths[2]).toBeGreaterThan(widths[0]!);
   expect(widths[0]).toBeGreaterThan(widths[4]!);
@@ -249,7 +250,7 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   const shares = await share
     .locator(".kit-chart-bar")
     .evaluateAll((elements) =>
-      elements.map((element) => Number.parseFloat(getComputedStyle(element, "::before").width)),
+      elements.map((element) => Number.parseFloat(getComputedStyle(element, "::after").width)),
     );
   expect(shares[1]! / shares[0]!).toBeCloseTo(4, 1);
   await frame.getByRole("tab", { name: "Notes" }).click();
@@ -278,13 +279,21 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   );
 
   await captureScreenshot(page, testInfo, "widget-kit-desktop");
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = "dark";
+  });
+  await expect(frame.locator("html")).toHaveAttribute("data-theme", "dark");
+  await captureScreenshot(page, testInfo, "widget-kit-desktop-dark");
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = "light";
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   await frame.getByRole("tab", { name: "Notes" }).click();
   // Bars in two side-by-side cards keep a visible length on a phone.
   const narrow = await frame
     .locator(".card .kit-chart-bar")
     .evaluateAll((elements) =>
-      elements.map((element) => Number.parseFloat(getComputedStyle(element, "::before").width)),
+      elements.map((element) => Number.parseFloat(getComputedStyle(element, "::after").width)),
     );
   expect(Math.min(...narrow)).toBeGreaterThan(8);
   // Facts beside a badge in a row keep their width instead of collapsing to a letter per line.
@@ -313,4 +322,57 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   await expect.poll(() => rail.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
   await frame.getByRole("tab", { name: "Share" }).click();
   await captureScreenshot(page, testInfo, "widget-kit-phone");
+});
+
+test("a widget that could not load says so in one line and loads again on Retry", async ({
+  page,
+}, testInfo) => {
+  let reads = 0;
+  // Interception fails the first read, then supplies the bytes; this spec checks the retry.
+  await page.route("**/rpc/artifacts/get", (route) => {
+    reads += 1;
+    if (reads === 1) return route.fulfill({ status: 500, json: {} });
+    return route.fulfill({
+      json: { json: { contentBase64: Buffer.from("<p>Loaded again</p>").toString("base64") } },
+    });
+  });
+  await page.goto("/e2e/fixtures/widget.html");
+  await expect(page.getByText("Could not load this file.")).toBeVisible();
+  await captureScreenshot(page, testInfo, "widget-error");
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.frameLocator("iframe").getByText("Loaded again")).toBeVisible();
+  expect(reads).toBe(2);
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test("the full-screen button sits in the title row above the widget, at touch size", async ({
+    page,
+  }, testInfo) => {
+    // Interception supplies a widget whose top end corner holds a value a button could cover.
+    await page.route("**/rpc/artifacts/get", (route) =>
+      route.fulfill({
+        json: {
+          json: {
+            contentBase64: Buffer.from(
+              `<div class="grid"><div class="stat"><div class="label">March</div><div class="value">1,220</div></div><div class="stat"><div class="label">February</div><div class="value">1,160</div></div></div>`,
+            ).toString("base64"),
+          },
+        },
+      }),
+    );
+    await page.goto("/e2e/fixtures/widget.html");
+    await expect(page.frameLocator("iframe").getByText("1,160")).toBeVisible();
+    await expect(page.getByText("Launch overview", { exact: true })).toBeVisible();
+    const open = page.getByRole("button", { name: "Open in full screen" });
+    await expect(open).toBeVisible();
+    const frame = await page.locator("iframe").boundingBox();
+    const button = await open.boundingBox();
+    expect(button!.y + button!.height).toBeLessThanOrEqual(frame!.y + 1);
+    expect(button!.height).toBeGreaterThanOrEqual(44);
+    await captureScreenshot(page, testInfo, "widget-touch-phone");
+    await open.tap();
+    await expect(page.getByRole("dialog")).toBeVisible();
+  });
 });
