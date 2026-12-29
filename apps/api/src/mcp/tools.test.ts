@@ -393,6 +393,11 @@ describe("MCP configuration tools", () => {
         { name: "Duplicate", botIds: [ownBotId, ownBotId] },
         "botIds must be distinct",
       ],
+      [
+        "update_channel",
+        { channelId: channel.id, botIds: [ownBotId, ownBotId] },
+        "botIds must be distinct",
+      ],
       ["update_channel", { channelId: channel.id, name: "New" }, "creator"],
       ["update_routine", { routineId, active: true }, "already ran"],
       [
