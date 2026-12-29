@@ -1,4 +1,16 @@
 export const RU_MESSAGES: Record<string, string> = {
+  "An environment secret with this name already exists.":
+    "Секрет окружения с таким именем уже существует.",
+  "Anyone in this space who uses the selected bots can use this value.":
+    "Любой участник этого пространства, который пользуется выбранными ботами, может использовать это значение.",
+  "Edit environment secret": "Изменить секрет окружения",
+  "Edit existing secret": "Изменить существующий секрет",
+  "Environment secret": "Секрет окружения",
+  "Environment secrets {count}": "Секреты окружения {count}",
+  "New environment secret": "Новый секрет окружения",
+  "Use uppercase letters, digits or underscores, starting with a letter or underscore (64 characters max).":
+    "Используйте заглавные латинские буквы, цифры и знаки подчёркивания. Начните с буквы или знака подчёркивания (не более 64 символов).",
+  Value: "Значение",
   Effort: "Усилие",
   Routing: "Маршрутизация",
   Requested: "Запрошено",

@@ -1,4 +1,15 @@
 export const ZH_MESSAGES: Record<string, string> = {
+  "An environment secret with this name already exists.": "已存在同名的环境变量密钥。",
+  "Anyone in this space who uses the selected bots can use this value.":
+    "此空间中使用所选机器人的任何人都可以使用此值。",
+  "Edit environment secret": "编辑环境变量密钥",
+  "Edit existing secret": "编辑现有密钥",
+  "Environment secret": "环境变量密钥",
+  "Environment secrets {count}": "环境变量密钥 {count}",
+  "New environment secret": "新建环境变量密钥",
+  "Use uppercase letters, digits or underscores, starting with a letter or underscore (64 characters max).":
+    "请使用大写字母、数字或下划线，并以大写字母或下划线开头（最多 64 个字符）。",
+  Value: "值",
   Effort: "思考强度",
   Routing: "路由",
   Requested: "请求",
