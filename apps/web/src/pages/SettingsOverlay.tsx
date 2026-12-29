@@ -25,6 +25,7 @@ import { ProfileSettingsPanels, UpdatesSettingsPanel } from "./AccountSettingsOv
 import { BackCapsule } from "./BackCapsule";
 import { SettingsGroup } from "./bot-page/page-kit";
 import { ComputerSettingsPanel } from "./ComputerSettingsPanel";
+import { ExternalAgentsSettings } from "./ExternalAgentsSettings";
 import { ModelSettingsPanel } from "./ModelSettingsPanel";
 import type { ProviderDetail } from "./ProvidersSettings";
 import { ProvidersSettings, providerDetailOf } from "./ProvidersSettings";
@@ -371,6 +372,7 @@ export function SettingsOverlay({
                   onOpenDetail={setProviderDetail}
                 />
               ) : null}
+              {section === "external-agents" ? <ExternalAgentsSettings /> : null}
               {section === "space" ? (
                 <SpaceGeneralSettings
                   space={currentSpace}

@@ -13,6 +13,89 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#: src/pages/OAuthConsent.tsx:98
+msgid "Allow"
+msgstr "अनुमति दें"
+
+#: src/pages/OAuthSpace.tsx:58
+msgid "Choose a space"
+msgstr "स्पेस चुनें"
+
+#: src/pages/ExternalAgentsSettings.tsx:47
+#: src/pages/OAuthConsent.tsx:137
+msgid "Configure {spaceName}"
+msgstr "{spaceName} सेट अप करें"
+
+#: src/pages/settings-sections.ts:39
+msgid "External agents"
+msgstr "बाहरी एजेंट"
+
+#: src/pages/ExternalAgentsSettings.tsx:116
+msgid "Couldn't load external agents."
+msgstr "बाहरी एजेंट लोड नहीं हो सके।"
+
+#: src/pages/OAuthScreens.tsx:48
+msgid "Couldn't reach Tangow."
+msgstr "Tangow से कनेक्ट नहीं हो सका।"
+
+#: src/pages/ExternalAgentsSettings.tsx:204
+msgid "Couldn't revoke access."
+msgstr "ऐक्सेस रद्द नहीं हो सका।"
+
+#: src/pages/ExternalAgentsSettings.tsx:154
+msgid "Never used"
+msgstr "कभी इस्तेमाल नहीं हुआ"
+
+#: src/pages/ExternalAgentsSettings.tsx:140
+msgid "No external agents."
+msgstr "कोई बाहरी एजेंट नहीं है।"
+
+#: src/pages/ExternalAgentsSettings.tsx:46
+#: src/pages/OAuthConsent.tsx:115
+msgid "Read your memory"
+msgstr "आपकी मेमोरी पढ़ना"
+
+#: src/pages/ExternalAgentsSettings.tsx:165
+msgid "Revoke access for {clientName}"
+msgstr "{clientName} का ऐक्सेस रद्द करें"
+
+#: src/pages/ExternalAgentsSettings.tsx:164
+msgid "Revoke access for {clientName} in {spaceName}"
+msgstr "{spaceName} में {clientName} का ऐक्सेस रद्द करें"
+
+#: src/pages/ExternalAgentsSettings.tsx:192
+msgid "Revoke access for {revokingName} in {revokingSpace}?"
+msgstr "{revokingSpace} में {revokingName} का ऐक्सेस रद्द करें?"
+
+#: src/pages/ExternalAgentsSettings.tsx:193
+msgid "Revoke access for {revokingName}?"
+msgstr "{revokingName} का ऐक्सेस रद्द करें?"
+
+#: src/pages/OAuthScreens.tsx:35
+msgid "Start again from your external agent."
+msgstr "अपने बाहरी एजेंट से फिर शुरू करें।"
+
+#: src/pages/ExternalAgentsSettings.tsx:40
+#: src/pages/OAuthConsent.tsx:54
+msgid "Unnamed agent"
+msgstr "बिना नाम का एजेंट"
+
+#: src/pages/OAuthConsent.tsx:140
+msgid "View, create and update your bots, channels, routines and skills in this space."
+msgstr "इस स्पेस में आपके बॉट, चैनल, रूटीन और स्किल देखना, बनाना और बदलना।"
+
+#: src/pages/OAuthConsent.tsx:57
+msgid "What can {clientName} do?"
+msgstr "{clientName} क्या कर सकता है?"
+
+#: src/pages/OAuthSpace.tsx:94
+msgid "You don't have access to a space."
+msgstr "आपके पास किसी भी स्पेस का ऐक्सेस नहीं है।"
+
+#: src/pages/OAuthConsent.tsx:120
+msgid "Your memories and your conversations with your bots, in all your spaces."
+msgstr "आपके सभी स्पेस की यादें और आपके बॉट के साथ आपकी बातचीत।"
+
 #: src/pages/shell/dialogs.tsx:385
 msgid "Set {name} as primary bot?"
 msgstr "{name} को मुख्य बॉट बनाएं?"

@@ -13,6 +13,89 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#: src/pages/OAuthConsent.tsx:98
+msgid "Allow"
+msgstr "허용"
+
+#: src/pages/OAuthSpace.tsx:58
+msgid "Choose a space"
+msgstr "스페이스 선택"
+
+#: src/pages/ExternalAgentsSettings.tsx:47
+#: src/pages/OAuthConsent.tsx:137
+msgid "Configure {spaceName}"
+msgstr "{spaceName} 설정"
+
+#: src/pages/settings-sections.ts:39
+msgid "External agents"
+msgstr "외부 에이전트"
+
+#: src/pages/ExternalAgentsSettings.tsx:116
+msgid "Couldn't load external agents."
+msgstr "외부 에이전트를 불러오지 못했어요."
+
+#: src/pages/OAuthScreens.tsx:48
+msgid "Couldn't reach Tangow."
+msgstr "Tangow에 연결할 수 없습니다."
+
+#: src/pages/ExternalAgentsSettings.tsx:204
+msgid "Couldn't revoke access."
+msgstr "접근 권한을 취소할 수 없습니다."
+
+#: src/pages/ExternalAgentsSettings.tsx:154
+msgid "Never used"
+msgstr "사용 기록 없음"
+
+#: src/pages/ExternalAgentsSettings.tsx:140
+msgid "No external agents."
+msgstr "외부 에이전트가 없어요."
+
+#: src/pages/ExternalAgentsSettings.tsx:46
+#: src/pages/OAuthConsent.tsx:115
+msgid "Read your memory"
+msgstr "내 메모리 읽기"
+
+#: src/pages/ExternalAgentsSettings.tsx:165
+msgid "Revoke access for {clientName}"
+msgstr "{clientName} 접근 권한 취소"
+
+#: src/pages/ExternalAgentsSettings.tsx:164
+msgid "Revoke access for {clientName} in {spaceName}"
+msgstr "{spaceName}에서 {clientName} 접근 권한 취소"
+
+#: src/pages/ExternalAgentsSettings.tsx:192
+msgid "Revoke access for {revokingName} in {revokingSpace}?"
+msgstr "{revokingSpace}에서 {revokingName}의 접근 권한을 취소할까요?"
+
+#: src/pages/ExternalAgentsSettings.tsx:193
+msgid "Revoke access for {revokingName}?"
+msgstr "{revokingName}의 접근 권한을 취소할까요?"
+
+#: src/pages/OAuthScreens.tsx:35
+msgid "Start again from your external agent."
+msgstr "외부 에이전트에서 다시 시작하세요."
+
+#: src/pages/ExternalAgentsSettings.tsx:40
+#: src/pages/OAuthConsent.tsx:54
+msgid "Unnamed agent"
+msgstr "이름 없는 에이전트"
+
+#: src/pages/OAuthConsent.tsx:140
+msgid "View, create and update your bots, channels, routines and skills in this space."
+msgstr "이 스페이스에서 내 봇, 채널, 루틴, 스킬을 보고 만들고 수정합니다."
+
+#: src/pages/OAuthConsent.tsx:57
+msgid "What can {clientName} do?"
+msgstr "{clientName}에 어떤 권한을 허용할까요?"
+
+#: src/pages/OAuthSpace.tsx:94
+msgid "You don't have access to a space."
+msgstr "접근할 수 있는 스페이스가 없습니다."
+
+#: src/pages/OAuthConsent.tsx:120
+msgid "Your memories and your conversations with your bots, in all your spaces."
+msgstr "모든 스페이스에 저장된 내 기억과 내 봇과 나눈 대화입니다."
+
 #: src/pages/shell/dialogs.tsx:385
 msgid "Set {name} as primary bot?"
 msgstr "{name}을(를) 기본 봇으로 설정할까요?"

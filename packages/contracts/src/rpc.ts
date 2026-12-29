@@ -287,6 +287,22 @@ export const appContract = {
   bootstrap: oc
     .input(z.object({ botId: Id.optional(), groupId: Id.optional() }))
     .output(AppBootstrapSchema),
+  /** Apps this person authorized. An OAuth token cannot call these. */
+  oauthGrants: {
+    list: oc.output(
+      z.array(
+        z.object({
+          id: Id,
+          clientName: z.string().nullable(),
+          spaceId: Id,
+          spaceName: z.string(),
+          lastUsedAt: z.iso.datetime().nullable(),
+          scopes: z.array(z.enum(["tangow:configure", "tangow:memory"])),
+        }),
+      ),
+    ),
+    revoke: oc.input(z.object({ grantId: Id })).output(z.object({ ok: z.literal(true) })),
+  },
   deployment: {
     get: oc.output(DeploymentSettingsSchema),
     update: oc
