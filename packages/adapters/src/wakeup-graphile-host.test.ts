@@ -10,11 +10,7 @@ vi.mock("graphile-worker", () => ({
   makeWorkerUtils: vi.fn(),
 }));
 
-import {
-  ISOLATED_JOB_NAMES,
-  LINK_PREVIEW_JOB_CONCURRENCY,
-  linkPreviewJob,
-} from "@tangow/adapter-kit";
+import { ISOLATED_JOB_CONCURRENCY, ISOLATED_JOB_NAMES, linkPreviewJob } from "@tangow/adapter-kit";
 import { makeWorkerUtils } from "graphile-worker";
 import {
   databaseCapacityBackoffMs,
@@ -169,7 +165,7 @@ describe("link.preview isolation (CA 36, CA 37)", () => {
     run.mockReset();
   });
 
-  it("keeps link.preview out of the run workers' slots and gives it a runner of its own", async () => {
+  it("keeps previews and nights together outside the run workers", async () => {
     const main = mockRunner();
     const previews = mockRunner();
     run.mockResolvedValueOnce(main.runner).mockResolvedValueOnce(previews.runner);
@@ -178,7 +174,7 @@ describe("link.preview isolation (CA 36, CA 37)", () => {
       except: ISOLATED_JOB_NAMES,
     });
     const previewHost = new GraphileJobWorkerHost({} as Pool, {
-      concurrency: LINK_PREVIEW_JOB_CONCURRENCY,
+      concurrency: ISOLATED_JOB_CONCURRENCY,
       only: ISOLATED_JOB_NAMES,
       noHandleSignals: true,
     });
@@ -187,13 +183,12 @@ describe("link.preview isolation (CA 36, CA 37)", () => {
     await previewHost.start(handlers());
 
     const [mainOptions, previewOptions] = run.mock.calls.map(([options]) => options);
-    // Run workers: everything but link.preview, with the usual four slots.
     expect(Object.keys(mainOptions.taskList)).toContain("run.continue");
     expect(Object.keys(mainOptions.taskList)).not.toContain("link.preview");
     expect(mainOptions.concurrency).toBe(4);
-    // Previews: only themselves, two at a time, so ten slow sites can never reach a run.
-    expect(Object.keys(previewOptions.taskList)).toEqual(["link.preview"]);
-    expect(previewOptions.concurrency).toBe(2);
+    expect(Object.keys(mainOptions.taskList)).not.toContain("memory.night");
+    expect(Object.keys(previewOptions.taskList).sort()).toEqual(["link.preview", "memory.night"]);
+    expect(previewOptions.concurrency).toBe(3);
     expect(previewOptions.noHandleSignals).toBe(true);
 
     await runHost.stop();
