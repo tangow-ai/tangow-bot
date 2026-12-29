@@ -490,18 +490,21 @@ describe("reading messages", () => {
 
   it("finds messages behind more tool steps than a thread page holds", async () => {
     const run = await startRun();
-    await commit(async (tx) => {
-      await say(tx, run.id, TEXT("Before the steps."));
-      for (let step = 0; step < 210; step++) {
-        await appendSessionEntryInTransaction(tx, {
-          sessionId: person.sessionId,
-          botId: person.botId,
-          runId: run.id,
-          type: "assistant.reasoning",
-          payload: { text: `step ${step}` },
-        });
-      }
-    });
+    await commit((tx) => say(tx, run.id, TEXT("Before the steps.")));
+    // Keep each transaction comfortably below the timeout on a busy test worker.
+    for (let start = 0; start < 210; start += 30) {
+      await commit(async (tx) => {
+        for (let step = start; step < start + 30; step++) {
+          await appendSessionEntryInTransaction(tx, {
+            sessionId: person.sessionId,
+            botId: person.botId,
+            runId: run.id,
+            type: "assistant.reasoning",
+            payload: { text: `step ${step}` },
+          });
+        }
+      });
+    }
     expect(await result("read_messages", { bot: person.botId })).toMatchObject({
       messages: [{ text: "Before the steps." }],
     });
