@@ -86,12 +86,15 @@ export async function lockGroupMemory(
   groupId: string,
   privateSave = false,
 ) {
+  // Sends and log appends take the thread before people and runs. A source FK needs it too.
+  await tx.$queryRaw`SELECT id FROM chat_groups WHERE id = ${groupId} FOR SHARE`;
+  await tx.$queryRaw`SELECT id FROM threads WHERE "groupId" = ${groupId} FOR SHARE`;
   const people = await tx.$queryRaw<unknown[]>`
     SELECT 1 FROM chat_groups g JOIN chat_group_people p ON p."groupId" = g.id
     JOIN spaces s ON s.id = g."spaceId" AND s."deletingAt" IS NULL
     JOIN space_members sm ON sm."spaceId" = s.id AND sm."userId" = p."userId"
     WHERE g.id = ${groupId} AND g."spaceId" = ${spaceId} AND g."archivedAt" IS NULL
-      AND p."userId" = ${userId} FOR SHARE`;
+      AND p."userId" = ${userId} FOR SHARE OF g, p`;
   if (!people.length) return false;
   if (!runId) return !botId;
   if (!botId) return false;
