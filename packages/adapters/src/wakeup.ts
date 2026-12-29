@@ -26,6 +26,8 @@ export class GraphileJobPublisher implements JobPublisher {
     await utils.addJob(job.name, wrapJobPayload(job.payload), {
       runAt: job.availableAt,
       jobKey: job.replaceKey,
+      // Unlike a replacement key, a named queue serializes even an already running job.
+      ...(job.name === "memory.night" && { queueName: `memory.night:${job.payload.userId}` }),
       priority: job.priority,
       maxAttempts: job.maxAttempts,
     });

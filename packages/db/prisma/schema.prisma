@@ -21,6 +21,7 @@ model User {
   timezone                    String?
   /// UI locale code the app runs in, e.g. "fr".
   locale                      String?
+  dreamOn                     Boolean                      @default(false)
   memoryModelProvider         String?
   memoryModelId               String?
   /// The person's primary bot: a top-level bot of theirs in their personal space. The only marker.
@@ -591,6 +592,7 @@ model Thread {
   externalConversation   ExternalConversation? @relation(fields: [externalConversationId], references: [id], onDelete: Cascade)
   userId                 String
   createdAt              DateTime              @default(now())
+  dreamedSeq             Int?
   nextEventSeq           Int                   @default(0)
   unread                 Boolean               @default(false)
   // The main session. The database fills it: a uuid default, and the threads_create_main_session
@@ -1017,6 +1019,8 @@ model Memory {
   sourceMessage   SessionEntry? @relation(fields: [sourceMessageId], references: [id], onDelete: SetNull)
   sourceThreadId  String?
   sourceThread    Thread?       @relation(fields: [sourceThreadId], references: [id], onDelete: SetNull)
+  endedAt         DateTime?
+  hiddenAt        DateTime?
   replacedById    String?       @db.VarChar(8)
   replacedBy      Memory?       @relation("MemoryHistory", fields: [replacedById], references: [id], onDelete: Cascade)
   replaces        Memory[]      @relation("MemoryHistory")
