@@ -11,7 +11,7 @@ import type {
 import { RUNS_PAGE_DEFAULT } from "@tangow/contracts";
 import { ACTIVE_RUN_STATUSES, projectThreadItems, routineRoles, runRecap } from "@tangow/core";
 import type { Prisma, PrismaClient } from "@tangow/db";
-import { IsolationError } from "@tangow/db";
+import { hiddenPeerRunIds, IsolationError } from "@tangow/db";
 import { mapRun, RUN_INCLUDE, TERMINAL_STATUSES, visibleRuns } from "./runs.js";
 
 type Entry = { createdAt: Date; id: string; item: BotActivityItem };
@@ -37,12 +37,11 @@ function before(entry: { createdAt: Date; id: string }, cursor: RunsCursor | und
 }
 
 /**
- * One bot's activity: the runs of its routines (whatever woke them), its background tasks, the
+ * One bot's activity: its chat replies, routine runs, background tasks, the
  * routines it was given, and its own creation, newest first by creation time. Active runs lead the first page and are
  * never paged; everything else is paged by `(createdAt, id)` across every kind of entry. The bot
  * is the caller's own (`repos.getBot`), and every read is narrowed to the caller's space and user
- * as well, so no id can reach past them. With `routineId`, only that routine's runs; with
- * `allRuns`, every run of the bot but helper runs, which show inside their parent.
+ * as well, so no id can reach past them. With `routineId`, only that routine's runs.
  */
 export async function listBotActivity(
   prisma: PrismaClient,
@@ -57,27 +56,26 @@ export async function listBotActivity(
   const notWake: Prisma.RunWhereInput = {
     OR: [{ routineId: null }, { routine: { is: { internal: null } } }],
   };
+  // Background tasks stand alone. Other children appear inside their parent's log.
   const runScope: Prisma.RunWhereInput = input.routineId
     ? { ...owner, routineId: input.routineId }
-    : input.allRuns
-      ? { ...owner, parentRunId: null }
-      : {
-          ...owner,
-          // Only routine wakes use the "routine" trigger, so a deleted routine's scheduled runs stay.
-          // A webhook wake whose routine is gone cannot be told from a plain webhook message: it goes.
-          OR: [{ routineId: { not: null } }, { trigger: "routine" }, { trigger: "helper" }],
-        };
+    : { ...owner, trigger: { not: "subagent" } };
   const keyset = input.cursor ? afterCursor(input.cursor) : {};
-  const [active, finished, routines] = await Promise.all([
-    input.cursor
-      ? []
-      : prisma.run.findMany({
-          where: { AND: [runScope, notWake, { status: { in: [...ACTIVE_RUN_STATUSES] } }] },
-          include: RUN_INCLUDE,
-          orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
-        }),
+  const active = input.cursor
+    ? []
+    : await prisma.run.findMany({
+        where: { AND: [runScope, notWake, { status: { in: [...ACTIVE_RUN_STATUSES] } }] },
+        include: RUN_INCLUDE,
+        orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      });
+  // Exclude runs that finished between these two reads only on page one. Later pages refresh their status.
+  const activeIds = active.map((row) => row.id);
+  const [finished, routines] = await Promise.all([
     prisma.run.findMany({
-      where: { AND: [runScope, notWake, { status: { in: [...TERMINAL_STATUSES] } }, keyset] },
+      where: {
+        AND: [runScope, notWake, { status: { in: [...TERMINAL_STATUSES] } }, keyset],
+        ...(activeIds.length ? { id: { notIn: activeIds } } : {}),
+      },
       include: RUN_INCLUDE,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: limit + 1,
@@ -134,7 +132,10 @@ export async function listBotActivity(
     ],
     nextCursor:
       entries.length > limit && last
-        ? { createdAt: last.createdAt.toISOString(), id: last.id }
+        ? {
+            createdAt: last.createdAt.toISOString(),
+            id: last.id,
+          }
         : null,
   };
 }
@@ -155,7 +156,7 @@ export async function readCappedRun(sessionLog: RunLog, runId: string): Promise<
 async function ownRun(prisma: PrismaClient, actor: Actor, runId: string) {
   const run = await prisma.run.findFirst({
     where: { id: runId, ...visibleRuns(actor) },
-    select: { id: true, trigger: true },
+    select: { id: true, trigger: true, thread: { select: { externalConversationId: true } } },
   });
   if (!run) throw new IsolationError();
   return run;
@@ -185,8 +186,15 @@ export async function readRunRecap(
       item.kind === "message" && item.role === "bot" ? [{ id: item.id, blocks: item.blocks }] : [],
     ),
   );
-  // A background task's report lives in its own session: no message of the thread to open.
-  if (run.trigger === "helper") return { text: recap.text, messageId: null };
+  // External threads and helpers have no chat destination. Hidden peer replies can only
+  // be opened at the incoming message, which the client already has.
+  if (
+    run.trigger === "helper" ||
+    run.thread?.externalConversationId ||
+    (run.trigger === "bot_message" && (await hiddenPeerRunIds(deps.prisma, [run.id])).has(run.id))
+  ) {
+    return { text: recap.text, messageId: null };
+  }
   const routine = items.find((item) => item.kind === "routine");
   if (!routine) return recap;
   return {

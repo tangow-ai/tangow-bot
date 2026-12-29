@@ -333,6 +333,7 @@ export function useModelSettings(initialProvider?: string) {
     refresh,
     loading,
     me,
+    setMe,
     providerQuery,
     setProviderQuery,
     filteredGroups,

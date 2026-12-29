@@ -167,6 +167,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["memory/account", {}],
       ["memory/listRecords", {}],
       ["memory/delete", { id: "missing" }],
+      ["memory/restore", { id: "missing" }],
       ["memory/update", { documentId: "missing-memory", content: "Nope" }],
       ["memory/exportMarkdown", {}],
       ["routines/list", { botId: "missing-bot" }],

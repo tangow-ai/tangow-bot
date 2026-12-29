@@ -13,6 +13,39 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#: src/pages/model-settings/memory-model-setting.tsx:66
+msgid "At night"
+msgstr "Nachts"
+
+#: src/pages/model-settings/memory-model-setting.tsx:61
+msgid "Review every night"
+msgstr "Jede Nacht überprüfen"
+
+#: src/pages/model-settings/memory-model-setting.tsx:74
+msgid "Reviewing now"
+msgstr "Überprüfung läuft"
+
+#. placeholder {0}: review.date
+#: src/pages/model-settings/memory-model-setting.tsx:74
+msgid "Last review {0}"
+msgstr "Letzte Überprüfung am {0}"
+
+#: src/pages/model-settings/memory-model-setting.tsx:71
+msgid "Last review failed"
+msgstr "Letzte Überprüfung fehlgeschlagen"
+
+#: src/pages/MemoryLines.tsx:83
+msgid "Removed {count}"
+msgstr "Entfernt ({count})"
+
+#: src/pages/MemoryLines.tsx:94
+msgid "Removed {date}"
+msgstr "Am {date} entfernt"
+
+#: src/pages/MemoryLines.tsx:96
+msgid "Restore {text}"
+msgstr "{text} wiederherstellen"
+
 #: src/pages/model-settings/memory-model-setting.tsx:16
 msgid "Each bot's own"
 msgstr "Das jeweilige Bot-Modell"
@@ -2907,6 +2940,14 @@ msgstr "Erinnerungen"
 msgid "Memory changed elsewhere. Your edits weren’t saved."
 msgstr "Der Speicher wurde an anderer Stelle geändert. Deine Änderungen wurden nicht gespeichert."
 
+#: src/pages/usage-settings.tsx:49
+msgid "Memory review"
+msgstr "Gedächtnisprüfung"
+
+#: src/pages/usage-settings.tsx:50
+msgid "Memory search"
+msgstr "Suche im Gedächtnis"
+
 #: src/pages/shell/composer-pickers.tsx:149
 msgid "Mentions"
 msgstr "Erwähnungen"
@@ -4180,8 +4221,8 @@ msgid "Shortcut"
 msgstr ""
 
 #: src/pages/AccountSettingsOverlay.tsx:89
-msgid "Show agent steps, and every run in a bot's activity."
-msgstr "Zeigt Agent-Schritte und jeden Lauf in der Aktivität eines Bots."
+msgid "Show agent steps and run logs."
+msgstr "Agent-Schritte und Ausführungsprotokolle anzeigen."
 
 #: src/pages/shell/shell-overlays.tsx:496
 msgid "Show direct messages"

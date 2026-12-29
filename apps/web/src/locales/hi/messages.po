@@ -13,6 +13,39 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#: src/pages/model-settings/memory-model-setting.tsx:66
+msgid "At night"
+msgstr "रात में"
+
+#: src/pages/model-settings/memory-model-setting.tsx:61
+msgid "Review every night"
+msgstr "हर रात समीक्षा करें"
+
+#: src/pages/model-settings/memory-model-setting.tsx:74
+msgid "Reviewing now"
+msgstr "समीक्षा जारी है"
+
+#. placeholder {0}: review.date
+#: src/pages/model-settings/memory-model-setting.tsx:74
+msgid "Last review {0}"
+msgstr "पिछली समीक्षा {0}"
+
+#: src/pages/model-settings/memory-model-setting.tsx:71
+msgid "Last review failed"
+msgstr "पिछली समीक्षा विफल रही"
+
+#: src/pages/MemoryLines.tsx:83
+msgid "Removed {count}"
+msgstr "हटाई गईं ({count})"
+
+#: src/pages/MemoryLines.tsx:94
+msgid "Removed {date}"
+msgstr "{date} को हटाया गया"
+
+#: src/pages/MemoryLines.tsx:96
+msgid "Restore {text}"
+msgstr "{text} बहाल करें"
+
 #: src/pages/model-settings/memory-model-setting.tsx:16
 msgid "Each bot's own"
 msgstr "हर बॉट का अपना मॉडल"
@@ -2907,6 +2940,14 @@ msgstr "मेमोरी"
 msgid "Memory changed elsewhere. Your edits weren’t saved."
 msgstr "मेमोरी कहीं और बदली गई है। आपके बदलाव सेव नहीं हुए।"
 
+#: src/pages/usage-settings.tsx:49
+msgid "Memory review"
+msgstr "मेमोरी की समीक्षा"
+
+#: src/pages/usage-settings.tsx:50
+msgid "Memory search"
+msgstr "मेमोरी में खोज"
+
 #: src/pages/shell/composer-pickers.tsx:149
 msgid "Mentions"
 msgstr "उल्लेख"
@@ -4180,8 +4221,8 @@ msgid "Shortcut"
 msgstr ""
 
 #: src/pages/AccountSettingsOverlay.tsx:89
-msgid "Show agent steps, and every run in a bot's activity."
-msgstr "एजेंट के चरण और बॉट की गतिविधि में हर रन दिखाएँ।"
+msgid "Show agent steps and run logs."
+msgstr "एजेंट के चरण और रन लॉग दिखाएँ।"
 
 #: src/pages/shell/shell-overlays.tsx:496
 msgid "Show direct messages"

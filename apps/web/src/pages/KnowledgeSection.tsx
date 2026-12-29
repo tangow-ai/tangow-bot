@@ -23,7 +23,7 @@ import { formatBytes } from "../components/ArtifactFileCard";
 import { downloadArtifactBytes } from "../lib/artifact-open";
 import { rpc } from "../lib/rpc";
 import type { MemorySource, useMemoryRecords } from "./MemoryLines";
-import { MemoryLine } from "./MemoryLines";
+import { MemoryLine, RemovedMemories } from "./MemoryLines";
 
 const fieldClass =
   "mt-2 w-full rounded-[11px] border border-border bg-transparent px-3.5 py-3 font-mono text-[13px] leading-relaxed text-foreground";
@@ -122,7 +122,11 @@ export function MemoryDocumentList({
       {records.map((record) => (
         <MemoryLine key={record.id} record={record} remove={memories.remove} onSource={onSource} />
       ))}
-      {docs.length === 0 && !records.length && !memories.error && !error ? (
+      {docs.length === 0 &&
+      !records.length &&
+      !(scope === "bot" && memories.removed.length) &&
+      !memories.error &&
+      !error ? (
         <div className="px-2.5 py-1 text-[13.5px] text-muted-foreground/80">{emptyLabel}</div>
       ) : null}
       {docs.map((doc) => (
@@ -145,6 +149,11 @@ export function MemoryDocumentList({
           </button>
         </div>
       ))}
+      {scope === "bot" && memories.removed.length ? (
+        <div className="divide-y divide-border border-t border-border">
+          <RemovedMemories {...memories} />
+        </div>
+      ) : null}
       {docs.length || records.length ? (
         <button
           type="button"

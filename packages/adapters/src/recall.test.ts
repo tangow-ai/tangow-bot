@@ -361,7 +361,7 @@ it("quotes the message and a dated memory without a source conversation in CLI r
       { id: "current", at: stamp(2).toISOString(), author: "memory", excerpt: "sample" },
     ],
   });
-  expect(billed).toHaveBeenCalledWith(usage, undefined);
+  expect(billed).toHaveBeenCalledWith(usage);
 });
 
 it("passes each result to the next schema call and rejects a citation seen only in grep", async () => {
@@ -706,7 +706,6 @@ it("uses the author's connection on a shared bot, keeps local runs local and fal
   });
   expect(billed).toHaveBeenCalledWith(
     expect.objectContaining({ provider: "scripted", model: "scripted" }),
-    "fixed",
   );
   for (const local of [
     { provider: "local", id: "local" },
