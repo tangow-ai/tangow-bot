@@ -932,8 +932,13 @@ msgstr "{0} का कंप्यूटर शुरू हो रहा है
 msgid "bot"
 msgstr "बॉट"
 
-#. js-lingui-explicit-id
-#: src/lib/browser-notifications.ts:70
+#: src/pages/IntegrationSetup.tsx:55
+#: src/pages/onboarding-picker.tsx:273
+#: src/pages/shell/library.tsx:201
+#: src/pages/shell/message-view.tsx:269
+#: src/pages/shell/message-view.tsx:482
+#: src/pages/shell/thread-row.tsx:333
+#: src/pages/shell/use-composer-draft.ts:53
 msgid "Bot"
 msgstr "बॉट"
 
@@ -3088,8 +3093,10 @@ msgstr "उल्लेख"
 msgid "Mentions only"
 msgstr ""
 
-#. js-lingui-explicit-id
-#: src/lib/browser-notifications.ts:76
+#: src/pages/bot-page/BotActivity.tsx:410
+#: src/pages/shell/composer.tsx:372
+#: src/pages/shell/message-view.tsx:92
+#: src/pages/shell/message-view.tsx:306
 msgid "Message"
 msgstr "संदेश"
 
