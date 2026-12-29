@@ -184,7 +184,7 @@ struct BotPage: View {
       Task {
         defer { page.busy = false }
         await conversation.clearConversation()
-        page.issue = conversation.error
+        page.issue = conversation.refusal
       }
     }
     .confirmBotRemoval(page.value("name"), deleting: $deleting) { memories in

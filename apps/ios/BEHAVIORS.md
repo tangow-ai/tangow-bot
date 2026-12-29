@@ -1003,3 +1003,5 @@ People read “channel” everywhere, as in Expo since #952. The code and the se
 - Keep confirmed promotion and Stop sharing retryable after a server failure, even when Home already shows the change. Repeat the write to finish releasing screen control (Talk.testPrimaryRelease, ReadingJourney.testRead).
 - Stop sharing removes the current audience even if someone changed it after opening the sheet. Ordinary switches stay enabled across Home refreshes (ReadingJourney.testRead).
 - Offer Clear conversation on editable bot pages after Share and Set as primary bot when present. Confirm with the conversation’s alert (ReadingJourney.testRead).
+- Show a refused clear even when the chat was never opened, and never an older run’s error after a successful one (Talk.testClearBeforeReading, ReadingJourney.testRead).
+- After a lost Stop sharing reply, report success only when the bot is private (Talk.testStopSharingChangedAudience).

@@ -36,7 +36,8 @@ extension BotModel {
       if case .server = refusal, stop { throw refusal }
     } catch {}
     guard let latest: BotSharing = try? await rpc("bots/sharing") else { throw UnknownSharing() }
-    guard latest.snapshot != shown.snapshot else { throw Failure.rejected(t("Could not save")) }
+    guard stop ? latest.visibility == "private" : latest.snapshot != shown.snapshot
+    else { throw Failure.rejected(t("Could not save")) }
     return latest
   }
 }

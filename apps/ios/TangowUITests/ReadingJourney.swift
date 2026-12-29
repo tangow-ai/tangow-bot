@@ -112,7 +112,10 @@ import XCTest
       XCTAssertFalse(share.exists)
       capture("page")
       clear.tap()
-      cancel.tap()
+      app.alerts.buttons[french ? "Effacer" : "Clear"].tap()
+      let failed = app.alerts[french ? "Impossible de confirmer si la conversation a été effacée." : "Could not confirm whether the conversation was cleared."]
+      XCTAssertTrue(failed.waitForExistence(timeout: 5))
+      failed.buttons.firstMatch.tap()
       app.bar.buttons[french ? "Accueil" : "Home"].tap()
       for _ in 0..<2 { app.navigationBars.buttons.firstMatch.tap() }
     }

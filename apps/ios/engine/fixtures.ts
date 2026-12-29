@@ -127,6 +127,7 @@ let approved = false;
 let reads = 0;
 let sharedPrimary = false;
 let sharedHelper = false;
+let stopFailed = false;
 let starting = false;
 let executor = false;
 let needsModel = false;
@@ -661,6 +662,7 @@ const server = createServer(async (req, res) => {
     res.setHeader("Set-Cookie", "ignored=yes; Path=/");
     executor = false;
     sharedHelper = false;
+    stopFailed = false;
     sharedPrimary = password === "sharing";
     starting = password === "onboard";
     needsModel = starting;
@@ -857,8 +859,12 @@ const server = createServer(async (req, res) => {
       input.userIds.length === 0 &&
       sharedPrimary
     ) {
+      // Only a second request stops sharing. Reading again is not enough.
+      if (!stopFailed) {
+        stopFailed = true;
+        return res.writeHead(500).end();
+      }
       sharedPrimary = false;
-      return res.writeHead(500).end();
     }
     return reply({
       json: { visibility: sharedPrimary ? "space" : "private", userIds: [], connectors: [] },
@@ -1747,6 +1753,7 @@ const server = createServer(async (req, res) => {
     chosen = true;
     return reply({ json: { ok: true } });
   }
+  if (req.url === "/rpc/threads/clear") return res.writeHead(500).end();
   if (req.url?.startsWith("/rpc/threads/")) {
     if (JSON.parse(body).json.botId === "extra4" && req.url.endsWith("/react"))
       return reply({ json: { ok: true } });

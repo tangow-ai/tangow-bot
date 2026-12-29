@@ -95,11 +95,18 @@ import XCTest
       _ = try await page.changeSharing(shown, ["stop": "true"])
       XCTFail("The server did not finish releasing control")
     } catch Failure.server {}
+    server.answers["bots/share"] = { throw URLError(.notConnectedToInternet) }
+    do {
+      _ = try await page.changeSharing(shown, ["stop": "true"])
+      XCTFail("Other people still have access")
+    } catch Failure.rejected {}
     server.answers["bots/sharing"] = { #"{"json":{"visibility":"private","userIds":[],"connectors":[]}}"# }
     server.answers["bots/share"] = { #"{"json":{"visibility":"private","userIds":[],"connectors":[]}}"# }
     let saved = try await page.changeSharing(shown, ["stop": "true"])
     XCTAssertEqual(saved.visibility, "private")
-    XCTAssertEqual(server.bodies["bots/share"]?.compactMap { $0["userIds"] as? [String] }, [[], []])
+    let sent = server.bodies["bots/share"] ?? []
+    XCTAssertEqual(sent.compactMap { $0["userIds"] as? [String] }, [[], [], []])
+    XCTAssertEqual(sent.compactMap { $0["visibility"] as? String }, ["private", "private", "private"])
   }
 
   func testPrimaryRelease() async throws {
@@ -241,6 +248,16 @@ import XCTest
     XCTAssertEqual(talk.error, "Unavailable")
     XCTAssertEqual(talk.lines?.first?.copyText, "Go")
     XCTAssertEqual(server.asked.last, "threads/get")
+  }
+
+  func testClearBeforeReading() async throws {
+    server.answers["threads/get"] = {
+      Sample.snapshot([Sample.entry(1, "clear", [:]), Sample.bot(2, "Still here")])
+    }
+    server.answers["threads/clear"] = { throw Failure.rejected("Unavailable") }
+    await talk.clearConversation()
+    XCTAssertEqual(talk.refusal, "Unavailable")
+    XCTAssertEqual(talk.lines?.last?.copyText, "Still here")
   }
 
   func start() {
