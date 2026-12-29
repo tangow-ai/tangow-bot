@@ -21,11 +21,12 @@ interface ConnectedApp {
   spaceId: string;
   spaceName: string;
   lastUsedAt: string | null;
+  scopes: string[];
 }
 
 type Load = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; apps: ConnectedApp[] };
 
-/** Apps this person let configure a space, each revocable on its own. */
+/** Apps this person authorized, each revocable on its own. */
 export function ConnectedAppsSettings() {
   const { t } = useLingui();
   const [load, setLoad] = useState<Load>({ kind: "loading" });
@@ -38,6 +39,19 @@ export function ConnectedAppsSettings() {
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const unnamed = t`Unnamed app`;
   const nameOf = (app: ConnectedApp) => app.clientName?.trim() || unnamed;
+  /** A conversation is with the primary bot, whatever space the grant is attached to. */
+  const configures = (app: ConnectedApp) => app.scopes.includes("tangow:configure");
+  const accessOf = (app: ConnectedApp) => {
+    const { spaceName } = app;
+    return [
+      app.scopes.includes("tangow:chat")
+        ? t`Read and send messages`
+        : app.scopes.includes("tangow:read") && t`Read messages`,
+      configures(app) && t`Configure ${spaceName}`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  };
   const revokingName = revoking ? nameOf(revoking) : "";
   const revokingSpace = revoking?.spaceName ?? "";
 
@@ -134,7 +148,7 @@ export function ConnectedAppsSettings() {
             const clientName = nameOf(app);
             const { spaceName } = app;
             return (
-              <SettingRow key={app.id} label={clientName} subline={spaceName}>
+              <SettingRow key={app.id} label={clientName} subline={accessOf(app)}>
                 <div className="flex items-center gap-3">
                   <span className="text-meta text-muted-foreground">
                     {app.lastUsedAt ? (
@@ -148,7 +162,11 @@ export function ConnectedAppsSettings() {
                     variant="secondary"
                     size="sm"
                     disabled={submitting}
-                    aria-label={t`Revoke access for ${clientName} in ${spaceName}`}
+                    aria-label={
+                      configures(app)
+                        ? t`Revoke access for ${clientName} in ${spaceName}`
+                        : t`Revoke access for ${clientName}`
+                    }
                     ref={(node) => {
                       if (node) buttons.current.set(app.id, node);
                       else buttons.current.delete(app.id);
@@ -172,7 +190,11 @@ export function ConnectedAppsSettings() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {revoking ? t`Revoke access for ${revokingName} in ${revokingSpace}?` : null}
+              {revoking
+                ? configures(revoking)
+                  ? t`Revoke access for ${revokingName} in ${revokingSpace}?`
+                  : t`Revoke access for ${revokingName}?`
+                : null}
             </AlertDialogTitle>
           </AlertDialogHeader>
           {revokeFailed ? (

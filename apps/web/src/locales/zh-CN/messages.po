@@ -560,7 +560,7 @@ msgstr "所有集成"
 msgid "All spaces"
 msgstr "所有空间"
 
-#: src/pages/OAuthConsent.tsx:81
+#: src/pages/OAuthConsent.tsx:109
 msgid "Allow"
 msgstr ""
 
@@ -579,7 +579,7 @@ msgstr "允许 {0} 连接器，无需询问"
 msgid "Allow {0} without asking"
 msgstr "允许 {0}，无需询问"
 
-#: src/pages/OAuthConsent.tsx:50
+#: src/pages/OAuthConsent.tsx:62
 msgid "Allow {clientName} to configure {spaceName}?"
 msgstr ""
 
@@ -985,7 +985,7 @@ msgstr "浏览器代理"
 msgid "Busy. Try again when idle."
 msgstr ""
 
-#: src/pages/OAuthConsent.tsx:95
+#: src/pages/OAuthConsent.tsx:90
 msgid "Can read, create, and update bots, groups, routines, and skills."
 msgstr ""
 
@@ -999,7 +999,7 @@ msgstr "无法连接服务器。"
 #: src/lib/approval-labels.ts:14
 #: src/pages/bot-page/page-kit.tsx:180
 #: src/pages/bot-page/RoutineTriggers.tsx:305
-#: src/pages/ConnectedAppsSettings.tsx:190
+#: src/pages/ConnectedAppsSettings.tsx:212
 #: src/pages/custom-apps/AppEditor.tsx:163
 #: src/pages/custom-apps/CustomApps.tsx:255
 #: src/pages/KnowledgeSection.tsx:258
@@ -1305,6 +1305,11 @@ msgstr "电脑不可用"
 
 #: src/components/ComputerUpdateProgress.tsx:67
 msgid "Computer updated"
+msgstr ""
+
+#: src/pages/ConnectedAppsSettings.tsx:50
+#: src/pages/OAuthConsent.tsx:145
+msgid "Configure {spaceName}"
 msgstr ""
 
 #: src/pages/custom-apps/CustomApps.tsx:346
@@ -1862,7 +1867,7 @@ msgstr ""
 msgid "Couldn't load"
 msgstr ""
 
-#: src/pages/ConnectedAppsSettings.tsx:105
+#: src/pages/ConnectedAppsSettings.tsx:119
 msgid "Couldn't load connected apps."
 msgstr ""
 
@@ -1892,7 +1897,7 @@ msgstr ""
 msgid "Couldn't rename the space"
 msgstr "无法重命名空间"
 
-#: src/pages/ConnectedAppsSettings.tsx:185
+#: src/pages/ConnectedAppsSettings.tsx:207
 msgid "Couldn't revoke access."
 msgstr ""
 
@@ -2133,7 +2138,7 @@ msgid "Denied"
 msgstr "已拒绝"
 
 #: src/lib/approval-labels.ts:31
-#: src/pages/OAuthConsent.tsx:89
+#: src/pages/OAuthConsent.tsx:117
 msgid "Deny"
 msgstr "拒绝"
 
@@ -3207,7 +3212,7 @@ msgstr "需要你处理"
 msgid "Needs your call"
 msgstr ""
 
-#: src/pages/ConnectedAppsSettings.tsx:143
+#: src/pages/ConnectedAppsSettings.tsx:157
 msgid "Never used"
 msgstr ""
 
@@ -3285,7 +3290,7 @@ msgstr "还没有关联聊天应用。"
 msgid "No computers"
 msgstr ""
 
-#: src/pages/ConnectedAppsSettings.tsx:129
+#: src/pages/ConnectedAppsSettings.tsx:143
 msgid "No connected apps."
 msgstr ""
 
@@ -3699,6 +3704,19 @@ msgstr "回应"
 msgid "Reactions"
 msgstr "表情回应"
 
+#: src/pages/ConnectedAppsSettings.tsx:48
+#: src/pages/OAuthConsent.tsx:139
+msgid "Read and send messages"
+msgstr ""
+
+#: src/pages/ConnectedAppsSettings.tsx:49
+msgid "Read messages"
+msgstr ""
+
+#: src/pages/OAuthConsent.tsx:129
+msgid "Read messages with your primary bot"
+msgstr ""
+
 #: src/pages/bot-page/SettingDetails.tsx:254
 #: src/pages/bot-page/SettingDetails.tsx:258
 msgid "Read replies aloud"
@@ -3999,7 +4017,7 @@ msgstr ""
 #: src/pages/bot-page/page-kit.tsx:54
 #: src/pages/bot-page/page-kit.tsx:120
 #: src/pages/ComputerSettingsPanel.tsx:97
-#: src/pages/ConnectedAppsSettings.tsx:115
+#: src/pages/ConnectedAppsSettings.tsx:129
 #: src/pages/model-settings/memory-model-setting.tsx:92
 #: src/pages/OAuthScreens.tsx:52
 #: src/pages/shell/image-stack.tsx:156
@@ -4037,19 +4055,27 @@ msgstr "每晚回顾"
 msgid "Reviewing now"
 msgstr "正在回顾"
 
-#: src/pages/ConnectedAppsSettings.tsx:158
-#: src/pages/ConnectedAppsSettings.tsx:199
+#: src/pages/ConnectedAppsSettings.tsx:176
+#: src/pages/ConnectedAppsSettings.tsx:221
 #: src/pages/MessagingSettingsOverlay.tsx:337
 #: src/pages/SpaceGeneralSettings.tsx:281
 msgid "Revoke"
 msgstr "撤销"
 
-#: src/pages/ConnectedAppsSettings.tsx:151
+#: src/pages/ConnectedAppsSettings.tsx:168
+msgid "Revoke access for {clientName}"
+msgstr ""
+
+#: src/pages/ConnectedAppsSettings.tsx:167
 msgid "Revoke access for {clientName} in {spaceName}"
 msgstr ""
 
-#: src/pages/ConnectedAppsSettings.tsx:175
+#: src/pages/ConnectedAppsSettings.tsx:195
 msgid "Revoke access for {revokingName} in {revokingSpace}?"
+msgstr ""
+
+#: src/pages/ConnectedAppsSettings.tsx:196
+msgid "Revoke access for {revokingName}?"
 msgstr ""
 
 #: src/pages/ExternalConversationSettings.tsx:125
@@ -4772,8 +4798,8 @@ msgstr ""
 msgid "Unlink"
 msgstr "取消关联"
 
-#: src/pages/ConnectedAppsSettings.tsx:39
-#: src/pages/OAuthConsent.tsx:48
+#: src/pages/ConnectedAppsSettings.tsx:40
+#: src/pages/OAuthConsent.tsx:54
 msgid "Unnamed app"
 msgstr ""
 
@@ -4970,6 +4996,10 @@ msgstr "每周{weekday} {time}"
 msgid "What about its memories?"
 msgstr "它的记忆怎么处理？"
 
+#: src/pages/OAuthConsent.tsx:61
+msgid "What can {clientName} do?"
+msgstr ""
+
 #: src/pages/bot-page/BotHero.tsx:57
 msgid "What it does, in one line"
 msgstr "一句话说明它做什么"
@@ -5070,6 +5100,10 @@ msgstr ""
 #: src/pages/model-settings/routing-settings.tsx:57
 msgid "Your default"
 msgstr "你的默认模型"
+
+#: src/pages/OAuthConsent.tsx:135
+msgid "Your primary bot can use your apps and bots in all your spaces."
+msgstr ""
 
 #: src/pages/shell/sidebar-rail.tsx:98
 #: src/pages/shell/your-turn.tsx:191

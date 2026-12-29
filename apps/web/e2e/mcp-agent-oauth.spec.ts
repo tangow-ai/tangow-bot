@@ -16,7 +16,8 @@ import { captureScreenshot, completeOnboarding, openUserSettings, rpc, signup } 
 import { expect, test } from "./test";
 
 const PASSWORD = "password12";
-const SCOPE = "offline_access tangow:configure";
+const CONFIGURE = "offline_access tangow:configure";
+const EVERYTHING = `${CONFIGURE} tangow:read tangow:chat`;
 const PHONE = { width: 390, height: 844 };
 
 /** A loopback callback, the way a desktop MCP client listens for the browser's return. */
@@ -39,7 +40,7 @@ async function listenForCallback() {
 }
 
 /** What a public MCP client does before it opens the browser: discover, register, build the URL. */
-async function startClient(origin: string, redirectUrl: string) {
+async function startClient(origin: string, redirectUrl: string, scope: string) {
   const serverUrl = new URL("/mcp", origin);
   const challenge = await fetch(serverUrl, {
     method: "POST",
@@ -62,14 +63,14 @@ async function startClient(origin: string, redirectUrl: string) {
       token_endpoint_auth_method: "none",
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
-      scope: SCOPE,
+      scope,
     },
   });
   const { authorizationUrl, codeVerifier } = await startAuthorization(issuer, {
     metadata,
     clientInformation,
     redirectUrl,
-    scope: SCOPE,
+    scope,
     state: "e2e-state",
     resource: serverUrl,
   });
@@ -110,7 +111,7 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
   if (desktop) await page.setViewportSize(desktop);
 }
 
-test("an MCP client is authorized for a chosen space, then revoked from Connected apps", async ({
+test("an MCP client configures a chosen space, talks to the primary bot, then is revoked", async ({
   page,
   browser,
   baseURL,
@@ -123,7 +124,7 @@ test("an MCP client is authorized for a chosen space, then revoked from Connecte
 
   const listener = await listenForCallback();
   try {
-    const client = await startClient(baseURL!, listener.redirectUrl);
+    const client = await startClient(baseURL!, listener.redirectUrl, EVERYTHING);
     // A client opens the system browser, which has no session of its own yet.
     const browserContext = await browser.newContext({ baseURL });
     const system = await browserContext.newPage();
@@ -141,19 +142,20 @@ test("an MCP client is authorized for a chosen space, then revoked from Connecte
     await system.getByRole("button", { name: "Continue" }).click();
 
     await expect(
-      system.getByRole("heading", { name: "Allow Local MCP client to configure Studio?" }),
+      system.getByRole("heading", { name: "What can Local MCP client do?" }),
     ).toBeVisible();
-    await expect(
-      system.getByText("Can read, create, and update bots, groups, routines, and skills."),
-    ).toBeVisible();
-    await capture(system, testInfo, "02-allow-client");
+    await expect(system.getByRole("button", { name: "Allow" })).toBeDisabled();
+    await capture(system, testInfo, "02-choose-access");
+    await system.getByRole("button", { name: "Read and send messages" }).click();
+    await system.getByRole("switch", { name: "Configure Studio" }).click();
+    await capture(system, testInfo, "03-access-chosen");
     await system.getByRole("button", { name: "Allow" }).click();
 
     const returned = await listener.callback;
     expect(returned.searchParams.get("state")).toBe("e2e-state");
     expect(returned.searchParams.get("iss")).toBe(new URL("/api/auth", baseURL).href);
     const tokens = await client.tokens(returned.searchParams.get("code")!);
-    expect(tokens.scope?.split(" ").sort()).toEqual(["offline_access", "tangow:configure"]);
+    expect(tokens.scope?.split(" ").sort()).toEqual(EVERYTHING.split(" ").sort());
     const refreshed = await client.refresh(tokens.refresh_token!);
     // A client that lost the first response may retry it inside the reuse interval.
     const retried = await client.refresh(tokens.refresh_token!);
@@ -163,9 +165,9 @@ test("an MCP client is authorized for a chosen space, then revoked from Connecte
     const settings = await openUserSettings(page, "connected-apps");
     const row = settings.getByText("Local MCP client");
     await expect(row).toBeVisible();
-    await expect(settings.getByText("Studio")).toBeVisible();
+    await expect(settings.getByText("Read and send messages · Configure Studio")).toBeVisible();
     await expect(settings.getByText("Never used")).toBeVisible();
-    await capture(page, testInfo, "03-connected-apps");
+    await capture(page, testInfo, "04-connected-apps");
 
     // The agent configures the consented space, whatever space the request header names.
     const { spaces } = await rpc<{ spaces: { id: string; name: string }[] }>(
@@ -189,6 +191,24 @@ test("an MCP client is authorized for a chosen space, then revoked from Connecte
       arguments: { name: "Agent Made", spawnKey: "e2e-agent" },
     });
     expect(created.isError).toBeFalsy();
+    // The conversation is with the primary bot, which lives outside the consented space.
+    const send = async (text: string) => {
+      const sent = await mcp.callTool({
+        name: "send_message",
+        arguments: { text, requestId: text, waitSeconds: 45 },
+      });
+      return (sent.structuredContent as { result: unknown }).result;
+    };
+    expect(await send("Ask me which city")).toMatchObject({
+      delivered: true,
+      state: "waiting",
+      pending: { kind: "question", answerWith: "send_message" },
+    });
+    expect(await send("Lisbon please")).toMatchObject({
+      delivered: true,
+      state: "idle",
+      messages: [{ from: "bot" }],
+    });
     await mcp.close();
     expect(await botNames(page, studio)).toContain("Agent Made");
     expect(await botNames(page, other)).not.toContain("Agent Made");
@@ -224,7 +244,7 @@ test("a single space is chosen automatically and Deny returns access_denied", as
 
   const listener = await listenForCallback();
   try {
-    const client = await startClient(baseURL!, listener.redirectUrl);
+    const client = await startClient(baseURL!, listener.redirectUrl, CONFIGURE);
     // This browser is already signed in: authorization goes straight to consent.
     await page.goto(client.authorizationUrl.href);
     await expect(

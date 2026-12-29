@@ -560,7 +560,7 @@ msgstr "All integrations"
 msgid "All spaces"
 msgstr "All spaces"
 
-#: src/pages/OAuthConsent.tsx:81
+#: src/pages/OAuthConsent.tsx:109
 msgid "Allow"
 msgstr "Allow"
 
@@ -579,7 +579,7 @@ msgstr "Allow {0} connector without asking"
 msgid "Allow {0} without asking"
 msgstr "Allow {0} without asking"
 
-#: src/pages/OAuthConsent.tsx:50
+#: src/pages/OAuthConsent.tsx:62
 msgid "Allow {clientName} to configure {spaceName}?"
 msgstr "Allow {clientName} to configure {spaceName}?"
 
@@ -985,7 +985,7 @@ msgstr "Browser proxy"
 msgid "Busy. Try again when idle."
 msgstr "Busy. Try again when idle."
 
-#: src/pages/OAuthConsent.tsx:95
+#: src/pages/OAuthConsent.tsx:90
 msgid "Can read, create, and update bots, groups, routines, and skills."
 msgstr "Can read, create, and update bots, groups, routines, and skills."
 
@@ -999,7 +999,7 @@ msgstr "Can't reach the server."
 #: src/lib/approval-labels.ts:14
 #: src/pages/bot-page/page-kit.tsx:180
 #: src/pages/bot-page/RoutineTriggers.tsx:305
-#: src/pages/ConnectedAppsSettings.tsx:190
+#: src/pages/ConnectedAppsSettings.tsx:212
 #: src/pages/custom-apps/AppEditor.tsx:163
 #: src/pages/custom-apps/CustomApps.tsx:255
 #: src/pages/KnowledgeSection.tsx:258
@@ -1306,6 +1306,11 @@ msgstr "Computer unavailable"
 #: src/components/ComputerUpdateProgress.tsx:67
 msgid "Computer updated"
 msgstr "Computer updated"
+
+#: src/pages/ConnectedAppsSettings.tsx:50
+#: src/pages/OAuthConsent.tsx:145
+msgid "Configure {spaceName}"
+msgstr "Configure {spaceName}"
 
 #: src/pages/custom-apps/CustomApps.tsx:346
 #: src/pages/KnowledgeSection.tsx:718
@@ -1862,7 +1867,7 @@ msgstr "Couldn't invite them"
 msgid "Couldn't load"
 msgstr "Couldn't load"
 
-#: src/pages/ConnectedAppsSettings.tsx:105
+#: src/pages/ConnectedAppsSettings.tsx:119
 msgid "Couldn't load connected apps."
 msgstr "Couldn't load connected apps."
 
@@ -1892,7 +1897,7 @@ msgstr "Couldn't remove {0}"
 msgid "Couldn't rename the space"
 msgstr "Couldn't rename the space"
 
-#: src/pages/ConnectedAppsSettings.tsx:185
+#: src/pages/ConnectedAppsSettings.tsx:207
 msgid "Couldn't revoke access."
 msgstr "Couldn't revoke access."
 
@@ -2133,7 +2138,7 @@ msgid "Denied"
 msgstr "Denied"
 
 #: src/lib/approval-labels.ts:31
-#: src/pages/OAuthConsent.tsx:89
+#: src/pages/OAuthConsent.tsx:117
 msgid "Deny"
 msgstr "Deny"
 
@@ -3207,7 +3212,7 @@ msgstr "Needs you"
 msgid "Needs your call"
 msgstr "Needs your call"
 
-#: src/pages/ConnectedAppsSettings.tsx:143
+#: src/pages/ConnectedAppsSettings.tsx:157
 msgid "Never used"
 msgstr "Never used"
 
@@ -3285,7 +3290,7 @@ msgstr "No chat apps linked yet."
 msgid "No computers"
 msgstr "No computers"
 
-#: src/pages/ConnectedAppsSettings.tsx:129
+#: src/pages/ConnectedAppsSettings.tsx:143
 msgid "No connected apps."
 msgstr "No connected apps."
 
@@ -3699,6 +3704,19 @@ msgstr "React"
 msgid "Reactions"
 msgstr "Reactions"
 
+#: src/pages/ConnectedAppsSettings.tsx:48
+#: src/pages/OAuthConsent.tsx:139
+msgid "Read and send messages"
+msgstr "Read and send messages"
+
+#: src/pages/ConnectedAppsSettings.tsx:49
+msgid "Read messages"
+msgstr "Read messages"
+
+#: src/pages/OAuthConsent.tsx:129
+msgid "Read messages with your primary bot"
+msgstr "Read messages with your primary bot"
+
 #: src/pages/bot-page/SettingDetails.tsx:254
 #: src/pages/bot-page/SettingDetails.tsx:258
 msgid "Read replies aloud"
@@ -3999,7 +4017,7 @@ msgstr "Resume notifications"
 #: src/pages/bot-page/page-kit.tsx:54
 #: src/pages/bot-page/page-kit.tsx:120
 #: src/pages/ComputerSettingsPanel.tsx:97
-#: src/pages/ConnectedAppsSettings.tsx:115
+#: src/pages/ConnectedAppsSettings.tsx:129
 #: src/pages/model-settings/memory-model-setting.tsx:92
 #: src/pages/OAuthScreens.tsx:52
 #: src/pages/shell/image-stack.tsx:156
@@ -4037,20 +4055,28 @@ msgstr "Review every night"
 msgid "Reviewing now"
 msgstr "Reviewing now"
 
-#: src/pages/ConnectedAppsSettings.tsx:158
-#: src/pages/ConnectedAppsSettings.tsx:199
+#: src/pages/ConnectedAppsSettings.tsx:176
+#: src/pages/ConnectedAppsSettings.tsx:221
 #: src/pages/MessagingSettingsOverlay.tsx:337
 #: src/pages/SpaceGeneralSettings.tsx:281
 msgid "Revoke"
 msgstr "Revoke"
 
-#: src/pages/ConnectedAppsSettings.tsx:151
+#: src/pages/ConnectedAppsSettings.tsx:168
+msgid "Revoke access for {clientName}"
+msgstr "Revoke access for {clientName}"
+
+#: src/pages/ConnectedAppsSettings.tsx:167
 msgid "Revoke access for {clientName} in {spaceName}"
 msgstr "Revoke access for {clientName} in {spaceName}"
 
-#: src/pages/ConnectedAppsSettings.tsx:175
+#: src/pages/ConnectedAppsSettings.tsx:195
 msgid "Revoke access for {revokingName} in {revokingSpace}?"
 msgstr "Revoke access for {revokingName} in {revokingSpace}?"
+
+#: src/pages/ConnectedAppsSettings.tsx:196
+msgid "Revoke access for {revokingName}?"
+msgstr "Revoke access for {revokingName}?"
 
 #: src/pages/ExternalConversationSettings.tsx:125
 msgid "Room guidance"
@@ -4772,8 +4798,8 @@ msgstr "Uninstall"
 msgid "Unlink"
 msgstr "Unlink"
 
-#: src/pages/ConnectedAppsSettings.tsx:39
-#: src/pages/OAuthConsent.tsx:48
+#: src/pages/ConnectedAppsSettings.tsx:40
+#: src/pages/OAuthConsent.tsx:54
 msgid "Unnamed app"
 msgstr "Unnamed app"
 
@@ -4970,6 +4996,10 @@ msgstr "Weekly on {weekday} at {time}"
 msgid "What about its memories?"
 msgstr "What about its memories?"
 
+#: src/pages/OAuthConsent.tsx:61
+msgid "What can {clientName} do?"
+msgstr "What can {clientName} do?"
+
 #: src/pages/bot-page/BotHero.tsx:57
 msgid "What it does, in one line"
 msgstr "What it does, in one line"
@@ -5070,6 +5100,10 @@ msgstr "Your answer: {answer}"
 #: src/pages/model-settings/routing-settings.tsx:57
 msgid "Your default"
 msgstr "Your default"
+
+#: src/pages/OAuthConsent.tsx:135
+msgid "Your primary bot can use your apps and bots in all your spaces."
+msgstr "Your primary bot can use your apps and bots in all your spaces."
 
 #: src/pages/shell/sidebar-rail.tsx:98
 #: src/pages/shell/your-turn.tsx:191

@@ -1,10 +1,25 @@
 # Agent access
 
-Let an external agent read, create and update bots, groups, routines and skills in one Tangow space. You approve each connection in the browser, for one space, and you can revoke it at any time. No hosted service is required: the agent talks to your own server at `/mcp`.
+Let an external agent configure one Tangow space, talk to your primary bot, or both. You approve each connection in the browser, choose what it can do, and can revoke it at any time. No hosted service is required: the agent talks to your own server at `/mcp`.
 
 ## What an agent can and cannot do
 
-An agent can list, create and update bots, groups, routines and skills, and read a short guide for designing a team of bots. It cannot delete or archive anything, and it cannot manage credentials or connections. It never reads credentials, connections, threads or messages, and results contain no secret fields or conversation text. Secrets stay with you: enter them in Tangow, and never give one to an agent.
+You choose the access when you connect it. To change it later, connect the client again and revoke the old entry.
+
+| Access | What the agent can do |
+| --- | --- |
+| Configure a space | List, create and update bots, groups, routines and skills in that space, and read a short guide for designing a team of bots |
+| Read messages | Read your conversation with your primary bot, wait for its replies and see what it is waiting for |
+| Read and send messages | The same, and send it messages, answer its questions and stop its work |
+
+An agent cannot delete or archive anything, and it cannot manage credentials or connections. It never reads credentials or connections. Secrets stay with you: enter them in Tangow, and never give one to an agent.
+
+### Talking to your primary bot
+
+- The agent talks to your primary bot only. That bot can use your apps and bots in all your spaces, as when you write to it yourself.
+- A message follows the same approval rules as one you type in Tangow. When the bot needs an approval, a secret or your hands on its computer, the agent can tell you, and you answer in Tangow.
+- A message puts aside a routine or bot the primary bot had proposed. It never discards a waiting mail draft: answer that one in Tangow first.
+- Work handed to another bot can finish later. The agent then has to ask again: Tangow notifies your devices, not the agent.
 
 ## Before you connect
 
@@ -17,7 +32,7 @@ Your server must be reachable on one public origin, and that origin must be the 
 
 ## Connect a client
 
-Each client registers itself with your server (dynamic client registration), opens your browser to sign in, and asks which space to use when several qualify. Choose the space, then select Allow. The client now holds access to that one space.
+Each client registers itself with your server (dynamic client registration), opens your browser to sign in, and asks which space to configure when several qualify. Choose the space and the access, then select Allow.
 
 | Client | Connection | Checked |
 | --- | --- | --- |
@@ -45,11 +60,11 @@ Add a custom connector from the manual's menu path. Enter the endpoint, choose O
 
 ### Check the connection
 
-Ask the agent to run `list_bots`. It should list the bots of the space you chose.
+Ask the agent to run `list_bots`: it should list the bots of the space you chose. If it can only read messages, ask for `read_conversation` instead.
 
 ## Revoke access
 
-Open Settings → Account → Connected apps on web or desktop, find the client and space, then select Revoke. The client's next call fails right away.
+Open Settings → Account → Connected apps on web or desktop, find the client, then select Revoke. The client's next call fails right away.
 
 - Reconnecting a client can register it again as a new app: revoke the old entry separately.
 - Each approval is interactive. Nothing connects without you in the browser.

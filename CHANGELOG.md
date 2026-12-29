@@ -20,6 +20,7 @@ How to write an entry:
 #### Added
 
 - **Set up a Tangow space from your agent.** Approve an MCP client for one space. Revoke access in Connected apps on web or desktop. See [agent access](docs/agent-access.md) for setup.
+- **Talk to your primary bot from another assistant.** When you connect an MCP client on web or desktop, choose whether it can only read your conversation with your primary bot or also send messages, answer its questions and stop its work. Approvals stay in Tangow. See [agent access](docs/agent-access.md).
 - **Ask privately what your channels decided on web, desktop and mobile.** Your primary bot can look up saved decisions in any channel you belong to across spaces. Other bots can look them up in channels you share with them.
 - **Share photos and text with Tangow from the iPhone share sheet.** Send up to four photos, selected text or a link to a bot or group with an optional message. Photos are sent without their location.
 - **Channels now remember decisions across bots on web, desktop and mobile.** Everyone in the channel can add, correct or delete facts in Channel settings → Memory. Bots keep personal memories out of conversations with other people.

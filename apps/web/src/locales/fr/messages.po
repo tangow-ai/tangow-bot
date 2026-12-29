@@ -560,9 +560,9 @@ msgstr "Toutes les intégrations"
 msgid "All spaces"
 msgstr "Tous les espaces"
 
-#: src/pages/OAuthConsent.tsx:81
+#: src/pages/OAuthConsent.tsx:109
 msgid "Allow"
-msgstr ""
+msgstr "Autoriser"
 
 #. placeholder {0}: rule.matchValue
 #: src/components/ApprovalRulesSettings.tsx:21
@@ -579,9 +579,9 @@ msgstr "Autoriser le connecteur {0} sans demander"
 msgid "Allow {0} without asking"
 msgstr "Autoriser {0} sans demander"
 
-#: src/pages/OAuthConsent.tsx:50
+#: src/pages/OAuthConsent.tsx:62
 msgid "Allow {clientName} to configure {spaceName}?"
-msgstr ""
+msgstr "Autoriser {clientName} à configurer {spaceName} ?"
 
 #: src/components/ApprovalRulesSettings.tsx:19
 msgid "Allow email actions without asking"
@@ -985,9 +985,9 @@ msgstr "Proxy du navigateur"
 msgid "Busy. Try again when idle."
 msgstr "Occupé. Réessayez quand il sera inactif."
 
-#: src/pages/OAuthConsent.tsx:95
+#: src/pages/OAuthConsent.tsx:90
 msgid "Can read, create, and update bots, groups, routines, and skills."
-msgstr ""
+msgstr "Peut lire, créer et modifier les bots, groupes, routines et compétences."
 
 #: src/App.tsx:212
 msgid "Can't reach the server."
@@ -999,7 +999,7 @@ msgstr "Impossible de joindre le serveur."
 #: src/lib/approval-labels.ts:14
 #: src/pages/bot-page/page-kit.tsx:180
 #: src/pages/bot-page/RoutineTriggers.tsx:305
-#: src/pages/ConnectedAppsSettings.tsx:190
+#: src/pages/ConnectedAppsSettings.tsx:212
 #: src/pages/custom-apps/AppEditor.tsx:163
 #: src/pages/custom-apps/CustomApps.tsx:255
 #: src/pages/KnowledgeSection.tsx:258
@@ -1131,7 +1131,7 @@ msgstr "Choisir un bot…"
 
 #: src/pages/OAuthSpace.tsx:58
 msgid "Choose a space"
-msgstr ""
+msgstr "Choisir un espace"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:91
 msgid "Choose models for Claude Auto and help classify actions for approvals and Auto Review."
@@ -1307,6 +1307,11 @@ msgstr "Ordinateur indisponible"
 msgid "Computer updated"
 msgstr "Ordinateur mis à jour"
 
+#: src/pages/ConnectedAppsSettings.tsx:50
+#: src/pages/OAuthConsent.tsx:145
+msgid "Configure {spaceName}"
+msgstr "Configurer {spaceName}"
+
 #: src/pages/custom-apps/CustomApps.tsx:346
 #: src/pages/KnowledgeSection.tsx:718
 msgid "Confirm delete"
@@ -1373,7 +1378,7 @@ msgstr "Connecté, utilise {0}."
 
 #: src/pages/settings-sections.ts:39
 msgid "Connected apps"
-msgstr ""
+msgstr "Applications connectées"
 
 #: src/pages/shell/message-cards.tsx:309
 msgid "Connected. Its tools are available from your next message."
@@ -1862,9 +1867,9 @@ msgstr "Impossible de les inviter"
 msgid "Couldn't load"
 msgstr "Impossible de charger"
 
-#: src/pages/ConnectedAppsSettings.tsx:105
+#: src/pages/ConnectedAppsSettings.tsx:119
 msgid "Couldn't load connected apps."
-msgstr ""
+msgstr "Impossible de charger les applications connectées."
 
 #: src/pages/SpaceGeneralSettings.tsx:162
 msgid "Couldn't load members"
@@ -1876,7 +1881,7 @@ msgstr "Impossible de charger les réglages de messagerie"
 
 #: src/pages/OAuthScreens.tsx:48
 msgid "Couldn't reach Tangow."
-msgstr ""
+msgstr "Impossible de joindre Tangow."
 
 #: src/pages/Auth.tsx:165
 #: src/pages/Auth.tsx:425
@@ -1892,9 +1897,9 @@ msgstr "Impossible de retirer {0}"
 msgid "Couldn't rename the space"
 msgstr "Impossible de renommer l'espace"
 
-#: src/pages/ConnectedAppsSettings.tsx:185
+#: src/pages/ConnectedAppsSettings.tsx:207
 msgid "Couldn't revoke access."
-msgstr ""
+msgstr "Impossible de révoquer l’accès."
 
 #: src/pages/SpaceGeneralSettings.tsx:277
 msgid "Couldn't revoke the invite link"
@@ -2133,7 +2138,7 @@ msgid "Denied"
 msgstr "Refusé"
 
 #: src/lib/approval-labels.ts:31
-#: src/pages/OAuthConsent.tsx:89
+#: src/pages/OAuthConsent.tsx:117
 msgid "Deny"
 msgstr "Refuser"
 
@@ -3207,9 +3212,9 @@ msgstr "À traiter"
 msgid "Needs your call"
 msgstr "Votre décision est requise"
 
-#: src/pages/ConnectedAppsSettings.tsx:143
+#: src/pages/ConnectedAppsSettings.tsx:157
 msgid "Never used"
-msgstr ""
+msgstr "Jamais utilisée"
 
 #: src/pages/shell/bot-panel.tsx:99
 msgid "New bot"
@@ -3285,9 +3290,9 @@ msgstr "Aucune app de discussion associée pour l'instant."
 msgid "No computers"
 msgstr "Aucun ordinateur"
 
-#: src/pages/ConnectedAppsSettings.tsx:129
+#: src/pages/ConnectedAppsSettings.tsx:143
 msgid "No connected apps."
-msgstr ""
+msgstr "Aucune application connectée."
 
 #: src/pages/ProvidersSettings.tsx:229
 msgid "No connections found."
@@ -3699,6 +3704,19 @@ msgstr "Réagir"
 msgid "Reactions"
 msgstr "Réactions"
 
+#: src/pages/ConnectedAppsSettings.tsx:48
+#: src/pages/OAuthConsent.tsx:139
+msgid "Read and send messages"
+msgstr "Lire et envoyer des messages"
+
+#: src/pages/ConnectedAppsSettings.tsx:49
+msgid "Read messages"
+msgstr "Lire les messages"
+
+#: src/pages/OAuthConsent.tsx:129
+msgid "Read messages with your primary bot"
+msgstr "Lire les messages avec votre bot principal"
+
 #: src/pages/bot-page/SettingDetails.tsx:254
 #: src/pages/bot-page/SettingDetails.tsx:258
 msgid "Read replies aloud"
@@ -3999,7 +4017,7 @@ msgstr "Réactiver les notifications"
 #: src/pages/bot-page/page-kit.tsx:54
 #: src/pages/bot-page/page-kit.tsx:120
 #: src/pages/ComputerSettingsPanel.tsx:97
-#: src/pages/ConnectedAppsSettings.tsx:115
+#: src/pages/ConnectedAppsSettings.tsx:129
 #: src/pages/model-settings/memory-model-setting.tsx:92
 #: src/pages/OAuthScreens.tsx:52
 #: src/pages/shell/image-stack.tsx:156
@@ -4037,20 +4055,28 @@ msgstr "Réviser chaque nuit"
 msgid "Reviewing now"
 msgstr "Révision en cours"
 
-#: src/pages/ConnectedAppsSettings.tsx:158
-#: src/pages/ConnectedAppsSettings.tsx:199
+#: src/pages/ConnectedAppsSettings.tsx:176
+#: src/pages/ConnectedAppsSettings.tsx:221
 #: src/pages/MessagingSettingsOverlay.tsx:337
 #: src/pages/SpaceGeneralSettings.tsx:281
 msgid "Revoke"
 msgstr "Révoquer"
 
-#: src/pages/ConnectedAppsSettings.tsx:151
-msgid "Revoke access for {clientName} in {spaceName}"
-msgstr ""
+#: src/pages/ConnectedAppsSettings.tsx:168
+msgid "Revoke access for {clientName}"
+msgstr "Révoquer l’accès de {clientName}"
 
-#: src/pages/ConnectedAppsSettings.tsx:175
+#: src/pages/ConnectedAppsSettings.tsx:167
+msgid "Revoke access for {clientName} in {spaceName}"
+msgstr "Révoquer l’accès de {clientName} dans {spaceName}"
+
+#: src/pages/ConnectedAppsSettings.tsx:195
 msgid "Revoke access for {revokingName} in {revokingSpace}?"
-msgstr ""
+msgstr "Révoquer l’accès de {revokingName} dans {revokingSpace} ?"
+
+#: src/pages/ConnectedAppsSettings.tsx:196
+msgid "Revoke access for {revokingName}?"
+msgstr "Révoquer l’accès de {revokingName} ?"
 
 #: src/pages/ExternalConversationSettings.tsx:125
 msgid "Room guidance"
@@ -4481,7 +4507,7 @@ msgstr "Agents spécifiques"
 
 #: src/pages/OAuthScreens.tsx:35
 msgid "Start again from your connected app."
-msgstr ""
+msgstr "Recommencez depuis l’application à connecter."
 
 #: src/components/teach/TeachComputerOverlay.tsx:261
 msgid "Start recording"
@@ -4772,10 +4798,10 @@ msgstr "Désinstaller"
 msgid "Unlink"
 msgstr "Dissocier"
 
-#: src/pages/ConnectedAppsSettings.tsx:39
-#: src/pages/OAuthConsent.tsx:48
+#: src/pages/ConnectedAppsSettings.tsx:40
+#: src/pages/OAuthConsent.tsx:54
 msgid "Unnamed app"
-msgstr ""
+msgstr "Application sans nom"
 
 #: src/pages/BotContextMenu.tsx:162
 msgid "Unpin"
@@ -4970,6 +4996,10 @@ msgstr "Chaque semaine le {weekday} à {time}"
 msgid "What about its memories?"
 msgstr "Et sa mémoire ?"
 
+#: src/pages/OAuthConsent.tsx:61
+msgid "What can {clientName} do?"
+msgstr "Que peut faire {clientName} ?"
+
 #: src/pages/bot-page/BotHero.tsx:57
 msgid "What it does, in one line"
 msgstr "Ce qu'il fait, en une ligne"
@@ -5051,7 +5081,7 @@ msgstr "Vous pouvez fermer cette fenêtre."
 
 #: src/pages/OAuthSpace.tsx:94
 msgid "You don't have access to a space."
-msgstr ""
+msgstr "Vous n’avez accès à aucun espace."
 
 #: src/pages/ComputerSettingsPanel.tsx:122
 #: src/pages/shell/side-panel.tsx:350
@@ -5070,6 +5100,10 @@ msgstr "Votre réponse : {answer}"
 #: src/pages/model-settings/routing-settings.tsx:57
 msgid "Your default"
 msgstr "Votre modèle par défaut"
+
+#: src/pages/OAuthConsent.tsx:135
+msgid "Your primary bot can use your apps and bots in all your spaces."
+msgstr "Votre bot principal peut utiliser vos applications et vos bots dans tous vos espaces."
 
 #: src/pages/shell/sidebar-rail.tsx:98
 #: src/pages/shell/your-turn.tsx:191
