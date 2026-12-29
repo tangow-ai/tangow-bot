@@ -1106,6 +1106,47 @@ describe("the history a run reads from its session log", () => {
     expect(compactions(routine)).toEqual([]);
   });
 
+  it("keeps earlier channel messages across more than 200 tool entries", async () => {
+    const tail = chain(0, [
+      said("Ship on Tuesday"),
+      ...Array.from({ length: 110 }, (_, index) => {
+        const callId = `lookup-${index}`;
+        return [
+          { ...ownRun, type: "tool.call", payload: { callId, name: "lookup", input: "{}" } },
+          {
+            ...ownRun,
+            type: "tool.result",
+            payload: { callId, output: "done", isError: false, artifactIds: [] },
+          },
+        ];
+      }).flat(),
+      said("Which day did we pick?"),
+    ]);
+    const f = fixture({ groupMembers: [{ id: BOT, name: "Assistant" }] });
+    f.log.sessionLog.readTail.mockImplementation(async (_session, options) =>
+      tail.slice(-(options?.maxEntries ?? tail.length)),
+    );
+
+    expect((await f.history()).map((turn) => turn.content)).toEqual([
+      "Ship on Tuesday",
+      "Which day did we pick?",
+    ]);
+  });
+
+  it.each([
+    { provider: "openai", id: "gpt-4o" },
+    { provider: "scripted", id: "scripted" },
+  ])("keeps the latest channel messages within the history budget for $id", async (model) => {
+    const history = await fixture({
+      groupMembers: [{ id: BOT, name: "Assistant" }],
+      model,
+      tail: chain(0, [said("x".repeat(240_000)), said("Latest decision")]),
+    }).history();
+
+    expect(estimateHistoryTokens(history)).toBeLessThanOrEqual(60_000);
+    expect(history.at(-1)?.content).toBe("Latest decision");
+  });
+
   it("keeps the newest 200 turns when the model's context window is unknown", async () => {
     const tail = chain(
       0,
@@ -1128,7 +1169,7 @@ describe("the history a run reads from its session log", () => {
         entries === 2 ? 17 : 0,
         Array.from({ length: entries }, (_, index) => said(`message ${index}`)),
       );
-      const f = fixture({ tail });
+      const f = fixture({ tail, model: { provider: "openai", id: "gpt-4o" } });
       f.log.sessionLog.readTail.mockImplementation(async (_session, options) =>
         tail.slice(-(options?.maxEntries ?? tail.length)),
       );
@@ -1184,13 +1225,38 @@ describe("wake_me_at for the primary bot", () => {
   });
 });
 
-describe("a channel run's history, read from the database", () => {
+describe("external messaging history", () => {
   let database: PgliteDatabase;
 
   beforeAll(async () => {
     database = await openPgliteDatabase();
   });
   afterAll(() => database.close());
+
+  const channelPost = (channelId: string, text: string): MessageBlock => ({
+    kind: "channel_message",
+    provider: "imessage",
+    channelId,
+    fromAddress: "+10000000000",
+    fromLabel: "Ada",
+    text,
+  });
+
+  it("keeps only the latest 200 matching posts in external messaging", async () => {
+    const posts = Array.from({ length: 250 }, (_, i) => ({
+      type: "user.message",
+      payload: { source: "channel", blocks: [channelPost("channel-1", `post ${i}`)] },
+    }));
+    const history = await fixture({
+      page: chain(0, posts),
+      run: { trigger: "messaging", sourceMessageId: "e-249" },
+      source: posts.at(-1),
+      model: { provider: "openai", id: "gpt-4o" },
+    }).history();
+
+    expect(history).toHaveLength(200);
+    expect(history[0]?.content).toBe("post 50");
+  });
 
   it("holds that channel's posts and this run's words past a compaction, nothing private and nothing from another run", async () => {
     const { prisma } = database;
@@ -1230,14 +1296,6 @@ describe("a channel run's history, read from the database", () => {
       });
     };
     const events = createThreadEvents(prisma);
-    const channelPost = (channelId: string, text: string): MessageBlock => ({
-      kind: "channel_message",
-      provider: "imessage",
-      channelId,
-      fromAddress: "+10000000000",
-      fromLabel: "Ada",
-      text,
-    });
     const send = (blocks: MessageBlock[]) =>
       events.sendUserMessage({
         spaceId: "space-1",

@@ -1880,7 +1880,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 deps.sessionLog,
                 { ...run, sessionId: historySessionOf(loaded) },
                 channelId,
-                compacts(loaded) ? undefined : UNCOMPACTED_HISTORY_LIMIT,
+                // In a Tangow channel, only projected turns should consume the history budget.
+                compacts(loaded) || (loaded.groupId && archiveHistory && !backgroundHelper)
+                  ? undefined
+                  : UNCOMPACTED_HISTORY_LIMIT,
               ),
             )
             .then(async (entries) => {
@@ -7939,10 +7942,7 @@ export function filterPageBrowserTools<T extends { name: string }>(
   return tools.filter((tool) => !PAGE_BROWSER_TOOL_NAMES.has(tool.name));
 }
 
-/**
- * The newest entries a run reads where no compaction bounds its history: a channel's posts, or a
- * thread that never compacts.
- */
+/** Raw entry limit for external messaging and other uncompacted threads outside Tangow channels. */
 const UNCOMPACTED_HISTORY_LIMIT = 200;
 const CHANNEL_HISTORY_PAGE = 500;
 
