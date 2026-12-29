@@ -80,6 +80,17 @@ struct ShareTarget: Identifiable {
   @Published var targets: [ShareTarget] = []
   @Published var target: ShareTarget?
   @Published var note = ""
+  @Published private(set) var locked = false
+  var editingDisabled: Bool { locked || task != nil }
+  var loading: (id: UUID, task: Task<SharedPhoto, Never>)?
+
+  func removePhoto(_ id: UUID) {
+    guard !editingDisabled else { return }
+    photos.removeAll { $0.id == id }
+    if loading?.id == id { loading?.task.cancel() }
+    sendError = nil
+  }
+
   private var sending = false
   @Published var sendError: String?
   @Published var task: Task<Void, Never>?
@@ -115,6 +126,7 @@ struct ShareTarget: Identifiable {
   }
 
   func cancel() {
+    loading?.task.cancel()
     preparation?.cancel()
     task?.cancel()
     files.clean()
@@ -156,7 +168,7 @@ struct ShareTarget: Identifiable {
     defer { sending = false }
     let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
     var parts = [trimmed, text].filter { !$0.isEmpty }
-    if let url = link?.url.absoluteString, !text.contains(url) { parts.append(url) }
+    if let url = link?.url.absoluteString, !text.includesLink(url) { parts.append(url) }
     let message = parts.joined(separator: "\n\n")
     let key = [target.id, message] + photos.map { $0.id.uuidString }
     let nonce = nonces[key] ?? UUID().uuidString
@@ -209,7 +221,10 @@ struct ShareTarget: Identifiable {
       sendError = t("Could not reach that server")
     } catch is CancellationError {
       return false
-    } catch { sendError = submitting ? t("The message may have been sent.") : t("Not sent") }
+    } catch {
+      if submitting { locked = true }
+      sendError = submitting ? t("The message may have been sent.") : t("Not sent")
+    }
     return false
   }
 
@@ -241,5 +256,14 @@ struct ShareTarget: Identifiable {
     interaction.direction = .outgoing
     try? await donate(interaction)
     if (try? current()) == nil { try? await remove(interaction.identifier) }
+  }
+}
+
+private extension String {
+  func includesLink(_ url: String) -> Bool {
+    guard contains(url), let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+    else { return false }
+    return detector.matches(in: self, range: NSRange(startIndex..., in: self))
+      .contains { $0.url?.absoluteString == url }
   }
 }

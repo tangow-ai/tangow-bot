@@ -968,12 +968,12 @@ People read “channel” everywhere, as in Expo since #952. The code and the se
 - S28.2 Preview a few lines but send all the text between note and link, separated by blank lines.
 - S28.3 Keep a page title on the tile, include a caption once and avoid repeating a link in the text.
 - S28.4 Prepare one mapped photo at a time with the chat’s formats, names and conversion, keeping only previews and temporary results.
-- S28.5 Remove location including XMP before upload while keeping orientation. Chat picks stay unchanged.
+- S28.5 Encode only oriented pixels as JPEG for Share. Chat picks stay unchanged.
 - S28.6 Show pending photos as loading and wait for every one before enabling Send.
 - S28.7 Identify excess, oversized, unreadable and unsupported items. Remove any tile without losing the destination, note or other photos.
 - S28.8 Upload in order to the chosen chat, checking the session before each request, then send one message.
-- S28.9 Reuse uploads for that destination and a nonce for that destination, text and ordered selection on retry.
-- S28.10 Cancel stops preparation or upload. Cancel and completion discard temporary results.
+- S28.9 Reuse uploads per destination. After an uncertain send only retry the same draft and nonce, or cancel.
+- S28.10 Removing a pending photo cancels its load. Cancel stops preparation or upload. Cancel and completion discard temporary results.
 ## S29 · Activity run details
 
 - Writer.testSettings — Open a run from Activity, including a running task. Stop remains a separate button.

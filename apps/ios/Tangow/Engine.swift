@@ -93,7 +93,6 @@ struct Plan: Decodable {
   let runs: [Read]
 }
 
-/// A request to send, as the engine words it.
 private struct Segment: Decodable {
   let text: String
   let href: String?

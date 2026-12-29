@@ -2,9 +2,6 @@ import { readdir, readFile } from "node:fs/promises";
 
 const technical = new Set([
   "Invalid URL",
-  "XMP ",
-  "VP8X",
-  "XMP DataXMP",
   "Resource not found",
   "New Bot", // Fixed profile name in the quick-create request, as in Expo.
   "Messages",

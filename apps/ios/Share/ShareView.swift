@@ -57,7 +57,7 @@ struct ShareView: View {
         ToRow(target: model.target)
       }
     }
-    .disabled(model.task != nil)
+    .disabled(model.editingDisabled)
   }
 
   @ViewBuilder private var content: some View {
@@ -77,33 +77,21 @@ struct ShareView: View {
       }
       Card {
         VStack(alignment: .leading, spacing: 12) {
-          TextField(t("Message…"), text: $model.note, axis: .vertical)
-            .lineLimit(3...8)
-            .disabled(model.task != nil)
-            .focused($noteFocused)
-            .onAppear { noteFocused = true }
-            .foregroundStyle(Tokens.foreground)
-          if !model.text.isEmpty {
-            Text(verbatim: String(model.text.prefix(512))).lineLimit(4)
-              .font(.subheadline).foregroundStyle(Tokens.mutedForeground)
-          }
-          if let link = model.link { LinkTile(link: link) }
           if !model.photos.isEmpty {
             ScrollView(.horizontal) {
               HStack(spacing: 12) {
                 ForEach(model.photos) { photo in
                   AttachmentTile(name: photo.name, preview: photo.file?.preview,
                     loading: photo.file == nil && photo.error == nil) {
-                    model.photos.removeAll { $0.id == photo.id }
-                    model.sendError = nil
+                    model.removePhoto(photo.id)
                   }
                 }
-              }.padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 6)
-            }.scrollIndicators(.hidden).disabled(model.task != nil)
+              }.padding(.trailing, 12).padding(.top, 12).padding(.bottom, 6)
+            }.scrollIndicators(.hidden).scrollClipDisabled().disabled(model.editingDisabled)
           }
-          if model.photos.count > AttachmentLimits.count {
+          ForEach(model.photos.dropFirst(AttachmentLimits.count)) { extra in
             Text(t("{name} (max {count} attachments)", [
-              "name": model.photos[AttachmentLimits.count].name, "count": AttachmentLimits.count,
+              "name": extra.name, "count": AttachmentLimits.count,
             ])).font(.footnote).foregroundStyle(Tokens.destructive)
           }
           ForEach(model.photos) { photo in
@@ -116,6 +104,17 @@ struct ShareView: View {
           } else if model.preparing && model.photos.isEmpty {
             ProgressView()
           }
+          TextField(t("Message…"), text: $model.note, axis: .vertical)
+            .lineLimit(3...8)
+            .disabled(model.editingDisabled)
+            .focused($noteFocused)
+            .onAppear { noteFocused = true }
+            .foregroundStyle(Tokens.foreground)
+          if !model.text.isEmpty {
+            Text(verbatim: String(model.text.prefix(512))).lineLimit(4)
+              .font(.subheadline).foregroundStyle(Tokens.mutedForeground)
+          }
+          if let link = model.link { LinkTile(link: link) }
         }
         .padding(16)
       }

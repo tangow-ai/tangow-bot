@@ -233,6 +233,7 @@ func post(_ base: URL, _ path: String, body: Data, token: String? = nil, space: 
   return request
 }
 
+/// A request to send, as the engine words it.
 struct Read: Decodable {
   let path, body: String
 }
