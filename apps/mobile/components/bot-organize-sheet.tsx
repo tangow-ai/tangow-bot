@@ -190,7 +190,7 @@ export function BotOrganizeSheet({
             <View style={styles.optionIcon}>
               <NativeSymbol ios="slider.horizontal.3" android="options-outline" size={18} />
             </View>
-            <Text style={styles.actionLabel}>{t("Edit sections")}</Text>
+            <Text style={styles.actionLabel}>{t("Organize")}</Text>
           </Pressable>
           {currentSection ? (
             <Pressable

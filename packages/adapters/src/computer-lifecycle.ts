@@ -29,6 +29,7 @@ import {
   checkpointComputerWorkspace,
   ensureComputerWorkspaceLayout,
   restoreComputerWorkspace,
+  writeComputerBrowserProxy,
 } from "./computer-workspace.js";
 import { homeMovePending } from "./docker-home-migration.js";
 import { resolveAgentHomePath } from "./home.js";
@@ -407,6 +408,7 @@ export async function provisionComputer(
       context.botId,
       context,
     );
+    await writeComputerBrowserProxy(deps.sandbox, ref, existing.browserProxy, context);
     const activeControl = hasActiveComputerControl(existing);
     const activated = await deps.prisma.computer.updateMany({
       where: {

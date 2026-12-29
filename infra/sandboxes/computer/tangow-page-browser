@@ -71,6 +71,7 @@ def discover_ws_url(port: int) -> str:
 
 
 WORLD_NAME = "tangow-page-browser"
+TAB_PROBE_TIMEOUT_S = 3.0
 
 
 class CdpClient:
@@ -263,6 +264,16 @@ class CdpClient:
         session_id: str | None = None,
         timeout_s: float = 30.0,
     ) -> dict[str, Any]:
+        msg_id = self.send(method, params, session_id=session_id)
+        response = self.wait([msg_id], timeout_s).get(msg_id)
+        if response is None:
+            raise TimeoutError(f"CDP call timed out: {method}")
+        if "error" in response:
+            raise RuntimeError(f"{method} failed: {response['error']}")
+        result = response.get("result")
+        return result if isinstance(result, dict) else {}
+
+    def send(self, method: str, params: dict[str, Any] | None = None, *, session_id: str | None = None) -> int:
         assert self._sock is not None
         msg_id = self._next_id
         self._next_id += 1
@@ -271,15 +282,21 @@ class CdpClient:
             payload["sessionId"] = session_id
         self._pending[msg_id] = None
         self._send_frame(json.dumps(payload).encode("utf-8"))
+        return msg_id
+
+    def wait(self, msg_ids: list[int], timeout_s: float) -> dict[int, dict[str, Any]]:
+        """Returns the responses that arrive before the deadline; missing ids timed out."""
+        assert self._sock is not None
+        responses: dict[int, dict[str, Any]] = {}
         deadline = time.time() + timeout_s
-        while time.time() < deadline:
-            pending = self._pending.get(msg_id)
-            if pending is not None:
-                self._pending.pop(msg_id, None)
-                if "error" in pending:
-                    raise RuntimeError(f"{method} failed: {pending['error']}")
-                result = pending.get("result")
-                return result if isinstance(result, dict) else {}
+        while True:
+            for msg_id in msg_ids:
+                pending = self._pending.get(msg_id)
+                if pending is not None:
+                    responses[msg_id] = pending
+                    self._pending.pop(msg_id, None)
+            if len(responses) == len(msg_ids) or time.time() >= deadline:
+                return responses
             self._sock.settimeout(max(0.1, deadline - time.time()))
             try:
                 frame = self._read_frame()
@@ -293,20 +310,25 @@ class CdpClient:
                 continue
             if message.get("method"):
                 self._handle_event(message)
-        raise TimeoutError(f"CDP call timed out: {method}")
 
 
 def attach_page(client: CdpClient) -> str:
     targets = client.call("Target.getTargets").get("targetInfos") or []
     pages = [t for t in targets if isinstance(t, dict) and t.get("type") == "page"]
+    sessions = [
+        client.call("Target.attachToTarget", {"targetId": page["targetId"], "flatten": True})["sessionId"]
+        for page in pages[:32]
+    ]
+    # Session restore leaves background tabs unloaded, and they never answer.
+    # Probe every tab at once so they cost one short wait, then skip them.
+    probes = {client.send("Page.enable", session_id=session_id): session_id for session_id in sessions}
+    answered = client.wait(list(probes), timeout_s=TAB_PROBE_TIMEOUT_S)
     candidates = []
-    for page in pages[:32]:
-        attached = client.call("Target.attachToTarget", {
-            "targetId": page["targetId"], "flatten": True,
-        })
-        session_id = attached["sessionId"]
+    for msg_id, session_id in probes.items():
+        response = answered.get(msg_id)
+        if response is None or "error" in response:
+            continue
         try:
-            client.call("Page.enable", session_id=session_id)
             ensure_world(client, session_id)
             if eval_json(client, session_id, 'document.visibilityState === "visible"'):
                 focused = eval_json(client, session_id, "document.hasFocus()")

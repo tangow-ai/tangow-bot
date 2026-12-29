@@ -126,17 +126,35 @@ dt { padding-inline-end: 16px; color: var(--muted-foreground); }
   dt { padding-bottom: 0; padding-inline-end: 0; }
   dd { padding-top: 0; border-top: 0; }
 }
-ol:not([start]) { padding: 0; list-style: none; counter-reset: kit-step; }
-ol:not([start]) > li { position: relative; min-height: 24px; padding-inline-start: 36px; counter-increment: kit-step; }
-ol:not([start]) > li + li { margin-top: 16px; }
-ol:not([start]) > li::before {
+ol:not([start], .timeline) { padding: 0; list-style: none; counter-reset: kit-step; }
+ol:not([start], .timeline) > li { position: relative; min-height: 24px; padding-inline-start: 36px; counter-increment: kit-step; }
+ol:not([start], .timeline) > li + li { margin-top: 16px; }
+ol:not([start], .timeline) > li::before {
   content: counter(kit-step); position: absolute; inset-inline-start: 0; top: 0; display: grid; place-items: center;
   width: 24px; height: 24px; border-radius: var(--corner-pill); background: var(--chat-bot-fill);
   font: var(--type-label-weight) var(--type-label-size) / 1 var(--kit-font); font-variant-numeric: tabular-nums;
 }
-ol:not([start]) > li:not(:last-child)::after {
+ol:not([start], .timeline) > li:not(:last-child)::after {
   content: ""; position: absolute; inset-inline-start: 12px; top: 28px; bottom: -12px; width: 1px; background: var(--border);
 }
+/* A day hour by hour: times in one column, a dot per event joined by a line, transit hollow. */
+.timeline { display: grid; grid-template-columns: auto 10px minmax(0, 1fr); gap: 16px 12px; padding: 0; list-style: none; }
+.timeline > li { position: relative; display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; margin: 0; }
+.timeline > li > *, .timeline > li::before, .timeline > li::after { grid-row: 1; }
+.timeline .time {
+  grid-column: 1; white-space: nowrap;
+  font: var(--type-row-name-weight) var(--type-row-name-size) / var(--type-row-name-leading) var(--kit-font); letter-spacing: var(--type-row-name-tracking); font-variant-numeric: tabular-nums;
+}
+.timeline > li::before {
+  content: ""; box-sizing: border-box; grid-column: 2; width: 10px; height: 10px; margin-top: 5px;
+  border: 2px solid var(--foreground); border-radius: var(--corner-pill); background: var(--foreground);
+}
+.timeline > li[data-kind="transit"]::before { background: none; }
+.timeline > li:not(:last-child)::after {
+  content: ""; grid-column: 2; justify-self: center; width: 2px; margin: 19px 0 -17px; border-radius: var(--corner-pill); background: var(--border);
+}
+.timeline > li > span:last-child { grid-column: 3; display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.timeline strong { font: var(--type-title-weight) var(--type-title-size) / var(--type-title-leading) var(--kit-font); letter-spacing: var(--type-title-tracking); }
 /* A filled share of a full-width track, as a chart bar draws it. */
 .track { position: relative; height: var(--size-share-bar); border-radius: var(--corner-pill); background: var(--chat-bot-fill); }
 .card .track { background: var(--chat-bot); }
@@ -144,6 +162,18 @@ ol:not([start]) > li:not(:last-child)::after {
   content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: calc(min(var(--kit-value, 0), 1) * 100%);
   border-radius: inherit; background: var(--foreground);
 }
+/* An optional marker on the track, such as the spend planned to date. */
+.track[data-mark]::after {
+  content: ""; position: absolute; top: -4px; inset-inline-start: calc(min(var(--kit-mark, 0), 1) * 100%);
+  width: 6px; height: 16px; margin-inline-start: -3px; border: 2px solid var(--chat-bot); border-radius: var(--corner-pill); background: var(--muted-foreground);
+}
+.card .track[data-mark]::after { border-color: var(--chat-bot-fill); }
+.meter { display: flex; flex-direction: column; gap: 8px; }
+.meter + .meter { margin-top: 8px; }
+.meter > strong { overflow-wrap: anywhere; font: var(--type-title-weight) var(--type-title-size) / var(--type-title-leading) var(--kit-font); letter-spacing: var(--type-title-tracking); }
+.meter-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: -4px; font-variant-numeric: tabular-nums; }
+.meter-head .value { font: var(--type-shelf-title-weight) var(--type-shelf-title-size) / var(--type-shelf-title-leading) var(--kit-font); letter-spacing: var(--type-shelf-title-tracking); }
+.meter-head small:last-child { margin-inline-start: auto; }
 /* Read-only task lists: a native disabled checkbox drawn as an ink circle, done items muted. */
 .tasks { padding: 0; list-style: none; }
 .tasks > li + li { margin-top: 12px; }
@@ -187,6 +217,30 @@ th > button.kit-sort {
 th[aria-sort="ascending"] > button.kit-sort::after { content: "↑"; }
 th[aria-sort="descending"] > button.kit-sort::after { content: "↓"; }
 th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--foreground); }
+
+/* Options aligned criterion by criterion; rows that read the same for all sit apart, muted. */
+.compare { container: kit-compare / inline-size; }
+.compare table { table-layout: fixed; }
+.compare thead th:first-child { width: 30%; }
+.compare thead th + th { color: var(--foreground); font: var(--type-title-weight) var(--type-title-size) / var(--type-title-leading) var(--kit-font); letter-spacing: var(--type-title-tracking); }
+.compare :is(th, td) { overflow-wrap: anywhere; }
+.compare tbody th { color: var(--muted-foreground); }
+.compare-same tr:first-child > * { padding-top: 16px; border-top: 1px solid var(--border); }
+.compare-same td { color: var(--muted-foreground); }
+.compare-option { display: none; }
+/* With three options on a phone, each criterion becomes a heading over one line per option. */
+@container kit-compare (max-width: 440px) {
+  .compare[data-options="3"] :is(table, tbody, tr, th, td) { display: block; }
+  .compare[data-options="3"] thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .compare[data-options="3"] tr { padding-block: 8px; border-bottom: 1px solid var(--border); }
+  .compare[data-options="3"] tbody:last-child tr:last-child { padding-bottom: 0; border-bottom: 0; }
+  .compare[data-options="3"] tbody:first-child tr:first-child { padding-top: 0; }
+  .compare[data-options="3"] :is(th, td) { padding: 4px 0; border: 0; }
+  .compare[data-options="3"] tbody th { color: var(--foreground); font: var(--type-title-weight) var(--type-title-size) / var(--type-title-leading) var(--kit-font); letter-spacing: var(--type-title-tracking); }
+  .compare[data-options="3"] td { display: flex; justify-content: space-between; gap: 12px; }
+  .compare[data-options="3"] .compare-option { display: block; min-width: 0; color: var(--muted-foreground); }
+  .compare[data-options="3"] .compare-option + span { text-align: end; }
+}
 
 /* Charts */
 .kit-chart {

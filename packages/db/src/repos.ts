@@ -225,10 +225,10 @@ export function createRepos(prisma: PrismaClient) {
     });
     const shared = await findSharedBots(actor.userId, { in: spaceIds });
     const rows = [
-      ...bots.map(({ runs, ...bot }) => {
-        if (!bot.thread) throw new IsolationError("Bot is missing its thread");
-        return { ...bot, thread: { ...bot.thread, runs } };
-      }),
+      // A bot deleted between the read of the bots and the read of their threads is gone.
+      ...bots.flatMap(({ runs, thread, ...bot }) =>
+        thread ? [{ ...bot, thread: { ...thread, runs } }] : [],
+      ),
       ...shared,
     ];
     const previews = await sessionPreviews(
@@ -442,12 +442,11 @@ export function createRepos(prisma: PrismaClient) {
         ...shared.map((bot) => bot.thread.sessionId),
       ]);
       return [
-        ...bots.map((bot) =>
-          mapBot(
-            bot,
-            (bot.thread && previews.get(bot.thread.sessionId)) ?? "",
-            bot.runs[0]?.status ?? "idle",
-          ),
+        // A bot deleted between the read of the bots and the read of their threads is gone.
+        ...bots.flatMap((bot) =>
+          bot.thread
+            ? [mapBot(bot, previews.get(bot.thread.sessionId) ?? "", bot.runs[0]?.status ?? "idle")]
+            : [],
         ),
         ...shared.map(
           ({ thread, createdAt, updatedAt, ...bot }): Bot => ({

@@ -241,6 +241,77 @@ describe("compileWidget", () => {
     expect(page.querySelector(".track")?.getAttribute("style")).toBe(`--kit-value:${1 / 3}`);
   });
 
+  it("renders a day's events in order, transit marked, inside a stacked tab panel", () => {
+    const page = widget(`<Tabs>
+<Tab label="Day 3">
+
+Tuesday
+
+<Timeline>
+<Event time="07:00" title="Fushimi Inari" detail="2 h on foot"/>
+<Event time="10:30" title="Train to Nara" kind="transit"/>
+</Timeline>
+
+</Tab>
+</Tabs>`);
+    expect(page.querySelector("section")?.className).toBe("stack");
+    const events = Array.from(page.querySelectorAll(".timeline > li"));
+    expect(events.map((event) => [event.getAttribute("data-kind"), event.textContent])).toEqual([
+      [null, "07:00Fushimi Inari2 h on foot"],
+      ["transit", "10:30Train to Nara"],
+    ]);
+  });
+
+  it("compares options row by row and sets apart the rows that read the same", () => {
+    const page = widget(`<Compare>
+
+| Quote | Sakura | Kyoto Trails |
+| --- | --- | --- |
+| Price | €3,890 | **€4,190** |
+| Guide | French | French |
+
+</Compare>`);
+    expect(page.querySelector(".compare")?.getAttribute("data-options")).toBe("2");
+    const [differ, same] = Array.from(page.querySelectorAll("tbody"));
+    expect(Array.from(differ!.querySelectorAll("td"), (cell) => cell.innerHTML)).toEqual([
+      '<span class="compare-option" aria-hidden="true">Sakura</span><span>€3,890</span>',
+      '<span class="compare-option" aria-hidden="true">Kyoto Trails</span><span><strong>€4,190</strong></span>',
+    ]);
+    expect(same?.className).toBe("compare-same");
+    expect(same?.querySelector("th")?.getAttribute("role")).toBe("rowheader");
+    expect(same?.querySelector("td")?.outerHTML).toBe(
+      '<td role="cell" colspan="2"><span>French</span></td>',
+    );
+  });
+
+  it("keeps a comparison with no differing row as a table, its option names in view", () => {
+    const page = widget(
+      "<Compare>\n\n| Quote | A | B | C |\n| --- | --- | --- | --- |\n| Guide | French | French | French |\n\n</Compare>",
+    );
+    expect(page.querySelector(".compare")?.hasAttribute("data-options")).toBe(false);
+  });
+
+  it("renders a progress meter with grouped amounts, a clamped value and an optional mark", () => {
+    const page = widget(
+      '<Progress label="Budget" value="5400" max="5000" unit="€" mark="3600" note="Planned"/>\n<Progress label="Steps" value="12.5" max="20"/>',
+    );
+    const [budget, steps] = Array.from(page.querySelectorAll('[role="meter"]'));
+    expect(page.getElementById(budget!.getAttribute("aria-labelledby")!)?.textContent).toBe(
+      "Budget",
+    );
+    expect(page.getElementById(budget!.getAttribute("aria-describedby")!)?.textContent).toBe(
+      "Planned",
+    );
+    expect(budget?.getAttribute("aria-valuenow")).toBe("5000");
+    expect(budget?.getAttribute("aria-valuetext")).toBe("5\u202f400\u00a0€ / 5\u202f000\u00a0€");
+    expect(budget?.hasAttribute("data-mark")).toBe(true);
+    expect(page.querySelector(".meter-head")?.textContent).toBe(
+      "5\u202f400\u00a0€/ 5\u202f000\u00a0€108%",
+    );
+    expect(steps?.getAttribute("aria-valuetext")).toBe("12.5 / 20");
+    expect(steps?.hasAttribute("data-mark")).toBe(false);
+  });
+
   it("marks a badge's status with its tone", () => {
     const page = widget('<Badge tone="success">Open</Badge> <Badge>Mild</Badge>');
     expect(
@@ -273,6 +344,19 @@ describe("compileWidget", () => {
     ["<Facts>\n\n- [x] Passport\n- Check-in: 3 pm\n\n</Facts>", /Task item in Facts at/],
     ['<Checklist title="Trip">\n\n- Passport\n\n</Checklist>', /Invalid Checklist at/],
     ["<Chart>missing</Chart>", /Chart at .*table/],
+    ['<Timeline>\n<Item title="Inn"/>\n</Timeline>', /Timeline child at .*Event/],
+    ['<Event time="07:00" title="Walk"/>', /Misplaced Event at/],
+    [
+      "<Compare>\n\n| Hotel | A | B | C | D |\n| --- | --- | --- | --- | --- |\n| Price | 1 | 2 | 3 | 4 |\n\n</Compare>",
+      /Compare at .*2 or 3 option/,
+    ],
+    [
+      "<Compare>\n\n| Hotel | [A](https://example.test/) | B |\n| --- | --- | --- |\n| Price | 1 | 2 |\n\n</Compare>",
+      /Compare option at .*without links/,
+    ],
+    ['<Progress label="Budget" value="3,840" max="5000"/>', /Progress value at .*plain number/],
+    [`<Progress label="Budget" value="${"9".repeat(400)}" max="5000"/>`, /Progress value at/],
+    ['<Progress label="Budget" value="3840" max="5000" mark="3600"/>', /mark without note at/],
   ])("returns an actionable error for %s", (source, message) => {
     expect(compileWidget(source)).toEqual({ errors: [expect.stringMatching(message)] });
   });

@@ -333,7 +333,8 @@ export function createGroupRepos(prisma: PrismaClient) {
         people: peopleSelection,
       },
     });
-    const listed = groups.filter((group) => hasMinimumActiveMembers(group.members));
+    // A group deleted between the read of the groups and the read of their threads is gone.
+    const listed = groups.filter((group) => group.thread && hasMinimumActiveMembers(group.members));
     const [previews, usable] = await Promise.all([
       groupPreviews(prisma, listed),
       usableGroupBotIds(prisma, actor.userId, { in: spaceIds }, listed),
@@ -359,10 +360,12 @@ export function createGroupRepos(prisma: PrismaClient) {
         },
         include: groupInclude,
       });
+      // A group deleted between the read of the groups and the read of their threads is gone.
+      const present = groups.filter((group) => group.thread);
       // An archived group whose last bot was deleted still lists, for its creator to delete.
       const listed = options.archived
-        ? groups
-        : groups.filter((group) => hasMinimumActiveMembers(group.members));
+        ? present
+        : present.filter((group) => hasMinimumActiveMembers(group.members));
       const [previews, usable] = await Promise.all([
         groupPreviews(prisma, listed),
         usableGroupBotIds(prisma, actor.userId, actor.spaceId, listed),

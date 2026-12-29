@@ -7,7 +7,7 @@ import { isComputerPath } from "./widget-images.js";
 
 type Node = ReturnType<typeof fromMarkdown>["children"][number];
 type Component = Extract<Node, { type: "mdxJsxFlowElement" | "mdxJsxTextElement" }>;
-type Context = "block" | "inline" | "link" | "tabs";
+type Context = "block" | "inline" | "link" | "tabs" | "timeline";
 
 const allowedProps = new Map([
   ["Stat", ["label", "value", "detail"]],
@@ -19,6 +19,8 @@ const allowedProps = new Map([
   ["Tab", ["label"]],
   ["Table", ["sortable"]],
   ["Checklist", ["title"]],
+  ["Event", ["time", "title", "detail", "kind"]],
+  ["Progress", ["label", "value", "max", "unit", "mark", "note"]],
 ]);
 
 function escapeHtml(value: string) {
@@ -36,6 +38,17 @@ function isHttps(value: string) {
   } catch {
     return false;
   }
+}
+
+/** Groups an integer part by thousands with narrow no-break spaces, which read in any locale. */
+function groupDigits(value: string) {
+  return value.replace(/^\d+/, (whole) => whole.replace(/\B(?=(\d{3})+$)/g, "\u202f"));
+}
+
+/** A node's plain text, for an attribute. */
+function plainText(node: { value?: unknown; children?: unknown[] }): string {
+  if (typeof node.value === "string") return node.value;
+  return (node.children ?? []).map((child) => plainText(child as typeof node)).join("");
 }
 
 function isComponent(node: Node): node is Component {
@@ -71,8 +84,14 @@ export function compileWidget(source: string): { html: string } | { errors: stri
     ) {
       return render(node.children, context);
     }
-    if (context === "tabs" && !whitespace(node) && !(isComponent(node) && node.name === "Tab")) {
-      return fail(node, "Invalid Tabs child", "Use only Tab components inside Tabs.");
+    const only =
+      context === "tabs" ? ["Tabs", "Tab"] : context === "timeline" ? ["Timeline", "Event"] : null;
+    if (only && !whitespace(node) && !(isComponent(node) && node.name === only[1])) {
+      return fail(
+        node,
+        `Invalid ${only[0]} child`,
+        `Use only ${only[1]} components inside ${only[0]}.`,
+      );
     }
     if (isComponent(node)) return component(node, context);
     const inline = context === "link" ? "link" : "inline";
@@ -279,11 +298,63 @@ export function compileWidget(source: string): { html: string } | { errors: stri
         const total = list.children.length;
         return `<div class="checklist"><div class="checklist-head"><strong>${escapeHtml(required("title"))}</strong><small>${done}/${total}</small></div><div class="track" aria-hidden="true" style="--kit-value:${done / total}"></div>${render(children)}</div>`;
       }
+      case "Timeline":
+        if (!children.some(isComponent))
+          return fail(node, "Empty Timeline", "Put Event components inside Timeline.");
+        // list-style: none drops list semantics in Safari, so the role restores them.
+        return `<ol class="timeline" role="list">${render(children, "timeline")}</ol>`;
+      case "Event": {
+        if (context !== "timeline")
+          return fail(node, "Misplaced Event", "Put Event directly inside Timeline.");
+        if (children.length)
+          return fail(node, "Event content", "Use time, title and detail props.");
+        const kind = props.get("kind");
+        if (kind !== undefined && kind !== "transit")
+          return fail(node, "Invalid Event kind", 'Use kind="transit" or no kind.');
+        const detail = props.get("detail");
+        return `<li${kind ? ' data-kind="transit"' : ""}><span class="time">${escapeHtml(required("time"))}</span><span><strong>${escapeHtml(required("title"))}</strong>${detail ? `<small>${escapeHtml(detail)}</small>` : ""}</span></li>`;
+      }
+      case "Progress": {
+        if (children.length)
+          return fail(node, "Progress content", "Use label, value, max and optional props.");
+        const amount = (key: string) => {
+          const raw = props.get(key);
+          if (raw !== undefined && !(/^\d+(\.\d+)?$/.test(raw) && Number.isFinite(Number(raw))))
+            fail(node, `Invalid Progress ${key}`, "Use a plain number like 3840 or 12.5.");
+          return raw;
+        };
+        const label = required("label");
+        const value = required("value") && amount("value");
+        const max = required("max") && amount("max");
+        const mark = amount("mark");
+        if (!value || !max) return "";
+        if (!(Number(max) > 0)) return fail(node, "Invalid Progress max", "Use a number above 0.");
+        const note = props.get("note");
+        // The marker is drawn only, so the note has to say what it marks.
+        if (mark && !note?.trim())
+          return fail(node, "Progress mark without note", "Add a note saying what the mark shows.");
+        const unit = props.get("unit");
+        const show = (raw: string) => groupDigits(raw) + (unit ? `\u00a0${escapeHtml(unit)}` : "");
+        const share = Number(value) / Number(max);
+        const id = `kit-meter-${++ids}`;
+        // The meter role makes its children presentational, so it sits on the bar alone and takes
+        // its name and description from the visible label and note.
+        const meter = [
+          'class="track" role="meter"',
+          `aria-labelledby="${id}"`,
+          note ? `aria-describedby="${id}-note"` : "",
+          `aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${Math.min(Number(value), Number(max))}"`,
+          `aria-valuetext="${show(value)} / ${show(max)}"`,
+          mark ? "data-mark" : "",
+          `style="--kit-value:${share}${mark ? `;--kit-mark:${Number(mark) / Number(max)}` : ""}"`,
+        ];
+        return `<div class="meter"><strong id="${id}">${escapeHtml(label)}</strong><div class="meter-head"><span class="value">${show(value)}</span><small>/ ${show(max)}</small><small>${Math.round(share * 100)}%</small></div><div ${meter.filter(Boolean).join(" ")}></div>${note ? `<small id="${id}-note">${escapeHtml(note)}</small>` : ""}</div>`;
+      }
       case "Tabs":
         return `<div data-kit="tabs">${render(children, "tabs")}</div>`;
       case "Tab":
         if (context !== "tabs") return fail(node, "Misplaced Tab", "Put Tab directly inside Tabs.");
-        return `<section data-tab="${escapeHtml(required("label"))}">${render(children)}</section>`;
+        return `<section class="stack" data-tab="${escapeHtml(required("label"))}">${render(children)}</section>`;
       case "Chart":
       case "Table": {
         if (name === "Table" && props.get("sortable") !== "true")
@@ -299,6 +370,68 @@ export function compileWidget(source: string): { html: string } | { errors: stri
         if (type !== undefined && type !== "line")
           return fail(node, "Invalid Chart type", 'Use type="line" or no type for bars.');
         return table(data, type === "line" ? "Line" : name);
+      }
+      case "Compare": {
+        const [data] = children;
+        if (children.length !== 1 || data?.type !== "table")
+          return fail(
+            node,
+            "Invalid Compare",
+            "Provide one Markdown table with blank lines around it.",
+          );
+        const [head, ...rows] = data.children;
+        const options = (head?.children.length ?? 0) - 1;
+        if (!head || options < 2 || options > 3)
+          return fail(
+            node,
+            "Invalid Compare",
+            "Use a criteria column, then 2 or 3 option columns.",
+          );
+        const optionCells = head.children.slice(1);
+        // On a phone the heading row is hidden and each value repeats its option's name as text,
+        // so a name must be plain words: a link in it would take focus out of sight.
+        if (
+          optionCells.some(
+            (cell) => !plainText(cell).trim() || cell.children.some((part) => part.type === "link"),
+          )
+        )
+          return fail(
+            node,
+            "Invalid Compare option",
+            "Name each option in plain text, without links.",
+          );
+        const names = optionCells.map((cell) => escapeHtml(plainText(cell).trim()));
+        const differ: string[] = [];
+        const same: string[] = [];
+        for (const row of rows) {
+          const [criterion, ...cells] = row.children;
+          const values = names.map((_, i) => {
+            const cell = cells[i];
+            return cell ? render(cell.children, "inline") : "";
+          });
+          const th = `<th scope="row" role="rowheader">${criterion ? render(criterion.children, "inline") : ""}</th>`;
+          // A row that reads the same for every option leaves the comparison, with one value.
+          if (values.every((value) => value === values[0])) {
+            same.push(
+              `<tr role="row">${th}<td role="cell" colspan="${options}"><span>${values[0]}</span></td></tr>`,
+            );
+          } else {
+            const tds = values.map(
+              (value, i) =>
+                `<td role="cell"><span class="compare-option" aria-hidden="true">${names[i]}</span><span>${value}</span></td>`,
+            );
+            differ.push(`<tr role="row">${th}${tds.join("")}</tr>`);
+          }
+        }
+        const heading = head.children
+          .map(
+            (cell) => `<th scope="col" role="columnheader">${render(cell.children, "inline")}</th>`,
+          )
+          .join("");
+        // Explicit roles keep the table's semantics when the phone layout stacks its rows. With no
+        // differing row there is nothing to stack, so the option names stay in the heading row.
+        const stack = differ.length ? ` data-options="${options}"` : "";
+        return `<div class="compare"${stack}><table role="table"><thead role="rowgroup"><tr role="row">${heading}</tr></thead><tbody role="rowgroup">${differ.join("")}</tbody>${same.length ? `<tbody class="compare-same" role="rowgroup">${same.join("")}</tbody>` : ""}</table></div>`;
       }
       case "Rail": {
         const cards = children.filter(isComponent);

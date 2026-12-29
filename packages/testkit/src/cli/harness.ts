@@ -102,6 +102,7 @@ async function main() {
         "packages/db/src/sessions.postgres.test.ts",
         "packages/db/src/drop-messages.postgres.test.ts",
         "packages/db/src/messaging.postgres.test.ts",
+        "packages/db/src/transaction-retry.postgres.test.ts",
         "packages/memory/src/commit.postgres.test.ts",
         "packages/adapters/src/wakeup.postgres.test.ts",
         "packages/adapters/src/realtime.postgres.test.ts",
