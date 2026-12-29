@@ -11,6 +11,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BotAvatar } from "../components/bot-avatar";
 import { BotMemberPicker, PersonPicker, useSpacePeople } from "../components/bot-member-picker";
+import { MemoryGroups } from "../components/bot-page/memory-groups";
 import { NativeMenu } from "../components/native-menu";
 import { NativeSymbol } from "../components/native-symbol";
 import type { MobileBot, MobileGroup } from "../lib/api";
@@ -212,7 +213,12 @@ export default function GroupSettingsScreen() {
     );
   }
 
-  // Only its creator changes a group; everyone else sees who is in it and may leave.
+  const memory = (
+    <View style={{ marginTop: label.marginTop }}>
+      <MemoryGroups groupId={group.id} />
+    </View>
+  );
+  // All members can edit memory. Only the creator can change the channel settings.
   if (!group.canManage) {
     return (
       <>
@@ -237,6 +243,7 @@ export default function GroupSettingsScreen() {
             bots={group.members.map((member) => ({ ...member, id: member.botId }))}
           />
           {error ? <Text style={{ color: tokens.destructive, marginTop: 12 }}>{error}</Text> : null}
+          {memory}
           <ActionRows rows={[{ label: t("Leave channel"), destructive: true, onPress: leave }]} />
         </ScrollView>
       </>
@@ -346,6 +353,7 @@ export default function GroupSettingsScreen() {
             {pending === "save" ? t("Saving…") : t("Save")}
           </Text>
         </Pressable>
+        {memory}
         <ActionRows
           rows={[
             { label: t("Archive channel"), disabled: busy, onPress: archive },

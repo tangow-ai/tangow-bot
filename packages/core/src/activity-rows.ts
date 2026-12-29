@@ -4,10 +4,11 @@ import type {
   MessageBlock,
   RunActivityRow,
   RunRecap,
+  RunStatus,
   RunsCursor,
 } from "@tangow/contracts";
 import { parseKnownMessageBlocks } from "@tangow/contracts";
-import { ACTIVE_RUN_STATUSES } from "./run-state.js";
+import { ACTIVE_RUN_STATUSES, isWorkingStatus } from "./run-state.js";
 
 type CreationItem = Exclude<BotActivityItem, { kind: "routine_run" }>;
 type RoutineRunBlock = Extract<MessageBlock, { kind: "routine_run" }>;
@@ -249,12 +250,13 @@ export type RecapBody =
 
 /**
  * What the result sheet shows for a run, and where "Open in chat" lands. A failed run's reason is
- * already in its subtitle, so a failed run without text shows nothing more. The way into the chat
- * never waits on the read: until the recap names its message, it is where the run began.
+ * already in its subtitle, and a run still working has more to say, so neither says that it left
+ * no text. The way into the chat never waits on the read: until the recap names its message, it is
+ * where the run began.
  */
 export function recapView(
   read: RecapRead,
-  run: { failed: boolean; sourceMessageId: string | null },
+  run: { status: RunStatus; sourceMessageId: string | null },
 ): { body: RecapBody; jumpTo: string | null; opensChat: boolean } {
   if (read.kind === "loading" || read.kind === "failed") {
     const jumpTo = run.sourceMessageId;
@@ -262,8 +264,9 @@ export function recapView(
   }
   const { text, messageId } = read.recap;
   const jumpTo = messageId ?? run.sourceMessageId;
+  const silent = run.status === "failed" || isWorkingStatus(run.status);
   return {
-    body: text ? { kind: "text", text } : run.failed ? { kind: "none" } : { kind: "no_report" },
+    body: text ? { kind: "text", text } : { kind: silent ? "none" : "no_report" },
     jumpTo,
     opensChat: jumpTo !== null,
   };

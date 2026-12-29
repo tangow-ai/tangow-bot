@@ -1,0 +1,22 @@
+appId: com.apple.mobileslideshow
+name: Share a photo to Tangow on iPhone
+---
+# Use a clean simulator with only sample photos and a signed-in Tangow fixture.
+- launchApp
+- tapOn:
+    text: "Continue"
+    optional: true
+- tapOn:
+    text: "Don’t Allow|Don't Allow"
+    optional: true
+- tapOn:
+    id: "PXGGridLayout-Info"
+    index: 0
+    optional: true
+- tapOn: "Share"
+- tapOn: "Tangow"
+# Photos exposes the keyboard but not the remote extension's SwiftUI hierarchy to Maestro.
+# Only the ready composer focuses a field. Loading and error screens leave it closed.
+- assertVisible:
+    id: "inputView"
+- takeScreenshot: "share-photo"

@@ -1,4 +1,4 @@
-import type { SessionId, ThreadEntry, ThreadItem } from "@tangow/contracts";
+import type { MessageBlock, SessionId, ThreadEntry, ThreadItem } from "@tangow/contracts";
 
 export type ChildSession = { kind: "routine" | "subagent"; name: string };
 
@@ -37,4 +37,16 @@ export function stepCallTitle(call: { name: string; input: string }): string {
   } catch {
     return call.name;
   }
+}
+
+export type StepsBlock = Extract<MessageBlock, { kind: "steps" }>;
+export type StepCall = NonNullable<StepsBlock["steps"][number]["calls"]>[number];
+
+/** Flattens collapsed steps back to one titled entry per call, detail-free calls included. */
+export function stepCalls(block: StepsBlock): StepCall[] {
+  return block.steps.flatMap((step) =>
+    step.calls?.length
+      ? step.calls.map((call) => ({ ...call, name: stepCallTitle(call) }))
+      : Array.from({ length: step.count }, () => ({ name: step.label, input: "", output: "" })),
+  );
 }

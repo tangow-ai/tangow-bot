@@ -12,7 +12,7 @@ import type { BotPageView } from "../shell/layout";
 
 const api = vi.hoisted(() => ({
   bots: { activity: vi.fn(), list: vi.fn(), sharing: vi.fn() },
-  runs: { recap: vi.fn() },
+  runs: { recap: vi.fn(), entries: vi.fn() },
   memory: { list: vi.fn(), listRecords: vi.fn(), delete: vi.fn(), update: vi.fn() },
   agentSkills: { list: vi.fn(), get: vi.fn(), update: vi.fn(), remove: vi.fn() },
   computer: { files: vi.fn() },
@@ -317,6 +317,7 @@ it("shows an archived bot's page read-only, with Restore and Delete as its only 
     ],
     nextCursor: null,
   });
+  api.runs.entries.mockResolvedValue({ entries: [] });
   api.runs.recap.mockResolvedValue({ text: "Two emails need a reply.", messageId: "message-2" });
   await render(
     { tab: "settings", detail: { kind: "instructions" } },

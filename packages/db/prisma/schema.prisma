@@ -547,6 +547,7 @@ model ChatGroup {
   people      ChatGroupPerson[]
   thread      Thread?
   artifacts   Artifact[]
+  memories    Memory[]
 
   @@index([spaceId, userId, archivedAt, updatedAt])
   @@index([leadBotId])
@@ -1045,6 +1046,8 @@ model Observation {
 }
 
 model Memory {
+  groupId         String?
+  group           ChatGroup?    @relation(fields: [groupId], references: [id], onDelete: Cascade)
   seenIn          String[]      @default([])
   id              String        @id @db.VarChar(8)
   userId          String?
@@ -1071,6 +1074,7 @@ model Memory {
   @@index([sourceMessageId])
   @@index([sourceThreadId])
   @@index([replacedById])
+  @@index([groupId])
   @@map("memories")
 }
 

@@ -377,7 +377,7 @@ describe("recapView", () => {
 
   it("shows what a run wrote, failed or not, and opens the chat at that message", () => {
     expect(
-      recapView(ready("Checked 3 folders."), { failed: true, sourceMessageId: "s-1" }),
+      recapView(ready("Checked 3 folders."), { status: "failed", sourceMessageId: "s-1" }),
     ).toEqual({
       body: { kind: "text", text: "Checked 3 folders." },
       jumpTo: "m-1",
@@ -385,19 +385,26 @@ describe("recapView", () => {
     });
   });
 
-  it("says No report only for a run that did not fail", () => {
-    expect(recapView(ready(null, null), { failed: false, sourceMessageId: null }).body).toEqual({
+  it("says No report only for a run that ended without failing", () => {
+    expect(
+      recapView(ready(null, null), { status: "completed", sourceMessageId: null }).body,
+    ).toEqual({
       kind: "no_report",
     });
-    expect(recapView(ready(null, null), { failed: true, sourceMessageId: "s-1" })).toEqual({
+    expect(recapView(ready(null, null), { status: "failed", sourceMessageId: "s-1" })).toEqual({
       body: { kind: "none" },
       jumpTo: "s-1",
       opensChat: true,
     });
+    expect(recapView(ready(null, null), { status: "running", sourceMessageId: null }).body).toEqual(
+      { kind: "none" },
+    );
   });
 
   it("offers no way into the chat once read for a run that left nothing there", () => {
-    expect(recapView(ready("Half done", null), { failed: false, sourceMessageId: null })).toEqual({
+    expect(
+      recapView(ready("Half done", null), { status: "completed", sourceMessageId: null }),
+    ).toEqual({
       body: { kind: "text", text: "Half done" },
       jumpTo: null,
       opensChat: false,
@@ -406,11 +413,13 @@ describe("recapView", () => {
 
   it("opens the chat where the run began while the recap is loading or could not be read", () => {
     for (const read of [{ kind: "loading" } as const, { kind: "failed" } as const]) {
-      expect(recapView(read, { failed: true, sourceMessageId: "s-1" }).jumpTo).toBe("s-1");
+      expect(recapView(read, { status: "failed", sourceMessageId: "s-1" }).jumpTo).toBe("s-1");
       // A scheduled run began nowhere: the way in waits for the recap to name a message.
-      expect(recapView(read, { failed: false, sourceMessageId: null }).opensChat).toBe(false);
+      expect(recapView(read, { status: "completed", sourceMessageId: null }).opensChat).toBe(false);
     }
-    expect(recapView({ kind: "failed" }, { failed: false, sourceMessageId: null }).body).toEqual({
+    expect(
+      recapView({ kind: "failed" }, { status: "completed", sourceMessageId: null }).body,
+    ).toEqual({
       kind: "failed",
     });
   });

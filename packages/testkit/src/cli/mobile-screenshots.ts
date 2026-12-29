@@ -309,6 +309,7 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     // Researcher is the primary bot: it stays out of a group the teammate joins.
     botIds: [writer.id, support.id],
   });
+  await rpc(app, cookie, "memory/save", { groupId: group.id, text: "Launch on Thursday." });
   // An archived group, so Settings shows its Archived groups section.
   const archivedGroup = await rpc<{ id: string }>(app, cookie, "groups/create", {
     name: "Spring offsite",
@@ -673,6 +674,21 @@ async function seedRoutineResult(
       botId,
       runId: run.id,
       payload: { trigger: { kind: "routine", ...started }, model, effort: null },
+    });
+    const callId = "call-1";
+    await appendSessionEntryInTransaction(tx, {
+      type: "tool.call",
+      sessionId,
+      botId,
+      runId: run.id,
+      payload: { callId, name: "web_search", input: '{"query":"fixture launch"}' },
+    });
+    await appendSessionEntryInTransaction(tx, {
+      type: "tool.result",
+      sessionId,
+      botId,
+      runId: run.id,
+      payload: { callId, output: "Fixture launch notes", isError: false, artifactIds: [] },
     });
     await appendRunFinishedInTransaction(
       tx,

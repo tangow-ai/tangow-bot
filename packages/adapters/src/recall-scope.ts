@@ -85,13 +85,14 @@ export async function recallScope(
       select: { id: true },
     }));
   if (!own && !shared) throw new Error("Bot no longer shared");
-  const others =
-    primary && own ? await remoteMemoryBots(deps, userId, { id: { not: bot.id } }) : [];
+  const allMemory = primary && own;
+  const others = allMemory ? await remoteMemoryBots(deps, userId, { id: { not: bot.id } }) : [];
   return {
     userId,
     spaceId,
     botId: bot.id,
     ownerId: bot.userId,
+    allMemory,
     sharedBotIds: shared ? [bot.id] : [],
     botIds: [bot.id, ...others.map(({ id }) => id)],
     memoryBots: memoryLabels(others.filter((other) => other.visibility === "private")),

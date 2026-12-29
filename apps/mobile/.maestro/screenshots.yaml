@@ -626,6 +626,14 @@ tags:
 - assertVisible: "Grace Hopper"
 - takeScreenshot: "20-group-settings"
 - scrollUntilVisible:
+    element: "Launch on Thursday.*"
+    direction: DOWN
+- takeScreenshot: "20a-channel-memory"
+- tapOn: "Launch on Thursday.*"
+- assertVisible: "Delete Launch on Thursday.*"
+- takeScreenshot: "20a-channel-memory-editor"
+- tapOn: "Cancel"
+- scrollUntilVisible:
     element: "Delete channel"
     direction: DOWN
 - assertVisible: "Archive channel"
@@ -646,6 +654,14 @@ tags:
     visible: "Open in chat"
     timeout: 10000
 - takeScreenshot: "21c-run-result"
+- tapOn: "scripted/scripted.*1 step"
+- assertVisible: "web_search"
+- takeScreenshot: "21f-run-details"
+- tapOn: "web_search"
+- assertVisible: ".*Fixture launch notes.*"
+- takeScreenshot: "21g-run-tool-call"
+- tapOn: "Close"
+- tapOn: "scripted/scripted.*1 step"
 - swipe:
     start: "50%,46%"
     end: "50%,10%"

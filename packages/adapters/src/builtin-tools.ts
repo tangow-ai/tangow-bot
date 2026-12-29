@@ -94,7 +94,7 @@ export const builtinAgentTools: ConnectorTool[] = [
   {
     name: "recall",
     description:
-      "Look up a question in saved memories, notes and past conversations. Returns an answer with dated source excerpts.",
+      "Look up a question in saved memories (including channel memories), notes and past conversations. Returns an answer with dated source excerpts. Correct channel memories only in their channel. Never copy them elsewhere unless asked.",
     readOnly: true,
     inputSchema: {
       type: "object",
