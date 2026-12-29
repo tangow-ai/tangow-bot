@@ -1,22 +1,26 @@
 import { ChatMarkdown, truncateMarkdownForRender } from "@tangow/chat-ui/native";
 import type { RunStatus } from "@tangow/contracts";
 import { recapView } from "@tangow/core";
-import { sizes } from "@tangow/ui-tokens";
+import { radii, sizes } from "@tangow/ui-tokens";
 import type { Href } from "expo-router";
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { CapsuleButton } from "../components/AskActions";
 import { LoadFailed, LoadingRows, QuietLine } from "../components/bot-page/kit";
 import { NativeSymbol } from "../components/native-symbol";
+import { RunFacts } from "../components/run-facts";
 import { mobileTokens } from "../lib/appearance";
 import { runOpening } from "../lib/bot-activity";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens, useResolvedAppearance, useThemedStyles } from "../lib/native";
 import { inSelectedTab, openChat as openChatInTab, selectedTabRoutes } from "../lib/tab-navigation";
 import { nativeTextStyle } from "../lib/typography";
-import { useRunRecap } from "../lib/use-run-recap";
+import { useRunDetails, useRunRecap } from "../lib/use-run-read";
 
-/** A finished run's whole result, in the chat's markdown, in a native sheet, with a way into its chat. */
+/**
+ * A run's whole result in a native sheet: a way into its chat, what it recorded about itself, folded,
+ * then its words in the chat's markdown.
+ */
 export default function RunReport() {
   const {
     runId = "",
@@ -48,6 +52,7 @@ export default function RunReport() {
   const colorScheme = useResolvedAppearance();
   const { t } = useI18n();
   const recap = useRunRecap(runId);
+  const details = useRunDetails(runId);
   const view = recapView(recap.read, {
     status,
     sourceMessageId: sourceMessageId || null,
@@ -99,10 +104,27 @@ export default function RunReport() {
           />
         </View>
       ) : null}
+      {details.read === "loading" ? (
+        <View style={[styles.details, styles.skeleton]} />
+      ) : details.read === "failed" ? (
+        // One retry is enough when neither could be read.
+        body.kind === "failed" ? null : (
+          <LoadFailed onRetry={details.retry} />
+        )
+      ) : details.read ? (
+        <View style={styles.details}>
+          <RunFacts details={details.read} />
+        </View>
+      ) : null}
       {body.kind === "loading" ? (
         <LoadingRows />
       ) : body.kind === "failed" ? (
-        <LoadFailed onRetry={recap.retry} />
+        <LoadFailed
+          onRetry={() => {
+            recap.retry();
+            if (details.read === "failed") details.retry();
+          }}
+        />
       ) : body.kind === "text" ? (
         <ChatMarkdown allowImages={false} palette={tokens} colorScheme={colorScheme}>
           {truncateMarkdownForRender(body.text)}
@@ -126,5 +148,7 @@ function createStyles() {
       ...nativeTextStyle("meta", { size: 15 }),
     },
     action: { marginBottom: 14 },
+    details: { marginBottom: 14 },
+    skeleton: { height: 18, width: "55%", borderRadius: radii.chip, backgroundColor: tokens.muted },
   });
 }
