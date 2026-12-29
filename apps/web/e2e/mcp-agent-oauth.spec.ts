@@ -162,12 +162,12 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
     expect(retried.access_token).toBe(refreshed.access_token);
     await browserContext.close();
 
-    const settings = await openUserSettings(page, "connected-apps");
+    const settings = await openUserSettings(page, "external-agents");
     const row = settings.getByText("Local MCP client");
     await expect(row).toBeVisible();
     await expect(settings.getByText("Read your memory · Configure Studio")).toBeVisible();
     await expect(settings.getByText("Never used")).toBeVisible();
-    await capture(page, testInfo, "04-connected-apps");
+    await capture(page, testInfo, "04-external-agents");
 
     // The agent configures the consented space, whatever space the request header names.
     const { spaces } = await rpc<{ spaces: { id: string; name: string }[] }>(
@@ -214,7 +214,7 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
       page.getByRole("alertdialog").getByText("Revoke access for Local MCP client in Studio?"),
     ).toBeVisible();
     await page.getByRole("alertdialog").getByRole("button", { name: "Revoke" }).click();
-    await expect(settings.getByText("No connected apps.")).toBeVisible();
+    await expect(settings.getByText("No external agents.")).toBeVisible();
     await expect(client.refresh(refreshed.refresh_token!)).rejects.toThrow();
     // The same bearer is refused at once, even with the app's cookies on the request.
     const afterRevoke = await page.request.post("/mcp", {
@@ -227,7 +227,7 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
   }
 });
 
-test("memory alone skips the space picker and shows no space in Connected apps", async ({
+test("memory alone skips the space picker and shows no space in External agents", async ({
   page,
   baseURL,
 }) => {
@@ -250,7 +250,7 @@ test("memory alone skips the space picker and shows no space in Connected apps",
     const returned = await listener.callback;
     await client.tokens(returned.searchParams.get("code")!);
     await consent.close();
-    const settings = await openUserSettings(page, "connected-apps");
+    const settings = await openUserSettings(page, "external-agents");
     await expect(settings.getByText("Read your memory", { exact: true })).toBeVisible();
     await expect(
       settings.getByRole("button", { name: "Revoke access for Local MCP client", exact: true }),
@@ -291,7 +291,7 @@ test("a single space is chosen automatically and Deny returns access_denied", as
     // Reusing a stale link is a dead end: the app has to start again.
     await tab.goto(`/oauth/consent?${client.authorizationUrl.searchParams}`);
     await expect(
-      tab.getByRole("heading", { name: "Start again from your connected app." }),
+      tab.getByRole("heading", { name: "Start again from your external agent." }),
     ).toBeVisible();
     await expect(tab.getByRole("button")).toHaveCount(0);
     await context.close();

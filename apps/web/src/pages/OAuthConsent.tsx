@@ -51,7 +51,7 @@ export function OAuthConsentPage() {
   }, [load]);
 
   const ready = state.kind === "ready" ? state : null;
-  const clientName = ready?.clientName?.trim() || t`Unnamed app`;
+  const clientName = ready?.clientName?.trim() || t`Unnamed agent`;
   const spaceName = ready?.space.name ?? "";
   const asks = (scope: string) => ready?.scopes.includes(scope) ?? false;
   const title = ready ? t`What can ${clientName} do?` : undefined;

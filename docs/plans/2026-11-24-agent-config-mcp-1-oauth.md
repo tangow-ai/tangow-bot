@@ -198,8 +198,8 @@ Add `oauthGrants` to `appContract` in `packages/contracts/src/rpc.ts` and `authe
 - `apps/web/index.html`. Put `<meta name="referrer" content="no-referrer">` before assets to protect signed queries from the first browser request.
 - `apps/web/src/App.tsx`. Route picker, consent and local error outside the signed-in shell. The error page ignores its query. Keep sign-in in `apps/web/src/pages/Auth.tsx` (§4.2).
 - `apps/web/src/pages/onboarding-screen.tsx`. Reuse this layout with Quiet tokens from `docs/design-system.md` and Button, OptionTile, SettingRow, AlertDialog and Shimmer from `packages/ui-web/src`.
-- `apps/web/src/pages/settings-sections.ts`. Add `connected-apps` after Providers in `ACCOUNT_SETTINGS_SECTIONS` and register its label and Lucide Plug icon in `SETTINGS_NAV`. The palette in `apps/web/src/pages/shell/command-palette.tsx` already reads this list via `accountSettingsSections()`.
-- `apps/web/src/pages/SettingsOverlay.tsx`. Render the Connected apps panel under Settings → Account.
+- `apps/web/src/pages/settings-sections.ts`. Add `external-agents` after Providers in `ACCOUNT_SETTINGS_SECTIONS` and register its label and Lucide Plug icon in `SETTINGS_NAV`. The palette in `apps/web/src/pages/shell/command-palette.tsx` already reads this list via `accountSettingsSections()`.
+- `apps/web/src/pages/SettingsOverlay.tsx`. Render the External agents panel under Settings → Account.
 
 Format ISO last use via `Intl.DateTimeFormat(i18n.locale || "en",{dateStyle:"medium",timeStyle:"short"})` in the device zone using `i18n` from `@lingui/core`. Escape client and space names as plain text. No remote logos. Extract English UI strings with `pnpm --filter @tangow/web intl:extract` and use the existing English fallback pending translations. Protocol text stays English.
 
@@ -212,12 +212,12 @@ Follow a successful §4.1 JSON redirect unchanged only to O’s `/sign-in`, `/oa
 | Picker | “Choose a space” · selection per §4.3 · “Continue” disabled without selection. For duplicate names only, render “{spaceName} ({spaceId})” with the full ID. |
 | No choices | “You don’t have access to a space.” No action. |
 | Consent | “Allow {clientName} to configure {spaceName}?” · “Can read, create, and update bots, groups, routines, and skills.” · “Deny” · “Allow” |
-| Missing client name | Substitute “Unnamed app” for every null or blank `{clientName}`, including visible names, accessible labels and dialogs. |
-| OAuth terminal failure | “Start again from your connected app.” Hide actions on `/oauth/error`, invalid redirects, sign-in Q errors and all other OAuth failures except ordinary login errors and the retry cases below. |
+| Missing client name | Substitute “Unnamed agent” for every null or blank `{clientName}`, including visible names, accessible labels and dialogs. |
+| OAuth terminal failure | “Start again from your external agent.” Hide actions on `/oauth/error`, invalid redirects, sign-in Q errors and all other OAuth failures except ordinary login errors and the retry cases below. |
 | Network error, 429 or 5xx on picker GET, consent GET or picker save | “Couldn’t reach Tangow.” · “Retry” repeats the request with the current selection. |
-| Navigation and panel | “Connected apps” · one row with client above space, unlabelled date or “Never used” beside them · “Revoke” with accessible name “Revoke access for {clientName} in {spaceName}” |
-| Connected apps empty or load failure | “No connected apps.” or “Couldn’t load connected apps.” · “Retry” |
-| Connected apps confirmation | “Revoke access for {clientName} in {spaceName}?” · “Cancel” · “Revoke”. Refresh without toast on success. On failure retain row and dialog, show “Couldn’t revoke access.” and allow retry. |
+| Navigation and panel | “External agents” · one row with client above space, unlabelled date or “Never used” beside them · “Revoke” with accessible name “Revoke access for {clientName} in {spaceName}” |
+| External agents empty or load failure | “No external agents.” or “Couldn’t load external agents.” · “Retry” |
+| External agents confirmation | “Revoke access for {clientName} in {spaceName}?” · “Cancel” · “Revoke”. Refresh without toast on success. On failure retain row and dialog, show “Couldn’t revoke access.” and allow retry. |
 
 ## 8. Acceptance and delivery
 
@@ -225,7 +225,7 @@ Use local clients, fake data and isolated PostgreSQL as in `packages/testkit/src
 
 1. Exercise discovery through the proxies, DCR with public and confidential clients, S256, trusted Origin and resource and scope refusal. Verify the migration and membership cascade.
 2. In Playwright use a public SDK client and temporary loopback callback. Request both scopes including `offline_access`. Sign in, choose a space, Allow, exchange, refresh and repeat the same refresh within the reuse interval (§2.1). Check access with §5. Cover Deny, automatic selection, no spaces and a changed selection before consent.
-3. Re-register, verify §6 hides stale registrations and revoke from Connected apps. Confirm old credentials fail after revocation and after reapproval in a later second, while a sibling grant works. Check lost membership and verified versus unverified users under an allowlist.
+3. Re-register, verify §6 hides stale registrations and revoke from External agents. Confirm old credentials fail after revocation and after reapproval in a later second, while a sibling grant works. Check lost membership and verified versus unverified users under an allowlist.
 4. Capture picker, consent and settings at desktop and 390×844 via `captureScreenshot`.
 
 **CHANGELOG.** Defer the single product entry to slice 2.

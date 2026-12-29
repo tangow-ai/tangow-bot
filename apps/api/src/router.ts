@@ -97,7 +97,7 @@ import {
   updateRoutine,
   validateConnectedModelChoice,
 } from "@tangow/adapters";
-import type { Auth, ConnectedApps } from "@tangow/auth";
+import type { Auth, ExternalAgents } from "@tangow/auth";
 import type {
   Actor,
   Bot,
@@ -464,8 +464,8 @@ export interface RouterDeps {
   events: ThreadEvents;
   sessionLog: SessionLog<Prisma.TransactionClient>;
   auth: Auth;
-  /** Apps authorized over OAuth to configure a space. */
-  connectedApps: ConnectedApps;
+  /** External agents authorized over OAuth. */
+  externalAgents: ExternalAgents;
   jobs: JobPublisher;
   sandbox: SandboxProvider;
   workerLifecycle?: Pick<WorkerLifecycle, "releaseOwnerWorkers" | "sweepVolumes">;
@@ -1050,10 +1050,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
     },
     oauthGrants: {
       list: authed.oauthGrants.list.handler(({ context }) =>
-        deps.connectedApps.list(context.actor.userId),
+        deps.externalAgents.list(context.actor.userId),
       ),
       revoke: authed.oauthGrants.revoke.handler(({ context, input }) =>
-        deps.connectedApps.revoke(context.actor.userId, input.grantId),
+        deps.externalAgents.revoke(context.actor.userId, input.grantId),
       ),
     },
     bootstrap: authed.bootstrap.handler(async ({ context, input }) => {

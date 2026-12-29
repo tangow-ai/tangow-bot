@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@tangow/db";
 import { createDb } from "@tangow/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createConnectedApps, createMcpGrants, digest } from "./index.js";
+import { createExternalAgents, createMcpGrants, digest } from "./index.js";
 import { createHarness, json, ORIGIN, RESOURCE } from "./mcp-oauth.test-support.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -14,7 +14,7 @@ withDatabase("MCP grants against PostgreSQL", () => {
   let h: ReturnType<typeof createHarness>;
   const config = { authUrl: ORIGIN, signupsEnabled: "true", signupAllowlist: "" };
   const grants = () => createMcpGrants(prisma, config);
-  const apps = () => createConnectedApps(prisma, config);
+  const apps = () => createExternalAgents(prisma, config);
 
   beforeAll(async () => {
     const created = createDb(databaseUrl!);

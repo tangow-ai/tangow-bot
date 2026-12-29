@@ -21,64 +21,64 @@ msgstr "Allow"
 msgid "Choose a space"
 msgstr "Choose a space"
 
-#: src/pages/ConnectedAppsSettings.tsx:47
+#: src/pages/ExternalAgentsSettings.tsx:47
 #: src/pages/OAuthConsent.tsx:137
 msgid "Configure {spaceName}"
 msgstr "Configure {spaceName}"
 
 #: src/pages/settings-sections.ts:39
-msgid "Connected apps"
-msgstr "Connected apps"
+msgid "External agents"
+msgstr "External agents"
 
-#: src/pages/ConnectedAppsSettings.tsx:116
-msgid "Couldn't load connected apps."
-msgstr "Couldn't load connected apps."
+#: src/pages/ExternalAgentsSettings.tsx:116
+msgid "Couldn't load external agents."
+msgstr "Couldn't load external agents."
 
 #: src/pages/OAuthScreens.tsx:48
 msgid "Couldn't reach Tangow."
 msgstr "Couldn't reach Tangow."
 
-#: src/pages/ConnectedAppsSettings.tsx:204
+#: src/pages/ExternalAgentsSettings.tsx:204
 msgid "Couldn't revoke access."
 msgstr "Couldn't revoke access."
 
-#: src/pages/ConnectedAppsSettings.tsx:154
+#: src/pages/ExternalAgentsSettings.tsx:154
 msgid "Never used"
 msgstr "Never used"
 
-#: src/pages/ConnectedAppsSettings.tsx:140
-msgid "No connected apps."
-msgstr "No connected apps."
+#: src/pages/ExternalAgentsSettings.tsx:140
+msgid "No external agents."
+msgstr "No external agents."
 
-#: src/pages/ConnectedAppsSettings.tsx:46
+#: src/pages/ExternalAgentsSettings.tsx:46
 #: src/pages/OAuthConsent.tsx:115
 msgid "Read your memory"
 msgstr "Read your memory"
 
-#: src/pages/ConnectedAppsSettings.tsx:165
+#: src/pages/ExternalAgentsSettings.tsx:165
 msgid "Revoke access for {clientName}"
 msgstr "Revoke access for {clientName}"
 
-#: src/pages/ConnectedAppsSettings.tsx:164
+#: src/pages/ExternalAgentsSettings.tsx:164
 msgid "Revoke access for {clientName} in {spaceName}"
 msgstr "Revoke access for {clientName} in {spaceName}"
 
-#: src/pages/ConnectedAppsSettings.tsx:192
+#: src/pages/ExternalAgentsSettings.tsx:192
 msgid "Revoke access for {revokingName} in {revokingSpace}?"
 msgstr "Revoke access for {revokingName} in {revokingSpace}?"
 
-#: src/pages/ConnectedAppsSettings.tsx:193
+#: src/pages/ExternalAgentsSettings.tsx:193
 msgid "Revoke access for {revokingName}?"
 msgstr "Revoke access for {revokingName}?"
 
 #: src/pages/OAuthScreens.tsx:35
-msgid "Start again from your connected app."
-msgstr "Start again from your connected app."
+msgid "Start again from your external agent."
+msgstr "Start again from your external agent."
 
-#: src/pages/ConnectedAppsSettings.tsx:40
+#: src/pages/ExternalAgentsSettings.tsx:40
 #: src/pages/OAuthConsent.tsx:54
-msgid "Unnamed app"
-msgstr "Unnamed app"
+msgid "Unnamed agent"
+msgstr "Unnamed agent"
 
 #: src/pages/OAuthConsent.tsx:140
 msgid "View, create and update your bots, channels, routines and skills in this space."

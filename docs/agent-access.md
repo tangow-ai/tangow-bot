@@ -85,7 +85,7 @@ Ask the agent to run `list_bots` for the space you chose, or use `ask_memory` to
 
 ## Revoke access
 
-Open Settings → Account → Connected apps on web or desktop, find the client, then select Revoke. The client's next call fails right away.
+Open Settings → Account → External agents on web or desktop, find the client, then select Revoke. The client's next call fails right away.
 
 - Reconnecting a client can register it again as a new app. Revoke the old entry separately.
 - Each approval is interactive. Nothing connects without you in the browser.

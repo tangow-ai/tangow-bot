@@ -19,7 +19,7 @@ import { desktopBridge } from "../lib/desktop";
 export const ACCOUNT_SETTINGS_SECTIONS = [
   "profile",
   "providers",
-  "connected-apps",
+  "external-agents",
   "memory",
   "updates",
 ] as const;
@@ -36,7 +36,7 @@ export const SETTINGS_NAV: Record<SettingsSection, { label: MessageDescriptor; i
   {
     profile: { label: msg`Profile`, icon: UserRound },
     providers: { label: msg`Connections`, icon: KeyRound },
-    "connected-apps": { label: msg`Connected apps`, icon: Plug },
+    "external-agents": { label: msg`External agents`, icon: Plug },
     updates: { label: msg`Updates`, icon: CloudDownload },
     space: { label: msg`General`, icon: SlidersHorizontal },
     models: { label: msg`Models`, icon: Cpu },
