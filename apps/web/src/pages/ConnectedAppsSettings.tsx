@@ -39,14 +39,11 @@ export function ConnectedAppsSettings() {
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const unnamed = t`Unnamed app`;
   const nameOf = (app: ConnectedApp) => app.clientName?.trim() || unnamed;
-  /** A conversation is with the primary bot, whatever space the grant is attached to. */
   const configures = (app: ConnectedApp) => app.scopes.includes("tangow:configure");
   const accessOf = (app: ConnectedApp) => {
     const { spaceName } = app;
     return [
-      app.scopes.includes("tangow:chat")
-        ? t`Read and send messages`
-        : app.scopes.includes("tangow:read") && t`Read messages`,
+      app.scopes.includes("tangow:memory") && t`Read your memory`,
       configures(app) && t`Configure ${spaceName}`,
     ]
       .filter(Boolean)

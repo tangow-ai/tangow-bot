@@ -13,100 +13,88 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
-#: src/pages/OAuthConsent.tsx:109
+#: src/pages/OAuthConsent.tsx:98
 msgid "Allow"
-msgstr ""
-
-#: src/pages/OAuthConsent.tsx:62
-msgid "Allow {clientName} to configure {spaceName}?"
-msgstr ""
-
-#: src/pages/OAuthConsent.tsx:90
-msgid "Can read, create, and update bots, groups, routines, and skills."
-msgstr ""
+msgstr "İzin ver"
 
 #: src/pages/OAuthSpace.tsx:58
 msgid "Choose a space"
-msgstr ""
+msgstr "Bir alan seç"
 
-#: src/pages/ConnectedAppsSettings.tsx:50
-#: src/pages/OAuthConsent.tsx:145
+#: src/pages/ConnectedAppsSettings.tsx:47
+#: src/pages/OAuthConsent.tsx:137
 msgid "Configure {spaceName}"
-msgstr ""
+msgstr "{spaceName} alanını yapılandır"
 
 #: src/pages/settings-sections.ts:39
 msgid "Connected apps"
-msgstr ""
+msgstr "Bağlı uygulamalar"
 
-#: src/pages/ConnectedAppsSettings.tsx:119
+#: src/pages/ConnectedAppsSettings.tsx:116
 msgid "Couldn't load connected apps."
-msgstr ""
+msgstr "Bağlı uygulamalar yüklenemedi."
 
 #: src/pages/OAuthScreens.tsx:48
 msgid "Couldn't reach Tangow."
-msgstr ""
+msgstr "Tangow’a ulaşılamadı."
 
-#: src/pages/ConnectedAppsSettings.tsx:207
+#: src/pages/ConnectedAppsSettings.tsx:204
 msgid "Couldn't revoke access."
-msgstr ""
+msgstr "Erişim iptal edilemedi."
 
-#: src/pages/ConnectedAppsSettings.tsx:157
+#: src/pages/ConnectedAppsSettings.tsx:154
 msgid "Never used"
-msgstr ""
+msgstr "Hiç kullanılmadı"
 
-#: src/pages/ConnectedAppsSettings.tsx:143
+#: src/pages/ConnectedAppsSettings.tsx:140
 msgid "No connected apps."
-msgstr ""
+msgstr "Bağlı uygulama yok."
 
-#: src/pages/ConnectedAppsSettings.tsx:48
-#: src/pages/OAuthConsent.tsx:139
-msgid "Read and send messages"
-msgstr ""
+#: src/pages/ConnectedAppsSettings.tsx:46
+#: src/pages/OAuthConsent.tsx:115
+msgid "Read your memory"
+msgstr "Belleğini oku"
 
-#: src/pages/ConnectedAppsSettings.tsx:49
-msgid "Read messages"
-msgstr ""
-
-#: src/pages/OAuthConsent.tsx:129
-msgid "Read messages with your primary bot"
-msgstr ""
-
-#: src/pages/ConnectedAppsSettings.tsx:168
+#: src/pages/ConnectedAppsSettings.tsx:165
 msgid "Revoke access for {clientName}"
-msgstr ""
+msgstr "{clientName} için erişimi iptal et"
 
-#: src/pages/ConnectedAppsSettings.tsx:167
+#: src/pages/ConnectedAppsSettings.tsx:164
 msgid "Revoke access for {clientName} in {spaceName}"
-msgstr ""
+msgstr "{spaceName} alanında {clientName} için erişimi iptal et"
 
-#: src/pages/ConnectedAppsSettings.tsx:195
+#: src/pages/ConnectedAppsSettings.tsx:192
 msgid "Revoke access for {revokingName} in {revokingSpace}?"
-msgstr ""
+msgstr "{revokingSpace} alanında {revokingName} için erişim iptal edilsin mi?"
 
-#: src/pages/ConnectedAppsSettings.tsx:196
+#: src/pages/ConnectedAppsSettings.tsx:193
 msgid "Revoke access for {revokingName}?"
-msgstr ""
+msgstr "{revokingName} için erişim iptal edilsin mi?"
 
 #: src/pages/OAuthScreens.tsx:35
 msgid "Start again from your connected app."
-msgstr ""
+msgstr "Bağlı uygulamadan yeniden başla."
 
 #: src/pages/ConnectedAppsSettings.tsx:40
 #: src/pages/OAuthConsent.tsx:54
 msgid "Unnamed app"
-msgstr ""
+msgstr "Adsız uygulama"
 
-#: src/pages/OAuthConsent.tsx:61
+#: src/pages/OAuthConsent.tsx:140
+msgid "View, create and update your bots, channels, routines and skills in this space."
+msgstr "Bu alandaki botlarını, kanallarını, rutinlerini ve becerilerini görüntüleme, oluşturma ve düzenleme."
+
+#: src/pages/OAuthConsent.tsx:57
 msgid "What can {clientName} do?"
-msgstr ""
+msgstr "{clientName} neler yapabilir?"
 
 #: src/pages/OAuthSpace.tsx:94
 msgid "You don't have access to a space."
-msgstr ""
+msgstr "Hiçbir alana erişimin yok."
 
-#: src/pages/OAuthConsent.tsx:135
-msgid "Your primary bot can use your apps and bots in all your spaces."
-msgstr ""
+#: src/pages/OAuthConsent.tsx:120
+msgid "Your memories and your conversations with your bots, in all your spaces."
+msgstr "Tüm alanlarındaki anıların ve botlarınla yaptığın konuşmalar."
 
 #: src/pages/shell/dialogs.tsx:385
 msgid "Set {name} as primary bot?"

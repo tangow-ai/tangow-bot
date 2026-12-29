@@ -123,45 +123,6 @@ import { EntryId, SessionEntrySchema, SessionId } from "./session-log.js";
 const SectionNameSchema = z.string().trim().min(1).max(60);
 
 const botId = z.object({ botId: Id });
-export const ListRoutinesInput = botId.partial();
-export const ListAgentSkillsInput = z.object({ botId: Id.optional() });
-export const UpdateRoutineInput = z
-  .object({
-    routineId: Id,
-    name: z.string().optional(),
-    prompt: z.string().optional(),
-    crons: z.array(z.string().min(1)).optional(),
-    timezone: z.string().optional(),
-    active: z.boolean().optional(),
-    notify: z.boolean().optional(),
-    webhookEnabled: z.boolean().optional(),
-    githubEnabled: z.boolean().optional(),
-    messageProvider: z
-      .string()
-      .min(1)
-      .max(50)
-      .regex(/^[a-z0-9._-]+$/i)
-      .nullable()
-      .optional(),
-    requireToolApproval: z.boolean().optional(),
-    /** ISO datetime to arm a never-run one-shot. */
-    runAt: IsoDate.optional(),
-  })
-  .superRefine((value, ctx) => {
-    if (
-      value.crons &&
-      value.crons.length === 0 &&
-      value.webhookEnabled === false &&
-      value.githubEnabled === false &&
-      value.messageProvider === null
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        message: "Add a schedule, webhook, GitHub, or message trigger",
-        path: ["crons"],
-      });
-    }
-  });
 const groupId = z.object({ groupId: Id });
 
 const threadTarget = z
@@ -209,8 +170,6 @@ const threadSendInput = threadTarget
     clientNonce: z.string().min(1).max(200).optional(),
     /** `false` opts this message out of any link preview, whatever its first link. */
     linkPreview: z.literal(false).optional(),
-    /** Refuses the message, instead of putting away a waiting mail draft or resuming a takeover. */
-    keepWaitingCard: z.literal(true).optional(),
     /** The waiting mail draft this message replaces, as the user left it. */
     draft: AskDraftEdits.extend({ messageId: Id, text: z.string().max(ASK_DRAFT_TEXT_MAX_LENGTH) })
       .strict()
@@ -338,7 +297,7 @@ export const appContract = {
           spaceId: Id,
           spaceName: z.string(),
           lastUsedAt: z.iso.datetime().nullable(),
-          scopes: z.array(z.enum(["tangow:configure", "tangow:read", "tangow:chat"])),
+          scopes: z.array(z.enum(["tangow:configure", "tangow:memory"])),
         }),
       ),
     ),
@@ -760,9 +719,49 @@ export const appContract = {
   },
   routines: {
     /** Without a bot: the routines of every active bot the person owns in the space. */
-    list: oc.input(ListRoutinesInput).output(z.array(RoutineSchema)),
+    list: oc.input(botId.partial()).output(z.array(RoutineSchema)),
     create: oc.input(CreateRoutineInput).output(RoutineSchema),
-    update: oc.input(UpdateRoutineInput).output(RoutineSchema),
+    update: oc
+      .input(
+        z
+          .object({
+            routineId: Id,
+            name: z.string().optional(),
+            prompt: z.string().optional(),
+            crons: z.array(z.string().min(1)).optional(),
+            timezone: z.string().optional(),
+            active: z.boolean().optional(),
+            notify: z.boolean().optional(),
+            webhookEnabled: z.boolean().optional(),
+            githubEnabled: z.boolean().optional(),
+            messageProvider: z
+              .string()
+              .min(1)
+              .max(50)
+              .regex(/^[a-z0-9._-]+$/i)
+              .nullable()
+              .optional(),
+            requireToolApproval: z.boolean().optional(),
+            /** ISO datetime to arm a never-run one-shot. */
+            runAt: IsoDate.optional(),
+          })
+          .superRefine((value, ctx) => {
+            if (
+              value.crons &&
+              value.crons.length === 0 &&
+              value.webhookEnabled === false &&
+              value.githubEnabled === false &&
+              value.messageProvider === null
+            ) {
+              ctx.addIssue({
+                code: "custom",
+                message: "Add a schedule, webhook, GitHub, or message trigger",
+                path: ["crons"],
+              });
+            }
+          }),
+      )
+      .output(RoutineSchema),
     remove: oc.input(z.object({ routineId: Id })).output(z.object({ ok: z.literal(true) })),
     testRun: oc
       .input(
@@ -827,7 +826,9 @@ export const appContract = {
   /** Claude Agent Skills (SKILL.md recipes) shared across assistants (not taught/demo skills). Pi already understands this format; we persist and inject them. */
   agentSkills: {
     /** botId: only skills visible to that bot (slash picker, runtime parity). */
-    list: oc.input(ListAgentSkillsInput.optional()).output(z.array(AgentSkillCatalogEntrySchema)),
+    list: oc
+      .input(z.object({ botId: Id.optional() }).optional())
+      .output(z.array(AgentSkillCatalogEntrySchema)),
     get: oc
       .input(
         z

@@ -15,7 +15,7 @@ import {
   SCOPE,
 } from "./mcp-oauth.test-support.js";
 
-const EVERY_SCOPE = "offline_access tangow:configure tangow:read tangow:chat";
+const EVERY_SCOPE = "offline_access tangow:configure tangow:memory";
 const databaseUrl = process.env.DATABASE_URL;
 const withDatabase = process.env.VERIFY_DATABASE === "1" && databaseUrl ? describe : describe.skip;
 
@@ -105,8 +105,8 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
       status: 400,
       body: { error: "invalid_target" },
     });
-    // Nothing to allow, sending without reading the answer, and a scope Tangow does not have.
-    for (const scope of ["offline_access", "offline_access tangow:chat", `${SCOPE} openid`]) {
+    // Nothing to allow, and a scope Tangow does not have.
+    for (const scope of ["offline_access", `${SCOPE} openid`]) {
       expect(await attempt({ scope }), scope).toEqual({
         status: 400,
         body: { error: "invalid_scope" },
@@ -353,12 +353,12 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
     const client = await h.register();
     const { tokens } = await h.connect(user, client, undefined, false, {
       scope: EVERY_SCOPE,
-      allow: ["tangow:read"],
+      allow: ["tangow:memory"],
     });
-    expect(tokens.scope).toBe("offline_access tangow:read");
+    expect(tokens.scope).toBe("offline_access tangow:memory");
     expect(await grants().resolveMcpGrant(tokens.access_token)).toMatchObject({
       status: 200,
-      scopes: ["tangow:read"],
+      scopes: ["tangow:memory"],
     });
     const refreshed = await json(
       await h.tokenRequest(client, {
@@ -367,7 +367,7 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
       }),
     );
     expect(await grants().resolveMcpGrant(refreshed.access_token)).toMatchObject({
-      scopes: ["tangow:read"],
+      scopes: ["tangow:memory"],
     });
     const widened = await h.tokenRequest(client, {
       grant_type: "refresh_token",
@@ -381,15 +381,14 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
     const user = await h.signUp("consent");
     const client = await h.register();
     const location = await h.startAndSignIn(user.agent, client, user.email, pkce().challenge, {
-      scope: "offline_access tangow:read tangow:chat",
+      scope: "offline_access tangow:memory",
     });
     const query = queryOf(location);
     for (const scopes of [
       undefined,
       [],
-      ["tangow:chat"],
-      ["tangow:read", "tangow:configure"],
-      ["tangow:read", "offline_access"],
+      ["tangow:memory", "tangow:configure"],
+      ["tangow:memory", "offline_access"],
     ]) {
       const refused = await h.decide(user.agent, query, user.spaceId, true, scopes ?? null);
       expect(refused.status, JSON.stringify(scopes)).toBe(400);
@@ -398,17 +397,17 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
   });
 
   it("asks for a space only when the app configures one", async () => {
-    const user = await h.signUp("conversation");
+    const user = await h.signUp("memory");
     await h.addSpace(user, "Second");
     const client = await h.register();
     const start = (scope: string) =>
       h.startAndSignIn(user.agent, client, user.email, pkce().challenge, { scope });
-    const talk = await start("offline_access tangow:read tangow:chat");
-    expect(talk.startsWith(`${ORIGIN}/oauth/consent`)).toBe(true);
-    const shown = await json(await h.consentStep(user.agent, queryOf(talk)));
+    const memory = await start("offline_access tangow:memory");
+    expect(memory.startsWith(`${ORIGIN}/oauth/consent`)).toBe(true);
+    const shown = await json(await h.consentStep(user.agent, queryOf(memory)));
     expect(shown).toMatchObject({
       space: { id: user.spaceId },
-      scopes: ["tangow:read", "tangow:chat"],
+      scopes: ["tangow:memory"],
     });
     const configure = await start(EVERY_SCOPE);
     expect(configure.startsWith(`${ORIGIN}/oauth/space`)).toBe(true);

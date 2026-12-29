@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { Button, OptionTile, SettingRow, Switch } from "@tangow/ui-web";
+import { Button, SettingRow, Switch } from "@tangow/ui-web";
 import { useCallback, useEffect, useId, useState } from "react";
 import {
   authorizationStepPath,
@@ -28,12 +28,12 @@ type State =
   | { kind: "retry" }
   | { kind: "terminal" };
 
-/** What a connected app is asking for: configure one space, talk to the primary bot, or both. */
 export function OAuthConsentPage() {
   const { t } = useLingui();
   const query = signedOAuthQuery();
   const [state, setState] = useState<State>({ kind: query ? "loading" : "terminal" });
-  const [level, setLevel] = useState<"read" | "chat" | null>(null);
+  const [memory, setMemory] = useState(false);
+  const memoryId = useId();
   const [configure, setConfigure] = useState(false);
   const configureId = useId();
 
@@ -54,23 +54,15 @@ export function OAuthConsentPage() {
   const clientName = ready?.clientName?.trim() || t`Unnamed app`;
   const spaceName = ready?.space.name ?? "";
   const asks = (scope: string) => ready?.scopes.includes(scope) ?? false;
-  const conversation = asks("tangow:read");
-  const title = !ready
-    ? undefined
-    : conversation
-      ? t`What can ${clientName} do?`
-      : t`Allow ${clientName} to configure ${spaceName}?`;
-  const allowed = conversation
-    ? [
-        ...(configure ? ["tangow:configure"] : []),
-        ...(level ? ["tangow:read"] : []),
-        ...(level === "chat" ? ["tangow:chat"] : []),
-      ]
-    : (ready?.scopes ?? []);
+  const title = ready ? t`What can ${clientName} do?` : undefined;
+  const allowed = [
+    ...(memory ? ["tangow:memory"] : []),
+    ...(configure ? ["tangow:configure"] : []),
+  ];
   useHeadingFocus(state.kind, title);
 
   async function decide(accept: boolean) {
-    if (!query || !ready) return;
+    if (!query || !ready || ready.busy || (accept && !allowed.length)) return;
     setState({ ...ready, busy: true });
     const result = await oauthRequest("/api/auth/oauth2/consent", {
       accept,
@@ -86,9 +78,6 @@ export function OAuthConsentPage() {
   if (state.kind === "loading") return <OAuthLoading />;
   if (state.kind === "terminal") return <OAuthTerminal />;
   if (state.kind === "retry") return <OAuthRetry onRetry={() => void load()} />;
-  const configures = (
-    <Trans>Can read, create, and update bots, groups, routines, and skills.</Trans>
-  );
   return (
     <OnboardingScreen
       compact
@@ -119,44 +108,50 @@ export function OAuthConsentPage() {
         </>
       }
     >
-      {conversation ? (
-        <>
-          <fieldset className="flex flex-col gap-2" aria-label={title} disabled={state.busy}>
-            <OptionTile
-              selected={level === "read"}
-              onClick={() => setLevel(level === "read" ? null : "read")}
-            >
-              <Trans>Read messages with your primary bot</Trans>
-            </OptionTile>
-            {asks("tangow:chat") ? (
-              <OptionTile
-                selected={level === "chat"}
-                detail={
-                  <Trans>Your primary bot can use your apps and bots in all your spaces.</Trans>
-                }
-                onClick={() => setLevel(level === "chat" ? null : "chat")}
-              >
-                <Trans>Read and send messages</Trans>
-              </OptionTile>
-            ) : null}
-          </fieldset>
-          {asks("tangow:configure") ? (
-            <SettingRow
-              label={<label htmlFor={configureId}>{t`Configure ${spaceName}`}</label>}
-              subline={configures}
-            >
-              <Switch
-                id={configureId}
-                checked={configure}
-                disabled={state.busy}
-                onCheckedChange={setConfigure}
-              />
-            </SettingRow>
-          ) : null}
-        </>
-      ) : (
-        <p>{configures}</p>
-      )}
+      {asks("tangow:memory") ? (
+        <SettingRow
+          label={
+            <label htmlFor={memoryId}>
+              <Trans>Read your memory</Trans>
+            </label>
+          }
+          subline={
+            <span id={`${memoryId}-detail`}>
+              <Trans>
+                Your memories and your conversations with your bots, in all your spaces.
+              </Trans>
+            </span>
+          }
+        >
+          <Switch
+            id={memoryId}
+            aria-describedby={`${memoryId}-detail`}
+            checked={memory}
+            disabled={state.busy}
+            onCheckedChange={setMemory}
+          />
+        </SettingRow>
+      ) : null}
+      {asks("tangow:configure") ? (
+        <SettingRow
+          label={<label htmlFor={configureId}>{t`Configure ${spaceName}`}</label>}
+          subline={
+            <span id={`${configureId}-detail`}>
+              <Trans>
+                View, create and update your bots, channels, routines and skills in this space.
+              </Trans>
+            </span>
+          }
+        >
+          <Switch
+            id={configureId}
+            aria-describedby={`${configureId}-detail`}
+            checked={configure}
+            disabled={state.busy}
+            onCheckedChange={setConfigure}
+          />
+        </SettingRow>
+      ) : null}
     </OnboardingScreen>
   );
 }

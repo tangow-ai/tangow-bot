@@ -13,24 +13,16 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
-#: src/pages/OAuthConsent.tsx:109
+#: src/pages/OAuthConsent.tsx:98
 msgid "Allow"
 msgstr "Autoriser"
-
-#: src/pages/OAuthConsent.tsx:62
-msgid "Allow {clientName} to configure {spaceName}?"
-msgstr "Autoriser {clientName} à configurer {spaceName} ?"
-
-#: src/pages/OAuthConsent.tsx:90
-msgid "Can read, create, and update bots, groups, routines, and skills."
-msgstr "Peut lire, créer et modifier les bots, groupes, routines et compétences."
 
 #: src/pages/OAuthSpace.tsx:58
 msgid "Choose a space"
 msgstr "Choisir un espace"
 
-#: src/pages/ConnectedAppsSettings.tsx:50
-#: src/pages/OAuthConsent.tsx:145
+#: src/pages/ConnectedAppsSettings.tsx:47
+#: src/pages/OAuthConsent.tsx:137
 msgid "Configure {spaceName}"
 msgstr "Configurer {spaceName}"
 
@@ -38,7 +30,7 @@ msgstr "Configurer {spaceName}"
 msgid "Connected apps"
 msgstr "Applications connectées"
 
-#: src/pages/ConnectedAppsSettings.tsx:119
+#: src/pages/ConnectedAppsSettings.tsx:116
 msgid "Couldn't load connected apps."
 msgstr "Impossible de charger les applications connectées."
 
@@ -46,44 +38,36 @@ msgstr "Impossible de charger les applications connectées."
 msgid "Couldn't reach Tangow."
 msgstr "Impossible de joindre Tangow."
 
-#: src/pages/ConnectedAppsSettings.tsx:207
+#: src/pages/ConnectedAppsSettings.tsx:204
 msgid "Couldn't revoke access."
 msgstr "Impossible de révoquer l’accès."
 
-#: src/pages/ConnectedAppsSettings.tsx:157
+#: src/pages/ConnectedAppsSettings.tsx:154
 msgid "Never used"
 msgstr "Jamais utilisée"
 
-#: src/pages/ConnectedAppsSettings.tsx:143
+#: src/pages/ConnectedAppsSettings.tsx:140
 msgid "No connected apps."
 msgstr "Aucune application connectée."
 
-#: src/pages/ConnectedAppsSettings.tsx:48
-#: src/pages/OAuthConsent.tsx:139
-msgid "Read and send messages"
-msgstr "Lire et envoyer des messages"
+#: src/pages/ConnectedAppsSettings.tsx:46
+#: src/pages/OAuthConsent.tsx:115
+msgid "Read your memory"
+msgstr "Consulter votre mémoire"
 
-#: src/pages/ConnectedAppsSettings.tsx:49
-msgid "Read messages"
-msgstr "Lire les messages"
-
-#: src/pages/OAuthConsent.tsx:129
-msgid "Read messages with your primary bot"
-msgstr "Lire les messages avec votre bot principal"
-
-#: src/pages/ConnectedAppsSettings.tsx:168
+#: src/pages/ConnectedAppsSettings.tsx:165
 msgid "Revoke access for {clientName}"
 msgstr "Révoquer l’accès de {clientName}"
 
-#: src/pages/ConnectedAppsSettings.tsx:167
+#: src/pages/ConnectedAppsSettings.tsx:164
 msgid "Revoke access for {clientName} in {spaceName}"
 msgstr "Révoquer l’accès de {clientName} dans {spaceName}"
 
-#: src/pages/ConnectedAppsSettings.tsx:195
+#: src/pages/ConnectedAppsSettings.tsx:192
 msgid "Revoke access for {revokingName} in {revokingSpace}?"
 msgstr "Révoquer l’accès de {revokingName} dans {revokingSpace} ?"
 
-#: src/pages/ConnectedAppsSettings.tsx:196
+#: src/pages/ConnectedAppsSettings.tsx:193
 msgid "Revoke access for {revokingName}?"
 msgstr "Révoquer l’accès de {revokingName} ?"
 
@@ -96,7 +80,11 @@ msgstr "Recommencez depuis l’application à connecter."
 msgid "Unnamed app"
 msgstr "Application sans nom"
 
-#: src/pages/OAuthConsent.tsx:61
+#: src/pages/OAuthConsent.tsx:140
+msgid "View, create and update your bots, channels, routines and skills in this space."
+msgstr "Voir, créer et modifier vos bots, channels, routines et compétences dans cet espace."
+
+#: src/pages/OAuthConsent.tsx:57
 msgid "What can {clientName} do?"
 msgstr "Que peut faire {clientName} ?"
 
@@ -104,9 +92,9 @@ msgstr "Que peut faire {clientName} ?"
 msgid "You don't have access to a space."
 msgstr "Vous n’avez accès à aucun espace."
 
-#: src/pages/OAuthConsent.tsx:135
-msgid "Your primary bot can use your apps and bots in all your spaces."
-msgstr "Votre bot principal peut utiliser vos applications et vos bots dans tous vos espaces."
+#: src/pages/OAuthConsent.tsx:120
+msgid "Your memories and your conversations with your bots, in all your spaces."
+msgstr "Vos souvenirs et vos conversations avec vos bots, dans tous vos espaces."
 
 #: src/pages/shell/dialogs.tsx:385
 msgid "Set {name} as primary bot?"

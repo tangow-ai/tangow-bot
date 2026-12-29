@@ -24,7 +24,7 @@ function setup() {
         spaceId: "space-1",
         spaceName: "General",
         lastUsedAt: "2026-12-01T10:00:00.000Z",
-        scopes: ["tangow:read"],
+        scopes: ["tangow:memory"],
       },
     ]),
     revoke: vi.fn().mockResolvedValue({ ok: true }),

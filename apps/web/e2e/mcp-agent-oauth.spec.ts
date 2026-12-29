@@ -17,7 +17,7 @@ import { expect, test } from "./test";
 
 const PASSWORD = "password12";
 const CONFIGURE = "offline_access tangow:configure";
-const EVERYTHING = `${CONFIGURE} tangow:read tangow:chat`;
+const EVERYTHING = `${CONFIGURE} tangow:memory`;
 const PHONE = { width: 390, height: 844 };
 
 /** A loopback callback, the way a desktop MCP client listens for the browser's return. */
@@ -111,7 +111,7 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
   if (desktop) await page.setViewportSize(desktop);
 }
 
-test("an MCP client configures a chosen space, talks to the primary bot, then is revoked", async ({
+test("an MCP client configures a chosen space, reads messages, then is revoked", async ({
   page,
   browser,
   baseURL,
@@ -146,7 +146,7 @@ test("an MCP client configures a chosen space, talks to the primary bot, then is
     ).toBeVisible();
     await expect(system.getByRole("button", { name: "Allow" })).toBeDisabled();
     await capture(system, testInfo, "02-choose-access");
-    await system.getByRole("button", { name: "Read and send messages" }).click();
+    await system.getByRole("switch", { name: "Read your memory" }).click();
     await system.getByRole("switch", { name: "Configure Studio" }).click();
     await capture(system, testInfo, "03-access-chosen");
     await system.getByRole("button", { name: "Allow" }).click();
@@ -165,7 +165,7 @@ test("an MCP client configures a chosen space, talks to the primary bot, then is
     const settings = await openUserSettings(page, "connected-apps");
     const row = settings.getByText("Local MCP client");
     await expect(row).toBeVisible();
-    await expect(settings.getByText("Read and send messages · Configure Studio")).toBeVisible();
+    await expect(settings.getByText("Read your memory · Configure Studio")).toBeVisible();
     await expect(settings.getByText("Never used")).toBeVisible();
     await capture(page, testInfo, "04-connected-apps");
 
@@ -191,24 +191,11 @@ test("an MCP client configures a chosen space, talks to the primary bot, then is
       arguments: { name: "Agent Made", spawnKey: "e2e-agent" },
     });
     expect(created.isError).toBeFalsy();
-    // The conversation is with the primary bot, which lives outside the consented space.
-    const send = async (text: string) => {
-      const sent = await mcp.callTool({
-        name: "send_message",
-        arguments: { text, requestId: text, waitSeconds: 45 },
-      });
-      return (sent.structuredContent as { result: unknown }).result;
-    };
-    expect(await send("Ask me which city")).toMatchObject({
-      delivered: true,
-      state: "waiting",
-      pending: { kind: "question", answerWith: "send_message" },
+    const messages = await mcp.callTool({
+      name: "read_messages",
+      arguments: { bot: "Agent Made" },
     });
-    expect(await send("Lisbon please")).toMatchObject({
-      delivered: true,
-      state: "idle",
-      messages: [{ from: "bot" }],
-    });
+    expect(messages.structuredContent).toMatchObject({ result: { messages: [] } });
     await mcp.close();
     expect(await botNames(page, studio)).toContain("Agent Made");
     expect(await botNames(page, other)).not.toContain("Agent Made");
@@ -248,8 +235,11 @@ test("a single space is chosen automatically and Deny returns access_denied", as
     // This browser is already signed in: authorization goes straight to consent.
     await page.goto(client.authorizationUrl.href);
     await expect(
-      page.getByRole("heading", { name: /^Allow Local MCP client to configure .+\?$/ }),
+      page.getByRole("heading", { name: "What can Local MCP client do?" }),
     ).toBeVisible();
+    await expect(page.getByRole("switch")).toHaveCount(1);
+    await expect(page.getByRole("switch", { name: /^Configure / })).not.toBeChecked();
+    await expect(page.getByRole("button", { name: "Allow" })).toBeDisabled();
     await page.getByRole("button", { name: "Deny" }).click();
 
     const returned = await listener.callback;
