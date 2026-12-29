@@ -474,9 +474,9 @@ msgstr "Gerçek boyut"
 msgid "Add"
 msgstr "Ekle"
 
-#: src/pages/VaultSettingsPanel.tsx:133
-msgid "Add a login or an API key."
-msgstr ""
+#: src/pages/VaultSettingsPanel.tsx:175
+msgid "Add a key, or let a bot ask you for one."
+msgstr "Bir anahtar ekleyin veya bir botun sizden anahtar istemesini bekleyin."
 
 #: src/components/AutoReviewSettings.tsx:79
 msgid "Add a model in Settings to use this."
@@ -553,6 +553,11 @@ msgstr "Ajanlar"
 #: src/pages/usage-settings.tsx:103
 msgid "All"
 msgstr "Tümü"
+
+#. placeholder {0}: view.counts.all
+#: src/pages/VaultSettingsPanel.tsx:126
+msgid "All {0}"
+msgstr "Tümü {0}"
 
 #: src/pages/VaultSettingsPanel.tsx:240
 #: src/pages/VaultSettingsPanel.tsx:245
@@ -671,6 +676,11 @@ msgstr "API geri geldi ama güncelleme tamamlanmadı. Sunucu günlüklerini kont
 #: src/pages/VaultSettingsPanel.tsx:456
 msgid "API key"
 msgstr "API anahtarı"
+
+#. placeholder {0}: view.counts.api
+#: src/pages/VaultSettingsPanel.tsx:127
+msgid "API keys {0}"
+msgstr "API anahtarları {0}"
 
 #: src/pages/custom-apps/AppEditor.tsx:125
 #: src/pages/custom-apps/CustomApps.tsx:180
@@ -1975,10 +1985,6 @@ msgstr "Oluşturuldu"
 msgid "Creating…"
 msgstr "Oluşturuluyor…"
 
-#: src/pages/VaultSettingsPanel.tsx:444
-msgid "Credential type"
-msgstr ""
-
 #: src/pages/RoutineSchedule.tsx:153
 msgid "Cron"
 msgstr "Cron"
@@ -2966,7 +2972,12 @@ msgstr "Çıkış yap"
 #: src/pages/VaultSettingsPanel.tsx:151
 #: src/pages/VaultSettingsPanel.tsx:455
 msgid "Login"
-msgstr ""
+msgstr "Giriş bilgileri"
+
+#. placeholder {0}: view.counts.login
+#: src/pages/VaultSettingsPanel.tsx:129
+msgid "Logins {0}"
+msgstr "Giriş bilgileri {0}"
 
 #: src/pages/Auth.tsx:217
 msgid "Lost the key?"
@@ -3254,7 +3265,7 @@ msgstr ""
 
 #: src/pages/VaultSettingsPanel.tsx:432
 msgid "New API key"
-msgstr ""
+msgstr "Yeni API anahtarı"
 
 #: src/pages/shell/bot-panel.tsx:99
 msgid "New bot"
@@ -3266,7 +3277,7 @@ msgstr "Yeni kanal"
 
 #: src/pages/VaultSettingsPanel.tsx:432
 msgid "New login"
-msgstr ""
+msgstr "Yeni giriş bilgileri"
 
 #: src/pages/ScratchpadSection.tsx:186
 msgid "New open-work item"
@@ -4735,10 +4746,6 @@ msgstr ""
 msgid "The API did not come back. Refresh this page."
 msgstr "API geri gelmedi. Bu sayfayı yenileyin."
 
-#: src/pages/VaultSettingsPanel.tsx:534
-msgid "The bot’s computer receives this password."
-msgstr ""
-
 #: src/pages/VaultSettingsPanel.tsx:711
 msgid "These people can use this key on its site through the selected bots they can access."
 msgstr ""
@@ -4861,6 +4868,10 @@ msgstr "Tetikleyici"
 #: src/pages/ProvidersSettings.tsx:395
 msgid "Try again"
 msgstr "Tekrar dene"
+
+#: src/pages/VaultSettingsPanel.tsx:121
+msgid "Type"
+msgstr "Tür"
 
 #: src/components/ask/QuestionCard.tsx:314
 msgid "Type your answer"
@@ -5008,6 +5019,11 @@ msgstr "Bu modeli kullan"
 msgid "Username"
 msgstr ""
 
+#: src/pages/VaultSettingsPanel.tsx:338
+#: src/pages/VaultSettingsPanel.tsx:529
+msgid "Username or email"
+msgstr "Kullanıcı adı veya e-posta"
+
 #. placeholder {0}: total - at
 #. placeholder {0}: total - index
 #: src/pages/shell/library.tsx:137
@@ -5077,6 +5093,11 @@ msgstr "Bekleniyor…"
 #: src/pages/bot-page/RoutineTriggers.tsx:143
 msgid "Webhook"
 msgstr "Webhook"
+
+#: src/pages/VaultSettingsPanel.tsx:321
+#: src/pages/VaultSettingsPanel.tsx:496
+msgid "Website"
+msgstr "Web sitesi"
 
 #: src/pages/bot-page/RoutineTriggers.tsx:82
 #: src/pages/RoutineSchedule.tsx:37
@@ -5176,6 +5197,14 @@ msgstr "Bu pencereyi kapatabilirsin."
 msgid "You have control"
 msgstr "Kontrol sende"
 
+#: src/pages/VaultSettingsPanel.tsx:559
+msgid "You will not see this key again after saving"
+msgstr "Kaydettikten sonra bu anahtarı tekrar göremezsiniz"
+
+#: src/pages/VaultSettingsPanel.tsx:558
+msgid "You will not see this password again after saving"
+msgstr "Kaydettikten sonra bu parolayı tekrar göremezsiniz"
+
 #: src/components/AutoReviewSettings.tsx:81
 msgid "You'll be asked to confirm actions flagged as dangerous."
 msgstr "Tehlikeli olarak işaretlenen eylemler için onayınız istenir."
@@ -5183,6 +5212,10 @@ msgstr "Tehlikeli olarak işaretlenen eylemler için onayınız istenir."
 #: src/components/ask/AskSettled.tsx:47
 msgid "Your answer: {answer}"
 msgstr ""
+
+#: src/pages/VaultSettingsPanel.tsx:584
+msgid "Your bots can use this login to sign in for you"
+msgstr "Botlarınız bu bilgilerle sizin adınıza oturum açabilir"
 
 #: src/pages/model-settings/routing-settings.tsx:55
 #: src/pages/model-settings/routing-settings.tsx:57

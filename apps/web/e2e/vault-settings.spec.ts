@@ -35,19 +35,25 @@ test("adds, replaces and deletes a vault key without ever showing its value", as
   await expect(settings.getByText("Nothing in your vault yet")).toBeVisible();
   await capture("vault-empty");
   const add = settings.getByRole("button", { name: "Add", exact: true });
-  await add.click();
+  await add.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "API key" })).toBeVisible();
+  await page.keyboard.press("Home");
+  await expect(page.getByRole("menuitem", { name: "API key" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByRole("heading", { name: "New API key" })).toBeVisible();
   await expect(dialogVeils).toHaveCount(2);
+  await capture("vault-add");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(add).toBeVisible();
   await add.click();
-  await dialog.getByRole("button", { name: "API key", exact: true }).click();
+  await page.getByRole("menuitem", { name: "API key", exact: true }).click();
   await dialog.getByLabel("Site").fill("api.example.test");
   await dialog.getByLabel("Name").fill("example_api");
   await expect(dialog.getByLabel("Key")).toHaveAttribute("type", "password");
   await dialog.getByLabel("Key").fill(first);
   await expect(dialog.getByRole("button", { name: "Bots All bots" })).toBeVisible();
-  await capture("vault-add");
   await dialog.getByRole("button", { name: "Bots All bots" }).click();
   await expect(dialog.getByRole("switch", { name: "All bots" })).toBeChecked();
   await dialog.getByRole("switch", { name: "All bots" }).click();
@@ -125,22 +131,26 @@ test("saves a private website login and reopens it at phone width without its pa
   const settings = await openUserSettings(page, "vault");
   const dialog = page.getByTestId("vault-item-dialog");
   await settings.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Login", exact: true }).click();
   await expect(dialog.getByRole("heading", { name: "New login" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Bots No bots" })).toBeVisible();
-  await dialog.getByLabel("Site").fill("http://app.example.test/account/sign-in");
+  await dialog.getByLabel("Website").fill("http://app.example.test/account/sign-in");
   await dialog.getByLabel("Name", { exact: true }).fill("example_login");
-  await dialog.getByLabel("Username").fill("demo@example.test");
+  await dialog.getByLabel("Username or email").fill("demo@example.test");
   await dialog.getByLabel("Password", { exact: true }).fill(password);
   const save = dialog.getByRole("button", { name: "Save", exact: true });
   await save.click();
   await expect(dialog.getByRole("alert")).toHaveText("Enter an HTTPS site address.");
 
-  await dialog.getByLabel("Site").fill("https://app.example.test/account/sign-in?next=home");
+  await dialog.getByLabel("Website").fill("app.example.test/account/sign-in?next=home");
   await expect(save).toBeEnabled();
+  const loginInfo = dialog.getByText("Your bots can use this login to sign in for you");
+  await expect(loginInfo).toBeHidden();
   await dialog.getByRole("button", { name: "Bots No bots" }).click();
   await expect(dialog.getByRole("checkbox", { name: "Vault helper" })).not.toBeChecked();
   await dialog.getByRole("checkbox", { name: "Vault helper" }).click();
   await dialog.getByRole("button", { name: "Bots Vault helper" }).click();
+  await expect(loginInfo).toBeVisible();
   await save.click();
 
   const row = settings.getByRole("button", { name: /example_login/ });
@@ -162,6 +172,7 @@ test("saves a private website login and reopens it at phone width without its pa
 
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await settings.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Login", exact: true }).click();
   await expect(dialog.getByRole("heading", { name: "New login" })).toBeVisible();
   await captureScreenshot(page, testInfo, "vault-login-add-phone");
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -244,6 +255,40 @@ test("an owner shares the key a bot saved with someone, who sees it under Shared
 
   // The owner's list says who the key is shared with.
   const settings = await openUserSettings(page, "vault");
+  const apiFilter = settings.getByRole("button", { name: "API keys 1" });
+  const loginRow = settings.getByRole("button", { name: /private_login/ });
+  await expect(settings.getByRole("button", { name: "Logins 1" })).toBeVisible();
+  await expect(loginRow).toBeVisible();
+  const add = settings.getByRole("button", { name: "Add", exact: true });
+  const addMenu = page.getByRole("menu");
+  await add.click();
+  await expect(addMenu).toBeVisible();
+  await captureScreenshot(page, testInfo, "vault-add-menu");
+  await page.keyboard.press("Escape");
+  await expect(addMenu).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await add.click();
+  await expect(addMenu).toBeVisible();
+  await captureScreenshot(page, testInfo, "vault-add-menu-phone");
+  await page.keyboard.press("Escape");
+  await expect(addMenu).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await apiFilter.click();
+  await expect(loginRow).toBeHidden();
+  await captureScreenshot(page, testInfo, "vault-list-filtered");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureScreenshot(page, testInfo, "vault-list-filtered-phone");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const search = settings.getByRole("searchbox");
+  await search.fill("private");
+  await expect(settings.getByRole("button", { name: "API keys 0" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(settings.getByText("No match")).toBeVisible();
+  await settings.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(search).toHaveValue("");
+  await expect(loginRow).toBeVisible();
   await expect(settings.getByRole("button", { name: /example_api/ })).toContainText("Grace Guest");
   await captureScreenshot(page, testInfo, "vault-share-list");
   await settings.getByRole("button", { name: /example_api/ }).click();
@@ -259,6 +304,8 @@ test("an owner shares the key a bot saved with someone, who sees it under Shared
   const guestSettings = await openUserSettings(guest, "vault");
   const shared = guestSettings.getByText("Shared with you");
   await expect(shared).toBeVisible();
+  await expect(guestSettings.getByRole("button", { name: "All 1" })).toBeVisible();
+  await expect(guestSettings.getByRole("button", { name: "Logins", exact: false })).toBeHidden();
   await expect(guestSettings).toContainText("api.example.test · Ada Owner");
   await captureScreenshot(guest, testInfo, "vault-shared-with-you");
   await guest.setViewportSize({ width: 390, height: 844 });

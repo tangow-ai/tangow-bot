@@ -474,9 +474,9 @@ msgstr "वास्तविक आकार"
 msgid "Add"
 msgstr "जोड़ें"
 
-#: src/pages/VaultSettingsPanel.tsx:133
-msgid "Add a login or an API key."
-msgstr ""
+#: src/pages/VaultSettingsPanel.tsx:175
+msgid "Add a key, or let a bot ask you for one."
+msgstr "कोई कुंजी जोड़ें या बॉट को आपसे कुंजी माँगने दें।"
 
 #: src/components/AutoReviewSettings.tsx:79
 msgid "Add a model in Settings to use this."
@@ -553,6 +553,11 @@ msgstr "एजेंट"
 #: src/pages/usage-settings.tsx:103
 msgid "All"
 msgstr "सभी"
+
+#. placeholder {0}: view.counts.all
+#: src/pages/VaultSettingsPanel.tsx:126
+msgid "All {0}"
+msgstr "सभी {0}"
 
 #: src/pages/VaultSettingsPanel.tsx:240
 #: src/pages/VaultSettingsPanel.tsx:245
@@ -671,6 +676,11 @@ msgstr "API वापस आ गया है, लेकिन अपडेट �
 #: src/pages/VaultSettingsPanel.tsx:456
 msgid "API key"
 msgstr "API कुंजी"
+
+#. placeholder {0}: view.counts.api
+#: src/pages/VaultSettingsPanel.tsx:127
+msgid "API keys {0}"
+msgstr "API कुंजियाँ {0}"
 
 #: src/pages/custom-apps/AppEditor.tsx:125
 #: src/pages/custom-apps/CustomApps.tsx:180
@@ -1975,10 +1985,6 @@ msgstr "बनाया गया"
 msgid "Creating…"
 msgstr "बनाया जा रहा है…"
 
-#: src/pages/VaultSettingsPanel.tsx:444
-msgid "Credential type"
-msgstr ""
-
 #: src/pages/RoutineSchedule.tsx:153
 msgid "Cron"
 msgstr "Cron"
@@ -2966,7 +2972,12 @@ msgstr "लॉग आउट"
 #: src/pages/VaultSettingsPanel.tsx:151
 #: src/pages/VaultSettingsPanel.tsx:455
 msgid "Login"
-msgstr ""
+msgstr "लॉगिन"
+
+#. placeholder {0}: view.counts.login
+#: src/pages/VaultSettingsPanel.tsx:129
+msgid "Logins {0}"
+msgstr "लॉगिन {0}"
 
 #: src/pages/Auth.tsx:217
 msgid "Lost the key?"
@@ -3254,7 +3265,7 @@ msgstr ""
 
 #: src/pages/VaultSettingsPanel.tsx:432
 msgid "New API key"
-msgstr ""
+msgstr "नई API कुंजी"
 
 #: src/pages/shell/bot-panel.tsx:99
 msgid "New bot"
@@ -3266,7 +3277,7 @@ msgstr "नया चैनल"
 
 #: src/pages/VaultSettingsPanel.tsx:432
 msgid "New login"
-msgstr ""
+msgstr "नया लॉगिन"
 
 #: src/pages/ScratchpadSection.tsx:186
 msgid "New open-work item"
@@ -4735,10 +4746,6 @@ msgstr ""
 msgid "The API did not come back. Refresh this page."
 msgstr "API वापस नहीं आया। इस पेज को रिफ़्रेश करें।"
 
-#: src/pages/VaultSettingsPanel.tsx:534
-msgid "The bot’s computer receives this password."
-msgstr ""
-
 #: src/pages/VaultSettingsPanel.tsx:711
 msgid "These people can use this key on its site through the selected bots they can access."
 msgstr ""
@@ -4861,6 +4868,10 @@ msgstr "ट्रिगर"
 #: src/pages/ProvidersSettings.tsx:395
 msgid "Try again"
 msgstr "फिर से कोशिश करें"
+
+#: src/pages/VaultSettingsPanel.tsx:121
+msgid "Type"
+msgstr "प्रकार"
 
 #: src/components/ask/QuestionCard.tsx:314
 msgid "Type your answer"
@@ -5008,6 +5019,11 @@ msgstr "यह मॉडल उपयोग करें"
 msgid "Username"
 msgstr ""
 
+#: src/pages/VaultSettingsPanel.tsx:338
+#: src/pages/VaultSettingsPanel.tsx:529
+msgid "Username or email"
+msgstr "उपयोगकर्ता नाम या ईमेल"
+
 #. placeholder {0}: total - at
 #. placeholder {0}: total - index
 #: src/pages/shell/library.tsx:137
@@ -5077,6 +5093,11 @@ msgstr "प्रतीक्षा…"
 #: src/pages/bot-page/RoutineTriggers.tsx:143
 msgid "Webhook"
 msgstr "वेबहुक"
+
+#: src/pages/VaultSettingsPanel.tsx:321
+#: src/pages/VaultSettingsPanel.tsx:496
+msgid "Website"
+msgstr "वेबसाइट"
 
 #: src/pages/bot-page/RoutineTriggers.tsx:82
 #: src/pages/RoutineSchedule.tsx:37
@@ -5176,6 +5197,14 @@ msgstr "आप यह विंडो बंद कर सकते हैं।
 msgid "You have control"
 msgstr "नियंत्रण आपके पास है"
 
+#: src/pages/VaultSettingsPanel.tsx:559
+msgid "You will not see this key again after saving"
+msgstr "सहेजने के बाद आप यह कुंजी फिर से नहीं देख पाएँगे"
+
+#: src/pages/VaultSettingsPanel.tsx:558
+msgid "You will not see this password again after saving"
+msgstr "सहेजने के बाद आप यह पासवर्ड फिर से नहीं देख पाएँगे"
+
 #: src/components/AutoReviewSettings.tsx:81
 msgid "You'll be asked to confirm actions flagged as dangerous."
 msgstr "खतरनाक चिह्नित क्रियाओं के लिए आपसे पुष्टि मांगी जाएगी।"
@@ -5183,6 +5212,10 @@ msgstr "खतरनाक चिह्नित क्रियाओं के
 #: src/components/ask/AskSettled.tsx:47
 msgid "Your answer: {answer}"
 msgstr ""
+
+#: src/pages/VaultSettingsPanel.tsx:584
+msgid "Your bots can use this login to sign in for you"
+msgstr "आपके बॉट इस लॉगिन से आपकी ओर से साइन इन कर सकते हैं"
 
 #: src/pages/model-settings/routing-settings.tsx:55
 #: src/pages/model-settings/routing-settings.tsx:57

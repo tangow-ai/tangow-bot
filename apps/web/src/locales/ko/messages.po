@@ -474,9 +474,9 @@ msgstr "실제 크기"
 msgid "Add"
 msgstr "추가"
 
-#: src/pages/VaultSettingsPanel.tsx:133
-msgid "Add a login or an API key."
-msgstr ""
+#: src/pages/VaultSettingsPanel.tsx:175
+msgid "Add a key, or let a bot ask you for one."
+msgstr "키를 추가하거나 봇이 요청할 때까지 기다리세요."
 
 #: src/components/AutoReviewSettings.tsx:79
 msgid "Add a model in Settings to use this."
@@ -553,6 +553,11 @@ msgstr "에이전트"
 #: src/pages/usage-settings.tsx:103
 msgid "All"
 msgstr "전체"
+
+#. placeholder {0}: view.counts.all
+#: src/pages/VaultSettingsPanel.tsx:126
+msgid "All {0}"
+msgstr "전체 {0}"
 
 #: src/pages/VaultSettingsPanel.tsx:240
 #: src/pages/VaultSettingsPanel.tsx:245
@@ -671,6 +676,11 @@ msgstr "API가 다시 작동하지만 업데이트가 완료되지 않았습니�
 #: src/pages/VaultSettingsPanel.tsx:456
 msgid "API key"
 msgstr "API 키"
+
+#. placeholder {0}: view.counts.api
+#: src/pages/VaultSettingsPanel.tsx:127
+msgid "API keys {0}"
+msgstr "API 키 {0}"
 
 #: src/pages/custom-apps/AppEditor.tsx:125
 #: src/pages/custom-apps/CustomApps.tsx:180
@@ -1975,10 +1985,6 @@ msgstr "생성됨"
 msgid "Creating…"
 msgstr "만드는 중…"
 
-#: src/pages/VaultSettingsPanel.tsx:444
-msgid "Credential type"
-msgstr ""
-
 #: src/pages/RoutineSchedule.tsx:153
 msgid "Cron"
 msgstr "Cron"
@@ -2966,7 +2972,12 @@ msgstr "로그아웃"
 #: src/pages/VaultSettingsPanel.tsx:151
 #: src/pages/VaultSettingsPanel.tsx:455
 msgid "Login"
-msgstr ""
+msgstr "로그인"
+
+#. placeholder {0}: view.counts.login
+#: src/pages/VaultSettingsPanel.tsx:129
+msgid "Logins {0}"
+msgstr "로그인 {0}"
 
 #: src/pages/Auth.tsx:217
 msgid "Lost the key?"
@@ -3254,7 +3265,7 @@ msgstr ""
 
 #: src/pages/VaultSettingsPanel.tsx:432
 msgid "New API key"
-msgstr ""
+msgstr "새 API 키"
 
 #: src/pages/shell/bot-panel.tsx:99
 msgid "New bot"
@@ -3266,7 +3277,7 @@ msgstr "새 채널 만들기"
 
 #: src/pages/VaultSettingsPanel.tsx:432
 msgid "New login"
-msgstr ""
+msgstr "새 로그인"
 
 #: src/pages/ScratchpadSection.tsx:186
 msgid "New open-work item"
@@ -4735,10 +4746,6 @@ msgstr ""
 msgid "The API did not come back. Refresh this page."
 msgstr "API가 다시 작동하지 않습니다. 이 페이지를 새로 고침하세요."
 
-#: src/pages/VaultSettingsPanel.tsx:534
-msgid "The bot’s computer receives this password."
-msgstr ""
-
 #: src/pages/VaultSettingsPanel.tsx:711
 msgid "These people can use this key on its site through the selected bots they can access."
 msgstr ""
@@ -4861,6 +4868,10 @@ msgstr "트리거"
 #: src/pages/ProvidersSettings.tsx:395
 msgid "Try again"
 msgstr "다시 시도"
+
+#: src/pages/VaultSettingsPanel.tsx:121
+msgid "Type"
+msgstr "유형"
 
 #: src/components/ask/QuestionCard.tsx:314
 msgid "Type your answer"
@@ -5008,6 +5019,11 @@ msgstr "이 모델 사용"
 msgid "Username"
 msgstr ""
 
+#: src/pages/VaultSettingsPanel.tsx:338
+#: src/pages/VaultSettingsPanel.tsx:529
+msgid "Username or email"
+msgstr "사용자 이름 또는 이메일"
+
 #. placeholder {0}: total - at
 #. placeholder {0}: total - index
 #: src/pages/shell/library.tsx:137
@@ -5077,6 +5093,11 @@ msgstr "기다리는 중…"
 #: src/pages/bot-page/RoutineTriggers.tsx:143
 msgid "Webhook"
 msgstr "웹훅"
+
+#: src/pages/VaultSettingsPanel.tsx:321
+#: src/pages/VaultSettingsPanel.tsx:496
+msgid "Website"
+msgstr "웹사이트"
 
 #: src/pages/bot-page/RoutineTriggers.tsx:82
 #: src/pages/RoutineSchedule.tsx:37
@@ -5176,6 +5197,14 @@ msgstr "이 창을 닫아도 됩니다."
 msgid "You have control"
 msgstr "직접 조작 중"
 
+#: src/pages/VaultSettingsPanel.tsx:559
+msgid "You will not see this key again after saving"
+msgstr "저장하면 이 키를 다시 볼 수 없습니다"
+
+#: src/pages/VaultSettingsPanel.tsx:558
+msgid "You will not see this password again after saving"
+msgstr "저장하면 이 비밀번호를 다시 볼 수 없습니다"
+
 #: src/components/AutoReviewSettings.tsx:81
 msgid "You'll be asked to confirm actions flagged as dangerous."
 msgstr "위험으로 표시된 작업은 확인을 요청합니다."
@@ -5183,6 +5212,10 @@ msgstr "위험으로 표시된 작업은 확인을 요청합니다."
 #: src/components/ask/AskSettled.tsx:47
 msgid "Your answer: {answer}"
 msgstr ""
+
+#: src/pages/VaultSettingsPanel.tsx:584
+msgid "Your bots can use this login to sign in for you"
+msgstr "봇이 이 로그인 정보로 대신 로그인할 수 있습니다"
 
 #: src/pages/model-settings/routing-settings.tsx:55
 #: src/pages/model-settings/routing-settings.tsx:57

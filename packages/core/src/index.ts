@@ -104,7 +104,14 @@ export * from "./thread-subscription.js";
 export * from "./thread-time-markers.js";
 export * from "./tool-activity.js";
 export * from "./usage-breakdown.js";
-export { filterVault, loginSiteOrigin, vaultBotLabel, vaultInitial } from "./vault.js";
+export type { VaultEntryKind } from "./vault.js";
+export {
+  filterVault,
+  loginSiteOrigin,
+  vaultBotLabel,
+  vaultInitial,
+  vaultTypeView,
+} from "./vault.js";
 export * from "./waiting-ask.js";
 export * from "./wake-prompts.js";
 export * from "./worker-plan.js";

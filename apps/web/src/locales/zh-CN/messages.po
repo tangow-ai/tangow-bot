@@ -474,9 +474,9 @@ msgstr "实际大小"
 msgid "Add"
 msgstr "添加"
 
-#: src/pages/VaultSettingsPanel.tsx:133
-msgid "Add a login or an API key."
-msgstr ""
+#: src/pages/VaultSettingsPanel.tsx:175
+msgid "Add a key, or let a bot ask you for one."
+msgstr "添加密钥，或等机器人向你索要密钥。"
 
 #: src/components/AutoReviewSettings.tsx:79
 msgid "Add a model in Settings to use this."
@@ -553,6 +553,11 @@ msgstr "智能体"
 #: src/pages/usage-settings.tsx:103
 msgid "All"
 msgstr "全部"
+
+#. placeholder {0}: view.counts.all
+#: src/pages/VaultSettingsPanel.tsx:126
+msgid "All {0}"
+msgstr "全部 {0}"
 
 #: src/pages/VaultSettingsPanel.tsx:240
 #: src/pages/VaultSettingsPanel.tsx:245
@@ -671,6 +676,11 @@ msgstr "API 已恢复，但更新未完成。请查看宿主日志。"
 #: src/pages/VaultSettingsPanel.tsx:456
 msgid "API key"
 msgstr "API 密钥"
+
+#. placeholder {0}: view.counts.api
+#: src/pages/VaultSettingsPanel.tsx:127
+msgid "API keys {0}"
+msgstr "API 密钥 {0}"
 
 #: src/pages/custom-apps/AppEditor.tsx:125
 #: src/pages/custom-apps/CustomApps.tsx:180
@@ -1975,10 +1985,6 @@ msgstr "已创建"
 msgid "Creating…"
 msgstr "正在创建…"
 
-#: src/pages/VaultSettingsPanel.tsx:444
-msgid "Credential type"
-msgstr ""
-
 #: src/pages/RoutineSchedule.tsx:153
 msgid "Cron"
 msgstr "Cron"
@@ -2966,7 +2972,12 @@ msgstr "退出登录"
 #: src/pages/VaultSettingsPanel.tsx:151
 #: src/pages/VaultSettingsPanel.tsx:455
 msgid "Login"
-msgstr ""
+msgstr "登录凭据"
+
+#. placeholder {0}: view.counts.login
+#: src/pages/VaultSettingsPanel.tsx:129
+msgid "Logins {0}"
+msgstr "登录凭据 {0}"
 
 #: src/pages/Auth.tsx:217
 msgid "Lost the key?"
@@ -3254,7 +3265,7 @@ msgstr ""
 
 #: src/pages/VaultSettingsPanel.tsx:432
 msgid "New API key"
-msgstr ""
+msgstr "新建 API 密钥"
 
 #: src/pages/shell/bot-panel.tsx:99
 msgid "New bot"
@@ -3266,7 +3277,7 @@ msgstr "新建频道"
 
 #: src/pages/VaultSettingsPanel.tsx:432
 msgid "New login"
-msgstr ""
+msgstr "新建登录凭据"
 
 #: src/pages/ScratchpadSection.tsx:186
 msgid "New open-work item"
@@ -4735,10 +4746,6 @@ msgstr ""
 msgid "The API did not come back. Refresh this page."
 msgstr "API 未恢复。请刷新此页面。"
 
-#: src/pages/VaultSettingsPanel.tsx:534
-msgid "The bot’s computer receives this password."
-msgstr ""
-
 #: src/pages/VaultSettingsPanel.tsx:711
 msgid "These people can use this key on its site through the selected bots they can access."
 msgstr ""
@@ -4861,6 +4868,10 @@ msgstr "触发"
 #: src/pages/ProvidersSettings.tsx:395
 msgid "Try again"
 msgstr "重试"
+
+#: src/pages/VaultSettingsPanel.tsx:121
+msgid "Type"
+msgstr "类型"
 
 #: src/components/ask/QuestionCard.tsx:314
 msgid "Type your answer"
@@ -5008,6 +5019,11 @@ msgstr "使用此模型"
 msgid "Username"
 msgstr ""
 
+#: src/pages/VaultSettingsPanel.tsx:338
+#: src/pages/VaultSettingsPanel.tsx:529
+msgid "Username or email"
+msgstr "用户名或电子邮箱"
+
 #. placeholder {0}: total - at
 #. placeholder {0}: total - index
 #: src/pages/shell/library.tsx:137
@@ -5077,6 +5093,11 @@ msgstr "等待中…"
 #: src/pages/bot-page/RoutineTriggers.tsx:143
 msgid "Webhook"
 msgstr "Webhook"
+
+#: src/pages/VaultSettingsPanel.tsx:321
+#: src/pages/VaultSettingsPanel.tsx:496
+msgid "Website"
+msgstr "网站"
 
 #: src/pages/bot-page/RoutineTriggers.tsx:82
 #: src/pages/RoutineSchedule.tsx:37
@@ -5176,6 +5197,14 @@ msgstr "可以关闭此窗口。"
 msgid "You have control"
 msgstr "你已接管"
 
+#: src/pages/VaultSettingsPanel.tsx:559
+msgid "You will not see this key again after saving"
+msgstr "保存后将无法再次查看此密钥"
+
+#: src/pages/VaultSettingsPanel.tsx:558
+msgid "You will not see this password again after saving"
+msgstr "保存后将无法再次查看此密码"
+
 #: src/components/AutoReviewSettings.tsx:81
 msgid "You'll be asked to confirm actions flagged as dangerous."
 msgstr "被标记为危险的操作需要你确认。"
@@ -5183,6 +5212,10 @@ msgstr "被标记为危险的操作需要你确认。"
 #: src/components/ask/AskSettled.tsx:47
 msgid "Your answer: {answer}"
 msgstr ""
+
+#: src/pages/VaultSettingsPanel.tsx:584
+msgid "Your bots can use this login to sign in for you"
+msgstr "你的机器人可以使用此凭据替你登录"
 
 #: src/pages/model-settings/routing-settings.tsx:55
 #: src/pages/model-settings/routing-settings.tsx:57
