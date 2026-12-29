@@ -152,6 +152,9 @@ function distance(a: string, b: string) {
   return row[b.length]!;
 }
 
+const DATE_ADVICE =
+  "Use an ISO date and time with seconds and Z or an explicit offset such as +02:00.";
+
 function advice(issue: Issue) {
   switch (issue.code) {
     case "unrecognized_keys":
@@ -169,13 +172,13 @@ function advice(issue: Issue) {
       return `Use one of ${issue.values.join(", ")}.`;
     }
     case "invalid_type":
+      if (issue.path.at(-1) === "at" || issue.path.at(-1) === "expires_at") return DATE_ADVICE;
+      if (issue.expected === "tuple") return "Use an array of two numbers.";
       return issue.expected === "int"
         ? "Use a whole number."
         : `Provide a value of type ${issue.expected}.`;
     case "invalid_format":
-      return issue.format === "datetime"
-        ? "Use an ISO date and time with seconds and Z or an explicit offset such as +02:00."
-        : issue.message;
+      return issue.format === "datetime" ? DATE_ADVICE : issue.message;
     case "too_small":
     case "too_big": {
       const bound = issue.exact
@@ -208,6 +211,7 @@ type Result = { frames: HomeWidgetFrame[]; expiresAt: string | null } | { errors
 export function normalizeHomeWidget(input: unknown, now: Date): Result {
   if (!input || typeof input !== "object" || !("layout" in input) || input.layout === undefined)
     return { errors: ["layout: Provide a layout with a tree or null to clear the widget."] };
+  if (input.layout === "null") return normalizeHomeWidget({ ...input, layout: null }, now);
   if (input.layout === null && "later" in input)
     return {
       errors: ["later: Omit later when clearing. Send content when it becomes useful instead."],

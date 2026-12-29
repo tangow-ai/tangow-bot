@@ -23,6 +23,6 @@ Node \`type\`:
 * **facts**: \`items\` [{\`label\`,\`value\`,\`private\`}] side by side
 
 Any node: \`width\`, \`height\` (pt or "fill"), \`padding\` (pt or {\`top\`,\`bottom\`,\`leading\`,\`trailing\`}), \`background\`, \`radius\` clips, \`opacity\`, \`rotate\` degrees, \`offset\` [x,y], \`private\` hides when locked, \`accent\` for tint. Never rely on color alone.
-\`frameAlign\` (zstack options) places even the root. Defaults to own \`align\` for zstack, vstack and text, otherwise center.
+\`frameAlign\` (zstack options) places even the root. Defaults to own \`align\` for zstack, vstack and text, leading for stat and steps, otherwise center.
 
 Icons: ${HomeWidgetIconName.options.join(" ")}`;

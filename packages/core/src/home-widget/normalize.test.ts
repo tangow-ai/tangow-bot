@@ -161,3 +161,13 @@ test("refuses text a phone or the database cannot read, without stalling on long
   for (const value of ["Data: 3 GB left", "JavaScript: lesson 4", "👩‍👩‍👧 a < b"])
     expect(draw({ type: "text", value }), value).toHaveProperty("frames");
 });
+
+test("a stringified null clears like null", () => {
+  expect(normalizeHomeWidget({ layout: "null" }, now)).toEqual({ frames: [], expiresAt: null });
+});
+
+test("a missing expiry asks for a date", () => {
+  expect(
+    normalizeHomeWidget({ summary: "Départ", layout: { tree: { type: "spacer" } } }, now),
+  ).toEqual({ errors: [expect.stringMatching(/^expires_at: Use an ISO date/)] });
+});
