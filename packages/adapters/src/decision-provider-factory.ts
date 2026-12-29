@@ -1,6 +1,5 @@
 import type { DecisionProvider } from "@tangow/adapter-kit";
 import type { PrismaClient } from "@tangow/db";
-import { toStringRecord } from "./memory-provider-factory.js";
 import {
   createOpenRouterDecisionProvider,
   OPENROUTER_DECISION_PROVIDER_ID,
@@ -8,6 +7,7 @@ import {
   prepareOpenRouterDecisionConnection,
 } from "./openrouter-decision.js";
 import type { EncryptedSecretStore } from "./secrets.js";
+import { toStringRecord } from "./string-record.js";
 
 export interface DecisionProviderResolver {
   /**
@@ -101,4 +101,12 @@ export class SpaceDecisionProviderResolver implements DecisionProviderResolver {
     );
     return createDecisionProvider(config.provider, settings, credentials);
   }
+}
+
+/** A decision connection only serves its author on their own bots. */
+export function onOwnBot<T>(
+  scope: { userId: string; botUserId: string },
+  resolve: () => Promise<T | null>,
+): Promise<T | null> {
+  return scope.userId === scope.botUserId ? resolve() : Promise.resolve(null);
 }

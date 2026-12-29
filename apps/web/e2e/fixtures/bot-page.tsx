@@ -641,7 +641,6 @@ function Fixture() {
           userId="user-1"
           primary={PRIMARY}
           routines={routinesRead ? routines : null}
-          memoryProviderConfigured={false}
           view={view}
           onView={setView}
           onClose={closePanel}

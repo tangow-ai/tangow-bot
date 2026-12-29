@@ -52,6 +52,10 @@ function drafts(input: Conversation, botId: string, sessionId: SessionId) {
       exchangeId: EntryId.parse(randomUUID()),
     },
   };
+  if (turn.confirmation) {
+    history.push(last);
+    return { history, last: user(turn.confirmation) };
+  }
   return { history, last };
 }
 

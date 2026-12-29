@@ -243,6 +243,7 @@ function fixture({
     },
   );
   const prisma = {
+    steeringMessage: { findMany: async () => [] },
     sessionEntry: {
       ...log.sessionEntry,
       // The card an effect shows, and the entry it settles on: the one it last paused with.
@@ -423,7 +424,6 @@ function fixture({
     },
     sandbox: { describe: () => ({ capabilities: { graphical: false } }) },
     memory: { read: async () => ({ documents: [] }) },
-    memoryProviders: { resolve: async () => null },
     events,
     notifications: { send },
     jobs: { enqueue: vi.fn(async () => undefined) },

@@ -41,7 +41,7 @@ import {
   McpServerConfigInput,
   McpServerSchema,
   MemoryDocumentSchema,
-  MemoryScopeSchema,
+  MemoryRecordSchema,
   MeSchema,
   MessagingAgentConnectionSchema,
   MessagingChannelMembershipSchema,
@@ -65,7 +65,6 @@ import {
   SpaceDecisionConfigSchema,
   SpaceInvitationSchema,
   SpaceMembersSchema,
-  SpaceMemoryConfigSchema,
   SpaceNavigationSchema,
   SpaceSchema,
   TaughtSkillSchema,
@@ -615,28 +614,22 @@ export const appContract = {
     heartbeat: oc.input(botId).output(z.object({ ok: z.literal(true) })),
   },
   memory: {
+    listRecords: oc.input(z.object({ botId: Id.optional() })).output(z.array(MemoryRecordSchema)),
+    delete: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
     list: oc
       .input(z.object({ botId: Id.optional(), scope: MemoryScope.optional() }))
       .output(z.array(MemoryDocumentSchema)),
     update: oc
-      .input(z.object({ documentId: Id, content: z.string() }))
-      .output(MemoryDocumentSchema),
-    exportMarkdown: oc.input(z.object({ botId: Id.optional() })).output(z.string()),
-    providerConfig: oc.output(SpaceMemoryConfigSchema.nullable()),
-    connectProvider: oc
       .input(
         z.object({
-          provider: z.string().min(1),
-          settings: z.record(z.string(), z.string()),
-          credentials: z.record(z.string(), z.string()),
-          defaultMemoryScope: MemoryScopeSchema.default("isolated"),
+          documentId: Id,
+          content: z.string(),
+          revision: z.number().int().positive().optional(),
         }),
       )
-      .output(SpaceMemoryConfigSchema),
-    setDefaultScope: oc
-      .input(z.object({ defaultMemoryScope: MemoryScopeSchema }))
-      .output(SpaceMemoryConfigSchema),
-    disconnectProvider: oc.output(z.object({ ok: z.literal(true) })),
+      .output(MemoryDocumentSchema),
+    exportMarkdown: oc.input(z.object({ botId: Id.optional() })).output(z.string()),
+    providerConfig: oc.output(z.null()),
   },
   decision: {
     providerConfig: oc.output(SpaceDecisionConfigSchema.nullable()),

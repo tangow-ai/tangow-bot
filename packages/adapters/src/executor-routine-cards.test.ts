@@ -270,6 +270,7 @@ function fixture(
   const usageRecords: Row[] = [];
   const send = vi.fn(async () => undefined);
   const prisma: Row = {
+    steeringMessage: { findMany: async () => [] },
     sessionEntry: log.sessionEntry,
     $transaction: vi.fn(async (ops: Promise<unknown>[] | ((tx: unknown) => Promise<unknown>)) =>
       typeof ops === "function" ? ops(prisma) : Promise.all(ops),
@@ -471,7 +472,6 @@ function fixture(
     },
     sandbox: { describe: () => ({ capabilities: { graphical: false } }) },
     memory: { read: async () => ({ documents: [] }) },
-    memoryProviders: { resolve: async () => null },
     notifications: { send },
     events: {
       append: vi.fn(async (input: Row) => {

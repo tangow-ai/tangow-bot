@@ -1,10 +1,13 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type {
   AgentRunRequest,
   AgentRuntimeEvent,
   DecisionProvider,
   GuestBody,
   HarnessTranscriptEntry,
-  SemanticMemoryRecallRequest,
+  MemoryReadRequest,
   SessionLog,
 } from "@tangow/adapter-kit";
 import type { MessageBlock, SessionEntry, SessionId } from "@tangow/contracts";
@@ -20,12 +23,13 @@ import {
   appendSessionEntryInTransaction,
   createThreadEvents,
   createThreadMessage,
+  readsWakes,
 } from "@tangow/db";
 import type { PgliteDatabase } from "@tangow/db/pglite.test-support";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import type { LogEvent } from "@tangow/logging";
 import { createLogger, createTestSink, installLogger } from "@tangow/logging";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { appendBotMessageInTransaction } from "./bot-messages.js";
 import type * as ChildBotsModule from "./child-bots.js";
 import type * as ComputerLifecycleModule from "./computer-lifecycle.js";
@@ -35,7 +39,6 @@ import {
   estimateHistoryTokens,
   estimateTextTokens,
   estimateToolSchemaTokens,
-  formatRecalledMemory,
 } from "./history-compaction.js";
 import { MODEL_ROUTE_TIMEOUT_MS } from "./model-route-classification.js";
 import { manualLauncher, rawGuest, stillClock } from "./runtime-worker/raw-guest.test-support.js";
@@ -43,6 +46,7 @@ import { createWorkerAgentRuntime } from "./runtime-worker/runtime.js";
 import { transcriptIngest } from "./runtime-worker/transcript.js";
 import { PostgresSessionLog } from "./session-log/postgres.js";
 import { recordingSessionLog } from "./session-log/recording.test-support.js";
+import { createInMemorySkillLock } from "./skill-lock.js";
 
 vi.mock("./child-bots.js", async (importOriginal) => ({
   ...(await importOriginal<typeof ChildBotsModule>()),
@@ -85,7 +89,6 @@ function nativeTranscript(
 
 const RUN = "run-1";
 const BOT = "bot-1";
-const remembered = [{ memory: "Ava decided to ship behind a feature flag.", score: 0.9 }];
 
 function chain(first: number, bodies: readonly object[]): SessionEntry[] {
   return bodies.map((body, index) => {
@@ -123,6 +126,7 @@ const started = {
 
 function fixture(
   options: {
+    withMemory?: boolean;
     auto?: boolean;
     decision?: DecisionProvider;
     categories?: Array<{
@@ -134,7 +138,6 @@ function fixture(
     tail?: SessionEntry[];
     prompt?: string;
     page?: SessionEntry[];
-    clearSeq?: number;
     run?: Record<string, unknown>;
     /** The entry that woke the run, as its type and payload. */
     source?: { type: string; payload: Record<string, unknown> };
@@ -151,6 +154,7 @@ function fixture(
     call?: { name: string; args: Record<string, unknown> };
     sandbox?: Record<string, unknown>;
     database?: PrismaClient;
+    dataDir?: string;
     secrets?: string[];
     parentBotId?: string;
     helperBrief?: string;
@@ -183,10 +187,8 @@ function fixture(
     sessionEntry: {
       ...log.sessionEntry,
       findUnique: vi.fn(async () => options.source ?? null),
-      findFirst: vi.fn(async () =>
-        options.clearSeq === undefined ? null : { seq: options.clearSeq },
-      ),
     },
+    steeringMessage: { findMany: async () => [] },
     $queryRaw: log.queryRaw,
     $transaction: async (work: (tx: unknown) => unknown) => work(prisma),
     run: {
@@ -221,13 +223,12 @@ function fixture(
     bot: {
       findFirst: vi.fn(async () => ({ visibility: "private" })),
       findUniqueOrThrow: vi.fn(async () => ({
-        id: BOT,
+        id: run.botId,
         userId: "user-1",
         parentBotId: options.parentBotId,
         name: "Assistant",
         title: "Assistant",
         description: "Test assistant",
-        memoryScope: "isolated",
         computerId: "computer-1",
         computer: { id: "computer-1", scope: "dedicated" },
         ...options.botModel,
@@ -325,6 +326,9 @@ function fixture(
       attempt: db.attempt,
       thread: db.thread,
       routine: db.routine,
+      steeringMessage: db.steeringMessage,
+      skillSetting: db.skillSetting,
+      botSkill: db.botSkill,
       sessionEntry: db.sessionEntry,
       usageRecord: db.usageRecord,
       externalEffect: db.externalEffect,
@@ -333,10 +337,6 @@ function fixture(
     });
     Object.assign(prisma.bot, { findMany: db.bot.findMany });
   }
-  const recall = vi.fn(async (_request: SemanticMemoryRecallRequest) => ({
-    ok: true as const,
-    value: remembered,
-  }));
   const runtimeRun = vi.fn(async function* (request: AgentRunRequest) {
     if (options.runtime) {
       yield* options.runtime(request);
@@ -348,6 +348,8 @@ function fixture(
     yield { type: "done" as const, text: "Done" };
   });
   const jobs = { enqueue: vi.fn(async (_job: unknown) => undefined) };
+  const discoverTools = vi.fn(async (_context: { allSpaces?: boolean }) => []);
+  const memoryCommit = vi.fn();
   let finalized: unknown;
   const executor = createRunExecutor({
     sessionLog: options.database
@@ -362,9 +364,12 @@ function fixture(
         : log.sessionLog,
     decisionProviders: { resolve: async () => options.decision ?? null },
     skillLearning: "off",
+    dataDir: options.dataDir,
+    skillLock: createInMemorySkillLock(),
     secretStore: { load: (ciphertext: string) => ciphertext },
     artifacts: { get: vi.fn(async () => new Uint8Array([1, 2])) },
     prisma,
+    connector: options.primary ? { discoverTools } : undefined,
     runtime: {
       describe: () => ({
         capabilities: { scripted: false, compaction: options.compaction ?? false },
@@ -372,27 +377,19 @@ function fixture(
       run: runtimeRun,
     },
     sandbox: { describe: () => ({ capabilities: { graphical: false } }), ...options.sandbox },
-    memory: { read: async () => ({ documents: [] }) },
-    memoryProviders: {
-      resolve: async () => ({
-        defaultScope: "isolated" as const,
-        provider: {
-          describe: () => ({
-            id: "test-memory",
-            contractVersion: "1",
-            adapterVersion: "1",
-            capabilities: {
-              recall: true,
-              save: true,
-              purgeHistory: true,
-              sharedScope: true,
-            } as const,
-          }),
-          recall,
-          save: vi.fn(),
-          purgeHistory: vi.fn(),
-        },
+    memory: {
+      read: async ({ scope, acrossSpaces }: MemoryReadRequest) => ({
+        documents: options.withMemory
+          ? [
+              {
+                path: "MEMORY.md",
+                revision: 1,
+                content: `${acrossSpaces ? "person" : scope}-canary`,
+              },
+            ]
+          : [],
       }),
+      save: memoryCommit,
     },
     events: options.database
       ? createThreadEvents(options.database)
@@ -410,8 +407,9 @@ function fixture(
   } as unknown as Parameters<typeof createRunExecutor>[0]);
   return {
     log,
-    recall,
     jobs,
+    memoryCommit,
+    allSpaces: () => discoverTools.mock.calls[0]![0].allSpaces === true,
     async execute() {
       await executor.continueRun(run.id, "worker-1");
       return { runtimeRun, finalized, run, log };
@@ -658,15 +656,14 @@ describe("the history a run reads from its session log", () => {
   );
 
   it.each([
-    { model: { provider: "openai", id: "gpt-4o" }, recallChars: 245_000, olderChars: 0 },
-    { model: { provider: "local", id: "capacity-local" }, recallChars: 100_000, olderChars: 0 },
-    { model: { provider: "scripted", id: "scripted" }, recallChars: 245_000, olderChars: 0 },
-    { model: { provider: "openai", id: "gpt-4o" }, recallChars: 230_000, olderChars: 0 },
-    { model: { provider: "openai", id: "gpt-4o" }, recallChars: 120_000, olderChars: 200_000 },
-    { model: { provider: "scripted", id: "scripted" }, recallChars: 120_000, olderChars: 200_000 },
+    { model: { provider: "openai", id: "gpt-4o" }, olderChars: 0 },
+    { model: { provider: "local", id: "capacity-local" }, olderChars: 0 },
+    { model: { provider: "scripted", id: "scripted" }, olderChars: 0 },
+    { model: { provider: "openai", id: "gpt-4o" }, olderChars: 200_000 },
+    { model: { provider: "scripted", id: "scripted" }, olderChars: 200_000 },
   ])(
-    "bounds recall and summary without displacing finished turns, $model.id/$recallChars",
-    async ({ model, recallChars, olderChars }) => {
+    "fits the summary and recent turns in the history budget, $model.id/$olderChars",
+    async ({ model, olderChars }) => {
       const summary = `Summary survives. ${"s".repeat(20_000)}`;
       const tail = chain(1, [
         { type: "compaction", payload: { summary, coveredUpToSeq: 0 } },
@@ -676,19 +673,11 @@ describe("the history a run reads from its session log", () => {
         replied("Recent answer"),
       ]);
       const f = fixture({ tail, model });
-      const memories = [{ memory: "r".repeat(recallChars), score: 0.9 }];
-      f.recall.mockResolvedValue({
-        ok: true,
-        value: memories,
-      });
       const { runtimeRun, finalized } = await f.execute();
       expect(finalized).toMatchObject({ outcome: "completed" });
       expect(runtimeRun.mock.calls).toHaveLength(1);
       const request = runtimeRun.mock.calls[0]![0];
-      const recalled = formatRecalledMemory(memories);
-      if (olderChars) expect(request.prompt).not.toContain(recalled);
-      const recallTokens = request.prompt.includes(recalled) ? estimateTextTokens(recalled) : 0;
-      expect(estimateHistoryTokens(request.history) + recallTokens).toBeLessThanOrEqual(60_000);
+      expect(estimateHistoryTokens(request.history)).toBeLessThanOrEqual(60_000);
       expect(request.history[0]!.content).toContain("Summary survives.");
       expect(request.history.map((turn) => turn.content)).toContain("Recent question");
       expect(request.history.map((turn) => turn.content)).toContain("Recent answer");
@@ -703,26 +692,6 @@ describe("the history a run reads from its session log", () => {
       }
     },
   );
-
-  it("keeps the same finished-history prefix when recall grows or cannot fit", async () => {
-    const tail = chain(
-      0,
-      Array.from({ length: 30 }, (_, index) => said(`History ${index}: ${"h".repeat(10_000)}`)),
-    );
-    const histories = [];
-    for (const recallChars of [1, 8_000, 120_000, 245_000]) {
-      const f = fixture({ tail, model: { provider: "openai", id: "gpt-4o" } });
-      f.recall.mockResolvedValue({
-        ok: true,
-        value: [{ memory: "r".repeat(recallChars), score: 0.9 }],
-      });
-      const request = await f.request();
-      expect(request.history.length).toBeGreaterThan(0);
-      expect(request.history.length).toBeLessThan(30);
-      histories.push(request.history.map((turn) => turn.id));
-    }
-    for (const history of histories.slice(1)) expect(history).toEqual(histories[0]);
-  });
 
   it("rejects oversized active tool state before calling the model", async () => {
     const own = { botId: BOT, runId: RUN };
@@ -817,7 +786,7 @@ describe("the history a run reads from its session log", () => {
     expect(JSON.stringify(request.history)).not.toContain('"id":"pending"');
   });
 
-  it("opens with the compaction summary, then the turns after it, never an aside, and recalls into the turn prompt", async () => {
+  it("opens with the compaction summary, then the turns after it, never an aside", async () => {
     const [covered] = chain(3, [said("Earlier")]);
     const tail = chain(4, [
       {
@@ -831,7 +800,7 @@ describe("the history a run reads from its session log", () => {
     ]);
     const sink = createTestSink();
     installLogger(createLogger({ service: "tangow-worker", sinks: [sink] }));
-    const f = fixture({ tail, clearSeq: 2 });
+    const f = fixture({ tail });
 
     const request = await f.request();
     expect(request.history).toEqual([
@@ -844,8 +813,6 @@ describe("the history a run reads from its session log", () => {
       { id: "e-5", role: "user", content: "First question" },
       { id: "e-8", role: "assistant", content: "First answer" },
     ]);
-    expect(request.prompt).toContain(formatRecalledMemory(remembered));
-    expect(f.recall.mock.calls[0]![0]).toMatchObject({ historyGeneration: 2 });
     expect(
       sink.events.find((event: LogEvent) => event.message === "agent.run.context"),
     ).toMatchObject({
@@ -987,31 +954,38 @@ describe("the history a run reads from its session log", () => {
     });
   });
 
-  it("only counts a person's reply after the peer message that started the run", async () => {
+  it("lets a confirmed agent request save bot memory without granting personal access", async () => {
     const peer = {
       type: "bot.message.received",
       payload: {
-        from: { kind: "bot", botId: "peer", name: "Quotes" },
+        from: { kind: "agent", address: "peer", name: "Quotes" },
         text: "Drop offer B.",
-        intent: "fyi",
+        intent: "request",
         hop: 1,
         exchangeId: "exchange",
       },
     };
     const [before, sourceEntry] = chain(0, [said("Compare the offers."), peer]);
     const offered = async (...replies: ReturnType<typeof said>[]) => {
-      const { tools } = await fixture({
+      const f = fixture({
+        withMemory: true,
+        call: { name: "remember", args: { about: "user", content: "Skip offer B" } },
         run: { trigger: "bot_message", sourceMessageId: "e-1" },
         sourceEntry,
         tail: replies.length ? chain(2, replies) : [before!, sourceEntry!],
-      }).request();
-      return tools.map((tool) => tool.name);
+      });
+      const { tools, prompt } = await f.request();
+      expect(prompt).toContain("bot-canary");
+      expect(prompt).not.toMatch(/(person|user)-canary/);
+      expect(f.memoryCommit).not.toHaveBeenCalled();
+      return tools.find((tool) => tool.name === "remember");
     };
-    expect(await offered()).not.toContain("remember");
-    expect(await offered(said("External message", { source: "channel" }))).not.toContain(
-      "remember",
-    );
-    expect(await offered(said("Yes, do that."))).toContain("remember");
+    expect(await offered()).toBeUndefined();
+    expect(await offered(said("External message", { source: "channel" }))).toBeUndefined();
+    const confirmed = await offered(said("Yes, do that."));
+    expect(confirmed).toBeDefined();
+    expect(confirmed!.inputSchema.properties).not.toHaveProperty("about");
+    expect(confirmed!.inputSchema.properties).not.toHaveProperty("team");
   });
 
   it("starts a routine run blank, while a user's run in the same session reads its history", async () => {
@@ -1024,7 +998,6 @@ describe("the history a run reads from its session log", () => {
 
     expect(await routine.history()).toEqual([]);
     expect(routine.log.sessionLog.readTail).not.toHaveBeenCalled();
-    expect(routine.recall).not.toHaveBeenCalled();
     expect(await user.history()).toEqual([
       { id: "e-0", role: "user", content: "Private question" },
     ]);
@@ -1357,7 +1330,7 @@ describe("interactive executor sessions with durable history", () => {
     });
   });
 
-  async function conversation(trigger: "user" | "follow_up" = "user") {
+  async function conversation(trigger: "user" | "follow_up" | "messaging" = "user") {
     const { prisma } = database;
     const thread = await prisma.thread.create({
       data: { spaceId: "space-1", userId: "user-1", botId: BOT },
@@ -2164,6 +2137,35 @@ describe("interactive executor sessions with durable history", () => {
     ).toEqual([]);
   });
 
+  it("keeps personal memory out of a team chat and the bot it asks for help", async () => {
+    // The bridge sends plain text with the messaging trigger, without a channel block.
+    const { prisma, run } = await conversation("messaging");
+    const target = await prisma.thread.create({
+      data: { spaceId: run.spaceId, userId: run.userId, botId: "parent-1" },
+    });
+    const chat = await fixture({
+      database: prisma,
+      run,
+      withMemory: true,
+      call: { name: "message_bot", args: { bot_id: "parent-1", message: "Help", intent: "fyi" } },
+    }).request();
+    const delegatedRun = await prisma.run.findFirstOrThrow({
+      where: { threadId: target.id, trigger: "bot_message" },
+    });
+    const delegated = await fixture({
+      database: prisma,
+      run: delegatedRun,
+      withMemory: true,
+    }).request();
+    for (const request of [chat, delegated]) {
+      expect(request.prompt).toContain("bot-canary");
+      expect(request.prompt).toContain("team-canary");
+      expect(request.prompt).not.toMatch(/(person|user)-canary/);
+      const remember = request.tools.find((tool) => tool.name === "remember");
+      if (remember) expect(remember.inputSchema.properties).not.toHaveProperty("about");
+    }
+  });
+
   it.each(["routine", "bot_message"] as const)(
     "keeps %s final output private and returns delegated results to the parent",
     async (trigger) => {
@@ -2217,6 +2219,7 @@ describe("interactive executor sessions with durable history", () => {
         database: c.prisma,
         run,
         parentBotId: "parent-1",
+        withMemory: true,
         runtime: async function* () {
           yield { type: "text", text: "The delegated answer is 42." };
           yield {
@@ -2226,6 +2229,10 @@ describe("interactive executor sessions with durable history", () => {
           };
         },
       }).request();
+      if (trigger === "routine") {
+        expect(request.prompt).toContain("person-canary");
+        expect(request.prompt).toContain("user-canary");
+      }
       expect(request.tools.map((tool) => tool.name)).not.toContain("message_user");
       expect((await c.prisma.run.findUniqueOrThrow({ where: { id: run.id } })).status).toBe(
         "completed",
@@ -2259,6 +2266,160 @@ describe("interactive executor sessions with durable history", () => {
       },
     }).execute();
     expect(finalized).toMatchObject({ outcome: "completed", blocks: [], result: "" });
+  });
+
+  type Conversation = Awaited<ReturnType<typeof conversation>>;
+  const schedule = { name: "Coffee", prompt: "Order coffee", every: 1, unit: "hours" };
+
+  function send(c: Conversation, trigger: "user" | "webhook" | "messaging") {
+    return createThreadEvents(c.prisma).sendUserMessage({
+      spaceId: c.run.spaceId,
+      threadId: c.thread.id,
+      botId: BOT,
+      userId: c.run.userId,
+      blocks: [{ kind: "text", text: "Coffee" }],
+      prompt: "Coffee",
+      trigger,
+    });
+  }
+
+  async function queued(messages: readonly ("user" | "webhook" | "messaging")[]) {
+    const c = await conversation();
+    let newest: { messageId: string } | undefined;
+    for (const trigger of messages) newest = await send(c, trigger);
+    await fixture({ database: c.prisma, run: c.run }).request();
+    const run = await c.prisma.run.findFirstOrThrow({
+      where: { threadId: c.thread.id, trigger: "follow_up" },
+    });
+    expect(run.sourceMessageId).toBe(newest?.messageId);
+    return { ...c, run };
+  }
+
+  it.each([
+    { messages: ["webhook"], untrusted: true },
+    { messages: ["messaging"], untrusted: true },
+    { messages: ["messaging", "user"], untrusted: true },
+    { messages: ["user", "messaging"], untrusted: true },
+    { messages: ["user"], untrusted: false },
+    { messages: ["messaging"], untrusted: true, userRun: "queued" },
+    { messages: ["messaging"], untrusted: true, userRun: "compacted" },
+    { messages: ["messaging"], untrusted: true, userRun: "resumed" },
+  ] as const)("respects message origin at the start of an attempt %j", async (row) => {
+    const { messages, untrusted } = row;
+    const userRun = "userRun" in row ? row.userRun : undefined;
+    const c = userRun ? await conversation() : await queued(messages);
+    const { prisma, thread, run } = c;
+    if (userRun) {
+      const post = await send(c, messages[0]);
+      if (userRun === "resumed") {
+        await fixture({
+          database: prisma,
+          run,
+          runtime: async function* (request) {
+            await request.claimSteering!([]);
+            yield { type: "ask", text: "Continue?", actions: [{ id: "yes", label: "Yes" }] };
+          },
+        }).request();
+        const steering = await prisma.steeringMessage.findFirstOrThrow({
+          where: { messageId: post.messageId },
+        });
+        expect(steering.claimedAt).not.toBeNull();
+        const ask = (await c.log.readRun(run.id)).find((entry) => entry.type === "assistant.ask");
+        await createThreadEvents(prisma).answerRunInput({
+          spaceId: run.spaceId,
+          threadId: thread.id,
+          runId: run.id,
+          messageId: ask!.id,
+          answeredByUserId: run.userId,
+          answer: "yes",
+        });
+      }
+      if (userRun === "compacted") {
+        await prisma.steeringMessage.updateMany({
+          where: { runId: run.id },
+          data: { claimedAt: new Date() },
+        });
+        await prisma.$transaction((tx) =>
+          c.log.append(tx, {
+            sessionId: thread.sessionId as SessionId,
+            type: "compaction",
+            parentId: EntryId.parse(post.messageId),
+            feedBotId: BOT,
+            payload: { summary: "Coffee", coveredUpToSeq: EntrySeq.parse(post.seq) },
+          }),
+        );
+      }
+    }
+    const dataDir = await mkdtemp(join(tmpdir(), "tangow-follow-up-"));
+    onTestFinished(() => rm(dataDir, { recursive: true, force: true }));
+    let skill: unknown;
+    let remembered: unknown;
+    const f = fixture({
+      database: prisma,
+      run,
+      primary: true,
+      dataDir,
+      runtime: async function* (request) {
+        remembered = await request.executeTool!(
+          "remember",
+          { about: "user", content: "Prefers coffee" },
+          "preference",
+        );
+        skill = await request.executeTool!(
+          "skill_create",
+          { name: "Coffee", description: "Order coffee", body: "Order a latte." },
+          "save",
+        );
+        await request.executeTool!("schedule_create", schedule, "schedule");
+        yield { type: "done", text: "Done" };
+      },
+    });
+    const ownStart = Boolean(userRun) || !untrusted;
+    expect(await readsWakes(prisma, run)).toBe(ownStart);
+    const request = await f.request();
+    expect(f.memoryCommit).toHaveBeenCalledTimes(untrusted ? 0 : 1);
+    expect(remembered).toMatchObject(
+      untrusted ? { error: expect.any(String) } : { ok: true, scope: "user" },
+    );
+    const remember = request.tools.find((tool) => tool.name === "remember")!;
+    expect(Object.hasOwn(remember.inputSchema.properties as object, "about")).toBe(!untrusted);
+    expect(f.allSpaces()).toBe(ownStart);
+    expect
+      .soft(skill)
+      .toMatchObject(
+        untrusted ? { error: expect.stringContaining("Skills can't be saved") } : { ok: true },
+      );
+    expect(await prisma.routine.findFirstOrThrow({ where: { threadId: thread.id } })).toMatchObject(
+      { untrustedPrompt: untrusted },
+    );
+  });
+
+  it("keeps a personal follow-up and its approved proposal personal across a pause", async () => {
+    const c = await conversation("follow_up");
+    const { prisma, run, log } = c;
+    const call = {
+      name: "schedule_create",
+      args: { ...schedule, proposed: true, question: "Order coffee?" },
+    };
+    await fixture({ database: prisma, run, call }).request();
+    const ask = (await log.readRun(run.id)).find((entry) => entry.type === "effect.requested");
+    expect(ask).toBeDefined();
+    await send(c, "messaging");
+    await createThreadEvents(prisma).answerRunInput({
+      spaceId: run.spaceId,
+      threadId: run.threadId,
+      runId: run.id,
+      messageId: ask!.id,
+      answeredByUserId: run.userId,
+      answer: "allow",
+    });
+    const resumed = fixture({ database: prisma, run, primary: true, call });
+    expect.soft(await readsWakes(prisma, run)).toBe(true);
+    await resumed.request();
+    expect.soft(resumed.allSpaces()).toBe(true);
+    expect(
+      await prisma.routine.findFirstOrThrow({ where: { threadId: run.threadId } }),
+    ).toMatchObject({ untrustedPrompt: false });
   });
 
   it("publishes a trusted recovery notice for a child bot's queued human follow-up", async () => {

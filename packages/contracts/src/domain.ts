@@ -18,9 +18,6 @@ import { EntryId, ThreadEntrySchema } from "./session-log.js";
 export const ComputerModeSchema = z.enum(["team", "dedicated"]);
 export type ComputerMode = z.infer<typeof ComputerModeSchema>;
 
-export const MemoryScopeSchema = z.enum(["isolated", "shared"]);
-export type MemoryScopeValue = z.infer<typeof MemoryScopeSchema>;
-
 export const AvatarStyleSchema = z.enum(["robot", "organic"]);
 export type AvatarStyle = z.infer<typeof AvatarStyleSchema>;
 
@@ -81,7 +78,8 @@ export const BotSchema = z.object({
   archivedAt: z.string().nullable(),
   unread: z.boolean(),
   parentBotId: Id.nullable(),
-  memoryScope: MemoryScopeSchema.nullable(),
+  // Older clients require this nullable field on every bot.
+  memoryScope: z.null(),
   threadId: Id,
   preview: z.string(),
   status: z.string(),
@@ -464,7 +462,6 @@ export const UpdateBotInput = z
     color: z.string().optional(),
     shapeSeed: ShapeSeedSchema.nullable().optional(),
     avatarCharacter: AvatarCharacterIdSchema.optional(),
-    memoryScope: MemoryScopeSchema.nullable().optional(),
     sectionId: Id.nullable().optional(),
     voiceId: z.string().max(120).nullable().optional(),
     autoSpeak: z.boolean().optional(),
@@ -727,6 +724,16 @@ export const ImportAgentSkillInput = z.object({
     .min(1)
     .max(Math.ceil(SKILL_BUNDLE_MAX_BYTES / 3) * 4),
 });
+
+export const MemoryRecordSchema = z.object({
+  id: Id,
+  scope: z.enum(["user", "space", "bot", "team"]),
+  text: z.string(),
+  createdAt: z.string(),
+  canDelete: z.boolean(),
+  source: z.object({ botId: Id, messageId: Id.nullable() }).nullable(),
+});
+export type MemoryRecord = z.infer<typeof MemoryRecordSchema>;
 
 export const MemoryDocumentSchema = z.object({
   id: Id,
@@ -1270,14 +1277,6 @@ export const ModelOAuthBeginSchema = z.discriminatedUnion("mode", [
   ModelOAuthBeginBaseSchema.extend({ mode: z.literal("auth-url") }),
 ]);
 export type ModelOAuthBegin = z.infer<typeof ModelOAuthBeginSchema>;
-
-export const SpaceMemoryConfigSchema = z.object({
-  provider: z.string(),
-  settings: z.record(z.string(), z.string()),
-  defaultMemoryScope: MemoryScopeSchema,
-  updatedAt: z.string(),
-});
-export type SpaceMemoryConfig = z.infer<typeof SpaceMemoryConfigSchema>;
 
 export const SpaceDecisionConfigSchema = z.object({
   provider: z.string(),
