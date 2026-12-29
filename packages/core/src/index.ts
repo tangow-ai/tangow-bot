@@ -104,12 +104,20 @@ export * from "./thread-subscription.js";
 export * from "./thread-time-markers.js";
 export * from "./tool-activity.js";
 export * from "./usage-breakdown.js";
-export type { VaultEntryKind } from "./vault.js";
+export type { VaultApiAuthType, VaultEntryKind } from "./vault.js";
 export {
   filterVault,
   loginSiteOrigin,
+  maxVaultInstructions,
+  maxVaultSites,
+  vaultAuthField,
   vaultBotLabel,
+  vaultFormAuth,
   vaultInitial,
+  vaultInstructionsChange,
+  vaultItemTitle,
+  vaultLoginSubtitle,
+  vaultNeedsNewValue,
   vaultTypeView,
 } from "./vault.js";
 export * from "./waiting-ask.js";

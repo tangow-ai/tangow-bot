@@ -53,6 +53,7 @@ test("adds, replaces and deletes a vault key without ever showing its value", as
   await dialog.getByLabel("Name").fill("example_api");
   await expect(dialog.getByLabel("Key")).toHaveAttribute("type", "password");
   await dialog.getByLabel("Key").fill(first);
+  await dialog.getByLabel("Instructions (Optional)").fill("Use for release automation.");
   await expect(dialog.getByRole("button", { name: "Bots All bots" })).toBeVisible();
   await dialog.getByRole("button", { name: "Bots All bots" }).click();
   await expect(dialog.getByRole("switch", { name: "All bots" })).toBeChecked();
@@ -63,6 +64,7 @@ test("adds, replaces and deletes a vault key without ever showing its value", as
   await dialog.getByRole("button", { name: "Bots Vault helper" }).click();
   await dialog.getByRole("button", { name: "Header", exact: true }).click();
   await dialog.getByLabel("Header name").fill("X-Example-Key");
+  await capture("vault-add-header");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(row).toContainText("api.example.test");
 
@@ -79,6 +81,7 @@ test("adds, replaces and deletes a vault key without ever showing its value", as
   await row.click();
   await expect(dialog.getByRole("heading", { name: "example_api" })).toBeVisible();
   await expect(dialog.getByText("X-Example-Key")).toBeVisible();
+  await expect(dialog.getByText("Use for release automation.")).toBeVisible();
   await expect(dialog.getByText("Vault helper", { exact: true })).toBeVisible();
   await capture("vault-detail");
   await dialog.getByRole("button", { name: "Done" }).click();
@@ -88,11 +91,17 @@ test("adds, replaces and deletes a vault key without ever showing its value", as
   await expect(dialog.getByRole("button", { name: "Bots Vault helper" })).toBeVisible();
   await capture("vault-edit-bots");
   await expect(dialog.getByLabel("Key")).toHaveValue("");
+  await dialog.getByRole("button", { name: "Bearer", exact: true }).click();
+  await expect(dialog.getByText("Enter the key to change where or how it is sent")).toBeVisible();
+  const save = dialog.getByRole("button", { name: "Save", exact: true });
+  await expect(save).toBeDisabled();
   await dialog.getByLabel("Key").fill(second);
-  await dialog.getByRole("button", { name: "Replace key" }).click();
+  await save.click();
   await expect(dialog).toBeHidden();
 
   await row.click();
+  await expect(dialog.getByText("Bearer", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Use for release automation.")).toBeVisible();
   await expect(dialog.getByText("Vault helper", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Edit" }).click();
   await dialog.getByRole("button", { name: "Bots Vault helper" }).click();
@@ -119,7 +128,7 @@ test("adds, replaces and deletes a vault key without ever showing its value", as
   await expect(settings.getByText("Nothing in your vault yet")).toBeVisible();
 });
 
-test("saves a private website login and reopens it at phone width without its password", async ({
+test("adds and edits a multi-site login without exposing its password", async ({
   page,
 }, testInfo) => {
   const stamp = Date.now();
@@ -130,20 +139,49 @@ test("saves a private website login and reopens it at phone width without its pa
 
   const settings = await openUserSettings(page, "vault");
   const dialog = page.getByTestId("vault-item-dialog");
-  await settings.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Login", exact: true }).click();
-  await expect(dialog.getByRole("heading", { name: "New login" })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Bots No bots" })).toBeVisible();
-  await dialog.getByLabel("Website").fill("http://app.example.test/account/sign-in");
-  await dialog.getByLabel("Name", { exact: true }).fill("example_login");
-  await dialog.getByLabel("Username or email").fill("demo@example.test");
-  await dialog.getByLabel("Password", { exact: true }).fill(password);
+  const site = dialog.getByLabel("Website", { exact: true });
+  const secondSite = dialog.getByLabel("Website 2", { exact: true });
+  const secret = dialog.getByLabel("Password", { exact: true });
+  const instructions = dialog.getByLabel("Instructions (Optional)", { exact: true });
   const save = dialog.getByRole("button", { name: "Save", exact: true });
+  const row = settings.getByRole("button", {
+    name: "app.example.test app_example_test",
+    exact: true,
+  });
+  const namedRow = settings.getByRole("button", {
+    name: "app.example.test demo@example.test",
+    exact: true,
+  });
+  const search = settings.getByRole("searchbox", { name: "Search the vault" });
+
+  async function addLogin() {
+    await settings.getByRole("button", { name: "Add", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Login", exact: true }).click();
+    await expect(dialog.getByRole("heading", { name: "New login" })).toBeVisible();
+  }
+
+  async function capture(name: string) {
+    await captureScreenshot(page, testInfo, name);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await captureScreenshot(page, testInfo, `${name}-phone`);
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
+
+  await addLogin();
+  await expect(dialog.getByRole("button", { name: "Bots No bots" })).toBeVisible();
+  await capture("vault-login-add");
+  await site.fill("http://app.example.test/account/sign-in");
+  await secret.fill(password);
   await save.click();
   await expect(dialog.getByRole("alert")).toHaveText("Enter an HTTPS site address.");
 
-  await dialog.getByLabel("Website").fill("app.example.test/account/sign-in?next=home");
-  await expect(save).toBeEnabled();
+  await site.fill("app.example.test/login");
+  await expect(dialog.getByRole("alert")).toBeHidden();
+  const addWebsite = dialog.getByRole("button", { name: "Add a website", exact: true });
+  await addWebsite.click();
+  await secondSite.fill("docs.example.test");
+  await addWebsite.click();
+  await dialog.getByRole("button", { name: "Remove website 3" }).click();
   const loginInfo = dialog.getByText("Your bots can use this login to sign in for you");
   await expect(loginInfo).toBeHidden();
   await dialog.getByRole("button", { name: "Bots No bots" }).click();
@@ -151,32 +189,70 @@ test("saves a private website login and reopens it at phone width without its pa
   await dialog.getByRole("checkbox", { name: "Vault helper" }).click();
   await dialog.getByRole("button", { name: "Bots Vault helper" }).click();
   await expect(loginInfo).toBeVisible();
+  await capture("vault-login-add-two-sites");
   await save.click();
 
-  const row = settings.getByRole("button", { name: /example_login/ });
-  await expect(row).toContainText("app.example.test");
+  await search.fill("docs.example.test");
+  await expect(row).toBeVisible();
   await row.click();
-  await expect(dialog.getByText("demo@example.test")).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "app.example.test" })).toBeVisible();
+  await expect(dialog.getByText("docs.example.test", { exact: true })).toBeVisible();
   await expect(dialog.getByText("Vault helper", { exact: true })).toBeVisible();
-  await captureScreenshot(page, testInfo, "vault-login-detail");
+  await expect(dialog).not.toContainText(password);
 
-  await dialog.getByRole("button", { name: "Done" }).click();
-  await page.setViewportSize({ width: 390, height: 844 });
+  const edit = dialog.getByRole("button", { name: "Edit", exact: true });
+  await edit.click();
+  await expect(site).toHaveValue("app.example.test");
+  await expect(secondSite).toHaveValue("docs.example.test");
+  await expect(dialog.getByLabel("Username or email (Optional)")).toHaveValue("");
+  await expect(secret).toHaveValue("");
+  await expect(dialog.getByText("Leave blank to keep the current value")).toBeVisible();
+  await instructions.fill("Use for the documentation dashboard.");
+  await dialog.getByLabel("Username or email (Optional)").fill("demo@example.test");
+  await save.click();
+
+  await namedRow.click();
+  await expect(dialog.getByText("Use for the documentation dashboard.")).toBeVisible();
+  await capture("vault-login-detail");
+  await edit.click();
+  await expect(instructions).toHaveValue("Use for the documentation dashboard.");
+  await capture("vault-login-edit");
+  await secondSite.fill("help.example.test");
+  await expect(dialog.getByText("Enter the password to change websites")).toBeVisible();
+  await expect(save).toBeDisabled();
+  await secret.fill(`fake-rotated-${stamp}`);
+  await save.click();
+
+  await search.fill("demo@example.test");
+  await expect(namedRow).toBeVisible();
+  await namedRow.click();
+  await expect(dialog.getByText("help.example.test", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Use for the documentation dashboard.")).toBeVisible();
+  await edit.click();
+  await expect(secret).toHaveValue("");
+  await instructions.clear();
+  await dialog.getByLabel("Username or email (Optional)").clear();
+  await save.click();
   await row.click();
-  await dialog.getByRole("button", { name: "Edit" }).click();
-  await expect(dialog.getByLabel("Password", { exact: true })).toHaveValue("");
-  await expect(dialog.getByRole("button", { name: "Replace password" })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Bots Vault helper" })).toBeVisible();
-  await expect(page.locator("body")).not.toContainText(password);
-  await captureScreenshot(page, testInfo, "vault-login-edit-phone");
+  await expect(dialog.getByText("Use for the documentation dashboard.")).toBeHidden();
+  await dialog.getByRole("button", { name: "Done", exact: true }).click();
 
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  await settings.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Login", exact: true }).click();
-  await expect(dialog.getByRole("heading", { name: "New login" })).toBeVisible();
-  await captureScreenshot(page, testInfo, "vault-login-add-phone");
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await captureScreenshot(page, testInfo, "vault-login-add");
+  await addLogin();
+  await site.fill("app.example.test");
+  await secret.fill("fake-second-account-password");
+  await save.click();
+  const secondRow = settings.getByRole("button", {
+    name: "app.example.test app_example_test_2",
+    exact: true,
+  });
+  await expect(row).toBeVisible();
+  await expect(secondRow).toBeVisible();
+  await capture("vault-login-list");
+  await secondRow.click();
+  await expect(dialog.getByText("help.example.test", { exact: true })).toBeHidden();
+  await dialog.getByRole("button", { name: "Done", exact: true }).click();
+  await row.click();
+  await expect(dialog.getByText("help.example.test", { exact: true })).toBeVisible();
 });
 
 test("an owner shares the key a bot saved with someone, who sees it under Shared with you", async ({
@@ -256,7 +332,7 @@ test("an owner shares the key a bot saved with someone, who sees it under Shared
   // The owner's list says who the key is shared with.
   const settings = await openUserSettings(page, "vault");
   const apiFilter = settings.getByRole("button", { name: "API keys 1" });
-  const loginRow = settings.getByRole("button", { name: /private_login/ });
+  const loginRow = settings.getByRole("button", { name: /app\.example\.test demo@example\.test/ });
   await expect(settings.getByRole("button", { name: "Logins 1" })).toBeVisible();
   await expect(loginRow).toBeVisible();
   const add = settings.getByRole("button", { name: "Add", exact: true });
