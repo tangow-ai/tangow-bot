@@ -38,6 +38,7 @@ import { eventPipe } from "./runtime-worker/event-pipe.js";
 import {
   agentTools,
   availableHelpers,
+  base64Images,
   keepsEntry,
   mainBotRule,
   startable,
@@ -439,13 +440,20 @@ async function execute<Auth>(
             paused: isToolPauseResult(result),
             ...(isFailedToolResult(result) ? { error: result.error } : { result }),
           });
-          const steering = helper || paused ? [] : ((await request.claimSteering?.(seen)) ?? []);
-          if (steering.length) {
-            seen.push(...steering.map((m) => m.id));
-            return { result, userMessages: steering.map((m) => m.text) };
-          }
           return result;
         }),
+        async userMessages() {
+          const steering = helper || paused ? [] : ((await request.claimSteering?.(seen)) ?? []);
+          seen.push(...steering.map((message) => message.id));
+          return steering.flatMap(({ text, images }) => [
+            { type: "text", text },
+            ...base64Images(images).map(({ mimeType, data }) => ({
+              type: "image",
+              mimeType,
+              data,
+            })),
+          ]);
+        },
       },
       undefined,
       { nativeToolSearch: false },

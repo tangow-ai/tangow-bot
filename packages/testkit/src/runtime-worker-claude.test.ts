@@ -79,15 +79,14 @@ async function startClaudeRun(
   tools?: ConnectorProvider,
 ) {
   const { login, dataDir } = await fixture();
-  const decision = new FakeDecisionProvider({
-    script: [
-      {
-        answers: {
-          category: { type: "choice", choice: "fast", confidence: 1, probabilities: { fast: 1 } },
-        },
-      },
-    ],
-  });
+  const fast = {
+    type: "choice" as const,
+    choice: "fast",
+    confidence: 1,
+    probabilities: { fast: 1 },
+  };
+  const routed = { answers: { category: fast } };
+  const decision = new FakeDecisionProvider({ script: [routed, routed] });
   const resolve = vi.fn(async (): Promise<FakeDecisionProvider | null> => decision);
   const notifications = new CapturingNotificationProvider();
   const run = await startWorkerRun({
@@ -160,19 +159,30 @@ it.each([
   run.model.assertComplete();
 });
 
-it("delivers a follow-up to the running Claude CLI with the next tool result", async () => {
+const photo = {
+  name: "wall.png",
+  bytes: Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "base64",
+  ),
+};
+
+const saidIn = async (run: Awaited<ReturnType<typeof startClaudeRun>>, runId: string) =>
+  (await run.runEntries(runId)).flatMap((e) =>
+    e.type === "assistant.text" && e.payload.toPerson
+      ? e.payload.blocks.flatMap((block) => (block.kind === "text" ? [block.text] : []))
+      : [],
+  );
+
+it("delivers a follow-up and its photo to the running Claude CLI with the next tool result", async () => {
   const run = await startClaudeRun();
   const runId = await run.send("Look up the itinerary.");
   run.resolve.mockImplementationOnce(async () => {
-    await run.send("Include the train.");
+    await run.send("Include the train.", photo);
     return run.decision;
   });
   await run.continueRun(runId);
-  expect(
-    (await run.runEntries(runId)).flatMap((e) =>
-      e.type === "assistant.text" && e.payload.toPerson ? e.payload.blocks : [],
-    ),
-  ).toContainEqual(expect.objectContaining({ kind: "text", text: "Train included." }));
+  expect(await saidIn(run, runId)).toEqual(["Train included from your photo."]);
 });
 
 it("resumes a question through Claude after switching the personal default to Pi", async () => {
@@ -486,6 +496,40 @@ it("shows a Claude morning check-in above one unsent draft and pushes the messag
   ]);
   expect(run.notifications.sent.map((push) => push.body)).toEqual(["The team needs a date."]);
   expect(acme.delivered).toEqual([]);
+});
+
+it("answers a photo sent after the person discarded the morning draft", async () => {
+  const acme = acmeApp();
+  const run = await startClaudeRun(false, false, undefined, acme.connector);
+  const { prisma, userId, spaceId } = run;
+  await prisma.space.update({ where: { id: spaceId }, data: { isDefault: true } });
+  await prisma.user.update({ where: { id: userId }, data: { primaryBotId: run.bot.id } });
+  await acme.install(prisma, run, []);
+  const { routine, due } = await morningRoutine(run);
+  await run.wakeRoutine(routine.id, due);
+  const { id } = await prisma.run.findFirstOrThrow({ where: { routineId: routine.id } });
+  await run.continueRun(id);
+  const card = await latestCard(prisma, id);
+  await run.events.answerRunInput({
+    spaceId,
+    threadId: run.thread.id,
+    runId: id,
+    messageId: card.id,
+    answeredByUserId: userId,
+    answer: "deny",
+  });
+  expect(await run.send("Can I tile this?", photo)).toBe(id);
+  await run.continueRun(id);
+  expect(await prisma.run.findUniqueOrThrow({ where: { id } })).toMatchObject({
+    status: "completed",
+    error: null,
+  });
+
+  const followUp = await prisma.run.findFirstOrThrow({ where: { trigger: "follow_up" } });
+  await run.continueRun(followUp.id);
+  expect(await saidIn(run, followUp.id)).toEqual(["Photos seen: 1."]);
+  expect(cliInputs.at(-1)!.split("Can I tile this?")).toHaveLength(2);
+  expect(await prisma.run.count({ where: { trigger: "follow_up" } })).toBe(1);
 });
 
 it("checks Claude Auto availability at wake time without classifying the run", async () => {

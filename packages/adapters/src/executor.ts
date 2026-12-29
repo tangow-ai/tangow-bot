@@ -6691,13 +6691,95 @@ export function createRunExecutor(deps: ExecutorDeps) {
                     : [],
                 )
               : [];
+          const claimSteering = async (seenIds: string[]) => {
+            // The run no longer reaches the person: the message waits for the run that answers it.
+            if (await wakeDraftAnswered()) return [];
+            const steering = await deps.events.claimSteering({
+              threadId: thread.id,
+              botId: bot.id,
+              runId,
+              leaseOwner: workerId,
+              leaseFence: fence,
+              seenIds,
+              trustedOnly: wakeRun,
+            });
+            if (steering.some((item) => item.untrusted)) steeredByOthers = true;
+            const newest = steering.at(-1);
+            // On resume the runtime can reclaim messages we already compared with the answer.
+            if (
+              newest &&
+              !backgroundHelper &&
+              !receivedSteering.some((row) => row.messageId === newest.messageId)
+            ) {
+              memorySource = newest.untrusted ? null : newest.messageId;
+            }
+            return Promise.all(
+              steering.map(async (item) => {
+                const artifacts = deps.artifacts;
+                const { images, files, unavailableInstruction } =
+                  await settleSteeringAttachmentLoads(
+                    loadCurrentTurnImages(deps, item.blocks, context),
+                    artifacts && item.blocks?.some((block) => block.kind === "file")
+                      ? Promise.resolve().then(async () =>
+                          materializeCurrentTurnFiles(
+                            {
+                              prisma: deps.prisma,
+                              artifacts,
+                              sandbox: deps.sandbox,
+                            },
+                            item.blocks,
+                            {
+                              context,
+                              computer: await useComputer(),
+                              computerMode: computerMode ?? "dedicated",
+                              markWorkspaceDirty: workspaceCheckpoint.markDirty,
+                            },
+                          ),
+                        )
+                      : Promise.resolve([]),
+                    item.blocks,
+                    context.signal,
+                  );
+                workspaceCheckpoint.markFiles(files);
+                const filesInstruction = currentTurnFilesInstruction(files);
+                return {
+                  id: item.id,
+                  messageId: item.messageId,
+                  historyText: item.text,
+                  // A helper's steering is its parent's words, which name their sender.
+                  text: backgroundHelper
+                    ? item.text
+                    : buildSteeringMessageText(
+                        [
+                          await loadReplyContext(deps.prisma, thread.id, item.messageId, viewer),
+                          item.text,
+                        ]
+                          .filter(Boolean)
+                          .join("\n\n"),
+                        filesInstruction,
+                        unavailableInstruction,
+                      ),
+                  images,
+                };
+              }),
+            );
+          };
+          // The messages a follow_up answers are its request. A CLI only reads steering with a tool
+          // result, so they and their attachments go in the prompt it starts with.
+          const openingMessages =
+            canSteer && freshHarness && run.trigger === "follow_up" && !resumesRequest
+              ? await claimSteering([])
+              : [];
+          const openingIds = new Set(openingMessages.map((message) => message.messageId));
           const runtimeEvents = runtime.run(
             {
               botId: bot.id,
               threadId: thread.id,
               runId,
               sourceMessageId: run.sourceMessageId,
-              prompt: helperCall?.task ?? prompt,
+              prompt:
+                helperCall?.task ??
+                [prompt, ...openingMessages.map((message) => message.text)].join("\n\n"),
               resumeEvent: [
                 takeoverResume?.promptNote ?? task.prompt,
                 persistence?.start.mode === "resume" && answeredDrafts.length > 0
@@ -6710,8 +6792,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
               instructions,
               ...(harnessAddendum ? { harnessAddendum } : {}),
               ...(helperCall ? { helper: helperCall } : {}),
-              history: runtimeHistory,
-              currentTurnImages,
+              history: runtimeHistory.filter((turn) => !turn.id || !openingIds.has(turn.id)),
+              currentTurnImages: openingMessages.length
+                ? openingMessages.flatMap((message) => message.images ?? [])
+                : currentTurnImages,
               tools,
               blockedTools: MAIN_BOT_BLOCKED_TOOLS,
               helperProfiles: helpers ? HELPER_PROFILES : [],
@@ -6931,84 +7015,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   completion,
                   runSecrets,
                 ),
-              claimSteering: !canSteer
-                ? undefined
-                : async (seenIds) => {
-                    const steering = await deps.events.claimSteering({
-                      threadId: thread.id,
-                      botId: bot.id,
-                      runId,
-                      leaseOwner: workerId,
-                      leaseFence: fence,
-                      seenIds,
-                      trustedOnly: wakeRun,
-                    });
-                    if (steering.some((item) => item.untrusted)) steeredByOthers = true;
-                    const newest = steering.at(-1);
-                    // On resume the runtime can reclaim messages we already compared with the answer.
-                    if (
-                      newest &&
-                      !backgroundHelper &&
-                      !receivedSteering.some((row) => row.messageId === newest.messageId)
-                    ) {
-                      memorySource = newest.untrusted ? null : newest.messageId;
-                    }
-                    return Promise.all(
-                      steering.map(async (item) => {
-                        const artifacts = deps.artifacts;
-                        const { images, files, unavailableInstruction } =
-                          await settleSteeringAttachmentLoads(
-                            loadCurrentTurnImages(deps, item.blocks, context),
-                            artifacts && item.blocks?.some((block) => block.kind === "file")
-                              ? Promise.resolve().then(async () =>
-                                  materializeCurrentTurnFiles(
-                                    {
-                                      prisma: deps.prisma,
-                                      artifacts,
-                                      sandbox: deps.sandbox,
-                                    },
-                                    item.blocks,
-                                    {
-                                      context,
-                                      computer: await useComputer(),
-                                      computerMode: computerMode ?? "dedicated",
-                                      markWorkspaceDirty: workspaceCheckpoint.markDirty,
-                                    },
-                                  ),
-                                )
-                              : Promise.resolve([]),
-                            item.blocks,
-                            context.signal,
-                          );
-                        workspaceCheckpoint.markFiles(files);
-                        const filesInstruction = currentTurnFilesInstruction(files);
-                        return {
-                          id: item.id,
-                          messageId: item.messageId,
-                          historyText: item.text,
-                          // A helper's steering is its parent's words, which name their sender.
-                          text: backgroundHelper
-                            ? item.text
-                            : buildSteeringMessageText(
-                                [
-                                  await loadReplyContext(
-                                    deps.prisma,
-                                    thread.id,
-                                    item.messageId,
-                                    viewer,
-                                  ),
-                                  item.text,
-                                ]
-                                  .filter(Boolean)
-                                  .join("\n\n"),
-                                filesInstruction,
-                                unavailableInstruction,
-                              ),
-                          images,
-                        };
-                      }),
-                    );
-                  },
+              claimSteering: canSteer
+                ? (seenIds) =>
+                    claimSteering([...openingMessages.map((message) => message.id), ...seenIds])
+                : undefined,
             },
             context,
           );

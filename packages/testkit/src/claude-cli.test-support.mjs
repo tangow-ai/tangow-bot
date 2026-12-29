@@ -44,7 +44,9 @@ if (args[0] === "auth") {
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
     });
     const { result, error } = await res.json();
-    assert(!error && !result.isError, JSON.stringify(error ?? result));
+    // A wake that already prepared its draft reads this refusal and ends.
+    const ended = result?.content?.[0]?.text?.endsWith("End with no reply.");
+    assert(!error && (!result.isError || ended), JSON.stringify(error ?? result));
     return result;
   }
   // The stream-json events the real CLI prints around each model response and tool call.
@@ -81,7 +83,7 @@ if (args[0] === "auth") {
     });
     return result;
   }
-  const input = JSON.parse(await text(process.stdin)).message.content[0].text;
+  const [{ text: input }, ...photos] = JSON.parse(await text(process.stdin)).message.content;
   // Only the web search is ever native, and it replaces Tangow's own.
   const listed = (await rpc("tools/list", {})).tools.map((tool) => tool.name);
   const webSearch = option("--tools") === "WebSearch";
@@ -117,6 +119,8 @@ if (args[0] === "auth") {
         body: "Friday works.",
       },
     );
+  } else if (input.includes("Can I tile this?")) {
+    await call("message_user", { message: `Photos seen: ${photos.length}.` });
   } else if (input.includes("Fill in the form by hand.")) {
     const look = listed.includes("computer_observe") && (await call("computer_observe", {}));
     result = JSON.stringify({ listed, saw: look ? look.content.map((part) => part.type) : [] });
@@ -158,11 +162,11 @@ if (args[0] === "auth") {
     await call("message_user", { message: "Finished." });
   } else if (input.includes("Look up the itinerary.")) {
     const reply = await call("search_runs", { query: "itinerary" });
-    const { userMessages } = JSON.parse(reply.content[0].text);
+    const sent = reply.content.slice(1);
+    const train = sent.some((part) => part.text?.includes("Include the train."));
+    const photo = sent.some((part) => part.type === "image");
     await call("message_user", {
-      message: userMessages?.some((text) => text.includes("Include the train."))
-        ? "Train included."
-        : "No updates.",
+      message: train ? `Train included${photo ? " from your photo" : ""}.` : "No updates.",
     });
   } else if (input.includes("Publish the plan.")) {
     // The approval pause ends this CLI; a later attempt reads how the call came out.
