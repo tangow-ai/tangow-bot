@@ -232,3 +232,26 @@ func post(_ base: URL, _ path: String, body: Data, token: String? = nil, space: 
   if let token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
   return request
 }
+
+struct Read: Decodable {
+  let path, body: String
+}
+
+extension Read {
+  // Uploads reserve a final empty field. Append base64 in multiples of three bytes.
+  func bodyData(_ bytes: Data?) async throws -> Data {
+    guard let bytes else { return Data(body.utf8) }
+    let suffix = path == "rpc/agentSkills/import" ? #""data":""}}"# : #""contentBase64":""}}"#
+    guard body.hasSuffix(suffix) else { throw Failure.server }
+    var data = Data()
+    data.reserveCapacity(body.utf8.count + (bytes.count + 2) / 3 * 4)
+    data.append(contentsOf: body.dropLast(3).utf8)
+    let chunk = 3 * 16384
+    for start in stride(from: 0, to: bytes.count, by: chunk) {
+      try Task.checkCancellation()
+      data.append(bytes[start..<min(start + chunk, bytes.count)].base64EncodedData())
+    }
+    data.append(contentsOf: body.suffix(3).utf8)
+    return data
+  }
+}

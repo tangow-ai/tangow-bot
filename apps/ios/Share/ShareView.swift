@@ -38,7 +38,7 @@ struct ShareView: View {
               }
             }
             .fontWeight(.semibold)
-            .disabled(model.target == nil)
+            .disabled(!model.canSend)
           }
         }
       }
@@ -83,7 +83,39 @@ struct ShareView: View {
             .focused($noteFocused)
             .onAppear { noteFocused = true }
             .foregroundStyle(Tokens.foreground)
-          LinkTile(link: model.link)
+          if !model.text.isEmpty {
+            Text(verbatim: String(model.text.prefix(512))).lineLimit(4)
+              .font(.subheadline).foregroundStyle(Tokens.mutedForeground)
+          }
+          if let link = model.link { LinkTile(link: link) }
+          if !model.photos.isEmpty {
+            ScrollView(.horizontal) {
+              HStack(spacing: 12) {
+                ForEach(model.photos) { photo in
+                  AttachmentTile(name: photo.name, preview: photo.file?.preview,
+                    loading: photo.file == nil && photo.error == nil) {
+                    model.photos.removeAll { $0.id == photo.id }
+                    model.sendError = nil
+                  }
+                }
+              }.padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 6)
+            }.scrollIndicators(.hidden).disabled(model.task != nil)
+          }
+          if model.photos.count > AttachmentLimits.count {
+            Text(t("{name} (max {count} attachments)", [
+              "name": model.photos[AttachmentLimits.count].name, "count": AttachmentLimits.count,
+            ])).font(.footnote).foregroundStyle(Tokens.destructive)
+          }
+          ForEach(model.photos) { photo in
+            if let error = photo.error {
+              Text(error).font(.footnote).foregroundStyle(Tokens.destructive)
+            }
+          }
+          if model.unsupported {
+            Text(t("unsupported type")).foregroundStyle(Tokens.destructive)
+          } else if model.preparing && model.photos.isEmpty {
+            ProgressView()
+          }
         }
         .padding(16)
       }

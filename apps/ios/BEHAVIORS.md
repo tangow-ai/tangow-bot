@@ -961,3 +961,16 @@ People read “channel” everywhere, as in Expo since #952. The code and the se
 - Archived bots allow reading and opening sources, with no Save, Delete or Removed list.
 - Refresh the list on return and close the sheet on sign-out.
 - A finding still present after a missing-resource response shows the failure for the attempted action (MemoryTests.testFindings).
+
+## S28 Share photos and text
+
+- S28.1 Photos, plain text and web links open the same recipient and note sheet.
+- S28.2 Preview a few lines but send all the text between note and link, separated by blank lines.
+- S28.3 Keep a page title on the tile, include a caption once and avoid repeating a link in the text.
+- S28.4 Prepare one mapped photo at a time with the chat’s formats, names and conversion, keeping only previews and temporary results.
+- S28.5 Remove location including XMP before upload while keeping orientation. Chat picks stay unchanged.
+- S28.6 Show pending photos as loading and wait for every one before enabling Send.
+- S28.7 Identify excess, oversized, unreadable and unsupported items. Remove any tile without losing the destination, note or other photos.
+- S28.8 Upload in order to the chosen chat, checking the session before each request, then send one message.
+- S28.9 Reuse uploads for that destination and a nonce for that destination, text and ordered selection on retry.
+- S28.10 Cancel stops preparation or upload. Cancel and completion discard temporary results.

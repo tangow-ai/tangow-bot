@@ -61,7 +61,20 @@ struct ShareTarget: Identifiable {
     case loading, signedOut, ready
     case failed(String)
   }
-  let link: SharedLink
+  @Published var link: SharedLink?
+  @Published var text = ""
+  @Published var unsupported = false
+  @Published var photos: [SharedPhoto] = []
+  @Published var preparing = false
+  var preparation: Task<Void, Never>?
+  let files = ShareFiles()
+  private var uploads: [String: [UUID: String]] = [:]
+
+  var canSend: Bool {
+    !preparing && target != nil && photos.count <= AttachmentLimits.count
+      && photos.allSatisfy { $0.file != nil }
+      && (!photos.isEmpty || link != nil || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+  }
   let suggested: String?
   @Published var phase = Phase.loading
   @Published var targets: [ShareTarget] = []
@@ -79,7 +92,7 @@ struct ShareTarget: Identifiable {
   private let last = "lastShareTarget"
 
   init(
-    link: SharedLink, suggested: String?,
+    link: SharedLink?, suggested: String?,
     store: Vault = Vault(service: Bundle.main.infoDictionary!["sessionService"] as! String),
     transport: @escaping (URLRequest) async throws -> Data = {
       try await HTTP.send($0, distinguishRefusal: true)
@@ -102,7 +115,9 @@ struct ShareTarget: Identifiable {
   }
 
   func cancel() {
+    preparation?.cancel()
     task?.cancel()
+    files.clean()
   }
 
   private func current() throws -> Credential {
@@ -135,29 +150,44 @@ struct ShareTarget: Identifiable {
   }
 
   func send() async -> Bool {
-    guard let target, !sending, !Task.isCancelled else { return false }
+    guard canSend, let target, !sending, !Task.isCancelled else { return false }
     sending = true
     sendError = nil
     defer { sending = false }
     let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
-    let text =
-      trimmed.isEmpty ? link.url.absoluteString : trimmed + "\n\n" + link.url.absoluteString
-    let key = [target.id, text]
+    var parts = [trimmed, text].filter { !$0.isEmpty }
+    if let url = link?.url.absoluteString, !text.contains(url) { parts.append(url) }
+    let message = parts.joined(separator: "\n\n")
+    let key = [target.id, message] + photos.map { $0.id.uuidString }
     let nonce = nonces[key] ?? UUID().uuidString
     nonces[key] = nonce
+    var submitting = false
     do {
-      let body = try JSONSerialization.data(withJSONObject: [
-        "json": [
-          target.group ? "groupId" : "botId": target.destination,
-          "clientNonce": nonce, "text": text,
-        ]
-      ])
+      var ids: [String] = []
+      for photo in photos {
+        if let id = uploads[target.id]?[photo.id] {
+          ids.append(id)
+        } else {
+          let id = try await upload(photo, to: target)
+          uploads[target.id, default: [:]][photo.id] = id
+          ids.append(id)
+        }
+      }
+      try Task.checkCancellation()
+      var payload: [String: Any] = [
+        target.group ? "groupId" : "botId": target.destination,
+        "clientNonce": nonce, "text": message,
+      ]
+      if !ids.isEmpty { payload["artifactIds"] = ids }
+      let body = try JSONSerialization.data(withJSONObject: ["json": payload])
       let request = try current().request("rpc/threads/send", body: body, space: target.space)
       struct Reply: Decodable {
         struct Receipt: Decodable { let seq: Int }
         let json: Receipt
       }
+      submitting = true
       _ = try JSONDecoder().decode(Reply.self, from: await transport(request))
+      files.clean()
       return true
     } catch Failure.unauthorized {
       phase = .signedOut
@@ -179,8 +209,20 @@ struct ShareTarget: Identifiable {
       sendError = t("Could not reach that server")
     } catch is CancellationError {
       return false
-    } catch { sendError = t("The message may have been sent.") }
+    } catch { sendError = submitting ? t("The message may have been sent.") : t("Not sent") }
     return false
+  }
+
+  private func upload(_ photo: SharedPhoto, to target: ShareTarget) async throws -> String {
+    guard let file = photo.file else { throw Failure.server }
+    let body = try await file.body(for: target)
+    try Task.checkCancellation()
+    let request = try current().request("rpc/artifacts/create", body: body, space: target.space)
+    struct Reply: Decodable {
+      struct Artifact: Decodable { let id: String }
+      let json: Artifact
+    }
+    return try JSONDecoder().decode(Reply.self, from: await transport(request)).json.id
   }
 
   private func suggest() async {

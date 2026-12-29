@@ -330,3 +330,164 @@ extension ShareTests {
     XCTAssertFalse(accepted)
   }
 }
+
+extension ShareTests {
+  @MainActor private func draft(_ server: Server, _ providers: [NSItemProvider], caption: String? = nil) async throws -> ShareModel {
+    let store = Vault(service: UUID().uuidString)
+    addTeardownBlock { try store.clear() }
+    try store.save(Credential(origin: try origin("example.test"), token: UUID().uuidString))
+    server.answers["spaces/list"] = {
+      #"{"json":{"spaces":[{"id":"s","name":"Work","bots":[{"id":"b","name":"Scout","updatedAt":"2"}],"groups":[{"id":"g","name":"Ideas","updatedAt":"1"}]}]}}"#
+    }
+    let item = NSExtensionItem()
+    item.attachments = providers
+    if let caption { item.attributedContentText = NSAttributedString(string: caption) }
+    let model = ShareModel(link: nil, suggested: nil, store: store, transport: server.reply)
+    await model.load()
+    model.target = try XCTUnwrap(model.targets.first)
+    await model.prepare([item])
+    return model
+  }
+
+  @MainActor func testSharedText() async throws {
+    let url = URL(string: "https://example.test/news")!
+    for withLink in [false, true] {
+      let server = Server()
+      let text = String(repeating: "paragraph\n", count: 300) + url.absoluteString
+      var inputs = [NSItemProvider(object: text as NSString)]
+      if withLink { inputs.append(NSItemProvider(object: url as NSURL)) }
+      let model = try await draft(server, inputs, caption: text)
+      model.note = "  Read  "
+      _ = await model.send()
+      XCTAssertEqual(server.bodies["threads/send"]?.first?["text"] as? String, "Read\n\n" + text)
+    }
+  }
+
+  @MainActor func testSharedPageAndFiles() async throws {
+    let server = Server()
+    let url = URL(string: "https://example.test/article")!
+    let page = NSItemProvider(object: url as NSURL)
+    let model = try await draft(server, [page], caption: "Story")
+    XCTAssertEqual(model.link?.title, "Story")
+    _ = await model.send()
+    XCTAssertEqual(server.bodies["threads/send"]?.first?["text"] as? String, url.absoluteString)
+    let file = NSItemProvider(object: URL(fileURLWithPath: "/sample.txt") as NSURL)
+    let video = NSItemProvider(item: Data([1]) as NSData, typeIdentifier: "public.movie")
+    let mixed = try await draft(server, [file, picture(), video])
+    _ = await mixed.send()
+    XCTAssertNil(server.bodies["artifacts/create"])
+    XCTAssertEqual(mixed.photos.compactMap(\.error).count, 2)
+    let empty = try await draft(server, [])
+    XCTAssertTrue(empty.unsupported)
+    XCTAssertFalse(empty.canSend)
+  }
+
+  private func picture(_ type: String = "public.png") throws -> NSItemProvider {
+    let data = NSMutableData()
+    let destination = try XCTUnwrap(CGImageDestinationCreateWithData(data, type as CFString, 1, nil))
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    let image = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 32), format: format).image { _ in
+      UIColor.orange.setFill()
+      UIRectFill(CGRect(x: 0, y: 0, width: 64, height: 32))
+    }
+    let gps: [CFString: Any] = [kCGImagePropertyGPSLatitude: 12.5, kCGImagePropertyGPSLatitudeRef: "N"]
+    CGImageDestinationAddImage(destination, image.cgImage!, [
+      kCGImagePropertyGPSDictionary: gps, kCGImagePropertyOrientation: 6,
+      kCGImagePropertyIPTCDictionary: [kCGImagePropertyIPTCCity: "LocationMarker"],
+    ] as CFDictionary)
+    XCTAssertTrue(CGImageDestinationFinalize(destination))
+    let source = try XCTUnwrap(CGImageSourceCreateWithData(data, nil))
+    let properties = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
+    XCTAssertNotNil(properties[kCGImagePropertyGPSDictionary])
+    XCTAssertNotNil((data as Data).range(of: Data("LocationMarker".utf8)))
+    return NSItemProvider(item: data as NSData, typeIdentifier: type)
+  }
+
+  @MainActor func testPhotoPrivacy() async throws {
+    let server = Server()
+    let inputs = try ["public.heic", "public.jpeg", "public.png"].map(picture)
+    let model = try await draft(server, inputs + [NSItemProvider(object: "Sunrise" as NSString)], caption: "Sunrise")
+    let folder = try XCTUnwrap(model.photos.first?.file?.url.deletingLastPathComponent())
+    server.answers["artifacts/create"] = { #"{"json":{"id":"a"}}"# }
+    server.answers["threads/send"] = { #"{"json":{"seq":1}}"# }
+    _ = await model.send()
+    XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+    XCTAssertEqual(server.bodies["threads/send"]?.first?["text"] as? String, "Sunrise")
+    let uploads = try XCTUnwrap(server.bodies["artifacts/create"])
+    XCTAssertEqual(uploads.compactMap { $0["mimeType"] as? String }, ["image/jpeg", "image/jpeg", "image/png"])
+    for upload in uploads {
+      let bytes = try XCTUnwrap(Data(base64Encoded: upload["contentBase64"] as! String))
+      let source = try XCTUnwrap(CGImageSourceCreateWithData(bytes as CFData, nil))
+      let properties = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
+      XCTAssertNil(properties[kCGImagePropertyGPSDictionary])
+      XCTAssertNil(bytes.range(of: Data("GPSLatitude".utf8)))
+      XCTAssertNil(bytes.range(of: Data("LocationMarker".utf8)))
+      let rotated = properties[kCGImagePropertyOrientation] as? Int == 6
+      XCTAssertEqual(properties[rotated ? kCGImagePropertyPixelWidth : kCGImagePropertyPixelHeight] as? Int, 64)
+    }
+  }
+
+  @MainActor func testPhotoRetry() async throws {
+    let server = Server()
+    let model = try await draft(server, (0..<5).map { _ in try picture() })
+    let upload = "artifacts/create", send = "threads/send"
+    _ = await model.send()
+    XCTAssertNil(server.bodies[upload])
+    model.photos.removeLast()
+    var count = 0
+    server.answers[upload] = {
+      count += 1
+      if count == 2 { throw URLError(.networkConnectionLost) }
+      return #"{"json":{"id":"a\#(count)"}}"#
+    }
+    server.answers[send] = { throw URLError(.networkConnectionLost) }
+    _ = await model.send()
+    XCTAssertNil(server.bodies[send])
+    XCTAssertEqual(model.sendError, t("Not sent"))
+    _ = await model.send()
+    _ = await model.send()
+    let attempts = try XCTUnwrap(server.bodies[send])
+    XCTAssertEqual(attempts.count, 2)
+    XCTAssertEqual(count, 5)
+    for body in attempts {
+      XCTAssertEqual(body["artifactIds"] as? [String], ["a1", "a3", "a4", "a5"])
+      XCTAssertEqual(body["clientNonce"] as? String, try XCTUnwrap(attempts.first?["clientNonce"] as? String))
+    }
+    model.photos.removeFirst()
+    _ = await model.send()
+    XCTAssertNotEqual(server.bodies[send]?.last?["clientNonce"] as? String, attempts.first?["clientNonce"] as? String)
+    model.target = model.targets.last
+    _ = await model.send()
+    XCTAssertEqual(server.bodies[send]?.last?["artifactIds"] as? [String], ["a6", "a7", "a8"])
+    XCTAssertEqual(server.bodies[upload]?.last?["groupId"] as? String, "g")
+    XCTAssertEqual(server.spaces[upload], "s")
+  }
+
+  @MainActor func testRemoveAndCancel() async throws {
+    let server = Server()
+    let broken = NSItemProvider(item: Data([1]) as NSData, typeIdentifier: "public.png")
+    let model = try await draft(server, [picture(), broken, picture()])
+    let folder = try XCTUnwrap(model.photos.first?.file?.url.deletingLastPathComponent())
+    model.note = "Album"
+    _ = await model.send()
+    XCTAssertNil(server.bodies["artifacts/create"])
+    XCTAssertEqual(model.photos.count, 3)
+    model.photos.remove(at: 1)
+    let entered = expectation(description: "Uploading")
+    let gate = AsyncStream<Void>.makeStream()
+    server.answers["artifacts/create"] = {
+      entered.fulfill()
+      for await _ in gate.stream { break }
+      return #"{"json":{"id":"late"}}"#
+    }
+    model.submit { XCTFail() }
+    await fulfillment(of: [entered], timeout: 2)
+    model.cancel()
+    gate.continuation.finish()
+    await model.task?.value
+    XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+    XCTAssertEqual(server.bodies["artifacts/create"]?.count, 1)
+    XCTAssertNil(server.bodies["threads/send"])
+  }
+}
