@@ -103,6 +103,25 @@ function boundedRegistration(body: Fields) {
   );
 }
 
+async function pruneRegistrations(prisma: PrismaClient) {
+  const now = new Date();
+  const expired = { expiresAt: { lte: now } };
+  const cutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  // Both parent relations cascade. Keep a parent while any live token still references it.
+  await prisma.$transaction([
+    prisma.oauthAccessToken.deleteMany({ where: expired }),
+    prisma.oauthRefreshToken.deleteMany({ where: { ...expired, oauthaccesstokens: { none: {} } } }),
+    prisma.oauthClient.deleteMany({
+      where: {
+        createdAt: { lt: cutoff },
+        oauthconsents: { none: {} },
+        oauthaccesstokens: { none: {} },
+        oauthrefreshtokens: { none: {} },
+      },
+    }),
+  ]);
+}
+
 function hasOAuthQueryField(contentType: string, text: string): boolean {
   if (contentType.includes("json")) {
     try {
@@ -244,7 +263,14 @@ export function createMcpOAuthHandler(
     }
     const headers = withoutCookies(request);
     headers.delete("authorization");
-    return callProvider(requestWith(request, headers, metadata));
+    const response = await callProvider(requestWith(request, headers, metadata));
+    if (response.ok) {
+      // A cleanup failure must not make a client repeat a successful registration.
+      await pruneRegistrations(prisma).catch(() =>
+        console.warn("OAuth registration cleanup failed"),
+      );
+    }
+    return response;
   };
 
   const formEndpoint = async (request: Request, fields: readonly string[], source: boolean) => {

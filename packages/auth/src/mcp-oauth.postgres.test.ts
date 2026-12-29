@@ -146,6 +146,42 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
     expect(await prisma.oauthClient.count()).toBe(before);
   });
 
+  it("prunes expired tokens and old unapproved registrations without invalidating active grants", async () => {
+    const user = await h.signUp("cleanup");
+    const unused = await h.register();
+    const recent = await h.register();
+    const active = await h.register();
+    const expired = await h.register();
+    const { tokens } = await h.connect(user, active);
+    await h.connect(user, expired);
+    const past = new Date(Date.now() - 31 * 86_400_000);
+    await prisma.oauthClient.updateMany({
+      where: { clientId: { in: [unused.clientId, active.clientId, expired.clientId] } },
+      data: { createdAt: past },
+    });
+    const where = { clientId: expired.clientId };
+    await prisma.oauthAccessToken.updateMany({ where, data: { expiresAt: past } });
+    await prisma.oauthRefreshToken.updateMany({ where, data: { expiresAt: past } });
+    await h.register();
+    expect.soft(await prisma.oauthClient.count({ where: { clientId: unused.clientId } })).toBe(0);
+    expect.soft(await prisma.oauthAccessToken.count({ where })).toBe(0);
+    expect.soft(await prisma.oauthRefreshToken.count({ where })).toBe(0);
+    expect(
+      await prisma.oauthClient.count({
+        where: { clientId: { in: [active.clientId, recent.clientId, expired.clientId] } },
+      }),
+    ).toBe(3);
+    expect(await grants().resolveMcpGrant(tokens.access_token)).toMatchObject({ status: 200 });
+    expect(
+      (
+        await h.tokenRequest(active, {
+          grant_type: "refresh_token",
+          refresh_token: tokens.refresh_token,
+        })
+      ).status,
+    ).toBe(200);
+  });
+
   it("refuses a foreign resource, unusable scopes and prompts other than consent", async () => {
     const client = await h.register();
     const { challenge } = pkce();
