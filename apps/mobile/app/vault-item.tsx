@@ -26,7 +26,7 @@ import { nativeTextStyle } from "../lib/typography";
 import type { VaultScreen } from "../lib/vault";
 import { readSpacePeople } from "../lib/vault";
 
-type AuthType = BotSecretDestination["auth"]["type"];
+type AuthType = Exclude<BotSecretDestination["auth"]["type"], "login">;
 
 type VaultBot = Pick<MobileBot, "id" | "name">;
 
@@ -175,15 +175,19 @@ export default function VaultItem() {
         >
           <Group>
             <Row label={t("Site")} subline={new URL(selected.origin).host} />
-            <Row
-              label={t("Sent as")}
-              subline={
-                auth.type === "bearer" ? "Bearer" : auth.type === "basic" ? "Basic" : t("Header")
-              }
-            />
+            {auth.type !== "login" ? (
+              <Row
+                label={t("Sent as")}
+                subline={
+                  auth.type === "bearer" ? "Bearer" : auth.type === "basic" ? "Basic" : t("Header")
+                }
+              />
+            ) : null}
             {auth.type === "header" ? <Row label={t("Header name")} subline={auth.name} /> : null}
-            {auth.type === "basic" ? <Row label={t("Username")} subline={auth.username} /> : null}
-            <Row label={t("Key")} subline="••••••••••••" />
+            {auth.type === "basic" || auth.type === "login" ? (
+              <Row label={t("Username")} subline={auth.username} />
+            ) : null}
+            <Row label={auth.type === "login" ? t("Password") : t("Key")} subline="••••••••••••" />
             <Row
               label={t("Bots")}
               subline={
@@ -257,7 +261,7 @@ export default function VaultItem() {
           unstable_headerRightItems: () => [
             {
               type: "button",
-              label: item ? t("Replace key") : t("Save"),
+              label: item && item.auth.type !== "login" ? t("Replace key") : t("Save"),
               variant: "done",
               disabled: busy || botsPending || !ready,
               onPress: save,
@@ -316,8 +320,10 @@ export default function VaultItem() {
                 : null}
           </>
         )}
-        {item ? <KeySharing item={item} allBots={allowedBots === "all"} /> : null}
-        {field(t("Key"), value, setValue, {
+        {item && item.auth.type !== "login" ? (
+          <KeySharing item={item} allBots={allowedBots === "all"} />
+        ) : null}
+        {field(item?.auth.type === "login" ? t("Password") : t("Key"), value, setValue, {
           secureTextEntry: true,
           autoComplete: "off",
         })}

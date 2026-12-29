@@ -1,12 +1,12 @@
-import type { VaultItem, VaultList } from "@tangow/contracts";
+import type { VaultList } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
 import { filterVault, vaultInitial } from "./vault.js";
 
-const key = (name: string, origin: string): VaultItem => ({
+const key = (name: string, origin: string) => ({
   name,
   origin,
-  auth: { type: "bearer" },
-  bots: "all",
+  auth: { type: "bearer" as const },
+  bots: "all" as const,
   userIds: [],
   space: false,
 });

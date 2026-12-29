@@ -1,9 +1,10 @@
 import type { AgentRunRequest, ConnectorTool } from "@tangow/adapter-kit";
 import {
-  BotSecretDestination,
+  ApiSecretDestination,
   ModelCategorySchema,
   SecretAskPurpose,
   SecretHttpRequest,
+  SignInInput,
   SPAWN_BOT_INSTRUCTIONS_MAX_LENGTH,
   SPAWN_BOT_PROMPT_MAX_LENGTH,
 } from "@tangow/contracts";
@@ -195,7 +196,7 @@ export const builtinAgentTools: ConnectorTool[] = [
   {
     name: "browser_act",
     description:
-      'Run up to 24 click, fill or type steps by ref from the latest browser_snapshot or browser_act result, then return the page with fresh refs. When browser_run is offered, browser_act opens only once browser_run stops for a confirmation, a block or its step limit, or fails; a value browser_run asks for goes back to browser_run. Prefer this over computer_act for web pages. If the result includes fallback:"computer_act", use computer_act instead.',
+      'Run up to 24 click, fill or type steps by ref from the latest browser_snapshot or browser_act result, then return the page with fresh refs. When browser_run is offered, browser_act opens after sign_in fills a saved login, or once browser_run stops for a confirmation, a block or its step limit, or fails; a value browser_run asks for goes back to browser_run. Prefer this over computer_act for web pages. If the result includes fallback:"computer_act", use computer_act instead.',
     inputSchema: {
       type: "object",
       properties: {
@@ -217,6 +218,12 @@ export const builtinAgentTools: ConnectorTool[] = [
       },
       required: ["actions"],
     },
+  },
+  {
+    name: "sign_in",
+    description:
+      "Fill a saved website login from list_secrets into the current page. Pass the real password field ref from browser_snapshot, and the username field ref if present. For a two-page form, use the normal page tools for the username-only page. After filling, submit with browser_act. If the result is uncertain, inspect the page before continuing.",
+    inputSchema: z.toJSONSchema(SignInInput),
   },
   {
     // Offered only when the Space has a decision provider (selectBuiltinToolsForRun).
@@ -422,7 +429,7 @@ that merely narrate internal operations.`,
   {
     name: "request_secret",
     description:
-      "Collect a credential in a masked field. Supply credential to save a named API credential for the user at one HTTPS origin, initially allowed only on this bot, or connectionId for a one-use connector code. Use list_secrets to find available names. Only credentials already allowed on this bot can be reused or have their value replaced with replace: true. For website logins, CAPTCHA, passkeys, or anything that needs the live desktop, call request_takeover instead.",
+      "Collect a credential in a masked field. Supply credential to save a named API credential for the user at one HTTPS origin, initially allowed only on this bot, or connectionId for a one-use connector code. Use list_secrets to find available names. Only credentials already allowed on this bot can be reused or have their value replaced with replace: true. For saved website logins use sign_in. For other protected input on the desktop, call request_takeover.",
     // Exactly one destination: credential XOR connectionId. Sibling optionals
     // looked schema-valid to models but the executor rejects both and neither.
     inputSchema: {
@@ -432,7 +439,7 @@ that merely narrate internal operations.`,
           properties: {
             label: { type: "string" },
             purpose: { type: "string", enum: SecretAskPurpose.options },
-            credential: z.toJSONSchema(BotSecretDestination),
+            credential: z.toJSONSchema(ApiSecretDestination),
             replace: {
               type: "boolean",
               description: "Ask the user to replace an existing credential value.",

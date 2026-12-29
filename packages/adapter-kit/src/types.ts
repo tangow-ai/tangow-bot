@@ -1025,9 +1025,26 @@ export interface BrowserActResult {
 export type PageBrowserCommand =
   | { command: "navigate"; url: string }
   | { command: "snapshot" }
-  | { command: "act"; actions: BrowserActStep[] };
+  | { command: "act"; actions: BrowserActStep[] }
+  | ({ command: "sign_in" } & BrowserSignInRequest);
 
-export type PageBrowserResult = Partial<BrowserSnapshotResult & BrowserActResult> & { ok: boolean };
+export type PageBrowserResult = Omit<
+  Partial<BrowserSnapshotResult & BrowserActResult>,
+  "fallback"
+> & {
+  ok: boolean;
+  fallback?: "computer_act" | "request_takeover";
+  filled?: true;
+};
+
+export interface BrowserSignInRequest {
+  origin: string;
+  passwordRef: string;
+  usernameRef?: string;
+  username?: string;
+  /** Omit to check the destination and refs without filling. */
+  password?: string;
+}
 
 /** Typed questions about a text state, answered with probabilities. Not a text generator. */
 export interface DecisionCapabilities {

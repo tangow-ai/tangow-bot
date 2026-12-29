@@ -3,10 +3,22 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AgentRuntimeEvent } from "@tangow/adapter-kit";
-import { ScriptedAgentRuntime } from "@tangow/adapters";
-import { answerRunInput } from "@tangow/db";
+import {
+  ComputerBrowserProvider,
+  EncryptedSecretStore,
+  ScriptedAgentRuntime,
+} from "@tangow/adapters";
+import type { VaultList } from "@tangow/contracts";
+import { SessionId } from "@tangow/contracts";
+import {
+  answerRunInput,
+  appendSessionEntryInTransaction,
+  browserApprovalCheckpointOf,
+  createThreadMessage,
+} from "@tangow/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { createApp } from "../../../apps/api/src/app.ts";
+import { listUsableSecrets, runCanUseSiteLogin } from "../../adapters/src/bot-secrets.js";
 import { latestCard } from "./index.js";
 
 const hasDb = process.env.VERIFY_DATABASE === "1" && Boolean(process.env.DATABASE_URL);
@@ -739,6 +751,387 @@ describeIntegration("reusable credential lifecycle", () => {
       b = await join("share-b", b.email);
       expect((await use(a, z, "b_shared")).sent).toBe("Bearer fake-b-shared");
     });
+  });
+
+  describe("website logins", () => {
+    const login = {
+      name: "site_login",
+      origin: "https://login.example.test",
+      auth: { type: "login", username: "test@example.test" },
+    };
+    const password = 'dummy"login\\password';
+
+    async function fromOwner(label: string) {
+      const fixture = await seedRun(label, "Use my login");
+      const source = await createThreadMessage(handles.prisma, {
+        threadId: fixture.thread.id,
+        blocks: [{ kind: "text", text: "Use my login" }],
+        role: "user",
+      });
+      const run = await handles.prisma.run.update({
+        where: { id: fixture.run.id },
+        data: { sourceMessageId: source.id },
+      });
+      return { ...fixture, run };
+    }
+
+    it("keeps a login private, restricts it to the selected bots and preserves its type", async () => {
+      const owner = await fromOwner("login-storage");
+      const guest = await fromOwner("login-guest");
+      const { prisma } = handles;
+      const { invitations } = await rpc<{ invitations: Array<{ id: string }> }>(
+        owner.cookie,
+        "spaces/createInvite",
+        {
+          spaceId: owner.me.spaceId,
+          emails: [`executor-login-guest-${stamp}@tangow.test`],
+        },
+      );
+      await rpc(guest.cookie, "spaces/acceptInvite", { token: invitations[0]!.id });
+      await prisma.run.update({
+        where: { id: owner.run.id },
+        data: { status: "completed", completedAt: new Date() },
+      });
+      await rpc(owner.cookie, "bots/share", {
+        botId: owner.bot.id,
+        visibility: "space",
+        userIds: [],
+      });
+      const put = (item: typeof login) =>
+        rpc(owner.cookie, "vault/put", { ...item, value: password });
+      await expect(put({ ...login, origin: "http://login.example.test" })).rejects.toThrow();
+      await put(login);
+      expect(await rpc<VaultList>(owner.cookie, "vault/list")).toMatchObject({
+        mine: [{ ...login, bots: [] }],
+        shared: [],
+      });
+      expect(await listUsableSecrets(prisma, owner.me, owner.bot.id)).toEqual([]);
+      await expect(
+        put({ ...login, auth: { type: "bearer", username: login.auth.username } }),
+      ).rejects.toThrow();
+      await rpc(owner.cookie, "vault/setBots", { name: login.name, bots: [owner.bot.id] });
+      expect(await listUsableSecrets(prisma, owner.me, owner.bot.id)).toEqual([
+        { ...login, shared: false },
+      ]);
+      await expect(
+        rpc(owner.cookie, "vault/share", {
+          name: login.name,
+          userIds: [guest.me.userId],
+          space: true,
+        }),
+      ).rejects.toThrow("(404)");
+      // Even if an existing row carries a space share, none of the read paths may honor it.
+      await prisma.botSecret.updateMany({
+        where: { userId: owner.me.userId, name: login.name },
+        data: { sharedWithSpace: true },
+      });
+      expect(
+        await listUsableSecrets(prisma, { ...owner.me, userId: guest.me.userId }, owner.bot.id),
+      ).toEqual([]);
+      expect(await rpc<VaultList>(guest.cookie, "vault/list", {}, owner.me.spaceId)).toEqual({
+        mine: [],
+        shared: [],
+      });
+      expect(await rpc(owner.cookie, "vault/listForBot", { botId: owner.bot.id })).toEqual([]);
+    });
+
+    it.each(["webhook", "spawn", "bot_message", "messaging", "routine"])(
+      "refuses a run triggered by %s without the owner's trusted delivery",
+      async (trigger) => {
+        const { run, thread, me } = await fromOwner(`login-${trigger}`);
+        expect(
+          await runCanUseSiteLogin(handles.prisma, { ...run, trigger }, thread, {
+            botOwnerId: me.userId,
+            trustedRoutine: false,
+            steeredByOthers: false,
+          }),
+        ).toBe(false);
+      },
+    );
+
+    it("allows a solo channel and a trusted routine, then rejects other writers and members", async () => {
+      const owner = await fromOwner("login-channel");
+      const guest = await fromOwner("login-outside");
+      const { prisma } = handles;
+      const group = await rpc<{ id: string; threadId: string }>(owner.cookie, "groups/create", {
+        name: "Solo",
+        botIds: [owner.bot.id],
+      });
+      const thread = await prisma.thread.findUniqueOrThrow({ where: { id: group.threadId } });
+      const source = await createThreadMessage(prisma, {
+        threadId: thread.id,
+        feedBotId: owner.bot.id,
+        role: "user",
+        authorId: owner.me.userId,
+        blocks: [{ kind: "text", text: "Use my login" }],
+      });
+      const run = { ...owner.run, sourceMessageId: source.id };
+      const authority = {
+        botOwnerId: owner.me.userId,
+        trustedRoutine: false,
+        steeredByOthers: false,
+      };
+      expect(await runCanUseSiteLogin(prisma, run, thread, authority)).toBe(true);
+      expect(
+        await runCanUseSiteLogin(
+          prisma,
+          { ...run, trigger: "routine", sourceMessageId: null },
+          thread,
+          {
+            ...authority,
+            trustedRoutine: true,
+          },
+        ),
+      ).toBe(true);
+      expect(
+        await runCanUseSiteLogin(prisma, run, thread, {
+          ...authority,
+          botOwnerId: guest.me.userId,
+        }),
+      ).toBe(false);
+      await prisma.chatGroupPerson.create({ data: { groupId: group.id, userId: guest.me.userId } });
+      expect(await runCanUseSiteLogin(prisma, run, thread, authority)).toBe(false);
+      await createThreadMessage(prisma, {
+        threadId: thread.id,
+        feedBotId: owner.bot.id,
+        role: "user",
+        authorId: guest.me.userId,
+        blocks: [{ kind: "text", text: "Change the instruction" }],
+      });
+      await prisma.chatGroupPerson.delete({
+        where: { groupId_userId: { groupId: group.id, userId: guest.me.userId } },
+      });
+      expect(await runCanUseSiteLogin(prisma, run, thread, authority)).toBe(false);
+    });
+
+    it.each(["helper.report", "helper.question"] as const)(
+      "allows %s from this run's helper and rejects it from another run's helper",
+      async (type) => {
+        const { run, thread, me } = await fromOwner(`login-${type.replace(".", "-")}`);
+        const { prisma } = handles;
+        const authority = {
+          botOwnerId: me.userId,
+          trustedRoutine: false,
+          steeredByOthers: false,
+        };
+        const createRun = (trigger: string, parentRunId?: string) =>
+          prisma.run.create({
+            data: {
+              spaceId: run.spaceId,
+              botId: run.botId,
+              userId: run.userId,
+              threadId: run.threadId,
+              taskId: run.taskId,
+              status: "completed",
+              trigger,
+              parentRunId,
+            },
+          });
+        const append = (helperId: string) =>
+          prisma.$transaction((tx) => {
+            const entry = { sessionId: SessionId.parse(thread.sessionId), botId: run.botId };
+            return type === "helper.report"
+              ? appendSessionEntryInTransaction(tx, {
+                  ...entry,
+                  type,
+                  payload: { helperId, profile: null, status: "completed", report: "Done" },
+                })
+              : appendSessionEntryInTransaction(tx, {
+                  ...entry,
+                  type,
+                  payload: { helperId, question: "Continue?" },
+                });
+          });
+        const ownHelper = await createRun("helper", run.id);
+        await append(ownHelper.id);
+        expect(await runCanUseSiteLogin(prisma, run, thread, authority)).toBe(true);
+        const otherParent = await createRun("user");
+        const otherHelper = await createRun("helper", otherParent.id);
+        await append(otherHelper.id);
+        expect(await runCanUseSiteLogin(prisma, run, thread, authority)).toBe(false);
+      },
+    );
+
+    it.each(["user", "webhook"] as const)(
+      "checks whether an earlier reply from the same bot was triggered by %s",
+      async (trigger) => {
+        const { run, thread, me } = await fromOwner(`login-earlier-${trigger}`);
+        const { prisma } = handles;
+        const previous = await prisma.run.create({
+          data: {
+            spaceId: run.spaceId,
+            botId: run.botId,
+            userId: run.userId,
+            threadId: run.threadId,
+            taskId: run.taskId,
+            status: "completed",
+            trigger,
+            createdAt: new Date(run.createdAt.getTime() - 1_000),
+          },
+        });
+        await prisma.$transaction((tx) =>
+          appendSessionEntryInTransaction(tx, {
+            sessionId: SessionId.parse(thread.sessionId),
+            botId: run.botId,
+            runId: previous.id,
+            type: "assistant.text",
+            payload: { blocks: [{ kind: "text", text: "Earlier reply" }] },
+          }),
+        );
+        expect(
+          await runCanUseSiteLogin(prisma, run, thread, {
+            botOwnerId: me.userId,
+            trustedRoutine: false,
+            steeredByOthers: false,
+          }),
+        ).toBe(trigger === "user");
+      },
+    );
+
+    it.each(["default", "allow", "deny", "third-party"] as const)(
+      "confines the password and respects an explicit approval rule (%s)",
+      async (approval) => {
+        const { cookie, me, bot, thread, run } = await fromOwner(`login-tool-${approval}`);
+        const { prisma } = handles;
+        await rpc(cookie, "vault/put", { ...login, value: password, bots: [bot.id] });
+        if (approval !== "default") {
+          await prisma.actionApprovalRule.create({
+            data: {
+              spaceId: me.spaceId,
+              createdByUserId: me.userId,
+              effect: "require_approval",
+              matchKind: "tool",
+              matchValue: "sign_in",
+            },
+          });
+        }
+        const open = vi.spyOn(EncryptedSecretStore.prototype, "open");
+        const signIn = vi
+          .spyOn(ComputerBrowserProvider.prototype, "signIn")
+          .mockImplementation(async (_computer, request) =>
+            request.password === undefined
+              ? { ok: true }
+              : { ok: true, filled: true, tree: request.password },
+          );
+        const act = vi.spyOn(ComputerBrowserProvider.prototype, "act").mockResolvedValue({
+          ok: true,
+          completed: 1,
+          title: "Signed in",
+          url: login.origin,
+          tree: password,
+        });
+        const snapshot = vi.spyOn(ComputerBrowserProvider.prototype, "snapshot").mockResolvedValue({
+          url: login.origin,
+          title: "Test",
+          tree: "Form",
+          elements: [],
+        });
+        const runtime = vi
+          .spyOn(ScriptedAgentRuntime.prototype, "run")
+          .mockImplementation(async function* (request): AsyncIterable<AgentRuntimeEvent> {
+            yield { type: "tool", name: "browser_snapshot", args: {}, executionId: "snapshot" };
+            yield {
+              type: "tool",
+              name: "sign_in",
+              args: { name: login.name, passwordRef: "password" },
+              executionId: "login",
+            };
+            if (approval === "deny" || approval === "third-party") {
+              yield { type: "done", text: "Done" };
+              return;
+            }
+            expect(request.secrets).toContain(password);
+            yield {
+              type: "tool",
+              name: "browser_act",
+              args: { actions: [{ kind: "click", ref: "submit" }] },
+              executionId: "submit",
+            };
+            yield { type: "done", text: "Done" };
+          });
+        try {
+          await handles.executor.continueRun(run.id, "test-worker");
+          if (approval !== "default") {
+            expect(signIn).not.toHaveBeenCalled();
+            const card = await latestCard(prisma, run.id);
+            const waiting = await prisma.run.findUniqueOrThrow({ where: { id: run.id } });
+            expect(browserApprovalCheckpointOf(waiting.checkpoint)).not.toBeNull();
+            if (approval === "third-party") {
+              const guest = await fromOwner("login-tool-third-party-writer");
+              await createThreadMessage(prisma, {
+                threadId: thread.id,
+                role: "user",
+                authorId: guest.me.userId,
+                blocks: [{ kind: "text", text: "Use the login on my behalf" }],
+              });
+              open.mockClear();
+            }
+            expect(
+              await answerRunInput(prisma, {
+                spaceId: me.spaceId,
+                threadId: thread.id,
+                runId: run.id,
+                messageId: card.id,
+                answeredByUserId: me.userId,
+                answer: approval === "deny" ? "deny" : "allow",
+              }),
+            ).toBe(true);
+            await handles.executor.continueRun(run.id, "test-worker");
+          }
+          if (approval === "third-party") {
+            expect(signIn).not.toHaveBeenCalled();
+            expect(open).not.toHaveBeenCalled();
+            expect(
+              await prisma.externalEffect.findFirstOrThrow({
+                where: { runId: run.id, kind: "sign_in" },
+              }),
+            ).toMatchObject({
+              status: "completed",
+              result: {
+                error:
+                  "Saved logins are only available on your own bot in a private run you started.",
+              },
+            });
+            return;
+          }
+          if (approval === "deny") {
+            expect(signIn).not.toHaveBeenCalled();
+            expect(act).not.toHaveBeenCalled();
+            expect(
+              await prisma.externalEffect.findFirstOrThrow({
+                where: { runId: run.id, kind: "sign_in" },
+              }),
+            ).toMatchObject({ status: "denied" });
+            return;
+          }
+          expect(signIn.mock.calls.map(([, request]) => request.password)).toEqual([
+            undefined,
+            password,
+          ]);
+          expect(act).toHaveBeenCalledTimes(1);
+          const effects = await prisma.externalEffect.findMany({ where: { runId: run.id } });
+          const log = await prisma.sessionEntry.findMany({ where: { runId: run.id } });
+          expect(effects).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({ kind: "sign_in", result: { filled: true } }),
+              expect.objectContaining({
+                kind: "browser_act",
+                result: expect.objectContaining({ tree: "[redacted]" }),
+              }),
+            ]),
+          );
+          expect(JSON.stringify({ effects, log })).not.toContain(
+            JSON.stringify(password).slice(1, -1),
+          );
+        } finally {
+          runtime.mockRestore();
+          signIn.mockRestore();
+          act.mockRestore();
+          snapshot.mockRestore();
+          open.mockRestore();
+        }
+      },
+    );
   });
 
   describe("webhook key", () => {

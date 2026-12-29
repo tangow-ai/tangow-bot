@@ -5,6 +5,7 @@ import type {
   BrowserNavigateRequest,
   BrowserNavigateResult,
   BrowserProvider,
+  BrowserSignInRequest,
   BrowserSnapshotNode,
   BrowserSnapshotRequest,
   BrowserSnapshotResult,
@@ -154,6 +155,32 @@ export class ComputerBrowserProvider implements BrowserProvider {
     };
   }
 
+  async signIn(
+    computer: ComputerRef,
+    request: BrowserSignInRequest,
+    context: AdapterContext,
+  ): Promise<PageBrowserResult> {
+    const passwordSent = request.password !== undefined;
+    try {
+      if (!this.canUseInProcess(computer)) {
+        const result = await this.runLive(computer, { command: "sign_in", ...request }, context);
+        if (result.ok && !result.uncertain && (result.filled === true) === passwordSent) {
+          return passwordSent ? { ok: true, filled: true } : { ok: true };
+        }
+        if (result.ok === false) {
+          return {
+            ok: false,
+            fallback: "request_takeover",
+            uncertain: passwordSent && result.uncertain !== false,
+          };
+        }
+      }
+    } catch {
+      // The exception may come from a transport that handled plaintext.
+    }
+    return { ok: false, fallback: "request_takeover", uncertain: passwordSent };
+  }
+
   private canUseInProcess(computer: ComputerRef): boolean {
     return computer.kind === "fake";
   }
@@ -175,7 +202,7 @@ export class ComputerBrowserProvider implements BrowserProvider {
               fallback: "computer_act" as const,
               uncertain: false,
             };
-      if (result?.ok === true) {
+      if (result?.ok === true && request.command !== "sign_in") {
         if (typeof result.url !== "string" || typeof result.title !== "string") {
           throw new Error("Incomplete page browser response");
         }
@@ -196,6 +223,13 @@ export class ComputerBrowserProvider implements BrowserProvider {
       }
       return result;
     } catch (error) {
+      if (request.command === "sign_in") {
+        return {
+          ok: false,
+          fallback: "request_takeover",
+          uncertain: request.password !== undefined,
+        };
+      }
       context.signal.throwIfAborted();
       return {
         uncertain: request.command === "act",
