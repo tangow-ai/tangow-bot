@@ -420,6 +420,7 @@ async function runNight(
     const choice = agentModelChoice(userId, bot.space.memberships[0], bot);
     const secrets: string[] = [];
     const selected = await memoryHarness(deps, scope, choice, secrets, signal);
+    if ("error" in selected) throw new Error(selected.error);
     if (typeof setup !== "function" && setup.localOnly && !localMemoryOnly(selected.model)) return;
     const preferred = await memoryModel(
       "night",

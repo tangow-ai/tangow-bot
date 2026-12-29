@@ -83,7 +83,9 @@ export async function readMessages(
       select: { id: true },
     });
     if (restricted)
-      throw new ToolError("This bot only uses a local model, so its messages cannot be read here.");
+      throw new ToolError(
+        "This bot uses a local or unavailable model, so its messages cannot be read here.",
+      );
     const available = await remoteMemoryBots(memory, userId, {});
     throw new ToolError(
       `No bot with this name. Bots you can read: ${available.map((item) => `${clean(item.name)} — ${label(item)}`).join(", ") || "none"}.`,

@@ -326,6 +326,24 @@ it("stops the running search when the HTTP client disconnects", async () => {
   await client.close();
 });
 
+it("explains how to restore a missing model without attempting a run", async () => {
+  const descriptor = runtime.describe();
+  const descriptorSpy = vi.spyOn(runtime, "describe").mockReturnValue({
+    ...descriptor,
+    capabilities: { ...descriptor.capabilities, scripted: false },
+  });
+  const run = vi.spyOn(runtime, "run");
+  try {
+    expect((await call("ask_memory", { question })).content[0]?.text).toContain(
+      "connect one in Tangow",
+    );
+    expect(run).not.toHaveBeenCalled();
+  } finally {
+    descriptorSpy.mockRestore();
+    run.mockRestore();
+  }
+});
+
 it("cannot wake a missing primary or send a local-only bot's history to a model", async () => {
   const { prisma } = database;
   const {
@@ -340,7 +358,9 @@ it("cannot wake a missing primary or send a local-only bot's history to a model"
       data: { modelProvider: "local", modelId: "offline" },
     });
     expect((await call("ask_memory", { question })).isError).toBe(true);
-    expect((await call("read_messages", { bot: botId })).content[0]?.text).toContain("local model");
+    expect((await call("read_messages", { bot: botId })).content[0]?.text).toContain(
+      "local or unavailable model",
+    );
     await prisma.user.update({ where: { id: userId }, data: { primaryBotId: null } });
     const missing = await call("ask_memory", { question });
     expect(missing.content[0]?.text).toMatch(/main bot/i);
