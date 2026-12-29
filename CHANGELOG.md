@@ -15,97 +15,11 @@ How to write an entry:
 
 ## [Unreleased]
 
-### 2026-12-29
-
-#### Changed
-
-- On web, desktop and mobile, bots can now use memory in a channel while you’re the only person there, and adding another person stops ongoing runs and turns memory off.
-
-#### Fixed
-
-- On iPhone, messages scrolling under the top of a conversation, Home, Your turn and the Library now fade out smoothly instead of showing horizontal lines.
-
-### 2026-12-28
-
-#### Added
-
-- **Paste images into a conversation on iPhone and Android.** Touch and hold the message field and choose Paste to preview the image before sending it, even when the field is empty.
-- **Swipe between spaces on web and desktop.** Swipe the Home list sideways with two fingers on the trackpad, or one on a touch screen: as on iPhone, it follows your fingers and moves one space at a time. All spaces now has its own dot, after the spaces’.
-- **You can add and correct memories on web, desktop and mobile.** In Settings → Memory, add a fact about yourself or a space, or select a memory to edit it. You can also correct a bot’s own memories on its Knowledge tab.
-- **Your primary bot can review connected apps at night on web, desktop and mobile.** It remembers lasting facts from your own activity and keeps other findings under “Noticed in your apps” for you to save or delete. In Settings → Memory, you can switch off nightly reading for any app.
-
-#### Changed
-
-- On web and desktop, group chats with your bots are now called channels everywhere, as on the card a bot shows to propose one.
-- On web, desktop and mobile, your morning check-in now uses the past two weeks of nightly app reviews to find unanswered requests with fewer broad searches of the same days.
-- On web, desktop and mobile, nightly reviews now pick up where each app left off and cover up to seven days of missed activity.
-- On mobile, group chats with your bots are now called channels everywhere, as on the card a bot shows to propose one.
-- On web, desktop and mobile, your morning check-in can spot conflicts across your private bots and ask about a pattern from the past few days, even when nothing is due today.
-- On web, desktop and mobile, your bots now say “channel” for a chat you share with them, the word the app uses.
-
-#### Fixed
-
-- On web, desktop and mobile, Slack direct message drafts from Claude Code and Codex now show the recipient’s name when the bot found it in a Slack lookup during the same run.
-- On web, desktop and mobile, check-ins from Claude Code and Codex can now show a draft below the message for you to review and send.
-- On web, desktop and mobile, check-ins and nightly reviews can now search public and private messages together in connected apps while still blocking writes.
-- On web, desktop and mobile, nightly reviews can read more of your connected apps after looking up how to use their tools.
-- On mobile, the screen for a new channel now has a close button; on iPhone it is a cross, which the new space and new bot screens now use too.
-- On iPhone, photos taken with the camera or picked from the library now attach instead of being skipped as too large or as an unsupported type.
-
-### 2026-12-27
-
-#### Added
-
-- **Your primary bot can find and correct facts saved by your other private bots.** Ask in your private chat on web, desktop or mobile. Corrections stay with the original bot. Scheduled check-ins can also draw on what you’ve saved in other spaces.
-- **Your primary bot can remember and correct facts for any of your spaces.** Tell it which space a fact belongs to in your private chat on web, desktop or mobile.
-- **You can turn on nightly memory reviews on web, desktop and mobile.** Choose a review model in Settings → Memory, check the last review or retry a failed one. Open Removed in a bot’s Knowledge tab to restore a memory.
-
-#### Changed
-
-- On source installations, `./tangow update` now asks Docker to trim the shared build cache to 20 GB after a successful update and keeps previous images available.
-- On web, desktop and mobile, bots now keep narrow personal details and one-off corrections with the bot you told and reserve About you for context useful across topics.
-- Nightly reviews now merge duplicate memories across private bots and move shared facts to the right space or to About you on web, desktop and mobile.
-- When one of your private bots asks another to help you, the second bot can now use your preferences and what you’ve saved about its space on web, desktop and mobile.
-- A bot’s Activity now shows chat replies, routine runs and background tasks together on web, desktop and mobile, whether debug mode is on or off.
-- Self-hosted installations no longer include the standalone command for converting older memory notes, which remain editable.
-
-#### Fixed
-
-- On self-hosted Docker installations, `./tangow update` no longer reports a readiness failure when the supervisor image is unchanged.
-- Nightly reviews now use dates from older notes and can save unrelated facts from one line separately so you can correct or delete each one.
-- Bots in automatic mode now use Everyday for nightly memory reviews unless you choose a review model.
-- On web, desktop and mobile, Usage now lists memory reviews and new memory searches separately under Categories.
-
 ### 2026-12-26
 
-#### Added
-
-- **Choose which model searches your memory.** In Settings → Memory on web, desktop and mobile, pick a connected model or leave each bot on its own. Local bots always search locally.
-- **Your bot can look up past decisions in a private chat.** On web, desktop and mobile, it can check saved memories, notes and earlier messages before answering. Your primary bot can also check your conversations with your other bots across spaces, except those using local models.
-- **Your bot can correct what it remembers.** When a meeting moves, tell your bot the new room in a web, desktop or mobile chat. It can update the saved location instead of keeping both rooms.
-- **You can open the conversation behind a memory and delete individual memories.** On web, desktop and mobile, find dated personal and space memories in Settings and bot and team memories in Knowledge. Existing notes stay editable.
-- **Your bots can remember your preferences across spaces.** On web, desktop and mobile, a preference you share in a private chat with your own bot can help your other bots everywhere. Details about a team or client stay in that space, and project decisions and lessons learned by local models stay with the bot you told.
-
-#### Changed
-
-- When you delete a bot and keep memories, each person keeps their own notes and memories, and the bot’s team memory is deleted.
-- Bots answering another bot, a linked phone or a team chat no longer read the private memories you keep for a space.
-
-#### Reverted
-
-- Tangow now saves memories only in its own database. Upgrading deletes your saved Supermemory and Serenity keys, and bots stop reading facts from those services. To delete data held by either service, remove it from your account there.
-
 #### Fixed
 
-- On web, desktop and mobile, Memory now sits under your account in Settings and shows your personal memories from all your spaces together.
-- Your bot can now correct an older memory even when it has too many memories to read them all at once.
-- Bots are less likely to save a one-off request as a lasting preference or save a preference they already know.
-- In a private chat, your bot now remembers your preferences and space details when it picks up where a background helper left off.
-- When your bot catches up on messages, it now respects which requests came from you when saving skills, setting up routines and offering to create a bot.
-- On web, desktop and mobile, saving an older memory draft now keeps your edits open and warns you if a bot or another editor has saved changes since you opened it.
-- Bots now wait for your confirmation before remembering a decision another bot reported.
 - In group chats, bots no longer use your memory, the team's memory or your scratchpad, and for now they save nothing from the group to memory.
-- Mobile notifications reach all your signed-in phones and tablets, and signing out on one leaves the others connected.
 
 ### 2026-12-25
 
@@ -464,10 +378,6 @@ How to write an entry:
 - Sending a photo or file of a few megabytes in a chat no longer fails with a server error or a failed run, on web, desktop and mobile.
 
 ### 2026-11-28
-
-#### Added
-
-- **Save and share API keys in your Vault.** On web, desktop, and mobile, add a key yourself or save it when a bot asks for one, then find it in the Vault. Keep keys private or share them with people in your space without revealing the key values.
 
 #### Fixed
 
