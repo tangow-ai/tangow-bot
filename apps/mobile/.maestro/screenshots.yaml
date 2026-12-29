@@ -783,6 +783,7 @@ tags:
 - tapOn: "Actions for Writer"
 - tapOn: "Set as primary bot"
 - assertVisible: "Writer will no longer be shared.*"
+- assertVisible: "Set as primary"
 - takeScreenshot: "33b-primary-confirm"
 - tapOn: "Cancel"
 - tapOn: "Knowledge"

@@ -408,7 +408,7 @@ export function PrimaryBotDialog({
               });
             }}
           >
-            <Trans context="confirmation">Set as primary bot</Trans>
+            <Trans>Set as primary</Trans>
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

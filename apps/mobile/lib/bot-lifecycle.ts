@@ -2,7 +2,7 @@ import type { Bot } from "@tangow/contracts";
 import { choosePrimaryBot } from "@tangow/core";
 import { Alert } from "react-native";
 import { rpc } from "./api";
-import { getActiveUiLocale, t } from "./i18n";
+import { t } from "./i18n";
 
 export function confirmDeleteBot(bot: { id: string; name: string }, onDeleted: () => void) {
   const remove = async (deleteMemories: boolean) => {
@@ -86,7 +86,7 @@ export function setPrimaryBot(bot: Pick<Bot, "id" | "name" | "isShared">, onSet:
       [
         { text: t("Cancel"), style: "cancel" },
         {
-          text: getActiveUiLocale() === "en" ? t("Set as primary bot") : t("Set as primary"),
+          text: t("Set as primary"),
           onPress: () => void choose(true).then(onSet, failed),
         },
       ],

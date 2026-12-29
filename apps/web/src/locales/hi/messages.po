@@ -22,8 +22,7 @@ msgid "{name} will no longer be shared. Other people will lose access."
 msgstr "{name} को अब शेयर नहीं किया जाएगा। दूसरे लोगों की पहुँच खत्म हो जाएगी।"
 
 #: src/pages/shell/dialogs.tsx:411
-msgctxt "confirmation"
-msgid "Set as primary bot"
+msgid "Set as primary"
 msgstr "मुख्य बॉट बनाएं"
 
 #: src/pages/ShareBotDialog.tsx:163

@@ -66,7 +66,7 @@ test("the primary bot alone sits pinned above the spaces", async ({ page }, test
   await page.keyboard.press("Escape");
   await chooseScout();
   await captureScreenshot(page, testInfo, "primary-confirm-phone");
-  await dialog.getByRole("button", { name: "Set as primary bot" }).click();
+  await dialog.getByRole("button", { name: "Set as primary", exact: true }).click();
   await expect(phonePrimary).toHaveAccessibleName(/^Scout/);
   expect(await rpc(page, "bots/sharing", { botId })).toMatchObject({ visibility: "private" });
 });

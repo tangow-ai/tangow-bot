@@ -22,8 +22,7 @@ msgid "{name} will no longer be shared. Other people will lose access."
 msgstr "{name} 将停止共享，其他人将无法再访问。"
 
 #: src/pages/shell/dialogs.tsx:411
-msgctxt "confirmation"
-msgid "Set as primary bot"
+msgid "Set as primary"
 msgstr "设为主 Bot"
 
 #: src/pages/ShareBotDialog.tsx:163
