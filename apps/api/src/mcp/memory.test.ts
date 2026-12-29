@@ -469,7 +469,10 @@ describe("reading messages", () => {
       for (const [source, text] of [
         ["card", "Yes"],
         ["channel", formatWebhookPrompt({ event: "build", payload: "Delivery data" })],
+        ["app", formatWebhookPrompt({ event: "build", payload: "Older delivery" })],
+        ["app", 'Run routine "Triage":\nCheck it\n\nInbound webhook payload:\nOlder payload'],
         ["channel", "Got it"],
+        ["app", 'Run routine "Triage" for me'],
         ["parent", "Internal request"],
       ] as const) {
         await appendSessionEntryInTransaction(tx, {
@@ -485,6 +488,7 @@ describe("reading messages", () => {
       { from: "bot", text: "Send the report?" },
       { from: "user", text: "Yes" },
       { from: "user", text: "Got it" },
+      { from: "user", text: 'Run routine "Triage" for me' },
     ]);
   });
 
