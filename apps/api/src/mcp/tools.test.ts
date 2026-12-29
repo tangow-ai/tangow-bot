@@ -434,10 +434,14 @@ describe("MCP configuration tools", () => {
       expect.soft((await tool(name, args)).isError, name).toBe(true);
     }
     const where = { id: routineId };
-    await database.prisma.routine.update({ where, data: { requireToolApproval: false } });
+    await database.prisma.routine.update({
+      where,
+      data: { requireToolApproval: false, untrustedPrompt: false },
+    });
     expect((await tool("update_routine", { routineId, prompt: "Original" })).isError).toBeFalsy();
     expect(await database.prisma.routine.findUnique({ where })).toMatchObject({
       requireToolApproval: false,
+      untrustedPrompt: false,
     });
     expect((await tool("update_routine", { routineId, prompt: "Revised" })).isError).toBeFalsy();
     expect(await database.prisma.routine.findUnique({ where })).toMatchObject({
@@ -446,6 +450,31 @@ describe("MCP configuration tools", () => {
       untrustedPrompt: true,
     });
   });
+
+  it.each(["githubEnabled", "webhookEnabled"] as const)(
+    "restores approval only when MCP enables %s",
+    async (trigger) => {
+      const app = createRouterClient(router, { context: { actor } });
+      const { id: routineId } = await app.routines.create({
+        botId: ownBotId,
+        name: "Scheduled",
+        prompt: "Report",
+        active: false,
+        crons: ["0 8 * * *"],
+        timezone: "UTC",
+        requireToolApproval: false,
+      });
+      const read = () => database.prisma.routine.findUniqueOrThrow({ where: { id: routineId } });
+      await app.routines.update({ routineId, [trigger]: true });
+      expect(await read()).toMatchObject({ requireToolApproval: false, [trigger]: true });
+      expect((await tool("update_routine", { routineId, [trigger]: true })).isError).toBeFalsy();
+      expect(await read()).toMatchObject({ requireToolApproval: false });
+      await app.routines.update({ routineId, [trigger]: false });
+      const reply = await tool("update_routine", { routineId, [trigger]: true });
+      expect(reply.structuredContent!.result).toMatchObject({ [trigger]: true });
+      expect(await read()).toMatchObject({ requireToolApproval: true, untrustedPrompt: false });
+    },
+  );
 
   it("cannot claim the first bot or install automatic wakes", async () => {
     const { prisma } = database;

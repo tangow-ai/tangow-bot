@@ -3167,14 +3167,19 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         if (context.viaMcp && change.crons?.length && !(change.active ?? existing.active)) {
           nextRoutineDate(change.crons, change.timezone ?? existing.timezone);
         }
-        // Only a person can extend their approval opt-out to a different prompt.
+        // A person's approval opt-out covers the prompt and external triggers they chose.
         const promptPolicy: { untrustedPrompt?: boolean; requireToolApproval?: true } = {};
-        if (change.prompt !== undefined) {
-          if (!context.viaMcp) promptPolicy.untrustedPrompt = false;
-          else if (change.prompt !== existing.prompt) {
-            promptPolicy.untrustedPrompt = true;
+        if (context.viaMcp) {
+          const newPrompt = change.prompt !== undefined && change.prompt !== existing.prompt;
+          if (newPrompt) promptPolicy.untrustedPrompt = true;
+          if (
+            newPrompt ||
+            (change.webhookEnabled && !existing.webhookEnabled) ||
+            (change.githubEnabled && !existing.githubEnabled)
+          )
             promptPolicy.requireToolApproval = true;
-          }
+        } else if (change.prompt !== undefined) {
+          promptPolicy.untrustedPrompt = false;
         }
         const updated = await updateRoutine(
           deps,

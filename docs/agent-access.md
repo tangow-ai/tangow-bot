@@ -21,7 +21,7 @@ This permission (`tangow:configure`) applies to one space. If the client request
 | --- | --- |
 | `list_bots`, `create_bot`, `update_bot` | Name, title, description and instructions. Set up your primary bot in Tangow first. A creation key (`spawnKey`) makes a retry safe. |
 | `list_channels`, `create_channel`, `update_channel` | Name, description, bots and which bot answers by default. The same bot membership rules apply as in Tangow. The agent cannot add or remove people. |
-| `list_routines`, `create_routine`, `update_routine` | Name, prompt, recurring schedules, timezone, webhook and GitHub triggers, notifications and whether the routine is active. New schedules use your timezone when available, otherwise UTC. One-time reminders and message triggers stay in Tangow. The agent cannot turn off tool approval. Changing a prompt restores the approval requirement. |
+| `list_routines`, `create_routine`, `update_routine` | Name, prompt, recurring schedules, timezone, webhook and GitHub triggers, notifications and whether the routine is active. New schedules use your timezone when available, otherwise UTC. One-time reminders and message triggers stay in Tangow. The agent cannot turn off tool approval. Changing a prompt or enabling a webhook or GitHub trigger through MCP restores the approval requirement. |
 | `list_skills`, `read_skill`, `create_skill`, `update_skill` | Read skill descriptions, visibility and available Markdown bodies. Create or edit reusable instructions. Read-only skills cannot be edited. For skills on a shared volume, Tangow returns only metadata and an empty body. |
 | `get_team_design_guide` | Read guidance for planning a team with you before making changes. |
 
