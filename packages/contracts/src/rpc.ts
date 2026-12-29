@@ -2,7 +2,6 @@ import type { InferContractRouterOutputs } from "@orpc/contract";
 import { eventIterator, oc } from "@orpc/contract";
 import * as z from "zod";
 import { ATTACHMENT_MAX_BASE64_LENGTH, ATTACHMENT_MAX_COUNT } from "./attachments.js";
-import { BrowserProxySettingSchema } from "./browser-proxy.js";
 import {
   BotSecretDestination,
   BotSecretName,
@@ -10,6 +9,7 @@ import {
   VaultPutInput,
   VaultShareInput,
 } from "./bot-secrets.js";
+import { BrowserProxySettingSchema } from "./browser-proxy.js";
 import {
   AccountMemoryGroupSchema,
   ActionApprovalRuleSchema,
