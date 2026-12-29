@@ -15,11 +15,16 @@ How to write an entry:
 
 ## [Unreleased]
 
-### 2026-12-29
+### 2026-12-30
 
 #### Added
 
 - **Ask about your Tangow memories and set up bots from another agent.** On web or desktop, choose whether an [MCP client](docs/agent-access.md) can read memories and direct conversations across your spaces, configure bots, channels, routines and skills in one space, or both. Revoke access in External agents.
+
+### 2026-12-29
+
+#### Added
+
 - **Nightly review now saves decisions in channels you created.** On web, desktop and mobile, everyone in the channel can find and correct them in Channel settings → Memory.
 - **Ask privately what your channels decided on web, desktop and mobile.** Your primary bot can look up saved decisions in any channel you belong to across spaces. Other bots can look them up in channels you share with them.
 - **Share photos and text with Tangow from the iPhone share sheet.** Send up to four photos, selected text or a link to a bot or group with an optional message. Photos are sent without their location.
