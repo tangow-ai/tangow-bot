@@ -2509,3 +2509,22 @@ it("leaves other creators’ channels and local-only channels out of remote revi
   expect(f.runs).toHaveLength(1);
   expect(f.runs[0]!.prompt).toContain("Print on blue paper");
 });
+
+it("shows deleted correction histories in every batch and retains late deletions", async () => {
+  const { f, sessionId, groupId, save } = await channelNight("history");
+  await fillChannel(sessionId);
+  const blue = await save("Blue paper");
+  const red = await save("Red paper", blue.id);
+  const green = await save("Green paper", red.id);
+  const late = await save("Black ink");
+  await deleteGroupMemory(prisma, f.actor, { groupId, ...green });
+  await f.night(async () => {
+    if (f.runs.length === 1) await deleteGroupMemory(prisma, f.actor, { groupId, ...late });
+  });
+  const [first, second] = f.runs.map((r) => JSON.parse(r.prompt));
+  expect.soft(first.deleted.sort()).toEqual(["Blue paper", "Green paper", "Red paper"]);
+  expect
+    .soft(second.deleted.sort())
+    .toEqual(["Black ink", "Blue paper", "Green paper", "Red paper"]);
+  expect(await prisma.memory.findMany({ where: { groupId } })).toMatchObject([late]);
+});

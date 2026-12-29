@@ -514,12 +514,17 @@ async function reviewChannels(
         _max: { seq: true },
       });
       const end = head._max.seq ?? -1;
-      const deleted = await prisma.memory.findMany({
-        where: { groupId, endedAt: { not: null } },
-        select: { id: true, text: true },
-      });
-      let cursor = thread.dreamedSeq ?? -1;
-      if (cursor >= end && !deleted.length) continue;
+      const deletions = () => prisma.$queryRaw<{ id: string; text: string }[]>`
+        WITH RECURSIVE deleted AS (
+          SELECT id, text FROM memories WHERE "groupId" = ${groupId} AND "endedAt" IS NOT NULL
+          UNION ALL
+          SELECT m.id, m.text FROM memories m JOIN deleted d ON m."replacedById" = d.id
+          WHERE m."groupId" = ${groupId}
+        ) SELECT * FROM deleted`;
+      const initial = await deletions();
+      const start = thread.dreamedSeq ?? -1;
+      let cursor = start;
+      if (cursor >= end && !initial.length) continue;
       const authors = await groupThreadPeople(prisma, { groupId, sessionId });
       const people = new Map(authors.map((p) => [p.userId, p.name]));
       const ids = members.map(({ botId }) => botId);
@@ -532,7 +537,7 @@ async function reviewChannels(
         if (!bot) return failed;
         if (!(await prisma.chatGroup.count({ where: { ...readable, id: groupId } })))
           continue channels;
-        if (cursor !== (thread.dreamedSeq ?? -1))
+        if (cursor !== start)
           await prisma.thread.update({ where: { id: threadId }, data: { dreamedSeq: cursor } });
         if (finished) break;
         const page = await messages(
@@ -547,6 +552,7 @@ async function reviewChannels(
           where: activeMemories({ userId, spaceId }, { scope: "group", groupId }),
           select: { id: true, text: true, createdAt: true },
         });
+        const deleted = cursor === start ? initial : await deletions();
         const reviewed = await runNight(deps, bot, {
           localOnly,
           prompt: JSON.stringify({
@@ -562,9 +568,9 @@ async function reviewChannels(
         cursor = through;
         finished = batch.length === page.length;
       }
-      if (deleted.length)
+      if (initial.length)
         await prisma.memory.deleteMany({
-          where: { groupId, endedAt: { not: null }, id: { in: deleted.map((row) => row.id) } },
+          where: { groupId, endedAt: { not: null }, id: { in: initial.map((row) => row.id) } },
         });
     } catch (error) {
       deps.shutdownSignal?.throwIfAborted();
