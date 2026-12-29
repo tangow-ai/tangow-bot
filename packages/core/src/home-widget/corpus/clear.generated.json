@@ -1,0 +1,10 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "layout": null
+  },
+  "expected": {
+    "frames": [],
+    "expiresAt": null
+  }
+}
