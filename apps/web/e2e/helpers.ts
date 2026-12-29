@@ -16,8 +16,13 @@ export function activeBotId(page: Page) {
   return id;
 }
 
-export async function rpc<T>(page: Page, procedure: string, body: unknown): Promise<T> {
-  const response = await page.request.post(`/rpc/${procedure}`, { data: { json: body } });
+export async function rpc<T>(
+  page: Page,
+  procedure: string,
+  body: unknown,
+  headers?: Record<string, string>,
+): Promise<T> {
+  const response = await page.request.post(`/rpc/${procedure}`, { data: { json: body }, headers });
   const parsed = (await response.json()) as { json?: T; error?: { message?: string } };
   if (!response.ok() || parsed.error) {
     throw new Error(`${procedure} ${response.status()}: ${parsed.error?.message ?? "failed"}`);

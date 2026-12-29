@@ -589,8 +589,19 @@ test("the space owner manages an environment secret with shared bots and no valu
   await guest.goto(inviteUrl);
   await guest.getByRole("button", { name: "Join", exact: true }).click();
   await guest.waitForURL(/\/app/);
-  const guestBot = await createNamedBot(guest, "Shared runner");
-  await rpc(guest, "bots/share", { botId: guestBot, visibility: "space", userIds: [] });
+  const headers = { "x-tangow-space-id": spaceId };
+  const sharedRunner = await rpc<{ id: string }>(
+    guest,
+    "bots/create",
+    { name: "Shared runner", title: "", description: "", computerMode: "team" },
+    headers,
+  );
+  await rpc(
+    guest,
+    "bots/share",
+    { botId: sharedRunner.id, visibility: "space", userIds: [] },
+    headers,
+  );
 
   await rpc(page, "agentSecrets/put", { name: "LEGACY_TOKEN", value: first, bots: "all" });
   await page.reload();
@@ -642,7 +653,7 @@ test("the space owner manages an environment secret with shared bots and no valu
   await expect(dialog).toBeHidden();
   await expect
     .poll(async () => rpc<{ name: string; bots: string[] }[]>(page, "agentSecrets/list", undefined))
-    .toContainEqual(expect.objectContaining({ name: "LEGACY_TOKEN", bots: [guestBot] }));
+    .toContainEqual(expect.objectContaining({ name: "LEGACY_TOKEN", bots: [sharedRunner.id] }));
 
   await add.click();
   await page.getByRole("menuitem", { name: "Environment secret", exact: true }).click();
