@@ -297,7 +297,14 @@ import {
   threadHead,
   threadSnapshot,
 } from "./thread-target.js";
-import { listVault, putVaultItem, removeVaultItem, shareVaultItem } from "./vault.js";
+import {
+  listVault,
+  listVaultForBot,
+  putVaultItem,
+  removeVaultItem,
+  setVaultItemBots,
+  shareVaultItem,
+} from "./vault.js";
 import {
   disconnectVoiceCredential,
   listVoiceCatalog,
@@ -4876,6 +4883,16 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
     vault: {
       list: authed.vault.list.handler(async ({ context }) =>
         listVault({ prisma: deps.prisma, secrets: deps.vaultSecrets }, context.actor),
+      ),
+      listForBot: authed.vault.listForBot.handler(async ({ context, input }) =>
+        listVaultForBot(
+          { prisma: deps.prisma, secrets: deps.vaultSecrets },
+          context.actor,
+          input.botId,
+        ),
+      ),
+      setBots: authed.vault.setBots.handler(async ({ context, input }) =>
+        setVaultItemBots({ prisma: deps.prisma, secrets: deps.vaultSecrets }, context.actor, input),
       ),
       put: authed.vault.put.handler(async ({ context, input }) =>
         putVaultItem({ prisma: deps.prisma, secrets: deps.vaultSecrets }, context.actor, input),

@@ -295,6 +295,7 @@ import {
   returnBotMessageOutcome,
 } from "./bot-messages.js";
 import {
+  BOT_SECRET_NOT_ALLOWED,
   findBotSecret,
   listUsableSecrets,
   normalizeSecretDestination,
@@ -4591,6 +4592,20 @@ export function createRunExecutor(deps: ExecutorDeps) {
             const gate = resolveDuplicateEffectGate(applied.effect, name);
             if (gate.action === "return") {
               if (name === "request_secret") {
+                if (
+                  args.credential &&
+                  gate.result &&
+                  typeof gate.result === "object" &&
+                  "saved" in gate.result &&
+                  gate.result.saved === true
+                ) {
+                  const destination = normalizeSecretDestination(args.credential);
+                  const existing = await findBotSecret(deps.prisma, run, destination.name, bot.id);
+                  if (existing && !existing.allowed) return { error: BOT_SECRET_NOT_ALLOWED };
+                  if (!existing || !sameSecretDestination(existing.destination, destination)) {
+                    return { error: "The saved credential is no longer available." };
+                  }
+                }
                 const replacementSecret = await deps.prisma.secret.findFirst({
                   where: {
                     spaceId: run.spaceId,
@@ -5552,7 +5567,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
               });
             }
             if (destination) {
-              const existing = await findBotSecret(deps.prisma, run, destination.name);
+              const found = await findBotSecret(deps.prisma, run, destination.name, bot.id);
+              if (found && !found.allowed) return finish({ error: BOT_SECRET_NOT_ALLOWED });
+              const existing = found?.destination;
               if (existing && !sameSecretDestination(existing, destination)) {
                 return finish({
                   error:

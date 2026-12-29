@@ -4,6 +4,8 @@ import type { PgliteDatabase } from "./pglite.test-support.js";
 import { applyMigration, migrationNames, openPgliteDatabase } from "./pglite.test-support.js";
 
 const PERSON_SCOPE = "20261115120000_bot_secrets_person_scope";
+const SHARES = "20261116120000_bot_secret_shares";
+const ALLOWED_BOTS = "20261229000000_bot_secret_bots";
 const long = `a${"b".repeat(63)}`;
 
 let database: PgliteDatabase;
@@ -13,7 +15,9 @@ beforeAll(async () => {
   const names = await migrationNames();
   database = await openPgliteDatabase(async (created) => {
     pglite = created;
-    for (const name of names.slice(0, names.indexOf(PERSON_SCOPE))) {
+    for (const name of names.filter(
+      (name) => name < ALLOWED_BOTS && ![PERSON_SCOPE, SHARES].includes(name),
+    )) {
       await applyMigration(created, name);
     }
   });
@@ -44,6 +48,12 @@ beforeAll(async () => {
     );
   }
   await applyMigration(pglite, PERSON_SCOPE);
+  await applyMigration(pglite, SHARES);
+  await pglite.exec(`
+    INSERT INTO "bot_secrets" ("id","userId","spaceId","name","origin","auth","ciphertext","updatedAt")
+    VALUES ('legacy_manual','user_a','space_a','manual','https://api.example.test','{"type":"bearer"}','v2:manual',now())
+  `);
+  await applyMigration(pglite, ALLOWED_BOTS);
 });
 afterAll(() => database.close());
 
@@ -54,6 +64,7 @@ describe("bot_secrets person scope migration", () => {
       orderBy: { id: "asc" },
     });
     expect(rows).toEqual([
+      { id: "legacy_manual", name: "manual", ciphertext: "v2:manual" },
       { id: "s1", name: "github", ciphertext: "v2:s1" },
       { id: "s2", name: "github_3", ciphertext: "v2:s2" },
       { id: "s3", name: "github_4", ciphertext: "v2:s3" },
@@ -64,13 +75,27 @@ describe("bot_secrets person scope migration", () => {
     expect(rows.every((row) => /^[a-z][a-z0-9_]{0,63}$/.test(row.name))).toBe(true);
   });
 
-  it("keeps a credential when the bot that saved it is deleted", async () => {
+  it("keeps each main-era key limited to its original bot and restores all-bot access for null provenance", async () => {
+    const rows = await database.prisma.botSecret.findMany({
+      select: { id: true, allBots: true, allowedBots: { select: { botId: true } } },
+      orderBy: { id: "asc" },
+    });
+    expect(rows).toEqual([
+      { id: "legacy_manual", allBots: true, allowedBots: [] },
+      { id: "s1", allBots: false, allowedBots: [{ botId: "bot_1" }] },
+      { id: "s2", allBots: false, allowedBots: [{ botId: "bot_2" }] },
+      { id: "s3", allBots: false, allowedBots: [{ botId: "bot_3" }] },
+      { id: "s4", allBots: false, allowedBots: [{ botId: "bot_1" }] },
+      { id: "s5", allBots: false, allowedBots: [{ botId: "bot_1" }] },
+      { id: "s6", allBots: false, allowedBots: [{ botId: "bot_2" }] },
+    ]);
+
     await database.prisma.bot.delete({ where: { id: "bot_3" }, select: { id: true } });
     expect(
       await database.prisma.botSecret.findUniqueOrThrow({
         where: { id: "s3" },
-        select: { botId: true },
+        select: { botId: true, allBots: true, allowedBots: { select: { botId: true } } },
       }),
-    ).toMatchObject({ botId: null });
+    ).toEqual({ botId: null, allBots: false, allowedBots: [] });
   });
 });

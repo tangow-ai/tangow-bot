@@ -9,6 +9,7 @@ export {
   listSecretsSharedWith,
   normalizeSecretDestination,
   removeBotSecret,
+  setBotSecretBots,
   shareBotSecret,
   storeBotSecret,
 } from "./bot-secrets.js";

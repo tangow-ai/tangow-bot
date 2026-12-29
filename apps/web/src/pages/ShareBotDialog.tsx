@@ -102,8 +102,8 @@ export function ShareBotDialog({
         live && setApps(shareableApps(rows, catalog, servers, current.connectors, t`Deleted`)),
       () => undefined,
     );
-    rpc.vault.list().then(
-      (vault) => live && setKeys(vault.mine.filter((key) => key.botId === bot.id)),
+    rpc.vault.listForBot({ botId: bot.id }).then(
+      (keys) => live && setKeys(keys),
       () => undefined,
     );
     return () => {

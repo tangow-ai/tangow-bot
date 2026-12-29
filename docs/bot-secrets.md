@@ -16,20 +16,26 @@ For example, the bot can request:
 }
 ```
 
-Postgres stores the sealed value in `bot_secrets`. Production Compose seals it through OpenBao. Local deployments use `ENCRYPTION_KEY` with record-bound authentication. Only the run's user can submit a reusable credential. It belongs to that user in that space, so every bot they own there can use it, still only at its saved origin. It survives later runs and the deletion of the bot that asked for it, and is deleted with its owner or space. Settings > Vault on web, desktop and mobile lists these credentials by name and site, adds one, replaces a value and deletes one; a saved value is never shown again. Names, destinations and authentication configuration are metadata; `list_secrets` returns those fields without values. No hosted credential service or prebuilt connector is required.
+Postgres stores the sealed value in `bot_secrets`. Production Compose seals it through OpenBao. Local deployments use `ENCRYPTION_KEY` with record-bound authentication. Only the run's user can submit a reusable credential. It belongs to that user in that space and initially only the bot that asked for it can use it. It survives later runs and the deletion of that bot, and is deleted with its owner or space. Settings > Vault on web, desktop and mobile lists these credentials by name and site, adds one, replaces a value and deletes one; a saved value is never shown again. Names, destinations and authentication configuration are metadata; `list_secrets` returns those fields without values. No hosted credential service or prebuilt connector is required.
+
+## Choosing bots
+
+In Settings > Vault, **All bots** is selected when you add a key yourself. It includes bots of people you share the key with when the sharing rule below allows those bots. To limit a key, select your active bots in this space. An empty selection makes the key unavailable to every bot. Only the key's owner can change this choice. Replacing the value preserves the choice. Deleting a selected bot removes it from the list without widening access.
+
+When upgrading from per-bot keys, each key stays limited to its original bot. Keys that already had no originating bot on a Vault preview installation migrate to **All bots**, including keys whose original bot had already been deleted there. Duplicate names in one person's space may get a suffix such as `github_2`. Stored instructions, skills and routines that refer to an old name are not rewritten. Use `list_secrets` on the intended bot to find the current name and update those references.
 
 ## Sharing a key
 
-Only a key's owner chooses who can use it: in Settings > Vault (people of the space, or everyone in the space) or in a bot's share sheet (the keys that bot saved, shared with the bot's audience by ticking each one). Sharing a bot never shares a key by itself. People see the keys shared with them under "Shared with you", read-only and without values.
+Only a key's owner chooses who can use it: in Settings > Vault (people of the space, or everyone in the space) or in a bot's share sheet (the owner's keys that bot can use, shared with the bot's audience by ticking each one). Sharing a bot never shares a key by itself. People see the keys shared with them under "Shared with you", read-only and without values.
 
-One rule decides which saved keys a run may list or use, evaluated on every call (`usableSecretsWhere` in `packages/adapters/src/bot-secrets.ts`). A key is usable by a run on a bot, all in the run's space, when:
+One rule decides which saved keys a run may list or use, evaluated on every call (`usableSecretsWhere` in `packages/adapters/src/bot-secrets.ts`). A key is usable by a run on a bot, all in the run's space, when the key allows the bot and either:
 
 - the run's user, the bot's owner and the key's owner are the same person; or
 - the run's user and the bot's owner are members of the space, the key's owner is a member who can see the bot, and the run's user and the bot's owner are each the key's owner, a person the key is shared with, or, when the key is shared with the whole space, any member.
 
 "Members" are the space's owners and members; any other role added later is excluded. Leaving the space removes the shares made to that person at once. When a key's owner leaves, the key stops serving others; if they rejoin, the shares they made apply again. Shared with the whole space, a key also serves people who join later, for as long as they are members, until the owner turns it off.
 
-Once shared, a key can serve every run that fits the rule, including webhook, routine and steered runs, and the shared person's own bots that the key's owner can see, always only at the key's saved origin. A name resolves to the run user's own key first, then to the oldest usable key with that name. A key that does not exist, is private, or is outside the rule gets the same answer, which names no owner. Saving a key with `request_secret` stays limited to the bot's owner.
+Sharing also applies to webhook, routine and steered runs that fit the rule. With **All bots**, a recipient's own bots can use the key if its owner can see those bots. Requests always go to the key's saved origin. A name resolves to the run user's own key first, then to the oldest usable key with that name. A key that does not exist, is private, or is outside the rule gets the same answer, which names no owner. Saving a key with `request_secret` stays limited to the bot's owner.
 
 The bot uses `secret_request` to ask the backend to decrypt and inject the credential:
 
@@ -43,7 +49,7 @@ The bot uses `secret_request` to ask the backend to decrypt and inject the crede
 
 Authentication supports Bearer tokens, a named header (`{"type":"header","name":"X-Api-Key"}`), and Basic authentication (`{"type":"basic","username":"api-user"}`). Basic uses the protected value as the password. Requests can send JSON, form-encoded or plain text bodies. The saved origin must match exactly, including port. Redirects and unsafe network destinations are rejected through the shared remote-request policy. Requests follow the existing action approval rules, have a 30-second deadline and a 1 MB response limit, and return at most 20,000 characters of redacted response content without response headers.
 
-Calling `request_secret` again with the same name and configuration returns the saved reference. Add `"replace": true` to show another protected card and replace its value. Deleting a credential in Settings > Vault prevents future use; an already-started request may finish. Delete a credential before changing its origin or authentication configuration. Each user can save up to 100 credentials per space, with values limited to 16,384 characters.
+Calling `request_secret` again with the same name and configuration returns the saved reference if the bot is allowed to use it. Add `"replace": true` to show another protected card and replace its value. If the bot is excluded, it can check `list_secrets`, use a different name, or ask the owner to allow it in Settings > Vault. Deleting a credential in Settings > Vault prevents future use; an already-started request may finish. Delete a credential before changing its origin or authentication configuration. Each user can save up to 100 credentials per space, with values limited to 16,384 characters.
 
 The model has no tool for reading these values, and the backend removes direct and common encoded echoes from API responses. The approved service still receives the credential: redaction cannot defend against a malicious service deliberately transforming it. Choose a service you trust and use appropriately scoped credentials.
 

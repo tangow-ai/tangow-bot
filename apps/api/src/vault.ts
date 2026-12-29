@@ -5,14 +5,17 @@ import {
   listSecretsSharedWith,
   normalizeSecretDestination,
   removeBotSecret,
+  setBotSecretBots,
   shareBotSecret,
   storeBotSecret,
 } from "@tangow/adapters";
 import type {
   Actor,
   BotSecretDestination,
+  VaultItem,
   VaultList,
   VaultPutInput,
+  VaultSetBotsInput,
   VaultShareInput,
 } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
@@ -26,14 +29,42 @@ export async function listVault(deps: VaultDeps, actor: Actor): Promise<VaultLis
     listSecretsSharedWith(deps.prisma, actor),
   ]);
   return {
-    mine: mine.map((row) => ({
+    mine: mine.map(vaultItem),
+    shared: shared.map((row) => ({
       ...normalizeSecretDestination(row),
-      botId: row.botId,
-      userIds: row.shares.map((share) => share.userId),
-      space: row.sharedWithSpace,
+      ownerName: row.user.name,
+      allBots: row.allBots,
     })),
-    shared: shared.map((row) => ({ ...normalizeSecretDestination(row), ownerName: row.user.name })),
   };
+}
+
+function vaultItem(row: Awaited<ReturnType<typeof listBotSecrets>>[number]): VaultItem {
+  return {
+    ...normalizeSecretDestination(row),
+    bots: row.allBots ? "all" : row.allowedBots.map(({ botId }) => botId),
+    userIds: row.shares.map((share) => share.userId),
+    space: row.sharedWithSpace,
+  };
+}
+
+export async function listVaultForBot(deps: VaultDeps, actor: Actor, botId: string) {
+  return (await listBotSecrets(deps.prisma, actor, botId)).map(vaultItem);
+}
+
+export async function setVaultItemBots(deps: VaultDeps, actor: Actor, input: VaultSetBotsInput) {
+  try {
+    await setBotSecretBots(deps.prisma, actor, input);
+  } catch (error) {
+    throw vaultUpdateError(error);
+  }
+  return { ok: true as const };
+}
+
+function vaultUpdateError(error: unknown) {
+  const message = error instanceof Error ? error.message : "Could not save";
+  return new ORPCError(message === "Credential not found" ? "NOT_FOUND" : "BAD_REQUEST", {
+    message,
+  });
 }
 
 /** Only the key's owner chooses who it is shared with: the lookup is scoped to the actor's keys. */
@@ -41,12 +72,7 @@ export async function shareVaultItem(deps: VaultDeps, actor: Actor, input: Vault
   try {
     await shareBotSecret(deps.prisma, actor, input);
   } catch (error) {
-    throw new ORPCError(
-      error instanceof Error && error.message === "Credential not found"
-        ? "NOT_FOUND"
-        : "BAD_REQUEST",
-      { message: error instanceof Error ? error.message : "Could not save" },
-    );
+    throw vaultUpdateError(error);
   }
   return { ok: true as const };
 }
@@ -55,7 +81,7 @@ export async function shareVaultItem(deps: VaultDeps, actor: Actor, input: Vault
 export async function putVaultItem(
   deps: VaultDeps,
   actor: Actor,
-  { value, ...destination }: VaultPutInput,
+  { value, bots, ...destination }: VaultPutInput,
 ): Promise<BotSecretDestination> {
   try {
     await deps.prisma.$transaction((tx) =>
@@ -65,6 +91,7 @@ export async function putVaultItem(
         scope: actor,
         destination,
         plaintext: value,
+        bots,
       }),
     );
   } catch (error) {

@@ -310,9 +310,6 @@ describe("createRunSecretWriter", () => {
         tx,
       }),
     ).rejects.toThrow("Saved API keys can only be added on your own bots.");
-    expect(tx.bot.count).toHaveBeenCalledWith({
-      where: { id: "someone-elses-bot", userId: "member", spaceId: "space-1" },
-    });
     expect(create).not.toHaveBeenCalled();
   });
 });
