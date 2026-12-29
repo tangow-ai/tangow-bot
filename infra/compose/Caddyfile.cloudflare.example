@@ -26,7 +26,7 @@ http://{$TANGOW_HOST:app.example.com} {
 	import cloudflare_only
 	encode zstd gzip
 
-	@authorization path /oauth/* /sign-in
+	@authorization path /oauth/* /sign-in /sign-in/
 	header @authorization Content-Security-Policy "frame-ancestors 'none'"
 
 	handle /health {
