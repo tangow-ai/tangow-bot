@@ -32,7 +32,7 @@ export function VaultAddMenu({
           ? [
               {
                 label: t("Environment secret"),
-                systemImage: "terminal",
+                systemImage: "terminal" as const,
                 onPress: () => onAdd("environment"),
               },
             ]
