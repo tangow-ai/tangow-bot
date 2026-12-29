@@ -596,7 +596,7 @@ it("queues a Pi Auto wake with only a category assignment", async () => {
   expect(await wake()).toMatchObject({ status: "queued", modelId: null });
 });
 
-it("shows the private primary bot journals only in the morning and observations also in chat", async () => {
+it("shows the private primary bot journals only in the morning and observations also in chat and alone in a channel", async () => {
   const marker = "Tentative lab conflict";
   const note = "Reserve the hall";
   const secret = "fixture-canary<credential>";
@@ -615,7 +615,7 @@ it("shows the private primary bot journals only in the morning and observations 
       step("neither"),
       step("observations", "OK"),
       afterPrivateText,
-      step("neither"),
+      step("observations"),
       step("neither"),
       step("neither", "OK"),
       afterPrivateText,
