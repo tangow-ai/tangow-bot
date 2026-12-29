@@ -1,4 +1,5 @@
-import type { AgentRuntime } from "@tangow/adapter-kit";
+import type { Writable } from "node:stream";
+import type { AgentInputImage, AgentRuntime } from "@tangow/adapter-kit";
 import { CLAUDE_CODE_HARNESS } from "@tangow/adapter-kit";
 import { ClaudeCodeAliasSchema, claudeCodeChoices } from "@tangow/contracts";
 import { z } from "zod";
@@ -20,6 +21,8 @@ const resultSchema = z.object({
   result: z.string().optional(),
   usage: usageSchema.optional(),
 });
+
+const endSchema = z.object({ type: z.literal("result") });
 
 const initSchema = z.object({ type: z.literal("system"), subtype: z.literal("init") });
 
@@ -86,11 +89,24 @@ function tokens(usage: z.infer<typeof usageSchema>) {
   };
 }
 
+/** Claude reads a user turn written while it works with its next model request. */
+function send(input: Writable, text: string, images: AgentInputImage[] | undefined) {
+  const content = [
+    { type: "text", text },
+    ...base64Images(images).map(({ mimeType, data }) => ({
+      type: "image",
+      source: { type: "base64", media_type: mimeType, data },
+    })),
+  ];
+  input.write(`${JSON.stringify({ type: "user", message: { role: "user", content } })}\n`);
+}
+
 export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): AgentRuntime {
   return createCliRuntime({
     declaration: CLAUDE_CODE_HARNESS,
     webSearch: WEB_SEARCH,
     trace,
+    send,
     failed: "Claude Code could not complete the run. Check your Claude connection in Connections.",
     helperStopped: "Claude Code helper stopped.",
     async authorize(request, userId) {
@@ -106,13 +122,6 @@ export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): A
     },
     async start(home, { cwd, mcpUrl, instructions, prompt, images, model, maxTurns, webSearch }) {
       const effort = cliEffort(model, claudeCodeChoices.models.thinkingLevels);
-      const content = [
-        { type: "text", text: prompt },
-        ...base64Images(images).map(({ mimeType, data }) => ({
-          type: "image",
-          source: { type: "base64", media_type: mimeType, data },
-        })),
-      ];
       const child = startClaude(
         home ?? cwd,
         [
@@ -149,10 +158,10 @@ export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): A
         cwd,
         model.apiKey,
       );
-      child.stdin.end(`${JSON.stringify({ type: "user", message: { role: "user", content } })}\n`);
+      send(child.stdin, prompt, images);
       return child;
     },
-    createReader(trace) {
+    createReader(trace, input) {
       let response: { id: string; model?: string; usage?: Record<string, unknown> } | undefined;
       return (event) => {
         if (initSchema.safeParse(event).success) trace.started();
@@ -190,6 +199,9 @@ export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): A
           }
           return null;
         }
+        // Failed or not, a result ends the turn. Closing the input ends the CLI, which first answers
+        // any message still waiting in it.
+        if (endSchema.safeParse(event).success) input.end();
         const result = resultSchema.safeParse(event);
         if (!result.success || result.data.result?.startsWith("Not logged in ·")) return null;
         const { result: text, usage } = result.data;

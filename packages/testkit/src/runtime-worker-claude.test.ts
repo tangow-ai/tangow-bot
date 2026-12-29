@@ -16,7 +16,7 @@ import { acmeApp } from "./draft-app.test-support.js";
 import { latestCard } from "./index.js";
 import { startWorkerRun } from "./worker-run-fixture.js";
 
-/** The text each started Claude CLI read as its user turn, in start order. */
+/** The text of each user turn the Claude CLIs were sent, in order. */
 const cliInputs = vi.hoisted((): string[] => []);
 
 vi.mock("node:child_process", async (importOriginal) => {
@@ -32,11 +32,11 @@ vi.mock("node:child_process", async (importOriginal) => {
         stdio: ["pipe", "pipe", "inherit"],
       });
       if (args[0] !== "auth") {
-        const end = child.stdin.end.bind(child.stdin);
-        child.stdin.end = ((line: string) => {
+        const write = child.stdin.write.bind(child.stdin);
+        child.stdin.write = ((line: string) => {
           cliInputs.push(JSON.parse(line).message.content[0].text);
-          return end(line);
-        }) as typeof child.stdin.end;
+          return write(line);
+        }) as typeof child.stdin.write;
       }
       return child;
     },
@@ -143,6 +143,16 @@ it("stops when the subscription expires instead of billing a saved key", async (
   });
 });
 
+it("fails the run when Claude reports an error instead of waiting for more messages", async () => {
+  const run = await startClaudeRun();
+  const runId = await run.send("Reach the usage limit.");
+  await run.continueRun(runId);
+  expect(await run.prisma.run.findUniqueOrThrow({ where: { id: runId } })).toMatchObject({
+    status: "failed",
+    error: expect.stringContaining("Claude Code could not complete the run."),
+  });
+});
+
 it.each([
   ["disconnected", "requires a Decision Model"],
   ["unavailable", "choose a model manually"],
@@ -174,7 +184,7 @@ const saidIn = async (run: Awaited<ReturnType<typeof startClaudeRun>>, runId: st
       : [],
   );
 
-it("delivers a follow-up and its photo to the running Claude CLI with the next tool result", async () => {
+it("delivers a follow-up and its photo to the running Claude CLI as a user turn", async () => {
   const run = await startClaudeRun();
   const runId = await run.send("Look up the itinerary.");
   run.resolve.mockImplementationOnce(async () => {
