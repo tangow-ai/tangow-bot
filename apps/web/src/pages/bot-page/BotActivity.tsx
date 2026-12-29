@@ -140,21 +140,27 @@ const readRecap = (runId: string) => rpc.runs.recap({ runId });
 const readDetails = (runId: string) =>
   rpc.runs.entries({ runId }).then(({ entries }) => runDetails(entries, runId));
 
-/** Something a run left, read when its result opens and again, in place, when its status changes. */
+/**
+ * Something a run left, read when its result opens and again, in place, when its status changes.
+ * While the run is active, every list refresh brings a new row, which reads it again too.
+ */
 function useRunRead<T>(row: RunActivityRow, load: (runId: string) => Promise<T>) {
   const { runId, status } = row;
+  const active = ACTIVE.has(status);
+  const version = active ? row : status;
   const [read, setRead] = useState<T | "loading" | "failed">("loading");
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let open = true;
     load(runId).then(
       (value) => open && setRead(value),
-      () => open && setRead("failed"),
+      // A refresh that fails keeps what was read: the next one is seconds away.
+      () => open && setRead((last) => (active && last !== "loading" ? last : "failed")),
     );
     return () => {
       open = false;
     };
-  }, [runId, load, status, attempt]);
+  }, [runId, load, active, version, attempt]);
   const retry = () => {
     setRead("loading");
     setAttempt((value) => value + 1);

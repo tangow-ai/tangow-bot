@@ -412,6 +412,34 @@ it("opens a running run on its details so far, and keeps it open with its result
   expect(reportButton("Open in chat")).toBeDefined();
 });
 
+it("follows a running run opened before its log began, then stops reading once it ends", async () => {
+  vi.useFakeTimers();
+  try {
+    api.bots.activity.mockImplementation(async () =>
+      page([run("run-1", 5, { status: "running", completedAt: null })]),
+    );
+    await render();
+    await openFirstRun();
+    expect(report()?.textContent).not.toContain("1 step");
+
+    api.runs.entries.mockResolvedValue(runLog("run-1", { ended: false }));
+    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    expect(report()?.textContent).toContain("1 step");
+
+    api.runs.entries.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    expect(report()?.textContent).toContain("1 step");
+
+    api.bots.activity.mockImplementation(async () => page([run("run-1", 5)]));
+    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    const reads = api.runs.entries.mock.calls.length;
+    await act(async () => window.dispatchEvent(new Event("focus")));
+    expect(api.runs.entries).toHaveBeenCalledTimes(reads);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("opens a run waiting on the person like a finished one, with the way into its chat", async () => {
   api.bots.activity.mockResolvedValueOnce(
     page([run("run-1", 1, { status: "waiting_input", completedAt: null })]),
