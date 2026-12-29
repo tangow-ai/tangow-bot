@@ -7,12 +7,15 @@ import type {
   VaultBots,
   VaultItem,
   VaultList,
+  VaultRecordKind,
+  VaultRecordSummary,
 } from "@tangow/contracts";
-import type { VaultApiAuthType, VaultEntryKind } from "@tangow/core";
+import type { VaultApiAuthType, VaultEntryKind, VaultFilter } from "@tangow/core";
 import {
   keyAudienceLabel,
   keyName,
   loginSiteOrigin,
+  maskedVaultCard,
   maxVaultInstructions,
   maxVaultSites,
   vaultAuthField,
@@ -46,12 +49,22 @@ import {
   Textarea,
   UserAvatar,
 } from "@tangow/ui-web";
-import { ChevronDown, KeyRound, LockKeyhole, Plus, Search, X } from "lucide-react";
-import type { ReactNode } from "react";
+import {
+  ChevronDown,
+  Contact,
+  CreditCard,
+  KeyRound,
+  LockKeyhole,
+  Plus,
+  Search,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useId, useState } from "react";
 import { rpc } from "../lib/rpc";
 import { userInitials } from "../lib/user-initials";
 import { PendingRead, SettingsGroup, useConfirm } from "./bot-page/page-kit";
+import { VaultRecordDialog, VaultRecordIcon } from "./VaultRecordDialog";
+import { LabeledInput, VaultDetailRow } from "./vault-fields";
 
 type VaultBot = Pick<Bot, "id" | "name">;
 type Member = SpaceMembers["members"][number];
@@ -59,7 +72,9 @@ type Space = { id: string; name: string };
 type VaultDialog =
   | { kind: "new"; type: VaultEntryKind }
   | { kind: "detail"; item: VaultItem | SharedVaultItem }
-  | { kind: "edit"; item: VaultItem };
+  | { kind: "edit"; item: VaultItem }
+  | { kind: "new-record"; type: VaultRecordKind }
+  | { kind: "record"; item: VaultRecordSummary };
 
 /**
  * The person's credentials in this space, then the ones others share with them (read-only).
@@ -76,15 +91,17 @@ export function VaultSettingsPanel({
 }) {
   const { t } = useLingui();
   const [vault, setVault] = useState<VaultList | null>(null);
+  const [records, setRecords] = useState<VaultRecordSummary[]>([]);
   const [people, setPeople] = useState<Member[]>([]);
   const ownedBots = bots.filter((bot) => bot.isOwner && !bot.archivedAt);
   const [failed, setFailed] = useState(false);
   const [selection, setSelection] = useState<VaultDialog | null>(null);
   const [query, setQuery] = useState("");
-  const [type, setType] = useState<"all" | VaultEntryKind>("all");
-  const view = vault && vaultTypeView(vault, query, type);
+  const [type, setType] = useState<VaultFilter>("all");
+  const view = vault && vaultTypeView(vault, records, query, type);
   const visible = view?.visible;
-  const hasItems = vault !== null && (vault.mine.length > 0 || vault.shared.length > 0);
+  const hasItems =
+    vault !== null && (vault.mine.length > 0 || vault.shared.length > 0 || records.length > 0);
 
   function clearFilters() {
     setQuery("");
@@ -99,9 +116,11 @@ export function VaultSettingsPanel({
 
   const load = useCallback(() => {
     setFailed(false);
-    rpc.vault
-      .list()
-      .then(setVault)
+    Promise.all([rpc.vault.list(), rpc.vaultRecords.list()])
+      .then(([items, records]) => {
+        setVault(items);
+        setRecords(records);
+      })
       .catch(() => setFailed(true));
   }, []);
   useEffect(load, [load]);
@@ -126,14 +145,20 @@ export function VaultSettingsPanel({
         {hasItems && view ? (
           <SegmentedControl
             aria-label={t`Type`}
-            className="me-auto"
-            value={type}
+            className="me-auto max-w-full flex-wrap"
+            value={view.filter}
             onValueChange={setType}
             options={[
               { value: "all", label: t`All ${view.counts.all}` },
               { value: "api", label: t`API keys ${view.counts.api}` },
               ...(view.hasLogins
                 ? [{ value: "login" as const, label: t`Logins ${view.counts.login}` }]
+                : []),
+              ...(view.hasCards
+                ? [{ value: "card" as const, label: t`Cards ${view.counts.card}` }]
+                : []),
+              ...(view.hasContacts
+                ? [{ value: "contact" as const, label: t`Contacts ${view.counts.contact}` }]
                 : []),
             ]}
           />
@@ -172,25 +197,44 @@ export function VaultSettingsPanel({
                 {label}
               </DropdownMenuItem>
             ))}
+            <DropdownMenuItem onClick={() => setSelection({ kind: "new-record", type: "card" })}>
+              <CreditCard aria-hidden />
+              {t`Card`}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setSelection({ kind: "new-record", type: "contact" })}>
+              <Contact aria-hidden />
+              {t`Contact details`}
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      {!visible ? (
+      {!visible || !view ? (
         <PendingRead failed={failed} onRetry={load} />
       ) : !hasItems ? (
         <div className="flex flex-col items-center gap-1 rounded-card bg-group px-6 py-8 text-center shadow-group">
           <p className="text-row-name">{t`Nothing in your vault yet`}</p>
           <p className="text-meta text-muted-foreground">{t`Add a key, or let a bot ask you for one.`}</p>
         </div>
-      ) : visible.mine.length === 0 && visible.shared.length === 0 ? (
+      ) : visible.mine.length === 0 && visible.shared.length === 0 && view.records.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-card bg-group px-6 py-8 shadow-group">
           <p className="text-row-name" role="status">{t`No match`}</p>
           <Button variant="ghost" onClick={clearFilters}>{t`Clear`}</Button>
         </div>
       ) : (
         <>
-          {visible.mine.length > 0 ? (
+          {visible.mine.length + view.records.length > 0 ? (
             <SettingsGroup>
+              {view.records.map((item) => (
+                <SettingRow
+                  key={item.id}
+                  leading={<VaultRecordIcon kind={item.kind} />}
+                  label={item.label || t`Card`}
+                  subline={item.kind === "card" ? maskedVaultCard(item.last4) : t`Contact details`}
+                  chevron
+                  className="break-all"
+                  onClick={() => setSelection({ kind: "record", item })}
+                />
+              ))}
               {visible.mine.map((item) => (
                 <SettingRow
                   key={item.name}
@@ -227,7 +271,14 @@ export function VaultSettingsPanel({
           ) : null}
         </>
       )}
-      {selection?.kind === "detail" ? (
+      {selection?.kind === "record" || selection?.kind === "new-record" ? (
+        <VaultRecordDialog
+          kind={selection.kind === "record" ? selection.item.kind : selection.type}
+          summary={selection.kind === "record" ? selection.item : undefined}
+          onClose={() => setSelection(null)}
+          onSaved={onSaved}
+        />
+      ) : selection?.kind === "detail" ? (
         <VaultDetailDialog
           item={selection.item}
           bots={ownedBots}
@@ -397,15 +448,6 @@ function VaultDetailDialog({
   );
 }
 
-function VaultDetailRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid grid-cols-3 gap-4 px-3.5 py-3">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="col-span-2 min-w-0 wrap-anywhere">{children}</dd>
-    </div>
-  );
-}
-
 function VaultItemDialog({
   selection,
   space,
@@ -415,7 +457,7 @@ function VaultItemDialog({
   onClose,
   onSaved,
 }: {
-  selection: Exclude<VaultDialog, { kind: "detail" }>;
+  selection: Extract<VaultDialog, { kind: "new" | "edit" }>;
   space?: Space;
   people: Member[];
   bots: readonly VaultBot[];
@@ -856,41 +898,6 @@ function KeySharing({
         </p>
       ) : null}
       {error ? <p className="text-meta text-destructive">{error}</p> : null}
-    </div>
-  );
-}
-
-function LabeledInput({
-  label,
-  hint,
-  onChange,
-  ...props
-}: {
-  label: ReactNode;
-  hint?: string;
-  value: string;
-  onChange: (value: string) => void;
-  placeholder?: string;
-  type?: string;
-  autoComplete?: string;
-  autoFocus?: boolean;
-  readOnly?: boolean;
-}) {
-  const id = useId();
-  return (
-    <div className="flex min-w-0 flex-1 flex-col gap-2">
-      <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        aria-describedby={hint ? `${id}-hint` : undefined}
-        onChange={(event) => onChange(event.target.value)}
-        {...props}
-      />
-      {hint ? (
-        <p id={`${id}-hint`} className="text-meta text-muted-foreground">
-          {hint}
-        </p>
-      ) : null}
     </div>
   );
 }

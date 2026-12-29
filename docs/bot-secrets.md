@@ -76,3 +76,10 @@ A login is usable only on its owner's bot, in a run started by their message or 
 The live browser checks each saved origin against the top-level page and password input. The backend opens the vault value only after a check succeeds and asks the browser to fill on that same origin. The browser rechecks the origin and fields in the fill evaluation. The browser's password manager is disabled. The bot asks for takeover if there is no usable login, the page fails the checks, or the computer image is too old. An interrupted fill has an uncertain outcome. The bot inspects the page before trying again.
 
 The bot's computer receives the password to fill the page. A site can run its own scripts or submit the form to a different origin. A bot steered by page content could read a filled password from its computer, and a password left visible in the page can be read by a later run. A browser session on a shared computer can outlive the run and benefit other bots. Revoking vault access or deleting an entry does not close an open session. Remove saved logins before downgrading to a version that predates this credential type.
+
+
+## Private cards and contact details
+
+Add a card or contact in **Settings → Vault → Add**. Use **Cards** and **Contacts** to filter the list. Search by label or by the last four digits of a card. You can edit or remove your entries from their detail view.
+
+Tangow encrypts the record fields with the Vault secret store. The Vault list stores the display label and, for cards, the last four digits. Card details only show the last four digits. Leave the card number blank in Edit to keep it. The form collects no security code. Only you can open your cards or contacts.

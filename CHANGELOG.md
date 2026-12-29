@@ -19,7 +19,7 @@ How to write an entry:
 
 #### Added
 
-- **Save website logins and API keys in your Vault.** On web, desktop and mobile, choose which bots can sign in to a website using a private saved login with up to five websites and an optional username. Edit logins and API keys in place, and add instructions that tell your bots when to use them. You can also save API keys yourself or when a bot asks, choose which bots can use them, and share keys with people in your space. [About saved credentials](docs/bot-secrets.md).
+- **Save website logins, API keys, cards and contact details in your Vault.** On web, desktop and mobile, choose which bots can sign in to a website using a private saved login with up to five websites and an optional username. Edit logins and API keys in place, and add instructions that tell your bots when to use them. You can also save API keys yourself or when a bot asks, choose which bots can use them, and share keys with people in your space. Find, edit and remove your private cards and contact details in the same Vault on web, desktop and mobile. [About the Vault](docs/bot-secrets.md).
 
 - **Ask privately what your channels decided on web, desktop and mobile.** Your primary bot can look up saved decisions in any channel you belong to across spaces. Other bots can look them up in channels you share with them.
 - **Share photos and text with Tangow from the iPhone share sheet.** Send up to four photos, selected text or a link to a bot or group with an optional message. Photos are sent without their location.

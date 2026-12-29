@@ -24,3 +24,5 @@ export * from "./runs.js";
 export * from "./search.js";
 export * from "./section-icons.js";
 export * from "./session-log.js";
+
+export * from "./vault-records.js";

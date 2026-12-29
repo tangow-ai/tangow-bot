@@ -6,13 +6,18 @@ import {
   Text,
   TextButton,
 } from "@expo/ui/jetpack-compose";
+import type { VaultRecordKind } from "@tangow/contracts";
 import type { VaultEntryKind } from "@tangow/core";
 import { useState } from "react";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native";
 import { NativeSymbol } from "./native-symbol";
 
-export function VaultAddMenu({ onAdd }: { onAdd: (kind: VaultEntryKind) => void }) {
+export function VaultAddMenu({
+  onAdd,
+}: {
+  onAdd: (kind: VaultEntryKind | VaultRecordKind) => void;
+}) {
   const { t } = useI18n();
   const tokens = useMobileTokens();
   const scheme = useResolvedAppearance();
@@ -30,6 +35,8 @@ export function VaultAddMenu({ onAdd }: { onAdd: (kind: VaultEntryKind) => void 
             [
               { kind: "api", label: t("API key"), icon: "key" },
               { kind: "login", label: t("Login"), icon: "lock-closed" },
+              { kind: "card", label: t("Card"), icon: "card" },
+              { kind: "contact", label: t("Contact details"), icon: "person" },
             ] as const
           ).map(({ kind, label, icon }) => (
             <DropdownMenuItem

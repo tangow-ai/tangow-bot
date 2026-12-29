@@ -1,8 +1,17 @@
-import type { BotSecretDestination, VaultBots, VaultItem, VaultList } from "@tangow/contracts";
+import type {
+  BotSecretDestination,
+  VaultBots,
+  VaultItem,
+  VaultList,
+  VaultRecordDetail,
+  VaultRecordKind,
+  VaultRecordSummary,
+} from "@tangow/contracts";
 import { siteOrigin } from "./bot-sharing.js";
 import { previewSiteInitial } from "./link-preview.js";
 
 export type VaultEntryKind = "api" | "login";
+export type VaultFilter = "all" | VaultEntryKind | VaultRecordKind;
 type VaultAuth = BotSecretDestination["auth"];
 export type VaultApiAuthType = Exclude<VaultAuth["type"], "login">;
 
@@ -63,18 +72,53 @@ export function vaultInstructionsChange(item: VaultItem | null, instructions: st
   return text || null;
 }
 
-export function vaultTypeView(vault: VaultList, query: string, type: "all" | VaultEntryKind) {
+export function vaultTypeView(
+  vault: VaultList,
+  records: readonly VaultRecordSummary[],
+  query: string,
+  type: VaultFilter,
+) {
   const found = filterVault(vault, query);
+  const search = query.trim().toLowerCase();
+  const matchingRecords = records.filter((record) =>
+    [record.label.toLowerCase(), record.kind === "card" ? record.last4 : ""]
+      .join(" ")
+      .includes(search),
+  );
+  const cards = matchingRecords.filter((record) => record.kind === "card").length;
   const items = [...found.mine, ...found.shared];
   const logins = items.filter((item) => item.auth.type === "login").length;
   const hasLogins = vault.mine.some((item) => item.auth.type === "login");
+  const hasCards = records.some((record) => record.kind === "card");
+  const hasContacts = records.some((record) => record.kind === "contact");
+  const available = {
+    all: true,
+    api: true,
+    login: hasLogins,
+    card: hasCards,
+    contact: hasContacts,
+  };
+  const filter = available[type] ? type : "all";
   const matches = (item: BotSecretDestination) =>
-    (item.auth.type === "login" ? "login" : "api") === type;
+    (item.auth.type === "login" ? "login" : "api") === filter;
   return {
     hasLogins,
-    counts: { all: items.length, api: items.length - logins, login: logins },
+    hasCards,
+    hasContacts,
+    filter,
+    counts: {
+      all: items.length + matchingRecords.length,
+      api: items.length - logins,
+      login: logins,
+      card: cards,
+      contact: matchingRecords.length - cards,
+    },
+    records:
+      filter === "all"
+        ? matchingRecords
+        : matchingRecords.filter((record) => record.kind === filter),
     visible:
-      type === "all"
+      filter === "all"
         ? found
         : {
             mine: found.mine.filter(matches),
@@ -131,4 +175,33 @@ export function loginSiteOrigin(site: string): string | null {
   } catch {
     return null;
   }
+}
+
+export function vaultRecordDraft(kind: VaultRecordKind, item?: VaultRecordDetail) {
+  return kind === "card"
+    ? {
+        kind,
+        number: "",
+        expiry: item?.kind === "card" ? item.expiry : "",
+        holder: item?.kind === "card" ? (item.holder ?? "") : "",
+        nickname: item?.kind === "card" ? (item.nickname ?? "") : "",
+        billingAddress: item?.kind === "card" ? (item.billingAddress ?? "") : "",
+      }
+    : {
+        kind,
+        fullName: item?.kind === "contact" ? item.fullName : "",
+        email: item?.kind === "contact" ? item.email : "",
+        phone: item?.kind === "contact" ? item.phone : "",
+        address: item?.kind === "contact" ? (item.address ?? "") : "",
+      };
+}
+
+export function vaultRecordReady(draft: ReturnType<typeof vaultRecordDraft>, editing: boolean) {
+  return draft.kind === "card"
+    ? Boolean((editing || draft.number.trim()) && draft.expiry.trim())
+    : Boolean(draft.fullName.trim() && draft.email.trim() && draft.phone.trim());
+}
+
+export function maskedVaultCard(last4: string): string {
+  return `•••• ${last4}`;
 }

@@ -5260,3 +5260,94 @@ msgstr ""
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
+
+#: src/pages/VaultRecordDialog.tsx:215
+msgid "Add a billing address (Optional)"
+msgstr "添加账单地址（选填）"
+
+#: src/pages/VaultRecordDialog.tsx:235
+msgid "Address (Optional)"
+msgstr "地址（选填）"
+
+#: src/pages/VaultRecordDialog.tsx:134
+msgid "Address"
+msgstr "地址"
+
+#: src/pages/VaultRecordDialog.tsx:208
+msgid "Billing address (Optional)"
+msgstr "账单地址（选填）"
+
+#: src/pages/VaultRecordDialog.tsx:127
+msgid "Billing address"
+msgstr "账单地址"
+
+#: src/pages/VaultRecordDialog.tsx:123
+#: src/pages/VaultRecordDialog.tsx:184
+msgid "Card number"
+msgstr "卡号"
+
+#: src/pages/VaultRecordDialog.tsx:48
+#: src/pages/VaultSettingsPanel.tsx:193
+#: src/pages/VaultSettingsPanel.tsx:222
+msgid "Card"
+msgstr "卡片"
+
+#. placeholder {0}: view.counts.card
+#: src/pages/VaultSettingsPanel.tsx:149
+msgid "Cards {0}"
+msgstr "卡片 {0}"
+
+#: src/pages/VaultRecordDialog.tsx:72
+msgid "Check the fields and try again."
+msgstr "请检查填写内容，然后重试。"
+
+#: src/pages/VaultSettingsPanel.tsx:197
+#: src/pages/VaultSettingsPanel.tsx:223
+msgid "Contact details"
+msgstr "联系信息"
+
+#. placeholder {0}: view.counts.contact
+#: src/pages/VaultSettingsPanel.tsx:152
+msgid "Contacts {0}"
+msgstr "联系人 {0}"
+
+#: src/pages/VaultRecordDialog.tsx:125
+msgid "Expires"
+msgstr "有效期至"
+
+#: src/pages/VaultRecordDialog.tsx:192
+msgid "Expiry date"
+msgstr "有效期"
+
+#: src/pages/VaultRecordDialog.tsx:221
+msgid "Full name"
+msgstr "全名"
+
+#: src/pages/VaultRecordDialog.tsx:188
+msgid "Leave blank to keep the current number"
+msgstr "留空以保留当前卡号"
+
+#: src/pages/VaultRecordDialog.tsx:198
+msgid "Name on card (Optional)"
+msgstr "持卡人姓名（选填）"
+
+#: src/pages/VaultRecordDialog.tsx:124
+msgid "Name on card"
+msgstr "持卡人姓名"
+
+#: src/pages/VaultRecordDialog.tsx:49
+msgid "New card"
+msgstr "新建卡片"
+
+#: src/pages/VaultRecordDialog.tsx:49
+msgid "New contact details"
+msgstr "新建联系信息"
+
+#: src/pages/VaultRecordDialog.tsx:202
+msgid "Nickname (Optional)"
+msgstr "昵称（选填）"
+
+#: src/pages/VaultRecordDialog.tsx:133
+#: src/pages/VaultRecordDialog.tsx:230
+msgid "Phone"
+msgstr "电话"

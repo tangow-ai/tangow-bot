@@ -5260,3 +5260,94 @@ msgstr ""
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
+
+#: src/pages/VaultRecordDialog.tsx:215
+msgid "Add a billing address (Optional)"
+msgstr "बिलिंग पता जोड़ें (वैकल्पिक)"
+
+#: src/pages/VaultRecordDialog.tsx:235
+msgid "Address (Optional)"
+msgstr "पता (वैकल्पिक)"
+
+#: src/pages/VaultRecordDialog.tsx:134
+msgid "Address"
+msgstr "पता"
+
+#: src/pages/VaultRecordDialog.tsx:208
+msgid "Billing address (Optional)"
+msgstr "बिलिंग पता (वैकल्पिक)"
+
+#: src/pages/VaultRecordDialog.tsx:127
+msgid "Billing address"
+msgstr "बिलिंग पता"
+
+#: src/pages/VaultRecordDialog.tsx:123
+#: src/pages/VaultRecordDialog.tsx:184
+msgid "Card number"
+msgstr "कार्ड नंबर"
+
+#: src/pages/VaultRecordDialog.tsx:48
+#: src/pages/VaultSettingsPanel.tsx:193
+#: src/pages/VaultSettingsPanel.tsx:222
+msgid "Card"
+msgstr "कार्ड"
+
+#. placeholder {0}: view.counts.card
+#: src/pages/VaultSettingsPanel.tsx:149
+msgid "Cards {0}"
+msgstr "कार्ड {0}"
+
+#: src/pages/VaultRecordDialog.tsx:72
+msgid "Check the fields and try again."
+msgstr "फ़ील्ड जाँचें और फिर से कोशिश करें।"
+
+#: src/pages/VaultSettingsPanel.tsx:197
+#: src/pages/VaultSettingsPanel.tsx:223
+msgid "Contact details"
+msgstr "संपर्क विवरण"
+
+#. placeholder {0}: view.counts.contact
+#: src/pages/VaultSettingsPanel.tsx:152
+msgid "Contacts {0}"
+msgstr "संपर्क {0}"
+
+#: src/pages/VaultRecordDialog.tsx:125
+msgid "Expires"
+msgstr "समाप्ति"
+
+#: src/pages/VaultRecordDialog.tsx:192
+msgid "Expiry date"
+msgstr "समाप्ति तिथि"
+
+#: src/pages/VaultRecordDialog.tsx:221
+msgid "Full name"
+msgstr "पूरा नाम"
+
+#: src/pages/VaultRecordDialog.tsx:188
+msgid "Leave blank to keep the current number"
+msgstr "मौजूदा नंबर रखने के लिए खाली छोड़ें"
+
+#: src/pages/VaultRecordDialog.tsx:198
+msgid "Name on card (Optional)"
+msgstr "कार्ड पर नाम (वैकल्पिक)"
+
+#: src/pages/VaultRecordDialog.tsx:124
+msgid "Name on card"
+msgstr "कार्ड पर नाम"
+
+#: src/pages/VaultRecordDialog.tsx:49
+msgid "New card"
+msgstr "नया कार्ड"
+
+#: src/pages/VaultRecordDialog.tsx:49
+msgid "New contact details"
+msgstr "नया संपर्क विवरण"
+
+#: src/pages/VaultRecordDialog.tsx:202
+msgid "Nickname (Optional)"
+msgstr "उपनाम (वैकल्पिक)"
+
+#: src/pages/VaultRecordDialog.tsx:133
+#: src/pages/VaultRecordDialog.tsx:230
+msgid "Phone"
+msgstr "फ़ोन"
