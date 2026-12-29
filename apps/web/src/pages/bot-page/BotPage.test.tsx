@@ -11,7 +11,7 @@ import type { BotCommands } from "../shell/bot-commands";
 import type { BotPageView } from "../shell/layout";
 
 const api = vi.hoisted(() => ({
-  bots: { activity: vi.fn(), list: vi.fn(), sharing: vi.fn() },
+  bots: { activity: vi.fn(), list: vi.fn(), sharing: vi.fn(), share: vi.fn() },
   runs: { recap: vi.fn(), entries: vi.fn() },
   memory: { list: vi.fn(), listRecords: vi.fn(), delete: vi.fn(), update: vi.fn() },
   agentSkills: { list: vi.fn(), get: vi.fn(), update: vi.fn(), remove: vi.fn() },
@@ -35,6 +35,7 @@ vi.mock("@lingui/core/macro", () => ({
     (count === 1 ? forms.one : forms.other).replace("#", String(count)),
 }));
 
+import { ShareBotDialog } from "../ShareBotDialog";
 import { BotPage } from "./BotPage";
 
 const BOT = {
@@ -101,7 +102,7 @@ let commands: BotCommands;
 
 async function render(
   view: BotPageView,
-  { bot = BOT, routines = [] as Routine[] | null, activityEpoch = 0 } = {},
+  { bot = BOT, primary = false, routines = [] as Routine[] | null, activityEpoch = 0 } = {},
 ) {
   onView = vi.fn<(view: BotPageView) => void>();
   commands = {
@@ -119,7 +120,7 @@ async function render(
         <BotPage
           bot={bot}
           userId="user-1"
-          primary={false}
+          primary={primary}
           routines={routines}
           view={view}
           onView={onView}
@@ -355,16 +356,43 @@ it("shows an archived bot's page read-only, with Restore and Delete as its only 
       ?.click(),
   );
 
+  const items = await openActions();
+  expect(items.map((item) => item.textContent)).toEqual(["Restore", "Delete"]);
+  await act(async () => items[0]!.click());
+  expect(vi.mocked(commands.botAction).mock.calls).toEqual([["bot-1", "restore"]]);
+  expect(updateBot).not.toHaveBeenCalled();
+});
+
+async function openActions() {
   const more = container.querySelector<HTMLElement>('[aria-label="Actions for Scout"]')!;
   await act(async () => {
     more.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
     more.click();
   });
-  const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
-  expect(items.map((item) => item.textContent)).toEqual(["Restore", "Delete"]);
-  await act(async () => items[0]!.click());
-  expect(vi.mocked(commands.botAction).mock.calls).toEqual([["bot-1", "restore"]]);
-  expect(updateBot).not.toHaveBeenCalled();
+  return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+}
+
+it("keeps Share on a previously shared primary bot so the owner can stop sharing", async () => {
+  const bot = { ...BOT, isOwner: true, isShared: true };
+  await render({ tab: "activity", detail: null }, { bot, primary: true });
+  const items = await openActions();
+  await act(async () => items.find((item) => item.textContent === "Share")!.click());
+  expect(commands.botAction).toHaveBeenCalledWith(bot.id, "share");
+
+  const onClose = vi.fn();
+  await act(async () =>
+    root.render(
+      <ShareBotDialog bot={bot} primary spaceName="Studio" userId="user-1" onClose={onClose} />,
+    ),
+  );
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')];
+  await act(async () => buttons.find((button) => button.textContent === "Stop sharing")!.click());
+  expect(api.bots.share).toHaveBeenCalledWith({
+    botId: bot.id,
+    visibility: "private",
+    userIds: [],
+  });
+  expect(onClose).toHaveBeenCalledOnce();
 });
 
 async function renderKnowledge(view: BotPageView) {

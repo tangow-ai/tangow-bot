@@ -1,6 +1,7 @@
 import type { ConnectorTool } from "@tangow/adapter-kit";
 import { MemoryEditError } from "@tangow/adapter-kit";
 import type { PrismaClient } from "@tangow/db";
+import { nightThreads } from "@tangow/db";
 import { MarkdownMemoryStore, tidyMemory, writeNightMemory } from "@tangow/memory";
 import { z } from "zod";
 import { memorySearchTools, searchMemory } from "./memory-search.js";
@@ -46,7 +47,7 @@ export const nightTools: ConnectorTool[] = [
 
 export function nightActions(
   db: PrismaClient,
-  scope: Parameters<typeof writeNightMemory>[1] & { sessionId: string },
+  scope: Parameters<typeof writeNightMemory>[1] & { sessionId: string; ownerId: string },
   signal: AbortSignal,
 ) {
   const { userId, botId, spaceId, sessionId, through } = scope;
@@ -54,15 +55,17 @@ export function nightActions(
     userId,
     botId,
     spaceId,
-    ownerId: userId,
+    ownerId: scope.ownerId,
     botIds: [botId],
-    sharedBotIds: [],
+    sharedBotIds: scope.ownerId === userId ? [] : [botId],
     night: { sessionId, through },
   };
   const hits = new Map<string, string>();
   async function execute(name: string, args: unknown) {
     signal.throwIfAborted();
     if (name === "memory_grep" || name === "memory_read") {
+      const where = { ...nightThreads(userId, botId, spaceId), id: scope.threadId, sessionId };
+      if (!(await db.thread.count({ where }))) return { error: "Unavailable" };
       const result = await searchMemory(db, search, name, args, hits);
       if ("lines" in result) for (const row of result.lines) hits.set(row.id, row.excerpt);
       return result;

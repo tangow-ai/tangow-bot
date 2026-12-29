@@ -1,4 +1,4 @@
-import { routineFailing } from "@tangow/core";
+import { canOpenBotSharing, routineFailing } from "@tangow/core";
 import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { AppState, Keyboard, ScrollView, StyleSheet, View } from "react-native";
@@ -36,10 +36,7 @@ export default function BotPageScreen() {
   const navigation = useNavigation();
   const page = useBotPageContext(botId);
   const [readFailed, setReadFailed] = useState(false);
-  const [viewer, setViewer] = useState<{ primaryBotId: string | null; inPersonal: boolean }>({
-    primaryBotId: null,
-    inPersonal: false,
-  });
+  const [viewer, setViewer] = useState<{ primaryBotId: string | null; inPersonal: boolean }>();
   const [view, setView] = useState<BotTab>(tab === "settings" ? "settings" : "activity");
   const scroll = useRef<ScrollView>(null);
   /** Open work's add field is the page's last row: bring it above the keyboard it opens. */
@@ -102,23 +99,30 @@ export default function BotPageScreen() {
   const leave = () => backToTabList(router, navigation.getState());
   // The primary bot stays until another takes its place: a top-level bot of yours in your
   // personal space, the space it lives in.
-  const primary = botId === viewer.primaryBotId;
+  const primary = viewer ? botId === viewer.primaryBotId : page?.primary === true;
   const canBecomePrimary =
-    !primary && viewer.inPersonal && page?.bot.isOwner === true && !page.bot.parentBotId;
+    !primary && viewer?.inPersonal && page?.bot.isOwner === true && !page.bot.parentBotId;
   const menu = useHeaderMenu(
     t("Actions for {name}", { name: page?.bot.name ?? "" }),
     page
       ? [
-          {
-            label: t("Share"),
-            onPress: () => router.push({ pathname: "/bot-share", params: { botId } }),
-          },
+          ...(canOpenBotSharing(page.bot, primary)
+            ? [
+                {
+                  label: t("Share"),
+                  onPress: () => router.push({ pathname: "/bot-share", params: { botId } }),
+                },
+              ]
+            : []),
           ...(canBecomePrimary
             ? [
                 {
                   label: t("Set as primary bot"),
                   onPress: () =>
-                    setPrimaryBot(botId, () => setViewer((v) => ({ ...v, primaryBotId: botId }))),
+                    setPrimaryBot(page.bot, () => {
+                      setViewer({ ...viewer, primaryBotId: botId });
+                      void readBotPage(botId).catch(() => undefined);
+                    }),
                 },
               ]
             : []),

@@ -13,6 +13,22 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#: src/pages/shell/dialogs.tsx:385
+msgid "Set {name} as primary bot?"
+msgstr "{name}을(를) 기본 봇으로 설정할까요?"
+
+#: src/pages/shell/dialogs.tsx:388
+msgid "{name} will no longer be shared. Other people will lose access."
+msgstr "{name} 공유가 중지됩니다. 다른 사람들은 더 이상 이용할 수 없습니다."
+
+#: src/pages/shell/dialogs.tsx:411
+msgid "Set as primary"
+msgstr "기본 봇으로 설정"
+
+#: src/pages/ShareBotDialog.tsx:163
+msgid "Stop sharing"
+msgstr "공유 중지"
+
 #: src/pages/model-settings/memory-model-setting.tsx:110
 msgid "Apps"
 msgstr "앱"
@@ -4202,7 +4218,7 @@ msgstr "서버 URL"
 
 #: src/pages/BotContextMenu.tsx:217
 msgid "Set as primary bot"
-msgstr ""
+msgstr "기본 봇으로 설정"
 
 #: src/components/AutoReviewSettings.tsx:98
 msgid "Set up"
