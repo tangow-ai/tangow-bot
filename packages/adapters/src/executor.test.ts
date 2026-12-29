@@ -28,6 +28,11 @@ import { serializeModelSecret } from "./pi-oauth.js";
 import { recordingSessionLog } from "./session-log/recording.test-support.js";
 import { skillDirName, userSkillsRoot } from "./skill-store.js";
 
+const PNG_BYTES = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+
 describe("tool completion audit", () => {
   it("records result metadata without persisting tool contents", () => {
     const payload = toolCompletionAuditPayload({
@@ -286,7 +291,7 @@ describe("steering attachment hydration", () => {
 
     const partiallyHydratedImages = await loadCurrentTurnImages(
       {
-        artifacts: { get: vi.fn(async () => new Uint8Array([0xff, 0xd8, 0xff])) },
+        artifacts: { get: vi.fn(async () => PNG_BYTES) },
         prisma: {
           artifact: {
             findMany: vi.fn(async () => [{ id: "image-1", storageKey: "one.png" }]),
@@ -374,7 +379,7 @@ describe("steering attachment hydration", () => {
             if (storageKey === "one.png") await setImmediate();
             activeReads--;
             if (storageKey === "bad.png") throw new Error("read failed");
-            return new Uint8Array([0xff, 0xd8, 0xff]);
+            return PNG_BYTES;
           },
         },
         prisma: {

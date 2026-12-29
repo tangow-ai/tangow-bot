@@ -105,3 +105,30 @@ it("leaves out an earlier photo that is not an image", async () => {
     "The first image attached here was already sent in this conversation: a.png.",
   );
 });
+
+it("counts only the person's own messages in a group", async () => {
+  const run = await photoRun();
+  await run.start(await run.send("Look.", photo("mine")));
+  for (let i = 0; i < 5; i++) {
+    const { sourceMessageId } = await run.prisma.run.findUniqueOrThrow({
+      where: { id: await run.send("Mine too.", photo("theirs")) },
+    });
+    await run.start((await run.prisma.run.findFirstOrThrow({ where: { sourceMessageId } })).id);
+    const entry = await run.prisma.sessionEntry.findUniqueOrThrow({
+      where: { id: sourceMessageId! },
+    });
+    await run.prisma.sessionEntry.update({
+      where: { id: entry.id },
+      data: { payload: { ...(entry.payload as object), authorId: "someone-else" } },
+    });
+  }
+  expect((await run.start(await run.send("Which is best?"))).images).toEqual(["mine.png"]);
+});
+
+it("leaves room for the photos the run is still to be given", async () => {
+  const run = await photoRun();
+  for (const name of ["a", "b", "c"]) await run.start(await run.send("Look.", photo(name)));
+  const next = await run.send("Which is best?");
+  for (const name of ["d", "e"]) expect(await run.send("Or this?", photo(name))).toBe(next);
+  expect((await run.start(next)).images).toEqual(["b.png", "c.png"]);
+});

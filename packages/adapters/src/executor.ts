@@ -6849,12 +6849,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ...(currentTurnImages ?? []),
             ...openingMessages.flatMap((message) => message.images ?? []),
           ];
-          // Left out of the recent images: a message this run is still to be given, or was just given,
-          // comes with its own.
-          const ownImageIds = new Set(
-            receivedSteering.filter((row) => !readBefore.includes(row)).map((row) => row.messageId),
-          );
-          if (run.trigger === "user" && run.sourceMessageId) ownImageIds.add(run.sourceMessageId);
+          // What this run was just given, or still will be, comes with its own images.
+          const givenIds = new Set([
+            ...promptedIds,
+            ...receivedSteering
+              .filter((row) => !readBefore.includes(row))
+              .map((row) => row.messageId),
+          ]);
+          if (run.trigger === "user" && run.sourceMessageId) givenIds.add(run.sourceMessageId);
           // History names a photo without showing it. A configured image limit leaves its room to
           // this message's images and to the computer's screens.
           const recentImages =
@@ -6865,13 +6867,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
               ? ((await loadCurrentTurnImages(
                   deps,
                   recentImageBlocks(
-                    historyEntries.filter(
-                      (entry) =>
-                        entry.type === "user.message" &&
-                        // Only the person's own photos can be loaded in a group.
-                        (entry.payload.authorId ?? thread.userId) === run.userId &&
-                        !ownImageIds.has(entry.id),
+                    // Only the person's own photos can be loaded in a group.
+                    historyEntries.flatMap((entry) =>
+                      entry.type === "user.message" &&
+                      (entry.payload.authorId ?? thread.userId) === run.userId
+                        ? [{ id: entry.id, blocks: entry.payload.blocks }]
+                        : [],
                     ),
+                    givenIds,
                     turnImages.length,
                   ),
                   context,
@@ -9693,18 +9696,23 @@ export function selectRunConnections<
 const RECENT_IMAGE_MESSAGES = 5;
 
 /**
- * The newest images of the last few user messages, oldest first, for a question asked after them.
- * With the turn's own `attached` images they stay within one message's worth, which the worker
- * frame has room for.
+ * The newest images of the last few messages, oldest first, for a question asked after them. With
+ * those `loaded` for the turn or sent in a message `given` to it, they stay within one message's
+ * worth, which the worker frame has room for.
  */
-function recentImageBlocks(entries: readonly SessionEntry[], attached: number) {
-  const room = ATTACHMENT_MAX_COUNT - attached;
+function recentImageBlocks(
+  messages: readonly { id: string; blocks: MessageBlock[] }[],
+  given: ReadonlySet<string>,
+  loaded: number,
+) {
+  const images = (from: typeof messages) =>
+    from.flatMap((message) => message.blocks.filter((block) => block.kind === "image"));
+  const own = images(messages.filter((message) => given.has(message.id))).length;
+  const room = ATTACHMENT_MAX_COUNT - Math.max(loaded, own);
   if (room <= 0) return [];
-  return entries
-    .filter((entry) => entry.type === "user.message")
-    .slice(-RECENT_IMAGE_MESSAGES)
-    .flatMap((entry) => entry.payload.blocks.filter((block) => block.kind === "image"))
-    .slice(-room);
+  return images(
+    messages.filter((message) => !given.has(message.id)).slice(-RECENT_IMAGE_MESSAGES),
+  ).slice(-room);
 }
 
 function recentImagesNote(images: readonly { name: string }[]) {
@@ -9749,11 +9757,7 @@ export async function loadCurrentTurnImages(
     if (!row || !isAttachmentImageMimeType(block.mimeType)) return;
     try {
       const bytes = await artifacts.get(row.storageKey, context);
-      const image = await encodeModelImage({
-        mimeType: block.mimeType as "image/jpeg" | "image/png" | "image/webp" | "image/gif",
-        data: bytes,
-      });
-      return { name: block.name, ...image };
+      return { name: block.name, ...(await encodeModelImage(bytes)) };
     } catch (error) {
       if (context.signal.aborted) throw error;
     }
