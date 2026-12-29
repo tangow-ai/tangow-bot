@@ -1,3 +1,4 @@
+import type { InferContractRouterOutputs } from "@orpc/contract";
 import { eventIterator, oc } from "@orpc/contract";
 import * as z from "zod";
 import { ATTACHMENT_MAX_BASE64_LENGTH, ATTACHMENT_MAX_COUNT } from "./attachments.js";
@@ -10,6 +11,7 @@ import {
   VaultShareInput,
 } from "./bot-secrets.js";
 import {
+  AccountMemoryGroupSchema,
   ActionApprovalRuleSchema,
   ActionAutoReviewSettingsSchema,
   AgentSecretInputSchema,
@@ -62,6 +64,7 @@ import {
   REPLY_QUOTE_MAX_LENGTH,
   ReorderBotsInput,
   RoutineSchema,
+  SaveMemorySchema,
   ScratchpadItemSchema,
   ScratchpadItemStatusSchema,
   ServerUpdateCheckSchema,
@@ -242,6 +245,8 @@ export const appContract = {
     update: oc
       .input(
         z.object({
+          dreamOn: z.boolean().optional(),
+          nightModel: MemoryModelSchema.nullable().optional(),
           memoryModel: MemoryModelSchema.nullable().optional(),
           avatarStyle: AvatarStyleSchema.optional(),
           timezone: z.string().max(100).optional(),
@@ -623,8 +628,49 @@ export const appContract = {
     heartbeat: oc.input(botId).output(z.object({ ok: z.literal(true) })),
   },
   memory: {
-    listRecords: oc.input(z.object({ botId: Id.optional() })).output(z.array(MemoryRecordSchema)),
-    delete: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
+    nightApps: oc.output(
+      z.array(
+        z.object({
+          id: Id,
+          kind: z.enum(["connection", "mcp"]),
+          spaceId: Id,
+          space: z.string(),
+          name: z.string(),
+          accountName: z.string().optional(),
+          nightRead: z.boolean(),
+        }),
+      ),
+    ),
+    setNightRead: oc
+      .input(z.object({ id: Id, kind: z.enum(["connection", "mcp"]), nightRead: z.boolean() }))
+      .output(z.object({ ok: z.literal(true) })),
+    observations: oc.output(
+      z.array(
+        z.object({
+          id: Id,
+          text: z.string(),
+          apps: z.array(z.string()),
+          firstSeenAt: IsoDate,
+          lastSeenAt: IsoDate,
+        }),
+      ),
+    ),
+    dismissObservation: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
+    promoteObservation: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
+    account: oc.output(z.array(AccountMemoryGroupSchema)),
+    save: oc.input(SaveMemorySchema).output(z.object({ id: Id })),
+    listRecords: oc
+      .input(
+        z.union([
+          z.object({ botId: Id, removed: z.literal(true) }),
+          z.object({ botId: Id.optional(), removed: z.literal(false).optional() }),
+        ]),
+      )
+      .output(z.array(MemoryRecordSchema)),
+    restore: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
+    delete: oc
+      .input(z.object({ id: Id, account: z.literal(true).optional() }))
+      .output(z.object({ ok: z.literal(true) })),
     list: oc
       .input(z.object({ botId: Id.optional(), scope: MemoryScope.optional() }))
       .output(z.array(MemoryDocumentSchema)),
@@ -632,6 +678,7 @@ export const appContract = {
       .input(
         z.object({
           documentId: Id,
+          account: z.literal(true).optional(),
           content: z.string(),
           revision: z.number().int().positive().optional(),
         }),
@@ -992,7 +1039,9 @@ export const appContract = {
     get: oc.input(threadTarget.and(z.object({ artifactId: Id }))).output(ArtifactWithContentSchema),
   },
   usage: {
-    breakdown: oc.input(z.object({ period: UsagePeriodSchema })).output(z.array(UsageCellSchema)),
+    breakdown: oc
+      .input(z.object({ period: UsagePeriodSchema, memoryCategories: z.boolean().optional() }))
+      .output(z.array(UsageCellSchema)),
   },
   export: {
     bot: oc.input(botId).output(ExportManifestSchema),
@@ -1094,3 +1143,7 @@ export const appContract = {
 };
 
 export type AppContract = typeof appContract;
+
+type MemoryOutputs = InferContractRouterOutputs<AppContract["memory"]>;
+export type NightApp = MemoryOutputs["nightApps"][number];
+export type MemoryObservation = MemoryOutputs["observations"][number];

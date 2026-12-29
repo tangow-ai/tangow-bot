@@ -16,14 +16,13 @@ import {
 import { desktopBridge } from "../lib/desktop";
 
 /** Settings that follow the person across spaces. */
-export const ACCOUNT_SETTINGS_SECTIONS = ["profile", "providers", "updates"] as const;
+export const ACCOUNT_SETTINGS_SECTIONS = ["profile", "providers", "memory", "updates"] as const;
 
 /** Settings that belong to the active space. */
 export const SPACE_SETTINGS_SECTIONS = [
   "space",
   "models",
   "voice",
-  "memory",
   "computer",
   "vault",
   "usage",

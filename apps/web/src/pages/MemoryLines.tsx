@@ -5,11 +5,11 @@ import { Button, SettingRow } from "@tangow/ui-web";
 import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { rpc } from "../lib/rpc";
-import { SettingsGroup, useConfirm } from "./bot-page/page-kit";
+import { useConfirm } from "./bot-page/page-kit";
 
 export type MemorySource = NonNullable<MemoryRecord["source"]>;
 
-export function useMemoryRecords(botId?: string, epoch?: number) {
+export function useMemoryRecords(botId: string, epoch?: number) {
   const { t } = useLingui();
   const [records, setRecords] = useState<MemoryRecord[]>([]);
   const [error, setError] = useState<string>();
@@ -55,21 +55,23 @@ export function useMemoryRecords(botId?: string, epoch?: number) {
   };
 }
 
-export function MemoryLines({
-  records,
+export function MemoryLine({
+  record,
   remove,
   onSource,
-  spaceName,
+  disabled,
 }: {
-  records: MemoryRecord[];
+  record: MemoryRecord;
   remove: (id: string) => Promise<void>;
   onSource: (source: MemorySource) => void;
-  spaceName?: string;
+  disabled?: boolean;
 }) {
   const { t, i18n } = useLingui();
   const { confirm, dialog } = useConfirm();
+  const [open, setOpen] = useState(false);
   const [error, setError] = useState<string>();
-  async function forget(id: string) {
+  const { id, text, createdAt, source, canDelete } = record;
+  async function forget() {
     if (!(await confirm(t`Delete this memory?`, t`Delete`))) return;
     setError(undefined);
     try {
@@ -78,56 +80,70 @@ export function MemoryLines({
       setError(t`Could not delete memory`);
     }
   }
-  const date = new Intl.DateTimeFormat(i18n.locale, { dateStyle: "medium" });
-  function row(record: MemoryRecord) {
-    const { id, text, createdAt, source, canDelete, scope } = record;
-    return (
-      <SettingRow
-        className={scope === "bot" || scope === "team" ? "ps-2.5 pe-2.5" : undefined}
-        key={id}
-        label={
-          <span dir="auto" className="block wrap-anywhere whitespace-pre-wrap">
-            {text}
-          </span>
-        }
-        subline={
-          <span className="flex flex-wrap items-baseline gap-x-3">
-            <time dateTime={createdAt}>{date.format(new Date(createdAt))}</time>
-            {source ? (
-              <button
-                type="button"
-                className="rk-press hover:text-foreground underline underline-offset-2"
-                aria-label={`${t`Open in chat`} ${text}`}
-                onClick={() => onSource(source)}
-              >{t`Open in chat`}</button>
-            ) : null}
-          </span>
-        }
-      >
-        {canDelete ? (
-          <Button
-            type="button"
-            variant="tertiary"
-            size="icon"
-            className="max-md:size-11"
-            aria-label={t`Delete ${record.text}`}
-            onClick={() => void forget(id)}
-          >
-            <Trash2 aria-hidden="true" />
-          </Button>
-        ) : null}
-      </SettingRow>
-    );
-  }
-  const user = records.filter((record) => record.scope === "user");
-  const space = records.filter((record) => record.scope === "space");
+  const personal = record.scope === "user" || record.scope === "space";
+  const label = (
+    <span dir="auto" className="block wrap-anywhere whitespace-pre-wrap">
+      {text}
+    </span>
+  );
+  const metadata = (
+    <span className="flex flex-wrap items-baseline gap-x-3">
+      <span>
+        {source?.botName ? `${source.botName}, ` : null}
+        <time dateTime={createdAt}>
+          {new Intl.DateTimeFormat(i18n.locale, { dateStyle: "medium" }).format(
+            new Date(createdAt),
+          )}
+        </time>
+      </span>
+      {source ? (
+        <button
+          type="button"
+          className="rk-press hover:text-foreground underline underline-offset-2"
+          disabled={disabled}
+          aria-label={`${t`Open in chat`} ${text}`}
+          onClick={() => onSource(source)}
+        >{t`Open in chat`}</button>
+      ) : null}
+    </span>
+  );
+  const action = canDelete ? (
+    <Button
+      type="button"
+      variant="tertiary"
+      size={personal ? "capsule" : "icon"}
+      disabled={disabled}
+      className={personal ? "text-destructive" : "max-md:size-11"}
+      aria-label={t`Delete ${record.text}`}
+      onClick={() => void forget()}
+    >
+      {personal ? t`Delete` : <Trash2 aria-hidden="true" />}
+    </Button>
+  ) : null;
   return (
     <>
-      {user.length ? <SettingsGroup label={t`About you`}>{user.map(row)}</SettingsGroup> : null}
-      {space.length ? (
-        <SettingsGroup label={t`About ${spaceName}`}>{space.map(row)}</SettingsGroup>
-      ) : null}
-      {records.filter((record) => record.scope === "bot" || record.scope === "team").map(row)}
+      {personal ? (
+        <>
+          <SettingRow
+            phoneRows
+            label={label}
+            chevron={!open}
+            disabled={disabled}
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          />
+          {open ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 pb-3 text-meta text-muted-foreground">
+              {metadata}
+              {action}
+            </div>
+          ) : null}
+        </>
+      ) : (
+        <SettingRow className="ps-2.5 pe-2.5" label={label} subline={metadata}>
+          {action}
+        </SettingRow>
+      )}
       {error ? (
         <p role="alert" className="text-meta text-destructive">
           {error}

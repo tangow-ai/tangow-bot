@@ -116,11 +116,13 @@ export function GroupAction({
   onPress,
   accessibilityLabel,
   disabled,
+  destructive,
 }: {
   label: string;
   onPress: () => void;
   accessibilityLabel?: string;
   disabled?: boolean;
+  destructive?: boolean;
 }) {
   const styles = useThemedStyles(createKitStyles);
   return (
@@ -132,7 +134,11 @@ export function GroupAction({
       hitSlop={10}
       onPress={onPress}
     >
-      <Text style={[styles.groupAction, disabled && styles.dimmed]}>{label}</Text>
+      <Text
+        style={[styles.groupAction, destructive && styles.destructive, disabled && styles.dimmed]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -145,6 +151,7 @@ export function GroupAction({
 export function Row({
   label,
   labelLines = 2,
+  muted,
   subline,
   sublineTone = "muted",
   sublineLines = 1,
@@ -161,6 +168,7 @@ export function Row({
 }: {
   label: string;
   labelLines?: number;
+  muted?: boolean;
   subline?: string | null;
   sublineTone?: "muted" | "destructive";
   sublineLines?: number;
@@ -183,12 +191,15 @@ export function Row({
     <>
       {leading}
       <View style={styles.rowText}>
-        <Text style={[styles.rowLabel, disabled && styles.dimmed]} numberOfLines={labelLines}>
+        <Text
+          style={[styles.rowLabel, muted && styles.muted, disabled && styles.dimmed]}
+          numberOfLines={labelLines}
+        >
           {label}
         </Text>
         {subline ? (
           <Text
-            style={[styles.subline, sublineTone === "destructive" && styles.sublineDestructive]}
+            style={[styles.subline, sublineTone === "destructive" && styles.destructive]}
             numberOfLines={sublineLines}
           >
             {subline}
@@ -483,10 +494,11 @@ function createKitStyles() {
     // Drawn over the row's bottom padding, so a meta that renders nothing adds no height.
     metaBelow: { marginTop: -12, paddingHorizontal: 16, paddingBottom: 12 },
     rowText: { flex: 1, minWidth: 0, gap: 3 },
+    muted: { color: tokens.mutedForeground },
     rowLabel: { color: tokens.foreground, ...nativeTextStyle("composer") },
     dimmed: { opacity: 0.45 },
     subline: { color: tokens.mutedForeground, ...nativeTextStyle("meta", { size: 14 }) },
-    sublineDestructive: { color: tokens.destructive },
+    destructive: { color: tokens.destructive },
     // Capped so the label keeps room for its longest word and never breaks inside it.
     value: {
       flexShrink: 1,
