@@ -25,6 +25,7 @@ import {
 import type { ActivityRead } from "@tangow/core";
 import {
   botModelKey,
+  channelMemoryGroup,
   connectorKey,
   dayMarkers,
   declareApp,
@@ -34,6 +35,7 @@ import {
   isWorkingStatus,
   legacyMemoryGroups,
   memoryGroupLines,
+  memorySaveInput,
   parseModelOptionKey,
   parseSkillMd,
   recapView,
@@ -117,18 +119,15 @@ export function botRequest(path: string, botId: string, args: Record<string, str
     case "memory/list":
       return wire(path, botId ? { botId } : { scope: "user" });
     case "memory/listRecords":
+      if (args.groupId) return wire(path, { groupId: args.groupId });
       return wire(path, botId ? { botId, removed: args.removed === "true" || undefined } : {});
     case "memory/restore":
       return wire(path, { id: args.id });
     case "memory/delete":
+      if (args.groupId) return wire(path, { id: args.id, groupId: args.groupId });
       return wire(path, { id: args.id, ...(!botId && { account: true }) });
     case "memory/save":
-      return wire(
-        path,
-        args.id
-          ? { id: args.id, text: args.text }
-          : { spaceId: args.spaceId ?? null, text: args.text },
-      );
+      return wire(path, memorySaveInput(args.text!, args.id, args.groupId, args.spaceId));
     case "memory/update": {
       const revision = Number(args.revision);
       if (!Number.isSafeInteger(revision) || revision < 1) throw Error();
@@ -258,16 +257,18 @@ export function botReply(path: string, raw: string, context: Record<string, stri
       })),
     );
   }
-  if (path === "memory/listRecords") {
+  if (path === "memory/listRecords" && !context.groupId) {
     return JSON.stringify(unwrap<MemoryRecord[]>(raw).map(recordWithOrigin));
   }
-  if (path === "memory/account") {
+  if (path === "memory/account" || path === "memory/listRecords") {
     const legacy = context.records
       ? unwrap<{ current: { id: string; name: string } }>(raw).current
       : null;
-    const groups = legacy
-      ? legacyMemoryGroups(legacy, unwrap(context.records!), unwrap(context.notes!))
-      : unwrap<AccountMemoryGroup[]>(raw);
+    const groups = context.groupId
+      ? [channelMemoryGroup(unwrap(raw))]
+      : legacy
+        ? legacyMemoryGroups(legacy, unwrap(context.records!), unwrap(context.notes!))
+        : unwrap<AccountMemoryGroup[]>(raw);
     return JSON.stringify(
       groups.map((group) => ({
         spaceId: group.spaceId,

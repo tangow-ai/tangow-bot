@@ -15,6 +15,9 @@ struct MemoryGroup: Decodable, Identifiable {
 extension BotModel {
   func accountGroups(in fixedSpace: String? = nil) async throws -> [MemoryGroup] {
     guard current, let engine = session.engine else { throw CancellationError() }
+    if let channel {
+      return try await rpc("memory/listRecords", context: ["groupId": channel.kind.id])
+    }
     do {
       return try await rpc("memory/account")
     } catch Failure.missingRoute {
@@ -91,7 +94,10 @@ extension BotModel {
       failed = false
       errors = errors.filter { record($0.key) != nil }
     } catch {
-      if page.current && generation == start && !Task.isCancelled { failed = true }
+      if page.current && generation == start && !Task.isCancelled {
+        if page.channel != nil, case Failure.rejected = error { groups = nil }
+        failed = true
+      }
     }
   }
 

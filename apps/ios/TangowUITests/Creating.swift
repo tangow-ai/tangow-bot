@@ -90,9 +90,21 @@ import XCTest
         XCTAssertTrue(row.waitForExistence(timeout: 4))
         row.press(forDuration: 1)
         tap(french ? "Réglages du canal" : "Channel settings")
-        XCTAssertTrue(button(action).waitForExistence(timeout: 5))
+        let first = name == "member" ? "Launch on Friday." : action
+        XCTAssertTrue(button(first).waitForExistence(timeout: 5))
         app.swipeUp(velocity: .slow)
-        shot(name)
+        XCTAssertTrue(button(action).waitForExistence(timeout: 5))
+        if name == "member" {
+          XCTAssertTrue(button(french ? "Tout afficher (4)" : "Show all 4").waitForExistence(timeout: 5))
+          shot(name)
+          tap("Launch on Friday.")
+          XCTAssertTrue(button(french ? "Supprimer" : "Delete").waitForExistence(timeout: 5))
+          shot("editor")
+          tap(cancel)
+        } else {
+          XCTAssertTrue(app.staticTexts[french ? "Rien pour l’instant" : "Nothing yet"].waitForExistence(timeout: 5))
+          shot(name)
+        }
         back()
       }
     }
