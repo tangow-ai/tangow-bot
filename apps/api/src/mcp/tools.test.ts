@@ -130,11 +130,11 @@ beforeAll(async () => {
   primary = (await repos.ensurePrimaryBot({ ...actor, spaceId: personal.spaceId }))!;
   const grants: McpGrants = {
     resourceMetadataUrl: "http://127.0.0.1/.well-known/oauth-protected-resource/mcp",
-    resolveMcpGrant: async () => ({
+    resolveMcpGrant: async (token) => ({
       status: 200,
       grantId: "grant-1",
       ...actor,
-      scopes: ["tangow:configure"],
+      scopes: token === "both" ? ["tangow:memory", "tangow:configure"] : ["tangow:configure"],
     }),
     recordMcpUse: async () => undefined,
   };
@@ -150,14 +150,19 @@ beforeAll(async () => {
     },
     trusted: () => true,
   });
-  client = new Client({ name: "test", version: "1.0.0" });
+  client = await connect("test-token");
+}, 60_000);
+
+async function connect(token: string) {
+  const client = new Client({ name: "test", version: "1.0.0" });
   await client.connect(
     new StreamableHTTPClientTransport(new URL("http://127.0.0.1/mcp"), {
-      requestInit: { headers: { authorization: "Bearer test-token" } },
+      requestInit: { headers: { authorization: `Bearer ${token}` } },
       fetch: (input, init) => Promise.resolve(app.request(input as string, init)),
     }),
   );
-}, 60_000);
+  return client;
+}
 
 afterAll(async () => {
   await client?.close();
@@ -184,7 +189,16 @@ describe("MCP configuration tools", () => {
       "update_skill",
       "get_team_design_guide",
     ]);
-    for (const tool of tools)
+    const both = await connect("both");
+    const all = (await both.listTools()).tools;
+    expect(all.map((t) => t.name).sort()).toEqual(
+      [...tools.map((t) => t.name), "ask_memory", "read_messages"].sort(),
+    );
+    const shared = await both.callTool({ name: "read_messages", arguments: { bot: sharedBotId } });
+    expect(shared.isError).toBe(true);
+    expect(JSON.stringify(shared)).not.toContain(sharedBotId);
+    await both.close();
+    for (const tool of all)
       for (const field of Object.values(tool.inputSchema.properties ?? {}))
         expect(field).toHaveProperty("description", expect.any(String));
   });
@@ -261,6 +275,12 @@ describe("MCP configuration tools", () => {
         })
       ).structuredContent!.result.leadBotId,
     ).toBe(sharedBotId);
+    expect
+      .soft(
+        (await tool("update_channel", { channelId: groupId, botIds: [ownBotId, "missing"] }))
+          .content[0]?.text,
+      )
+      .toContain("Call list_bots");
     const routine = await tool("create_routine", {
       botId,
       name: "Morning",
@@ -269,6 +289,9 @@ describe("MCP configuration tools", () => {
       crons: ["0 9 * * 1"],
     });
     const routineId = routine.structuredContent!.result.id as string;
+    expect
+      .soft((await tool("update_routine", { routineId, crons: ["85 9 * * *"] })).content[0]?.text)
+      .toContain("Unknown timezone or schedule");
     const edited = await tool("update_routine", { routineId, name: "Morning brief" });
     expect(edited.structuredContent!.result).toMatchObject({
       id: routineId,
@@ -388,6 +411,13 @@ describe("MCP configuration tools", () => {
       ["update_bot", { botId: ownBotId, spawnKey: "retry" }],
       ["create_channel", { name: "New", botIds: [ownBotId], userIds: [] }],
       ["update_channel", { channelId: groupId, userIds: [] }],
+      ["update_channel", { channelId: groupId, pinned: true }],
+      ["update_routine", { routineId, crons: ["@once"] }],
+      ["update_routine", { routineId, messageProvider: "mail" }],
+      [
+        "create_skill",
+        { name: "hidden", description: "Hidden", body: "Help.", content: "Unsupported" },
+      ],
       [
         "create_routine",
         {

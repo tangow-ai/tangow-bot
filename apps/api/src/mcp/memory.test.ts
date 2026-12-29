@@ -199,9 +199,6 @@ it("limits memory-only clients to two read tools and refuses direct calls across
   const memory = await connect(["tangow:memory"]);
   const { tools } = await memory.listTools();
   expect(tools.map((t) => t.name).sort()).toEqual(["ask_memory", "read_messages"]);
-  for (const tool of tools)
-    for (const field of Object.values(tool.inputSchema.properties ?? {}))
-      expect(field).toHaveProperty("description", expect.any(String));
   expect(tools.every((t) => t.annotations?.readOnlyHint)).toBe(true);
   expect(
     (

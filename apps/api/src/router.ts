@@ -3163,14 +3163,19 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         if (!existing) throw new IsolationError();
         const bot = await repos.getBot(context.actor, existing.botId);
         const { routineId: _routineId, ...change } = input;
+        // A paused routine has no next run, so updateRoutine won't check its schedule.
+        if (context.viaMcp && change.crons?.length && !(change.active ?? existing.active)) {
+          nextRoutineDate(change.crons, change.timezone ?? existing.timezone);
+        }
         // Only a person can extend their approval opt-out to a different prompt.
-        const promptPolicy = context.viaMcp
-          ? change.prompt !== undefined && change.prompt !== existing.prompt
-            ? { untrustedPrompt: true, requireToolApproval: true }
-            : {}
-          : change.prompt !== undefined
-            ? { untrustedPrompt: false }
-            : {};
+        const promptPolicy: { untrustedPrompt?: boolean; requireToolApproval?: true } = {};
+        if (change.prompt !== undefined) {
+          if (!context.viaMcp) promptPolicy.untrustedPrompt = false;
+          else if (change.prompt !== existing.prompt) {
+            promptPolicy.untrustedPrompt = true;
+            promptPolicy.requireToolApproval = true;
+          }
+        }
         const updated = await updateRoutine(
           deps,
           existing,

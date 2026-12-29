@@ -36,12 +36,16 @@ function missing(resource: "bot" | "channel" | "routine" | "skill") {
   return `No ${resource} with this id in this space. Call list_${resource}s for the ids.`;
 }
 
-function errorMessage(tool: Name, error: unknown): string {
-  if (error instanceof ToolError) return error.message;
-  if (
+function notFound(error: unknown) {
+  return (
     (error instanceof IsolationError && error.message === RESOURCE_NOT_FOUND) ||
     (error instanceof ORPCError && (error.code === "NOT_FOUND" || error.code === "FORBIDDEN"))
-  ) {
+  );
+}
+
+function errorMessage(tool: Name, error: unknown): string {
+  if (error instanceof ToolError) return error.message;
+  if (notFound(error)) {
     switch (tool) {
       case "update_channel":
         return missing("channel");
@@ -161,7 +165,16 @@ export function registerTools(context: McpToolContext): void {
           "leadBotId must be one of the channel's bots. Send botIds with this bot added, or choose a bot of the channel.",
         );
     }
-    return asChannel(await client.groups.update({ groupId, ...change }));
+    try {
+      return asChannel(await client.groups.update({ groupId, ...change }));
+    } catch (error) {
+      // The router hides both inaccessible channels and unavailable members.
+      if (change.botIds && notFound(error)) {
+        await client.groups.get({ groupId });
+        throw new ToolError(missing("bot"));
+      }
+      throw error;
+    }
   });
 
   register("list_routines", routine.array(), (client, input) => client.routines.list(input));
