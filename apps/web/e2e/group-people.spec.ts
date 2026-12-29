@@ -40,7 +40,7 @@ test("a group's creator adds a person, who writes in it and leaves", async ({
   await panel.getByRole("button", { name: "Grace Guest" }).click();
   await panel.getByRole("button", { name: "Helper" }).click();
   await panel.getByRole("button", { name: "Scout" }).click();
-  await panel.getByRole("button", { name: "Create group", exact: true }).click();
+  await panel.getByRole("button", { name: "Create channel", exact: true }).click();
   await page.waitForURL(/\/app\/g\/[^/]+$/);
 
   // The lead answers a message naming no bot: Ada makes it her own Scout.
@@ -128,7 +128,7 @@ test("a group's creator adds a person, who writes in it and leaves", async ({
     .first()
     .getByRole("button", { name: /^Launch crew/ });
   await guestRow.click({ button: "right" });
-  await guest.getByRole("menuitem", { name: "Leave group" }).click();
+  await guest.getByRole("menuitem", { name: "Leave channel" }).click();
   const confirm = guest.getByRole("alertdialog", { name: "Leave Launch crew?" });
   await expect(confirm).toBeVisible();
   await captureScreenshot(guest, testInfo, "group-leave-confirm");

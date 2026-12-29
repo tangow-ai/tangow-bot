@@ -955,7 +955,7 @@ that merely narrate internal operations.`,
   {
     name: "create_space",
     description:
-      "Propose a new space in the current organization when the user asks for a separate data boundary. A space can contain many bots and groups, but its chats, files, memory, tools, and integrations stay isolated from other spaces. This always shows the user a confirmation card before creation. Creating the space is the whole action; do not create bots in it unless the user asks later.",
+      "Propose a new space in the current organization when the user asks for a separate data boundary. A space can contain many bots and channels, but its chats, files, memory, tools, and integrations stay isolated from other spaces. This always shows the user a confirmation card before creation. Creating the space is the whole action; do not create bots in it unless the user asks later.",
     inputSchema: {
       type: "object",
       properties: {
@@ -995,7 +995,7 @@ that merely narrate internal operations.`,
   {
     name: "create_channel",
     description:
-      "Propose a channel for a lasting project: a group chat with the bots you name, filed in one of the user's sections. Shows the user a card with every field; nothing is created until they accept.",
+      "Propose a channel for a lasting project: a shared chat with the bots you name, filed in one of the user's sections. Shows the user a card with every field; nothing is created until they accept.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1088,7 +1088,7 @@ that merely narrate internal operations.`,
   {
     name: "handoff_to_bot",
     description:
-      "In a group chat only: transfer a genuinely distinct next stage to another current member. Appends a visible handoff and starts that bot asynchronously. Do not hand a stage back merely to report or repeat the same work; post results in the shared thread.",
+      "In a channel only: transfer a genuinely distinct next stage to another current member. Appends a visible handoff and starts that bot asynchronously. Do not hand a stage back merely to report or repeat the same work; post results in the shared thread.",
     inputSchema: {
       type: "object",
       properties: {

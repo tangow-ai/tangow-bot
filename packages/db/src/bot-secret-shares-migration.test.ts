@@ -14,37 +14,17 @@ beforeAll(async () => {
     pglite = created;
     for (const name of names.slice(0, names.indexOf(SHARES))) await applyMigration(created, name);
   });
-  const { prisma } = database;
-  for (const user of ["user_a", "user_b"]) {
-    await prisma.user.create({
-      data: { id: user, name: user, email: `${user}@tangow.test` },
-      select: { id: true },
-    });
-  }
-  await prisma.organization.create({
-    data: { id: "org", name: "O", slug: "org-shares", createdAt: new Date() },
-  });
-  await prisma.space.create({ data: { id: "space", organizationId: "org", name: "S" } });
-  for (const user of ["user_a", "user_b"]) {
-    await prisma.member.create({
-      data: {
-        id: `m_${user}`,
-        organizationId: "org",
-        userId: user,
-        role: "member",
-        createdAt: new Date(),
-      },
-    });
-    await prisma.spaceMember.create({
-      data: {
-        id: `sm_${user}`,
-        spaceId: "space",
-        organizationId: "org",
-        userId: user,
-        createdAt: new Date(),
-      },
-    });
-  }
+  // Raw SQL: the client also writes columns that later migrations add.
+  await pglite.exec(`
+    INSERT INTO "user" ("id","name","email","updatedAt") VALUES
+      ('user_a','A','user_a@tangow.test',now()), ('user_b','B','user_b@tangow.test',now());
+    INSERT INTO "organization" ("id","name","slug","createdAt") VALUES ('org','O','org-shares',now());
+    INSERT INTO "spaces" ("id","organizationId","name") VALUES ('space','org','S');
+    INSERT INTO "member" ("id","organizationId","userId","role","createdAt") VALUES
+      ('m_user_a','org','user_a','member',now()), ('m_user_b','org','user_b','member',now());
+    INSERT INTO "space_members" ("id","spaceId","organizationId","userId","createdAt") VALUES
+      ('sm_user_a','space','org','user_a',now()), ('sm_user_b','space','org','user_b',now());
+  `);
   for (const id of ["k1", "k2"]) {
     await pglite.query(
       `INSERT INTO "bot_secrets" ("id","userId","spaceId","name","origin","auth","ciphertext","updatedAt")

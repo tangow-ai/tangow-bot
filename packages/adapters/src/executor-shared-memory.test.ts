@@ -120,7 +120,7 @@ function fixture(options: {
     thread: {
       findUniqueOrThrow: vi.fn(async () => ({
         id: run.threadId,
-        botId: run.userId === "owner" ? run.botId : null,
+        botId: !people && run.userId === "owner" ? run.botId : null,
         groupId: people ? "group-1" : null,
       })),
     },
@@ -131,7 +131,7 @@ function fixture(options: {
         name: "Group",
         userId: "owner",
         members: [],
-        people: people?.map(({ user }) => ({ userId: user.id })),
+        people: people?.map(({ user }) => ({ userId: user.id, createdAt: new Date(0) })),
       }),
     },
     chatGroupPerson: { findMany: async () => people },
@@ -526,13 +526,26 @@ describe("memory isolation in group chats", () => {
     expect(f.results).toEqual([{ error: expect.stringContaining("unavailable") }]);
   });
 
-  it("keeps all memory sources and tools in a private conversation", async () => {
-    const request = await fixture(shared).execute();
-    for (const source of ["person", "user", "bot", "team", "scratchpad"]) {
-      expect(request.prompt).toContain(`${source}-canary`);
-    }
-    expect(request.tools.map((tool) => tool.name)).toEqual(expect.arrayContaining(tools));
-    expect(request.instructions).toContain("scratchpad_add");
+  it.each([{ people: undefined }, { people: ["owner"] }])(
+    "uses private memory alone ($people)",
+    async ({ people }) => {
+      const f = fixture({ ...shared, people });
+      const request = await f.execute();
+      for (const source of ["person", "user", "bot", "team", "scratchpad"]) {
+        expect(request.prompt).toContain(`${source}-canary`);
+      }
+      expect(request.tools.map((tool) => tool.name)).toEqual(expect.arrayContaining(tools));
+      expect(request.instructions).toContain("scratchpad_add");
+      expect(f.results).toEqual([{ id: "memory" }]);
+    },
+  );
+
+  it("keeps a solo member's saves with them and their account memory away from another person's bot", async () => {
+    const f = fixture({ ...shared, runUserId: "member", people: ["member"] });
+    const request = await f.execute();
+    expect(request.prompt).toContain("user-canary");
+    expect(request.prompt).not.toContain("person-canary");
+    expect(f.save.mock.calls[0]).toMatchObject([{ scope: "bot" }, { userId: "member" }]);
   });
 
   it.each(["messaging", "follow_up"])(
@@ -547,7 +560,7 @@ describe("memory isolation in group chats", () => {
     },
   );
 
-  it.each([{ people: ["owner"] }, { people: ["owner", "member"] }])(
+  it.each([{ people: [] }, { people: ["member"] }, { people: ["owner", "member"] }])(
     "isolates a group with $people",
     async ({ people }) => {
       const f = fixture({ ...shared, people, tools: [] });
@@ -567,7 +580,7 @@ describe("memory isolation in group chats", () => {
     const hidden = [...tools, "message_bot"];
     const f = fixture({
       ...shared,
-      people: ["owner"],
+      people: ["owner", "member"],
       tools: hidden,
       args: {
         about: "user",
@@ -589,11 +602,12 @@ describe("memory isolation in group chats", () => {
 
 it.each([
   { primary: true, runUserId: "owner", bots: ["bot-1", "other"] },
+  { primary: true, runUserId: "owner", bots: ["bot-1", "other"], people: ["owner"] },
   { primary: false, runUserId: "owner", bots: ["bot-1"] },
   { primary: false, runUserId: "member", bots: ["bot-1"] },
 ])(
-  "scopes recall and bills both calls for $runUserId, primary=$primary",
-  async ({ primary, runUserId, bots }) => {
+  "scopes recall and bills both calls for $runUserId, primary=$primary, channel=$people",
+  async ({ primary, runUserId, bots, people }) => {
     const search = vi.spyOn(memorySearch, "searchMemory").mockResolvedValue({
       sources: [{ id: "source", author: "person", at: "2025-01-01", excerpt: "Evidence" }],
     });
@@ -603,6 +617,7 @@ it.each([
     const f = fixture({
       primary,
       runUserId,
+      people,
       visibility: "space",
       tools: ["recall"],
       args: { question: "What changed?" },

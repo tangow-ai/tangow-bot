@@ -16,7 +16,7 @@ import { rpc } from "../lib/rpc";
 import { SettingsGroup, useConfirm } from "./bot-page/page-kit";
 import { MemoryDocumentEditor } from "./KnowledgeSection";
 import type { MemorySource } from "./MemoryLines";
-import { MemoryDisclosure, MemoryLine } from "./MemoryLines";
+import { MemoryDisclosure, MemoryEditor, MemoryLine, useMemoryEditor } from "./MemoryLines";
 import { MemoryModelSetting } from "./model-settings/memory-model-setting";
 import { useModelSettings } from "./model-settings/use-model-settings";
 
@@ -108,8 +108,8 @@ function MemoryGroups({
   const { t } = useLingui();
   const [groups, setGroups] = useState<AccountMemoryGroup[]>([]);
   const [expanded, setExpanded] = useState(new Set<string | null>());
-  const [openId, setOpenId] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  const editor = useMemoryEditor(async () => setGroups(await loadGroups()));
+  const { openId, open, locked, setDirty, busy, setBusy } = editor;
   const [error, setError] = useState<string>();
   useEffect(() => {
     let active = true;
@@ -192,17 +192,32 @@ function MemoryGroups({
 
   return (
     <>
-      {error ? (
+      {error || editor.error ? (
         <p role="alert" className="text-meta text-destructive">
-          {error}
+          {error ?? editor.error}
         </p>
       ) : null}
       {groups.map((group) => {
         const { spaceId } = group;
+        const addId = `add:${spaceId ?? ""}`;
+        const adding = openId === addId;
         const { visible, count } = memoryGroupLines(group, expanded.has(spaceId));
         return (
-          <SettingsGroup phoneRows key={spaceId ?? "user"} label={heading(group)}>
-            {!count ? (
+          <SettingsGroup
+            phoneRows
+            key={spaceId ?? "user"}
+            label={heading(group)}
+            trailing={
+              <button
+                type="button"
+                className="rk-press relative hover:text-foreground after:absolute after:-inset-y-3 after:-inset-x-2"
+                disabled={locked || adding}
+                onClick={() => open(addId)}
+              >{t`Add`}</button>
+            }
+          >
+            {adding ? <MemoryEditor key={addId} spaceId={spaceId} editor={editor} /> : null}
+            {!count && !adding ? (
               <SettingRow
                 phoneRows
                 label={<span className="text-muted-foreground">{t`Nothing yet`}</span>}
@@ -213,7 +228,7 @@ function MemoryGroups({
                 <MemoryLine
                   key={line.id}
                   record={line}
-                  disabled={busy}
+                  editor={editor}
                   onSource={onSource}
                   remove={remove}
                 />
@@ -222,15 +237,16 @@ function MemoryGroups({
                   <SettingRow
                     phoneRows
                     label={line.path}
-                    disabled={busy}
+                    disabled={locked}
                     aria-expanded={openId === line.id}
                     chevron={openId !== line.id}
-                    onClick={() => setOpenId(openId === line.id ? undefined : line.id)}
+                    onClick={() => open(openId === line.id ? undefined : line.id)}
                   />
                   {openId === line.id ? (
                     <MemoryDocumentEditor
                       account
                       doc={line}
+                      onDirty={setDirty}
                       onSaving={setBusy}
                       onConflict={() => refreshDraft(line)}
                       onSaved={async (updated) => {
@@ -241,9 +257,9 @@ function MemoryGroups({
                           replaceDocument(updated);
                           setError(t`Could not load`);
                         }
-                        setOpenId(undefined);
+                        open();
                       }}
-                      onCancel={() => setOpenId(undefined)}
+                      onCancel={() => open()}
                     />
                   ) : null}
                 </div>

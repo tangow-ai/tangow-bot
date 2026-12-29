@@ -165,7 +165,7 @@ describe("group handoff ownership", () => {
       }),
     ).resolves.toEqual({
       error:
-        "group handoff limit reached for this chain; finish the current stage in the shared thread instead",
+        "channel handoff limit reached for this chain; finish the current stage in the shared thread instead",
     });
     expect(runCreate).not.toHaveBeenCalled();
   });

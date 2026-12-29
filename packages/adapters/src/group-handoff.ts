@@ -15,6 +15,8 @@ import {
 import { getLogger } from "@tangow/logging";
 import { resolveRunHop } from "./bot-messages.js";
 import type { ExecutorDeps } from "./executor.js";
+import type { GroupViewer } from "./group-history.js";
+import { groupPeopleByJoin, groupViewer } from "./group-history.js";
 
 export async function handoffToGroupBot(
   deps: Pick<ExecutorDeps, "prisma" | "events" | "jobs">,
@@ -36,7 +38,7 @@ export async function handoffToGroupBot(
       await lockGroupForPerson(tx, run, groupId);
     } catch (error) {
       if (error instanceof IsolationError)
-        return { error: "group is no longer available" } as const;
+        return { error: "channel is no longer available" } as const;
       throw error;
     }
     const [group, activeSource] = await Promise.all([
@@ -71,7 +73,7 @@ export async function handoffToGroupBot(
     ]);
     if (!group || !activeSource) return { error: "source run is no longer active" } as const;
     if (!group.members.some((member) => member.bot.id === run.botId)) {
-      return { error: "source bot is no longer a group member" } as const;
+      return { error: "source bot is no longer a channel member" } as const;
     }
 
     // A run hands off once: a retry finds the handoff it already wrote.
@@ -104,7 +106,7 @@ export async function handoffToGroupBot(
     if (!targetId) return { error: "handoff target bot is required" } as const;
     if (targetId === run.botId) return { error: "cannot hand off to yourself" } as const;
     if (!group.members.some((member) => member.bot.id === targetId)) {
-      return { error: "handoff target is not a group member" } as const;
+      return { error: "handoff target is not a channel member" } as const;
     }
     // The next bot runs as the same person, so it must be one they can use.
     if (!(await usableBotIds(tx, run.userId, run.spaceId, [targetId])).has(targetId)) {
@@ -126,7 +128,7 @@ export async function handoffToGroupBot(
     if (botMessageHopExhausted(hop)) {
       return {
         error:
-          "group handoff limit reached for this chain; finish the current stage in the shared thread instead",
+          "channel handoff limit reached for this chain; finish the current stage in the shared thread instead",
       } as const;
     }
 
@@ -209,6 +211,7 @@ export async function loadGroupContext(
 ): Promise<
   | {
       context: string;
+      viewer: GroupViewer | null;
       memberNames: Map<string, string>;
       speakers?: { names: Map<string, string>; ownerId: string };
     }
@@ -224,7 +227,7 @@ export async function loadGroupContext(
         },
         orderBy: [{ createdAt: "asc" }, { botId: "asc" }],
       },
-      people: { select: { userId: true } },
+      people: groupPeopleByJoin,
     },
   });
   if (!group) return undefined;
@@ -235,6 +238,7 @@ export async function loadGroupContext(
   const current = new Set(group.people.map((person) => person.userId));
   const speakers = people.length > 1 ? { names, ownerId: group.userId } : undefined;
   return {
+    viewer: groupViewer(group.people, userId),
     context: renderGroupMembersContext(
       group.name,
       members,

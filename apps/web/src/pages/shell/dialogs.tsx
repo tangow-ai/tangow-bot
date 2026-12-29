@@ -130,13 +130,13 @@ export function PickerInfoDialog({
                 aria-hidden="true"
               />
             )}
-            {topic === "group" ? <Trans>Groups</Trans> : <Trans>Spaces</Trans>}
+            {topic === "group" ? <Trans>Channels</Trans> : <Trans>Spaces</Trans>}
           </DialogTitle>
           <DialogDescription>
             {topic === "group" ? (
               <Trans>Shared chat with 2-6 bots. They all reply in the same thread.</Trans>
             ) : (
-              <Trans>Private workspace with its own bots and groups.</Trans>
+              <Trans>Private workspace with its own bots and channels.</Trans>
             )}
           </DialogDescription>
         </DialogHeader>
@@ -550,7 +550,7 @@ export function DeleteItemDialog({
                   err instanceof Error
                     ? err.message
                     : noun === "group"
-                      ? t`Could not delete group`
+                      ? t`Could not delete channel`
                       : noun === "space"
                         ? t`Could not delete space`
                         : t`Could not delete routine`,
@@ -603,7 +603,7 @@ export function LeaveGroupDialog({
               setLeaving(true);
               setError(null);
               void onConfirm().catch((err: unknown) => {
-                setError(err instanceof Error ? err.message : t`Could not leave group`);
+                setError(err instanceof Error ? err.message : t`Could not leave channel`);
                 setLeaving(false);
               });
             }}

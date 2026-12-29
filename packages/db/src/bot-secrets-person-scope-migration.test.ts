@@ -17,21 +17,16 @@ beforeAll(async () => {
       await applyMigration(created, name);
     }
   });
-  const { prisma } = database;
-  await prisma.user.create({
-    data: { id: "user_a", name: "A", email: "a@tangow.test" },
-    select: { id: true },
-  });
-  await prisma.organization.create({
-    data: { id: "org", name: "O", slug: "org-vault", createdAt: new Date() },
-  });
-  await prisma.space.create({ data: { id: "space_a", organizationId: "org", name: "S" } });
-  for (const bot of ["bot_1", "bot_2", "bot_3"]) {
-    await prisma.bot.create({
-      data: { id: bot, spaceId: "space_a", userId: "user_a", name: bot, color: "#00C46A" },
-      select: { id: true },
-    });
-  }
+  // Raw SQL: the client also writes columns that later migrations add.
+  await pglite.exec(`
+    INSERT INTO "user" ("id","name","email","updatedAt") VALUES ('user_a','A','a@tangow.test',now());
+    INSERT INTO "organization" ("id","name","slug","createdAt") VALUES ('org','O','org-vault',now());
+    INSERT INTO "spaces" ("id","organizationId","name") VALUES ('space_a','org','S');
+    INSERT INTO "bots" ("id","spaceId","userId","name","color","updatedAt") VALUES
+      ('bot_1','space_a','user_a','bot_1','#00C46A',now()),
+      ('bot_2','space_a','user_a','bot_2','#00C46A',now()),
+      ('bot_3','space_a','user_a','bot_3','#00C46A',now());
+  `);
   // Under the per-bot scope, three bots of one person saved "github"; one already had "github_2".
   const rows: Array<[string, string, string, number]> = [
     ["s1", "bot_1", "github", 1],

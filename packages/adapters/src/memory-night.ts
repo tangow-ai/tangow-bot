@@ -280,17 +280,26 @@ async function dream(
       alreadyRead.unshift(message);
     }
   }
-  const memories = await prisma.memory.findMany({
+  const rows = await prisma.memory.findMany({
     where: {
       OR: [
         activeMemories(scope, { scope: "bot", botId }),
         activeMemories(scope, { scope: "space" }),
         activeMemories(scope, { scope: "user" }),
         { userId, sourceThreadId: threadId, ...activeMemory },
+        {
+          userId,
+          sourceThreadId: threadId,
+          sourceMessageId: { in: batch.map((m) => m.id) },
+          replacedById: { not: null },
+        },
       ],
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
+  // A correction made elsewhere can lose its chat link. Keep only the original
+  // evidence for this batch, never an obsolete version of this bot's own facts.
+  const memories = rows.filter((row) => !row.replacedById || !appliesTo(row, bot));
   const prompt = JSON.stringify({
     today: date(now),
     space: bot.space.name,
@@ -557,6 +566,8 @@ async function journalContext(
       userId,
       user: { primaryBotId, dreamOn: true },
       appId: { in: visible.map((a) => a.id) },
+      // Older journals are kept, but not read here.
+      to: { gte: new Date(+now - 30 * day) },
     },
     select: { appId: true, from: true, to: true, text: true },
     orderBy: [{ to: "desc" }, { appId: "asc" }],
@@ -566,7 +577,7 @@ async function journalContext(
   let remaining = Math.min(400_000, contentLimit) - 2;
   for (const { appId, from, to, text } of rows) {
     if (!latest.has(appId)) latest.set(appId, to);
-    if (!text || to > now || +to < +now - 30 * day || remaining <= 0) continue;
+    if (!text || to > now || remaining <= 0) continue;
     const entry = { app: labels.get(appId)!, from, to, text };
     remaining -= JSON.stringify(entry).length + (journal.length ? 1 : 0);
     if (remaining >= 0) journal.push(entry);
@@ -739,7 +750,6 @@ export async function memoryNight(deps: NightDeps, userId: string, now = new Dat
   }
   await reviewApps(deps, userId, now, timezone, user.name);
   const cutoff = +now - 30 * day;
-  await prisma.appJournal.deleteMany({ where: { userId, to: { lt: new Date(cutoff) } } });
   const purge = deleted.filter(
     (row) =>
       +row.hiddenAt! < cutoff || (!tidyFailed && !pending.some((bot) => appliesTo(row, bot))),

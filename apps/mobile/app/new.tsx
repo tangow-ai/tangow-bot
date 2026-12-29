@@ -9,6 +9,7 @@ import { Stack, useNavigation, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, Text, TextInput } from "react-native";
 import { ComputerModePicker } from "../components/computer-mode-picker";
+import { useSheetCancel } from "../components/sheet-cancel";
 import type { MobileBot } from "../lib/api";
 import { rpc } from "../lib/api";
 import { useI18n } from "../lib/i18n";
@@ -19,6 +20,7 @@ export default function NewBot() {
   const { t } = useI18n();
   const tokens = useMobileTokens();
   const router = useRouter();
+  const cancel = useSheetCancel();
   const navigation = useNavigation();
   const [name, setName] = useState("");
   const [title, setTitle] = useState("");
@@ -26,18 +28,6 @@ export default function NewBot() {
   const [computerMode, setComputerMode] = useState<ComputerMode>("team");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-
-  function close() {
-    if (router.canDismiss()) {
-      router.dismiss();
-      return;
-    }
-    if (router.canGoBack()) {
-      router.back();
-      return;
-    }
-    router.replace("/");
-  }
 
   async function create() {
     if (!name.trim() || pending) return;
@@ -65,21 +55,7 @@ export default function NewBot() {
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          headerLeft: () => (
-            <Pressable
-              onPress={close}
-              hitSlop={8}
-              style={{ paddingEnd: 20, paddingVertical: 8 }}
-              accessibilityRole="button"
-              accessibilityLabel={t("Cancel")}
-            >
-              <Text style={{ color: tokens.foreground, fontSize: 17 }}>{t("Cancel")}</Text>
-            </Pressable>
-          ),
-        }}
-      />
+      <Stack.Screen options={cancel} />
       <ScrollView
         style={{ flex: 1, backgroundColor: tokens.background }}
         contentContainerStyle={{ padding: 24 }}

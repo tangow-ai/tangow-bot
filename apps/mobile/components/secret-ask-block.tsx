@@ -1,4 +1,5 @@
 import { radii, sizes } from "@tangow/ui-tokens";
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import type { MobileMessage } from "../lib/api";
@@ -21,6 +22,7 @@ export function SecretAskBlock({
   actionProps: MessageActionProps;
 }) {
   const tokens = useMobileTokens();
+  const router = useRouter();
   const { t } = useI18n();
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -48,11 +50,25 @@ export function SecretAskBlock({
   }
 
   const answeredLine =
-    ask.status === "answered"
-      ? t("Saved")
-      : !canAnswer
-        ? t("Waiting for this bot’s response.")
-        : undefined;
+    ask.status === "answered" ? (
+      ask.credential ? (
+        <Text
+          accessibilityRole="link"
+          onPress={() => router.push("/vault")}
+          style={{
+            color: tokens.foreground,
+            textDecorationLine: "underline",
+            ...nativeTextStyle("meta"),
+          }}
+        >
+          {t("Saved in Vault")}
+        </Text>
+      ) : (
+        t("Saved")
+      )
+    ) : !canAnswer ? (
+      t("Waiting for this bot’s response.")
+    ) : undefined;
 
   return (
     <FramedBlock
