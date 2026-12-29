@@ -9,8 +9,10 @@ import { NativeMenu } from "./native-menu";
 
 export function VaultAddMenu({
   onAdd,
+  canManageEnvironmentSecrets,
 }: {
-  onAdd: (kind: VaultEntryKind | VaultRecordKind) => void;
+  onAdd: (kind: VaultEntryKind | VaultRecordKind | "environment") => void;
+  canManageEnvironmentSecrets: boolean;
 }) {
   const { t } = useI18n();
   const tokens = useMobileTokens();
@@ -26,6 +28,15 @@ export function VaultAddMenu({
           systemImage: "person.crop.rectangle",
           onPress: () => onAdd("contact"),
         },
+        ...(canManageEnvironmentSecrets
+          ? [
+              {
+                label: t("Environment secret"),
+                systemImage: "terminal",
+                onPress: () => onAdd("environment"),
+              },
+            ]
+          : []),
       ]}
       accessibilityLabel={t("Add")}
       style={{ minHeight: sizes.mobileStack, paddingHorizontal: 12, justifyContent: "center" }}

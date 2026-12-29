@@ -551,3 +551,114 @@ test("saves complete contact details and links a card from the vault", async ({
   await confirmation.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(renamedCard).toBeHidden();
 });
+
+test("the space owner manages an environment secret with shared bots and no value readback", async ({
+  page,
+  browser,
+  baseURL,
+}, testInfo) => {
+  const stamp = Date.now();
+  const first = "test-environment-value";
+  const second = "test-environment-replacement";
+  await signup(page, `environment-owner-${stamp}@tangow.test`, "password12", "Vault owner");
+  await completeOnboarding(page);
+  const { spaceId } = await rpc<{ spaceId: string }>(page, "me", undefined);
+  const guestEmail = `environment-guest-${stamp}@tangow.test`;
+  const inviteUrl = await inviteToSpace(page, spaceId, guestEmail);
+  const guestContext = await browser.newContext({ baseURL });
+  const guest = await guestContext.newPage();
+  const privateReads: string[] = [];
+  guest.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/rpc/agentSecrets/list")
+      privateReads.push(request.url());
+  });
+  await signup(guest, guestEmail, "password12", "Vault guest");
+  await completeOnboarding(guest);
+  await guest.goto(inviteUrl);
+  await guest.getByRole("button", { name: "Join", exact: true }).click();
+  await guest.waitForURL(/\/app/);
+  const guestBot = await createNamedBot(guest, "Shared runner");
+  await rpc(guest, "bots/share", { botId: guestBot, visibility: "space", userIds: [] });
+
+  await rpc(page, "agentSecrets/put", { name: "LEGACY_TOKEN", value: first, bots: "all" });
+  await page.reload();
+  const settings = await openUserSettings(page, "vault");
+  const add = settings.getByRole("button", { name: "Add", exact: true });
+  const dialog = page.getByTestId("vault-environment-secret-dialog");
+  const save = dialog.getByRole("button", { name: "Save", exact: true });
+  const name = dialog.getByLabel("Name", { exact: true });
+  const value = dialog.getByLabel("Value", { exact: true });
+  const desktop = page.viewportSize();
+
+  async function capture(label: string) {
+    await captureScreenshot(page, testInfo, label);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await captureScreenshot(page, testInfo, `${label}-phone`);
+    if (desktop) await page.setViewportSize(desktop);
+  }
+
+  await expect(settings.getByRole("button", { name: /LEGACY_TOKEN.*All bots/ })).toBeVisible();
+  await add.click();
+  await page.getByRole("menuitem", { name: "Environment secret", exact: true }).click();
+  await expect(dialog.getByText("No bots")).toBeVisible();
+  await expect(value).toHaveAttribute("type", "password");
+  await dialog.getByRole("button", { name: /Bots.*No bots/ }).click();
+  const sharedBot = dialog.getByRole("checkbox", { name: "Shared runner" });
+  await expect(sharedBot).not.toBeChecked();
+  await capture("vault-environment-add");
+
+  await name.fill("invalid-name");
+  await value.fill(first);
+  await save.click();
+  await expect(dialog.getByRole("alert")).toContainText("Use uppercase letters");
+  await name.fill("LEGACY_TOKEN");
+  await save.click();
+  const collision = page.getByRole("alertdialog");
+  await expect(collision).toContainText("already exists");
+  await collision.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(value).toHaveValue(first);
+  await save.click();
+  await collision.getByRole("button", { name: "Edit existing secret" }).click();
+  await expect(dialog.getByRole("heading", { name: "Edit environment secret" })).toBeVisible();
+  await expect(value).toHaveValue("");
+  await expect(dialog.getByText("All bots")).toBeVisible();
+  await dialog.getByRole("button", { name: /Bots.*All bots/ }).click();
+  await dialog.getByRole("switch", { name: "All bots" }).click();
+  await dialog.getByRole("checkbox", { name: "Shared runner" }).check();
+  await capture("vault-environment-edit");
+  await save.click();
+  await expect(dialog).toBeHidden();
+  await expect
+    .poll(async () => rpc<{ name: string; bots: string[] }[]>(page, "agentSecrets/list", undefined))
+    .toContainEqual(expect.objectContaining({ name: "LEGACY_TOKEN", bots: [guestBot] }));
+
+  await add.click();
+  await page.getByRole("menuitem", { name: "Environment secret", exact: true }).click();
+  await name.fill("DEPLOY_TOKEN");
+  await value.fill(first);
+  await save.click();
+  const row = settings.getByRole("button", { name: /DEPLOY_TOKEN/ });
+  await expect(row).toBeVisible();
+  await settings.getByRole("button", { name: "Environment secrets 2", exact: true }).click();
+  await capture("vault-environment-list");
+  await row.click();
+  await expect(value).toHaveValue("");
+  await value.fill(second);
+  await save.click();
+  await expect(dialog).toBeHidden();
+  await row.click();
+  await expect(value).toHaveValue("");
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(row).toBeHidden();
+
+  const guestSettings = await openUserSettings(guest, "vault");
+  await expect(guestSettings.getByText("Nothing in your vault yet")).toBeVisible();
+  await guestSettings.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(guest.getByRole("menuitem", { name: "API key", exact: true })).toBeVisible();
+  await expect(
+    guest.getByRole("menuitem", { name: "Environment secret", exact: true }),
+  ).toHaveCount(0);
+  expect(privateReads).toEqual([]);
+  await guestContext.close();
+});

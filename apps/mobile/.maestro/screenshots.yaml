@@ -286,6 +286,33 @@ tags:
 - assertVisible: "You will not see this key again after saving"
 - takeScreenshot: "10f2-vault-add-all-bots"
 - tapOn: "Cancel"
+- tapOn: "Add"
+- tapOn: "Environment secret"
+- assertVisible: "New environment secret"
+- assertVisible: "No bots"
+- tapOn:
+    id: "vault-environment-name"
+- inputText: SCREENSHOT_TOKEN
+- tapOn:
+    id: "vault-environment-value"
+- inputText: example-value
+- hideKeyboard
+- takeScreenshot: "10f6-vault-environment-add"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "SCREENSHOT_TOKEN(, .*)?"
+    timeout: 10000
+- tapOn: "SCREENSHOT_TOKEN(, .*)?"
+- assertVisible: "Edit environment secret"
+- tapOn: "Bots(, .*)?"
+- tapOn: "All bots(, .*)?"
+- takeScreenshot: "10f7-vault-environment-edit"
+- tapOn: "Save"
+- tapOn: "SCREENSHOT_TOKEN(, .*)?"
+- tapOn: "Remove"
+- tapOn: "Remove"
+- assertNotVisible: "SCREENSHOT_TOKEN(, .*)?"
+
 - tapOn: "example_api(, .*)?"
 - extendedWaitUntil:
     visible: "Site"

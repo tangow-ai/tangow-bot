@@ -1,4 +1,16 @@
 export const FR_MESSAGES: Record<string, string> = {
+  "An environment secret with this name already exists.":
+    "Un secret d’environnement porte déjà ce nom.",
+  "Anyone in this space who uses the selected bots can use this value.":
+    "Toute personne de cet espace qui utilise les bots sélectionnés peut utiliser cette valeur.",
+  "Edit environment secret": "Modifier le secret d’environnement",
+  "Edit existing secret": "Modifier le secret existant",
+  "Environment secret": "Secret d’environnement",
+  "Environment secrets {count}": "Secrets d’environnement {count}",
+  "New environment secret": "Nouveau secret d’environnement",
+  "Use uppercase letters, digits or underscores, starting with a letter or underscore (64 characters max).":
+    "Utilisez des majuscules, des chiffres ou des tirets bas. Commencez par une lettre ou un tiret bas (64 caractères max.).",
+  Value: "Valeur",
   Effort: "Effort",
   Routing: "Routage",
   Requested: "Demandé",

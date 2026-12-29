@@ -474,10 +474,6 @@ msgstr "Taille réelle"
 msgid "Add"
 msgstr "Ajouter"
 
-#: src/pages/VaultSettingsPanel.tsx:183
-msgid "Add a key, or let a bot ask you for one."
-msgstr "Ajoutez une clé ou laissez un bot vous en demander une."
-
 #: src/components/AutoReviewSettings.tsx:79
 msgid "Add a model in Settings to use this."
 msgstr "Ajoutez un modèle dans les réglages pour utiliser cette option."
@@ -3632,6 +3628,44 @@ msgstr "Non envoyé"
 #: src/pages/VaultSettingsPanel.tsx:182
 msgid "Nothing in your vault yet"
 msgstr "Votre coffre est vide"
+
+#: src/pages/VaultEnvironmentSecretDialog.tsx:133
+msgid "An environment secret with this name already exists."
+msgstr "Un secret d’environnement porte déjà ce nom."
+
+#: src/pages/VaultEnvironmentSecretDialog.tsx:120
+msgid "Anyone in this space who uses the selected bots can use this value."
+msgstr "Toute personne de cet espace qui utilise les bots sélectionnés peut utiliser cette valeur."
+
+#: src/pages/VaultEnvironmentSecretDialog.tsx:106
+msgid "Edit environment secret"
+msgstr "Modifier le secret d’environnement"
+
+#: src/pages/VaultEnvironmentSecretDialog.tsx:137
+msgid "Edit existing secret"
+msgstr "Modifier le secret existant"
+
+#: src/pages/VaultSettingsPanel.tsx:229
+#: src/pages/VaultSettingsPanel.tsx:256
+msgid "Environment secret"
+msgstr "Secret d’environnement"
+
+#. placeholder {0}: view.counts.environment
+#: src/pages/VaultSettingsPanel.tsx:178
+msgid "Environment secrets {0}"
+msgstr "Secrets d’environnement {0}"
+
+#: src/pages/VaultEnvironmentSecretDialog.tsx:106
+msgid "New environment secret"
+msgstr "Nouveau secret d’environnement"
+
+#: src/pages/VaultEnvironmentSecretDialog.tsx:114
+msgid "Use uppercase letters, digits or underscores, starting with a letter or underscore (64 characters max)."
+msgstr "Utilisez des majuscules, des chiffres ou des tirets bas. Commencez par une lettre ou un tiret bas (64 caractères max.)."
+
+#: src/pages/VaultEnvironmentSecretDialog.tsx:118
+msgid "Value"
+msgstr "Valeur"
 
 #: src/components/ComputerUpdateProgress.tsx:277
 msgid "Nothing is still running"

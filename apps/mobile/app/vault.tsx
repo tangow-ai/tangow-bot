@@ -38,7 +38,8 @@ export default function Vault() {
   const [type, setType] = useState<VaultFilter>("all");
   const vault = read.kind === "ready" ? read.value.vault : null;
   const view =
-    read.kind === "ready" && vaultTypeView(read.value.vault, read.value.records, query, type);
+    read.kind === "ready" &&
+    vaultTypeView(read.value.vault, read.value.records, query, type, read.value.environmentSecrets);
   const filters: { value: VaultFilter; label: string }[] = view
     ? [
         { value: "all", label: t("All {count}", { count: view.counts.all }) },
@@ -67,13 +68,22 @@ export default function Vault() {
               },
             ]
           : []),
+        ...(view.hasEnvironmentSecrets
+          ? [
+              {
+                value: "environment" as const,
+                label: t("Environment secrets {count}", { count: view.counts.environment }),
+              },
+            ]
+          : []),
       ]
     : [];
   const hasItems =
     vault !== null &&
     (vault.mine.length > 0 ||
       vault.shared.length > 0 ||
-      (read.kind === "ready" && read.value.records.length > 0));
+      (read.kind === "ready" &&
+        read.value.records.length + read.value.environmentSecrets.length > 0));
   const open = (item: VaultItem | SharedVaultItem) =>
     router.push({
       pathname: "/vault-item",
@@ -82,10 +92,12 @@ export default function Vault() {
           ? { name: item.name, owner: item.ownerName, origin: item.origin }
           : { name: item.name },
     });
-  const add = (kind: VaultEntryKind | VaultRecordKind) => {
+  const add = (kind: VaultEntryKind | VaultRecordKind | "environment") => {
     setType("all");
     setQuery("");
-    if (kind === "card" || kind === "contact") {
+    if (kind === "environment") {
+      router.push("/vault-environment");
+    } else if (kind === "card" || kind === "contact") {
       router.push({ pathname: "/vault-record", params: { kind } });
     } else {
       router.push({ pathname: "/vault-item", params: { kind } });
@@ -106,7 +118,14 @@ export default function Vault() {
     <>
       <Stack.Screen
         options={{
-          headerRight: () => <VaultAddMenu onAdd={add} />,
+          headerRight: () => (
+            <VaultAddMenu
+              onAdd={add}
+              canManageEnvironmentSecrets={
+                read.kind === "ready" && read.value.canManageEnvironmentSecrets
+              }
+            />
+          ),
         }}
       />
       <ScrollView
@@ -120,7 +139,7 @@ export default function Vault() {
           <LoadFailed onRetry={retry} />
         ) : view && hasItems ? (
           <>
-            {filters.length === 5 ? (
+            {filters.length >= 5 ? (
               <Group>
                 <NativeMenu
                   title={t("Type")}
@@ -160,7 +179,8 @@ export default function Vault() {
             />
             {view.visible.mine.length === 0 &&
             view.visible.shared.length === 0 &&
-            view.records.length === 0 ? (
+            view.records.length === 0 &&
+            view.environmentSecrets.length === 0 ? (
               <View style={styles.empty}>
                 <Text style={styles.emptyTitle} accessibilityLiveRegion="polite">
                   {t("No match")}
@@ -177,8 +197,32 @@ export default function Vault() {
                 </Pressable>
               </View>
             ) : null}
-            {view.visible.mine.length + view.records.length > 0 ? (
+            {view.visible.mine.length + view.records.length + view.environmentSecrets.length > 0 ? (
               <Group>
+                {view.environmentSecrets.map((item) => (
+                  <Row
+                    key={item.id}
+                    leading={
+                      <View
+                        style={styles.tile}
+                        accessibilityElementsHidden
+                        importantForAccessibility="no-hide-descendants"
+                      >
+                        <NativeSymbol
+                          ios="terminal"
+                          android="terminal"
+                          color={tokens.mutedForeground}
+                        />
+                      </View>
+                    }
+                    label={item.name}
+                    subline={item.bots === "all" ? t("All bots") : t("Environment secret")}
+                    chevron
+                    onPress={() =>
+                      router.push({ pathname: "/vault-environment", params: { name: item.name } })
+                    }
+                  />
+                ))}
                 {view.records.map((item) => (
                   <Row
                     key={item.id}

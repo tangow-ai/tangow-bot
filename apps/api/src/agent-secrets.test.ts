@@ -134,6 +134,25 @@ it("rejects private, archived and cross-space bots without changing the existing
   );
 });
 
+it("rejects a create-only name collision without replacing the value or bots", async () => {
+  const api = clientFor(owner).agentSecrets;
+  const name = "OCCUPIED_TOKEN";
+  const { id } = await api.put({ name, value: "kept-value", bots: [ownedBot], createOnly: true });
+  const where = { id };
+  const existing = await database.prisma.agentSecret.findUniqueOrThrow({ where });
+  const spaceSecrets = { where: { spaceId: owner.spaceId, kind: "agent-environment" } };
+  const count = await database.prisma.secret.count(spaceSecrets);
+
+  await expect(
+    api.put({ name, value: "other-value", bots: [], createOnly: true }),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  await expect(database.prisma.agentSecret.findUniqueOrThrow({ where })).resolves.toEqual(existing);
+  await expect(database.prisma.secret.count(spaceSecrets)).resolves.toBe(count);
+  await expect(api.list()).resolves.toContainEqual(
+    expect.objectContaining({ id, bots: [ownedBot] }),
+  );
+});
+
 it("restricts every operation to the space owner", async () => {
   const ownApi = clientFor(owner).agentSecrets;
   const { id } = await ownApi.put({ name: "OWNER_TOKEN", value: "example-value" });

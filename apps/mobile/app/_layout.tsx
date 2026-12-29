@@ -195,6 +195,14 @@ export default function Layout() {
                   sheetGrabberVisible: true,
                 }}
               />
+              <Stack.Screen
+                name="vault-environment"
+                options={{
+                  presentation: "formSheet",
+                  sheetAllowedDetents: [1],
+                  sheetGrabberVisible: true,
+                }}
+              />
               <Stack.Screen name="sections" options={{ title: t("Organize") }} />
               <Stack.Screen
                 name="new"

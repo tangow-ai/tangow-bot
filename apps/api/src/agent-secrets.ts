@@ -70,6 +70,7 @@ export async function putAgentSecret(
           where: { spaceId_name: { spaceId: actor.spaceId, name: input.name } },
           select: { id: true, secretId: true },
         });
+        if (input.createOnly && existing) throw new ORPCError("CONFLICT");
         const settings =
           input.bots === undefined ? undefined : await botSettings(tx, actor, input.bots);
         if (existing && settings) {
@@ -84,15 +85,26 @@ export async function putAgentSecret(
             ciphertext: stored.ciphertext,
           },
         });
+        const create = {
+          spaceId: actor.spaceId,
+          createdByUserId: actor.userId,
+          name: input.name,
+          secretId: stored.id,
+          ...settings,
+        };
+        if (input.createOnly) {
+          try {
+            return await tx.agentSecret.create({ data: create, include: botSelection });
+          } catch (error) {
+            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+              throw new ORPCError("CONFLICT");
+            }
+            throw error;
+          }
+        }
         const updated = await tx.agentSecret.upsert({
           where: { spaceId_name: { spaceId: actor.spaceId, name: input.name } },
-          create: {
-            spaceId: actor.spaceId,
-            createdByUserId: actor.userId,
-            name: input.name,
-            secretId: stored.id,
-            ...settings,
-          },
+          create,
           update: {
             secretId: stored.id,
             ...(settings && { createdByUserId: actor.userId, ...settings }),
