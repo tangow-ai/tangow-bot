@@ -211,7 +211,7 @@ async function main() {
     vaultSecretStore: vaultSecrets,
     deploymentModelKey,
     dataDir,
-    notifications: new ExpoPushProvider(dataDir),
+    notifications: new ExpoPushProvider(prisma),
     jobs,
     events,
     messaging: messaging ? createMessagingContextLoader(prisma) : undefined,
