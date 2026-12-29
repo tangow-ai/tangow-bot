@@ -29,6 +29,7 @@ How to write an entry:
 
 #### Changed
 
+- On web, desktop and mobile, you can no longer share your primary bot, and choosing a shared bot as primary asks you to confirm that others will lose access.
 - On web, desktop and mobile, bots can now use memory in a channel while you’re the only person there, and adding another person stops ongoing runs and turns private memory off.
 
 #### Fixed
