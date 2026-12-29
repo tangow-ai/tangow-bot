@@ -23,7 +23,14 @@ How to write an entry:
 
 #### Changed
 
+- On web, desktop and mobile, nightly reviews now pick up where each app left off and cover up to seven days of missed activity.
 - On web, desktop and mobile, your morning check-in can spot conflicts across your private bots and ask about a pattern from the past few days, even when nothing is due today.
+
+#### Fixed
+
+- On web, desktop and mobile, check-ins from Claude Code and Codex can now show a draft below the message for you to review and send.
+- On web, desktop and mobile, check-ins and nightly reviews can now search public and private messages together in connected apps while still blocking writes.
+- On web, desktop and mobile, nightly reviews can read more of your connected apps after looking up how to use their tools.
 
 ### 2026-12-27
 

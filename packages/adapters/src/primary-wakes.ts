@@ -3,6 +3,7 @@ import { FactualRunRecapSchema } from "@tangow/contracts";
 import type { OutboundCall, PreviousWake, WakeActivity, WakeKind } from "@tangow/core";
 import {
   buildWakePrompt,
+  connectorToolEffect,
   FIXED_WAKE_KINDS,
   FOLLOWUP_WAKE,
   isValidTimezone,
@@ -230,8 +231,8 @@ export const WAKE_NO_DRAFT_REFUSAL =
 
 /**
  * Why a tool call is refused during a wake, if it is: reads run freely and wake_me_at schedules
- * the bot's own checks; one send that opens a draft card is allowed per run, written right after
- * the message that introduces it, and nothing else that writes, delegates or sends.
+ * the bot's own checks. One send can open a draft card after message_user supplied its introduction.
+ * Nothing else may write, delegate or send.
  */
 export function wakeToolRefusal(input: {
   name: string;
@@ -239,7 +240,7 @@ export function wakeToolRefusal(input: {
   writes: boolean;
   outbound: OutboundCall;
   draftAlreadyPrepared: boolean;
-  /** The model wrote text right before this call, in the same reply. */
+  /** The model supplied a message with message_user in this attempt. */
   messageWritten: boolean;
 }): string | undefined {
   if (input.name === "wake_me_at") return undefined;
@@ -251,7 +252,7 @@ export function wakeToolRefusal(input: {
     }
     return input.messageWritten
       ? undefined
-      : "Write your message to the user first, in the same reply as this send, then call it again.";
+      : "Call message_user with your whole message first, then call this send again.";
   }
   if (input.outbound.kind !== "none") {
     return "This app has no draft card, so nothing can be sent from it during a wake. Mention it in your message instead.";
@@ -278,14 +279,12 @@ export function toolCallWrites(input: {
   effect: ToolEffect | undefined;
 }): boolean {
   if (isCatalogLookup(input.route)) return false;
-  const readOnly = input.connectorTool?.readOnly;
-  return unattendedToolWrites(
-    input.name,
-    input.viaConnector,
-    input.localTool,
-    input.effect === "consequential" ||
-      readOnly === false ||
-      (input.personApp && input.effect === undefined && readOnly !== true),
+  if (!input.viaConnector) return unattendedToolWrites(input.name, false, input.localTool);
+  return (
+    connectorToolEffect(
+      { name: input.name, readOnly: input.connectorTool?.readOnly, personApp: input.personApp },
+      input.effect ?? "unavailable",
+    ).effect === "consequential"
   );
 }
 
