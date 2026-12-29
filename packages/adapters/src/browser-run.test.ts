@@ -44,6 +44,11 @@ const pages = {
       <select aria-label="Month"><option value="">Choose</option><option value="2027-04">avril 2027</option></select>
       <button>Continue</button>`,
   },
+  embedded: {
+    title: "Shipping details",
+    html: `${'<input aria-label="Address">'.repeat(80)}
+      <iframe srcdoc='<input aria-label="Delivery city"><input aria-label="Expiry" autocomplete="cc-exp" value="fixture-expiry">'></iframe>`,
+  },
   travellers: {
     title: "Travellers",
     html: `<p>Who is going?</p><button>Just me</button><button>With family</button>`,
@@ -279,6 +284,37 @@ describe("browser_run", () => {
     expect(
       (outcome as { elements: BrowserSnapshotNode[] }).elements.map((element) => element.name),
     ).toContain("Pay 1 200 €");
+  });
+
+  it("offers and fills an embedded field when main-page fields exhaust the choice limit", async () => {
+    const browser = await open(new FlowBrowser({}, "embedded"));
+    const provider = new FakeDecisionProvider({
+      maxOptions: 5,
+      script: [step({ op: "fill", target: "Delivery city <- city" }), step({ op: "blocked" })],
+    });
+    const result = await browserRunFromTool(
+      browser,
+      computer,
+      context,
+      { goal: "Fill in the delivery city", values: { city: "Lisbon" } },
+      { provider, secrets: [], sleep: async () => undefined },
+    );
+    expect(result).toMatchObject({
+      steps: [{ op: "fill", name: "Delivery city", ok: true }],
+      elements: expect.arrayContaining([
+        expect.objectContaining({
+          name: "Delivery city",
+          value: "Lisbon",
+          frameOrigin: "https://example.test",
+        }),
+        expect.objectContaining({
+          name: "Expiry",
+          valueStatus: "filled",
+          frameOrigin: "https://example.test",
+        }),
+      ]),
+    });
+    expect(JSON.stringify({ result, decisions: provider.calls })).not.toContain("fixture-expiry");
   });
 
   it("picks a drop-down option the values do not hold and fills it by its label", async () => {

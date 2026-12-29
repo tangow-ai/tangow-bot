@@ -58,8 +58,11 @@ class PageBrowserTest(unittest.TestCase):
             helper.navigate(client, "session", "https://example.test")
 
     def test_preserves_completed_actions_when_next_response_is_lost(self):
-        with patch.object(helper, "ensure_helpers"), patch.object(helper, "eval_json") as evaluate:
-            evaluate.side_effect = [True, {}, True, TimeoutError("lost response")]
+        frame = helper.Frame("main", "session", None, "")
+        with patch.object(helper, "main_frame", return_value=frame), \
+                patch.object(helper, "ensure_helpers", return_value=42), \
+                patch.object(helper, "find_ref", return_value=(frame, 42)), \
+                patch.object(helper, "eval_json", side_effect=[True, {}, True, TimeoutError("lost response")]):
             result = helper.act(Mock(), "session", [
                 {"kind": "click", "ref": "first"}, {"kind": "click", "ref": "second"},
             ])
@@ -102,8 +105,8 @@ class PageBrowserTest(unittest.TestCase):
             raise AssertionError(f"unexpected CDP call: {method}")
 
         client.call = fake_call  # type: ignore[method-assign]
-        helper.ensure_world(client, "session-a")
-        self.assertEqual(client.context_id, 42)
+        context = helper.ensure_world(client, helper.Frame("frame-1", "session-a", None, ""))
+        self.assertEqual(context, 42)
         self.assertNotIn("Page.createIsolatedWorld", calls)
 
     def test_context_lookup_rejects_default_foreign_and_unbound_contexts(self):
@@ -115,6 +118,21 @@ class PageBrowserTest(unittest.TestCase):
             client._handle_event({"method": "Runtime.executionContextCreated", "sessionId": session,
                                   "params": {"context": {"id": 42, "name": helper.WORLD_NAME, "auxData": aux}}})
             self.assertIsNone(client.find_world_context(helper.WORLD_NAME, "frame-1", "session-a"))
+
+    def test_equal_context_ids_in_two_sessions_survive_independent_destruction(self):
+        client = helper.CdpClient("ws://127.0.0.1:9222/test")
+        for session in ("main", "child"):
+            client._handle_event({"method": "Runtime.executionContextCreated", "sessionId": session,
+                                  "params": {"context": {
+                                      "id": 42, "name": helper.WORLD_NAME,
+                                      "auxData": {"frameId": session, "isDefault": False},
+                                  }}})
+        for session in ("main", "child"):
+            self.assertEqual(client.find_world_context(helper.WORLD_NAME, session, session), 42)
+        client._handle_event({"method": "Runtime.executionContextDestroyed", "sessionId": "child",
+                              "params": {"executionContextId": 42}})
+        self.assertIsNone(client.find_world_context(helper.WORLD_NAME, "child", "child"))
+        self.assertEqual(client.find_world_context(helper.WORLD_NAME, "main", "main"), 42)
 
     def test_attach_skips_restored_tabs_that_never_answer(self):
         client = helper.CdpClient("ws://127.0.0.1:9222/test")
@@ -150,6 +168,99 @@ class PageBrowserTest(unittest.TestCase):
         # The supervisor kills the helper after 25 s, so silent tabs share one probe wait.
         self.assertLess(time.monotonic() - started, 0.35)
 
+    def silent_frames(self, count, silent_method="Target.setAutoAttach", lose_click=False):
+        client = helper.CdpClient("ws://127.0.0.1:9222/test")
+        client._sock = Mock()
+        replies, requests = [], []
+        now = 0.0
+
+        def send(payload):
+            request = json.loads(payload)
+            session, method = request.get("sessionId"), request["method"]
+            params = request["params"]
+            requests.append((session, method, params.get("expression", "")))
+            if session.startswith("silent") and method == silent_method:
+                return
+            if method == "Target.setAutoAttach" and session == "main":
+                # Place the working frame after two silent siblings, with more silent
+                # siblings after it to exercise the shared deadline.
+                children = [f"silent-{i}" for i in range(count)]
+                children.insert(2, "healthy")
+                for child in children:
+                    replies.append({"method": "Target.attachedToTarget", "sessionId": "main",
+                                    "params": {"sessionId": child, "targetInfo": {"type": "iframe"}}})
+            result = {}
+            if method == "Page.getFrameTree":
+                result = {"frameTree": {"frame": {"id": session, "securityOrigin": f"https://{session}.test",
+                                                  **({"parentId": "main"} if session != "main" else {})}}}
+            elif method == "Page.createIsolatedWorld":
+                result = {"executionContextId": 1}
+            elif method == "DOM.getFrameOwner":
+                result = {"backendNodeId": 1}
+            elif method == "DOM.resolveNode":
+                result = {"object": {"objectId": "owner"}}
+            elif method == "Runtime.callFunctionOn":
+                result = {"result": {"value": True}}
+            elif method == "Runtime.evaluate":
+                value = True
+                if ".snapshot(" in params["expression"]:
+                    value = {"key": "snapshot", "url": "https://main.test", "title": "Main", "text": "",
+                             "fallbackFrames": count + 1 if session == "main" else 0,
+                             "elements": [{"role": "button", "name": session, "ref": f"snapshot.{session}"}]}
+                elif params["expression"].startswith("window.__tangowPageBrowser.click("):
+                    if lose_click:
+                        return
+                    value = {}
+                elif ".hasRef(" in params["expression"]:
+                    value = f'"snapshot.{session}"' in params["expression"]
+                result = {"result": {"value": value}}
+            replies.append({"id": request["id"], "result": result})
+
+        def receive():
+            nonlocal now
+            if replies:
+                return json.dumps(replies.pop(0)).encode()
+            now += client._sock.settimeout.call_args.args[0]
+            raise socket.timeout()
+
+        client._send_frame = send
+        client._read_frame = receive
+        # The clock advances only while the wire is silent, with no sleeping in the test.
+        return client, requests, lambda: now
+
+    def test_snapshot_keeps_healthy_frames_with_silent_siblings(self):
+        for method in ("Target.setAutoAttach", "Runtime.evaluate"):
+            for count in (1, 24):
+                with self.subTest(method=method, count=count):
+                    client, _, elapsed = self.silent_frames(count, method)
+                    with patch.object(helper.time, "time", elapsed), patch.object(helper.time, "monotonic", elapsed):
+                        snapshot = helper.snapshot(client, "main")
+                    self.assertEqual([el["name"] for el in snapshot["elements"]], ["main", "healthy"])
+                    note = "1 embedded frame is" if count == 1 else f"{count} embedded frames are"
+                    self.assertIn(f"{note} not listed", snapshot["tree"])
+                    self.assertLessEqual(elapsed(), 3)
+
+    def test_main_action_dispatches_before_probing_silent_frames(self):
+        client, requests, elapsed = self.silent_frames(1)
+        with patch.object(helper.time, "time", elapsed), patch.object(helper.time, "monotonic", elapsed):
+            result = helper.act(client, "main", [{"kind": "click", "ref": "snapshot.main"}])
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["completed"], 1)
+        self.assertIn("1 embedded frame is not listed", result["tree"])
+        click_index = next(i for i, (_, _, expression) in enumerate(requests) if expression.startswith("window.__tangowPageBrowser.click("))
+        self.assertFalse(any(method == "Target.setAutoAttach" for _, method, _ in requests[:click_index]))
+
+    def test_lost_frame_action_response_is_uncertain_without_retry(self):
+        client, requests, elapsed = self.silent_frames(0, lose_click=True)
+        with patch.object(helper.time, "time", elapsed), patch.object(helper.time, "monotonic", elapsed):
+            result = helper.act(client, "main", [{"kind": "click", "ref": "snapshot.healthy"}])
+        self.assertFalse(result["ok"])
+        self.assertTrue(result["uncertain"])
+        self.assertEqual(result["completed"], 0)
+        self.assertEqual([session for session, _, expression in requests if expression.startswith("window.__tangowPageBrowser.click(")],
+                         ["healthy"])
+        self.assertGreaterEqual(elapsed(), 25)
+
     def test_ensure_world_creates_when_missing(self):
         client = helper.CdpClient("ws://127.0.0.1:9222/test")
 
@@ -164,8 +275,8 @@ class PageBrowserTest(unittest.TestCase):
             raise AssertionError(f"unexpected CDP call: {method}")
 
         client.call = fake_call  # type: ignore[method-assign]
-        helper.ensure_world(client, "session-a")
-        self.assertEqual(client.context_id, 7)
+        context = helper.ensure_world(client, helper.Frame("frame-1", "session-a", None, ""))
+        self.assertEqual(context, 7)
 
 
 if __name__ == "__main__":

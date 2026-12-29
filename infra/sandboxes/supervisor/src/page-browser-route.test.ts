@@ -31,7 +31,15 @@ beforeEach(() => {
                 url: "https://example.test",
                 title: "Fixture",
                 tree: "",
-                elements: [],
+                elements: [
+                  {
+                    ref: "e1",
+                    role: "textbox",
+                    name: "Expiry",
+                    frameOrigin: "https://frame.test",
+                    valueStatus: "filled",
+                  },
+                ],
               })
             : "",
         ),
@@ -58,6 +66,7 @@ async function snapshot(id: string, screen: string, lease: string, home = "home"
 it("resolves the owned display and refuses an older fence before running the helper", async () => {
   expect(await (await snapshot("computer-lease", "first", "run:2")).json()).toMatchObject({
     ok: true,
+    elements: [{ ref: "e1", frameOrigin: "https://frame.test", valueStatus: "filled" }],
   });
   expect(await (await snapshot("computer-lease", "second", "other:2")).json()).toMatchObject({
     ok: true,

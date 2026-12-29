@@ -9,6 +9,7 @@ fallback computer_act.
 from __future__ import annotations
 
 import base64
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -19,7 +20,7 @@ import time
 import threading
 import urllib.request
 from urllib.parse import urlsplit
-from typing import Any
+from typing import Any, Iterator, NamedTuple
 
 
 def display_num() -> int:
@@ -72,6 +73,21 @@ def discover_ws_url(port: int) -> str:
 
 WORLD_NAME = "tangow-page-browser"
 TAB_PROBE_TIMEOUT_S = 3.0
+FRAME_CALL_TIMEOUT_S = 0.25
+FRAME_DISCOVERY_BUDGET_S = 1.0
+FRAME_PROBE_BUDGET_S = 2.5
+FRAME_ELEMENT_LIMIT = 60
+MAIN_ELEMENT_LIMIT = 80
+# Reserve room for embedded forms below the transports' 512 KiB response limit.
+MAIN_SNAPSHOT_BYTES = 360 * 1024
+FRAME_SNAPSHOT_BYTES = 128 * 1024
+
+
+class Frame(NamedTuple):
+    id: str
+    session_id: str
+    parent_id: str | None
+    origin: str
 
 
 class CdpClient:
@@ -80,10 +96,12 @@ class CdpClient:
         self._sock: socket.socket | None = None
         self._buf = bytearray()
         self._next_id = 1
-        self.context_id: int | None = None
+        self._frame_probe_deadline: float | None = None
         self._pending: dict[int, dict[str, Any] | None] = {}
         # Worlds live in Chromium until navigation; rediscover them per CLI process.
-        self._contexts: dict[int, dict[str, Any]] = {}
+        self._contexts: dict[tuple[str | None, int], dict[str, Any]] = {}
+        self.runtime_sessions: set[str] = set()
+        self.frame_sessions: dict[str, tuple[str, str | None]] = {}
 
     def connect(self) -> None:
         assert self._ws_url.startswith("ws://"), self._ws_url
@@ -227,34 +245,44 @@ class CdpClient:
             context_id = context.get("id")
             if not isinstance(context_id, int):
                 return
-            recorded = dict(context)
-            recorded["_sessionId"] = session_id
-            self._contexts[context_id] = recorded
+            self._contexts[session_id, context_id] = context
         elif method == "Runtime.executionContextDestroyed":
-            context_id = params.get("executionContextId")
-            if isinstance(context_id, int):
-                self._contexts.pop(context_id, None)
+            self._contexts.pop((session_id, params.get("executionContextId")), None)
         elif method == "Runtime.executionContextsCleared":
-            if session_id is None:
-                self._contexts.clear()
-            else:
-                self._contexts = {
-                    cid: ctx
-                    for cid, ctx in self._contexts.items()
-                    if ctx.get("_sessionId") != session_id
-                }
+            self.clear_contexts(session_id)
+        elif method == "Target.attachedToTarget":
+            target = params["targetInfo"]
+            if session_id and target["type"] == "iframe":
+                self.frame_sessions[params["sessionId"]] = (session_id, target.get("parentFrameId"))
+        elif method == "Target.detachedFromTarget":
+            detached = params["sessionId"]
+            self.frame_sessions.pop(detached, None)
+            self.clear_contexts(detached)
+            self.runtime_sessions.discard(detached)
+
+    def clear_contexts(self, session_id: str | None) -> None:
+        self._contexts = {
+            key: context for key, context in self._contexts.items() if key[0] != session_id
+        }
 
     def find_world_context(self, world_name: str, frame_id: str, session_id: str) -> int | None:
-        for context_id, context in self._contexts.items():
-            if context.get("name") != world_name:
-                continue
-            if context.get("_sessionId") != session_id:
+        for (session, context_id), context in self._contexts.items():
+            if session != session_id or context.get("name") != world_name:
                 continue
             aux = context.get("auxData") or {}
             if not isinstance(aux, dict) or aux.get("frameId") != frame_id or aux.get("isDefault") is not False:
                 continue
             return context_id
         return None
+
+    @contextmanager
+    def frame_probe(self, deadline: float) -> Iterator[None]:
+        previous = self._frame_probe_deadline
+        self._frame_probe_deadline = deadline
+        try:
+            yield
+        finally:
+            self._frame_probe_deadline = previous
 
     def call(
         self,
@@ -264,9 +292,20 @@ class CdpClient:
         session_id: str | None = None,
         timeout_s: float = 30.0,
     ) -> dict[str, Any]:
+        assert self._sock is not None
+        deadline = self._frame_probe_deadline
+        if deadline is not None:
+            deadline = min(deadline, time.monotonic() + FRAME_CALL_TIMEOUT_S)
+            timeout_s = min(timeout_s, deadline - time.monotonic())
+            if timeout_s <= 0:
+                raise TimeoutError("Frame probe budget exhausted")
+        self._sock.settimeout(timeout_s)
         msg_id = self.send(method, params, session_id=session_id)
+        if deadline is not None:
+            timeout_s = min(timeout_s, deadline - time.monotonic())
         response = self.wait([msg_id], timeout_s).get(msg_id)
         if response is None:
+            self._pending.pop(msg_id, None)
             raise TimeoutError(f"CDP call timed out: {method}")
         if "error" in response:
             raise RuntimeError(f"{method} failed: {response['error']}")
@@ -288,16 +327,17 @@ class CdpClient:
         """Returns the responses that arrive before the deadline; missing ids timed out."""
         assert self._sock is not None
         responses: dict[int, dict[str, Any]] = {}
-        deadline = time.time() + timeout_s
+        deadline = time.monotonic() + timeout_s
         while True:
             for msg_id in msg_ids:
                 pending = self._pending.get(msg_id)
                 if pending is not None:
                     responses[msg_id] = pending
                     self._pending.pop(msg_id, None)
-            if len(responses) == len(msg_ids) or time.time() >= deadline:
+            remaining = deadline - time.monotonic()
+            if len(responses) == len(msg_ids) or remaining <= 0:
                 return responses
-            self._sock.settimeout(max(0.1, deadline - time.time()))
+            self._sock.settimeout(remaining)
             try:
                 frame = self._read_frame()
             except socket.timeout:
@@ -329,9 +369,9 @@ def attach_page(client: CdpClient) -> str:
         if response is None or "error" in response:
             continue
         try:
-            ensure_world(client, session_id)
-            if eval_json(client, session_id, 'document.visibilityState === "visible"'):
-                focused = eval_json(client, session_id, "document.hasFocus()")
+            context_id = ensure_world(client, main_frame(client, session_id))
+            if eval_json(client, session_id, context_id, 'document.visibilityState === "visible"'):
+                focused = eval_json(client, session_id, context_id, "document.hasFocus()")
                 candidates.append((session_id, focused))
         except Exception:
             continue
@@ -342,30 +382,75 @@ def attach_page(client: CdpClient) -> str:
         selected = candidates[0][0]
     else:
         raise RuntimeError("No unambiguous visible browser tab. Use desktop tools to select a tab.")
-    ensure_world(client, selected)
     return selected
 
 
-def ensure_world(client: CdpClient, session_id: str) -> None:
-    # Rediscover only an isolated context bound to this frame and CDP session.
-    # Never run helpers in a page-owned default context with the same name.
-    frame = client.call("Page.getFrameTree", session_id=session_id)["frameTree"]["frame"]
-    frame_id = frame["id"]
-    client.call("Runtime.enable", session_id=session_id)
-    existing = client.find_world_context(WORLD_NAME, frame_id, session_id)
+def make_frame(node: dict[str, Any], session_id: str, parent_id: str | None = None) -> Frame:
+    frame = node["frame"]
+    return Frame(frame["id"], session_id, frame.get("parentId") or parent_id,
+                 frame.get("securityOrigin") or "null")
+
+
+def main_frame(client: CdpClient, session_id: str) -> Frame:
+    return make_frame(client.call("Page.getFrameTree", session_id=session_id)["frameTree"], session_id)
+
+
+def page_frames(client: CdpClient, main: Frame, deadline: float) -> list[Frame]:
+    frames = {main.id: main}
+    # Leave time to inspect controls even if several targets never answer discovery.
+    discovery_deadline = min(deadline, time.monotonic() + FRAME_DISCOVERY_BUDGET_S)
+    visited: set[str] = set()
+
+    def add_tree(node: dict[str, Any], session: str, parent_id: str | None) -> None:
+        frame = make_frame(node, session, parent_id)
+        frames[frame.id] = frame
+        for child in node.get("childFrames") or []:
+            add_tree(child, session, frame.id)
+
+    def visit(session: str, parent_id: str | None = None) -> None:
+        visited.add(session)
+        client.call("Target.setAutoAttach", {
+            "autoAttach": True, "waitForDebuggerOnStart": False, "flatten": True,
+            "filter": [{"type": "iframe"}],
+        }, session_id=session)
+        tree = client.call("Page.getFrameTree", session_id=session)
+        add_tree(tree["frameTree"], session, parent_id)
+        for child, (parent_session, parent_frame) in list(client.frame_sessions.items()):
+            if time.monotonic() >= discovery_deadline:
+                break
+            if parent_session == session and child not in visited:
+                try:
+                    visit(child, parent_frame)
+                except (RuntimeError, TimeoutError):
+                    continue
+
+    with client.frame_probe(discovery_deadline):
+        try:
+            visit(main.session_id)
+        except (RuntimeError, TimeoutError):
+            pass
+    return list(frames.values())
+
+
+def ensure_world(client: CdpClient, frame: Frame) -> int:
+    session_id = frame.session_id
+    if session_id not in client.runtime_sessions:
+        client.call("Runtime.enable", session_id=session_id)
+        client.runtime_sessions.add(session_id)
+    existing = client.find_world_context(WORLD_NAME, frame.id, session_id)
     if existing is not None:
-        client.context_id = existing
-        return
+        return existing
     world = client.call("Page.createIsolatedWorld", {
-        "frameId": frame_id, "worldName": WORLD_NAME,
+        "frameId": frame.id, "worldName": WORLD_NAME,
     }, session_id=session_id)
-    client.context_id = world["executionContextId"]
+    return world["executionContextId"]
 
 
 EVAL_HELPERS = r"""
 (() => {
   if (window.__tangowPageBrowser) return true;
   const refMap = new Map();
+  let snapshotKey;
   // New snapshots/documents never recycle references. Retain exact nodes, not selectors.
   function newRef() {
     return `e${Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16).padStart(8, "0")).join("")}`;
@@ -397,14 +482,25 @@ EVAL_HELPERS = r"""
     if (/^h[1-6]$/.test(tag)) return "heading";
     return tag;
   }
-  function nameOf(el) {
+  function hidesValue(el) {
+    return /(?:^|\s)cc-(?:number|csc|exp(?:-month|-year)?|name)(?:\s|$)/i.test(el.getAttribute("autocomplete") || "");
+  }
+  function frameVisibility(frame) {
+    if (!frame.isConnected || !frame.clientWidth || !frame.clientHeight ||
+        !frame.checkVisibility({opacityProperty: true, visibilityProperty: true})) return null;
+    const rect = frame.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    // Tiny frames can contain controls. Only suppress the fallback note for tiny empty frames.
+    return rect.width >= 50 && rect.height >= 50;
+  }
+  function nameOf(el, textOf) {
     return (
       el.getAttribute("aria-label") ||
-      Array.from(el.labels || []).map(label => label.textContent).join(" ").trim() ||
+      Array.from(el.labels || [], textOf).join(" ").trim() ||
       el.getAttribute("placeholder") ||
       el.getAttribute("name") ||
       el.getAttribute("title") ||
-      (el.innerText || el.textContent || "").trim().slice(0, 80) ||
+      textOf(el).trim().slice(0, 80) ||
       ""
     );
   }
@@ -437,60 +533,63 @@ EVAL_HELPERS = r"""
     const labels = selectableOptions(select).map(optionLabel).filter(Boolean);
     return { options: labels.slice(0, 30), ...(labels.length > 30 ? { optionsTruncated: true } : {}) };
   }
-  // Hidden and pixel-sized frames (ads, trackers) are not content the model could miss, and
-  // a vague "frames require desktop tools" note pushes models off the page tools entirely.
-  function frameNote() {
-    const count = Array.from(document.querySelectorAll("iframe,frame")).filter((frame) => {
-      if (!visible(frame)) return false;
-      const rect = frame.getBoundingClientRect();
-      return rect.width >= 50 && rect.height >= 50;
-    }).length;
-    if (!count) return "";
-    return `\n${count} embedded frame${count === 1 ? " is" : "s are"} not listed; use the refs above for this page, and desktop tools only for content inside a frame.`;
-  }
   function isDisabled(el) {
     return el.matches(":disabled") || el.getAttribute("aria-disabled") === "true";
   }
-  function formatTree(elements) {
-    if (!elements.length) return "(no interactive elements)";
-    return elements
-      .map((el) => {
-        const value =
-          el.value !== undefined && el.value !== "" ? ` value=${JSON.stringify(el.value)}` : "";
-        return `- ${el.role} "${el.name}" [${el.ref}]${value}${el.disabled ? " disabled" : ""}`;
-      })
-      .join("\n");
-  }
   window.__tangowPageBrowser = {
-    snapshot() {
+    frameVisibility,
+    ownsSnapshot(ref) { return Boolean(snapshotKey && ref.startsWith(snapshotKey + ".")); },
+    snapshot(key, limit, textLimit) {
       refMap.clear();
+      snapshotKey = key ?? newRef();
       const elements = [];
+      // A select, textarea, or editable field can have its value in its descendant text.
+      const privateText = [...document.querySelectorAll("[autocomplete]")]
+        .filter(el => hidesValue(el) && el.textContent);
+      const textOf = el => {
+        if (privateText.includes(el)) return "";
+        if (!privateText.some(field => el.contains(field))) return el.innerText ?? el.textContent ?? "";
+        return [...el.childNodes].map(node => {
+          if (node.nodeType === Node.TEXT_NODE) return node.textContent;
+          return visible(node) ? textOf(node) : "";
+        }).join(" ");
+      };
       for (const el of document.querySelectorAll("body *")) {
-        if (!isInteractive(el) || !visible(el)) continue;
-        const ref = newRef();
+        if (!isInteractive(el) || !visible(el) ||
+            privateText.some(field => field !== el && field.contains(el))) continue;
+        const ref = snapshotKey + "." + newRef();
         refMap.set(ref, el);
+        const hidden = hidesValue(el);
         elements.push({
           ref,
           role: roleOf(el),
-          name: String(nameOf(el)).slice(0, 200),
-          value: el.type === "password" ? undefined
+          name: String(nameOf(el, textOf)).slice(0, 200),
+          // Older servers identify password inputs by an absent value.
+          value: el.type === "password" ? undefined : hidden ? ""
             : ["checkbox", "radio"].includes(el.type) ? (el.checked ? "checked" : "unchecked")
             : el instanceof HTMLSelectElement ? Array.from(el.selectedOptions, optionLabel).join(", ")
             : "value" in el ? String(el.value ?? "").slice(0, 2000) : undefined,
           tag: el.tagName.toLowerCase(),
+          ...(hidden ? { valueStatus: (el.value ?? el.textContent) ? "filled" : "empty" } : {}),
           ...(el.type === "password" ? { password: true } : {}),
-          ...(el instanceof HTMLSelectElement ? selectOptions(el) : {}),
+          ...(!hidden && el instanceof HTMLSelectElement ? selectOptions(el) : {}),
           ...(isDisabled(el) ? { disabled: true } : {}),
         });
-        if (elements.length >= 80) break;
+        if (elements.length >= limit) break;
       }
       return {
+        key: snapshotKey,
         url: location.href,
         title: (document.title || "").slice(0, 200),
         elements,
-        tree: (document.body?.innerText || "").slice(0, 12000) + "\n" + formatTree(elements)
-          + frameNote(),
+        text: document.body ? textOf(document.body).slice(0, textLimit) : "",
+        fallbackFrames: [...document.querySelectorAll("iframe,frame")]
+          .filter(frame => frameVisibility(frame) !== null).length,
       };
+    },
+    hasRef(ref) {
+      const el = refMap.get(String(ref));
+      return Boolean(el?.isConnected && visible(el));
     },
     resolve(ref) {
       const el = refMap.get(String(ref));
@@ -523,6 +622,7 @@ EVAL_HELPERS = r"""
           const match = options.find((option) => option.value === String(value))
             || options.find((option) => optionLabel(option).toLowerCase() === wanted);
           if (!match) {
+            if (hidesValue(el)) throw new Error("No option matches the requested value");
             const labels = options.map((option) => JSON.stringify(optionLabel(option))).slice(0, 20);
             throw new Error(`No option matches the requested value; options: ${labels.join(", ")}`);
           }
@@ -578,12 +678,12 @@ EVAL_HELPERS = r"""
 """
 
 
-def eval_json(client: CdpClient, session_id: str, expression: str) -> Any:
+def eval_json(client: CdpClient, session_id: str, context_id: int, expression: str) -> Any:
     result = client.call(
         "Runtime.evaluate",
         {
             "expression": expression,
-            "contextId": client.context_id,
+            "contextId": context_id,
             "returnByValue": True,
             "awaitPromise": True,
         },
@@ -600,9 +700,53 @@ def eval_json(client: CdpClient, session_id: str, expression: str) -> Any:
     return (result.get("result") or {}).get("value")
 
 
-def ensure_helpers(client: CdpClient, session_id: str) -> None:
-    ensure_world(client, session_id)
-    eval_json(client, session_id, EVAL_HELPERS)
+def ensure_helpers(client: CdpClient, frame: Frame) -> int:
+    context_id = ensure_world(client, frame)
+    eval_json(client, frame.session_id, context_id, EVAL_HELPERS)
+    return context_id
+
+
+def frame_expression(client: CdpClient, frame: Frame, context_id: int, expression: str) -> Any:
+    return eval_json(client, frame.session_id, context_id, f"window.__tangowPageBrowser.{expression}")
+
+
+def frame_visibility(client: CdpClient, frame: Frame, parent: Frame, context_id: int) -> bool | None:
+    owner = client.call("DOM.getFrameOwner", {"frameId": frame.id}, session_id=parent.session_id)
+    node = client.call("DOM.resolveNode", {
+        "backendNodeId": owner["backendNodeId"], "executionContextId": context_id,
+    }, session_id=parent.session_id)
+    result = client.call("Runtime.callFunctionOn", {
+        "objectId": node["object"]["objectId"],
+        "functionDeclaration": "function () { return window.__tangowPageBrowser.frameVisibility(this); }",
+        "returnByValue": True,
+    }, session_id=parent.session_id)
+    return result.get("result", {}).get("value")
+
+
+def visible_frames(client: CdpClient, frames: list[Frame], root_context: int, deadline: float
+                   ) -> Iterator[tuple[Frame, int, bool]]:
+    root = frames[0]
+    children: dict[str, list[Frame]] = {}
+    for frame in frames[1:]:
+        if frame.parent_id:
+            children.setdefault(frame.parent_id, []).append(frame)
+
+    def visit(parent: Frame, context_id: int) -> Iterator[tuple[Frame, int, bool]]:
+        for frame in children.get(parent.id, []):
+            if time.monotonic() >= deadline:
+                return
+            try:
+                with client.frame_probe(deadline):
+                    visibility = frame_visibility(client, frame, parent, context_id)
+                    if visibility is None:
+                        continue
+                    child_context = ensure_helpers(client, frame)
+            except (RuntimeError, TimeoutError):
+                continue
+            yield frame, child_context, visibility
+            yield from visit(frame, child_context)
+
+    yield from visit(root, root_context)
 
 
 def navigate(client: CdpClient, session_id: str, url: str) -> dict[str, Any]:
@@ -619,23 +763,98 @@ def navigate(client: CdpClient, session_id: str, url: str) -> dict[str, Any]:
             if result.get("loaderId") and frame.get("loaderId") != result["loaderId"]:
                 time.sleep(0.1)
                 continue
-            ensure_world(client, session_id)
-            ready = eval_json(client, session_id, "document.readyState")
+            context_id = ensure_world(client, Frame(frame["id"], session_id, None, ""))
+            ready = eval_json(client, session_id, context_id, "document.readyState")
             if ready in ("interactive", "complete"):
-                return {"ok": True, "url": eval_json(client, session_id, "location.href"),
-                        "title": eval_json(client, session_id, "(document.title || '').slice(0, 200)")}
+                return {"ok": True, "url": eval_json(client, session_id, context_id, "location.href"),
+                        "title": eval_json(client, session_id, context_id, "(document.title || '').slice(0, 200)")}
         except Exception:
             pass
         time.sleep(0.1)
     raise RuntimeError("Navigation did not settle; inspect the screen before continuing")
 
 
-def snapshot(client: CdpClient, session_id: str) -> dict[str, Any]:
-    ensure_helpers(client, session_id)
-    data = eval_json(client, session_id, "window.__tangowPageBrowser.snapshot()")
+def snapshot_part(client: CdpClient, frame: Frame, context_id: int, key: str | None,
+                  limit: int, text_limit: int, budget: int) -> tuple[dict[str, Any], list[str], int]:
+    data = frame_expression(client, frame, context_id, f"snapshot({json.dumps(key)}, {limit}, {text_limit})")
     if not isinstance(data, dict):
         raise RuntimeError("snapshot returned non-object")
-    return {"ok": True, **data}
+    elements = []
+    lines = [data["text"]] if data["text"] else []
+    remaining = budget - len(json.dumps(lines))
+    if key is not None:
+        lines.insert(0, f"Embedded frame ({frame.origin})")
+        remaining -= len(json.dumps(lines[0]))
+    for element in data["elements"]:
+        if key is not None:
+            element["frameOrigin"] = frame.origin
+        value = f' value={json.dumps(element["value"])}' if element.get("value") else ""
+        filled = " filled" if element.get("valueStatus") == "filled" else ""
+        disabled = " disabled" if element.get("disabled") else ""
+        line = f'- {element["role"]} {json.dumps(element["name"], ensure_ascii=False)} [{element["ref"]}]{value}{filled}{disabled}'
+        remaining -= len(json.dumps(element)) + len(json.dumps(line)) + 4
+        if remaining < 0:
+            remaining = 0
+            break
+        elements.append(element)
+        lines.append(line)
+    data["elements"] = elements
+    return data, lines, budget - remaining
+
+
+def snapshot(client: CdpClient, session_id: str) -> dict[str, Any]:
+    main = main_frame(client, session_id)
+    context_id = ensure_helpers(client, main)
+    data, lines, _ = snapshot_part(client, main, context_id, None, MAIN_ELEMENT_LIMIT,
+                                   12000, MAIN_SNAPSHOT_BYTES)
+    elements = data["elements"]
+    unlisted = data["fallbackFrames"]
+    budget = FRAME_SNAPSHOT_BYTES
+    frame_limit = FRAME_ELEMENT_LIMIT
+    deadline = time.monotonic() + FRAME_PROBE_BUDGET_S
+    frames = page_frames(client, main, deadline)
+    for frame, child_context, prominent in visible_frames(client, frames, context_id, deadline):
+        if not frame_limit or budget < 1024:
+            break
+        try:
+            with client.frame_probe(deadline):
+                child, child_lines, used = snapshot_part(client, frame, child_context, data["key"],
+                                                         min(20, frame_limit), min(2000, budget // 12), budget)
+        except (RuntimeError, TimeoutError):
+            continue
+        unlisted += child["fallbackFrames"]
+        if not child["elements"] and not child["text"]:
+            unlisted -= int(not prominent)
+            continue
+        elements.extend(child["elements"])
+        lines.extend(child_lines)
+        frame_limit -= len(child["elements"])
+        budget -= used
+        unlisted -= 1
+    if not elements:
+        lines.append("(no interactive elements)")
+    if unlisted:
+        label = "frame is" if unlisted == 1 else "frames are"
+        lines.append(f"{unlisted} embedded {label} not listed; use desktop tools for those frames.")
+    return {"ok": True, "url": data["url"], "title": data["title"],
+            "elements": elements, "tree": "\n".join(lines)}
+
+
+def find_ref(client: CdpClient, main: Frame, root_context: int, ref: str,
+             deadline: float) -> tuple[Frame, int]:
+    quoted = json.dumps(ref)
+    if frame_expression(client, main, root_context, f"ownsSnapshot({quoted})"):
+        if frame_expression(client, main, root_context, f"hasRef({quoted})"):
+            return main, root_context
+        frames = page_frames(client, main, deadline)
+        for frame, context_id, _ in visible_frames(client, frames, root_context, deadline):
+            try:
+                with client.frame_probe(deadline):
+                    if frame_expression(client, frame, context_id, f"hasRef({quoted})"):
+                        return frame, context_id
+            except (RuntimeError, TimeoutError):
+                continue
+    raise RuntimeError("Stale element ref. Take a fresh snapshot.")
 
 
 def act(client: CdpClient, session_id: str, actions: list[dict[str, Any]]) -> dict[str, Any]:
@@ -648,22 +867,34 @@ def act(client: CdpClient, session_id: str, actions: list[dict[str, Any]]) -> di
             raise RuntimeError("Element ref is required")
         if step["kind"] != "click" and not isinstance(step.get("text"), str):
             raise RuntimeError("Text is required")
-    ensure_helpers(client, session_id)
+    main = main_frame(client, session_id)
+    root_context = ensure_helpers(client, main)
+    deadline = time.monotonic() + FRAME_PROBE_BUDGET_S
     completed = 0
     uncertain = False
     try:
         for step in actions:
             kind, ref = step["kind"], step["ref"]
             # Preflight catches stale refs before a mutation is dispatched.
-            if not eval_json(client, session_id, f"Boolean(window.__tangowPageBrowser.resolve({json.dumps(ref)}))"):
+            frame, context_id = find_ref(client, main, root_context, ref, deadline)
+            expression = f"Boolean(window.__tangowPageBrowser.resolve({json.dumps(ref)}))"
+            if frame != main:
+                with client.frame_probe(deadline):
+                    resolved = eval_json(client, frame.session_id, context_id, expression)
+            else:
+                resolved = eval_json(client, frame.session_id, context_id, expression)
+            if not resolved:
                 raise RuntimeError("Stale element ref. Take a fresh snapshot.")
             arguments = json.dumps(ref)
             if kind != "click":
                 arguments += ", " + json.dumps(step["text"])
             uncertain = True
-            data = eval_json(client, session_id, f"window.__tangowPageBrowser.{kind}({arguments})")
+            dispatched_at = time.monotonic()
+            data = eval_json(client, frame.session_id, context_id, f"window.__tangowPageBrowser.{kind}({arguments})")
             if not isinstance(data, dict):
                 raise RuntimeError("Action response unavailable")
+            # Mutation acknowledgements do not spend the read-only frame probe budget.
+            deadline += time.monotonic() - dispatched_at
             completed += 1
             uncertain = False
         snap = snapshot(client, session_id)
@@ -674,11 +905,11 @@ def act(client: CdpClient, session_id: str, actions: list[dict[str, Any]]) -> di
 
 
 def sign_in(client: CdpClient, session_id: str, args: dict[str, Any], password: str | None) -> dict[str, Any]:
-    ensure_helpers(client, session_id)
+    context_id = ensure_helpers(client, main_frame(client, session_id))
     result = client.call(
         "Runtime.callFunctionOn",
         {
-            "executionContextId": client.context_id,
+            "executionContextId": context_id,
             "functionDeclaration": "function (...args) { return window.__tangowPageBrowser.signIn(...args); }",
             "arguments": [{"value": value} for value in (
                 args["origin"], args["passwordRef"], args.get("usernameRef"), args.get("username"), password

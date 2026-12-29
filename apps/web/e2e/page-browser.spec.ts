@@ -14,8 +14,35 @@ const helper = path.resolve(
 
 test("live page helper preserves identity, masks passwords, and reports partial actions", async () => {
   const profile = await mkdtemp(path.join(os.tmpdir(), "page-browser-test-"));
-  const server = http.createServer((_req, res) => {
+  const server = http.createServer((req, res) => {
     res.setHeader("content-type", "text/html");
+    const port = (server.address() as { port: number }).port;
+    const framePages: Record<string, string> = {
+      "/checkout": `<title>Embedded checkout</title>
+        <input aria-label="Cardholder" autocomplete="section-billing cc-name" value="TEST HOLDER">
+        ${"<button>Page control</button>".repeat(85)}
+        <iframe id="number" src="http://localhost:${port}/card-number"></iframe>
+        <iframe id="expiry" src="/card-expiry" height="32"></iframe>
+        <iframe src="/hidden" style="opacity:0"></iframe>
+        <iframe src="/hidden" width="0" height="0"></iframe>`,
+      "/card-number": `<input aria-label="Card number" autocomplete="cc-number" value="test-card-number">
+        <iframe id="code" src="http://127.0.0.1:${port}/card-code" height="30"></iframe>`,
+      "/card-expiry": `<select aria-label="Expiry month" autocomplete="cc-exp-month">
+          <option value="dummy-expiry">Private expiry month</option>
+        </select>
+        <input aria-label="Expiry year" autocomplete="cc-exp-year" value="test-expiry-year">
+        <input aria-label="Expiry date" autocomplete="cc-exp" value="test-expiry-date">
+        <input aria-label="Framed login" type="password">`,
+      "/card-code":
+        '<input aria-label="Security code" autocomplete="CC-CSC" value="test-card-code">',
+      "/hidden": '<input aria-label="Hidden field">',
+      "/other-frame": "<button>Other tab frame control</button>",
+    };
+    const fixture = framePages[req.url?.split("?")[0] ?? ""];
+    if (fixture) {
+      res.end(`<!doctype html>${fixture}`);
+      return;
+    }
     res.end(`<!doctype html><title>Fixture</title><p>Readable article content</p>
       <label>Name <input id="name"></label><input aria-label="Password" type="password" value="fake-test-password">
       <button id="save" onclick="this.dataset.clicks=Number(this.dataset.clicks||0)+1">Save</button>
@@ -31,7 +58,8 @@ test("live page helper preserves identity, masks passwords, and reports partial 
   try {
     context = await chromium.launchPersistentContext(profile, {
       headless: true,
-      args: ["--remote-debugging-port=0"],
+      channel: "chromium",
+      args: ["--remote-debugging-port=0", "--site-per-process"],
     });
     let port = "";
     await expect(async () => {
@@ -157,17 +185,140 @@ test("live page helper preserves identity, masks passwords, and reports partial 
     await page.goto("http://insecure.test/");
     expect(await page.evaluate(() => window.isSecureContext)).toBe(false);
     expect(await command("snapshot")).toMatchObject({ ok: true, title: "Insecure fixture" });
-    await page.goto(`http://127.0.0.1:${address.port}`);
-    const other = await context.newPage();
-    await other.setContent("<title>Other tab</title><button>Other action</button>");
-    await page.bringToFront();
-    // Headless Chromium marks both pages visible/focused. Ambiguity must fail safely.
-    expect(await command("snapshot")).toMatchObject({
-      ok: false,
-      fallback: "computer_act",
-      error: expect.stringContaining("unambiguous"),
+    const origin = `http://127.0.0.1:${address.port}`;
+    const crossOrigin = `http://localhost:${address.port}`;
+    await page.goto(`${origin}/checkout`);
+    const cdp = await context.newCDPSession(page);
+    const targets = await cdp.send("Target.getTargets");
+    // Chromium exposes an iframe target only when it has its own renderer.
+    const remoteFrames = targets.targetInfos.filter((target) => target.type === "iframe");
+    expect(remoteFrames).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ url: `${crossOrigin}/card-number` }),
+        expect.objectContaining({ url: `${origin}/card-code` }),
+      ]),
+    );
+    expect(remoteFrames.map((frame) => frame.url)).not.toContain(`${origin}/card-expiry`);
+    const checkout = await command("snapshot");
+    expect(checkout).toMatchObject({
+      ok: true,
+      url: `${origin}/checkout`,
+      title: "Embedded checkout",
     });
-    await expect(page).toHaveTitle("Fixture");
+    expect(checkout.elements).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "Card number",
+          frameOrigin: crossOrigin,
+          valueStatus: "filled",
+        }),
+        expect.objectContaining({
+          name: "Security code",
+          frameOrigin: origin,
+          valueStatus: "filled",
+        }),
+        expect.objectContaining({
+          name: "Expiry month",
+          frameOrigin: origin,
+          valueStatus: "filled",
+        }),
+        expect.objectContaining({
+          name: "Expiry year",
+          frameOrigin: origin,
+          valueStatus: "filled",
+        }),
+        expect.objectContaining({
+          name: "Expiry date",
+          frameOrigin: origin,
+          valueStatus: "filled",
+        }),
+      ]),
+    );
+    expect(
+      checkout.elements.filter((node: { name: string }) => node.name === "Page control"),
+    ).toHaveLength(79);
+    expect(checkout.tree).not.toMatch(/Hidden field|embedded frames? (is|are) not listed/i);
+    const number = page.frameLocator("#number");
+    const code = number.frameLocator("#code");
+    const expiry = page.frameLocator("#expiry");
+    expect(
+      await command(
+        "sign_in",
+        {
+          origin,
+          passwordRef: ref(checkout, "Framed login"),
+        },
+        '"fixture-login"\n',
+      ),
+    ).toMatchObject({ ok: false, fallback: "request_takeover" });
+    await expect(expiry.getByLabel("Framed login")).toHaveValue("");
+    const updated = await command("act", {
+      actions: [
+        { kind: "fill", ref: ref(checkout, "Card number"), text: "new-fake-number" },
+        { kind: "type", ref: ref(checkout, "Security code"), text: "-appended" },
+        { kind: "fill", ref: ref(checkout, "Expiry date"), text: "new-fake-date" },
+      ],
+    });
+    expect(updated).toMatchObject({ ok: true, completed: 3, url: `${origin}/checkout` });
+    for (const result of [checkout, updated]) {
+      const protectedFields = result.elements.filter(
+        (node: { valueStatus?: string }) => node.valueStatus,
+      );
+      // An empty wire value keeps older servers from treating these text inputs as passwords.
+      expect(protectedFields.map((node: { value?: string }) => node.value)).toEqual(
+        Array(6).fill(""),
+      );
+      expect(JSON.stringify(result)).not.toMatch(
+        /TEST HOLDER|test-card-|test-expiry-|dummy-expiry|Private expiry month|new-fake-/,
+      );
+    }
+    await expect(number.getByLabel("Card number")).toHaveValue("new-fake-number");
+    await expect(code.getByLabel("Security code")).toHaveValue("test-card-code-appended");
+    await expect(expiry.getByLabel("Expiry date")).toHaveValue("new-fake-date");
+    const reloaded = page.waitForEvent("framenavigated", (frame) =>
+      frame.url().endsWith("/card-number?new"),
+    );
+    await page.locator("#number").evaluate((frame: HTMLIFrameElement) => {
+      frame.src += "?new";
+    });
+    await reloaded;
+    const staleFrameRef = {
+      ok: false,
+      completed: 0,
+      uncertain: false,
+      error: expect.stringContaining("Stale element ref"),
+    };
+    expect(
+      await command("act", {
+        actions: [{ kind: "fill", ref: ref(updated, "Card number"), text: "not applied" }],
+      }),
+    ).toMatchObject(staleFrameRef);
+    await page.locator("#expiry").evaluate((frame) => frame.remove());
+    expect(
+      await command("act", {
+        actions: [{ kind: "fill", ref: ref(updated, "Expiry date"), text: "not applied" }],
+      }),
+    ).toMatchObject(staleFrameRef);
+
+    const other = await context.newPage();
+    await other.goto(`${crossOrigin}/other-frame`);
+    await other.setContent(`<title>Other tab</title><button>Other action</button>
+      <iframe src="${origin}/other-frame"></iframe>`);
+    // Playwright emulates focus on every page. Let Chromium switch focus between tabs.
+    const otherCdp = await context.newCDPSession(other);
+    for (const session of [cdp, otherCdp]) {
+      await session.send("Emulation.setFocusEmulationEnabled", { enabled: false });
+    }
+    await page.bringToFront();
+    const isolated = await command("snapshot");
+    expect(isolated).toMatchObject({ ok: true, title: "Embedded checkout" });
+    expect(isolated.tree).not.toContain("Other tab frame control");
+    await other.bringToFront();
+    const otherSnapshot = await command("snapshot");
+    expect(otherSnapshot).toMatchObject({ ok: true, title: "Other tab" });
+    expect(otherSnapshot.tree).toContain("Other tab frame control");
+    expect(otherSnapshot.tree).not.toContain("Card number");
+    await expect(page).toHaveTitle("Embedded checkout");
     await expect(other).toHaveTitle("Other tab");
     // Reading an existing page neither creates nor switches tabs.
     expect(context.pages()).toHaveLength(2);

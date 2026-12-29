@@ -27,7 +27,20 @@ const INTERACTIVE_SELECTOR = [
 const MAX_SELECT_OPTIONS = 30;
 const MAX_OPTION_LABEL_CHARS = 80;
 
-type DomWindow = JSDOM["window"];
+type DomWindow = Pick<
+  JSDOM["window"],
+  | "document"
+  | "location"
+  | "getComputedStyle"
+  | "Element"
+  | "Event"
+  | "MouseEvent"
+  | "HTMLAnchorElement"
+  | "HTMLIFrameElement"
+  | "HTMLInputElement"
+  | "HTMLSelectElement"
+  | "HTMLTextAreaElement"
+>;
 type DomElement = InstanceType<DomWindow["Element"]>;
 
 /** In-process page session used by fake/emulator browser adapters (offline). */
@@ -41,6 +54,7 @@ export class PageBrowserSession {
     html = "<!doctype html><html><head><title></title></head><body></body></html>",
   ) {
     this.dom = new JSDOM(html, { url, contentType: "text/html", pretendToBeVisual: true });
+    loadInlineFrames(this.dom.window.document);
   }
 
   close(): void {
@@ -59,6 +73,7 @@ export class PageBrowserSession {
   load(url: string, html: string): BrowserNavigateResult {
     this.dom.window.close();
     this.dom = new JSDOM(html, { url, contentType: "text/html", pretendToBeVisual: true });
+    loadInlineFrames(this.dom.window.document);
     this.refs.clear();
     return { url: this.url, title: this.title };
   }
@@ -77,7 +92,7 @@ export class PageBrowserSession {
     let completed = 0;
     for (const action of actions) {
       const el = this.refs.get(action.ref);
-      if (!el) {
+      if (!el?.isConnected) {
         const snap = this.snapshot();
         return {
           ok: false,
@@ -119,11 +134,12 @@ export class PageBrowserSession {
   }
 
   private applyAction(el: DomElement, action: BrowserActStep): void {
-    const win = this.dom.window;
+    const win = el.ownerDocument.defaultView;
+    if (!win) throw new Error("The document is no longer available.");
     if (action.kind === "click") {
       if (el instanceof win.HTMLAnchorElement && el.href) {
-        const next = new URL(el.href, this.url);
-        if (next.href !== this.url) {
+        const next = new URL(el.href, el.baseURI);
+        if (next.href !== win.location.href) {
           // jsdom does not load a new document on location changes. Fall back so
           // callers use computer_act on the live browser instead of a false success.
           throw new Error(
@@ -167,44 +183,108 @@ export class PageBrowserSession {
 
   private buildSnapshot(): { elements: BrowserSnapshotNode[]; tree: string } {
     this.refs.clear();
-    const win = this.dom.window;
     const elements: BrowserSnapshotNode[] = [];
     const lines: string[] = [];
-    const nodes = win.document.querySelectorAll(INTERACTIVE_SELECTOR);
-    for (const node of nodes) {
-      if (!(node instanceof win.Element)) continue;
-      if (isIgnored(win, node)) continue;
-      const ref = `e${this.nextRef++}`;
-      this.refs.set(ref, node);
-      const role = roleFor(win, node);
-      const name = nameFor(win, node);
-      const value = valueFor(win, node);
-      const tag = node.tagName.toLowerCase();
-      const entry: BrowserSnapshotNode = { ref, role, name, tag };
-      if (value !== undefined) entry.value = value;
-      if (node instanceof win.HTMLInputElement && node.type === "password") entry.password = true;
-      if (node instanceof win.HTMLSelectElement) {
-        const labels = selectableOptions(win, node).map(optionLabel).filter(Boolean);
-        entry.options = labels.slice(0, MAX_SELECT_OPTIONS);
-        if (labels.length > MAX_SELECT_OPTIONS) entry.optionsTruncated = true;
+    let frameBudget = 60;
+    let unlistedFrames = 0;
+    const visit = (win: DomWindow, limit: number, frameOrigin?: string) => {
+      for (const node of [...win.document.querySelectorAll(INTERACTIVE_SELECTOR)]
+        .filter((element) => !isIgnored(win, element))
+        .slice(0, limit)) {
+        const ref = `e${this.nextRef++}`;
+        this.refs.set(ref, node);
+        const role = roleFor(win, node);
+        const name = nameFor(win, node);
+        const hidden = hidesValue(node);
+        const value = hidden ? "" : valueFor(win, node);
+        const tag = node.tagName.toLowerCase();
+        const entry: BrowserSnapshotNode = { ref, role, name, tag, frameOrigin };
+        if (value !== undefined) entry.value = value;
+        if (hidden) {
+          const field =
+            node instanceof win.HTMLInputElement ||
+            node instanceof win.HTMLTextAreaElement ||
+            node instanceof win.HTMLSelectElement;
+          entry.valueStatus = (field ? node.value : node.textContent) ? "filled" : "empty";
+        }
+        if (node instanceof win.HTMLInputElement && node.type === "password") entry.password = true;
+        if (!hidden && node instanceof win.HTMLSelectElement) {
+          const labels = selectableOptions(win, node).map(optionLabel).filter(Boolean);
+          entry.options = labels.slice(0, MAX_SELECT_OPTIONS);
+          if (labels.length > MAX_SELECT_OPTIONS) entry.optionsTruncated = true;
+        }
+        if (node.matches(":disabled") || node.getAttribute("aria-disabled") === "true") {
+          entry.disabled = true;
+        }
+        elements.push(entry);
+        if (frameOrigin !== undefined) frameBudget -= 1;
+        const valuePart = value !== undefined && !hidden ? ` value=${JSON.stringify(value)}` : "";
+        const filled = entry.valueStatus === "filled" ? " filled" : "";
+        lines.push(
+          `- ${role} ${JSON.stringify(name)} [${ref}]${valuePart}${filled}${entry.disabled ? " disabled" : ""}`,
+        );
       }
-      // As the live helper, which refuses to act on these.
-      if (node.matches(":disabled") || node.getAttribute("aria-disabled") === "true") {
-        entry.disabled = true;
+      for (const frame of win.document.querySelectorAll("iframe")) {
+        if (isIgnored(win, frame)) continue;
+        const childWindow = frame.contentDocument?.defaultView;
+        if (!frame.hasAttribute("srcdoc") || !childWindow || !frameBudget) {
+          unlistedFrames += 1;
+          continue;
+        }
+        const origin =
+          frame.hasAttribute("sandbox") &&
+          !frame.getAttribute("sandbox")?.split(/\s+/).includes("allow-same-origin")
+            ? "null"
+            : (frameOrigin ?? win.location.origin);
+        lines.push(`Embedded frame (${origin})`);
+        visit(childWindow, Math.min(20, frameBudget), origin);
       }
-      elements.push(entry);
-      const valuePart = value !== undefined ? ` value=${JSON.stringify(value)}` : "";
+    };
+    visit(this.dom.window, 80);
+    if (!elements.length) lines.push("(no interactive elements)");
+    if (unlistedFrames) {
+      const label = unlistedFrames === 1 ? "frame is" : "frames are";
       lines.push(
-        `- ${role} ${JSON.stringify(name)} [${ref}]${valuePart}${entry.disabled ? " disabled" : ""}`,
+        `${unlistedFrames} embedded ${label} not listed; use desktop tools for those frames.`,
       );
     }
-    return { elements, tree: lines.join("\n") || "(no interactive elements)" };
+    return { elements, tree: lines.join("\n") };
   }
+}
+
+function loadInlineFrames(document: Document): void {
+  for (const frame of document.querySelectorAll<HTMLIFrameElement>("iframe[srcdoc]")) {
+    const child = frame.contentDocument;
+    if (!child) continue;
+    child.open();
+    child.write(frame.getAttribute("srcdoc") ?? "");
+    child.close();
+    loadInlineFrames(child);
+  }
+}
+
+function hidesValue(el: DomElement): boolean {
+  return /(?:^|\s)cc-(?:number|csc|exp(?:-month|-year)?|name)(?:\s|$)/i.test(
+    el.getAttribute("autocomplete") ?? "",
+  );
 }
 
 function isIgnored(win: DomWindow, el: DomElement): boolean {
   if (el instanceof win.HTMLInputElement && el.type === "hidden") return true;
   if (el.getAttribute("aria-hidden") === "true") return true;
+  if (el instanceof win.HTMLIFrameElement) {
+    const style = win.getComputedStyle(el);
+    return (
+      Boolean(el.hidden) ||
+      style.display === "none" ||
+      style.visibility === "hidden" ||
+      style.opacity === "0" ||
+      style.width === "0px" ||
+      style.height === "0px" ||
+      el.width === "0" ||
+      el.height === "0"
+    );
+  }
   return false;
 }
 
@@ -231,14 +311,23 @@ function nameFor(win: DomWindow, el: DomElement): string {
   const aria = el.getAttribute("aria-label")?.trim();
   if (aria) return aria;
   if (el instanceof win.HTMLInputElement || el instanceof win.HTMLTextAreaElement) {
-    const label = el.labels?.[0]?.textContent?.trim();
+    const labelNode = el.labels?.[0];
+    const label = labelNode ? textFor(labelNode).trim() : "";
     if (label) return label;
     if (el.placeholder?.trim()) return el.placeholder.trim();
     if (el.name?.trim()) return el.name.trim();
   }
-  const text = el.textContent?.replace(/\s+/g, " ").trim();
+  const text = textFor(el).replace(/\s+/g, " ").trim();
   if (text) return text.slice(0, 120);
   return el.tagName.toLowerCase();
+}
+
+function textFor(el: DomElement): string {
+  if (hidesValue(el)) return "";
+  if (![...el.querySelectorAll("[autocomplete]")].some(hidesValue)) return el.textContent ?? "";
+  return [...el.childNodes]
+    .map((node) => (node.nodeType === 1 ? textFor(node as DomElement) : (node.textContent ?? "")))
+    .join("");
 }
 
 function valueFor(win: DomWindow, el: DomElement): string | undefined {
@@ -253,12 +342,10 @@ function valueFor(win: DomWindow, el: DomElement): string | undefined {
   return undefined;
 }
 
-type OptionElement = InstanceType<DomWindow["HTMLOptionElement"]>;
-
 function selectableOptions(
   win: DomWindow,
   select: InstanceType<DomWindow["HTMLSelectElement"]>,
-): OptionElement[] {
+): HTMLOptionElement[] {
   return [...select.options].filter(
     (option) =>
       !option.disabled &&
@@ -268,7 +355,7 @@ function selectableOptions(
 }
 
 /** What the model reads and names: the trimmed label, cut as the snapshot cuts it. */
-function optionLabel(option: OptionElement): string {
+function optionLabel(option: HTMLOptionElement): string {
   return option.label.trim().slice(0, MAX_OPTION_LABEL_CHARS);
 }
 
