@@ -85,6 +85,7 @@ Outils :
 Règles décidées :
 
 - Un bot lit et modifie les widgets de son espace. Le bot principal les voit tous, widget par défaut compris.
+- À chaque réveil, le bot a trois bonnes réponses : changer le contenu, ne rien toucher, ou revenir à l'état vide. Il vide le widget quand rien ne mérite d'être montré, ou quand le contenu affiché n'est plus pertinent et que rien ne le remplace.
 - Un réveil peut mettre à jour un widget, jamais en supprimer un. Il n'écrit rien dans la conversation quand il le fait.
 - Le widget se met à jour aussi quand l'iPhone est verrouillé, dès le premier déverrouillage après un redémarrage.
 - « Fais-moi un widget de mes dépenses », sans dire où : le bot crée un widget iOS.
