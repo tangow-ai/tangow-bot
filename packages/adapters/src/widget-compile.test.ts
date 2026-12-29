@@ -37,10 +37,12 @@ describe("compileWidget", () => {
 | West | 190 | 205 | -15 |
 
 </Table>`);
-    const change = page.querySelector(".grid > .card.stat:last-child");
-    expect(change?.querySelector(".value")?.textContent).toBe("+60");
-    expect(change?.querySelector(".label")?.textContent).toBe("Change");
-    expect(change?.querySelector("small.muted")?.textContent).toBe("+5.2%");
+    const change = page.querySelector(".grid > .stat:last-child");
+    expect(Array.from(change?.children ?? [], (part) => part.textContent)).toEqual([
+      "Change",
+      "+60",
+      "+5.2%",
+    ]);
     const chart = 'table[data-kit="chart"][hidden]';
     const headings = page.querySelectorAll(`${chart} thead th[scope="col"]`);
     expect(Array.from(headings, (cell) => cell.textContent)).toEqual([
@@ -51,6 +53,16 @@ describe("compileWidget", () => {
     expect(page.querySelectorAll(`${chart} tbody tr`)).toHaveLength(4);
     const table = page.querySelector('table[data-kit="sort"]:not([hidden])');
     expect(table?.querySelector("tbody tr:nth-child(2) td:last-child")?.textContent).toBe("+70");
+  });
+
+  it("end-aligns the columns a table's divider row marks ---:", () => {
+    const page = widget("| Region | March |\n| --- | ---: |\n| North | 412 |");
+    expect(Array.from(page.querySelectorAll("th, td"), (cell) => cell.className)).toEqual([
+      "",
+      "end",
+      "",
+      "end",
+    ]);
   });
 
   it("only enables sorting on the table wrapped in the bare sortable flag", () => {
@@ -168,7 +180,67 @@ describe("compileWidget", () => {
     expect(page.querySelector("ul + dl dd")?.textContent).toBe("09:30");
   });
 
+  it("renders hotel rows as linked items and photo cards in a scrolling rail", () => {
+    const page =
+      widget(`<Item src="https://example.test/a.jpg" alt="Courtyard" title="Inn &amp; Spa" detail="Gion" value="€240" href="https://example.test/inn"/>
+<Item title="Ace Hotel" value="€310"/>
+
+<Rail>
+<Card>
+
+<Media src="https://example.test/b.jpg" alt="Watch"/>
+
+**36 mm**
+
+</Card>
+<Media src="https://example.test/c.jpg" alt="Diver"/>
+</Rail>`);
+    const [linked, plain] = page.querySelectorAll(".item");
+    expect(linked?.tagName).toBe("A");
+    expect(linked?.getAttribute("href")).toBe("https://example.test/inn");
+    expect(linked?.querySelector("img")?.getAttribute("alt")).toBe("Courtyard");
+    expect(Array.from(linked?.children ?? [], (part) => part.textContent)).toEqual([
+      "",
+      "Inn & SpaGion",
+      "€240",
+    ]);
+    expect(plain?.tagName).toBe("DIV");
+    expect(plain?.querySelector("img, small")).toBeNull();
+    const rail = page.querySelector(".rail");
+    expect(rail?.getAttribute("tabindex")).toBe("0");
+    expect(Array.from(rail?.children ?? [], (child) => child.className)).toEqual([
+      "card stack",
+      "media",
+    ]);
+  });
+
+  it("hands a line chart its data as a hidden table", () => {
+    const page = widget(
+      '<Chart type="line">\n\n| Run | Time |\n| --- | ---: |\n| 1 | 28:10 |\n| 2 | 25:40 |\n\n</Chart>',
+    );
+    const chart = page.querySelector("table");
+    expect(chart?.getAttribute("data-kit")).toBe("chart");
+    expect(chart?.getAttribute("data-type")).toBe("line");
+    expect(chart?.hidden).toBe(true);
+  });
+
+  it("marks a badge's status with its tone", () => {
+    const page = widget('<Badge tone="success">Open</Badge> <Badge>Mild</Badge>');
+    expect(
+      Array.from(page.querySelectorAll(".badge"), (badge) => badge.getAttribute("data-tone")),
+    ).toEqual(["success", null]);
+  });
+
   it.each([
+    ['<Badge tone="blue">Open</Badge>', /tone at .*success/],
+    [
+      '<Chart type="pie">\n\n| A | B |\n| --- | --- |\n| x | 1 |\n\n</Chart>',
+      /Chart type at .*line/,
+    ],
+    ['<Item title="Inn" href="http://example.test"/>', /Item href at .*HTTPS/],
+    ['<Item title="Inn" src="https://example.test/a.jpg"/>', /Missing Item alt at/],
+    ['<Item detail="Gion"/>', /Missing Item title at/],
+    ["<Rail>\n\nText\n\n</Rail>", /Rail at .*Card or Media/],
     ["<script>alert(1)</script>", /<script> at/],
     ['<Card onclick="go"/>', /onclick at/],
     ['<Stat label="A" label="B" value="1"/>', /Duplicate label at/],

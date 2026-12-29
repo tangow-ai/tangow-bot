@@ -132,6 +132,7 @@ test("caps and shrinks content height, then hides a widget that navigates its ow
 test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays readable when it does not fit", async ({
   page,
 }, testInfo) => {
+  const photo = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"><rect width="4" height="3" fill="#8a9a7b"/></svg>')}`;
   const kit = `
 <div class="stack">
   <div data-kit="tabs" aria-label="Trip days">
@@ -158,6 +159,34 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
     <section data-tab="Notes"><p>Notes panel</p><pre><code>const total = rows.map((row) => row.cells[1].textContent).filter(Boolean).reduce(add, 0);</code></pre></section>
   </div>
   <table data-kit="chart"><thead><tr><th>Fund</th><th>Value</th></tr></thead><tbody><tr><th>Main</th><td>$123,456,789.00</td></tr></tbody></table>
+  <div class="row"><span class="badge">Live</span><dl><dt>Check-in</dt><dd>3 pm</dd></dl></div>
+  <div class="grid">
+    <div class="card"><table data-kit="chart"><thead><tr><th>City</th><th>Rain</th></tr></thead><tbody><tr><th>San Francisco</th><td>12</td></tr><tr><th>Los Angeles</th><td>4</td></tr></tbody></table></div>
+    <div class="card"><table data-kit="chart"><thead><tr><th>City</th><th>Rain</th></tr></thead><tbody><tr><th>Portland</th><td>30</td></tr><tr><th>Seattle</th><td>38</td></tr></tbody></table><div class="item"><img src="${photo}" alt="Laptop"><span><strong>Studio laptop</strong></span><span class="value">€1,299.00</span></div></div>
+  </div>
+  <a class="item" href="https://example.test/inn"><img src="${photo}" alt="Courtyard"><span><strong>Kyoto Machiya Inn</strong><small>Gion · 5 min to Yasaka</small></span><span class="value">€240</span></a>
+  <div class="item"><span><strong>Ace Hotel Kyoto</strong><small>Karasuma</small></span><span class="value">€310</span></div>
+  <div class="item"><img src="${photo}" alt="Suite"><span><strong>Garden suite</strong></span><span class="value">€1,299.00 per night including taxes and fees</span></div>
+  <div class="rail" tabindex="0" aria-label="Watches">
+    <div class="card stack"><figure class="media"><img src="${photo}" alt="Dress watch"></figure><p><strong>36 mm</strong> · Classic</p></div>
+    <div class="card stack"><figure class="media"><img src="${photo}" alt="Field watch"></figure><p><strong>40 mm</strong> · Everyday</p></div>
+    <div class="card stack"><figure class="media"><img src="${photo}" alt="Diver watch"></figure><p><strong>44 mm</strong> · Sporty</p></div>
+  </div>
+  <p class="row"><span class="badge" data-tone="success">Open now</span><span class="badge">Mild</span></p>
+  <table data-kit="chart" data-type="line" hidden>
+    <caption>5K times</caption>
+    <thead><tr><th>Run</th><th>Time</th></tr></thead>
+    <tbody><tr><td>Run 1</td><td>28:10</td></tr><tr><td>Run 2</td><td>26:55</td></tr><tr><td>Run 3</td><td>25:40</td></tr></tbody>
+  </table>
+  <table data-kit="chart" data-type="line" hidden>
+    <thead><tr><th>Day</th><th>Score</th><th>Goal</th></tr></thead>
+    <tbody><tr><td>Mon</td><td>3</td><td>5</td></tr><tr><td>Tue</td><td>3</td><td>5</td></tr></tbody>
+  </table>
+  <table data-kit="chart" data-type="line" hidden>
+    <caption>Profit</caption>
+    <thead><tr><th>Month</th><th>Net profit</th><th>Target</th></tr></thead>
+    <tbody><tr><td>Jan</td><td>$120</td><td>$150</td></tr><tr><td>Feb</td><td>-$50</td><td>$150</td></tr><tr><td>Mar</td><td>$75</td><td>$150</td></tr></tbody>
+  </table>
 </div>`;
   // Interception supplies the artifact bytes; this spec checks the kit's behaviour, not caching.
   await page.route("**/rpc/artifacts/get", (route) =>
@@ -228,13 +257,60 @@ test("kit markup gets keyboard tabs, sortable columns and a bar chart, and stays
   await expect(frame.getByText("Notes panel")).toBeVisible();
   await frame.getByRole("tab", { name: "Share" }).click();
 
+  // Clock times draw a line that ends at the latest point, named from the data; a flat series
+  // has no shape to draw, so its table shows instead.
+  const runs = frame.getByRole("img", { name: /5K times/ });
+  await expect(runs).toHaveAccessibleName(
+    "5K times. Run 1: Time 28:10. Run 2: Time 26:55. Run 3: Time 25:40",
+  );
+  await expect(runs.locator(".kit-line-head")).toHaveText("25:40");
+  await expect(runs.locator(".kit-chart-legend")).toHaveText("Time");
+  await expect(runs.locator(".kit-line-axis span")).toHaveText(["Run 1", "Run 3"]);
+  // The fastest, latest run sits at the plot's bottom end.
+  const plot = await runs.locator(".kit-line-plot").boundingBox();
+  const dot = await runs.locator(".kit-line-dot").boundingBox();
+  expect(dot!.x + dot!.width / 2).toBeCloseTo(plot!.x + plot!.width, 0);
+  expect(dot!.y + dot!.height / 2).toBeCloseTo(plot!.y + plot!.height - 1, 0);
+  await expect(frame.getByRole("table").filter({ hasText: "Mon" })).toBeVisible();
+  // A negative amount with a currency sign still counts, so the first column leads.
+  await expect(frame.getByRole("img", { name: /Profit/ }).locator(".kit-line-head")).toHaveText(
+    "$75",
+  );
+
   await captureScreenshot(page, testInfo, "widget-kit-desktop");
   await page.setViewportSize({ width: 390, height: 844 });
   await frame.getByRole("tab", { name: "Notes" }).click();
-  // A long line of code and a long chart value wrap instead of widening the page on a phone.
+  // Bars in two side-by-side cards keep a visible length on a phone.
+  const narrow = await frame
+    .locator(".card .kit-chart-bar")
+    .evaluateAll((elements) =>
+      elements.map((element) => Number.parseFloat(getComputedStyle(element, "::before").width)),
+    );
+  expect(Math.min(...narrow)).toBeGreaterThan(8);
+  // Facts beside a badge in a row keep their width instead of collapsing to a letter per line.
+  expect(await frame.locator(".row dl").evaluate((list) => list.clientWidth)).toBeGreaterThan(100);
+  // An item in a narrow card keeps its title readable next to a long price.
+  expect(
+    await frame
+      .locator(".card .item > span:not(.value)")
+      .evaluate((title) => title.getBoundingClientRect().width),
+  ).toBeGreaterThan(40);
+  // So does an item whose value is longer than the row, at full width on a phone.
+  expect(
+    await frame
+      .getByText("Garden suite")
+      .evaluate((title) => title.parentElement!.getBoundingClientRect().width),
+  ).toBeGreaterThan(40);
+  // A long line of code and a long chart value wrap instead of widening the page on a phone,
+  // and a rail of cards scrolls inside itself.
   expect(await frame.locator("html").evaluate((root) => root.scrollWidth <= root.clientWidth)).toBe(
     true,
   );
+  const rail = frame.locator(".rail");
+  expect(await rail.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  await rail.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => rail.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
   await frame.getByRole("tab", { name: "Share" }).click();
   await captureScreenshot(page, testInfo, "widget-kit-phone");
 });
