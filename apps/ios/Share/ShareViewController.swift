@@ -20,8 +20,15 @@ final class ShareViewController: UIViewController {
     let items = extensionContext?.inputItems as? [NSExtensionItem] ?? []
     // Set when the person picked a suggested conversation in the share sheet.
     let suggested = (extensionContext?.intent as? INSendMessageIntent)?.conversationIdentifier
+    let context = extensionContext
+    let model = ShareModel(link: nil, suggested: suggested)
+    model.preparation = Task { await model.prepare(items) }
     let host = UIHostingController(
-      rootView: Incoming(items: items, suggested: suggested, context: extensionContext))
+      rootView: ShareView(
+        model: model,
+        onCancel: { context?.cancelRequest(withError: CocoaError(.userCancelled)) },
+        onDone: { context?.completeRequest(returningItems: nil) }
+      ))
     addChild(host)
     host.view.frame = view.bounds
     host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -48,6 +55,8 @@ final class ShareViewController: UIViewController {
         let scheme = url.scheme?.lowercased(), ["https", "http"].contains(scheme),
         url.host?.isEmpty == false
       else { continue }
+      if provider.has(.plainText), let text = await provider.plainText(),
+        text != url.absoluteString { continue }
       if let result, result.url != url { return nil }
       let title = [item.attributedTitle, item.attributedContentText].compactMap {
         value -> String? in
@@ -58,39 +67,5 @@ final class ShareViewController: UIViewController {
       result = SharedLink(url: url, title: title ?? result?.title)
     }
     return result
-  }
-}
-
-private struct Incoming: View {
-  let items: [NSExtensionItem]
-  let suggested: String?
-  let context: NSExtensionContext?
-  @State private var link: SharedLink?
-  @State private var cancelled = false
-
-  func cancel() {
-    cancelled = true
-    context?.cancelRequest(withError: CocoaError(.userCancelled))
-  }
-
-  var body: some View {
-    if let link {
-      ShareView(
-        model: ShareModel(link: link, suggested: suggested), onCancel: cancel,
-        onDone: { context?.completeRequest(returningItems: nil) })
-    } else {
-      NavigationStack {
-        ProgressView().toolbar {
-          ToolbarItem(placement: .cancellationAction) { Button(t("Cancel"), action: cancel) }
-        }
-      }
-      .tint(Tokens.primary)
-      .task {
-        let value = await ShareViewController.link(in: items)
-        guard !cancelled, !Task.isCancelled else { return }
-        guard let value else { return cancel() }
-        link = value
-      }
-    }
   }
 }

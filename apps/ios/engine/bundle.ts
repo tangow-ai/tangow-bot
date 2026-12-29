@@ -1,5 +1,7 @@
 import { cp, writeFile } from "node:fs/promises";
 import {
+  ATTACHMENT_MAX_BYTES,
+  ATTACHMENT_MAX_COUNT,
   BOT_NAME_MAX_LENGTH,
   characterById,
   MESSAGE_REACTIONS,
@@ -239,6 +241,10 @@ const [glowWidth, glowHeight, , angle] = light;
 await writeFile(
   "Tangow/Tokens.swift",
   `import SwiftUI
+enum AttachmentLimits {
+    static let count = ${ATTACHMENT_MAX_COUNT}
+    static let bytes = ${ATTACHMENT_MAX_BYTES}
+}
 enum Tokens {
     static let wordmark = Path("${logo}")
     static let logoBox = CGRect(x: ${x}, y: ${y}, width: ${width}, height: ${height})

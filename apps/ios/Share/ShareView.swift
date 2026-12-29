@@ -38,7 +38,7 @@ struct ShareView: View {
               }
             }
             .fontWeight(.semibold)
-            .disabled(model.target == nil)
+            .disabled(!model.canSend)
           }
         }
       }
@@ -57,7 +57,7 @@ struct ShareView: View {
         ToRow(target: model.target)
       }
     }
-    .disabled(model.task != nil)
+    .disabled(model.editingDisabled)
   }
 
   @ViewBuilder private var content: some View {
@@ -77,13 +77,43 @@ struct ShareView: View {
       }
       Card {
         VStack(alignment: .leading, spacing: 12) {
+          if !model.photos.isEmpty {
+            ScrollView(.horizontal) {
+              HStack(spacing: 12) {
+                ForEach(model.photos) { photo in
+                  AttachmentTile(name: photo.name, preview: photo.file?.preview,
+                    loading: photo.file == nil && photo.error == nil) {
+                    model.removePhoto(photo.id)
+                  }
+                }
+              }.padding(.trailing, 12).padding(.top, 12).padding(.bottom, 6)
+            }.scrollIndicators(.hidden).scrollClipDisabled().disabled(model.editingDisabled)
+          }
+          if model.photos.count > AttachmentLimits.count {
+            Text(t("max {count} attachments", ["count": AttachmentLimits.count]))
+              .font(.footnote).foregroundStyle(Tokens.destructive)
+          }
+          ForEach(model.photos) { photo in
+            if let error = photo.error {
+              Text(error).font(.footnote).foregroundStyle(Tokens.destructive)
+            }
+          }
+          if model.unsupported {
+            Text(t("unsupported type")).foregroundStyle(Tokens.destructive)
+          } else if model.preparing && model.photos.isEmpty {
+            ProgressView()
+          }
           TextField(t("Message…"), text: $model.note, axis: .vertical)
             .lineLimit(3...8)
-            .disabled(model.task != nil)
+            .disabled(model.editingDisabled)
             .focused($noteFocused)
             .onAppear { noteFocused = true }
             .foregroundStyle(Tokens.foreground)
-          LinkTile(link: model.link)
+          if !model.text.isEmpty {
+            Text(verbatim: String(model.text.prefix(512))).lineLimit(4)
+              .font(.subheadline).foregroundStyle(Tokens.mutedForeground)
+          }
+          if let link = model.link { LinkTile(link: link) }
         }
         .padding(16)
       }
