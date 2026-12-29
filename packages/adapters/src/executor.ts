@@ -3856,7 +3856,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           ) {
             return { error: "Saved API keys can only be added on your own bots." };
           }
-          if (
+          const siteLoginRefusal =
             name === "sign_in" &&
             (callLog?.runId !== runId ||
               !(await runCanUseSiteLogin(deps.prisma, run, thread, {
@@ -3864,12 +3864,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 trustedRoutine: trustedRoutine && !wakeRun && routine?.userId === run.userId,
                 steeredByOthers,
               })))
-          ) {
-            return {
-              error:
-                "Saved logins are only available on your own bot in a private run you started.",
-            };
-          }
+              ? {
+                  error:
+                    "Saved logins are only available on your own bot in a private run you started.",
+                }
+              : undefined;
+          if (siteLoginRefusal && !replaysApproval) return siteLoginRefusal;
           if (name === "request_secret" && args.credential) {
             const credential = args.credential as { auth?: { type?: unknown } };
             if (credential.auth?.type === "login") {
@@ -5197,6 +5197,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 const early = await claimOrReturn("intended");
                 if (early !== undefined) return early;
               }
+              if (siteLoginRefusal) return finish(siteLoginRefusal);
               return computerScreenToolResult(async () => {
                 const computer = requireComputer();
                 const result = await signInWithBotSecret({

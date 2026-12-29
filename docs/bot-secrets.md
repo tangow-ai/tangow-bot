@@ -61,7 +61,7 @@ A website login keeps a name, an exact HTTPS origin (including port), a username
 
 On a login page, the bot checks `list_secrets` for the site, gets field refs from `browser_snapshot`, and calls `sign_in` with the saved name, the password field ref, and optionally the username field ref. For a login split across two pages, the username-only page uses the ordinary browser tools. The bot fills saved logins without an approval prompt by default. An explicit approval rule still applies. The bot can then submit the form.
 
-A login is usable only on its owner's bot, in a run started by their message or a trusted routine, without input from any third party during the run. A Tangow channel is eligible when its only person is the owner. Webhooks, external contacts and runs delegated by another bot cannot use logins. `request_secret` and `secret_request` still serve API credentials.
+A login is usable only on its owner's bot, in a run started by their message or a trusted routine, without input from any third party during the run. A Tangow channel is eligible when its only person is the owner. Webhooks, external contacts and runs delegated by another bot cannot use logins. Helpers and follow-up runs without a source message are also ineligible. `request_secret` and `secret_request` still serve API credentials.
 
 The live browser checks the exact origin, top-level page and password input before the backend opens the vault value. It checks them again as it fills. The browser's password manager is disabled. The bot asks for takeover if there is no usable login, the page fails the checks, or the computer image is too old. An interrupted fill has an uncertain outcome. The bot inspects the page before trying again.
 
