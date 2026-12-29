@@ -647,6 +647,19 @@ describe("search_runs authorization and archive discovery", () => {
       data: { spaceId: c.bot.spaceId, userId: c.bot.userId, groupId: group.id },
     });
     const inGroup = { ...c, thread, sessionId: SessionId.parse(thread.sessionId) };
+    const solo = await runOf(inGroup, "Solo receipt", { createdAt: new Date(0) });
+    await text(solo, "receipt before sharing");
+    const owner = await caller(inGroup);
+    const shared = await runOf(inGroup, "Shared receipt");
+    await text(shared, "receipt after sharing");
+    const detail = { runId: solo.id, query: "receipt" };
+    expect(await search(owner.id, detail)).toMatchObject({ reason: "not_found_or_denied" });
+    expect(await search(owner.id, { query: "receipt" })).toMatchObject({
+      items: [{ runId: shared.id }],
+    });
+    expect(await search(owner.id, { ...detail, runId: shared.id })).toMatchObject({
+      hits: [{ excerpt: "receipt after sharing" }],
+    });
     const current = await runOf(inGroup, "Now", { userId: "group-person" });
     await text(current, "Ready");
     const earlier = await runOf(inGroup, "Earlier receipt", { userId: "group-person" });
@@ -654,6 +667,12 @@ describe("search_runs authorization and archive discovery", () => {
 
     expect(await search(current.id, { runId: earlier.id, query: "receipt" })).toMatchObject({
       hits: [{ excerpt: "receipt found" }],
+    });
+    await database.prisma.chatGroupPerson.deleteMany({
+      where: { groupId: group.id, userId: "group-person" },
+    });
+    expect(await search(owner.id, detail)).toMatchObject({
+      hits: [{ excerpt: "receipt before sharing" }],
     });
   });
 

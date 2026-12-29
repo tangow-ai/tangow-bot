@@ -15,6 +15,8 @@ import {
 import { getLogger } from "@tangow/logging";
 import { resolveRunHop } from "./bot-messages.js";
 import type { ExecutorDeps } from "./executor.js";
+import type { GroupViewer } from "./group-history.js";
+import { groupPeopleByJoin, groupViewer } from "./group-history.js";
 
 export async function handoffToGroupBot(
   deps: Pick<ExecutorDeps, "prisma" | "events" | "jobs">,
@@ -209,6 +211,7 @@ export async function loadGroupContext(
 ): Promise<
   | {
       context: string;
+      viewer: GroupViewer | null;
       memberNames: Map<string, string>;
       speakers?: { names: Map<string, string>; ownerId: string };
     }
@@ -224,7 +227,7 @@ export async function loadGroupContext(
         },
         orderBy: [{ createdAt: "asc" }, { botId: "asc" }],
       },
-      people: { select: { userId: true } },
+      people: groupPeopleByJoin,
     },
   });
   if (!group) return undefined;
@@ -235,6 +238,7 @@ export async function loadGroupContext(
   const current = new Set(group.people.map((person) => person.userId));
   const speakers = people.length > 1 ? { names, ownerId: group.userId } : undefined;
   return {
+    viewer: groupViewer(group.people, userId),
     context: renderGroupMembersContext(
       group.name,
       members,

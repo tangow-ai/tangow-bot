@@ -1860,7 +1860,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const [
           bot,
           thread,
-          historyEntries,
+          unfilteredHistory,
           peerMessage,
           task,
           storedConnections,
@@ -1906,7 +1906,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
               if (!(await ownerRunLoad)) {
                 entries = await withoutWakes(deps.prisma, run.botId, entries);
               }
-              if (loaded.groupId) entries = await groupHistory(deps.prisma, run.userId, entries);
               historyMs = performance.now() - historyStartedAt;
               return entries;
             }),
@@ -1948,9 +1947,19 @@ export function createRunExecutor(deps: ExecutorDeps) {
               ),
           readUserTimeContext(deps.prisma, run.userId),
         ]);
-        // Even a group with one person can gain members later.
+        const group = thread.groupId
+          ? await loadGroupContext(
+              deps.prisma,
+              { groupId: thread.groupId, sessionId: thread.sessionId },
+              { id: bot.id, name: bot.name },
+              run.userId,
+            )
+          : undefined;
+        const viewer = thread.groupId ? (group?.viewer ?? null) : undefined;
+        const historyEntries = await groupHistory(deps.prisma, viewer, unfilteredHistory);
         // A queued channel post wakes a follow_up instead of a messaging run.
-        const memoryDisabled = Boolean(channelId) || thread.groupId != null;
+        const memoryDisabled =
+          Boolean(channelId) || viewer === null || Boolean(viewer?.sharedSince);
         const agentEnvironment = decryptAgentEnvironment(agentSecretRows, deps.secretStore);
         runSecrets.push(...Object.values(agentEnvironment));
         const agentEnvironmentInstruction = formatAgentEnvironmentInstruction(agentEnvironment);
@@ -2152,20 +2161,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const discoveredPromise = deps.connector
           ? deps.connector.discoverTools(context)
           : Promise.resolve([]);
-        // Loaded before history so a member's turn can be attributed to its author; the
-        // rendered half feeds the group prompt further down.
-        const group = thread.groupId
-          ? await loadGroupContext(
-              deps.prisma,
-              { groupId: thread.groupId, sessionId: thread.sessionId },
-              { id: bot.id, name: bot.name },
-              run.userId,
-            )
-          : undefined;
         const projectStartedAt = performance.now();
         const [first] = historyEntries;
         const compaction = first?.type === "compaction" ? first : undefined;
-        const groupViewerId = thread.groupId ? run.userId : undefined;
         const offChain = await readEntriesOffChain(
           deps.sessionLog,
           sessionId,
@@ -2173,9 +2171,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           run.sourceMessageId,
         );
         const outside = new Map<string, SessionEntry>(
-          (groupViewerId ? await groupHistory(deps.prisma, groupViewerId, offChain) : offChain).map(
-            (entry) => [entry.id, entry],
-          ),
+          (await groupHistory(deps.prisma, viewer, offChain)).map((entry) => [entry.id, entry]),
         );
         const freshHarness = Boolean(nativeLoop) && !declaration?.capabilities.includes("resume");
         const projectHistory = (entries: readonly SessionEntry[]) => {
@@ -6321,7 +6317,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           deps.prisma,
           thread.id,
           run.sourceMessageId,
-          groupViewerId,
+          viewer,
         );
         // What changes between turns goes in the turn prompt, so the instructions, the tool schemas
         // and the history before this turn stay byte-identical and the provider can cache them.
@@ -6994,7 +6990,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                                     deps.prisma,
                                     thread.id,
                                     item.messageId,
-                                    groupViewerId,
+                                    viewer,
                                   ),
                                   item.text,
                                 ]

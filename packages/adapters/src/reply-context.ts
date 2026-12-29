@@ -1,6 +1,7 @@
 import { replyContextOf } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
 import { sessionEntryFromRow } from "@tangow/db";
+import type { GroupViewer } from "./group-history.js";
 import { groupHistory } from "./group-history.js";
 
 /** Fetch the explicit target even when it has fallen outside the history window. */
@@ -8,7 +9,7 @@ export async function loadReplyContext(
   prisma: PrismaClient,
   threadId: string,
   sourceMessageId: string | null | undefined,
-  groupViewerId?: string,
+  viewer?: GroupViewer | null,
 ): Promise<string | undefined> {
   if (!sourceMessageId) return undefined;
   const row = await prisma.sessionEntry.findFirst({
@@ -31,8 +32,5 @@ export async function loadReplyContext(
       })
     : [];
   const replied = [...run, target].sort((a, b) => a.seq - b.seq).map(sessionEntryFromRow);
-  return replyContextOf(
-    source,
-    groupViewerId ? await groupHistory(prisma, groupViewerId, replied) : replied,
-  );
+  return replyContextOf(source, await groupHistory(prisma, viewer, replied));
 }

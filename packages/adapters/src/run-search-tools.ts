@@ -10,6 +10,7 @@ import {
   sharedWithFilter,
 } from "@tangow/db";
 import { z } from "zod";
+import { groupPeopleByJoin, groupViewer } from "./group-history.js";
 import {
   decodeSearchCursor,
   encodeSearchCursor,
@@ -62,6 +63,7 @@ async function authorizeRun(
   run: DbRun,
   mainId: string,
   states: Map<string, { cut: number; broken: boolean }>,
+  sharedSince?: Date,
 ): Promise<Authorization> {
   const revisions: Array<{ sessionId: string; cut: number }> = [];
   const seen = new Set<string>();
@@ -72,6 +74,7 @@ async function authorizeRun(
     if (seen.has(currentId)) return undefined;
     seen.add(currentId);
     if (
+      (sharedSince && currentRun.createdAt < sharedSince) ||
       currentRun.userId !== actor.userId ||
       currentRun.spaceId !== actor.spaceId ||
       currentRun.threadId !== actor.threadId ||
@@ -216,22 +219,25 @@ export async function searchRunsFromTool(
       },
     });
     if (!thread || !bot || thread.externalConversationId) return DENIED;
-    if (thread.botId !== actor.botId && !memberThread) {
-      if (
-        !thread.groupId ||
-        !(await tx.chatGroup.findFirst({
-          where: {
-            id: thread.groupId,
-            ...groupMembershipFilter(actor.userId, actor.spaceId),
-            archivedAt: null,
-            members: { some: { botId: actor.botId } },
-          },
-        }))
-      )
-        return DENIED;
-    }
+    let sharedSince: Date | undefined;
+    if (thread.groupId) {
+      const group = await tx.chatGroup.findFirst({
+        where: {
+          id: thread.groupId,
+          spaceId: actor.spaceId,
+          archivedAt: null,
+          members: { some: { botId: actor.botId } },
+        },
+        select: { people: groupPeopleByJoin },
+      });
+      const viewer = group && groupViewer(group.people, actor.userId);
+      if (!viewer) return DENIED;
+      sharedSince = viewer.sharedSince;
+    } else if (thread.botId !== actor.botId && !memberThread) return DENIED;
     const states = new Map<string, { cut: number; broken: boolean }>();
-    const authorizedCaller = await authorizeRun(tx, actor, caller, thread.sessionId, states);
+    const authorize = (run: DbRun) =>
+      authorizeRun(tx, actor, run, thread.sessionId, states, sharedSince);
+    const authorizedCaller = await authorize(caller);
     if (!authorizedCaller) return DENIED;
     if ("status" in authorizedCaller) return authorizedCaller;
     // A run that may answer someone else never reads what the primary bot's wakes found.
@@ -241,7 +247,7 @@ export async function searchRunsFromTool(
     if (runId) {
       const target = await tx.run.findFirst({ where: { id: runId, ...wakes } });
       if (!target) return DENIED;
-      const scope = await authorizeRun(tx, actor, target, thread.sessionId, states);
+      const scope = await authorize(target);
       if (!scope) return DENIED;
       if ("status" in scope) return scope;
       return deps.sessionLog.searchRun(
@@ -270,7 +276,7 @@ export async function searchRunsFromTool(
         ...actor,
         ...wakes,
         id: { not: callerRunId },
-        createdAt: { lte: new Date(snapshot) },
+        createdAt: { gte: sharedSince, lte: new Date(snapshot) },
         ...(previous
           ? {
               OR: [
@@ -289,7 +295,7 @@ export async function searchRunsFromTool(
     let more = rows.length > 32;
     for (const row of rows.slice(0, 32)) {
       const position = { at: row.createdAt.toISOString(), id: row.id };
-      const scope = await authorizeRun(tx, actor, row, thread.sessionId, states);
+      const scope = await authorize(row);
       if (scope && "status" in scope) limitations.push(scope.reason);
       if (scope && !("status" in scope)) {
         const [text] = await tx.$queryRaw<Array<{ text: string | null; oversized: boolean }>>`
