@@ -186,11 +186,18 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
     );
     const listed = await mcp.callTool({ name: "list_bots" });
     expect(listed.structuredContent).toEqual({ result: [] });
-    const created = await mcp.callTool({
-      name: "create_bot",
-      arguments: { name: "Agent Made", spawnKey: "e2e-agent" },
-    });
+    const create = () =>
+      mcp.callTool({
+        name: "create_bot",
+        arguments: {
+          name: "Agent Made",
+          instructions: "Help with the project.",
+          spawnKey: "e2e-agent",
+        },
+      });
+    const created = await create();
     expect(created.isError).toBeFalsy();
+    expect((await create()).structuredContent).toEqual(created.structuredContent);
     const messages = await mcp.callTool({
       name: "read_messages",
       arguments: { bot: "Agent Made" },
@@ -215,6 +222,39 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
       data: { jsonrpc: "2.0", id: 1, method: "tools/list" },
     });
     expect(afterRevoke.status()).toBe(401);
+  } finally {
+    await listener.close();
+  }
+});
+
+test("memory alone skips the space picker and shows no space in Connected apps", async ({
+  page,
+  baseURL,
+}) => {
+  await signup(page, `mcp-memory-${Date.now()}@tangow.test`, PASSWORD, "Memory Owner");
+  await completeOnboarding(page);
+  await rpc(page, "spaces/create", { name: "Studio" });
+  const listener = await listenForCallback();
+  try {
+    const client = await startClient(
+      baseURL!,
+      listener.redirectUrl,
+      "offline_access tangow:memory",
+    );
+    const consent = await page.context().newPage();
+    await consent.goto(client.authorizationUrl.href);
+    await expect(consent.getByRole("switch")).toHaveCount(1);
+    await expect(consent.getByRole("button", { name: "Allow" })).toBeDisabled();
+    await consent.getByRole("switch", { name: "Read your memory" }).click();
+    await consent.getByRole("button", { name: "Allow" }).click();
+    const returned = await listener.callback;
+    await client.tokens(returned.searchParams.get("code")!);
+    await consent.close();
+    const settings = await openUserSettings(page, "connected-apps");
+    await expect(settings.getByText("Read your memory", { exact: true })).toBeVisible();
+    await expect(
+      settings.getByRole("button", { name: "Revoke access for Local MCP client", exact: true }),
+    ).toBeVisible();
   } finally {
     await listener.close();
   }

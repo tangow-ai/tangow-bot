@@ -563,7 +563,12 @@ function mapSpaceLifecycleError(error: unknown): unknown {
   return error;
 }
 
-type RouterContext = { actor: Actor | null; authSessionId?: string; signal?: AbortSignal };
+type RouterContext = {
+  actor: Actor | null;
+  viaMcp?: true;
+  authSessionId?: string;
+  signal?: AbortSignal;
+};
 
 export function createRouter(deps: RouterDeps): Router<typeof appContract, RouterContext> {
   const os = implement(appContract)
@@ -3128,6 +3133,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             githubEnabled: input.githubEnabled,
             messageProvider: input.messageProvider,
             requireToolApproval: input.requireToolApproval,
+            untrustedPrompt: context.viaMcp,
             nextRunAt,
           },
         });
@@ -3157,13 +3163,24 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         if (!existing) throw new IsolationError();
         const bot = await repos.getBot(context.actor, existing.botId);
         const { routineId: _routineId, ...change } = input;
-        // A prompt the owner saves is theirs, whoever wrote it first.
-        const owned = change.prompt === undefined ? change : { ...change, untrustedPrompt: false };
-        const updated = await updateRoutine(deps, existing, owned, {
-          spaceId: context.actor.spaceId,
-          botId: bot.id,
-          threadId: bot.thread?.id ?? null,
-        });
+        // Only a person can extend their approval opt-out to a different prompt.
+        const promptPolicy = context.viaMcp
+          ? change.prompt !== undefined && change.prompt !== existing.prompt
+            ? { untrustedPrompt: true, requireToolApproval: true }
+            : {}
+          : change.prompt !== undefined
+            ? { untrustedPrompt: false }
+            : {};
+        const updated = await updateRoutine(
+          deps,
+          existing,
+          { ...change, ...promptPolicy },
+          {
+            spaceId: context.actor.spaceId,
+            botId: bot.id,
+            threadId: bot.thread?.id ?? null,
+          },
+        );
         if ("error" in updated) throw new ORPCError("BAD_REQUEST", { message: updated.error });
         const row = updated.row;
         const lastRuns = await lastRunsByRoutine(deps.prisma, context.actor.spaceId, [row.id]);

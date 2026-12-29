@@ -4,7 +4,11 @@ import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { createRouterClient } from "@orpc/server";
-import { createInMemorySkillLock, InMemoryJobQueue } from "@tangow/adapters";
+import {
+  createInMemorySkillLock,
+  EncryptedSecretStore,
+  ScriptedAgentRuntime,
+} from "@tangow/adapters";
 import type { McpGrants } from "@tangow/auth";
 import type { Actor } from "@tangow/contracts";
 import {
@@ -36,6 +40,8 @@ let actor: Actor;
 let ownBotId: string;
 let sharedBotId: string;
 let client: Client;
+const enqueue = vi.fn();
+let primary: string;
 let router: ReturnType<typeof createRouter>;
 
 const tool = async (name: string, args: Record<string, unknown> = {}) => {
@@ -52,7 +58,9 @@ beforeAll(async () => {
   const { prisma } = database;
   dataDir = await mkdtemp(path.join(tmpdir(), "tangow-mcp-tools-"));
   for (const id of ["owner", "dana"]) {
-    await prisma.user.create({ data: { id, name: id, email: `${id}@tangow.test` } });
+    await prisma.user.create({
+      data: { id, name: id, email: `${id}@tangow.test`, timezone: "Asia/Tokyo" },
+    });
     await bootstrapUserSpace(prisma, { id }, env);
   }
   const home = (await prisma.spaceMember.findFirstOrThrow({ where: { userId: "owner" } })).spaceId;
@@ -70,7 +78,7 @@ beforeAll(async () => {
     dataDir,
     skillLock: createInMemorySkillLock(),
     events: { notify: async () => undefined, append: async () => undefined },
-    jobs: new InMemoryJobQueue(),
+    jobs: { enqueue, cancel: vi.fn() },
     env: {
       agentRuntime: "worker",
       defaultProvider: "openrouter",
@@ -116,6 +124,10 @@ beforeAll(async () => {
     }),
   );
 
+  const personal = await prisma.spaceMember.findFirstOrThrow({
+    where: { userId: actor.userId, spaceId: { not: space } },
+  });
+  primary = (await repos.ensurePrimaryBot({ ...actor, spaceId: personal.spaceId }))!;
   const grants: McpGrants = {
     resourceMetadataUrl: "http://127.0.0.1/.well-known/oauth-protected-resource/mcp",
     resolveMcpGrant: async () => ({
@@ -127,7 +139,17 @@ beforeAll(async () => {
     recordMcpUse: async () => undefined,
   };
   app = new Hono();
-  await mountMcp(app, { grants, router, trusted: () => true });
+  await mountMcp(app, {
+    grants,
+    router,
+    memory: {
+      prisma,
+      runtime: new ScriptedAgentRuntime(),
+      secretStore: new EncryptedSecretStore("fixture"),
+      secrets: [],
+    },
+    trusted: () => true,
+  });
   client = new Client({ name: "test", version: "1.0.0" });
   await client.connect(
     new StreamableHTTPClientTransport(new URL("http://127.0.0.1/mcp"), {
@@ -144,26 +166,27 @@ afterAll(async () => {
 });
 
 describe("MCP configuration tools", () => {
-  it("lists the thirteen tools in order, guide last", async () => {
+  it("lists only the configuration tools with described inputs", async () => {
     const { tools } = await client.listTools();
     expect(tools.map((item) => item.name)).toEqual([
       "list_bots",
       "create_bot",
       "update_bot",
-      "list_groups",
-      "create_group",
-      "update_group",
+      "list_channels",
+      "create_channel",
+      "update_channel",
       "list_routines",
       "create_routine",
       "update_routine",
-      "list_agent_skills",
-      "create_agent_skill",
-      "update_agent_skill",
+      "list_skills",
+      "read_skill",
+      "create_skill",
+      "update_skill",
       "get_team_design_guide",
     ]);
-    expect(client.getInstructions()).toBe(
-      "Read the team design guide before creating bots or groups.",
-    );
+    for (const tool of tools)
+      for (const field of Object.values(tool.inputSchema.properties ?? {}))
+        expect(field).toHaveProperty("description", expect.any(String));
   });
 
   it("serves the guide file byte for byte", async () => {
@@ -172,40 +195,76 @@ describe("MCP configuration tools", () => {
     expect(guide.content).toEqual([{ type: "text", text: await readFile(GUIDE, "utf8") }]);
   });
 
-  it("configures bots, groups, routines and skills through the router", async () => {
+  it("configures bots, channels, routines and skills through the router", async () => {
     const bots = await tool("list_bots");
     const listed = bots.structuredContent!.result as { id: string; instructions: string }[];
     expect(listed.find((bot) => bot.id === sharedBotId)?.instructions).toBe("");
-    expect(listed.every((bot) => !("preview" in bot))).toBe(true);
+    expect(Object.keys(listed.find((bot) => bot.id === ownBotId)!).sort()).toEqual([
+      "description",
+      "id",
+      "instructions",
+      "isOwner",
+      "name",
+      "title",
+    ]);
+    const routinesBefore = await database.prisma.routine.count();
 
-    const created = await tool("create_bot", { name: "Helper", spawnKey: "helper-1" });
+    const created = await tool("create_bot", {
+      name: "Helper",
+      instructions: "Help the person.",
+      spawnKey: "helper-1",
+    });
     const botId = created.structuredContent!.result.id as string;
     expect(created.structuredContent!.result).toMatchObject({
       name: "Helper",
-      spawnKey: "helper-1",
     });
     const updated = await tool("update_bot", { botId, title: "Assistant" });
     expect(updated.structuredContent!.result).toMatchObject({ id: botId, title: "Assistant" });
 
-    const group = await tool("create_group", { name: "Duo", botIds: [ownBotId, botId] });
+    const group = await tool("create_channel", { name: "Duo", botIds: [ownBotId, botId] });
     const groupId = group.structuredContent!.result.id as string;
+    const thread = await database.prisma.thread.findFirstOrThrow({ where: { groupId } });
     await database.prisma.$transaction((tx) =>
       createBotMessageInTransaction(tx, {
-        threadId: group.structuredContent!.result.threadId,
+        threadId: thread.id,
         botId,
         blocks: [{ kind: "text", text: GROUP_PREVIEW }],
       }),
     );
-    const renamed = await tool("update_group", { groupId, description: "Pair" });
+    expect(group.structuredContent!.result).toEqual({
+      id: groupId,
+      name: "Duo",
+      description: "",
+      leadBotId: ownBotId,
+      bots: [
+        { id: ownBotId, name: "Own" },
+        { id: botId, name: "Helper" },
+      ],
+    });
+    const renamed = await tool("update_channel", { channelId: groupId, description: "Pair" });
     expect(renamed.structuredContent!.result).toMatchObject({ id: groupId, description: "Pair" });
-    const groups = await tool("list_groups");
+    const groups = await tool("list_channels");
     expect(groups.structuredContent!.result.map((item: { id: string }) => item.id)).toContain(
       groupId,
     );
 
+    expect(
+      (await tool("update_channel", { channelId: groupId, leadBotId: sharedBotId })).content[0]
+        ?.text,
+    ).toContain("leadBotId must be");
+    expect(
+      (
+        await tool("update_channel", {
+          channelId: groupId,
+          botIds: [ownBotId, sharedBotId],
+          leadBotId: sharedBotId,
+        })
+      ).structuredContent!.result.leadBotId,
+    ).toBe(sharedBotId);
     const routine = await tool("create_routine", {
       botId,
       name: "Morning",
+      active: false,
       prompt: "Summarize the news",
       crons: ["0 9 * * 1"],
     });
@@ -214,32 +273,54 @@ describe("MCP configuration tools", () => {
     expect(edited.structuredContent!.result).toMatchObject({
       id: routineId,
       name: "Morning brief",
+      timezone: "Asia/Tokyo",
     });
     const routines = await tool("list_routines", { botId });
     expect(routines.structuredContent!.result.map((item: { id: string }) => item.id)).toEqual([
       routineId,
     ]);
 
-    const skill = await tool("create_agent_skill", {
+    const skill = await tool("create_skill", {
       name: "greeter",
       description: "Greets people",
       body: "Say hello.",
     });
     const skillId = skill.structuredContent!.result.id as string;
-    const revised = await tool("update_agent_skill", { skillId, description: "Greets everyone" });
+    const read = await tool("read_skill", { skillId });
+    expect(read.structuredContent!.result).toEqual({
+      id: skillId,
+      name: "greeter",
+      description: "Greets people",
+      body: "Say hello.",
+      readOnly: false,
+      visibleBotIds: expect.arrayContaining([botId]),
+    });
+    const unchanged = await tool("update_skill", {
+      skillId,
+      body: read.structuredContent!.result.body,
+    });
+    expect(unchanged.structuredContent).toEqual(read.structuredContent);
+    expect(
+      (await tool("create_skill", { name: "greeter", description: "Duplicate", body: "Again." }))
+        .content[0]?.text,
+    ).toContain("already exists");
+    const revised = await tool("update_skill", { skillId, description: "Greets everyone" });
     expect(revised.structuredContent!.result).toMatchObject({
       id: skillId,
       description: "Greets everyone",
     });
-    const skills = await tool("list_agent_skills", { botId });
+    const skills = await tool("list_skills", { botId });
     expect(skills.structuredContent!.result.map((item: { id: string }) => item.id)).toContain(
       skillId,
     );
-    expect((await tool("list_agent_skills")).isError).toBeUndefined();
+    expect((await tool("list_skills")).isError).toBeUndefined();
 
+    expect(await database.prisma.routine.count()).toBe(routinesBefore + 1);
+    expect(await database.prisma.run.count()).toBe(0);
+    expect(enqueue).not.toHaveBeenCalled();
     // Seeded source strings never reach any serialized reply, text or structured.
     const everything = JSON.stringify(
-      await Promise.all([tool("list_bots"), tool("list_groups"), tool("get_team_design_guide")]),
+      await Promise.all([tool("list_bots"), tool("list_channels"), tool("get_team_design_guide")]),
     );
     for (const secret of [OWNER_INSTRUCTIONS, BOT_PREVIEW, GROUP_PREVIEW]) {
       expect(everything).not.toContain(secret);
@@ -251,51 +332,106 @@ describe("MCP configuration tools", () => {
     expect(stored.instructions).toBe(OWNER_INSTRUCTIONS);
   });
 
-  it("reports failures as safe text without structured content", async () => {
-    await client.listTools();
-    const missing = await tool("update_bot", { botId: "no-such-bot", title: "x" });
-    expect(missing).toEqual({
-      isError: true,
-      content: [{ type: "text", text: "Resource not found" }],
-    });
-    const provider = await tool("update_bot", {
+  it("explains refusals without returning provider errors or partial results", async () => {
+    const schedule = { botId: ownBotId, name: "Schedule", prompt: "Summary", active: false };
+    for (const [name, args, reason] of [
+      ["update_bot", { botId: "missing", title: "New" }, "Call list_bots"],
+      ["update_channel", { channelId: "missing", name: "New" }, "Call list_channels"],
+      ["update_routine", { routineId: "missing", name: "New" }, "Call list_routines"],
+      ["read_skill", { skillId: "missing" }, "Call list_skills"],
+      ["update_bot", { botId: ownBotId }, "Give at least one field"],
+      ["create_routine", schedule, "Give at least one schedule"],
+      ["create_routine", { ...schedule, crons: ["75 7 * * *"] }, "Unknown timezone or schedule"],
+      [
+        "create_routine",
+        { ...schedule, webhookEnabled: true, timezone: "Missing/City" },
+        "Unknown timezone or schedule",
+      ],
+      [
+        "create_routine",
+        { botId: ownBotId, name: "Schedule", prompt: "Summary", webhookEnabled: true },
+        "active",
+      ],
+    ] as const) {
+      const reply = await tool(name, args);
+      expect.soft(reply.isError, name).toBe(true);
+      expect.soft(reply.structuredContent, name).toBeUndefined();
+      expect.soft(reply.content[0]?.text, name).toContain(reason);
+    }
+    const skills = (await tool("list_skills")).structuredContent!.result;
+    const builtin = skills.find((s: { readOnly: boolean }) => s.readOnly);
+    expect(
+      (await tool("update_skill", { skillId: builtin.id, body: "Rewrite." })).content[0]?.text,
+    ).toContain("read-only");
+  });
+
+  it("refuses fields outside the grant instead of silently accepting them", async () => {
+    const routine = await tool("create_routine", {
       botId: ownBotId,
-      modelProvider: "openrouter",
-      modelId: "test-model",
+      name: "Hook",
+      active: false,
+      prompt: "Original",
+      webhookEnabled: true,
     });
-    expect(provider).toEqual({
-      isError: true,
-      content: [{ type: "text", text: "Connect that model provider in Tangow, then retry." }],
+    const { id: routineId } = routine.structuredContent!.result;
+    expect(await database.prisma.routine.findUnique({ where: { id: routineId } })).toMatchObject({
+      requireToolApproval: true,
+      untrustedPrompt: true,
+    });
+    const { id: groupId } = await createRouterClient(router, { context: { actor } }).groups.create({
+      name: "Work",
+      botIds: [ownBotId],
+    });
+    for (const [name, args] of [
+      ["create_bot", { name: "Hidden", instructions: "Help.", computerMode: "dedicated" }],
+      ["update_bot", { botId: ownBotId, thinkingLevel: "high" }],
+      ["update_bot", { botId: ownBotId, spawnKey: "retry" }],
+      ["create_channel", { name: "New", botIds: [ownBotId], userIds: [] }],
+      ["update_channel", { channelId: groupId, userIds: [] }],
+      [
+        "create_routine",
+        {
+          botId: ownBotId,
+          name: "Hook",
+          active: false,
+          prompt: "Test",
+          webhookEnabled: true,
+          requireToolApproval: false,
+        },
+      ],
+      ["update_routine", { routineId, requireToolApproval: false }],
+    ] as const) {
+      expect.soft((await tool(name, args)).isError, name).toBe(true);
+    }
+    const where = { id: routineId };
+    await database.prisma.routine.update({ where, data: { requireToolApproval: false } });
+    expect((await tool("update_routine", { routineId, prompt: "Original" })).isError).toBeFalsy();
+    expect(await database.prisma.routine.findUnique({ where })).toMatchObject({
+      requireToolApproval: false,
+    });
+    expect((await tool("update_routine", { routineId, prompt: "Revised" })).isError).toBeFalsy();
+    expect(await database.prisma.routine.findUnique({ where })).toMatchObject({
+      prompt: "Revised",
+      requireToolApproval: true,
+      untrustedPrompt: true,
     });
   });
 
-  it("resolves a thinking level from the granted space only", async () => {
-    await client.listTools();
+  it("cannot claim the first bot or install automatic wakes", async () => {
     const { prisma } = database;
-    const { createRepos } = await import("@tangow/db");
-    const homeId = (
-      await prisma.spaceMember.findFirstOrThrow({
-        where: { userId: "dana", spaceId: { not: actor.spaceId } },
-      })
-    ).spaceId;
-    const primary = await createRepos(prisma).createBot(
-      { ...actor, spaceId: homeId },
-      { name: "Primary", title: "", description: "", instructions: "", notifyOnFinish: false },
-    );
-    await prisma.user.update({ where: { id: "dana" }, data: { primaryBotId: primary.id } });
-    const preferences = vi.spyOn(prisma.spaceModelPreference, "findFirst");
-    const entries = vi.spyOn(prisma.sessionEntry, "count");
+    const where = { id: actor.userId };
+    await prisma.user.update({ where, data: { primaryBotId: null } });
+    const count = await prisma.routine.count();
     try {
-      const updated = await tool("update_bot", { botId: ownBotId, thinkingLevel: "high" });
-      expect(updated.isError).toBeUndefined();
-      expect(preferences).toHaveBeenCalled();
-      for (const [query] of preferences.mock.calls) {
-        expect(query?.where?.spaceId).toBe(actor.spaceId);
-      }
-      expect(entries).not.toHaveBeenCalled();
+      expect((await tool("create_bot", { name: "First", instructions: "Help." })).isError).toBe(
+        true,
+      );
+      expect(await prisma.user.findUnique({ where })).toMatchObject({ primaryBotId: null });
+      expect(await prisma.routine.count()).toBe(count);
+      expect(await prisma.run.count()).toBe(0);
+      expect(enqueue).not.toHaveBeenCalled();
     } finally {
-      preferences.mockRestore();
-      entries.mockRestore();
+      await prisma.user.update({ where, data: { primaryBotId: primary } });
     }
   });
 });

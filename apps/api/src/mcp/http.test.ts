@@ -34,6 +34,7 @@ async function mounted(lookup: (token: string) => Promise<McpGrantResult> = asyn
   const app = new Hono();
   await mountMcp(app, {
     grants,
+    memory: {} as import("./memory.js").MemoryAccess,
     router: {} as ReturnType<typeof createRouter>,
     trusted: (origin) => origin === "https://tangow.example.com",
   });
@@ -94,7 +95,7 @@ describe("MCP endpoint admission", () => {
     [
       { status: 403 },
       403,
-      `${BASE}, error="insufficient_scope", scope="tangow:configure tangow:read tangow:chat"`,
+      `${BASE}, error="insufficient_scope", scope="tangow:configure tangow:memory"`,
     ],
     [{ status: 503 }, 503, null],
     [{ ...OK, grantId: "" }, 503, null],
@@ -200,7 +201,7 @@ describe("MCP endpoint requests", () => {
     const body = await initialized.json();
     expect(body.result).toMatchObject({
       serverInfo: { name: "tangow", version: expect.any(String) },
-      instructions: "Read the team design guide before creating bots or groups.",
+      instructions: expect.stringContaining("cannot send a message"),
     });
     const notified = await send({
       body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
