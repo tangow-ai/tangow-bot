@@ -327,9 +327,17 @@ it.each([
         matchValue: "publish_note",
       },
     });
-    const runId = await run.send("Publish the plan.");
+    const fromPhoto = trigger === "follow_up";
+    const runId = await run.send("Publish the plan.", fromPhoto ? photo : undefined);
     // A message sent while the bot was busy starts a follow-up run from the same kind of request.
-    await run.prisma.run.update({ where: { id: runId }, data: { trigger } });
+    const { sourceMessageId } = await run.prisma.run.update({
+      where: { id: runId },
+      data: { trigger },
+    });
+    if (fromPhoto)
+      await run.prisma.steeringMessage.create({
+        data: { messageId: sourceMessageId!, botId: run.bot.id, userId: run.userId, runId },
+      });
     await run.continueRun(runId);
     const reminder =
       "Before replying, check whether this message says how the person wants things done from now on, beyond this one item. If it does and your memory does not already say it, call mcp__tangow__remember first.";
@@ -359,6 +367,7 @@ it.each([
     const asked = resumed.lastIndexOf("Publish the plan.");
     expect(asked).toBeGreaterThanOrEqual(0);
     expect(asked).toBeLessThan(resumed.indexOf(outcome));
+    expect(await saidIn(run, runId)).toEqual([fromPhoto ? "Done with your photo." : "Done."]);
   },
 );
 

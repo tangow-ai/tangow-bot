@@ -1082,6 +1082,7 @@ export type SystemInstructionParts = {
   /** browser_run is offered: the Space has a decision provider. */
   browserRunAllowed?: boolean;
   rememberExposed?: boolean;
+  channelMemory?: boolean;
   userRemember?: boolean;
   memorySpaces?: ReadonlyMap<string, string>;
   scratchpadExposed?: boolean;
@@ -1881,6 +1882,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 { ...run, sessionId: historySessionOf(loaded) },
                 channelId,
                 compacts(loaded) ? undefined : UNCOMPACTED_HISTORY_LIMIT,
+                Boolean(loaded.groupId) && archiveHistory && !backgroundHelper,
               ),
             )
             .then(async (entries) => {
@@ -1959,6 +1961,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const viewer = thread.groupId ? (group?.viewer ?? null) : undefined;
         const historyEntries = await groupHistory(deps.prisma, viewer, unfilteredHistory);
         // A queued channel post wakes a follow_up instead of a messaging run.
+        const memoryGroupId = viewer && !channelId ? thread.groupId : null;
         const memoryDisabled =
           Boolean(channelId) || viewer === null || Boolean(viewer?.sharedSince);
         const agentEnvironment = decryptAgentEnvironment(agentSecretRows, deps.secretStore);
@@ -2135,6 +2138,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ],
           },
           select: {
+            id: true,
             runId: true,
             messageId: true,
             untrusted: true,
@@ -2151,7 +2155,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
         // Claimed messages survive a pause, even when compaction removed them from history.
         const latest = receivedSteering[0];
         const answer = latestQuestionAnswer(historyEntries, run, thread.userId);
-        let memorySource = userInitiated ? run.sourceMessageId : null;
+        let memorySource =
+          userInitiated || (memoryGroupId && sourceMessage?.type === "handoff")
+            ? run.sourceMessageId
+            : null;
         if (latest) memorySource = latest.untrusted ? null : latest.messageId;
         if (answer && (!latest || answer.seq > latest.message.seq)) memorySource = answer.id;
         if (backgroundHelper) memorySource = null;
@@ -2273,10 +2280,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
           [
             discoveredPromise,
             loadCurrentTurnImages(deps, turnBlocks, context),
-            memoryDisabled
+            memoryDisabled && !memoryGroupId
               ? Promise.resolve("")
               : loadAgentMemoryContext(deps.memory, bot, context, {
                   personal: personalMemory,
+                  groupId: memoryGroupId ?? undefined,
+                  groupOnly: memoryDisabled,
                   omitted,
                 }),
             memoryDisabled
@@ -2481,6 +2490,10 @@ export function createRunExecutor(deps: ExecutorDeps) {
         // Tools are fixed for the attempt. On resume, count replies since this delivery only.
         const peer = origin?.sourceMessage ?? sourceEntry;
         const memoryAccess = {
+          channelRemember: memoryGroupId
+            ? !steeredByOthers &&
+              (userInitiated || trustedRoutine || sourceMessage?.type === "handoff")
+            : undefined,
           memoryDisabled,
           trigger: run.trigger,
           originTrigger,
@@ -2497,11 +2510,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 )),
         };
         // Confirming a peer's message permits a bot note, not a wider save.
-        const teamRemember = bot.visibility !== "private" && originTrigger !== "bot_message";
+        const teamRemember =
+          !memoryDisabled && bot.visibility !== "private" && originTrigger !== "bot_message";
         // Tools are fixed for the attempt. Later steering is checked again on each call.
         const canRecall = () => ownerRun && !memoryDisabled && !steeredByOthers;
         const remoteMemory = !localMemoryOnly(runtimeModel);
-        const userRemember = userInitiated && !steeredByOthers && remoteMemory;
+        const userRemember = !memoryDisabled && userInitiated && !steeredByOthers && remoteMemory;
         // Alone in a channel, the primary bot's memory reaches as far as in its own thread. Apps from
         // the person's other spaces still stay in that thread.
         const allMemory =
@@ -3656,6 +3670,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
           if (
             (name === "recall" && (!canRecall() || callLog?.runId !== runId)) ||
             memoryToolUnavailable(name, memoryAccess) ||
+            (name === "remember" &&
+              memoryGroupId &&
+              (steeredByOthers ||
+                callLog?.runId !== runId ||
+                (memoryDisabled &&
+                  (args.about !== undefined ||
+                    args.space !== undefined ||
+                    args.team !== undefined)))) ||
             (thread.groupId && name === "message_bot")
           ) {
             return { error: `${name} is unavailable in this conversation.` };
@@ -4967,6 +4989,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
             }, finish);
           }
           if (name === "remember") {
+            if (memoryGroupId && steeredByOthers)
+              return finish({ error: "remember is unavailable in this conversation." });
             const canEditPersonal = userRemember && !steeredByOthers && callLog?.runId === runId;
             const otherBots = canEditPersonal && correctOtherBots;
             const id = args.replaces;
@@ -5005,22 +5029,36 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   : teamRemember && args.team === true
                     ? "team"
                     : "bot";
+              const keepLevel = args.about === undefined && args.team !== true;
+              // Solo corrections keep their original audience, including another private bot.
+              const channelSave =
+                memoryGroupId &&
+                keepLevel &&
+                (!id ||
+                  memoryDisabled ||
+                  (await deps.prisma.memory.findFirst({
+                    where: { id, groupId: memoryGroupId },
+                    select: { id: true },
+                  })));
               const saved = await deps.memory.save(
                 {
-                  ...(destination === "bot" || destination === "team"
-                    ? { scope: destination, botId: bot.id }
-                    : { scope: destination, ...(spaceId && { spaceId }) }),
+                  ...(channelSave
+                    ? { scope: "group" as const, groupId: memoryGroupId }
+                    : destination === "bot" || destination === "team"
+                      ? { scope: destination, botId: bot.id }
+                      : { scope: destination, ...(spaceId && { spaceId }) }),
                   ...(id
                     ? {
                         replaces: {
                           ...access,
                           id,
                           otherBots,
-                          keepLevel: args.about === undefined && args.team !== true,
+                          keepLevel,
                         },
                       }
                     : {}),
                   text: fact,
+                  ...(memoryGroupId && { sourceGroupId: memoryGroupId }),
                   sourceMessageId: memorySource,
                   sourceThreadId: memorySource ? thread.id : null,
                 },
@@ -5028,7 +5066,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
               );
               if (saved.scope === "team") teamFacts.push(fact);
               const findSimilar = async () => {
-                if (saved.otherBot || callLog?.runId !== runId || steeredByOthers) return [];
+                if (
+                  saved.scope === "group" ||
+                  saved.otherBot ||
+                  callLog?.runId !== runId ||
+                  steeredByOthers
+                )
+                  return [];
                 const ids =
                   saved.scope === "space" && saved.spaceId !== context.spaceId
                     ? undefined
@@ -6366,7 +6410,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const turnTail = (resumed: boolean) => [
           replyContext,
           skillPrompt,
-          !resumed && persistence?.start.mode !== "resume" && userTurn && rememberExposed
+          !resumed &&
+          persistence?.start.mode !== "resume" &&
+          userTurn &&
+          rememberExposed &&
+          !memoryGroupId
             ? rememberReminder(computerToolName("remember"))
             : undefined,
           ...(resumed ? [RESUMED_REQUEST_NOTE, ...turnNotes] : [taskPrompt]),
@@ -6522,6 +6570,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             browserRunAllowed: tools.some((tool) => tool.name === "browser_run"),
             userRemember,
             memorySpaces,
+            channelMemory: !!memoryGroupId,
             rememberExposed,
             scratchpadExposed: tools.some((tool) => tool.name === "scratchpad_add"),
             recallExposed: tools.some((tool) => tool.name === "recall"),
@@ -6772,10 +6821,20 @@ export function createRunExecutor(deps: ExecutorDeps) {
               ? await claimSteering([])
               : [];
           const openingIds = new Set(openingMessages.map((message) => message.messageId));
+          // A CLI starts each attempt afresh: what an earlier one was sent is already in history, and
+          // sending it again after a tool result would ask for it twice.
+          const readBefore = resumesRequest
+            ? receivedSteering.filter(
+                (row) => row.claimedAt && runtimeHistory.some((turn) => turn.id === row.messageId),
+              )
+            : openingMessages;
           const turnImages = [
             ...(currentTurnImages ?? []),
             ...openingMessages.flatMap((message) => message.images ?? []),
           ];
+          // A follow_up's source comes with the messages it claims, which a CLI attempt after a pause
+          // no longer does.
+          const sourceSent = run.trigger === "user" || !freshHarness;
           // History names a photo without showing it. A configured image limit leaves its room to
           // this message's images and to the computer's screens.
           const recentImages =
@@ -6787,7 +6846,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   deps,
                   recentImageBlocks(
                     historyEntries.filter(
-                      (entry) => entry.id !== run.sourceMessageId && !openingIds.has(entry.id),
+                      (entry) =>
+                        !openingIds.has(entry.id) &&
+                        !(sourceSent && entry.id === run.sourceMessageId),
                     ),
                     turnImages.length,
                   ),
@@ -7042,7 +7103,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 ),
               claimSteering: canSteer
                 ? (seenIds) =>
-                    claimSteering([...openingMessages.map((message) => message.id), ...seenIds])
+                    claimSteering([...readBefore.map((message) => message.id), ...seenIds])
                 : undefined,
             },
             context,
@@ -7858,6 +7919,7 @@ export function selectBuiltinToolsForRun(options: {
   groupId: string | null;
   trigger: string;
   memoryDisabled: boolean;
+  channelRemember?: boolean;
   originTrigger?: string;
   userReplied?: boolean;
   recallExposed?: boolean;
@@ -7926,10 +7988,7 @@ export function filterPageBrowserTools<T extends { name: string }>(
   return tools.filter((tool) => !PAGE_BROWSER_TOOL_NAMES.has(tool.name));
 }
 
-/**
- * The newest entries a run reads where no compaction bounds its history: a channel's posts, or a
- * thread that never compacts.
- */
+/** Raw entry limit for external messaging and other uncompacted threads outside Tangow channels. */
 const UNCOMPACTED_HISTORY_LIMIT = 200;
 const CHANNEL_HISTORY_PAGE = 500;
 
@@ -8032,15 +8091,26 @@ function latestQuestionAnswer(
 
 async function readRunHistory(
   log: SessionLog<Prisma.TransactionClient>,
-  run: { id: string; sessionId: string; routineId: string | null },
+  run: { id: string; sessionId: string; routineId: string | null; sourceMessageId: string | null },
   channelId: string | undefined,
   maxEntries: number | undefined,
+  group: boolean,
 ): Promise<SessionEntry[]> {
   if (run.routineId != null) return [];
   const sessionId = run.sessionId as SessionId;
   if (!channelId) {
-    const tail = await log.readTail(sessionId, { maxEntries });
-    return maxEntries === undefined ? tail : stepAlignedHistory(tail, maxEntries, run.id);
+    let tail = await log.readTail(sessionId, { maxEntries: group ? undefined : maxEntries });
+    if (maxEntries === undefined) return tail;
+    if (group) {
+      // The token budget only bounds the turns before the run's request. When more than the limit
+      // followed it, as after a long wait, the limit applies instead.
+      const start = tail.findIndex(
+        (entry) => entry.id === run.sourceMessageId || entry.runId === run.id,
+      );
+      if (start < 0 || tail.length - start <= maxEntries) return tail;
+      tail = tail.slice(-maxEntries);
+    }
+    return stepAlignedHistory(tail, maxEntries, run.id);
   }
   const kept: SessionEntry[] = [];
   let before: EntryId | undefined;

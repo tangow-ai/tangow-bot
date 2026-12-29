@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { ORPCError } from "@orpc/client";
 import { memoryDate, memoryOrigin } from "@tangow/chat-ui/memory";
 import type { MemoryRecord } from "@tangow/contracts";
+import { memorySaveInput } from "@tangow/core";
 import { Button, SettingRow, Textarea } from "@tangow/ui-web";
 import { ChevronDown, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -180,7 +181,8 @@ export function useMemoryEditor(refresh: () => Promise<unknown>) {
 type LineProps = {
   editor: ReturnType<typeof useMemoryEditor>;
   remove: (id: string) => Promise<void>;
-  onSource: (source: MemorySource) => void;
+  onSource?: (source: MemorySource) => void;
+  groupId?: string;
   record: MemoryRecord;
 };
 
@@ -208,6 +210,7 @@ export function MemoryEditor(
     | LineProps
     | {
         spaceId: string | null;
+        groupId?: string;
         editor: ReturnType<typeof useMemoryEditor>;
       },
 ) {
@@ -236,7 +239,12 @@ export function MemoryEditor(
     setError(undefined);
     try {
       await rpc.memory.save(
-        "record" in props ? { id: props.record.id, text } : { spaceId: props.spaceId, text },
+        memorySaveInput(
+          text,
+          record?.id,
+          props.groupId,
+          "spaceId" in props ? props.spaceId : undefined,
+        ),
       );
       await close(true);
     } catch (failure) {
@@ -262,7 +270,7 @@ export function MemoryEditor(
   }
 
   const team = record?.scope === "team";
-  const personal = !record || record.scope === "user" || record.scope === "space";
+  const personal = record?.scope !== "bot";
   const name = record && memoryOrigin(record);
   const source = record?.source;
   const metadata = record ? (
@@ -275,13 +283,13 @@ export function MemoryEditor(
           )}
         </time>
       </span>
-      {source && existing ? (
+      {source && existing?.onSource ? (
         <button
           type="button"
           className="rk-press hover:text-foreground underline underline-offset-2 max-md:min-h-11"
           disabled={editor.locked}
           aria-label={`${t`Open in chat`} ${record.text}`}
-          onClick={() => existing.onSource(source)}
+          onClick={() => existing.onSource?.(source)}
         >{t`Open in chat`}</button>
       ) : null}
     </span>
