@@ -51,24 +51,33 @@ describe.skipIf(process.env.VERIFY_DOCKER_TEAM_SCREENS !== "1")(
         ).toBe(createHash("sha256").update(localHelper).digest("hex"));
         const html =
           "<title>Browser form</title><h1>Browser agreement</h1><label>Name<input id=\"name\"></label><label>Password<input id=\"password\" type=\"password\"></label><button onclick=\"document.title='Saved '+document.querySelector('#name').value+(document.querySelector('#password').value==='dummy-login-value'?' with password':'');document.querySelector('h1').textContent=document.title\">Save</button>";
-        const server = `from http.server import BaseHTTPRequestHandler, HTTPServer\nclass Handler(BaseHTTPRequestHandler):\n def do_GET(self):\n  self.send_response(200); self.end_headers(); self.wfile.write(${JSON.stringify(html)}.encode())\nHTTPServer(('127.0.0.1',8123),Handler).serve_forever()`;
+        const origin = "https://127.0.0.1:8123";
+        const server = `import ssl\nfrom http.server import BaseHTTPRequestHandler, HTTPServer\nclass Handler(BaseHTTPRequestHandler):\n def do_GET(self):\n  self.send_response(200); self.end_headers(); self.wfile.write(${JSON.stringify(html)}.encode())\nserver = HTTPServer(('127.0.0.1',8123),Handler)\ntls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)\ntls.load_cert_chain('/tmp/login.crt', '/tmp/login.key')\nserver.socket = tls.wrap_socket(server.socket,server_side=True)\nserver.serve_forever()`;
         expect(
-          (await f.exec(`python3 -c ${shellQuote(server)} </dev/null >/tmp/form.log 2>&1 &`))
-            .exitCode,
+          (
+            await f.exec(
+              `openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -keyout /tmp/login.key -out /tmp/login.crt >/dev/null 2>&1
+             python3 -c ${shellQuote(server)} </dev/null >/tmp/form.log 2>&1 &`,
+            )
+          ).exitCode,
         ).toBe(0);
         const provider = new E2BSandboxProvider("test-key", f.sdk);
         await provider.act(
           computer,
-          {
-            actions: [{ kind: "launch", application: "browser", uri: "http://127.0.0.1:8123" }],
-            observe: false,
-          },
+          { actions: [{ kind: "launch", application: "terminal" }], observe: false },
           context,
         );
+        // Trust only this offline fixture's certificate in the browser on the assigned display.
+        expect(
+          (
+            await f.exec(`pin=$(openssl x509 -in /tmp/login.crt -pubkey -noout | openssl pkey -pubin -outform DER | openssl dgst -sha256 -binary | openssl base64 -A)
+          DISPLAY=:20 HOME=/home/user tangow-browser --ignore-certificate-errors-spki-list="$pin" ${origin} </dev/null >/tmp/form-browser.log 2>&1 &`)
+          ).exitCode,
+        ).toBe(0);
         await ready(f, "curl -fsS http://127.0.0.1:9241/json/version >/dev/null");
         const navigate = await provider.pageBrowser(
           computer,
-          { command: "navigate", url: "http://127.0.0.1:8123/form" },
+          { command: "navigate", url: `${origin}/form` },
           context,
         );
         expect(navigate).toMatchObject({ ok: true, title: "Browser form" });
@@ -80,8 +89,6 @@ describe.skipIf(process.env.VERIFY_DOCKER_TEAM_SCREENS !== "1")(
         expect(save?.ref).toBeTruthy();
         const passwordRef = before.elements?.find((node) => node.password)?.ref;
         expect(passwordRef).toBeTruthy();
-        // HTTP is only used by this direct helper test. The provider route accepts saved HTTPS origins.
-        const origin = "http://127.0.0.1:8123";
         const password = "dummy-login-value";
         const signIn = async (target: string, value: string | null, ref = passwordRef) => {
           const result = await f.exec(

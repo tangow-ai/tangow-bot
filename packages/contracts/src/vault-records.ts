@@ -64,6 +64,27 @@ const metadata = z.object({
   instructions: optionalText(vaultRecordLimits.instructions),
   bots: VaultBots.optional(),
 });
+const paymentRef = z.string().min(1).max(200);
+export const FillCardInput = z
+  .strictObject({
+    id: z.string().uuid(),
+    fields: z.strictObject({
+      numberRef: paymentRef,
+      expiryRef: paymentRef.optional(),
+      expiryMonthRef: paymentRef.optional(),
+      expiryYearRef: paymentRef.optional(),
+      securityCodeRef: paymentRef.optional(),
+      nameRef: paymentRef.optional(),
+    }),
+  })
+  .refine(
+    ({ fields }) =>
+      fields.expiryRef
+        ? !fields.expiryMonthRef && !fields.expiryYearRef
+        : Boolean(fields.expiryMonthRef && fields.expiryYearRef),
+    "Pass one expiry ref or both month and year refs.",
+  );
+
 const billing = z.object({ billingContactId: z.string().uuid().nullable().optional() });
 const cardFields = z.object({
   kind: z.literal("card"),
