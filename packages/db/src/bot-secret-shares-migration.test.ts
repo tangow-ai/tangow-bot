@@ -55,7 +55,7 @@ describe("bot_secret_shares migration", () => {
     await prisma.botSecretShare.create({
       data: { secretId: "k1", spaceId: "space", userId: "user_b" },
     });
-    await prisma.botSecret.delete({ where: { id: "k1" } });
+    await prisma.botSecret.delete({ where: { id: "k1" }, select: { id: true } });
     expect(await prisma.botSecretShare.count()).toBe(0);
   });
 
