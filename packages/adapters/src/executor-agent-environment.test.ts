@@ -48,6 +48,15 @@ type Options = {
   nonMember?: boolean;
   outsideSteering?: "initial" | "in-flight";
   unshare?: boolean;
+  helper?:
+    | "launch"
+    | "member-removed"
+    | "bot-removed"
+    | "initial-webhook"
+    | "live-webhook"
+    | "webhook-answer"
+    | "user-answer"
+    | "report-wake";
 };
 
 async function execute(options: Options = {}) {
@@ -103,16 +112,49 @@ async function execute(options: Options = {}) {
   let instructions = "";
   const commands: CommandRequest[] = [];
   const outputs: unknown[] = [];
+  let parentId: string | undefined;
+  let helperId: string | undefined;
+  let senderId: string | undefined;
+  const isAnswer = options.helper === "webhook-answer" || options.helper === "user-answer";
   const runtime = vi.fn(async function* (request: AgentRunRequest) {
-    instructions = request.instructions;
-    expect(request.tools.map((tool) => tool.name)).toContain("shell");
-    outputs.push(await request.executeTool!("shell", { command: "cat example.txt" }, "one"));
-    if (options.outsideSteering === "in-flight") {
-      const queued = await appendOutside(run);
-      expect(await request.claimSteering!([])).toEqual([
-        expect.objectContaining({ messageId: queued.id }),
-      ]);
-      outputs.push(await request.executeTool!("shell", { command: "cat example.txt" }, "two"));
+    if (request.runId === parentId) {
+      if (options.outsideSteering === "in-flight") await claimOutside(request);
+      const launched = await request.startHelper!({
+        callId: "launch-helper",
+        name: "Reader",
+        task: "Check the file",
+        args: {},
+        model: request.model,
+        modelDecision: {
+          mode: "fixed",
+          provider: request.model.provider,
+          modelId: request.model.id,
+        },
+      });
+      helperId = launched.helperId;
+    } else if (request.runId === senderId) {
+      await expect(
+        request.executeTool!("helper_message", { helperId, message: "Check again" }, "deliver"),
+      ).resolves.toEqual({ ok: true, delivered: isAnswer ? "answered" : "steered" });
+    } else if (isAnswer && !senderId) {
+      await request.executeTool!("ask_parent", { question: "Which file?" }, "question");
+      return;
+    } else {
+      instructions = request.instructions;
+      expect(request.tools.map((tool) => tool.name)).toContain("shell");
+      outputs.push(await request.executeTool!("shell", { command: "cat example.txt" }, "one"));
+      if (options.helper === "live-webhook") {
+        await deliver("webhook");
+        expect(await request.claimSteering!([])).toHaveLength(1);
+      } else if (options.outsideSteering === "in-flight" && !options.helper) {
+        await claimOutside(request);
+      }
+      if (
+        options.helper === "live-webhook" ||
+        (options.outsideSteering === "in-flight" && !options.helper)
+      ) {
+        outputs.push(await request.executeTool!("shell", { command: "cat example.txt" }, "two"));
+      }
     }
     yield { type: "done" as const, text: "Done" };
   });
@@ -137,13 +179,13 @@ async function execute(options: Options = {}) {
     secrets: [],
   } as unknown as Parameters<typeof createRunExecutor>[0]);
 
-  const makeRun = async () => {
+  const makeRun = async (runTrigger = trigger) => {
     const seeded = await person.seedRun(bot, { status: "queued" });
     const source = options.source && (await appendMessage(seeded.sessionId, options.source));
     return prisma.run.update({
       where: { id: seeded.id },
       data: {
-        trigger,
+        trigger: runTrigger,
         requireToolApproval: false,
         routineId: routine?.id,
         sourceMessageId: source ? source.id : undefined,
@@ -173,6 +215,22 @@ async function execute(options: Options = {}) {
     return message;
   };
 
+  const claimOutside = async (request: AgentRunRequest) => {
+    const queued = await appendOutside(run);
+    expect(await request.claimSteering!([])).toEqual([
+      expect.objectContaining({ messageId: queued.id }),
+    ]);
+  };
+  const deliver = async (senderTrigger: "user" | "webhook") => {
+    senderId = (await makeRun(senderTrigger)).id;
+    await continueTo(senderId, "completed");
+  };
+  async function continueTo(id: string, status: "completed" | "waiting_input") {
+    await executor.continueRun(id, "worker");
+    const outcome = await prisma.run.findUniqueOrThrow({ where: { id } });
+    expect(outcome.status, outcome.error ?? undefined).toBe(status);
+  }
+
   let run = await makeRun();
   if (options.outsideSteering === "initial") await appendOutside(run);
   if (options.unshare) {
@@ -183,9 +241,42 @@ async function execute(options: Options = {}) {
     run = await makeRun();
     await prisma.bot.update({ where: { id: bot.id }, data: { visibility: "private" } });
   }
-  await executor.continueRun(run.id, "worker");
-  const outcome = await prisma.run.findUniqueOrThrow({ where: { id: run.id } });
-  expect(outcome.status, outcome.error ?? undefined).toBe("completed");
+  if (options.helper) {
+    parentId = run.id;
+    await continueTo(parentId, "completed");
+    if (!helperId) throw new Error("The parent did not launch a helper");
+    if (options.helper === "member-removed") {
+      await prisma.spaceMember.delete({
+        where: { spaceId_userId: { spaceId, userId: person.userId } },
+      });
+    }
+    if (options.helper === "bot-removed") {
+      await prisma.agentSecretBot.deleteMany({ where: { botId: bot.id } });
+    }
+    if (options.helper === "initial-webhook") await deliver("webhook");
+    if (isAnswer) {
+      await continueTo(helperId, "waiting_input");
+      await deliver(options.helper === "user-answer" ? "user" : "webhook");
+    }
+    await continueTo(helperId, "completed");
+    if (options.helper === "report-wake") {
+      expect(commands[0]?.env).toEqual({ [name]: value });
+      commands.length = 0;
+      outputs.length = 0;
+      const followUp = await prisma.run.findFirstOrThrow({
+        where: {
+          threadId: bot.threadId,
+          trigger: "follow_up",
+          status: "queued",
+          sourceMessageId: null,
+        },
+        select: { id: true },
+      });
+      await continueTo(followUp.id, "completed");
+    }
+  } else {
+    await continueTo(run.id, "completed");
+  }
   return { instructions, commands, outputs };
 }
 
@@ -209,8 +300,20 @@ const cases: Array<[string, Options, boolean]> = [
     },
     false,
   ],
-  ["a background helper", { trigger: "helper" }, false],
-  ["a helper's follow-up", { trigger: "follow_up" }, false],
+  ["a background helper without a recorded grant", { trigger: "helper" }, false],
+  ["a helper launched by a user", { helper: "launch" }, true],
+  ["a helper launched by a webhook", { trigger: "webhook", helper: "launch" }, false],
+  [
+    "a helper launched after outside steering",
+    { helper: "launch", outsideSteering: "in-flight" },
+    false,
+  ],
+  ["a helper after the person leaves the space", { helper: "member-removed" }, false],
+  ["a helper after its bot is deselected", { helper: "bot-removed" }, false],
+  ["a helper with a webhook message before startup", { helper: "initial-webhook" }, false],
+  ["a helper after a webhook answers its question", { helper: "webhook-answer" }, false],
+  ["a helper after a user-started run answers its question", { helper: "user-answer" }, true],
+  ["the parent woken by an authorized helper report", { helper: "report-wake" }, false],
   ["a direct request with outside steering already present", { outsideSteering: "initial" }, false],
   ["a bot message", { trigger: "bot_message" }, false],
   ["a spawned run", { trigger: "spawn" }, false],
@@ -233,6 +336,16 @@ it.each(cases)(
 
 it("cuts off shell credentials after an outside message steers a run and keeps masking their values", async () => {
   const { instructions, commands, outputs } = await execute({ outsideSteering: "in-flight" });
+  expect(instructions).toContain(name);
+  expect(commands.map(({ env }) => env)).toEqual([{ [name]: value }, undefined]);
+  expect(outputs).toEqual([
+    { stdout: "file contents: [redacted]", stderr: "", code: 0 },
+    { stdout: "file contents: [redacted]", stderr: "", code: 0 },
+  ]);
+});
+
+it("cuts off a running helper after it receives a message from a webhook run", async () => {
+  const { instructions, commands, outputs } = await execute({ helper: "live-webhook" });
   expect(instructions).toContain(name);
   expect(commands.map(({ env }) => env)).toEqual([{ [name]: value }, undefined]);
   expect(outputs).toEqual([

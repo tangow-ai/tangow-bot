@@ -24,6 +24,38 @@ export function decryptAgentEnvironment(
   );
 }
 
+export async function hasAgentEnvironmentAccess(
+  prisma: PrismaClient,
+  { botId, spaceId, userId }: Pick<Run, "botId" | "spaceId" | "userId">,
+): Promise<boolean> {
+  const member = await prisma.spaceMember.findUnique({
+    where: { spaceId_userId: { spaceId, userId } },
+    select: { id: true },
+  });
+  return Boolean(member && (await usableBotIds(prisma, userId, spaceId, [botId])).has(botId));
+}
+
+export async function helperEnvironmentAuthorized(
+  prisma: PrismaClient,
+  { id: runId, sessionId }: Pick<Run, "id" | "sessionId">,
+): Promise<boolean> {
+  const entries = await prisma.sessionEntry.findMany({
+    where: {
+      runId,
+      sessionId,
+      OR: [
+        { type: "run.started", payload: { path: ["environmentSecretsAllowed"], equals: true } },
+        { type: "tool.result", payload: { path: ["environmentSecretsAllowed"], equals: false } },
+      ],
+    },
+    select: { type: true },
+  });
+  return (
+    entries.some(({ type }) => type === "run.started") &&
+    !entries.some(({ type }) => type === "tool.result")
+  );
+}
+
 export async function allowedAgentEnvironment(
   prisma: PrismaClient,
   run: Pick<Run, "botId" | "spaceId" | "userId">,
@@ -38,11 +70,6 @@ export async function allowedAgentEnvironment(
   const selected = rows.filter(({ allBots, allowedBots }) => allBots || allowedBots.length > 0);
   if (selected.length === 0) return {};
   const { botId, spaceId, userId } = run;
-  const member = await prisma.spaceMember.findUnique({
-    where: { spaceId_userId: { spaceId, userId } },
-    select: { id: true },
-  });
-  if (!member || !(await usableBotIds(prisma, userId, spaceId, [botId])).has(botId)) return {};
 
   const selectors = new Set(
     selected

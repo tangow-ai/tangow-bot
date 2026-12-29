@@ -250,6 +250,8 @@ import {
   allowedAgentEnvironment,
   decryptAgentEnvironment,
   formatAgentEnvironmentInstruction,
+  hasAgentEnvironmentAccess,
+  helperEnvironmentAuthorized,
   redactAgentCommandResult,
 } from "./agent-environment.js";
 import { nativeTranscriptText } from "./agent-text-policy.js";
@@ -2131,11 +2133,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
             OR: [
               {
                 runId,
-                OR: [
-                  { claimedAt: { not: null } },
-                  { messageId: { in: receivedIds } },
-                  ...(batchEnd != null ? [{ message: { seq: { lte: batchEnd } } }] : []),
-                ],
+                OR: backgroundHelper
+                  ? undefined
+                  : [
+                      { claimedAt: { not: null } },
+                      { messageId: { in: receivedIds } },
+                      ...(batchEnd != null ? [{ message: { seq: { lte: batchEnd } } }] : []),
+                    ],
               },
               {
                 botId: run.botId,
@@ -2171,8 +2175,18 @@ export function createRunExecutor(deps: ExecutorDeps) {
         if (answer && (!latest || answer.seq > latest.message.seq)) memorySource = answer.id;
         if (backgroundHelper) memorySource = null;
         let steeredByOthers = outsideSteering.length > 0;
+        let environmentRunAccess: Promise<boolean> | undefined;
+        const canUseAgentEnvironment = async () => {
+          if (steeredByOthers) return false;
+          environmentRunAccess ??= (async () =>
+            (userInitiated ||
+              trustedRoutine ||
+              (backgroundHelper && (await helperEnvironmentAuthorized(deps.prisma, run)))) &&
+            (await hasAgentEnvironmentAccess(deps.prisma, run)))();
+          return (await environmentRunAccess) && !steeredByOthers;
+        };
         const agentEnvironment =
-          (userInitiated || trustedRoutine) && !steeredByOthers
+          agentSecretRows.length > 0 && (await canUseAgentEnvironment())
             ? await allowedAgentEnvironment(deps.prisma, run, agentSecretRows, spaceEnvironment)
             : {};
         const steeredBeforePause = outsideSteering.some(
@@ -2981,6 +2995,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           tx: Prisma.TransactionClient,
           call: SubagentCall,
           background: boolean,
+          environmentSecretsAllowed = false,
         ) => {
           const callEntryId = EntryId.parse(randomUUID());
           await deps.sessionLog.append(tx, {
@@ -3054,6 +3069,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
               model: call.model,
               effort: call.model.thinkingLevel ?? null,
               routing: call.modelDecision,
+              ...(environmentSecretsAllowed && !steeredByOthers
+                ? { environmentSecretsAllowed: true as const }
+                : {}),
             },
           });
           return { callEntryId, sessionId, runId: helperRun.id, taskId: task.id };
@@ -3061,11 +3079,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const startHelper = async (call: SubagentCall) => {
           if (wakeRun) throw new Error(WAKE_DELEGATION_REFUSAL);
           await afterToolAnnounced(call.callId);
+          const environmentSecretsAllowed = await canUseAgentEnvironment();
           const { helperId, listSeq } = await deps.prisma.$transaction(async (tx) => {
             // The thread first, as every change to its list takes it: two launches at once would
             // each read a list without the other.
             await tx.$queryRaw`SELECT id FROM threads WHERE id = ${thread.id} FOR UPDATE`;
-            const opened = await openHelperRun(tx, call, true);
+            const opened = await openHelperRun(tx, call, true, environmentSecretsAllowed);
             await deps.sessionLog.append(tx, {
               ...runLog,
               type: "tool.result",
@@ -5592,6 +5611,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               userId: run.userId,
               helperId,
               text,
+              environmentSecretsAllowed: await canUseAgentEnvironment(),
             });
             if (routed === "answered") await deps.jobs.enqueue(runContinueJob(helperId));
             return finish(

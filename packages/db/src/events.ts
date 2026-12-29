@@ -1803,7 +1803,14 @@ export async function pauseRunForParent(
  */
 export async function messageHelper(
   prisma: PrismaClient,
-  input: { threadId: string; botId: string; userId: string; helperId: string; text: string },
+  input: {
+    threadId: string;
+    botId: string;
+    userId: string;
+    helperId: string;
+    text: string;
+    environmentSecretsAllowed?: boolean;
+  },
 ): Promise<"answered" | "steered" | "ended" | "unknown"> {
   return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     await tx.$queryRaw`SELECT id FROM threads WHERE id = ${input.threadId} FOR UPDATE`;
@@ -1820,6 +1827,7 @@ export async function messageHelper(
     });
     if (!helper) return "unknown";
     const sessionId = helper.sessionId as SessionId;
+    const untrusted = input.environmentSecretsAllowed !== true;
     if (helper.status === "waiting_input") {
       const asked = await tx.sessionEntry.findFirstOrThrow({
         where: {
@@ -1841,6 +1849,7 @@ export async function messageHelper(
           output: input.text,
           isError: false,
           artifactIds: [],
+          ...(untrusted ? { environmentSecretsAllowed: false as const } : {}),
         },
       });
       await tx.run.update({ where: { id: input.helperId }, data: { status: "queued" } });
@@ -1859,6 +1868,7 @@ export async function messageHelper(
         botId: input.botId,
         userId: helper.userId,
         runId: input.helperId,
+        untrusted,
       },
     });
     return "steered";
