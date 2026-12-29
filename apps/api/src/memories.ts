@@ -20,6 +20,7 @@ import {
   memoryLine,
   nightApps,
   Prisma,
+  readableMemoryGroup,
   sharedWithFilter,
 } from "@tangow/db";
 import { removedMemories } from "@tangow/memory";
@@ -107,42 +108,38 @@ export async function accountMemories(db: PrismaClient, actor: Actor, appName?: 
   );
 }
 
-async function withGroupMemory<T>(
+export async function listGroupMemories(
   db: PrismaClient,
   actor: Actor,
   groupId: string,
-  work: (tx: Prisma.TransactionClient) => Promise<T>,
-) {
-  return db.$transaction(async (tx) => {
-    if (!(await lockGroupMemory(tx, actor, groupId))) throw new IsolationError();
-    return work(tx);
-  });
+): Promise<MemoryRecord[]> {
+  // The left join distinguishes an accessible empty channel from a missing membership.
+  type Line = Pick<Memory, "id" | "text" | "createdAt">;
+  const rows = await db.$queryRaw<(Line | { id: null })[]>`
+    SELECT m.id, m.text, m."createdAt" FROM (${readableMemoryGroup(actor, groupId)}) g
+    LEFT JOIN memories m ON m."groupId" = g.id AND m."spaceId" = ${actor.spaceId}
+      AND m."replacedById" IS NULL AND m."endedAt" IS NULL
+    ORDER BY m."createdAt" DESC, m.id DESC`;
+  if (!rows.length) throw new IsolationError();
+  return rows
+    .filter((row) => row.id !== null)
+    .map(({ id, text, createdAt }) => ({
+      id,
+      text,
+      scope: "group",
+      createdAt: createdAt.toISOString(),
+      canDelete: true,
+      source: null,
+    }));
 }
 
 export async function listMemories(
   db: PrismaClient,
   actor: Actor,
-  target?: string | { groupId: string },
+  botId?: string,
   removed = false,
   appName?: NightAppName,
 ): Promise<MemoryRecord[]> {
-  if (typeof target === "object") {
-    return withGroupMemory(db, actor, target.groupId, async (tx) => {
-      const rows = await tx.memory.findMany({
-        where: activeMemories(actor, { scope: "group", groupId: target.groupId }),
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      });
-      return rows.map(({ id, text, createdAt }) => ({
-        id,
-        text,
-        scope: "group" as const,
-        createdAt: createdAt.toISOString(),
-        canDelete: true,
-        source: null,
-      }));
-    });
-  }
-  const botId = target;
   if (removed) {
     if (!botId) throw new IsolationError();
     const rows = await db.memory.findMany({
@@ -308,20 +305,22 @@ export async function saveMemory(
   }
 }
 
-export async function deleteMemory(
+export async function deleteGroupMemory(
   db: PrismaClient,
   actor: Actor,
-  id: string,
-  account: boolean | { groupId: string } = false,
+  { id, groupId }: { id: string; groupId: string },
 ) {
-  if (typeof account === "object")
-    return withGroupMemory(db, actor, account.groupId, async (tx) => {
-      const { count } = await tx.memory.deleteMany({
-        where: { id, ...activeMemories(actor, { scope: "group", groupId: account.groupId }) },
-      });
-      if (!count) throw new IsolationError();
-      return { ok: true as const };
+  return db.$transaction(async (tx) => {
+    if (!(await lockGroupMemory(tx, actor, groupId))) throw new IsolationError();
+    const { count } = await tx.memory.deleteMany({
+      where: { id, ...activeMemories(actor, { scope: "group", groupId }) },
     });
+    if (!count) throw new IsolationError();
+    return { ok: true as const };
+  });
+}
+
+export async function deleteMemory(db: PrismaClient, actor: Actor, id: string, account = false) {
   const { count } = await db.$transaction(async (tx) => {
     const [user] = await tx.$queryRaw<
       { dreamOn: boolean }[]

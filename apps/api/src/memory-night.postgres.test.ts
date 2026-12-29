@@ -45,8 +45,10 @@ import { searchMemory } from "../../../packages/adapters/src/memory-search.js";
 import { recallScope } from "../../../packages/adapters/src/recall-scope.js";
 import {
   accountMemories,
+  deleteGroupMemory,
   deleteMemory,
   exportMemories,
+  listGroupMemories,
   listMemories,
   saveMemory,
 } from "./memories.js";
@@ -2171,14 +2173,14 @@ it("shares channel decisions across bots and members but never across audiences"
   });
   const twin = await saveMemory(deps, f.actor, { groupId: other.id, text });
   expect(twin.id).not.toBe(line.id);
-  const list = (actor: typeof guest) => listMemories(prisma, actor, { groupId });
+  const list = (actor: typeof guest) => listGroupMemories(prisma, actor, groupId);
   const denied = async (actor: typeof guest, id = line.id) => {
     await expect(list(actor)).rejects.toThrow(IsolationError);
     await expect(saveMemory(deps, actor, { groupId, text })).rejects.toThrow(IsolationError);
     await expect(saveMemory(deps, actor, { groupId, id, text: "Changed" })).rejects.toThrow(
       IsolationError,
     );
-    await expect(deleteMemory(prisma, actor, id, { groupId })).rejects.toThrow(IsolationError);
+    await expect(deleteGroupMemory(prisma, actor, { groupId, id })).rejects.toThrow(IsolationError);
   };
   await denied(outsider);
   await prisma.spaceMember.create({
@@ -2231,7 +2233,7 @@ it("shares channel decisions across bots and members but never across audiences"
   ).rejects.toThrow(MemoryConflictError);
   await prisma.chatGroupPerson.delete({ where: { id: person.id } });
   await denied(guest, correction.id);
-  await deleteMemory(prisma, f.actor, correction.id, { groupId });
+  await deleteGroupMemory(prisma, f.actor, { groupId, id: correction.id });
   expect(await list(f.actor)).toEqual([]);
   await prisma.chatGroup.delete({ where: { id: other.id } });
   expect(await prisma.memory.findUnique({ where: twin })).toBeNull();

@@ -80,6 +80,18 @@ export function memoryLine(
   return `- ${id ? `[${id}] ` : ""}${createdAt.toISOString().slice(0, 10)} ${seenIn?.length ? "(from app) " : ""}${text}`;
 }
 
+export function readableMemoryGroup(
+  { userId, spaceId }: Pick<AdapterContext, "userId" | "spaceId">,
+  groupId: string,
+) {
+  return Prisma.sql`
+    SELECT g.id FROM chat_groups g JOIN chat_group_people p ON p."groupId" = g.id
+    JOIN spaces s ON s.id = g."spaceId" AND s."deletingAt" IS NULL
+    JOIN space_members sm ON sm."spaceId" = s.id AND sm."userId" = p."userId"
+    WHERE g.id = ${groupId} AND g."spaceId" = ${spaceId} AND g."archivedAt" IS NULL
+      AND p."userId" = ${userId}`;
+}
+
 export async function lockGroupMemory(
   tx: Prisma.TransactionClient,
   { userId, spaceId, botId, runId }: Pick<AdapterContext, "userId" | "spaceId" | "botId" | "runId">,
@@ -90,11 +102,7 @@ export async function lockGroupMemory(
   await tx.$queryRaw`SELECT id FROM chat_groups WHERE id = ${groupId} FOR SHARE`;
   await tx.$queryRaw`SELECT id FROM threads WHERE "groupId" = ${groupId} FOR SHARE`;
   const people = await tx.$queryRaw<unknown[]>`
-    SELECT 1 FROM chat_groups g JOIN chat_group_people p ON p."groupId" = g.id
-    JOIN spaces s ON s.id = g."spaceId" AND s."deletingAt" IS NULL
-    JOIN space_members sm ON sm."spaceId" = s.id AND sm."userId" = p."userId"
-    WHERE g.id = ${groupId} AND g."spaceId" = ${spaceId} AND g."archivedAt" IS NULL
-      AND p."userId" = ${userId} FOR SHARE OF g, p`;
+    ${readableMemoryGroup({ userId, spaceId }, groupId)} FOR SHARE OF g, p`;
   if (!people.length) return false;
   if (!runId) return !botId;
   if (!botId) return false;
