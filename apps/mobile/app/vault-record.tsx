@@ -1,3 +1,8 @@
+import "@formatjs/intl-displaynames/polyfill.js";
+import "@formatjs/intl-displaynames/locale-data/en.js";
+import "@formatjs/intl-displaynames/locale-data/fr.js";
+import "@formatjs/intl-displaynames/locale-data/ru.js";
+import "@formatjs/intl-displaynames/locale-data/zh.js";
 import type { VaultRecordDetail, VaultRecordKind } from "@tangow/contracts";
 import { vaultRecordLimits } from "@tangow/contracts";
 import {

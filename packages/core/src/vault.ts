@@ -243,7 +243,7 @@ export function vaultExpiryIssue(value: string, previous: string | undefined, no
 }
 
 export function vaultCountries(locale: string) {
-  const names = new Intl.DisplayNames(locale, { type: "region" });
+  const names = new Intl.DisplayNames(locale, { type: "region", localeMatcher: "lookup" });
   const collator = new Intl.Collator(locale);
   return vaultCountryCodes
     .map((value) => ({ value, label: names.of(value) ?? value }))
@@ -251,7 +251,9 @@ export function vaultCountries(locale: string) {
 }
 
 export function vaultCountryName(code: string | undefined, locale: string) {
-  return code ? new Intl.DisplayNames(locale, { type: "region" }).of(code) : undefined;
+  return code
+    ? new Intl.DisplayNames(locale, { type: "region", localeMatcher: "lookup" }).of(code)
+    : undefined;
 }
 
 export function maskedVaultCard(last4: string): string {

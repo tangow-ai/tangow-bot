@@ -147,7 +147,7 @@ export function VaultSettingsPanel({
           <div className="me-auto min-w-0 max-w-full overflow-x-auto">
             <SegmentedControl
               aria-label={t`Type`}
-              className="w-max whitespace-nowrap"
+              className="w-max whitespace-nowrap max-sm:*:px-2"
               value={view.filter}
               onValueChange={setType}
               options={[
