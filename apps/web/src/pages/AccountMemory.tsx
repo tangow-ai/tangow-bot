@@ -8,7 +8,7 @@ import {
   useObservations,
 } from "@tangow/chat-ui/memory";
 import type { AccountMemoryGroup, MemoryDocument } from "@tangow/contracts";
-import { legacyMemoryGroups, memoryGroupLines } from "@tangow/core";
+import { channelMemoryGroup, legacyMemoryGroups, memoryGroupLines } from "@tangow/core";
 import { Button, SettingRow, Switch } from "@tangow/ui-web";
 import { useEffect, useState } from "react";
 import { downloadArtifactBytes } from "../lib/artifact-open";
@@ -20,7 +20,8 @@ import { MemoryDisclosure, MemoryEditor, MemoryLine, useMemoryEditor } from "./M
 import { MemoryModelSetting } from "./model-settings/memory-model-setting";
 import { useModelSettings } from "./model-settings/use-model-settings";
 
-async function loadGroups() {
+async function loadGroups(groupId?: string) {
+  if (groupId) return [channelMemoryGroup(await rpc.memory.listRecords({ groupId }))];
   try {
     return await rpc.memory.account();
   } catch (error) {
@@ -98,22 +99,24 @@ export function AccountMemory({
   );
 }
 
-function MemoryGroups({
+export function MemoryGroups({
+  groupId,
   onSource,
   showObservations,
 }: {
-  onSource: (source: MemorySource) => void;
-  showObservations: boolean;
+  groupId?: string;
+  onSource?: (source: MemorySource) => void;
+  showObservations?: boolean;
 }) {
   const { t } = useLingui();
   const [groups, setGroups] = useState<AccountMemoryGroup[]>([]);
   const [expanded, setExpanded] = useState(new Set<string | null>());
-  const editor = useMemoryEditor(async () => setGroups(await loadGroups()));
+  const editor = useMemoryEditor(async () => setGroups(await loadGroups(groupId)));
   const { openId, open, locked, setDirty, busy, setBusy } = editor;
   const [error, setError] = useState<string>();
   useEffect(() => {
     let active = true;
-    loadGroups().then(
+    loadGroups(groupId).then(
       (groups) => {
         if (active) setGroups(groups);
       },
@@ -124,9 +127,10 @@ function MemoryGroups({
     return () => {
       active = false;
     };
-  }, [t]);
+  }, [groupId, t]);
 
   function heading({ spaceName }: AccountMemoryGroup) {
+    if (groupId) return t`Memory`;
     return spaceName === null ? t`About you` : t`About ${spaceName}`;
   }
 
@@ -152,7 +156,7 @@ function MemoryGroups({
   }
 
   async function remove(id: string) {
-    await rpc.memory.delete({ id, account: true });
+    await rpc.memory.delete(groupId ? { id, groupId } : { id, account: true });
     setGroups((groups) =>
       groups
         .map((group) => ({
@@ -216,7 +220,9 @@ function MemoryGroups({
               >{t`Add`}</button>
             }
           >
-            {adding ? <MemoryEditor key={addId} spaceId={spaceId} editor={editor} /> : null}
+            {adding ? (
+              <MemoryEditor key={addId} groupId={groupId} spaceId={spaceId} editor={editor} />
+            ) : null}
             {!count && !adding ? (
               <SettingRow
                 phoneRows
@@ -227,6 +233,7 @@ function MemoryGroups({
               "text" in line ? (
                 <MemoryLine
                   key={line.id}
+                  groupId={groupId}
                   record={line}
                   editor={editor}
                   onSource={onSource}
@@ -276,7 +283,7 @@ function MemoryGroups({
         );
       })}
       {showObservations ? <Observations /> : null}
-      {groups.some((group) => group.records.length || group.documents.length) ? (
+      {!groupId && groups.some((group) => group.records.length || group.documents.length) ? (
         <button
           type="button"
           className="rk-press mx-3.5 self-start text-meta text-muted-foreground hover:text-foreground"

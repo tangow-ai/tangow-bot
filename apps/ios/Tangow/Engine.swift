@@ -325,6 +325,12 @@ actor Engine {
     if change.found != nil { layOut(&change.found!) }
     return change
   }
+  func reportCall(_ key: String, _ index: Int) throws -> StepCall.Payload {
+    try call("reportCall", [key, index])
+  }
+
+  func releaseReport(_ key: String) { let _: Bool? = try? call("releaseReport", [key]) }
+
   func releaseTranscript(_ key: String) { let _: Bool? = try? call("releaseTranscript", [key]) }
 
   func formatted(_ rows: [Row]) -> [Row] { var result = rows; layOut(&result); return result }

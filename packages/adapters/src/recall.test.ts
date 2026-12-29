@@ -5,6 +5,7 @@ import { createLogger, createTestSink, getLogger, installLogger } from "@tangow/
 import { afterAll, beforeAll, expect, it, onTestFinished, vi } from "vitest";
 import { bindHarnesses } from "./harness-registry.js";
 import { loadMorningMemoryContext } from "./memory-context.js";
+import type { MemorySearchScope } from "./memory-search.js";
 import { searchMemory } from "./memory-search.js";
 import { recall } from "./recall.js";
 import { recallScope } from "./recall-scope.js";
@@ -61,6 +62,9 @@ beforeAll(async () => {
         },
       });
   }
+  await prisma.spaceMember.create({
+    data: { id: "guest", userId: "other", spaceId: "home", organizationId, createdAt },
+  });
   const key = await secretStore.put(
     JSON.stringify({ kind: "openai_compatible", baseUrl: "http://127.0.0.1" }),
     context,
@@ -207,7 +211,7 @@ beforeAll(async () => {
 });
 afterAll(() => close());
 
-async function grepIds(access: Awaited<ReturnType<typeof scope>>, args = {}) {
+async function grepIds(access: MemorySearchScope, args = {}) {
   const result = await searchMemory(prisma, access, "memory_grep", {
     in: "all",
     pattern: "sample",
@@ -217,6 +221,82 @@ async function grepIds(access: Awaited<ReturnType<typeof scope>>, args = {}) {
   if (!("lines" in result)) throw new Error(result.error);
   return result.lines.map((line) => line.id).sort();
 }
+
+async function channel(id: string, spaceId: string, userId: string, bots: string[]) {
+  await prisma.chatGroup.create({
+    data: {
+      id,
+      spaceId,
+      userId,
+      name: "Budget",
+      people: { create: { userId } },
+      members: { create: bots.map((botId) => ({ botId })) },
+      memories: { create: { id, spaceId, text: "decision", hiddenAt: stamp(1) } },
+    },
+  });
+  onTestFinished(async () => {
+    await prisma.chatGroup.delete({ where: { id } });
+  });
+}
+
+it.each(["person", "bot", "archive", "space"])(
+  "rejects a known channel memory id after losing access (%s)",
+  async (change) => {
+    const acrossSpaces = change === "space";
+    await channel("prior", acrossSpaces ? "work" : "home", "person", [
+      acrossSpaces ? "second" : "main",
+    ]);
+    const access = await scope(acrossSpaces);
+    expect(await grepIds(access, { pattern: "decision" })).toEqual(["prior"]);
+    const where = { groupId: "prior" };
+    if (change === "person") await prisma.chatGroupPerson.deleteMany({ where });
+    if (change === "bot") await prisma.chatGroupMember.deleteMany({ where });
+    if (change === "archive")
+      await prisma.chatGroup.update({ where: { id: "prior" }, data: { archivedAt: stamp(2) } });
+    if (acrossSpaces) {
+      const data = await prisma.spaceMember.delete({ where: { id: "work" } });
+      onTestFinished(async () => {
+        await prisma.spaceMember.create({ data });
+      });
+    }
+    expect(await searchMemory(prisma, access, "memory_read", { id: "prior" })).toEqual({
+      error: "Source not found.",
+    });
+  },
+);
+
+it("recalls shared channels and lets only the primary bot search all the person's channels", async () => {
+  await channel("joint", "home", "person", ["main", "shared"]);
+  await channel("solo", "home", "person", ["local"]);
+  await channel("unjoined", "home", "other", ["shared"]);
+  await channel("budget", "work", "person", ["second"]);
+  await channel("closing", "deleting", "person", ["deleting"]);
+  const spaceId = "home",
+    text = "decision",
+    hiddenAt = stamp(1);
+  await prisma.memory.createMany({
+    data: [
+      { id: "stale", spaceId, text, hiddenAt, groupId: "joint", replacedById: "joint" },
+      { id: "private", spaceId, text, hiddenAt, userId: "person" },
+    ],
+  });
+  const own = await scope();
+  const shared = await recallScope(deps(), context, { id: "shared", userId: "other" }, false);
+  const primary = await scope(true);
+  const query = { pattern: text };
+  expect(await grepIds({ ...own, night: { sessionId: "main", through: 1 } }, query)).toEqual([]);
+  expect(await grepIds(primary, { ...query, bot: "main" })).toEqual([]);
+  expect(await grepIds(own, query)).toEqual(["joint"]);
+  expect(await grepIds(shared, query)).toEqual(["joint"]);
+  expect(await grepIds(primary, query)).toEqual(["budget", "joint", "solo"]);
+  const source = { id: "budget", author: "channel memory: Budget", excerpt: text };
+  expect(
+    await searchMemory(prisma, primary, "memory_grep", { in: "memories", pattern: text }),
+  ).toMatchObject({ lines: expect.arrayContaining([expect.objectContaining(source)]) });
+  expect(await searchMemory(prisma, primary, "memory_read", { id: source.id })).toMatchObject({
+    sources: [source],
+  });
+});
 
 it("limits primary conversation searches by membership, local routes and history cuts", async () => {
   const own = [

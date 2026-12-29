@@ -4,6 +4,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
+import { PHOTO_JPEG_QUALITY, PHOTO_MAX_SIDE } from "./photo-format.js";
 import type { PickedAttachment, PickSkip } from "./pick-attachments-filter.js";
 import { filterPickedAttachments } from "./pick-attachments-filter.js";
 
@@ -19,9 +20,6 @@ async function readUriAsBase64(uri: string): Promise<{ contentBase64: string; si
   const size = knownSize ?? Math.floor((contentBase64.length * 3) / 4);
   return { contentBase64, size };
 }
-
-/** The server shrinks model images to 1568 px anyway; a little more keeps zoomed text legible. */
-const PHOTO_MAX_SIDE = 2048;
 
 export type PastedImage = { uri?: string };
 
@@ -49,7 +47,11 @@ async function photoCandidate(asset: Photo, fallbackName: string) {
         image.release();
         image = resized;
       }
-      const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.8, base64: true });
+      const saved = await image.saveAsync({
+        format: SaveFormat.JPEG,
+        compress: PHOTO_JPEG_QUALITY,
+        base64: true,
+      });
       const contentBase64 = saved.base64 ?? "";
       return {
         name,

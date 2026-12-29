@@ -4,6 +4,7 @@ import type { PrismaClient } from "./client.js";
 import { createDb } from "./client.js";
 import { clearThread } from "./events.js";
 import { createGroupRepos, markThreadsUnread } from "./groups.js";
+import { lockGroupMemory } from "./memories.js";
 import { createBotMessageInTransaction } from "./messages.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -140,6 +141,22 @@ describePostgres("thread lock order (PostgreSQL)", () => {
     );
 
     expect(probe).toBe("free");
+  });
+
+  it("denies the memory lock queued behind a membership removal", async () => {
+    const { groupId } = await groupThread();
+    const membership = { userId: id, organizationId: id, createdAt: new Date() };
+    await prisma.member.create({ data: { ...membership, id, role: "member" } });
+    await prisma.spaceMember.create({ data: { ...membership, id, spaceId: id } });
+    let access!: Promise<boolean>;
+    await prisma.$transaction(async (tx) => {
+      await tx.chatGroupPerson.deleteMany({ where: { groupId, userId: id } });
+      access = prisma.$transaction((tx) =>
+        lockGroupMemory(tx, { userId: id, spaceId: id }, groupId),
+      );
+      await waitForLockWaiter();
+    }, TRANSACTION);
+    expect(await access).toBe(false);
   });
 
   it("stops a run still being created when a second person joins", async () => {

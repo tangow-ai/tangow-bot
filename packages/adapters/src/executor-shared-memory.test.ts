@@ -26,6 +26,7 @@ function fixture(options: {
   channelId?: string;
   source?: "channel" | "app";
   untrustedSteering?: boolean;
+  untrustedPrompt?: boolean;
   trigger?: string;
   model?: { provider: string; baseUrl?: string };
   tools?: string[];
@@ -40,6 +41,8 @@ function fixture(options: {
     spaceId: "space-1",
     userId: options.runUserId,
     status: "queued",
+    createdAt: new Date(0),
+    routineId: options.untrustedPrompt === undefined ? null : "routine-1",
     trigger: options.trigger ?? (options.channelId ? "messaging" : "user"),
     sourceMessageId: options.channelId || options.source ? "post" : null,
     leaseFence: 0,
@@ -135,7 +138,10 @@ function fixture(options: {
       }),
     },
     chatGroupPerson: { findMany: async () => people },
-    routine: { findFirst: async () => null },
+    routine: {
+      findFirst: async () => null,
+      findUnique: async () => ({ untrustedPrompt: options.untrustedPrompt, crons: [] }),
+    },
     task: {
       create: async () => ({ id: "helper-task" }),
       findUniqueOrThrow: vi.fn(async () => ({ id: run.taskId, prompt: "Remember" })),
@@ -540,12 +546,15 @@ describe("memory isolation in group chats", () => {
     },
   );
 
-  it("keeps a solo member's saves with them and their account memory away from another person's bot", async () => {
+  it("defaults a solo member’s save to the channel without giving another person’s bot account memory", async () => {
     const f = fixture({ ...shared, runUserId: "member", people: ["member"] });
     const request = await f.execute();
     expect(request.prompt).toContain("user-canary");
     expect(request.prompt).not.toContain("person-canary");
-    expect(f.save.mock.calls[0]).toMatchObject([{ scope: "bot" }, { userId: "member" }]);
+    expect(f.save.mock.calls[0]).toMatchObject([
+      { scope: "group", groupId: "group-1" },
+      { userId: "member" },
+    ]);
   });
 
   it.each(["messaging", "follow_up"])(
@@ -560,7 +569,55 @@ describe("memory isolation in group chats", () => {
     },
   );
 
-  it.each([{ people: [] }, { people: ["member"] }, { people: ["owner", "member"] }])(
+  it("offers only channel saves to a member and keeps the message as evidence", async () => {
+    const f = fixture({
+      ...shared,
+      runUserId: "member",
+      people: ["owner", "member"],
+      source: "app",
+    });
+    const request = await f.execute();
+    const tool = request.tools.find((tool) => tool.name === "remember")!;
+    expect(tool).toBeDefined();
+    for (const field of ["about", "space", "team"])
+      expect(tool.inputSchema.properties).not.toHaveProperty(field);
+    for (const name of tools.filter((name) => name !== "remember"))
+      expect(request.tools.map((tool) => tool.name)).not.toContain(name);
+    expect(request.prompt).not.toContain("-canary");
+    expect(f.save.mock.calls[0]?.[0]).toMatchObject({
+      scope: "group",
+      groupId: "group-1",
+      sourceThreadId: "thread-1",
+      sourceMessageId: "post",
+    });
+  });
+
+  it("still lets a person alone choose their account explicitly", async () => {
+    const f = fixture({ ...shared, people: ["owner"], args: { about: "user" } });
+    await f.execute();
+    expect(f.save.mock.calls[0]?.[0].scope).toBe("user");
+  });
+
+  it.each([true, false])(
+    "limits channel writes to trusted routines (untrusted=%s)",
+    async (untrustedPrompt) => {
+      const f = fixture({ ...shared, people: ["owner"], trigger: "routine", untrustedPrompt });
+      await f.execute();
+      expect(f.save).toHaveBeenCalledTimes(untrustedPrompt ? 0 : 1);
+    },
+  );
+
+  it.each([
+    { trigger: "webhook" },
+    { untrustedSteering: true },
+    { trigger: "follow_up", source: "channel" as const },
+  ])("refuses outside writes even in a solo channel ($trigger)", async (options) => {
+    const f = fixture({ ...shared, people: ["owner"], ...options });
+    await f.execute();
+    expect(f.save).not.toHaveBeenCalled();
+  });
+
+  it.each([{ people: [] }, { people: ["member"] }])(
     "isolates a group with $people",
     async ({ people }) => {
       const f = fixture({ ...shared, people, tools: [] });

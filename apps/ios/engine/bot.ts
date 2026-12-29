@@ -11,6 +11,8 @@ import type {
   NightApp,
   RunActivityRow,
   RunRecap,
+  RunStatus,
+  SessionEntries,
 } from "@tangow/contracts";
 import {
   AVATAR_CHARACTERS,
@@ -36,6 +38,7 @@ import {
   parseSkillMd,
   recapView,
   reduceActivity,
+  runDetails,
   runTitle,
   shareableApps,
   shareWithPerson,
@@ -50,6 +53,7 @@ import {
   nightAppSwitchLabel,
 } from "../../../packages/chat-ui/src/memory.js";
 import { exchange, transcript } from "./conversation.js";
+import { factsView } from "./follow.js";
 import { routineReply } from "./routines.js";
 import { getActiveUiLocale, t } from "./text.js";
 import { unwrap, wire } from "./wire.js";
@@ -182,6 +186,7 @@ function run(row: RunActivityRow) {
     title: runTitle(row, { routine: t("Routine"), message: t("Message") }),
     time: row.createdAt,
     state: word,
+    status: row.status,
     detail: stateWord(word),
     stop: canStopTask(row),
     reason: word === "failed" ? failureReason(row.failureKind) : null,
@@ -193,6 +198,10 @@ function run(row: RunActivityRow) {
 
 export function botReply(path: string, raw: string, context: Record<string, string>) {
   if (path === "threads/peerMessages") return JSON.stringify(exchange(raw, context));
+  if (path === "runs/entries" && context.facts && context.key) {
+    const details = runDetails(unwrap<SessionEntries>(raw).entries, context.facts);
+    return details ? factsView(context.key, details) : "null";
+  }
   if (path === "sessions/entries" || path === "runs/entries") return transcript(raw, context);
   if (path === "me" && context.review) {
     const me = unwrap<Me>(raw);
@@ -398,8 +407,7 @@ export function botReply(path: string, raw: string, context: Record<string, stri
     const view = recapView(
       { kind: "ready", recap: unwrap<RunRecap>(raw) },
       {
-        status:
-          context.state === "failed" || context.state === "running" ? context.state : "completed",
+        status: context.status as RunStatus,
         sourceMessageId: context.source || null,
       },
     );

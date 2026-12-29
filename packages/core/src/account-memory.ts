@@ -1,4 +1,29 @@
-import type { AccountMemoryGroup, MemoryDocument, MemoryRecord } from "@tangow/contracts";
+import type {
+  AccountMemoryGroup,
+  MemoryDocument,
+  MemoryRecord,
+  SaveMemory,
+} from "@tangow/contracts";
+
+/** Older servers can ignore groupId and return personal records. Never display them here. */
+export function channelMemoryGroup(records: MemoryRecord[]): AccountMemoryGroup {
+  return {
+    spaceId: null,
+    spaceName: null,
+    records: records.filter((row) => row.scope === "group"),
+    documents: [],
+  };
+}
+
+export function memorySaveInput(
+  text: string,
+  id?: string,
+  groupId?: string,
+  spaceId?: string | null,
+): SaveMemory {
+  if (groupId) return { groupId, id, text };
+  return id ? { id, text } : { spaceId: spaceId ?? null, text };
+}
 
 export function memoryGroupLines({ records, documents }: AccountMemoryGroup, expanded: boolean) {
   const lines = [...records, ...documents];

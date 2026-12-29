@@ -30,6 +30,8 @@ let recall: { provider: string; modelId: string } | null = null;
 let personal = { ...memory, id: "personal", scope: "user", path: "Preferences" };
 let calendarRead = true;
 let calendarWrites = 0;
+let taskRecaps = 0;
+let taskLogs = 0;
 let failNightRead = false;
 let disconnected = false;
 const findings = [
@@ -915,6 +917,59 @@ const server = createServer(async (req, res) => {
         nextCursor: null,
       },
     });
+  if (req.url === "/rpc/runs/entries" || req.url === "/rpc/runs/recap") {
+    const { runId } = JSON.parse(body).json;
+    const running = runId === "task";
+    if (running && req.url === "/rpc/runs/recap") {
+      if (++taskRecaps <= 2) return res.writeHead(503).end();
+      return reply({ json: { text: null, messageId: null } });
+    }
+    if ((running || runId === "digest") && req.url === "/rpc/runs/entries") {
+      if (running && ++taskLogs === 1) return res.writeHead(503).end();
+      const entry = (seq: number, type: string, payload: object) => ({
+        id: `step${seq}`,
+        seq,
+        type,
+        runId,
+        botId: "1",
+        sessionId: "weekly",
+        parentId: seq === 1 ? null : `step${seq - 1}`,
+        ts: new Date(Date.parse(createdAt) + (seq - 1) * 23000).toISOString(),
+        payload,
+      });
+      const entries = [
+        entry(1, "run.started", {
+          model: { provider: "local", id: "swift" },
+          effort: "medium",
+          trigger: { kind: running ? "helper" : "routine" },
+          ...(!running && {
+            routing: {
+              provider: "local",
+              modelId: "scribe",
+              mode: "auto",
+              requestedCategory: "writing",
+              category: "writing",
+            },
+          }),
+        }),
+        entry(2, "tool.call", { callId: "read", name: "read_file", input: "notes.md" }),
+        entry(3, "tool.result", {
+          callId: "read",
+          output: "Schedule two interviews",
+          isError: false,
+          artifactIds: [],
+        }),
+      ];
+      if (!running)
+        entries.push(
+          entry(4, "run.finished", {
+            status: "completed",
+            usage: { inputTokens: 12345, outputTokens: 567 },
+          }),
+        );
+      return reply({ json: { entries } });
+    }
+  }
   if (req.url === "/rpc/runs/entries" && JSON.parse(body).json.runId === "run4" && !expandedRun) {
     expandedRun = true;
     const event = {

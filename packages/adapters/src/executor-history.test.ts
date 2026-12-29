@@ -41,9 +41,11 @@ import {
   estimateToolSchemaTokens,
 } from "./history-compaction.js";
 import { MODEL_ROUTE_TIMEOUT_MS } from "./model-route-classification.js";
+import { createMemoryStore } from "./recall-scope.js";
 import { manualLauncher, rawGuest, stillClock } from "./runtime-worker/raw-guest.test-support.js";
 import { createWorkerAgentRuntime } from "./runtime-worker/runtime.js";
 import { transcriptIngest } from "./runtime-worker/transcript.js";
+import { EncryptedSecretStore } from "./secrets.js";
 import { PostgresSessionLog } from "./session-log/postgres.js";
 import { recordingSessionLog } from "./session-log/recording.test-support.js";
 import { createInMemorySkillLock } from "./skill-lock.js";
@@ -127,6 +129,7 @@ const started = {
 function fixture(
   options: {
     withMemory?: boolean;
+    memory?: ReturnType<typeof createMemoryStore>;
     auto?: boolean;
     decision?: DecisionProvider;
     categories?: Array<{
@@ -318,6 +321,7 @@ function fixture(
     Object.assign(prisma, {
       run: db.run,
       chatGroup: db.chatGroup,
+      memory: db.memory,
       chatGroupPerson: db.chatGroupPerson,
       user: { ...prisma.user, findMany: db.user.findMany },
       spaceMember: db.spaceMember,
@@ -380,7 +384,7 @@ function fixture(
       run: runtimeRun,
     },
     sandbox: { describe: () => ({ capabilities: { graphical: false } }), ...options.sandbox },
-    memory: {
+    memory: options.memory ?? {
       read: async ({ scope, acrossSpaces }: MemoryReadRequest) => ({
         documents: options.withMemory
           ? [
@@ -1102,6 +1106,60 @@ describe("the history a run reads from its session log", () => {
     expect(compactions(routine)).toEqual([]);
   });
 
+  it("keeps earlier channel messages across more than 200 tool entries", async () => {
+    const tail = chain(0, [
+      said("Ship on Tuesday"),
+      ...Array.from({ length: 110 }, (_, index) => {
+        const callId = `lookup-${index}`;
+        return [
+          { ...ownRun, type: "tool.call", payload: { callId, name: "lookup", input: "{}" } },
+          {
+            ...ownRun,
+            type: "tool.result",
+            payload: { callId, output: "done", isError: false, artifactIds: [] },
+          },
+        ];
+      }).flat(),
+      said("Which day did we pick?"),
+    ]);
+    const f = fixture({
+      groupMembers: [{ id: BOT, name: "Assistant" }],
+      run: { sourceMessageId: tail.at(-1)!.id },
+    });
+    f.log.sessionLog.readTail.mockImplementation(async (_session, options) =>
+      tail.slice(-(options?.maxEntries ?? tail.length)),
+    );
+
+    expect((await f.history()).map((turn) => turn.content)).toEqual(["Ship on Tuesday"]);
+  });
+
+  it.each([
+    { model: { provider: "openai", id: "gpt-4o" } },
+    { model: { provider: "scripted", id: "scripted" } },
+    // The channel went on for long after the run's request, or while the run waited for an answer.
+    { model: { provider: "openai", id: "gpt-4o" }, sourceMessageId: "e-0" },
+    { model: { provider: "openai", id: "gpt-4o" }, asked: true },
+  ])("keeps the latest channel messages within the history budget: %j", async (options) => {
+    const tail = chain(0, [
+      said("Which day?"),
+      ...(options.asked ? [replied("Let me ask", { ...ownRun, runId: RUN })] : []),
+      ...Array.from({ length: 400 }, () => said("x".repeat(1_200))),
+      said("Latest decision"),
+    ]);
+    const f = fixture({
+      groupMembers: [{ id: BOT, name: "Assistant" }],
+      model: options.model,
+      run: { sourceMessageId: options.sourceMessageId ?? null },
+    });
+    f.log.sessionLog.readTail.mockImplementation(async (_session, read) =>
+      tail.slice(-(read?.maxEntries ?? tail.length)),
+    );
+    const history = await f.history();
+
+    expect(estimateHistoryTokens(history)).toBeLessThanOrEqual(60_000);
+    expect(history.at(-1)?.content).toBe("Latest decision");
+  });
+
   it("keeps the newest 200 turns when the model's context window is unknown", async () => {
     const tail = chain(
       0,
@@ -1124,7 +1182,7 @@ describe("the history a run reads from its session log", () => {
         entries === 2 ? 17 : 0,
         Array.from({ length: entries }, (_, index) => said(`message ${index}`)),
       );
-      const f = fixture({ tail });
+      const f = fixture({ tail, model: { provider: "openai", id: "gpt-4o" } });
       f.log.sessionLog.readTail.mockImplementation(async (_session, options) =>
         tail.slice(-(options?.maxEntries ?? tail.length)),
       );
@@ -1180,13 +1238,38 @@ describe("wake_me_at for the primary bot", () => {
   });
 });
 
-describe("a channel run's history, read from the database", () => {
+describe("external messaging history", () => {
   let database: PgliteDatabase;
 
   beforeAll(async () => {
     database = await openPgliteDatabase();
   });
   afterAll(() => database.close());
+
+  const channelPost = (channelId: string, text: string): MessageBlock => ({
+    kind: "channel_message",
+    provider: "imessage",
+    channelId,
+    fromAddress: "+10000000000",
+    fromLabel: "Ada",
+    text,
+  });
+
+  it("keeps only the latest 200 matching posts in external messaging", async () => {
+    const posts = Array.from({ length: 250 }, (_, i) => ({
+      type: "user.message",
+      payload: { source: "channel", blocks: [channelPost("channel-1", `post ${i}`)] },
+    }));
+    const history = await fixture({
+      page: chain(0, posts),
+      run: { trigger: "messaging", sourceMessageId: "e-249" },
+      source: posts.at(-1),
+      model: { provider: "openai", id: "gpt-4o" },
+    }).history();
+
+    expect(history).toHaveLength(200);
+    expect(history[0]?.content).toBe("post 50");
+  });
 
   it("holds that channel's posts and this run's words past a compaction, nothing private and nothing from another run", async () => {
     const { prisma } = database;
@@ -1226,14 +1309,6 @@ describe("a channel run's history, read from the database", () => {
       });
     };
     const events = createThreadEvents(prisma);
-    const channelPost = (channelId: string, text: string): MessageBlock => ({
-      kind: "channel_message",
-      provider: "imessage",
-      channelId,
-      fromAddress: "+10000000000",
-      fromLabel: "Ada",
-      text,
-    });
     const send = (blocks: MessageBlock[]) =>
       events.sendUserMessage({
         spaceId: "space-1",
@@ -2690,11 +2765,10 @@ describe("interactive executor sessions with durable history", () => {
     ).toEqual({ status: "completed", error: null });
   });
 
-  it("keeps earlier messages but hides solo run details while the group is shared", async () => {
+  async function channel() {
     const { prisma } = database;
     const spaceId = "space-1";
     const userId = "user-1";
-    await prisma.user.create({ data: { id: "other", name: "Other", email: "other@tangow.test" } });
     const group = await prisma.chatGroup.create({
       data: {
         spaceId,
@@ -2727,6 +2801,69 @@ describe("interactive executor sessions with durable history", () => {
         },
       });
     };
+    return { prisma, userId, group, thread, wake };
+  }
+
+  it("keeps solo corrections on the original bot and shares only channel decisions on the next run", async () => {
+    const { prisma, userId, group, wake } = await channel();
+    const { spaceId } = group;
+    const membership = { userId, organizationId: "org-1", createdAt: new Date(0) };
+    await prisma.member.createMany({
+      data: [{ ...membership, id: "owner", role: "owner" }],
+      skipDuplicates: true,
+    });
+    await prisma.spaceMember.createMany({
+      data: [{ ...membership, id: "owner", spaceId }],
+      skipDuplicates: true,
+    });
+    await prisma.user.update({ where: { id: userId }, data: { primaryBotId: BOT } });
+    onTestFinished(async () => {
+      await prisma.user.update({ where: { id: userId }, data: { primaryBotId: null } });
+    });
+    const memory = createMemoryStore(prisma, new EncryptedSecretStore("fixture"));
+    const remember = async (content: string, replaces?: string) =>
+      fixture({
+        database: prisma,
+        memory,
+        primary: true,
+        run: await wake(userId),
+        call: { name: "remember", args: { content, ...(replaces && { replaces }) } },
+      }).request();
+    for (const botId of [BOT, "parent-1"]) {
+      const row = await prisma.memory.create({
+        data: { id: botId, botId, userId, spaceId, text: "Draft" },
+      });
+      await remember("Private draft", row.id);
+      expect(
+        await prisma.memory.findUniqueOrThrow({
+          where: { id: row.id },
+          select: { replacedBy: true },
+        }),
+      ).toMatchObject({
+        replacedBy: { botId, userId, text: "Private draft" },
+      });
+    }
+    await remember("Use blue paper");
+    const line = await prisma.memory.findFirstOrThrow({ where: { groupId: group.id } });
+    await remember("Use cream paper", line.id);
+    await prisma.user.create({ data: { id: "guest", name: "Guest", email: "guest@example.test" } });
+    await prisma.chatGroupPerson.create({ data: { groupId: group.id, userId: "guest" } });
+    const own = await prisma.memory.findFirstOrThrow({
+      where: { botId: BOT, text: "Private draft" },
+    });
+    const { prompt } = await remember("Shared by mistake", own.id);
+    expect(prompt).toContain("## This channel");
+    expect(prompt).toContain("Use cream paper");
+    expect(prompt).not.toContain("Private draft");
+    expect(await prisma.memory.findUniqueOrThrow({ where: { id: own.id } })).toMatchObject({
+      replacedById: null,
+    });
+    expect(await prisma.memory.findFirst({ where: { text: "Shared by mistake" } })).toBeNull();
+  });
+
+  it("keeps earlier messages but hides solo run details while the group is shared", async () => {
+    const { prisma, userId, group, thread, wake } = await channel();
+    await prisma.user.create({ data: { id: "other", name: "Other", email: "other@tangow.test" } });
     const answer = async (label: string) => {
       const run = await wake(userId);
       await fixture({
