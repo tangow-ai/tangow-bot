@@ -126,6 +126,7 @@ let proposals = false;
 let approved = false;
 let reads = 0;
 let sharedPrimary = false;
+let sharedHelper = false;
 let starting = false;
 let executor = false;
 let needsModel = false;
@@ -659,6 +660,7 @@ const server = createServer(async (req, res) => {
     }
     res.setHeader("Set-Cookie", "ignored=yes; Path=/");
     executor = false;
+    sharedHelper = false;
     sharedPrimary = password === "sharing";
     starting = password === "onboard";
     needsModel = starting;
@@ -842,13 +844,22 @@ const server = createServer(async (req, res) => {
   }
   if (req.url === "/rpc/bots/share" || req.url === "/rpc/bots/sharing") {
     const input = JSON.parse(body).json;
+    if (input.botId === "extra5") {
+      if (req.url === "/rpc/bots/share") sharedHelper = input.visibility === "space";
+      return reply({
+        json: { visibility: sharedHelper ? "space" : "private", userIds: [], connectors: [] },
+      });
+    }
     if (
       req.url === "/rpc/bots/share" &&
       input.botId === "main" &&
       input.visibility === "private" &&
-      input.userIds.length === 0
-    )
+      input.userIds.length === 0 &&
+      sharedPrimary
+    ) {
       sharedPrimary = false;
+      return res.writeHead(500).end();
+    }
     return reply({
       json: { visibility: sharedPrimary ? "space" : "private", userIds: [], connectors: [] },
     });
@@ -858,7 +869,7 @@ const server = createServer(async (req, res) => {
     return reply({
       json: {
         name: botId === "main" ? "Main bot" : botId === "extra5" ? "Helper 5" : "Writer",
-        isShared: sharedPrimary && ["main", "extra5"].includes(botId),
+        isShared: botId === "extra5" ? sharedHelper : botId === "main" && sharedPrimary,
         spaceId: "home",
         title: "Drafts notes and replies",
         description: "Prepares weekly updates and customer replies for review.",
@@ -1496,6 +1507,7 @@ const server = createServer(async (req, res) => {
       ...Array.from({ length: 12 }, (_, n) => ({
         id: `extra${n}`,
         name: `Helper ${n}`,
+        isShared: n === 5 && sharedHelper,
         preview: "",
         avatarCharacter: "punk",
         notifyOnFinish: true,

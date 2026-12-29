@@ -87,6 +87,7 @@ export function botRequest(path: string, botId: string, args: Record<string, str
     case "bots/setPrimary":
       return wire(path, { botId, stopSharing: args.stopSharing === "true" || undefined });
     case "bots/share": {
+      if (args.stop === "true") return wire(path, { botId, ...shareWithSpace(false) });
       const current: BotSharing = JSON.parse(args.sharing!);
       const enabled = args.enabled === "true";
       const next = args.app

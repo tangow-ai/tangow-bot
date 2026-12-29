@@ -23,12 +23,17 @@ extension BotModel {
 
   func changeSharing(_ shown: BotSharing, _ fields: [String: String]) async throws -> BotSharing {
     guard !locked else { throw CancellationError() }
-    let current: BotSharing = try await rpc("bots/sharing")
-    guard current.snapshot == shown.snapshot, !locked else { return current }
+    // Stopping applies to every audience, including a retry after the privacy write committed.
+    let stop = fields["stop"] == "true"
+    if !stop {
+      let current: BotSharing = try await rpc("bots/sharing")
+      guard current.snapshot == shown.snapshot, !locked else { return current }
+    }
     var args = fields
-    args["sharing"] = current.snapshot
+    args["sharing"] = shown.snapshot
     do { return try await rpc("bots/share", args) } catch let refusal as Failure {
       if case .rejected = refusal { throw refusal }
+      if case .server = refusal, stop { throw refusal }
     } catch {}
     guard let latest: BotSharing = try? await rpc("bots/sharing") else { throw UnknownSharing() }
     guard latest.snapshot != shown.snapshot else { throw Failure.rejected(t("Could not save")) }
@@ -86,6 +91,7 @@ struct BotShare: View {
   @State private var space = ""
   @State private var error: String?
   @State private var busy = false
+  @State private var retryStop = false
   @State private var attempt = 0
   @Environment(\.dismiss) private var dismiss
   var body: some View {
@@ -94,7 +100,7 @@ struct BotShare: View {
         if busy {
           ProgressView(t("Saving…"))
         } else if let sharing, page.isPrimary {
-          Button(t("Stop sharing")) { save(sharing, ["enabled": "false"]) }
+          Button(t("Stop sharing")) { save(sharing, ["stop": "true"]) }
         } else if let sharing {
           Section {
             toggle(t("Everyone in {space}", ["space": space]), sharing.visibility == "space", [:])
@@ -130,7 +136,10 @@ struct BotShare: View {
         }
         if let error {
           SettingsError(message: error)
-          Button(t("Retry")) { attempt += 1 }.tint(Tokens.primary)
+          Button(t("Retry")) {
+            if retryStop, let sharing { save(sharing, ["stop": "true"]) }
+            else { attempt += 1 }
+          }.tint(Tokens.primary)
         }
       }.disabled(busy || page.locked).navigationTitle(
         t("Share {name}", ["name": page.value("name")])
@@ -158,6 +167,7 @@ struct BotShare: View {
   func save(_ shown: BotSharing, _ fields: [String: String]) {
     guard !busy, !page.locked else { return }
     busy = true
+    retryStop = fields["stop"] == "true"
     error = nil
     Task {
       defer { busy = false }
@@ -174,6 +184,7 @@ struct BotShare: View {
   }
 
   func load() async {
+    retryStop = false
     error = nil
     do {
       let bot: BotProfile = try await page.rpc("bots/get")

@@ -17,7 +17,7 @@ extension BotModel {
   }
 
   func makePrimary(stopSharing: Bool = false) async {
-    guard !locked, personal, profile?.topLevel == true, !isPrimary, !busy,
+    guard !locked, personal, profile?.topLevel == true, (stopSharing || !isPrimary), !busy,
       let engine = session.engine else { return }
     busy = true
     issue = nil
@@ -40,6 +40,9 @@ extension BotModel {
           return
         }
         throw Failure.rejected(reason)
+      } catch Failure.server where stopSharing {
+        // The primary can be saved before releasing screen control fails.
+        throw Failure.server
       } catch {
         struct Viewer: Decodable { let primaryBotId: String? }
         let viewer: Viewer? = try? await rpc("me")

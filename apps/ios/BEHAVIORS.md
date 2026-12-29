@@ -1000,3 +1000,6 @@ People read “channel” everywhere, as in Expo since #952. The code and the se
 - Send consent only on confirmation and retain it on Retry. Check the current primary after a lost reply (BotSettingsTests.testPrimaryConsent).
 - Hide Share on the bot page and conversation menu for a private primary bot.
 - A shared primary bot offers only Stop sharing. Close after it becomes private and refresh Home and both menus (ReadingJourney.testRead).
+- Keep confirmed promotion and Stop sharing retryable after a server failure, even when Home already shows the change. Repeat the write to finish releasing screen control (Talk.testPrimaryRelease, ReadingJourney.testRead).
+- Stop sharing removes the current audience even if someone changed it after opening the sheet. Ordinary switches stay enabled across Home refreshes (ReadingJourney.testRead).
+- Offer Clear conversation on editable bot pages after Share and Set as primary bot when present. Confirm with the conversation’s alert (ReadingJourney.testRead).

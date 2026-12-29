@@ -15,6 +15,7 @@ struct BotPage: View {
   @State private var memorySource: MemoryRecord.Source?
   @State private var revision = 0
   @State private var sharing = false
+  @State private var clearing = false
   @State private var deleting = false
   @FocusState private var field: String?
   @Environment(\.dismiss) private var dismiss
@@ -160,19 +161,30 @@ struct BotPage: View {
     }
     .sheet(isPresented: $sharing, onDismiss: { revision += 1 }) { BotShare(page: page) }
     .toolbar {
-      if !page.locked && page.canShare {
+      if !page.locked {
         Menu(t("Actions for {name}", ["name": page.value("name")]), systemImage: "ellipsis") {
-          Button(t("Share")) { sharing = true }
+          if page.canShare { Button(t("Share")) { sharing = true } }
+          if !page.isPrimary && page.personal && page.profile?.topLevel == true {
+            Button(t("Set as primary bot")) { Task { await page.makePrimary() } }
+          }
+          Button(t("Clear conversation"), role: .destructive) { clearing = true }
           if !page.isPrimary {
-            if page.personal && page.profile?.topLevel == true {
-              Button(t("Set as primary bot")) { Task { await page.makePrimary() } }
-            }
             Button(t("Archive"), systemImage: "archivebox") {
               Task { await page.remove(memories: nil) }
             }
             Button(t("Delete…"), systemImage: "trash", role: .destructive) { deleting = true }
           }
         }.disabled(page.busy)
+      }
+    }
+    .confirmClear($clearing) {
+      guard let chat = page.chat, !page.locked else { return }
+      let conversation = page.session.conversation(with: chat)
+      page.busy = true
+      Task {
+        defer { page.busy = false }
+        await conversation.clearConversation()
+        page.issue = conversation.error
       }
     }
     .confirmBotRemoval(page.value("name"), deleting: $deleting) { memories in

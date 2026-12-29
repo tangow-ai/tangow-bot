@@ -37,20 +37,12 @@ struct ConversationTitle<Heading: View>: View {
       }
       .task(id: [chat.shared, chat.isShared, primary]) {
         guard let session = conversation.session else { return }
-        page = BotModel(session, id: chat.id, chat: chat)
+        if page?.current != true { page = BotModel(session, id: chat.id, chat: chat) }
         actions = (try? await session.engine?.threadMenu(
           shared: chat.shared == true, primary: primary, isShared: chat.isShared == true)) ?? []
       }
       .sheet(isPresented: $sharing) { if let page { BotShare(page: page) } }
-      .alert(t("Clear conversation?"), isPresented: $clearing) {
-        Button(t("Cancel"), role: .cancel) {}
-        Button(t("Clear"), role: .destructive) { Task { await conversation.clearConversation() } }
-      } message: {
-        Text(
-          t(
-            "This removes every message and stops current work. The bot, computer, memory, and routines are kept."
-          ))
-      }
+      .confirmClear($clearing) { Task { await conversation.clearConversation() } }
       .confirmBotRemoval(chat.name, deleting: $deleting) { memories in
         Task { await page?.removeOwned(memories: memories) }
       }
@@ -58,6 +50,20 @@ struct ConversationTitle<Heading: View>: View {
         page?.issue ?? "",
         isPresented: Binding(get: { page?.issue != nil }, set: { _ in page?.issue = nil })
       ) {}
+  }
+}
+
+extension View {
+  func confirmClear(_ clearing: Binding<Bool>, clear: @escaping () -> Void) -> some View {
+    alert(t("Clear conversation?"), isPresented: clearing) {
+      Button(t("Cancel"), role: .cancel) {}
+      Button(t("Clear"), role: .destructive) { clear() }
+    } message: {
+      Text(
+        t(
+          "This removes every message and stops current work. The bot, computer, memory, and routines are kept."
+        ))
+    }
   }
 }
 
