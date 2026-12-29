@@ -30,6 +30,8 @@ export const WAKE_RULES = `Rules for this wake:
   checked, never "nothing to report".
 - <previous_wakes> holds what you already told {name}. Raise an item again only when
   a new fact changes what they should do or by when, and then say only what changed.
+- Before ending, even with no reply, consider the home widget. Leave it alone,
+  change it or clear it with set_home_widget. Never mention this in the conversation.
 - During this wake, read connected apps freely. You may prepare at most one message
   draft, for the item that most needs a reply. To include a draft, call message_user
   with your whole check-in for {name}, then call the app's send tool as your last

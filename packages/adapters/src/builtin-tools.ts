@@ -10,6 +10,7 @@ import {
 } from "@tangow/contracts";
 import type { HelperProfile } from "@tangow/core";
 import { BOT_SKILL_DESCRIPTION_MAX_LENGTH } from "@tangow/core";
+import { HOME_WIDGET_GUIDE } from "@tangow/core/home-widget";
 import { UNNAMED_HELPER } from "@tangow/db";
 import { z } from "zod";
 
@@ -28,7 +29,7 @@ export const DELEGATION_TOOL_NAMES = new Set([
 
 /** A helper reports to the bot that ran it, never to the user, and delegates nothing further. */
 export const isHelperTool = (name: string) =>
-  !DELEGATION_TOOL_NAMES.has(name) && name !== "message_user" && name !== "recall";
+  !DELEGATION_TOOL_NAMES.has(name) && !["message_user", "recall", "set_home_widget"].includes(name);
 
 /** A background helper runs with nobody watching it: no tool may wait on the person. */
 export const isBackgroundHelperTool = (name: string) =>
@@ -472,6 +473,25 @@ that merely narrate internal operations.`,
     description:
       "Remove a saved credential for this bot and user, preventing future requests from using it.",
     inputSchema: z.toJSONSchema(z.object({ name: BotSecretName })),
+  },
+  {
+    name: "set_home_widget",
+    description: `Replace what the default widget shows on the user's iPhone home screen. For a view in the conversation use show_widget.
+
+${HOME_WIDGET_GUIDE}`,
+    // Keep the recursive drawing out of the tool schema. normalizeHomeWidget validates
+    // HomeWidgetInput (including JSON strings) and returns specific corrections to the bot.
+    inputSchema: {
+      type: "object",
+      properties: {
+        summary: { type: "string" },
+        layout: { anyOf: [{ type: "object" }, { type: "string" }, { type: "null" }] },
+        expires_at: { type: "string" },
+        later: { anyOf: [{ type: "array", items: { type: "object" } }, { type: "string" }] },
+      },
+      required: ["layout"],
+      additionalProperties: false,
+    },
   },
   {
     name: "show_widget",

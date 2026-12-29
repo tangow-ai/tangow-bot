@@ -119,6 +119,7 @@ import {
   CODEX_PROVIDER,
   CODEX_SIGN_IN_REQUIRED,
   claudeCodeChoices,
+  HOME_WIDGET_FORMAT,
   IntegrationProviderIdSchema,
   isUiLocale,
   ModelCategorySchema,
@@ -188,6 +189,7 @@ import {
   parseComputerMode,
   previewSpaceInvitation,
   RESOURCE_NOT_FOUND,
+  readHomeWidget,
   releaseSpaceDeletionClaim,
   removeSpaceMember,
   renewSpaceDeletionClaim,
@@ -5090,6 +5092,27 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           files,
           history,
         };
+      }),
+    },
+    homeWidget: {
+      get: authed.homeWidget.get.handler(async ({ context, input }) => {
+        const format = HOME_WIDGET_FORMAT;
+        const widget =
+          input.format === format ? await readHomeWidget(deps.prisma, context.actor.userId) : null;
+        if (!widget)
+          return {
+            format,
+            versionId: null,
+            frames: [],
+            setAt: null,
+            expiresAt: null,
+            threadId: null,
+            botId: null,
+            spaceId: null,
+          };
+        if (widget.frames.length && input.knownVersionId === widget.versionId)
+          return { format, versionId: widget.versionId, unchanged: true as const };
+        return { format, ...widget };
       }),
     },
     notifications: {

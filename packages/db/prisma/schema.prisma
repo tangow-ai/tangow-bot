@@ -8,6 +8,7 @@ datasource db {
 }
 
 model User {
+  homeWidget                  HomeWidget?
   appJournals                 AppJournal[]
   observations                Observation[]
   memories                    Memory[]
@@ -586,6 +587,7 @@ model ChatGroupMember {
 }
 
 model Thread {
+  homeWidgetVersions     HomeWidgetVersion[]
   memories               Memory[]
   id                     String                @id @default(cuid())
   spaceId                String
@@ -660,6 +662,7 @@ model Task {
 }
 
 model Run {
+  homeWidgetVersions   HomeWidgetVersion[]
   agentHarness         String?
   id                   String              @id @default(cuid())
   spaceId              String
@@ -1250,6 +1253,37 @@ model ComputerExecutionLease {
   @@index([runId])
   @@index([computerId, expiresAt])
   @@map("computer_execution_leases")
+}
+
+model HomeWidget {
+  id       String              @id @default(cuid())
+  userId   String              @unique
+  user     User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  versions HomeWidgetVersion[]
+
+  @@map("home_widgets")
+}
+
+model HomeWidgetVersion {
+  id        BigInt     @id @default(autoincrement())
+  widgetId  String
+  widget    HomeWidget @relation(fields: [widgetId], references: [id], onDelete: Cascade)
+  // A version outlives its bot, so an older one never shows again.
+  runId     String?
+  run       Run?       @relation(fields: [runId], references: [id], onDelete: SetNull)
+  threadId  String?
+  thread    Thread?    @relation(fields: [threadId], references: [id], onDelete: SetNull)
+  input     Json
+  frames    Json
+  summary   String?
+  format    Int
+  setAt     DateTime
+  expiresAt DateTime?
+
+  @@index([widgetId, id])
+  @@index([runId])
+  @@index([threadId])
+  @@map("home_widget_versions")
 }
 
 model Artifact {

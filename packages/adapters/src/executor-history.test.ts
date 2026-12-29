@@ -147,6 +147,8 @@ function fixture(
     groupMembers?: Array<{ id: string; name: string }>;
     /** The bot is its owner's primary bot. */
     primary?: boolean;
+    /** Someone else's message was steered into the run. */
+    steeredByOthers?: boolean;
     compaction?: boolean;
     model?: { provider: string; id: string };
     botModel?: { modelProvider: string; modelId: string; thinkingLevel: string | null };
@@ -191,7 +193,20 @@ function fixture(
       ...log.sessionEntry,
       findUnique: vi.fn(async () => options.source ?? null),
     },
-    steeringMessage: { findMany: async () => [] },
+    steeringMessage: {
+      findMany: async () =>
+        options.steeredByOthers
+          ? [
+              {
+                messageId: "e-9",
+                runId: RUN,
+                untrusted: true,
+                claimedAt: null,
+                message: { seq: 9 },
+              },
+            ]
+          : [],
+    },
     $queryRaw: log.queryRaw,
     $transaction: async (work: (tx: unknown) => unknown) => work(prisma),
     run: {
@@ -227,6 +242,7 @@ function fixture(
       findFirst: vi.fn(async () => ({ visibility: "private" })),
       findUniqueOrThrow: vi.fn(async () => ({
         id: run.botId,
+        spaceId: "space-1",
         userId: "user-1",
         parentBotId: options.parentBotId,
         name: "Assistant",
@@ -248,9 +264,10 @@ function fixture(
       findUniqueOrThrow: vi.fn(async () =>
         options.groupMembers
           ? { id: run.threadId, botId: null, groupId: "group-1" }
-          : { id: run.threadId, botId: BOT, groupId: null },
+          : { id: run.threadId, botId: BOT, groupId: null, userId: "user-1", spaceId: "space-1" },
       ),
     },
+    homeWidget: options.database?.homeWidget ?? { findUnique: async () => null },
     chatGroup: {
       findUnique: vi.fn(async () => ({
         name: "Launch",
@@ -1236,6 +1253,35 @@ describe("wake_me_at for the primary bot", () => {
   it("is neither offered nor described in a group", async () => {
     await expect(offered([])).resolves.toEqual({ tool: false, prompt: false });
   });
+});
+
+describe("default home widget access", () => {
+  it.each([
+    ["another bot", { primary: false }],
+    ["a group", { groupMembers: [] }],
+    ["a webhook", { run: { trigger: "webhook", requireToolApproval: false } }],
+    ["an external message", { run: { trigger: "messaging" } }],
+    ["another person", { run: { userId: "other" } }],
+    ["another space", { run: { spaceId: "other" } }],
+    ["a run steered by someone else", { steeredByOthers: true }],
+  ] satisfies [string, Parameters<typeof fixture>[0]][])(
+    "withholds state and rejects a direct call from %s",
+    async (_, options) => {
+      let result: unknown;
+      const request = await fixture({
+        primary: true,
+        ...options,
+        runtime: async function* (request) {
+          result = await request.executeTool!("set_home_widget", { layout: null }, "clear");
+          yield { type: "done" };
+        },
+      }).request();
+      expect(request.tools.map((tool) => tool.name)).not.toContain("set_home_widget");
+      expect(request.prompt).not.toContain("<home_widget>");
+      expect(request.instructions).not.toContain("<home_widget>");
+      expect(result).toMatchObject({ error: expect.stringContaining("unavailable") });
+    },
+  );
 });
 
 describe("external messaging history", () => {
@@ -2462,6 +2508,7 @@ describe("interactive executor sessions with durable history", () => {
     const remember = request.tools.find((tool) => tool.name === "remember")!;
     expect(Object.hasOwn(remember.inputSchema.properties as object, "about")).toBe(!untrusted);
     expect(f.allSpaces()).toBe(ownStart);
+    expect(request.tools.some((tool) => tool.name === "set_home_widget")).toBe(!untrusted);
     expect
       .soft(skill)
       .toMatchObject(
