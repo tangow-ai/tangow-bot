@@ -65,6 +65,26 @@ struct Selection {
     return Selection(name: name, type: "image/jpeg", bytes: bytes, photo: true)
   }
 
+  private static func imageBase(_ name: String) -> String {
+    let path = name as NSString
+    return UTType(filenameExtension: path.pathExtension)?.conforms(to: .image) == true
+      ? path.deletingPathExtension : name
+  }
+
+  static func shared(_ item: Any?, name: String) throws -> Selection {
+    let filename = imageBase(name) + ".jpg"
+    if let image = item as? UIImage {
+      let result = try camera(image)
+      return Selection(name: filename, type: result.type, bytes: result.bytes, photo: true)
+    }
+    if let url = item as? URL {
+      guard url.isFileURL else { throw Failure.server }
+      return try photo(Data(contentsOf: url, options: .alwaysMapped), name: name, removeLocation: true)
+    }
+    guard let data = item as? Data else { throw Failure.server }
+    return try photo(data, name: name, removeLocation: true)
+  }
+
   static func photo(_ bytes: Data, name: String, removeLocation: Bool = false) throws -> Selection {
     guard let source = CGImageSourceCreateWithData(bytes as CFData, nil),
       let identifier = CGImageSourceGetType(source), let type = UTType(identifier as String),
@@ -72,10 +92,7 @@ struct Selection {
       let width = info[kCGImagePropertyPixelWidth] as? Int,
       let height = info[kCGImagePropertyPixelHeight] as? Int
     else { throw Failure.server }
-    let path = name as NSString
-    let base =
-      UTType(filenameExtension: path.pathExtension)?.conforms(to: .image) == true
-      ? path.deletingPathExtension : name
+    let base = imageBase(name)
     if !removeLocation, formats.contains(type), type == .gif || max(width, height) <= side,
       let suffix = type == .jpeg ? "jpg" : type.preferredFilenameExtension,
       let mime = type.preferredMIMEType
@@ -100,24 +117,35 @@ extension NSItemProvider {
     let type =
       types.contains(.gif) ? .gif : types.first(where: Selection.formats.contains) ?? .image
     let name = photoName
-    let files = AsyncThrowingStream<Data, Error> { stream in
-      let load = loadFileRepresentation(forTypeIdentifier: type.identifier) { url, error in
-        do {
-          guard let url else { throw error ?? Failure.server }
-          stream.yield(try Data(contentsOf: url, options: removeLocation ? .alwaysMapped : .mappedIfSafe))
+    let files = AsyncThrowingStream<Selection, Error> { stream in
+      if removeLocation && registeredTypeIdentifiers == [UTType.image.identifier] {
+        loadItem(forTypeIdentifier: UTType.image.identifier) { item, _ in
+          stream.yield(with: Result { try autoreleasepool { try Selection.shared(item, name: name) } })
           stream.finish()
-        } catch { stream.finish(throwing: error) }
+        }
+      } else {
+        let load = loadFileRepresentation(forTypeIdentifier: type.identifier) { url, error in
+          stream.yield(with: Result {
+            try autoreleasepool {
+              guard let url else { throw error ?? Failure.server }
+              if types.first == .svg && type == .image {
+                let filename = (name as NSString).pathExtension.isEmpty ? name + ".svg" : name
+                return Selection(name: filename, type: "image/svg+xml",
+                  bytes: try Data(contentsOf: url, options: .mappedIfSafe))
+              }
+              if removeLocation { return try Selection.shared(url, name: name) }
+              return try Selection.photo(Data(contentsOf: url, options: .mappedIfSafe), name: name)
+            }
+          })
+          stream.finish()
+        }
+        stream.onTermination = { if case .cancelled = $0 { load.cancel() } }
       }
-      stream.onTermination = { if case .cancelled = $0 { load.cancel() } }
     }
     var iterator = files.makeAsyncIterator()
-    guard let bytes = try await iterator.next() else { throw CancellationError() }
+    guard let photo = try await iterator.next() else { throw CancellationError() }
     try Task.checkCancellation()
-    if types.first == .svg && type == .image {
-      let filename = (name as NSString).pathExtension.isEmpty ? name + ".svg" : name
-      return Selection(name: filename, type: "image/svg+xml", bytes: bytes)
-    }
-    return try Selection.photo(bytes, name: name, removeLocation: removeLocation)
+    return photo
   }
 }
 

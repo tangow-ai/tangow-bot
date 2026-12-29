@@ -417,7 +417,7 @@ extension ShareTests {
     XCTAssertEqual(server.bodies["threads/send"]?.first?["text"] as? String, "Sunrise")
     let uploads = try XCTUnwrap(server.bodies["artifacts/create"])
     XCTAssertEqual(uploads.compactMap { $0["mimeType"] as? String }, ["image/jpeg", "image/jpeg", "image/jpeg"])
-    for upload in uploads {
+    for (index, upload) in uploads.enumerated() {
       let bytes = try XCTUnwrap(Data(base64Encoded: upload["contentBase64"] as! String))
       let source = try XCTUnwrap(CGImageSourceCreateWithData(bytes as CFData, nil))
       let properties = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
@@ -425,7 +425,7 @@ extension ShareTests {
       XCTAssertNil(bytes.range(of: Data("GPSLatitude".utf8)))
       XCTAssertNil(bytes.range(of: Data("LocationMarker".utf8)))
       let rotated = properties[kCGImagePropertyOrientation] as? Int == 6
-      XCTAssertEqual(properties[rotated ? kCGImagePropertyPixelWidth : kCGImagePropertyPixelHeight] as? Int, 64)
+      XCTAssertEqual(properties[rotated ? kCGImagePropertyPixelWidth : kCGImagePropertyPixelHeight] as? Int, 64, "image \(index)")
     }
   }
 
@@ -445,6 +445,7 @@ extension ShareTests {
     server.answers[send] = { throw URLError(.networkConnectionLost) }
     _ = await model.send()
     XCTAssertNil(server.bodies[send])
+    XCTAssertFalse(model.locked)
     XCTAssertEqual(model.sendError, t("Not sent"))
     _ = await model.send()
     _ = await model.send()
@@ -470,7 +471,9 @@ extension ShareTests {
     _ = await model.send()
     XCTAssertFalse(model.locked)
     let attempts = try XCTUnwrap(server.bodies[send])
+    let url = try XCTUnwrap(model.photos.first?.file?.url)
     model.removePhoto(model.photos[0].id)
+    XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
     _ = await model.send()
     XCTAssertNotEqual(server.bodies[send]?.last?["clientNonce"] as? String, attempts.first?["clientNonce"] as? String)
     model.target = model.targets.last
@@ -557,12 +560,62 @@ extension ShareTests {
     let item = NSExtensionItem()
     item.attachments = [try picture(), slow, try picture()]
     let model = try await draft(Server(), [])
-    model.preparation = Task { await model.prepare([item]) }
+    let finished = expectation(description: "remaining photos ready")
+    model.preparation = Task {
+      await model.prepare([item])
+      finished.fulfill()
+    }
+    defer { model.cancel() }
     await fulfillment(of: [started], timeout: 3)
     model.removePhoto(model.photos[1].id)
-    await fulfillment(of: [cancelled], timeout: 3)
-    await model.preparation?.value
+    await fulfillment(of: [cancelled, finished], timeout: 3)
     XCTAssertEqual(model.photos.compactMap(\.file).count, 2)
     XCTAssertTrue(model.canSend)
+  }
+}
+
+extension ShareTests {
+  func testActivation() throws {
+    let path = try XCTUnwrap(Bundle.main.builtInPlugInsURL).appendingPathComponent("Share.appex")
+    let info = try XCTUnwrap(Bundle(url: path)?.infoDictionary as NSDictionary?)
+    let rule = try XCTUnwrap(info.value(forKeyPath: "NSExtension.NSExtensionAttributes.NSExtensionActivationRule") as? String)
+    let predicate = NSPredicate(format: rule)
+    func offered(_ types: [String]...) -> Bool {
+      predicate.evaluate(with: ["extensionItems": [["attachments": types.map { ["registeredTypeIdentifiers": $0] }]]])
+    }
+    XCTAssertTrue(offered(["public.jpeg", "public.file-url"]))
+    XCTAssertTrue(offered(["public.plain-text"]))
+    XCTAssertTrue(offered(["public.url"]))
+    XCTAssertTrue(offered(["com.apple.mapkit.map-item"], ["public.url"], ["public.plain-text"]))
+    XCTAssertTrue(offered(["public.jpeg"], ["public.mpeg-4"]))
+    for type in ["com.adobe.pdf", "public.mpeg-4", "public.plain-text"] {
+      XCTAssertFalse(offered([type, "public.file-url", "public.url"]))
+    }
+    XCTAssertFalse(offered(["public.vcard"]))
+  }
+
+  @MainActor func testInMemoryImage() async throws {
+    let image = UIGraphicsImageRenderer(size: CGSize(width: 32, height: 24)).image { _ in
+      UIColor.orange.setFill()
+      UIRectFill(CGRect(x: 0, y: 0, width: 32, height: 24))
+    }
+    let input = NSItemProvider(item: image, typeIdentifier: "public.image")
+    input.suggestedName = "Dawn.png"
+    let server = Server()
+    let model = try await draft(server, [input])
+    _ = await model.send()
+    let upload = try XCTUnwrap(server.bodies["artifacts/create"]?.first)
+    XCTAssertEqual(upload["name"] as? String, "Dawn.jpg")
+    XCTAssertEqual(upload["mimeType"] as? String, "image/jpeg")
+  }
+
+  @MainActor func testTextWithAlternateURL() async throws {
+    let url = URL(string: "https://example.test/page")!
+    let text = url.absoluteString + " Great read"
+    let input = NSItemProvider(object: url as NSURL)
+    input.registerObject(text as NSString, visibility: .all)
+    let model = try await draft(Server(), [input])
+    XCTAssertNil(model.link)
+    XCTAssertEqual(model.text, text)
   }
 }

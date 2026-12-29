@@ -89,10 +89,9 @@ struct ShareView: View {
               }.padding(.trailing, 12).padding(.top, 12).padding(.bottom, 6)
             }.scrollIndicators(.hidden).scrollClipDisabled().disabled(model.editingDisabled)
           }
-          ForEach(model.photos.dropFirst(AttachmentLimits.count)) { extra in
-            Text(t("{name} (max {count} attachments)", [
-              "name": extra.name, "count": AttachmentLimits.count,
-            ])).font(.footnote).foregroundStyle(Tokens.destructive)
+          if model.photos.count > AttachmentLimits.count {
+            Text(t("max {count} attachments", ["count": AttachmentLimits.count]))
+              .font(.footnote).foregroundStyle(Tokens.destructive)
           }
           ForEach(model.photos) { photo in
             if let error = photo.error {

@@ -133,7 +133,7 @@ extension ShareModel {
   }
 }
 
-private extension NSItemProvider {
+extension NSItemProvider {
   func has(_ type: UTType) -> Bool { hasItemConformingToTypeIdentifier(type.identifier) }
 
   func plainText() async -> String? {

@@ -55,6 +55,8 @@ final class ShareViewController: UIViewController {
         let scheme = url.scheme?.lowercased(), ["https", "http"].contains(scheme),
         url.host?.isEmpty == false
       else { continue }
+      if provider.has(.plainText), let text = await provider.plainText(),
+        text != url.absoluteString { continue }
       if let result, result.url != url { return nil }
       let title = [item.attributedTitle, item.attributedContentText].compactMap {
         value -> String? in

@@ -86,7 +86,10 @@ struct ShareTarget: Identifiable {
 
   func removePhoto(_ id: UUID) {
     guard !editingDisabled else { return }
-    photos.removeAll { $0.id == id }
+    guard let index = photos.firstIndex(where: { $0.id == id }) else { return }
+    if let url = photos.remove(at: index).file?.url, url.path.hasPrefix("/"), url.deletingLastPathComponent().path == files.directory?.path {
+      try? FileManager.default.removeItem(at: url)
+    }
     if loading?.id == id { loading?.task.cancel() }
     sendError = nil
   }
