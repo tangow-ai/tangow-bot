@@ -123,7 +123,8 @@ async function pruneRegistrations(prisma: PrismaClient) {
 }
 
 function hasOAuthQueryField(contentType: string, text: string): boolean {
-  if (contentType.includes("json")) {
+  const type = contentType.toLowerCase();
+  if (type.includes("json")) {
     try {
       const body: unknown = JSON.parse(text);
       return isRecord(body) && "oauth_query" in body;
@@ -131,7 +132,7 @@ function hasOAuthQueryField(contentType: string, text: string): boolean {
       return false;
     }
   }
-  if (contentType.includes("x-www-form-urlencoded")) {
+  if (type.includes("x-www-form-urlencoded")) {
     return new URLSearchParams(text).has("oauth_query");
   }
   return text.includes("oauth_query");
@@ -275,7 +276,7 @@ export function createMcpOAuthHandler(
 
   const formEndpoint = async (request: Request, fields: readonly string[], source: boolean) => {
     const contentType = request.headers.get("content-type") ?? "";
-    if (!contentType.includes("x-www-form-urlencoded")) throw invalidRequest();
+    if (!contentType.toLowerCase().includes("x-www-form-urlencoded")) throw invalidRequest();
     const received = new URLSearchParams(await request.clone().text());
     if (received.has("oauth_query")) throw invalidRequest();
     const forwarded = new URLSearchParams();

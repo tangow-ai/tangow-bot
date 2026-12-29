@@ -253,6 +253,12 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
     });
     expect(elsewhere.status).toBe(400);
     expect(await json(elsewhere)).toEqual({ error: "invalid_request" });
+    const mixed = await user.agent.request("/api/auth/sign-in/social", {
+      method: "POST",
+      headers: { "content-type": "Application/JSON", origin: ORIGIN },
+      body: JSON.stringify({ oauth_query: query }).replace("oauth_query", "oauth\\u005fquery"),
+    });
+    expect(await json(mixed)).toEqual({ error: "invalid_request" });
   });
 
   it("refuses a refresh that narrows scopes below offline_access and accepts one that keeps it", async () => {
