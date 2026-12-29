@@ -602,11 +602,12 @@ describe("memory isolation in group chats", () => {
 
 it.each([
   { primary: true, runUserId: "owner", bots: ["bot-1", "other"] },
+  { primary: true, runUserId: "owner", bots: ["bot-1", "other"], people: ["owner"] },
   { primary: false, runUserId: "owner", bots: ["bot-1"] },
   { primary: false, runUserId: "member", bots: ["bot-1"] },
 ])(
-  "scopes recall and bills both calls for $runUserId, primary=$primary",
-  async ({ primary, runUserId, bots }) => {
+  "scopes recall and bills both calls for $runUserId, primary=$primary, channel=$people",
+  async ({ primary, runUserId, bots, people }) => {
     const search = vi.spyOn(memorySearch, "searchMemory").mockResolvedValue({
       sources: [{ id: "source", author: "person", at: "2025-01-01", excerpt: "Evidence" }],
     });
@@ -616,6 +617,7 @@ it.each([
     const f = fixture({
       primary,
       runUserId,
+      people,
       visibility: "space",
       tools: ["recall"],
       args: { question: "What changed?" },

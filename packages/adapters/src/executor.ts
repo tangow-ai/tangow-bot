@@ -2501,10 +2501,15 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const canRecall = () => ownerRun && !memoryDisabled && !steeredByOthers;
         const remoteMemory = !localMemoryOnly(runtimeModel);
         const userRemember = userInitiated && !steeredByOthers && remoteMemory;
-        const roster = thread.groupId ? undefined : await loadBotDirectory(deps.prisma, run);
-        const correctOtherBots = allSpaces && userRemember && !memoryDisabled;
+        // Alone in a channel, the primary bot's memory reaches as far as in its own thread. Apps from
+        // the person's other spaces still stay in that thread.
+        const allMemory =
+          allSpaces || (primaryBot && ownerRun && Boolean(thread.groupId) && !memoryDisabled);
+        const roster =
+          thread.groupId && !allMemory ? undefined : await loadBotDirectory(deps.prisma, run);
+        const correctOtherBots = allMemory && userRemember && !memoryDisabled;
         const recallSpaces =
-          allSpaces && canRecall() && remoteMemory && (userInitiated || wakeRun)
+          allMemory && canRecall() && remoteMemory && (userInitiated || wakeRun)
             ? memorySpaceChoices(await personSpaces(deps.prisma, run.userId))
             : undefined;
         const memorySpaces = correctOtherBots ? recallSpaces : undefined;
@@ -5479,7 +5484,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 botId: bot.id,
                 ownerId: bot.userId,
                 threadId: thread.id,
-                primary: allSpaces,
+                primary: allMemory,
                 memorySpaces: recallSpaces,
                 model: runtimeModel,
                 bindRun,
@@ -6323,7 +6328,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
         // and the history before this turn stay byte-identical and the provider can cache them.
         const clock = formatCurrentTimeInstruction(new Date(), personTime.timezone);
         const promptSecrets = runSecrets.flatMap((secret) => [secret, escapePromptData(secret)]);
-        const primaryMemory = allSpaces && canRecall() && remoteMemory;
+        const primaryMemory = allMemory && canRecall() && remoteMemory;
         const morningMemory =
           primaryMemory && routine?.internal === "morning"
             ? await loadMorningMemoryContext(deps, context, bot)
@@ -6527,7 +6532,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             catalogIndex: catalogIndexText(tools),
             agentSkillsLine,
             taughtSkillsLine,
-            botDirectory: roster?.directory,
+            botDirectory: thread.groupId ? undefined : roster?.directory,
             userTurn,
             offerProposals: userTurn && !thread.groupId,
             messageUserExposed,
