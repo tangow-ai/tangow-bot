@@ -54,7 +54,8 @@ const WEB_SEARCH = "web_search";
 
 type CliUsage = Omit<Extract<AgentRuntimeEvent, { type: "usage" }>, "type" | "provider" | "model">;
 
-type CliResult = { text: string; usage?: CliUsage };
+/** `last` is the closing answer alone, when the CLI gave several in `text`. */
+type CliResult = { text: string; last?: string; usage?: CliUsage };
 
 type ToolCall = (
   agent: string,
@@ -97,9 +98,10 @@ type Cli<Auth> = {
   webSearch: string;
   /**
    * Hands the running CLI a message of the conversation as a real user turn. A CLI that takes none
-   * while it runs reads the message in the next tool result instead, inside a tag.
+   * while it runs reads the message in the next tool result instead, inside a tag. Settles once the
+   * message is written, or can no longer be.
    */
-  send?(input: Writable, text: string, images: AgentInputImage[] | undefined): void;
+  send?(input: Writable, text: string, images: AgentInputImage[] | undefined): Promise<void>;
   /** What this CLI's models must also be told to read a tagged message. */
   sentMessageNote?: string;
   failed: string;
@@ -435,7 +437,7 @@ async function execute<Auth>(
           return messages;
         })
         .catch((error) => {
-          // The message waits for the next call, and this one still returns what it did.
+          // A message not claimed waits for the next call. This one still returns what it did.
           getLogger().error("steering claim", error);
           return [];
         });
@@ -494,9 +496,10 @@ async function execute<Auth>(
         }),
         async userMessages() {
           const messages = await claimMessages();
-          // Written before the tool result goes back, so the next model request reads both.
+          // The tool result waits for the write, which a photo makes slow, so the next model request
+          // reads both.
           if (cli.send && input) {
-            for (const { text, images } of messages) cli.send(input, clean(text), images);
+            for (const { text, images } of messages) await cli.send(input, clean(text), images);
             return [];
           }
           return messages.flatMap(({ text, images }) => [
@@ -595,10 +598,10 @@ async function execute<Auth>(
         .catch(() => null)
         .finally(spans.close);
       await Promise.all(reports);
-      if (paused) return { text: "", usage: { inputTokens: 0, outputTokens: 0 } };
+      if (paused) return { text: "", last: "", usage: { inputTokens: 0, outputTokens: 0 } };
       signal.throwIfAborted();
       if (!result) throw new Error(cli.failed);
-      const { text, usage } = result;
+      const { text, last = text, usage } = result;
       if (usage)
         await events.push({
           type: "usage",
@@ -608,6 +611,7 @@ async function execute<Auth>(
         });
       return {
         text: clean(stripModelControlTokens(text)),
+        last: clean(stripModelControlTokens(last)),
         usage: { inputTokens: usage?.inputTokens ?? 0, outputTokens: usage?.outputTokens ?? 0 },
       };
     } finally {
@@ -631,6 +635,6 @@ async function execute<Auth>(
     await events.push({
       type: "done",
       text: result.text,
-      privateFinalText: request.runRecap ? result.text : undefined,
+      privateFinalText: request.runRecap ? result.last : undefined,
     });
 }

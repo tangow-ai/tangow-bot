@@ -6823,8 +6823,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
           // to repeat, and a CLI helper is never sent messages: both are left as they are.
           const opensWithMessages =
             canSteer && freshHarness && run.routineId == null && !backgroundHelper;
+          const acts = historyEntries.filter(
+            (entry) => entry.runId === runId && RUN_ACTS.has(entry.type),
+          );
           const readBefore = opensWithMessages
-            ? steeringActedOn(receivedSteering, historyEntries, runId).filter((row) =>
+            ? steeringActedOn(receivedSteering, acts).filter((row) =>
                 runtimeHistory.some((turn) => turn.id === row.messageId),
               )
             : [];
@@ -6842,8 +6845,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ),
           );
           const promptedIds = new Set(openingMessages.map((message) => message.messageId));
-          // The request of a messaging run is its prompt, and its history keeps it too.
-          if (opensWithMessages && run.trigger === "messaging" && run.sourceMessageId)
+          // The history of a messaging run keeps its request, which is also its prompt until the run
+          // acts: an answered question puts the answer there instead.
+          if (
+            opensWithMessages &&
+            run.trigger === "messaging" &&
+            run.sourceMessageId &&
+            acts.length === 0
+          )
             promptedIds.add(run.sourceMessageId);
           const turnImages = [
             ...(currentTurnImages ?? []),
@@ -8314,10 +8323,8 @@ const RUN_ACTS = new Set<SessionEntry["type"]>([
  */
 function steeringActedOn<Row extends { claimedAt: Date | null }>(
   rows: readonly Row[],
-  entries: readonly SessionEntry[],
-  runId: string,
+  acts: readonly SessionEntry[],
 ): Row[] {
-  const acts = entries.filter((entry) => entry.runId === runId && RUN_ACTS.has(entry.type));
   return rows.filter(({ claimedAt }) => {
     const claimed = claimedAt?.toISOString();
     return claimed !== undefined && acts.some((entry) => entry.ts > claimed);
