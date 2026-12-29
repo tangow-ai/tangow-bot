@@ -1268,10 +1268,11 @@ model HomeWidgetVersion {
   id        BigInt     @id @default(autoincrement())
   widgetId  String
   widget    HomeWidget @relation(fields: [widgetId], references: [id], onDelete: Cascade)
-  runId     String
-  run       Run        @relation(fields: [runId], references: [id], onDelete: Cascade)
-  threadId  String
-  thread    Thread     @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  // A version outlives its bot, so an older one never shows again.
+  runId     String?
+  run       Run?       @relation(fields: [runId], references: [id], onDelete: SetNull)
+  threadId  String?
+  thread    Thread?    @relation(fields: [threadId], references: [id], onDelete: SetNull)
   input     Json
   frames    Json
   summary   String?

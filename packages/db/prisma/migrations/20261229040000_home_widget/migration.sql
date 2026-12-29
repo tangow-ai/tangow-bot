@@ -8,8 +8,8 @@ CREATE UNIQUE INDEX "home_widgets_userId_key" ON "home_widgets" ("userId");
 CREATE TABLE "home_widget_versions" (
   "id" BIGSERIAL PRIMARY KEY,
   "widgetId" TEXT NOT NULL REFERENCES "home_widgets"("id") ON DELETE CASCADE ON UPDATE CASCADE,
-  "runId" TEXT NOT NULL REFERENCES "runs"("id") ON DELETE CASCADE ON UPDATE CASCADE,
-  "threadId" TEXT NOT NULL REFERENCES "threads"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "runId" TEXT REFERENCES "runs"("id") ON DELETE SET NULL ON UPDATE CASCADE,
+  "threadId" TEXT REFERENCES "threads"("id") ON DELETE SET NULL ON UPDATE CASCADE,
   "input" JSONB NOT NULL,
   "frames" JSONB NOT NULL,
   "summary" TEXT,

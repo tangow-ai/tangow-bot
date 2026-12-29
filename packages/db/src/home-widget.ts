@@ -67,8 +67,8 @@ export async function readHomeWidget(db: PrismaClient, userId: string) {
   });
   const latest = widget?.versions[0];
   const now = Date.now();
-  // Never look past a clear, expiry or unknown format to an older version.
-  if (!latest || latest.format !== HOME_WIDGET_FORMAT) return null;
+  // Never look past a clear, expiry, unknown format or deleted bot to an older version.
+  if (!latest?.run || latest.format !== HOME_WIDGET_FORMAT) return null;
   const frames = latest.frames as HomeWidgetFrame[];
   const current =
     latest.expiresAt && latest.expiresAt.getTime() > now

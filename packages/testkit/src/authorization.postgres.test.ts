@@ -584,6 +584,44 @@ describeWithDatabase("API authorization and resource isolation", () => {
     expect(await rpc(app, owner, "homeWidget/get", { format })).toMatchObject({ frames: [] });
   });
 
+  it("keeps the widget empty after the bot that cleared it is removed", async () => {
+    const owner = await signup(app, `widget-switch-${stamp}@tangow.test`, "Owner");
+    const { userId, spaceId, primaryBotId } = await rpc<Me>(app, owner, "me");
+    const next = await rpc<Bot>(app, owner, "bots/create", botInput("Next primary"));
+    const runOf = async (botId: string) => {
+      const { id } = await handles.prisma.thread.findUniqueOrThrow({ where: { botId } });
+      return finishedRun(spaceId, botId, userId, id);
+    };
+    const [first, second] = [await runOf(primaryBotId!), await runOf(next.id)];
+    const setAt = new Date();
+    const input = {
+      summary: "Door code",
+      layout: { tree: { type: "text", value: "Door code" } },
+      expires_at: new Date(Date.now() + 3600000).toISOString(),
+    };
+    const drawn = normalizeHomeWidget(input, setAt);
+    if ("errors" in drawn) throw new Error(drawn.errors.join());
+    const makePrimary = (botId: string) =>
+      handles.prisma.user.update({ where: { id: userId }, data: { primaryBotId: botId } });
+    const shown = () => rpc(app, owner, "homeWidget/get", { format: HOME_WIDGET_FORMAT });
+    const set = { input, setAt, ...drawn };
+
+    await appendHomeWidgetVersion(handles.prisma, first, set);
+    expect(await shown()).toMatchObject({ frames: [{ summary: "Door code" }] });
+    await makePrimary(next.id);
+    await appendHomeWidgetVersion(handles.prisma, second, {
+      input: { layout: null },
+      setAt,
+      frames: [],
+      expiresAt: null,
+    });
+    // A run of the former primary bot that is still working can no longer write.
+    expect(await appendHomeWidgetVersion(handles.prisma, first, set)).toHaveProperty("error");
+    await makePrimary(primaryBotId!);
+    await rpc(app, owner, "bots/remove", { botId: next.id, deleteMemories: true });
+    expect(await shown()).toMatchObject({ frames: [], versionId: null });
+  });
+
   it("scopes the original parameterless push logout to the authenticated session", async () => {
     const email = `push-${stamp}@example.test`;
     const phone = await signup(app, email, "Mobile");
