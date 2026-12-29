@@ -275,15 +275,16 @@ function slotFits(
   if (value === undefined) {
     if (slot.addresses.length || slot.path.length !== 1) return false;
     const property = schemaProperty(schema, String(slot.path[0]));
-    if (slot.shape === "one" || slot.shape === "list") return hasType(property, "string");
-    if (!hasType(property, "array")) return false;
-    const items = isRecord(property?.items) ? property.items : undefined;
-    if (slot.shape !== "objects") return hasType(items, "string");
+    if (slot.shape === "one" || slot.shape === "list") return Boolean(ofType(property, "string"));
+    const array = ofType(property, "array");
+    const items = isRecord(array?.items) ? array.items : undefined;
+    if (!array) return false;
+    if (slot.shape !== "objects") return Boolean(ofType(items, "string"));
     const leaf = slot.address.reduce<Record<string, unknown> | undefined>(
-      (at, key) => (hasType(at, "object") ? schemaProperty(at, String(key)) : undefined),
+      (at, key) => schemaProperty(ofType(at, "object"), String(key)),
       items,
     );
-    return hasType(leaf, "string");
+    return Boolean(ofType(leaf, "string"));
   }
   const same = (held: string[]) =>
     held.length === slot.addresses.length &&
@@ -322,9 +323,17 @@ function onlyLeaf(item: unknown, address: DraftPath): boolean {
   return typeof current === "string";
 }
 
-function hasType(schema: Record<string, unknown> | undefined, type: string): boolean {
+/** The schema, or the branch of its `anyOf`/`oneOf` union, that accepts `type`. */
+function ofType(
+  schema: Record<string, unknown> | undefined,
+  type: string,
+): Record<string, unknown> | undefined {
   const declared = schema?.type;
-  return declared === type || (Array.isArray(declared) && declared.includes(type));
+  if (declared === type || (Array.isArray(declared) && declared.includes(type))) return schema;
+  const branches = [schema?.anyOf, schema?.oneOf].flatMap((union) =>
+    Array.isArray(union) ? union.filter(isRecord) : [],
+  );
+  return branches.map((branch) => ofType(branch, type)).find(Boolean);
 }
 
 function schemaProperty(
@@ -347,6 +356,11 @@ function accountsForEveryArgument(
     if (named.some((other, at) => at !== index && within(other, path))) return false;
   }
   return leaves(args).every((leaf) => named.some((path) => within(path, leaf)));
+}
+
+/** Every argument outside the fields a card shows, each as the path to one value. */
+export function unshownLeaves(args: Record<string, unknown>, shown: DraftPath[]): DraftPath[] {
+  return leaves(args).filter((leaf) => !shown.some((path) => within(path, leaf)));
 }
 
 function within(outer: DraftPath, path: DraftPath): boolean {

@@ -1,4 +1,11 @@
-import { captureBothThemes, completeOnboarding, createNamedBot, rpc, signup } from "./helpers";
+import {
+  activeBotId,
+  captureBothThemes,
+  completeOnboarding,
+  createNamedBot,
+  rpc,
+  signup,
+} from "./helpers";
 import type { Page } from "./test";
 import { expect, test } from "./test";
 
@@ -116,3 +123,84 @@ test("at phone width Your turn opens from the list and leaves for the conversati
   await expect(page).toHaveURL(new RegExp(`/app/${scoutId}`));
   await expect(feed).toHaveCount(0);
 });
+
+type Json = Record<string, unknown>;
+
+/**
+ * The served app has no mail connector, so the waiting mail is listed here and Send is answered
+ * here: the queue shows what the server would, and the test sees what Send asked for.
+ */
+async function waitingMail(page: Page, botId: string) {
+  const sent: Json[] = [];
+  const item = {
+    botId,
+    botName: "Scout",
+    avatarCharacter: null,
+    groupId: null,
+    groupName: null,
+    runId: "mail-run",
+    entryId: "mail-card",
+    createdAt: new Date().toISOString(),
+    card: {
+      kind: "ask",
+      approvalEffectId: "mail-effect",
+      text: "Send this email?",
+      status: "pending",
+      actions: [
+        { id: "allow", label: "Send" },
+        { id: "deny", label: "Discard" },
+      ],
+      draft: {
+        app: { name: "Mail", account: "ana@example.com" },
+        recipients: [{ role: "to", address: "bo@example.com" }],
+        subject: "Thursday instead of Wednesday",
+        body: "Hi Bo,\n\nWednesday won't work for me after all. Could we do Thursday instead?\n\nAna",
+      },
+    },
+  };
+  const withMail = (spaces: Json[]) =>
+    spaces.map((space, index) =>
+      index === 0 && sent.length === 0 ? { ...space, pending: [item] } : space,
+    );
+  for (const procedure of ["spaces/list", "bootstrap"]) {
+    await page.route(`**/rpc/${procedure}`, async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as { json: Json & { spaces?: Json[] } };
+      if (Array.isArray(body.json.spaces)) body.json.spaces = withMail(body.json.spaces);
+      await route.fulfill({ response, json: body });
+    });
+  }
+  await page.route(/\/rpc\/threads\/answer(?:\?|$)/, async (route) => {
+    sent.push((route.request().postDataJSON() as { json: Json }).json);
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ json: {} }) });
+  });
+  return sent;
+}
+
+for (const width of [1440, 390]) {
+  test(`a mail draft is read and sent where Your turn lists it (${width})`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: width > 1000 ? 900 : 844 });
+    await signup(page, `your-turn-mail-${width}-${Date.now()}@tangow.test`, "password12", "Ana");
+    await completeOnboarding(page);
+    const sent = await waitingMail(page, activeBotId(page));
+    // At phone width the rail sits at the foot of the list, which the conversation covers.
+    await page.goto(width > 1000 ? page.url() : "/app");
+    const tab = page.getByTestId("rail-tab-your-turn");
+    await expect(tab).toHaveAccessibleName(/1 waiting/);
+    await tab.click();
+    const item = page.getByTestId("your-turn").getByTestId("your-turn-item");
+    await expect(item).toHaveCount(1);
+    // The whole mail, not a line that opens its conversation.
+    await expect(item).toContainText("bo@example.com");
+    await expect(item).toContainText("Could we do Thursday instead?");
+    await captureBothThemes(page, testInfo, `your-turn-mail-${width}`);
+
+    const here = page.url();
+    await item.getByRole("button", { name: "Send" }).click();
+    await expect.poll(() => sent.at(0)).toMatchObject({ messageId: "mail-card", answer: "allow" });
+    await expect(page).toHaveURL(here);
+    await expect(item).toHaveCount(0, { timeout: 15_000 });
+  });
+}

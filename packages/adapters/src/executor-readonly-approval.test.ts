@@ -1,5 +1,6 @@
 import type {
   AgentRunRequest,
+  AgentRuntime,
   ConnectorCall,
   ConnectorEvent,
   ConnectorTool,
@@ -16,6 +17,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { isApprovalPausedResult } from "./approval-effect.js";
 import type * as AutoReviewModule from "./auto-review.js";
 import { runAutoReviewJudge } from "./auto-review.js";
+import type * as ClaudeCodeAuthModule from "./claude-code-auth.js";
 import type * as ComputerLifecycleModule from "./computer-lifecycle.js";
 import { createRunExecutor, settleCancelledRunCards } from "./executor.js";
 import { FakeDecisionProvider } from "./fake-decision.js";
@@ -26,6 +28,19 @@ vi.mock("./computer-lifecycle.js", async (importOriginal) => ({
   ...(await importOriginal<typeof ComputerLifecycleModule>()),
   acquireComputerExecutionLease: async () => null,
   provisionComputer: async () => ({ id: "computer-1", kind: "docker" }),
+}));
+
+/** The runtime a Claude Code run uses, standing in for the CLI. */
+const claudeCode = vi.hoisted(() => ({ run: undefined as AgentRuntime["run"] | undefined }));
+vi.mock("./claude-code-runtime.js", () => ({
+  createClaudeCodeRuntime: () => ({
+    describe: () => ({ capabilities: { scripted: false } }),
+    run: (...args: Parameters<AgentRuntime["run"]>) => claudeCode.run!(...args),
+  }),
+}));
+vi.mock("./claude-code-auth.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof ClaudeCodeAuthModule>()),
+  claudeKey: async () => "sk-ant-test",
 }));
 
 vi.mock("./auto-review.js", async (importOriginal) => ({
@@ -99,6 +114,8 @@ function fixture({
   readOnly = true as boolean | null,
   decision = null as DecisionProvider | null,
   shutdownSignal = undefined as AbortSignal | undefined,
+  /** Run on Claude Code, which brings its own model and lends none to fill a draft in. */
+  onClaudeCode = false,
 } = {}) {
   const tool: ConnectorTool = {
     name,
@@ -126,6 +143,9 @@ function fixture({
     trigger,
     requireToolApproval,
     leaseFence: 0,
+    ...(onClaudeCode
+      ? { agentHarness: "claude-code", modelProvider: "anthropic", modelId: "sonnet" }
+      : {}),
   };
   const externalEffect = {
     findMany: vi.fn(
@@ -368,6 +388,7 @@ function fixture({
     }
     yield { type: "done" as const, text: "Done" };
   });
+  claudeCode.run = runtimeRun;
   const events = {
     append: vi.fn(async () => undefined),
     pauseRunForInput,
@@ -928,6 +949,19 @@ describe("connector read-only metadata and approval enforcement", () => {
       await f.run();
       expect(f.execute).not.toHaveBeenCalled();
       expect(runAutoReviewJudge).not.toHaveBeenCalled();
+      expect(f.pauseRunForInput).toHaveBeenCalledWith(
+        expect.objectContaining({
+          blocks: [expect.objectContaining(draftCard)],
+        }),
+      );
+    });
+
+    it("pauses a Claude Code run's mail send on a draft read from its arguments", async () => {
+      const f = fixture({ name: ALWAYS_ASKS, inputSchema, onClaudeCode: true });
+      f.setCalls([{ args: send, executionId: "c1" }]);
+      await f.run();
+      expect(f.preparations).toEqual([]);
+      expect(f.execute).not.toHaveBeenCalled();
       expect(f.pauseRunForInput).toHaveBeenCalledWith(
         expect.objectContaining({
           blocks: [expect.objectContaining(draftCard)],

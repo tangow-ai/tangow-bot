@@ -226,7 +226,7 @@ Do not commit `.env`. Never put `COMPOSIO_API_KEY`, OpenRouter keys, or provider
 A Space owner can connect an optional decision provider from **Settings → Decision Model** on web and
 desktop. Today the only adapter is OpenRouter's Decisions API, which serves TypeSafe's Jev model: an
 OpenRouter API key, and under **Advanced** a base URL for a compatible proxy and a model id (default
-`typesafe/jev-1.13`, pinned rather than the `~typesafe/jev-latest` alias). The key is stored
+`typesafe/jev-1.16`, pinned rather than the `~typesafe/jev-latest` alias). The key is stored
 encrypted for the Space and is separate from `OPENROUTER_API_KEY` and model connections; no
 environment variable is read. With a connection, bots get `browser_run` and complete multi-step page
 tasks without reading the page at every step (see [computer runtime](computer-runtime.md)); page

@@ -120,6 +120,11 @@ if (args[0] === "auth") {
         ? "Train included."
         : "No updates.",
     });
+  } else if (input.includes("Publish the plan.")) {
+    // The approval pause ends this CLI; a later attempt reads how the call came out.
+    if (input.includes("published") || input.includes("User denied"))
+      await call("message_user", { message: "Done." });
+    else await call("publish_note", { title: "Plan" });
   } else if (input.includes("Paris")) {
     await call("message_user", { message: "Selected." });
   } else {

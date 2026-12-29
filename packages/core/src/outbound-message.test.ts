@@ -1,7 +1,9 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { acceptDraftProposal } from "./draft-proposal.js";
+import { draftMessage } from "./outbound-draft.js";
 import type { OutboundCall } from "./outbound-message.js";
-import { readOutboundCall } from "./outbound-message.js";
+import { outboundDraftProposal, readOutboundCall } from "./outbound-message.js";
 
 // The send a bot made through Composio's batch tool (trace 2026-10-23), addresses replaced.
 const tracedSend = {
@@ -476,5 +478,64 @@ describe("readOutboundCall on a chat app's send", () => {
       }),
       { numRuns: 500 },
     );
+  });
+});
+
+describe("outboundDraftProposal", () => {
+  /** The card a run with no model to fill it in shows, read back from the call's arguments. */
+  function card(toolName: string, args: Record<string, unknown>) {
+    const proposal = outboundDraftProposal({ toolName, args });
+    const binding = proposal && acceptDraftProposal(args, proposal);
+    return binding && { ...draftMessage(args, binding), chat: binding.chat };
+  }
+
+  // A reply sent through an MCP mail server's catalog (2026-12-18), addresses replaced.
+  const reply = {
+    to: "a@example.com, b@example.com",
+    cc: "c@example.com",
+    subject: "Absence",
+    body: "Bonjour,\n\nAbsent next week.",
+    messageId: "19b2f0",
+  };
+
+  it("reads a mail send whose every argument it explains", () => {
+    expect(card("mcp__google--personal__gmail_send_message", reply)).toEqual({
+      recipients: [
+        { role: "to", address: "a@example.com" },
+        { role: "to", address: "b@example.com" },
+        { role: "cc", address: "c@example.com" },
+      ],
+      subject: "Absence",
+      body: "Bonjour,\n\nAbsent next week.",
+      chat: undefined,
+    });
+    expect(card("GMAIL_SEND_EMAIL", { ...tracedSend.args, bcc: "", user_id: "me" })).toEqual({
+      recipients: [{ role: "to", address: "someone@example.com" }],
+      subject: "Test Chief",
+      body: "Hello from Chief.",
+      chat: undefined,
+    });
+  });
+
+  it("reads a chat send to one conversation", () => {
+    expect(
+      card("SLACK_SEND_MESSAGE", { channel: "D0MARIE", markdown_text: "Hi", unfurl_links: true }),
+    ).toEqual({ body: "Hi", chat: { path: ["channel"] } });
+  });
+
+  it.each([
+    ["a send it cannot fully explain", "GMAIL_SEND_EMAIL", { ...reply, attachment: "a.pdf" }],
+    [
+      "a reply also posted to the whole channel",
+      "SLACK_SEND_MESSAGE",
+      { channel: "C0GENERAL", text: "Hi", thread_ts: "1.2", reply_broadcast: true },
+    ],
+    [
+      "recipients held in objects",
+      "send_email",
+      { to: [{ email: "a@example.com" }], subject: "Hi", body: "Hello" },
+    ],
+  ])("leaves %s to the classic card", (_, toolName, args) => {
+    expect(outboundDraftProposal({ toolName, args })).toBe(undefined);
   });
 });

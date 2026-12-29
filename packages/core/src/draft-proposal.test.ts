@@ -139,6 +139,38 @@ describe("acceptDraftProposal", () => {
     expect(askDraftFields(binding!.fields!)).toEqual({ to: null, cc: null });
   });
 
+  it("offers copy lines the call leaves out when the schema declares them as a union", () => {
+    const either = {
+      oneOf: [{ type: "string" }, { type: "array", items: { type: "string" } }],
+    };
+    const send = { to: "a@example.com", subject: "Hi", body: "Hello" };
+    const binding = acceptDraftProposal(
+      send,
+      {
+        card: "mail",
+        recipients: [
+          { role: "to", path: ["to"], shape: "one", addresses: ["a@example.com"] },
+          { role: "cc", path: ["cc"], shape: "one", addresses: [] },
+          { role: "bcc", path: ["bcc"], shape: "array", addresses: [] },
+        ],
+        subject: { path: ["subject"], value: "Hi" },
+        body: { path: ["body"], value: "Hello" },
+        unshown: [],
+      },
+      {
+        type: "object",
+        properties: {
+          to: either,
+          cc: either,
+          bcc: { anyOf: [{ type: "null" }, either] },
+          subject: { type: "string" },
+          body: { type: "string" },
+        },
+      },
+    );
+    expect(askDraftFields(binding!.fields!)).toEqual({ to: 1, cc: 1, bcc: null, subject: true });
+  });
+
   it("never accepts a card that leaves an argument unaccounted for", () => {
     fc.assert(
       fc.property(

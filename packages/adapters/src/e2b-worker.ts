@@ -31,6 +31,8 @@ export const E2B_CREATE_MARGIN_MS = 60_000;
 export const E2B_DEFAULT_MAX_TIMEOUT_MS = 60 * 60 * 1000;
 
 const LOG_TEXT_CHARS = 2048;
+// Cap grouped base64 lines at 64 KiB. A larger frame still travels on its own.
+const STDIN_BATCH_BYTES = 64 * 1024;
 const UNPRINTABLE =
   // biome-ignore lint/suspicious/noControlCharactersInRegex: these are the characters escaped
   /[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g;
@@ -377,6 +379,7 @@ export class E2BWorkerProvider implements WorkerProvider, GuestConnector {
       const guest = await command.catch(() => undefined);
       if (!guest) return;
       let sending = Promise.resolve();
+      let pending: { lines: string } | undefined;
       let dead = false;
       const close = () => {
         stdout.end();
@@ -386,10 +389,18 @@ export class E2BWorkerProvider implements WorkerProvider, GuestConnector {
         frames: readFrameLines(stdout.chunks(), WORKER_LIMITS.modelRequestBytes),
         send(frame) {
           const line = encodeFrameLine(frame);
+          // Each write is a remote call. Join frames only until the queued write starts.
+          if (pending && pending.lines.length + line.length <= STDIN_BATCH_BYTES) {
+            pending.lines += line;
+            return sending;
+          }
+          const batch = { lines: line };
+          pending = batch;
           sending = sending.then(async () => {
+            if (pending === batch) pending = undefined;
             if (dead) return;
             try {
-              await guest.sendStdin(line);
+              await guest.sendStdin(batch.lines);
             } catch (error) {
               // Later frames would follow a gap, or glue onto a half-written line.
               dead = true;
