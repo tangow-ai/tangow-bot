@@ -10,20 +10,47 @@ import {
   Skeleton,
   Surface,
 } from "@tangow/ui-web";
-import { Maximize2, X } from "lucide-react";
+import { CircleX, Maximize2, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ArtifactTarget } from "../../lib/artifact-open";
 import { fetchArtifactBytes } from "../../lib/artifact-open";
 
-/** Stands in for a widget until its content has painted, at the frame's initial height. */
+/**
+ * Stands in for a widget until its content has painted, at the frame's initial height: the kit's
+ * figures, then its bars.
+ */
 function WidgetSkeleton({ className }: { className?: string }) {
   return (
-    <div aria-hidden className={`flex h-48 flex-col gap-3 p-4 ${className ?? ""}`}>
-      <Skeleton className="h-5 w-2/5 bg-foreground/10" />
-      <Skeleton className="h-14 w-full rounded-xl bg-foreground/10" />
-      <Skeleton className="h-14 w-full rounded-xl bg-foreground/10" />
+    <div aria-hidden className={`flex h-48 flex-col gap-4 px-4 pt-2 pb-4 ${className ?? ""}`}>
+      <div className="grid grid-cols-3 gap-3">
+        {["w-3/5", "w-1/2", "w-2/3"].map((width) => (
+          <div key={width} className="flex flex-col gap-2">
+            <Skeleton className={`h-3 rounded-chip bg-chat-bot-fill ${width}`} />
+            <Skeleton className="h-5.5 w-4/5 rounded-chip bg-chat-bot-fill" />
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-col gap-3.5 pt-1">
+        {["w-11/12", "w-3/4", "w-1/2"].map((width) => (
+          <Skeleton key={width} className={`h-share-bar rounded-full bg-chat-bot-fill ${width}`} />
+        ))}
+      </div>
     </div>
+  );
+}
+
+/** A widget that could not load: one line on the bot's paper, and a way to try again. */
+function WidgetLoadError({ retry }: { retry: () => void }) {
+  const { t } = useLingui();
+  return (
+    <Surface className="flex items-center gap-2 py-1.5 ps-4 pe-1.5 text-meta">
+      <CircleX aria-hidden className="size-3.5 shrink-0 fill-destructive text-chat-bot" />
+      <span className="min-w-0 flex-1">{t`Could not load this file.`}</span>
+      <Button variant="capsuleSecondary" size="quickReply" onClick={retry} className="rk-tap">
+        {t`Retry`}
+      </Button>
+    </Surface>
   );
 }
 
@@ -89,6 +116,8 @@ function WidgetFrame({
 }
 
 function useWidgetHtml(artifactTarget: ArtifactTarget, artifactId: string) {
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((count) => count + 1), []);
   const [state, setState] = useState<
     { status: "loading" } | { status: "ready"; html: string } | { status: "error" }
   >({ status: "loading" });
@@ -111,8 +140,8 @@ function useWidgetHtml(artifactTarget: ArtifactTarget, artifactId: string) {
     return () => {
       cancelled = true;
     };
-  }, [botId, groupId, spaceId, artifactId]);
-  return state;
+  }, [botId, groupId, spaceId, artifactId, attempt]);
+  return { ...state, retry };
 }
 
 export function useDocumentTheme() {
@@ -168,7 +197,10 @@ function WidgetDialog({
             </DialogClose>
           </div>
         </div>
-        <WidgetFrame html={html} theme={theme} title={title} fullscreen />
+        {/* The widget's page is transparent, so it keeps the bot's paper under it here too. */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card bg-chat-bot">
+          <WidgetFrame html={html} theme={theme} title={title} fullscreen />
+        </div>
       </DialogContent>
     </Dialog>
   );
@@ -191,7 +223,6 @@ export function WidgetViewer({
   onClose: () => void;
   actions?: ReactNode;
 }) {
-  const { t } = useLingui();
   const state = useWidgetHtml(target, artifactId);
   const theme = useDocumentTheme();
   if (state.status === "ready") {
@@ -208,13 +239,9 @@ export function WidgetViewer({
   }
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent showCloseButton={false} className="p-0">
+      <DialogContent showCloseButton={false} className="bg-chat-bot p-0">
         <DialogTitle className="sr-only">{title}</DialogTitle>
-        {state.status === "loading" ? (
-          <WidgetSkeleton />
-        ) : (
-          <p className="p-4 text-meta text-destructive">{t`Could not load this file.`}</p>
-        )}
+        {state.status === "loading" ? <WidgetSkeleton /> : <WidgetLoadError retry={state.retry} />}
       </DialogContent>
     </Dialog>
   );
@@ -233,51 +260,52 @@ export function WidgetBlockView({
   const [painted, setPainted] = useState(false);
   const markPainted = useCallback(() => setPainted(true), []);
   const theme = useDocumentTheme();
-  if (state.status === "loading") {
-    return (
-      <Surface className="w-full overflow-hidden">
-        <WidgetSkeleton />
-      </Surface>
-    );
-  }
-  if (state.status === "error") {
-    return (
-      <Surface className="p-4 text-meta text-destructive">{t`Could not load this file.`}</Surface>
-    );
-  }
+  if (state.status === "error") return <WidgetLoadError retry={state.retry} />;
   return (
     <>
-      <Surface className="group relative w-full overflow-hidden">
-        <div className={painted ? undefined : "opacity-0"}>
-          <WidgetFrame
-            key={block.artifactId}
-            html={state.html}
-            theme={theme}
-            title={block.title}
-            onReady={markPainted}
-          />
+      <Surface className="w-full overflow-hidden">
+        <div className="flex min-h-mobile-stack items-center gap-2 ps-4 pe-2">
+          <span className="min-w-0 flex-1 truncate text-block-header text-muted-foreground">
+            {block.title}
+          </span>
+          {state.status === "ready" ? (
+            <Button
+              variant="roundIcon"
+              size="roundIconSm"
+              aria-label={t`Open in full screen`}
+              onClick={() => setExpanded(true)}
+              className="pointer-coarse:size-mobile-stack"
+            >
+              <Maximize2 />
+            </Button>
+          ) : null}
         </div>
-        {painted ? null : <WidgetSkeleton className="absolute inset-x-0 top-0" />}
-        <Button
-          variant="secondary"
-          size="icon-sm"
-          aria-label={t`Open in full screen`}
-          onClick={() => setExpanded(true)}
-          // A pointer reveals it over the corner on hover. A touch screen has no hover, so it sits
-          // under the widget instead of covering the content in that corner, at full touch size so
-          // its tap area does not reach back over the widget.
-          className="rk-tap absolute end-2 top-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:relative pointer-coarse:size-mobile-stack pointer-coarse:inset-auto pointer-coarse:ms-auto pointer-coarse:me-2 pointer-coarse:mb-2 pointer-coarse:flex pointer-coarse:bg-transparent pointer-coarse:text-muted-foreground pointer-coarse:opacity-100"
-        >
-          <Maximize2 />
-        </Button>
+        {state.status === "ready" ? (
+          <div className="relative">
+            <div className={painted ? undefined : "opacity-0"}>
+              <WidgetFrame
+                key={block.artifactId}
+                html={state.html}
+                theme={theme}
+                title={block.title}
+                onReady={markPainted}
+              />
+            </div>
+            {painted ? null : <WidgetSkeleton className="absolute inset-x-0 top-0" />}
+          </div>
+        ) : (
+          <WidgetSkeleton />
+        )}
       </Surface>
-      <WidgetDialog
-        open={expanded}
-        onOpenChange={setExpanded}
-        html={state.html}
-        theme={theme}
-        title={block.title}
-      />
+      {state.status === "ready" ? (
+        <WidgetDialog
+          open={expanded}
+          onOpenChange={setExpanded}
+          html={state.html}
+          theme={theme}
+          title={block.title}
+        />
+      ) : null}
     </>
   );
 }

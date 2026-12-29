@@ -140,6 +140,12 @@ tags:
     visible: "Update all computers|No computers|(Private|Team) Computer"
     timeout: 10000
 - takeScreenshot: "10c-computer-settings"
+- tapOn: "Browser proxy(, .*)?"
+- extendedWaitUntil:
+    visible: "Applies the next time the computer starts"
+    timeout: 10000
+- takeScreenshot: "10c2-computer-browser-proxy"
+- tapOn: "Cancel"
 - runFlow:
     file: subflows/open-link.yaml
     env:

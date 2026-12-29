@@ -286,6 +286,55 @@ describe("graphical computer spec", () => {
     },
   );
 
+  it.skipIf(process.platform === "win32")("passes the computer's browser proxy to Chrome", () => {
+    const root = path.resolve(import.meta.dirname, "../../computer");
+    const temp = mkdtempSync(path.join(tmpdir(), "tangow-browser-proxy-"));
+    const bin = path.join(temp, "bin");
+    const capture = path.join(temp, "args");
+    const proxyFile = path.join(temp, "browser-proxy");
+    // A copy reading a private proxy file, so the test never touches the host's /tmp/tangow.
+    const source = readFileSync(path.join(root, "tangow-browser"), "utf8");
+    const wrapper = path.join(temp, "tangow-browser");
+    writeFileSync(
+      wrapper,
+      source.replace("PROXY_FILE=/tmp/tangow/browser-proxy", `PROXY_FILE=${proxyFile}`),
+    );
+    expect(readFileSync(wrapper, "utf8")).not.toBe(source);
+    mkdirSync(bin);
+    writeFileSync(
+      path.join(bin, "google-chrome-stable"),
+      '#!/bin/sh\nprintf "%s\\n" "$@" > "$TANGOW_TEST_ARGS"\n',
+    );
+    chmodSync(path.join(bin, "google-chrome-stable"), 0o755);
+    const run = () => {
+      const result = spawnSync("sh", [wrapper, "https://example.com"], {
+        env: {
+          ...process.env,
+          DISPLAY: ":1",
+          HOME: path.join(temp, "home"),
+          PATH: `${bin}${path.delimiter}${process.env.PATH ?? ""}`,
+          TANGOW_TEST_ARGS: capture,
+        },
+        encoding: "utf8",
+      });
+      expect(result.status, result.error?.message ?? result.stderr).toBe(0);
+      return readFileSync(capture, "utf8").trim().split(/\r?\n/);
+    };
+
+    try {
+      expect(run().some((arg) => arg.startsWith("--proxy"))).toBe(false);
+      writeFileSync(proxyFile, "");
+      expect(run().some((arg) => arg.startsWith("--proxy"))).toBe(false);
+      writeFileSync(proxyFile, "socks5://proxy.example.com:1080");
+      const args = run();
+      expect(args).toContain("--proxy-server=socks5://proxy.example.com:1080");
+      expect(args).toContain("--proxy-bypass-list=<local>");
+      expect(args.at(-1)).toBe("https://example.com");
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
   it.skipIf(process.platform === "win32")(
     "clears crashed state from Chromium preferences and Local State",
     () => {

@@ -40,10 +40,9 @@ export function createExternalConversationRepos(prisma: PrismaClient) {
         prisma,
         conversations.flatMap((conversation) => conversation.thread?.sessionId ?? []),
       );
-      return conversations.map((conversation) => {
-        if (!conversation.thread) {
-          throw new IsolationError("External conversation is missing its thread");
-        }
+      // A conversation deleted between the read of the conversations and of their threads is gone.
+      return conversations.flatMap((conversation) => {
+        if (!conversation.thread) return [];
         return {
           id: conversation.id,
           spaceId: conversation.spaceId,

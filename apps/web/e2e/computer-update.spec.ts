@@ -1,6 +1,12 @@
-import type { ComputerStatus, ComputerUpdate, ComputerUpdateAllResult } from "@tangow/contracts";
+import type {
+  ComputerListItem,
+  ComputerStatus,
+  ComputerUpdate,
+  ComputerUpdateAllResult,
+} from "@tangow/contracts";
 import {
   activeBotId,
+  captureBothThemes,
   captureScreenshot,
   completeOnboarding,
   createNamedBot,
@@ -204,4 +210,49 @@ test("computer maintenance shows durable background progress and failure recover
   await dialog.getByRole("button", { name: "Done", exact: true }).click();
   await expect(dialog).not.toBeVisible();
   await expect(page.getByRole("button", { name: /Recovering Team Computer/ })).toHaveCount(0);
+});
+
+test("Computer settings saves a browser proxy per computer and refuses an invalid one", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `computer-proxy-${Date.now()}@tangow.test`, "password12", "Computer Proxy");
+  await completeOnboarding(page);
+  const settings = await openUserSettings(page, "computer");
+  const row = settings.getByTestId("computer-settings-row").first();
+  const input = row.getByLabel("Browser proxy");
+  const saves: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/rpc/computer/setBrowserProxy") saves.push("save");
+  });
+
+  await input.fill("socks5://user:secret@proxy.example.com:1080");
+  await input.press("Enter");
+  await expect(row.getByRole("alert")).toHaveText(
+    "Use socks5://, http:// or https:// with a host and port, without a username or password",
+  );
+  await expect(input).toHaveValue("socks5://user:secret@proxy.example.com:1080");
+
+  await input.fill("SOCKS5://Proxy.Example.com:1080");
+  await input.press("Enter");
+  await expect(row.getByRole("status")).toHaveText("Applies the next time the computer starts");
+  await expect(input).toHaveValue("socks5://proxy.example.com:1080");
+  await captureBothThemes(page, testInfo, "computer-browser-proxy-desktop");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureBothThemes(page, testInfo, "computer-browser-proxy-phone");
+
+  // The same proxy in other letter case is unchanged: nothing is sent.
+  await input.fill("socks5://PROXY.example.com:1080");
+  await expect(row.getByRole("status")).toHaveCount(0);
+  await input.press("Enter");
+  await expect(input).toHaveValue("socks5://proxy.example.com:1080");
+  const listed = await rpc<ComputerListItem[]>(page, "computer/list", {});
+  expect(listed[0]?.browserProxy).toBe("socks5://proxy.example.com:1080");
+  // Asserted after a round trip, so a stray save from the invalid or unchanged value has landed.
+  expect(saves).toEqual(["save"]);
+
+  await input.fill("");
+  await input.press("Enter");
+  await expect(row.getByRole("status")).toBeVisible();
+  const cleared = await rpc<ComputerListItem[]>(page, "computer/list", {});
+  expect(cleared[0]?.browserProxy).toBeNull();
 });

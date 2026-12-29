@@ -88,6 +88,9 @@ describe("computer provisioning", () => {
         providerRef: "provider-1",
       }),
       prepare: vi.fn().mockResolvedValue(undefined),
+      execute: vi.fn(async function* () {
+        yield { type: "exit", code: 0 };
+      }),
       stop,
       releaseScreen,
     } as unknown as SandboxProvider;
@@ -853,6 +856,9 @@ describe("computer provisioning", () => {
         provision: vi.fn().mockResolvedValue(ref),
         prepare: stage === "prepare" ? vi.fn().mockRejectedValue(failure) : vi.fn(),
         importWorkspace: stage === "restore" ? vi.fn().mockRejectedValue(failure) : vi.fn(),
+        execute: vi.fn(async function* () {
+          yield { type: "exit", code: 0 };
+        }),
         releaseScreen: vi.fn().mockResolvedValue(undefined),
         destroy: rollbackFails ? vi.fn().mockRejectedValue(rollbackError) : vi.fn(),
         stop: vi.fn(),
@@ -1283,6 +1289,9 @@ describe("computer provisioning", () => {
         provision: vi.fn().mockResolvedValue(ref),
         prepare,
         importWorkspace: vi.fn(),
+        execute: vi.fn(async function* () {
+          yield { type: "exit", code: 0 };
+        }),
         destroy: vi.fn(),
         stop: vi.fn(),
       } as unknown as SandboxProvider;
@@ -1882,6 +1891,58 @@ describe("a shared bot's dedicated computer", () => {
         bot.id,
       ]);
       expect(await readdir(botSkillsRoot(dataDir, bot))).toEqual([skillDirName("Release steps")]);
+    } finally {
+      await database.close();
+      await rm(dataDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("a computer's browser proxy", () => {
+  it("is written on each start, from the computer's current setting", async () => {
+    const database = await openPgliteDatabase();
+    const dataDir = await mkdtemp(path.join(tmpdir(), "tangow-browser-proxy-"));
+    try {
+      const { prisma } = database;
+      const fixture = workerFixture(prisma);
+      await fixture.seedOwner();
+      const spaceId = await fixture.seedSpace();
+      const computer = await fixture.seedComputer(spaceId, { scope: "dedicated", kind: "fake" });
+      const bot = await fixture.seedBot(spaceId, computer.id);
+      const sandbox = new FakeSandboxProvider();
+      const execute = vi.spyOn(sandbox as SandboxProvider, "execute");
+      const deps = {
+        prisma,
+        sandbox,
+        home: new LocalAgentHomeStore(path.join(dataDir, "homes")),
+        jobs: {} as JobPublisher,
+        events: {} as ThreadEvents,
+        dataDir,
+      };
+      const start = () =>
+        provisionComputer(deps, computer.id, {
+          ...context,
+          spaceId,
+          userId: bot.userId,
+          botId: bot.id,
+        });
+      const proxyWrites = () =>
+        execute.mock.calls
+          .map(([, request]) => request.argv)
+          .filter((argv) => argv.some((arg) => arg.includes("/tmp/tangow/browser-proxy")));
+
+      await prisma.computer.update({
+        where: { id: computer.id },
+        data: { browserProxy: "socks5://proxy.example.com:1080" },
+      });
+      await start();
+      await prisma.computer.update({ where: { id: computer.id }, data: { browserProxy: null } });
+      await start();
+
+      expect(proxyWrites()).toEqual([
+        expect.arrayContaining(["socks5://proxy.example.com:1080"]),
+        ["rm", "-f", "/tmp/tangow/browser-proxy"],
+      ]);
     } finally {
       await database.close();
       await rm(dataDir, { recursive: true, force: true });

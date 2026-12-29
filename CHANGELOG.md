@@ -15,6 +15,42 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-21
+
+#### Added
+
+- **Route a computer's browser through your own proxy, on iPhone, web and desktop.** In Computer settings, each computer has a Browser proxy field (a socks5, http or https address with a host and port) that applies the next time the computer starts, for a self-hosted proxy or a provider that allows by IP. Addresses with a username or password are refused for now.
+- **Organize your sections and chats in one list on iPhone.** The Sections screen is now Organize, where each section's heading sits above its chats and every row has a ≡ handle. Drag a heading by its handle and its chats fold into it, so the section lands only between sections, or drag a bot or channel under another heading, an empty section included; the row lifts as a card and the list opens a space where it will land.
+- **See every space at once on iPhone.** On Home, swipe past your last space, or pick All spaces in the space name's menu: each space is listed under its name, which stays at the top while you scroll its chats. Tap a name to fold that space, marked with a dot when something new waits in it.
+
+#### Changed
+
+- On iPhone, Direct messages sits where you placed it among your sections, moves like a section on the Organize screen, and hides or shows from a heading's menu or its switch on Organize.
+
+#### Fixed
+
+- On iPhone, desktop and web, creating or deleting a space or a bot no longer fails now and then, or leaves the list empty or stale, when another change lands at the same moment.
+- After a computer's browser restarts, a bot can browse web pages again instead of failing while the browser's reopened background tabs are still unloaded.
+- On the web at phone width, the chat list now lines up 16 from the screen's edge, like every other page.
+- On the web at phone width, the chat list now fades out above the tab bar instead of showing beside and under it.
+
+### 2026-12-20
+
+#### Added
+
+- **Widgets can compare two or three options side by side, on iPhone, web and desktop.** A bot can line up quotes from several agencies or hotels criterion by criterion, with the deciding values in bold and what they share set apart; on iPhone three options stack per criterion.
+- **Widgets can lay out a day hour by hour, on iPhone, web and desktop.** A bot can show a trip's programme as a timeline of times, places and details, with journeys between places marked, and one tab per day.
+- **Widgets can show progress toward a target, on iPhone, web and desktop.** A bot can show a budget, savings or a goal as an amount on a bar, with the percentage reached and an optional marker such as the spend planned to date.
+- **Widgets can show a checklist, on iPhone, web and desktop.** A bot can list what is done and what is left, such as a packing list or a routine, with a count and a progress bar; the ticks are read-only.
+
+#### Changed
+
+- On iPhone, web and desktop, a widget now sits in the thread like the bot's other messages, under a row with its title and an always-visible full-screen button; its tabs look like the app's segmented control, bars run along full-width tracks with their values at the end, line charts shade the area under the line, and a widget that could not load offers Retry on web and desktop.
+
+#### Fixed
+
+- ChatGPT, GitHub Copilot and SuperGrok sign-in keep token responses out of error messages, and a failed or incomplete refresh no longer overwrites a saved connection.
+
 ### 2026-12-19
 
 #### Added

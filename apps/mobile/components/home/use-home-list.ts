@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LayoutAnimationConfig } from "react-native";
 import { LayoutAnimation } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
+import { ALL_SPACES_VIEW_KEY, spaceFold } from "../../lib/all-spaces";
 import { useI18n } from "../../lib/i18n";
 import type { InboxBlock, InboxSpace } from "../../lib/inbox-spaces";
 import {
@@ -25,14 +26,23 @@ const FOLD: LayoutAnimationConfig = {
 export type HomeSpacePage = {
   id: string;
   name: string;
-  /** Another space with a chat waiting on the person: marked in the space menu, never on its dot. */
+  /**
+   * A chat waits on the person in another space, or in any space in All spaces: marked in the space
+   * menu, never on its dot.
+   */
   unread: boolean;
+  /** Folded under its name in All spaces; `news` says it hides a new chat. */
+  fold: { folded: boolean; news: boolean };
   space: InboxSpace;
   /** Its sections, each a header over the card of its rows. */
   listData: InboxBlock[];
 };
 
-/** The Home tab: one page per space, the current one on the live lists, the others on the spaces snapshot. */
+/**
+ * The Home tab: one page per space, the current one on the live lists, the others on the spaces
+ * snapshot. `toggleSection` also folds a whole space; the All spaces page, when Home was left on it,
+ * is kept with the folds.
+ */
 export function useHomeList() {
   const { t, locale } = useI18n();
   const { bots, groups, botSections, spaces, me } = useInbox();
@@ -73,7 +83,10 @@ export function useHomeList() {
       return {
         id: space.id,
         name: space.name,
-        unread: !current && spaceHasUnread(space, me.primaryBotId),
+        unread:
+          (!current || collapsed.has(ALL_SPACES_VIEW_KEY)) &&
+          spaceHasUnread(space, me.primaryBotId),
+        fold: spaceFold(space, collapsed, me.primaryBotId),
         space,
         listData: inboxBlocks(
           applyCollapsedSections(spaceInboxItems(space, me.primaryBotId), collapsed),
@@ -82,5 +95,15 @@ export function useHomeList() {
     });
   }, [botSections, bots, collapsed, groups, locale, me, spaces]);
 
-  return { pages, currentId: me?.spaceId, toggleSection };
+  // With one space there is nothing to list at once: the choice waits for a second one.
+  const allSpaces = collapsed.has(ALL_SPACES_VIEW_KEY) && pages.length > 1;
+
+  const showAllSpaces = useCallback(
+    (all: boolean) => {
+      if (collapsedRef.current.has(ALL_SPACES_VIEW_KEY) !== all) toggleSection(ALL_SPACES_VIEW_KEY);
+    },
+    [toggleSection],
+  );
+
+  return { pages, currentId: me?.spaceId, toggleSection, allSpaces, showAllSpaces };
 }

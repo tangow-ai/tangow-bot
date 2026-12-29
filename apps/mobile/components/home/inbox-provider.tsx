@@ -37,6 +37,32 @@ import { followOnboarding } from "../../lib/primary-onboarding";
 import { setProfilePhoto } from "../../lib/profile-photo";
 import { registerPushToken } from "../../lib/push";
 
+/** What Organize shows for a space: its sections, the section of each chat, Direct messages' place. */
+export type OrganizedSpace = {
+  spaceId: string;
+  botSections: MobileBotSection[];
+  sectionOf: ReadonlyMap<string, string | null>;
+  directMessages?: MobileSpace["directMessages"];
+};
+
+const organizedListeners = new Set<(space: OrganizedSpace) => void>();
+
+/** Organize changed a space: Home shows it at once instead of after its reload on return. */
+export function noteOrganized(space: OrganizedSpace): void {
+  for (const listener of organizedListeners) listener(space);
+}
+
+function placeIn<T extends { id: string; sectionId?: string | null }>(
+  organized: OrganizedSpace,
+  chats: T[],
+): T[] {
+  return chats.map((chat) =>
+    organized.sectionOf.has(chat.id)
+      ? { ...chat, sectionId: organized.sectionOf.get(chat.id) ?? null }
+      : chat,
+  );
+}
+
 function useInboxState() {
   const { t } = useI18n();
   const router = useRouter();
@@ -50,6 +76,7 @@ function useInboxState() {
   const [hasSession, setHasSession] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const inboxRequestId = useRef(0);
+  const currentSpaceId = useRef<string | null>(null);
   const spaceActionRef = useRef<{ busy: boolean; recoveryId: string | null }>({
     busy: false,
     recoveryId: null,
@@ -71,6 +98,7 @@ function useInboxState() {
         throw new Error(t("Could not save the default space"));
       }
       if (requestId !== inboxRequestId.current) return;
+      currentSpaceId.current = navigation.current.id;
       setBots(navigation.current.bots);
       setBotSections(navigation.current.botSections);
       setGroups(navigation.current.groups);
@@ -102,6 +130,35 @@ function useInboxState() {
     () => subscribeBotSaved((saved) => setBots((list) => withSavedAvatar(list, saved))),
     [],
   );
+
+  useEffect(() => {
+    const apply = (organized: OrganizedSpace) => {
+      // A reload already on its way would bring back the order from before.
+      inboxRequestId.current += 1;
+      if (organized.spaceId === currentSpaceId.current) {
+        setBotSections(organized.botSections);
+        setBots((list) => placeIn(organized, list));
+        setGroups((list) => placeIn(organized, list));
+      }
+      setSpaces((list) =>
+        list.map((space) =>
+          space.id === organized.spaceId
+            ? {
+                ...space,
+                botSections: organized.botSections,
+                bots: placeIn(organized, space.bots),
+                groups: placeIn(organized, space.groups),
+                ...(organized.directMessages ? { directMessages: organized.directMessages } : {}),
+              }
+            : space,
+        ),
+      );
+    };
+    organizedListeners.add(apply);
+    return () => {
+      organizedListeners.delete(apply);
+    };
+  }, []);
 
   useEffect(() => {
     void loadSessionToken().then((token) => {

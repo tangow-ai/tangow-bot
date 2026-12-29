@@ -1,7 +1,8 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ComputerListItem, ComputerUpdateAllResult } from "@tangow/contracts";
-import { Button, SettingRow } from "@tangow/ui-web";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { parseBrowserProxy } from "@tangow/contracts";
+import { Button, Input, SettingRow } from "@tangow/ui-web";
+import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { LoadingState } from "../components/ai/primitives";
 import { ComputerMaintenanceActions } from "../components/ComputerMaintenanceActions";
 import { computerUpdates } from "../lib/computer-updates";
@@ -123,6 +124,7 @@ export function ComputerSettingsPanel({
               ) : item.status.busyBotName ? (
                 <p className="text-meta text-muted-foreground">{t`${item.status.busyBotName} is using it`}</p>
               ) : null}
+              <BrowserProxyRow botId={item.botId} saved={item.browserProxy} />
               <ComputerMaintenanceActions
                 botId={item.botId}
                 computer={item.status}
@@ -132,6 +134,86 @@ export function ComputerSettingsPanel({
             </section>
           ))}
         </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Saves on blur or Enter. The proxy reaches Chrome when the computer next starts. */
+function BrowserProxyRow({ botId, saved }: { botId: string; saved: string | null }) {
+  const { t } = useLingui();
+  const inputId = useId();
+  const [current, setCurrent] = useState(saved);
+  const [value, setValue] = useState(saved ?? "");
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<"invalid" | "failed" | "applied" | null>(null);
+
+  useEffect(() => {
+    setCurrent(saved);
+    setValue(saved ?? "");
+  }, [saved]);
+
+  async function commit() {
+    const text = value.trim();
+    const browserProxy = text ? parseBrowserProxy(text) : null;
+    if (text && browserProxy === null) {
+      setMessage("invalid");
+      return;
+    }
+    if (browserProxy === current) {
+      setValue(current ?? "");
+      return;
+    }
+    setPending(true);
+    setMessage(null);
+    try {
+      const next = await rpc.computer.setBrowserProxy({ botId, browserProxy });
+      setCurrent(next.browserProxy);
+      setValue(next.browserProxy ?? "");
+      setMessage("applied");
+    } catch {
+      setValue(current ?? "");
+      setMessage("failed");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div>
+      <div className="flex min-h-9 items-center justify-between gap-4">
+        <label htmlFor={inputId} className="shrink-0 text-row-name text-foreground">
+          <Trans>Browser proxy</Trans>
+        </label>
+        <Input
+          id={inputId}
+          value={value}
+          placeholder="socks5://host:port"
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          disabled={pending}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setMessage(null);
+          }}
+          onBlur={() => void commit()}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+          }}
+          className="min-w-0 max-w-65"
+        />
+      </div>
+      {message === "applied" ? (
+        <p role="status" className="mt-2 text-meta text-muted-foreground">
+          <Trans>Applies the next time the computer starts</Trans>
+        </p>
+      ) : message ? (
+        <p role="alert" className="mt-2 text-[12.5px] text-destructive">
+          {message === "invalid"
+            ? t`Use socks5://, http:// or https:// with a host and port, without a username or password`
+            : t`Could not save proxy`}
+        </p>
       ) : null}
     </div>
   );

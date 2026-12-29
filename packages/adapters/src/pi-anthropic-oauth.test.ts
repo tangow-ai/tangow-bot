@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { AuthInteraction } from "@earendil-works/pi-ai";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -6,52 +7,71 @@ import {
 } from "./pi-anthropic-oauth.js";
 
 describe("manual Anthropic OAuth", () => {
-  it("runs concurrent paste-back flows without binding a callback port", async () => {
-    const requests: RequestInit[] = [];
-    const fakeFetch = (async (_input: string | URL | Request, init?: RequestInit) => {
-      requests.push(init ?? {});
-      return Response.json({
-        access_token: `access-${requests.length}`,
-        refresh_token: `refresh-${requests.length}`,
-        expires_in: 3600,
-      });
-    }) as typeof fetch;
-    let verifier = 0;
+  it("keeps each concurrent login's PKCE verifier out of the browser and echoes its own state", async () => {
+    const attempts = new Map<string, URL>();
     const login = createManualAnthropicOAuthLogin({
-      fetch: fakeFetch,
-      createVerifier: () => `verifier-${++verifier}`,
+      fetch: vi.fn(async (_input: string | URL | Request, init?: RequestInit) => {
+        const { code, state, code_verifier, redirect_uri } = JSON.parse(String(init?.body));
+        const url = attempts.get(code)!;
+        expect(redirect_uri).toBe("http://localhost:53692/callback");
+        expect(url.searchParams.get("redirect_uri")).toBe(redirect_uri);
+        expect(url.href).not.toContain(code_verifier);
+        expect(url.searchParams.get("code_challenge")).toBe(
+          createHash("sha256").update(code_verifier).digest("base64url"),
+        );
+        expect(state).toBeTruthy();
+        expect(state).toBe(url.searchParams.get("state"));
+        return Response.json({
+          access_token: `access-${code}`,
+          refresh_token: `refresh-${code}`,
+          expires_in: 3600,
+        });
+      }),
     });
 
     const [first, second] = await Promise.all([
-      login(interactionFor("code-one#verifier-1")),
-      login(interactionFor("code-two#verifier-2")),
+      login(
+        interactionFor((url) => {
+          attempts.set("one", url);
+          return `one#${url.searchParams.get("state")}`;
+        }),
+      ),
+      login(
+        interactionFor((url) => {
+          attempts.set("two", url);
+          return "two";
+        }),
+      ),
     ]);
 
-    expect(first.access).toBe("access-1");
-    expect(second.access).toBe("access-2");
-    expect(requests).toHaveLength(2);
-    expect(JSON.parse(String(requests[0]?.body))).toMatchObject({
-      code: "code-one",
-      state: "verifier-1",
-      code_verifier: "verifier-1",
-      redirect_uri: "http://localhost:53692/callback",
-    });
+    expect(first.access).toBe("access-one");
+    expect(second.access).toBe("access-two");
+    expect(attempts.get("one")?.searchParams.get("state")).not.toBe(
+      attempts.get("two")?.searchParams.get("state"),
+    );
   });
 
-  it("rejects a pasted callback with the wrong OAuth state before exchange", async () => {
-    let requested = false;
-    const login = createManualAnthropicOAuthLogin({
-      fetch: (async () => {
-        requested = true;
-        return Response.json({});
-      }) as typeof fetch,
-      createVerifier: () => "expected-state",
-    });
+  it.each(["wrong-state", ""])(
+    "rejects a callback with invalid state %j before exchange",
+    async (state) => {
+      const fetch = vi.fn();
+      const login = createManualAnthropicOAuthLogin({ fetch });
+      await expect(
+        login(interactionFor(`http://localhost:53692/callback?code=x&state=${state}`)),
+      ).rejects.toThrow(/state mismatch/i);
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
 
-    await expect(
-      login(interactionFor("http://localhost:53692/callback?code=x&state=wrong-state")),
-    ).rejects.toThrow(/state mismatch/i);
-    expect(requested).toBe(false);
+  it.each([
+    Response.json({ access_token: "  ", refresh_token: "refresh", expires_in: 3600 }),
+    Response.json({ access_token: "access", refresh_token: "", expires_in: 3600 }),
+    new Response("malformed-response"),
+  ])("rejects invalid credentials without returning the provider payload", async (response) => {
+    const login = createManualAnthropicOAuthLogin({ fetch: vi.fn().mockResolvedValue(response) });
+    await expect(login(interactionFor("code"))).rejects.toThrow(
+      "Anthropic token exchange returned an invalid credential.",
+    );
   });
 
   it("rejects and cancels a declared oversized token response", async () => {
@@ -61,10 +81,9 @@ describe("manual Anthropic OAuth", () => {
     const cancel = vi.spyOn(response.body!, "cancel");
     const login = createManualAnthropicOAuthLogin({
       fetch: vi.fn().mockResolvedValue(response),
-      createVerifier: () => "expected-state",
     });
 
-    await expect(login(interactionFor("code#expected-state"))).rejects.toThrow(
+    await expect(login(interactionFor("code"))).rejects.toThrow(
       "Anthropic token exchange response is too large.",
     );
     expect(cancel).toHaveBeenCalledOnce();
@@ -86,11 +105,10 @@ describe("manual Anthropic OAuth", () => {
           headers: { "content-length": String(MAX_ANTHROPIC_TOKEN_RESPONSE_BYTES + 1) },
         });
       }),
-      createVerifier: () => "expected-state",
     });
 
     const started = Date.now();
-    await expect(login(interactionFor("code#expected-state", abort.signal))).rejects.toThrow(
+    await expect(login(interactionFor("code", abort.signal))).rejects.toThrow(
       "Anthropic token exchange response is too large.",
     );
     expect(cancelStarted).toBe(true);
@@ -102,10 +120,9 @@ describe("manual Anthropic OAuth", () => {
       fetch: vi
         .fn()
         .mockResolvedValue(new Response(new Uint8Array(MAX_ANTHROPIC_TOKEN_RESPONSE_BYTES + 1))),
-      createVerifier: () => "expected-state",
     });
 
-    await expect(login(interactionFor("code#expected-state"))).rejects.toThrow(
+    await expect(login(interactionFor("code"))).rejects.toThrow(
       "Anthropic token exchange response is too large.",
     );
   });
@@ -125,10 +142,9 @@ describe("manual Anthropic OAuth", () => {
     });
     const login = createManualAnthropicOAuthLogin({
       fetch: fetch as typeof globalThis.fetch,
-      createVerifier: () => "expected-state",
     });
     const controller = new AbortController();
-    const result = login(interactionFor("code#expected-state", controller.signal));
+    const result = login(interactionFor("code", controller.signal));
     controller.abort(new Error("login cancelled"));
 
     await expect(result).rejects.toThrow("login cancelled");
@@ -136,14 +152,19 @@ describe("manual Anthropic OAuth", () => {
   });
 });
 
-function interactionFor(input: string, signal = new AbortController().signal): AuthInteraction {
+function interactionFor(
+  input: string | ((url: URL) => string),
+  signal = new AbortController().signal,
+): AuthInteraction {
+  let url: URL;
   return {
     signal,
     async prompt() {
-      return input;
+      return typeof input === "string" ? input : input(url);
     },
     notify(event) {
       if (event.type === "auth_url") {
+        url = new URL(event.url);
         expect(event.url).toMatch(/^https:\/\/claude\.ai\/oauth\/authorize\?/);
       }
     },

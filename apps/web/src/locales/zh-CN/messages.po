@@ -200,7 +200,7 @@ msgid "{0} in · {1} out"
 msgstr "输入 {0} · 输出 {1}"
 
 #. placeholder {0}: item.status.busyBotName
-#: src/pages/ComputerSettingsPanel.tsx:124
+#: src/pages/ComputerSettingsPanel.tsx:125
 msgid "{0} is using it"
 msgstr ""
 
@@ -659,6 +659,10 @@ msgstr "应用 URL"
 msgid "Appearance"
 msgstr "外观"
 
+#: src/pages/ComputerSettingsPanel.tsx:210
+msgid "Applies the next time the computer starts"
+msgstr "下次电脑启动时生效"
+
 #: src/components/teach/SkillDraftCard.tsx:126
 msgid "Approval boundaries"
 msgstr "审批边界"
@@ -930,7 +934,7 @@ msgid "Bots are working"
 msgstr "Bot 正在工作"
 
 #. placeholder {0}: item.bots.map((bot) => bot.name).join(", ")
-#: src/pages/ComputerSettingsPanel.tsx:116
+#: src/pages/ComputerSettingsPanel.tsx:117
 msgid "Bots: {0}"
 msgstr ""
 
@@ -946,7 +950,11 @@ msgstr ""
 msgid "Briefcase"
 msgstr ""
 
-#: src/pages/ComputerSettingsPanel.tsx:80
+#: src/pages/ComputerSettingsPanel.tsx:186
+msgid "Browser proxy"
+msgstr "浏览器代理"
+
+#: src/pages/ComputerSettingsPanel.tsx:81
 msgid "Busy. Try again when idle."
 msgstr ""
 
@@ -1588,7 +1596,7 @@ msgstr "无法加载自动审核"
 msgid "Could not load bots. Reload to try again."
 msgstr ""
 
-#: src/pages/ComputerSettingsPanel.tsx:91
+#: src/pages/ComputerSettingsPanel.tsx:92
 msgid "Could not load computers"
 msgstr ""
 
@@ -1715,6 +1723,10 @@ msgstr "无法保存群组"
 msgid "Could not save model"
 msgstr "无法保存模型"
 
+#: src/pages/ComputerSettingsPanel.tsx:216
+msgid "Could not save proxy"
+msgstr "无法保存代理"
+
 #: src/pages/bot-page/RoutineCreateForm.tsx:61
 msgid "Could not save routine"
 msgstr "无法保存例行任务"
@@ -1767,11 +1779,11 @@ msgid "Could not update agent access"
 msgstr "无法更新 Agent 权限"
 
 #: src/components/ComputerMaintenanceActions.tsx:67
-#: src/pages/ComputerSettingsPanel.tsx:83
+#: src/pages/ComputerSettingsPanel.tsx:84
 msgid "Could not update computer"
 msgstr "无法更新电脑"
 
-#: src/pages/ComputerSettingsPanel.tsx:93
+#: src/pages/ComputerSettingsPanel.tsx:94
 msgid "Could not update computers"
 msgstr ""
 
@@ -2540,7 +2552,7 @@ msgstr "试听"
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "你好，这是我朗读回复时的声音。"
 
-#: src/pages/shell/shell-overlays.tsx:492
+#: src/pages/shell/shell-overlays.tsx:495
 msgid "Hide direct messages"
 msgstr ""
 
@@ -3214,7 +3226,7 @@ msgstr "没有匹配的机器人"
 msgid "No chat apps linked yet."
 msgstr "还没有关联聊天应用。"
 
-#: src/pages/ComputerSettingsPanel.tsx:103
+#: src/pages/ComputerSettingsPanel.tsx:104
 msgid "No computers"
 msgstr ""
 
@@ -3327,7 +3339,7 @@ msgstr ""
 msgid "Nothing is still running"
 msgstr "没有仍在运行的任务"
 
-#: src/pages/shell/your-turn.tsx:205
+#: src/pages/shell/your-turn.tsx:208
 msgid "Nothing on your plate."
 msgstr "手头没事儿。"
 
@@ -3415,7 +3427,7 @@ msgstr "在完整窗口中打开"
 msgid "Open in Tangow"
 msgstr ""
 
-#: src/pages/shell/your-turn.tsx:279
+#: src/pages/shell/your-turn.tsx:275
 msgid "Open the conversation with {where}"
 msgstr ""
 
@@ -3581,7 +3593,7 @@ msgstr "上一张图片"
 msgid "Private"
 msgstr "私有"
 
-#: src/pages/ComputerSettingsPanel.tsx:115
+#: src/pages/ComputerSettingsPanel.tsx:116
 msgid "Private Computer"
 msgstr ""
 
@@ -3918,7 +3930,7 @@ msgstr ""
 
 #: src/pages/bot-page/page-kit.tsx:54
 #: src/pages/bot-page/page-kit.tsx:90
-#: src/pages/ComputerSettingsPanel.tsx:96
+#: src/pages/ComputerSettingsPanel.tsx:97
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:142
 #: src/pages/shell/library.tsx:367
@@ -4239,7 +4251,7 @@ msgstr ""
 msgid "Show agent steps, and every run in a bot's activity."
 msgstr "显示智能体步骤，以及机器人动态中的每次运行。"
 
-#: src/pages/shell/shell-overlays.tsx:493
+#: src/pages/shell/shell-overlays.tsx:496
 msgid "Show direct messages"
 msgstr ""
 
@@ -4480,7 +4492,7 @@ msgid "Team"
 msgstr "团队"
 
 #: src/components/ComputerUpdateProgress.tsx:62
-#: src/pages/ComputerSettingsPanel.tsx:115
+#: src/pages/ComputerSettingsPanel.tsx:116
 #: src/pages/shell/computer-preview.tsx:98
 msgid "Team Computer"
 msgstr "团队电脑"
@@ -4676,7 +4688,7 @@ msgstr "已是最新"
 msgid "Update"
 msgstr "更新"
 
-#: src/pages/ComputerSettingsPanel.tsx:65
+#: src/pages/ComputerSettingsPanel.tsx:66
 msgid "Update all computers"
 msgstr ""
 
@@ -4715,12 +4727,12 @@ msgstr "已更新"
 msgid "Updates"
 msgstr "更新"
 
-#: src/pages/ComputerSettingsPanel.tsx:82
+#: src/pages/ComputerSettingsPanel.tsx:83
 msgid "Updates are unavailable on this device"
 msgstr ""
 
 #. placeholder {0}: result.queued.length
-#: src/pages/ComputerSettingsPanel.tsx:74
+#: src/pages/ComputerSettingsPanel.tsx:75
 msgid "Updates queued: {0}"
 msgstr ""
 
@@ -4735,7 +4747,7 @@ msgstr ""
 
 #: src/components/ComputerMaintenanceActions.tsx:127
 #: src/components/SoftwareUpdateSection.tsx:81
-#: src/pages/ComputerSettingsPanel.tsx:65
+#: src/pages/ComputerSettingsPanel.tsx:66
 msgid "Updating…"
 msgstr "正在更新…"
 
@@ -4762,6 +4774,10 @@ msgstr "使用其他邮箱"
 #: src/pages/ExternalConversationSettings.tsx:130
 msgid "Use default guidance"
 msgstr ""
+
+#: src/pages/ComputerSettingsPanel.tsx:215
+msgid "Use socks5://, http:// or https:// with a host and port, without a username or password"
+msgstr "使用 socks5://、http:// 或 https://，需包含主机和端口，不含用户名或密码"
 
 #: src/pages/model-settings/model-detail.tsx:318
 msgid "Use this model"
@@ -4926,7 +4942,7 @@ msgstr "如果没有自动跳转，可以关闭此标签页。"
 msgid "You can close this window."
 msgstr "可以关闭此窗口。"
 
-#: src/pages/ComputerSettingsPanel.tsx:121
+#: src/pages/ComputerSettingsPanel.tsx:122
 #: src/pages/shell/side-panel.tsx:354
 msgid "You have control"
 msgstr "你已接管"
@@ -4945,7 +4961,7 @@ msgid "Your default"
 msgstr "你的默认模型"
 
 #: src/pages/shell/sidebar-rail.tsx:98
-#: src/pages/shell/your-turn.tsx:188
+#: src/pages/shell/your-turn.tsx:191
 msgid "Your turn"
 msgstr ""
 

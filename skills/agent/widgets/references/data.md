@@ -12,7 +12,7 @@ For choosing between options, use the [Comparison](#comparison) structure instea
 The kit turns each column heading into a sort button and sets `aria-sort`.
 Keep at most three short columns. Use cards for long descriptions or extra fields.
 Show values beside marks. Never make a tooltip, hover, pan, or zoom necessary.
-For two series, the kit varies bar opacity and uses both headings in the legend.
+For two series, the kit draws the second in muted grey and uses both headings in the legend.
 
 ## Template: KPIs, bars, sortable table
 

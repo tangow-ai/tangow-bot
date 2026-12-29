@@ -200,7 +200,7 @@ msgid "{0} in · {1} out"
 msgstr "{0} giriş · {1} çıkış"
 
 #. placeholder {0}: item.status.busyBotName
-#: src/pages/ComputerSettingsPanel.tsx:124
+#: src/pages/ComputerSettingsPanel.tsx:125
 msgid "{0} is using it"
 msgstr ""
 
@@ -659,6 +659,10 @@ msgstr "Uygulama URL’si"
 msgid "Appearance"
 msgstr "Görünüm"
 
+#: src/pages/ComputerSettingsPanel.tsx:210
+msgid "Applies the next time the computer starts"
+msgstr ""
+
 #: src/components/teach/SkillDraftCard.tsx:126
 msgid "Approval boundaries"
 msgstr "Onay sınırları"
@@ -930,7 +934,7 @@ msgid "Bots are working"
 msgstr "Botlar çalışıyor"
 
 #. placeholder {0}: item.bots.map((bot) => bot.name).join(", ")
-#: src/pages/ComputerSettingsPanel.tsx:116
+#: src/pages/ComputerSettingsPanel.tsx:117
 msgid "Bots: {0}"
 msgstr ""
 
@@ -946,7 +950,11 @@ msgstr ""
 msgid "Briefcase"
 msgstr ""
 
-#: src/pages/ComputerSettingsPanel.tsx:80
+#: src/pages/ComputerSettingsPanel.tsx:186
+msgid "Browser proxy"
+msgstr ""
+
+#: src/pages/ComputerSettingsPanel.tsx:81
 msgid "Busy. Try again when idle."
 msgstr ""
 
@@ -1588,7 +1596,7 @@ msgstr "Otomatik inceleme yüklenemedi"
 msgid "Could not load bots. Reload to try again."
 msgstr ""
 
-#: src/pages/ComputerSettingsPanel.tsx:91
+#: src/pages/ComputerSettingsPanel.tsx:92
 msgid "Could not load computers"
 msgstr ""
 
@@ -1715,6 +1723,10 @@ msgstr "Grup kaydedilemedi"
 msgid "Could not save model"
 msgstr "Model kaydedilemedi"
 
+#: src/pages/ComputerSettingsPanel.tsx:216
+msgid "Could not save proxy"
+msgstr ""
+
 #: src/pages/bot-page/RoutineCreateForm.tsx:61
 msgid "Could not save routine"
 msgstr "Rutin kaydedilemedi"
@@ -1767,11 +1779,11 @@ msgid "Could not update agent access"
 msgstr "Agent erişimi güncellenemedi"
 
 #: src/components/ComputerMaintenanceActions.tsx:67
-#: src/pages/ComputerSettingsPanel.tsx:83
+#: src/pages/ComputerSettingsPanel.tsx:84
 msgid "Could not update computer"
 msgstr "Bilgisayar güncellenemedi"
 
-#: src/pages/ComputerSettingsPanel.tsx:93
+#: src/pages/ComputerSettingsPanel.tsx:94
 msgid "Could not update computers"
 msgstr ""
 
@@ -2540,7 +2552,7 @@ msgstr "Örnek dinle"
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "Merhaba, yanıtları sesli okuduğumda böyle duyulacağım."
 
-#: src/pages/shell/shell-overlays.tsx:492
+#: src/pages/shell/shell-overlays.tsx:495
 msgid "Hide direct messages"
 msgstr ""
 
@@ -3214,7 +3226,7 @@ msgstr "Eşleşen bot yok"
 msgid "No chat apps linked yet."
 msgstr "Henüz bağlı sohbet uygulaması yok."
 
-#: src/pages/ComputerSettingsPanel.tsx:103
+#: src/pages/ComputerSettingsPanel.tsx:104
 msgid "No computers"
 msgstr ""
 
@@ -3327,7 +3339,7 @@ msgstr ""
 msgid "Nothing is still running"
 msgstr "Hâlâ çalışan bir şey yok"
 
-#: src/pages/shell/your-turn.tsx:205
+#: src/pages/shell/your-turn.tsx:208
 msgid "Nothing on your plate."
 msgstr "Masanda bir şey yok."
 
@@ -3415,7 +3427,7 @@ msgstr "Tam pencerede aç"
 msgid "Open in Tangow"
 msgstr ""
 
-#: src/pages/shell/your-turn.tsx:279
+#: src/pages/shell/your-turn.tsx:275
 msgid "Open the conversation with {where}"
 msgstr ""
 
@@ -3581,7 +3593,7 @@ msgstr ""
 msgid "Private"
 msgstr "Özel"
 
-#: src/pages/ComputerSettingsPanel.tsx:115
+#: src/pages/ComputerSettingsPanel.tsx:116
 msgid "Private Computer"
 msgstr ""
 
@@ -3918,7 +3930,7 @@ msgstr ""
 
 #: src/pages/bot-page/page-kit.tsx:54
 #: src/pages/bot-page/page-kit.tsx:90
-#: src/pages/ComputerSettingsPanel.tsx:96
+#: src/pages/ComputerSettingsPanel.tsx:97
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:142
 #: src/pages/shell/library.tsx:367
@@ -4239,7 +4251,7 @@ msgstr ""
 msgid "Show agent steps, and every run in a bot's activity."
 msgstr "Ajan adımlarını ve bir botun etkinliğindeki her çalıştırmayı gösterir."
 
-#: src/pages/shell/shell-overlays.tsx:493
+#: src/pages/shell/shell-overlays.tsx:496
 msgid "Show direct messages"
 msgstr ""
 
@@ -4480,7 +4492,7 @@ msgid "Team"
 msgstr "Takım"
 
 #: src/components/ComputerUpdateProgress.tsx:62
-#: src/pages/ComputerSettingsPanel.tsx:115
+#: src/pages/ComputerSettingsPanel.tsx:116
 #: src/pages/shell/computer-preview.tsx:98
 msgid "Team Computer"
 msgstr "Takım Bilgisayarı"
@@ -4676,7 +4688,7 @@ msgstr "Güncel"
 msgid "Update"
 msgstr "Güncelle"
 
-#: src/pages/ComputerSettingsPanel.tsx:65
+#: src/pages/ComputerSettingsPanel.tsx:66
 msgid "Update all computers"
 msgstr ""
 
@@ -4715,12 +4727,12 @@ msgstr "Güncellendi"
 msgid "Updates"
 msgstr "Güncellemeler"
 
-#: src/pages/ComputerSettingsPanel.tsx:82
+#: src/pages/ComputerSettingsPanel.tsx:83
 msgid "Updates are unavailable on this device"
 msgstr ""
 
 #. placeholder {0}: result.queued.length
-#: src/pages/ComputerSettingsPanel.tsx:74
+#: src/pages/ComputerSettingsPanel.tsx:75
 msgid "Updates queued: {0}"
 msgstr ""
 
@@ -4735,7 +4747,7 @@ msgstr ""
 
 #: src/components/ComputerMaintenanceActions.tsx:127
 #: src/components/SoftwareUpdateSection.tsx:81
-#: src/pages/ComputerSettingsPanel.tsx:65
+#: src/pages/ComputerSettingsPanel.tsx:66
 msgid "Updating…"
 msgstr "Güncelleniyor…"
 
@@ -4761,6 +4773,10 @@ msgstr "Başka bir e-posta kullan"
 #: src/pages/ExternalConversationSettings.tsx:129
 #: src/pages/ExternalConversationSettings.tsx:130
 msgid "Use default guidance"
+msgstr ""
+
+#: src/pages/ComputerSettingsPanel.tsx:215
+msgid "Use socks5://, http:// or https:// with a host and port, without a username or password"
 msgstr ""
 
 #: src/pages/model-settings/model-detail.tsx:318
@@ -4926,7 +4942,7 @@ msgstr "Otomatik yönlendirilmezsen bu sekmeyi kapatabilirsin."
 msgid "You can close this window."
 msgstr "Bu pencereyi kapatabilirsin."
 
-#: src/pages/ComputerSettingsPanel.tsx:121
+#: src/pages/ComputerSettingsPanel.tsx:122
 #: src/pages/shell/side-panel.tsx:354
 msgid "You have control"
 msgstr "Kontrol sende"
@@ -4945,7 +4961,7 @@ msgid "Your default"
 msgstr "Varsayılan modeliniz"
 
 #: src/pages/shell/sidebar-rail.tsx:98
-#: src/pages/shell/your-turn.tsx:188
+#: src/pages/shell/your-turn.tsx:191
 msgid "Your turn"
 msgstr ""
 

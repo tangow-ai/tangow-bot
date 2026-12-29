@@ -188,6 +188,46 @@ describe("spaceInboxItems", () => {
   });
 });
 
+describe("spaceInboxItems with Direct messages placed or hidden", () => {
+  const offers = (items: ReturnType<typeof spaceInboxItems>) =>
+    items.flatMap((item) =>
+      item.type === "heading" ? [[item.title, item.section.directMessages ?? null]] : [],
+    );
+  const filed = space({
+    botSections: [researchSection],
+    bots: [
+      { ...bot, sectionId: "section-1" },
+      { ...bot, id: "bot-2" },
+    ],
+  });
+
+  it("puts Direct messages at its place among the sections and offers to hide it", () => {
+    const items = spaceInboxItems({ ...filed, directMessages: { position: 0, hidden: false } });
+    expect(rowIds(items)).toEqual(["Direct messages", "bot-2", "Research", "bot-1"]);
+    expect(offers(items)).toEqual([
+      ["Direct messages", "hide"],
+      ["Research", null],
+    ]);
+  });
+
+  it("leaves hidden Direct messages out and offers to show it from a section", () => {
+    const items = spaceInboxItems({ ...filed, directMessages: { position: 0, hidden: true } });
+    expect(rowIds(items)).toEqual(["Research", "bot-1"]);
+    expect(offers(items)).toEqual([["Research", "show"]]);
+  });
+
+  it("keeps Direct messages, with nothing to offer, without a section or on an older server", () => {
+    const loose = space({ bots: [bot] });
+    expect(
+      offers(spaceInboxItems({ ...loose, directMessages: { position: null, hidden: true } })),
+    ).toEqual([["Direct messages", null]]);
+    expect(offers(spaceInboxItems(filed))).toEqual([
+      ["Research", null],
+      ["Direct messages", null],
+    ]);
+  });
+});
+
 describe("inboxBlocks", () => {
   const ids = (blocks: ReturnType<typeof inboxBlocks>) =>
     blocks.map((block) => [block.heading?.title ?? null, ...rowIds(block.rows)]);

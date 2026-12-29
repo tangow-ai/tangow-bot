@@ -15,6 +15,9 @@ export const ROW_MARK_SIZE = 40;
 const ROW_GAP = 12;
 const ROW_TEXT_INSET = MARGIN + ROW_MARK_SIZE + ROW_GAP;
 export const SECTION_SPACING = 20;
+/** In All spaces, an open space ends well clear of the next name; folded names stack as a list. */
+export const SPACE_GAP_OPEN = 52;
+export const SPACE_GAP_FOLDED = 0;
 const ROW_MIN_HEIGHT = 56;
 /** A folded section hiding a new message says so with a dot beside its chevron. */
 const UNREAD_DOT = 10;
@@ -316,6 +319,35 @@ export function createHomeStyles() {
       color: tokens.foreground,
       ...nativeTextStyle("title", { size: 20, leading: 25 / 20, weight: 700 }),
       writingDirection: "auto",
+    },
+    // A space's name in All spaces, one step above its sections' names.
+    spaceHeading: {
+      flexDirection: "row",
+      alignItems: "center",
+      minHeight: 48,
+      paddingHorizontal: MARGIN,
+      gap: SECTION_GAP,
+    },
+    // Open, closer to its first section than to the space above, so the space reads as one block.
+    spaceHeadingOpen: { marginBottom: -12 },
+    spaceHeadingName: {
+      flexShrink: 1,
+      color: tokens.foreground,
+      ...nativeTextStyle("title", { size: 28, leading: 34 / 28, weight: 700 }),
+      writingDirection: "auto",
+    },
+    // The name of the space whose chats scroll under the header, held below it.
+    stuckSpace: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      overflow: "hidden",
+    },
+    stuckTitle: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
     },
     chevron: {
       width: 18,
