@@ -1,25 +1,37 @@
 # Agent access
 
-Let an external agent configure one Tangow space, talk to your primary bot, or both. You approve each connection in the browser, choose what it can do, and can revoke it at any time. No hosted service is required: the agent talks to your own server at `/mcp`.
+Connect a coding agent such as Claude Code or Codex CLI to Tangow over MCP. You can ask what you decided last week or set up a team of bots without filling out each form. Your agent connects to your own Tangow server at `/mcp`.
 
-## What an agent can and cannot do
+## Choose what the agent can do
 
-You choose the access when you connect it. To change it later, connect the client again and revoke the old entry.
+Both permissions start off. You can allow either one or both. If the client requests only one, you see only that switch.
 
-| Access | What the agent can do |
+### Read your memory
+
+This permission (`tangow:memory`) covers all your spaces. It does not need a space picker.
+
+- `ask_memory` asks the same search agent your primary bot uses. It searches saved memories, including accessible channel memories, and past conversations. You get an answer and the sources the agent read. It needs an existing primary bot that can use remote memory. Each search can take up to 45 seconds and uses your configured search model, with the primary bot’s model as a fallback. Model usage may cost money and appears under the primary bot.
+- `read_messages` reads your direct conversation with one of your own bots by exact name or ID. It returns messages in chronological order and attachment names. Use `olderCursor` as `before` for the preceding page. It excludes channels, bots shared with you, reasoning, tool steps and exchanges between bots. Archived bots and bots restricted to local models are unavailable.
+
+### Configure a space
+
+This permission (`tangow:configure`) applies to one space. If the client requests configuration and you belong to several spaces, choose one before approving access.
+
+| Tools | What the agent can change |
 | --- | --- |
-| Configure a space | List, create and update bots, groups, routines and skills in that space, and read a short guide for designing a team of bots |
-| Read messages | Read your conversation with your primary bot, wait for its replies and see what it is waiting for |
-| Read and send messages | The same, and send it messages, answer its questions and stop its work |
+| `list_bots`, `create_bot`, `update_bot` | Name, title, description and instructions. Set up your primary bot in Tangow first. A creation key (`spawnKey`) makes a retry safe. |
+| `list_channels`, `create_channel`, `update_channel` | Name, description, bots and which bot answers by default. The same bot membership rules apply as in Tangow. The agent cannot add or remove people. |
+| `list_routines`, `create_routine`, `update_routine` | Name, prompt, recurring schedules, timezone, webhook and GitHub triggers, notifications and whether the routine is active. New schedules use your timezone when available, otherwise UTC. One-time reminders and message triggers stay in Tangow. The agent cannot turn off tool approval. Changing a prompt restores the approval requirement. |
+| `list_skills`, `read_skill`, `create_skill`, `update_skill` | Read skill descriptions, visibility and available Markdown bodies. Create or edit reusable instructions. Read-only skills cannot be edited. For skills on a shared volume, Tangow returns only metadata and an empty body. |
+| `get_team_design_guide` | Read guidance for planning a team with you before making changes. |
 
-An agent cannot delete or archive anything, and it cannot manage credentials or connections. It never reads credentials or connections. Secrets stay with you: enter them in Tangow, and never give one to an agent.
+The agent cannot send messages, start a bot run, approve actions, delete or archive items, or manage credentials or connections. An active routine can run later at its scheduled time or when an event triggers it. Bot instructions and skills can influence what your bots do next.
 
-### Talking to your primary bot
+## What leaves Tangow
 
-- The agent talks to your primary bot only. That bot can use your apps and bots in all your spaces, as when you write to it yourself.
-- A message follows the same approval rules as one you type in Tangow. When the bot needs an approval, a secret or your hands on its computer, the agent can tell you, and you answer in Tangow.
-- A message puts aside a routine or bot the primary bot had proposed. It never discards a waiting mail draft: answer that one in Tangow first.
-- Work handed to another bot can finish later. The agent then has to ask again: Tangow notifies your devices, not the agent.
+Only connect agents you trust. Your agent can send tool results to its model provider, including memory excerpts, direct messages, attachment names and any configuration you let it read. A memory search also sends the question and relevant evidence to the model you use in Tangow. It starts without chat context and adds nothing to a thread.
+
+Tangow masks known deployment secrets and registered agent secrets from your spaces in memory answers, sources and direct messages. **A secret pasted into a message and never registered can still be visible.** Keep secrets out of messages, bot instructions, routine prompts and skills.
 
 ## Before you connect
 
@@ -36,8 +48,8 @@ Each client registers itself with your server (dynamic client registration), ope
 
 | Client | Connection | Checked |
 | --- | --- | --- |
-| [Claude Code](https://code.claude.com/docs/en/mcp) | From your machine | 2026-12-12, no version shown on the manual |
-| [Codex CLI](https://developers.openai.com/codex/mcp/) | From your machine | Not verified, follow the manual |
+| [Claude Code](https://code.claude.com/docs/en/mcp) | From your machine | CLI reference checked 2026-12-29 |
+| [Codex CLI](https://developers.openai.com/codex/cli/reference/) | From your machine | CLI reference checked 2026-12-29 |
 | Cursor desktop | From your machine | Not verified, see Cursor's MCP documentation |
 | [Claude.ai and Claude Desktop](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | From Anthropic's cloud | 2026-12-12, no version shown on the manual |
 
@@ -48,28 +60,37 @@ claude mcp add --transport http tangow https://tangow.example.com/mcp
 claude mcp login tangow
 ```
 
-You can also run `/mcp` in Claude Code, pick the server and sign in from there. `claude mcp remove tangow` forgets the connection on your machine but does not revoke it in Tangow: see [Revoke access](#revoke-access).
+You can also run `/mcp` in Claude Code, pick the server and sign in from there. `claude mcp remove tangow` forgets the connection on your machine but does not revoke it in Tangow. You can [revoke access](#revoke-access) there.
 
-### Codex CLI and Cursor desktop
+### Codex CLI
 
-Add `https://tangow.example.com/mcp` as a remote HTTP server as the manual describes, then use the client's own sign-in for that server. Both connect from your machine.
+```sh
+codex mcp add tangow --url https://tangow.example.com/mcp
+codex mcp login tangow --scopes offline_access,tangow:memory,tangow:configure
+```
+
+If adding the server already opened the browser and you approved access, skip the login command. To request memory alone, omit `,tangow:configure` from the scopes. The `offline_access` scope lets the client refresh its credentials.
+
+### Cursor desktop
+
+Add `https://tangow.example.com/mcp` as a remote HTTP server as the manual describes, then use the client's own sign-in for that server.
 
 ### Claude.ai and Claude Desktop
 
-Add a custom connector from the manual's menu path. Enter the endpoint, choose OAuth, then "Automatic registration (DCR)". These connectors are optional: Anthropic's cloud makes the calls, so the server must be publicly reachable over HTTPS on port 443 (an address with another port is not supported). Tangow itself needs no hosted service.
+Add a custom connector from the manual's menu path. Enter the endpoint, choose OAuth, then "Automatic registration (DCR)". These connectors are optional. Anthropic's cloud makes the calls, so the server must be publicly reachable over HTTPS on port 443 (an address with another port is not supported). Tangow itself needs no hosted service.
 
 ### Check the connection
 
-Ask the agent to run `list_bots`: it should list the bots of the space you chose. If it can only read messages, ask for `read_conversation` instead.
+Ask the agent to run `list_bots` for the space you chose, or use `ask_memory` to look up a past decision. Only tools covered by your permissions appear.
 
 ## Revoke access
 
 Open Settings → Account → Connected apps on web or desktop, find the client, then select Revoke. The client's next call fails right away.
 
-- Reconnecting a client can register it again as a new app: revoke the old entry separately.
+- Reconnecting a client can register it again as a new app. Revoke the old entry separately.
 - Each approval is interactive. Nothing connects without you in the browser.
-- A client that replays an old refresh token outside the short reuse interval is treated as compromised: its access can be cut for every space it was approved for.
+- A client that replays an old refresh token outside the short reuse interval is treated as compromised. Its access can be cut for every space it was approved for.
 
 ## For maintainers
 
-Before a release, connect each client above with a fresh registration (public HTTPS for the cloud clients), revoke it, remove the test connection, and correct this page where a manual has moved on. Record the client version or the ISO date next to its row. The Codex CLI and Cursor rows are waiting for such a check.
+Before a release, connect each client above with a fresh registration (public HTTPS for the cloud clients), revoke it, remove the test connection, and correct this page where a manual has moved on. Record the client version or the ISO date next to its row. The CLI commands above were checked against the manuals. A live client sign-in still needs to be verified.
