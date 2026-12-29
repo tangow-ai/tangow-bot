@@ -111,6 +111,16 @@ export async function mountMcp(app: Hono, deps: McpDeps): Promise<void> {
             { status: 400 },
           );
         }
+        if (Array.isArray(body)) {
+          return Response.json(
+            {
+              jsonrpc: "2.0",
+              id: null,
+              error: { code: -32600, message: "Batch requests are not supported" },
+            },
+            { status: 400 },
+          );
+        }
         const server = new McpServer({ name: "tangow", version }, { instructions: INSTRUCTIONS });
         registerTools({
           server,
@@ -148,17 +158,12 @@ export async function mountMcp(app: Hono, deps: McpDeps): Promise<void> {
 }
 
 /** Tools without inputs may be called without `arguments`: default only that absent field. */
-function defaultToolArguments(body: unknown): unknown {
-  const fix = (message: unknown): unknown => {
-    if (!message || typeof message !== "object") return message;
-    const call = message as { method?: unknown; params?: unknown };
-    if (call.method !== "tools/call") return message;
-    const params = call.params;
-    if (!params || typeof params !== "object" || Array.isArray(params)) return message;
-    if ("arguments" in params && (params as { arguments?: unknown }).arguments !== undefined) {
-      return message;
-    }
-    return { ...call, params: { ...params, arguments: {} } };
-  };
-  return Array.isArray(body) ? body.map(fix) : fix(body);
+function defaultToolArguments(message: unknown): unknown {
+  if (!message || typeof message !== "object") return message;
+  const call = message as { method?: unknown; params?: unknown };
+  if (call.method !== "tools/call") return message;
+  const params = call.params;
+  if (!params || typeof params !== "object" || Array.isArray(params) || "arguments" in params)
+    return message;
+  return { ...call, params: { ...params, arguments: {} } };
 }

@@ -218,8 +218,8 @@ describe("MCP endpoint requests", () => {
     expect((await send()).status).toBe(200);
   });
 
-  it("lets a tool without inputs be called without arguments, alone or in a batch", async () => {
-    const { send } = await mounted();
+  it("defaults omitted arguments on a single call but rejects batches before dispatch", async () => {
+    const { send, recordMcpUse } = await mounted();
     const call = (id: number) => ({
       jsonrpc: "2.0",
       id,
@@ -228,8 +228,9 @@ describe("MCP endpoint requests", () => {
     });
     const single = await (await send({ body: JSON.stringify(call(2)) })).json();
     expect(single.result.content[0].text).toContain("name: team-design");
-    const batch = await (await send({ body: JSON.stringify([call(3), call(4)]) })).json();
-    expect(batch).toHaveLength(2);
-    expect(batch.every((reply: { result?: unknown }) => reply.result)).toBe(true);
+    const batch = await send({ body: JSON.stringify([call(2), call(3)]) });
+    expect(batch.status).toBe(400);
+    expect(await batch.json()).toMatchObject({ error: { code: -32600 } });
+    expect(recordMcpUse).toHaveBeenCalledTimes(1);
   });
 });
