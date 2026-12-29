@@ -91,6 +91,8 @@ function groupEntry(entry: ThreadEntry, own: boolean): ThreadEntry | null {
       return { ...entry, payload: { ...entry.payload, proposal: {} } };
     case "effect.edited":
       return { ...entry, payload: { ...entry.payload, proposal: {} } };
+    case "memory.revised":
+      return { ...entry, payload: { ...entry.payload, facts: [] } };
     default:
       return entry;
   }
