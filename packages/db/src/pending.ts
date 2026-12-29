@@ -1,4 +1,4 @@
-import type { PendingItem } from "@tangow/contracts";
+import type { MessageBlock, PendingItem } from "@tangow/contracts";
 import { sharedWithFilter } from "./bot-sharing.js";
 import type { PrismaClient } from "./client.js";
 import type { SessionEntryRow } from "./sessions.js";
@@ -55,6 +55,41 @@ export async function listPendingForSpaces(
   // Oldest first: the bot that has waited longest leads, and a new card joins the end.
   for (const list of bySpace.values()) list.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   return bySpace;
+}
+
+/**
+ * The approval cards the bot's paused runs in this thread wait on, oldest first, for the person the
+ * run is for. A check-in's cards are its owner's alone, so they are left out unless asked for, and
+ * those from before `since`, when others joined the conversation, always are.
+ */
+export async function pendingApprovalCards(
+  prisma: PrismaClient,
+  run: { threadId: string; botId: string; userId: string },
+  options: { checkIns: boolean; since?: Date },
+): Promise<Extract<MessageBlock, { kind: "ask" }>[]> {
+  const waiting = await prisma.run.findMany({
+    where: {
+      threadId: run.threadId,
+      botId: run.botId,
+      userId: run.userId,
+      status: "waiting_input",
+      ...(options.since ? { createdAt: { gte: options.since } } : {}),
+      ...(options.checkIns
+        ? {}
+        : { OR: [{ routineId: null }, { routine: { is: { internal: null } } }] }),
+    },
+    select: { id: true },
+  });
+  if (waiting.length === 0) return [];
+  const cards = await unansweredLatestCards(
+    prisma,
+    waiting.map(({ id }) => id),
+  );
+  return cards
+    .flatMap(readableEntries)
+    .sort((a, b) => a.ts.localeCompare(b.ts))
+    .flatMap((entry) => askBlockOf(entry) ?? [])
+    .filter((card) => card.approvalEffectId !== undefined);
 }
 
 function unansweredLatestCards(prisma: PrismaClient, runIds: string[]) {
