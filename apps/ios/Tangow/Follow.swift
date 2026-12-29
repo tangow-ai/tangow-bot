@@ -222,7 +222,7 @@ private struct Calls: View {
   }
 }
 
-private struct CallDetail: View {
+struct CallDetail: View {
   let call: StepCall
   @Environment(\.dismiss) private var dismiss
   var body: some View {
