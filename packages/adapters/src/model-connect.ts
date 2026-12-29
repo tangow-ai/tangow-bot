@@ -89,6 +89,7 @@ export function modelCredentialDto(
     provider: string;
     label: string;
     isDefault: boolean;
+    authFailedAt?: Date | null;
     defaultModel?: string | null;
     supportsImages?: boolean;
   },
@@ -100,6 +101,7 @@ export function modelCredentialDto(
     label: row.label,
     hasKey: true,
     isDefault: row.isDefault,
+    ...(row.authFailedAt ? { needsReconnect: true } : {}),
     ...(row.defaultModel ? { modelId: row.defaultModel } : {}),
   };
   if (row.provider !== CONTRACT_OPENAI_COMPAT) return credential;

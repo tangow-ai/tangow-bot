@@ -1,6 +1,11 @@
 import type { JobPublisher } from "@tangow/adapter-kit";
 import type { Actor, Routine, RunActivityRow, SessionEntry } from "@tangow/contracts";
-import { ACTIVE_RUN_STATUSES, classifyRunFailure, isTerminal } from "@tangow/core";
+import {
+  ACTIVE_RUN_STATUSES,
+  classifyRunFailure,
+  isTerminal,
+  notificationsEnabled,
+} from "@tangow/core";
 import type { PrismaClient, ThreadEvents } from "@tangow/db";
 import {
   backgroundTaskLabel,
@@ -35,13 +40,6 @@ export function activityPromptSnippet(
   return promptSnippet(message.text.trim() ? `${label}: ${message.text}` : label, max);
 }
 
-export function activityNotificationsEnabled(
-  groupId: string | null,
-  notifyOnFinish: boolean,
-): boolean {
-  return groupId !== null || notifyOnFinish;
-}
-
 export const RUN_INCLUDE = {
   bot: { select: { name: true, archivedAt: true, notifyOnFinish: true } },
   task: { select: { prompt: true, helperName: true } },
@@ -50,7 +48,10 @@ export const RUN_INCLUDE = {
   thread: {
     select: {
       groupId: true,
-      group: { select: { name: true } },
+      // Who silenced the group, to tell whether the run's own person did.
+      group: {
+        select: { name: true, people: { where: { muted: true }, select: { userId: true } } },
+      },
     },
   },
 } satisfies Prisma.RunInclude;
@@ -68,7 +69,11 @@ export function mapRun(row: RunRow): RunActivityRow {
     threadId: row.threadId,
     status,
     trigger: row.trigger as RunActivityRow["trigger"],
-    notificationsEnabled: activityNotificationsEnabled(row.thread.groupId, row.bot.notifyOnFinish),
+    notificationsEnabled: notificationsEnabled({
+      groupId: row.thread.groupId,
+      notifyOnFinish: row.bot.notifyOnFinish,
+      muted: row.thread.group?.people.some((person) => person.userId === row.userId) ?? false,
+    }),
     promptSnippet: activityPromptSnippet({
       trigger: row.trigger,
       prompt: row.task.prompt,

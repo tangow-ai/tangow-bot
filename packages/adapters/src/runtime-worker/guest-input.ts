@@ -57,7 +57,7 @@ const catalogOf = (request: AgentRunRequest) =>
   request.tools.flatMap((tool) => [tool, ...(tool.catalog ?? []).map((entry) => entry.tool)]);
 
 /** The helpers the bot can start: its harness runs subagents and the profile has work here. */
-const startable = (request: AgentRunRequest, harness: HarnessDeclaration) =>
+export const startable = (request: AgentRunRequest, harness: HarnessDeclaration) =>
   harness.capabilities.includes("subagents") &&
   request.tools.some((tool) => tool.name === "run_subagent")
     ? startableHelpers(catalogOf(request), request.helperProfiles ?? [])
@@ -83,7 +83,11 @@ export const keepsEntry = (rule: ToolRule) => (entry: CatalogEntry) =>
   selectTools([entry.tool], rule).length > 0;
 
 /** The tools one agent is offered: those its harness can use, selected by `rule`. */
-function agentTools(tools: readonly ConnectorTool[], harness: HarnessDeclaration, rule: ToolRule) {
+export function agentTools(
+  tools: readonly ConnectorTool[],
+  harness: HarnessDeclaration,
+  rule: ToolRule,
+) {
   const nativeNames = new Set(nativeToolsForHarness(harness.name).map((tool) => tool.name));
   return selectTools(
     tools
@@ -100,7 +104,7 @@ function agentTools(tools: readonly ConnectorTool[], harness: HarnessDeclaration
   );
 }
 
-const availableHelpers = (profiles: readonly HelperProfile[]) =>
+export const availableHelpers = (profiles: readonly HelperProfile[]) =>
   [
     "<available_helpers>",
     ...profiles.map(
@@ -110,7 +114,7 @@ const availableHelpers = (profiles: readonly HelperProfile[]) =>
     "</available_helpers>",
   ].join("\n");
 
-const withHelperChoice = (
+export const withHelperChoice = (
   schema: ConnectorTool["inputSchema"],
   profiles: readonly HelperProfile[],
 ): ConnectorTool["inputSchema"] => ({

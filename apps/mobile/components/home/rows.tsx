@@ -1,10 +1,7 @@
-import type { RunActivityRow, SearchHit, SpaceBot, SpaceGroup } from "@tangow/contracts";
+import type { SearchHit, SpaceBot, SpaceGroup } from "@tangow/contracts";
 import { sizes } from "@tangow/ui-tokens";
-import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
-import { useMemo } from "react";
 import { Pressable, Text, View } from "react-native";
-import { activityStatusLabel, formatActivityRelativeTime } from "../../lib/activity";
 import type { MobileBot, MobileGroup } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
 import { botTag, formatThreadTime, userInitials as initialsOf } from "../../lib/inbox";
@@ -15,96 +12,15 @@ import { BotAvatar } from "../bot-avatar";
 import { GroupAvatar } from "../group-avatar";
 import { createHomeStyles } from "./styles";
 
-export function ActivitySection({
-  activity,
-  bots,
-}: {
-  activity: { active: RunActivityRow[]; recent: RunActivityRow[] };
-  bots: MobileBot[];
-}) {
-  const styles = useThemedStyles(createHomeStyles);
-  const { t } = useI18n();
-  const router = useRouter();
-  const botsById = useMemo(() => new Map(bots.map((bot) => [bot.id, bot])), [bots]);
-  const openRun = (run: RunActivityRow) => {
-    if (run.groupId) {
-      router.push({
-        pathname: "/group-thread",
-        params: { groupId: run.groupId, name: run.groupName ?? t("Group") },
-      });
-      return;
-    }
-    router.push({ pathname: "/thread", params: { botId: run.botId, name: run.botName } });
-  };
-
-  return (
-    <View style={styles.activitySection}>
-      {activity.active.length > 0 ? (
-        <>
-          <Text style={styles.sectionHeading}>{t("Now")}</Text>
-          {activity.active.map((run) => (
-            <ActivityRow
-              key={run.runId}
-              run={run}
-              bot={botsById.get(run.botId)}
-              onPress={() => openRun(run)}
-            />
-          ))}
-        </>
-      ) : null}
-      {activity.recent.length > 0 ? (
-        <>
-          <Text style={[styles.sectionHeading, activity.active.length > 0 && styles.activityGap]}>
-            {t("Recent")}
-          </Text>
-          {activity.recent.map((run) => (
-            <ActivityRow
-              key={run.runId}
-              run={run}
-              bot={botsById.get(run.botId)}
-              onPress={() => openRun(run)}
-            />
-          ))}
-        </>
-      ) : null}
-    </View>
-  );
-}
-
-function ActivityRow({
-  run,
-  bot,
-  onPress,
-}: {
-  run: RunActivityRow;
-  bot?: MobileBot;
-  onPress: () => void;
-}) {
-  const title = run.groupName ? `${run.botName} · ${run.groupName}` : run.botName;
-  const status = activityStatusLabel(run.status);
-  const preview = run.promptSnippet ? `${run.promptSnippet} · ${status}` : status;
-  const time = formatActivityRelativeTime(run.updatedAt);
-  return (
-    <ConversationRow
-      title={title}
-      preview={preview}
-      time={time}
-      accessibilityLabel={[title, status, time].filter(Boolean).join(", ")}
-      onPress={onPress}
-      avatar={
-        <BotAvatar character={bot?.avatarCharacter} status={run.status} size={sizes.mobileStack} />
-      }
-    />
-  );
-}
-
 function ConversationRow({
   title,
   preview,
+  previewLines = 1,
   avatar,
   tag,
   time,
   unread,
+  muted,
   primary,
   onPress,
   onLongPress,
@@ -113,10 +29,13 @@ function ConversationRow({
 }: {
   title: string;
   preview: string;
+  previewLines?: number;
   avatar: ReactNode;
   tag?: string | null;
   time?: string | null;
   unread?: boolean;
+  /** Its notifications are silenced for this person: the name reads quieter. */
+  muted?: boolean;
   primary?: boolean;
   onPress: () => void;
   onLongPress?: () => void;
@@ -140,7 +59,12 @@ function ConversationRow({
       <View style={styles.rowBody}>
         <View style={styles.titleRow}>
           <Text
-            style={[styles.name, primary && styles.namePrimary, unread && styles.nameUnread]}
+            style={[
+              styles.name,
+              primary && styles.namePrimary,
+              unread && styles.nameUnread,
+              muted && styles.nameMuted,
+            ]}
             numberOfLines={1}
             ellipsizeMode="tail"
           >
@@ -153,7 +77,7 @@ function ConversationRow({
             </Text>
           ) : null}
         </View>
-        <Text style={styles.status} numberOfLines={1}>
+        <Text style={styles.status} numberOfLines={previewLines}>
           {status}
         </Text>
       </View>
@@ -264,10 +188,13 @@ export function GroupRow({
       preview={preview}
       time={time}
       unread={group.unread}
+      muted={group.muted}
       accessibilityLabel={[group.name, group.unread ? t("unread") : null, time, preview]
         .filter(Boolean)
         .join(", ")}
-      accessibilityHint={onLongPress ? t("Long press to pin or move to a section") : undefined}
+      accessibilityHint={
+        onLongPress ? t("Long press to pin, move, or silence notifications") : undefined
+      }
       onPress={onPress}
       onLongPress={onLongPress}
       avatar={

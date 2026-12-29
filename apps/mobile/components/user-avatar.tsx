@@ -13,6 +13,7 @@ export function UserAvatar({
   image,
   size,
   fontSize = Math.max(8, Math.round(size * 0.4)),
+  quiet = false,
   style,
 }: {
   initials: string;
@@ -20,6 +21,8 @@ export function UserAvatar({
   image?: string | null;
   size: number;
   fontSize?: number;
+  /** The account's own disc in a header: as light as the controls around it, like the web rail's. */
+  quiet?: boolean;
   style?: ViewStyle;
 }) {
   const styles = useThemedStyles(createUserAvatarStyles);
@@ -27,7 +30,14 @@ export function UserAvatar({
   const [failedImage, setFailedImage] = useState<string | null>(null);
   const photo = image && image !== failedImage ? image : null;
   return (
-    <View style={[styles.disc, { width: size, height: size, borderRadius: size / 2 }, style]}>
+    <View
+      style={[
+        styles.disc,
+        quiet && styles.quietDisc,
+        { width: size, height: size, borderRadius: size / 2 },
+        style,
+      ]}
+    >
       {photo ? (
         <Image
           source={{ uri: photo }}
@@ -36,7 +46,9 @@ export function UserAvatar({
           onError={() => setFailedImage(photo)}
         />
       ) : (
-        <Text style={[styles.initials, { fontSize }]}>{initials}</Text>
+        <Text style={[styles.initials, quiet && styles.quietInitials, { fontSize }]}>
+          {initials}
+        </Text>
       )}
     </View>
   );
@@ -54,6 +66,12 @@ function createUserAvatarStyles() {
     initials: {
       color: tokens.chatUserForeground,
       fontWeight: "600",
+    },
+    quietDisc: {
+      backgroundColor: tokens.secondary,
+    },
+    quietInitials: {
+      color: tokens.secondaryForeground,
     },
   });
 }

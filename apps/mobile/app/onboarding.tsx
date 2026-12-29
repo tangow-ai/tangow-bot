@@ -1,7 +1,9 @@
+import { useOnboardingClaude } from "@tangow/chat-ui/harness-auth";
+import { CLAUDE_CODE_PROVIDER } from "@tangow/contracts";
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { Linking, Pressable, Text } from "react-native";
+import { Alert, Linking, Pressable, Text } from "react-native";
 import {
   OnboardingField,
   OnboardingFrame,
@@ -10,6 +12,7 @@ import {
 } from "../components/onboarding-frame";
 import { useModelProviders } from "../components/providers/use-model-providers";
 import { ShimmerText } from "../components/shimmer-text";
+import { harnessAuth, rpc } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 import { leaveOnboarding } from "../lib/primary-onboarding";
@@ -18,7 +21,7 @@ import { nativeTextStyle } from "../lib/typography";
 const OTHER_MODEL = "__tangow_other_model__";
 
 /** What the step asks for: a key, a subscription sign-in, its wait, or a server of one's own. */
-type ModelView = "key" | "subscription" | "waiting" | "server";
+type ModelView = "claude" | "key" | "subscription" | "waiting" | "server";
 
 /** "Plug in a brain.": the new account's model, before anything else. */
 export default function Onboarding() {
@@ -32,17 +35,26 @@ export default function Onboarding() {
   const [manualModel, setManualModel] = useState(false);
 
   const { selected, oauth } = m;
-  const view: ModelView = m.isOpenAiCompatible
-    ? "server"
-    : oauth
-      ? "waiting"
-      : m.subscriptionSignIn && !(m.acceptsKey && keyChosen)
-        ? "subscription"
-        : "key";
+  const claude = useOnboardingClaude(
+    m.me?.needsModel ? m.me.userId : undefined,
+    harnessAuth,
+    (url) => void Linking.openURL(url).catch(() => Alert.alert(t("Try again"))),
+    (model) => rpc("models/setDefault", model),
+    m.reload,
+  );
+  const view: ModelView = claude.selected
+    ? "claude"
+    : m.isOpenAiCompatible
+      ? "server"
+      : oauth
+        ? "waiting"
+        : m.subscriptionSignIn && !(m.acceptsKey && keyChosen)
+          ? "subscription"
+          : "key";
   /** Once the account has a model, the eyes open and the step moves on. */
   const awake = m.me?.needsModel === false;
-  const connecting = m.pending === "connect";
-  const held = m.loading || connecting || awake;
+  const connecting = m.pending === "connect" || claude.saving;
+  const held = m.loading || connecting || awake || (claude.selected && claude.busy);
   const ready = Boolean(
     selected &&
       m.modelId.trim() &&
@@ -105,16 +117,21 @@ export default function Onboarding() {
     />
   );
   const providerLabel = (id: string, name: string) => (id === "openai-codex" ? "ChatGPT" : name);
+  const provider = claude.selected ? CLAUDE_CODE_PROVIDER : m.provider;
+  const options = m.groups.map((group) => ({
+    value: group.id,
+    label: providerLabel(group.id, group.name),
+  }));
+  if (claude.available)
+    options.unshift({ value: CLAUDE_CODE_PROVIDER, label: t("Claude subscription") });
   const providerRow = {
     label: t("Provider"),
-    value: providerLabel(m.provider, m.groups.find((group) => group.id === m.provider)?.name ?? ""),
-    options: m.groups.map((group) => ({
-      value: group.id,
-      label: providerLabel(group.id, group.name),
-    })),
-    selected: m.provider,
+    value: options.find((option) => option.value === provider)?.label ?? "",
+    options,
+    selected: provider,
     onSelect: (next: string) => {
-      if (next === m.provider) return;
+      if (next === provider) return;
+      claude.select(next);
       m.chooseProvider(next);
       setKeyChosen(false);
       setManualModel(false);
@@ -122,7 +139,31 @@ export default function Onboarding() {
   };
 
   let fields: ReactNode;
-  if (view === "waiting" && oauth) {
+  if (view === "claude") {
+    fields = (
+      <>
+        <OnboardingMenus rows={[providerRow]} disabled={held} />
+        {claude.pending ? (
+          <>
+            {linkTo(claude.pending.verificationUri, "claude.ai")}
+            <OnboardingField
+              placeholder={t("Authorization code")}
+              accessibilityLabel={t("Authorization code")}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="off"
+              secureTextEntry
+              editable={!held}
+              value={claude.code}
+              onChangeText={claude.setCode}
+              returnKeyType="go"
+              onSubmitEditing={claude.proceed}
+            />
+          </>
+        ) : null}
+      </>
+    );
+  } else if (view === "waiting" && oauth) {
     const [before, after = ""] = (
       oauth.mode === "auth-url"
         ? t("Finish signing in at {host}, then paste the code or the page’s address here.")
@@ -264,28 +305,37 @@ export default function Onboarding() {
 
   const action = failed
     ? { label: t("Try again"), onPress: m.reload, busy: false }
-    : view === "subscription"
+    : view === "claude"
       ? {
-          label: signInLabel,
-          onPress: () => void m.startSubscriptionSignIn(),
-          busy: m.oauthPending || awake,
-          disabled: m.loading,
+          label: claude.pending ? t("Submit") : claude.connected ? t("Continue") : t("Sign in"),
+          onPress: claude.proceed,
+          busy: held,
+          disabled: claude.disabled,
         }
-      : view === "waiting"
+      : view === "subscription"
         ? {
-            label: t("Submit"),
-            onPress: () => void m.submitOAuthCode(),
-            busy: awake,
-            disabled: oauth?.mode !== "auth-url" || !m.pasteCode.trim(),
+            label: signInLabel,
+            onPress: () => void m.startSubscriptionSignIn(),
+            busy: m.oauthPending || awake,
+            disabled: m.loading,
           }
-        : {
-            label: t("Continue"),
-            onPress: () => void m.connectKey(),
-            busy: connecting || awake,
-            disabled: !ready,
-          };
+        : view === "waiting"
+          ? {
+              label: t("Submit"),
+              onPress: () => void m.submitOAuthCode(),
+              busy: awake,
+              disabled: oauth?.mode !== "auth-url" || !m.pasteCode.trim(),
+            }
+          : {
+              label: t("Continue"),
+              onPress: () => void m.connectKey(),
+              busy: connecting || awake,
+              disabled: !ready,
+            };
 
-  const links = awake ? null : (view === "subscription" || view === "waiting") && m.acceptsKey ? (
+  const links = awake ? null : claude.pending && !claude.busy ? (
+    <OnboardingLink label={t("Cancel")} onPress={claude.cancel} />
+  ) : (view === "subscription" || view === "waiting") && m.acceptsKey ? (
     <OnboardingLink label={t("Or paste an API key")} onPress={chooseKey} />
   ) : view === "waiting" ? (
     <OnboardingLink label={t("Cancel")} onPress={m.cancelOAuth} />
@@ -295,20 +345,25 @@ export default function Onboarding() {
     <OnboardingLink label={t("Add API key")} onPress={chooseKey} />
   ) : null;
 
+  const loading = !failed && !awake && claude.available === undefined;
   return (
     <OnboardingFrame
       scene="model"
       title={t("Plug in a brain.")}
       awake={awake}
       onAwake={() => void leaveOnboarding(m.me?.primaryBotId, router)}
-      status={m.error}
+      status={claude.error ? t("Try again") : m.error}
       waiting={
-        connecting ? t("Connecting…") : view === "waiting" ? t("Waiting for sign-in…") : null
+        connecting
+          ? t("Connecting…")
+          : view === "waiting" || claude.pending
+            ? t("Waiting for sign-in…")
+            : null
       }
-      action={action}
-      links={links}
+      action={loading ? undefined : action}
+      links={loading ? null : links}
     >
-      {fields}
+      {loading ? null : fields}
     </OnboardingFrame>
   );
 }

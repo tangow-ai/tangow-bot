@@ -11,10 +11,10 @@ import {
   serializeComposerPrompt,
   skillInDraft,
 } from "@tangow/core";
-import type { ComposerState } from "@tangow/ui-web";
+import type { ComposerShellProps, ComposerState } from "@tangow/ui-web";
 import { Button, ComposerShell, cn, StopContour } from "@tangow/ui-web";
 import { ArrowUp } from "lucide-react";
-import type { ClipboardEvent, KeyboardEvent, RefObject } from "react";
+import type { ClipboardEvent, KeyboardEvent, ReactNode, RefObject } from "react";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isFilePaste } from "../../lib/pending-attachments";
 import type { MessageItem } from "../../lib/thread-items";
@@ -69,6 +69,8 @@ export const Composer = memo(function Composer({
   chatSettings,
   recentWriting,
   onDictatingChange,
+  variant = "capsule",
+  leading,
 }: {
   activeName?: string;
   /** The bot whose pending question the next send answers, from the roster. */
@@ -120,6 +122,9 @@ export const Composer = memo(function Composer({
   recentWriting?: () => readonly string[];
   /** Files dropped on the conversation are ignored while dictating, as they are while `disabled`. */
   onDictatingChange?: (dictating: boolean) => void;
+  /** `bar`: the macOS quick bar's top row, `leading` before the field and nothing to attach. */
+  variant?: ComposerShellProps["variant"];
+  leading?: ReactNode;
 }) {
   const { t } = useLingui();
   const [draft, setDraft] = useState("");
@@ -328,8 +333,8 @@ export const Composer = memo(function Composer({
   }
 
   // Attachments stay unchanged while dictating: a file dropped or pasted in
-  // is ignored the same way it already is while `disabled`.
-  const attachDisabled = disabled || isDictating;
+  // is ignored the same way it already is while `disabled`. The bar takes none.
+  const attachDisabled = disabled || isDictating || variant === "bar";
   useEffect(() => {
     onDictatingChange?.(isDictating);
   }, [isDictating, onDictatingChange]);
@@ -383,7 +388,10 @@ export const Composer = memo(function Composer({
     <fieldset
       data-slot="composer"
       aria-label={t`Message composer`}
-      className="relative z-30 m-0 min-w-0 border-0 pt-3 pb-5"
+      className={cn(
+        "relative z-30 m-0 min-w-0 border-0",
+        variant === "capsule" ? "pt-3 pb-5" : "p-0",
+      )}
     >
       <ComposerNotices
         sendError={sendError}
@@ -425,6 +433,8 @@ export const Composer = memo(function Composer({
         ref={shellRef}
         data-testid="composer-bar"
         state={composerState}
+        variant={variant}
+        leading={leading}
         attachments={
           (rewindArtifacts?.length ?? 0) > 0 ||
           pendingAttachments.length > 0 ||
@@ -441,11 +451,13 @@ export const Composer = memo(function Composer({
           ) : undefined
         }
         attach={
-          <AttachButton
-            inputRef={fileInputRef}
-            onPick={onAttachmentPick}
-            disabled={disabled || isDictating}
-          />
+          variant === "capsule" ? (
+            <AttachButton
+              inputRef={fileInputRef}
+              onPick={onAttachmentPick}
+              disabled={disabled || isDictating}
+            />
+          ) : undefined
         }
         trailing={
           isDictating ? undefined : (

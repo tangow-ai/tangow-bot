@@ -19,6 +19,11 @@ export interface ComposerShellProps extends Omit<ComponentPropsWithoutRef<"div">
   attachments?: ReactNode;
   state?: ComposerState;
   /**
+   * `bar` is the top row of the macOS quick bar: no glass of its own (the bar is the surface),
+   * 11 around, and 12 between its parts, so a 28 avatar sits 14 from the edge.
+   */
+  variant?: "capsule" | "bar";
+  /**
    * Dictation mode's own row, under the field: × on the left, the waveform in
    * the middle (this component's own four bars), then this content on the
    * right (the ✓ disc, plus Stop when a reply is running). Only drawn while
@@ -37,6 +42,7 @@ export const ComposerShell = forwardRef<HTMLDivElement, ComposerShellProps>(func
     trailing,
     attachments,
     state = "idle",
+    variant = "capsule",
     dictationCancel,
     dictationConfirm,
     className,
@@ -45,16 +51,22 @@ export const ComposerShell = forwardRef<HTMLDivElement, ComposerShellProps>(func
   ref,
 ) {
   const dictating = state === "dictating";
+  const bar = variant === "bar";
   return (
     <div
       ref={ref}
       data-slot="composer-shell"
       data-state={state}
+      data-variant={variant}
       className={cn(
-        "rk-glass-control flex min-h-12 flex-col justify-end gap-1.5 rounded-composer p-1.75 motion-safe:transition-shadow motion-safe:duration-(--duration-hover) motion-safe:ease-quiet",
-        dictating
-          ? "shadow-none ring-2 ring-inset ring-foreground"
-          : "focus-within:shadow-composer-focus",
+        "flex flex-col justify-end gap-1.5",
+        bar
+          ? "p-2.75"
+          : "rk-glass-control min-h-12 rounded-composer p-1.75 motion-safe:transition-shadow motion-safe:duration-(--duration-hover) motion-safe:ease-quiet",
+        !bar &&
+          (dictating
+            ? "shadow-none ring-2 ring-inset ring-foreground"
+            : "focus-within:shadow-composer-focus"),
         className,
       )}
       {...props}
@@ -64,10 +76,10 @@ export const ComposerShell = forwardRef<HTMLDivElement, ComposerShellProps>(func
           {attachments}
         </div>
       ) : null}
-      <div className="flex items-end gap-2">
+      <div className={cn("flex items-end", bar ? "gap-3" : "gap-2")}>
         {attach}
         {leading}
-        <div data-slot="composer-shell-field" className="min-w-0 flex-1 px-1">
+        <div data-slot="composer-shell-field" className={cn("min-w-0 flex-1", !bar && "px-1")}>
           {children}
         </div>
         {trailing}

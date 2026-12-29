@@ -106,6 +106,11 @@ function browserRunningFunction(profile: string, pidFile: string) {
     "      candidate=${arg#--user-data-dir=}",
     `      if [ "$candidate" = ${shellQuote(profile)} ] || { [ -d "$candidate" ] && [ -d ${shellQuote(profile)} ] && [ "$candidate" -ef ${shellQuote(profile)} ]; }; then profile_match=1; break; fi`,
     '    done 2>/dev/null <"/proc/$pid/cmdline" || continue',
+    // Chrome can rewrite its process title, leaving every argument in one space-joined string.
+    '    if [ "$profile_match" -eq 0 ]; then',
+    `      cmdline=$(tr '\\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null) || continue`,
+    `      if [[ " $cmdline " == *" --user-data-dir="${shellQuote(profile)}" "* ]]; then profile_match=1; fi`,
+    "    fi",
     '    [ "$profile_match" -eq 1 ] || continue',
     `    printf %s "$pid" >${pidFile}`,
     "    return 0",
@@ -141,7 +146,7 @@ function browserLauncherCommand(
 // Browser.close flushes cookies and profile databases; SIGTERM alone can discard recent cookies.
 const CLOSE_BROWSER = `import base64, json, os, socket, sys, urllib.request
 pid = sys.argv[1]
-args = open('/proc/' + pid + '/cmdline', 'rb').read().split(b'\\0')
+args = open('/proc/' + pid + '/cmdline', 'rb').read().replace(b'\\0', b' ').split()
 port = next(int(arg.split(b'=')[1]) for arg in reversed(args) if arg.startswith(b'--remote-debugging-port='))
 with urllib.request.urlopen('http://127.0.0.1:' + str(port) + '/json/version', timeout=2) as response:
     endpoint = json.load(response)['webSocketDebuggerUrl']

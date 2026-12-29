@@ -1,6 +1,8 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import { useOnboardingClaude } from "@tangow/chat-ui/harness-auth";
 import type { IntegrationSetupState } from "@tangow/contracts";
 import {
+  CLAUDE_CODE_PROVIDER,
   DEFAULT_MODEL_CONTEXT_WINDOW,
   DEFAULT_MODEL_MAX_TOKENS,
   OPENAI_COMPATIBLE_PROVIDER_ID,
@@ -14,7 +16,7 @@ import type { FormEvent, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { ModelCatalogEntry } from "../lib/model-auth";
-import { rpc, selectSpace } from "../lib/rpc";
+import { harnessAuth, rpc, selectSpace } from "../lib/rpc";
 import { useModelOAuthSignIn } from "../lib/use-model-oauth-signin";
 import { IntegrationsStep } from "./onboarding-integrations";
 import type { FirstBotChoice } from "./onboarding-picker";
@@ -41,7 +43,7 @@ function providerLabel(entry: ModelCatalogEntry): string {
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** What the model step asks for: a key, a subscription sign-in, its wait, or a server of one's own. */
-type ModelView = "key" | "subscription" | "waiting" | "server";
+type ModelView = "claude" | "key" | "subscription" | "waiting" | "server";
 type StepError = { text: string; field?: "key" | "url" | "code" };
 
 export function OnboardingPage() {
@@ -51,6 +53,7 @@ export function OnboardingPage() {
   const [integrationSetup, setIntegrationSetup] = useState<IntegrationSetupState | null>(null);
   const needsIntegrationSetup = integrationSetup?.needsSetup ?? false;
   const [integrationServers, setIntegrationServers] = useState<string[]>([]);
+  const [modelUserId, setModelUserId] = useState<string>();
   const [catalog, setCatalog] = useState<ModelCatalogEntry[]>([]);
   const [provider, setProvider] = useState("openrouter");
   const [modelId, setModelId] = useState("");
@@ -64,6 +67,13 @@ export function OnboardingPage() {
   const resetOpenAiCompatibleProbe = modelProbe.reset;
   /** `awake` plays the connected frames, the button held, before the next step. */
   const [phase, setPhase] = useState<"idle" | "connecting" | "awake">("idle");
+  const claude = useOnboardingClaude(
+    modelUserId,
+    harnessAuth,
+    (url) => window.open(url, "_blank", "noopener,noreferrer"),
+    rpc.models.setDefault,
+    () => setPhase("awake"),
+  );
   const [error, setError] = useState<StepError | null>(null);
   const primaryBotId = useRef<string | null>(null);
   const leavingRef = useRef(false);
@@ -108,8 +118,10 @@ export function OnboardingPage() {
           setProvider(preferred.provider);
           setModelId(preferred.provider === OPENAI_COMPATIBLE_PROVIDER_ID ? "" : preferred.id);
         }
-        if (me.needsModel) setStep("model");
-        else if (integrations?.needsSetup) setStep("integrations");
+        if (me.needsModel) {
+          setModelUserId(me.userId);
+          setStep("model");
+        } else if (integrations?.needsSetup) setStep("integrations");
         else void leaveForBot();
       })
       .catch(() => void leaveForBot());
@@ -136,14 +148,17 @@ export function OnboardingPage() {
   const subscriptionSignIn = selected?.signIn !== undefined;
   const acceptsKey = selected?.auth !== "oauth";
   const signInLabel = selected?.oauthLabel ?? t`Sign in`;
-  const view: ModelView = isOpenAiCompatible
-    ? "server"
-    : oauth
-      ? "waiting"
-      : subscriptionSignIn && !(acceptsKey && keyChosen)
-        ? "subscription"
-        : "key";
-  const busy = phase !== "idle";
+  const view: ModelView = claude.selected
+    ? "claude"
+    : isOpenAiCompatible
+      ? "server"
+      : oauth
+        ? "waiting"
+        : subscriptionSignIn && !(acceptsKey && keyChosen)
+          ? "subscription"
+          : "key";
+  const busy = phase !== "idle" || (claude.selected && claude.busy);
+  const activeProvider = claude.selected ? CLAUDE_CODE_PROVIDER : provider;
   const canSaveModel = Boolean(
     selected &&
       modelId.trim() &&
@@ -167,7 +182,8 @@ export function OnboardingPage() {
   }
 
   function selectProvider(nextProvider: string) {
-    if (nextProvider === provider) return;
+    if (nextProvider === activeProvider) return;
+    claude.select(nextProvider);
     cancelOAuthAttempt();
     setProvider(nextProvider);
     setApiKey("");
@@ -245,7 +261,9 @@ export function OnboardingPage() {
   function submitModel(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    if (view === "subscription") {
+    if (claude.selected) {
+      claude.proceed();
+    } else if (view === "subscription") {
       void startSubscriptionSignIn({
         provider,
         modelId,
@@ -312,7 +330,7 @@ export function OnboardingPage() {
     return <FirstBotStep onChoose={(choice) => choosePrimaryBot(botId, choice)} />;
   }
 
-  if (step === "model") {
+  if (step === "model" && claude.available !== undefined) {
     const link = (label: ReactNode, onClick: () => void) => (
       <button type="button" className="rk-onboarding-link" disabled={busy} onClick={onClick}>
         {label}
@@ -348,13 +366,15 @@ export function OnboardingPage() {
           />
         }
         status={
-          error ? (
+          claude.error ? (
+            <Trans>Try again</Trans>
+          ) : error ? (
             error.text
-          ) : phase === "connecting" ? (
+          ) : phase === "connecting" || claude.saving ? (
             <Shimmer>
               <Trans>Connecting…</Trans>
             </Shimmer>
-          ) : view === "waiting" ? (
+          ) : view === "waiting" || claude.pending ? (
             <Shimmer>
               <Trans>Waiting for sign-in…</Trans>
             </Shimmer>
@@ -362,7 +382,25 @@ export function OnboardingPage() {
         }
         actions={
           <>
-            {view === "subscription" ? (
+            {claude.selected ? (
+              <>
+                <Button
+                  type="submit"
+                  size="full"
+                  disabled={busy || claude.disabled}
+                  aria-busy={claude.busy}
+                >
+                  {claude.pending ? (
+                    <Trans>Submit</Trans>
+                  ) : claude.connected ? (
+                    <Trans>Continue</Trans>
+                  ) : (
+                    <Trans>Sign in</Trans>
+                  )}
+                </Button>
+                {claude.pending ? link(<Trans>Cancel</Trans>, claude.cancel) : null}
+              </>
+            ) : view === "subscription" ? (
               <Button
                 type="submit"
                 size="full"
@@ -405,17 +443,41 @@ export function OnboardingPage() {
         <FloatingSelect
           id="provider"
           label={<Trans>Provider</Trans>}
-          value={provider}
+          value={activeProvider}
           disabled={busy}
           onChange={(e) => selectProvider(e.target.value)}
         >
+          {claude.available ? (
+            <option value={CLAUDE_CODE_PROVIDER}>{t`Claude subscription`}</option>
+          ) : null}
           {providers.map((entry) => (
             <option key={entry.provider} value={entry.provider}>
               {providerLabel(entry)}
             </option>
           ))}
         </FloatingSelect>
-        {view === "waiting" && oauth?.mode === "auth-url" ? (
+        {claude.selected ? (
+          claude.pending ? (
+            <>
+              <a
+                href={claude.pending.verificationUri}
+                target="_blank"
+                rel="noreferrer"
+                className="text-foreground underline"
+              >
+                claude.ai
+              </a>
+              <FloatingField
+                id="claude-code"
+                type="password"
+                label={<Trans>Authorization code</Trans>}
+                autoComplete="off"
+                value={claude.code}
+                onChange={(event) => claude.setCode(event.target.value)}
+              />
+            </>
+          ) : null
+        ) : view === "waiting" && oauth?.mode === "auth-url" ? (
           <>
             <p>
               <Trans>

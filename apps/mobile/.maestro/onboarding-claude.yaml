@@ -1,0 +1,23 @@
+appId: ${APP_ID}
+name: Claude subscription setup
+---
+# Run against an offline model setup fixture with a disconnected login and a pending browser callback.
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///onboarding"
+- extendedWaitUntil:
+    visible: "Plug in a brain."
+    timeout: 30000
+- assertVisible: ".*Claude subscription.*"
+- assertNotVisible: "Model"
+- takeScreenshot: "onboarding-claude"
+- tapOn: "Sign in"
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Authorization code"
+    timeout: 20000
+- takeScreenshot: "onboarding-claude-sign-in"
+- tapOn: "Cancel"
+- assertVisible: "Sign in"

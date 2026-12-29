@@ -4,6 +4,7 @@ import {
   botDisplayColor,
   characterById,
   cropForSize,
+  pickFreeCharacter,
 } from "./avatar-characters.js";
 import { UpdateBotInput } from "./domain.js";
 import { ONBOARDING_BOTS } from "./onboarding-bots.js";
@@ -27,6 +28,16 @@ describe("avatar characters", () => {
     expect(UpdateBotInput.safeParse({ botId: "bot_1", avatarCharacter: "nobody" }).success).toBe(
       false,
     );
+  });
+});
+
+describe("pickFreeCharacter", () => {
+  it("never picks a used character while free ones remain, then draws among the least used", () => {
+    const ids: string[] = AVATAR_CHARACTERS.map((character) => character.id);
+    expect(pickFreeCharacter(["scout", "atlas", null], () => 0)).toBe("ivy");
+    expect(pickFreeCharacter(["scout", "atlas", null], () => 0.999)).toBe(ids.at(-1));
+    expect(pickFreeCharacter([...ids, ...ids.filter((id) => id !== "ivy")])).toBe("ivy");
+    expect(pickFreeCharacter([...ids, ...ids], () => 0)).toBe("scout");
   });
 });
 

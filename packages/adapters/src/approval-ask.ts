@@ -1,8 +1,9 @@
 import type { AskDraft, MessageBlock } from "@tangow/contracts";
-import type { RoutineCard } from "@tangow/core";
+import type { ChannelProposal, RoutineCard } from "@tangow/core";
 import {
   askDraftDetail,
   CARD_VALUE_MAX_LENGTH,
+  channelCardBlock,
   draftSentLine,
   draftSentTo,
   isWholeField,
@@ -38,6 +39,8 @@ export function buildApprovalAskBlock(
     reviewReason?: string;
     /** A routine proposal card, as resolved before it shows. */
     routineCard?: RoutineCard;
+    /** A channel proposal card, as resolved before it shows. */
+    channelCard?: ChannelProposal;
     runUserId?: string;
     /** The run owner's name, shown as the sender of a draft. */
     runUserName?: string;
@@ -51,6 +54,7 @@ export function buildApprovalAskBlock(
   // so the card shows exactly what will be created; a second pass would only inflate short secrets.
   if (toolName === "spawn_bot") return spawnBotApprovalBlock(effectId, args, options?.runUserId);
   if (options?.routineCard) return routineCardBlock(effectId, options.routineCard);
+  if (options?.channelCard) return channelCardBlock(effectId, options.channelCard);
   const summary = describeApprovalAction(toolName, args);
   const owner = options?.runUserId
     ? {

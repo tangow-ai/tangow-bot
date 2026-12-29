@@ -25,7 +25,7 @@ export function VoiceSettingsOverlay({
   /** Render panel body only for the shared Settings shell. */
   embedded?: boolean;
   onBusyChange?: (busy: boolean) => void;
-  /** Keys are connected in the account Providers section. */
+  /** Keys are connected in the account Connections section. */
   onOpenProviders?: () => void;
 }) {
   const { t } = useLingui();
@@ -151,7 +151,7 @@ export function VoiceSettingsOverlay({
         {connectedCatalog.length > 1 ? (
           <div className="flex min-h-0 shrink-0 flex-col md:w-[280px]">
             <div className="mb-3 text-[13.5px] text-muted-foreground">
-              <Trans>Providers</Trans>
+              <Trans>Connections</Trans>
             </div>
             <div className="rk-scroll rounded-card bg-group shadow-group md:overflow-y-auto">
               {connectedCatalog.map((entry) => (

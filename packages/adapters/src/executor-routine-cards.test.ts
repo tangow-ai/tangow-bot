@@ -7,13 +7,22 @@ import type {
   AgentRuntimeEvent,
   ConnectorCall,
 } from "@tangow/adapter-kit";
-import { BOT_MESSAGE_MAX_HOPS, BOT_OFFER_PROPOSALS, withProposalKey } from "@tangow/core";
+import { runContinueJob } from "@tangow/adapter-kit";
+import {
+  BOT_MESSAGE_MAX_HOPS,
+  BOT_OFFER_PROPOSALS,
+  CONFIRM_CHANNEL_ERROR,
+  PROPOSAL_EFFECTS,
+  PROPOSE_CHANNEL_PLACE_ERROR,
+  withProposalKey,
+} from "@tangow/core";
 import { approvalEffectKey } from "@tangow/core/node/approval-effect-key";
-import { Prisma } from "@tangow/db";
+import { IsolationError, Prisma } from "@tangow/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isApprovalPausedResult } from "./approval-effect.js";
 import type * as AutoReviewModule from "./auto-review.js";
 import { runAutoReviewJudge } from "./auto-review.js";
+import { createChannelFromProposal } from "./channel-proposal.js";
 import type * as ComputerLifecycleModule from "./computer-lifecycle.js";
 import { createRunExecutor } from "./executor.js";
 import { recordingSessionLog } from "./session-log/recording.test-support.js";
@@ -26,6 +35,8 @@ vi.mock("./computer-lifecycle.js", async (importOriginal) => ({
   acquireComputerExecutionLease: async () => null,
   provisionComputer: async () => ({ id: "computer-1", kind: "docker" }),
 }));
+
+vi.mock("./channel-proposal.js", () => ({ createChannelFromProposal: vi.fn() }));
 
 vi.mock("./auto-review.js", async (importOriginal) => ({
   ...(await importOriginal<typeof AutoReviewModule>()),
@@ -90,6 +101,12 @@ const inThread = (effect: Effect) => ({ ...effect, run: { threadId: runOf(effect
 
 type ToolCall = { name: string; args: Record<string, unknown> };
 type Row = Record<string, unknown>;
+
+const usableBotsOfUser = [
+  { id: "bot-1", name: "Assistant", spaceId: "space-1" },
+  { id: "bot-2", name: "Planner", spaceId: "space-1" },
+  { id: "bot-3", name: "Ops", spaceId: "space-2" },
+];
 
 const routine = {
   name: "schedule_create",
@@ -165,11 +182,21 @@ function fixture(
     connections?: Row[];
     /** The apps the bot's owner declared. */
     connectors?: Row[];
+    /** The bot is the user's primary bot, in their personal space beside a shared one. */
+    primary?: boolean;
+    /** The run answers a message the user typed. */
+    userSource?: boolean;
   } = {},
 ) {
   const effects: Effect[] = [...(options.effects ?? [])];
   const log = recordingSessionLog();
   const appended: Row[] = [...(options.events ?? [])];
+  const userSource = options.userSource
+    ? { type: "user.message", payload: { blocks: [{ kind: "text", text: "Plan Lisbon" }] } }
+    : null;
+  if (userSource) {
+    log.sessionEntry.findUnique.mockImplementation((async () => userSource) as never);
+  }
   const results: unknown[] = [];
   const run: Row = {
     id: "run-1",
@@ -181,7 +208,7 @@ function fixture(
     userId: options.member ? "member-1" : "user-1",
     status: "queued",
     trigger: options.trigger ?? "user",
-    sourceMessageId: null,
+    sourceMessageId: options.userSource ? "message-1" : null,
     routineId: options.routineId ?? null,
     requireToolApproval: options.requireToolApproval ?? true,
     leaseFence: 0,
@@ -203,10 +230,16 @@ function fixture(
     findMany: vi.fn(async ({ where }: { where?: EffectWhere } = {}) =>
       effects.filter((effect) => effectMatches(effect, where)).map(inThread),
     ),
-    findFirst: vi.fn(async ({ where }: { where: EffectWhere }) => {
-      const found = effects.find((effect) => effectMatches(effect, where));
-      return found ? inThread(found) : null;
-    }),
+    findFirst: vi.fn(
+      async ({ where, orderBy }: { where: EffectWhere; orderBy?: { createdAt?: "desc" }[] }) => {
+        const matching = effects.filter((effect) => effectMatches(effect, where));
+        // Like Prisma, newest first when asked.
+        if (orderBy?.[0]?.createdAt === "desc") {
+          matching.sort((a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0));
+        }
+        return matching[0] ? inThread(matching[0]) : null;
+      },
+    ),
     findUnique: vi.fn(
       async ({ where }: { where: { id?: string; idempotencyKey?: string } }) =>
         effects.find((effect) =>
@@ -269,7 +302,12 @@ function fixture(
         connectors: options.connectors ?? [],
       })),
       findFirst: vi.fn(async () => ({ visibility: "private" })),
-      findMany: vi.fn(async () => []),
+      // The bots of a lookup by id the user can use; bot-9 is someone else's.
+      findMany: vi.fn(async ({ where }: { where?: { id?: { in?: string[] } } } = {}) =>
+        options.primary && where?.id?.in
+          ? usableBotsOfUser.filter((bot) => where.id!.in!.includes(bot.id))
+          : [],
+      ),
     },
     attempt: {
       count: vi.fn(async () => 0),
@@ -282,7 +320,8 @@ function fixture(
         id: "thread-1",
         groupId: options.groupId ?? null,
         sessionId: "session-main",
-        botId: "bot-1",
+        // A group's thread is no bot's own.
+        botId: options.groupId ? null : "bot-1",
         nextEventSeq: 2,
       })),
       findFirst: vi.fn(async () => ({ groupId: options.groupId ?? null })),
@@ -300,6 +339,8 @@ function fixture(
     },
     chatGroup: {
       findUnique: vi.fn(async () => ({ name: "Trip", description: "", members: [], people: [] })),
+      findMany: vi.fn(async () => [{ name: "Kitchen works", spaceId: "space-1" }]),
+      create: vi.fn(),
     },
     routine: {
       create: routineCreate,
@@ -324,8 +365,21 @@ function fixture(
         (options.connections ?? []).filter((row) => routineMatches(row, where)),
       ),
     },
-    user: { findUnique: async () => null },
-    spaceMember: { findUnique: async () => ({ modelAuto: false }) },
+    user: { findUnique: async () => (options.primary ? { primaryBotId: "bot-1" } : null) },
+    spaceMember: {
+      findUnique: async () => ({ modelAuto: false }),
+      findFirst: async () => ({ spaceId: "space-1" }),
+      findMany: async () => [
+        { space: { id: "space-1", name: "Home", organization: { name: "Me" } } },
+        { space: { id: "space-2", name: "Team", organization: { name: "Acme" } } },
+      ],
+    },
+    botSection: {
+      findMany: async () => [
+        { id: "section-1", name: "Travel", spaceId: "space-1" },
+        { id: "section-2", name: "Clients", spaceId: "space-2" },
+      ],
+    },
     spaceModelCategory: { findMany: async () => [] },
     spaceModelPreference: { findFirst: vi.fn(async () => null) },
     userModelCredential: { findFirst: vi.fn(async () => null) },
@@ -451,6 +505,8 @@ function fixture(
       enqueue.mock.calls.flatMap(([job]) =>
         job.name === "routine.wakeup" ? [job.availableAt] : [],
       ),
+    /** Every background job the run queued. */
+    queued: () => enqueue.mock.calls.map(([job]) => job),
     skills: () =>
       listUserSkills(userSkillsRoot(dataDir, run as { spaceId: string; userId: string })),
     askBlock,
@@ -473,11 +529,12 @@ function fixture(
           ? { id: cardId }
           : null) as never);
       log.sessionEntry.findUnique.mockImplementation((async ({ where }: { where: Row }) =>
-        where.id === cardId ? { sessionId: "session-main" } : null) as never);
+        where.id === cardId ? { sessionId: "session-main" } : userSource) as never);
     },
     send,
     /** The accounts the run's tools were discovered with. */
     connected: () => discoverTools.mock.calls[0]?.[0].connectedConnections,
+    chatGroupCreate: (prisma.chatGroup as { create: ReturnType<typeof vi.fn> }).create,
     instructions: () =>
       (runtimeRun.mock.calls[0]?.[0] as AgentRunRequest | undefined)?.instructions,
     /** Every turn the runtime was asked for. */
@@ -986,6 +1043,295 @@ describe("a routine the bot proposes on its own", () => {
         expect.objectContaining({ payload: { target: "m2", failed: true } }),
       ]);
     });
+  });
+});
+
+describe("a channel the primary bot proposes", () => {
+  const trip = {
+    name: "Lisbon trip",
+    bot_ids: ["bot-2", "bot-1"],
+    section: "Travel",
+    brief: "Plan four days in Lisbon in May.\nBudget 1500 EUR.",
+  };
+  const propose = (args: Record<string, unknown> = {}) => ({
+    name: "create_channel",
+    args: { ...trip, ...args },
+  });
+  const offered = (f: ReturnType<typeof fixture>) => ({
+    tool: f.requests()[0]!.tools.some((tool) => tool.name === "create_channel"),
+    rule: f.instructions()?.includes("- Acme · Team: sections: Clients; channels: none") ?? false,
+  });
+
+  it("shows a Create channel card with the resolved request and creates nothing", async () => {
+    const f = fixture({ primary: true });
+    await f.play([[propose()]]);
+    expect(offered(f)).toEqual({ tool: true, rule: true });
+    const request = {
+      name: "Lisbon trip",
+      brief: "Plan four days in Lisbon in May.\nBudget 1500 EUR.",
+      space: { id: "space-1", name: null },
+      section: { id: "section-1", name: "Travel" },
+      bots: [
+        { id: "bot-2", name: "Planner" },
+        { id: "bot-1", name: "Assistant" },
+      ],
+      proposalKey: "lisbon trip",
+    };
+    expect(f.effects).toEqual([
+      expect.objectContaining({ kind: "channel_proposal", status: "intended", request }),
+    ]);
+    expect(f.askBlock()).toEqual({
+      kind: "ask",
+      approvalEffectId: "effect-1",
+      text: "Create channel?",
+      detail: [
+        "name: Lisbon trip",
+        "section: Travel",
+        "bots: Planner, Assistant",
+        "brief:",
+        "  Plan four days in Lisbon in May.",
+        "  Budget 1500 EUR.",
+      ].join("\n"),
+      status: "pending",
+      actions: [
+        { id: "allow", label: "Create channel", outcome: "created" },
+        { id: "deny", label: "Not now", outcome: "cancelled" },
+      ],
+      proposal: "channel",
+      channel: {
+        name: "Lisbon trip",
+        section: "Travel",
+        bots: request.bots,
+        brief: request.brief,
+      },
+    });
+    expect(f.chatGroupCreate).not.toHaveBeenCalled();
+    expect(f.send).not.toHaveBeenCalled();
+  });
+
+  it("names a shared space first and masks a run secret in the brief", async () => {
+    const f = fixture({ primary: true, secrets: ["hunter2-secret"] });
+    await f.play([
+      [propose({ bot_ids: ["bot-3"], section: "Clients", brief: "Use key hunter2-secret." })],
+    ]);
+    expect(f.effects).toEqual([
+      expect.objectContaining({
+        request: expect.objectContaining({
+          brief: "Use key [redacted].",
+          space: { id: "space-2", name: "Acme · Team" },
+        }),
+      }),
+    ]);
+    expect(f.askBlock()).toMatchObject({
+      detail: [
+        "space: Acme · Team",
+        "name: Lisbon trip",
+        "section: Clients",
+        "bots: Ops",
+        "brief:",
+        "  Use key [redacted].",
+      ].join("\n"),
+      channel: { space: "Acme · Team", brief: "Use key [redacted]." },
+    });
+  });
+
+  it.each([
+    ["in a group", { primary: true, groupId: "group-1" }],
+    ["for a bot that is not the primary", {}],
+    [
+      "on a follow-up to what the user typed",
+      { primary: true, trigger: "follow_up", userSource: true },
+    ],
+  ])("is neither offered nor shown %s", async (_case, options) => {
+    const f = fixture(options);
+    await f.play([[propose()]]);
+    expect(offered(f)).toEqual({ tool: false, rule: false });
+    expect(f.results).toEqual([{ error: PROPOSE_CHANNEL_PLACE_ERROR }]);
+    expect(f.effects).toEqual([]);
+    expect(f.askBlock()).toBeUndefined();
+  });
+
+  it.each([
+    ["a name shaped like a link", { name: "www.lisbon.example" }],
+    ["hidden text in the brief", { brief: "Plan Lisbon\u200b" }],
+    ["a bot the user cannot use", { bot_ids: ["bot-2", "bot-9"] }],
+    ["bots of two spaces", { bot_ids: ["bot-2", "bot-3"] }],
+    ["a section the user does not have there", { section: "Clients" }],
+  ])("refuses %s without a card", async (_case, args) => {
+    const f = fixture({ primary: true });
+    await f.play([[propose(args)]]);
+    expect(f.results).toEqual([{ error: expect.any(String) }]);
+    expect(f.effects).toEqual([]);
+    expect(f.askBlock()).toBeUndefined();
+  });
+
+  it("holds back any new channel card for a day after a Not now in another run", async () => {
+    const declined = (hoursAgo: number): Effect => ({
+      id: "effect-earlier",
+      runId: "run-0",
+      kind: "channel_proposal",
+      idempotencyKey: "earlier-key",
+      status: "denied",
+      request: { name: "Kitchen works", proposalKey: "kitchen works" },
+      createdAt: new Date(Date.now() - hoursAgo * 60 * 60 * 1000),
+      answeredAt: new Date(Date.now() - hoursAgo * 60 * 60 * 1000),
+    });
+    const recent = fixture({ primary: true, effects: [declined(2)] });
+    await recent.play([[propose()]]);
+    expect(recent.results).toEqual([{ error: PROPOSAL_EFFECTS.channel_proposal.declinedBefore }]);
+    expect(recent.askBlock()).toBeUndefined();
+
+    const dayOld = fixture({ primary: true, effects: [declined(25)] });
+    await dayOld.play([[propose()]]);
+    expect(dayOld.askBlock()).toMatchObject({ proposal: "channel" });
+  });
+
+  describe("once the user said yes", () => {
+    const stored = {
+      name: "Lisbon trip",
+      brief: trip.brief,
+      space: { id: "space-1", name: null },
+      section: { id: "section-1", name: "Travel" },
+      bots: [
+        { id: "bot-2", name: "Planner" },
+        { id: "bot-1", name: "Assistant" },
+      ],
+      proposalKey: "lisbon trip",
+    };
+    const card = (status: string, changes: Partial<Effect> = {}): Effect => ({
+      id: "effect-card",
+      runId: "run-1",
+      kind: "channel_proposal",
+      idempotencyKey: approvalEffectKey("run-1", "channel_proposal", trip),
+      status,
+      request: stored,
+      createdAt: new Date(),
+      answeredAt: new Date(),
+      ...changes,
+    });
+    const hoursAgo = (hours: number) => new Date(Date.now() - hours * 60 * 60 * 1000);
+    const typed = (answered = 1, created = 0) =>
+      card("denied", {
+        result: { outcome: "dismissed" },
+        answeredAt: hoursAgo(answered),
+        createdAt: hoursAgo(created),
+      });
+    const done = { ok: true as const, groupId: "group-new", name: "Lisbon trip" };
+    const create = vi.mocked(createChannelFromProposal);
+    const owner = { userId: "user-1", primaryBot: { id: "bot-1", name: "Assistant" } };
+
+    beforeEach(() => {
+      // As its transaction does: the card's effect leaves the state it was read in, once.
+      create.mockReset().mockImplementation(async (prisma, effect) => {
+        const moved = await prisma.externalEffect.updateMany({
+          where: { id: effect.id, status: effect.status },
+          data: { status: "completed", result: done },
+        });
+        if (moved.count !== 1) throw new Error("This channel card was already settled.");
+        return { result: done, threadId: "thread-new", leadRunId: "run-lead", eventSeq: 1 };
+      });
+    });
+
+    it("creates the stored channel on Create channel, whatever the resumed call says, once", async () => {
+      const f = fixture({ primary: true, effects: [card("approved")] });
+      f.showCard("m2", "effect-card");
+      await f.play([[propose({ name: "Something else", bot_ids: ["bot-1"], brief: "Other" })]]);
+      await f.play([[propose()]]);
+      expect(create).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        { id: "effect-card", status: "executing" },
+        stored,
+        owner,
+      );
+      expect(f.results).toEqual([done, done]);
+      expect(f.queued()).toContainEqual(runContinueJob("run-lead"));
+      expect(f.applied()).toEqual([
+        expect.objectContaining({
+          payload: { target: "m2", groupId: "group-new", spaceId: "space-1" },
+        }),
+      ]);
+    });
+
+    it.each([
+      [
+        "a bot the user can no longer use",
+        { primary: true },
+        "A bot of this channel or its space is no longer the user's to use.",
+      ],
+      ["a bot that is no longer the primary", {}, PROPOSE_CHANNEL_PLACE_ERROR],
+    ])("marks the card failed and creates nothing for %s", async (_case, options, error) => {
+      create.mockRejectedValueOnce(new IsolationError());
+      const f = fixture({ ...options, effects: [card("approved")] });
+      f.showCard("m2", "effect-card");
+      await f.play([[propose()]]);
+      expect(f.results).toEqual([{ error }]);
+      expect(f.effects).toEqual([
+        expect.objectContaining({ status: "completed", result: { error } }),
+      ]);
+      expect(f.applied()).toEqual([
+        expect.objectContaining({ payload: { target: "m2", failed: true } }),
+      ]);
+    });
+
+    it("creates what a typed yes agreed to, once, and the card reads created", async () => {
+      const f = fixture({ primary: true, effects: [typed()] });
+      f.showCard("m2", "effect-card");
+      await f.play([[propose({ confirmed: true })], [propose({ confirmed: true })]]);
+      expect(create).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        { id: "effect-card", status: "denied" },
+        stored,
+        owner,
+      );
+      expect(f.results).toEqual([done, done]);
+      expect(f.effects).toHaveLength(1);
+      expect(f.applied()).toEqual([
+        expect.objectContaining({
+          payload: { target: "m2", groupId: "group-new", spaceId: "space-1" },
+        }),
+      ]);
+    });
+
+    it.each([
+      ["with no card put away by typing", {}, [], {}, CONFIRM_CHANNEL_ERROR],
+      ["after a Not now", {}, [card("denied")], {}, CONFIRM_CHANNEL_ERROR],
+      ["for another channel", {}, [typed()], { name: "Porto trip" }, CONFIRM_CHANNEL_ERROR],
+      ["a day after the reply", {}, [typed(25)], {}, CONFIRM_CHANNEL_ERROR],
+      [
+        "for a card the thread has since moved past",
+        {},
+        [
+          typed(2, 3),
+          card("denied", {
+            id: "effect-newer",
+            idempotencyKey: "newer-key",
+            request: { ...stored, name: "Porto trip", proposalKey: "porto trip" },
+          }),
+        ],
+        {},
+        CONFIRM_CHANNEL_ERROR,
+      ],
+      ["in a group", { groupId: "group-1" }, [typed()], {}, PROPOSE_CHANNEL_PLACE_ERROR],
+      [
+        "on a run the user did not type",
+        { trigger: "follow_up", userSource: true },
+        [typed()],
+        {},
+        PROPOSE_CHANNEL_PLACE_ERROR,
+      ],
+    ])(
+      "refuses confirmed: true %s, creating nothing",
+      async (_case, options, effects, args, error) => {
+        const f = fixture({ primary: true, ...options, effects });
+        f.showCard("m2", "effect-card");
+        await f.play([[propose({ ...args, confirmed: true })]]);
+        expect(f.results).toEqual([{ error }]);
+        expect(create).not.toHaveBeenCalled();
+        expect(f.effects).toEqual(effects);
+        expect(f.applied()).toEqual([]);
+        expect(f.askBlock()).toBeUndefined();
+      },
+    );
   });
 });
 

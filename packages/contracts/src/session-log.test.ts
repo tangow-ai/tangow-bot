@@ -103,28 +103,79 @@ describe("SessionEntrySchema", () => {
 });
 
 it.each(["user.message", "assistant.text"])(
-  "reads %s with retired charts while preserving other blocks",
+  "reads %s without the blocks of a kind it does not know",
   (type) => {
-    const blocks = [
-      { kind: "text", text: "Kept" },
-      { kind: "chart", name: "Retired", spec: {}, data: [] },
-    ];
     const parsed = SessionEntrySchema.parse({
       ...envelope,
       botId: "bot-1",
       runId: "run-1",
       type,
-      payload: { blocks, ...(type === "user.message" ? { source: "app" } : {}) },
+      payload: {
+        blocks: [
+          { kind: "text", text: "Kept" },
+          { kind: "chart", name: "Retired", spec: {}, data: [] },
+          { kind: "from_a_later_release", text: "Newer" },
+        ],
+        ...(type === "user.message" ? { source: "app" } : {}),
+      },
     });
     expect(parsed.payload).toMatchObject({ blocks: [{ kind: "text", text: "Kept" }] });
-    expect(
-      SessionEntrySchema.safeParse({
-        ...envelope,
-        botId: "bot-1",
-        runId: "run-1",
-        type,
-        payload: { blocks: [{ kind: "unknown" }], source: "app" },
-      }).success,
-    ).toBe(false);
   },
 );
+
+it("still rejects a block of a known kind that is malformed", () => {
+  expect(
+    SessionEntrySchema.safeParse({
+      ...envelope,
+      botId: "bot-1",
+      runId: "run-1",
+      type: "assistant.text",
+      payload: { blocks: [{ kind: "text" }] },
+    }).success,
+  ).toBe(false);
+});
+
+describe("a proposal card of a kind this build does not know", () => {
+  const unknownCard = {
+    kind: "ask",
+    text: "Create a digest?",
+    status: "pending",
+    proposal: "from_a_later_release",
+    actions: [{ id: "allow", label: "Create" }],
+  };
+
+  it("reads as the plain card on an assistant.ask", () => {
+    const parsed = SessionEntrySchema.parse({
+      ...envelope,
+      botId: "bot-1",
+      runId: "run-1",
+      type: "assistant.ask",
+      payload: { block: unknownCard },
+    });
+    expect(parsed.payload).toMatchObject({
+      block: { kind: "ask", text: "Create a digest?", actions: [{ id: "allow" }] },
+    });
+    expect(parsed.payload).toMatchObject({ block: { proposal: undefined } });
+  });
+
+  it("reads inside a message's blocks, with the card it created", () => {
+    const parsed = SessionEntrySchema.parse({
+      ...envelope,
+      botId: "bot-1",
+      runId: "run-1",
+      type: "assistant.text",
+      payload: {
+        blocks: [
+          { kind: "text", text: "Kept" },
+          { ...unknownCard, created: { kind: "from_a_later_release", id: "x", label: "Digest" } },
+        ],
+      },
+    });
+    expect(parsed.payload).toMatchObject({
+      blocks: [{ kind: "text" }, { kind: "ask", text: "Create a digest?" }],
+    });
+    expect(parsed.payload).toMatchObject({
+      blocks: [{}, { proposal: undefined, created: undefined }],
+    });
+  });
+});

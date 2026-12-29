@@ -1,4 +1,5 @@
 import { useAskCard } from "@tangow/chat-ui/ask-card";
+import { InlineMarkdown } from "@tangow/chat-ui/native";
 import type { AskCardBlock, AskForm, AskSettledView, Presenter, ViewChange } from "@tangow/core";
 import { motion, radii, sizes } from "@tangow/ui-tokens";
 import { useEffect, useRef, useState } from "react";
@@ -386,7 +387,13 @@ export function QuestionCard({
     return (
       <FramedBlock
         lead={lead}
-        question={<Text {...questionProps}>{question.text}</Text>}
+        question={
+          <Text {...questionProps}>
+            <InlineMarkdown palette={tokens} onLongPress={questionProps.onLongPress}>
+              {question.text}
+            </InlineMarkdown>
+          </Text>
+        }
         consequence={block.detail}
         actions={actions}
       >

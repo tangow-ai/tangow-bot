@@ -251,6 +251,11 @@ export type TypographyTokens = typeof typography;
 /** Space — layout dimensions from the Quiet grid, in px. */
 export const space = {
   sidebar: 280,
+  /** The sidebar's list column, 264 wide beside the 56 rail. */
+  sidebarPane: 264,
+  /** The sidebar's rail of tabs; wider in the desktop app while the column is hidden, to hold the window controls. */
+  rail: 56,
+  railChrome: 88,
   thread: 800,
   header: 56,
   panel: 384,
@@ -260,6 +265,10 @@ export const space = {
   block: 520,
   /** Web/desktop composer field: `max-h-composer-field` before it scrolls internally. */
   composerField: 220,
+  /** The macOS quick bar opened by the global shortcut: `w-quick-bar`. */
+  quickBar: 680,
+  /** The quick bar's messages before they scroll inside it: `max-h-quick-bar-thread`. */
+  quickBarThread: 404,
 } as const satisfies Record<string, number>;
 
 export type SpaceKey = keyof typeof space;
@@ -429,6 +438,14 @@ export const sizes = {
   /** Mobile: the send / stop disc inside a target. */
   composerAction: 36,
   capsule: 36,
+  /** The rail: the primary bot's avatar, a tab, and the account. */
+  railAvatar: 44,
+  railTab: 40,
+  railAccount: 32,
+  /** A hairline between panes: the rail and the list column. */
+  hairline: 0.5,
+  /** How far a list fades out under a bar floating over its foot. */
+  fadeFoot: 48,
   mobileStack: 44,
   /** Mobile: the primary bot's avatar, pinned above every space in the inbox. */
   mobilePrimary: 56,
@@ -461,6 +478,9 @@ export const sizes = {
   mentionGlyph: 16,
   /** Space between a mention's glyph and its name. */
   mentionGap: 4,
+  /** A section's clay object in the sidebar header, and in the grid where it is chosen. */
+  sectionIcon: 20,
+  sectionIconChoice: 56,
   /** Height of a share bar: the usage screen's split of spend. */
   shareBar: 8,
   /** A field with a floating label, and the same on a short phone screen. */

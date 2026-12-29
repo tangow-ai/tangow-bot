@@ -20,15 +20,19 @@ function policyFixture(url = appUrl) {
     isDestroyed: vi.fn(() => false),
     getURL: vi.fn(() => url),
   } as unknown as WebContents;
-  let app: { webContents: WebContents; url: string } | null = { webContents: contents, url };
-  installSessionPermissions(session, () => app);
+  type App = { webContents: WebContents; url: string };
+  let apps: App[] = [{ webContents: contents, url }];
+  installSessionPermissions(session, () => apps);
   const requestHandler = setPermissionRequestHandler.mock.calls[0]?.[0] as RequestHandler;
   const checkHandler = setPermissionCheckHandler.mock.calls[0]?.[0] as CheckHandler;
   return {
     contents,
     session,
-    setApp: (next: typeof app) => {
-      app = next;
+    setApp: (next: App | null) => {
+      apps = next ? [next] : [];
+    },
+    setApps: (next: App[]) => {
+      apps = next;
     },
     request(
       permission: Parameters<RequestHandler>[1] = "media",
@@ -196,6 +200,20 @@ describe("desktop session permissions", () => {
     expect(policy.check("notifications", { ...details, embeddingOrigin: undefined }, null)).toBe(
       false,
     );
+  });
+
+  it("grants the quick bar's window as it does the main window, and nothing beside them", () => {
+    const policy = policyFixture();
+    const bar = { ...policy.contents } as WebContents;
+    const popup = { ...policy.contents } as WebContents;
+    policy.setApps([
+      { webContents: policy.contents, url: appUrl },
+      { webContents: bar, url: appUrl },
+    ]);
+    expect(policy.request("media", {}, bar)).toBe(true);
+    expect(policy.check("media", {}, bar)).toBe(true);
+    expect(policy.request("media", {}, popup)).toBe(false);
+    expect(policy.check("media", {}, popup)).toBe(false);
   });
 
   it("denies setup and storage probes before an app exists", () => {

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clearSpaceSelection, selectedSpaceId, selectSpace } from "./rpc.js";
+import { clearSpaceSelection, rpc, selectedSpaceId, selectSpace, setWindowSpace } from "./rpc.js";
 
 afterEach(() => {
+  setWindowSpace(null);
   vi.unstubAllGlobals();
 });
 
@@ -47,5 +48,26 @@ describe("space selection storage", () => {
 
     expect(selectSpace("space-support")).toBe(true);
     expect(setItem).toHaveBeenCalledWith("tangow:space-id", "space-support");
+  });
+});
+
+describe("window space", () => {
+  async function spaceOfNextCall() {
+    const fetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response());
+    vi.stubGlobal("fetch", fetch);
+    await rpc.me().catch(() => undefined);
+    return new Headers(fetch.mock.calls[0]?.[1]?.headers).get("x-tangow-space-id");
+  }
+
+  it("scopes calls to the window's space without touching the stored selection", async () => {
+    const setItem = vi.fn();
+    const localStorage = { getItem: () => "space-app", setItem, removeItem: vi.fn() };
+    vi.stubGlobal("window", { localStorage, location: { origin: "http://localhost" } });
+
+    expect(await spaceOfNextCall()).toBe("space-app");
+
+    setWindowSpace("space-primary");
+    expect(await spaceOfNextCall()).toBe("space-primary");
+    expect(setItem).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { ComputerListItem, SpaceMemoryConfig } from "@tangow/contracts";
+import type { MissingModelAccount } from "@tangow/core";
 import {
   Button,
   Dialog,
@@ -23,11 +24,10 @@ import { ProfileSettingsPanels, UpdatesSettingsPanel } from "./AccountSettingsOv
 import { BackCapsule } from "./BackCapsule";
 import { SettingsGroup } from "./bot-page/page-kit";
 import { ComputerSettingsPanel } from "./ComputerSettingsPanel";
-import { DecisionModelSettingsPanel } from "./DecisionModelSettingsPanel";
 import { MemorySettingsOverlay } from "./MemorySettingsOverlay";
-import { ModelSettingsOverlay } from "./ModelSettingsOverlay";
+import { ModelSettingsPanel } from "./ModelSettingsPanel";
 import type { ProviderDetail } from "./ProvidersSettings";
-import { ProvidersSettings } from "./ProvidersSettings";
+import { ProvidersSettings, providerDetailOf } from "./ProvidersSettings";
 import { SpaceGeneralSettings } from "./SpaceGeneralSettings";
 import type { SettingsSection } from "./settings-sections";
 import {
@@ -55,7 +55,9 @@ export function SettingsOverlay({
   initials,
   image,
   initialSection = null,
+  initialAccount = null,
   isDeploymentOwner = false,
+  primaryBotName,
   messagingEnabled = false,
   onOpenMessaging,
   memoryConfig,
@@ -73,7 +75,10 @@ export function SettingsOverlay({
   initials: string;
   image: string | null;
   initialSection?: SettingsSection | null;
+  /** Opens Connections on the account a model needs. */
+  initialAccount?: MissingModelAccount | null;
   isDeploymentOwner?: boolean;
+  primaryBotName?: string;
   messagingEnabled?: boolean;
   onOpenMessaging?: () => void;
   memoryConfig: SpaceMemoryConfig | null | undefined;
@@ -95,9 +100,13 @@ export function SettingsOverlay({
   );
   // A phone shows the list of sections until one is chosen; a window always shows one.
   const section = phone ? chosen : (chosen ?? "profile");
-  // A phone also pushes a chosen provider over the Providers list. The choice is kept at
+  // A phone also pushes a chosen provider over the Connections list. The choice is kept at
   // any width, so a window narrowed to a phone keeps the provider it was showing.
-  const [chosenProvider, setProviderDetail] = useState<ProviderDetail | null>(null);
+  const [chosenProvider, setProviderDetail] = useState<ProviderDetail | null>(
+    initialAccount && initialSection === "providers"
+      ? providerDetailOf(initialAccount, t`Account`)
+      : null,
+  );
   const providerDetail = phone && section === "providers" ? chosenProvider : null;
   function setSection(next: SettingsSection | null) {
     setProviderDetail(null);
@@ -169,6 +178,7 @@ export function SettingsOverlay({
 
   const spaceLabelId = useId();
   const currentSpace = spaces.find((space) => space.id === currentSpaceId);
+  const isOwner = currentSpace?.canRename === true;
   const spaceSwitcher = (
     <SpaceSwitcher
       labelId={spaceLabelId}
@@ -291,8 +301,7 @@ export function SettingsOverlay({
                 section === "providers" ||
                 section === "models" ||
                 section === "voice" ||
-                section === "memory" ||
-                section === "decision-model"
+                section === "memory"
                   ? "flex flex-col overflow-hidden"
                   : "rk-scroll overflow-y-auto overscroll-contain px-6 pb-6 pt-5 sm:px-8 sm:pb-8"
               }`}
@@ -313,10 +322,12 @@ export function SettingsOverlay({
                   name={name}
                   initials={initials}
                   isDeploymentOwner={isDeploymentOwner}
+                  primaryBotName={primaryBotName}
                 />
               ) : null}
               {section === "providers" ? (
                 <ProvidersSettings
+                  initialProvider={initialAccount?.provider}
                   onBusyChange={setProvidersBusy}
                   stacked={phone}
                   detailOpen={providerDetail !== null}
@@ -331,7 +342,7 @@ export function SettingsOverlay({
                   onOpenMessaging={
                     onOpenMessaging ? () => leaveSettings(onOpenMessaging) : undefined
                   }
-                  onOpenDecisionModel={() => setSection("decision-model")}
+                  onOpenDecisionModel={isOwner ? () => setSection("models") : undefined}
                 />
               ) : null}
               {section === "usage" ? <UsageSettingsPanel panelRef={usageRef} /> : null}
@@ -345,7 +356,7 @@ export function SettingsOverlay({
                 <UpdatesSettingsPanel isDeploymentOwner={isDeploymentOwner} />
               ) : null}
               {section === "models" ? (
-                <ModelSettingsOverlay embedded onClose={requestClose} />
+                <ModelSettingsPanel isOwner={isOwner} onBusyChange={setDecisionModelBusy} />
               ) : null}
               {section === "memory" ? (
                 <MemorySettingsOverlay
@@ -355,9 +366,6 @@ export function SettingsOverlay({
                   onConfigChange={onMemoryConfigChange}
                   onBusyChange={setMemoryBusy}
                 />
-              ) : null}
-              {section === "decision-model" ? (
-                <DecisionModelSettingsPanel onBusyChange={setDecisionModelBusy} />
               ) : null}
               {section === "voice" ? (
                 <VoiceSettingsOverlay

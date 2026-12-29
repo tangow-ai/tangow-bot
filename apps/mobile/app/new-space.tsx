@@ -1,15 +1,17 @@
 import type { Space } from "@tangow/contracts";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useNavigation, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, ScrollView, Text, TextInput } from "react-native";
 import { rpc, selectSpace } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
+import { backToTabList } from "../lib/tab-navigation";
 
 export default function NewSpace() {
   const { t } = useI18n();
   const tokens = useMobileTokens();
   const router = useRouter();
+  const navigation = useNavigation();
   const [name, setName] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,12 +25,10 @@ export default function NewSpace() {
       const space = await rpc<Space>("spaces/create", { name: trimmed });
       if (!(await selectSpace(space.id))) {
         Alert.alert(t("Space created"), t("It could not be opened. Try again from the sidebar."));
-        router.dismissAll();
-        router.replace("/");
+        backToTabList(router, navigation.getState());
         return;
       }
-      router.dismissAll();
-      router.replace("/");
+      backToTabList(router, navigation.getState());
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t("Could not create space"));
       setPending(false);

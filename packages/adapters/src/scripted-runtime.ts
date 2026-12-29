@@ -219,6 +219,17 @@ export function inferScript(
       },
     ];
   }
+  const channel = /propose a channel named "([^"]+)" for bot (\S+?):\s*([\s\S]+)$/i.exec(prompt);
+  if (channel) {
+    const [, name, botId, brief] = channel;
+    return [
+      {
+        assistant: "a channel would keep this together.",
+        toolCalls: [{ name: "create_channel", args: { name, brief, bot_ids: [botId] } }],
+        complete: true,
+      },
+    ];
+  }
   if (
     lower.includes("masked secret card") ||
     lower.includes("show a secret card") ||

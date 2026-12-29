@@ -143,7 +143,8 @@ Layout, in px: `sidebar 280`, `thread 800`, `header 56`, `panel 384`,
 `pe-panel-wide` on the thread beside it), `max-w-block` (a framed block standing
 alone in the thread, §3.3); `composerField 220` —
 `max-h-composer-field`, the web/desktop composer field before it scrolls
-internally. Gaps use the native Tailwind scale, which accepts any
+internally; `quickBar 680` and `quickBarThread 404` — `w-quick-bar` and
+`max-h-quick-bar-thread`, the macOS quick bar and its messages before they scroll. Gaps use the native Tailwind scale, which accepts any
 multiple of 0.25 rem: `gap-3` is 12, `gap-5` is 20, `gap-7` is 28. Never
 `gap-[…]`. Spacing sits on a 4 px grid; a hairline sits on a whole pixel.
 
@@ -235,6 +236,8 @@ format's maximum height). Link mention: `linkMentionIcon 16` (the site icon in t
 text, web and iOS) and `linkMentionGap 5` (between that icon and the label). Entity
 mention: `mentionGlyph 16` (a bot, group, everyone or skill glyph in the text, web and iOS)
 and `mentionGap 4` (between that glyph and the name).
+Section icon: `sectionIcon 20` (a section's clay object before its name in the sidebar) and
+`sectionIconChoice 56` (the same in the grid where it is chosen).
 Onboarding: `field 56` and `fieldShort 52` (a floating-label field, and on a phone
 under 760 px tall), `primaryButton 52` (the full-width main button), `logo 30` with
 `logoTop 18` and `logoBottom 12` (its clear space at phone width: at least the
@@ -248,7 +251,8 @@ namespace in `packages/ui-web/src/styles.css` — `--spacing-hover-icon`,
 `--spacing-mobile-stack`, `--spacing-call-button`, `--spacing-message`,
 `--spacing-composer-attachment-thumb`, `--spacing-composer-attachment-tile`,
 `--spacing-composer-remove`, `--spacing-link-card`, `--spacing-link-thumb`,
-`--spacing-link-icon-inset`, `--spacing-link-photo-max` — so `size-composer-icon`, `h-capsule` and
+`--spacing-link-icon-inset`, `--spacing-link-photo-max`, `--spacing-section-icon`,
+`--spacing-section-icon-choice` — so `size-composer-icon`, `h-capsule` and
 `w-message` resolve to the token instead of an arbitrary value. `selectedRing`
 is mapped to `--ring-width-selected`, so `ring-selected` draws it. The rest are
 spent through a `size` prop.

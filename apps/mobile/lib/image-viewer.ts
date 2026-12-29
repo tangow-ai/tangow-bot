@@ -110,3 +110,49 @@ export function containRect(area: Size, natural: Size): Rect {
   const height = natural.height * scale;
   return { left: (area.width - width) / 2, top: (area.height - height) / 2, width, height };
 }
+
+/** How far a pinch can zoom a picture in, and where a double tap takes it. */
+export const MAX_ZOOM = 4;
+export const DOUBLE_TAP_ZOOM = 2;
+/** Below this a zoom goes back to fit: a picture left barely zoomed would only lock the swipe. */
+export const SNAP_TO_FIT = 1.1;
+
+/** The scale a zoom settles at once the fingers lift: within its range, and fitted near 1x. */
+export function settledZoom(scale: number): number {
+  "worklet";
+  const held = Math.min(MAX_ZOOM, Math.max(1, scale));
+  return held < SNAP_TO_FIT ? 1 : held;
+}
+
+/** The offset that keeps the content under `focal` in place while the scale changes by `ratio`. */
+export function zoomAround(offset: number, focal: number, ratio: number): number {
+  "worklet";
+  return focal - (focal - offset) * ratio;
+}
+
+/**
+ * Past an edge, content moves less the further it is pulled, as iOS lets a scroll view resist:
+ * never more than `dimension` beyond it.
+ */
+function rubberBand(overshoot: number, dimension: number): number {
+  "worklet";
+  const pulled = (1 - 1 / ((Math.abs(overshoot) * 0.55) / dimension + 1)) * dimension;
+  return overshoot < 0 ? -pulled : pulled;
+}
+
+/** `value` held between `min` and `max`, resisting rather than stopping past either. */
+export function resist(value: number, min: number, max: number, dimension: number): number {
+  "worklet";
+  if (value < min) return min + rubberBand(value - min, dimension);
+  if (value > max) return max + rubberBand(value - max, dimension);
+  return value;
+}
+
+/** How far a zoomed picture can move from the centre before an edge of it comes into the frame. */
+export function panLimit(fitted: Size, frame: Size, scale: number): { x: number; y: number } {
+  "worklet";
+  return {
+    x: Math.max(0, (fitted.width * scale - frame.width) / 2),
+    y: Math.max(0, (fitted.height * scale - frame.height) / 2),
+  };
+}

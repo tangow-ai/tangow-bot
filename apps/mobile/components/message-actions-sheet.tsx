@@ -1,6 +1,7 @@
 import { radii } from "@tangow/ui-tokens";
 import type { ComponentProps } from "react";
 import { useState } from "react";
+import type { TextProps } from "react-native";
 import {
   Platform,
   Pressable,
@@ -15,6 +16,17 @@ import { useI18n } from "../lib/i18n";
 import { useMobileTokens } from "../lib/native";
 import { nativeTextStyle } from "../lib/typography";
 import { NativeSymbol } from "./native-symbol";
+
+export type MessageActionProps = Pick<
+  TextProps,
+  "accessibilityActions" | "onAccessibilityAction"
+> & {
+  // Plain `() => void`, not `TextProps["onLongPress"]`'s `(event) => void`:
+  // every implementation ignores the event, and this shape assigns cleanly
+  // both to a `Pressable`'s `onLongPress` (a card's untouched wrapper) and to
+  // `AnimatedMessageBubble`'s RNGH-driven `onLongPress` (a plain callback).
+  onLongPress: () => void;
+};
 
 export type MessageSheetAction = {
   name: string;

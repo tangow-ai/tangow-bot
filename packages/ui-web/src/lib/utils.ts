@@ -32,6 +32,8 @@ export const MAPPED_SIZE_KEYS = [
   "composerAttachmentTile",
   "composerRemove",
   "primaryButton",
+  "sectionIcon",
+  "sectionIconChoice",
 ] as const satisfies readonly SizeKey[];
 
 /**

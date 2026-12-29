@@ -7,7 +7,17 @@ import type {
   DesktopSetup,
 } from "@tangow/contracts";
 import type { Session } from "electron";
-import { app, BrowserWindow, ipcMain, Menu, net, session, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  globalShortcut,
+  ipcMain,
+  Menu,
+  net,
+  screen,
+  session,
+  shell,
+} from "electron";
 import type { StoredAccess } from "./access-store.js";
 import { accessStorageAvailable, persistAccess, readAccess } from "./access-store.js";
 import type { ElectronAutoUpdater } from "./auto-update.js";
@@ -15,6 +25,7 @@ import { DesktopUpdateController, LAUNCH_CHECK_DELAY_MS } from "./auto-update.js
 import { openBrowserAuth } from "./browser-auth.js";
 import { oauthCallbackFrom } from "./oauth-callback.js";
 import { createPageFetch, createPageHeadReader } from "./page-head.js";
+import { QUICK_BAR_WINDOW_OPTIONS, QuickBar } from "./quick-bar.js";
 import {
   bundledRendererCandidates,
   contentType,
@@ -38,6 +49,7 @@ import {
   sessionPartitionForServerUrl,
 } from "./setup-config.js";
 import { clearSetup, readSetup, writeSetup } from "./setup-store.js";
+import { DesktopShortcut, isShortcut, readShortcut, writeShortcut } from "./shortcut.js";
 import { shouldOpenInAppPopup } from "./window-open.js";
 import {
   browserWindowOptions,
@@ -51,6 +63,13 @@ const PERFORMANCE_USER_DATA = process.env.TANGOW_PERFORMANCE_USER_DATA;
 const PROBE_TIMEOUT_MS = 8_000;
 let mainWindow: BrowserWindow | null = null;
 const appWindowTargets = new WeakMap<BrowserWindow, string>();
+/** The session partition each app window was opened in; null is the default session. */
+const appWindowPartitions = new WeakMap<BrowserWindow, string | null>();
+/**
+ * The server and session of the last app window opened. It outlives that window, which closing
+ * destroys after a while, so the quick bar can still open on that session an hour later.
+ */
+let lastAppSession: { url: string; partition: string | null } | null = null;
 let setupWindow: BrowserWindow | null = null;
 const bundledRendererInstallations = new Set<string>();
 let currentSetup: DesktopSetup | null = null;
@@ -96,12 +115,15 @@ if (PERFORMANCE_USER_DATA) {
 app.once("will-finish-launching", () => markOnce("rk:main:will-finish-launching"));
 app.once("ready", () => markOnce("rk:main:ready"));
 // Includes fresh partitions and popup-created sessions, before they load remote content.
-app.on("session-created", (value) => installSessionPermissions(value, permissionTarget));
+app.on("session-created", (value) => installSessionPermissions(value, permissionTargets));
 
-function permissionTarget() {
-  if (mainWindow === null || mainWindow.isDestroyed()) return null;
-  const url = appWindowTargets.get(mainWindow);
-  return url === undefined ? null : { webContents: mainWindow.webContents, url };
+/** The app window and the quick bar: both load the connected server's own pages. */
+function permissionTargets() {
+  return [mainWindow, quickBar.window].flatMap((win) => {
+    if (win === null || win.isDestroyed()) return [];
+    const url = appWindowTargets.get(win);
+    return url === undefined ? [] : [{ webContents: win.webContents, url }];
+  });
 }
 
 function markOnce(name: string) {
@@ -222,28 +244,13 @@ async function defaultSessionHasOriginData(origin: string): Promise<boolean> {
   }
 }
 
-function createWindow(url: string, partition: string | null) {
-  markOnce("rk:main:window-create-start");
-  const icon = developmentIcon();
-  const win = new BrowserWindow({
-    ...browserWindowOptions(process.platform),
-    ...(icon ? { icon } : {}),
-    webPreferences: {
-      preload: path.join(import.meta.dirname, "preload.cjs"),
-      nodeIntegration: false,
-      contextIsolation: true,
-      sandbox: true,
-      ...(partition === null ? {} : { partition }),
-    },
-  });
-  mainWindow = win;
-  appWindowTargets.set(win, url);
-  const targetOrigin = safeOrigin(url);
-  // Intentional OAuth flows open the provider's authorize page via a named
-  // window; give those and same-origin popups a normal frame. Everything else
-  // opens in the system browser so a connected server cannot navigate us away.
-  // Hoisted for loopback OAuth capture so MCP/in-app localhost callbacks are skipped.
-  const appOrigin = targetOrigin ?? safeOrigin(url);
+/**
+ * An app window stays on the connected server. Intentional OAuth flows open the provider's
+ * authorize page via a named window; those and same-origin popups get a normal frame. Everything
+ * else opens in the system browser, so a connected server cannot navigate the window away.
+ */
+function guardAppNavigation(win: BrowserWindow, url: string) {
+  const appOrigin = safeOrigin(url);
   win.webContents.setWindowOpenHandler(({ url: childUrl, frameName }) => {
     if (shouldOpenInAppPopup(appOrigin, childUrl, frameName)) {
       return {
@@ -256,14 +263,15 @@ function createWindow(url: string, partition: string | null) {
     return { action: "deny" };
   });
   win.webContents.on("will-navigate", (event, navigationUrl) => {
-    if (targetOrigin !== null && safeOrigin(navigationUrl) === targetOrigin) return;
+    if (appOrigin !== null && safeOrigin(navigationUrl) === appOrigin) return;
     event.preventDefault();
     const external = safeExternalUrl(navigationUrl);
     if (external !== null) void shell.openExternal(external);
   });
   // The popup has no address bar, so a loopback redirect would otherwise strand
   // the user on a blank window holding the authorization code in a URL they
-  // cannot read. Capture it here and hand it to the app instead.
+  // cannot read. Capture it here and hand it to the app instead. Loopback
+  // callbacks to the app's own origin (MCP, in-app localhost) are skipped.
   win.webContents.on("did-create-window", (popup) => {
     const capture = (details: {
       preventDefault: () => void;
@@ -283,6 +291,94 @@ function createWindow(url: string, partition: string | null) {
     popup.webContents.on("will-redirect", (details) => capture(details));
     popup.webContents.on("will-navigate", (details) => capture(details));
   });
+}
+
+/**
+ * The quick bar loads the connected server's `/app/quick` in the app window's session, so its
+ * sign-in, bundled renderer and access headers apply. Esc closes it through `desktop.window.close`,
+ * which hides it, as does a click anywhere else.
+ */
+function createQuickBarWindow(url: string, partition: string | null) {
+  const win = new BrowserWindow({
+    ...QUICK_BAR_WINDOW_OPTIONS,
+    webPreferences: {
+      preload: path.join(import.meta.dirname, "preload.cjs"),
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      ...(partition === null ? {} : { partition }),
+    },
+  });
+  appWindowTargets.set(win, url);
+  guardAppNavigation(win, url);
+  win.setAlwaysOnTop(true, "floating");
+  // Over full-screen apps too. A panel is already an accessory window, so the dock icon need not
+  // blink while the process type changes.
+  win.setVisibleOnAllWorkspaces(true, {
+    visibleOnFullScreen: true,
+    skipTransformProcessType: true,
+  });
+  win.on("blur", () => win.hide());
+  win.on("moved", () => quickBar.moved());
+  win.on("close", (event) => {
+    if (quitting) return;
+    event.preventDefault();
+    win.hide();
+  });
+  void win.loadURL(new URL("/app/quick", url).toString()).catch(() => undefined);
+  return win;
+}
+
+/** An app is open on a server, and neither setup nor another opening is under way. */
+function appConnected() {
+  return (
+    currentTargetUrl !== null &&
+    openAppPromise === null &&
+    (setupWindow === null || setupWindow.isDestroyed())
+  );
+}
+
+/**
+ * The connected server and its session: the live app window's, or the last one's once closing
+ * has destroyed it. Null after a server switch that left no window on the connected server.
+ */
+function quickBarTarget() {
+  if (!appConnected() || currentTargetUrl === null) return null;
+  if (mainWindow !== null && !mainWindow.isDestroyed()) {
+    const partition = appWindowPartitions.get(mainWindow);
+    if (partition !== undefined) return { url: currentTargetUrl, partition };
+  }
+  return lastAppSession?.url === currentTargetUrl ? lastAppSession : null;
+}
+
+const quickBar = new QuickBar(
+  () => {
+    const target = quickBarTarget();
+    if (target === null) throw new Error("No connected app for the quick bar.");
+    return createQuickBarWindow(target.url, target.partition);
+  },
+  () => screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea,
+);
+
+function createWindow(url: string, partition: string | null) {
+  markOnce("rk:main:window-create-start");
+  const icon = developmentIcon();
+  const win = new BrowserWindow({
+    ...browserWindowOptions(process.platform),
+    ...(icon ? { icon } : {}),
+    webPreferences: {
+      preload: path.join(import.meta.dirname, "preload.cjs"),
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      ...(partition === null ? {} : { partition }),
+    },
+  });
+  mainWindow = win;
+  appWindowTargets.set(win, url);
+  appWindowPartitions.set(win, partition);
+  lastAppSession = { url, partition };
+  guardAppNavigation(win, url);
   win.on("close", (event) => {
     if (
       process.platform === "darwin" &&
@@ -785,6 +881,8 @@ async function openAppOnce(targetUrl: string) {
 
 /** Drop the previous app window after the new server is opened and persisted. */
 function commitPendingAppSwitch() {
+  const bar = quickBar.window;
+  if (bar !== null && appWindowTargets.get(bar) !== currentTargetUrl) quickBar.destroy();
   const previous = pendingPreviousWindow;
   pendingPreviousWindow = null;
   if (previous !== null && !previous.isDestroyed() && previous !== mainWindow) previous.destroy();
@@ -799,6 +897,7 @@ function abandonPendingAppSwitch(
   previousUrl: string | null,
   previousAccess: StoredAccess | null,
 ): "restored" | "kept" {
+  quickBar.destroy();
   const previous = pendingPreviousWindow;
   pendingPreviousWindow = null;
   if (previous !== null && !previous.isDestroyed()) {
@@ -891,11 +990,60 @@ function safeOrigin(targetUrl: string) {
   }
 }
 
+/**
+ * Shows the window the person left, or opens the app again. True when the app window is up,
+ * so it can be told what to show.
+ */
+function bringToFront(): boolean {
+  if (setupWindow !== null && !setupWindow.isDestroyed()) {
+    setupWindow.show();
+    setupWindow.focus();
+    return false;
+  }
+  if (mainWindow !== null && !mainWindow.isDestroyed()) {
+    clearTimeout(warmWindowTimer);
+    mainWindow.show();
+    mainWindow.focus();
+    return true;
+  }
+  if (openAppPromise !== null) return false;
+  if (currentTargetUrl === null) showSetupWindow(setupError);
+  else
+    void openApp(currentTargetUrl).then((opened) => {
+      if (opened) commitPendingAppSwitch();
+    });
+  return false;
+}
+
+/** A press that had to open the app again, kept until its page listens. */
+let openPrimaryPending = false;
+
+/** Tangow comes forward on the primary bot's conversation. */
+function openPrimaryFromShortcut() {
+  // A shortcut pressed in another app must take the focus from it, unlike a dock click.
+  app.focus({ steal: true });
+  if (bringToFront()) mainWindow?.webContents.send("desktop.shortcut.openPrimary");
+  // Not for setup: a press there must not jump to the primary bot once setup is done.
+  else if (setupWindow === null || setupWindow.isDestroyed()) openPrimaryPending = true;
+}
+
+/**
+ * The global shortcut toggles the quick bar over whatever app is in front. Until an app is
+ * connected, and while setup is open, it brings Tangow forward instead.
+ */
+function onShortcutPress() {
+  // The bar never needs the main window alive: closing destroys that window after a while, and
+  // the bar's main use is being called from another app long after.
+  if (quickBar.window !== null ? appConnected() : quickBarTarget() !== null) quickBar.toggle();
+  else openPrimaryFromShortcut();
+}
+
 app.whenReady().then(async () => {
-  installSessionPermissions(session.defaultSession, permissionTarget);
+  installSessionPermissions(session.defaultSession, permissionTargets);
   const userDataDir = app.getPath("userData");
   currentSetup = await readSetup(userDataDir);
   currentAccess = await readAccess(userDataDir);
+  const savedShortcut = await readShortcut(userDataDir);
   const target = resolveStartupTarget({
     envUrl: process.env.TANGOW_WEB_URL,
     saved: currentSetup,
@@ -1001,6 +1149,51 @@ app.whenReady().then(async () => {
       throw new Error("Invalid page request.");
     }
     pageHead.cancel(id);
+  });
+  // macOS only: elsewhere a global ⌥Space would take a key combination people type with.
+  const shortcut =
+    process.platform === "darwin"
+      ? new DesktopShortcut(globalShortcut, onShortcutPress, (accelerator) =>
+          writeShortcut(userDataDir, accelerator),
+        )
+      : null;
+  if (shortcut) {
+    shortcut.start(savedShortcut);
+    app.on("will-quit", () => shortcut.stop());
+  }
+  const shortcutFor = (event: Electron.IpcMainInvokeEvent) => {
+    if (!shortcut || !fromMainWindow(event) || event.senderFrame !== event.sender.mainFrame) {
+      throw new Error("Invalid shortcut request.");
+    }
+    return shortcut;
+  };
+  ipcMain.handle("desktop.shortcut.state", (event) => shortcutFor(event).state());
+  ipcMain.handle("desktop.shortcut.takePending", (event) => {
+    shortcutFor(event);
+    const pending = openPrimaryPending;
+    openPrimaryPending = false;
+    return pending;
+  });
+  ipcMain.handle("desktop.shortcut.set", (event, accelerator: unknown) => {
+    const shortcut = shortcutFor(event);
+    if (accelerator !== null && !isShortcut(accelerator)) throw new Error("Invalid shortcut.");
+    return shortcut.set(accelerator);
+  });
+  const fromQuickBar = (event: Electron.IpcMainInvokeEvent) => {
+    const win = quickBar.window;
+    if (win === null || event.sender !== win.webContents) return false;
+    return event.senderFrame === event.sender.mainFrame;
+  };
+  ipcMain.handle("desktop.quickBar.openInApp", (event) => {
+    if (!fromQuickBar(event)) throw new Error("Invalid quick bar request.");
+    quickBar.hide();
+    openPrimaryFromShortcut();
+  });
+  ipcMain.handle("desktop.quickBar.resize", (event, height: unknown) => {
+    if (!fromQuickBar(event) || typeof height !== "number") {
+      throw new Error("Invalid quick bar request.");
+    }
+    quickBar.resize(height);
   });
   ipcMain.handle("desktop.platform", () => process.platform);
   ipcMain.handle("desktop.window.close", (event) => {
@@ -1178,23 +1371,7 @@ app.whenReady().then(async () => {
   });
   // Register before startup awaits so macOS dock clicks during probe/open are handled.
   app.on("activate", () => {
-    if (setupWindow !== null && !setupWindow.isDestroyed()) {
-      setupWindow.show();
-      setupWindow.focus();
-      return;
-    }
-    if (mainWindow !== null && !mainWindow.isDestroyed()) {
-      clearTimeout(warmWindowTimer);
-      mainWindow.show();
-      mainWindow.focus();
-      return;
-    }
-    if (openAppPromise !== null) return;
-    if (currentTargetUrl === null) showSetupWindow(setupError);
-    else
-      void openApp(currentTargetUrl).then((opened) => {
-        if (opened) commitPendingAppSwitch();
-      });
+    bringToFront();
   });
 
   if (target.kind === "setup") {

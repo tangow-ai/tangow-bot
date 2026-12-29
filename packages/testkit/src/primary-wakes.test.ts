@@ -405,3 +405,29 @@ it("skips a wake with no model and says so once", async () => {
   await wake();
   expect(await notes()).toBe(1);
 });
+
+it("queues a Pi Auto wake with only a category assignment", async () => {
+  const { run, wake } = await primaryBot([]);
+  const { spaceId, userId } = run;
+  const preference = await run.prisma.spaceModelPreference.findFirstOrThrow();
+  await run.prisma.spaceModelCategory.create({
+    data: {
+      spaceId,
+      userId,
+      category: "everyday",
+      credentialId: preference.credentialId,
+      modelId: preference.modelId!,
+    },
+  });
+  await run.prisma.spaceModelPreference.deleteMany({});
+  await run.prisma.spaceMember.update({
+    where: { spaceId_userId: { spaceId, userId } },
+    data: { modelAuto: true },
+  });
+  await run.prisma.bot.update({
+    where: { id: run.bot.id },
+    data: { modelProvider: null, modelId: null },
+  });
+
+  expect(await wake()).toMatchObject({ status: "queued", modelId: null });
+});

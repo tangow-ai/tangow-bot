@@ -1,7 +1,7 @@
 import { captureScreenshot, completeOnboarding, openUserSettings, rpc, signup } from "./helpers";
 import { expect, test } from "./test";
 
-test("Providers connect a voice key, space Voice speaks a reply, and opens a call", async ({
+test("a voice key saved in Connections enables spoken replies and calls", async ({
   page,
 }, testInfo) => {
   const stamp = Date.now();
@@ -13,7 +13,7 @@ test("Providers connect a voice key, space Voice speaks a reply, and opens a cal
   // The call moved to the thread header; the composer's mic is dictation now.
   await expect(page.getByTestId("open-voice-call")).toHaveCount(1);
   await captureScreenshot(page, testInfo, "voice-header");
-  // With no voice key yet, the call opens the account Providers section.
+  // With no voice key yet, the call opens the account Connections section.
   await page.getByTestId("open-voice-call").click();
   await expect(page.getByTestId("providers-settings")).toBeVisible();
   await page.getByRole("button", { name: "Close user settings" }).click();
@@ -39,7 +39,7 @@ test("Providers connect a voice key, space Voice speaks a reply, and opens a cal
   await page.setViewportSize({ width: 390, height: 844 });
   await captureScreenshot(page, testInfo, "providers-voice-connected-phone");
 
-  await settings.getByRole("button", { name: "Providers", exact: true }).click();
+  await settings.getByRole("button", { name: "Connections", exact: true }).click();
   await settings.getByRole("button", { name: "Settings", exact: true }).click();
   await settings.getByTestId("settings-list-voice").click();
   const voiceSettings = settings.getByTestId("voice-settings");

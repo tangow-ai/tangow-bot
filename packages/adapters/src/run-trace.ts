@@ -176,8 +176,11 @@ class RunTraceSpanImpl implements TelemetrySpan {
     return this.trace.run(options, callback, this);
   }
 
-  /** Closes a span opened with {@link RunTrace.openSpan}. Inert once settled. */
-  end(outcome: SpanOutcome = { ok: true }): void {
+  /**
+   * Closes a span opened with {@link RunTrace.openSpan}. Inert once settled. `endedAt` backdates
+   * the close for work reported after it finished.
+   */
+  end(outcome: SpanOutcome = { ok: true }, endedAt = this.trace.now()): void {
     if (this.settled) return;
     if (!this.explicitStatus) {
       this.status = outcome.ok
@@ -185,7 +188,7 @@ class RunTraceSpanImpl implements TelemetrySpan {
         : { status: "error", error: describeError(outcome.error) };
     }
     this.settled = true;
-    this.endedAt = this.trace.now();
+    this.endedAt = Math.max(this.startedAt, endedAt);
     this.endSequence = this.trace.nextSequence();
   }
 }
@@ -241,11 +244,16 @@ export class RunTrace implements TelemetryContext {
 
   /**
    * Opens a span the caller closes itself. Returns undefined when the options
-   * cannot be read, so telemetry stays passive instead of failing the caller.
+   * cannot be read, so telemetry stays passive instead of failing the caller. `startedAt`
+   * backdates the open for work reported after it started.
    */
-  openSpan(options: SpanOptions, parent?: RunTraceSpan): RunTraceSpan | undefined {
+  openSpan(
+    options: SpanOptions,
+    parent?: RunTraceSpan,
+    startedAt?: number,
+  ): RunTraceSpan | undefined {
     if (parent?.settled === true) return undefined;
-    return this.open(options, parent ?? null);
+    return this.open(options, parent ?? null, startedAt);
   }
 
   run<T>(
@@ -278,6 +286,7 @@ export class RunTrace implements TelemetryContext {
   private open(
     options: SpanOptions,
     parent: RunTraceSpanImpl | null,
+    startedAt = this.now(),
   ): RunTraceSpanImpl | undefined {
     let name: string;
     let attributes: SpanAttributes;
@@ -294,7 +303,7 @@ export class RunTrace implements TelemetryContext {
       parent ? { ...parent.context } : null,
       name,
       attributes,
-      this.now(),
+      startedAt,
     );
     for (const link of options.links ?? []) span.addLink(link);
     this.spans.push(span);

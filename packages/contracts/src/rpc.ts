@@ -106,7 +106,11 @@ import {
   LinkPreviewDraftSchema,
 } from "./link-preview.js";
 import { McpHeadersSchema } from "./mcp.js";
-import { ModelCategoryAssignmentSchema, ModelCategorySchema } from "./model-routing.js";
+import {
+  ModelCategoryAssignmentSchema,
+  ModelCategorySchema,
+  ModelRoutingSchema,
+} from "./model-routing.js";
 import { MessageReactionSchema } from "./reactions.js";
 import {
   BotActivityInputSchema,
@@ -115,7 +119,10 @@ import {
   RunsListOutputSchema,
 } from "./runs.js";
 import { SearchQueryOutputSchema } from "./search.js";
+import { SectionIconIdSchema } from "./section-icons.js";
 import { EntryId, SessionEntrySchema, SessionId } from "./session-log.js";
+
+const SectionNameSchema = z.string().trim().min(1).max(60);
 
 const botId = z.object({ botId: Id });
 const groupId = z.object({ groupId: Id });
@@ -191,6 +198,35 @@ const threadSendInput = threadTarget
 
 const SpaceNameSchema = z.string().trim().min(1).max(60);
 const SpaceInviteTokenSchema = z.string().min(1).max(128);
+
+const HarnessAuthActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("status"), loginId: z.string().uuid().optional() }),
+  z.object({ action: z.literal("begin") }),
+  z.object({ action: z.literal("cancel"), loginId: z.string().uuid() }),
+  z.object({
+    action: z.literal("submit"),
+    loginId: z.string().uuid(),
+    code: z
+      .string()
+      .trim()
+      .min(1)
+      .max(8192)
+      .regex(/^[^\r\n]+#[^\r\n]+$/),
+  }),
+  z.object({ action: z.literal("logout") }),
+]);
+const HarnessAuthStateSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("pending"),
+    loginId: z.string().uuid(),
+    verificationUri: z.string().url(),
+  }),
+  z.object({ status: z.literal("connected") }),
+  /** `expired`: a sign-in made here no longer works, so it needs signing in again. */
+  z.object({ status: z.literal("disconnected"), expired: z.boolean().optional() }),
+]);
+export type HarnessAuthAction = z.infer<typeof HarnessAuthActionSchema>;
+export type HarnessAuthState = z.infer<typeof HarnessAuthStateSchema>;
 
 export const appContract = {
   // Mobile 2026.11.0 and earlier ask this before every send and block on a 404. Remove once they are gone.
@@ -269,10 +305,9 @@ export const appContract = {
     apply: oc.input(ServerUpdateRequestSchema).output(ServerUpdateRunSchema),
   },
   models: {
+    harnessAuth: oc.input(HarnessAuthActionSchema).output(HarnessAuthStateSchema),
     list: oc.output(z.array(ModelCatalogEntrySchema)),
-    routing: oc.output(
-      z.object({ auto: z.boolean(), categories: z.array(ModelCategoryAssignmentSchema) }),
-    ),
+    routing: oc.output(ModelRoutingSchema),
     credentials: oc.output(z.array(ModelCredentialSchema)),
     connect: oc.input(ModelConnectInputSchema).output(ModelCredentialSchema),
     probeOpenAiCompatible: oc
@@ -391,12 +426,47 @@ export const appContract = {
   },
   botSections: {
     list: oc.output(z.array(BotSectionSchema)),
+    // Without a target the section starts empty; a name already taken is then a CONFLICT.
     create: oc
-      .input(threadTarget.safeExtend({ name: z.string().trim().min(1).max(60) }))
+      .input(
+        z
+          .object({
+            botId: Id.optional(),
+            groupId: Id.optional(),
+            name: SectionNameSchema,
+            icon: SectionIconIdSchema.optional(),
+          })
+          .refine((input) => !(input.botId && input.groupId), {
+            message: "Provide at most one of botId or groupId",
+            path: ["botId"],
+          }),
+      )
       .output(BotSectionSchema),
     update: oc
-      .input(z.object({ sectionId: Id, name: z.string().trim().min(1).max(60) }))
+      .input(
+        z
+          .object({
+            sectionId: Id,
+            name: SectionNameSchema.optional(),
+            icon: SectionIconIdSchema.optional(),
+          })
+          .refine((input) => input.name !== undefined || input.icon !== undefined, {
+            message: "Provide a name or an icon",
+          }),
+      )
       .output(BotSectionSchema),
+    // The person's full list of sections in the space, in the new order.
+    reorder: oc
+      .input(
+        z.object({
+          sectionIds: z
+            .array(Id)
+            .refine((ids) => new Set(ids).size === ids.length, { message: "Duplicate section" }),
+        }),
+      )
+      .output(z.array(BotSectionSchema)),
+    // Its conversations go back to no section.
+    remove: oc.input(z.object({ sectionId: Id })).output(z.object({ ok: z.literal(true) })),
   },
   threads: {
     head: oc.input(threadTarget).output(

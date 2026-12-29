@@ -19,29 +19,30 @@ function httpOrigin(value: string | undefined): string | null {
   }
 }
 
-/** Install before loading any content, including setup, storage probes and OAuth popups. */
+/**
+ * Install before loading any content, including setup, storage probes and OAuth popups. The app's
+ * windows (the main window and the quick bar) each show the connected server's own pages.
+ */
 export function installSessionPermissions(
   targetSession: Session,
-  getApp: () => AppPermissionTarget | null,
+  getApps: () => readonly AppPermissionTarget[],
 ) {
-  function currentApp() {
-    const app = getApp();
-    if (!app || app.webContents.isDestroyed() || app.webContents.session !== targetSession) {
-      return null;
-    }
-    const origin = httpOrigin(app.url);
-    if (origin === null || httpOrigin(app.webContents.getURL()) !== origin) return null;
-    return { ...app, origin };
+  function currentApps() {
+    return getApps().flatMap((app) => {
+      if (app.webContents.isDestroyed() || app.webContents.session !== targetSession) return [];
+      const origin = httpOrigin(app.url);
+      if (origin === null || httpOrigin(app.webContents.getURL()) !== origin) return [];
+      return [{ ...app, origin }];
+    });
+  }
+
+  function appShowing(contents: WebContents | null) {
+    return currentApps().find((app) => app.webContents === contents) ?? null;
   }
 
   targetSession.setPermissionRequestHandler((contents, permission, callback, details) => {
-    const app = currentApp();
-    if (
-      !app ||
-      contents !== app.webContents ||
-      !details.isMainFrame ||
-      httpOrigin(details.requestingUrl) !== app.origin
-    ) {
+    const app = appShowing(contents);
+    if (!app || !details.isMainFrame || httpOrigin(details.requestingUrl) !== app.origin) {
       callback(false);
       return;
     }
@@ -61,7 +62,7 @@ export function installSessionPermissions(
   });
 
   targetSession.setPermissionCheckHandler((contents, permission, requestingOrigin, details) => {
-    const app = currentApp();
+    const app = contents === null ? (currentApps()[0] ?? null) : appShowing(contents);
     if (!app || httpOrigin(requestingOrigin) !== app.origin) return false;
     if (
       (details.embeddingOrigin !== undefined &&
@@ -76,11 +77,7 @@ export function installSessionPermissions(
     if (contents === null) {
       return permission === "notifications" && httpOrigin(details.embeddingOrigin) === app.origin;
     }
-    if (
-      contents !== app.webContents ||
-      !details.isMainFrame ||
-      httpOrigin(details.requestingUrl) !== app.origin
-    ) {
+    if (!details.isMainFrame || httpOrigin(details.requestingUrl) !== app.origin) {
       return false;
     }
 

@@ -27,7 +27,7 @@ type VoiceStatus = {
 };
 type VoiceInfo = { id: string; label: string; description?: string };
 
-/** The space's voice choice; keys are connected once in Providers. */
+/** The space's voice choice; keys are connected once in Connections. */
 export default function VoiceSettings() {
   const styles = useThemedStyles(createVoiceStyles);
   const { t } = useI18n();

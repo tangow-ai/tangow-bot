@@ -138,6 +138,7 @@ export const MessageView = memo(function MessageView({
   onAnswer,
   waitingOn,
   onOpenComputer,
+  onOpenSpaceChat,
   onOpenBot,
   speakerName,
   memberName,
@@ -180,6 +181,8 @@ export const MessageView = memo(function MessageView({
   waitingOn?: string;
   /** Set only on the live "Needs you" card: opens the bot's screen. */
   onOpenComputer?: () => void;
+  /** Switches to a space, then opens a path in it: where a created channel in another space opens. */
+  onOpenSpaceChat?: (spaceId: string, path: string) => void;
   onOpenBot: (botId: string) => void;
   speakerName?: string;
   memberName?: (botId: string | undefined) => string | undefined;
@@ -549,6 +552,7 @@ export const MessageView = memo(function MessageView({
             onAnswer={onAnswer ?? noAnswer}
             messageId={message.id}
             botId={botId}
+            onOpenSpaceChat={onOpenSpaceChat}
           />
         );
       }

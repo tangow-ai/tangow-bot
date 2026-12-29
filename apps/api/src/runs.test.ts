@@ -1,6 +1,6 @@
 import { SessionEntrySchema } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
-import { activityNotificationsEnabled, activityPromptSnippet } from "./runs.js";
+import { activityPromptSnippet, mapRun } from "./runs.js";
 
 const envelope = {
   id: "entry-1",
@@ -49,8 +49,34 @@ describe("run activity copy", () => {
 });
 
 describe("run activity notification preference", () => {
-  it("silences only direct messages", () => {
-    expect(activityNotificationsEnabled(null, false)).toBe(false);
-    expect(activityNotificationsEnabled("group-1", false)).toBe(true);
+  it("silences a group's run only for the person who muted it", () => {
+    const now = new Date("2026-12-12T09:00:00.000Z");
+    const row = (mutedBy: string[]) =>
+      ({
+        id: "run-1",
+        userId: "user-1",
+        botId: "bot-1",
+        threadId: "thread-1",
+        status: "completed",
+        trigger: "user_message",
+        error: null,
+        routineId: null,
+        sourceMessageId: null,
+        sourceMessage: null,
+        createdAt: now,
+        updatedAt: now,
+        startedAt: now,
+        completedAt: now,
+        bot: { name: "Atlas", archivedAt: null, notifyOnFinish: false },
+        task: { prompt: "Hello", helperName: null },
+        routine: null,
+        thread: {
+          groupId: "group-1",
+          group: { name: "Trip", people: mutedBy.map((userId) => ({ userId })) },
+        },
+      }) as unknown as Parameters<typeof mapRun>[0];
+
+    expect(mapRun(row(["user-2"])).notificationsEnabled).toBe(true);
+    expect(mapRun(row(["user-1"])).notificationsEnabled).toBe(false);
   });
 });

@@ -62,8 +62,6 @@ async function renderHeader(
     root.render(
       <MemoryRouter>
         <ThreadHeader
-          botsSidebarCollapsed={false}
-          setBotsSidebarCollapsedPref={() => undefined}
           inGroup={options.inGroup ?? false}
           active={active}
           activeGroup={undefined}

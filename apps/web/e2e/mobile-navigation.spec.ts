@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import {
+  captureBothThemes,
   captureScreenshot,
   completeOnboarding,
   createNamedBot,
@@ -35,9 +36,15 @@ test("the phone bot list is a page that a chat opens from and returns to", async
   });
   await captureScreenshot(page, testInfo, "mobile-bot-list");
 
-  await list.getByRole("button", { name: /Chief/ }).first().click();
+  // At the list's foot lies the rail: the primary bot, Home, Your turn and Search.
+  const rail = page.getByTestId("sidebar-rail");
+  await expect(rail.getByRole("tab", { name: "Home" })).toBeVisible();
+  await expect(rail.getByRole("tab", { name: "Your turn" })).toBeVisible();
+  await expect(rail.getByRole("button", { name: "Search" })).toBeVisible();
+  await rail.getByTestId("sidebar-pinned-bot").click();
   await page.waitForURL(chat);
   await expect(list).toBeHidden();
+  await expect(rail).toHaveCount(0);
   await expect(main).toHaveJSProperty("inert", false);
 
   // From a chat opened on the list, Back pops to it: the chat is still ahead in history.
@@ -110,6 +117,10 @@ test("on the phone bot list a long press opens a bot's menu, with Move to in the
   await dialog.getByRole("button", { name: "Create" }).click();
   const projects = list.locator('[data-sidebar-group^="section:"]');
   await expect(projects).toContainText("Helper");
+  await expect(
+    list.getByRole("button", { name: "Collapse Projects" }).locator("img"),
+  ).toBeVisible();
+  await captureBothThemes(page, testInfo, "mobile-bot-section-icon");
 
   // A section's header opens its own menu the same way, without folding the section.
   const header = list.getByRole("button", { name: "Collapse Projects" });
@@ -185,7 +196,7 @@ function scrollers(root: Locator) {
   );
 }
 
-test("phone Providers pushes a provider's setup over the list and pops back to it", async ({
+test("phone Connections pushes a provider's setup over the list and pops back to it", async ({
   page,
 }, testInfo) => {
   await startOnBotList(page, `mobile-providers-${Date.now()}@tangow.test`);
@@ -198,36 +209,33 @@ test("phone Providers pushes a provider's setup over the list and pops back to i
   await expect(models).toBeVisible();
   await expect(settings.getByLabel("API key")).toHaveCount(0);
   await expect.poll(() => scrollers(settings)).toBe(1);
-  await captureScreenshot(page, testInfo, "mobile-providers-list");
+  await captureScreenshot(page, testInfo, "mobile-connections-list");
 
+  const subscription = models.getByRole("button", { name: "Claude subscription" });
+  await subscription.click();
+  await expect(settings.getByRole("heading", { name: "Claude subscription" })).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
+  await captureScreenshot(page, testInfo, "mobile-claude-subscription");
+  await settings.getByRole("button", { name: "Connections", exact: true }).click();
+  await expect(subscription).toBeFocused();
   const scripted = models.getByRole("button", { name: /Scripted/ });
   await scripted.click();
   await expect(settings.getByRole("heading", { name: "Scripted", exact: true })).toBeVisible();
   await expect(models).toBeHidden();
-  const back = settings.getByRole("button", { name: "Providers", exact: true });
+  const back = settings.getByRole("button", { name: "Connections", exact: true });
   await expect(back).toBeFocused();
   const apiKey = settings.getByLabel("API key");
   await expect(apiKey).toBeInViewport();
   expect((await apiKey.boundingBox())?.height).toBeGreaterThan(0);
   expect(await scrollers(settings)).toBeLessThanOrEqual(1);
-  await captureScreenshot(page, testInfo, "mobile-provider-detail");
-
-  // The model list unfolds in the page with a 16 px search field, so iOS does not zoom.
-  await settings.getByRole("combobox", { name: "Model", exact: true }).click();
-  const search = settings.getByRole("combobox", { name: "Search models" });
-  await expect(search).toHaveCSS("font-size", "16px");
-  const option = await settings.getByRole("option").first().boundingBox();
-  expect(option?.height).toBeGreaterThanOrEqual(44);
-  expect(await scrollers(settings)).toBeLessThanOrEqual(1);
-  await captureScreenshot(page, testInfo, "mobile-provider-model-picker");
-  await search.press("Escape");
-
   await apiKey.fill("fake-scripted-key-one");
   await settings.getByRole("button", { name: "Connect API key" }).click();
   await expect(settings.getByText(/Connected and using Scripted runtime/)).toBeVisible();
 
+  await expect(settings.getByLabel("Replace API key")).toBeInViewport();
+  await captureScreenshot(page, testInfo, "mobile-provider-detail");
   await back.click();
-  await expect(settings.getByRole("heading", { name: "Providers", exact: true })).toBeVisible();
+  await expect(settings.getByRole("heading", { name: "Connections", exact: true })).toBeVisible();
   await expect(scripted).toBeFocused();
   await settings.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(settings.getByTestId("settings-list-providers")).toBeFocused();
@@ -238,6 +246,8 @@ test("phone Customize is a list of its sections, pushed and popped like Settings
 }, testInfo) => {
   await startOnBotList(page, `mobile-customize-${Date.now()}@tangow.test`);
 
+  // At phone width Customize sits first in the account's menu.
+  await page.getByTestId("user-menu-trigger").click();
   await page.getByTestId("open-customize").click();
   const overlay = page.getByRole("dialog");
   await expect(overlay.getByRole("heading", { name: "Customize", exact: true })).toBeVisible();

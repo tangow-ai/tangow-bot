@@ -1,6 +1,7 @@
 import type { Actor } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { describe, expect, it, vi } from "vitest";
+import { agentModelChoice, runModelChoice } from "./harness-registry.js";
 import { routeModel, validateConnectedModelChoice } from "./model-selection.js";
 
 type SelectionInput = Parameters<typeof routeModel>[0];
@@ -21,15 +22,104 @@ function credential(provider: string, defaultModel: string | null) {
 
 const spaceCredential = credential("space-provider", "space-model");
 const overrideCredential = credential("bot-provider", "stored-model");
-const bot = { modelProvider: "bot-provider", modelId: "bot-model", thinkingLevel: "high" };
+const bot = {
+  mode: "fixed",
+  model: { provider: "bot-provider", modelId: "bot-model" },
+  thinkingLevel: "high",
+} as const;
 const defaults: SelectionInput = {
   routing: { mode: "fixed" },
-  bot: null,
   overrideCredential: null,
   defaultCredential: spaceCredential,
   settings: { defaultModelProvider: "settings-provider", defaultModelId: "settings-model" },
   deployment: { provider: "deployment-provider", model: "deployment-model" },
 };
+
+describe("effective agent model", () => {
+  const gateway = {
+    userId: "owner",
+    modelProvider: "openrouter",
+    modelId: "anthropic/claude-sonnet",
+    thinkingLevel: "high",
+  };
+  const auto = { agentHarness: "pi-native", harnessModel: null, modelAuto: true };
+
+  it("keeps a gateway override on Pi even when the owner prefers Claude Code", () => {
+    expect(
+      agentModelChoice(
+        "owner",
+        { agentHarness: "claude-code", harnessModel: null, modelAuto: true },
+        gateway,
+      ),
+    ).toMatchObject({
+      harness: "pi-native",
+      mode: "fixed",
+      model: { provider: "openrouter", modelId: "anthropic/claude-sonnet" },
+    });
+  });
+
+  it("inherits Pi Auto for an incomplete override, keeping only the owner's effort", () => {
+    expect(agentModelChoice("owner", auto, { ...gateway, modelId: null })).toMatchObject({
+      harness: "pi-native",
+      mode: "auto",
+      model: null,
+      thinkingLevel: "high",
+    });
+    expect(agentModelChoice("caller", auto, gateway)).toMatchObject({
+      harness: "pi-native",
+      mode: "auto",
+      model: null,
+      thinkingLevel: null,
+    });
+  });
+
+  it("uses the caller's Claude alias on a shared bot", () => {
+    expect(
+      agentModelChoice(
+        "caller",
+        { agentHarness: "claude-code", harnessModel: "opus", modelAuto: false },
+        gateway,
+      ),
+    ).toMatchObject({
+      harness: "claude-code",
+      mode: "fixed",
+      model: { provider: "anthropic", modelId: "opus" },
+      thinkingLevel: null,
+    });
+  });
+
+  it("runs a ChatGPT model pinned as codex on the Codex harness, which has no Auto", () => {
+    const codex = { ...gateway, modelProvider: "codex", modelId: "gpt-6-sol" };
+    expect(agentModelChoice("owner", auto, codex)).toEqual({
+      source: "bot",
+      harness: "codex",
+      mode: "fixed",
+      model: { provider: "openai-codex", modelId: "gpt-6-sol" },
+      thinkingLevel: "high",
+    });
+    expect(() => agentModelChoice("owner", auto, { ...codex, modelId: "auto" })).toThrow(
+      "Unknown harness model",
+    );
+  });
+
+  it("keeps a pre-migration queued helper on its saved Pi model after a switch to Claude", () => {
+    expect(
+      runModelChoice({
+        ...gateway,
+        startedAt: null,
+        agentHarness: null,
+        bot: { ...gateway, modelProvider: "claude-code", modelId: "auto" },
+        space: { memberships: [auto] },
+      }),
+    ).toMatchObject({
+      source: "snapshot",
+      harness: "pi-native",
+      mode: "fixed",
+      model: { provider: "openrouter", modelId: "anthropic/claude-sonnet" },
+      thinkingLevel: "high",
+    });
+  });
+});
 
 describe("configured model selection", () => {
   it.each<{
@@ -39,7 +129,7 @@ describe("configured model selection", () => {
   }>([
     {
       name: "uses the bot's model with its own credential",
-      input: { bot, overrideCredential },
+      input: { routing: bot, overrideCredential },
       expected: {
         credential: overrideCredential,
         decision: {
@@ -52,7 +142,7 @@ describe("configured model selection", () => {
     },
     {
       name: "drops override thinking when its provider has no credential",
-      input: { bot },
+      input: { routing: bot },
       expected: {
         credential: spaceCredential,
         decision: {
@@ -65,20 +155,7 @@ describe("configured model selection", () => {
     },
     {
       name: "keeps bot thinking with the Space default",
-      input: { bot: { modelProvider: null, modelId: null, thinkingLevel: "high" } },
-      expected: {
-        credential: spaceCredential,
-        decision: {
-          mode: "fixed",
-          provider: "space-provider",
-          modelId: "space-model",
-          thinkingLevel: "high",
-        },
-      },
-    },
-    {
-      name: "does not select an incomplete bot override",
-      input: { bot: { ...bot, modelId: null }, overrideCredential },
+      input: { routing: { mode: "fixed", thinkingLevel: "high" } },
       expected: {
         credential: spaceCredential,
         decision: {
@@ -103,14 +180,28 @@ describe("configured model selection", () => {
       },
     },
     {
-      name: "uses deployment defaults when no stored configuration exists",
-      input: { defaultCredential: null, settings: null },
+      name: "does not route an unassigned Pi Auto category to Anthropic directly",
+      input: {
+        defaultCredential: null,
+        settings: null,
+        deployment: { provider: "anthropic", model: "claude-sonnet" },
+        routing: { mode: "auto", classification: { category: "fast" } },
+      },
+      expected: null,
+    },
+    {
+      name: "uses a gateway Claude deployment when no stored configuration exists",
+      input: {
+        defaultCredential: null,
+        settings: null,
+        deployment: { provider: "openrouter", model: "anthropic/claude-sonnet" },
+      },
       expected: {
         credential: null,
         decision: {
           mode: "fixed",
-          provider: "deployment-provider",
-          modelId: "deployment-model",
+          provider: "openrouter",
+          modelId: "anthropic/claude-sonnet",
           thinkingLevel: null,
         },
       },
@@ -249,7 +340,7 @@ describe("category routing", () => {
     },
     {
       name: "explicit category with Auto off",
-      input: { routing: { mode: "category", category: "complex" }, bot, overrideCredential },
+      input: { routing: { mode: "category", category: "complex" }, overrideCredential },
       expected: {
         mode: "category",
         requestedCategory: "complex",
@@ -296,26 +387,6 @@ describe("category routing", () => {
         modelId: "space-model",
         thinkingLevel: null,
         fallback: "category_unassigned",
-      },
-    },
-    {
-      name: "unavailable bot never activates Auto",
-      input: { bot },
-      expected: {
-        mode: "fixed",
-        provider: "space-provider",
-        modelId: "space-model",
-        thinkingLevel: null,
-      },
-    },
-    {
-      name: "available bot wins",
-      input: { bot, overrideCredential },
-      expected: {
-        mode: "fixed",
-        provider: "bot-provider",
-        modelId: "bot-model",
-        thinkingLevel: "high",
       },
     },
     {

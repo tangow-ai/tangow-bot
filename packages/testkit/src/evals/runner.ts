@@ -10,7 +10,12 @@ import {
   userSkillsRoot,
 } from "@tangow/adapters";
 import type { ModelConnectInput, RunStatus, ThreadSnapshot } from "@tangow/contracts";
-import { ACTIVE_RUN_STATUSES, isTerminal, projectThreadItems } from "@tangow/core";
+import {
+  ACTIVE_RUN_STATUSES,
+  isTerminal,
+  PROPOSAL_EFFECT_KINDS,
+  projectThreadItems,
+} from "@tangow/core";
 import type { createDb } from "@tangow/db";
 import { runMessages } from "@tangow/db";
 import { sessionCookieHeader } from "../index.js";
@@ -422,9 +427,9 @@ export async function runTrial(
       select: { name: true, prompt: true, crons: true, active: true },
     });
     const proposals = await handles.prisma.externalEffect.findMany({
-      where: { kind: "routine_proposal", run: { botId } },
+      where: { kind: { in: PROPOSAL_EFFECT_KINDS }, run: { botId } },
       orderBy: { createdAt: "asc" },
-      select: { status: true, request: true, result: true },
+      select: { kind: true, status: true, request: true, result: true },
     });
     await captureTools();
     const skillsWritten: Evidence["skillsWritten"] = [];

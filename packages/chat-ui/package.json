@@ -4,6 +4,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
+    "./harness-auth": "./src/harness-auth.ts",
     "./ask-card": "./src/ask-card.ts",
     "./native": "./src/markdown.native.tsx",
     "./web": "./src/markdown.web.tsx"
@@ -13,6 +14,7 @@
     "test": "vitest run --root ../.. packages/chat-ui/src"
   },
   "dependencies": {
+    "@tangow/contracts": "workspace:*",
     "@tangow/core": "workspace:*",
     "@tangow/ui-tokens": "workspace:*",
     "@ronradtke/react-native-markdown-display": "9.0.3",

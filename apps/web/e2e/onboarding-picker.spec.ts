@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 import { characterById, ONBOARDING_BOTS } from "@tangow/contracts";
 import { captureBothThemes, rpc, signup } from "./helpers";
+import { requireModel, skipIntegrationSetup } from "./onboarding-model";
 import { expect, test } from "./test";
 
 const names = ONBOARDING_BOTS.map((bot) => characterById(bot.id).name);
@@ -14,22 +15,6 @@ const viewports = [
   { name: "phone", width: 390, height: 844 },
   { name: "short-phone", width: 393, height: 694 },
 ];
-
-/** Interception is needed to settle the integrations step the same way on every run. */
-function skipIntegrationSetup(page: Page) {
-  return page.route("**/rpc/integrationSetup/get", (route) =>
-    route.fulfill({
-      json: {
-        json: {
-          canConfigure: false,
-          needsSetup: false,
-          webUrl: "https://example.test/integrations/setup",
-          providers: [],
-        },
-      },
-    }),
-  );
-}
 
 /** The sign-up lands on the primary bot's choice: a model is already there and nothing awaits setup. */
 async function openPicker(page: Page, label: string) {
@@ -57,6 +42,36 @@ const layers = (page: Page) => page.locator(".rk-picker-scene img");
 async function settled(page: Page) {
   await expect(layers(page)).toHaveCount(2);
   await expect(layers(page).first()).toHaveAttribute("src", /plateau-vide/);
+}
+
+for (const login of ["code", "browser", "connected"] as const) {
+  test(`Claude subscription reaches the first bot with Sonnet via ${login}`, async ({ page }) => {
+    await requireModel(page, login);
+    await skipIntegrationSetup(page);
+    await signup(page, `claude-${login}-${Date.now()}@tangow.test`, "password12", "Picker Test");
+    if (login === "connected") {
+      await page.getByRole("button", { name: "Continue", exact: true }).click();
+    } else {
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
+      if (login === "code") {
+        await expect(page.getByRole("link", { name: "claude.ai" })).toHaveAttribute(
+          "href",
+          "https://example.test/authorize",
+        );
+        await page.getByLabel("Authorization code").fill("fake#code");
+        await page.getByRole("button", { name: "Submit" }).click();
+      }
+    }
+    await expect(nameField(page)).toBeVisible();
+    // Read the real persisted preference, outside the browser's model-step interception.
+    expect(await rpc(page, "me", null)).toMatchObject({
+      defaultProvider: "claude-code",
+      defaultModel: "sonnet",
+      needsModel: false,
+      needsOnboarding: false,
+    });
+    expect(await rpc(page, "models/credentials", null)).toEqual([]);
+  });
 }
 
 test("the choice starts on the plate's bot, follows the keyboard, the mouse, the chevrons and a swipe, then dresses the primary bot", async ({
@@ -253,21 +268,7 @@ for (const viewport of viewports) {
   }, testInfo) => {
     await page.setViewportSize(viewport);
     // A model to connect makes the model step the button's reference, and its arrival plays Dan waking up.
-    await page.route("**/rpc/me", async (route) => {
-      const response = await route.fetch();
-      const body = (await response.json()) as { json: Record<string, unknown> };
-      await route.fulfill({
-        response,
-        json: {
-          json: {
-            ...body.json,
-            needsModel: true,
-            defaultProvider: "openrouter",
-            defaultModel: "openai/gpt-5.6-luna",
-          },
-        },
-      });
-    });
+    await requireModel(page);
     await skipIntegrationSetup(page);
     await page.route("**/rpc/models/connect", (route) => route.fulfill({ json: { json: {} } }));
     // The update is held, then refused once, so the end screen and its failure can be read.

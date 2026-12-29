@@ -1,7 +1,6 @@
 import { groupBotsForSidebar } from "@tangow/core";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
-import { readActivityMode, writeActivityMode } from "../../lib/activity-mode";
 import { readBotsSidebarCollapsed, writeBotsSidebarCollapsed } from "../../lib/bots-sidebar-pref";
 import { selectedSpaceId, selectSpace } from "../../lib/rpc";
 import type { SidebarGroup } from "./layout";
@@ -28,7 +27,7 @@ function readCollapsedSidebarSections(userId: string | null | undefined): Set<st
 
 /**
  * The sidebar's own state: its sections across spaces, which are collapsed,
- * whether it is hidden, and the activity list toggle.
+ * and whether it is hidden.
  */
 export function useSidebarState({
   userId,
@@ -43,9 +42,6 @@ export function useSidebarState({
   const [archivedOpen, setArchivedOpen] = useState(false);
   const [collapsedSidebarSections, setCollapsedSidebarSections] = useState(() => new Set<string>());
   const [botsSidebarCollapsed, setBotsSidebarCollapsed] = useState(false);
-  const botsSidebarEdgeDragRef = useRef<{ startX: number; mode: "expand" | "collapse" } | null>(
-    null,
-  );
   const [draggedBotId, setDraggedBotId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -54,14 +50,6 @@ export function useSidebarState({
   useEffect(() => {
     setBotsSidebarCollapsed(readBotsSidebarCollapsed(userId));
   }, [userId]);
-  const [activityMode, setActivityMode] = useState(readActivityMode);
-  const toggleActivityMode = useCallback(() => {
-    setActivityMode((on) => {
-      const next = !on;
-      writeActivityMode(next);
-      return next;
-    });
-  }, []);
 
   // Above every space: the primary bot, wherever it lives.
   const primaryBotId = bootstrapMe?.primaryBotId ?? null;
@@ -124,7 +112,6 @@ export function useSidebarState({
             ? `${space.name} · ${group.title}`
             : space.name
           : group.title,
-        showLock: showSpaceNames,
         emptySpaceId: undefined as string | undefined,
         spaceId: space.id,
         spaceName: space.name,
@@ -139,7 +126,6 @@ export function useSidebarState({
           title: space.name,
           bots: [],
           sectionId: null,
-          showLock: true,
           emptySpaceId: space.id,
           spaceId: space.id,
           spaceName: space.name,
@@ -157,7 +143,6 @@ export function useSidebarState({
       title: null,
       bots: [{ kind: "bot", chat: primaryBot, sectionId: primaryBot.sectionId }],
       sectionId: null,
-      showLock: false,
       emptySpaceId: undefined,
       spaceId: primaryBot.spaceId,
       spaceName: "",
@@ -167,20 +152,22 @@ export function useSidebarState({
   }, [primaryBot, sidebarGroups]);
 
   const openSpaceChat = useCallback(
-    (spaceId: string, path: string) => {
+    (spaceId: string, path: string, state?: object) => {
       const previousSpaceId = selectedSpaceId();
       // Persist the active space (including primary) so voice/RPC headers match the chat.
       const selectionStored = selectSpace(spaceId);
       if (!selectionStored) return;
       const previousEffective = previousSpaceId ?? bootstrapMe?.spaceId;
       // Opened from the phone's bot list: the chat's Back returns to it by popping this entry.
-      const open = (target: string) =>
+      const open = (target: string) => {
+        const listed = window.location.pathname === "/app" && target !== "/app";
         navigate(
           target,
-          window.location.pathname === "/app" && target !== "/app"
-            ? { state: { fromList: true } }
+          listed || state
+            ? { state: { ...(listed ? { fromList: true } : {}), ...state } }
             : undefined,
         );
+      };
       if (previousEffective === spaceId) {
         open(path);
         return;
@@ -225,11 +212,8 @@ export function useSidebarState({
     toggleSidebarSection,
     botsSidebarCollapsed,
     setBotsSidebarCollapsedPref,
-    botsSidebarEdgeDragRef,
     draggedBotId,
     setDraggedBotId,
-    activityMode,
-    toggleActivityMode,
     primaryBot,
     sidebarGroups,
     chatGroups,

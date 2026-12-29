@@ -1,3 +1,4 @@
+import { connectedFirst } from "@tangow/core";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
@@ -88,8 +89,7 @@ export function VoiceProviders({
     <>
       <Text style={styles.sectionTitle}>{t("Voice")}</Text>
       <View style={styles.card}>
-        {catalog.map((entry) => {
-          const connected = credentials.some((cred) => cred.provider === entry.id);
+        {connectedFirst(catalog, credentials).map((entry) => {
           return (
             <Pressable
               key={entry.id}
@@ -115,7 +115,7 @@ export function VoiceProviders({
                   {entry.transcribe ? t("Speak + transcribe") : t("Speak only")}
                 </Text>
               </View>
-              {connected ? <Text style={styles.connected}>{t("Connected")}</Text> : null}
+              {entry.connected ? <Text style={styles.connected}>{t("Connected")}</Text> : null}
             </Pressable>
           );
         })}

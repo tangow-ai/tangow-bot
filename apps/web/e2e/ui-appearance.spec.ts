@@ -1,4 +1,4 @@
-import { captureScreenshot, completeOnboarding, createNamedBot, signup } from "./helpers";
+import { captureScreenshot, completeOnboarding, signup } from "./helpers";
 import type { Page } from "./test";
 import { expect, test } from "./test";
 
@@ -80,30 +80,4 @@ test("account settings appearance control switches to light mode", async ({ page
   await expect(settings).toBeHidden();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await captureSidebarSelected(page, testInfo, "sidebar-selected-dark");
-});
-
-test("sidebar bot rows hover with the same tone as the Customize row", async ({
-  page,
-}, testInfo) => {
-  const stamp = Date.now();
-  await signup(page, `ui-hover-${stamp}@tangow.test`, "password12", "Hover QA");
-  await completeOnboarding(page, testInfo);
-  await createNamedBot(page, "Second Bot");
-
-  const sidebar = page.locator("aside").first();
-  const chief = sidebar.getByRole("button", { name: /^Chief/ }).first();
-  await expect(chief).toBeVisible();
-  const readChiefBg = () => chief.evaluate((el) => getComputedStyle(el).backgroundColor);
-  await expect.poll(readChiefBg).toBe("rgba(0, 0, 0, 0)");
-
-  await chief.hover();
-  await expect.poll(readChiefBg).not.toBe("rgba(0, 0, 0, 0)");
-  const chiefBg = await readChiefBg();
-  await captureScreenshot(page, testInfo, "sidebar-row-hover");
-
-  const customize = sidebar.getByTestId("open-customize");
-  await customize.hover();
-  await expect
-    .poll(() => customize.evaluate((el) => getComputedStyle(el).backgroundColor))
-    .toBe(chiefBg);
 });

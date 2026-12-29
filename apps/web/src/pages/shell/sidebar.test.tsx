@@ -60,9 +60,6 @@ function renderSidebar(overrides: Partial<ComponentProps<typeof BotsSidebar>> = 
   const props = {
     botsSidebarCollapsed: false,
     mobileSidebarOpen: true,
-    activityMode: false,
-    toggleActivityMode: vi.fn(),
-    setBotsSidebarCollapsedPref: vi.fn(),
     createMenuOpen: false,
     setCreateMenuOpen: vi.fn(),
     bots: [],
@@ -109,7 +106,14 @@ function renderSidebar(overrides: Partial<ComponentProps<typeof BotsSidebar>> = 
     userName: "Archive Owner",
     openSettings: vi.fn(),
     openSearch: vi.fn(),
-    botsSidebarEdgeDragRef: { current: null },
+    rail: {
+      tab: "home",
+      thumb: "home",
+      primaryOpen: false,
+      homeDot: false,
+      yourTurnCount: 0,
+      onCommand: vi.fn(),
+    },
   } satisfies ComponentProps<typeof BotsSidebar>;
   act(() => root.render(<BotsSidebar {...props} {...overrides} />));
   return props;
@@ -128,9 +132,7 @@ it("opens an archived bot's page from its row", () => {
 
 it("restores an archived bot from its row without opening its page", () => {
   const props = renderSidebar();
-  const restore = [...container.querySelectorAll("button")].find(
-    (button) => button.textContent === "Restore",
-  )!;
+  const restore = container.querySelector<HTMLButtonElement>('button[aria-label="Restore Scout"]')!;
 
   act(() => restore.click());
 
@@ -156,7 +158,6 @@ it("reads a bot waiting on the person as Waiting for you, with its avatar at res
         title: null,
         bots: [{ kind: "bot", chat: waiting, sectionId: null }],
         sectionId: null,
-        showLock: false,
         emptySpaceId: undefined,
         spaceId: "space-1",
         spaceName: "Home",
@@ -186,4 +187,42 @@ it("floats on the chrome glass at desktop width and sits on the page as the phon
   renderSidebar({ mobileSidebarOpen: false });
   expect(paneClass()).toContain("rk-glass-chrome");
   expect(paneClass()).not.toContain("bg-background");
+});
+
+it("shows each real section's object before its name, and none on the other zones", () => {
+  const group = (key: string, title: string | null, sectionId: string | null) => ({
+    key,
+    title,
+    bots: [],
+    sectionId,
+    emptySpaceId: undefined,
+    spaceId: "space-1",
+    spaceName: "Home",
+    canDeleteSpace: false,
+  });
+  const section = (id: string, icon: string) =>
+    ({ id, name: id, icon, position: 0, createdAt: "", updatedAt: "" }) as const;
+  renderSidebar({
+    archivedBots: [],
+    bootstrapMe: { spaceId: "space-1" } as never,
+    botSections: [section("s1", "bulb"), section("s2", "from-a-newer-server")],
+    sidebarGroups: [
+      group("pinned", "Pinned", null),
+      group("s1", "Planning", "s1"),
+      group("s2", "Travel", "s2"),
+      group("unassigned", "Unassigned", null),
+    ],
+  });
+
+  const source = (key: string) =>
+    container.querySelector(`[data-sidebar-group="${key}"] img`)?.getAttribute("src") ?? null;
+  expect(source("s1")).toMatch(/bulb\.webp$/);
+  expect(source("s2")).toMatch(/briefcase\.webp$/);
+  expect(source("pinned")).toBeNull();
+  expect(source("unassigned")).toBeNull();
+  expect(
+    container
+      .querySelector<HTMLButtonElement>('[data-sidebar-group="s1"] button')
+      ?.getAttribute("aria-label"),
+  ).toBe("Collapse Planning");
 });

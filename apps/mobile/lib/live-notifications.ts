@@ -88,7 +88,9 @@ export function destinationIsOnScreen(
   pathname: string,
   params: Record<string, string | string[] | undefined>,
 ): boolean {
-  if (pathname !== destination.pathname) return false;
+  // The primary bot's tab shows its chat as the tab's root: "/", with the bot in its params.
+  const onScreen = pathname === "/" && params.botId ? "/thread" : pathname;
+  if (onScreen !== destination.pathname) return false;
   return "groupId" in destination.params
     ? params.groupId === destination.params.groupId
     : params.botId === destination.params.botId && !params.groupId;

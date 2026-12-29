@@ -12,7 +12,7 @@ test("the primary bot alone sits pinned above the spaces", async ({ page }, test
   // Chief, the primary bot, takes the place alone, out of the roster; no other bot can join it.
   await expect(pinned).toHaveCount(1);
   await expect(pinned).toHaveAttribute("data-primary", "true");
-  await expect(pinned).toContainText("Chief");
+  await expect(pinned).toHaveAccessibleName(/^Chief/);
   await expect(sidebar.getByRole("button", { name: /^Chief/ })).toHaveCount(1);
   await sidebar.getByRole("button", { name: /^Inbox triage/ }).click({ button: "right" });
   await expect(page.getByRole("menuitem", { name: "Duplicate" })).toBeVisible();
@@ -22,7 +22,7 @@ test("the primary bot alone sits pinned above the spaces", async ({ page }, test
   // Another bot becomes the primary bot: it takes the place and its star, Chief returns below.
   await page.getByRole("menuitem", { name: "Set as primary bot" }).click();
   await expect(pinned).toHaveCount(1);
-  await expect(pinned).toContainText("Inbox triage");
+  await expect(pinned).toHaveAccessibleName(/^Inbox triage/);
   await expect(sidebar.getByRole("button", { name: /^Chief/ })).toHaveCount(1);
   await pinned.click({ button: "right" });
   await expect(page.getByRole("menuitem", { name: "Duplicate" })).toBeVisible();

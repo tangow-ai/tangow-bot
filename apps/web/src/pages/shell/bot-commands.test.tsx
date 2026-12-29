@@ -59,7 +59,9 @@ function Harness() {
     panelCoversThread,
     closePanel,
     viewRun: vi.fn(),
+    openProviders: vi.fn(),
     activityEpoch: 0,
+    settingsOpen: false,
     refreshSkills: vi.fn(),
   });
   view = { bots, routines, routinesBotId, commands };

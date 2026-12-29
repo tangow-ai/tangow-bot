@@ -1322,6 +1322,45 @@ describe("projectThreadItems", () => {
   });
 });
 
+it("links a created channel card to the channel and its space", () => {
+  const run = { botId: "bot_ada", runId: "run_channel" };
+  const card = {
+    kind: "ask",
+    text: "Create channel?",
+    approvalEffectId: "effect_1",
+    status: "pending",
+    proposal: "channel",
+    actions: [
+      { id: "allow", label: "Create channel", outcome: "created" },
+      { id: "deny", label: "Not now", outcome: "cancelled" },
+    ],
+    channel: { name: "Lisbon trip", bots: [{ id: "bot_ada", name: "Ada" }], brief: "Plan it." },
+  };
+  const chain = linkEntries("c", [
+    {
+      ...run,
+      type: "effect.requested",
+      payload: { effectId: "effect_1", effectKind: "channel_proposal", proposal: {}, card },
+    },
+    {
+      ...run,
+      type: "effect.resolved",
+      payload: { effectId: "effect_1", decision: "approved", answerId: "allow" },
+    },
+    {
+      type: "effect.applied",
+      payload: { target: "c-0", groupId: "group_trip", spaceId: "space_studio" },
+    },
+  ]);
+  const [item] = projectThread(chain).items.filter((entry) => entry.kind === "effect");
+  expect(item?.kind === "effect" && item.card?.created).toEqual({
+    kind: "channel",
+    id: "group_trip",
+    label: "Lisbon trip",
+    spaceId: "space_studio",
+  });
+});
+
 describe("a mail draft card", () => {
   const draft = {
     app: { name: "Gmail", logo: null },

@@ -349,11 +349,13 @@ function listActivity(input: BotActivityInput) {
 
 const READS: Record<string, unknown> = {
   "bots/sharing": { visibility: "private", userIds: [], connectors: [] },
+  "models/routing": { auto: false, categories: [], claudeAutoAvailable: false },
+  "models/harnessAuth": { status: "disconnected" },
   "models/credentials": [
     {
       id: "credential-1",
-      provider: "anthropic",
-      label: "Anthropic",
+      provider: "openrouter",
+      label: "OpenRouter",
       hasKey: true,
       isDefault: true,
       thinkingLevel: "medium",
@@ -361,16 +363,16 @@ const READS: Record<string, unknown> = {
   ],
   "models/list": [
     {
-      provider: "anthropic",
-      providerName: "Anthropic",
+      provider: "openrouter",
+      providerName: "OpenRouter",
       id: "claude-sonnet",
       label: "Claude Sonnet",
       billing: "api",
       thinkingLevels: ["low", "medium", "high"],
     },
     {
-      provider: "anthropic",
-      providerName: "Anthropic",
+      provider: "openrouter",
+      providerName: "OpenRouter",
       id: "claude-haiku",
       label: "Claude Haiku",
       billing: "api",
@@ -383,7 +385,7 @@ const READS: Record<string, unknown> = {
     spaceId: "space-1",
     isDeploymentOwner: true,
     needsModel: false,
-    defaultProvider: "anthropic",
+    defaultProvider: "openrouter",
     defaultModel: "claude-sonnet",
     sandboxProvider: "docker",
     avatarStyle: "organic",
@@ -590,8 +592,10 @@ function Fixture() {
       },
       refreshRoutines: async () => undefined,
       activityEpoch: 0,
+      settingsOpen: false,
       openRun: (row) => console.info(`open run from ${row.sourceMessageId ?? "the end"}`),
       viewRun: setRunView,
+      openProviders: () => undefined,
       skillsChanged: () => undefined,
     };
   }, []);

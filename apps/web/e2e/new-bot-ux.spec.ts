@@ -1,3 +1,4 @@
+import { AVATAR_CHARACTERS } from "@tangow/contracts";
 import {
   captureScreenshot,
   completeOnboarding,
@@ -35,39 +36,27 @@ test("create opens form, then the chat with its focus card; picker lists bots; s
   await expect(form.getByTestId("create-bot-computer")).toBeVisible();
   await expect(form.getByTestId("create-bot-team")).toBeVisible();
   await expect(form.getByTestId("create-bot-private")).toBeVisible();
+  const nameInput = form.locator("label:has-text('Name') input");
+  const characterNames = AVATAR_CHARACTERS.map((character) => character.name);
+  await expect(nameInput).toHaveValue(new RegExp(`^(${characterNames.join("|")})$`));
   await captureScreenshot(page, testInfo, "create-bot-form");
 
-  await form.locator("label:has-text('Name') input").fill("New Bot");
+  const drawnName = await nameInput.inputValue();
+  const other = characterNames.find((name) => name !== drawnName) ?? characterNames[0];
+  await form.getByTestId("bot-appearance-trigger").click();
+  await page.getByTestId("bot-appearance-picker").getByRole("button", { name: other }).click();
+  await expect(nameInput).toHaveValue(other);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("bot-appearance-picker")).toHaveCount(0);
+  await expect(form).toBeVisible();
+
+  await nameInput.fill("New Bot");
   await form.getByRole("button", { name: "Create", exact: true }).click();
   await page.waitForURL(/\/app\/[^/]+$/);
   await expect(page.getByPlaceholder("Message New Bot")).toBeVisible();
   await expect(page.getByTestId("side-panel")).toHaveAttribute("data-panel", "closed");
   await expect(page.getByText("What do you want me on first?", { exact: true })).toBeVisible();
   await captureScreenshot(page, testInfo, "create-chat-sidepanel-closed");
-
-  await page.getByTestId("minimize-bots-sidebar").click();
-  await expect(page.getByTestId("bots-sidebar")).toHaveAttribute("data-collapsed", "true");
-  const edge = page.getByTestId("bots-sidebar-edge");
-  await expect(edge).toBeVisible();
-  const restore = page.getByTestId("restore-bots-sidebar");
-  await expect(restore).toBeVisible();
-  await captureScreenshot(page, testInfo, "bots-sidebar-collapsed");
-
-  await restore.click();
-  await expect(page.getByTestId("bots-sidebar")).toHaveAttribute("data-collapsed", "false");
-  await expect(restore).toHaveCount(0);
-
-  await page.getByTestId("minimize-bots-sidebar").click();
-  await expect(page.getByTestId("bots-sidebar")).toHaveAttribute("data-collapsed", "true");
-
-  const box = await edge.boundingBox();
-  expect(box).toBeTruthy();
-  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box!.x + 80, box!.y + box!.height / 2, { steps: 8 });
-  await page.mouse.up();
-  await expect(page.getByTestId("bots-sidebar")).toHaveAttribute("data-collapsed", "false");
-  await captureScreenshot(page, testInfo, "bots-sidebar-expanded");
 });
 
 test("picker rows explain groups and spaces", async ({ page }, testInfo) => {

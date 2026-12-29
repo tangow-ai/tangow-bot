@@ -40,6 +40,7 @@ import {
   dismissProposalWithTextInTransaction,
   expireComputerExecutionLeases,
   groupMembershipFilter,
+  groupThreadAuthorBots,
   groupThreadPeople,
   IsolationError,
   listBackgroundTasks,
@@ -85,6 +86,7 @@ export type ThreadTarget =
       groupId: string;
       threadId: string;
       groupName: string;
+      leadBotId?: string | null;
       members: GroupMember[];
       memberBotIds: string[];
     };
@@ -471,6 +473,7 @@ export async function resolveThreadTarget(
       groupId: group.id,
       threadId: group.thread.id,
       groupName: group.name,
+      leadBotId: group.leadBotId,
       members,
       memberBotIds: members.map((member) => member.botId),
     };
@@ -704,6 +707,10 @@ export async function threadSnapshot(
       groupId: target.groupId,
       sessionId: core.sessionId,
     }),
+    authorBots: await groupThreadAuthorBots(deps.prisma, {
+      groupId: target.groupId,
+      sessionId: core.sessionId,
+    }),
     threadId: target.threadId,
     cursor: core.last?.seq ?? -1,
     entries: await withoutHiddenPeerRuns(deps.prisma, page.entries),
@@ -788,6 +795,57 @@ function mapRun(run: {
     completedAt: run.completedAt?.toISOString() ?? null,
     createdAt: run.createdAt.toISOString(),
   };
+}
+
+async function groupSendTargets(
+  tx: Prisma.TransactionClient,
+  actor: Actor,
+  group: {
+    members: { botId: string; name: string }[];
+    leadBotId?: string | null;
+    usableBotIds: ReadonlySet<string>;
+  },
+  input: { text?: string; mentions?: MentionTargetInput[] },
+) {
+  const mentionTargets = splitMentionTargets(input.mentions);
+  const groupNames = await resolveMentionedGroupNames(tx, actor, mentionTargets.groupMentionIds);
+  // Each woken bot runs as the sender, so only a bot they can use wakes. A mentioned group's
+  // name is only a reference: it never wakes a bot whose name it starts with.
+  const targetBotIds = resolveGroupTargetBotIds({
+    text: groupNames.reduce((text, name) => stripMentionToken(text, name), input.text ?? ""),
+    members: group.members.map((member) => ({ id: member.botId, name: member.name })),
+    explicitMentions: mentionTargets.botMentionIds,
+    leadBotId: group.leadBotId,
+    usableBotIds: group.usableBotIds,
+  });
+  return { targetBotIds, mentionTargets, groupNames };
+}
+
+/** Check the sender's model access before taking group locks. Dispatch repeats recipient
+ * selection against current membership inside the transaction. */
+export async function groupSendBots(
+  prisma: PrismaClient,
+  actor: Actor,
+  target: Extract<ThreadTarget, { kind: "group" }>,
+  input: { text?: string; mentions?: MentionTargetInput[] },
+) {
+  const { targetBotIds } = await groupSendTargets(
+    prisma,
+    actor,
+    {
+      members: target.members,
+      leadBotId: target.leadBotId,
+      usableBotIds: new Set(
+        target.members.filter((member) => member.canUse).map((member) => member.botId),
+      ),
+    },
+    input,
+  );
+  if (!targetBotIds.length) return [];
+  return prisma.bot.findMany({
+    where: { spaceId: actor.spaceId, id: { in: targetBotIds } },
+    select: { userId: true, modelProvider: true, modelId: true, thinkingLevel: true },
+  });
 }
 
 export async function sendThreadMessage(
@@ -987,21 +1045,12 @@ export async function sendThreadMessage(
       const group = await lockAndLoadGroupMembers(tx, actor, target);
       const { members } = group;
       const memberBotIds = members.map((member) => member.botId);
-      const mentionTargets = splitMentionTargets(input.mentions);
-      const groupNames = await resolveMentionedGroupNames(
+      const { targetBotIds, mentionTargets, groupNames } = await groupSendTargets(
         tx,
         actor,
-        mentionTargets.groupMentionIds,
+        group,
+        input,
       );
-      // Each woken bot runs as the sender, so only a bot they can use wakes. A mentioned group's
-      // name is only a reference: it never wakes a bot whose name it starts with.
-      const targetBotIds = resolveGroupTargetBotIds({
-        text: groupNames.reduce((text, name) => stripMentionToken(text, name), input.text ?? ""),
-        members: members.map((member) => ({ id: member.botId, name: member.name })),
-        explicitMentions: mentionTargets.botMentionIds,
-        leadBotId: group.leadBotId,
-        usableBotIds: group.usableBotIds,
-      });
       const { blocks: attachmentBlocks, artifacts } = await resolveGroupSendAttachments(
         { prisma: tx },
         actor,

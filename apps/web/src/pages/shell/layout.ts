@@ -140,7 +140,6 @@ export type SidebarGroup = {
   bots: SidebarChat[];
   /** The bot section this group renders, when the group is a section rather than a space. */
   sectionId: string | null;
-  showLock: boolean;
   emptySpaceId: string | undefined;
   spaceId: string;
   spaceName: string;

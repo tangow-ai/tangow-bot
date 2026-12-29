@@ -4,16 +4,13 @@ import {
   BotAvatar,
   Button,
   GroupAvatar,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  UserAvatar,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from "@tangow/ui-web";
-import { Gauge, LogOut, Settings, SlidersHorizontal } from "lucide-react";
-import type { Dispatch, SetStateAction } from "react";
-import { authClient } from "../../lib/auth";
-import { clearSpaceSelection, rpc } from "../../lib/rpc";
-import type { SettingsSection } from "../settings-sections";
+import { ArchiveRestore, DoorOpen, Trash2 } from "lucide-react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
+import { rpc } from "../../lib/rpc";
 
 export type SidebarArchivedProps = {
   archivedBots: Bot[];
@@ -74,24 +71,25 @@ export function SidebarArchived({
               >
                 <BotAvatar character={bot.avatarCharacter} size={28} status={bot.status} />
                 <span
-                  className="min-w-0 flex-1 truncate text-capsule text-foreground/75 hover:text-foreground"
+                  className="min-w-0 flex-1 line-clamp-2 break-words text-capsule text-foreground/75 hover:text-foreground"
                   dir="auto"
                 >
                   {bot.name}
                 </span>
               </button>
-              <Button variant="ghost" size="xs" onClick={() => onRestoreBot(bot.id)}>
-                <Trans>Restore</Trans>
-              </Button>
-              <Button
-                variant="ghost"
-                size="xs"
-                className="text-destructive hover:text-destructive"
-                aria-label={t`Delete ${bot.name}`}
+              <ArchivedAction
+                label={t`Restore ${bot.name}`}
+                tip={t`Restore`}
+                icon={<ArchiveRestore />}
+                onClick={() => onRestoreBot(bot.id)}
+              />
+              <ArchivedAction
+                label={t`Delete ${bot.name}`}
+                tip={t`Delete`}
+                icon={<Trash2 />}
+                destructive
                 onClick={() => setDeleteTarget(bot)}
-              >
-                <Trans>Delete</Trans>
-              </Button>
+              />
             </div>
           ))}
           {archivedGroups.map((group) => (
@@ -102,40 +100,38 @@ export function SidebarArchived({
                 userInitials={initials}
                 userImage={userImage}
               />
-              <span className="min-w-0 flex-1 truncate text-capsule text-foreground/75" dir="auto">
+              <span
+                className="min-w-0 flex-1 line-clamp-2 break-words text-capsule text-foreground/75"
+                dir="auto"
+              >
                 {group.name}
               </span>
               {group.canManage ? (
                 <>
-                  <Button
-                    variant="ghost"
-                    size="xs"
+                  <ArchivedAction
+                    label={t`Restore ${group.name}`}
+                    tip={t`Restore`}
+                    icon={<ArchiveRestore />}
                     onClick={() =>
                       void rpc.groups.restore({ groupId: group.id }).then(() => refreshBots(true))
                     }
-                  >
-                    <Trans>Restore</Trans>
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    className="text-destructive hover:text-destructive"
-                    aria-label={t`Delete ${group.name}`}
+                  />
+                  <ArchivedAction
+                    label={t`Delete ${group.name}`}
+                    tip={t`Delete`}
+                    icon={<Trash2 />}
+                    destructive
                     onClick={() => setDeleteGroupTarget(group)}
-                  >
-                    <Trans>Delete</Trans>
-                  </Button>
+                  />
                 </>
               ) : (
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  className="text-destructive hover:text-destructive"
-                  aria-label={t`Leave ${group.name}`}
+                <ArchivedAction
+                  label={t`Leave ${group.name}`}
+                  tip={t`Leave`}
+                  icon={<DoorOpen />}
+                  destructive
                   onClick={() => setLeaveGroupTarget(group)}
-                >
-                  <Trans>Leave</Trans>
-                </Button>
+                />
               )}
             </div>
           ))}
@@ -145,100 +141,36 @@ export function SidebarArchived({
   );
 }
 
-export type SidebarFooterProps = {
-  setCustomizeOpen: Dispatch<SetStateAction<boolean>>;
-  menuOpen: boolean;
-  setMenuOpen: Dispatch<SetStateAction<boolean>>;
-  initials: string;
-  userImage: string | null;
-  userName: string;
-  openSettings: (section?: SettingsSection) => void;
-  navigate: (path: string) => void;
-};
-
-export function SidebarFooter({
-  setCustomizeOpen,
-  menuOpen,
-  setMenuOpen,
-  initials,
-  userImage,
-  userName,
-  openSettings,
-  navigate,
-}: SidebarFooterProps) {
-  const { t } = useLingui();
+/** An archived row's action: an icon, so the name keeps the row's width, named by its tooltip. */
+function ArchivedAction({
+  label,
+  tip,
+  icon,
+  destructive,
+  onClick,
+}: {
+  label: string;
+  tip: string;
+  icon: ReactNode;
+  destructive?: boolean;
+  onClick: () => void;
+}) {
   return (
-    <div className="flex flex-col gap-0.5 px-2.5 pb-2.5">
-      <button
-        type="button"
-        data-testid="open-customize"
-        onClick={() => setCustomizeOpen(true)}
-        className="flex min-w-0 items-center gap-2.75 rounded-row px-2.5 py-2.25 hover:bg-sidebar-accent"
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="roundIcon"
+            size="roundIconSm"
+            aria-label={label}
+            className={destructive ? "text-destructive hover:text-destructive" : undefined}
+            onClick={onClick}
+          />
+        }
       >
-        <SlidersHorizontal
-          size={16}
-          strokeWidth={1.7}
-          aria-hidden="true"
-          className="shrink-0 text-muted-foreground"
-        />
-        <span className="truncate text-meta text-foreground">
-          <Trans>Customize</Trans>
-        </span>
-      </button>
-      <Popover open={menuOpen} onOpenChange={setMenuOpen}>
-        <PopoverTrigger
-          data-testid="user-menu-trigger"
-          className="flex min-w-0 items-center gap-2.75 rounded-row px-2.5 py-2.25 hover:bg-sidebar-accent"
-        >
-          <UserAvatar initials={initials} image={userImage} className="size-6 text-label" />
-          <span className="truncate text-meta text-foreground">{userName}</span>
-        </PopoverTrigger>
-        {menuOpen ? (
-          <PopoverContent
-            side="top"
-            align="start"
-            className="w-56 gap-0 p-1 data-closed:animate-none"
-          >
-            <Button
-              variant="ghost"
-              className="w-full justify-start font-normal"
-              aria-label={t`Settings`}
-              onClick={() => {
-                setMenuOpen(false);
-                openSettings();
-              }}
-            >
-              <Settings className="text-muted-foreground" strokeWidth={1.75} />
-              <Trans>Settings</Trans>
-            </Button>
-            <Button
-              variant="ghost"
-              className="w-full justify-start font-normal"
-              aria-label={t`Usage`}
-              onClick={() => {
-                setMenuOpen(false);
-                openSettings("usage");
-              }}
-            >
-              <Gauge className="text-muted-foreground" strokeWidth={1.75} />
-              <Trans>Usage</Trans>
-            </Button>
-            <Button
-              variant="ghost"
-              className="w-full justify-start font-normal"
-              onClick={() =>
-                void authClient.signOut().then(() => {
-                  clearSpaceSelection();
-                  navigate("/");
-                })
-              }
-            >
-              <LogOut className="text-muted-foreground" strokeWidth={1.75} />
-              <Trans>Log out</Trans>
-            </Button>
-          </PopoverContent>
-        ) : null}
-      </Popover>
-    </div>
+        {icon}
+      </TooltipTrigger>
+      <TooltipContent side="top">{tip}</TooltipContent>
+    </Tooltip>
   );
 }

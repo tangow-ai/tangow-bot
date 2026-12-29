@@ -49,24 +49,35 @@ export function createHomeStyles() {
     circlePressed: {
       backgroundColor: native.fill,
     },
-    circleAccent: {
-      backgroundColor: tokens.primary,
-    },
     avatarPressed: {
       opacity: 0.7,
+    },
+    largeTitle: {
+      color: native.label,
+      paddingHorizontal: 16,
+      paddingTop: 8,
+      paddingBottom: 10,
+      ...nativeTextStyle("largeTitle"),
     },
     searchField: {
       marginHorizontal: 16,
       marginBottom: 8,
       minHeight: 44,
-      paddingVertical: 10,
-      textAlignVertical: "center",
-      borderRadius: 10,
+      borderRadius: 22,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingLeft: 14,
       // On the ambient light, as the web's phone-width search field: the group plane and its hairline.
       backgroundColor: tokens.group,
       boxShadow: shadows.group,
+    },
+    searchInput: {
+      flex: 1,
+      paddingVertical: 10,
+      paddingRight: 12,
+      textAlignVertical: "center",
       color: native.label,
-      paddingHorizontal: 12,
       fontSize: 17,
       writingDirection: "auto",
     },
@@ -84,6 +95,16 @@ export function createHomeStyles() {
       fontSize: 16,
       paddingHorizontal: 20,
       paddingTop: 28,
+    },
+    emptyCentered: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    // Optically centred: a little above the middle, so the short line does not float.
+    emptyRaised: {
+      gap: 12,
+      paddingBottom: 120,
     },
     row: {
       flexDirection: "row",
@@ -119,6 +140,9 @@ export function createHomeStyles() {
     },
     nameUnread: {
       fontWeight: "600",
+    },
+    nameMuted: {
+      color: tokens.mutedForeground,
     },
     status: {
       color: tokens.foregroundSubtle,
@@ -190,15 +214,6 @@ export function createHomeStyles() {
     // A section right under its space's name, with no chat between them, stays with it.
     sectionUnderSpace: {
       paddingTop: 0,
-    },
-    activitySection: {
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: native.fillPressed,
-      marginBottom: 4,
-      paddingBottom: 4,
-    },
-    activityGap: {
-      paddingTop: 16,
     },
   });
 }

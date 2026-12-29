@@ -61,6 +61,11 @@ describe("notification destination on screen", () => {
     expect(destinationIsOnScreen(group, "/group-thread", { groupId: "g" })).toBe(true);
   });
 
+  it("recognises the primary bot's chat at the root of its tab", () => {
+    expect(destinationIsOnScreen(chat, "/", { botId: "bot-1", name: "Maya" })).toBe(true);
+    expect(destinationIsOnScreen(chat, "/", { botId: "bot-2" })).toBe(false);
+  });
+
   it("opens anything else", () => {
     expect(destinationIsOnScreen(chat, "/", {})).toBe(false);
     expect(destinationIsOnScreen(chat, "/thread", { botId: "bot-2" })).toBe(false);

@@ -226,6 +226,8 @@ model SpaceMember {
   createdAt        DateTime
   modelPreferences SpaceModelPreference[]
   modelCategories  SpaceModelCategory[]
+  agentHarness     String                 @default("pi-native")
+  harnessModel     String?
   modelAuto        Boolean                @default(false)
   voicePreferences SpaceVoicePreference[]
   botSecretShares  BotSecretShare[]
@@ -293,6 +295,7 @@ model UserModelCredential {
   label          String
   secretId       String
   supportsImages Boolean                @default(false)
+  authFailedAt   DateTime?
   createdAt      DateTime               @default(now())
   updatedAt      DateTime               @updatedAt
   preferences    SpaceModelPreference[]
@@ -469,6 +472,7 @@ model BotSection {
   userId    String
   user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   name      String
+  icon      String            @default("briefcase")
   position  Int               @default(0)
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
@@ -526,6 +530,7 @@ model ChatGroupPerson {
   user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   unread    Boolean     @default(false)
   pinned    Boolean     @default(false)
+  muted     Boolean     @default(false)
   sectionId String?
   section   BotSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
   createdAt DateTime    @default(now())
@@ -623,6 +628,7 @@ model Task {
 }
 
 model Run {
+  agentHarness         String?
   id                   String              @id @default(cuid())
   spaceId              String
   space                Space               @relation(fields: [spaceId], references: [id], onDelete: Cascade)

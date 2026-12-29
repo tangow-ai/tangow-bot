@@ -1,6 +1,10 @@
 import type { ModelCatalogEntry } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
-import { featuredModelProviders, selectedProviderOutsideSearchResults } from "./model-providers.js";
+import {
+  featuredModelProviders,
+  providerModelId,
+  selectedProviderOutsideSearchResults,
+} from "./model-providers.js";
 
 function provider(provider: string): ModelCatalogEntry {
   return {
@@ -11,6 +15,24 @@ function provider(provider: string): ModelCatalogEntry {
     billing: "",
   };
 }
+
+describe("providerModelId", () => {
+  it("keeps a saved choice on reconnect and preselects a model for a new catalog connection", () => {
+    const catalog = [
+      provider("other"),
+      provider("hosted"),
+      { ...provider("hosted"), id: "second" },
+    ];
+    expect(providerModelId(catalog, "hosted", "second")).toBe("second");
+    expect(providerModelId(catalog, "hosted")).toBe("hosted-model");
+  });
+
+  it("never substitutes a catalog placeholder for a server model ID", () => {
+    const catalog = [provider("openai-compatible")];
+    expect(providerModelId(catalog, "openai-compatible")).toBe("");
+    expect(providerModelId(catalog, "openai-compatible", "custom")).toBe("custom");
+  });
+});
 
 describe("featuredModelProviders", () => {
   it("shows popular providers in a stable order", () => {

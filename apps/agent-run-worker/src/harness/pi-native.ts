@@ -24,9 +24,9 @@ import {
   projectPiAi,
   relayedModel,
 } from "@tangow/adapters/runtime-worker/pi-ai";
+import { mcpResult, tangowMcpTools } from "@tangow/adapters/tangow-mcp";
 import { skillReadName } from "@tangow/adapters/volume-skills";
 import type { DoneBody, GuestHarness, HarnessHost } from "../harness.js";
-import { mcpResult, tangowMcpTools } from "../tangow-mcp.js";
 import { durableBashTool } from "./durable-bash.js";
 import { exactToolSearchExtension } from "./exact-tool-search.js";
 import { relayModelRuntime } from "./pi-session.js";

@@ -135,6 +135,8 @@ function fixture(
     /** The entry that woke the run, as its type and payload. */
     source?: { type: string; payload: Record<string, unknown> };
     groupMembers?: Array<{ id: string; name: string }>;
+    /** The bot is its owner's primary bot. */
+    primary?: boolean;
     compaction?: boolean;
     model?: { provider: string; id: string };
     botModel?: { modelProvider: string; modelId: string; thinkingLevel: string | null };
@@ -197,7 +199,15 @@ function fixture(
           : [],
       ),
       findUnique: vi.fn(async () => run),
-      findUniqueOrThrow: vi.fn(async () => run),
+      findUniqueOrThrow: vi.fn(async () => ({
+        ...run,
+        bot: { userId: "user-1", ...options.botModel },
+        space: {
+          memberships: [
+            { modelAuto: options.auto ?? false, agentHarness: "pi-native", harnessModel: null },
+          ],
+        },
+      })),
       updateMany: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
         Object.assign(run, data);
         return { count: 1 };
@@ -241,7 +251,9 @@ function fixture(
         })),
         people: [],
       })),
+      findMany: async () => [],
     },
+    botSection: { findMany: async () => [] },
     task: {
       findUniqueOrThrow: vi.fn(async () => ({
         id: run.taskId,
@@ -250,8 +262,11 @@ function fixture(
     },
     routine: { findUnique: vi.fn(async () => null), findFirst: async () => null },
     connection: { findMany: vi.fn(async () => []) },
-    user: { findUnique: async () => null },
-    spaceMember: { findUnique: async () => ({ modelAuto: options.auto ?? false }) },
+    user: { findUnique: async () => (options.primary ? { primaryBotId: BOT } : null) },
+    spaceMember: {
+      findFirst: async () => ({ spaceId: run.spaceId }),
+      findMany: async () => [],
+    },
     spaceModelCategory: { findMany: async () => options.categories ?? [] },
     spaceModelPreference: { findFirst: vi.fn(async () => null) },
     userModelCredential: {
@@ -1092,6 +1107,24 @@ describe("the history a run reads from its session log", () => {
   });
 });
 
+describe("wake_me_at for the primary bot", () => {
+  const offered = async (groupMembers?: Array<{ id: string; name: string }>) => {
+    const request = await fixture({ primary: true, groupMembers }).request();
+    return {
+      tool: request.tools.some((tool) => tool.name === "wake_me_at"),
+      prompt: request.instructions.includes("wake_me_at"),
+    };
+  };
+
+  it("is offered and described in its own thread", async () => {
+    await expect(offered()).resolves.toEqual({ tool: true, prompt: true });
+  });
+
+  it("is neither offered nor described in a group", async () => {
+    await expect(offered([])).resolves.toEqual({ tool: false, prompt: false });
+  });
+});
+
 describe("a channel run's history, read from the database", () => {
   let database: PgliteDatabase;
 
@@ -1239,7 +1272,10 @@ describe("interactive executor sessions with durable history", () => {
       },
       update: {},
     });
-    await database.prisma.bot.update({ where: { id: BOT }, data: { parentBotId: null } });
+    await database.prisma.bot.update({
+      where: { id: BOT },
+      data: { parentBotId: null, modelProvider: null, modelId: null, thinkingLevel: null },
+    });
   });
 
   async function conversation(trigger: "user" | "follow_up" = "user") {
@@ -1352,11 +1388,12 @@ describe("interactive executor sessions with durable history", () => {
             thinkingLevel: "high",
           },
         });
+      } else {
+        await c.prisma.bot.update({ where: { id: BOT }, data: original });
       }
       const first = await fixture({
         database: c.prisma,
         run: c.run,
-        botModel: connection === "Auto" ? undefined : original,
         decision,
         runtime,
       }).request();
@@ -1391,13 +1428,15 @@ describe("interactive executor sessions with durable history", () => {
       } else if (connection === "secret deleted") {
         await c.prisma.secret.delete({ where: { id: secret.id } });
       }
+      await c.prisma.bot.update({
+        where: { id: BOT },
+        data: { modelProvider: "xai", modelId: "grok-4.6", thinkingLevel: "low" },
+      });
       const resumed = await fixture({
         database: c.prisma,
-        auto: true,
         decision,
         runtime,
         run: c.run,
-        botModel: { modelProvider: "xai", modelId: "grok-4.6", thinkingLevel: "low" },
         model: { provider: "scripted", id: "different-default" },
       }).execute();
       expect(decision.calls).toHaveLength(connection === "Auto" ? 1 : 0);
@@ -1802,6 +1841,32 @@ describe("interactive executor sessions with durable history", () => {
       expect(request.instructions).toContain("message_user is the only way to reach the user");
     },
   );
+
+  it("holds a sourceless bot_message run, like a channel's lead, to message_user", async () => {
+    const c = await conversation();
+    const run = await c.prisma.run.update({
+      where: { id: c.run.id },
+      data: { trigger: "bot_message", sourceMessageId: null },
+    });
+    const request = await fixture({
+      database: c.prisma,
+      run,
+      runtime: async function* (request) {
+        await request.executeTool!("message_user", { message: "First step: the plan." }, "say");
+        yield { type: "text", text: "Private closing words" };
+        yield { type: "done", text: "Private closing words" };
+      },
+    }).request();
+    expect(
+      projectThreadItems(await c.parent()).filter(
+        (item) => item.kind === "message" && item.role === "bot",
+      ),
+    ).toEqual([
+      expect.objectContaining({ blocks: [{ kind: "text", text: "First step: the plan." }] }),
+    ]);
+    expect(JSON.stringify(await c.parent())).not.toContain("Private closing words");
+    expect(request.freeTextIsPrivate).toBe(true);
+  });
 
   it.each([
     [
