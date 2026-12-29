@@ -59,7 +59,7 @@ const textOf = (entry: { payload: Prisma.JsonValue }) =>
  */
 export async function assembleWakePrompt(
   prisma: PrismaClient,
-  routine: { userId: string; internal: WakeKind; prompt: string; createdAt: Date },
+  routine: { userId: string; botId: string; internal: WakeKind; prompt: string; createdAt: Date },
   now: Date,
 ): Promise<string> {
   const { userId } = routine;
@@ -87,7 +87,11 @@ export async function assembleWakePrompt(
     ]),
   );
 
-  const [wakeRuns, activityRuns] = await Promise.all([
+  const [[theirMessage], wakeRuns, activityRuns] = await Promise.all([
+    prisma.$queryRaw<{ id: string }[]>`
+      SELECT e.id FROM session_entries e JOIN threads t ON t."sessionId" = e."sessionId"
+      WHERE t."botId" = ${routine.botId} AND e.type = 'user.message' AND ${ENTRY_ON_CHAIN}
+      LIMIT 1`,
     prisma.run.findMany({
       where: {
         userId,
@@ -169,7 +173,8 @@ export async function assembleWakePrompt(
   return buildWakePrompt({
     kind: routine.internal,
     name: user?.name?.trim().split(/\s+/)[0] || "the user",
-    language: languageName(user?.locale ?? null),
+    // Their own messages show their language; the interface's is only a guess without any.
+    ...(theirMessage ? {} : { language: languageName(user?.locale ?? null) }),
     previousWakes,
     activitySince: at(since),
     activity,

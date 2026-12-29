@@ -100,7 +100,7 @@ it("reads what the person's own bots did in every space, never a teammate's", as
 
     const prompt = await assembleWakePrompt(
       prisma,
-      { userId: "ana", internal: "evening", prompt: "", createdAt: new Date() },
+      { userId: "ana", botId: primary.id, internal: "evening", prompt: "", createdAt: new Date() },
       new Date(),
     );
 
@@ -113,6 +113,49 @@ it("reads what the person's own bots did in every space, never a teammate's", as
     expect(prompt).not.toContain("Bob's private numbers.");
     // An earlier wake is what the bot said, not activity to report again.
     expect(prompt.split("Bo needs the deck.")).toHaveLength(2);
+  } finally {
+    await database.close();
+  }
+}, 30_000);
+
+it("names the interface language only while the person has written nothing", async () => {
+  const database = await openPgliteDatabase();
+  const { prisma } = database;
+  try {
+    await prisma.user.create({
+      data: { id: "ana", name: "Ana Doe", email: "ana@tangow.test", locale: "de" },
+    });
+    const { spaceId } = await bootstrapUserSpace(
+      prisma,
+      { id: "ana" },
+      { signupsEnabled: "true", signupAllowlist: undefined },
+    );
+    const bot = await createRepos(prisma).createBot(
+      { userId: "ana", spaceId, email: "ana@tangow.test", isDeploymentOwner: false },
+      { name: "Chief", title: "", description: "", instructions: "", notifyOnFinish: true },
+    );
+    const { sessionId } = await prisma.thread.findUniqueOrThrow({ where: { botId: bot.id } });
+    const wake = () =>
+      assembleWakePrompt(
+        prisma,
+        { userId: "ana", botId: bot.id, internal: "morning", prompt: "", createdAt: new Date() },
+        new Date(),
+      );
+    const append = async (type: "user.message" | "clear") => {
+      const seq = await prisma.sessionEntry.count({ where: { sessionId: sessionId! } });
+      const payload = type === "clear" ? {} : { blocks: [{ kind: "text", text: "Bonjour" }] };
+      await prisma.sessionEntry.create({
+        data: { id: crypto.randomUUID(), sessionId: sessionId!, seq, type, payload },
+      });
+    };
+
+    expect(await wake()).toContain("Write in German.");
+    await append("user.message");
+    const written = await wake();
+    expect(written).toContain("Write in the language Ana writes to you in");
+    expect(written).not.toContain("German");
+    await append("clear");
+    expect(await wake()).toContain("Write in German.");
   } finally {
     await database.close();
   }

@@ -103,8 +103,8 @@ export type WakePromptInput = {
   kind: WakeKind;
   /** The person's first name. */
   name: string;
-  /** The language to write in, e.g. "French". */
-  language: string;
+  /** The language to write in, e.g. "French", only when the conversation holds none of their messages. */
+  language?: string;
   previousWakes: readonly PreviousWake[];
   activitySince: string;
   activity: readonly WakeActivity[];
@@ -135,8 +135,10 @@ function activityBlock(since: string, activity: readonly WakeActivity[]): string
  */
 export function buildWakePrompt(input: WakePromptInput): string {
   const name = escapeDirectoryField(input.name);
-  const fill = (text: string) =>
-    text.replaceAll("{name}", name).replaceAll("{language}", input.language);
+  const language =
+    input.language ??
+    `the language ${name} writes to you in, even if your earlier check-ins used another`;
+  const fill = (text: string) => text.replaceAll("{name}", name).replaceAll("{language}", language);
   const previous = [
     "<previous_wakes>",
     ...input.previousWakes.map(
