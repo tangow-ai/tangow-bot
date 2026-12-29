@@ -31,6 +31,7 @@ How to write an entry:
 
 #### Fixed
 
+- On web, desktop and mobile, nightly review now saves memories from your own conversations with shared bots and keeps them private to you.
 - On web, desktop and mobile, bots no longer lose the start of a busy channel conversation while there is still room for it.
 - On iPhone, messages scrolling under the top of a conversation, Home, Your turn and the Library now fade out smoothly instead of showing horizontal lines.
 
