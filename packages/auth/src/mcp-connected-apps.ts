@@ -1,7 +1,8 @@
 import type { PrismaClient } from "@tangow/db";
 import type { McpCredential, McpGrantsConfig } from "./mcp-grants.js";
 import { evaluateCredential, isIdentityAdmitted } from "./mcp-grants.js";
-import { compareText, mcpOAuthUrls } from "./mcp-oauth-config.js";
+import type { McpAccessScope } from "./mcp-oauth-config.js";
+import { accessScopesOf, compareText, mcpOAuthUrls } from "./mcp-oauth-config.js";
 
 export interface ConnectedApp {
   id: string;
@@ -9,6 +10,7 @@ export interface ConnectedApp {
   spaceId: string;
   spaceName: string;
   lastUsedAt: string | null;
+  scopes: McpAccessScope[];
 }
 
 export interface ConnectedApps {
@@ -78,6 +80,7 @@ export function createConnectedApps(prisma: PrismaClient, config: McpGrantsConfi
           spaceId: grant.referenceId,
           spaceName: grant.spaceMember.space.name,
           lastUsedAt: grant.lastUsedAt?.toISOString() ?? null,
+          scopes: accessScopesOf(grant.scopes),
         }))
         .sort(
           (a, b) =>

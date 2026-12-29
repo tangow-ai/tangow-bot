@@ -1,6 +1,7 @@
 import { isMessagingEmail } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
-import { digest, MCP_CONFIGURE_SCOPE, mcpOAuthUrls } from "./mcp-oauth-config.js";
+import type { McpAccessScope } from "./mcp-oauth-config.js";
+import { accessScopesOf, digest, isUsableAccess, mcpOAuthUrls } from "./mcp-oauth-config.js";
 import { resolveSignupPolicy } from "./signup-policy.js";
 
 export type McpGrantResult =
@@ -11,6 +12,7 @@ export type McpGrantResult =
       spaceId: string;
       email: string;
       isDeploymentOwner: boolean;
+      scopes: McpAccessScope[];
     }
   | { status: 401 }
   | { status: 403 }
@@ -82,7 +84,7 @@ export function evaluateCredential(
   if (!covers(grant.scopes, credential.originalScopes)) return "denied";
   if (!covers(grant.scopes, credential.effectiveScopes)) return "denied";
   if (!context.identityAdmitted) return "denied";
-  if (!credential.effectiveScopes.includes(MCP_CONFIGURE_SCOPE)) return "scope";
+  if (!isUsableAccess(credential.effectiveScopes)) return "scope";
   return "ok";
 }
 
@@ -176,6 +178,7 @@ export function createMcpGrants(prisma: PrismaClient, config: McpGrantsConfig): 
           spaceId: row.referenceId,
           email,
           isDeploymentOwner: settings?.ownerUserId === row.userId,
+          scopes: accessScopesOf(row.scopes),
         };
       } catch {
         return { status: 503 };

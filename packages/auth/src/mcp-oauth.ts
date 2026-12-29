@@ -2,11 +2,14 @@ import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import type { PrismaClient } from "@tangow/db";
 import type { Auth } from "./index.js";
 import {
+  accessScopesOf,
   digest,
+  isUsableAccess,
   MCP_AUTH_METHODS,
-  MCP_CONFIGURE_SCOPE,
+  MCP_REFRESH_SCOPE,
   MCP_SCOPES,
   mcpOAuthUrls,
+  scopesOf,
 } from "./mcp-oauth-config.js";
 import type { OAuthRequestState } from "./mcp-oauth-state.js";
 import {
@@ -46,7 +49,6 @@ const TOKEN_FIELDS = [
 ] as const;
 const REVOKE_FIELDS = ["token", "token_type_hint", "client_id", "client_secret"] as const;
 const AUTH_BASE_PATH = "/api/auth";
-const REFRESH_SCOPE = "offline_access";
 
 const OAUTH_ROUTES = new Set([
   "/oauth2/authorize",
@@ -189,11 +191,9 @@ export function createMcpOAuthHandler(
     if (resources.length > 1 || !resourceOnly(resources))
       throw new HttpError(400, "invalid_target");
     forwarded.set("resource", resource);
-    const scopes = [
-      ...new Set((forwarded.get("scope") ?? MCP_SCOPES.join(" ")).split(/\s+/)),
-    ].filter(Boolean);
+    const scopes = scopesOf(forwarded.get("scope") ?? MCP_SCOPES.join(" "));
     if (
-      !scopes.includes(MCP_CONFIGURE_SCOPE) ||
+      !isUsableAccess(scopes) ||
       scopes.some((scope) => !(MCP_SCOPES as readonly string[]).includes(scope))
     ) {
       throw new HttpError(400, "invalid_scope");
@@ -242,7 +242,7 @@ export function createMcpOAuthHandler(
       if (
         grant === "refresh_token" &&
         narrowed !== null &&
-        !narrowed.split(/\s+/).includes(REFRESH_SCOPE)
+        !narrowed.split(/\s+/).includes(MCP_REFRESH_SCOPE)
       ) {
         throw new HttpError(400, "invalid_scope");
       }
@@ -316,27 +316,39 @@ export function createMcpOAuthHandler(
     );
   };
 
+  /** What the person kept of the signed request. Without its refresh scope the app would drop off. */
+  const grantedScope = (query: URLSearchParams, chosen: unknown): string => {
+    const requested = scopesOf(query.get("scope"));
+    if (
+      !Array.isArray(chosen) ||
+      !chosen.every((scope) => accessScopesOf(requested).includes(scope)) ||
+      !isUsableAccess(chosen)
+    ) {
+      throw invalidRequest();
+    }
+    return requested
+      .filter((scope) => scope === MCP_REFRESH_SCOPE || chosen.includes(scope))
+      .join(" ");
+  };
+
   const consent = async (request: Request) => {
     await requireTrustedOrigin(request);
     const session = await requireSession(request);
-    const { accept, spaceId, oauth_query: oauthQuery } = await readJson(request);
+    const { accept, spaceId, scopes, oauth_query: oauthQuery } = await readJson(request);
     if (typeof accept !== "boolean" || typeof spaceId !== "string") throw invalidRequest();
     const query = await verifyQuery(oauthQuery);
+    const scope = accept ? grantedScope(query, scopes) : undefined;
     requireMarker(query, session.session.id);
     await requireEnabledClient(query);
-    const choice = await usableChoice(
-      prisma,
-      session.session.id,
-      requestKeyOf(query),
-      session.user.id,
-    );
+    const requestKey = requestKeyOf(query);
+    const choice = await usableChoice(prisma, session.session.id, requestKey, session.user.id);
     if (choice?.id !== spaceId) throw conflict();
-    return requestState.run({ displayedSpaceId: spaceId }, () =>
+    return requestState.run({ consent: { spaceId, requestKey } }, () =>
       callProvider(
         requestWith(
           request,
           withoutAuthorization(request),
-          JSON.stringify({ accept, oauth_query: oauthQuery }),
+          JSON.stringify({ accept, scope, oauth_query: oauthQuery }),
         ),
       ),
     );
@@ -358,7 +370,11 @@ export function createMcpOAuthHandler(
       });
     }
     if (!choice) throw conflict();
-    return jsonResponse(200, { clientName: client.name ?? null, space: choice });
+    return jsonResponse(200, {
+      clientName: client.name ?? null,
+      space: choice,
+      scopes: accessScopesOf(scopesOf(query.get("scope"))),
+    });
   };
 
   const route = async (request: Request): Promise<Response> => {

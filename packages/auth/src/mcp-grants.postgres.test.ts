@@ -237,6 +237,7 @@ withDatabase("MCP grants against PostgreSQL", () => {
       clientName: "Local test client",
       spaceId: user.spaceId,
       spaceName: expect.any(String),
+      scopes: ["tangow:configure"],
     });
 
     const before = (await prisma.oauthConsent.findUniqueOrThrow({ where: { id: ids[2]! } }))

@@ -1,10 +1,11 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { PrismaClient } from "@tangow/db";
-import { compareText, digest, MCP_CODE_EXPIRES_IN } from "./mcp-oauth-config.js";
+import { compareText, digest, MCP_CODE_EXPIRES_IN, scopesOf } from "./mcp-oauth-config.js";
 
 /** What the hooks may learn about the request being served, and nothing else. */
 export interface OAuthRequestState {
-  displayedSpaceId?: string;
+  /** The answered request. The provider narrows its scopes first, which would change the key. */
+  consent?: { spaceId: string; requestKey: string };
   source?:
     | { grant: "authorization_code"; codeCreatedAt: Date | null }
     | { grant: "refresh_token"; digest: string };
@@ -41,7 +42,7 @@ export function mcpRequestKey(query: string | URLSearchParams, resource: string)
   const redirectUri = params.get("redirect_uri");
   const codeChallenge = params.get("code_challenge");
   if (!clientId || !redirectUri || !codeChallenge) return null;
-  const scopes = [...new Set((params.get("scope") ?? "").split(/\s+/).filter(Boolean))].sort();
+  const scopes = scopesOf(params.get("scope")).sort();
   return digest(
     JSON.stringify([
       clientId,

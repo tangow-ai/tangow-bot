@@ -197,10 +197,16 @@ export function createHarness(
       `/api/auth/mcp/authorization?${new URLSearchParams({ step: "consent", oauth_query: query })}`,
     );
 
-  const decide = (agent: Agent, query: string, spaceId: string, accept = true) =>
+  const decide = (
+    agent: Agent,
+    query: string,
+    spaceId: string,
+    accept = true,
+    scopes: unknown = ["tangow:configure"],
+  ) =>
     agent.post(
       "/api/auth/oauth2/consent",
-      { accept, spaceId, oauth_query: query },
+      { accept, spaceId, scopes, oauth_query: query },
       { accept: "application/json" },
     );
 
@@ -208,9 +214,11 @@ export function createHarness(
   async function authorize(
     user: Pick<TestUser, "agent" | "email">,
     client: Registered,
-    options: { spaceId?: string; accept?: boolean; challenge: string },
+    options: { spaceId?: string; challenge: string; scope?: string; allow?: string[] },
   ) {
-    let location = await startAndSignIn(user.agent, client, user.email, options.challenge);
+    let location = await startAndSignIn(user.agent, client, user.email, options.challenge, {
+      scope: options.scope ?? SCOPE,
+    });
     if (location.startsWith(`${ORIGIN}/oauth/space`)) {
       const query = queryOf(location);
       expect((await saveSpace(user.agent, query, options.spaceId!)).status).toBe(200);
@@ -222,8 +230,8 @@ export function createHarness(
     const query = queryOf(location);
     const shown = await consentStep(user.agent, query);
     expect(shown.status).toBe(200);
-    const { space } = await json(shown);
-    const decision = await decide(user.agent, query, space.id, options.accept ?? true);
+    const { space, scopes } = await json(shown);
+    const decision = await decide(user.agent, query, space.id, true, options.allow ?? scopes);
     expect(decision.status).toBe(200);
     return new URL((await json(decision)).url);
   }
@@ -250,9 +258,15 @@ export function createHarness(
   }
 
   /** Authorizes and exchanges the code. */
-  async function connect(user: TestUser, client: Registered, spaceId?: string, post = false) {
+  async function connect(
+    user: TestUser,
+    client: Registered,
+    spaceId?: string,
+    post = false,
+    access: { scope?: string; allow?: string[] } = {},
+  ) {
     const { verifier, challenge } = pkce();
-    const callback = await authorize(user, client, { spaceId, challenge });
+    const callback = await authorize(user, client, { spaceId, challenge, ...access });
     const exchanged = await tokenRequest(
       client,
       {

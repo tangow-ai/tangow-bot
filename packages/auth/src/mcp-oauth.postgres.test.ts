@@ -15,6 +15,7 @@ import {
   SCOPE,
 } from "./mcp-oauth.test-support.js";
 
+const EVERY_SCOPE = "offline_access tangow:configure tangow:read tangow:chat";
 const databaseUrl = process.env.DATABASE_URL;
 const withDatabase = process.env.VERIFY_DATABASE === "1" && databaseUrl ? describe : describe.skip;
 
@@ -91,7 +92,7 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
     expect(await json(refused)).toEqual({ error: "invalid_client_metadata" });
   });
 
-  it("refuses a foreign resource, a missing configure scope and prompts other than consent", async () => {
+  it("refuses a foreign resource, unusable scopes and prompts other than consent", async () => {
     const client = await h.register();
     const { challenge } = pkce();
     const attempt = async (overrides: Record<string, string | undefined>) => {
@@ -104,14 +105,13 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
       status: 400,
       body: { error: "invalid_target" },
     });
-    expect(await attempt({ scope: "offline_access" })).toEqual({
-      status: 400,
-      body: { error: "invalid_scope" },
-    });
-    expect(await attempt({ scope: `${SCOPE} openid` })).toEqual({
-      status: 400,
-      body: { error: "invalid_scope" },
-    });
+    // Nothing to allow, sending without reading the answer, and a scope Tangow does not have.
+    for (const scope of ["offline_access", "offline_access tangow:chat", `${SCOPE} openid`]) {
+      expect(await attempt({ scope }), scope).toEqual({
+        status: 400,
+        body: { error: "invalid_scope" },
+      });
+    }
     expect(await attempt({ prompt: "login" })).toEqual({
       status: 400,
       body: { error: "invalid_request" },
@@ -128,7 +128,7 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
     expect(defaults.headers.get("cache-control")).toBe("no-store");
     const signed = new URLSearchParams(queryOf(defaults.headers.get("location")!));
     expect(signed.get("resource")).toBe(RESOURCE);
-    expect(signed.get("scope")).toBe(SCOPE);
+    expect(signed.get("scope")).toBe(EVERY_SCOPE);
     expect(signed.get("prompt")).toBe("consent");
   });
 
@@ -346,6 +346,72 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
     });
     expect(wrongResource.status).toBe(400);
     expect(await json(wrongResource)).toEqual({ error: "invalid_target" });
+  });
+
+  it("grants only what the person kept, and keeps it on refresh", async () => {
+    const user = await h.signUp("levels");
+    const client = await h.register();
+    const { tokens } = await h.connect(user, client, undefined, false, {
+      scope: EVERY_SCOPE,
+      allow: ["tangow:read"],
+    });
+    expect(tokens.scope).toBe("offline_access tangow:read");
+    expect(await grants().resolveMcpGrant(tokens.access_token)).toMatchObject({
+      status: 200,
+      scopes: ["tangow:read"],
+    });
+    const refreshed = await json(
+      await h.tokenRequest(client, {
+        grant_type: "refresh_token",
+        refresh_token: tokens.refresh_token,
+      }),
+    );
+    expect(await grants().resolveMcpGrant(refreshed.access_token)).toMatchObject({
+      scopes: ["tangow:read"],
+    });
+    const widened = await h.tokenRequest(client, {
+      grant_type: "refresh_token",
+      refresh_token: refreshed.refresh_token,
+      scope: EVERY_SCOPE,
+    });
+    expect(widened.status).toBe(400);
+  });
+
+  it("refuses a consent that allows nothing usable or more than was asked", async () => {
+    const user = await h.signUp("consent");
+    const client = await h.register();
+    const location = await h.startAndSignIn(user.agent, client, user.email, pkce().challenge, {
+      scope: "offline_access tangow:read tangow:chat",
+    });
+    const query = queryOf(location);
+    for (const scopes of [
+      undefined,
+      [],
+      ["tangow:chat"],
+      ["tangow:read", "tangow:configure"],
+      ["tangow:read", "offline_access"],
+    ]) {
+      const refused = await h.decide(user.agent, query, user.spaceId, true, scopes ?? null);
+      expect(refused.status, JSON.stringify(scopes)).toBe(400);
+    }
+    expect(await prisma.oauthConsent.count({ where: { userId: user.userId } })).toBe(0);
+  });
+
+  it("asks for a space only when the app configures one", async () => {
+    const user = await h.signUp("conversation");
+    await h.addSpace(user, "Second");
+    const client = await h.register();
+    const start = (scope: string) =>
+      h.startAndSignIn(user.agent, client, user.email, pkce().challenge, { scope });
+    const talk = await start("offline_access tangow:read tangow:chat");
+    expect(talk.startsWith(`${ORIGIN}/oauth/consent`)).toBe(true);
+    const shown = await json(await h.consentStep(user.agent, queryOf(talk)));
+    expect(shown).toMatchObject({
+      space: { id: user.spaceId },
+      scopes: ["tangow:read", "tangow:chat"],
+    });
+    const configure = await start(EVERY_SCOPE);
+    expect(configure.startsWith(`${ORIGIN}/oauth/space`)).toBe(true);
   });
 
   it("rejects a code that was already exchanged", async () => {

@@ -1,9 +1,10 @@
 import { getOAuthProviderState } from "@better-auth/oauth-provider";
 import type { PrismaClient } from "@tangow/db";
+import { personalSpaceId } from "@tangow/db";
 import { APIError } from "better-auth/api";
 import type { McpCredential, McpGrantsConfig } from "./mcp-grants.js";
 import { admitCredential } from "./mcp-grants.js";
-import { mcpOAuthUrls } from "./mcp-oauth-config.js";
+import { MCP_CONFIGURE_SCOPE, mcpOAuthUrls, scopesOf } from "./mcp-oauth-config.js";
 import {
   conflict,
   eligibleSpaces,
@@ -37,11 +38,20 @@ export function createMcpOAuthHooks(prisma: PrismaClient, config: McpGrantsConfi
     }
   };
 
-  const currentRequestKey = async () => {
+  const currentRequest = async () => {
     const query = (await getOAuthProviderState())?.query;
     const key = query ? mcpRequestKey(query, resource) : null;
-    if (!key) throw invalidRequest();
-    return key;
+    if (!query || !key) throw invalidRequest();
+    return { key, scopes: scopesOf(new URLSearchParams(query).get("scope")) };
+  };
+
+  /** The space the person need not pick: their only one, or their own when nothing is configured. */
+  const settledSpace = async (userId: string, scopes: readonly string[]) => {
+    const spaces = await eligibleSpaces(prisma, userId);
+    if (spaces.length === 1) return spaces[0];
+    if (scopes.includes(MCP_CONFIGURE_SCOPE)) return undefined;
+    const personal = await storage(() => personalSpaceId(prisma, userId));
+    return spaces.find((space) => space.id === personal);
   };
 
   return {
@@ -51,7 +61,7 @@ export function createMcpOAuthHooks(prisma: PrismaClient, config: McpGrantsConfi
       isContinuation: boolean;
     }) =>
       withHttpErrors(async () => {
-        const requestKey = await currentRequestKey();
+        const { key: requestKey, scopes } = await currentRequest();
         const { user, session } = context;
         if (context.isContinuation) {
           if (!(await usableChoice(prisma, session.id, requestKey, user.id))) throw conflict();
@@ -62,24 +72,24 @@ export function createMcpOAuthHooks(prisma: PrismaClient, config: McpGrantsConfi
             where: { sessionId: session.id, expiresAt: { lte: new Date() } },
           }),
         );
-        const spaces = await eligibleSpaces(prisma, user.id);
-        if (spaces.length !== 1) return true;
-        await saveChoice(prisma, session.id, requestKey, spaces[0]!.id);
+        const space = await settledSpace(user.id, scopes);
+        if (!space) return true;
+        await saveChoice(prisma, session.id, requestKey, space.id);
         return false;
       }),
 
     consentReferenceId: (context: { user: { id: string }; session: { id: string } }) =>
       withHttpErrors(async () => {
-        const displayed = requestState.getStore()?.displayedSpaceId;
-        if (!displayed) throw conflict();
+        const consent = requestState.getStore()?.consent;
+        if (!consent) throw conflict();
         const choice = await usableChoice(
           prisma,
           context.session.id,
-          await currentRequestKey(),
+          consent.requestKey,
           context.user.id,
         );
-        if (choice?.id !== displayed) throw conflict();
-        return displayed;
+        if (choice?.id !== consent.spaceId) throw conflict();
+        return consent.spaceId;
       }),
 
     customTokenResponseFields: (info: {
@@ -108,7 +118,7 @@ export function createMcpOAuthHooks(prisma: PrismaClient, config: McpGrantsConfi
             referenceId: code.referenceId,
             resources: code.resource,
             createdAt: source.codeCreatedAt,
-            originalScopes: (code.query.scope ?? "").split(" ").filter(Boolean),
+            originalScopes: scopesOf(code.query.scope),
             effectiveScopes: info.scopes,
           };
         } else if (info.grantType === "refresh_token") {

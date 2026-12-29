@@ -5,10 +5,28 @@ export const MCP_CODE_EXPIRES_IN = 600;
 export const MCP_ACCESS_TOKEN_EXPIRES_IN = 3_600;
 export const MCP_REFRESH_TOKEN_EXPIRES_IN = 2_592_000;
 export const MCP_REFRESH_REUSE_INTERVAL = 5;
+export const MCP_REFRESH_SCOPE = "offline_access";
 export const MCP_CONFIGURE_SCOPE = "tangow:configure";
-export const MCP_SCOPES = ["offline_access", MCP_CONFIGURE_SCOPE] as const;
+export const MCP_READ_SCOPE = "tangow:read";
+export const MCP_CHAT_SCOPE = "tangow:chat";
+/** What a person can let an app do. */
+export const MCP_ACCESS_SCOPES = [MCP_CONFIGURE_SCOPE, MCP_READ_SCOPE, MCP_CHAT_SCOPE] as const;
+export const MCP_SCOPES = [MCP_REFRESH_SCOPE, ...MCP_ACCESS_SCOPES] as const;
+export type McpAccessScope = (typeof MCP_ACCESS_SCOPES)[number];
 export const MCP_GRANT_TYPES = ["authorization_code", "refresh_token"] as const;
 export const MCP_AUTH_METHODS = ["none", "client_secret_basic", "client_secret_post"] as const;
+
+export const scopesOf = (scope: string | null | undefined) => [
+  ...new Set((scope ?? "").split(/\s+/).filter(Boolean)),
+];
+
+export const accessScopesOf = (scopes: readonly string[]): McpAccessScope[] =>
+  MCP_ACCESS_SCOPES.filter((scope) => scopes.includes(scope));
+
+/** Something to allow, and no sending without reading the answer. */
+export const isUsableAccess = (scopes: readonly string[]): boolean =>
+  accessScopesOf(scopes).length > 0 &&
+  (!scopes.includes(MCP_CHAT_SCOPE) || scopes.includes(MCP_READ_SCOPE));
 
 export interface McpOAuthUrls {
   /** The public origin. */

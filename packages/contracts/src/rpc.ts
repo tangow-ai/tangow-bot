@@ -209,6 +209,8 @@ const threadSendInput = threadTarget
     clientNonce: z.string().min(1).max(200).optional(),
     /** `false` opts this message out of any link preview, whatever its first link. */
     linkPreview: z.literal(false).optional(),
+    /** Refuses the message, instead of putting away a waiting mail draft or resuming a takeover. */
+    keepWaitingCard: z.literal(true).optional(),
     /** The waiting mail draft this message replaces, as the user left it. */
     draft: AskDraftEdits.extend({ messageId: Id, text: z.string().max(ASK_DRAFT_TEXT_MAX_LENGTH) })
       .strict()
@@ -326,7 +328,7 @@ export const appContract = {
   bootstrap: oc
     .input(z.object({ botId: Id.optional(), groupId: Id.optional() }))
     .output(AppBootstrapSchema),
-  /** Apps this person authorized to configure a space. An OAuth token cannot call these. */
+  /** Apps this person authorized. An OAuth token cannot call these. */
   oauthGrants: {
     list: oc.output(
       z.array(
@@ -336,6 +338,7 @@ export const appContract = {
           spaceId: Id,
           spaceName: z.string(),
           lastUsedAt: z.iso.datetime().nullable(),
+          scopes: z.array(z.enum(["tangow:configure", "tangow:read", "tangow:chat"])),
         }),
       ),
     ),
