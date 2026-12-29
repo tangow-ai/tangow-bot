@@ -133,7 +133,7 @@ async function fixture(
 }
 
 async function memoryConversation() {
-  const save = vi.fn(async () => ({ id: "saved001" }));
+  const save = vi.fn(async () => ({ id: "saved001", scope: "bot" as const }));
   const turns = new Map<string, (request: AgentRunRequest) => Promise<void>>();
   const run = await startWorkerRun({
     steps: [],
@@ -146,6 +146,7 @@ async function memoryConversation() {
           scope === "user"
             ? [
                 {
+                  id: acrossSpaces ? "person01" : "space001",
                   text: acrossSpaces ? "Use metric" : "Planning on Monday",
                   createdAt: new Date("2026-06-02"),
                 },
@@ -268,8 +269,8 @@ it("keeps personal and space memory read-only when a private helper reports", as
     },
     expect.anything(),
   );
-  expect(prompt).toContain("- 2026-06-02 Use metric");
-  expect(prompt).toContain("- 2026-06-02 Planning on Monday");
+  expect(prompt).toContain("- [person01] 2026-06-02 Use metric");
+  expect(prompt).toContain("- [space001] 2026-06-02 Planning on Monday");
   expect(prompt).toContain("Short replies");
   expect(prompt).toContain("Team in Nantes");
   expect(tools.find((tool) => tool.name === "remember")!.inputSchema.properties).not.toHaveProperty(

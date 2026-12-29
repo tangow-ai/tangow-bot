@@ -2,7 +2,7 @@ import type { AdapterContext, MemoryCommitRequest } from "@tangow/adapter-kit";
 import { ABOUT_YOU, MemoryConflictError } from "@tangow/adapter-kit";
 import type { PrismaClient } from "@tangow/db";
 import { createDb } from "@tangow/db";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { MarkdownMemoryStore } from "./index.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -147,6 +147,227 @@ describePostgres("memory commits (PostgreSQL)", () => {
     expect(await prisma.memory.findUnique({ where: { id: first.id } })).toBeNull();
   });
 
+  const botId = "memory-commit-bot";
+  const source = { sourceThreadId: null, sourceMessageId: null };
+  const access = (id: string) => ({ id, botId, personal: "user" as const, team: true });
+  const correct = (id: string, text: string) =>
+    store.save(
+      { ...source, scope: "bot", botId, text, replaces: { ...access(id), keepLevel: true } },
+      context,
+    );
+
+  it.each(["user", "space", "bot", "team"] as const)(
+    "corrects a %s memory in place and reports the latest version for stale ids",
+    async (scope) => {
+      const first = await store.save(
+        {
+          ...source,
+          ...(scope === "user" || scope === "space" ? { scope } : { scope, botId }),
+          text: "Room 12",
+        },
+        context,
+      );
+      const second = await correct(first.id, "Room 24");
+      expect(second).toMatchObject({ scope, replaced: "Room 12" });
+      const last = await correct(second.id, "Room 36");
+      const stale = {
+        message: "Memory already replaced.",
+        current: { id: last.id, text: "Room 36" },
+      };
+      await expect(correct(first.id, "Room 13")).rejects.toMatchObject(stale);
+    },
+  );
+
+  it("commits one concurrent correction and rolls back the losing version", async () => {
+    const first = await store.save({ ...source, scope: "space", text: "Office A" }, context);
+    const results = await Promise.allSettled(
+      ["Office B", "Office C"].map((text, i) =>
+        store.save(
+          {
+            ...source,
+            scope: "space",
+            text,
+            replaces: { ...access(first.id), botId: "bot-" + i, keepLevel: true },
+          },
+          context,
+        ),
+      ),
+    );
+    const rows = await prisma.memory.findMany({ where: { text: { startsWith: "Office " } } });
+    expect(rows).toHaveLength(2);
+    const current = rows.find((row) => row.replacedById === null)!;
+    expect(rows.find((row) => row.id === first.id)?.replacedById).toBe(current.id);
+    expect(results).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          status: "fulfilled",
+          value: { scope: "space", id: current.id, replaced: "Office A" },
+        }),
+        expect.objectContaining({
+          status: "rejected",
+          reason: expect.objectContaining({
+            message: "Memory already replaced.",
+            current: { id: current.id, text: current.text },
+          }),
+        }),
+      ]),
+    );
+  });
+
+  it("reuses identical active facts and cannot form a cycle when two corrections swap texts", async () => {
+    const save = (text: string) => store.save({ ...source, scope: "user", text }, context);
+    const a = await save("First");
+    const b = await save("Second");
+    expect((await correct(a.id, "First")).id).toBe(a.id);
+    const [left, right] = await Promise.all([correct(a.id, "Second"), correct(b.id, "First")]);
+    expect(left.id === b.id || right.id === a.id).toBe(true);
+    const rows = await prisma.memory.findMany({ where: { text: { in: ["First", "Second"] } } });
+    const current = rows.filter((row) => row.replacedById === null);
+    expect(current).toHaveLength(1);
+    await prisma.memory.delete({ where: { id: current[0]!.id } });
+    expect(await prisma.memory.count({ where: { text: { in: ["First", "Second"] } } })).toBe(0);
+  });
+
+  it("keeps a moved fact when the API concurrently deletes the identical destination", async () => {
+    const old = await store.save(
+      { ...source, scope: "bot", botId, text: "Pickup at noon" },
+      context,
+    );
+    const target = { ...source, scope: "space" as const, text: "Pickup at one" };
+    const existing = await store.save(target, context);
+    let moving!: Promise<{ id: string }>;
+    await prisma.$transaction(async (tx) => {
+      await tx.memory.delete({ where: { id: existing.id } });
+      let finished = false;
+      moving = store
+        .save({ ...target, replaces: { ...access(old.id), keepLevel: false } }, context)
+        .finally(() => {
+          finished = true;
+        });
+      // Commit the delete only after the move has seen the old destination, either
+      // waiting on this transaction or (without a row lock) already finished.
+      await vi.waitFor(
+        async () => {
+          if (finished) return;
+          const waiting = await tx.$queryRaw`
+          SELECT 1 FROM pg_locks WHERE NOT granted AND locktype = 'transactionid'
+            AND transactionid = pg_current_xact_id()::xid`;
+          expect(waiting).not.toHaveLength(0);
+        },
+        { timeout: 3000 },
+      );
+    });
+    const moved = await moving;
+    expect(
+      await prisma.memory.findMany({ where: { text: { startsWith: "Pickup at " } } }),
+    ).toMatchObject([
+      {
+        id: moved.id,
+        text: target.text,
+        botId: null,
+        spaceId: context.spaceId,
+        replacedById: null,
+      },
+    ]);
+  });
+
+  it("moves to an existing level without linking histories across owners", async () => {
+    const team = await store.save({ ...source, scope: "team", botId, text: "Board time" }, context);
+    const updated = await correct(team.id, "Board time Monday");
+    const personal = await store.save(
+      { ...source, scope: "user", text: "Board time Tuesday" },
+      context,
+    );
+    const moved = await store.save(
+      {
+        ...source,
+        scope: "user",
+        text: "Board time Tuesday",
+        replaces: { ...access(updated.id), keepLevel: false },
+      },
+      context,
+    );
+    expect(moved).toEqual({ ...personal, replaced: "Board time Monday" });
+    expect(
+      await prisma.memory.findMany({ where: { text: { startsWith: "Board time" } } }),
+    ).toMatchObject([{ id: personal.id, userId: context.userId, replacedById: null }]);
+  });
+
+  it("lets a member correct team facts but rolls back a move without ownership", async () => {
+    const member = { ...context, userId: "memory-member" };
+    await prisma.user.create({
+      data: { id: member.userId, name: "Member", email: "member@example.test" },
+    });
+    try {
+      const team = await store.save(
+        { ...source, scope: "team", botId, text: "Team time" },
+        context,
+      );
+      const updated = await store.save(
+        {
+          ...source,
+          scope: "team",
+          botId,
+          text: "Team time Friday",
+          replaces: { ...access(team.id), personal: "space", keepLevel: true },
+        },
+        member,
+      );
+      const edit = { ...access(updated.id), personal: "space" as const };
+      await expect(
+        store.save(
+          {
+            ...source,
+            scope: "space",
+            text: "Private time",
+            replaces: { ...edit, keepLevel: false },
+          },
+          member,
+        ),
+      ).rejects.toThrow("Memory not found.");
+      expect(await prisma.memory.count({ where: { text: "Private time" } })).toBe(0);
+      expect(await prisma.memory.findUnique({ where: { id: updated.id } })).toMatchObject({
+        text: "Team time Friday",
+        replacedById: null,
+      });
+    } finally {
+      await prisma.user.delete({ where: { id: member.userId } });
+    }
+  });
+
+  it("gives unknown and inaccessible ids the same error, even for an old version", async () => {
+    const first = await store.save({ ...source, scope: "user", text: "Private A" }, context);
+    const row = await correct(first.id, "Private B");
+    const local = await store.save({ ...source, scope: "space", text: "Space A" }, context);
+    const bot = await store.save({ ...source, scope: "bot", botId, text: "Bot A" }, context);
+    const team = await store.save({ ...source, scope: "team", botId, text: "Shared A" }, context);
+    for (const [edit, actor] of [
+      [access("missing1"), context],
+      [access(row.id), { ...context, userId: "someone-else" }],
+      [{ ...access(first.id), personal: "space" }, context],
+      [{ ...access(local.id), personal: false }, context],
+      [access(local.id), { ...context, spaceId: "elsewhere" }],
+      [{ ...access(bot.id), botId: "another" }, context],
+      [access(bot.id), { ...context, userId: "someone-else" }],
+      [{ ...access(team.id), team: false }, context],
+    ] as const) {
+      const error = { message: "Memory not found.", current: undefined };
+      await expect(
+        store.save(
+          {
+            ...source,
+            scope: "bot",
+            botId,
+            text: "Should never exist",
+            replaces: { ...edit, keepLevel: false },
+          },
+          actor,
+        ),
+      ).rejects.toMatchObject(error);
+    }
+    expect(await prisma.memory.count({ where: { text: "Should never exist" } })).toBe(0);
+  });
+
   it("dates a reconfirmed fact from its message, not compaction, and clears deleted sources", async () => {
     const space = await prisma.space.create({
       data: { id: "memory-temporary", organizationId: context.spaceId, name: "Temporary" },
@@ -184,6 +405,23 @@ describePostgres("memory commits (PostgreSQL)", () => {
       "Imperial",
     ]);
     expect(await store.save({ ...target, sourceMessageId: null }, here)).toEqual(confirmed);
+    const replacement = await store.save(
+      {
+        ...target,
+        sourceMessageId: null,
+        text: "Use centimetres",
+        replaces: { ...access(confirmed.id), keepLevel: true },
+      },
+      here,
+    );
+    expect(await read()).toMatchObject({
+      sourceMessageId: message.id,
+      replacedById: replacement.id,
+    });
+    expect(await prisma.memory.findUnique({ where: { id: replacement.id } })).toMatchObject({
+      sourceMessageId: null,
+      sourceThreadId: thread.id,
+    });
     await prisma.sessionEntry.delete({ where: { id: message.id } });
     expect(await read()).toMatchObject({ sourceMessageId: null, sourceThreadId: thread.id });
     await prisma.thread.delete({ where: { id: thread.id } });

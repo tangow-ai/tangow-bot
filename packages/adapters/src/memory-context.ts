@@ -20,7 +20,11 @@ export async function loadAgentMemoryContext(
   memory: MemoryStore,
   bot: { id: string; userId: string },
   context: AdapterContext,
-  { personal, maxBytes }: { personal: boolean; maxBytes?: number },
+  {
+    personal,
+    maxBytes,
+    includeIds = true,
+  }: { personal: boolean; maxBytes?: number; includeIds?: boolean },
 ): Promise<string | undefined> {
   const [person, space, own, team] = await Promise.all([
     // Another owner controls a shared bot's instructions.
@@ -38,18 +42,24 @@ export async function loadAgentMemoryContext(
   ];
   const main = (doc: ScopedMemoryDocument) => doc.scope === "user" || doc.path === "MEMORY.md";
   documents.sort((a, b) => Number(main(b)) - Number(main(a)));
-  return formatAgentMemoryContext(documents, maxBytes, {
-    user: person?.memories,
-    space: space?.memories,
-    bot: own.memories,
-    team: team.memories,
-  });
+  return formatAgentMemoryContext(
+    documents,
+    maxBytes,
+    {
+      user: person?.memories,
+      space: space?.memories,
+      bot: own.memories,
+      team: team.memories,
+    },
+    includeIds,
+  );
 }
 
 export function formatAgentMemoryContext(
   documents: ScopedMemoryDocument[],
   maxBytes = MAX_AGENT_MEMORY_BYTES,
   memories: Partial<Record<keyof typeof headings, MemorySnapshot["memories"]>> = {},
+  includeIds = false,
 ): string | undefined {
   const hasMemories = Object.values(memories).some((rows) => rows?.length);
   if (!hasMemories && documents.length === 0) return undefined;
@@ -69,7 +79,7 @@ export function formatAgentMemoryContext(
   for (const scope of Object.keys(headings) as (keyof typeof headings)[]) {
     let prefix = `${sections.length ? "\n\n" : ""}## ${headings[scope]}\n`;
     for (const row of memories[scope] ?? []) {
-      const line = prefix + escapePromptData(memoryLine(row));
+      const line = prefix + escapePromptData(memoryLine(row, includeIds ? row.id : undefined));
       const size = byteLength(line);
       if (size > remainingBytes) continue;
       sections.push(line);
