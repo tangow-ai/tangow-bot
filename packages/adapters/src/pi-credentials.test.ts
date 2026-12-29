@@ -1,7 +1,23 @@
 import type { OAuthCredential } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
-import { describe, expect, it, vi } from "vitest";
+import type { AgentModelOAuthUpdate } from "@tangow/adapter-kit";
+import { describe, expect, it } from "vitest";
 import { PiRuntimeCredentialStore } from "./pi-credentials.js";
+
+/** A stored sign-in that records what each refresh writes back. */
+function storedSignIn(initial: OAuthCredential) {
+  let stored = initial;
+  const writes: OAuthCredential[] = [];
+  const update: AgentModelOAuthUpdate = async (refresh) => {
+    const next = await refresh(stored);
+    if (next) {
+      stored = { ...next, type: "oauth" };
+      writes.push(stored);
+    }
+    return stored;
+  };
+  return { update, writes };
+}
 
 function credential(overrides: Partial<OAuthCredential> = {}): OAuthCredential {
   return {
@@ -39,28 +55,27 @@ describe("PiRuntimeCredentialStore", () => {
     ],
   ])("keeps the previous credential when a runtime refresh is %s", async (_case, refresh) => {
     const current = credential();
-    const persist = vi.fn();
-    const store = new PiRuntimeCredentialStore("anthropic", current, persist);
+    const signIn = storedSignIn(current);
+    const store = new PiRuntimeCredentialStore("anthropic", current, signIn.update);
     const result = store.modify("anthropic", refresh);
     await expect(result).rejects.toThrow(/^Subscription refresh/);
     await expect(result).rejects.not.toThrow(/private-refresh-details/);
     expect(await store.read("anthropic")).toEqual(current);
-    expect(persist).not.toHaveBeenCalled();
+    expect(signIn.writes).toEqual([]);
   });
 
-  it("serializes refresh publication without exposing credential values in metadata", async () => {
-    let persisted: OAuthCredential | undefined;
+  it("publishes a refresh to the stored sign-in without exposing it in metadata", async () => {
+    const signIn = storedSignIn(credential({ access: "old-access" }));
     const store = new PiRuntimeCredentialStore(
       "openai-codex",
       credential({ access: "old-access" }),
-      async (next) => {
-        persisted = next;
-      },
+      signIn.update,
     );
 
     await store.modify("openai-codex", async () => credential({ access: "new-access" }));
 
-    expect(persisted?.access).toBe("new-access");
+    expect(signIn.writes.map((write) => write.access)).toEqual(["new-access"]);
+    expect(await store.read("openai-codex")).toMatchObject({ access: "new-access" });
     expect(await store.list()).toEqual([{ providerId: "openai-codex", type: "oauth" }]);
   });
 });

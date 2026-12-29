@@ -9,6 +9,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { authClient } from "../lib/auth";
+import { pendingInvite } from "../lib/pending-invite";
 import { clearSpaceSelection } from "../lib/rpc";
 import { OnboardingScreen, PlateScene, paveScene } from "./onboarding-screen";
 
@@ -113,6 +114,8 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
               email,
               password,
               name: name || email.split("@")[0] || "User",
+              // Lets an invited email register where sign-up is restricted to an allowlist.
+              ...inviteBody(),
             })
           : await authClient.signIn.email({ email, password });
       if (result.error) {
@@ -347,6 +350,11 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
       </FloatingField>
     </OnboardingScreen>
   );
+}
+
+function inviteBody(): { inviteToken?: string } {
+  const inviteToken = pendingInvite();
+  return inviteToken ? { inviteToken } : {};
 }
 
 type ResetStep = "form" | "expired" | "done";

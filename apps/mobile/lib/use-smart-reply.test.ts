@@ -10,14 +10,25 @@ import { useSmartReply } from "./use-smart-reply";
 
 const setConversation = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("expo", () => ({ requireOptionalNativeModule: () => ({ setConversation }) }));
-vi.mock("react-native", () => ({ findNodeHandle: (field: { tag: number }) => field.tag }));
+const keyboard = vi.hoisted(() => ({ shown: () => {}, visible: false }));
+vi.mock("react-native", () => ({
+  findNodeHandle: (field: { tag: number } | null) => field?.tag ?? null,
+  Keyboard: {
+    isVisible: () => keyboard.visible,
+    addListener: (_event: string, listener: () => void) => {
+      keyboard.shown = listener;
+      return { remove: () => {} };
+    },
+  },
+}));
 vi.mock("expo-secure-store", () => ({}));
 vi.mock("./live-notifications", () => ({}));
 
-it("skips streamed tokens, refreshes on blur and primes the replacement field after dictation", () => {
+it("hands the conversation over once the keyboard is up, skips streamed tokens and takes it back on blur", () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const root = createRoot(document.createElement("div"));
-  const input = { current: { tag: 1 } as unknown as TextInput | null };
+  const field = (tag: number) => ({ tag, isFocused: () => true }) as unknown as TextInput;
+  const input = { current: field(1) as TextInput | null };
   const message = {
     kind: "message",
     role: "bot",
@@ -27,8 +38,8 @@ it("skips streamed tokens, refreshes on blur and primes the replacement field af
     blocks: [{ kind: "text", text: "Tea?" }],
   } satisfies MobileMessage;
   let blur: () => void;
-  type Props = { token?: string; dictating?: boolean; name?: string };
-  function Composer({ token, dictating = false, name = "Bot" }: Props) {
+  type Props = { token?: string; dictating?: boolean; name?: string; threadless?: boolean };
+  function Composer({ token, dictating = false, name = "Bot", threadless = false }: Props) {
     const reply: MobileMessage = {
       ...message,
       id: EntryId.parse("m2"),
@@ -37,7 +48,7 @@ it("skips streamed tokens, refreshes on blur and primes the replacement field af
     };
     blur = useSmartReply(input, {
       rows: [{ item: message }, { item: reply }],
-      snapshot: { threadId: "t1" },
+      snapshot: threadless ? null : { threadId: "t1" },
       botId: "b1",
       displayName: name,
       dictating,
@@ -50,6 +61,9 @@ it("skips streamed tokens, refreshes on blur and primes the replacement field af
 
   try {
     show({ token: "A" });
+    // Not before focus: the keyboard would wait on it.
+    expect(setConversation).not.toHaveBeenCalled();
+    keyboard.shown();
     expect(setConversation).toHaveBeenCalledWith(
       1,
       expect.objectContaining({ entries: [expect.objectContaining({ text: "Tea?" })] }),
@@ -64,19 +78,38 @@ it("skips streamed tokens, refreshes on blur and primes the replacement field af
         entries: expect.arrayContaining([expect.objectContaining({ text: "Any milk?" })]),
       }),
     );
-    show({ name: "Renamed" });
-    const renamed = expect.objectContaining({ names: { "bot:b1": "Renamed" } });
-    expect(setConversation).toHaveBeenLastCalledWith(1, renamed);
 
-    setConversation.mockClear();
     blur!();
-    expect(setConversation).toHaveBeenCalledWith(1, renamed);
+    expect(setConversation).toHaveBeenLastCalledWith(1, null);
+    setConversation.mockClear();
+    show({ name: "Renamed" });
+    expect(setConversation).not.toHaveBeenCalled();
+
+    // The conversation arrives after the keyboard came up: it is handed over then.
+    keyboard.visible = true;
+    show({ name: "Late" });
+    expect(setConversation).toHaveBeenLastCalledWith(
+      1,
+      expect.objectContaining({ names: { "bot:b1": "Late" } }),
+    );
+    keyboard.visible = false;
+
     input.current = null;
     show({ name: "Renamed", dictating: true });
-    expect(setConversation).toHaveBeenCalledTimes(1);
-    input.current = { tag: 2 } as unknown as TextInput;
+    // The field it was on is gone: nothing to take back.
+    setConversation.mockClear();
+    input.current = field(2);
     show({ name: "Renamed" });
-    expect(setConversation).toHaveBeenLastCalledWith(2, renamed);
+    expect(setConversation).not.toHaveBeenCalled();
+    keyboard.shown();
+    expect(setConversation).toHaveBeenLastCalledWith(
+      2,
+      expect.objectContaining({ names: { "bot:b1": "Renamed" } }),
+    );
+
+    // The thread changes under the open keyboard: its conversation leaves the field.
+    show({ name: "Renamed", threadless: true });
+    expect(setConversation).toHaveBeenLastCalledWith(2, null);
   } finally {
     act(() => root.unmount());
     vi.unstubAllGlobals();

@@ -80,6 +80,8 @@ tags:
 
 - tapOn: "Search"
 - inputText: "fixture"
+# On iOS the keyboard covers the tab bar, which shows through it.
+- takeScreenshot: "05-search-keyboard"
 # iOS hides the keyboard with a tap that can land on a result; submitting closes it instead.
 - runFlow:
     when:

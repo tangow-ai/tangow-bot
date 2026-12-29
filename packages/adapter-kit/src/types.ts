@@ -435,9 +435,19 @@ export interface AgentRunModel {
   /** In-process OAuth credential from the encrypted store for this run. */
   oauth?: {
     credential: AgentModelOAuthCredential;
-    persist?: (credential: AgentModelOAuthCredential) => Promise<void>;
+    update?: AgentModelOAuthUpdate;
   };
 }
+
+/**
+ * Runs a refresh against the stored credential, under the lock other runs on the same
+ * sign-in share, and returns the credential to use. The refresh returns undefined when
+ * the stored credential is still valid. Providers rotate refresh tokens on every refresh
+ * and accept each once, so a refresh must start from what was last stored, not a snapshot.
+ */
+export type AgentModelOAuthUpdate = (
+  refresh: (latest: AgentModelOAuthCredential) => Promise<AgentModelOAuthCredential | undefined>,
+) => Promise<AgentModelOAuthCredential>;
 
 /** One typed result a model can answer a call with, named for the model to pick. */
 export interface AgentRunAnswerSchema {
