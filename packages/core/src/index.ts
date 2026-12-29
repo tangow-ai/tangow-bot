@@ -113,6 +113,9 @@ export {
   maxVaultSites,
   vaultAuthField,
   vaultBotLabel,
+  vaultCountries,
+  vaultCountryName,
+  vaultExpiryIssue,
   vaultFormAuth,
   vaultInitial,
   vaultInstructionsChange,
@@ -120,7 +123,9 @@ export {
   vaultLoginSubtitle,
   vaultNeedsNewValue,
   vaultRecordDraft,
+  vaultRecordInput,
   vaultRecordReady,
+  vaultSecurityCodeInvalid,
   vaultTypeView,
 } from "./vault.js";
 export * from "./waiting-ask.js";

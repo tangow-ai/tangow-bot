@@ -63,6 +63,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { rpc } from "../lib/rpc";
 import { userInitials } from "../lib/user-initials";
 import { PendingRead, SettingsGroup, useConfirm } from "./bot-page/page-kit";
+import { VaultBotPicker } from "./VaultBotPicker";
 import { VaultRecordDialog, VaultRecordIcon } from "./VaultRecordDialog";
 import { LabeledInput, VaultDetailRow } from "./vault-fields";
 
@@ -143,25 +144,27 @@ export function VaultSettingsPanel({
     <div data-testid="vault-settings" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-end gap-2">
         {hasItems && view ? (
-          <SegmentedControl
-            aria-label={t`Type`}
-            className="me-auto max-w-full flex-wrap"
-            value={view.filter}
-            onValueChange={setType}
-            options={[
-              { value: "all", label: t`All ${view.counts.all}` },
-              { value: "api", label: t`API keys ${view.counts.api}` },
-              ...(view.hasLogins
-                ? [{ value: "login" as const, label: t`Logins ${view.counts.login}` }]
-                : []),
-              ...(view.hasCards
-                ? [{ value: "card" as const, label: t`Cards ${view.counts.card}` }]
-                : []),
-              ...(view.hasContacts
-                ? [{ value: "contact" as const, label: t`Contacts ${view.counts.contact}` }]
-                : []),
-            ]}
-          />
+          <div className="me-auto min-w-0 max-w-full overflow-x-auto">
+            <SegmentedControl
+              aria-label={t`Type`}
+              className="w-max whitespace-nowrap max-sm:*:px-2"
+              value={view.filter}
+              onValueChange={setType}
+              options={[
+                { value: "all", label: t`All ${view.counts.all}` },
+                { value: "api", label: t`API keys ${view.counts.api}` },
+                ...(view.hasLogins
+                  ? [{ value: "login" as const, label: t`Logins ${view.counts.login}` }]
+                  : []),
+                ...(view.hasCards
+                  ? [{ value: "card" as const, label: t`Cards ${view.counts.card}` }]
+                  : []),
+                ...(view.hasContacts
+                  ? [{ value: "contact" as const, label: t`Contacts ${view.counts.contact}` }]
+                  : []),
+              ]}
+            />
+          </div>
         ) : null}
         {hasItems ? (
           <div className="relative min-w-36 flex-1 sm:max-w-60">
@@ -275,6 +278,8 @@ export function VaultSettingsPanel({
         <VaultRecordDialog
           kind={selection.kind === "record" ? selection.item.kind : selection.type}
           summary={selection.kind === "record" ? selection.item : undefined}
+          contacts={records.filter((item) => item.kind === "contact")}
+          bots={ownedBots}
           onClose={() => setSelection(null)}
           onSaved={onSaved}
         />
@@ -740,67 +745,6 @@ function VaultItemDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function VaultBotPicker({
-  selection,
-  allowAll,
-  bots,
-  disabled,
-  onChange,
-}: {
-  selection: VaultBots;
-  allowAll: boolean;
-  bots: readonly VaultBot[];
-  disabled: boolean;
-  onChange: (selection: VaultBots) => void;
-}) {
-  const { t } = useLingui();
-  const [open, setOpen] = useState(false);
-  const label = vaultBotLabel(selection, bots, {
-    all: t`All bots`,
-    none: t`No bots`,
-    selected: t`Selected bots`,
-  });
-  const selected = bots
-    .filter((bot) => selection !== "all" && selection.includes(bot.id))
-    .map((bot) => bot.id);
-
-  return (
-    <SettingsGroup>
-      <SettingRow
-        label={t`Bots`}
-        subline={label}
-        chevron
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      />
-      {open && (allowAll || selection === "all") ? (
-        <SettingRow label={t`All bots`}>
-          <Switch
-            checked={selection === "all"}
-            aria-label={t`All bots`}
-            disabled={disabled}
-            onCheckedChange={(checked) => onChange(checked ? "all" : [])}
-          />
-        </SettingRow>
-      ) : null}
-      {open && selection !== "all"
-        ? bots.map((bot) => (
-            <SettingRow key={bot.id} label={bot.name}>
-              <Checkbox
-                aria-label={bot.name}
-                checked={selected.includes(bot.id)}
-                disabled={disabled}
-                onCheckedChange={(checked) =>
-                  onChange(checked ? [...selected, bot.id] : selected.filter((id) => id !== bot.id))
-                }
-              />
-            </SettingRow>
-          ))
-        : null}
-    </SettingsGroup>
   );
 }
 

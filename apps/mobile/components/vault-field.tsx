@@ -8,9 +8,15 @@ import { Group } from "./bot-page/kit";
 export function VaultField({
   label,
   hint,
+  error,
   trailing,
   ...input
-}: ComponentProps<typeof TextInput> & { label: string; hint?: string; trailing?: ReactNode }) {
+}: ComponentProps<typeof TextInput> & {
+  label: string;
+  hint?: string;
+  error?: string;
+  trailing?: ReactNode;
+}) {
   const tokens = useMobileTokens();
   const styles = useThemedStyles(createStyles);
   return (
@@ -19,7 +25,7 @@ export function VaultField({
         <View style={styles.field}>
           <TextInput
             accessibilityLabel={label}
-            accessibilityHint={hint}
+            accessibilityHint={error ?? hint}
             autoCapitalize="none"
             autoCorrect={false}
             placeholderTextColor={tokens.mutedForeground}
@@ -28,7 +34,13 @@ export function VaultField({
           />
         </View>
       </Group>
-      {hint ? <Text style={styles.note}>{hint}</Text> : null}
+      {error ? (
+        <Text accessibilityLiveRegion="polite" style={[styles.note, { color: tokens.destructive }]}>
+          {error}
+        </Text>
+      ) : hint ? (
+        <Text style={styles.note}>{hint}</Text>
+      ) : null}
     </View>
   );
 }

@@ -82,4 +82,6 @@ The bot's computer receives the password to fill the page. A site can run its ow
 
 Add a card or contact in **Settings → Vault → Add**. Use **Cards** and **Contacts** to filter the list. Search by label or by the last four digits of a card. You can edit or remove your entries from their detail view.
 
-Tangow encrypts the record fields with the Vault secret store. The Vault list stores the display label and, for cards, the last four digits. Card details only show the last four digits. Leave the card number blank in Edit to keep it. The form collects no security code. Only you can open your cards or contacts.
+Contacts require a full name. Add a structured address, up to five phones and five emails, an optional label, and instructions. A card can link to one of your saved contacts for billing. Removing that contact clears the link from any cards that use it.
+
+Tangow seals card numbers and contact details with the Vault secret store. Display labels, instructions, billing links, bot selections and a card’s last four digits are stored separately. Card details show the last four digits. Leave the card number blank in Edit to keep it. Tangow seals the security code with the card number and never shows the saved code. Leave the security code blank to keep it, or enter it again when changing the card number. Only you can open your cards or contacts. The **Bots** row saves your choices. Bots currently have no access to cards or contacts.

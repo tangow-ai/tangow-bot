@@ -18,6 +18,7 @@ import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Group, LoadFailed, LoadingRows, Row, useFocusedRead } from "../components/bot-page/kit";
+import { NativeMenu } from "../components/native-menu";
 import { NativeSymbol } from "../components/native-symbol";
 import { SegmentedPicker } from "../components/segmented-picker";
 import { VaultAddMenu } from "../components/vault-add-menu";
@@ -38,6 +39,36 @@ export default function Vault() {
   const vault = read.kind === "ready" ? read.value.vault : null;
   const view =
     read.kind === "ready" && vaultTypeView(read.value.vault, read.value.records, query, type);
+  const filters: { value: VaultFilter; label: string }[] = view
+    ? [
+        { value: "all", label: t("All {count}", { count: view.counts.all }) },
+        { value: "api", label: t("API keys {count}", { count: view.counts.api }) },
+        ...(view.hasLogins
+          ? [
+              {
+                value: "login" as const,
+                label: t("Logins {count}", { count: view.counts.login }),
+              },
+            ]
+          : []),
+        ...(view.hasCards
+          ? [
+              {
+                value: "card" as const,
+                label: t("Cards {count}", { count: view.counts.card }),
+              },
+            ]
+          : []),
+        ...(view.hasContacts
+          ? [
+              {
+                value: "contact" as const,
+                label: t("Contacts {count}", { count: view.counts.contact }),
+              },
+            ]
+          : []),
+      ]
+    : [];
   const hasItems =
     vault !== null &&
     (vault.mine.length > 0 ||
@@ -89,39 +120,32 @@ export default function Vault() {
           <LoadFailed onRetry={retry} />
         ) : view && hasItems ? (
           <>
-            <SegmentedPicker
-              label={t("Type")}
-              selection={view.filter}
-              onChange={setType}
-              options={[
-                { value: "all", label: t("All {count}", { count: view.counts.all }) },
-                { value: "api", label: t("API keys {count}", { count: view.counts.api }) },
-                ...(view.hasLogins
-                  ? [
-                      {
-                        value: "login" as const,
-                        label: t("Logins {count}", { count: view.counts.login }),
-                      },
-                    ]
-                  : []),
-                ...(view.hasCards
-                  ? [
-                      {
-                        value: "card" as const,
-                        label: t("Cards {count}", { count: view.counts.card }),
-                      },
-                    ]
-                  : []),
-                ...(view.hasContacts
-                  ? [
-                      {
-                        value: "contact" as const,
-                        label: t("Contacts {count}", { count: view.counts.contact }),
-                      },
-                    ]
-                  : []),
-              ]}
-            />
+            {filters.length === 5 ? (
+              <Group>
+                <NativeMenu
+                  title={t("Type")}
+                  accessibilityLabel={t("Type")}
+                  options={filters}
+                  selected={view.filter}
+                  onSelect={(value) => {
+                    const filter = filters.find((option) => option.value === value);
+                    if (filter) setType(filter.value);
+                  }}
+                >
+                  <Row
+                    label={filters.find(({ value }) => value === view.filter)?.label ?? t("Type")}
+                    chevron="down"
+                  />
+                </NativeMenu>
+              </Group>
+            ) : (
+              <SegmentedPicker
+                label={t("Type")}
+                selection={view.filter}
+                onChange={setType}
+                options={filters}
+              />
+            )}
             <TextInput
               accessibilityLabel={t("Search the vault")}
               placeholder={t("Search")}
@@ -221,7 +245,6 @@ export default function Vault() {
         ) : (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>{t("Nothing in your vault yet")}</Text>
-            <Text style={styles.note}>{t("Add a key, or let a bot ask you for one.")}</Text>
           </View>
         )}
       </ScrollView>
@@ -253,7 +276,6 @@ function createVaultStyles() {
     action: { minHeight: sizes.mobileStack, paddingHorizontal: 12, justifyContent: "center" },
     actionLabel: { color: tokens.foreground, ...nativeTextStyle("body") },
     emptyTitle: { color: tokens.foreground, textAlign: "center", ...nativeTextStyle("body") },
-    note: { color: tokens.mutedForeground, textAlign: "center", ...nativeTextStyle("meta") },
     tile: {
       width: sizes.message,
       height: sizes.message,

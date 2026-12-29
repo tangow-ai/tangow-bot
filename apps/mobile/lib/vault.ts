@@ -1,5 +1,5 @@
 import type { SpaceMembers, VaultList, VaultRecordSummary } from "@tangow/contracts";
-import type { MobileSpaceNavigation } from "./api";
+import type { MobileBot, MobileSpaceNavigation } from "./api";
 import { rpc } from "./api";
 import { readViewer } from "./bot-page";
 
@@ -29,4 +29,14 @@ export async function readVaultScreen(): Promise<VaultScreen> {
     readSpacePeople(),
   ]);
   return { vault, records, ...others };
+}
+
+export async function readVaultBots() {
+  const bots = await rpc<MobileBot[]>("bots/list");
+  return bots.filter((bot) => bot.isOwner && !bot.archivedAt);
+}
+
+export async function readVaultContacts() {
+  const records = await rpc<VaultRecordSummary[]>("vaultRecords/list");
+  return records.filter((record) => record.kind === "contact");
 }

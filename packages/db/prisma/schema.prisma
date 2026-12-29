@@ -472,6 +472,7 @@ model Bot {
   ledGroups              ChatGroup[]       @relation("GroupLeadBot")
   botSecrets             BotSecret[]
   allowedSecrets         BotSecretBot[]
+  allowedVaultRecords    VaultRecordBot[]
   primaryFor             User?             @relation("UserPrimaryBot")
 
   externalConversations ExternalConversation[]
@@ -1659,6 +1660,13 @@ model VaultRecord {
   space      Space           @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   kind       VaultRecordKind
   label      String
+  contactLabel String?
+  instructions String?
+  billingContactId String?
+  billingContact VaultRecord? @relation("VaultBillingContact", fields: [billingContactId], references: [id], onDelete: SetNull)
+  billedCards VaultRecord[] @relation("VaultBillingContact")
+  allBots Boolean @default(false)
+  allowedBots VaultRecordBot[]
   last4      String?
   ciphertext String
   createdAt  DateTime        @default(now())
@@ -1666,7 +1674,19 @@ model VaultRecord {
 
   @@index([userId, spaceId])
   @@index([spaceId])
+  @@index([billingContactId])
   @@map("vault_records")
+}
+
+model VaultRecordBot {
+  recordId String
+  record VaultRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  botId String
+  bot Bot @relation(fields: [botId], references: [id], onDelete: Cascade)
+
+  @@id([recordId, botId])
+  @@index([botId])
+  @@map("vault_record_bots")
 }
 
 model BotSecretBot {

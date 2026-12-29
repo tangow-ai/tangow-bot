@@ -6,26 +6,46 @@ import {
   vaultRecordLimits,
 } from "./vault-records.js";
 
-const card = { kind: "card", number: "4242 4242 4242 4242", expiry: "12 / 49" };
+const card = {
+  kind: "card",
+  number: "4242 4242 4242 4242",
+  securityCode: "007",
+  expiry: "12 / 49",
+};
 const contact = {
   kind: "contact",
   fullName: " Alex Example ",
-  email: " alex@example.test ",
-  phone: "+1 202 555 0100",
+  emails: [" alex@example.test "],
+  phones: ["+1 202 555 0100"],
 };
 
 describe("vault record validation", () => {
-  it("normalizes the card number and expiry and lets an edit omit the number", () => {
-    expect(VaultRecordCreate.parse(card)).toEqual({
-      kind: "card",
-      number: "4242424242424242",
-      expiry: "12/49",
-    });
+  it.each(["1249", "12/49", "12 / 49", "12/2049"])(
+    "normalizes a formatted number and expiry %s",
+    (expiry) => {
+      expect(VaultRecordCreate.parse({ ...card, expiry, number: "4242-4242 4242-4242" })).toEqual({
+        kind: "card",
+        number: "4242424242424242",
+        securityCode: "007",
+        expiry: "12/49",
+      });
+    },
+  );
+
+  it.each([undefined, "", "12", "abcd", "12345"])(
+    "rejects a missing or invalid new security code %s",
+    (securityCode) => {
+      expect(VaultRecordCreate.safeParse({ ...card, securityCode }).success).toBe(false);
+    },
+  );
+
+  it("lets a card edit keep the current number", () => {
     expect(
       VaultRecordUpdate.safeParse({
         ...card,
         id: "5b892e8c-4950-4988-aa41-3eedca96cb13",
         number: "",
+        securityCode: "",
       }).success,
     ).toBe(true);
   });
@@ -47,19 +67,28 @@ describe("vault record validation", () => {
     expect(isCurrentVaultExpiry("11/49", now)).toBe(false);
   });
 
-  it("validates the contact email and bounds the free-form fields", () => {
-    expect(VaultRecordCreate.parse(contact)).toMatchObject({
+  it("accepts a contact with just a name", () => {
+    expect(VaultRecordCreate.parse({ kind: "contact", fullName: " Alex Example " })).toEqual({
+      kind: "contact",
       fullName: "Alex Example",
-      email: "alex@example.test",
     });
-    expect(VaultRecordCreate.safeParse({ ...contact, email: "alex.example.test" }).success).toBe(
-      false,
-    );
-    expect(
-      VaultRecordCreate.safeParse({
-        ...contact,
-        address: "x".repeat(vaultRecordLimits.address + 1),
-      }).success,
-    ).toBe(false);
+  });
+
+  it("accepts ISO countries and trims email addresses", () => {
+    expect(VaultRecordCreate.parse({ ...contact, country: "FR" })).toMatchObject({
+      country: "FR",
+      emails: ["alex@example.test"],
+    });
+  });
+
+  it.each([
+    { fullName: " " },
+    { emails: ["alex.example.test"] },
+    { phones: Array(vaultRecordLimits.contactMethods + 1).fill("+1 202 555 0100") },
+    { emails: Array(vaultRecordLimits.contactMethods + 1).fill("alex@example.test") },
+    { country: "ZZ" },
+    { address: "x".repeat(vaultRecordLimits.address + 1) },
+  ])("rejects invalid contact data %o", (fields) => {
+    expect(VaultRecordCreate.safeParse({ ...contact, ...fields }).success).toBe(false);
   });
 });

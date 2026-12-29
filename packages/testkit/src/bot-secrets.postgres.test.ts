@@ -35,6 +35,7 @@ const destination = {
   auth: { type: "bearer" },
 };
 const key = "fake-reusable-api-key";
+const encryptionKey = "fixture-vault-sealing-key";
 
 describeIntegration("reusable credential lifecycle", () => {
   let handles: Awaited<ReturnType<typeof createApp>>;
@@ -52,6 +53,8 @@ describeIntegration("reusable credential lifecycle", () => {
     const { createApp } = await import("../../../apps/api/src/app.ts");
     handles = await createApp({
       databaseUrl: process.env.DATABASE_URL!,
+      encryptionKey,
+      vault: { VAULT_ENGINE: "local" },
       dataDir,
       sandboxProvider: "fake",
       agentRuntime: "scripted",
@@ -536,12 +539,23 @@ describeIntegration("reusable credential lifecycle", () => {
     it("keeps private vault records outside bot credentials and the rest of the space", async () => {
       const number = "4242424242424242";
       const label = "private_card";
-      const card = { kind: "card", number, expiry: "12/49", nickname: label };
+      const code = "7628";
+      const newNumber = "4012888888881881";
+      const newCode = "027";
+      const card = { kind: "card", number, securityCode: code, expiry: "12/49", nickname: label };
       const contact = {
         kind: "contact",
         fullName: "Alex Example",
-        email: "alex@example.test",
-        phone: "+1 202 555 0100",
+        label: "Example home",
+        emails: ["alex@example.test", "alt@example.test"],
+        phones: ["+1 202 555 0100", "+1 202 555 0101"],
+        address: "42 Example Lane",
+        addressLine2: "Unit 5",
+        city: "Example City",
+        country: "US",
+        region: "Example Region",
+        postalCode: "01234",
+        instructions: "Use for personal deliveries.",
       };
 
       async function recordCall(person: Person, method: string, input: unknown, status: number) {
@@ -558,16 +572,44 @@ describeIntegration("reusable credential lifecycle", () => {
         expect(response.status).toBe(status);
         const body = await response.text();
         expect(body).not.toContain(number);
+        expect(body).not.toContain(newNumber);
+        expect(body).not.toContain('"securityCode"');
+        for (const secret of [code, newCode, "invalid-code-input"]) {
+          expect(body).not.toContain(JSON.stringify(secret));
+        }
+        expect(body).not.toContain("4242 4242 4242 4242");
+        expect(body).not.toContain("4242-4242-4242-4242");
         expect(body).not.toContain('"ciphertext"');
         return (JSON.parse(body) as { json: unknown }).json;
       }
 
-      const saved = (await recordCall(a, "create", card, 200)) as VaultRecordSummary;
+      const savedContact = (await recordCall(a, "create", contact, 200)) as VaultRecordSummary;
+      const foreignContact = (await recordCall(
+        b,
+        "create",
+        { kind: "contact", fullName: "Other member" },
+        200,
+      )) as VaultRecordSummary;
+      await recordCall(a, "create", { ...card, billingContactId: foreignContact.id }, 400);
+      const saved = (await recordCall(
+        a,
+        "create",
+        { ...card, billingContactId: savedContact.id, bots: [x] },
+        200,
+      )) as VaultRecordSummary;
       expect(saved).toMatchObject({ kind: "card", label, last4: "4242" });
       const { id } = saved;
-      const savedContact = (await recordCall(a, "create", contact, 200)) as VaultRecordSummary;
-      const stored = await handles.prisma.vaultRecord.findUniqueOrThrow({ where: { id } });
-      expect(stored.ciphertext).not.toContain(number);
+      const recordStore = new EncryptedSecretStore(encryptionKey);
+      async function expectSealedCard(expectedNumber: string, securityCode: string) {
+        const stored = await handles.prisma.vaultRecord.findUniqueOrThrow({ where: { id } });
+        expect(stored.ciphertext).not.toContain(expectedNumber);
+        const opened = await recordStore.open(stored.ciphertext, id);
+        expect(opened.ok && JSON.parse(opened.plaintext)).toMatchObject({
+          number: expectedNumber,
+          securityCode,
+        });
+      }
+      await expectSealedCard(number, code);
       const scope = { userId: a.userId, spaceId };
       expect(
         await handles.prisma.botSecret.findMany({
@@ -596,7 +638,7 @@ describeIntegration("reusable credential lifecycle", () => {
       expect(open).not.toHaveBeenCalled();
       expect(signIn).not.toHaveBeenCalled();
       expect(await vault(a)).toEqual({ mine: [], shared: [] });
-      expect(await recordCall(b, "list", {}, 200)).toEqual([]);
+      expect(await recordCall(b, "list", {}, 200)).toEqual([foreignContact]);
       for (const [recordId, fields] of [
         [id, card],
         [savedContact.id, contact],
@@ -606,19 +648,78 @@ describeIntegration("reusable credential lifecycle", () => {
         await recordCall(b, "remove", { id: recordId }, 404);
       }
 
+      const foreignBot = await rpc<{ id: string }>(
+        b.cookie,
+        "bots/create",
+        {
+          name: "Foreign bot",
+          title: "",
+          description: "",
+          instructions: "",
+          notifyOnFinish: false,
+        },
+        spaceId,
+      );
+      const archivedBot = await rpc<{ id: string }>(
+        a.cookie,
+        "bots/create",
+        {
+          name: "Archived bot",
+          title: "",
+          description: "",
+          instructions: "",
+          notifyOnFinish: false,
+        },
+        spaceId,
+      );
+      await handles.prisma.bot.update({
+        where: { id: archivedBot.id },
+        data: { archivedAt: new Date() },
+      });
+      for (const botId of [foreignBot.id, archivedBot.id]) {
+        await recordCall(a, "create", { ...card, bots: [botId] }, 400);
+        await recordCall(a, "update", { ...contact, id: savedContact.id, bots: [botId] }, 400);
+      }
+      await recordCall(a, "update", { ...card, id, billingContactId: foreignContact.id }, 400);
+      await recordCall(a, "update", { ...card, id, billingContactId: id }, 400);
       await recordCall(a, "create", { ...card, expiry: number }, 400);
-      await recordCall(a, "create", { ...card, nickname: number }, 400);
-      await recordCall(a, "update", { ...card, id, number: "", expiry: "11/49" }, 200);
+      await recordCall(a, "create", { ...card, securityCode: "invalid-code-input" }, 400);
+      await recordCall(a, "update", { ...card, id, number: newNumber, securityCode: "" }, 400);
+      for (const pan of [number, "4242 4242 4242 4242", "4242-4242-4242-4242"]) {
+        for (const field of ["nickname", "holder", "instructions"]) {
+          await recordCall(a, "create", { ...card, [field]: pan }, 400);
+        }
+        await recordCall(a, "update", { ...card, id, number: "", instructions: pan }, 400);
+        await recordCall(a, "create", { ...contact, label: pan }, 400);
+      }
+      expect(await recordCall(a, "get", { id }, 200)).toMatchObject({
+        billingContactId: savedContact.id,
+        bots: [x],
+      });
+      await recordCall(
+        a,
+        "update",
+        { ...card, id, bots: [], number: "", securityCode: "", expiry: "11/49" },
+        200,
+      );
       expect(await recordCall(a, "get", { id }, 200)).toMatchObject({
         expiry: "11/49",
         last4: "4242",
+        bots: [],
+        billingContactId: savedContact.id,
       });
       expect(await recordCall(a, "get", { id: savedContact.id }, 200)).toMatchObject(contact);
-      expect(await recordCall(a, "list", {}, 200)).toHaveLength(2);
+      const listed = await recordCall(a, "list", {}, 200);
+      expect(listed).toEqual(expect.arrayContaining([saved, savedContact]));
+      expect(JSON.stringify(listed)).not.toContain("Example Lane");
+      await expectSealedCard(number, code);
+      await recordCall(a, "update", { ...card, id, number: newNumber, securityCode: newCode }, 200);
+      await expectSealedCard(newNumber, newCode);
+      await recordCall(a, "remove", { id: savedContact.id }, 200);
+      expect(await recordCall(a, "get", { id }, 200)).toMatchObject({ billingContactId: null });
       await recordCall(a, "remove", { id }, 200);
       await recordCall(a, "get", { id }, 404);
-      expect(await handles.prisma.vaultRecord.findUnique({ where: { id } })).toBeNull();
-      await recordCall(a, "remove", { id: savedContact.id }, 200);
+      await recordCall(b, "remove", { id: foreignContact.id }, 200);
     });
 
     it("serves a key only by the rule, with one refusal for every key outside it", async () => {
