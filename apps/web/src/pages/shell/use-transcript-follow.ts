@@ -6,6 +6,7 @@ import {
   transcriptIsNearEnd,
   transcriptMovedDown,
 } from "../../lib/transcript-scroll";
+import type { PrepareJump } from "./use-mounted-rows";
 
 /** How long a jump to a message holds off following the end while its smooth scroll gets going. */
 const JUMP_SETTLE_MS = 1500;
@@ -15,7 +16,10 @@ export function useTranscriptFollow({
   followingRef,
   rows,
   running,
-  rowOf,
+  start,
+  placedAt,
+  pendingJump,
+  mount,
   onLoadOlder,
   onJumpToMessage,
 }: {
@@ -23,9 +27,13 @@ export function useTranscriptFollow({
   followingRef: RefObject<boolean>;
   rows: ThreadView["rows"];
   running: boolean;
-  rowOf: ThreadView["rowOf"];
+  /** The topmost mounted row, the scroll last set to hold the view in place, and how to mount a row. */
+  start: number;
+  placedAt: RefObject<number | null>;
+  pendingJump: RefObject<object | null>;
+  mount: PrepareJump;
   onLoadOlder: () => void | Promise<void>;
-  onJumpToMessage: (messageId: string) => void;
+  onJumpToMessage: (messageId: string, mount: PrepareJump) => void;
 }) {
   const [atEnd, setAtEnd] = useState(true);
   const following = followingRef;
@@ -42,25 +50,40 @@ export function useTranscriptFollow({
   const autoScrollTimer = useRef<number | undefined>(undefined);
 
   // A jump the person asked for leaves the end, so the next streamed row must not pull back.
+  const holdJump = useCallback(() => {
+    following.current = false;
+    jumpedAt.current = performance.now();
+    window.clearTimeout(jumpSettleTimer.current);
+    // A jump to a row already on the last screen never scrolls down: follow again once it settles there.
+    jumpSettleTimer.current = window.setTimeout(() => {
+      // Its rows are still mounting, so the view has not left the end yet: wait for it to land.
+      if (pendingJump.current) return holdJump();
+      const element = scrollRef.current;
+      if (!element) return;
+      const nearEnd = transcriptIsNearEnd(element);
+      setAtEnd(nearEnd);
+      // A gesture can cancel a distant jump before its row is mounted.
+      if (nearEnd) following.current = true;
+    }, JUMP_SETTLE_MS);
+  }, [scrollRef, following, pendingJump]);
+
+  const prepareJump = useCallback<PrepareJump>(
+    (rowId, scroll) => {
+      holdJump();
+      mount(rowId, () => {
+        holdJump();
+        scroll();
+      });
+    },
+    [holdJump, mount],
+  );
+
   const jumpToMessage = useCallback(
     (messageId: string) => {
-      following.current = false;
-      jumpedAt.current = performance.now();
-      onJumpToMessage(messageId);
-      window.clearTimeout(jumpSettleTimer.current);
-      // A jump to a row already on the last screen never scrolls down: follow again once it settles there.
-      jumpSettleTimer.current = window.setTimeout(() => {
-        const element = scrollRef.current;
-        if (!element) return;
-        const nearEnd = transcriptIsNearEnd(element);
-        setAtEnd(nearEnd);
-        const rowId = rowOf.get(messageId) ?? messageId;
-        if (nearEnd && element.querySelector(`[data-message-id="${CSS.escape(rowId)}"]`)) {
-          following.current = true;
-        }
-      }, JUMP_SETTLE_MS);
+      holdJump();
+      onJumpToMessage(messageId, prepareJump);
     },
-    [onJumpToMessage, rowOf, scrollRef],
+    [holdJump, onJumpToMessage, prepareJump],
   );
 
   const snapToEnd = useCallback(() => {
@@ -76,6 +99,7 @@ export function useTranscriptFollow({
     const element = scrollRef.current;
     if (!element) return;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    pendingJump.current = null;
     following.current = true;
     autoScrolling.current = !reducedMotion;
     setAtEnd(true);
@@ -91,11 +115,21 @@ export function useTranscriptFollow({
       },
       reducedMotion ? 0 : 2_000,
     );
-  }, [scrollRef]);
+  }, [scrollRef, pendingJump]);
 
   useLayoutEffect(() => {
     if (following.current) snapToEnd();
-  }, [rows, running, snapToEnd]);
+  }, [rows, running, start, snapToEnd]);
+
+  /** Rows mounted above moved the scroll, not the person: their gesture carries on from there. */
+  const onMoved = useCallback(
+    (by: number) => {
+      placedAt.current = scrollRef.current?.scrollTop ?? null;
+      if (lastScrollTop.current !== null) lastScrollTop.current += by;
+      if (press.current) press.current.top += by;
+    },
+    [placedAt, scrollRef],
+  );
 
   // A taller draft, or a notice or reply chip that stops the thread above the
   // composer, shortens the thread without a new row: keep its end in view.
@@ -162,6 +196,8 @@ export function useTranscriptFollow({
       }
     },
     onScroll: (event) => {
+      if (event.currentTarget.scrollTop === placedAt.current) return;
+      placedAt.current = null;
       const scrolledDown = transcriptMovedDown(
         lastScrollTop.current,
         event.currentTarget.scrollTop,
@@ -184,5 +220,5 @@ export function useTranscriptFollow({
     },
   };
 
-  return { atEnd, jumpToMessage, jumpToLatest, loadOlder, scrollerHandlers };
+  return { atEnd, prepareJump, jumpToMessage, jumpToLatest, loadOlder, onMoved, scrollerHandlers };
 }

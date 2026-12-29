@@ -2,14 +2,29 @@ import { EntryId } from "@tangow/contracts";
 import { searchHitThreadTarget, threadEntriesOf } from "@tangow/core";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { SetURLSearchParams } from "react-router-dom";
 import { useLocation } from "react-router-dom";
 import { rpc } from "../../lib/rpc";
 import { prependThreadMessagePage } from "../../lib/thread-events";
 import type { BotPageView } from "./layout";
+import type { PrepareJump } from "./use-mounted-rows";
 import type { Roster } from "./use-roster";
 import type { ThreadStore } from "./use-thread-store";
 import type { ThreadViewState } from "./use-thread-view";
+
+/** Animate when the two views share some context. Skip flying through screens of unrelated text. */
+function centerMessage(scroller: HTMLElement | null, rowId: string): boolean {
+  const row = scroller?.querySelector(`[data-message-id="${CSS.escape(rowId)}"]`);
+  if (!scroller || !row) return false;
+  const view = scroller.getBoundingClientRect();
+  const box = row.getBoundingClientRect();
+  const distance = Math.abs((box.top + box.bottom - view.top - view.bottom) / 2);
+  const smooth =
+    distance < view.height && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  row.scrollIntoView({ behavior: smooth ? "smooth" : "instant", block: "center" });
+  return true;
+}
 
 /**
  * Which part of the thread's history the transcript shows: the first scroll to
@@ -36,6 +51,8 @@ export function useTranscriptWindow({
   const { snapshot, routines, routinesBotId, commitSnapshot, commitComputer } = store;
   const { expandedHistoryThread, historyEpoch, jumpGeneration, initiallyScrolledThread } = store;
   const { messageScroll, pinnedAroundRef } = store;
+  const prepareJump = useRef<PrepareJump | null>(null);
+  const [historyPage, setHistoryPage] = useState(0);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const routineRefetched = useRef(new Set<string>());
   // The `?m=` jump already started: a re-render before the link is stripped (new routines) must not repeat it.
@@ -59,8 +76,6 @@ export function useTranscriptWindow({
     )
       return;
     pinnedAroundRef.current = null;
-    const scrollElement = messageScroll.current;
-    const previousHeight = scrollElement?.scrollHeight ?? 0;
     const epoch = historyEpoch.current;
     const before = snapshot.olderCursor;
     setLoadingOlder(true);
@@ -77,10 +92,6 @@ export function useTranscriptWindow({
         return;
       expandedHistoryThread.current = page.threadId;
       store.updateSnapshot((prev) => prependThreadMessagePage(prev, page));
-      window.requestAnimationFrame(() => {
-        const element = messageScroll.current;
-        if (element) element.scrollTop += element.scrollHeight - previousHeight;
-      });
     } finally {
       setLoadingOlder(false);
     }
@@ -108,11 +119,15 @@ export function useTranscriptWindow({
     expandedHistoryThread.current = targetInPage ? page.threadId : null;
     pinnedAroundRef.current = targetInPage ? threadTarget : null;
     if (targetInPage) initiallyScrolledThread.current = page.threadId;
-    commitSnapshot(
-      targetInPage
-        ? { ...threadEntriesOf(snap), entries: page.entries, olderCursor: page.olderCursor }
-        : threadEntriesOf(snap),
-    );
+    // Rendered at once: the next frame looks for the target's row.
+    flushSync(() => {
+      setHistoryPage(jumpId);
+      commitSnapshot(
+        targetInPage
+          ? { ...threadEntriesOf(snap), entries: page.entries, olderCursor: page.olderCursor }
+          : threadEntriesOf(snap),
+      );
+    });
     if (threadTarget.botId) {
       commitComputer(snap.computer ?? null);
       // Don't block parent-scroll on routines metadata; a list failure must not abort the jump.
@@ -133,9 +148,10 @@ export function useTranscriptWindow({
         return;
       }
       const rowId = viewRef.current.rowOf.get(target.messageId) ?? target.messageId;
-      document
-        .querySelector(`[data-message-id="${CSS.escape(rowId)}"]`)
-        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      prepareJump.current?.(rowId, () => {
+        if (epoch !== historyEpoch.current || jumpId !== jumpGeneration.current) return;
+        centerMessage(messageScroll.current, rowId);
+      });
     });
   }
 
@@ -143,15 +159,19 @@ export function useTranscriptWindow({
     const messageId = searchParams.get("m");
     const routineId = searchParams.get("routine");
     if (!messageId) linkJump.current = null;
+    // Keep expandedHistoryThread; only strip the jump URL so refresh does not remount.
+    const stripJump = () => {
+      // The person may have left while the message loaded, a navigation React has not rendered
+      // yet: only the browser's own entry says where they are.
+      if (new URLSearchParams(window.location.search).get("m") !== messageId) return;
+      const next = new URLSearchParams(searchParams);
+      next.delete("m");
+      setSearchParams(next, { replace: true, state: window.history.state?.usr });
+    };
     if (inGroup && groupId && messageId) {
       if (linkJump.current === messageId) return;
       linkJump.current = messageId;
-      void jumpToMessage({ groupId, messageId }).finally(() => {
-        // Keep expandedHistoryThread; only strip the jump URL so refresh does not remount.
-        const next = new URLSearchParams(searchParams);
-        next.delete("m");
-        setSearchParams(next, { replace: true, state: entryState.current });
-      });
+      void jumpToMessage({ groupId, messageId }).finally(stripJump);
       return;
     }
     if (!active) return;
@@ -173,11 +193,7 @@ export function useTranscriptWindow({
     }
     if (messageId && linkJump.current !== messageId) {
       linkJump.current = messageId;
-      void jumpToMessage({ botId: active.id, messageId }).finally(() => {
-        const next = new URLSearchParams(searchParams);
-        next.delete("m");
-        setSearchParams(next, { replace: true, state: entryState.current });
-      });
+      void jumpToMessage({ botId: active.id, messageId }).finally(stripJump);
     }
   }, [
     active?.id,
@@ -214,25 +230,25 @@ export function useTranscriptWindow({
   const jumpToMessageRef = useRef(jumpToMessage);
   jumpToMessageRef.current = jumpToMessage;
   const loadOlder = useCallback(() => loadOlderMessagesRef.current(), []);
-  const jumpToReplyMessage = useCallback((messageId: string) => {
+  const jumpToReplyMessage = useCallback((messageId: string, mount: PrepareJump) => {
+    // Invalidate any earlier history read at click time, before yielding to mount the reply.
+    const jumpId = ++jumpGeneration.current;
+    const epoch = historyEpoch.current;
     const rowId = viewRef.current.rowOf.get(messageId) ?? messageId;
-    const existing = document.querySelector(`[data-message-id="${CSS.escape(rowId)}"]`);
-    if (existing) {
-      // Cancel any in-flight around-fetch so it cannot overwrite this scroll.
-      jumpGeneration.current += 1;
-      existing.scrollIntoView({ behavior: "smooth", block: "center" });
-      return;
-    }
-    const groupId = activeGroupId.current;
-    if (groupId) {
-      void jumpToMessageRef.current({ groupId, messageId });
-      return;
-    }
-    const botId = activeBotId.current;
-    if (botId) void jumpToMessageRef.current({ botId, messageId });
+    mount(rowId, () => {
+      if (epoch !== historyEpoch.current || jumpId !== jumpGeneration.current) return;
+      if (centerMessage(messageScroll.current, rowId)) return;
+      const groupId = activeGroupId.current;
+      if (groupId) {
+        void jumpToMessageRef.current({ groupId, messageId });
+        return;
+      }
+      const botId = activeBotId.current;
+      if (botId) void jumpToMessageRef.current({ botId, messageId });
+    });
   }, []);
 
-  return { loadingOlder, loadOlder, jumpToReplyMessage };
+  return { prepareJump, historyPage, loadingOlder, loadOlder, jumpToReplyMessage };
 }
 
 export type TranscriptWindow = ReturnType<typeof useTranscriptWindow>;

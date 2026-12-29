@@ -84,6 +84,34 @@ test("global Computer settings updates idle computers without taking control and
   await rpc(page, "computer/release", { botId: busyBotId });
 });
 
+test("the open computer preview shows an available update", async ({ page }, testInfo) => {
+  await signup(page, `computer-notice-${Date.now()}@tangow.test`, "password12", "Computer Notice");
+  await completeOnboarding(page);
+  const chiefId = activeBotId(page);
+  await rpc(page, "computer/boot", { botId: chiefId });
+  // The fake provider has no image registry. Supply a published release notice for this UI flow.
+  await page.route("**/rpc/computer/status", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.json.updateAvailable = true;
+    await route.fulfill({ response, json: body });
+  });
+  await createNamedBot(page, "Scout");
+  await page
+    .getByRole("complementary")
+    .getByRole("button", { name: /^Chief/ })
+    .click();
+  await expect(page.getByPlaceholder("Message Chief")).toBeVisible();
+
+  await page.getByTestId("open-computer-panel").click();
+  const panel = page.getByTestId("side-panel");
+  await expect(panel.getByText("Update available")).toBeVisible();
+  await captureScreenshot(page, testInfo, "computer-preview-update-desktop");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(panel.getByText("Update available")).toBeVisible();
+  await captureScreenshot(page, testInfo, "computer-preview-update-phone");
+});
+
 test("computer maintenance shows durable background progress and failure recovery", async ({
   page,
 }, testInfo) => {
