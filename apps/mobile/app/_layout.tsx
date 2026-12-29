@@ -11,6 +11,7 @@ import {
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AppState } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { ComputerUpdateProgress } from "../components/computer-update-progress";
@@ -26,6 +27,7 @@ import {
   resumeLiveNotifications,
 } from "../lib/live-notifications";
 import { useResolvedAppearance } from "../lib/native";
+import { reloadHomeWidget } from "../lib/session-store";
 import { stackScreenOptions } from "../lib/stack-screen-options";
 import type { NavState } from "../lib/tab-navigation";
 import { openChat } from "../lib/tab-navigation";
@@ -75,6 +77,13 @@ export default function Layout() {
       bootstrapI18n(),
       loadDebugMode(),
     ]).finally(() => setReady(true));
+  }, []);
+
+  useEffect(() => {
+    const listener = AppState.addEventListener("change", (state) => {
+      if (state === "background") reloadHomeWidget();
+    });
+    return () => listener.remove();
   }, []);
 
   // A tapped push, cold start included, opens the conversation it came from once the

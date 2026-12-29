@@ -36,7 +36,7 @@ final class ShareModel: ObservableObject {
 
   func load() async {
     phase = .loading
-    guard let session = ShareSession.load() else {
+    guard let session = try? ExtensionSession.load() else {
       phase = .signedOut
       return
     }
