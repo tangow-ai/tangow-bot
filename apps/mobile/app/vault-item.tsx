@@ -168,7 +168,11 @@ export default function VaultItem() {
             ],
           }}
         />
-        <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        <ScrollView
+          style={styles.screen}
+          contentContainerStyle={styles.content}
+          contentInsetAdjustmentBehavior="automatic"
+        >
           <Group>
             <Row label={t("Site")} subline={new URL(selected.origin).host} />
             <Row
@@ -264,6 +268,7 @@ export default function VaultItem() {
       <ScrollView
         style={styles.screen}
         contentContainerStyle={styles.content}
+        contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
       >
@@ -281,7 +286,6 @@ export default function VaultItem() {
             {field(t("Site"), site, setSite, {
               placeholder: "api.example.com",
               keyboardType: "url",
-              autoFocus: true,
             })}
             {field(t("Name"), name, (next) => setName(keyName(next)), {
               placeholder: "example_api",
