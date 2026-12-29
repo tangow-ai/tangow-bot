@@ -282,26 +282,6 @@ describe("a group's people, bots and lead", () => {
     expect(await status(later.id)).toBe("running");
   });
 
-  it("does not pass private routine notes to the next shared run", async () => {
-    const { id: groupId, threadId } = await newGroup([]);
-    const routine = await prisma.routine.create({
-      data: {
-        spaceId: space,
-        threadId,
-        userId: "creator",
-        botId: creatorBot,
-        name: "Digest",
-        prompt: "Post the digest",
-        crons: ["0 9 * * *"],
-        state: "Private notes",
-      },
-    });
-    await createGroupRepos(prisma).updateGroup(actor("creator"), { groupId, userIds: ["ana"] });
-    expect(
-      (await prisma.routine.findUniqueOrThrow({ where: { id: routine.id } })).state,
-    ).toBeNull();
-  });
-
   it("stops only the runs of whoever is taken out or leaves", async () => {
     const groups = createGroupRepos(prisma);
     const group = await newGroup(["ana", "ben"]);

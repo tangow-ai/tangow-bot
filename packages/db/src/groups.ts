@@ -490,14 +490,10 @@ export function createGroupRepos(prisma: PrismaClient) {
         const threadId = current.thread.id;
         let cancelledRunIds: string[] = [];
         if (current.people.length === 1 && people?.length) {
-          // Both a live run and a recurring routine's notes can hold private memory.
+          // A live run can already hold private memory.
           // Take the thread lock before selecting runs, as launching a background helper does.
           await tx.$queryRaw`SELECT id FROM threads WHERE id = ${threadId} FOR UPDATE`;
           cancelledRunIds = await cancelGroupRuns(tx, threadId, {});
-          await tx.routine.updateMany({
-            where: { threadId, state: { not: null } },
-            data: { state: null },
-          });
         } else if (removedBotIds.length) {
           cancelledRunIds = await cancelGroupRuns(tx, threadId, { botId: { in: removedBotIds } });
         }
