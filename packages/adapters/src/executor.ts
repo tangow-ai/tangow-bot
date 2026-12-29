@@ -409,7 +409,8 @@ import {
   needsOAuthProbe,
   parseMcpServerToolArgs,
 } from "./mcp-server-tool.js";
-import { loadAgentMemoryContext } from "./memory-context.js";
+import type { OmittedMemories } from "./memory-context.js";
+import { loadAgentMemoryContext, similarMemories } from "./memory-context.js";
 import {
   localMemoryOnly,
   memoryInstructions,
@@ -2235,13 +2236,17 @@ export function createRunExecutor(deps: ExecutorDeps) {
               !steeredByOthers &&
               (await privateHelperWake(deps.prisma, sessionId, origin)),
           );
+        const omitted: OmittedMemories = {};
         const [discovered, currentTurnImages, memoryContext, scratchpadContext] = await Promise.all(
           [
             discoveredPromise,
             loadCurrentTurnImages(deps, turnBlocks, context),
             memoryDisabled
               ? Promise.resolve("")
-              : loadAgentMemoryContext(deps.memory, bot, context, { personal: personalMemory }),
+              : loadAgentMemoryContext(deps.memory, bot, context, {
+                  personal: personalMemory,
+                  omitted,
+                }),
             memoryDisabled
               ? Promise.resolve("")
               : loadAgentScratchpadContext(deps, {
@@ -4904,9 +4909,21 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 context,
               );
               if (saved.scope === "team") teamFacts.push(fact);
+              const ids = omitted[saved.scope];
+              const similar =
+                ids && callLog?.runId === runId && !steeredByOthers
+                  ? await similarMemories(deps.prisma, ids, saved.id, fact).catch(() => {
+                      getLogger().warn("memory similarity lookup failed", { runId });
+                      return [];
+                    })
+                  : [];
               return finish({
                 id: saved.id,
                 ...(saved.replaced !== undefined && { replaced: saved.replaced }),
+                ...(similar.length > 0 && {
+                  similar,
+                  hint: `If this corrects a similar memory, call ${computerToolName("remember")} again with the same content and its id in replaces.`,
+                }),
                 ...(args.content !== originalArgs.content && { masked: true }),
               });
             } catch (error) {
@@ -5344,14 +5361,15 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 threadId: thread.id,
                 primary: allSpaces,
                 model: runtimeModel,
+                bindRun,
                 cli: transport.kind === "controller",
                 runtime: transport.kind === "controller" ? transport.runtime : deps.runtime,
                 secrets: runSecrets,
                 allowed: canRecall,
-                usage: (event) =>
+                usage: (event, category) =>
                   recordRunUsage(
                     deps,
-                    { ...run, runId, category: routing?.category ?? "fixed" },
+                    { ...run, runId, category: category ?? routing?.category ?? "fixed" },
                     event,
                   ),
               },

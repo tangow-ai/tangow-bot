@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   connectedModelOptions,
   defaultModelLabel,
+  memoryModelChoices,
   missingModelAccount,
   modelChoiceGroups,
   parseModelOptionKey,
@@ -112,6 +113,41 @@ describe("bot model choices", () => {
       expect(spaceModelChoices(settings, false, "Auto").options).toEqual([autoChoice, local]);
     },
   );
+
+  it("hides the memory picker on older servers and when there is no choice to make", () => {
+    const me = { defaultProvider: null, defaultModel: null };
+    const labels = { own: "Own", unavailable: "Unavailable" };
+    const connected = credential({ provider: "local", modelId: "llama" });
+    const settings = {
+      me,
+      credentials: [connected],
+      catalog: [{ provider: "local", id: "llama", label: "Llama", billing: "" }],
+    };
+    expect(memoryModelChoices(settings, false, labels)).toBeNull();
+    expect(
+      memoryModelChoices(
+        { ...settings, me: { ...me, memoryModel: null }, credentials: [] },
+        false,
+        labels,
+      ),
+    ).toBeNull();
+  });
+
+  it("shows a retired memory model as unavailable while offering its provider's current models", () => {
+    const provider = "test";
+    const memoryModel = { provider, modelId: "retired" };
+    const choices = memoryModelChoices(
+      {
+        me: { memoryModel, defaultModel: null, defaultProvider: null },
+        credentials: [credential(memoryModel)],
+        catalog: [{ provider, id: "current", label: "Current", billing: "" }],
+      },
+      false,
+      { own: "Own", unavailable: "Unavailable" },
+    );
+    expect(choices?.label).toBe("retired · Unavailable");
+    expect(choices?.options.map((option) => option.label)).toEqual(["Own", "Current"]);
+  });
 
   it("moves ChatGPT models to Codex only on a server with that harness, keeping them in space Auto", () => {
     const codex: HarnessDescriptor = {

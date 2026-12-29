@@ -317,7 +317,8 @@ it.each([
     // A message sent while the bot was busy starts a follow-up run from the same kind of request.
     await run.prisma.run.update({ where: { id: runId }, data: { trigger } });
     await run.continueRun(runId);
-    const reminder = "call mcp__tangow__remember first.";
+    const reminder =
+      "Before replying, check whether this message says how the person wants things done from now on, beyond this one item. If it does and your memory does not already say it, call mcp__tangow__remember first.";
     if (trigger === "user") {
       expect(cliInputs.at(-1)).toContain(`${reminder}\n\nPublish the plan.`);
     } else {
