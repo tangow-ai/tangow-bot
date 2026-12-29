@@ -357,7 +357,36 @@ describe("MCP configuration tools", () => {
 
   it("explains refusals without returning provider errors or partial results", async () => {
     const schedule = { botId: ownBotId, name: "Schedule", prompt: "Summary", active: false };
+    const other = createRouterClient(router, {
+      context: { actor: { ...actor, userId: "owner", email: "owner@tangow.test" } },
+    });
+    const channel = await other.groups.create({
+      name: "Shared",
+      botIds: [sharedBotId],
+      userIds: [actor.userId],
+    });
+    const created = await tool("create_routine", { ...schedule, webhookEnabled: true });
+    const routineId = created.structuredContent!.result.id as string;
+    expect
+      .soft((await tool("update_routine", { routineId, webhookEnabled: false })).content[0]?.text)
+      .toContain("Add a schedule");
+    await database.prisma.routine.update({
+      where: { id: routineId },
+      data: { crons: ["@once"], webhookEnabled: false, lastRunAt: new Date() },
+    });
     for (const [name, args, reason] of [
+      [
+        "create_channel",
+        { name: "Duplicate", botIds: [ownBotId, ownBotId] },
+        "botIds must be distinct",
+      ],
+      ["update_channel", { channelId: channel.id, name: "New" }, "creator"],
+      ["update_routine", { routineId, active: true }, "already ran"],
+      [
+        "create_skill",
+        { name: "long", description: "Description", body: "x".repeat(100000) },
+        "100000",
+      ],
       ["update_bot", { botId: "missing", title: "New" }, "Call list_bots"],
       ["update_channel", { channelId: "missing", name: "New" }, "Call list_channels"],
       ["update_routine", { routineId: "missing", name: "New" }, "Call list_routines"],
