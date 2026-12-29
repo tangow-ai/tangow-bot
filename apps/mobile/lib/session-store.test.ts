@@ -23,6 +23,7 @@ let fail: string | undefined;
 beforeEach(() => {
   vi.clearAllMocks();
   vi.resetModules();
+  vi.unstubAllEnvs();
   shared.clear();
   legacy.clear();
   for (const [key, value] of original) legacy.set(key, value);
@@ -57,6 +58,20 @@ it.each([...original.keys()])(
     expect(shared.get(ENDPOINT_KEY)).toBe(original.get(ENDPOINT_KEY));
   },
 );
+
+it("leaves the session alone in a build without a server, then follows the next build's", async () => {
+  legacy.delete(ENDPOINT_KEY);
+  vi.stubEnv("EXPO_PUBLIC_API_URL", "");
+  const first = await import("./session-store.ios");
+  await first.getItemAsync(ENDPOINT_KEY);
+  expect(await first.getItemAsync(SESSION_KEY)).toBe("session");
+  expect(shared.size).toBe(0);
+  vi.stubEnv("EXPO_PUBLIC_API_URL", "https://build.example");
+  vi.resetModules();
+  const next = await import("./session-store.ios");
+  expect(await next.getItemAsync(ENDPOINT_KEY)).toBe("https://build.example");
+  expect(await next.getItemAsync(SESSION_KEY)).toBe("session");
+});
 
 it("moves the set once and keeps later writes readable by the extensions after first unlock", async () => {
   const swift = readFileSync(

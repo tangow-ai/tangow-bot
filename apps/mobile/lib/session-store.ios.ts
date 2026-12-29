@@ -14,7 +14,12 @@ const keys = [SESSION_KEY, SPACE_KEY, ACCESS_KEY, ENDPOINT_KEY];
 // Even the default address is explicit, so a build change can't move a bearer.
 async function migrate() {
   if (!(await store.getItemAsync(ENDPOINT_KEY, shared))) {
+    const originals = { keychainAccessible: store.AFTER_FIRST_UNLOCK };
     try {
+      // A build without its server would make localhost explicit for every later build.
+      if (!process.env.EXPO_PUBLIC_API_URL && !(await store.getItemAsync(ENDPOINT_KEY))) {
+        return originals;
+      }
       for (const key of keys) {
         const value = await store.getItemAsync(key);
         // Overwrite a partial copy from a previous launch, including absent items.
@@ -26,7 +31,7 @@ async function migrate() {
       }
     } catch {
       // The originals are still authoritative. Retry on the next launch.
-      return { keychainAccessible: store.AFTER_FIRST_UNLOCK };
+      return originals;
     }
     for (const key of keys) await store.deleteItemAsync(key).catch(() => undefined);
     reloadHomeWidget();
