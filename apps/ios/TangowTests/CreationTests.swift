@@ -59,7 +59,7 @@ import XCTest
   func testChannelMemory() async throws {
     let form = session.form(.edit("crew"), in: "t")
     let page = BotModel(session, id: "", channel: form)
-    let list = try XCTUnwrap(page.channelMemory)
+    let list = page.accountMemory
     let personal = #"{"id":"mine","scope":"user","text":"Brief","createdAt":"","canDelete":true}"#
     server.answers["memory/listRecords"] = { #"{"json":[\#(personal)]}"# }
     await list.load(page)
@@ -89,7 +89,26 @@ import XCTest
     }
     XCTAssertEqual(server.bodies["memory/save"]?.last as? [String: String],
       ["groupId": "crew", "id": "new", "text": "Changed"])
+    let account = session.account.memories
+    server.answers["memory/account"] = {
+      #"{"json":[{"spaceId":null,"spaceName":null,"records":[\#(personal)],"documents":[]}]}"#
+    }
+    await account.load(BotModel(session, id: ""))
+    server.answers["memory/listRecords"] = {
+      #"{"json":[{"id":"other","scope":"group","text":"Keep","createdAt":"","canDelete":true}]}"#
+    }
     await list.forget("new", on: page)
+    XCTAssertEqual(account.record("mine")?.text, "Brief")
+    for failure in [Failure.server, URLError(.notConnectedToInternet)] as [Error] {
+      server.answers["memory/listRecords"] = { throw failure }
+      await list.load(page)
+      XCTAssertTrue(list.failed)
+      XCTAssertEqual(list.record("other")?.text, "Keep")
+    }
+    server.answers["memory/listRecords"] = { throw Failure.rejected("Denied") }
+    await list.load(page)
+    XCTAssertTrue(list.failed)
+    XCTAssertNil(list.groups)
     XCTAssertEqual(server.bodies["memory/delete"]?.first as? [String: String],
       ["groupId": "crew", "id": "new"])
     for body in try XCTUnwrap(server.bodies["memory/listRecords"]) {

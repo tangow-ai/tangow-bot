@@ -122,7 +122,7 @@ struct GroupPage: View {
     .onChange(of: form.finished) { if form.finished { document = nil; dismiss() } }
     .onChange(of: session.revision) { document = nil; dismiss() }
     .task(id: memory?.memoryVersion) {
-      if let memory { await memory.channelMemory?.load(memory) }
+      if let memory { await memory.accountMemory.load(memory) }
     }
     .task {
       if space { focused = true }
@@ -131,8 +131,10 @@ struct GroupPage: View {
   }
 
   @ViewBuilder private var channelMemory: some View {
-    if let memory, memory.current, let list = memory.channelMemory {
+    if let memory, memory.current {
+      let list = memory.accountMemory
       if list.groups != nil {
+        if list.failed { Button(t("Retry")) { memory.memoryVersion += 1 } }
         AccountRows(page: memory, list: list, document: $document)
       } else {
         Section(t("Memory")) {

@@ -46,7 +46,7 @@ struct BotActivity: Decodable {
   let id: String
   let chat: Chat?
   let channel: GroupForm?
-  let channelMemory: AccountMemory?
+  let accountMemory: AccountMemory
   private weak var engine: Engine?
   let space: String?
   private let generation: Int
@@ -94,7 +94,7 @@ struct BotActivity: Decodable {
 
   init(_ session: Session, id: String, chat: Chat? = nil, channel: GroupForm? = nil) {
     self.channel = channel
-    channelMemory = channel == nil ? nil : AccountMemory()
+    accountMemory = channel == nil ? session.account.memories : AccountMemory()
     self.session = session
     self.id = id
     drafts = session.botDrafts[id] ?? BotDrafts()

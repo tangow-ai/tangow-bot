@@ -95,7 +95,7 @@ extension BotModel {
       errors = errors.filter { record($0.key) != nil }
     } catch {
       if page.current && generation == start && !Task.isCancelled {
-        if page.channel != nil { groups = nil }
+        if page.channel != nil, case Failure.rejected = error { groups = nil }
         failed = true
       }
     }

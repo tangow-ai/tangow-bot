@@ -978,4 +978,5 @@ People read “channel” everywhere, as in Expo since #952. The code and the se
 - Add or reopen a fresh record with origin and date, without a source link, history or export. Confirm discarding edits and deleting an authorized record.
 - Scope reads, adds, corrections, recovery and deletes to the channel. Hide personal results from older servers. Their strict save rejects the channel input and the draft stays open (CreationTests.testChannelMemory).
 - Keep drafts on refusal, block a conflicting correction and reconcile a lost reply in the same channel (CreationTests.testChannelMemory).
+- Keep rows and Add with Retry after a network or server failure. Clear channel rows on refusal. Channel deletion leaves personal memory intact (CreationTests.testChannelMemory).
 - Drop the channel and editor when access, space or session changes.
