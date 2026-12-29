@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Bot, Routine } from "@tangow/contracts";
-import { routineFailing } from "@tangow/core";
+import { canOpenBotSharing, routineFailing } from "@tangow/core";
 import {
   Button,
   DropdownMenu,
@@ -361,10 +361,12 @@ function MoreMenu({
           </DropdownMenuItem>
         ) : (
           <>
-            <DropdownMenuItem onClick={() => onAction("share")}>
-              <UserPlus />
-              {t`Share`}
-            </DropdownMenuItem>
+            {canOpenBotSharing(bot, primary) ? (
+              <DropdownMenuItem onClick={() => onAction("share")}>
+                <UserPlus />
+                {t`Share`}
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuItem onClick={() => onAction("duplicate")}>
               <Copy />
               {t`Duplicate`}

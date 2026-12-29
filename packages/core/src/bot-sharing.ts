@@ -1,11 +1,33 @@
 import type {
   AgentSkillCatalogEntry,
+  Bot,
   BotConnector,
   BotSharing,
   Connection,
   ConnectionCatalogItem,
   McpServer,
 } from "@tangow/contracts";
+import { PRIMARY_BOT_SHARING_CONFLICT } from "@tangow/contracts";
+
+/** An already shared primary bot keeps a way to stop sharing. */
+export function canOpenBotSharing(bot: Pick<Bot, "isShared">, primary: boolean) {
+  return !primary || bot.isShared === true;
+}
+
+/** A stale private roster entry can still need confirmation. Never retry with consent. */
+export async function choosePrimaryBot(
+  bot: Pick<Bot, "isShared">,
+  choose: () => Promise<unknown>,
+): Promise<"chosen" | "confirm"> {
+  if (bot.isShared) return "confirm";
+  try {
+    await choose();
+    return "chosen";
+  } catch (error) {
+    if (error instanceof Error && error.message === PRIMARY_BOT_SHARING_CONFLICT) return "confirm";
+    throw error;
+  }
+}
 
 /** The owner's own skills a shared bot can be given; a disabled one is given to no bot. */
 export function givableSkills(skills: readonly AgentSkillCatalogEntry[]): AgentSkillCatalogEntry[] {
