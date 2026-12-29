@@ -13,6 +13,22 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#: src/pages/shell/dialogs.tsx:385
+msgid "Set {name} as primary bot?"
+msgstr "将 {name} 设为主 Bot？"
+
+#: src/pages/shell/dialogs.tsx:388
+msgid "{name} will no longer be shared. Other people will lose access."
+msgstr "{name} 将停止共享，其他人将无法再访问。"
+
+#: src/pages/shell/dialogs.tsx:411
+msgid "Set as primary"
+msgstr "设为主 Bot"
+
+#: src/pages/ShareBotDialog.tsx:163
+msgid "Stop sharing"
+msgstr "停止共享"
+
 #: src/pages/model-settings/memory-model-setting.tsx:110
 msgid "Apps"
 msgstr "应用"
@@ -4202,7 +4218,7 @@ msgstr "服务器 URL"
 
 #: src/pages/BotContextMenu.tsx:217
 msgid "Set as primary bot"
-msgstr ""
+msgstr "设为主 Bot"
 
 #: src/components/AutoReviewSettings.tsx:98
 msgid "Set up"

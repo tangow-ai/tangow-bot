@@ -1,9 +1,8 @@
 import type { Actor, BotSharing } from "@tangow/contracts";
 import { BotSharingSchema } from "@tangow/contracts";
-import { ACTIVE_RUN_STATUSES } from "@tangow/core";
-import { cancelRunsInTransaction } from "./cancel-runs.js";
+import { lockBotVisibility, writeBotSharing } from "./bot-visibility.js";
 import type { Prisma, PrismaClient } from "./client.js";
-import { expireComputerExecutionLeases } from "./computers.js";
+import { assertReachableByOthers } from "./primary-bot.js";
 import { IsolationError } from "./scope.js";
 import { withTransactionRetry } from "./transaction-retry.js";
 
@@ -174,7 +173,9 @@ export async function setBotSharing(
   // this order, and Postgres then refuses one of the two.
   return withTransactionRetry(() =>
     prisma.$transaction(async (tx) => {
+      await lockBotVisibility(tx, actor.userId, input.botId);
       const bot = await ownedBot(tx, actor, input.botId);
+      if (input.visibility !== "private") await assertReachableByOthers(tx, bot.id);
       const members = await tx.spaceMember.count({
         where: { spaceId: actor.spaceId, userId: { in: userIds, not: actor.userId } },
       });
@@ -182,33 +183,11 @@ export async function setBotSharing(
       const stored = botConnectors(bot.connectors);
       const connectors = input.connectors ?? stored;
       await requireOwnServers(tx, actor, input.botId, connectors, stored);
-      await tx.bot.update({
-        where: { id: input.botId },
-        data: { visibility: input.visibility, connectors },
+      await writeBotSharing(tx, actor.userId, input.botId, {
+        visibility: input.visibility,
+        userIds,
+        connectors,
       });
-      await tx.botShare.deleteMany({ where: { botId: input.botId, userId: { notIn: userIds } } });
-      await tx.botShare.createMany({
-        data: userIds.map((userId) => ({ botId: input.botId, userId })),
-        skipDuplicates: true,
-      });
-      if (input.visibility !== "space") {
-        const runs = await tx.run.findMany({
-          // Their runs of the bot anywhere: their own thread with it, and every group it is in.
-          where: {
-            botId: input.botId,
-            userId: { notIn: [...userIds, actor.userId] },
-            status: { in: [...ACTIVE_RUN_STATUSES] },
-          },
-          select: { id: true, taskId: true },
-        });
-        await cancelRunsInTransaction(tx, runs, new Date(), actor.userId);
-        // A cancelled run waiting on the screen gives the computer back at once.
-        await expireComputerExecutionLeases(tx, { runId: { in: runs.map((run) => run.id) } });
-        await tx.routine.updateMany({
-          where: { botId: input.botId, userId: { notIn: [...userIds, actor.userId] } },
-          data: { active: false, nextRunAt: null },
-        });
-      }
       return { visibility: input.visibility, userIds, connectors };
     }),
   );

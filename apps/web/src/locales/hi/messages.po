@@ -13,6 +13,22 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#: src/pages/shell/dialogs.tsx:385
+msgid "Set {name} as primary bot?"
+msgstr "{name} को मुख्य बॉट बनाएं?"
+
+#: src/pages/shell/dialogs.tsx:388
+msgid "{name} will no longer be shared. Other people will lose access."
+msgstr "{name} को अब शेयर नहीं किया जाएगा। दूसरे लोगों की पहुँच खत्म हो जाएगी।"
+
+#: src/pages/shell/dialogs.tsx:411
+msgid "Set as primary"
+msgstr "मुख्य बॉट बनाएं"
+
+#: src/pages/ShareBotDialog.tsx:163
+msgid "Stop sharing"
+msgstr "शेयर करना बंद करें"
+
 #: src/pages/model-settings/memory-model-setting.tsx:110
 msgid "Apps"
 msgstr "ऐप्स"
@@ -4202,7 +4218,7 @@ msgstr "सर्वर URL"
 
 #: src/pages/BotContextMenu.tsx:217
 msgid "Set as primary bot"
-msgstr ""
+msgstr "मुख्य बॉट बनाएं"
 
 #: src/components/AutoReviewSettings.tsx:98
 msgid "Set up"
