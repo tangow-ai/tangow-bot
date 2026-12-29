@@ -2238,3 +2238,253 @@ it("shares channel decisions across bots and members but never across audiences"
   await prisma.chatGroup.delete({ where: { id: other.id } });
   expect(await prisma.memory.findUnique({ where: twin })).toBeNull();
 });
+
+async function channelNight(label: string) {
+  const run = await channelRun(label);
+  const { f, write, memory } = run;
+  const { groupId, sourceThreadId: threadId } = write;
+  const where = { id: f.userId };
+  await prisma.user.update({ where, data: { primaryBotId: f.botId } });
+  await f.toggle(true);
+  const { sessionId } = await prisma.thread.findUniqueOrThrow({ where: { id: threadId } });
+  const save = (text: string, id?: string) =>
+    saveMemory({ prisma, memory }, f.actor, { groupId, text, id });
+  return {
+    ...run,
+    groupId,
+    threadId,
+    sessionId,
+    save,
+    status: () => prisma.user.findUniqueOrThrow({ where }),
+  };
+}
+
+it("reviews only public channel messages and requires a person's on-chain evidence for a decision", async () => {
+  const { f, groupId, sessionId, threadId, save, write } = await channelNight("public");
+  const peer = await fixture("Indigo");
+  const privateMessage = await peer.send("Private conversation");
+  await saveMemory({ prisma, memory: new MarkdownMemoryStore(prisma) }, f.actor, {
+    spaceId: null,
+    text: "Private memory",
+  });
+  const app = await prisma.mcpServer.create({
+    data: {
+      userId: f.userId,
+      spaceId: f.actor.spaceId,
+      name: "Mail",
+      slug: "mail",
+      transport: "sse",
+    },
+  });
+  const old = await save("Old stock");
+  const correction = await save("App correction", old.id);
+  const date = new Date("2025-01-02");
+  const message = (text: string, source = "app") => ({
+    source,
+    authorId: peer.userId,
+    blocks: [{ kind: "text", text }],
+  });
+  await prisma.sessionEntry.createMany({
+    data: [
+      { id: "cut", type: "user.message", payload: message("Removed") },
+      { id: "undo", type: "rewind", parentId: write.sourceMessageId, payload: {} },
+      { id: "hook", type: "user.message", payload: message("External", "webhook") },
+      { id: "sms", type: "user.message", payload: message("SMS", "channel") },
+      {
+        id: "recap",
+        type: "run.recap",
+        payload: {
+          recap: {
+            state: "available",
+            facts: {
+              version: 1,
+              results: ["Hidden recap"],
+              references: [],
+            },
+          },
+        },
+      },
+      { id: "channel-tool", type: "tool.result", payload: message("Tool output") },
+      { id: "bot", type: "assistant.text", payload: { ...message("Suggestion"), toPerson: true } },
+      {
+        id: "vote",
+        type: "user.message",
+        payload: {
+          ...message("Use ochre ink", "card"),
+          replyTo: { entryId: "bot", quote: "Suggestion" },
+        },
+      },
+    ].map((entry, i) => ({ ...entry, sessionId, seq: i + 1, botId: f.botId, createdAt: date })),
+  });
+  const refusals: unknown[] = [];
+  await f.night(
+    async (r) => {
+      if (!JSON.parse(r.prompt).channel) return;
+      for (const because of ["hook", "sms", "bot", "cut", privateMessage.id])
+        refusals.push(await r.executeTool!("remember", { content: "Invalid", because }, because));
+      refusals.push(
+        await r.executeTool!(
+          "remember",
+          { content: "Stale", because: "vote", replaces: [correction.id] },
+          "stale",
+        ),
+      );
+      await r.executeTool!("remember", { content: "Ochre ink", because: "vote" }, "save");
+    },
+    undefined,
+    journalConnector({ list_mail: app.id }),
+  );
+  const [review, tidy, apps] = f.runs;
+  expect(review?.tools.map((t) => t.name)).toEqual(["remember"]);
+  expect(JSON.parse(review!.prompt)).toMatchObject({
+    channel: "Print",
+    messages: [
+      { id: write.sourceMessageId },
+      { id: "hook", author: "external" },
+      { id: "sms", author: "external" },
+      { id: "bot", author: "bot", name: "Studio" },
+      { id: "vote", author: "person", name: "Indigo", quote: "Suggestion", replyTo: "bot" },
+    ],
+  });
+  expect(review!.prompt).not.toMatch(/Private|Hidden recap|Tool output|Removed/);
+  for (const run of [tidy, apps]) {
+    expect(run?.prompt).toContain("Private memory");
+    expect(run?.prompt).not.toMatch(/Ochre ink|App correction/);
+  }
+  expect(refusals).toEqual(Array(6).fill(expect.objectContaining({ error: expect.any(String) })));
+  expect(
+    await prisma.memory.findMany({
+      where: { groupId, replacedById: null },
+      orderBy: { createdAt: "asc" },
+    }),
+  ).toMatchObject([
+    { text: "Ochre ink", createdAt: date, sourceThreadId: threadId, sourceMessageId: "vote" },
+    { id: correction.id },
+  ]);
+});
+
+it.each(["left", "archived"])(
+  "refuses a channel write after the creator has %s",
+  async (change) => {
+    const { f, groupId, write } = await channelNight(`${change}-during`);
+    let result: unknown;
+    await f.night(async (r) => {
+      if (change === "left") await prisma.chatGroupPerson.deleteMany({ where: { groupId } });
+      else
+        await prisma.chatGroup.update({ where: { id: groupId }, data: { archivedAt: new Date() } });
+      result = await r.executeTool!(
+        "remember",
+        { content: write.text, because: write.sourceMessageId },
+        "save",
+      );
+    });
+    expect(result).toHaveProperty("error");
+    expect(await prisma.memory.count({ where: { groupId } })).toBe(0);
+  },
+);
+
+it("keeps a channel deletion out of use until a successful review, switch-off or expiry", async () => {
+  const { f, memory, context, groupId, save, write, fromBot, status, makeChannel } =
+    await channelNight("purge");
+  const { id } = await memory.save(write, fromBot);
+  const guest = await fixture("eraser");
+  const { spaceId } = f.actor;
+  const { userId } = guest;
+  await prisma.spaceMember.create({
+    data: { id: "eraser", organizationId, spaceId, userId, createdAt },
+  });
+  await prisma.chatGroupPerson.create({ data: { groupId, userId } });
+  const remove = (id: string) =>
+    deleteGroupMemory(prisma, { ...guest.actor, spaceId }, { groupId, id });
+  const row = (id: string) => prisma.memory.findUnique({ where: { id } });
+  await remove(id);
+  expect(await row(id)).toMatchObject({ endedAt: expect.any(Date) });
+  expect(await listGroupMemories(prisma, f.actor, groupId)).toEqual([]);
+  expect(
+    await loadAgentMemoryContext(memory, { id: f.botId, userId: f.userId }, context, {
+      personal: false,
+      groupId,
+      groupOnly: true,
+    }),
+  ).toBeFalsy();
+  expect(
+    await searchMemory(
+      prisma,
+      { ...f.target, ownerId: f.userId, botIds: [f.botId], sharedBotIds: [] },
+      "memory_read",
+      { id },
+    ),
+  ).toHaveProperty("error");
+  expect(await exportMemories(prisma, f.actor)).toEqual([]);
+  await expect(save("Correction", id)).rejects.toThrow(IsolationError);
+  const other = await makeChannel();
+  const post = (threadId: string, text: string) =>
+    createThreadMessage(prisma, {
+      threadId,
+      role: "user",
+      feedBotId: f.botId,
+      blocks: [{ kind: "text", text }],
+    });
+  await post(other.thread!.id, "Other decision");
+  await f.night(async (r) => {
+    if (JSON.parse(r.prompt).deleted.includes(write.text)) throw new Error("Interrupted");
+  });
+  expect((await status()).nightFailed).toBe(true);
+  expect(await row(id)).not.toBeNull();
+  expect(f.runs).toHaveLength(2);
+  let future: unknown;
+  await f.night(async (r) => {
+    const next = await post(write.sourceThreadId, "Tomorrow");
+    future = await r.executeTool!("remember", { content: "Too early", because: next.id }, "future");
+  });
+  expect(future).toHaveProperty("error");
+  expect(f.runs).toHaveLength(3);
+  expect(JSON.parse(f.runs[2]!.prompt)).toMatchObject({
+    deleted: [write.text],
+    memories: [],
+    messages: [{ text: write.text }],
+  });
+  expect(await row(id)).toBeNull();
+  await f.night();
+  expect(JSON.parse(f.runs[3]!.prompt).messages).toMatchObject([{ text: "Tomorrow" }]);
+  const disabled = await save("Disable");
+  await remove(disabled.id);
+  await f.toggle(false);
+  expect(await row(disabled.id)).toBeNull();
+  const hard = await save("Hard");
+  await remove(hard.id);
+  expect(await row(hard.id)).toBeNull();
+  await f.toggle(true);
+  const expired = await save("Expired");
+  await remove(expired.id);
+  await prisma.chatGroup.update({ where: { id: groupId }, data: { archivedAt: new Date() } });
+  await scheduleMemoryNights({ prisma, jobs: f.jobs }, new Date(Date.now() + 31 * 86400000));
+  expect(await row(expired.id)).toBeNull();
+});
+
+it("leaves other creators’ channels and local-only channels out of remote review", async () => {
+  const { f, second, groupId, makeChannel } = await channelNight("eligibility");
+  const peer = await fixture("host");
+  const other = await makeChannel();
+  await prisma.chatGroup.update({
+    where: { id: other.id },
+    data: { userId: peer.userId, people: { create: { userId: peer.userId } } },
+  });
+  await createThreadMessage(prisma, {
+    threadId: other.thread!.id,
+    role: "user",
+    feedBotId: f.botId,
+    blocks: [{ kind: "text", text: "Other host" }],
+  });
+  await prisma.chatGroupMember.deleteMany({ where: { groupId, botId: f.botId } });
+  await prisma.bot.update({
+    where: { id: second.botId },
+    data: { modelProvider: "local", modelId: "fixture" },
+  });
+  await f.night();
+  expect(f.runs).toHaveLength(0);
+  await prisma.chatGroupMember.create({ data: { groupId, botId: f.botId } });
+  await f.night();
+  expect(f.runs).toHaveLength(1);
+  expect(f.runs[0]!.prompt).toContain("Print on blue paper");
+});

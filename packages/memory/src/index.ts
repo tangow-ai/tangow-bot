@@ -18,7 +18,9 @@ import {
   activeFact,
   activeMemories,
   activeMemory,
+  channelPersonMessage,
   deleteActiveMemory,
+  ENTRY_ON_CHAIN,
   lockGroupMemory,
   memoryLevel,
   Prisma,
@@ -195,7 +197,32 @@ export class MarkdownMemoryStore implements MemoryStore {
             );
       const key = factKey(target, text);
       await lockFacts(tx, old ? [key, factKey(old, old.text)] : [key]);
-      const saved = await saveFact(tx, key, request);
+      const night = request.scope === "group" ? request.night : undefined;
+      let createdAt: Date | undefined;
+      if (night) {
+        const [proof] = await tx.$queryRaw<{ createdAt: Date }[]>`
+          SELECT e."createdAt" FROM session_entries e JOIN threads t ON t."sessionId" = e."sessionId"
+          JOIN chat_groups g ON g.id = t."groupId" JOIN "user" u ON u.id = g."userId"
+          WHERE t.id = ${request.sourceThreadId} AND g.id = ${groupId}
+            AND u.id = ${context.userId} AND u."dreamOn"
+            AND e.id = ${request.sourceMessageId} AND e.seq <= ${night.through}
+            AND ${channelPersonMessage} AND ${ENTRY_ON_CHAIN}`;
+        if (!proof) throw new MemoryEditError();
+        createdAt = proof.createdAt;
+      }
+      const saved = await saveFact(tx, key, request, createdAt);
+      if (night?.replaces) {
+        const ids = [...new Set(night.replaces)].filter((id) => id !== saved.id);
+        const { count } = await tx.memory.updateMany({
+          where: {
+            ...activeMemories(context, request),
+            id: { in: ids },
+            createdAt: { lte: createdAt },
+          },
+          data: { replacedById: saved.id },
+        });
+        if (count !== ids.length) throw new MemoryEditError();
+      }
       const scope = memoryLevel(key);
       const result = { id: saved.id, scope, spaceId: key.spaceId } as const;
       if (!old || !replaces) return result;

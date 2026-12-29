@@ -19,7 +19,9 @@ import {
   activeMemories,
   activeMemory,
   blocksOf,
+  channelPersonMessage,
   ENTRY_ON_CHAIN,
+  groupThreadPeople,
   hiddenPeerRunIds,
   isMemoryStarter,
   MESSAGE_ENTRY_TYPES,
@@ -28,18 +30,19 @@ import {
   Prisma,
   personMessage,
   personSpaces,
+  readableMemoryGroups,
   visibleObservations,
 } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import { localIso } from "./current-time.js";
 import type { HarnessDeps } from "./harness-registry.js";
 import { agentModelChoice, bindHarnesses, memberModelSelect } from "./harness-registry.js";
-import { memoryLabels } from "./memory-tools.js";
+import { localMemoryOnly, memoryLabels } from "./memory-tools.js";
 import { ModelCallRuntime } from "./model-call-runtime.js";
 import { insightReview } from "./night-insights.js";
 import { nightPi } from "./night-pi.js";
 import { nightReads } from "./night-reads.js";
-import { nightActions, nightGoal, nightTools, tidyReview } from "./night-tools.js";
+import { channelReview, nightActions, nightGoal, nightTools, tidyReview } from "./night-tools.js";
 import { memoryModel, remoteMemoryBots } from "./recall-scope.js";
 
 const key = (userId: string) => `memory.night:${userId}`;
@@ -70,6 +73,7 @@ export async function setDreamOn({ prisma, jobs }: Jobs, userId: string, dreamOn
     await jobs.cancel(key(userId));
     await prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: userId }, data: { dreamOn } });
+      await tx.memory.deleteMany({ where: { group: { userId }, endedAt: { not: null } } });
       await tx.appJournal.deleteMany({ where: { userId } });
       await tx.observation.deleteMany({ where: { userId, dismissedAt: { not: null } } });
       await tx.memory.deleteMany({ where: { userId, hiddenAt: { not: null } } });
@@ -79,6 +83,9 @@ export async function setDreamOn({ prisma, jobs }: Jobs, userId: string, dreamOn
 
 // Keep the next local 3am queued across worker downtime.
 export async function scheduleMemoryNights({ prisma, jobs }: Jobs, now = new Date()) {
+  await prisma.memory.deleteMany({
+    where: { groupId: { not: null }, endedAt: { lt: new Date(+now - 30 * day) } },
+  });
   const people = await prisma.user.findMany({
     where: { dreamOn: true },
     select: { id: true, timezone: true },
@@ -94,9 +101,14 @@ export async function scheduleMemoryNights({ prisma, jobs }: Jobs, now = new Dat
   }
 }
 
-type Conversation = { userId: string; sessionId: string; botId: string };
+type Conversation = { userId: string; sessionId: string } & (
+  | { botId: string }
+  | { groupId: string; people: Map<string, string> }
+);
 type Message = Pick<SessionEntry, "id" | "seq" | "type" | "payload" | "createdAt" | "runId"> & {
   author: string;
+  authorId: string;
+  name?: string;
   replyTo: string | null;
   quote: string | null;
 };
@@ -105,7 +117,7 @@ function choiceText(block: ReturnType<typeof ChoiceBlock.parse>) {
   return [block.question, ...block.options.map((o) => `${o.letter}. ${o.label}`)].join("\n");
 }
 
-function messageText(row: Message) {
+function messageText(row: Message, channel: boolean) {
   const payload = row.payload as Prisma.JsonObject;
   switch (row.type) {
     case "run.recap": {
@@ -132,7 +144,7 @@ function messageText(row: Message) {
         .flatMap((b) =>
           b.kind === "text"
             ? [b.text]
-            : b.kind === "choice" && row.type === "bot.text"
+            : !channel && b.kind === "choice" && row.type === "bot.text"
               ? [choiceText(b)]
               : [],
         )
@@ -147,6 +159,11 @@ async function messages(
   limit: number,
   earlier = false,
 ) {
+  const channel = "groupId" in scope;
+  const thread = channel
+    ? Prisma.sql`t."groupId" = ${scope.groupId} AND EXISTS (
+        ${readableMemoryGroups(scope.userId)} AND g.id = t."groupId")`
+    : Prisma.sql`t."botId" = ${scope.botId}`;
   const rows: (Message & { text: string })[] = [];
   for (let offset = 0; rows.length < limit; offset += limit) {
     const page = await db.$queryRaw<Message[]>`
@@ -154,11 +171,13 @@ async function messages(
         e.payload->'replyTo'->>'entryId' AS "replyTo", e.payload->'replyTo'->>'quote' AS quote,
         CASE WHEN e.type = 'assistant.text' AND e.payload->>'toPerson' = 'true'
           THEN NULL ELSE e."runId" END AS "runId",
-        CASE WHEN ${personMessage} THEN 'person' WHEN e.type = 'user.message' THEN 'external' ELSE 'bot' END AS author
+        COALESCE(e.payload->>'authorId', t."userId") AS "authorId", b.name,
+        CASE WHEN ${channel ? channelPersonMessage : personMessage} THEN 'person' WHEN e.type = 'user.message' THEN 'external' ELSE 'bot' END AS author
       FROM session_entries e JOIN threads t ON t."sessionId" = e."sessionId"
-      WHERE t."userId" = ${scope.userId} AND t."botId" = ${scope.botId} AND e."sessionId" = ${scope.sessionId}
+      LEFT JOIN bots b ON b.id = e."botId"
+      WHERE t."userId" = ${scope.userId} AND ${thread} AND e."sessionId" = ${scope.sessionId}
         AND (e.type IN ${MESSAGE_ENTRY_TYPES} OR e.type IN ('assistant.ask', 'assistant.choice', 'routine.finished')
-          OR (e.type = 'run.recap' AND e."botId" = t."botId"))
+          ${channel ? Prisma.empty : Prisma.sql`OR (e.type = 'run.recap' AND e."botId" = t."botId")`})
         AND ${where} AND ${ENTRY_ON_CHAIN}
       ORDER BY e.seq ${earlier ? Prisma.sql`DESC` : Prisma.sql`ASC`} LIMIT ${limit} OFFSET ${offset}`;
     const hidden = await hiddenPeerRunIds(
@@ -167,7 +186,9 @@ async function messages(
     );
     for (const row of page) {
       if (row.runId && hidden.has(row.runId)) continue;
-      const text = messageText(row);
+      if (!channel || row.author === "external") row.name = undefined;
+      else if (row.author === "person") row.name = scope.people.get(row.authorId);
+      const text = messageText(row, channel);
       if (text !== undefined) rows.push({ ...row, text });
     }
     if (page.length < limit) break;
@@ -209,6 +230,33 @@ async function nightBot(prisma: PrismaClient, userId: string, botId: string) {
   return { ...bot, thread: bot.thread };
 }
 
+function nightBatch(page: Awaited<ReturnType<typeof messages>>, timezone: string, end: number) {
+  const date = (d: Date) => localIso(d, timezone).slice(0, 10);
+  const project = (row: Message & { text: string }) => ({
+    id: row.id,
+    date: date(row.createdAt),
+    author: row.author,
+    name: row.name,
+    text: row.text,
+    quote: row.quote ?? undefined,
+    replyTo: row.replyTo ?? undefined,
+  });
+  let remaining = characterLimit;
+  const batch = [];
+  for (const row of page) {
+    if (!remaining || batch.length === messageLimit) break;
+    const message = project(row);
+    if (batch.length && message.text.length + (message.quote?.length ?? 0) > remaining) break;
+    message.text = message.text.slice(0, remaining);
+    remaining -= message.text.length;
+    message.quote = message.quote?.slice(0, remaining);
+    remaining -= message.quote?.length ?? 0;
+    batch.push(message);
+  }
+  const through = page[batch.length - 1]?.seq ?? end;
+  return { batch, through, date, project, remaining };
+}
+
 /** True when this bot has no unread batch left in tonight’s snapshot. */
 async function dream(
   deps: NightDeps,
@@ -239,15 +287,6 @@ async function dream(
     dreamedSeq === null
       ? Prisma.sql`e."createdAt" >= ${new Date(+now - 7 * 86400000)}`
       : Prisma.sql`e.seq > ${dreamedSeq}`;
-  const date = (d: Date) => localIso(d, timezone).slice(0, 10);
-  const project = (row: Message & { text: string }) => ({
-    id: row.id,
-    date: date(row.createdAt),
-    author: row.author,
-    text: row.text,
-    quote: row.quote ?? undefined,
-    replyTo: row.replyTo ?? undefined,
-  });
   // One extra visible message distinguishes a full last batch from a backlog.
   const page = await messages(
     prisma,
@@ -256,19 +295,8 @@ async function dream(
     messageLimit + 1,
   );
   if (!page.length && !(oldNote && dreamedSeq === null)) return true;
-  let remaining = characterLimit;
-  const batch = [];
-  for (const row of page) {
-    if (!remaining || batch.length === messageLimit) break;
-    const message = project(row);
-    if (batch.length && message.text.length + (message.quote?.length ?? 0) > remaining) break;
-    message.text = message.text.slice(0, remaining);
-    remaining -= message.text.length;
-    message.quote = message.quote?.slice(0, remaining);
-    remaining -= message.quote?.length ?? 0;
-    batch.push(message);
-  }
-  const through = page[batch.length - 1]?.seq ?? end;
+  const { batch, through, date, project, remaining: budget } = nightBatch(page, timezone, end);
+  let remaining = budget;
   const alreadyRead = [];
   if (dreamedSeq !== null && remaining) {
     const earlier = await messages(prisma, scope, Prisma.sql`e.seq <= ${dreamedSeq}`, 4, true);
@@ -334,7 +362,7 @@ async function dream(
   return batch.length === page.length;
 }
 
-type NightReview = ReturnType<typeof tidyReview> & { prompt: string };
+type NightReview = ReturnType<typeof tidyReview> & { prompt: string; localOnly?: boolean };
 
 async function runNight(
   deps: NightDeps,
@@ -385,6 +413,7 @@ async function runNight(
     });
     signal.throwIfAborted();
     if ("error" in selected) throw new Error(selected.error);
+    if (typeof setup !== "function" && setup.localOnly && !localMemoryOnly(selected.model)) return;
     const preferred = await memoryModel("night", deps, scope, selected.model, bindRun, secrets);
     signal.throwIfAborted();
     if (preferred === null) throw new Error("Unavailable night model");
@@ -430,9 +459,11 @@ async function runNight(
   try {
     await Promise.race([run(), aborted(signal, controller)]);
     signal.throwIfAborted();
-    await actions?.finish();
+    if (!actions) return false;
+    await actions.finish();
     signal.throwIfAborted();
     if (!done) throw new Error("Incomplete memory run");
+    return true;
   } finally {
     controller.abort();
     // Even when the runtime fails, drain any transaction already in progress before leaving.
@@ -446,6 +477,97 @@ async function runNight(
       done,
     });
   }
+}
+
+async function reviewChannels(
+  deps: NightDeps,
+  userId: string,
+  primaryBotId: string,
+  timezone: string,
+  now: Date,
+) {
+  const { prisma } = deps;
+  const bot = await nightBot(prisma, userId, primaryBotId);
+  if (!bot) return false;
+  const groups = await prisma.chatGroup.findMany({
+    where: {
+      userId,
+      archivedAt: null,
+      people: { some: { userId } },
+      space: { deletingAt: null, memberships: { some: { userId } } },
+    },
+    select: {
+      id: true,
+      name: true,
+      spaceId: true,
+      thread: true,
+      members: { where: { bot: { userId } }, select: { botId: true } },
+    },
+  });
+  let failed = false;
+  channels: for (const { id: groupId, name, spaceId, thread, members } of groups) {
+    if (!thread) continue;
+    deps.shutdownSignal?.throwIfAborted();
+    try {
+      const { id: threadId, sessionId } = thread;
+      const head = await prisma.sessionEntry.aggregate({
+        where: { sessionId },
+        _max: { seq: true },
+      });
+      const end = head._max.seq ?? -1;
+      const deleted = await prisma.memory.findMany({
+        where: { groupId, endedAt: { not: null } },
+        select: { id: true, text: true },
+      });
+      let cursor = thread.dreamedSeq ?? -1;
+      if (cursor >= end && !deleted.length) continue;
+      const authors = await groupThreadPeople(prisma, { groupId, sessionId });
+      const people = new Map(authors.map((p) => [p.userId, p.name]));
+      const ids = members.map(({ botId }) => botId);
+      const localOnly =
+        ids.length > 0 && !(await remoteMemoryBots(deps, userId, { id: { in: ids } })).length;
+      while (cursor < end) {
+        const page = await messages(
+          prisma,
+          { userId, sessionId, groupId, people },
+          Prisma.sql`e.seq > ${cursor} AND e.seq <= ${end}`,
+          messageLimit + 1,
+        );
+        if (!page.length) break;
+        const { batch, through, date } = nightBatch(page, timezone, end);
+        const facts = await prisma.memory.findMany({
+          where: activeMemories({ userId, spaceId }, { scope: "group", groupId }),
+          select: { id: true, text: true, createdAt: true },
+        });
+        const reviewed = await runNight(deps, bot, {
+          localOnly,
+          prompt: JSON.stringify({
+            today: date(now),
+            channel: name,
+            memories: facts.map(({ id, text, createdAt }) => ({ id, text, date: date(createdAt) })),
+            messages: batch,
+            deleted: deleted.map((row) => row.text),
+          }),
+          ...channelReview(prisma, { userId, spaceId, groupId, threadId, through }),
+        });
+        if (!reviewed) continue channels;
+        await prisma.thread.update({ where: { id: threadId }, data: { dreamedSeq: through } });
+        cursor = through;
+        if (batch.length === page.length) break;
+      }
+      if (deleted.length)
+        await prisma.memory.deleteMany({
+          where: { groupId, endedAt: { not: null }, id: { in: deleted.map((row) => row.id) } },
+        });
+    } catch (error) {
+      deps.shutdownSignal?.throwIfAborted();
+      getLogger().warn("memory.night.channel.failed", {
+        error: error instanceof Error ? error.name : "Unknown",
+      });
+      failed = true;
+    }
+  }
+  return failed;
 }
 
 async function sharedNight(deps: NightDeps, userId: string) {
@@ -702,7 +824,7 @@ export async function memoryNight(deps: NightDeps, userId: string, now = new Dat
   const [user] = await prisma.user.updateManyAndReturn({
     where: { id: userId, dreamOn: true },
     data: { nightStartedAt: now, nightEndedAt: null, nightFailed: false },
-    select: { timezone: true, name: true },
+    select: { timezone: true, name: true, primaryBotId: true },
   });
   if (!user) return;
   const timezone = user.timezone && isValidTimezone(user.timezone) ? user.timezone : "UTC";
@@ -738,6 +860,8 @@ export async function memoryNight(deps: NightDeps, userId: string, now = new Dat
     }
   }
   deps.shutdownSignal?.throwIfAborted();
+  const channelFailed =
+    !!user.primaryBotId && (await reviewChannels(deps, userId, user.primaryBotId, timezone, now));
   let tidyFailed = false;
   try {
     await tidyMemories(deps, userId);
@@ -774,6 +898,9 @@ export async function memoryNight(deps: NightDeps, userId: string, now = new Dat
   deps.shutdownSignal?.throwIfAborted();
   await prisma.user.updateMany({
     where: { id: userId, nightStartedAt: now },
-    data: { nightEndedAt: new Date(), nightFailed: tidyFailed || pending.length > 0 },
+    data: {
+      nightEndedAt: new Date(),
+      nightFailed: channelFailed || tidyFailed || pending.length > 0,
+    },
   });
 }
