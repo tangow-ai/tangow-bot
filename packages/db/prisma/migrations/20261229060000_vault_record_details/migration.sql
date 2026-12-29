@@ -1,3 +1,5 @@
+BEGIN;
+
 DELETE FROM "vault_records";
 
 ALTER TABLE "vault_records"
@@ -18,3 +20,5 @@ CREATE INDEX "vault_record_bots_botId_idx" ON "vault_record_bots"("botId");
 ALTER TABLE "vault_records" ADD CONSTRAINT "vault_records_billingContactId_fkey" FOREIGN KEY ("billingContactId") REFERENCES "vault_records"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 ALTER TABLE "vault_record_bots" ADD CONSTRAINT "vault_record_bots_recordId_fkey" FOREIGN KEY ("recordId") REFERENCES "vault_records"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "vault_record_bots" ADD CONSTRAINT "vault_record_bots_botId_fkey" FOREIGN KEY ("botId") REFERENCES "bots"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+COMMIT;
