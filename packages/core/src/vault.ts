@@ -1,4 +1,5 @@
 import type { BotSecretDestination, VaultBots, VaultList } from "@tangow/contracts";
+import { siteOrigin } from "./bot-sharing.js";
 import { previewSiteInitial } from "./link-preview.js";
 
 export function filterVault(vault: VaultList, query: string): VaultList {
@@ -33,4 +34,13 @@ export function vaultBotLabel(
       .map((bot) => bot.name)
       .join(", ") || labels.none
   );
+}
+
+export function loginSiteOrigin(site: string): string | null {
+  try {
+    const url = new URL(siteOrigin(site));
+    return url.protocol === "https:" ? url.origin : null;
+  } catch {
+    return null;
+  }
 }

@@ -737,7 +737,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   );
   const hasLiveProgress = liveItems.length > 0;
   // One bot only: an activity line names one bot's tool, so it would mislabel a group.
-  const activityLabel = view.activityLabel;
+  const activityLabel = view.activityLabel === "Signing in" ? t("Signing in") : view.activityLabel;
   // Liveness comes from the run, never from the card's own state.
   const takeoverItemId = useMemo(
     () =>

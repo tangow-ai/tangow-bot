@@ -19,6 +19,8 @@ How to write an entry:
 
 #### Added
 
+- **Save website logins and API keys in your Vault.** On web, desktop and mobile, choose which bots can sign in to a website using a private saved login. You can also save API keys yourself or when a bot asks, choose which bots can use them, and share keys with people in your space. [About saved credentials](docs/bot-secrets.md).
+
 - **Ask privately what your channels decided on web, desktop and mobile.** Your primary bot can look up saved decisions in any channel you belong to across spaces. Other bots can look them up in channels you share with them.
 - **Share photos and text with Tangow from the iPhone share sheet.** Send up to four photos, selected text or a link to a bot or group with an optional message. Photos are sent without their location.
 - **Channels now remember decisions across bots on web, desktop and mobile.** Everyone in the channel can add, correct or delete facts in Channel settings → Memory. Bots keep personal memories out of conversations with other people.
@@ -473,10 +475,6 @@ How to write an entry:
 - Sending a photo or file of a few megabytes in a chat no longer fails with a server error or a failed run, on web, desktop and mobile.
 
 ### 2026-11-28
-
-#### Added
-
-- **Save and share API keys in your Vault.** On web, desktop, and mobile, add a key yourself or save it when a bot asks for one, then find it in the Vault. Choose which bots can use each key and whether to share it with people in your space, without revealing the key value.
 
 #### Fixed
 

@@ -786,6 +786,13 @@ async function seedSharedBots(app: App, cookie: string, prisma: PrismaClient, wr
     skillId: skill.id,
     bots: [{ botId: writerId, enabled: true }],
   });
+  await rpc(app, cookie, "vault/put", {
+    name: "example_login",
+    origin: "https://app.example.test",
+    auth: { type: "login", username: "demo@example.test" },
+    value: "fake-screenshot-password",
+    bots: [writerId],
+  });
   // Share the key limited to Writer with the teammate, who shares another key back.
   await rpc(app, cookie, "vault/share", {
     name: "example_api",

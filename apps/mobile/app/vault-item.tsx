@@ -1,6 +1,6 @@
 import type { BotSecretDestination, VaultItem as Key, VaultBots } from "@tangow/contracts";
 import { SharedVaultItem, VaultItem as VaultItemSchema } from "@tangow/contracts";
-import { keyName, siteOrigin, vaultBotLabel } from "@tangow/core";
+import { keyName, loginSiteOrigin, siteOrigin, vaultBotLabel } from "@tangow/core";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
@@ -14,6 +14,7 @@ import {
   useFocusedRead,
 } from "../components/bot-page/kit";
 import { SpokenError } from "../components/bot-page/spoken-error";
+import { SegmentedPicker } from "../components/segmented-picker";
 import { UserAvatar } from "../components/user-avatar";
 import type { MobileBot } from "../lib/api";
 import { rpc } from "../lib/api";
@@ -57,7 +58,9 @@ export default function VaultItem() {
   const item = selected && !("ownerName" in selected) ? selected : null;
   const { read, retry } = useFocusedRead(readVaultBots, []);
   const bots = read.kind === "ready" ? read.value : null;
-  const [allowedBots, setAllowedBots] = useState<VaultBots>(item?.bots ?? "all");
+  const [kind, setKind] = useState<"login" | "api">("login");
+  const login = item ? item.auth.type === "login" : kind === "login";
+  const [allowedBots, setAllowedBots] = useState<VaultBots>(item?.bots ?? []);
   const [botsPending, setBotsPending] = useState(false);
   const botsLabel = vaultBotLabel(allowedBots, bots, {
     all: t("All bots"),
@@ -75,7 +78,8 @@ export default function VaultItem() {
   const ready =
     Boolean(value) &&
     (item !== null ||
-      (Boolean(site.trim() && name) && (authType === "bearer" || Boolean(authField.trim()))));
+      (Boolean(site.trim() && name) &&
+        ((!login && authType === "bearer") || Boolean(authField.trim()))));
 
   function close() {
     if (router.canGoBack()) router.back();
@@ -115,14 +119,19 @@ export default function VaultItem() {
   function save() {
     if (!ready || busy || botsPending) return;
     const auth: BotSecretDestination["auth"] =
-      authType === "header"
-        ? { type: "header", name: authField.trim() }
-        : authType === "basic"
-          ? { type: "basic", username: authField.trim() }
+      login || authType === "basic"
+        ? { type: login ? "login" : "basic", username: authField.trim() }
+        : authType === "header"
+          ? { type: "header", name: authField.trim() }
           : { type: "bearer" };
+    const origin = item?.origin ?? (login ? loginSiteOrigin(site) : siteOrigin(site));
+    if (origin === null) {
+      setError(t("Enter an HTTPS site address."));
+      return;
+    }
     const destination = item
       ? { name: item.name, origin: item.origin, auth: item.auth }
-      : { name, origin: siteOrigin(site), auth, bots: allowedBots };
+      : { name, origin, auth, bots: allowedBots };
     // Cleared before the request, so the value is never shown again.
     setValue("");
     void run(() => rpc("vault/put", { ...destination, value }), t("Could not save"));
@@ -136,7 +145,7 @@ export default function VaultItem() {
         text: t("Remove"),
         style: "destructive",
         onPress: () =>
-          void run(() => rpc("vault/remove", { name: item.name }), t("Could not remove key")),
+          void run(() => rpc("vault/remove", { name: item.name }), t("Could not remove")),
       },
     ]);
   }
@@ -246,7 +255,7 @@ export default function VaultItem() {
     <>
       <Stack.Screen
         options={{
-          title: item ? item.name : t("New API key"),
+          title: item ? item.name : login ? t("New login") : t("New API key"),
           headerBackVisible: false,
           unstable_headerLeftItems: () => [
             {
@@ -261,7 +270,7 @@ export default function VaultItem() {
           unstable_headerRightItems: () => [
             {
               type: "button",
-              label: item && item.auth.type !== "login" ? t("Replace key") : t("Save"),
+              label: item ? (login ? t("Replace password") : t("Replace key")) : t("Save"),
               variant: "done",
               disabled: busy || botsPending || !ready,
               onPress: save,
@@ -276,8 +285,71 @@ export default function VaultItem() {
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
       >
+        {item ? null : (
+          <>
+            <SegmentedPicker
+              label={t("Credential type")}
+              selection={kind}
+              onChange={(next) => {
+                if (busy) return;
+                setKind(next);
+                setAuthField("");
+                setValue("");
+                setAllowedBots(next === "login" ? [] : "all");
+                setError(null);
+              }}
+              options={[
+                { value: "login", label: t("Login") },
+                { value: "api", label: t("API key") },
+              ]}
+            />
+            {field(t("Site"), site, setSite, {
+              placeholder: login ? "https://app.example.com" : "api.example.com",
+              keyboardType: "url",
+            })}
+            {field(t("Name"), name, (next) => setName(keyName(next)), {
+              placeholder: login ? "example" : "example_api",
+            })}
+            {login ? null : (
+              <Group label={t("Sent as")}>
+                {(
+                  [
+                    ["bearer", "Bearer"],
+                    ["header", t("Header")],
+                    ["basic", "Basic"],
+                  ] as const
+                ).map(([type, label]) => (
+                  <Row
+                    key={type}
+                    label={label}
+                    checked={authType === type}
+                    onPress={() => {
+                      setAuthType(type);
+                      setAuthField("");
+                    }}
+                  />
+                ))}
+              </Group>
+            )}
+            {login || authType === "basic"
+              ? field(t("Username"), authField, setAuthField)
+              : authType === "header"
+                ? field(t("Header name"), authField, setAuthField, { placeholder: "X-Api-Key" })
+                : null}
+          </>
+        )}
+        {item?.auth.type === "login" ? (
+          <Group>
+            <Row label={t("Username")} subline={item.auth.username} />
+          </Group>
+        ) : null}
+        {field(login ? t("Password") : t("Key"), value, setValue, {
+          secureTextEntry: true,
+          autoComplete: "off",
+        })}
         <VaultBotPicker
           selection={allowedBots}
+          allowAll={!login}
           label={botsLabel}
           bots={bots}
           failed={read.kind === "failed"}
@@ -285,48 +357,10 @@ export default function VaultItem() {
           disabled={busy || botsPending}
           onChange={(next) => void changeBots(next)}
         />
-        {item ? null : (
-          <>
-            {field(t("Site"), site, setSite, {
-              placeholder: "api.example.com",
-              keyboardType: "url",
-            })}
-            {field(t("Name"), name, (next) => setName(keyName(next)), {
-              placeholder: "example_api",
-            })}
-            <Group label={t("Sent as")}>
-              {(
-                [
-                  ["bearer", "Bearer"],
-                  ["header", t("Header")],
-                  ["basic", "Basic"],
-                ] as const
-              ).map(([type, label]) => (
-                <Row
-                  key={type}
-                  label={label}
-                  checked={authType === type}
-                  onPress={() => {
-                    setAuthType(type);
-                    setAuthField("");
-                  }}
-                />
-              ))}
-            </Group>
-            {authType === "header"
-              ? field(t("Header name"), authField, setAuthField, { placeholder: "X-Api-Key" })
-              : authType === "basic"
-                ? field(t("Username"), authField, setAuthField)
-                : null}
-          </>
-        )}
-        {item && item.auth.type !== "login" ? (
-          <KeySharing item={item} allBots={allowedBots === "all"} />
+        {item && !login ? <KeySharing item={item} allBots={allowedBots === "all"} /> : null}
+        {login ? (
+          <Text style={styles.note}>{t("The bot’s computer receives this password.")}</Text>
         ) : null}
-        {field(item?.auth.type === "login" ? t("Password") : t("Key"), value, setValue, {
-          secureTextEntry: true,
-          autoComplete: "off",
-        })}
         <SpokenError>{error}</SpokenError>
       </ScrollView>
     </>
@@ -335,6 +369,7 @@ export default function VaultItem() {
 
 function VaultBotPicker({
   selection,
+  allowAll,
   label,
   bots,
   failed,
@@ -343,6 +378,7 @@ function VaultBotPicker({
   onChange,
 }: {
   selection: VaultBots;
+  allowAll: boolean;
   label: string;
   bots: readonly VaultBot[] | null;
   failed: boolean;
@@ -365,7 +401,7 @@ function VaultBotPicker({
         expanded={open}
         onPress={() => setOpen(!open)}
       />
-      {open ? (
+      {open && (allowAll || selection === "all") ? (
         <Row
           label={t("All bots")}
           control={
