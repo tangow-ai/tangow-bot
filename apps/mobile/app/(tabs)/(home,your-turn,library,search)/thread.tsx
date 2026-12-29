@@ -410,9 +410,10 @@ export default function ThreadRoute() {
   const requestedSpaceId = typeof spaceId === "string" && spaceId ? spaceId : null;
   const invalidSpaceId = spaceId !== undefined && requestedSpaceId === null;
   const pageOpened = usePageOpened();
-  // The space this conversation belongs to: the link's, else the one selected when it opened.
-  // Its tab keeps it open while another tab may switch spaces, so it takes its space back on focus.
-  const [ownSpaceId] = useState(() => requestedSpaceId ?? selectedSpaceId());
+  // A second widget tap can reuse this screen with new params. Only remember
+  // the original selection for links without a space, even across tab switches.
+  const [initialSpaceId] = useState(selectedSpaceId);
+  const ownSpaceId = requestedSpaceId ?? initialSpaceId;
   const routeMatchesSelectedSpace = ownSpaceId === null || selectedSpaceId() === ownSpaceId;
   const [routeState, setRouteState] = useState<NotificationRouteState>(() => {
     if (invalidSpaceId) return "failed";
@@ -451,7 +452,7 @@ export default function ThreadRoute() {
         backgroundColor: tokens.background,
       }}
     >
-      {routeState === "loading" ? (
+      {routeState !== "failed" ? (
         <ActivityIndicator color={tokens.foreground} />
       ) : (
         <Pressable accessibilityRole="button" onPress={() => router.dismissAll()}>

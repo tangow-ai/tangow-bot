@@ -5097,11 +5097,37 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
     homeWidget: {
       get: authed.homeWidget.get.handler(async ({ context, input }) => {
         const format = HOME_WIDGET_FORMAT;
-        const widget =
-          input.format === format ? await readHomeWidget(deps.prisma, context.actor.userId) : null;
+        const { userId } = context.actor;
+        const [widget, user] = await Promise.all([
+          input.format === format ? readHomeWidget(deps.prisma, userId) : null,
+          deps.prisma.user.findUnique({
+            where: { id: userId },
+            select: {
+              primaryBot: {
+                select: {
+                  id: true,
+                  spaceId: true,
+                  avatarCharacter: true,
+                  thread: { select: { id: true } },
+                },
+              },
+            },
+          }),
+        ]);
+        // The scheduled empty entry can outlive a change of primary bot.
+        const bot = user?.primaryBot;
+        const primaryBot = bot?.thread
+          ? {
+              botId: bot.id,
+              spaceId: bot.spaceId,
+              threadId: bot.thread.id,
+              avatarCharacter: bot.avatarCharacter,
+            }
+          : null;
         if (!widget)
           return {
             format,
+            primaryBot,
             versionId: null,
             frames: [],
             setAt: null,
@@ -5111,8 +5137,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             spaceId: null,
           };
         if (widget.frames.length && input.knownVersionId === widget.versionId)
-          return { format, versionId: widget.versionId, unchanged: true as const };
-        return { format, ...widget };
+          return { format, primaryBot, versionId: widget.versionId, unchanged: true as const };
+        return { format, primaryBot, ...widget };
       }),
     },
     notifications: {

@@ -32,7 +32,6 @@ import {
   withOlderEntries,
   withRefreshedEntries,
 } from "@tangow/core";
-import * as SecureStore from "expo-secure-store";
 import type { AccessCredentials } from "./access";
 import { currentAccessHeaders, loadAccess, saveAccess } from "./access-store";
 import type { EndpointResult } from "./endpoint";
@@ -48,9 +47,9 @@ import {
   snapshotSessionToken,
   tokenFromAuthResponse,
 } from "./session";
+import { ENDPOINT_KEY, SPACE_KEY } from "./session-keys";
+import * as SecureStore from "./session-store";
 
-const ENDPOINT_KEY = "tangow.api_base";
-const SPACE_KEY = "tangow.space_id";
 const SPACE_ROLLBACK_KEY = "tangow.space_rollback";
 const RPC_TIMEOUT_MS = 8_000;
 export const MAX_MOBILE_AUTH_RESPONSE_BYTES = 256 * 1024;
@@ -345,6 +344,7 @@ export async function saveApiBase(
     return { ok: false, error: t("Could not save the server URL") };
   }
   cachedApiBase = parsed.url;
+  SecureStore.reloadHomeWidget();
   // The endpoint is already stored, so a failure here only costs the token.
   if (!(await saveAccess(parsed.url, access))) {
     return { ok: false, error: "Could not save the Cloudflare Access service token" };
@@ -374,6 +374,7 @@ export async function resetApiBase(
     }
   }
   cachedApiBase = url;
+  SecureStore.reloadHomeWidget();
   await saveAccess(url, access);
   await clearStoredValue(SPACE_ROLLBACK_KEY);
   return { ok: true, url };
