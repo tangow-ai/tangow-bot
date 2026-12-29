@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { createInterface } from "node:readline";
 import { text } from "node:stream/consumers";
 
 const args = process.argv.slice(2);
@@ -83,7 +84,13 @@ if (args[0] === "auth") {
     });
     return result;
   }
-  const [{ text: input }, ...photos] = JSON.parse(await text(process.stdin)).message.content;
+  // The input stays open: each line is a message of the conversation, and the result ends it.
+  const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
+  const nextMessage = async () => {
+    const { value } = await lines.next();
+    return value && JSON.parse(value).message.content;
+  };
+  const [{ text: input }, ...photos] = await nextMessage();
   // Only the web search is ever native, and it replaces Tangow's own.
   const listed = (await rpc("tools/list", {})).tools.map((tool) => tool.name);
   const webSearch = option("--tools") === "WebSearch";
@@ -109,6 +116,12 @@ if (args[0] === "auth") {
   const formTask = input.includes("Fill in the form");
   if (!formTask) assert.equal(option("--model"), helperTask ? "opus" : "haiku");
   let result = "Done.";
+  if (input.includes("Reach the usage limit.")) {
+    // The real CLI ends only once its input is closed, after a failure too.
+    emit({ type: "result", is_error: true, result: "You've hit your limit" });
+    await nextMessage();
+    process.exit(1);
+  }
   if (input.includes("<previous_wakes>")) {
     await call("message_user", { message: "The team needs a date." });
     await call(
@@ -163,20 +176,19 @@ if (args[0] === "auth") {
   } else if (input.includes("Look up the itinerary.")) {
     // Two calls of one response, which end together.
     const replies = await Promise.all([call("look_up", {}), call("look_up", {})]);
-    const sent = replies.flatMap((reply) => reply.content.slice(1));
-    // Only the tag the prompt names marks a message of the conversation.
-    const tag = input.match(/between <(message_[^>]+)>/)[1];
-    const delivered = sent.filter(
-      ({ text }) => text?.startsWith(`<${tag}>`) && text.includes("Include the train."),
-    ).length;
-    const asked = delivered + input.split("Include the train.").length - 1;
-    const seen = photos.length + sent.filter((part) => part.type === "image").length;
-    await call("message_user", { message: `Train asked ${asked} time, photos seen: ${seen}.` });
+    // A message of the conversation is a user turn, never part of what a tool returned.
+    for (const { content } of replies) assert.equal(content.length, 1);
+    const prompted = input.split("Include the train.").length - 1;
+    const [sent, ...sentPhotos] = prompted ? [] : await nextMessage();
+    assert(prompted || sent.text.includes("Include the train."));
+    const seen = photos.length + sentPhotos.filter((part) => part.source.data).length;
+    await call("message_user", {
+      message: `Train asked ${prompted || 1} time, photos seen: ${seen}.`,
+    });
   } else if (input.includes("Publish the plan.")) {
     // The approval pause ends this CLI; a later attempt reads how the call came out.
     if (input.includes("published") || input.includes("User denied")) {
-      const { content } = await call("message_user", { message: "Done." });
-      if (content.length > 1) await call("message_user", { message: "Asked again." });
+      await call("message_user", { message: "Done." });
     } else {
       if (listed.includes("look_up")) await call("look_up", {});
       await call("publish_note", { title: "Plan" });
@@ -200,4 +212,6 @@ if (args[0] === "auth") {
       },
     }),
   );
+  // The real CLI answers what still waits in its input, and ends once that input is closed.
+  while (await nextMessage()) await call("message_user", { message: "Asked again." });
 }

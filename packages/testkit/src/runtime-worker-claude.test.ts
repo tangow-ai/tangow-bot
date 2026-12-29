@@ -16,7 +16,7 @@ import { acmeApp } from "./draft-app.test-support.js";
 import { latestCard } from "./index.js";
 import { startWorkerRun } from "./worker-run-fixture.js";
 
-/** The text each started Claude CLI read as its user turn, in start order. */
+/** The text of each user turn the Claude CLIs were sent, in order. */
 const cliInputs = vi.hoisted((): string[] => []);
 
 vi.mock("node:child_process", async (importOriginal) => {
@@ -32,11 +32,11 @@ vi.mock("node:child_process", async (importOriginal) => {
         stdio: ["pipe", "pipe", "inherit"],
       });
       if (args[0] !== "auth") {
-        const end = child.stdin.end.bind(child.stdin);
-        child.stdin.end = ((line: string) => {
+        const write = child.stdin.write.bind(child.stdin);
+        child.stdin.write = ((line: string) => {
           cliInputs.push(JSON.parse(line).message.content[0].text);
-          return end(line);
-        }) as typeof child.stdin.end;
+          return write(line);
+        }) as typeof child.stdin.write;
       }
       return child;
     },
@@ -143,6 +143,16 @@ it("stops when the subscription expires instead of billing a saved key", async (
   });
 });
 
+it("fails the run when Claude reports an error instead of waiting for more messages", async () => {
+  const run = await startClaudeRun();
+  const runId = await run.send("Reach the usage limit.");
+  await run.continueRun(runId);
+  expect(await run.prisma.run.findUniqueOrThrow({ where: { id: runId } })).toMatchObject({
+    status: "failed",
+    error: expect.stringContaining("Claude Code could not complete the run."),
+  });
+});
+
 it.each([
   ["disconnected", "requires a Decision Model"],
   ["unavailable", "choose a model manually"],
@@ -209,7 +219,7 @@ it.each([
   ["at once", false],
   ["after a failed claim", true],
 ])(
-  "delivers a message sent during two parallel calls to Claude once, with its photo (%s)",
+  "gives Claude a message sent during two parallel calls once, as a user turn with its photo (%s)",
   async (_, fails) => {
     let sent: Promise<string> | undefined;
     const app = notesApp(() => (sent ??= send()));
@@ -219,8 +229,11 @@ it.each([
       return run.send("Include the train.", photo);
     };
     const runId = await run.send("Look up the itinerary.");
+    const started = cliInputs.length;
     await run.continueRun(runId);
-    expect(cliInputs.at(-1)).not.toContain("Include the train.");
+    const [prompt, ...turns] = cliInputs.slice(started);
+    expect(prompt).not.toContain("Include the train.");
+    expect(turns).toEqual([expect.stringContaining("Include the train.")]);
     expect(await saidIn(run, runId)).toEqual(["Train asked 1 time, photos seen: 1."]);
   },
 );
@@ -394,10 +407,11 @@ it.each([
     await run.continueRun(runId);
     const reminder =
       "Before replying, check whether this message says how the person wants things done from now on, beyond this one item. If it does and your memory does not already say it, call mcp__tangow__remember first.";
+    // The contract follows as its own user turn.
     if (trigger === "user") {
-      expect(cliInputs.at(-1)).toContain(`${reminder}\n\nPublish the plan.`);
+      expect(cliInputs.at(-2)).toContain(`${reminder}\n\nPublish the plan.`);
     } else {
-      expect(cliInputs.at(-1)).not.toContain(reminder);
+      expect(cliInputs.at(-2)).not.toContain(reminder);
     }
     const card = await latestCard(run.prisma, runId);
     expect(await run.send("Mention the date.")).toBe(runId);
