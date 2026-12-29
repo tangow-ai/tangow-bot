@@ -20,6 +20,8 @@ test("adds, replaces and deletes a vault key without ever showing its value", as
   const settings = await openUserSettings(page, "vault");
   const dialog = page.getByTestId("vault-item-dialog");
   const row = settings.getByRole("button", { name: /example_api/ });
+  const dialogVeils = page.locator('[data-slot="dialog-overlay"][data-open]:visible');
+  const removalVeil = page.locator('[data-slot="alert-dialog-overlay"][data-open]');
 
   const desktop = page.viewportSize();
   async function capture(name: string) {
@@ -31,7 +33,13 @@ test("adds, replaces and deletes a vault key without ever showing its value", as
 
   await expect(settings.getByText("Nothing in your vault yet")).toBeVisible();
   await capture("vault-empty");
-  await settings.getByRole("button", { name: "Add", exact: true }).click();
+  const add = settings.getByRole("button", { name: "Add", exact: true });
+  await add.click();
+  await expect(dialogVeils).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(add).toBeVisible();
+  await add.click();
   await dialog.getByLabel("Site").fill("api.example.test");
   await dialog.getByLabel("Name").fill("example_api");
   await expect(dialog.getByLabel("Key")).toHaveAttribute("type", "password");
@@ -70,8 +78,17 @@ test("adds, replaces and deletes a vault key without ever showing its value", as
   for (const value of [first, second]) {
     await expect(page.locator("body")).not.toContainText(value);
   }
-  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  const remove = dialog.getByRole("button", { name: "Remove", exact: true });
+  const confirmation = page.getByRole("alertdialog");
+  await remove.click();
+  await expect(removalVeil).toBeVisible();
+  await capture("vault-remove-confirmation");
+  await page.keyboard.press("Escape");
+  await expect(confirmation).toBeHidden();
+  await expect(remove).toBeVisible();
+  await expect(settings).toBeVisible();
+  await remove.click();
+  await confirmation.getByRole("button", { name: "Remove" }).click();
   await expect(settings.getByText("Nothing in your vault yet")).toBeVisible();
 });
 

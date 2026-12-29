@@ -23,6 +23,7 @@ How to write an entry:
 
 #### Fixed
 
+- On web and desktop, dialogs opened over another window now dim the window behind them.
 - On iPhone, messages scrolling under the top of a conversation, Home, Your turn and the Library now fade out smoothly instead of showing horizontal lines.
 
 ### 2026-12-28
