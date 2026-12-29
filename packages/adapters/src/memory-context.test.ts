@@ -58,7 +58,7 @@ describe("agent memory context", () => {
     const read = async ({ scope, acrossSpaces }: MemoryReadRequest) => {
       const fact = acrossSpaces
         ? "preference"
-        : { user: "client", bot: "decision", team: "shared" }[scope];
+        : { user: "client", bot: "decision", team: "shared", group: "" }[scope];
       return snapshot([
         ...(scope === "user" && !acrossSpaces
           ? [document("archive", "Archived bots/Old.md", "x".repeat(40_000), 1, "2026-12-02")]
@@ -169,6 +169,7 @@ describe("agent memory context", () => {
                 user: "# Space memory\n\nPreferences and context kept within this space live here.\n",
                 bot: "# Guide\n\n",
                 team: "",
+                group: "",
               }[scope],
           2,
           "",

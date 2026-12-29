@@ -15,10 +15,12 @@ import {
   ENTRY_ON_CHAIN,
   IsolationError,
   isMemoryStarter,
+  lockGroupMemory,
   memoryLevel,
   memoryLine,
   nightApps,
   Prisma,
+  readableMemoryGroup,
   sharedWithFilter,
 } from "@tangow/db";
 import { removedMemories } from "@tangow/memory";
@@ -104,6 +106,31 @@ export async function accountMemories(db: PrismaClient, actor: Actor, appName?: 
   return [...groups.values()].filter(
     (group) => group.spaceId === null || group.records.length || group.documents.length,
   );
+}
+
+export async function listGroupMemories(
+  db: PrismaClient,
+  actor: Actor,
+  groupId: string,
+): Promise<MemoryRecord[]> {
+  // The left join distinguishes an accessible empty channel from a missing membership.
+  type Line = Pick<Memory, "id" | "text" | "createdAt">;
+  const rows = await db.$queryRaw<(Line | { id: null })[]>`
+    SELECT m.id, m.text, m."createdAt" FROM (${readableMemoryGroup(actor, groupId)}) g
+    LEFT JOIN memories m ON m."groupId" = g.id AND m."spaceId" = ${actor.spaceId}
+      AND m."replacedById" IS NULL AND m."endedAt" IS NULL
+    ORDER BY m."createdAt" DESC, m.id DESC`;
+  if (!rows.length) throw new IsolationError();
+  return rows
+    .filter((row) => row.id !== null)
+    .map(({ id, text, createdAt }) => ({
+      id,
+      text,
+      scope: "group",
+      createdAt: createdAt.toISOString(),
+      canDelete: true,
+      source: null,
+    }));
 }
 
 export async function listMemories(
@@ -226,7 +253,10 @@ export async function saveMemory(
 ) {
   const { text } = input;
   let replaces: SaveMemoryRequest["replaces"];
-  if ("id" in input) {
+  if ("groupId" in input) {
+    if (input.id)
+      replaces = { id: input.id, botId: "", personal: false, team: false, keepLevel: true };
+  } else if ("id" in input) {
     const row = await prisma.memory.findFirst({
       where: {
         id: input.id,
@@ -248,9 +278,11 @@ export async function saveMemory(
   try {
     const { id } = await memory.save(
       {
-        ...("spaceId" in input && input.spaceId !== null
-          ? { scope: "space" as const, spaceId: input.spaceId }
-          : { scope: "user" as const }),
+        ...("groupId" in input
+          ? { scope: "group" as const, groupId: input.groupId }
+          : "spaceId" in input && input.spaceId !== null
+            ? { scope: "space" as const, spaceId: input.spaceId }
+            : { scope: "user" as const }),
         text,
         replaces,
         sourceThreadId: null,
@@ -271,6 +303,21 @@ export async function saveMemory(
     if (error.current.text === text) return { id: error.current.id };
     throw new MemoryConflictError();
   }
+}
+
+export async function deleteGroupMemory(
+  db: PrismaClient,
+  actor: Actor,
+  { id, groupId }: { id: string; groupId: string },
+) {
+  return db.$transaction(async (tx) => {
+    if (!(await lockGroupMemory(tx, actor, groupId))) throw new IsolationError();
+    const { count } = await tx.memory.deleteMany({
+      where: { id, ...activeMemories(actor, { scope: "group", groupId }) },
+    });
+    if (!count) throw new IsolationError();
+    return { ok: true as const };
+  });
 }
 
 export async function deleteMemory(db: PrismaClient, actor: Actor, id: string, account = false) {
@@ -317,6 +364,7 @@ export async function exportMemories(db: PrismaClient, actor: Actor, botId?: str
   const files = new Map<string, string[]>();
   for (const row of rows) {
     const level = memoryLevel(row);
+    if (level === "group") continue;
     const prefix = !botId && row.botId ? `bots/${row.botId}/` : "";
     const path =
       prefix +
