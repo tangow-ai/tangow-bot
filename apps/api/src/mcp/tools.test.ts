@@ -118,7 +118,12 @@ beforeAll(async () => {
 
   const grants: McpGrants = {
     resourceMetadataUrl: "http://127.0.0.1/.well-known/oauth-protected-resource/mcp",
-    resolveMcpGrant: async () => ({ status: 200, grantId: "grant-1", ...actor }),
+    resolveMcpGrant: async () => ({
+      status: 200,
+      grantId: "grant-1",
+      ...actor,
+      scopes: ["tangow:configure"],
+    }),
     recordMcpUse: async () => undefined,
   };
   app = new Hono();

@@ -1529,6 +1529,8 @@ export interface DismissProposalWithTextInput {
   draft?: DraftLeft;
   /** Put away only a mail draft, as in a group, where other approval cards wait for a tap. */
   draftsOnly?: true;
+  /** Never put away a mail draft: the sender cannot see the card they would lose. */
+  keepDrafts?: true;
 }
 
 /**
@@ -1575,6 +1577,7 @@ export async function dismissProposalWithTextInTransaction(
   });
   if (!effect) return { outcome: "keep" };
   const draft = readDraft(effect.status, effect.draft);
+  if (draft && input.keepDrafts) return { outcome: "keep" };
   if (!draft && (input.draftsOnly || !DISMISSABLE_EFFECT_KINDS.has(effect.kind))) {
     return { outcome: "keep" };
   }

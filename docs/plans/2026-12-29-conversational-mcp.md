@@ -93,9 +93,9 @@ type Turn = {
   nothing new it keeps waiting, which is how the client gets the later answer of a delegated task.
 - **Working** is any active run matching `conversationRunFilter`, the same runs `threads.send` steers into.
   The client may sometimes see `working` while the bot answers a teammate.
-- **Cursor** is the event sequence covered by the state just read. `threads.send` returns a session-entry
-  sequence, which is a different one, so the tool reads `threads.head` before sending. Waiting reads state,
-  opens `threads.subscribe` with a deadline in the client's `signal`, then reads state again.
+- **Cursor** is the sequence of the last session entry covered by the state just read, the same sequence
+  `threads.send` returns. It is per session and starts at 0, so an empty conversation gives `-1`. Waiting
+  reads state, opens `threads.subscribe` with a deadline in the client's `signal`, then reads state again.
 - **`requestId` is required.** The `clientNonce` is `mcp:<grantId>:` plus a digest of `requestId` and the
   text. A retry gets the first send back instead of running the work twice, with the bot messages that
   follow it.

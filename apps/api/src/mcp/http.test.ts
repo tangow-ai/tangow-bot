@@ -14,6 +14,7 @@ const OK: McpGrantResult = {
   spaceId: "space-1",
   email: "ana@tangow.test",
   isDeploymentOwner: false,
+  scopes: ["tangow:configure"],
 };
 const INITIALIZE = {
   jsonrpc: "2.0",
@@ -90,7 +91,11 @@ describe("MCP endpoint admission", () => {
 
   it.each([
     [{ status: 401 }, 401, `${BASE}, error="invalid_token"`],
-    [{ status: 403 }, 403, `${BASE}, error="insufficient_scope", scope="tangow:configure"`],
+    [
+      { status: 403 },
+      403,
+      `${BASE}, error="insufficient_scope", scope="tangow:configure tangow:read tangow:chat"`,
+    ],
     [{ status: 503 }, 503, null],
     [{ ...OK, grantId: "" }, 503, null],
     [{ ...OK, email: "not-an-email" }, 503, null],

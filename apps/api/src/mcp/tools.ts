@@ -1,7 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import type { RouterClient } from "@orpc/server";
 import { createRouterClient, ORPCError } from "@orpc/server";
+import type { McpAccessScope } from "@tangow/auth";
+import { MCP_CHAT_SCOPE, MCP_CONFIGURE_SCOPE, MCP_READ_SCOPE } from "@tangow/auth";
 import type { Actor } from "@tangow/contracts";
 import {
   CreateAgentSkillInput,
@@ -20,25 +22,36 @@ import { IsolationError, RESOURCE_NOT_FOUND } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import type { z } from "zod";
 import type { createRouter } from "../router.js";
+import type { ConversationContext } from "./conversation.js";
+import { readConversation, sendMessage, stopWork, waitForReply } from "./conversation.js";
 import {
   EmptyInput,
   McpBotResult,
   McpBotsResult,
+  McpConversationResult,
   McpGroupResult,
   McpGroupsResult,
   McpRoutineResult,
   McpRoutinesResult,
+  McpSentResult,
   McpSkillResult,
   McpSkillsResult,
+  McpStoppedResult,
+  McpTurnResult,
+  ReadConversationInput,
+  SendMessageInput,
+  WaitForReplyInput,
 } from "./schemas.js";
 
 type Router = ReturnType<typeof createRouter>;
-type Client = RouterClient<Router>;
+export type Client = RouterClient<Router>;
 
 export interface McpToolContext {
   server: McpServer;
   router: Router;
   actor: Actor;
+  grantId: string;
+  scopes: readonly McpAccessScope[];
   /** Aborts when the HTTP request does. */
   signal: AbortSignal;
   guide: string;
@@ -54,6 +67,8 @@ export function toolErrorMessage(tool: string, error: unknown): string {
   if (error instanceof ORPCError) {
     switch (error.code) {
       case "BAD_REQUEST":
+        // The tool's own input was checked: what is left to refuse is a missing model.
+        if (tool === "send_message") return "Connect a model in Tangow, then retry.";
         return tool === "update_bot" && error.message === MODEL_PROVIDER_NOT_CONNECTED_MESSAGE
           ? "Connect that model provider in Tangow, then retry."
           : "Invalid request.";
@@ -61,7 +76,9 @@ export function toolErrorMessage(tool: string, error: unknown): string {
       case "FORBIDDEN":
         return "Resource not found";
       case "CONFLICT":
-        return "Configuration conflict.";
+        return tool === "send_message"
+          ? "Tangow can’t take a message right now."
+          : "Configuration conflict.";
       case "UNAUTHORIZED":
         return "Authorization required.";
       case "TOO_MANY_REQUESTS":
@@ -96,7 +113,10 @@ interface RpcTool<I extends z.ZodType, O extends z.ZodType> {
   description: string;
   input: I;
   output: O;
-  call: (client: Client, input: z.output<I>) => Promise<unknown>;
+  /** What the token must carry for the tool to exist. Absent: configuration. */
+  scope?: McpAccessScope;
+  annotations?: ToolAnnotations;
+  call: (client: Client, input: z.output<I>, context: ConversationContext) => Promise<unknown>;
 }
 
 function rpcTool<I extends z.ZodType, O extends z.ZodType>(def: RpcTool<I, O>) {
@@ -189,23 +209,72 @@ const RPC_TOOLS = [
     output: McpSkillResult,
     call: (client, input) => client.agentSkills.update(input),
   }),
+  rpcTool({
+    name: "read_conversation",
+    description:
+      "Read the person's conversation with their Tangow bot, oldest message first, and what the bot is doing.",
+    scope: MCP_READ_SCOPE,
+    annotations: { readOnlyHint: true },
+    input: ReadConversationInput,
+    output: McpConversationResult,
+    call: (_client, input, context) => readConversation(context, input),
+  }),
+  rpcTool({
+    name: "wait_for_reply",
+    description:
+      "Wait for what the bot says after a cursor. Call it again while the state is working, or when the bot said it asked a teammate: that answer comes later. A teammate waiting for an approval of its own is not shown here.",
+    scope: MCP_READ_SCOPE,
+    annotations: { readOnlyHint: true },
+    input: WaitForReplyInput,
+    output: McpTurnResult,
+    call: (_client, input, context) => waitForReply(context, input),
+  }),
+  rpcTool({
+    name: "send_message",
+    description:
+      "Send the person's message to their Tangow bot, or answer its question, and wait for the reply. When the state is still working, call wait_for_reply with the cursor. When delivered is false, the person must first answer the pending request in Tangow.",
+    scope: MCP_CHAT_SCOPE,
+    annotations: { openWorldHint: true },
+    input: SendMessageInput,
+    output: McpSentResult,
+    call: (_client, input, context) => sendMessage(context, input),
+  }),
+  rpcTool({
+    name: "stop_work",
+    description:
+      "Stop what the bot is doing. Teammates it already asked and background tasks continue.",
+    scope: MCP_CHAT_SCOPE,
+    annotations: { destructiveHint: true },
+    input: EmptyInput,
+    output: McpStoppedResult,
+    call: (_client, _input, context) => stopWork(context),
+  }),
 ];
 
-export function registerTools({ server, router, actor, signal, guide }: McpToolContext): void {
+export function registerTools(context: McpToolContext): void {
+  const { server, router, actor, grantId, scopes, guide } = context;
+  const connect = (as: Actor, signal: AbortSignal) =>
+    createRouterClient(router, { context: { actor: as, signal } });
   for (const tool of RPC_TOOLS) {
+    if (!scopes.includes(tool.scope ?? MCP_CONFIGURE_SCOPE)) continue;
     server.registerTool(
       tool.name,
-      { description: tool.description, inputSchema: tool.input, outputSchema: tool.output },
+      {
+        description: tool.description,
+        inputSchema: tool.input,
+        outputSchema: tool.output,
+        annotations: tool.annotations,
+      },
       async (input: unknown, extra: { signal: AbortSignal }): Promise<CallToolResult> => {
         try {
-          const client = createRouterClient(router, {
-            context: {
-              actor,
-              signal: AbortSignal.any([signal, extra.signal]),
-            },
-          });
+          const signal = AbortSignal.any([context.signal, extra.signal]);
           const structuredContent = tool.output.parse({
-            result: await tool.call(client, input as never),
+            result: await tool.call(connect(actor, signal), input as never, {
+              actor,
+              grantId,
+              signal,
+              connect,
+            }),
           }) as Record<string, unknown>;
           return {
             structuredContent,
@@ -217,6 +286,7 @@ export function registerTools({ server, router, actor, signal, guide }: McpToolC
       },
     );
   }
+  if (!scopes.includes(MCP_CONFIGURE_SCOPE)) return;
   server.registerTool(
     "get_team_design_guide",
     { description: "Read the Tangow team design guide.", inputSchema: EmptyInput },
