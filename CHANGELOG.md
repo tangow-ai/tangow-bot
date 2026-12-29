@@ -28,6 +28,7 @@ How to write an entry:
 
 #### Changed
 
+- Bots can now fill embedded website forms on web, desktop and mobile.
 - On web, desktop and mobile, bots can now use memory in a channel while you’re the only person there, and adding another person stops ongoing runs and turns private memory off.
 
 #### Fixed

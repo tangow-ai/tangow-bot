@@ -130,8 +130,8 @@ client.call("Page.navigate", {"url": "chrome://policy"}, session_id=session)
 import time
 for _ in range(100):
     try:
-        helper["ensure_world"](client, session)
-        row = helper["eval_json"](client, session, """
+        context = helper["ensure_world"](client, helper["main_frame"](client, session))
+        row = helper["eval_json"](client, session, context, """
           (() => {
             const find = (root) => Array.from(root.querySelectorAll("*")).flatMap(el =>
               el.localName === "policy-row" ? [el] : el.shadowRoot ? find(el.shadowRoot) : []);

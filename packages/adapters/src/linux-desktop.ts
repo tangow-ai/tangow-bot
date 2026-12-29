@@ -76,6 +76,8 @@ const pageBrowserResultSchema = z.object({
         name: z.string(),
         value: z.string().optional(),
         tag: z.string().optional(),
+        frameOrigin: z.string().optional(),
+        valueStatus: z.enum(["empty", "filled"]).optional(),
         password: z.literal(true).optional(),
         options: z.array(z.string()).optional(),
         optionsTruncated: z.literal(true).optional(),

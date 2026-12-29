@@ -98,6 +98,25 @@ describe("E2B page browser transport boundary", () => {
     expect(f.handle.closeStdin).toHaveBeenCalledTimes(1);
   });
 
+  it("preserves frame origin and protected field status from newer images", async () => {
+    const framed = {
+      ...snapshot,
+      elements: [
+        {
+          ref: "e2",
+          role: "textbox",
+          name: "Expiry",
+          frameOrigin: "https://frame.test",
+          valueStatus: "filled",
+        },
+      ],
+    };
+    const f = fixture({ output: JSON.stringify(framed) });
+    expect(await f.provider.pageBrowser(computer, { command: "snapshot" }, context)).toEqual(
+      framed,
+    );
+  });
+
   it.each([0, 1])(
     "retains partial progress and ambiguity after a structured action failure with exit %s",
     async (code) => {

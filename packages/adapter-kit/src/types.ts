@@ -971,8 +971,13 @@ export interface BrowserSnapshotNode {
   ref: string;
   role: string;
   name: string;
+  /** The control value. Protected fields use an empty placeholder for older servers. */
   value?: string;
   tag?: string;
+  /** Security origin of the containing iframe. Omitted for the main document and older helpers. */
+  frameOrigin?: string;
+  /** A protected form field whose value is withheld. */
+  valueStatus?: "empty" | "filled";
   /** A password input: its value is never reported. */
   password?: true;
   /**

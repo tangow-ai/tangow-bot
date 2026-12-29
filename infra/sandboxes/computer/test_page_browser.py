@@ -58,8 +58,11 @@ class PageBrowserTest(unittest.TestCase):
             helper.navigate(client, "session", "https://example.test")
 
     def test_preserves_completed_actions_when_next_response_is_lost(self):
-        with patch.object(helper, "ensure_helpers"), patch.object(helper, "eval_json") as evaluate:
-            evaluate.side_effect = [True, {}, True, TimeoutError("lost response")]
+        frame = helper.Frame("main", "session", None, "")
+        with patch.object(helper, "page_frames", return_value=[frame]), \
+                patch.object(helper, "ensure_helpers", return_value=42), \
+                patch.object(helper, "find_ref", return_value=("session", 42)), \
+                patch.object(helper, "eval_json", side_effect=[True, {}, True, TimeoutError("lost response")]):
             result = helper.act(Mock(), "session", [
                 {"kind": "click", "ref": "first"}, {"kind": "click", "ref": "second"},
             ])
@@ -102,8 +105,8 @@ class PageBrowserTest(unittest.TestCase):
             raise AssertionError(f"unexpected CDP call: {method}")
 
         client.call = fake_call  # type: ignore[method-assign]
-        helper.ensure_world(client, "session-a")
-        self.assertEqual(client.context_id, 42)
+        context = helper.ensure_world(client, helper.Frame("frame-1", "session-a", None, ""))
+        self.assertEqual(context, 42)
         self.assertNotIn("Page.createIsolatedWorld", calls)
 
     def test_context_lookup_rejects_default_foreign_and_unbound_contexts(self):
@@ -115,6 +118,21 @@ class PageBrowserTest(unittest.TestCase):
             client._handle_event({"method": "Runtime.executionContextCreated", "sessionId": session,
                                   "params": {"context": {"id": 42, "name": helper.WORLD_NAME, "auxData": aux}}})
             self.assertIsNone(client.find_world_context(helper.WORLD_NAME, "frame-1", "session-a"))
+
+    def test_equal_context_ids_in_two_sessions_survive_independent_destruction(self):
+        client = helper.CdpClient("ws://127.0.0.1:9222/test")
+        for session in ("main", "child"):
+            client._handle_event({"method": "Runtime.executionContextCreated", "sessionId": session,
+                                  "params": {"context": {
+                                      "id": 42, "name": helper.WORLD_NAME,
+                                      "auxData": {"frameId": session, "isDefault": False},
+                                  }}})
+        for session in ("main", "child"):
+            self.assertEqual(client.find_world_context(helper.WORLD_NAME, session, session), 42)
+        client._handle_event({"method": "Runtime.executionContextDestroyed", "sessionId": "child",
+                              "params": {"executionContextId": 42}})
+        self.assertIsNone(client.find_world_context(helper.WORLD_NAME, "child", "child"))
+        self.assertEqual(client.find_world_context(helper.WORLD_NAME, "main", "main"), 42)
 
     def test_attach_skips_restored_tabs_that_never_answer(self):
         client = helper.CdpClient("ws://127.0.0.1:9222/test")
@@ -164,8 +182,8 @@ class PageBrowserTest(unittest.TestCase):
             raise AssertionError(f"unexpected CDP call: {method}")
 
         client.call = fake_call  # type: ignore[method-assign]
-        helper.ensure_world(client, "session-a")
-        self.assertEqual(client.context_id, 7)
+        context = helper.ensure_world(client, helper.Frame("frame-1", "session-a", None, ""))
+        self.assertEqual(context, 7)
 
 
 if __name__ == "__main__":
