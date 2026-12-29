@@ -311,7 +311,7 @@ export class MemoryEditError extends Error {
 }
 
 export type SaveMemoryRequest = (
-  | { scope: "group"; groupId: string }
+  | { scope: "group"; groupId: string; night?: { through: number; replaces?: string[] } }
   | { scope: "user" }
   | { scope: "space"; spaceId?: string }
   | { scope: "bot" | "team"; botId: string }
