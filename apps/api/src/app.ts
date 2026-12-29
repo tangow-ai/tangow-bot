@@ -542,11 +542,14 @@ export async function createApp(
   const app = new Hono();
   app.use("*", requestLogging(logger));
   // Before the global CORS: /mcp answers its own preflight and never uses cookies.
-  await mountMcp(app, {
-    grants,
-    router,
-    trusted: (origin) => isTrustedOrigin(origin, env),
-  });
+  // It shares the web origin with OAuth discovery, so neither is served when that origin is split.
+  if (oauthEnabled) {
+    await mountMcp(app, {
+      grants,
+      router,
+      trusted: (origin) => isTrustedOrigin(origin, env),
+    });
+  }
   app.use(
     "*",
     cors({
@@ -591,7 +594,7 @@ export async function createApp(
   } else {
     app.get("/api/auth/.well-known/*", (c) => c.json({ error: "Not found" }, 404));
     logger.warn(
-      "MCP OAuth is off: BETTER_AUTH_URL and WEB_ORIGIN must share one origin for connected apps to work",
+      "MCP OAuth and /mcp are off: BETTER_AUTH_URL and WEB_ORIGIN must share one origin for connected apps to work",
     );
   }
   app.on(["GET", "POST"], "/api/auth/*", async (c) => {
