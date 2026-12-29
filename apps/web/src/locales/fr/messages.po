@@ -1994,7 +1994,7 @@ msgstr "Expression cron"
 #. placeholder {0}: space.name
 #: src/pages/VaultSettingsPanel.tsx:705
 msgid "Current and future members of {0} can use this key on its site through the selected bots they can access."
-msgstr ""
+msgstr "Les membres actuels et futurs de {0} peuvent utiliser cette clé sur son site via les bots sélectionnés auxquels ils ont accès."
 
 #: src/pages/AccountProfileSettings.tsx:194
 msgid "Current password"
@@ -2381,7 +2381,7 @@ msgstr "Tous les membres actuels et futurs de {0} peuvent utiliser cette clé su
 
 #: src/pages/ShareBotDialog.tsx:258
 msgid "Every current and future member of {spaceName} can use ticked keys on this bot. Use on other bots depends on each key’s settings in Vault."
-msgstr ""
+msgstr "Les membres actuels et futurs de {spaceName} peuvent utiliser les clés cochées avec ce bot. Leur utilisation avec d’autres bots dépend du réglage de chaque clé dans le coffre."
 
 #: src/pages/bot-page/RoutineTriggers.tsx:81
 #: src/pages/RoutineSchedule.tsx:35
@@ -4741,7 +4741,7 @@ msgstr "L’ordinateur du bot reçoit ce mot de passe."
 
 #: src/pages/VaultSettingsPanel.tsx:711
 msgid "These people can use this key on its site through the selected bots they can access."
-msgstr ""
+msgstr "Ces personnes peuvent utiliser cette clé sur son site via les bots sélectionnés auxquels elles ont accès."
 
 #: src/pages/VaultSettingsPanel.tsx:710
 msgid "These people can use this key on its site, from their bots and yours that you can see, including webhooks and routines."
@@ -4749,7 +4749,7 @@ msgstr "Ces personnes peuvent utiliser cette clé sur le site associé depuis le
 
 #: src/pages/ShareBotDialog.tsx:259
 msgid "These people can use ticked keys on this bot. Use on other bots depends on each key’s settings in Vault."
-msgstr ""
+msgstr "Ces personnes peuvent utiliser les clés cochées avec ce bot. Leur utilisation avec d’autres bots dépend du réglage de chaque clé dans le coffre."
 
 #: src/pages/bot-page/SettingDetails.tsx:189
 msgid "Thinking"
