@@ -1011,7 +1011,7 @@ const server = createServer(async (req, res) => {
   if (req.url === "/rpc/runs/recap")
     return reply({
       json: {
-        text: "The **draft** is ready.\n\n- Review the [outline](https://example.invalid/outline)\n- Schedule two interviews",
+        text: "## Weekly digest\n\nThe **draft** is ready.\n\n- Review the [outline](https://example.invalid/outline)\n- Schedule two interviews",
         messageId: null,
       },
     });

@@ -408,6 +408,9 @@ import XCTest
       close.tap()
       XCTAssertTrue(facts.waitForExistence(timeout: 5))
       close.tap()
+      let stop = app.buttons[french ? "Arrêter" : "Stop"]
+      XCTAssertTrue(stop.waitForExistence(timeout: 5))
+      XCTAssertTrue(stop.isHittable)
       button("Review notes").tap()
       let runningFacts = button("local/swift")
       if !french {

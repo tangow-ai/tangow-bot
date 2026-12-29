@@ -164,8 +164,6 @@ struct RunReport: View {
             FactList(facts: facts, storage: storage, selected: $selected)
           } else if detailsFailed {
             if !failed { retry }
-          } else if !detailsLoaded {
-            ProgressView()
           }
           if report != nil {
             ForEach(content.indices, id: \.self) { BlockView(block: content[$0]) }

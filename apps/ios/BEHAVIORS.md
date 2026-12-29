@@ -967,6 +967,6 @@ People read “channel” everywhere, as in Expo since #952. The code and the se
 - Writer.testSettings — Open a run from Activity, including a running task. Stop remains a separate button.
 - Manual — Routine Activity uses the same report. Waiting runs still open. Background tasks omit the chat link. Conversation helper transcripts stay separate.
 - Following.testRunFacts and testRoutedRunAtLogLimit — Fold the recorded model, finished duration and nonzero step count. Omit the line if this run has no start.
-- Writer.testSettings — Expand for model, effort, recorded routing choices, trigger, token counts, start time and run ID. Select values and open calls without debug mode.
-- Manual — Show input and output or the existing explanation for calls without recorded details.
+- Writer.testSettings — Expand for model, effort, recorded routing choices, trigger, token counts, start time and run ID. Open calls without debug mode.
+- Manual — Select fact values. Show input and output or the existing explanation for calls without recorded details.
 - Writer.testSettings — Read result and facts independently, keep either success and offer one retry for both failures. A running run without text has no empty-report message.

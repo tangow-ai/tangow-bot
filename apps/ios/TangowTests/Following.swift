@@ -310,10 +310,8 @@ extension Following {
       "status": "completed", "usage": ["inputTokens": 12345, "outputTokens": 6],
     ], run: "r", minute: 1000)
     let raw = Sample.snapshot([start] + messages + [finish])
-    let clock = ContinuousClock.now
     let facts: RunFacts = try await engine.botReply(
       "runs/entries", raw, ["facts": "r", "key": "report"])
-    print("Run facts at 1,000 entries", clock.duration(to: .now))
     XCTAssertEqual(facts.summary, "local/scribe · 999m 00s · 998 steps")
     XCTAssertEqual(facts.rows.first { $0.label == "Fallback" }?.value, "busy")
     XCTAssertEqual(facts.rows.first { $0.label == "Tokens" }?.value, "12,345 in · 6 out")
