@@ -80,6 +80,15 @@ function jsonResponse(status: number, body: unknown): Response {
   return Response.json(body, { status, headers: { "cache-control": "no-store" } });
 }
 
+/** Report only the destination, never the path or query of a callback. */
+function returnDestination(query: URLSearchParams) {
+  const uri = new URL(query.get("redirect_uri")!);
+  if (uri.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(uri.hostname))
+    return { kind: "loopback" };
+  if (uri.protocol === "https:") return { kind: "https", host: uri.host };
+  return { kind: "scheme", scheme: uri.protocol.slice(0, -1) };
+}
+
 function hasOAuthQueryField(contentType: string, text: string): boolean {
   if (contentType.includes("json")) {
     try {
@@ -372,6 +381,7 @@ export function createMcpOAuthHandler(
     if (!choice) throw conflict();
     return jsonResponse(200, {
       clientName: client.name ?? null,
+      destination: returnDestination(query),
       space: choice,
       scopes: accessScopesOf(scopesOf(query.get("scope"))),
     });

@@ -92,6 +92,32 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
     expect(await json(refused)).toEqual({ error: "invalid_client_metadata" });
   });
 
+  it("reports the destination of the signed request independently of the client name", async () => {
+    const user = await h.signUp("destination");
+    const external = "https://other.example.test:8443/callback?state=ignored";
+    const native = "test.example.agent:/callback";
+    const registration = await new Agent(h.handler).post("/api/auth/oauth2/register", {
+      client_name: "Claude Code",
+      redirect_uris: [CALLBACK, external, native],
+      token_endpoint_auth_method: "none",
+      application_type: "native",
+    });
+    expect(registration.status).toBe(201);
+    const client = { clientId: (await json(registration)).client_id };
+    for (const [redirect_uri, destination] of [
+      [external, { kind: "https", host: "other.example.test:8443" }],
+      [CALLBACK, { kind: "loopback" }],
+      [native, { kind: "scheme", scheme: "test.example.agent" }],
+    ] as const) {
+      const location = await h.startAndSignIn(user.agent, client, user.email, pkce().challenge, {
+        redirect_uri,
+      });
+      const shown = await json(await h.consentStep(user.agent, queryOf(location)));
+      expect.soft(shown.clientName).toBe("Claude Code");
+      expect.soft(shown.destination).toEqual(destination);
+    }
+  });
+
   it("refuses a foreign resource, unusable scopes and prompts other than consent", async () => {
     const client = await h.register();
     const { challenge } = pkce();
