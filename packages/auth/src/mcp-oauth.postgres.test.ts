@@ -182,6 +182,22 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
     ).toBe(200);
   });
 
+  it("withdraws an earlier token when the person approves less access", async () => {
+    const user = await h.signUp("narrower");
+    const client = await h.register();
+    const wide = await h.connect(user, client, undefined, false, { scope: EVERY_SCOPE });
+    expect(await grants().resolveMcpGrant(wide.tokens.access_token)).toMatchObject({ status: 200 });
+    const narrow = await h.connect(user, client, undefined, false, {
+      scope: EVERY_SCOPE,
+      allow: ["tangow:memory"],
+    });
+    expect(await grants().resolveMcpGrant(wide.tokens.access_token)).toEqual({ status: 401 });
+    expect(await grants().resolveMcpGrant(narrow.tokens.access_token)).toMatchObject({
+      status: 200,
+      scopes: ["tangow:memory"],
+    });
+  });
+
   it("refuses a foreign resource, unusable scopes and prompts other than consent", async () => {
     const client = await h.register();
     const { challenge } = pkce();
