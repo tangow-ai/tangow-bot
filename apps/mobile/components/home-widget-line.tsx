@@ -13,7 +13,7 @@ import { CapsuleButton } from "./AskActions";
 import { Group } from "./bot-page/kit";
 import { NativeSymbol } from "./native-symbol";
 
-export function HomeWidgetLine({ id }: { id: string }) {
+export function HomeWidgetLine({ id, closeViewer }: { id: string; closeViewer?: () => void }) {
   const router = useRouter();
   const tokens = useMobileTokens();
   const { t } = useI18n();
@@ -25,6 +25,22 @@ export function HomeWidgetLine({ id }: { id: string }) {
   if (!line) return null;
   const color = tokens.mutedForeground;
   const label = line === "shown" ? t("On Home Screen") : t("Show on Home Screen");
+  function show(instructions: WidgetInstructions) {
+    closeViewer?.();
+    openSheet(router, (close) => <HomeWidgetSheet instructions={instructions} close={close} />, {
+      background: tokens.sheet,
+    });
+  }
+  if (closeViewer) {
+    return line === "shown" ? null : (
+      <CapsuleButton
+        label={label}
+        kind="primary"
+        height={sizes.primaryButton}
+        onPress={() => show(line)}
+      />
+    );
+  }
   const content = (
     <>
       <NativeSymbol
@@ -42,11 +58,7 @@ export function HomeWidgetLine({ id }: { id: string }) {
       accessibilityRole="button"
       accessibilityLabel={label}
       style={({ pressed }) => [styles.line, pressed && styles.pressed]}
-      onPress={() =>
-        openSheet(router, (close) => <HomeWidgetSheet instructions={line} close={close} />, {
-          background: tokens.sheet,
-        })
-      }
+      onPress={() => show(line)}
     >
       {content}
       <Text style={[styles.label, { color }]}>›</Text>

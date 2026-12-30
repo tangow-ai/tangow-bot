@@ -1,5 +1,5 @@
 import { buildWidgetDocument, WIDGET_LAYOUT_WIDTH } from "@tangow/core/widget";
-import { sizes } from "@tangow/ui-tokens";
+import { homeWidgetSize, sizes } from "@tangow/ui-tokens";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import WebView from "react-native-webview";
@@ -9,20 +9,25 @@ import { useWebViewSlot } from "../../lib/webview-slots";
 const SCALE = sizes.libraryCard / WIDGET_LAYOUT_WIDTH;
 
 /**
- * A widget's page drawn on its card, scaled down: no script, no network, no touch. It covers the
+ * A scaled, non-interactive picture. Only a home drawing runs its text-fitting script. It covers the
  * icon tile only once it has loaded, and only while it holds one of the Library's web view slots.
  */
-export function WidgetCardPage({ html }: { html: string }) {
+export function WidgetCardPage({ html, homeWidth }: { html: string; homeWidth?: number }) {
   const held = useWebViewSlot();
-  const theme = useResolvedAppearance();
-  const document = useMemo(
-    () => buildWidgetDocument({ html, theme, preview: true }),
-    [html, theme],
-  );
-  return held ? <Page key={document} document={document} /> : null;
+  return held ? <WidgetPicture html={html} homeWidth={homeWidth} /> : null;
 }
 
-function Page({ document }: { document: string }) {
+export function WidgetPicture({ html, homeWidth }: { html: string; homeWidth?: number }) {
+  const theme = useResolvedAppearance();
+  const home = homeWidth !== undefined;
+  const document = useMemo(
+    () => buildWidgetDocument({ html, theme, bare: home, preview: !home }),
+    [html, theme, home],
+  );
+  return <Picture key={document} document={document} homeWidth={homeWidth} />;
+}
+
+function Picture({ document, homeWidth }: { document: string; homeWidth?: number }) {
   const tokens = useMobileTokens();
   const [source] = useState(() => ({ html: document }));
   const [loaded, setLoaded] = useState(false);
@@ -41,7 +46,7 @@ function Page({ document }: { document: string }) {
         onShouldStartLoadWithRequest={(request) => request.url === "about:blank"}
         onLoad={() => setLoaded(true)}
         onContentProcessDidTerminate={() => setLoaded(false)}
-        javaScriptEnabled={false}
+        javaScriptEnabled={homeWidth !== undefined}
         pointerEvents="none"
         scrollEnabled={false}
         allowsLinkPreview={false}
@@ -53,7 +58,15 @@ function Page({ document }: { document: string }) {
         mediaPlaybackRequiresUserAction
         importantForAccessibility="no-hide-descendants"
         accessibilityElementsHidden
-        style={styles.page}
+        style={
+          homeWidth
+            ? [
+                styles.page,
+                homeWidgetSize,
+                { transform: [{ scale: homeWidth / homeWidgetSize.width }] },
+              ]
+            : styles.page
+        }
       />
     </View>
   );

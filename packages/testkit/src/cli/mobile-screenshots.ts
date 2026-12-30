@@ -15,7 +15,14 @@ import {
   PiOAuthLogins,
   ThirdPartyConnectorEmulator,
 } from "@tangow/adapters";
-import type { EntryId, MessageBlock, SessionEntry, SessionId } from "@tangow/contracts";
+import type {
+  EntryId,
+  HomeWidgetFrame,
+  MessageBlock,
+  SessionEntry,
+  SessionId,
+} from "@tangow/contracts";
+import { HOME_WIDGET_FORMAT } from "@tangow/contracts";
 import { channelCardBlock, messageBlockForArtifact, proposalKey } from "@tangow/core";
 import { homeWidgetHtml, normalizeHomeWidget } from "@tangow/core/home-widget";
 import type { PrismaClient } from "@tangow/db";
@@ -26,6 +33,7 @@ import {
   createThreadMessage,
   openRoutineSessionInTransaction,
 } from "@tangow/db";
+import mobile from "../../../../apps/mobile/app.json" with { type: "json" };
 import { sessionCookieHeader } from "../index.js";
 import { runProcess } from "./process.js";
 
@@ -84,7 +92,15 @@ async function main() {
 
   try {
     await waitForHealth(`${HOST_API_URL}/health`, 15_000);
-    for (const flow of ["screenshots", "notification-demo"]) {
+    for (const flow of ["screenshots", "widget-ideas", "notification-demo"]) {
+      // The final custom widget is gone and the default has expired.
+      if (flow === "widget-ideas") {
+        await handles.prisma.homeWidget.delete({ where: { id: fixture.spendingId } });
+        await handles.prisma.homeWidgetVersion.updateMany({
+          where: { widgetId: fixture.trainId },
+          data: { expiresAt: new Date() },
+        });
+      }
       await runProcess(
         "maestro",
         [
@@ -99,6 +115,8 @@ async function main() {
           "HTML",
           "--output",
           path.join(REPORT_DIR, `${flow}.html`),
+          "-e",
+          `APP_ID=${mobile.expo.ios.bundleIdentifier}`,
           "-e",
           `TANGOW_SCREENSHOT_EMAIL=${EMAIL}`,
           "-e",
@@ -429,6 +447,34 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     },
   });
   await seedImageStacks(app, cookie, prisma, botThread, researcher.id);
+  const spending = await prisma.homeWidget.create({
+    data: {
+      userId: botThread.userId,
+      spaceId: botThread.spaceId,
+      botId: researcher.id,
+      title: "Spending",
+      lastShownAt: new Date(),
+    },
+  });
+  for (const budget of [false, true]) {
+    await seedExchange(prisma, botThread, {
+      botId: researcher.id,
+      question: budget ? "Add my remaining budget." : "Make a widget for my spending.",
+      reply: budget ? "Your budget is $1,800 this month." : "I'll update it each morning.",
+      widget: {
+        name: "spending.html",
+        title: "Spending",
+        homeWidgetId: spending.id,
+        frame: spendingWidget(budget),
+      },
+    });
+  }
+  await seedExchange(prisma, botThread, {
+    botId: researcher.id,
+    question: "Delete the plants widget.",
+    reply: "Done. I'll keep reminding you to water them here.",
+    deletedWidget: "Plants",
+  });
   const train = await prisma.homeWidget.create({
     data: { userId: botThread.userId, defaultOf: botThread.userId },
   });
@@ -440,7 +486,7 @@ async function seedFixture(app: App, prisma: PrismaClient) {
       name: "next-train.html",
       title: "Next train",
       homeWidgetId: train.id,
-      html: homeWidgetHtml(trainWidget()),
+      frame: trainWidget(),
     },
   });
   const { scoutId } = await seedChannelCards(app, cookie, prisma, {
@@ -460,6 +506,8 @@ async function seedFixture(app: App, prisma: PrismaClient) {
 
   return {
     botId: researcher.id,
+    spendingId: spending.id,
+    trainId: train.id,
     failedBotId: support.id,
     focusBotId: planner.id,
     groupId: group.id,
@@ -940,6 +988,51 @@ type FixtureThread = {
   groupId: string | null;
 };
 
+function spendingWidget(budget: boolean) {
+  const now = new Date();
+  const drawn = normalizeHomeWidget(
+    {
+      summary: budget ? "$560 remaining" : "$1,240 spent",
+      expires_at: new Date(now.getTime() + 3_600_000).toISOString(),
+      layout: {
+        background: "card",
+        tree: {
+          type: "vstack",
+          align: "leading",
+          width: "fill",
+          height: "fill",
+          children: [
+            { type: "text", value: "December", color: "muted", size: 14 },
+            { type: "spacer" },
+            {
+              type: "hstack",
+              width: "fill",
+              children: [
+                { type: "text", value: "$1,240", size: 34, weight: "bold" },
+                { type: "spacer" },
+                {
+                  type: "text",
+                  value: budget ? "$560 left" : "Spent so far",
+                  size: 16,
+                  weight: "semibold",
+                },
+              ],
+            },
+            ...(budget
+              ? [{ type: "progress", value: 1240 / 1800, height: 10, width: "fill" }]
+              : []),
+            { type: "spacer" },
+            { type: "text", value: "Groceries $420   Travel $260   Other $560", size: 13 },
+          ],
+        },
+      },
+    },
+    now,
+  );
+  if ("errors" in drawn) throw new Error(drawn.errors.join());
+  return drawn.frames[0]!;
+}
+
 function trainWidget() {
   const text = (value: string, size: number, color: string, weight = "regular") => ({
     type: "text",
@@ -996,7 +1089,11 @@ async function seedExchange(
     question: string;
     ask?: { text: string; answer: string };
     reply: string;
-    widget?: { name: string; title: string; html: string; homeWidgetId?: string };
+    widget?: { name: string; title: string } & (
+      | { html: string }
+      | { homeWidgetId: string; frame: HomeWidgetFrame }
+    );
+    deletedWidget?: string;
     /** Cards the thread shows before the reply, such as an app the bot needs. */
     cards?: MessageBlock[];
     /** Saved for the team after the reply, as a shared bot's `remember` does. */
@@ -1086,7 +1183,9 @@ async function seedExchange(
   }
   let homePreview: MessageBlock | undefined;
   if (exchange.widget) {
-    const { name, title, html, homeWidgetId } = exchange.widget;
+    const { name, title } = exchange.widget;
+    const html =
+      "frame" in exchange.widget ? homeWidgetHtml(exchange.widget.frame) : exchange.widget.html;
     const bytes = new TextEncoder().encode(html);
     const store = new LocalArtifactStore(DATA_DIR);
     const stored = await store.put(
@@ -1106,7 +1205,8 @@ async function seedExchange(
         userId: thread.userId,
         botId: exchange.botId,
         groupId: thread.groupId,
-        runId: run.id,
+        // The version owns the run. A home drawing is not also a file on the regular shelves.
+        runId: "frame" in exchange.widget ? null : run.id,
         name,
         mimeType: "text/html",
         size: bytes.byteLength,
@@ -1116,8 +1216,22 @@ async function seedExchange(
       },
     });
     const block: MessageBlock = { kind: "widget", title, artifactId: artifact.id };
-    if (homeWidgetId) homePreview = { ...block, homeWidgetId };
-    else await publish([block]);
+    if ("frame" in exchange.widget) {
+      const { homeWidgetId, frame } = exchange.widget;
+      const version = await prisma.homeWidgetVersion.create({
+        data: {
+          widgetId: homeWidgetId,
+          runId: run.id,
+          threadId: thread.id,
+          input: {},
+          frames: [frame],
+          format: HOME_WIDGET_FORMAT,
+          setAt: new Date(),
+          expiresAt: new Date(Date.now() + 3_600_000),
+        },
+      });
+      homePreview = { ...block, homeWidgetId, homeWidgetVersionId: String(version.id) };
+    } else await publish([block]);
   }
   for (const card of exchange.cards ?? []) await publish([card]);
   await publish([{ kind: "text", text: exchange.reply }]);
@@ -1166,6 +1280,9 @@ async function seedExchange(
     type: "run.finished",
     payload: { status: "completed", usage: { inputTokens: 1840, outputTokens: 212 } },
   });
+  if (exchange.deletedWidget) {
+    await append({ type: "home_widget.deleted", payload: { title: exchange.deletedWidget } });
+  }
   return question.id;
 }
 

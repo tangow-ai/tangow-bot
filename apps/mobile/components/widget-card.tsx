@@ -3,7 +3,7 @@ import { buildWidgetDocument, parseWidgetHeightMessage } from "@tangow/core/widg
 import { homeWidgetSize, radii, sizes } from "@tangow/ui-tokens";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Linking, Modal, Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -17,15 +17,15 @@ import type { WebViewMessageEvent } from "react-native-webview";
 import WebView from "react-native-webview";
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance";
 import type { MobileArtifactTarget } from "../lib/artifact-open";
-import { readMobileArtifactText } from "../lib/artifact-open";
 import { useI18n } from "../lib/i18n";
 import { useResolvedAppearance } from "../lib/native";
 import { HAS_HOME_WIDGET } from "../lib/session-store";
 import { shadowsForAppearance } from "../lib/theme";
 import { nativeTextStyle } from "../lib/typography";
 import { HomeWidgetLine } from "./home-widget-line";
+import { HomeWidgetViewer } from "./home-widget-viewer";
 import { NativeSymbol } from "./native-symbol";
-import { ViewerHeader } from "./viewer-header";
+import { useWidgetHtml, WidgetViewer } from "./widget-viewer";
 
 function openWidgetLink(url: string) {
   if (url.startsWith("https:")) void Linking.openURL(url).catch(() => undefined);
@@ -116,34 +116,6 @@ function WidgetWebView({
   );
 }
 
-type WidgetHtml = { status: "loading" } | { status: "ready"; html: string } | { status: "error" };
-
-/** A widget's document, read through the thread (and space) it was stored in. */
-function useWidgetHtml(artifactTarget: MobileArtifactTarget, artifactId: string): WidgetHtml {
-  const [state, setState] = useState<WidgetHtml>({ status: "loading" });
-  const botId = "botId" in artifactTarget ? artifactTarget.botId : undefined;
-  const groupId = "groupId" in artifactTarget ? artifactTarget.groupId : undefined;
-  const spaceId = artifactTarget.spaceId;
-  useEffect(() => {
-    let cancelled = false;
-    setState({ status: "loading" });
-    const target: MobileArtifactTarget =
-      botId !== undefined ? { botId, spaceId } : { groupId: groupId!, spaceId };
-    void readMobileArtifactText(target, artifactId, "text/html").then(
-      (html) => {
-        if (!cancelled) setState({ status: "ready", html });
-      },
-      () => {
-        if (!cancelled) setState({ status: "error" });
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [botId, groupId, spaceId, artifactId]);
-  return state;
-}
-
 /** The widget full screen, the page that scrolls on its own. */
 function WidgetFullscreen({
   visible,
@@ -168,30 +140,21 @@ function WidgetFullscreen({
 }) {
   const { t } = useI18n();
   const tokens = mobileTokens();
+  if (!visible) return null;
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle="fullScreen"
-      onRequestClose={onClose}
+    <WidgetViewer
+      title={title}
+      onClose={onClose}
+      versions={headerAccessory}
+      onShowInConversation={onShowInConversation}
     >
-      <SafeAreaView style={[styles.fullscreen, { backgroundColor: tokens.background }]}>
-        <ViewerHeader
-          title={title}
-          onClose={onClose}
-          versions={headerAccessory}
-          onShowInConversation={onShowInConversation}
-        />
-        {visible && html !== undefined ? (
-          <WidgetWebView key={artifactId} html={html} fullscreen />
-        ) : null}
-        {visible && html === undefined ? (
-          <Text style={{ color: tokens.mutedForeground, padding: 16, ...nativeTextStyle("meta") }}>
-            {failed ? t("Could not load this file.") : t("Loading preview…")}
-          </Text>
-        ) : null}
-      </SafeAreaView>
-    </Modal>
+      {html !== undefined ? <WidgetWebView key={artifactId} html={html} fullscreen /> : null}
+      {html === undefined ? (
+        <Text style={{ color: tokens.mutedForeground, padding: 16, ...nativeTextStyle("meta") }}>
+          {failed ? t("Could not load this file.") : t("Loading preview…")}
+        </Text>
+      ) : null}
+    </WidgetViewer>
   );
 }
 
@@ -199,7 +162,7 @@ function WidgetFullscreen({
  * A widget opened on its own, outside a thread: the Library's. Nothing runs until it is on screen,
  * so a card for it never loads the widget's script.
  */
-export function WidgetViewer({
+export function WidgetArtifactViewer({
   target,
   artifactId,
   title,
@@ -253,19 +216,19 @@ export function WidgetCard({
   const error = failure ? (
     <Text style={{ color: tokens.destructive, ...nativeTextStyle("meta") }}>{failure}</Text>
   ) : null;
-  if (HAS_HOME_WIDGET && block.homeWidgetId) {
+  if (block.homeWidgetId) {
     return (
       <View style={styles.homeWidget}>
-        <View
-          accessible
-          accessibilityRole="image"
+        <Pressable
+          onPress={() => setExpanded(true)}
+          accessibilityRole="button"
           accessibilityLabel={failure ?? block.title}
-          pointerEvents="none"
           style={[styles.picture, { boxShadow: paper.boxShadow }]}
         >
           {state.status === "ready" ? (
             <View
               accessibilityElementsHidden
+              pointerEvents="none"
               style={[StyleSheet.absoluteFill, !painted && styles.hidden]}
             >
               <WidgetWebView key={block.artifactId} html={state.html} bare onReady={markPainted} />
@@ -276,8 +239,15 @@ export function WidgetCard({
           ) : state.status === "loading" || !painted ? (
             <WidgetSkeleton overlay />
           ) : null}
-        </View>
-        <HomeWidgetLine id={block.homeWidgetId} />
+        </Pressable>
+        {HAS_HOME_WIDGET ? <HomeWidgetLine id={block.homeWidgetId} /> : null}
+        {expanded ? (
+          <HomeWidgetViewer
+            id={block.homeWidgetId}
+            source={{ block, target: artifactTarget }}
+            onClose={() => setExpanded(false)}
+          />
+        ) : null}
       </View>
     );
   }

@@ -147,6 +147,7 @@ import { useReduceTransparency } from "../../../components/glass";
 import { GroupAvatar } from "../../../components/group-avatar";
 import { useInboxNow } from "../../../components/home/inbox-provider";
 import { useTabBarTop } from "../../../components/home/tab-bar";
+import { DrawingPreview } from "../../../components/home-widget-viewer";
 import { ImageStack } from "../../../components/image-stack";
 import { HandoffDivider, Interstitial } from "../../../components/interstitial";
 import { LinkMentionIcon } from "../../../components/link-mention-icon";
@@ -192,6 +193,8 @@ import {
   loadSessionToken,
   mergeMobileSnapshot,
   messagingProviderLabel,
+  newClientNonce,
+  refreshHomeWidgetLibrary,
   refreshHomeWidgets,
   rpc,
   selectedSpaceId,
@@ -272,12 +275,16 @@ import { shadowsForAppearance } from "../../../lib/theme";
 import type { ThreadScrollAction, ThreadScrollState } from "../../../lib/thread-scroll";
 import { ThreadScrollBehavior } from "../../../lib/thread-scroll";
 import { nativeTextStyle } from "../../../lib/typography";
-import type { ComposerContent, ThreadComposerOptions } from "../../../lib/use-thread-composer";
+import type {
+  ComposerContent,
+  ComposerHandle,
+  ThreadComposerOptions,
+} from "../../../lib/use-thread-composer";
 import { useThreadComposer } from "../../../lib/use-thread-composer";
 import { speakText } from "../../../lib/voice";
 
 type PendingAttachment = PickedAttachment & { threadKey: string };
-type ReplyTarget = { message: MobileMessage; messageId: EntryId };
+type ReplyTarget = { message: MobileMessage; messageId: EntryId; artifactId?: string };
 type NoteItem = Extract<ThreadItem, { kind: "note" }>;
 type CardTarget = { runId: string; entryId: string };
 
@@ -311,14 +318,6 @@ const WITHIN_GROUP_GAP = 3;
  * reactions, and a card's indent, line up under its group's prose in multi.
  * 0 in mono, which has no avatar column. */
 const FRAMED_INDENT = sizes.message + 8;
-
-function newClientNonce(): string {
-  const webCrypto = globalThis.crypto;
-  if (webCrypto && typeof webCrypto.randomUUID === "function") {
-    return webCrypto.randomUUID();
-  }
-  return `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
 
 function formatAttachmentSkip(item: { name: string; reason: string }): string {
   const name = item.name === "camera" ? t("Camera") : item.name;
@@ -513,11 +512,12 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   const keyboardSlide = useKeyboardSlide(keyboardSlides, closedBottomInset - 10);
   // What of the thread's top sits under the bar.
   const underBar = barTransparent ? headerHeight : 0;
-  const { botId, groupId, name, messageId } = useLocalSearchParams<{
+  const { botId, groupId, name, messageId, editWidget } = useLocalSearchParams<{
     botId?: string;
     groupId?: string;
     name?: string;
     messageId?: string;
+    editWidget?: string;
   }>();
   const inGroup = Boolean(groupId);
   const scroll = useRef<FlatList<ThreadRow>>(null);
@@ -600,7 +600,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   // Android only: the attach dialog's open state, closed by `presentAttachSheet` on every path
   // out, and as a safety net below when the app returns to the foreground.
   const [attachSheetOpen, setAttachSheetOpen] = useState(false);
-  const composer = useRef<{ load: (text: string) => void }>(null);
+  const composer = useRef<ComposerHandle>(null);
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
   const [rewindTarget, setRewindTarget] = useState<MobileMessage | null>(null);
   // ponytail: artifact ids ride along invisibly — mobile has no attachment chips to restore into.
@@ -1342,6 +1342,19 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
               cursor = Math.max(cursor, event.seq);
               retryMs = 250;
               const appended = appendedEntries(event);
+              if (
+                appended.some(
+                  (entry) =>
+                    entry.type === "home_widget.deleted" ||
+                    (entry.type === "assistant.text" &&
+                      entry.payload.blocks.some(
+                        (block) => block.kind === "widget" && block.homeWidgetId,
+                      )),
+                )
+              ) {
+                void refreshHomeWidgetLibrary();
+                void refreshHomeWidgets();
+              }
               if (appended.some((entry) => entry.type === "clear")) {
                 expandedHistoryThread.current = null;
                 pinnedAroundRef.current = null;
@@ -1444,6 +1457,30 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     setAttachmentNotice(null);
     setError(null);
   }, [threadKey]);
+
+  const pinnedMessageId = pinnedAroundRef.current?.messageId;
+  // A drawing can open another version in this same chat. Wait for its own page, even
+  // when the thread had already settled, then consume the jump so it can be used again.
+  useEffect(() => {
+    if (!threadSettled || (!editWidget && !messageId)) return;
+    if (messageId) {
+      if (pinnedMessageId !== messageId) return;
+      const message = repliedMessage(messageId as EntryId);
+      if (
+        !message?.blocks.some(
+          (block) =>
+            block.kind === "widget" &&
+            block.homeWidgetId &&
+            (!editWidget || block.artifactId === editWidget),
+        )
+      )
+        return;
+      if (editWidget)
+        setReplyTarget({ message, messageId: messageId as EntryId, artifactId: editWidget });
+    }
+    if (editWidget) composer.current?.prefill(messageId ? "" : editWidget);
+    router.setParams({ editWidget: undefined, messageId: undefined });
+  }, [threadSettled, editWidget, messageId, pinnedMessageId, router]);
 
   function cancelRewind() {
     setRewindTarget(null);
@@ -1607,6 +1644,15 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
         .then((token) => resumeLiveNotifications(currentApiBase(), token, selectedSpaceId() ?? ""))
         .catch(() => undefined);
       if (isCurrentTarget(botTarget, groupTarget)) {
+        // A delivered reply leaves the around-page. The inverted live list mounts at the latest message.
+        if (pinnedAroundRef.current) {
+          pinnedAroundRef.current = null;
+          jumpScrollTarget.current = null;
+          expandedHistoryThread.current = null;
+          scrollBehavior.current.jumpToLatest();
+          setThreadScrollState(scrollBehavior.current.state());
+          router.setParams({ messageId: undefined });
+        }
         await refresh();
       }
     } catch (err) {
@@ -2626,6 +2672,13 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   const renderItem = ({ item, index }: { item: ThreadRow; index: number }) =>
     renderRow(item, { previous: liveRows[index + 1] });
 
+  const replyDrawing = replyTarget?.message.blocks.find(
+    (block): block is Extract<MessageBlock, { kind: "widget" }> =>
+      block.kind === "widget" &&
+      !!block.homeWidgetId &&
+      (!replyTarget.artifactId || block.artifactId === replyTarget.artifactId),
+  );
+
   function renderThreadBody(
     composerHeight: number,
     onComposerLayout: (event: LayoutChangeEvent) => void,
@@ -3220,12 +3273,19 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
                 gap: 8,
               }}
             >
+              {replyDrawing && artifactTarget ? (
+                <DrawingPreview
+                  thumbnail
+                  target={artifactTarget}
+                  artifactId={replyDrawing.artifactId}
+                />
+              ) : null}
               <View style={{ flex: 1 }}>
                 <Text style={{ color: tokens.mutedForeground, fontSize: 12 }}>
                   {t("Replying to")}
                 </Text>
                 <Text style={{ color: tokens.foreground, fontSize: 13 }} numberOfLines={1}>
-                  {previewMessageText(replyTarget.message)}
+                  {replyDrawing?.title ?? previewMessageText(replyTarget.message)}
                 </Text>
               </View>
               <Pressable
@@ -4280,6 +4340,21 @@ function NoteRow({ item, isNew }: { item: NoteItem; isNew: boolean }) {
   const router = useRouter();
   if (item.type === "system.note") {
     return <Interstitial avatars={null}>{item.payload.text}</Interstitial>;
+  }
+  if (item.type === "home_widget.deleted") {
+    return (
+      <BubbleMeta
+        lines={[
+          {
+            id: item.id,
+            label: t("Widget deleted · {title}", { title: item.payload.title }),
+            icon: { ios: "trash", android: "trash-outline" },
+            live: isNew,
+          },
+        ]}
+        standalone
+      />
+    );
   }
   if (item.type === "skill.learnt") {
     const { skillId, name, change } = item.payload;

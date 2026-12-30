@@ -1,13 +1,17 @@
-import type { HomeWidgetList } from "@tangow/contracts";
-import type { t as translate } from "./i18n";
+import type { HomeWidgetLibrary, HomeWidgetList } from "@tangow/contracts";
+import { t as translate } from "./i18n";
 import { createSharedRead } from "./shared-read";
 
+export type HomeCard = HomeWidgetLibrary["widgets"][number];
+type Drawing = HomeCard["versions"][number];
+export const homeWidgetLibrary = createSharedRead<HomeWidgetLibrary | null>();
 export const homeWidgets = createSharedRead<HomeWidgetList>();
 const checked = new Set<string>();
 
 export function resetHomeWidgets() {
   checked.clear();
   homeWidgets.reset();
+  homeWidgetLibrary.reset();
 }
 
 function findWidget(list: HomeWidgetList, id: string) {
@@ -75,4 +79,29 @@ export function homeWidgetLine(
       choose,
     ],
   };
+}
+
+export function homeCardTitle(card: HomeCard) {
+  return card.isDefault
+    ? translate("Chosen by {bot}", { bot: card.botName ?? translate("Bot") })
+    : (card.title ?? translate("iOS widgets"));
+}
+
+export function widgetConversation(card: HomeCard, drawing: Drawing | undefined, edit: boolean) {
+  if (drawing && (!edit || drawing.editable)) {
+    return {
+      target: drawing,
+      messageId: drawing.messageId,
+      editWidget: edit ? drawing.artifactId : undefined,
+    };
+  }
+  return (
+    card.open && {
+      target: card.open,
+      messageId: undefined,
+      editWidget: edit
+        ? translate("In the widget “{title}”: ", { title: homeCardTitle(card) })
+        : undefined,
+    }
+  );
 }

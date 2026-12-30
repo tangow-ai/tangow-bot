@@ -659,3 +659,16 @@ function readStoredAppearance(storage: Pick<Storage, "getItem"> | null | undefin
 }
 
 export * from "./materials.js";
+
+/** Suggestions only. A dashed outline separates examples from the person's own cards. */
+export const suggestionCard = {
+  width: 300,
+  radius: 30,
+  borderWidth: 1.5,
+  borderStyle: "dashed",
+  borderOpacity: 0.28,
+  padding: 12,
+  gap: 14,
+  textInset: 6,
+  previewOpacity: { light: 0.62, dark: 0.68 },
+} as const;

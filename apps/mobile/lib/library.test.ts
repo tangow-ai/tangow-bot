@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 
+import type { HomeCard } from "./home-widgets";
 import type { LibraryEntry, LibraryLoads } from "./library";
 import {
   ALL_SPACES,
@@ -56,6 +57,62 @@ const TITLES = { other: "Other", bots: "Bots" };
 
 describe("libraryView", () => {
   const spaces = [space("perso"), space("work")];
+
+  const main: HomeCard = {
+    id: "main",
+    title: null,
+    botName: "Scout",
+    spaceId: "perso",
+    isDefault: true,
+    html: null,
+    shown: false,
+    open: null,
+    versions: [],
+  };
+  const primaryBot = { botId: "bot-1", spaceId: "perso", name: "Scout" };
+
+  it("only offers ideas until the first widget is visible on an enabled account", () => {
+    const rows = (
+      widgets: HomeCard[],
+      primary: typeof primaryBot | null = primaryBot,
+      filter = ALL_SPACES,
+    ) => {
+      const view = libraryView(filter, spaces, { perso: ok(), work: ok() }, TITLES, {
+        widgets,
+        primaryBot: primary,
+      });
+      return view.status === "ready" ? view.items.map((row) => row.type) : [];
+    };
+    expect(rows([])).toEqual([]);
+    expect(rows([{ ...main, shown: true }], primaryBot, "work")).toEqual([]);
+    expect(rows([main], null)).toEqual([]);
+    expect(rows([main])).toEqual(["title", "ideas"]);
+    expect(rows([{ ...main, shown: true }])).toEqual(["title", "shelf"]);
+    expect(rows([main, { ...main, isDefault: false, id: "trip" }])).toEqual(["title", "shelf"]);
+  });
+
+  it("keeps the server order above files, filters by space and hides an unused default", () => {
+    const trip = {
+      ...main,
+      id: "trip",
+      title: "Next train",
+      spaceId: "work",
+      isDefault: false,
+      shown: true,
+    };
+    const shelf = (filter: string, changes: Partial<HomeCard>) => {
+      const view = libraryView(filter, spaces, { perso: ok(entry("a")), work: ok() }, TITLES, {
+        primaryBot,
+        widgets: [trip, { ...main, ...changes }],
+      });
+      const row = view.status === "ready" && view.items[1];
+      return row && row.type === "shelf" ? row.entries.map((card) => card.id) : [];
+    };
+    expect(shelf(ALL_SPACES, {})).toEqual(["trip"]);
+    expect(shelf(ALL_SPACES, { html: "<div/>" })).toEqual(["trip", "main"]);
+    expect(shelf("perso", { shown: true })).toEqual(["main"]);
+    expect(shelf("work", { shown: true })).toEqual(["trip"]);
+  });
 
   it("shelves a channel's object by its section, a bot's own under Bots and the rest under Other", () => {
     const loads: LibraryLoads = {
