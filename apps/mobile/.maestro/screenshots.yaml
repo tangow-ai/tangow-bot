@@ -111,6 +111,36 @@ tags:
     visible: "launch-checklist.html.*"
     timeout: 10000
 - takeScreenshot: "04c-library"
+- extendedWaitUntil:
+    visible: "Spending, Shown · 2 versions"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: "04d-widget-shelf"
+- tapOn: "Spending, Shown · 2 versions"
+- assertVisible: "Version 2 of 2"
+- waitForAnimationToEnd
+- takeScreenshot: "04e-widget-viewer"
+- tapOn: "Delete"
+- assertVisible: "On the Home Screen, content chosen by .*"
+- takeScreenshot: "04f-widget-delete"
+- tapOn: "Cancel"
+- tapOn: "Version 2 of 2"
+- tapOn: "v1 · .*"
+- assertVisible: "Version 1 of 2"
+- assertVisible: "Show in conversation"
+- waitForAnimationToEnd
+- takeScreenshot: "04g-widget-history"
+- tapOn: "Close preview"
+- swipe:
+    from:
+      text: "Spending, Shown · 2 versions"
+    direction: LEFT
+- tapOn: "Chosen by .*"
+- assertVisible: "Show in conversation"
+- assertNotVisible: "Delete"
+- waitForAnimationToEnd
+- takeScreenshot: "04h-widget-default"
+- tapOn: "Close preview"
 - tapOn: "Home"
 
 - tapOn: "Search"
@@ -437,6 +467,11 @@ tags:
     file: subflows/open-link.yaml
     env:
       LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_BOT_ID}&name=Researcher"
+- extendedWaitUntil:
+    visible: "Widget deleted · Plants"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: "15-widget-deleted"
 - runFlow:
     when:
       platform: iOS
