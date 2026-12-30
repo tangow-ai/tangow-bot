@@ -117,11 +117,39 @@ test("a group's creator adds a person, who writes in it and leaves", async ({
   await captureScreenshot(page, testInfo, "group-people-thread-phone");
   await page.setViewportSize({ width: 1280, height: 720 });
 
-  // Grace sees who is in it and changes nothing, then leaves from the sidebar once she confirms.
+  // Both members can edit memory, even though only Ada manages the channel.
   await guest.getByTestId("bot-settings-trigger").click();
   const guestPanel = guest.getByTestId("side-panel");
   await expect(guestPanel.getByText("Ada Owner", { exact: true })).toBeVisible();
   await expect(guestPanel.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
+  const memory = guestPanel.getByTestId("channel-memory");
+  const field = memory.getByRole("textbox", { name: "Memory" });
+  await memory.getByRole("button", { name: "Add" }).click();
+  await field.fill("Kickoff is at noon.");
+  await field.press("Enter");
+  await memory.getByText("Kickoff is at noon.").click();
+  await field.fill("Kickoff is at two.");
+  await field.press("Enter");
+  await memory.getByText("Kickoff is at two.").click();
+  await captureScreenshot(guest, testInfo, "channel-memory");
+  await guest.setViewportSize({ width: 390, height: 844 });
+  await expect(field).toBeInViewport();
+  await captureScreenshot(guest, testInfo, "channel-memory-phone");
+  await guest.setViewportSize({ width: 1280, height: 720 });
+  await field.fill("Kickoff is at three.");
+  const groupId = new URL(page.url()).pathname.split("/").at(-1)!;
+  const [line] = await rpc<{ id: string }[]>(page, "memory/listRecords", { groupId });
+  await rpc(page, "memory/save", { groupId, id: line!.id, text: "Kickoff is at four." });
+  await field.press("Enter");
+  await expect(memory.getByRole("alert")).toHaveText(
+    "Memory changed elsewhere. Your edits weren’t saved.",
+  );
+  await expect(field).toHaveValue("Kickoff is at three.");
+  await memory.getByRole("button", { name: "Cancel" }).click();
+  await memory.getByText("Kickoff is at four.").click();
+  await memory.getByRole("button", { name: /^Delete / }).click();
+  await guest.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await expect(memory.getByText("Nothing yet")).toBeVisible();
   await guest.keyboard.press("Escape");
   const guestRow = guest
     .locator("aside")

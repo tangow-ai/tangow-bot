@@ -1,6 +1,6 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import type { MessageBlock } from "@tangow/contracts";
-import { stepCallTitle } from "@tangow/core";
+import type { StepCall, StepsBlock } from "@tangow/core";
+import { stepCalls } from "@tangow/core";
 import {
   Dialog,
   DialogContent,
@@ -8,18 +8,66 @@ import {
   formatShortDuration,
   ReasoningDisclosure,
 } from "@tangow/ui-web";
+import type { ReactNode } from "react";
 import { useState } from "react";
 import type { SessionViewTarget } from "../lib/thread-items";
 
-type StepsBlock = Extract<MessageBlock, { kind: "steps" }>;
-type StepCall = NonNullable<StepsBlock["steps"][number]["calls"]>[number];
-
-function callsOf(block: StepsBlock): StepCall[] {
-  return block.steps.flatMap((step) =>
-    step.calls?.length
-      ? step.calls.map((call) => ({ ...call, name: stepCallTitle(call) }))
-      : Array.from({ length: step.count }, () => ({ name: step.label, input: "", output: "" })),
+/**
+ * A line per tool call, each opening its input and output in a dialog, or a helper's own session
+ * when `onOpenSession` can show it. `lines` go in the disclosure, `detail` beside it.
+ */
+export function useStepCalls(
+  calls: readonly StepCall[],
+  onOpenSession?: (target: SessionViewTarget) => void,
+): { lines: ReactNode[]; detail: ReactNode } {
+  const { t } = useLingui();
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const openCall = openIndex === null ? undefined : calls[openIndex];
+  const lines = calls.map((call, i) => (
+    <button
+      key={i}
+      type="button"
+      onClick={() => {
+        const { sessionId, name } = call;
+        if (sessionId && onOpenSession) onOpenSession({ kind: "session", sessionId, title: name });
+        else setOpenIndex(i);
+      }}
+      className="self-start text-start duration-(--duration-hover) ease-quiet hover:text-foreground"
+      dir="auto"
+    >
+      {call.name}
+    </button>
+  ));
+  const detail = (
+    <Dialog
+      open={openCall !== undefined}
+      onOpenChange={(open) => {
+        if (!open) setOpenIndex(null);
+      }}
+    >
+      <DialogContent
+        data-testid="agent-steps-detail"
+        className="rk-scroll block max-h-[calc(100%-2rem)] w-[720px] overflow-y-auto overscroll-contain rounded-block p-6 sm:max-h-[calc(100%-5rem)] sm:max-w-[calc(100%-5rem)]"
+      >
+        <DialogTitle className="text-title font-medium text-foreground" dir="auto">
+          {openCall?.name ?? ""}
+        </DialogTitle>
+        {openCall ? (
+          openCall.input || openCall.output ? (
+            <>
+              <StepPayload label={t`Input`} value={openCall.input} />
+              <StepPayload label={t`Output`} value={openCall.output} />
+            </>
+          ) : (
+            <p className="mt-3 text-label text-muted-foreground/80">
+              <Trans>This call ran before step details were recorded.</Trans>
+            </p>
+          )
+        ) : null}
+      </DialogContent>
+    </Dialog>
   );
+  return { lines, detail };
 }
 
 /**
@@ -35,12 +83,10 @@ export function AgentSteps({
   live?: boolean;
   onOpenSession?: (target: SessionViewTarget) => void;
 }) {
-  const { t } = useLingui();
   const [expanded, setExpanded] = useState(false);
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
-  const calls = callsOf(block);
+  const calls = stepCalls(block);
+  const { lines, detail } = useStepCalls(calls, onOpenSession);
   if (calls.length === 0) return null;
-  const openCall = openIndex === null ? undefined : calls[openIndex];
   const stepCount = calls.length;
   const duration = block.durationMs === undefined ? null : formatShortDuration(block.durationMs);
   return (
@@ -60,50 +106,9 @@ export function AgentSteps({
           )
         }
       >
-        {calls.map((call, i) => (
-          <button
-            key={i}
-            type="button"
-            onClick={() => {
-              const { sessionId, name } = call;
-              if (sessionId && onOpenSession)
-                onOpenSession({ kind: "session", sessionId, title: name });
-              else setOpenIndex(i);
-            }}
-            className="self-start text-start duration-(--duration-hover) ease-quiet hover:text-foreground"
-            dir="auto"
-          >
-            {call.name}
-          </button>
-        ))}
+        {lines}
       </ReasoningDisclosure>
-      <Dialog
-        open={openCall !== undefined}
-        onOpenChange={(open) => {
-          if (!open) setOpenIndex(null);
-        }}
-      >
-        <DialogContent
-          data-testid="agent-steps-detail"
-          className="rk-scroll block max-h-[calc(100%-2rem)] w-[720px] overflow-y-auto overscroll-contain rounded-block p-6 sm:max-h-[calc(100%-5rem)] sm:max-w-[calc(100%-5rem)]"
-        >
-          <DialogTitle className="text-title font-medium text-foreground" dir="auto">
-            {openCall?.name ?? ""}
-          </DialogTitle>
-          {openCall ? (
-            openCall.input || openCall.output ? (
-              <>
-                <StepPayload label={t`Input`} value={openCall.input} />
-                <StepPayload label={t`Output`} value={openCall.output} />
-              </>
-            ) : (
-              <p className="mt-3 text-label text-muted-foreground/80">
-                <Trans>This call ran before step details were recorded.</Trans>
-              </p>
-            )
-          ) : null}
-        </DialogContent>
-      </Dialog>
+      {detail}
     </div>
   );
 }

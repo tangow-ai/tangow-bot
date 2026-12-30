@@ -1,5 +1,6 @@
 import type {
   AdapterContext,
+  MarkdownReadRequest,
   MemoryCommitRequest,
   MemoryExportRequest,
   MemoryReadRequest,
@@ -14,16 +15,18 @@ import type {
 import { ABOUT_YOU, MemoryEditError } from "@tangow/adapter-kit";
 import type { PrismaClient } from "@tangow/db";
 import {
+  activeFact,
   activeMemories,
   activeMemory,
   deleteActiveMemory,
+  lockGroupMemory,
   memoryLevel,
   Prisma,
   withTransactionRetry,
 } from "@tangow/db";
 import { editableMemory, factKey, lockFacts, requireMemorySpace, saveFact } from "./facts.js";
 
-function memoryLocation(request: MemoryReadRequest, context: AdapterContext) {
+function memoryLocation(request: MarkdownReadRequest, context: AdapterContext) {
   if (request.acrossSpaces) {
     return {
       userId: context.userId,
@@ -67,6 +70,22 @@ export class MarkdownMemoryStore implements MemoryStore {
   }
 
   async read(request: MemoryReadRequest, context: AdapterContext): Promise<MemorySnapshot> {
+    if (request.scope === "group") {
+      const memories = await this.prisma.memory.findMany({
+        where: {
+          ...activeMemories(context, request),
+          group: {
+            archivedAt: null,
+            people: { some: { userId: context.userId } },
+            members: { some: { botId: request.botId } },
+            space: { deletingAt: null, memberships: { some: { userId: context.userId } } },
+          },
+        },
+        select: { id: true, text: true, createdAt: true, seenIn: true },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      });
+      return { documents: [], memories };
+    }
     const target =
       request.scope === "user"
         ? { scope: request.acrossSpaces ? ("user" as const) : ("space" as const) }
@@ -124,7 +143,9 @@ export class MarkdownMemoryStore implements MemoryStore {
     tx: Prisma.TransactionClient,
     context: AdapterContext,
     edit: NonNullable<SaveMemoryRequest["replaces"]>,
+    groupId?: string,
   ) {
+    if (groupId) return editableMemory(tx, context, edit, undefined, groupId);
     const { userId } = context;
     const other =
       edit.otherBots && edit.personal === "user"
@@ -158,7 +179,11 @@ export class MarkdownMemoryStore implements MemoryStore {
   async save(request: SaveMemoryRequest, context: AdapterContext) {
     return this.prisma.$transaction(async (tx) => {
       const { replaces, text } = request;
-      const old = replaces ? await this.correction(tx, context, replaces) : undefined;
+      const groupId = request.scope === "group" ? request.groupId : undefined;
+      const channel = groupId ?? request.sourceGroupId;
+      if (channel && !(await lockGroupMemory(tx, context, channel, !groupId)))
+        throw new MemoryEditError();
+      const old = replaces ? await this.correction(tx, context, replaces, groupId) : undefined;
       const spaceId = request.scope === "space" ? request.spaceId : undefined;
       if (spaceId !== undefined) await requireMemorySpace(tx, context.userId, spaceId);
       const target =
@@ -179,7 +204,7 @@ export class MarkdownMemoryStore implements MemoryStore {
         const { count } =
           scope === memoryLevel(old) && key.spaceId === old.spaceId
             ? await tx.memory.updateMany({
-                where: { id: old.id, ...activeMemory },
+                where: { id: old.id, ...activeFact(groupId) },
                 data: { replacedById: saved.id },
               })
             : await deleteActiveMemory(
@@ -188,7 +213,7 @@ export class MarkdownMemoryStore implements MemoryStore {
                 old.id,
               );
         if (!count) {
-          await this.correction(tx, context, replaces);
+          await this.correction(tx, context, replaces, groupId);
           throw new MemoryEditError();
         }
       }

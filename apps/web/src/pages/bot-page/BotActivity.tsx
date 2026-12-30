@@ -7,9 +7,9 @@ import {
   ACTIVE_RUN_STATUSES,
   dayMarkers,
   foldActivity,
-  isWorkingStatus,
   recapView,
   reduceActivity,
+  runDetails,
   runTitle,
   threadTimeMarkerLabel,
 } from "@tangow/core";
@@ -48,6 +48,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { RunFacts } from "../../components/RunFacts";
 import { useDebugMode } from "../../lib/debug-mode";
 import { rpc } from "../../lib/rpc";
 import type { BotCommands } from "../shell/bot-commands";
@@ -134,25 +135,44 @@ function useBotActivity(botId: string, routineId: string | undefined, epoch: num
   return { read, load, showEarlier, retry };
 }
 
-/** What a finished run left in its thread, read when its result opens. */
-function useRunRecap(runId: string) {
-  const [read, setRead] = useState<RecapRead>({ kind: "loading" });
-  const load = useCallback(() => {
-    setRead({ kind: "loading" });
-    rpc.runs.recap({ runId }).then(
-      (recap) => setRead({ kind: "ready", recap }),
-      () => setRead({ kind: "failed" }),
+const readRecap = (runId: string) => rpc.runs.recap({ runId });
+/** Undefined when the run's log does not say, as for a run from before the log. */
+const readDetails = (runId: string) =>
+  rpc.runs.entries({ runId }).then(({ entries }) => runDetails(entries, runId));
+
+/**
+ * Something a run left, read when its result opens and again, in place, when its status changes.
+ * While the run is active, every list refresh brings a new row, which reads it again too.
+ */
+function useRunRead<T>(row: RunActivityRow, load: (runId: string) => Promise<T>) {
+  const { runId, status } = row;
+  const active = ACTIVE.has(status);
+  const version = active ? row : status;
+  const [read, setRead] = useState<T | "loading" | "failed">("loading");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let open = true;
+    load(runId).then(
+      (value) => open && setRead(value),
+      // A refresh that fails keeps what was read: the next one is seconds away.
+      () => open && setRead((last) => (active && last !== "loading" ? last : "failed")),
     );
-  }, [runId]);
-  useEffect(load, [load]);
-  return { read, retry: load };
+    return () => {
+      open = false;
+    };
+  }, [runId, load, active, version, attempt]);
+  const retry = () => {
+    setRead("loading");
+    setAttempt((value) => value + 1);
+  };
+  return { read, retry };
 }
 
 /** On a routine's own page every line is that routine: lines lead with their time instead. */
 const OneRoutine = createContext(false);
 
-/** In debug mode a run line opens the run's whole log instead of its recap. */
-const ViewRun = createContext<BotCommands["viewRun"] | null>(null);
+/** Opens a run: its result, or its whole log in debug mode. */
+const ViewRun = createContext<(row: RunActivityRow, title: string) => void>(() => {});
 
 type StateWord = "done" | "failed" | "cancelled" | "running" | "waiting";
 
@@ -201,27 +221,28 @@ type BotActivityProps = {
 
 /**
  * The bot's runs, the routines it was given and its own creation, grouped by day; with
- * `routineId`, only that routine's runs. A finished run opens its result in a dialog, with a way into the chat
+ * `routineId`, only that routine's runs. A run opens its result and details in a dialog, with a way into the chat
  * unless it is a background task; a routine's creation opens the routine. With `onWriteInstructions` (a bot with no instructions
  * yet) its creation offers to write them. In debug mode a run opens its whole log.
  */
-export function BotActivity(props: BotActivityProps) {
-  const debug = useDebugMode();
-  return (
-    <ViewRun.Provider value={debug ? props.commands.viewRun : null}>
-      <ActivityList {...props} />
-    </ViewRun.Provider>
-  );
-}
-
-function ActivityList({
+export function BotActivity({
   botId,
   routineId,
   commands,
   onOpenRoutine,
   onWriteInstructions,
 }: BotActivityProps) {
-  const { openRun } = commands;
+  const { openRun, viewRun } = commands;
+  const debug = useDebugMode();
+  // Held here, not by the line: a run that ends moves to another day, and its dialog stays open.
+  const [report, setReport] = useState<{ row: RunActivityRow; title: string } | null>(null);
+  const view = useCallback(
+    (row: RunActivityRow, title: string) => {
+      if (debug) viewRun({ ...row, title });
+      else setReport({ row, title });
+    },
+    [debug, viewRun],
+  );
   const { t, i18n } = useLingui();
   const { read, load, showEarlier, retry } = useBotActivity(
     botId,
@@ -256,60 +277,73 @@ function ActivityList({
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   // A routine's own page lists every run: folding would hide the history it is there to show.
   const days = dayMarkers(foldActivity(read.entries, { fold: !routineId }), timeZone);
+  const reported = report
+    ? (read.entries.flatMap((entry) =>
+        entry.kind === "routine_run" && entry.run.runId === report.row.runId ? [entry.run] : [],
+      )[0] ?? report.row)
+    : null;
   return (
     <OneRoutine.Provider value={Boolean(routineId)}>
-      <div data-testid="bot-activity" className="flex flex-col">
-        {days.map(({ day, at, items }) => (
-          <section key={day ?? "now"} className="flex flex-col not-first:pt-3">
-            <h3 className="mx-3.5 pb-1.5 text-label text-muted-foreground">
-              {day
-                ? threadTimeMarkerLabel(at, {
-                    locale,
-                    today: t`Today`,
-                    yesterday: t`Yesterday`,
-                    withTime: false,
-                  })
-                : t`In progress`}
-            </h3>
-            <div className={DAY_CARD}>
-              {items.map((item) => (
-                <ActivityLine
-                  key={itemKey(item)}
-                  item={item}
-                  openRun={openRun}
-                  onStop={stop}
-                  onOpenRoutine={onOpenRoutine}
-                  onWriteInstructions={onWriteInstructions}
-                />
-              ))}
-            </div>
-          </section>
-        ))}
-        {read.next ? (
-          <Button
-            variant="tertiary"
-            size="capsule"
-            className="ms-0.5 mt-2 self-start"
-            disabled={read.earlier === "loading"}
-            onClick={() => void showEarlier()}
-          >
-            {read.earlier === "failed" ? t`Could not load · Retry` : t`Show earlier`}
-          </Button>
+      <ViewRun.Provider value={view}>
+        <div data-testid="bot-activity" className="flex flex-col">
+          {days.map(({ day, at, items }) => (
+            <section key={day ?? "now"} className="flex flex-col not-first:pt-3">
+              <h3 className="mx-3.5 pb-1.5 text-label text-muted-foreground">
+                {day
+                  ? threadTimeMarkerLabel(at, {
+                      locale,
+                      today: t`Today`,
+                      yesterday: t`Yesterday`,
+                      withTime: false,
+                    })
+                  : t`In progress`}
+              </h3>
+              <div className={DAY_CARD}>
+                {items.map((item) => (
+                  <ActivityLine
+                    key={itemKey(item)}
+                    item={item}
+                    onStop={stop}
+                    onOpenRoutine={onOpenRoutine}
+                    onWriteInstructions={onWriteInstructions}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
+          {read.next ? (
+            <Button
+              variant="tertiary"
+              size="capsule"
+              className="ms-0.5 mt-2 self-start"
+              disabled={read.earlier === "loading"}
+              onClick={() => void showEarlier()}
+            >
+              {read.earlier === "failed" ? t`Could not load · Retry` : t`Show earlier`}
+            </Button>
+          ) : null}
+        </div>
+        {report && reported ? (
+          <RunReport
+            key={reported.runId}
+            row={reported}
+            title={report.title}
+            openRun={openRun}
+            onClose={() => setReport(null)}
+          />
         ) : null}
-      </div>
+      </ViewRun.Provider>
     </OneRoutine.Provider>
   );
 }
 
 function ActivityLine({
   item,
-  openRun,
   onStop,
   onOpenRoutine,
   onWriteInstructions,
 }: {
   item: ActivityItem;
-  openRun: OpenRun;
   onStop: (runId: string) => Promise<void>;
   onOpenRoutine?: (routineId: string) => void;
   onWriteInstructions?: () => void;
@@ -320,10 +354,10 @@ function ActivityLine({
       return isTask(item.row) && ACTIVE.has(item.row.status) ? (
         <HelperLine row={item.row} onStop={onStop} />
       ) : (
-        <RunLine row={item.row} openRun={openRun} />
+        <RunLine row={item.row} />
       );
     case "folded":
-      return <FoldedLine name={item.name} runs={item.runs} openRun={openRun} />;
+      return <FoldedLine name={item.name} runs={item.runs} />;
     case "routine_created": {
       const by = item.byBotName;
       return (
@@ -452,23 +486,26 @@ function HelperLine({
   );
 }
 
-function RunLine({ row, openRun }: { row: RunActivityRow; openRun: OpenRun }) {
+function RunLine({ row }: { row: RunActivityRow }) {
   const run = useRunWords();
   const viewRun = useContext(ViewRun);
   const oneRoutine = useContext(OneRoutine);
-  const [reportOpen, setReportOpen] = useState(false);
   const state = RUN_STATE[row.status];
   const name = runTitle(row, run.title);
   const word = run.words[state.word];
   const reason = row.status === "failed" ? run.reason(row.failureKind) : null;
   const time = run.time(row.createdAt);
   const title = oneRoutine ? time : name;
-  // A run the bot is still working on has nothing to read yet, except its log in debug mode; one
-  // waiting on the person opens like a finished one, with the way into its chat.
-  const inert = !viewRun && isWorkingStatus(row.status);
   const label = [title, reason, word, oneRoutine ? null : time].filter(Boolean).join(", ");
-  const content = (
-    <>
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-label={label}
+      onClick={() => viewRun(row, name)}
+      data-testid="activity-run"
+      className={LINE}
+    >
       <state.Icon
         className={`size-4.5 shrink-0 ${state.tone} ${state.filled ? FILLED : ""}`}
         {...(state.filled ? { fill: "currentColor" } : {})}
@@ -495,65 +532,42 @@ function RunLine({ row, openRun }: { row: RunActivityRow; openRun: OpenRun }) {
           {word}
         </span>
       )}
-      {inert ? <span className="w-3.5 shrink-0" /> : <Disclosure />}
-    </>
-  );
-  if (inert) {
-    return (
-      <div data-testid="activity-run" className={STATIC_LINE}>
-        {content}
-      </div>
-    );
-  }
-  return (
-    <div>
-      <button
-        type="button"
-        aria-haspopup={viewRun ? undefined : "dialog"}
-        aria-label={label}
-        onClick={() => {
-          if (viewRun) viewRun({ ...row, title: name });
-          else setReportOpen(true);
-        }}
-        data-testid="activity-run"
-        className={LINE}
-      >
-        {content}
-      </button>
-      {reportOpen ? (
-        <RunReport
-          row={row}
-          title={name}
-          description={[time, word, reason].filter(Boolean).join(" · ")}
-          openRun={openRun}
-          onClose={() => setReportOpen(false)}
-        />
-      ) : null}
-    </div>
+      <Disclosure />
+    </button>
   );
 }
 
 /**
- * A finished run's whole result in its own dialog: the chat's markdown, scrolled, and for a run
- * that is not a background task the way into its chat. Reads the recap only while it is open.
+ * A run's whole result in its own dialog: what it recorded about itself, folded, then the chat's
+ * markdown, scrolled, and for a run that is not a background task the way into its chat. Reads
+ * both only while it is open.
  */
 function RunReport({
   row,
   title,
-  description,
   openRun,
   onClose,
 }: {
   row: RunActivityRow;
   title: string;
-  description: string;
   openRun: OpenRun;
   onClose: () => void;
 }) {
   const { t } = useLingui();
-  const recap = useRunRecap(row.runId);
-  const { body, opensChat, jumpTo } = recapView(recap.read, {
-    failed: row.status === "failed",
+  const run = useRunWords();
+  const description = [
+    run.time(row.createdAt),
+    run.words[RUN_STATE[row.status].word],
+    row.status === "failed" ? run.reason(row.failureKind) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const recap = useRunRead(row, readRecap);
+  const details = useRunRead(row, readDetails);
+  const recapRead: RecapRead =
+    typeof recap.read === "string" ? { kind: recap.read } : { kind: "ready", recap: recap.read };
+  const { body, opensChat, jumpTo } = recapView(recapRead, {
+    status: row.status,
     sourceMessageId: row.sourceMessageId,
   });
   const openChat =
@@ -586,14 +600,32 @@ function RunReport({
             <X />
           </DialogClose>
         </div>
-        <div className="rk-scroll -mx-4 flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-2">
+        <div className="rk-scroll -mx-4 flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pb-2">
+          {details.read === "loading" ? (
+            <Skeleton className="h-4 w-1/2 shrink-0" />
+          ) : details.read === "failed" ? (
+            // One retry is enough when neither could be read.
+            body.kind === "failed" ? null : (
+              <CouldNotLoad onRetry={details.retry} className="text-meta" />
+            )
+          ) : details.read ? (
+            <div data-testid="run-details">
+              <RunFacts details={details.read} />
+            </div>
+          ) : null}
           {body.kind === "loading" ? (
             <div aria-busy className="flex w-full flex-col gap-2 py-1">
               <Skeleton className="h-3.5 w-4/5" />
               <Skeleton className="h-3.5 w-3/5" />
             </div>
           ) : body.kind === "failed" ? (
-            <CouldNotLoad onRetry={recap.retry} className="text-meta" />
+            <CouldNotLoad
+              onRetry={() => {
+                recap.retry();
+                if (details.read === "failed") details.retry();
+              }}
+              className="text-meta"
+            />
           ) : body.kind === "text" ? (
             <div dir="auto">
               <ChatMarkdown allowImages={false}>
@@ -663,15 +695,7 @@ function CreationLine({
   );
 }
 
-function FoldedLine({
-  name,
-  runs,
-  openRun,
-}: {
-  name: string | null;
-  runs: RunActivityRow[];
-  openRun: OpenRun;
-}) {
+function FoldedLine({ name, runs }: { name: string | null; runs: RunActivityRow[] }) {
   const run = useRunWords();
   const [open, setOpen] = useState(false);
   const title = name ?? run.title.routine;
@@ -707,7 +731,7 @@ function FoldedLine({
       {open ? (
         <div className="ms-7">
           {runs.map((row) => (
-            <RunLine key={row.runId} row={row} openRun={openRun} />
+            <RunLine key={row.runId} row={row} />
           ))}
         </div>
       ) : null}

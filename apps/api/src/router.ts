@@ -247,9 +247,11 @@ import { buildMcpUpdateMaterial } from "./mcp-material.js";
 import { createMcpServer, mcpServerDto } from "./mcp-servers.js";
 import {
   accountMemories,
+  deleteGroupMemory,
   deleteMemory,
   documentDto,
   exportMemories,
+  listGroupMemories,
   listMemories,
   personalMemory,
   saveMemory,
@@ -2992,13 +2994,17 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         saveMemory(deps, context.actor, input),
       ),
       listRecords: authed.memory.listRecords.handler(({ context, input }) =>
-        listMemories(deps.prisma, context.actor, input.botId, input.removed, cachedAppName),
+        "groupId" in input
+          ? listGroupMemories(deps.prisma, context.actor, input.groupId)
+          : listMemories(deps.prisma, context.actor, input.botId, input.removed, cachedAppName),
       ),
       restore: authed.memory.restore.handler(({ context, input }) =>
         restoreMemory(deps.prisma, context.actor, input.id),
       ),
       delete: authed.memory.delete.handler(({ context, input }) =>
-        deleteMemory(deps.prisma, context.actor, input.id, input.account),
+        "groupId" in input
+          ? deleteGroupMemory(deps.prisma, context.actor, input)
+          : deleteMemory(deps.prisma, context.actor, input.id, input.account),
       ),
       list: authed.memory.list.handler(async ({ context, input }) => {
         const docs = await deps.prisma.memoryDocument.findMany({
