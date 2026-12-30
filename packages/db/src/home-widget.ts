@@ -191,6 +191,8 @@ export async function listHomeWidgets(
     widgets: widgets.map((widget) => {
       const latest = widget.versions[0];
       const current = currentVersion(latest);
+      const expired = current?.expiresAt && !current.frames.length;
+      const prior = previous ?? (id && expired ? latest : null);
       return {
         id: widget.id,
         title: widget.title,
@@ -199,7 +201,7 @@ export async function listHomeWidgets(
         summary: current?.frames[0]?.summary ?? null,
         expires_at: current?.expiresAt ?? null,
         ...(id && { input: current?.frames.length ? latest?.input : null }),
-        ...(previous && { version_input: previous.input }),
+        ...(prior && { version_input: prior.input }),
       };
     }),
   };

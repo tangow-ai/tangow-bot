@@ -597,6 +597,9 @@ describeWithDatabase("API authorization and resource isolation", () => {
       { isDefault: true, spaceId, html: expect.stringContaining(latest.summary!), versions: [] },
     ]);
     await write("Expired", -1);
+    expect(await listHomeWidgets(handles.prisma, run, latest.widgetId)).toMatchObject({
+      widgets: [{ input: null, version_input: { summary: "Expired" } }],
+    });
     expect((await library()).widgets[0]?.html).toBeNull();
     expect(await rpc(app, owner, "homeWidget/get", { format })).toMatchObject({ frames: [] });
   });
