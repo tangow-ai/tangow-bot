@@ -7,14 +7,18 @@ import type { HarnessDeps, ModelAccess } from "./harness-registry.js";
 import {
   agentModelChoice,
   bindHarnesses,
+  defaultHarness,
   memberModelSelect,
   modelConnections,
 } from "./harness-registry.js";
 import { localMemoryOnly, memoryLabels } from "./memory-tools.js";
 import { connectedModelIssue } from "./model-selection.js";
-import { parseModelSecret } from "./pi-oauth.js";
+import { ModelSignInError, parseModelSecret } from "./pi-oauth.js";
 
-/** Resolve the bot's own model for a memory task outside a chat run. */
+/**
+ * Resolve the bot's own model for a memory task outside a chat run.
+ * `signedOut` is true only for a hosted model. A missing connection may have been local.
+ */
 export async function memoryHarness(
   deps: HarnessDeps,
   scope: { userId: string; spaceId: string },
@@ -36,9 +40,16 @@ export async function memoryHarness(
     hasImages: false,
     secrets,
     classify: "everyday",
+  }).catch((error: unknown) => {
+    if (error instanceof ModelSignInError) return error;
+    throw error;
   });
   signal.throwIfAborted();
-  if ("error" in selected) return selected;
+  if (selected instanceof ModelSignInError)
+    return { bindRun, error: selected.message, signedOut: true };
+  // Claude Code and Codex are always hosted.
+  if ("error" in selected)
+    return { bindRun, error: selected.error, signedOut: choice.harness !== defaultHarness };
   return {
     bindRun,
     model: selected.model,
@@ -47,16 +58,19 @@ export async function memoryHarness(
   };
 }
 
-/** Undefined keeps the default. Null signals an unavailable saved model. */
+/**
+ * Undefined keeps the default. Null signals an unavailable saved model.
+ * Pass no parent only when the bot's own model is known to be hosted.
+ */
 export async function memoryModel(
   purpose: "search" | "night",
   { prisma }: ModelAccess,
   actor: { userId: string; spaceId: string },
-  parent: AgentRunModel,
+  parent: AgentRunModel | undefined,
   bindRun: ReturnType<typeof bindHarnesses>,
   secrets: string[],
 ) {
-  if (localMemoryOnly(parent)) return;
+  if (parent && localMemoryOnly(parent)) return;
   const { userId } = actor;
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
