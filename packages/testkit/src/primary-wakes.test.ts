@@ -10,6 +10,7 @@ import { ONCE_ROUTINE_CRON } from "@tangow/core";
 import {
   appendSessionEntryInTransaction,
   createGroupInTransaction,
+  createGroupRepos,
   createThreadMessageInTransaction,
   dismissProposalWithTextInTransaction,
   syncWakeRoutines,
@@ -483,6 +484,52 @@ it("shows a group the widgets that belong to it, never one of the person's own",
   expect(await prisma.artifact.findMany({ where: { isWidget: true } })).toMatchObject([
     { name: "trip.html", groupId: group.id },
   ]);
+}, 60_000);
+
+it("shows only the group's own deletion in its conversation and preview", async () => {
+  const remove = (id: string): ModelEmulatorStep => ({
+    expect() {},
+    response: { type: "tool", name: "delete_home_widget", id, arguments: { id } },
+  });
+  const { run } = await primaryBot([
+    remove("shared"),
+    remove("personal"),
+    {
+      expect() {},
+      response: { type: "tool", id: "say", name: "message_user", arguments: { message: "Done." } },
+    },
+    { expect() {}, response: { type: "text", text: "" } },
+  ]);
+  const { prisma, userId, spaceId, bot } = run;
+  const actor = { userId, spaceId, email: "owner@example.test", isDeploymentOwner: false };
+  const group = await prisma.$transaction((tx) =>
+    createGroupInTransaction(tx, actor, { name: "Family", botIds: [bot.id] }),
+  );
+  const owner = { userId, spaceId, botId: bot.id };
+  await prisma.homeWidget.createMany({
+    data: [
+      { userId, defaultOf: userId },
+      { ...owner, id: "shared", title: "Trip", groupId: group.id },
+      { ...owner, id: "personal", title: "Money" },
+    ],
+  });
+  const prompt = "Delete both widgets.";
+  const { runId } = await run.events.sendUserMessage({
+    ...owner,
+    threadId: group.thread!.id,
+    blocks: [{ kind: "text", text: prompt }],
+    prompt,
+    trigger: "user",
+  });
+  await run.continueRun(runId!);
+  run.model.assertComplete();
+  expect(await prisma.homeWidget.count({ where: { defaultOf: null } })).toBe(0);
+  expect(await createGroupRepos(prisma).listGroups(actor)).toMatchObject([
+    { preview: "Widget deleted · Trip" },
+  ]);
+  expect(
+    await prisma.sessionEntry.findMany({ where: { runId, type: "home_widget.deleted" } }),
+  ).toMatchObject([{ payload: { title: "Trip" } }]);
 }, 60_000);
 
 it("lets a personal routine create a widget without approval and a wake update it silently", async () => {

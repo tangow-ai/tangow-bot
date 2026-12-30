@@ -41,14 +41,14 @@ export async function deleteHomeWidget(db: PrismaClient, run: WidgetRun, id: str
   const widget = await db.homeWidget
     .delete({
       where: { id, AND: reachable(run) },
-      select: { title: true },
+      select: { title: true, groupId: true },
     })
     .catch((error) => {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025")
         return null;
       throw error;
     });
-  if (widget) return { ok: true, id, title: widget.title };
+  if (widget) return { ok: true, id, ...widget };
   return (await db.homeWidget.findFirst({ where: { id, ...ownDefault(run) } }))
     ? clearDefault
     : missing;

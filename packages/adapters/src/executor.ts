@@ -5357,6 +5357,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
             }
             return finish(await saveRoutineState(deps, routineStateId, state));
           }
+          // A group never sees a drawing or deletion for a widget that belongs elsewhere.
+          const visibleWidget = (groupId: string | null) =>
+            !thread.groupId || groupId === thread.groupId;
           if (name === "list_home_widgets" || name === "delete_home_widget") {
             const { id, version } = args;
             if (name === "list_home_widgets" && id === undefined && version === undefined)
@@ -5370,8 +5373,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
             if (name === "list_home_widgets")
               return finish(await listHomeWidgets(deps.prisma, run, id, version));
             const deleted = await deleteHomeWidget(deps.prisma, run, id);
-            if ("ok" in deleted) hasRunLines = true;
-            return finish(deleted);
+            if ("error" in deleted) return finish(deleted);
+            const { groupId, ...result } = deleted;
+            if (!visibleWidget(groupId)) return finish({ ok: true });
+            hasRunLines = true;
+            return finish(result);
           }
           if (widget && widgetTime) {
             const saved = await appendHomeWidgetVersion(
@@ -5392,10 +5398,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 : undefined;
             const [frame] = widget.frames;
             let pictured = false;
-            // A group never sees a widget that belongs to one person.
-            const visible = !thread.groupId || groupId === thread.groupId;
             // A wake or a routine changes a widget without a word.
-            if (frame && visible && userInitiated && deps.artifacts) {
+            if (frame && visibleWidget(groupId) && userInitiated && deps.artifacts) {
               const title = saved.title ?? frame.summary;
               try {
                 const artifactId = await storeWidgetArtifact(

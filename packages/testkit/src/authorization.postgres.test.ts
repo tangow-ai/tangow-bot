@@ -736,7 +736,11 @@ describeWithDatabase("API authorization and resource isolation", () => {
       primaryBot: { botId: gardener.id, spaceId: space },
     });
     expect((await library()).widgets.find((widget) => widget.id === id)?.html).toBeNull();
-    expect(await deleteHomeWidget(db, primary, id)).toEqual({ ok: true, id, title: "Plants" });
+    expect(await deleteHomeWidget(db, primary, id)).toMatchObject({
+      ok: true,
+      id,
+      title: "Plants",
+    });
     expect(await versions()).toBe(0);
     expect(await appendHomeWidgetVersion(db, garden, version("Old routine"), { id })).toEqual(
       missing,
