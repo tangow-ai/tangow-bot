@@ -3,8 +3,8 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { Space } from "@tangow/contracts";
 import { EntryId } from "@tangow/contracts";
 import { isPreviewablePdf, libraryPreviewFamily, opensInReader } from "@tangow/core";
-import type { HomeCard } from "@tangow/core/home-widget";
-import { homeWidgetIdeas, homeWidgetShelf } from "@tangow/core/home-widget";
+import type { HomeCard } from "@tangow/core/home-widget/library";
+import { homeWidgetShelf } from "@tangow/core/home-widget/library";
 import { sizes, suggestionCard } from "@tangow/ui-tokens";
 import {
   Button,
@@ -17,10 +17,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   Spinner,
-  SuggestionCard,
 } from "@tangow/ui-web";
 import { Check, ChevronDown, Library, Plus } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArtifactFileCard, MarkdownPreviewDialog } from "../../components/ArtifactFileCard";
 import { SectionIcon } from "../../components/section-icon";
@@ -36,7 +35,6 @@ import {
 import { openPdfInTab, pdfOpening } from "../../lib/pdf-open";
 import { relativeTime } from "../../lib/relative-time";
 import { rpc } from "../../lib/rpc";
-import { normalizeUiLocale } from "../../lib/ui-locale";
 import type { HomeWidgets } from "./home-widgets";
 import { homeCardTitle } from "./home-widgets";
 import { ImageViewer } from "./image-viewer";
@@ -45,6 +43,8 @@ import { CardPreview, LibraryPile, targetOf } from "./library-card-preview";
 import { newClientNonce } from "./use-thread-send";
 import { VersionPicker } from "./version-picker";
 import { HomeWidgetPreview, WidgetViewer } from "./widget-block";
+
+const WidgetIdeas = lazy(() => import("./widget-ideas"));
 
 const SHELF =
   "-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3.5 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] md:-mx-8 md:scroll-px-8 md:px-8 [&::-webkit-scrollbar]:hidden";
@@ -280,7 +280,9 @@ export function LibraryPage({
   };
   // Spaces answer one by one: the page shows what has come, and speaks only once all have.
   const states = library.map((entry) => entry.state);
+  const loadingWidgets = widgets.library === undefined && !widgets.failed;
   const loading = states.every((state) => state === "loading");
+  const spinner = <Spinner className="mx-auto mt-16 text-muted-foreground" />;
   const allFailed = states.length > 0 && states.every((state) => state === "error");
   const empty =
     !widgetShelf &&
@@ -345,99 +347,100 @@ export function LibraryPage({
             </DropdownMenu>
           ) : null}
         </h1>
-        {widgetShelf ? <WidgetShelf shelf={widgetShelf} widgets={widgets} /> : null}
-        {loading && !widgetShelf ? (
-          <Spinner className="mx-auto mt-16 text-muted-foreground" />
-        ) : null}
-        {allFailed || widgets.failed ? (
-          <div
-            role="alert"
-            className="flex items-center gap-3 pt-6 text-body text-muted-foreground"
-          >
-            <Trans>Could not load the Library.</Trans>
-            <Button
-              variant="capsuleSecondary"
-              size="capsule"
-              onClick={() => {
-                if (allFailed) load(shownIds);
-                void widgets.refresh();
-              }}
+        {/* Reveal the shelves together so the examples never push the files down. */}
+        <Suspense fallback={spinner}>
+          {widgetShelf ? <WidgetShelf shelf={widgetShelf} widgets={widgets} /> : null}
+          {(loading || loadingWidgets) && !widgetShelf ? spinner : null}
+          {allFailed || widgets.failed ? (
+            <div
+              role="alert"
+              className="flex items-center gap-3 pt-6 text-body text-muted-foreground"
             >
-              {t`Retry`}
-            </Button>
-          </div>
-        ) : null}
-        {empty ? (
-          <div className="flex animate-arrive flex-col items-center gap-3.5 pt-18 text-center">
-            <span className="grid size-16 place-items-center rounded-full bg-muted text-muted-foreground">
-              <Library className="size-7" aria-hidden />
-            </span>
-            <p className="max-w-65 text-body text-balance text-muted-foreground">
-              <Trans>What your bots make shows up here.</Trans>
-            </p>
-          </div>
-        ) : null}
-        {allFailed
-          ? null
-          : library.map(({ space, state, shelves }) => (
-              <div key={space.id} data-testid="library-space" className="pt-8">
-                {showNames && shelves.length > 0 ? (
-                  <p dir="auto" className="pb-2 text-meta text-muted-foreground">
-                    {space.name}
-                  </p>
-                ) : null}
-                {state === "error" ? (
-                  <div
-                    role="alert"
-                    className="flex items-center gap-3 text-body text-muted-foreground"
-                  >
-                    {t`Could not load ${space.name}.`}
-                    <Button
-                      variant="capsuleSecondary"
-                      size="capsule"
-                      onClick={() => load([space.id])}
+              <Trans>Could not load the Library.</Trans>
+              <Button
+                variant="capsuleSecondary"
+                size="capsule"
+                onClick={() => {
+                  if (allFailed) load(shownIds);
+                  void widgets.refresh();
+                }}
+              >
+                {t`Retry`}
+              </Button>
+            </div>
+          ) : null}
+          {empty ? (
+            <div className="flex animate-arrive flex-col items-center gap-3.5 pt-18 text-center">
+              <span className="grid size-16 place-items-center rounded-full bg-muted text-muted-foreground">
+                <Library className="size-7" aria-hidden />
+              </span>
+              <p className="max-w-65 text-body text-balance text-muted-foreground">
+                <Trans>What your bots make shows up here.</Trans>
+              </p>
+            </div>
+          ) : null}
+          {allFailed || loadingWidgets
+            ? null
+            : library.map(({ space, state, shelves }) => (
+                <div key={space.id} data-testid="library-space" className="pt-8">
+                  {showNames && shelves.length > 0 ? (
+                    <p dir="auto" className="pb-2 text-meta text-muted-foreground">
+                      {space.name}
+                    </p>
+                  ) : null}
+                  {state === "error" ? (
+                    <div
+                      role="alert"
+                      className="flex items-center gap-3 text-body text-muted-foreground"
                     >
-                      {t`Retry`}
-                    </Button>
-                  </div>
-                ) : null}
-                {shelves.map((shelf) => {
-                  const icon = space.botSections.find(
-                    (section) => `section:${section.id}` === shelf.key,
-                  )?.icon;
-                  return (
-                    <div key={shelf.key} className="pb-6">
-                      {shelf.titled ? (
-                        <h2 className={SHELF_TITLE}>
-                          {icon ? (
-                            <SectionIcon id={icon} className="size-library-shelf-icon" />
-                          ) : null}
-                          <span dir="auto" className="min-w-0 truncate">
-                            {shelf.key === "unassigned"
-                              ? t`Other`
-                              : shelf.key === "bots"
-                                ? t`Bots`
-                                : shelf.title}
-                          </span>
-                          <span className="text-body font-normal text-muted-foreground tabular-nums">
-                            {shelf.bots.length}
-                          </span>
-                        </h2>
-                      ) : null}
-                      <ul className={SHELF}>
-                        {shelf.bots.map((object) => (
-                          <LibraryCard
-                            key={object.id}
-                            object={object}
-                            onOpen={() => open(object)}
-                          />
-                        ))}
-                      </ul>
+                      {t`Could not load ${space.name}.`}
+                      <Button
+                        variant="capsuleSecondary"
+                        size="capsule"
+                        onClick={() => load([space.id])}
+                      >
+                        {t`Retry`}
+                      </Button>
                     </div>
-                  );
-                })}
-              </div>
-            ))}
+                  ) : null}
+                  {shelves.map((shelf) => {
+                    const icon = space.botSections.find(
+                      (section) => `section:${section.id}` === shelf.key,
+                    )?.icon;
+                    return (
+                      <div key={shelf.key} className="pb-6">
+                        {shelf.titled ? (
+                          <h2 className={SHELF_TITLE}>
+                            {icon ? (
+                              <SectionIcon id={icon} className="size-library-shelf-icon" />
+                            ) : null}
+                            <span dir="auto" className="min-w-0 truncate">
+                              {shelf.key === "unassigned"
+                                ? t`Other`
+                                : shelf.key === "bots"
+                                  ? t`Bots`
+                                  : shelf.title}
+                            </span>
+                            <span className="text-body font-normal text-muted-foreground tabular-nums">
+                              {shelf.bots.length}
+                            </span>
+                          </h2>
+                        ) : null}
+                        <ul className={SHELF}>
+                          {shelf.bots.map((object) => (
+                            <LibraryCard
+                              key={object.id}
+                              object={object}
+                              onOpen={() => open(object)}
+                            />
+                          ))}
+                        </ul>
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+        </Suspense>
       </div>
       {opened ? (
         <LibraryViewer
@@ -524,38 +527,8 @@ function WidgetShelf({
           ))}
         </ul>
       ) : (
-        <WidgetIdeas primary={primary} openChat={widgets.openChat} />
+        <WidgetIdeas className={cn(SHELF, "gap-3")} primary={primary} openChat={widgets.openChat} />
       )}
     </section>
-  );
-}
-
-function WidgetIdeas({
-  primary,
-  openChat,
-}: {
-  primary: WidgetShelfData["primary"];
-  openChat: HomeWidgets["openChat"];
-}) {
-  const { i18n } = useLingui();
-  const { intro, action, cards } = useMemo(
-    () => homeWidgetIdeas(normalizeUiLocale(i18n.locale), primary.name),
-    [i18n.locale, primary.name],
-  );
-  return (
-    <>
-      <p className="pt-1.5 pb-2 text-working text-muted-foreground">{intro}</p>
-      <ul className={cn(SHELF, "gap-3")}>
-        {cards.map(({ id, html, quote, request }) => (
-          <SuggestionCard
-            key={id}
-            preview={<HomeWidgetPreview title={request} html={html} />}
-            quote={quote.replace(" :", "\u00a0:")}
-            action={action}
-            onTry={() => openChat({ target: primary, editWidget: request })}
-          />
-        ))}
-      </ul>
-    </>
   );
 }

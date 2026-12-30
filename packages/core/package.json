@@ -45,6 +45,7 @@
       "default": "./src/mcp-app.ts"
     },
     "./home-widget": "./src/home-widget/index.ts",
+    "./home-widget/library": "./src/home-widget/library.ts",
     "./widget": "./src/widget/document.ts"
   },
   "scripts": {

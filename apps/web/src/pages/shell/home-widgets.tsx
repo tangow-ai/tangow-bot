@@ -2,8 +2,8 @@ import { t } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { ORPCError } from "@orpc/client";
 import type { HomeWidgetLibrary } from "@tangow/contracts";
-import type { HomeCard } from "@tangow/core/home-widget";
-import { homeWidgetConversation } from "@tangow/core/home-widget";
+import type { HomeCard } from "@tangow/core/home-widget/library";
+import { homeWidgetConversation } from "@tangow/core/home-widget/library";
 import {
   AlertDialog,
   AlertDialogAction,
