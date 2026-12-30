@@ -1,5 +1,4 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import type { CallToolResult, McpServer, ServerContext } from "@modelcontextprotocol/server";
 import type { RouterClient } from "@orpc/server";
 import { createRouterClient, ORPCError } from "@orpc/server";
 import { readUserTimeContext } from "@tangow/adapters";
@@ -125,12 +124,12 @@ export function registerTools(context: McpToolContext): void {
     server.registerTool(
       name,
       { description, annotations, inputSchema: input, outputSchema },
-      async (raw: unknown, extra: { signal: AbortSignal }): Promise<CallToolResult> => {
+      async (raw: unknown, ctx: ServerContext): Promise<CallToolResult> => {
         try {
           const args = raw as Input<K>;
           if (name.startsWith("update_") && Object.keys(args).length === 1)
             throw new ToolError("Give at least one field to change.");
-          const signal = AbortSignal.any([context.signal, extra.signal]);
+          const signal = AbortSignal.any([context.signal, ctx.mcpReq.signal]);
           const result = await call(connect(actor, signal), args, {
             actor,
             memory,
