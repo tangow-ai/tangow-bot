@@ -10,7 +10,7 @@ import {
   ScriptedAgentRuntime,
   storeBotSecret,
 } from "@tangow/adapters";
-import type { VaultList, VaultRecordSummary } from "@tangow/contracts";
+import type { BotSecretDestination, VaultList, VaultRecordSummary } from "@tangow/contracts";
 import { SessionId } from "@tangow/contracts";
 import {
   answerRunInput,
@@ -327,9 +327,10 @@ describeIntegration("reusable credential lifecycle", () => {
     },
   );
 
-  it("keeps the vault to its person and space, never returns values, and serves every bot", async () => {
+  it("keeps the vault to its person and space, and defaults API keys to their primary bot", async () => {
     fetch.mockClear();
     const owner = await seedRun("vault-owner", "Use the vault key");
+    await rpc(owner.cookie, "bots/setPrimary", { botId: owner.bot.id });
     const vaultKey = "fake-vault-api-key";
     const saved = await rpc(owner.cookie, "vault/put", { ...destination, value: vaultKey });
     const listed = await rpc(owner.cookie, "vault/list");
@@ -339,7 +340,7 @@ describeIntegration("reusable credential lifecycle", () => {
           ...destination,
           otherOrigins: [],
           instructions: null,
-          bots: "all",
+          bots: [owner.bot.id],
           userIds: [],
           space: false,
         },
@@ -356,7 +357,6 @@ describeIntegration("reusable credential lifecycle", () => {
       shared: [],
     });
 
-    // Saved from the screen, not by a bot: any bot of the person in the space can use it.
     const runtime = vi
       .spyOn(ScriptedAgentRuntime.prototype, "run")
       .mockImplementation(async function* (request): AsyncIterable<AgentRuntimeEvent> {
@@ -395,6 +395,64 @@ describeIntegration("reusable credential lifecycle", () => {
       rpc(owner.cookie, "vault/put", { ...destination, name: "one_too_many", value: vaultKey }),
     ).rejects.toThrow("Credential limit reached");
     await rpc(owner.cookie, "vault/put", { ...destination, value: vaultKey }, otherSpace.id);
+    expect((await rpc<VaultList>(owner.cookie, "vault/list", {}, otherSpace.id)).mine).toEqual([
+      { ...destination, otherOrigins: [], instructions: null, bots: [], userIds: [], space: false },
+    ]);
+
+    await handles.prisma.user.update({
+      where: { id: owner.me.userId },
+      data: { primaryBotId: null },
+    });
+    await rpc(
+      owner.cookie,
+      "vault/put",
+      { ...destination, name: "no_primary", value: vaultKey },
+      otherSpace.id,
+    );
+    expect(
+      (await rpc<VaultList>(owner.cookie, "vault/list", {}, otherSpace.id)).mine,
+    ).toContainEqual(expect.objectContaining({ name: "no_primary", bots: [] }));
+  });
+
+  it("lets only one concurrent create-only request claim a credential name", async () => {
+    const owner = await seedRun("api-key-create-only", "Use my API key");
+    const put = (value: string, bots: "all" | string[]) =>
+      rpc<BotSecretDestination>(owner.cookie, "vault/put", {
+        ...destination,
+        value,
+        bots,
+        createOnly: true,
+      });
+    const [first, second] = await Promise.allSettled([
+      put("fake-first-value", "all"),
+      put("fake-second-value", []),
+    ]);
+    const winner = first.status === "fulfilled" ? first : second;
+    const loser = first.status === "rejected" ? first : second;
+    expect(winner).toEqual({ status: "fulfilled", value: destination });
+    expect(loser).toEqual({
+      status: "rejected",
+      reason: expect.objectContaining({ message: "vault/put failed (409): Name already in use" }),
+    });
+    expect((await rpc<VaultList>(owner.cookie, "vault/list")).mine).toEqual([
+      {
+        ...destination,
+        otherOrigins: [],
+        instructions: null,
+        bots: first.status === "fulfilled" ? "all" : [],
+        userIds: [],
+        space: false,
+      },
+    ]);
+    const stored = await handles.prisma.botSecret.findFirstOrThrow({
+      where: { userId: owner.me.userId, spaceId: owner.me.spaceId, name: destination.name },
+    });
+    await expect(
+      new EncryptedSecretStore(encryptionKey).open(stored.ciphertext, stored.id),
+    ).resolves.toMatchObject({
+      ok: true,
+      plaintext: first.status === "fulfilled" ? "fake-first-value" : "fake-second-value",
+    });
   });
 
   describe("keys shared between people", () => {
@@ -460,7 +518,12 @@ describeIntegration("reusable credential lifecycle", () => {
 
     async function put(person: Person, name: string, value: string, origin = destination.origin) {
       values.add(value);
-      await rpc(person.cookie, "vault/put", { ...destination, name, origin, value }, spaceId);
+      await rpc(
+        person.cookie,
+        "vault/put",
+        { ...destination, name, origin, value, bots: "all" },
+        spaceId,
+      );
     }
 
     const share = (person: Person, name: string, userIds: string[], space = false) =>
@@ -961,7 +1024,7 @@ describeIntegration("reusable credential lifecycle", () => {
       const value = "fake-shared-instructions-key";
       const instructions = "Use API v2 for this team";
       values.add(value);
-      await rpc(a.cookie, "vault/put", { ...item, value }, spaceId);
+      await rpc(a.cookie, "vault/put", { ...item, value, bots: "all" }, spaceId);
       await rpc(a.cookie, "vault/update", { ...item, instructions }, spaceId);
       await share(a, item.name, [b.userId]);
       expect((await vault(a)).mine).toContainEqual(

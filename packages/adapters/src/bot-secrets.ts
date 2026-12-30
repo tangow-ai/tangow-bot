@@ -385,6 +385,7 @@ export async function storeBotSecret(input: {
   plaintext: string;
   createdByBotId?: string;
   bots?: VaultBots;
+  createOnly?: boolean;
   instructions?: string | null;
 }): Promise<BotSecretDestination> {
   const { tx, secretStore, scope, plaintext, createdByBotId } = input;
@@ -393,6 +394,7 @@ export async function storeBotSecret(input: {
     value: plaintext,
     instructions: input.instructions,
     bots: input.bots,
+    createOnly: input.createOnly,
   });
   if (!parsed.success) throw new InvalidAnswerError("Invalid credential details");
   const { name, origin, auth, otherOrigins, instructions, bots: selectedBots } = parsed.data;
@@ -412,6 +414,7 @@ export async function storeBotSecret(input: {
   const existing = name
     ? await tx.botSecret.findFirst({ where: { ...scopeFields(scope), name } })
     : null;
+  if (existing && parsed.data.createOnly) throw new InvalidAnswerError("Name already in use");
   if (createdByBotId) {
     const own = await tx.bot.count({
       where: { ...scopeFields(scope), id: createdByBotId, archivedAt: null },
@@ -434,9 +437,20 @@ export async function storeBotSecret(input: {
     throw new InvalidAnswerError("Credential limit reached");
   }
   checkInstructions(existing?.instructions, plaintext);
+  const primaryBot =
+    !existing && !createdByBotId && selectedBots === undefined && auth.type !== "login"
+      ? await tx.bot.findFirst({
+          where: {
+            ...scopeFields(scope),
+            archivedAt: null,
+            primaryFor: { id: scope.userId },
+          },
+          select: { id: true },
+        })
+      : null;
   const bots = createdByBotId
     ? [createdByBotId]
-    : (selectedBots ?? (auth.type === "login" ? [] : "all"));
+    : (selectedBots ?? (primaryBot ? [primaryBot.id] : []));
   const botIds = createdByBotId
     ? [createdByBotId]
     : existing

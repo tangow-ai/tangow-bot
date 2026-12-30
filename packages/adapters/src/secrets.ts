@@ -8,7 +8,7 @@ import type {
 import type { PrismaClient } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 
-const VERSION_PREFIX = "v2:";
+export const LOCAL_SECRET_VERSION_PREFIX = "v2:";
 const SALT_BYTES = 16;
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
@@ -42,7 +42,8 @@ export class EncryptedSecretStore implements SecretStore {
   }
 
   async open(sealedValue: string, recordId: string): Promise<SecretOpenResult> {
-    if (!sealedValue.startsWith(VERSION_PREFIX)) return { ok: false, reason: "cannot_open" };
+    if (!sealedValue.startsWith(LOCAL_SECRET_VERSION_PREFIX))
+      return { ok: false, reason: "cannot_open" };
     try {
       return { ok: true, plaintext: this.load(sealedValue, recordId) };
     } catch {
@@ -57,12 +58,12 @@ export class EncryptedSecretStore implements SecretStore {
     cipher.setAAD(Buffer.from(recordId));
     const enc = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
     const tag = cipher.getAuthTag();
-    return `${VERSION_PREFIX}${Buffer.concat([salt, iv, tag, enc]).toString("base64")}`;
+    return `${LOCAL_SECRET_VERSION_PREFIX}${Buffer.concat([salt, iv, tag, enc]).toString("base64")}`;
   }
 
   load(ciphertext: string, recordId: string): string {
-    if (ciphertext.startsWith(VERSION_PREFIX)) {
-      const buf = Buffer.from(ciphertext.slice(VERSION_PREFIX.length), "base64");
+    if (ciphertext.startsWith(LOCAL_SECRET_VERSION_PREFIX)) {
+      const buf = Buffer.from(ciphertext.slice(LOCAL_SECRET_VERSION_PREFIX.length), "base64");
       if (buf.length < SALT_BYTES + IV_BYTES + TAG_BYTES) {
         throw new Error("Encrypted secret is malformed");
       }
@@ -100,7 +101,7 @@ type ResealTable = {
   aad(id: string): string;
 };
 
-const legacy = { not: { startsWith: VERSION_PREFIX } };
+const legacy = { not: { startsWith: LOCAL_SECRET_VERSION_PREFIX } };
 
 function resealTables(prisma: PrismaClient): Record<string, ResealTable> {
   return {

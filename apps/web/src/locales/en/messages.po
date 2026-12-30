@@ -2733,6 +2733,11 @@ msgstr "Featured"
 msgid "Files"
 msgstr "Files"
 
+#: src/pages/quick-bar/QuickBarPage.tsx:256
+#: src/pages/shell/transcript.tsx:478
+msgid "Filling a saved card"
+msgstr "Filling a saved card"
+
 #: src/pages/KnowledgeSection.tsx:474
 msgid "Filter skills"
 msgstr "Filter skills"
@@ -3497,6 +3502,10 @@ msgstr "Mute"
 #: src/pages/VaultSettingsPanel.tsx:695
 msgid "Name"
 msgstr "Name"
+
+#: src/pages/VaultSettingsPanel.tsx:584
+msgid "Name already in use"
+msgstr "Name already in use"
 
 #: src/pages/VaultRecordDialog.tsx:174
 msgid "Name on card"

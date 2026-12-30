@@ -107,10 +107,12 @@ export * from "./usage-breakdown.js";
 export type { VaultApiAuthType, VaultEntryKind, VaultFilter } from "./vault.js";
 export {
   filterVault,
+  keepHiddenVaultBots,
   loginSiteOrigin,
   maskedVaultCard,
   maxVaultInstructions,
   maxVaultSites,
+  sameVaultBots,
   vaultAuthField,
   vaultBotLabel,
   vaultCountries,

@@ -1,10 +1,11 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OpenBaoSecretStore } from "./openbao-secret-store.js";
 import { testSecretStore } from "./secret-store-conformance.test-support.js";
-import { createVaultSecretStore } from "./secret-store-factory.js";
+import { createVaultSecretStore, migrateLocalBotSecrets } from "./secret-store-factory.js";
 import { EncryptedSecretStore } from "./secrets.js";
 
 const baseUrl = "https://vault.example";
@@ -139,6 +140,101 @@ describe("OpenBao transport", () => {
       VAULT_ENGINE_CREDENTIAL: JSON.stringify({ roleId, secretId }),
     });
     await expect(remote.seal("secret", "record")).resolves.toMatch(/^vault:v1:/);
+  });
+
+  it("keeps local keys readable through an outage and converts them without overwriting a newer save", async () => {
+    const { prisma, close } = await openPgliteDatabase();
+    try {
+      const owner = { userId: "owner", spaceId: "space" };
+      await prisma.user.create({
+        data: { id: owner.userId, name: "Owner", email: "owner@example.test" },
+      });
+      await prisma.organization.create({
+        data: { id: "org", name: "Organization", slug: "org", createdAt: new Date() },
+      });
+      await prisma.space.create({
+        data: { id: owner.spaceId, organizationId: "org", name: "Space" },
+      });
+      const key = "fixture-key";
+      const local = new EncryptedSecretStore(key);
+      const context = {
+        ...owner,
+        operationId: "save-key",
+        traceId: "save-key",
+        signal: new AbortController().signal,
+      };
+      const original = await local.put("saved-key", context, "original");
+      const edited = await local.put("old-key", context, "edited");
+      await prisma.botSecret.createMany({
+        data: [original, edited].map((row) => ({
+          ...owner,
+          ...row,
+          name: row.id,
+          origin: "https://service.example.test",
+          auth: { type: "bearer" },
+        })),
+      });
+
+      const engine = fixture();
+      const newerCiphertext = await engine.store.seal("new-key", edited.id);
+      let available = false;
+      let outageRequests = 0;
+      const fetchEngine: typeof fetch = async (input, init) => {
+        if (!available) {
+          outageRequests += 1;
+          throw new Error("OpenBao offline");
+        }
+        const request = new Request(input, init);
+        if (new URL(request.url).pathname === "/v1/transit/encrypt/vault") {
+          const body: Record<string, string> = await request.json();
+          if (body.associated_data === Buffer.from(edited.id).toString("base64")) {
+            await prisma.botSecret.update({
+              where: { id: edited.id },
+              data: { ciphertext: newerCiphertext },
+            });
+          }
+        }
+        return engine.fetch(input, init);
+      };
+      vi.stubGlobal("fetch", fetchEngine);
+      const remote = createVaultSecretStore(key, {
+        VAULT_ENGINE: "openbao",
+        VAULT_ENGINE_URL: baseUrl,
+        VAULT_ENGINE_CREDENTIAL: JSON.stringify({ roleId, secretId }),
+      });
+      const ciphertext = async (id: string) =>
+        (await prisma.botSecret.findUniqueOrThrow({ where: { id } })).ciphertext;
+
+      await migrateLocalBotSecrets(prisma, remote);
+      expect(await ciphertext(original.id)).toBe(original.ciphertext);
+      expect(await ciphertext(edited.id)).toBe(edited.ciphertext);
+      expect(await remote.open(await ciphertext(original.id), original.id)).toEqual({
+        ok: true,
+        plaintext: "saved-key",
+      });
+      expect(outageRequests).toBe(1);
+      await expect(remote.seal("new-save", original.id)).rejects.toThrow("could not seal");
+
+      available = true;
+      expect(await remote.open(await ciphertext(original.id), original.id)).toEqual({
+        ok: true,
+        plaintext: "saved-key",
+      });
+      await migrateLocalBotSecrets(prisma, remote);
+      const converted = await ciphertext(original.id);
+      expect(converted).toMatch(/^vault:v1:/);
+      expect(await remote.open(converted, original.id)).toEqual({
+        ok: true,
+        plaintext: "saved-key",
+      });
+      expect(await ciphertext(edited.id)).toBe(newerCiphertext);
+      expect(await remote.open(await ciphertext(edited.id), edited.id)).toEqual({
+        ok: true,
+        plaintext: "new-key",
+      });
+    } finally {
+      await close();
+    }
   });
 
   it("authenticates with mounted AppRole files", async () => {

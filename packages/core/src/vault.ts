@@ -167,6 +167,20 @@ export function vaultInitial(item: BotSecretDestination): string {
   return previewSiteInitial(item.origin.replace("://api.", "://"));
 }
 
+export function sameVaultBots(first: VaultBots, second: VaultBots): boolean {
+  if (first === "all" || second === "all") return first === second;
+  return first.length === second.length && first.every((bot) => second.includes(bot));
+}
+
+export function keepHiddenVaultBots(
+  selection: VaultBots,
+  saved: VaultBots,
+  visible: ReadonlyArray<{ id: string }>,
+): VaultBots {
+  if (selection === "all" || saved === "all") return selection;
+  return [...selection, ...saved.filter((id) => !visible.some((bot) => bot.id === id))];
+}
+
 export function vaultBotLabel(
   selection: VaultBots,
   bots: ReadonlyArray<{ id: string; name: string }> | null,
@@ -179,7 +193,7 @@ export function vaultBotLabel(
     bots
       .filter((bot) => selection.includes(bot.id))
       .map((bot) => bot.name)
-      .join(", ") || labels.none
+      .join(", ") || labels.selected
   );
 }
 

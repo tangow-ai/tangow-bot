@@ -948,6 +948,8 @@ export const FR_MESSAGES: Record<string, string> = {
   "Replace password": "Remplacer le mot de passe",
   "Enter an HTTPS site address.": "Saisissez une adresse de site HTTPS.",
   "Signing in": "Connexion en cours",
+  "Filling a saved card": "Saisie des données de la carte enregistrée",
+  "Name already in use": "Nom déjà utilisé",
   "Could not remove": "Impossible de supprimer",
   "New API key": "Nouvelle clé API",
   Site: "Site",

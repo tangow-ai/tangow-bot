@@ -1008,6 +1008,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "Replace password": "Заменить пароль",
   "Enter an HTTPS site address.": "Введите HTTPS-адрес сайта.",
   "Signing in": "Вход в систему",
+  "Filling a saved card": "Ввод данных сохранённой карты",
+  "Name already in use": "Имя уже используется",
   "Could not remove": "Не удалось удалить",
   "New API key": "Новый API-ключ",
   Site: "Сайт",

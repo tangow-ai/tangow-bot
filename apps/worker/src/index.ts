@@ -40,6 +40,7 @@ import {
   McpOAuthBroker,
   messagingEnvFromProcess,
   messagingPlatformsFromEnv,
+  migrateLocalBotSecrets,
   PostgresRealtimeFanout,
   PostgresSessionLog,
   reconcileComputerUpdates,
@@ -84,6 +85,7 @@ async function main() {
   const vaultSecrets = createVaultSecretStore(encryptionKey, process.env);
   // Before serving: readers accept only v2 ciphertexts.
   await resealLegacySecrets(prisma, secrets);
+  await migrateLocalBotSecrets(prisma, vaultSecrets);
   const events = createThreadEvents(prisma, realtime, {
     runSecretWriter: createRunSecretWriter(secrets, vaultSecrets),
   });

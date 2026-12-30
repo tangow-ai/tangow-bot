@@ -1,5 +1,6 @@
 import type {
   VaultItem as Key,
+  Me,
   SharedVaultItem,
   VaultBots,
   VaultList,
@@ -107,10 +108,19 @@ function VaultItemScreen({
   const router = useRouter();
   const styles = useThemedStyles(createVaultItemStyles);
   const item = selected && !("ownerName" in selected) ? selected : null;
-  const { read, retry } = useFocusedRead(readVaultBots, []);
-  const bots = read.kind === "ready" ? read.value : null;
+  const newApiKey = selected === null && kind === "api";
+  const { read, retry } = useFocusedRead(async () => {
+    const [bots, me] = await Promise.all([readVaultBots(), newApiKey ? rpc<Me>("me") : null]);
+    return {
+      bots,
+      primaryBot: bots.find((bot) => bot.id === me?.primaryBotId),
+    };
+  }, [newApiKey]);
+  const bots = read.kind === "ready" ? read.value.bots : null;
+  const primaryBot = read.kind === "ready" ? read.value.primaryBot : undefined;
   const login = item ? item.auth.type === "login" : kind !== "api";
-  const [allowedBots, setAllowedBots] = useState<VaultBots>(item?.bots ?? (login ? [] : "all"));
+  const [chosenBots, setAllowedBots] = useState<VaultBots | undefined>(item?.bots);
+  const allowedBots = chosenBots ?? (newApiKey && primaryBot ? [primaryBot.id] : []);
   const [botsPending, setBotsPending] = useState(false);
   const botsLabel = vaultBotLabel(allowedBots, bots, {
     all: t("All bots"),
@@ -136,6 +146,7 @@ function VaultItemScreen({
   const needsReplacement =
     item && origin && validSites ? vaultNeedsNewValue(item, origin, otherOrigins, auth) : false;
   const ready =
+    (!newApiKey || read.kind === "ready") &&
     sites.every((site) => site.trim()) &&
     (login || (name && (authType === "bearer" || authField.trim()))) &&
     ((item && !needsReplacement) || Boolean(value));
@@ -161,7 +172,11 @@ function VaultItemScreen({
       await action();
       close();
     } catch (cause) {
-      setError(serverMessage(cause) || fallback);
+      setError(
+        newApiKey && cause instanceof Error && "status" in cause && cause.status === 409
+          ? t("Name already in use")
+          : serverMessage(cause) || fallback,
+      );
       setBusy(false);
     }
   }
@@ -207,7 +222,7 @@ function VaultItemScreen({
     } else {
       const input: VaultPutInput = {
         ...destination,
-        ...(login ? {} : { name }),
+        ...(login ? {} : { name, createOnly: true }),
         value,
         bots: allowedBots,
       };
@@ -217,7 +232,7 @@ function VaultItemScreen({
 
   function remove() {
     if (!item || busy) return;
-    Alert.alert(t("Remove {name}?", { name: item.name }), undefined, [
+    Alert.alert(t("Remove {name}?", { name: vaultItemTitle(item) }), undefined, [
       { text: t("Cancel"), style: "cancel" },
       {
         text: t("Remove"),
@@ -230,29 +245,25 @@ function VaultItemScreen({
 
   if (selected && !editing) {
     const auth = selected.auth;
+    const left = {
+      label: t("Edit"),
+      disabled: busy,
+      onPress: () => {
+        setError(null);
+        setEditing(true);
+      },
+    };
+    const right = { label: t("Done"), disabled: busy, onPress: close };
     return (
       <>
         <Stack.Screen
           options={{
             title: vaultItemTitle(selected),
             headerBackVisible: false,
-            unstable_headerLeftItems: () =>
-              item
-                ? [
-                    {
-                      type: "button",
-                      label: t("Edit"),
-                      disabled: busy,
-                      onPress: () => {
-                        setError(null);
-                        setEditing(true);
-                      },
-                    },
-                  ]
-                : [],
-            unstable_headerRightItems: () => [
-              { type: "button", label: t("Done"), variant: "done", disabled: busy, onPress: close },
-            ],
+            headerLeft: () => (item ? <GroupAction {...left} /> : null),
+            headerRight: () => <GroupAction {...right} emphasized />,
+            unstable_headerLeftItems: () => (item ? [{ type: "button", ...left }] : []),
+            unstable_headerRightItems: () => [{ type: "button", variant: "done", ...right }],
           }}
         />
         <ScrollView
@@ -348,31 +359,20 @@ function VaultItemScreen({
     />
   );
 
+  const left = { label: t("Cancel"), disabled: busy || botsPending, onPress: close };
+  const right = { label: t("Save"), disabled: busy || botsPending || !ready, onPress: save };
   return (
     <>
       <Stack.Screen
         options={{
           title: item ? vaultItemTitle(item) : login ? t("New login") : t("New API key"),
           headerBackVisible: false,
+          headerLeft: () => <GroupAction {...left} />,
+          headerRight: () => <GroupAction {...right} emphasized />,
           unstable_headerLeftItems: () => [
-            {
-              type: "button",
-              label: t("Cancel"),
-              variant: "plain",
-              hidesSharedBackground: true,
-              disabled: busy || botsPending,
-              onPress: close,
-            },
+            { type: "button", variant: "plain", hidesSharedBackground: true, ...left },
           ],
-          unstable_headerRightItems: () => [
-            {
-              type: "button",
-              label: t("Save"),
-              variant: "done",
-              disabled: busy || botsPending || !ready,
-              onPress: save,
-            },
-          ],
+          unstable_headerRightItems: () => [{ type: "button", variant: "done", ...right }],
         }}
       />
       <ScrollView
@@ -480,7 +480,7 @@ function VaultItemScreen({
           bots={bots}
           failed={read.kind === "failed"}
           onRetry={retry}
-          disabled={busy || botsPending}
+          disabled={busy || botsPending || (newApiKey && read.kind !== "ready")}
           onChange={(next) => void changeBots(next)}
         />
         {item && !login ? <KeySharing item={item} allBots={allowedBots === "all"} /> : null}
@@ -527,7 +527,7 @@ function KeySharing({ item, allBots }: { item: Key; allBots: boolean }) {
     }
   }
 
-  if (!others || others.people.length === 0) return null;
+  if (!others || (!share.space && others.people.length === 0)) return null;
   const everyone = t("Everyone in {space}", { space: others.space.name });
   return (
     <>
