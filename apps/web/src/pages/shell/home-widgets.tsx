@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { ORPCError } from "@orpc/client";
 import type { HomeWidgetLibrary } from "@tangow/contracts";
 import type { HomeCard } from "@tangow/core/home-widget";
 import { homeWidgetConversation } from "@tangow/core/home-widget";
@@ -59,22 +60,34 @@ export function useHomeWidgets({
   const [source, open] = useState<HomeWidgetSource | null>(null);
   const [library, setLibrary] = useState<HomeWidgetLibrary | null>();
   useEffect(() => open(null), [location.key]);
+  const [failed, setFailed] = useState(false);
   const read = useRef(0);
   const refresh = useCallback(async () => {
     const current = ++read.current;
+    setFailed(false);
     try {
       const result = await rpc.homeWidget.library();
       if (current === read.current) setLibrary(result);
       return result;
-    } catch {
-      // Older servers have no shelf. A failed refresh keeps a previously loaded card.
-      if (current === read.current) setLibrary((previous) => previous ?? null);
+    } catch (error) {
+      if (current !== read.current) return null;
+      // An older server returns a plain-text 404 for an unknown procedure.
+      if (
+        error instanceof ORPCError &&
+        error.status === 404 &&
+        error.data?.headers?.["content-type"]?.startsWith("text/plain")
+      ) {
+        setLibrary(null);
+      } else {
+        setFailed(true);
+      }
       return null;
     }
   }, []);
   useEffect(() => {
     if (!visible && !source) {
       setLibrary(undefined);
+      setFailed(false);
       return;
     }
     const load = () => void refresh();
@@ -176,7 +189,7 @@ export function useHomeWidgets({
         refresh={refresh}
       />
     ) : null;
-  return { library, open, openChat, viewer, character };
+  return { library, failed, refresh, open, openChat, viewer, character };
 }
 export type HomeWidgets = ReturnType<typeof useHomeWidgets>;
 

@@ -284,6 +284,7 @@ export function LibraryPage({
   const allFailed = states.length > 0 && states.every((state) => state === "error");
   const empty =
     !widgetShelf &&
+    !widgets.failed &&
     widgets.library !== undefined &&
     states.length > 0 &&
     states.every((state) => state === "ready") &&
@@ -348,13 +349,20 @@ export function LibraryPage({
         {loading && !widgetShelf ? (
           <Spinner className="mx-auto mt-16 text-muted-foreground" />
         ) : null}
-        {allFailed ? (
+        {allFailed || widgets.failed ? (
           <div
             role="alert"
             className="flex items-center gap-3 pt-6 text-body text-muted-foreground"
           >
             <Trans>Could not load the Library.</Trans>
-            <Button variant="capsuleSecondary" size="capsule" onClick={() => load(shownIds)}>
+            <Button
+              variant="capsuleSecondary"
+              size="capsule"
+              onClick={() => {
+                if (allFailed) load(shownIds);
+                void widgets.refresh();
+              }}
+            >
               {t`Retry`}
             </Button>
           </div>
