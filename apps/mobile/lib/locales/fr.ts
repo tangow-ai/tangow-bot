@@ -1,4 +1,5 @@
 export const FR_MESSAGES: Record<string, string> = {
+  "Widget deleted · {title}": "Widget supprimé · {title}",
   "Show on Home Screen": "Afficher sur l'écran d'accueil",
   "On Home Screen": "Sur l'écran d'accueil",
   "Show {title}": "Afficher {title}",

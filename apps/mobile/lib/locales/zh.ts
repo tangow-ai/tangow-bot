@@ -1,4 +1,5 @@
 export const ZH_MESSAGES: Record<string, string> = {
+  "Widget deleted · {title}": "小组件已删除 · {title}",
   "Show on Home Screen": "在主屏幕上显示",
   "On Home Screen": "已在主屏幕上显示",
   "Show {title}": "显示“{title}”",

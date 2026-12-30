@@ -1,4 +1,5 @@
 export const RU_MESSAGES: Record<string, string> = {
+  "Widget deleted · {title}": "Виджет удалён · {title}",
   "Show on Home Screen": "Показать на экране «Домой»",
   "On Home Screen": "На экране «Домой»",
   "Show {title}": "Показать «{title}»",

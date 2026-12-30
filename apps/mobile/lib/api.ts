@@ -20,7 +20,7 @@ import type {
   ThreadItem,
   ThreadMessagePage,
 } from "@tangow/contracts";
-import { HOME_WIDGET_FORMAT } from "@tangow/contracts";
+import { HOME_WIDGET_FORMAT, WIDGET_LINES_HEADER } from "@tangow/contracts";
 import type { ProgressLayer } from "@tangow/core";
 import {
   applyEntryEvent,
@@ -671,6 +671,7 @@ export async function rpc<T>(
       headers: {
         "content-type": "application/json",
         origin: "tangow://",
+        [WIDGET_LINES_HEADER]: "1",
         ...requestHeaders,
       },
       body: JSON.stringify({ json: body }),
@@ -1066,6 +1067,7 @@ export async function subscribeThread(
     method: "POST",
     headers: {
       "content-type": "application/json",
+      [WIDGET_LINES_HEADER]: "1",
       accept: "text/event-stream",
       origin: "tangow://",
       ...(await authHeaders()),

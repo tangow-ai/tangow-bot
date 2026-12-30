@@ -4281,6 +4281,21 @@ function NoteRow({ item, isNew }: { item: NoteItem; isNew: boolean }) {
   if (item.type === "system.note") {
     return <Interstitial avatars={null}>{item.payload.text}</Interstitial>;
   }
+  if (item.type === "home_widget.deleted") {
+    return (
+      <BubbleMeta
+        lines={[
+          {
+            id: item.id,
+            label: t("Widget deleted · {title}", { title: item.payload.title }),
+            icon: { ios: "trash", android: "trash-outline" },
+            live: isNew,
+          },
+        ]}
+        standalone
+      />
+    );
+  }
   if (item.type === "skill.learnt") {
     const { skillId, name, change } = item.payload;
     return (
