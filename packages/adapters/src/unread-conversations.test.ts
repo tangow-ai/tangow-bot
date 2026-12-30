@@ -38,6 +38,7 @@ it("counts unread threads of live bots, a member's with a shared bot until it is
     email: `${userId}@tangow.test`,
     isDeploymentOwner: false,
   });
+  await createRepos(prisma).ensurePrimaryBot(actor("owner"));
   const bot = await createRepos(prisma).createBot(actor("owner"), {
     name: "Shared",
     title: "",

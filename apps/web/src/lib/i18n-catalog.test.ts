@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 import { getCatalogs } from "@lingui/cli/api";
 import { getConfig } from "@lingui/conf";
 import { i18n } from "@lingui/core";
+import { generateMessageId } from "@lingui/message-utils/generateMessageId";
+import { agentPermissions } from "@tangow/chat-ui/external-agents";
 import { beforeEach, describe, expect, it } from "vitest";
 import de from "../../scripts/translations-de.json";
 import es from "../../scripts/translations-es.json";
@@ -226,6 +228,20 @@ describe("lingui catalogs", () => {
     expect(catalog).toContain(
       'msgstr "{0, plural, one {# модель} few {# модели} many {# моделей} other {# модели}}"',
     );
+  });
+
+  it("translates every external agent permission in each web locale", async () => {
+    const config = getConfig({ cwd: fileURLToPath(new URL("../..", import.meta.url)) });
+    const [catalog] = await getCatalogs(config);
+    const messages = agentPermissions.flatMap(({ label, subline }) => [label, subline]);
+    for (const locale of config.locales) {
+      const entries = (await catalog?.read(locale)) ?? {};
+      for (const message of messages) {
+        expect(entries[generateMessageId(message)]?.translation, `${locale}: ${message}`).toMatch(
+          /\S/,
+        );
+      }
+    }
   });
 
   // Production strips each message down to its id: one missing from the catalogs renders as that id.

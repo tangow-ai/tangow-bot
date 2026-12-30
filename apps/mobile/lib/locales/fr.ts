@@ -1,4 +1,29 @@
 export const FR_MESSAGES: Record<string, string> = {
+  "Add this address as a remote MCP server in your app.":
+    "Ajoutez cette adresse comme serveur MCP distant dans votre application.",
+  "Claude can't reach this server over the internet.":
+    "Claude ne peut pas joindre ce serveur depuis internet.",
+  "Configure {spaceName}": "Configurer {spaceName}",
+  "Connect an agent": "Connecter un agent",
+  "Couldn't copy.": "Impossible de copier.",
+  "Couldn't revoke access.": "Impossible de révoquer l’accès.",
+  "External agents": "Agents externes",
+  "In Claude, add a custom connector with this address.":
+    "Dans Claude, ajoutez un connecteur personnalisé avec cette adresse.",
+  "Last used": "Dernière utilisation",
+  "Never used": "Jamais utilisé",
+  "Open Claude": "Ouvrir Claude",
+  "Paste this in a terminal on your computer. Your browser will open so you can choose what to allow.":
+    "À coller dans un terminal, sur votre ordinateur. Son navigateur s’ouvre ensuite pour choisir les accès.",
+  "Read your memory": "Consulter votre mémoire",
+  Revoke: "Révoquer",
+  "Revoke access": "Révoquer l’accès",
+  "Revoke access for {revokingName}?": "Révoquer l’accès de {revokingName} ?",
+  "Unnamed agent": "Agent sans nom",
+  "View, create and update your bots, channels, routines and skills in this space.":
+    "Voir, créer et modifier vos bots, channels, routines et compétences dans cet espace.",
+  "Your memories and your conversations with your bots, in all your spaces.":
+    "Vos souvenirs et vos conversations avec vos bots, dans tous vos espaces.",
   Effort: "Effort",
   Routing: "Routage",
   Requested: "Demandé",
@@ -797,6 +822,11 @@ export const FR_MESSAGES: Record<string, string> = {
   "This removes every message and stops current work. The bot, computer, memory, and routines are kept.":
     "Cela supprime tous les messages et arrête le travail en cours. Le bot, l'ordinateur, la mémoire et les routines sont conservés.",
   "Could not clear conversation": "Impossible d'effacer la conversation",
+  "Set {name} as primary bot?": "Définir {name} comme bot principal ?",
+  "{name} will no longer be shared. Other people will lose access.":
+    "{name} ne sera plus partagé. Les autres personnes n'y auront plus accès.",
+  "Stop sharing": "Arrêter le partage",
+  "Set as primary": "Définir comme principal",
   "Set as primary bot": "Définir comme bot principal",
   "Could not set the primary bot": "Impossible de définir le bot principal",
   "Could not archive bot": "Impossible d'archiver le bot",
