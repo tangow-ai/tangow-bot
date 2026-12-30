@@ -409,9 +409,9 @@ describeIntegration("reusable credential lifecycle", () => {
       { ...destination, name: "no_primary", value: vaultKey },
       otherSpace.id,
     );
-    expect((await rpc<VaultList>(owner.cookie, "vault/list", {}, otherSpace.id)).mine).toContainEqual(
-      expect.objectContaining({ name: "no_primary", bots: [] }),
-    );
+    expect(
+      (await rpc<VaultList>(owner.cookie, "vault/list", {}, otherSpace.id)).mine,
+    ).toContainEqual(expect.objectContaining({ name: "no_primary", bots: [] }));
   });
 
   it("lets only one concurrent create-only request claim a credential name", async () => {

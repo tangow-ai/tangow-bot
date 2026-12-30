@@ -208,9 +208,9 @@ it("keeps private bot grants and transfers visible grants when a co-owner saves 
   const otherApi = clientFor(member).agentSecrets;
   const { id } = await ownApi.put({ name, value, bots: [ownedBot, sharedBot] });
   const selectedBots = [ownedBot, sharedBot, otherPrivateBot].sort();
-  await expect(
-    otherApi.setBots({ id, bots: [sharedBot, otherPrivateBot] }),
-  ).resolves.toMatchObject({ bots: selectedBots });
+  await expect(otherApi.setBots({ id, bots: [sharedBot, otherPrivateBot] })).resolves.toMatchObject(
+    { bots: selectedBots },
+  );
   async function environmentFor(botId: string, userId: string) {
     const rows = await prisma.agentSecret.findMany({
       where: { id },
@@ -223,7 +223,9 @@ it("keeps private bot grants and transfers visible grants when a co-owner saves 
     return allowedAgentEnvironment(prisma, { botId, userId, spaceId }, rows, { [name]: value });
   }
   await expect(environmentFor(ownedBot, owner.userId)).resolves.toEqual({ TWO_OWNERS: value });
-  await expect(environmentFor(otherPrivateBot, member.userId)).resolves.toEqual({ TWO_OWNERS: value });
+  await expect(environmentFor(otherPrivateBot, member.userId)).resolves.toEqual({
+    TWO_OWNERS: value,
+  });
   await prisma.bot.update({ where: { id: sharedBot }, data: { visibility: "private" } });
   await expect(environmentFor(sharedBot, member.userId)).resolves.toEqual({ TWO_OWNERS: value });
 
@@ -235,7 +237,9 @@ it("keeps private bot grants and transfers visible grants when a co-owner saves 
   await expect(environmentFor(sharedBot, member.userId)).resolves.toEqual({ TWO_OWNERS: value });
   await prisma.bot.update({ where: { id: sharedBot }, data: { visibility: "private" } });
   await expect(environmentFor(sharedBot, member.userId)).resolves.toEqual({});
-  await expect(environmentFor(otherPrivateBot, member.userId)).resolves.toEqual({ TWO_OWNERS: value });
+  await expect(environmentFor(otherPrivateBot, member.userId)).resolves.toEqual({
+    TWO_OWNERS: value,
+  });
 
   await expect(otherApi.setBots({ id, bots: "all" })).resolves.toMatchObject({ bots: "all" });
   await expect(otherApi.setBots({ id, bots: [otherPrivateBot] })).resolves.toMatchObject({

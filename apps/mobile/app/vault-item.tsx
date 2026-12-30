@@ -1,8 +1,8 @@
 import type {
+  VaultItem as Key,
   Me,
   SharedVaultItem,
   VaultBots,
-  VaultItem as Key,
   VaultList,
   VaultPutInput,
   VaultUpdateInput,

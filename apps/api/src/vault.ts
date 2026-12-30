@@ -67,7 +67,11 @@ export async function setVaultItemBots(deps: VaultDeps, actor: Actor, input: Vau
 }
 
 function vaultUpdateError(error: unknown, createOnly = false) {
-  if (createOnly && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+  if (
+    createOnly &&
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002"
+  ) {
     const meta = error.meta as
       | {
           target?: string | string[];
