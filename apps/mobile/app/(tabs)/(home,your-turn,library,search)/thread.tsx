@@ -1458,23 +1458,29 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     setError(null);
   }, [threadKey]);
 
-  // The message jump has loaded the drawing and the navigation transition has finished.
+  const pinnedMessageId = pinnedAroundRef.current?.messageId;
+  // A drawing can open another version in this same chat. Wait for its own page, even
+  // when the thread had already settled, then consume the jump so it can be used again.
   useEffect(() => {
-    if (!threadSettled || !editWidget) return;
+    if (!threadSettled || (!editWidget && !messageId)) return;
     if (messageId) {
+      if (pinnedMessageId !== messageId) return;
       const message = repliedMessage(messageId as EntryId);
       if (
         !message?.blocks.some(
           (block) =>
-            block.kind === "widget" && block.homeWidgetId && block.artifactId === editWidget,
+            block.kind === "widget" &&
+            block.homeWidgetId &&
+            (!editWidget || block.artifactId === editWidget),
         )
       )
         return;
-      setReplyTarget({ message, messageId: messageId as EntryId, artifactId: editWidget });
+      if (editWidget)
+        setReplyTarget({ message, messageId: messageId as EntryId, artifactId: editWidget });
     }
-    composer.current?.prefill(messageId ? "" : editWidget);
-    router.setParams({ editWidget: undefined });
-  }, [threadSettled, editWidget, messageId, router]);
+    if (editWidget) composer.current?.prefill(messageId ? "" : editWidget);
+    router.setParams({ editWidget: undefined, messageId: undefined });
+  }, [threadSettled, editWidget, messageId, pinnedMessageId, router]);
 
   function cancelRewind() {
     setRewindTarget(null);

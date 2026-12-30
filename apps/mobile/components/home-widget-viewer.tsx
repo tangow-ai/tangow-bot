@@ -44,7 +44,7 @@ export function DrawingPreview({
 }
 
 /** Navigation carries a reply or an unsent draft. Sending is only a direct action on the shelf. */
-export function useWidgetConversation() {
+export function useWidgetConversation(current?: MobileArtifactTarget) {
   const router = useRouter();
   const inbox = useInboxNow();
   return (destination: {
@@ -55,6 +55,15 @@ export function useWidgetConversation() {
     const { target, messageId, editWidget } = destination;
     const { spaces, spaceActionRef } = inbox();
     if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
+    if (
+      current &&
+      ("groupId" in target
+        ? "groupId" in current && current.groupId === target.groupId
+        : "botId" in current && current.botId === target.botId)
+    ) {
+      router.setParams({ messageId, editWidget });
+      return;
+    }
     const space = spaces.find((space) => space.id === target.spaceId);
     void openMobileSpace(target.spaceId, () => {
       const params = { ...(messageId && { messageId }), ...(editWidget && { editWidget }) };
@@ -91,7 +100,7 @@ export function HomeWidgetViewer({
   onClose: () => void;
 }) {
   const { t } = useI18n();
-  const open = useWidgetConversation();
+  const open = useWidgetConversation(source?.target);
   const state = useSyncExternalStore(homeWidgetLibrary.subscribe, homeWidgetLibrary.state);
   const library = state.kind === "ready" ? state.value : null;
   const card = library?.widgets.find((card) => card.id === id);
