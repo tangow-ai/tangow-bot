@@ -7,12 +7,15 @@ import type {
 } from "@tangow/adapter-kit";
 import { TANGOW_TOOL_PREFIX } from "@tangow/adapter-kit";
 import { secretRedactor } from "@tangow/core";
+import { personSpaces } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import { z } from "zod";
-import type { bindHarnesses, ModelAccess } from "./harness-registry.js";
+import type { bindHarnesses, HarnessDeps, ModelAccess } from "./harness-registry.js";
 import type { MemorySource } from "./memory-search.js";
 import { memorySearchTools, searchMemory } from "./memory-search.js";
-import { memoryModel, recallScope } from "./recall-scope.js";
+import { memorySpaceChoices } from "./memory-tools.js";
+import { memoryHarness, memoryModel, recallScope, remoteMemoryBots } from "./recall-scope.js";
+import { recordRunUsage } from "./run-usage.js";
 import { withAbort } from "./web-ssrf.js";
 
 // Leave time for the parent harness to receive the tool result.
@@ -41,6 +44,7 @@ type Recall = Pick<AgentRunRequest, "botId" | "threadId" | "model"> & {
   bindRun: ReturnType<typeof bindHarnesses>;
   cli: boolean;
   secrets: string[];
+  failOnTimeout?: boolean;
   allowed(): boolean;
   usage(event: Extract<AgentRuntimeEvent, { type: "usage" }>): Promise<void>;
 };
@@ -203,6 +207,8 @@ export async function recall(
   } catch {
     context.signal.throwIfAborted();
     if (!input.allowed()) return unavailable;
+    if (signal.aborted && input.failOnTimeout)
+      return { error: "The search did not finish in time. Ask a narrower question." };
     return signal.aborted || read.size ? partial() : { error: "Recall failed." };
   } finally {
     getLogger().info("agent.recall.completed", {
@@ -215,4 +221,38 @@ export async function recall(
       partial: incomplete,
     });
   }
+}
+
+/** A standalone search has a trace, but never opens a thread or creates a run. */
+export async function recallForUser(
+  deps: HarnessDeps,
+  userId: string,
+  botId: string,
+  question: string,
+  secrets: string[],
+  signal: AbortSignal,
+) {
+  const [bot] = await remoteMemoryBots(deps, userId, { id: botId, primaryFor: { id: userId } });
+  if (!bot)
+    return { error: "This bot only uses a local model, so its messages cannot be read here." };
+  const target = { userId, spaceId: bot.spaceId, botId };
+  const harness = await memoryHarness(deps, target, bot.choice, secrets, signal);
+  const traceId = randomUUID();
+  return recall(
+    deps,
+    { ...target, traceId, operationId: traceId, signal },
+    {
+      ...harness,
+      botId,
+      ownerId: userId,
+      threadId: traceId,
+      primary: true,
+      memorySpaces: memorySpaceChoices(await personSpaces(deps.prisma, userId)),
+      secrets,
+      failOnTimeout: true,
+      allowed: () => true,
+      usage: (event) => recordRunUsage(deps, { ...target, category: "recall" }, event),
+    },
+    question,
+  );
 }
