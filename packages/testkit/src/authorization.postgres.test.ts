@@ -762,6 +762,23 @@ describeWithDatabase("API authorization and resource isolation", () => {
 
     const left = await appendHomeWidgetVersion(db, garden, version("Water"), { title: "Plants" });
     if (!("id" in left) || !left.id) throw new Error("Missing widget id");
+    // The phone already holds this drawing, with a tap that would open the archived bot.
+    await db.bot.update({ where: { id: garden.botId }, data: { archivedAt: new Date() } });
+    const refresh = (knownVersionId?: string) =>
+      rpc<{ versionId: string }>(app, owner, "homeWidget/get", {
+        format,
+        id: left.id,
+        knownVersionId,
+      });
+    const archived = await refresh(left.versionId);
+    expect(archived).toMatchObject({
+      frames: [{ summary: "Water" }],
+      botId: primaryBotId,
+      threadId: primary.threadId,
+      primaryBot: { botId: primaryBotId },
+    });
+    await db.bot.update({ where: { id: garden.botId }, data: { archivedAt: null } });
+    expect(await refresh(archived.versionId)).toMatchObject({ botId: garden.botId });
     await db.spaceMember.deleteMany({ where: { userId, spaceId: space } });
     expect(await get(left.id)).toEqual(fallback);
     expect((await remove(owner, left.id)).status).toBe(404);
