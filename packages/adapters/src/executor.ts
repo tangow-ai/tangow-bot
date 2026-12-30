@@ -52,6 +52,7 @@ import type {
 import {
   AskBlock,
   ATTACHMENT_MAX_BYTES,
+  ATTACHMENT_MAX_COUNT,
   BOT_DESCRIPTION_MAX_LENGTH,
   BOT_NAME_MAX_LENGTH,
   BOT_TITLE_MAX_LENGTH,
@@ -6837,6 +6838,41 @@ export function createRunExecutor(deps: ExecutorDeps) {
             acts.length === 0
           )
             promptedIds.add(run.sourceMessageId);
+          const turnImages = [
+            ...(currentTurnImages ?? []),
+            ...openingMessages.flatMap((message) => message.images ?? []),
+          ];
+          // What this run was just given, or still will be, comes with its own images.
+          const givenIds = new Set([
+            ...promptedIds,
+            ...receivedSteering
+              .filter((row) => !readBefore.includes(row))
+              .map((row) => row.messageId),
+          ]);
+          if (run.trigger === "user" && run.sourceMessageId) givenIds.add(run.sourceMessageId);
+          // History names a photo without showing it. A configured image limit leaves its room to
+          // this message's images and to the computer's screens.
+          const recentImages =
+            (run.trigger === "user" || run.trigger === "follow_up") &&
+            acceptsImages &&
+            runtimeModel.maxImagesPerPrompt === undefined &&
+            persistence?.start.mode !== "resume"
+              ? ((await loadCurrentTurnImages(
+                  deps,
+                  recentImageBlocks(
+                    // Only the person's own photos can be loaded in a group.
+                    historyEntries.flatMap((entry) =>
+                      entry.type === "user.message" &&
+                      (entry.payload.authorId ?? thread.userId) === run.userId
+                        ? [{ id: entry.id, blocks: entry.payload.blocks }]
+                        : [],
+                    ),
+                    givenIds,
+                    turnImages.length,
+                  ),
+                  context,
+                )) ?? [])
+              : [];
           const runtimeEvents = runtime.run(
             {
               botId: bot.id,
@@ -6846,6 +6882,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               prompt:
                 helperCall?.task ??
                 [
+                  recentImages.length ? recentImagesNote(recentImages) : "",
                   prompt,
                   readBeforeFiles.filesInstruction,
                   readBeforeFiles.unavailableInstruction,
@@ -6866,10 +6903,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               ...(harnessAddendum ? { harnessAddendum } : {}),
               ...(helperCall ? { helper: helperCall } : {}),
               history: runtimeHistory.filter((turn) => !turn.id || !promptedIds.has(turn.id)),
-              currentTurnImages: [
-                ...(currentTurnImages ?? []),
-                ...openingMessages.flatMap((message) => message.images ?? []),
-              ],
+              currentTurnImages: [...recentImages, ...turnImages],
               tools,
               blockedTools: MAIN_BOT_BLOCKED_TOOLS,
               helperProfiles: helpers ? HELPER_PROFILES : [],
@@ -9688,6 +9722,35 @@ export function selectRunConnections<
   );
 }
 
+const RECENT_IMAGE_MESSAGES = 5;
+
+/**
+ * The newest images of the last few messages, oldest first, for a question asked after them. With
+ * those `loaded` for the turn or sent in a message `given` to it, they stay within one message's
+ * worth, which the worker frame has room for.
+ */
+function recentImageBlocks(
+  messages: readonly { id: string; blocks: MessageBlock[] }[],
+  given: ReadonlySet<string>,
+  loaded: number,
+) {
+  const images = (from: typeof messages) =>
+    from.flatMap((message) => message.blocks.filter((block) => block.kind === "image"));
+  const own = images(messages.filter((message) => given.has(message.id))).length;
+  const room = ATTACHMENT_MAX_COUNT - Math.max(loaded, own);
+  if (room <= 0) return [];
+  return images(
+    messages.filter((message) => !given.has(message.id)).slice(-RECENT_IMAGE_MESSAGES),
+  ).slice(-room);
+}
+
+function recentImagesNote(images: readonly { name: string }[]) {
+  const names = images.map((image) => image.name).join(", ");
+  return images.length === 1
+    ? `The first image attached here was already sent in this conversation: ${names}. Look at it instead of asking for it again.`
+    : `The first ${images.length} images attached here were already sent in this conversation, oldest first: ${names}. Look at them instead of asking for them again.`;
+}
+
 export async function loadCurrentTurnImages(
   deps: ExecutorDeps,
   blocks: MessageBlock[] | undefined,
@@ -9723,11 +9786,7 @@ export async function loadCurrentTurnImages(
     if (!row || !isAttachmentImageMimeType(block.mimeType)) return;
     try {
       const bytes = await artifacts.get(row.storageKey, context);
-      const image = await encodeModelImage({
-        mimeType: block.mimeType as "image/jpeg" | "image/png" | "image/webp" | "image/gif",
-        data: bytes,
-      });
-      return { name: block.name, ...image };
+      return { name: block.name, ...(await encodeModelImage(bytes)) };
     } catch (error) {
       if (context.signal.aborted) throw error;
     }

@@ -50,6 +50,11 @@ import { PostgresSessionLog } from "./session-log/postgres.js";
 import { recordingSessionLog } from "./session-log/recording.test-support.js";
 import { createInMemorySkillLock } from "./skill-lock.js";
 
+const PNG_BYTES = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+
 vi.mock("./child-bots.js", async (importOriginal) => ({
   ...(await importOriginal<typeof ChildBotsModule>()),
   spawnBot: async () => ({
@@ -376,7 +381,7 @@ function fixture(
     dataDir: options.dataDir,
     skillLock: createInMemorySkillLock(),
     secretStore: { load: (ciphertext: string) => ciphertext },
-    artifacts: { get: vi.fn(async () => new Uint8Array([1, 2])) },
+    artifacts: { get: vi.fn(async () => PNG_BYTES) },
     prisma,
     connector: options.primary ? { discoverTools } : undefined,
     runtime: {
@@ -1074,7 +1079,7 @@ describe("the history a run reads from its session log", () => {
     });
 
     expect((await f.request()).currentTurnImages).toEqual([
-      { name: "chart.png", mimeType: "image/png", data: new Uint8Array([1, 2]) },
+      { name: "chart.png", mimeType: "image/png", data: PNG_BYTES },
     ]);
   });
 

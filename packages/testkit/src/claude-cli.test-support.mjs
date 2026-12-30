@@ -213,7 +213,9 @@ if (args[0] === "auth") {
   } else if (input.includes("Publish the plan.")) {
     // The approval pause ends this CLI; a later attempt reads how the call came out.
     if (input.includes("published") || input.includes("User denied")) {
-      await call("message_user", { message: "Done." });
+      await call("message_user", {
+        message: `Done${photos.length ? " with your photo" : ""}.`,
+      });
     } else {
       if (listed.includes("look_up")) await call("look_up", {});
       await call("publish_note", { title: "Plan" });
