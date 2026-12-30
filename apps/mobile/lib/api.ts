@@ -9,6 +9,7 @@ import type {
   GroupPerson,
   HarnessAuthAction,
   HarnessAuthState,
+  HomeWidgetList,
   Me,
   ModelCatalogEntry,
   ModelCredential,
@@ -37,6 +38,7 @@ import type { AccessCredentials } from "./access";
 import { currentAccessHeaders, loadAccess, saveAccess } from "./access-store";
 import type { EndpointResult } from "./endpoint";
 import { defaultApiBase, normalizeApiBase } from "./endpoint";
+import { readHomeWidgets } from "./home-widgets";
 import { t } from "./i18n";
 import { resumeLiveNotifications } from "./live-notifications";
 import { serverError } from "./server-error";
@@ -444,6 +446,10 @@ async function authenticateWithEmail(
   await saveSessionToken(token);
   void registerHomeWidget();
   return { verificationRequired: false };
+}
+
+export function refreshHomeWidgets(id?: string) {
+  return readHomeWidgets(() => rpc<HomeWidgetList>("homeWidget/list"), id);
 }
 
 /** The first read tells the server this person has an iPhone, so their bots get the widget tools. */

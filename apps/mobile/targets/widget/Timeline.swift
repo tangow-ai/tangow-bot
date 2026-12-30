@@ -143,7 +143,7 @@ enum HomeTimeline {
     }
   }
 
-  static func entries(id: String?, refresh: Bool) async -> [HomeEntry] {
+  static func entries(id: String?, refresh: Bool, shown: Bool = false) async -> [HomeEntry] {
     do {
       guard let session = try ExtensionSession.load() else { return signedOut() }
       let file = file(for: id)
@@ -154,6 +154,7 @@ enum HomeTimeline {
         var input: Object = ["format": HomeSchedule.format]
         input["knownVersionId"] = cached?.version
         input["id"] = id
+        if shown { input["shown"] = true }
         result = .success(try await fetch(session, "get", input))
       } catch {
         result = .failure(error)

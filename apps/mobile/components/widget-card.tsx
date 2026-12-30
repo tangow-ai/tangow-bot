@@ -1,6 +1,6 @@
 import type { MessageBlock } from "@tangow/contracts";
 import { buildWidgetDocument, parseWidgetHeightMessage } from "@tangow/core/widget";
-import { radii, sizes } from "@tangow/ui-tokens";
+import { homeWidgetSize, radii, sizes } from "@tangow/ui-tokens";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Modal, Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
@@ -20,8 +20,10 @@ import type { MobileArtifactTarget } from "../lib/artifact-open";
 import { readMobileArtifactText } from "../lib/artifact-open";
 import { useI18n } from "../lib/i18n";
 import { useResolvedAppearance } from "../lib/native";
+import { HAS_HOME_WIDGET } from "../lib/session-store";
 import { shadowsForAppearance } from "../lib/theme";
 import { nativeTextStyle } from "../lib/typography";
+import { HomeWidgetLine } from "./home-widget-line";
 import { NativeSymbol } from "./native-symbol";
 import { ViewerHeader } from "./viewer-header";
 
@@ -46,7 +48,12 @@ function WidgetSkeleton({ overlay = false }: { overlay?: boolean }) {
     return () => cancelAnimation(progress);
   }, [progress, reducedMotion]);
   const pulse = useAnimatedStyle(() => ({ opacity: 0.45 + progress.value * 0.55 }));
-  const block = { backgroundColor: tokens.foreground, opacity: 0.1, borderRadius: radii.card };
+  const block = {
+    backgroundColor: tokens.foreground,
+    opacity: 0.1,
+    borderRadius: radii.card,
+    flexShrink: 1,
+  };
   return (
     <Animated.View
       accessibilityElementsHidden
@@ -63,17 +70,19 @@ function WidgetSkeleton({ overlay = false }: { overlay?: boolean }) {
 function WidgetWebView({
   html,
   fullscreen = false,
+  bare = false,
   onReady,
 }: {
   html: string;
   fullscreen?: boolean;
+  bare?: boolean;
   /** First height report: the widget's content has painted. */
   onReady?: () => void;
 }) {
   const theme = useResolvedAppearance();
   const [height, setHeight] = useState(192);
   const frame = useRef<WebView>(null);
-  const [source] = useState(() => ({ html: buildWidgetDocument({ html, theme }) }));
+  const [source] = useState(() => ({ html: buildWidgetDocument({ html, theme, bare }) }));
   const themeScript = `window.postMessage(${JSON.stringify({ tangowWidgetTheme: theme })}, "*"); true;`;
   useEffect(() => {
     frame.current?.injectJavaScript(themeScript);
@@ -86,10 +95,10 @@ function WidgetWebView({
       originWhitelist={["*"]}
       onShouldStartLoadWithRequest={(request) => {
         if (request.url.startsWith("about:")) return true;
-        if (request.navigationType === "click") openWidgetLink(request.url);
+        if (!bare && request.navigationType === "click") openWidgetLink(request.url);
         return false;
       }}
-      onOpenWindow={({ nativeEvent }) => openWidgetLink(nativeEvent.targetUrl)}
+      onOpenWindow={bare ? undefined : ({ nativeEvent }) => openWidgetLink(nativeEvent.targetUrl)}
       scrollEnabled={fullscreen}
       bounces={false}
       overScrollMode="never"
@@ -99,10 +108,10 @@ function WidgetWebView({
         if (fullscreen) return;
         const measured = parseWidgetHeightMessage(event.nativeEvent.data);
         if (measured === null) return;
-        setHeight(Math.min(measured, 20_000));
+        if (!bare) setHeight(Math.min(measured, 20_000));
         onReady?.();
       }}
-      style={[styles.webview, fullscreen ? styles.fullscreen : { height, flex: 0 }]}
+      style={[styles.webview, fullscreen || bare ? styles.fullscreen : { height, flex: 0 }]}
     />
   );
 }
@@ -240,15 +249,39 @@ export function WidgetCard({
     backgroundColor: tokens.chatBot,
     boxShadow: shadowsForAppearance(resolveMobileAppearance()).bubble,
   };
-  if (state.status === "error") {
+  const failure = state.status === "error" ? t("Could not load this file.") : null;
+  const error = failure ? (
+    <Text style={{ color: tokens.destructive, ...nativeTextStyle("meta") }}>{failure}</Text>
+  ) : null;
+  if (HAS_HOME_WIDGET && block.homeWidgetId) {
     return (
-      <View style={[styles.error, paper]}>
-        <Text style={{ color: tokens.destructive, ...nativeTextStyle("meta") }}>
-          {t("Could not load this file.")}
-        </Text>
+      <View style={styles.homeWidget}>
+        <View
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={failure ?? block.title}
+          pointerEvents="none"
+          style={[styles.picture, { boxShadow: paper.boxShadow }]}
+        >
+          {state.status === "ready" ? (
+            <View
+              accessibilityElementsHidden
+              style={[StyleSheet.absoluteFill, !painted && styles.hidden]}
+            >
+              <WidgetWebView key={block.artifactId} html={state.html} bare onReady={markPainted} />
+            </View>
+          ) : null}
+          {error ? (
+            <View style={styles.error}>{error}</View>
+          ) : state.status === "loading" || !painted ? (
+            <WidgetSkeleton overlay />
+          ) : null}
+        </View>
+        <HomeWidgetLine id={block.homeWidgetId} />
       </View>
     );
   }
+  if (state.status === "error") return <View style={[styles.error, paper]}>{error}</View>;
   // The title row the widget's page starts under, on the bot's paper like a bubble.
   const header = (
     <View style={styles.header}>
@@ -306,10 +339,16 @@ export function WidgetCard({
 }
 
 const styles = StyleSheet.create({
+  homeWidget: { alignSelf: "flex-start", width: "100%", maxWidth: homeWidgetSize.width },
+  picture: {
+    aspectRatio: homeWidgetSize.width / homeWidgetSize.height,
+    borderRadius: radii.block,
+    overflow: "hidden",
+  },
   webview: { backgroundColor: "transparent" },
   fullscreen: { flex: 1 },
   skeleton: { height: 192, gap: 12, padding: 16 },
-  overlay: { position: "absolute", top: 0, left: 0, right: 0 },
+  overlay: { position: "absolute", top: 0, left: 0, right: 0, maxHeight: "100%" },
   hidden: { opacity: 0 },
   error: { padding: 16 },
   card: { width: "100%", overflow: "hidden" },

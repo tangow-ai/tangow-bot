@@ -437,6 +437,22 @@ tags:
     file: subflows/open-link.yaml
     env:
       LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_BOT_ID}&name=Researcher"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "Show on Home Screen"
+          timeout: 10000
+      - assertVisible: "08:04, track 12.*"
+      - assertVisible: "Next train"
+      - waitForAnimationToEnd
+      - takeScreenshot: "15-home-widget"
+      - tapOn: "Show on Home Screen"
+      - assertVisible: ".*Choose Tangow[.]"
+      - takeScreenshot: "15-home-widget-steps"
+      - tapOn: "Got it"
+      - assertNotVisible: "Got it"
 # The image stacks seeded after it push the exchange above the fold.
 - scrollUntilVisible:
     element: "The fixture workspace is ready."
@@ -914,6 +930,22 @@ tags:
     file: subflows/open-link.yaml
     env:
       LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_BOT_ID}&name=Researcher"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "Show on Home Screen"
+          timeout: 10000
+      - assertVisible: "08:04, track 12.*"
+      - assertVisible: "Next train"
+      - waitForAnimationToEnd
+      - takeScreenshot: "26-dark-home-widget"
+      - tapOn: "Show on Home Screen"
+      - assertVisible: ".*Choose Tangow[.]"
+      - takeScreenshot: "26-dark-home-widget-steps"
+      - tapOn: "Got it"
+      - assertNotVisible: "Got it"
 - scrollUntilVisible:
     element: "The fixture workspace is ready."
     direction: UP

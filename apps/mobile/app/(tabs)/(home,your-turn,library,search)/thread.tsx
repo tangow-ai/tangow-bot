@@ -192,6 +192,7 @@ import {
   loadSessionToken,
   mergeMobileSnapshot,
   messagingProviderLabel,
+  refreshHomeWidgets,
   rpc,
   selectedSpaceId,
   selectSpace,
@@ -789,6 +790,10 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   const stoppable = inGroup
     ? threadRuns.some((run) => isActiveStatus(run.status))
     : isActiveStatus(currentBotStatus);
+  // A run may have renamed or deleted a widget that a card shows.
+  useEffect(() => {
+    if (!stoppable) void refreshHomeWidgets();
+  }, [stoppable]);
   // A send without a mention goes to the bot, or to a group's lead.
   const sendsTo = inGroup
     ? groupLeadBotId(

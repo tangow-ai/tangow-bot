@@ -17,6 +17,7 @@ import {
 } from "@tangow/adapters";
 import type { EntryId, MessageBlock, SessionEntry, SessionId } from "@tangow/contracts";
 import { channelCardBlock, messageBlockForArtifact, proposalKey } from "@tangow/core";
+import { homeWidgetHtml, normalizeHomeWidget } from "@tangow/core/home-widget";
 import type { PrismaClient } from "@tangow/db";
 import {
   appendRunFinishedInTransaction,
@@ -421,9 +422,27 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     botId: writer.id,
     question: "Coordinate the fixture launch plan.",
     reply: "The fixture launch plan is ready.",
-    widget: true,
+    widget: {
+      name: "launch-checklist.html",
+      title: "Launch checklist",
+      html: `<div class="stack"><h1>Launch checklist</h1><div class="grid"><div class="card stat"><div class="value">3</div><div class="label">Ready to launch</div></div><div class="card"><span class="badge">On track</span><p>Research, writing and support are ready.</p></div></div><table data-kit="chart sort"><thead><tr><th>Track</th><th>Done</th></tr></thead><tbody><tr><th>Research</th><td>8</td></tr><tr><th>Writing</th><td>5</td></tr><tr><th>Support</th><td>3</td></tr></tbody></table><button class="button" onclick="this.textContent='Reviewed'">Review checklist</button></div>`,
+    },
   });
   await seedImageStacks(app, cookie, prisma, botThread, researcher.id);
+  const train = await prisma.homeWidget.create({
+    data: { userId: botThread.userId, defaultOf: botThread.userId },
+  });
+  await seedExchange(prisma, botThread, {
+    botId: researcher.id,
+    question: "When is my train?",
+    reply: "08:04, track 12. I can keep that on your Home Screen.",
+    widget: {
+      name: "next-train.html",
+      title: "Next train",
+      homeWidgetId: train.id,
+      html: homeWidgetHtml(trainWidget()),
+    },
+  });
   const { scoutId } = await seedChannelCards(app, cookie, prisma, {
     primary: researcher.id,
     lead: writer.id,
@@ -920,6 +939,52 @@ type FixtureThread = {
   groupId: string | null;
 };
 
+function trainWidget() {
+  const text = (value: string, size: number, color: string, weight = "regular") => ({
+    type: "text",
+    value,
+    size,
+    color,
+    weight,
+  });
+  const row = (...children: object[]) => ({
+    type: "hstack",
+    width: "fill",
+    children: [children[0], { type: "spacer" }, children[1]],
+  });
+  const now = new Date();
+  const drawn = normalizeHomeWidget(
+    {
+      summary: "Train at 08:04, track 12",
+      expires_at: new Date(now.getTime() + 60 * 60 * 1000).toISOString(),
+      layout: {
+        background: "#0E1A2A",
+        tree: {
+          type: "vstack",
+          align: "leading",
+          width: "fill",
+          height: "fill",
+          children: [
+            row(text("Central Station", 16, "#FFFFFF", "semibold"), {
+              ...text("Track 12", 13, "#0E1A2A", "semibold"),
+              padding: { top: 3, bottom: 3, leading: 8, trailing: 8 },
+              background: "#FFCB45",
+              radius: 6,
+            }),
+            { type: "spacer" },
+            text("08:04", 50, "#FFCB45", "semibold"),
+            { type: "spacer" },
+            row(text("Car 7, seat 42", 14, "#C5CDD7"), text("Arrival 10:02", 14, "#C5CDD7")),
+          ],
+        },
+      },
+    },
+    now,
+  );
+  if ("errors" in drawn) throw new Error(drawn.errors.join());
+  return drawn.frames[0]!;
+}
+
 async function seedExchange(
   prisma: PrismaClient,
   thread: FixtureThread,
@@ -930,7 +995,7 @@ async function seedExchange(
     question: string;
     ask?: { text: string; answer: string };
     reply: string;
-    widget?: boolean;
+    widget?: { name: string; title: string; html: string; homeWidgetId?: string };
     /** Cards the thread shows before the reply, such as an app the bot needs. */
     cards?: MessageBlock[];
     /** Saved for the team after the reply, as a shared bot's `remember` does. */
@@ -997,12 +1062,13 @@ async function seedExchange(
       effort: null,
     },
   });
-  const publish = (blocks: MessageBlock[]) =>
+  const publish = (blocks: MessageBlock[], toPerson?: true) =>
     prisma.$transaction((tx) =>
       createBotMessageInTransaction(tx, {
         threadId: thread.id,
         botId: exchange.botId,
         runId: run.id,
+        toPerson,
         blocks,
       }),
     );
@@ -1017,13 +1083,13 @@ async function seedExchange(
       replyQuote: exchange.ask.text,
     });
   }
+  let homePreview: MessageBlock | undefined;
   if (exchange.widget) {
-    const bytes = new TextEncoder().encode(
-      `<div class="stack"><h1>Launch checklist</h1><div class="grid"><div class="card stat"><div class="value">3</div><div class="label">Ready to launch</div></div><div class="card"><span class="badge">On track</span><p>Research, writing and support are ready.</p></div></div><table data-kit="chart sort"><thead><tr><th>Track</th><th>Done</th></tr></thead><tbody><tr><th>Research</th><td>8</td></tr><tr><th>Writing</th><td>5</td></tr><tr><th>Support</th><td>3</td></tr></tbody></table><button class="button" onclick="this.textContent='Reviewed'">Review checklist</button></div>`,
-    );
+    const { name, title, html, homeWidgetId } = exchange.widget;
+    const bytes = new TextEncoder().encode(html);
     const store = new LocalArtifactStore(DATA_DIR);
     const stored = await store.put(
-      { name: "launch-checklist.html", mimeType: "text/html", bytes },
+      { name, mimeType: "text/html", bytes },
       {
         operationId: run.id,
         traceId: run.id,
@@ -1040,7 +1106,7 @@ async function seedExchange(
         botId: exchange.botId,
         groupId: thread.groupId,
         runId: run.id,
-        name: "launch-checklist.html",
+        name,
         mimeType: "text/html",
         size: bytes.byteLength,
         hash: stored.hash,
@@ -1048,10 +1114,13 @@ async function seedExchange(
         isWidget: true,
       },
     });
-    await publish([{ kind: "widget", title: "Launch checklist", artifactId: artifact.id }]);
+    const block: MessageBlock = { kind: "widget", title, artifactId: artifact.id };
+    if (homeWidgetId) homePreview = { ...block, homeWidgetId };
+    else await publish([block]);
   }
   for (const card of exchange.cards ?? []) await publish([card]);
   await publish([{ kind: "text", text: exchange.reply }]);
+  if (homePreview) await publish([homePreview], true);
   if (exchange.teamFacts) {
     await append({ type: "memory.revised", payload: { facts: exchange.teamFacts, team: true } });
   }
