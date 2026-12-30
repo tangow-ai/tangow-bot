@@ -1,5 +1,10 @@
 import type { AgentRuntime } from "@tangow/adapter-kit";
-import { CapturingNotificationProvider, localIso, WAKE_SKIPPED_NOTE } from "@tangow/adapters";
+import {
+  CapturingNotificationProvider,
+  LocalArtifactStore,
+  localIso,
+  WAKE_SKIPPED_NOTE,
+} from "@tangow/adapters";
 import { ONCE_ROUTINE_CRON } from "@tangow/core";
 import {
   createGroupInTransaction,
@@ -7,7 +12,7 @@ import {
   dismissProposalWithTextInTransaction,
   syncWakeRoutines,
 } from "@tangow/db";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { acmeApp } from "./draft-app.test-support.js";
 import { latestCard } from "./index.js";
 import type { ModelEmulatorRequest, ModelEmulatorStep } from "./model-emulator.js";
@@ -319,7 +324,16 @@ it("silently sets, keeps and clears the widget on wakes, then corrects a bad dra
       expect: (request) => said(request, "layout.tree.d"),
       response: { type: "tool", name, id: "fixed", arguments: input },
     },
-    { expect() {}, response: { type: "text", text: "Done" } },
+    {
+      expect: (request) => said(request, "sees this drawing"),
+      response: { type: "text", text: "Done" },
+    },
+    afterPrivateText,
+    { expect() {}, response: { type: "tool", name, id: "unseen", arguments: input } },
+    {
+      expect: (request) => expect(JSON.stringify(request.messages.at(-1))).not.toContain("sees"),
+      response: { type: "text", text: "Done" },
+    },
     afterPrivateText,
   ]);
   await run.prisma.homeWidget.create({ data: { userId: run.userId, defaultOf: run.userId } });
@@ -344,9 +358,76 @@ it("silently sets, keeps and clears the widget on wakes, then corrects a bad dra
       matchValue: name,
     },
   });
-  await run.continueRun(await run.send("Show my departure again."));
-  run.model.assertComplete();
+  const asked = await run.send("Show my departure again.");
+  await run.continueRun(asked);
   expect((await versions()).slice(2)).toMatchObject([{ input }]);
+  // In a chat the drawing shows in the conversation, once, and only when it was saved.
+  const artifact = await run.prisma.artifact.findFirstOrThrow({ where: { isWidget: true } });
+  const { id: homeWidgetId } = await run.prisma.homeWidget.findFirstOrThrow();
+  const block = { kind: "widget", title: input.summary, artifactId: artifact.id, homeWidgetId };
+  expect((await shown(asked)).filter((entry) => entry.includes('"widget"'))).toEqual([
+    expect.stringContaining(JSON.stringify(block)),
+  ]);
+  // The Library lists what a run made, and this picture belongs to the message alone.
+  expect(artifact.runId).toBeNull();
+
+  // Losing the picture does not lose the widget.
+  vi.spyOn(LocalArtifactStore.prototype, "put").mockRejectedValueOnce(new Error("disk full"));
+  const unseen = await run.send("Again.");
+  await run.continueRun(unseen);
+  run.model.assertComplete();
+  expect(await versions()).toHaveLength(4);
+  expect((await shown(unseen)).join()).not.toContain('"widget"');
+}, 60_000);
+
+it("shows a group the widgets that belong to it, never one of the person's own", async () => {
+  let id: string;
+  const save = (input: Record<string, unknown>): ModelEmulatorStep["response"] => ({
+    type: "tool",
+    name: "save_home_widget",
+    id: input.id ? "change" : "create",
+    arguments: {
+      summary: "Total",
+      expires_at: IN_TWO_DAYS,
+      layout: { tree: { type: "text", value: "1 510 €" } },
+      ...input,
+    },
+  });
+  const { run } = await primaryBot([
+    { expect() {}, response: () => save({ id }) },
+    {
+      expect: (request) => expect(JSON.stringify(request.messages.at(-1))).not.toContain("sees"),
+      response: () => save({ title: "Trip" }),
+    },
+    {
+      expect: (request) => said(request, "sees this drawing"),
+      response: { type: "text", text: "Done" },
+    },
+    afterPrivateText,
+  ]);
+  const { prisma, userId, spaceId, bot } = run;
+  await prisma.homeWidget.create({ data: { userId, defaultOf: userId } });
+  ({ id } = await prisma.homeWidget.create({
+    data: { userId, spaceId, botId: bot.id, title: "Money" },
+  }));
+  const group = await prisma.$transaction((tx) =>
+    createGroupInTransaction(tx, { userId, spaceId }, { name: "Family", botIds: [bot.id] }),
+  );
+  const { runId } = await run.events.sendUserMessage({
+    spaceId,
+    userId,
+    threadId: group.thread!.id,
+    botId: bot.id,
+    blocks: [{ kind: "text", text: "Update both widgets." }],
+    prompt: "Update both widgets.",
+    trigger: "user",
+  });
+  await run.continueRun(runId!);
+  run.model.assertComplete();
+  expect(await prisma.homeWidgetVersion.count()).toBe(2);
+  expect(await prisma.artifact.findMany({ where: { isWidget: true } })).toMatchObject([
+    { name: "trip.html", groupId: group.id },
+  ]);
 }, 60_000);
 
 it("lets a personal routine create a widget without approval and a wake update it silently", async () => {
@@ -360,7 +441,12 @@ it("lets a personal routine create a widget without approval and a wake update i
         type: "tool",
         name: "save_home_widget",
         id: "create",
-        arguments: { title: "Plants & trees", layout: null },
+        arguments: {
+          title: "Plants & trees",
+          summary: "Water tomorrow",
+          expires_at: IN_TWO_DAYS,
+          layout: { tree: { type: "text", value: "Basil" } },
+        },
       },
     },
     {
@@ -408,7 +494,9 @@ it("lets a personal routine create a widget without approval and a wake update i
       crons: [ONCE_ROUTINE_CRON],
     },
   });
-  await run.continueRun((await wake(routine.id))!.id);
+  const created = (await wake(routine.id))!;
+  await run.continueRun(created.id);
+  expect(await shown(created.id)).toEqual([]);
   id = (await prisma.homeWidget.findFirstOrThrow({ where: { userId, title: "Plants & trees" } }))
     .id;
   const check = (await wake())!;
@@ -422,7 +510,7 @@ it("lets a personal routine create a widget without approval and a wake update i
     }),
   ).toMatchObject({
     title: "Plants & trees",
-    versions: [{ frames: [] }, { summary: "Water today" }],
+    versions: [{ summary: "Water tomorrow" }, { summary: "Water today" }],
   });
 }, 60_000);
 

@@ -104,15 +104,7 @@ export async function appendHomeWidgetVersion(
       },
       select: { id: true },
     });
-    if (!choice) return { ok: true };
-    return {
-      ok: true,
-      id: widget.id,
-      title: widget.title,
-      ...(choice.id === undefined && {
-        note: `Tell the user to press and hold the Tangow widget on the home screen (add it first if it isn't there), tap Edit Widget, then choose “${widget.title}”.`,
-      }),
-    };
+    return { ok: true, id: widget.id, title: widget.title, groupId: widget.groupId };
   });
 }
 
@@ -181,13 +173,41 @@ export async function listHomeWidgets(db: PrismaClient, run: WidgetRun, id?: str
   };
 }
 
+const HOUR = 60 * 60 * 1000;
+
+function shown({ lastShownAt }: { lastShownAt: Date | null }) {
+  return !!lastShownAt && lastShownAt.getTime() > Date.now() - 24 * HOUR;
+}
+
 export async function homeWidgetChoices(db: PrismaClient, userId: string) {
   const widgets = await db.homeWidget.findMany({
     where: choices(userId),
-    select: { id: true, title: true, bot: { select: { name: true } } },
+    select: { id: true, title: true, lastShownAt: true, bot: { select: { name: true } } },
     orderBy: { id: "asc" },
   });
-  return widgets.map(({ id, title, bot }) => ({ id, title: title!, botName: bot?.name ?? null }));
+  return widgets.map((widget) => ({
+    id: widget.id,
+    title: widget.title!,
+    botName: widget.bot?.name ?? null,
+    shown: shown(widget),
+  }));
+}
+
+export async function defaultHomeWidget(db: PrismaClient, userId: string) {
+  const widget = await db.homeWidget.findUnique({
+    where: { defaultOf: userId },
+    select: { id: true, lastShownAt: true },
+  });
+  return widget && { id: widget.id, shown: shown(widget) };
+}
+
+/** Records that a home screen shows this widget. Phones refresh often: one write an hour is enough. */
+export async function markHomeWidgetShown(db: PrismaClient, id: string) {
+  const now = Date.now();
+  await db.homeWidget.updateMany({
+    where: { id, OR: [{ lastShownAt: null }, { lastShownAt: { lt: new Date(now - HOUR) } }] },
+    data: { lastShownAt: new Date(now) },
+  });
 }
 
 export async function readHomeWidget(db: PrismaClient, userId: string, id?: string) {
@@ -195,6 +215,7 @@ export async function readHomeWidget(db: PrismaClient, userId: string, id?: stri
     db.homeWidget.findUnique({
       where,
       select: {
+        id: true,
         bot: {
           select: {
             id: true,
@@ -219,6 +240,7 @@ export async function readHomeWidget(db: PrismaClient, userId: string, id?: stri
   const widget = selected || (await read({ defaultOf: userId }));
   const group = widget?.group;
   return {
+    id: widget?.id,
     current: currentVersion(widget?.versions[0]),
     creator: widget?.bot,
     // Only a group the person can still open.

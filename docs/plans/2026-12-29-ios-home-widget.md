@@ -104,6 +104,10 @@ Règles décidées :
 - Un bot crée et modifie aussi des widgets dans un groupe, quand c'est sa propre personne qui le lui demande. Le widget par défaut ne change que dans la conversation privée du bot principal.
 - À chaque réveil, le bot a trois bonnes réponses : changer le contenu, ne rien toucher, ou revenir à l'état vide. Il vide le widget quand rien ne mérite d'être montré, ou quand le contenu affiché n'est plus pertinent et que rien ne le remplace.
 - Un réveil peut mettre à jour un widget, jamais en supprimer un. Il n'écrit rien dans la conversation quand il le fait.
+- Quand une personne demande un widget ou un changement, le dessin apparaît dans la conversation, avant la réponse du bot. Un réveil et une routine n'y écrivent rien.
+- Sous ce dessin, l'app iPhone dit si le widget est sur l'écran d'accueil, ou montre comment l'y mettre. « Sur l'écran d'accueil » veut dire : lu par un iPhone dans les dernières 24 heures. Un widget retiré peut donc encore y figurer pendant une journée.
+- Le web, le bureau et Android montrent le même dessin dans une carte de widget ordinaire.
+- La carte garde le dessin du moment où elle a été publiée. Elle n'entre pas dans la Bibliothèque, qui aura sa propre étagère.
 - Le widget se met à jour aussi quand l'iPhone est verrouillé, dès le premier déverrouillage après un redémarrage.
 - « Fais-moi un widget de mes dépenses », sans dire où : le bot crée un widget iOS.
 - « Mets mes colis sur mon écran d'accueil » : le bot remplace le contenu du widget par défaut, même si un widget Colis existe.
