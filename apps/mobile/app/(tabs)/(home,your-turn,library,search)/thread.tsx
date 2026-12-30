@@ -42,6 +42,7 @@ import {
   backgroundTasksByMessage,
   botWordsOf,
   buildComposerMentionOptions,
+  canOpenBotSharing,
   composerSegments,
   drawsNothing,
   editedWaitingDraft,
@@ -630,13 +631,15 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     [t],
   );
   // Only the run's owner may edit a Create bot card; until this loads, nobody gets Edit.
-  const [viewer, setViewer] = useState<Pick<MobileMe, "userId" | "name">>();
+  const [viewer, setViewer] = useState<Pick<MobileMe, "userId" | "name" | "primaryBotId">>();
   const viewerUserId = viewer?.userId;
-  useEffect(() => {
-    rpc<MobileMe>("me")
-      .then(({ userId, name }) => setViewer({ userId, name }))
-      .catch(() => undefined);
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      void rpc<MobileMe>("me")
+        .then(setViewer)
+        .catch(() => undefined);
+    }, []),
+  );
   const showSteps = useDebugMode();
   const currentGroup = groupId ? mentionGroups.find((group) => group.id === groupId) : undefined;
   // A message carrying no author is the creator's.
@@ -933,13 +936,17 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     [groupMembers],
   );
 
+  const canShare =
+    viewer && currentBot && canOpenBotSharing(currentBot, viewer.primaryBotId === botId);
   const botActions = threadBotActions(shared, {
     openSettings: () =>
       router.push({
         pathname: "/bot",
         params: { botId: botId ?? "", tab: "settings" },
       }),
-    share: () => router.push({ pathname: "/bot-share", params: { botId: botId ?? "" } }),
+    share: canShare
+      ? () => router.push({ pathname: "/bot-share", params: { botId: botId ?? "" } })
+      : undefined,
     openComputer: () =>
       router.push({
         pathname: "/computer",
@@ -965,7 +972,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
           onPress: () => botActionsRef.current[index]?.onPress(),
         }),
       ),
-    [t, shared],
+    [t, shared, canShare],
   );
 
   const taskRingThread = !inGroup && snap && snap.botId === botId ? snap.threadId : null;

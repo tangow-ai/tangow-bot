@@ -59,6 +59,7 @@ it("lists no apps when the MCP servers can't be read, rather than calling a decl
       root.render(
         <ShareBotDialog
           bot={{ id: "bot-1", name: "Writer", spaceId: "space-1" }}
+          primary={false}
           spaceName="Studio"
           userId="owner"
           onClose={() => {}}

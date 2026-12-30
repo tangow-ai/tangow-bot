@@ -780,6 +780,7 @@ export type MobileBot = Pick<
   | "modelId"
   | "thinkingLevel"
   | "isOwner"
+  | "isShared"
 > &
   Partial<Pick<Bot, "parentBotId" | "spaceId">>;
 

@@ -1,4 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import type { Bot } from "@tangow/contracts";
+import { canOpenBotSharing, choosePrimaryBot } from "@tangow/core";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -7,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@tangow/ui-web";
 import { Eye, EyeOff, Pencil, Shapes } from "lucide-react";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
 import { rpc, selectedSpaceId, selectSpace } from "../../lib/rpc";
 import type { BotAction } from "./bot-commands";
@@ -21,6 +23,7 @@ import {
   NewBotSectionDialog,
   NewSpaceDialog,
   PickerInfoDialog,
+  PrimaryBotDialog,
   RenameBotSectionDialog,
 } from "./dialogs";
 import type { SidebarGroup } from "./layout";
@@ -101,6 +104,19 @@ export function ShellOverlays({
   const { deleteSpaceTarget, setDeleteSpaceTarget, clearTarget, setClearTarget } = overlays;
   const { leaveGroupTarget, setLeaveGroupTarget } = overlays;
   const { shareTarget, setShareTarget } = overlays;
+  const [primaryTarget, setPrimaryTarget] = useState<Bot | null>(null);
+
+  async function makePrimary(bot: Bot, stopSharing?: boolean) {
+    await rpc.bots.setPrimary({ botId: bot.id, stopSharing });
+    roster.setBootstrapMe((me) => (me ? { ...me, primaryBotId: bot.id } : me));
+    if (stopSharing) {
+      roster.setBots((list) =>
+        list.map((item) => (item.id === bot.id ? { ...item, isShared: false } : item)),
+      );
+      setPrimaryTarget(null);
+    }
+  }
+
   const { newSectionTarget, setNewSectionTarget } = overlays;
   const { renameSectionTarget, setRenameSectionTarget } = overlays;
   const { changeIconSectionTarget, setChangeIconSectionTarget } = overlays;
@@ -217,7 +233,7 @@ export function ShellOverlays({
                 : undefined
             }
             onShare={
-              contextBot
+              contextBot && canOpenBotSharing(contextBot, contextIsPrimary)
                 ? () => {
                     setBotMenu(null);
                     runBotAction(contextBot.id, "share");
@@ -243,13 +259,11 @@ export function ShellOverlays({
               canBecomePrimary
                 ? () => {
                     setBotMenu(null);
-                    void rpc.bots
-                      .setPrimary({ botId: contextBot.id })
-                      .then(() =>
-                        roster.setBootstrapMe((me) =>
-                          me ? { ...me, primaryBotId: contextBot.id } : me,
-                        ),
-                      );
+                    void choosePrimaryBot(contextBot, () => makePrimary(contextBot)).then(
+                      (result) => {
+                        if (result === "confirm") setPrimaryTarget(contextBot);
+                      },
+                    );
                   }
                 : undefined
             }
@@ -297,12 +311,24 @@ export function ShellOverlays({
           />
         ) : null}
 
+        {primaryTarget ? (
+          <PrimaryBotDialog
+            name={primaryTarget.name}
+            onCancel={() => setPrimaryTarget(null)}
+            onConfirm={() => makePrimary(primaryTarget, true)}
+          />
+        ) : null}
+
         {shareTarget && bootstrapMe ? (
           <ShareBotDialog
             bot={shareTarget}
             spaceName={spaces.find((space) => space.id === shareTarget.spaceId)?.name ?? ""}
             userId={bootstrapMe.userId}
-            onClose={() => setShareTarget(null)}
+            primary={shareTarget.id === primaryBotId}
+            onClose={() => {
+              setShareTarget(null);
+              void refreshBots();
+            }}
           />
         ) : null}
 

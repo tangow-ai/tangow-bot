@@ -812,6 +812,11 @@ export const FR_MESSAGES: Record<string, string> = {
   "This removes every message and stops current work. The bot, computer, memory, and routines are kept.":
     "Cela supprime tous les messages et arrête le travail en cours. Le bot, l'ordinateur, la mémoire et les routines sont conservés.",
   "Could not clear conversation": "Impossible d'effacer la conversation",
+  "Set {name} as primary bot?": "Définir {name} comme bot principal ?",
+  "{name} will no longer be shared. Other people will lose access.":
+    "{name} ne sera plus partagé. Les autres personnes n'y auront plus accès.",
+  "Stop sharing": "Arrêter le partage",
+  "Set as primary": "Définir comme principal",
   "Set as primary bot": "Définir comme bot principal",
   "Could not set the primary bot": "Impossible de définir le bot principal",
   "Could not archive bot": "Impossible d'archiver le bot",

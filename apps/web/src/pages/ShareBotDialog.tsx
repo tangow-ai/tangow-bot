@@ -20,6 +20,7 @@ import {
   shareWithSpace,
 } from "@tangow/core";
 import {
+  Button,
   Checkbox,
   Dialog,
   DialogContent,
@@ -56,11 +57,13 @@ async function givenServers(botId: string) {
  */
 export function ShareBotDialog({
   bot,
+  primary,
   spaceName,
   userId,
   onClose,
 }: {
   bot: Pick<Bot, "id" | "name" | "spaceId">;
+  primary: boolean;
   spaceName: string;
   userId: string;
   onClose: () => void;
@@ -76,6 +79,7 @@ export function ShareBotDialog({
 
   useEffect(() => {
     let live = true;
+    if (primary) return;
     const opening = rpc.bots.sharing({ botId: bot.id });
     Promise.all([
       opening,
@@ -109,7 +113,7 @@ export function ShareBotDialog({
     return () => {
       live = false;
     };
-  }, [bot.id, bot.spaceId, userId, t]);
+  }, [bot.id, bot.spaceId, userId, t, primary]);
 
   async function save(
     next: Omit<BotSharing, "connectors"> & Partial<Pick<BotSharing, "connectors">>,
@@ -120,6 +124,7 @@ export function ShareBotDialog({
     setError(null);
     try {
       setSharing(await rpc.bots.share({ botId: bot.id, ...next }));
+      if (primary) return onClose();
       // Sharing changes which skills count for the bot.
       setSkills(givableSkills(await rpc.agentSkills.list()));
     } catch (failure) {
@@ -176,7 +181,11 @@ export function ShareBotDialog({
             <Trans>Share {bot.name}</Trans>
           </DialogTitle>
         </DialogHeader>
-        {sharing ? (
+        {primary ? (
+          <Button disabled={pending} onClick={() => void save(shareWithSpace(false))}>
+            <Trans>Stop sharing</Trans>
+          </Button>
+        ) : sharing ? (
           <div className="flex flex-col gap-4">
             <SettingsGroup>
               <SettingRow label={t`Everyone in ${spaceName}`}>

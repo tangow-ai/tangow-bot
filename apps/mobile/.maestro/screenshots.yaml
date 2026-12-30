@@ -669,6 +669,21 @@ tags:
 - assertVisible: "Summarize the fixture launch checklist.*"
 - assertVisible: "Weekly fixture review, Done.*"
 - takeScreenshot: "16b-bot-activity"
+- tapOn: "Actions for Researcher"
+- assertVisible: "Clear conversation"
+- assertNotVisible: "Share"
+- takeScreenshot: "16c-primary-menu"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          point: "50%,85%"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
 
 - runFlow:
     file: subflows/open-link.yaml
@@ -965,6 +980,12 @@ tags:
 - extendedWaitUntil:
     visible: "Knowledge"
     timeout: 10000
+- tapOn: "Actions for Writer"
+- tapOn: "Set as primary bot"
+- assertVisible: "Writer will no longer be shared.*"
+- assertVisible: "Set as primary"
+- takeScreenshot: "33b-primary-confirm"
+- tapOn: "Cancel"
 - tapOn: "Knowledge"
 - extendedWaitUntil:
     visible: "Release notes go out on Thursdays.*"

@@ -85,6 +85,7 @@ export default function BotShareScreen() {
     setError(null);
     try {
       const saved = await saveSharing(botId, next);
+      if (sheet.primary) return router.back();
       setSheet(
         (current) =>
           current && { ...current, sharing: saved.sharing, skills: saved.skills ?? current.skills },
@@ -151,7 +152,16 @@ export default function BotShareScreen() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
       >
-        {sheet && sharing ? (
+        {sheet?.primary ? (
+          <Group>
+            <Row
+              label={t("Stop sharing")}
+              disabled={pending}
+              onPress={() => void save(shareWithSpace(false))}
+            />
+            <SpokenError>{error}</SpokenError>
+          </Group>
+        ) : sheet && sharing ? (
           <>
             <Group>
               <Row

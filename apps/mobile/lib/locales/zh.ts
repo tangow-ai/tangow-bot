@@ -265,6 +265,11 @@ export const ZH_MESSAGES: Record<string, string> = {
   Copy: "复制",
   "Select text": "选择文本",
   More: "更多",
+  "Set {name} as primary bot?": "将 {name} 设为主 Bot？",
+  "{name} will no longer be shared. Other people will lose access.":
+    "{name} 将停止共享，其他人将无法再访问。",
+  "Stop sharing": "停止共享",
+  "Set as primary": "设为主 Bot",
   "Set as primary bot": "设为主 Bot",
   "Could not set the primary bot": "无法设置主 Bot",
   "Could not archive bot": "无法归档 Bot",
