@@ -1,4 +1,5 @@
-import type { AgentRuntime } from "@tangow/adapter-kit";
+import type { Writable } from "node:stream";
+import type { AgentInputImage, AgentRuntime } from "@tangow/adapter-kit";
 import { CLAUDE_CODE_HARNESS } from "@tangow/adapter-kit";
 import { ClaudeCodeAliasSchema, claudeCodeChoices } from "@tangow/contracts";
 import { z } from "zod";
@@ -20,6 +21,8 @@ const resultSchema = z.object({
   result: z.string().optional(),
   usage: usageSchema.optional(),
 });
+
+const endSchema = z.object({ type: z.literal("result") });
 
 const initSchema = z.object({ type: z.literal("system"), subtype: z.literal("init") });
 
@@ -75,6 +78,7 @@ const streamSchema = z.object({
 const present = (usage: Record<string, unknown> = {}) =>
   Object.fromEntries(Object.entries(usage).filter(([, value]) => value != null));
 
+/** Claude reports cached prompt tokens apart; a run's input counts them. */
 function tokens(usage: z.infer<typeof usageSchema>) {
   const cacheRead = usage.cache_read_input_tokens ?? 0;
   const cacheWrite = usage.cache_creation_input_tokens ?? 0;
@@ -86,11 +90,26 @@ function tokens(usage: z.infer<typeof usageSchema>) {
   };
 }
 
+/** Claude reads a user turn written while it works with its next model request. */
+function send(input: Writable, text: string, images: AgentInputImage[] | undefined) {
+  const content = [
+    { type: "text", text },
+    ...base64Images(images).map(({ mimeType, data }) => ({
+      type: "image",
+      source: { type: "base64", media_type: mimeType, data },
+    })),
+  ];
+  const line = `${JSON.stringify({ type: "user", message: { role: "user", content } })}\n`;
+  // Called with an error when the CLI is gone.
+  return new Promise<void>((resolve) => input.write(line, () => resolve()));
+}
+
 export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): AgentRuntime {
   return createCliRuntime({
     declaration: CLAUDE_CODE_HARNESS,
     webSearch: WEB_SEARCH,
     trace,
+    send,
     failed: "Claude Code could not complete the run. Check your Claude connection in Connections.",
     helperStopped: "Claude Code helper stopped.",
     async authorize(request, userId) {
@@ -106,13 +125,6 @@ export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): A
     },
     async start(home, { cwd, mcpUrl, instructions, prompt, images, model, maxTurns, webSearch }) {
       const effort = cliEffort(model, claudeCodeChoices.models.thinkingLevels);
-      const content = [
-        { type: "text", text: prompt },
-        ...base64Images(images).map(({ mimeType, data }) => ({
-          type: "image",
-          source: { type: "base64", media_type: mimeType, data },
-        })),
-      ];
       const child = startClaude(
         home ?? cwd,
         [
@@ -149,11 +161,14 @@ export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): A
         cwd,
         model.apiKey,
       );
-      child.stdin.end(`${JSON.stringify({ type: "user", message: { role: "user", content } })}\n`);
+      void send(child.stdin, prompt, images);
       return child;
     },
-    createReader(trace) {
+    createReader(trace, input) {
       let response: { id: string; model?: string; usage?: Record<string, unknown> } | undefined;
+      // A message read after the final answer gets a turn, and a result, of its own.
+      const texts: string[] = [];
+      const total = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
       return (event) => {
         if (initSchema.safeParse(event).success) trace.started();
         const stream = streamSchema.safeParse(event);
@@ -190,22 +205,19 @@ export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): A
           }
           return null;
         }
+        // Failed or not, a result ends the turn. Closing the input ends the CLI, which first answers
+        // any message still waiting in it.
+        if (endSchema.safeParse(event).success) input.end();
         const result = resultSchema.safeParse(event);
         if (!result.success || result.data.result?.startsWith("Not logged in ·")) return null;
         const { result: text, usage } = result.data;
-        return {
-          text: text ?? "",
-          usage: usage && {
-            // Claude reports cached prompt tokens apart; a run's input counts them.
-            inputTokens:
-              usage.input_tokens +
-              (usage.cache_read_input_tokens ?? 0) +
-              (usage.cache_creation_input_tokens ?? 0),
-            outputTokens: usage.output_tokens,
-            cacheReadTokens: usage.cache_read_input_tokens ?? undefined,
-            cacheWriteTokens: usage.cache_creation_input_tokens ?? undefined,
-          },
-        };
+        if (text) texts.push(text);
+        if (usage) {
+          const counted = tokens(usage);
+          for (const key of Object.keys(total) as Array<keyof typeof total>)
+            total[key] += counted[key];
+        }
+        return { text: texts.join("\n\n"), last: text ?? "", usage: usage && { ...total } };
       };
     },
   });

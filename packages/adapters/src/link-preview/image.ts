@@ -11,8 +11,10 @@ export const MAX_PREVIEW_IMAGE_BYTES = 400 * 1024;
 /** Length cap of the thumbnail data URL as a whole, prefix and base64 included. */
 export const MAX_THUMBNAIL_DATA_URL_LENGTH = 50 * 1024;
 export const IMAGE_ENCODE_TIMEOUT_MS = 8_000;
-/** A turn image this small reaches the model untouched. */
+/** A JPEG or PNG this small reaches the model untouched. */
 export const MODEL_IMAGE_PASSTHROUGH_BYTES = 1024 * 1024;
+/** Anthropic refuses a request that holds a longer side. */
+const MODEL_IMAGE_PASSTHROUGH_SIDE = 8000;
 /**
  * Vision models downscale past about this anyway, and it keeps a turn's four photos well below the
  * worker frame.
@@ -71,23 +73,33 @@ export async function encodePreviewImage(
 }
 
 /**
- * A turn image as the model will see it. One within `MODEL_IMAGE_PASSTHROUGH_BYTES` passes through
- * as uploaded; a larger one is re-encoded as JPEG, the one format every vision endpoint accepts:
- * first frame, EXIF orientation applied then all metadata dropped, within `MAX_MODEL_IMAGE_SIDE`.
- * Throws `LinkPreviewError` like the others.
+ * A turn image as the model will see it. A provider can refuse the whole request over an image it
+ * cannot take, so a JPEG or PNG passes through as uploaded only when it is small in bytes and
+ * pixels and decodes. Any other is re-encoded as JPEG, the one format every vision endpoint
+ * accepts: first frame, EXIF orientation applied then all metadata dropped, within
+ * `MAX_MODEL_IMAGE_SIDE`. Throws `LinkPreviewError` like the others.
  */
-export async function encodeModelImage<T extends string>(
-  image: { mimeType: T; data: Uint8Array },
+export async function encodeModelImage(
+  input: Uint8Array,
   options: ImageEncodeOptions = {},
-): Promise<{ mimeType: T | "image/jpeg"; data: Uint8Array }> {
-  if (image.data.byteLength <= MODEL_IMAGE_PASSTHROUGH_BYTES) return image;
-  if (!sniffFormat(image.data)) throw new LinkPreviewError("unsupported_type");
+): Promise<{ mimeType: "image/jpeg" | "image/png"; data: Uint8Array }> {
+  const format = sniffFormat(input);
+  if (!format) throw new LinkPreviewError("unsupported_type");
   return runEncode(options, async (sharp) => {
-    const data = await sharp(image.data, {
-      limitInputPixels: MAX_MODEL_INPUT_PIXELS,
-      failOn: "error",
-      pages: 1,
-    })
+    const open = () =>
+      sharp(input, { limitInputPixels: MAX_MODEL_INPUT_PIXELS, failOn: "error", pages: 1 });
+    if (
+      (format === "jpeg" || format === "png") &&
+      input.byteLength <= MODEL_IMAGE_PASSTHROUGH_BYTES
+    ) {
+      const { width, height } = await open().metadata();
+      if (Math.max(width, height) <= MODEL_IMAGE_PASSTHROUGH_SIDE) {
+        // Decodes every pixel: a truncated file has a sound header.
+        await open().stats();
+        return { mimeType: `image/${format}` as const, data: input };
+      }
+    }
+    const data = await open()
       .rotate()
       .resize({
         width: MAX_MODEL_IMAGE_SIDE,

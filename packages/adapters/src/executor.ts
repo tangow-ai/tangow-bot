@@ -52,6 +52,7 @@ import type {
 import {
   AskBlock,
   ATTACHMENT_MAX_BYTES,
+  ATTACHMENT_MAX_COUNT,
   BOT_DESCRIPTION_MAX_LENGTH,
   BOT_NAME_MAX_LENGTH,
   BOT_TITLE_MAX_LENGTH,
@@ -2106,6 +2107,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ],
           },
           select: {
+            id: true,
             runId: true,
             messageId: true,
             untrusted: true,
@@ -6708,13 +6710,171 @@ export function createRunExecutor(deps: ExecutorDeps) {
                     : [],
                 )
               : [];
+          const loadAttachments = async (blocks: MessageBlock[]) => {
+            const artifacts = deps.artifacts;
+            const { images, files, unavailableInstruction } = await settleSteeringAttachmentLoads(
+              loadCurrentTurnImages(deps, blocks, context),
+              artifacts && blocks.some((block) => block.kind === "file")
+                ? Promise.resolve().then(async () =>
+                    materializeCurrentTurnFiles(
+                      { prisma: deps.prisma, artifacts, sandbox: deps.sandbox },
+                      blocks,
+                      {
+                        context,
+                        computer: await useComputer(),
+                        computerMode: computerMode ?? "dedicated",
+                        markWorkspaceDirty: workspaceCheckpoint.markDirty,
+                      },
+                    ),
+                  )
+                : Promise.resolve([]),
+              blocks,
+              context.signal,
+            );
+            workspaceCheckpoint.markFiles(files);
+            return {
+              images,
+              filesInstruction: currentTurnFilesInstruction(files),
+              unavailableInstruction,
+            };
+          };
+          const claimSteering = async (seenIds: string[]) => {
+            // The run no longer reaches the person: the message waits for the run that answers it.
+            if (handedOff || (await wakeDraftAnswered())) return [];
+            const steering = await deps.events.claimSteering({
+              threadId: thread.id,
+              botId: bot.id,
+              runId,
+              leaseOwner: workerId,
+              leaseFence: fence,
+              seenIds,
+              trustedOnly: wakeRun,
+            });
+            if (steering.some((item) => item.untrusted)) steeredByOthers = true;
+            const newest = steering.at(-1);
+            // On resume the runtime can reclaim messages we already compared with the answer.
+            if (
+              newest &&
+              !backgroundHelper &&
+              !receivedSteering.some((row) => row.messageId === newest.messageId)
+            ) {
+              memorySource = newest.untrusted ? null : newest.messageId;
+            }
+            return Promise.all(
+              steering.map(async (item) => {
+                const { images, filesInstruction, unavailableInstruction } = await loadAttachments(
+                  item.blocks,
+                );
+                return {
+                  id: item.id,
+                  messageId: item.messageId,
+                  historyText: item.text,
+                  // A helper's steering is its parent's words, which name their sender.
+                  text: backgroundHelper
+                    ? item.text
+                    : buildSteeringMessageText(
+                        [
+                          await loadReplyContext(deps.prisma, thread.id, item.messageId, viewer),
+                          item.text,
+                        ]
+                          .filter(Boolean)
+                          .join("\n\n"),
+                        filesInstruction,
+                        unavailableInstruction,
+                      ),
+                  images,
+                };
+              }),
+            );
+          };
+          // A harness without resume starts each attempt from history and a prompt, so every waiting
+          // message goes in that prompt instead of a later delivery. A routine run reads no history
+          // to repeat, and a CLI helper is never sent messages: both are left as they are.
+          const opensWithMessages =
+            canSteer && freshHarness && run.routineId == null && !backgroundHelper;
+          const acts = historyEntries.filter(
+            (entry) => entry.runId === runId && RUN_ACTS.has(entry.type),
+          );
+          const readBefore = opensWithMessages
+            ? steeringActedOn(receivedSteering, acts).filter((row) =>
+                runtimeHistory.some((turn) => turn.id === row.messageId),
+              )
+            : [];
+          const openingMessages = opensWithMessages
+            ? await claimSteering(readBefore.map((message) => message.id))
+            : [];
+          const deliveredIds = [...readBefore, ...openingMessages].map((message) => message.id);
+          // History only names the files of a message read before.
+          const readBeforeFiles = await loadAttachments(
+            historyEntries.flatMap((entry) =>
+              entry.type === "user.message" &&
+              readBefore.some((message) => message.messageId === entry.id)
+                ? entry.payload.blocks.filter((block) => block.kind === "file")
+                : [],
+            ),
+          );
+          const promptedIds = new Set(openingMessages.map((message) => message.messageId));
+          // The history of a messaging run keeps its request, which is also its prompt until the run
+          // acts: an answered question puts the answer there instead.
+          if (
+            opensWithMessages &&
+            run.trigger === "messaging" &&
+            run.sourceMessageId &&
+            acts.length === 0
+          )
+            promptedIds.add(run.sourceMessageId);
+          const turnImages = [
+            ...(currentTurnImages ?? []),
+            ...openingMessages.flatMap((message) => message.images ?? []),
+          ];
+          // What this run was just given, or still will be, comes with its own images.
+          const givenIds = new Set([
+            ...promptedIds,
+            ...receivedSteering
+              .filter((row) => !readBefore.includes(row))
+              .map((row) => row.messageId),
+          ]);
+          if (run.trigger === "user" && run.sourceMessageId) givenIds.add(run.sourceMessageId);
+          // History names a photo without showing it. A configured image limit leaves its room to
+          // this message's images and to the computer's screens.
+          const recentImages =
+            (run.trigger === "user" || run.trigger === "follow_up") &&
+            acceptsImages &&
+            runtimeModel.maxImagesPerPrompt === undefined &&
+            persistence?.start.mode !== "resume"
+              ? ((await loadCurrentTurnImages(
+                  deps,
+                  recentImageBlocks(
+                    // Only the person's own photos can be loaded in a group.
+                    historyEntries.flatMap((entry) =>
+                      entry.type === "user.message" &&
+                      (entry.payload.authorId ?? thread.userId) === run.userId
+                        ? [{ id: entry.id, blocks: entry.payload.blocks }]
+                        : [],
+                    ),
+                    givenIds,
+                    turnImages.length,
+                  ),
+                  context,
+                )) ?? [])
+              : [];
           const runtimeEvents = runtime.run(
             {
               botId: bot.id,
               threadId: thread.id,
               runId,
               sourceMessageId: run.sourceMessageId,
-              prompt: helperCall?.task ?? prompt,
+              prompt:
+                helperCall?.task ??
+                [
+                  recentImages.length ? recentImagesNote(recentImages) : "",
+                  prompt,
+                  readBeforeFiles.filesInstruction,
+                  readBeforeFiles.unavailableInstruction,
+                  ...openingMessages.map((message) => message.text),
+                ]
+                  .filter(Boolean)
+                  .join("\n\n"),
               resumeEvent: [
                 takeoverResume?.promptNote ?? task.prompt,
                 persistence?.start.mode === "resume" && answeredDrafts.length > 0
@@ -6727,8 +6887,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
               instructions,
               ...(harnessAddendum ? { harnessAddendum } : {}),
               ...(helperCall ? { helper: helperCall } : {}),
-              history: runtimeHistory,
-              currentTurnImages,
+              history: runtimeHistory.filter((turn) => !turn.id || !promptedIds.has(turn.id)),
+              currentTurnImages: [...recentImages, ...turnImages],
               tools,
               blockedTools: MAIN_BOT_BLOCKED_TOOLS,
               helperProfiles: helpers ? HELPER_PROFILES : [],
@@ -6948,84 +7108,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   completion,
                   runSecrets,
                 ),
-              claimSteering: !canSteer
-                ? undefined
-                : async (seenIds) => {
-                    const steering = await deps.events.claimSteering({
-                      threadId: thread.id,
-                      botId: bot.id,
-                      runId,
-                      leaseOwner: workerId,
-                      leaseFence: fence,
-                      seenIds,
-                      trustedOnly: wakeRun,
-                    });
-                    if (steering.some((item) => item.untrusted)) steeredByOthers = true;
-                    const newest = steering.at(-1);
-                    // On resume the runtime can reclaim messages we already compared with the answer.
-                    if (
-                      newest &&
-                      !backgroundHelper &&
-                      !receivedSteering.some((row) => row.messageId === newest.messageId)
-                    ) {
-                      memorySource = newest.untrusted ? null : newest.messageId;
-                    }
-                    return Promise.all(
-                      steering.map(async (item) => {
-                        const artifacts = deps.artifacts;
-                        const { images, files, unavailableInstruction } =
-                          await settleSteeringAttachmentLoads(
-                            loadCurrentTurnImages(deps, item.blocks, context),
-                            artifacts && item.blocks?.some((block) => block.kind === "file")
-                              ? Promise.resolve().then(async () =>
-                                  materializeCurrentTurnFiles(
-                                    {
-                                      prisma: deps.prisma,
-                                      artifacts,
-                                      sandbox: deps.sandbox,
-                                    },
-                                    item.blocks,
-                                    {
-                                      context,
-                                      computer: await useComputer(),
-                                      computerMode: computerMode ?? "dedicated",
-                                      markWorkspaceDirty: workspaceCheckpoint.markDirty,
-                                    },
-                                  ),
-                                )
-                              : Promise.resolve([]),
-                            item.blocks,
-                            context.signal,
-                          );
-                        workspaceCheckpoint.markFiles(files);
-                        const filesInstruction = currentTurnFilesInstruction(files);
-                        return {
-                          id: item.id,
-                          messageId: item.messageId,
-                          historyText: item.text,
-                          // A helper's steering is its parent's words, which name their sender.
-                          text: backgroundHelper
-                            ? item.text
-                            : buildSteeringMessageText(
-                                [
-                                  await loadReplyContext(
-                                    deps.prisma,
-                                    thread.id,
-                                    item.messageId,
-                                    viewer,
-                                  ),
-                                  item.text,
-                                ]
-                                  .filter(Boolean)
-                                  .join("\n\n"),
-                                filesInstruction,
-                                unavailableInstruction,
-                              ),
-                          images,
-                        };
-                      }),
-                    );
-                  },
+              claimSteering: canSteer
+                ? (seenIds) => claimSteering([...deliveredIds, ...seenIds])
+                : undefined,
             },
             context,
           );
@@ -8191,6 +8276,28 @@ export function missingTurnImagesInstruction(
   const expected = blocks?.filter((block) => block.kind === "image").length ?? 0;
   const loaded = images?.length ?? 0;
   return expected > 0 && loaded < expected ? TURN_ATTACHMENT_UNAVAILABLE : "";
+}
+
+const RUN_ACTS = new Set<SessionEntry["type"]>([
+  "assistant.text",
+  "assistant.ask",
+  "assistant.choice",
+  "effect.requested",
+  "tool.result",
+]);
+
+/**
+ * The messages the run was given and then acted on. An attempt can die between a claim and its next
+ * step, and the one after it must still answer the message.
+ */
+function steeringActedOn<Row extends { claimedAt: Date | null }>(
+  rows: readonly Row[],
+  acts: readonly SessionEntry[],
+): Row[] {
+  return rows.filter(({ claimedAt }) => {
+    const claimed = claimedAt?.toISOString();
+    return claimed !== undefined && acts.some((entry) => entry.ts > claimed);
+  });
 }
 
 export async function settleSteeringAttachmentLoads<TImage, TFile>(
@@ -9562,6 +9669,35 @@ export function selectRunConnections<
   );
 }
 
+const RECENT_IMAGE_MESSAGES = 5;
+
+/**
+ * The newest images of the last few messages, oldest first, for a question asked after them. With
+ * those `loaded` for the turn or sent in a message `given` to it, they stay within one message's
+ * worth, which the worker frame has room for.
+ */
+function recentImageBlocks(
+  messages: readonly { id: string; blocks: MessageBlock[] }[],
+  given: ReadonlySet<string>,
+  loaded: number,
+) {
+  const images = (from: typeof messages) =>
+    from.flatMap((message) => message.blocks.filter((block) => block.kind === "image"));
+  const own = images(messages.filter((message) => given.has(message.id))).length;
+  const room = ATTACHMENT_MAX_COUNT - Math.max(loaded, own);
+  if (room <= 0) return [];
+  return images(
+    messages.filter((message) => !given.has(message.id)).slice(-RECENT_IMAGE_MESSAGES),
+  ).slice(-room);
+}
+
+function recentImagesNote(images: readonly { name: string }[]) {
+  const names = images.map((image) => image.name).join(", ");
+  return images.length === 1
+    ? `The first image attached here was already sent in this conversation: ${names}. Look at it instead of asking for it again.`
+    : `The first ${images.length} images attached here were already sent in this conversation, oldest first: ${names}. Look at them instead of asking for them again.`;
+}
+
 export async function loadCurrentTurnImages(
   deps: ExecutorDeps,
   blocks: MessageBlock[] | undefined,
@@ -9597,11 +9733,7 @@ export async function loadCurrentTurnImages(
     if (!row || !isAttachmentImageMimeType(block.mimeType)) return;
     try {
       const bytes = await artifacts.get(row.storageKey, context);
-      const image = await encodeModelImage({
-        mimeType: block.mimeType as "image/jpeg" | "image/png" | "image/webp" | "image/gif",
-        data: bytes,
-      });
-      return { name: block.name, ...image };
+      return { name: block.name, ...(await encodeModelImage(bytes)) };
     } catch (error) {
       if (context.signal.aborted) throw error;
     }

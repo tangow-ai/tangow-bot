@@ -54,6 +54,31 @@ it.each(["max", null, "minimal"] as const)(
   },
 );
 
+it("gives Codex a message sent during two parallel calls once, in the tag its prompt names", async () => {
+  const message = {
+    id: "steering",
+    messageId: "message",
+    text: "Include the train.",
+    images: [{ name: "wall.png", data: new Uint8Array([1]), mimeType: "image/png" as const }],
+  };
+  const events = codexRuntimeAt("http://127.0.0.1:1").run({
+    runId: "sent",
+    threadId: "thread",
+    botId: "bot",
+    model,
+    prompt: "Look up the itinerary.",
+    instructions: "",
+    history: [],
+    tools: [{ name: "look_up", description: "", inputSchema: { type: "object" } }],
+    executeTool: async () => ({ found: true }),
+    claimSteering: async (seen) => (seen.includes(message.id) ? [] : [message]),
+  });
+  expect((await Array.fromAsync(events)).at(-1)).toMatchObject({
+    type: "done",
+    text: JSON.stringify(["<tag>\nInclude the train.\n</tag>", "image"]),
+  });
+});
+
 it("isolates ChatGPT credentials and delivers Codex messages and usage through the bot", async () => {
   launched.mockClear();
   for (const key of ["CODEX_API_KEY", "OPENAI_API_KEY", "CODEX_ACCESS_TOKEN"])
