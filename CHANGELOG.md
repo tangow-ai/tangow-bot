@@ -25,6 +25,7 @@ How to write an entry:
 
 #### Fixed
 
+- On iPhone, long conversations with a bot whose notifications are silenced no longer turn blurry.
 - On web, desktop and mobile, a bot woken by a routine or another bot no longer offers again what a card already waiting for your answer covers.
 
 ### 2026-12-29
