@@ -22,7 +22,7 @@ import type {
 } from "@tangow/contracts";
 import { ApiSecretDestination } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
-import { InvalidAnswerError } from "@tangow/db";
+import { InvalidAnswerError, Prisma } from "@tangow/db";
 
 type VaultDeps = { prisma: PrismaClient; secrets: SecretStore };
 
@@ -66,11 +66,40 @@ export async function setVaultItemBots(deps: VaultDeps, actor: Actor, input: Vau
   return { ok: true as const };
 }
 
-function vaultUpdateError(error: unknown) {
-  const message = error instanceof Error ? error.message : "Could not save";
-  return new ORPCError(message === "Credential not found" ? "NOT_FOUND" : "BAD_REQUEST", {
-    message,
-  });
+function vaultUpdateError(error: unknown, createOnly = false) {
+  if (
+    createOnly &&
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002"
+  ) {
+    const meta = error.meta as
+      | {
+          target?: string | string[];
+          driverAdapterError?: {
+            cause?: { constraint?: { fields?: string[]; index?: string } };
+          };
+        }
+      | undefined;
+    const constraint = meta?.driverAdapterError?.cause?.constraint;
+    const target = meta?.target ?? constraint?.fields ?? constraint?.index;
+    if (
+      target === "bot_secrets_userId_spaceId_name_key" ||
+      (Array.isArray(target) &&
+        target.length === 3 &&
+        ["userId", "spaceId", "name"].every((field) => target.includes(field)))
+    ) {
+      return new ORPCError("CONFLICT", { message: "Name already in use" });
+    }
+  }
+  if (error instanceof Error && error.message === "Credential not found") {
+    return new ORPCError("NOT_FOUND");
+  }
+  if (error instanceof InvalidAnswerError) {
+    return new ORPCError(error.message === "Name already in use" ? "CONFLICT" : "BAD_REQUEST", {
+      message: error.message,
+    });
+  }
+  return new ORPCError("BAD_REQUEST", { message: "Could not save" });
 }
 
 /** Only the key's owner chooses who it is shared with: the lookup is scoped to the actor's keys. */
@@ -87,7 +116,7 @@ export async function shareVaultItem(deps: VaultDeps, actor: Actor, input: Vault
 export async function putVaultItem(
   deps: VaultDeps,
   actor: Actor,
-  { value, bots, instructions, ...destination }: VaultPutInput,
+  { value, bots, createOnly, instructions, ...destination }: VaultPutInput,
 ): Promise<BotSecretDestination> {
   try {
     return await deps.prisma.$transaction((tx) =>
@@ -98,11 +127,12 @@ export async function putVaultItem(
         destination,
         plaintext: value,
         bots,
+        createOnly,
         instructions,
       }),
     );
   } catch (error) {
-    throw vaultUpdateError(error instanceof InvalidAnswerError ? error : undefined);
+    throw vaultUpdateError(error, createOnly);
   }
 }
 
@@ -110,7 +140,7 @@ export async function updateVaultItem(deps: VaultDeps, actor: Actor, input: Vaul
   try {
     await updateBotSecret(deps.prisma, deps.secrets, actor, input);
   } catch (error) {
-    throw vaultUpdateError(error instanceof InvalidAnswerError ? error : undefined);
+    throw vaultUpdateError(error);
   }
   return { ok: true as const };
 }

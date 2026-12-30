@@ -1929,8 +1929,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             select: {
               name: true,
               allBots: true,
-              createdByUserId: true,
-              allowedBots: { where: { botId: run.botId }, select: { botId: true } },
+              allowedBots: { where: { botId: run.botId }, select: { selectedByUserId: true } },
               secret: { select: { id: true, ciphertext: true } },
             },
           }),

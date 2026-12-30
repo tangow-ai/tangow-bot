@@ -54,10 +54,11 @@ test("adds, replaces and deletes a vault key without ever showing its value", as
   await expect(dialog.getByLabel("Key")).toHaveAttribute("type", "password");
   await dialog.getByLabel("Key").fill(first);
   await dialog.getByLabel("Instructions (Optional)").fill("Use for release automation.");
-  await expect(dialog.getByRole("button", { name: "Bots All bots" })).toBeVisible();
-  await dialog.getByRole("button", { name: "Bots All bots" }).click();
-  await expect(dialog.getByRole("switch", { name: "All bots" })).toBeChecked();
-  await dialog.getByRole("switch", { name: "All bots" }).click();
+  await dialog.getByRole("button", { name: "Bots Chief" }).click();
+  await expect(dialog.getByRole("switch", { name: "All bots" })).not.toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: "Chief" })).toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: "Vault helper" })).not.toBeChecked();
+  await dialog.getByRole("checkbox", { name: "Chief" }).click();
   await dialog.getByRole("checkbox", { name: "Vault helper" }).click();
   await expect(dialog.getByRole("button", { name: "Bots Vault helper" })).toBeVisible();
   await capture("vault-select-bots");
@@ -67,6 +68,16 @@ test("adds, replaces and deletes a vault key without ever showing its value", as
   await capture("vault-add-header");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(row).toContainText("api.example.test");
+
+  await add.click();
+  await page.getByRole("menuitem", { name: "API key", exact: true }).click();
+  await dialog.getByLabel("Site").fill("api.example.test");
+  await dialog.getByLabel("Name").fill("example_api");
+  await dialog.getByLabel("Key").fill("fake-colliding-key");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Name already in use");
+  await capture("vault-name-conflict");
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
 
   const search = settings.getByRole("searchbox", { name: "Search the vault" });
   await search.fill("no-such-key");
@@ -253,6 +264,8 @@ test("adds and edits a multi-site login without exposing its password", async ({
   await dialog.getByRole("button", { name: "Done", exact: true }).click();
   await row.click();
   await expect(dialog.getByText("help.example.test", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("Remove app.example.test?");
 });
 
 test("an owner shares the key a bot saved with someone, who sees it under Shared with you", async ({
@@ -395,6 +408,29 @@ test("an owner shares the key a bot saved with someone, who sees it under Shared
   await expect(sharedDetail.getByRole("button", { name: "Remove" })).toHaveCount(0);
   await sharedDetail.getByRole("button", { name: "Done" }).click();
   for (const view of [page, guest]) await expect(view.locator("body")).not.toContainText(value);
+
+  const everyone = dialog.getByRole("switch", { name: "Everyone in Studio" });
+  await everyone.click();
+  const listKeys = () =>
+    rpc<{ mine: Array<{ name: string; space: boolean }> }>(page, "vault/list", {});
+  await expect.poll(listKeys).toMatchObject({
+    mine: expect.arrayContaining([expect.objectContaining({ name: "example_api", space: true })]),
+  });
+  const { userId } = await rpc<{ userId: string }>(guest, "me", undefined);
+  await rpc(page, "spaces/removeMember", { spaceId, userId });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.reload();
+  await openUserSettings(page, "vault");
+  await settings.getByRole("button", { name: /example_api/ }).click();
+  await dialog.getByRole("button", { name: "Edit" }).click();
+  await expect(everyone).toBeChecked();
+  await captureScreenshot(page, testInfo, "vault-shared-with-empty-space");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureScreenshot(page, testInfo, "vault-shared-with-empty-space-phone");
+  await everyone.click();
+  await expect.poll(listKeys).toMatchObject({
+    mine: expect.arrayContaining([expect.objectContaining({ name: "example_api", space: false })]),
+  });
   await guestContext.close();
 });
 
@@ -654,6 +690,37 @@ test("the space owner manages an environment secret with shared bots and no valu
   await expect
     .poll(async () => rpc<{ name: string; bots: string[] }[]>(page, "agentSecrets/list", undefined))
     .toContainEqual(expect.objectContaining({ name: "LEGACY_TOKEN", bots: [sharedRunner.id] }));
+
+  await rpc(
+    guest,
+    "bots/share",
+    { botId: sharedRunner.id, visibility: "private", userIds: [] },
+    headers,
+  );
+  await page.reload();
+  await openUserSettings(page, "vault");
+  await settings.getByRole("button", { name: /LEGACY_TOKEN/ }).click();
+  await dialog.getByRole("button", { name: /Bots.*Selected bots/ }).click();
+  await expect(dialog.getByText("Shared runner")).toHaveCount(0);
+  await expect(save).toBeDisabled();
+  const chief = dialog.getByRole("checkbox", { name: "Chief" });
+  await chief.check();
+  await expect(save).toBeEnabled();
+  await chief.uncheck();
+  await expect(save).toBeDisabled();
+  await capture("vault-environment-hidden-bot");
+  await chief.check();
+  await save.click();
+  await expect(dialog).toBeHidden();
+  const { primaryBotId } = await rpc<{ primaryBotId: string }>(page, "me", undefined);
+  await expect
+    .poll(async () => rpc<{ name: string; bots: string[] }[]>(page, "agentSecrets/list", undefined))
+    .toContainEqual(
+      expect.objectContaining({
+        name: "LEGACY_TOKEN",
+        bots: [primaryBotId, sharedRunner.id].sort(),
+      }),
+    );
 
   await add.click();
   await page.getByRole("menuitem", { name: "Environment secret", exact: true }).click();

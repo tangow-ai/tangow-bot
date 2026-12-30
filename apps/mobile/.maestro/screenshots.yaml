@@ -319,7 +319,10 @@ tags:
 - tapOn: "API key"
 - assertVisible: "New API key"
 - assertVisible: "You will not see this key again after saving"
-- takeScreenshot: "10f2-vault-add-all-bots"
+- extendedWaitUntil:
+    visible: "(Bots, )?Researcher"
+    timeout: 10000
+- takeScreenshot: "10f2-vault-add-primary-bot"
 - tapOn: "Cancel"
 - tapOn: "Add"
 - tapOn: "Environment secret"

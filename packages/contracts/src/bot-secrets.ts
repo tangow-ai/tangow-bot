@@ -115,6 +115,7 @@ export const VaultPutInput = SecretDestinationFields.extend({
   value: SecretValue,
   instructions: SecretInstructions.optional(),
   bots: VaultBots.optional(),
+  createOnly: z.boolean().optional(),
 }).superRefine((item, ctx) => {
   validateSites(item, ctx);
   if (item.name === undefined && item.auth.type !== "login") {
