@@ -204,7 +204,13 @@ export async function readHomeWidget(db: PrismaClient, userId: string, id?: stri
           },
         },
         group: {
-          select: { id: true, spaceId: true, archivedAt: true, people: { where: { userId } } },
+          select: {
+            id: true,
+            spaceId: true,
+            archivedAt: true,
+            people: { where: { userId } },
+            members: { where: { bot: { archivedAt: null } }, take: 1 },
+          },
         },
         versions: latestVersion,
       },
@@ -217,7 +223,7 @@ export async function readHomeWidget(db: PrismaClient, userId: string, id?: stri
     creator: widget?.bot,
     // Only a group the person can still open.
     group:
-      group?.people.length && !group.archivedAt
+      group?.people.length && group.members.length && !group.archivedAt
         ? { groupId: group.id, spaceId: group.spaceId }
         : null,
   };

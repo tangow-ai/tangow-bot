@@ -741,6 +741,14 @@ describeWithDatabase("API authorization and resource isolation", () => {
     await db.chatGroupPerson.delete({ where: person });
     expect(await opened(shared)).toBeNull();
     await db.chatGroupPerson.create({ data: { groupId: group.id, userId } });
+    const where = { id: group.id };
+    await db.chatGroup.update({ where, data: { archivedAt: new Date() } });
+    expect(await opened(shared)).toBeNull();
+    await db.chatGroup.update({ where, data: { archivedAt: null } });
+    const bots = { id: { in: [maker!.id, member!.id] } };
+    await db.bot.updateMany({ where: bots, data: { archivedAt: new Date() } });
+    expect(await opened(shared)).toBeNull();
+    await db.bot.updateMany({ where: bots, data: { archivedAt: null } });
 
     await db.chatGroupMember.deleteMany({ where: { groupId: group.id, botId: maker!.id } });
     expect(await changers(shared)).toEqual(["member", "primary"]);
