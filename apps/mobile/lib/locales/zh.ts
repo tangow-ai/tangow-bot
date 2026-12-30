@@ -984,6 +984,8 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Replace password": "更换密码",
   "Enter an HTTPS site address.": "请输入 HTTPS 网站地址。",
   "Signing in": "正在登录",
+  "Filling a saved card": "正在填写已保存的银行卡信息",
+  "Name already in use": "名称已被使用",
   "Could not remove": "无法移除",
   "New API key": "新 API 密钥",
   Site: "网站",

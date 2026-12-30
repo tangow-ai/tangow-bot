@@ -98,7 +98,9 @@ async function execute(options: Options = {}) {
       secretId: secret.id,
       allBots: options.allBots,
       allowedBots:
-        options.unselected || options.allBots ? undefined : { create: { botId: bot.id } },
+        options.unselected || options.allBots
+          ? undefined
+          : { create: { botId: bot.id, selectedByUserId: owner.userId } },
     },
   });
   const trigger = options.trigger ?? "user";

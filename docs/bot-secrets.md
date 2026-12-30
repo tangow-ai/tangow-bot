@@ -20,7 +20,7 @@ Postgres stores the sealed value in `bot_secrets`. Production Compose seals it t
 
 ## Choosing bots
 
-In Settings > Vault, **All bots** is selected when you add a key yourself. It includes bots of people you share the key with when the sharing rule below allows those bots. To limit a key, select your active bots in this space. An empty selection makes the key unavailable to every bot. Only the key's owner can change this choice. Replacing the value preserves the choice. Deleting a selected bot removes it from the list without widening access.
+In Settings > Vault, only your primary bot is selected when you add a key yourself. The selection starts empty if your primary bot is in another space or you have no primary bot. You can choose your active bots in this space or select **All bots**. **All bots** includes bots of people you share the key with when the sharing rule below allows those bots. An empty selection makes the key unavailable to every bot. Only the key's owner can change this choice. Replacing the value preserves the choice. Deleting a selected bot removes it from the list without widening access.
 
 When upgrading from per-bot keys, each key stays limited to its original bot. Keys that already had no originating bot on a Vault preview installation migrate to **All bots**, including keys whose original bot had already been deleted there. Duplicate names in one person's space may get a suffix such as `github_2`. Stored instructions, skills and routines that refer to an old name are not rewritten. Use `list_secrets` on the intended bot to find the current name and update those references.
 
@@ -65,7 +65,7 @@ API keys and logins can include up to 500 characters of instructions. A bot can 
 
 ### Vault API
 
-- `vault.put` takes `{ name?, origin, otherOrigins?, auth, value, instructions?, bots? }` and returns the saved destination, including its name. Only a login can omit `name`. Supplying an existing name with the same destination replaces its value and preserves bots and instructions.
+- `vault.put` takes `{ name?, origin, otherOrigins?, auth, value, instructions?, bots?, createOnly? }` and returns the saved destination, including its name. Only a login can omit `name`. For a new API key, omitting `bots` selects your primary bot if it is active in this space, or leaves the selection empty. With `createOnly: true`, an existing name returns `CONFLICT`. Otherwise, supplying an existing name with the same destination replaces its value and preserves bots and instructions.
 - `vault.update` takes `{ name, origin, otherOrigins?, auth, value?, instructions? }` and returns `{ ok: true }`. Send the complete destination and authentication configuration. Omitting `otherOrigins` means an empty list. Omitting `auth.username` clears the username for a login. Omit `instructions` to keep them or pass `null` to clear them. For an API key, changing the origin or authentication configuration requires `value`. For a login, changing the sites requires `value`.
 - `vault.list` includes `otherOrigins` and `instructions` on entries in `mine`. API keys use a single origin. `vault.setBots` controls access separately.
 

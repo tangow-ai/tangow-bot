@@ -287,6 +287,56 @@ it.each(["memory", "child"] as const)(
   },
 );
 
+it("completes runs when a saved key is unreadable and indexes a report with no shared skills", async () => {
+  const run = await startWorkerRun({ steps: [...finishing, ...finishing] });
+  cleanups.push(() => run.close());
+  await run.prisma.botSecret.create({
+    data: {
+      id: "unreadable-key",
+      spaceId: run.spaceId,
+      userId: run.userId,
+      name: "Unavailable key",
+      origin: "https://service.example.test",
+      auth: { type: "bearer" },
+      ciphertext: "vault:v1:unavailable",
+    },
+  });
+  const writeSkill = async (volume: "space_shared" | "bot_private", name: string) => {
+    const dir = path.join(run.provider.volumePath(volume), "skills", name);
+    await mkdir(dir, { recursive: true });
+    await writeFile(
+      path.join(dir, "SKILL.md"),
+      buildSkillMd({ name, description: `Use ${name}`, body: "Fixture procedure." }),
+    );
+    return dir;
+  };
+  const shared = await writeSkill("space_shared", "shared-guide");
+  await writeSkill("bot_private", "bot-guide");
+  const completeRun = async () => {
+    const runId = await run.send("Finish this run.");
+    await run.continueRun(runId);
+    expect(
+      await run.prisma.run.findUniqueOrThrow({
+        where: { id: runId },
+        select: { status: true, error: true },
+      }),
+    ).toEqual({ status: "completed", error: null });
+  };
+
+  await completeRun();
+  expect(await run.prisma.volumeSkill.count({ where: { botId: run.bot.id } })).toBe(0);
+
+  await rm(shared, { recursive: true });
+  await completeRun();
+  expect(
+    await run.prisma.volumeSkill.findMany({
+      where: { botId: run.bot.id },
+      select: { name: true, source: true },
+    }),
+  ).toEqual([{ name: "bot-guide", source: "bot" }]);
+  run.model.assertComplete();
+});
+
 it.each(["storage", "ordering", "metadata", "person"])(
   "protects the shared skill index, %s",
   async (scenario) => {

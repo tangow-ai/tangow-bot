@@ -51,6 +51,7 @@ model User {
   botSecrets                  BotSecret[]
   vaultRecords                VaultRecord[]
   agentSecrets                AgentSecret[]
+  selectedAgentSecretBots     AgentSecretBot[]
   spaceInvitations            SpaceInvitation[]
   botShares                   BotShare[]
   groupMemberships            ChatGroupPerson[]
@@ -1785,7 +1786,7 @@ model AgentSecret {
   id              String           @id @default(cuid())
   spaceId         String
   space           Space            @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  // The last space owner who chose the bots.
+  // The last space owner who saved the selection.
   createdByUserId String
   createdByUser   User             @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
   name            String
@@ -1802,13 +1803,16 @@ model AgentSecret {
 }
 
 model AgentSecretBot {
-  secretId String
-  secret   AgentSecret @relation(fields: [secretId], references: [id], onDelete: Cascade)
-  botId    String
-  bot      Bot         @relation(fields: [botId], references: [id], onDelete: Cascade)
+  secretId         String
+  secret           AgentSecret @relation(fields: [secretId], references: [id], onDelete: Cascade)
+  botId            String
+  bot              Bot         @relation(fields: [botId], references: [id], onDelete: Cascade)
+  selectedByUserId String
+  selectedByUser   User        @relation(fields: [selectedByUserId], references: [id], onDelete: Cascade)
 
   @@id([secretId, botId])
   @@index([botId])
+  @@index([selectedByUserId])
   @@map("agent_secret_bots")
 }
 

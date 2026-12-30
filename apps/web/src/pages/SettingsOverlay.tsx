@@ -59,6 +59,7 @@ export function SettingsOverlay({
   initialAccount = null,
   isDeploymentOwner = false,
   primaryBotName,
+  primaryBotId,
   messagingEnabled = false,
   onOpenMessaging,
   spaces,
@@ -79,6 +80,7 @@ export function SettingsOverlay({
   initialAccount?: MissingModelAccount | null;
   isDeploymentOwner?: boolean;
   primaryBotName?: string;
+  primaryBotId?: string | null;
   messagingEnabled?: boolean;
   onOpenMessaging?: () => void;
   spaces: SettingsSpace[];
@@ -401,7 +403,12 @@ export function SettingsOverlay({
               ) : null}
               {section === "usage" ? <UsageSettingsPanel panelRef={usageRef} /> : null}
               {section === "vault" ? (
-                <VaultSettingsPanel space={currentSpace} userId={userId} bots={bots} />
+                <VaultSettingsPanel
+                  space={currentSpace}
+                  userId={userId}
+                  bots={bots}
+                  primaryBotId={primaryBotId}
+                />
               ) : null}
               {section === "computer" ? (
                 <ComputerSettingsPanel onUpdateAvailableChange={setComputerUpdateAvailable} />

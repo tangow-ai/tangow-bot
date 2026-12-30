@@ -1,6 +1,6 @@
 import type { AgentSecret, Bot, VaultBots } from "@tangow/contracts";
 import { AGENT_SECRET_NAME_PATTERN } from "@tangow/contracts";
-import { vaultBotLabel } from "@tangow/core";
+import { keepHiddenVaultBots, sameVaultBots, vaultBotLabel } from "@tangow/core";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text } from "react-native";
@@ -46,7 +46,7 @@ function EnvironmentSecretScreen({ item, bots }: { item?: AgentSecret; bots: rea
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const validName = AGENT_SECRET_NAME_PATTERN.test(name.trim());
-  const changedBots = selection !== item?.bots;
+  const changedBots = item !== undefined && !sameVaultBots(selection, item.bots);
 
   function close() {
     if (router.canGoBack()) router.back();
@@ -175,7 +175,7 @@ function EnvironmentSecretScreen({ item, bots }: { item?: AgentSecret; bots: rea
           failed={false}
           onRetry={() => undefined}
           disabled={busy}
-          onChange={setSelection}
+          onChange={(next) => setSelection(keepHiddenVaultBots(next, item?.bots ?? [], bots))}
         />
         <Text style={styles.note}>
           {t("Anyone in this space who uses the selected bots can use this value.")}
