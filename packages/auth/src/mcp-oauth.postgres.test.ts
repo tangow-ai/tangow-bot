@@ -96,9 +96,10 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
     const user = await h.signUp("destination");
     const external = "https://other.example.test:8443/callback?state=ignored";
     const native = "test.example.agent:/callback";
+    const alias = "x-safari-https://other.example.test/callback";
     const registration = await new Agent(h.handler).post("/api/auth/oauth2/register", {
       client_name: "Claude Code",
-      redirect_uris: [CALLBACK, external, native],
+      redirect_uris: [CALLBACK, external, native, alias],
       token_endpoint_auth_method: "none",
       application_type: "native",
     });
@@ -107,7 +108,8 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
     for (const [redirect_uri, destination] of [
       [external, { kind: "https", host: "other.example.test:8443" }],
       [CALLBACK, { kind: "loopback" }],
-      [native, { kind: "scheme", scheme: "test.example.agent" }],
+      [native, { kind: "scheme", scheme: "test.example.agent", host: "" }],
+      [alias, { kind: "scheme", scheme: "x-safari-https", host: "other.example.test" }],
     ] as const) {
       const location = await h.startAndSignIn(user.agent, client, user.email, pkce().challenge, {
         redirect_uri,

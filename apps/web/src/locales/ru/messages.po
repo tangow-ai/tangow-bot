@@ -119,11 +119,11 @@ msgstr "Агент без имени"
 msgid "View, create and update your bots, channels, routines and skills in this space."
 msgstr "Просматривать, создавать и изменять ваших ботов, каналы, процедуры и навыки в этом пространстве."
 
-#: src/pages/OAuthConsent.tsx:118
+#: src/pages/OAuthConsent.tsx:132
 msgid "Access goes to an app on this computer"
 msgstr "Доступ будет передан приложению на этом компьютере"
 
-#: src/pages/OAuthConsent.tsx:116
+#: src/pages/OAuthConsent.tsx:130
 msgid "Access goes to {host}"
 msgstr "Доступ будет передан на {host}"
 

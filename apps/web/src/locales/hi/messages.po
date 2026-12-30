@@ -119,13 +119,13 @@ msgstr "बिना नाम का एजेंट"
 msgid "View, create and update your bots, channels, routines and skills in this space."
 msgstr "इस स्पेस में आपके बॉट, चैनल, रूटीन और स्किल देखना, बनाना और बदलना।"
 
-#: src/pages/OAuthConsent.tsx:118
+#: src/pages/OAuthConsent.tsx:132
 msgid "Access goes to an app on this computer"
-msgstr "एक्सेस इस कंप्यूटर के एक ऐप को भेजा जाएगा"
+msgstr "ऐक्सेस इस कंप्यूटर के एक ऐप को भेजा जाएगा"
 
-#: src/pages/OAuthConsent.tsx:116
+#: src/pages/OAuthConsent.tsx:130
 msgid "Access goes to {host}"
-msgstr "एक्सेस {host} को भेजा जाएगा"
+msgstr "ऐक्सेस {host} को भेजा जाएगा"
 
 #: src/pages/OAuthConsent.tsx:57
 msgid "What can {clientName} do?"

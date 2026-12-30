@@ -295,14 +295,19 @@ test("memory alone skips the space picker and shows no space in External agents"
       "offline_access tangow:memory",
     );
     const consent = await page.context().newPage();
-    // The same client name, but the access would leave this computer.
-    const hosted = await startClient(
-      baseURL!,
-      "https://agent.example.com/callback",
-      "offline_access tangow:memory",
-    );
-    await consent.goto(hosted.authorizationUrl.href);
-    await expect(consent.getByText("Access goes to agent.example.com")).toBeVisible();
+    // The same client name, but the access would leave this computer. Safari opens the first
+    // address as a website although it is not an https link.
+    for (const address of ["x-safari-https://agent.example.com", "https://agent.example.com"]) {
+      const hosted = await startClient(
+        baseURL!,
+        `${address}/callback`,
+        "offline_access tangow:memory",
+      );
+      await consent.goto(hosted.authorizationUrl.href);
+      await expect(
+        consent.getByText(`Access goes to ${address.replace(/^https:\/\//, "")}`, { exact: true }),
+      ).toBeVisible();
+    }
     await capture(consent, testInfo, "08-hosted-agent");
     await consent.goto(client.authorizationUrl.href);
     await expect(consent.getByRole("switch")).toHaveCount(1);
