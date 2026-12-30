@@ -100,6 +100,7 @@ import {
   BOT_OFFER_PROPOSALS,
   botMessageAllowsSilence,
   botMessageRelaysToUser,
+  boundedSandboxCommandTimeoutMs,
   browserTabsInstruction,
   CONFIRM_CHANNEL_ERROR,
   cardFitsArguments,
@@ -172,7 +173,6 @@ import {
   routineStateBlock,
   runAnswersPeople,
   runStartedByUser,
-  sandboxCommandTimeoutMs,
   secretRedactor,
   skillsReferencedInPrompt,
   skillWriteRefusal,
@@ -4924,7 +4924,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
               cwd,
               agentEnvironment,
               context,
-              commandTimeoutMs(args.timeout_seconds),
+              boundedSandboxCommandTimeoutMs(
+                Math.min(
+                  Math.round(Number(args.timeout_seconds) * 1000),
+                  MAX_SANDBOX_COMMAND_TIMEOUT_MS,
+                ),
+              ),
             );
             const redacted = redactAgentCommandResult(result, runSecrets);
             return finish({
@@ -9530,13 +9535,6 @@ function uncertainEffectError(toolName: string): Error {
   );
 }
 
-/** The agent's `timeout_seconds`, held to the longest a command may run; anything else keeps the default. */
-function commandTimeoutMs(seconds: unknown): number {
-  const ms = Math.round(Number(seconds) * 1000);
-  if (!Number.isFinite(ms) || ms <= 0) return sandboxCommandTimeoutMs();
-  return Math.min(ms, MAX_SANDBOX_COMMAND_TIMEOUT_MS);
-}
-
 async function runSandboxCommand(
   sandbox: SandboxProvider,
   computer: ComputerRef,
@@ -9552,7 +9550,7 @@ async function runSandboxCommand(
     runId?: string;
     signal: AbortSignal;
   },
-  timeoutMs = sandboxCommandTimeoutMs(),
+  timeoutMs: number,
 ) {
   let stdout = "";
   let stderr = "";

@@ -10,7 +10,7 @@ import { E2BSandboxProvider } from "@tangow/adapters";
 import type { GuestHarness } from "@tangow/agent-run-worker";
 import { HARNESSES } from "@tangow/agent-run-worker";
 import { HELPER_PROFILES } from "@tangow/core";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { fakeE2BMachine } from "../../adapters/src/e2b-machine.test-support.js";
 import type { E2BSandboxSdk } from "../../adapters/src/e2b-sandbox.js";
 import { desktopCommandResponder } from "../../adapters/src/linux-desktop.test-support.js";
@@ -686,6 +686,37 @@ describe("computer_exec", () => {
     await bot.start();
 
     expect(timeoutMs).toBe(1_200_000);
+  });
+
+  it("keeps the computer awake while a long command runs", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const keepAlive = vi.fn(async () => undefined);
+    Object.assign(VolumeComputer.prototype, { keepAlive });
+    onTestFinished(() => {
+      Reflect.deleteProperty(VolumeComputer.prototype, "keepAlive");
+    });
+    vi.spyOn(VolumeComputer.prototype, "execute").mockImplementation(async function* () {
+      await vi.advanceTimersByTimeAsync(20 * 60_000);
+      yield { type: "exit", code: 0 };
+    });
+    const bot = await botRun([
+      {
+        expect() {},
+        response: {
+          type: "tool",
+          id: "scrape",
+          name: "computer_exec",
+          arguments: { command: "python3 scrape.py", timeout_seconds: 1800 },
+        },
+      },
+      ...finish,
+    ]);
+    await bot.start();
+
+    expect(keepAlive.mock.calls.length).toBeGreaterThanOrEqual(10);
   });
 
   it("refuses a command that could stop the desktop, as shell does", async () => {

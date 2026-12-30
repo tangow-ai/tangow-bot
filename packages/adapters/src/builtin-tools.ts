@@ -97,7 +97,6 @@ export function helperInstructions(name: string, ...extra: Array<string | undefi
 
 const MAX_COMMAND_TIMEOUT_SECONDS = MAX_SANDBOX_COMMAND_TIMEOUT_MS / 1000;
 
-// Without a stated limit, agents detach long work and poll it with sleep until the loop guard stops them.
 const COMMAND_DURATION = `A command stops after ${sandboxCommandTimeoutMs() / 60_000} minutes unless you pass timeout_seconds, up to ${MAX_COMMAND_TIMEOUT_SECONDS}. Run long work in one call, writing out each parallel part with & and ending with wait, instead of detaching it and polling with sleep.`;
 
 const commandInputSchema = {
