@@ -30,8 +30,10 @@ export type ComposerContent = {
   withoutLinkPreview: boolean;
 };
 
+export type ComposerHandle = { load: (text: string, focus?: boolean) => void };
+
 export type ThreadComposerOptions = {
-  ref: Ref<{ load: (text: string) => void }>;
+  ref: Ref<ComposerHandle>;
   threadKey: string | undefined;
   threadId: string | undefined;
   mentionTargets: ComposerMention[];
@@ -110,8 +112,9 @@ export function useThreadComposer({
   useEffect(clear, [threadKey]);
 
   useImperativeHandle(ref, () => ({
-    load(text: string) {
+    load(text: string, focus = false) {
       setDraft(text);
+      if (focus) textInputRef.current?.focus();
       // Only what the edited message still names stays picked.
       setSelectedMentions(mentionsInDraft(text, selectedMentions));
       setSelectedSkill(skillInDraft(text, selectedSkill));

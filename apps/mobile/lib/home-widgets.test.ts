@@ -1,6 +1,12 @@
 import type { HomeWidgetList } from "@tangow/contracts";
 import { afterEach, expect, it, vi } from "vitest";
-import { homeWidgetLine, homeWidgets, readHomeWidgets, resetHomeWidgets } from "./home-widgets";
+import {
+  homeWidgetLine,
+  homeWidgets,
+  readHomeWidgets,
+  resetHomeWidgets,
+  widgetConversation,
+} from "./home-widgets";
 import { t } from "./i18n";
 
 const list: HomeWidgetList = {
@@ -71,4 +77,38 @@ it("reads again after a failed first read, when a card mounts or the app comes b
   await readHomeWidgets(load);
   expect(homeWidgets.state()).toMatchObject({ value: list });
   expect(load).toHaveBeenCalledTimes(3);
+});
+
+it("edits the selected drawing in its own chat, or starts a draft where the widget is still editable", () => {
+  const open = { botId: "maker", spaceId: "home" };
+  const old = {
+    groupId: "travel",
+    spaceId: "team",
+    artifactId: "first",
+    messageId: "old",
+    createdAt: "2026-12-01T10:00:00Z",
+    editable: true,
+  };
+  const card = {
+    ...list.widgets[0]!,
+    isDefault: false,
+    open,
+    spaceId: open.spaceId,
+    html: null,
+    versions: [{ ...old, messageId: "new", artifactId: "second" }, old],
+  };
+  expect(widgetConversation(card, old, true)).toMatchObject({
+    target: { groupId: "travel", spaceId: "team" },
+    messageId: "old",
+    editWidget: "first",
+  });
+  const locked = { ...old, editable: false };
+  expect(widgetConversation(card, locked, true)).toEqual({
+    target: open,
+    editWidget: "In the widget “Next train”: ",
+  });
+  expect(widgetConversation(card, locked, false)).toMatchObject({
+    target: { groupId: "travel" },
+    messageId: "old",
+  });
 });

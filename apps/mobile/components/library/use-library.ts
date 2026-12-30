@@ -1,7 +1,9 @@
 import type { LibraryArtifact } from "@tangow/contracts";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { captureApiRequestContext, rpc } from "../../lib/api";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { AppState } from "react-native";
+import { captureApiRequestContext, refreshHomeWidgetLibrary, rpc } from "../../lib/api";
+import { homeWidgetLibrary } from "../../lib/home-widgets";
 import { useI18n } from "../../lib/i18n";
 import type { LibraryLoads, LibraryView } from "../../lib/library";
 import { ALL_SPACES, libraryView, resolveLibraryFilter } from "../../lib/library";
@@ -16,6 +18,7 @@ import { useInbox } from "../home/inbox-provider";
 export function useLibrary() {
   const { t, locale } = useI18n();
   const { spaces } = useInbox();
+  const library = useSyncExternalStore(homeWidgetLibrary.subscribe, homeWidgetLibrary.state);
   const [saved, setSaved] = useState<string | null>(null);
   const [loads, setLoads] = useState<LibraryLoads>({});
   const [refreshing, setRefreshing] = useState(false);
@@ -61,9 +64,19 @@ export function useLibrary() {
     }, [shownKey, load]),
   );
 
+  useFocusEffect(
+    useCallback(() => {
+      void refreshHomeWidgetLibrary();
+      const subscription = AppState.addEventListener("change", (state) => {
+        if (state === "active") void refreshHomeWidgetLibrary();
+      });
+      return () => subscription.remove();
+    }, []),
+  );
+
   const refresh = useCallback(async () => {
     setRefreshing(true);
-    await Promise.all(shownIds.map(load));
+    await Promise.all([...shownIds.map(load), refreshHomeWidgetLibrary()]);
     setRefreshing(false);
   }, [shownIds, load]);
 
@@ -85,8 +98,14 @@ export function useLibrary() {
       // No space yet means the inbox has not loaded: not an empty Library.
       spaces.length === 0
         ? { status: "loading" }
-        : libraryView(filter, spaces, loads, { other: t("Other"), bots: t("Bots") }),
-    [filter, spaces, loads, locale],
+        : libraryView(
+            filter,
+            spaces,
+            loads,
+            { other: t("Other"), bots: t("Bots") },
+            library.kind === "ready" ? library.value : null,
+          ),
+    [filter, spaces, loads, locale, library],
   );
   return { filter, choose, view, refreshing, refresh, retry };
 }

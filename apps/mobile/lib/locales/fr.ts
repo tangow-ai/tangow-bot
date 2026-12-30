@@ -1,5 +1,14 @@
 export const FR_MESSAGES: Record<string, string> = {
+  "iOS widgets": "Widgets iOS",
+  "New widget": "Nouveau widget",
+  Shown: "Affiché",
+  "Chosen by {bot}": "Choisi par {bot}",
+  "I'd like a new iOS widget.": "Je voudrais un nouveau widget iOS.",
+  "In the widget “{title}”: ": "Dans le widget « {title} » : ",
+  "On the Home Screen, content chosen by {bot} will replace it.":
+    "Sur l'écran d'accueil, le contenu choisi par {bot} le remplacera.",
   "Widget deleted · {title}": "Widget supprimé · {title}",
+  "Nothing to report": "Rien à signaler",
   "Show on Home Screen": "Afficher sur l'écran d'accueil",
   "On Home Screen": "Sur l'écran d'accueil",
   "Show {title}": "Afficher {title}",
