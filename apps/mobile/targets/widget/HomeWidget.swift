@@ -66,7 +66,8 @@ struct HomeProvider: AppIntentTimelineProvider {
   }
 
   func timeline(for configuration: HomeIntent, in context: Context) async -> Timeline<HomeEntry> {
-    let entries = await HomeTimeline.entries(id: configuration.choice?.widgetID, refresh: true)
+    let entries = await HomeTimeline.entries(
+      id: configuration.choice?.widgetID, refresh: true, shown: !context.isPreview)
     return Timeline(entries: entries, policy: .after(.now.addingTimeInterval(30 * 60)))
   }
 }
