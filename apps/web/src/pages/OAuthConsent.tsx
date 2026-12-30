@@ -20,6 +20,7 @@ interface Asked {
   clientName: string | null;
   space: { id: string; name: string };
   scopes: string[];
+  destination: { kind: "https"; host: string } | { kind: "loopback" | "scheme" };
 }
 
 type State =
@@ -54,6 +55,8 @@ export function OAuthConsentPage() {
   const clientName = ready?.clientName?.trim() || t`Unnamed agent`;
   const spaceName = ready?.space.name ?? "";
   const asks = (scope: string) => ready?.scopes.includes(scope) ?? false;
+  // The client picks its own name, so only the address it returns to says where access really goes.
+  const host = ready?.destination.kind === "https" ? ready.destination.host : null;
   const title = ready ? t`What can ${clientName} do?` : undefined;
   const allowed = [
     ...(memory ? ["tangow:memory"] : []),
@@ -108,6 +111,13 @@ export function OAuthConsentPage() {
         </>
       }
     >
+      <p className="wrap-anywhere">
+        {host ? (
+          <Trans>Access goes to {host}</Trans>
+        ) : (
+          <Trans>Access goes to an app on this computer</Trans>
+        )}
+      </p>
       {asks("tangow:memory") ? (
         <SettingRow
           label={

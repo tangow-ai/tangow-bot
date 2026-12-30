@@ -157,6 +157,7 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
     await expect(
       system.getByRole("heading", { name: "What can Local MCP client do?" }),
     ).toBeVisible();
+    await expect(system.getByText("Access goes to an app on this computer")).toBeVisible();
     await expect(system.getByRole("button", { name: "Allow" })).toBeDisabled();
     await capture(system, testInfo, "02-choose-access");
     await system.getByRole("switch", { name: "Read your memory" }).click();
@@ -282,7 +283,7 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
 test("memory alone skips the space picker and shows no space in External agents", async ({
   page,
   baseURL,
-}) => {
+}, testInfo) => {
   await signup(page, `mcp-memory-${Date.now()}@tangow.test`, PASSWORD, "Memory Owner");
   await completeOnboarding(page);
   await rpc(page, "spaces/create", { name: "Studio" });
@@ -294,6 +295,15 @@ test("memory alone skips the space picker and shows no space in External agents"
       "offline_access tangow:memory",
     );
     const consent = await page.context().newPage();
+    // The same client name, but the access would leave this computer.
+    const hosted = await startClient(
+      baseURL!,
+      "https://agent.example.com/callback",
+      "offline_access tangow:memory",
+    );
+    await consent.goto(hosted.authorizationUrl.href);
+    await expect(consent.getByText("Access goes to agent.example.com")).toBeVisible();
+    await capture(consent, testInfo, "08-hosted-agent");
     await consent.goto(client.authorizationUrl.href);
     await expect(consent.getByRole("switch")).toHaveCount(1);
     await expect(consent.getByRole("button", { name: "Allow" })).toBeDisabled();

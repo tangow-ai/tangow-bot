@@ -119,6 +119,14 @@ msgstr "Agente sin nombre"
 msgid "View, create and update your bots, channels, routines and skills in this space."
 msgstr "Ver, crear y editar tus bots, canales, rutinas y habilidades en este espacio."
 
+#: src/pages/OAuthConsent.tsx:118
+msgid "Access goes to an app on this computer"
+msgstr "El acceso se envía a una app de este ordenador"
+
+#: src/pages/OAuthConsent.tsx:116
+msgid "Access goes to {host}"
+msgstr "El acceso se envía a {host}"
+
 #: src/pages/OAuthConsent.tsx:57
 msgid "What can {clientName} do?"
 msgstr "¿Qué puede hacer {clientName}?"

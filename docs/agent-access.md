@@ -46,7 +46,7 @@ Your server must be reachable on one public origin, and that origin must be the 
 
 Open Settings → External agents on web, desktop or mobile. Choose Connect an agent if you already have one. Copy the command for your computer or share it from your phone. The examples below use a sample server.
 
-Each client registers itself with your server (dynamic client registration), opens your browser to sign in, and asks which space to configure when several qualify. Choose the space and the access, then select Allow.
+Each client registers itself with your server (dynamic client registration), opens your browser to sign in, and asks which space to configure when several qualify. Check where the page says the access goes, because a client chooses its own name. Choose the space and the access, then select Allow.
 
 | Client | Connection | Checked |
 | --- | --- | --- |

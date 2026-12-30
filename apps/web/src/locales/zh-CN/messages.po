@@ -119,6 +119,14 @@ msgstr "未命名智能体"
 msgid "View, create and update your bots, channels, routines and skills in this space."
 msgstr "查看、创建和修改你在此空间中的机器人、频道、例程和技能。"
 
+#: src/pages/OAuthConsent.tsx:118
+msgid "Access goes to an app on this computer"
+msgstr "访问权限将发送至此电脑上的应用"
+
+#: src/pages/OAuthConsent.tsx:116
+msgid "Access goes to {host}"
+msgstr "访问权限将发送至 {host}"
+
 #: src/pages/OAuthConsent.tsx:57
 msgid "What can {clientName} do?"
 msgstr "允许 {clientName} 做什么？"
