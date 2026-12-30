@@ -5243,10 +5243,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           };
         const { botArchived, ...widget } = current;
         // An archived bot's chat cannot open. The phone takes a drawing's destination from its
-        // own copy, so it gets the drawing again rather than "unchanged".
+        // own copy, so it gets the drawing again under another id, now and once the bot is back.
         if (botArchived && primaryBot) {
           const { botId, spaceId, threadId } = primaryBot;
-          return { format, primaryBot, group, ...widget, botId, spaceId, threadId };
+          const versionId = `${widget.versionId}-archived`;
+          return { format, primaryBot, group, ...widget, versionId, botId, spaceId, threadId };
         }
         if (widget.frames.length && input.knownVersionId === widget.versionId)
           return {
