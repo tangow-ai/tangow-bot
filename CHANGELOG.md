@@ -26,6 +26,7 @@ How to write an entry:
 
 #### Fixed
 
+- On iPhone and Android, replying to a message after you start **Edit and resend** no longer removes the messages that follow the one you were editing.
 - Bots on Claude Code or ChatGPT now act on what you send while they are working, photos included, instead of setting it aside, and a message sent right after you answer the draft of a morning check-in gets a reply instead of being lost.
 - On web, desktop and mobile, the nightly memory review now uses the night model you chose even when a bot’s own Claude, ChatGPT or Grok account is signed out, instead of failing for that bot.
 - On iPhone, long conversations with a bot whose notifications are silenced no longer turn blurry.
