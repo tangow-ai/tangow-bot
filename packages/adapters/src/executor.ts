@@ -187,7 +187,12 @@ import {
   WIDGET_WAKE_RULE,
   withProposalKey,
 } from "@tangow/core";
-import { homeWidgetBlock, homeWidgetRule, normalizeHomeWidget } from "@tangow/core/home-widget";
+import {
+  homeWidgetBlock,
+  homeWidgetHtml,
+  homeWidgetRule,
+  normalizeHomeWidget,
+} from "@tangow/core/home-widget";
 import {
   approvalEffectKey,
   isToolEffectIdempotencyKey,
@@ -5364,18 +5369,54 @@ export function createRunExecutor(deps: ExecutorDeps) {
             );
           }
           if (widget && widgetTime) {
-            return finish(
-              await appendHomeWidgetVersion(
-                deps.prisma,
-                run,
-                {
-                  input: widgetInput,
-                  setAt: widgetTime,
-                  ...widget,
-                },
-                choice,
-              ),
+            const saved = await appendHomeWidgetVersion(
+              deps.prisma,
+              run,
+              {
+                input: widgetInput,
+                setAt: widgetTime,
+                ...widget,
+              },
+              choice,
             );
+            if ("error" in saved) return finish(saved);
+            const steps =
+              choice && !choice.id
+                ? `press and hold the Tangow widget on the home screen (add it first if it isn't there), tap Edit Widget, then choose “${saved.title}”.`
+                : undefined;
+            const [frame] = widget.frames;
+            let pictured = false;
+            // A wake or a routine changes a widget without a word.
+            if (frame && userInitiated && deps.artifacts) {
+              const title = saved.title ?? frame.summary;
+              try {
+                const artifactId = await storeWidgetArtifact(
+                  { prisma: deps.prisma, artifacts: deps.artifacts },
+                  {
+                    spaceId: run.spaceId,
+                    userId: run.userId,
+                    botId: bot.id,
+                    groupId: thread.groupId ?? undefined,
+                    title,
+                    bytes: new TextEncoder().encode(homeWidgetHtml(frame)),
+                    operationId: executionId,
+                  },
+                );
+                await publishMessage(
+                  deps,
+                  run,
+                  [{ kind: "widget", title, artifactId, homeWidgetId: saved.id }],
+                  { toPerson: true },
+                );
+                pictured = true;
+              } catch (error) {
+                getLogger().error("home widget picture", error);
+              }
+            }
+            const note = pictured
+              ? `The user sees this drawing in the conversation: don't send it again with show_widget.${steps ? ` Their iPhone app shows how to put it on the home screen. If they ask: ${steps}` : ""}`
+              : steps && `Tell the user to ${steps}`;
+            return finish({ ok: true, ...(choice && saved), ...(note && { note }) });
           }
           if (name === "wake_me_at") {
             if (!primaryBot) return finish({ error: "Only the primary bot can schedule checks." });
