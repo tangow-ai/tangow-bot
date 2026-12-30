@@ -1,33 +1,82 @@
 import type { HomeWidgetFrame } from "@tangow/contracts";
 import { HOME_WIDGET_FORMAT } from "@tangow/contracts";
-import type { Prisma, PrismaClient } from "./client.js";
+import type { HomeWidget, Prisma, PrismaClient } from "./client.js";
+
+type WidgetRun = { id: string; userId: string; botId: string; threadId: string; spaceId: string };
+
+const missing = { error: "Widget not found." };
+const clearDefault = {
+  error: "Use set_home_widget with layout: null to clear the default widget.",
+};
+
+function choices(userId: string): Prisma.HomeWidgetWhereInput {
+  return {
+    userId,
+    defaultOf: null,
+    space: { deletingAt: null, memberships: { some: { userId } } },
+  };
+}
+
+// The person may have changed primary bots or left a space during the run.
+function reachable(run: WidgetRun): Prisma.HomeWidgetWhereInput {
+  return {
+    ...choices(run.userId),
+    OR: [{ spaceId: run.spaceId }, { user: { primaryBotId: run.botId } }],
+  };
+}
+
+function ownDefault(run: WidgetRun) {
+  return { defaultOf: run.userId, user: { primaryBotId: run.botId } };
+}
+
+export async function deleteHomeWidget(db: PrismaClient, run: WidgetRun, id: string) {
+  const { count } = await db.homeWidget.deleteMany({ where: { id, ...reachable(run) } });
+  if (count) return { ok: true };
+  return (await db.homeWidget.findFirst({ where: { id, ...ownDefault(run) } }))
+    ? clearDefault
+    : missing;
+}
 
 export async function appendHomeWidgetVersion(
   db: PrismaClient,
-  run: { id: string; userId: string; botId: string; threadId: string },
+  run: WidgetRun,
   version: {
     input: Record<string, unknown>;
     frames: HomeWidgetFrame[];
     setAt: Date;
     expiresAt: string | null;
   },
+  choice?: { id?: string; title?: string },
 ) {
-  const { userId } = run;
+  const { userId, spaceId, botId } = run;
   return db.$transaction(async (tx) => {
-    // The person can switch primary bots while the model is working.
-    const owner = await tx.user.findUnique({
-      where: { id: userId, primaryBotId: run.botId },
-      select: { id: true },
-    });
-    if (!owner) return { error: "Only the current primary bot can set the home widget." };
-
-    // A native upsert serializes even two first writes before they take their version numbers.
-    const widget = await tx.homeWidget.upsert({
-      where: { userId },
-      create: { userId },
-      update: { userId },
-      select: { id: true },
-    });
+    let widget: HomeWidget | undefined;
+    if (choice && choice.id === undefined) {
+      if (!choice.title) return { error: "Give the new widget a title." };
+      if (
+        !(await tx.spaceMember.findFirst({
+          where: { spaceId, userId, space: { deletingAt: null } },
+        }))
+      )
+        return missing;
+      widget = await tx.homeWidget.create({
+        data: { userId, spaceId, botId, title: choice.title },
+      });
+    } else {
+      // Take the row lock before assigning a version number, even when the title stays the same.
+      [widget] = await tx.homeWidget.updateManyAndReturn({
+        where: choice ? { id: choice.id, ...reachable(run) } : ownDefault(run),
+        data: { userId, title: choice?.title },
+      });
+      if (!widget) {
+        if (
+          choice &&
+          (await tx.homeWidget.findFirst({ where: { id: choice.id, ...ownDefault(run) } }))
+        )
+          return { error: "Use set_home_widget to change the default widget." };
+        return missing;
+      }
+    }
     await tx.homeWidgetVersion.create({
       data: {
         widgetId: widget.id,
@@ -42,30 +91,35 @@ export async function appendHomeWidgetVersion(
       },
       select: { id: true },
     });
-    return { ok: true };
+    if (!choice) return { ok: true };
+    return {
+      ok: true,
+      id: widget.id,
+      title: widget.title,
+      ...(choice.id === undefined && {
+        note: `Tell the user to press and hold the Tangow widget on the home screen, tap Edit Widget, then choose “${widget.title}”.`,
+      }),
+    };
   });
 }
 
-export async function readHomeWidget(db: PrismaClient, userId: string) {
-  const widget = await db.homeWidget.findUnique({
-    where: { userId },
-    select: {
-      versions: {
-        orderBy: { id: "desc" },
-        take: 1,
-        select: {
-          id: true,
-          format: true,
-          frames: true,
-          setAt: true,
-          expiresAt: true,
-          threadId: true,
-          run: { select: { botId: true, spaceId: true } },
-        },
-      },
-    },
-  });
-  const latest = widget?.versions[0];
+const latestVersion = {
+  orderBy: { id: "desc" },
+  take: 1,
+  select: {
+    id: true,
+    format: true,
+    frames: true,
+    setAt: true,
+    expiresAt: true,
+    threadId: true,
+    run: { select: { botId: true, spaceId: true } },
+  },
+} as const;
+
+function currentVersion(
+  latest: Prisma.HomeWidgetVersionGetPayload<typeof latestVersion> | undefined,
+) {
   const now = Date.now();
   // Never look past a clear, expiry, unknown format or deleted bot to an older version.
   if (!latest?.run || latest.format !== HOME_WIDGET_FORMAT) return null;
@@ -82,4 +136,64 @@ export async function readHomeWidget(db: PrismaClient, userId: string) {
     ...latest.run,
     frames: current < 0 ? [] : frames.slice(current),
   };
+}
+
+export async function listHomeWidgets(db: PrismaClient, run: WidgetRun, id?: string) {
+  const widgets = await db.homeWidget.findMany({
+    where: { id, OR: [ownDefault(run), reachable(run)] },
+    select: {
+      id: true,
+      title: true,
+      defaultOf: true,
+      bot: { select: { name: true } },
+      versions: { ...latestVersion, select: { ...latestVersion.select, input: !!id } },
+    },
+    orderBy: { id: "asc" },
+  });
+  if (id && !widgets.length) return missing;
+  return {
+    widgets: widgets.map((widget) => {
+      const latest = widget.versions[0];
+      const current = currentVersion(latest);
+      return {
+        id: widget.id,
+        title: widget.title,
+        default: widget.defaultOf !== null,
+        bot: widget.bot?.name ?? null,
+        summary: current?.frames[0]?.summary ?? null,
+        expires_at: current?.expiresAt ?? null,
+        ...(id && { input: latest?.input ?? null }),
+      };
+    }),
+  };
+}
+
+export async function homeWidgetChoices(db: PrismaClient, userId: string) {
+  const widgets = await db.homeWidget.findMany({
+    where: choices(userId),
+    select: { id: true, title: true, bot: { select: { name: true } } },
+    orderBy: { id: "asc" },
+  });
+  return widgets.map(({ id, title, bot }) => ({ id, title: title!, botName: bot?.name ?? null }));
+}
+
+export async function readHomeWidget(db: PrismaClient, userId: string, id?: string) {
+  const read = (where: Prisma.HomeWidgetWhereUniqueInput) =>
+    db.homeWidget.findUnique({
+      where,
+      select: {
+        bot: {
+          select: {
+            id: true,
+            spaceId: true,
+            avatarCharacter: true,
+            thread: { select: { id: true } },
+          },
+        },
+        versions: latestVersion,
+      },
+    });
+  const selected = id && (await read({ id, AND: choices(userId) }));
+  const widget = selected || (await read({ defaultOf: userId }));
+  return { current: currentVersion(widget?.versions[0]), creator: widget?.bot };
 }

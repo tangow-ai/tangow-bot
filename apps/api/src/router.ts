@@ -170,6 +170,7 @@ import {
   GroupCreatorCannotLeaveError,
   getBotSharing,
   groupMembershipFilter,
+  homeWidgetChoices,
   InvalidAnswerError,
   InvalidSpaceNameError,
   IsolationError,
@@ -5134,14 +5135,26 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
     },
     homeWidget: {
+      list: authed.homeWidget.list.handler(async ({ context }) => {
+        const { userId } = context.actor;
+        const [user, widgets] = await Promise.all([
+          deps.prisma.user.findUnique({
+            where: { id: userId },
+            select: { primaryBot: { select: { name: true } } },
+          }),
+          homeWidgetChoices(deps.prisma, userId),
+        ]);
+        return { primaryBotName: user?.primaryBot?.name ?? null, widgets };
+      }),
       get: authed.homeWidget.get.handler(async ({ context, input }) => {
         const format = HOME_WIDGET_FORMAT;
         const { userId } = context.actor;
-        const [widget, user] = await Promise.all([
-          input.format === format ? readHomeWidget(deps.prisma, userId) : null,
+        const [schedule, user] = await Promise.all([
+          readHomeWidget(deps.prisma, userId, input.id),
           deps.prisma.user.findUnique({
             where: { id: userId },
             select: {
+              homeWidgets: { where: { defaultOf: userId }, select: { id: true } },
               primaryBot: {
                 select: {
                   id: true,
@@ -5153,8 +5166,15 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             },
           }),
         ]);
-        // The scheduled empty entry can outlive a change of primary bot.
-        const bot = user?.primaryBot;
+        if (!user?.homeWidgets.length) {
+          await deps.prisma.homeWidget.createMany({
+            data: [{ userId, defaultOf: userId }],
+            skipDuplicates: true,
+          });
+        }
+        const widget = input.format === format ? schedule.current : null;
+        // The phone uses this destination for the empty entry, including after offline expiry.
+        const bot = schedule.creator ?? user?.primaryBot;
         const primaryBot = bot?.thread
           ? {
               botId: bot.id,
