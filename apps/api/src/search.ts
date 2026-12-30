@@ -127,7 +127,7 @@ export async function homeWidgetDrawings(
     JOIN space_members sm ON sm."spaceId" = sp.id AND sm."userId" = ${userId}
     JOIN bots b ON b.id = e."botId" AND b."userId" = ${userId}
     LEFT JOIN chat_groups g ON g.id = t."groupId"
-    WHERE e.type = 'assistant.text' AND e.payload @? '$.blocks[*].homeWidgetId'
+    WHERE CASE WHEN e.type = 'assistant.text' THEN e.payload @? '$.blocks[*].homeWidgetId' END
       AND ((t."userId" = ${userId} AND t."botId" = b.id AND b."archivedAt" IS NULL)
         OR (g."archivedAt" IS NULL AND ${groupPersonSql(userId, Prisma.sql`g.id`)}
           AND EXISTS (SELECT 1 FROM chat_group_members m JOIN bots live ON live.id = m."botId"
