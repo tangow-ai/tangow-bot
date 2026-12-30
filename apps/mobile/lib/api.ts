@@ -19,6 +19,7 @@ import type {
   ThreadItem,
   ThreadMessagePage,
 } from "@tangow/contracts";
+import { HOME_WIDGET_FORMAT } from "@tangow/contracts";
 import type { ProgressLayer } from "@tangow/core";
 import {
   applyEntryEvent,
@@ -441,7 +442,14 @@ async function authenticateWithEmail(
     );
   if (!(await clearSpace())) throw new Error(t("Could not clear the previous space"));
   await saveSessionToken(token);
+  void registerHomeWidget();
   return { verificationRequired: false };
+}
+
+/** The first read tells the server this person has an iPhone, so their bots get the widget tools. */
+export async function registerHomeWidget() {
+  if (!SecureStore.HAS_HOME_WIDGET || !(await loadSessionToken())) return;
+  await rpc("homeWidget/get", { format: HOME_WIDGET_FORMAT }).catch(() => undefined);
 }
 
 export function signIn(email: string, password: string) {

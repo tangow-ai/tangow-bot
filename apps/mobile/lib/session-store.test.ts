@@ -93,3 +93,24 @@ it("moves the set once and keeps later writes readable by the extensions after f
     expect(swift).toContain(`"${key}"`);
   }
 });
+
+it("tells the server about the iPhone as soon as the person signs in", async () => {
+  legacy.clear();
+  vi.doMock("./session-store", () => import("./session-store.ios"));
+  vi.doMock("./live-notifications", () => ({ resumeLiveNotifications: vi.fn() }));
+  const fetched = vi.fn(async (url: string) =>
+    Response.json(url.includes("/api/auth/") ? { token: "new" } : { json: {} }),
+  );
+  vi.stubGlobal("fetch", fetched);
+  const { loadApiBase, signIn } = await import("./api");
+  await loadApiBase();
+  await signIn("ada@example.com", "correct horse");
+  await vi.waitFor(() =>
+    expect(fetched.mock.calls.map(([url]) => new URL(url).pathname)).toContain(
+      "/rpc/homeWidget/get",
+    ),
+  );
+  vi.doUnmock("./session-store");
+  vi.doUnmock("./live-notifications");
+  vi.unstubAllGlobals();
+});

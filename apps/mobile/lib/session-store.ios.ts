@@ -74,6 +74,8 @@ export async function deleteItemAsync(key: string) {
   }
 }
 
+export const HAS_HOME_WIDGET = true;
+
 export function reloadHomeWidget() {
   ExtensionStorage.reloadWidget("TangowHome");
 }
