@@ -399,6 +399,7 @@ function fixture({
   claudeCode.run = runtimeRun;
   const events = {
     append: vi.fn(async () => undefined),
+    claimSteering: async () => [],
     pauseRunForInput,
     finalizeRun,
     notify: vi.fn(async () => undefined),
