@@ -160,6 +160,7 @@ export function GroupAction({
 export function Row({
   label,
   labelLines = 2,
+  destructive,
   muted,
   subline,
   sublineAction,
@@ -180,6 +181,7 @@ export function Row({
 }: {
   label: string;
   labelLines?: number;
+  destructive?: boolean;
   muted?: boolean;
   subline?: string | null;
   sublineAction?: ReactNode;
@@ -215,7 +217,12 @@ export function Row({
       {leading}
       <View style={[styles.rowText, !!(sublineAction || actions) && styles.withActions]}>
         <Text
-          style={[styles.rowLabel, muted && styles.muted, disabled && styles.dimmed]}
+          style={[
+            styles.rowLabel,
+            muted && styles.muted,
+            destructive && styles.destructive,
+            disabled && styles.dimmed,
+          ]}
           numberOfLines={labelLines}
         >
           {label}

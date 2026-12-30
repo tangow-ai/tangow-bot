@@ -234,9 +234,13 @@ export async function recallForUser(
 ) {
   const [bot] = await remoteMemoryBots(deps, userId, { id: botId, primaryFor: { id: userId } });
   if (!bot)
-    return { error: "This bot only uses a local model, so its messages cannot be read here." };
+    return {
+      error: "This bot uses a local or unavailable model, so its messages cannot be read here.",
+    };
   const target = { userId, spaceId: bot.spaceId, botId };
   const harness = await memoryHarness(deps, target, bot.choice, secrets, signal);
+  if ("error" in harness)
+    return { error: "The main bot has no working model. The person must connect one in Tangow." };
   const traceId = randomUUID();
   return recall(
     deps,

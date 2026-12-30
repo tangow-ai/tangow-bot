@@ -4,6 +4,7 @@ import type { Actor, EntryId, MessageBlock, ThreadEntry, ThreadEntryOf } from "@
 import { routineShownText, secretRedactor } from "@tangow/core";
 import { ENTRY_ON_CHAIN } from "@tangow/db";
 import type { z } from "zod";
+import { webhookEventTitle } from "../webhook-inbound.js";
 import type { answer, TOOLS } from "./schemas.js";
 import type { Client } from "./tools.js";
 
@@ -83,7 +84,9 @@ export async function readMessages(
       select: { id: true },
     });
     if (restricted)
-      throw new ToolError("This bot only uses a local model, so its messages cannot be read here.");
+      throw new ToolError(
+        "This bot uses a local or unavailable model, so its messages cannot be read here.",
+      );
     const available = await remoteMemoryBots(memory, userId, {});
     throw new ToolError(
       `No bot with this name. Bots you can read: ${available.map((item) => `${clean(item.name)} — ${label(item)}`).join(", ") || "none"}.`,
@@ -156,13 +159,22 @@ function messagesOf(entries: readonly ThreadEntry[], clean: (value: string) => s
   });
 }
 
+const OLD_ROUTINE_DELIVERY =
+  /^Run routine "[\s\S]*\nInbound (webhook payload|GitHub event metadata|messaging event):\n/;
+
 function writtenBlocks(entry: ThreadEntry): MessageBlock[] {
   switch (entry.type) {
-    case "user.message":
-      // `card` repeats an answer its card holds; `parent` is a bot writing to its helper.
-      return entry.payload.source === "card" || entry.payload.source === "parent"
-        ? []
-        : entry.payload.blocks;
+    case "user.message": {
+      const { source, blocks } = entry.payload;
+      if (source === "parent") return [];
+      const first = blocks.find((block) => block.kind === "text");
+      // Older deliveries kept an app source, or followed their routine's prompt.
+      if (first && (webhookEventTitle(first.text) || OLD_ROUTINE_DELIVERY.test(first.text)))
+        return [];
+      return blocks;
+    }
+    case "effect.requested":
+      return entry.payload.card ? [entry.payload.card] : [];
     case "assistant.text":
     case "bot.text":
       return entry.payload.blocks;

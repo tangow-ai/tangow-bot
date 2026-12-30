@@ -81,6 +81,10 @@ withDatabase("MCP grants against PostgreSQL", () => {
     const client = await h.register();
     const { tokens } = await h.connect(owner, client);
     const grant = await consentOf(owner.userId, owner.spaceId);
+    expect(await apps().list(stranger.userId)).toEqual([]);
+    expect(await apps().list(owner.userId)).toMatchObject([
+      { id: grant.id, createdAt: grant.createdAt.toISOString() },
+    ]);
     expect(await apps().revoke(stranger.userId, grant.id)).toEqual({ ok: true });
     expect(await apps().revoke(stranger.userId, "missing")).toEqual({ ok: true });
     expect(await grants().resolveMcpGrant(tokens.access_token)).toMatchObject({ status: 200 });

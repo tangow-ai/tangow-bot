@@ -23,6 +23,7 @@ function setup() {
         clientName: null,
         spaceId: "space-1",
         spaceName: "General",
+        createdAt: "2026-11-01T10:00:00.000Z",
         lastUsedAt: "2026-12-01T10:00:00.000Z",
         scopes: ["tangow:memory"],
       },
@@ -52,7 +53,13 @@ describe("oauthGrants", () => {
     expect(listed.status).toBe(200);
     expect(externalAgents.list).toHaveBeenCalledWith("user-1");
     await expect(listed.json()).resolves.toEqual({
-      json: [expect.objectContaining({ id: "grant-1", clientName: null })],
+      json: [
+        expect.objectContaining({
+          id: "grant-1",
+          clientName: null,
+          createdAt: "2026-11-01T10:00:00.000Z",
+        }),
+      ],
     });
 
     const revoked = await call("oauthGrants/revoke", { grantId: "grant-1" }, actor);

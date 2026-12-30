@@ -66,6 +66,13 @@ function errorMessage(tool: Name, error: unknown): string {
           error.message === "Enter a valid cron expression."
         )
           return scheduleError;
+        // Only fixed validation messages may cross the MCP boundary.
+        if (
+          error.message === "Add a schedule, webhook, GitHub, or message trigger" ||
+          error.message === "This one-shot already ran." ||
+          error.message === "Skill content must be at most 100000 characters."
+        )
+          return error.message;
         return "Invalid request.";
       case "CONFLICT":
         return tool === "create_skill" || tool === "update_skill"
@@ -79,6 +86,10 @@ function errorMessage(tool: Name, error: unknown): string {
   }
   getLogger().error(`mcp tool ${tool} failed`);
   return "Tangow couldn’t complete the request.";
+}
+
+function checkMembers(ids: string[]) {
+  if (new Set(ids).size !== ids.length) throw new ToolError("botIds must be distinct");
 }
 
 function asChannel(group: Group) {
@@ -153,10 +164,12 @@ export function registerTools(context: McpToolContext): void {
   register("list_channels", channel.array(), async (client) =>
     (await client.groups.list()).map(asChannel),
   );
-  register("create_channel", channel, async (client, input) =>
-    asChannel(await client.groups.create(input)),
-  );
+  register("create_channel", channel, async (client, input) => {
+    checkMembers(input.botIds);
+    return asChannel(await client.groups.create(input));
+  });
   register("update_channel", channel, async (client, { channelId: groupId, ...change }) => {
+    if (change.botIds) checkMembers(change.botIds);
     if (change.leadBotId) {
       const ids =
         change.botIds ?? (await client.groups.get({ groupId })).members.map((m) => m.botId);
@@ -169,9 +182,11 @@ export function registerTools(context: McpToolContext): void {
       return asChannel(await client.groups.update({ groupId, ...change }));
     } catch (error) {
       // The router hides both inaccessible channels and unavailable members.
-      if (change.botIds && notFound(error)) {
-        await client.groups.get({ groupId });
-        throw new ToolError(missing("bot"));
+      if (notFound(error)) {
+        const current = await client.groups.get({ groupId });
+        if (!current.canManage)
+          throw new ToolError("Only the creator of this channel can change it.");
+        if (change.botIds) throw new ToolError(missing("bot"));
       }
       throw error;
     }

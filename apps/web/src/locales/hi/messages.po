@@ -13,6 +13,56 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:31
+msgid "In Claude, add a custom connector with this address."
+msgstr "Claude में इस पते से कस्टम कनेक्टर जोड़ें।"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:33
+msgid "Add this address as a remote MCP server in your app."
+msgstr "अपने ऐप में इस पते को रिमोट MCP सर्वर के तौर पर जोड़ें।"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:36
+msgid "Paste this in a terminal on your computer. Your browser will open so you can choose what to allow."
+msgstr "इसे अपने कंप्यूटर के टर्मिनल में पेस्ट करें। ब्राउज़र खुलेगा जहाँ आप अनुमतियाँ चुन सकते हैं।"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:37
+msgid "Paste this in a terminal. Your browser will open so you can choose what to allow."
+msgstr "इसे टर्मिनल में पेस्ट करें। ब्राउज़र खुलेगा जहाँ आप अनुमतियाँ चुन सकते हैं।"
+
+#: src/pages/ExternalAgentsSettings.tsx:279
+msgid "Claude can't reach this server over the internet."
+msgstr "Claude इंटरनेट से इस सर्वर तक नहीं पहुँच सकता।"
+
+#: src/pages/ExternalAgentsSettings.tsx:116
+#: src/pages/ExternalAgentsSettings.tsx:155
+#: src/pages/ExternalAgentsSettings.tsx:219
+msgid "Connect an agent"
+msgstr "एजेंट कनेक्ट करें"
+
+#: src/pages/ExternalAgentsSettings.tsx:259
+msgid "Couldn't copy."
+msgstr "कॉपी नहीं हो सका।"
+
+#: src/pages/ExternalAgentsSettings.tsx:320
+msgid "Last used"
+msgstr "आखिरी बार इस्तेमाल"
+
+#: src/pages/ExternalAgentsSettings.tsx:271
+msgid "Open Claude"
+msgstr "Claude खोलें"
+
+#: src/pages/ExternalAgentsSettings.tsx:330
+msgid "Revoke access"
+msgstr "ऐक्सेस वापस लें"
+
+#: src/pages/ExternalAgentsSettings.tsx:321
+msgid "Today at {time}"
+msgstr "आज {time} बजे"
+
 #: src/pages/OAuthConsent.tsx:98
 msgid "Allow"
 msgstr "अनुमति दें"
@@ -21,16 +71,17 @@ msgstr "अनुमति दें"
 msgid "Choose a space"
 msgstr "स्पेस चुनें"
 
-#: src/pages/ExternalAgentsSettings.tsx:47
 #: src/pages/OAuthConsent.tsx:137
 msgid "Configure {spaceName}"
 msgstr "{spaceName} सेट अप करें"
 
+#: src/pages/ExternalAgentsSettings.tsx:117
+#: src/pages/ExternalAgentsSettings.tsx:128
 #: src/pages/settings-sections.ts:39
 msgid "External agents"
 msgstr "बाहरी एजेंट"
 
-#: src/pages/ExternalAgentsSettings.tsx:116
+#: src/pages/ExternalAgentsSettings.tsx:171
 msgid "Couldn't load external agents."
 msgstr "बाहरी एजेंट लोड नहीं हो सके।"
 
@@ -38,36 +89,19 @@ msgstr "बाहरी एजेंट लोड नहीं हो सके�
 msgid "Couldn't reach Tangow."
 msgstr "Tangow से कनेक्ट नहीं हो सका।"
 
-#: src/pages/ExternalAgentsSettings.tsx:204
+#: src/pages/ExternalAgentsSettings.tsx:350
 msgid "Couldn't revoke access."
 msgstr "ऐक्सेस रद्द नहीं हो सका।"
 
-#: src/pages/ExternalAgentsSettings.tsx:154
+#: src/pages/ExternalAgentsSettings.tsx:42
 msgid "Never used"
 msgstr "कभी इस्तेमाल नहीं हुआ"
 
-#: src/pages/ExternalAgentsSettings.tsx:140
-msgid "No external agents."
-msgstr "कोई बाहरी एजेंट नहीं है।"
-
-#: src/pages/ExternalAgentsSettings.tsx:46
 #: src/pages/OAuthConsent.tsx:115
 msgid "Read your memory"
 msgstr "आपकी मेमोरी पढ़ना"
 
-#: src/pages/ExternalAgentsSettings.tsx:165
-msgid "Revoke access for {clientName}"
-msgstr "{clientName} का ऐक्सेस रद्द करें"
-
-#: src/pages/ExternalAgentsSettings.tsx:164
-msgid "Revoke access for {clientName} in {spaceName}"
-msgstr "{spaceName} में {clientName} का ऐक्सेस रद्द करें"
-
-#: src/pages/ExternalAgentsSettings.tsx:192
-msgid "Revoke access for {revokingName} in {revokingSpace}?"
-msgstr "{revokingSpace} में {revokingName} का ऐक्सेस रद्द करें?"
-
-#: src/pages/ExternalAgentsSettings.tsx:193
+#: src/pages/ExternalAgentsSettings.tsx:342
 msgid "Revoke access for {revokingName}?"
 msgstr "{revokingName} का ऐक्सेस रद्द करें?"
 
@@ -75,7 +109,8 @@ msgstr "{revokingName} का ऐक्सेस रद्द करें?"
 msgid "Start again from your external agent."
 msgstr "अपने बाहरी एजेंट से फिर शुरू करें।"
 
-#: src/pages/ExternalAgentsSettings.tsx:40
+#: src/pages/ExternalAgentsSettings.tsx:38
+#: src/pages/ExternalAgentsSettings.tsx:114
 #: src/pages/OAuthConsent.tsx:54
 msgid "Unnamed agent"
 msgstr "बिना नाम का एजेंट"
@@ -83,6 +118,14 @@ msgstr "बिना नाम का एजेंट"
 #: src/pages/OAuthConsent.tsx:140
 msgid "View, create and update your bots, channels, routines and skills in this space."
 msgstr "इस स्पेस में आपके बॉट, चैनल, रूटीन और स्किल देखना, बनाना और बदलना।"
+
+#: src/pages/OAuthConsent.tsx:132
+msgid "Access goes to an app on this computer"
+msgstr "ऐक्सेस इस कंप्यूटर के एक ऐप को भेजा जाएगा"
+
+#: src/pages/OAuthConsent.tsx:130
+msgid "Access goes to {host}"
+msgstr "ऐक्सेस {host} को भेजा जाएगा"
 
 #: src/pages/OAuthConsent.tsx:57
 msgid "What can {clientName} do?"
@@ -1136,6 +1179,7 @@ msgstr ""
 msgid "Can't reach the server."
 msgstr "सर्वर तक नहीं पहुंचा जा सका।"
 
+#: src/pages/ExternalAgentsSettings.tsx:353
 #: src/components/ComputerMaintenanceActions.tsx:100
 #: src/components/ComputerUpdateProgress.tsx:259
 #: src/components/teach/TeachComputerOverlay.tsx:265
@@ -1485,6 +1529,7 @@ msgstr "API कुंजी कनेक्ट करें"
 msgid "Connect MCP server “{name}”"
 msgstr "MCP सर्वर “{name}” कनेक्ट करें"
 
+#: src/pages/ExternalAgentsSettings.tsx:318
 #: src/components/integrations/IntegrationSetup.tsx:118
 #: src/pages/DecisionModelSettingsPanel.tsx:100
 #: src/pages/McpOAuthCallback.tsx:54
@@ -1558,10 +1603,12 @@ msgstr ""
 msgid "Conversation cleared"
 msgstr ""
 
+#: src/pages/ExternalAgentsSettings.tsx:254
 #: src/pages/SpaceGeneralSettings.tsx:265
 msgid "Copied"
-msgstr ""
+msgstr "कॉपी हो गया"
 
+#: src/pages/ExternalAgentsSettings.tsx:254
 #: src/components/DraftCard.tsx:302
 #: src/pages/shell/message-actions-sheet.tsx:76
 #: src/pages/shell/message-hover-actions.tsx:98
@@ -3595,6 +3642,7 @@ msgstr "या एक API कुंजी कनेक्ट करें"
 msgid "Or paste an API key"
 msgstr "या एक API कुंजी पेस्ट करें"
 
+#: src/pages/ExternalAgentsSettings.tsx:222
 #: src/pages/shell/library.tsx:418
 msgid "Other"
 msgstr "अन्य"
@@ -4039,6 +4087,7 @@ msgstr ""
 msgid "Resume notifications"
 msgstr ""
 
+#: src/pages/ExternalAgentsSettings.tsx:178
 #: src/pages/bot-page/page-kit.tsx:54
 #: src/pages/bot-page/page-kit.tsx:90
 #: src/pages/ComputerSettingsPanel.tsx:97
@@ -4068,6 +4117,7 @@ msgstr "Tangow पर लौटें"
 msgid "rev {0}"
 msgstr "रिवीज़न {0}"
 
+#: src/pages/ExternalAgentsSettings.tsx:359
 #: src/pages/MessagingSettingsOverlay.tsx:337
 #: src/pages/SpaceGeneralSettings.tsx:281
 msgid "Revoke"
@@ -4307,6 +4357,7 @@ msgstr "मुख्य बॉट बनाएं"
 msgid "Set up"
 msgstr "सेट करें"
 
+#: src/pages/ExternalAgentsSettings.tsx:135
 #: src/pages/bot-page/BotPage.tsx:106
 #: src/pages/MessagingSettingsOverlay.tsx:374
 #: src/pages/SettingsOverlay.tsx:152
@@ -4710,6 +4761,7 @@ msgstr ""
 msgid "To:"
 msgstr "प्रति:"
 
+#: src/pages/ExternalAgentsSettings.tsx:42
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
 #: src/pages/shell/image-viewer.tsx:265
@@ -4755,6 +4807,7 @@ msgstr "अपना उत्तर लिखें"
 msgid "Unassigned"
 msgstr "असाइन नहीं किया गया"
 
+#: src/pages/ExternalAgentsSettings.tsx:280
 #: src/components/SoftwareUpdateSection.tsx:272
 #: src/pages/bot-page/SettingDetails.tsx:134
 msgid "Unavailable"

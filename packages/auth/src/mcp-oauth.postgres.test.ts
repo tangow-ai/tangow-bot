@@ -92,6 +92,114 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
     expect(await json(refused)).toEqual({ error: "invalid_client_metadata" });
   });
 
+  it("reports the destination of the signed request independently of the client name", async () => {
+    const user = await h.signUp("destination");
+    const external = "https://other.example.test:8443/callback?state=ignored";
+    const native = "test.example.agent:/callback";
+    const alias = "x-safari-https://other.example.test/callback";
+    const registration = await new Agent(h.handler).post("/api/auth/oauth2/register", {
+      client_name: "Claude Code",
+      redirect_uris: [CALLBACK, external, native, alias],
+      token_endpoint_auth_method: "none",
+      application_type: "native",
+    });
+    expect(registration.status).toBe(201);
+    const client = { clientId: (await json(registration)).client_id };
+    for (const [redirect_uri, destination] of [
+      [external, { kind: "https", host: "other.example.test:8443" }],
+      [CALLBACK, { kind: "loopback" }],
+      [native, { kind: "scheme", scheme: "test.example.agent", host: "" }],
+      [alias, { kind: "scheme", scheme: "x-safari-https", host: "other.example.test" }],
+    ] as const) {
+      const location = await h.startAndSignIn(user.agent, client, user.email, pkce().challenge, {
+        redirect_uri,
+      });
+      const shown = await json(await h.consentStep(user.agent, queryOf(location)));
+      expect.soft(shown.clientName).toBe("Claude Code");
+      expect.soft(shown.destination).toEqual(destination);
+    }
+  });
+
+  it("bounds stored registration metadata and rejects misleading names", async () => {
+    const agent = new Agent(h.handler);
+    const register = (fields: Record<string, unknown>) =>
+      agent.post("/api/auth/oauth2/register", {
+        redirect_uris: [CALLBACK],
+        token_endpoint_auth_method: "none",
+        ...fields,
+      });
+    const good = await register({ client_name: "A".repeat(80) });
+    expect(good.status).toBe(201);
+    const before = await prisma.oauthClient.count();
+    for (const fields of [
+      { client_name: "A".repeat(81) },
+      { client_name: "Bot\nName" },
+      { client_name: "Bot\u202eName" },
+      { client_name: "Bot\u200bName" },
+      { redirect_uris: Array.from({ length: 11 }, (_, i) => CALLBACK + i) },
+      { redirect_uris: [CALLBACK + "a".repeat(2048)] },
+      { software_id: "s".repeat(2049) },
+      { contacts: Array(11).fill("bot@example.test") },
+      { metadata: { description: "x".repeat(32 * 1024) } },
+    ]) {
+      const response = await register(fields);
+      expect.soft(response.status).toBe(400);
+    }
+    expect(await prisma.oauthClient.count()).toBe(before);
+  });
+
+  it("prunes expired tokens and old unapproved registrations without invalidating active grants", async () => {
+    const user = await h.signUp("cleanup");
+    const unused = await h.register();
+    const recent = await h.register();
+    const active = await h.register();
+    const expired = await h.register();
+    const { tokens } = await h.connect(user, active);
+    await h.connect(user, expired);
+    const past = new Date(Date.now() - 31 * 86_400_000);
+    await prisma.oauthClient.updateMany({
+      where: { clientId: { in: [unused.clientId, active.clientId, expired.clientId] } },
+      data: { createdAt: past },
+    });
+    const where = { clientId: expired.clientId };
+    await prisma.oauthAccessToken.updateMany({ where, data: { expiresAt: past } });
+    await prisma.oauthRefreshToken.updateMany({ where, data: { expiresAt: past } });
+    await h.register();
+    expect.soft(await prisma.oauthClient.count({ where: { clientId: unused.clientId } })).toBe(0);
+    expect.soft(await prisma.oauthAccessToken.count({ where })).toBe(0);
+    expect.soft(await prisma.oauthRefreshToken.count({ where })).toBe(0);
+    expect(
+      await prisma.oauthClient.count({
+        where: { clientId: { in: [active.clientId, recent.clientId, expired.clientId] } },
+      }),
+    ).toBe(3);
+    expect(await grants().resolveMcpGrant(tokens.access_token)).toMatchObject({ status: 200 });
+    expect(
+      (
+        await h.tokenRequest(active, {
+          grant_type: "refresh_token",
+          refresh_token: tokens.refresh_token,
+        })
+      ).status,
+    ).toBe(200);
+  });
+
+  it("withdraws an earlier token when the person approves less access", async () => {
+    const user = await h.signUp("narrower");
+    const client = await h.register();
+    const wide = await h.connect(user, client, undefined, false, { scope: EVERY_SCOPE });
+    expect(await grants().resolveMcpGrant(wide.tokens.access_token)).toMatchObject({ status: 200 });
+    const narrow = await h.connect(user, client, undefined, false, {
+      scope: EVERY_SCOPE,
+      allow: ["tangow:memory"],
+    });
+    expect(await grants().resolveMcpGrant(wide.tokens.access_token)).toEqual({ status: 401 });
+    expect(await grants().resolveMcpGrant(narrow.tokens.access_token)).toMatchObject({
+      status: 200,
+      scopes: ["tangow:memory"],
+    });
+  });
+
   it("refuses a foreign resource, unusable scopes and prompts other than consent", async () => {
     const client = await h.register();
     const { challenge } = pkce();
@@ -163,6 +271,12 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
     });
     expect(elsewhere.status).toBe(400);
     expect(await json(elsewhere)).toEqual({ error: "invalid_request" });
+    const mixed = await user.agent.request("/api/auth/sign-in/social", {
+      method: "POST",
+      headers: { "content-type": "Application/JSON", origin: ORIGIN },
+      body: JSON.stringify({ oauth_query: query }).replace("oauth_query", "oauth\\u005fquery"),
+    });
+    expect(await json(mixed)).toEqual({ error: "invalid_request" });
   });
 
   it("refuses a refresh that narrows scopes below offline_access and accepts one that keeps it", async () => {
