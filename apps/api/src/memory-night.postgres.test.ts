@@ -10,6 +10,7 @@ import {
   EncryptedSecretStore,
   harnessRegistry,
   memoryNight,
+  recallForUser,
   ScriptedAgentRuntime,
   scheduleMemoryNights,
   setDreamOn,
@@ -1142,6 +1143,13 @@ it("reviews signed-out hosted bots with the chosen night model, never bots that 
     [codex.botId, "sonnet"],
   ]);
   expect(await unknown.cursor()).toBeNull();
+  // Someone searching from another agent is told to connect a model, not that the search broke.
+  await prisma.user.update({ where: { id: userId }, data: { primaryBotId: f.botId } });
+  const deps = { prisma, secretStore: new EncryptedSecretStore("fixture"), runtime: f.runtime };
+  const { signal } = new AbortController();
+  expect(await recallForUser(deps, userId, f.botId, "What is due?", [], signal)).toEqual({
+    error: expect.stringContaining("no working model"),
+  });
 });
 
 it("only lets the bot owner recover retired note lines, preserving their date and empty source", async () => {
