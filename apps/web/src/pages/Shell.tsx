@@ -162,7 +162,11 @@ export function ShellPage() {
     openSpaceChat: sidebar.openSpaceChat,
     draft,
     thread,
-    showLatest: transcriptWindow.showLatest,
+    showLatest: () => {
+      // The Library hides the transcript. Follow its end when it gets its height back.
+      store.followingEnd.current = true;
+      transcriptWindow.showLatest();
+    },
   });
   const { createBot, createGroup } = useCreateChat({
     roster,
