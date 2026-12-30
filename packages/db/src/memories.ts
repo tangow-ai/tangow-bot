@@ -1,6 +1,29 @@
 import type { AdapterContext } from "@tangow/adapter-kit";
+import { sharedWithFilter } from "./bot-sharing.js";
 import type { Memory } from "./client.js";
 import { Prisma } from "./client.js";
+
+/** The person's own direct threads while they can still use the bot and have nights on. */
+export function nightThreads(
+  userId: string,
+  botId?: string,
+  spaceId?: string,
+): Prisma.ThreadWhereInput {
+  const bot = {
+    id: botId,
+    spaceId,
+    archivedAt: null,
+    space: {
+      deletingAt: null,
+      memberships: { some: { userId, member: { user: { dreamOn: true } } } },
+    },
+  };
+  return {
+    userId,
+    spaceId,
+    OR: [{ bot: { ...bot, userId } }, { memberBot: { ...bot, ...sharedWithFilter(userId) } }],
+  };
+}
 
 export const activeMemory = { replacedById: null, endedAt: null, hiddenAt: null } as const;
 export const activeMemorySql = Prisma.join(
