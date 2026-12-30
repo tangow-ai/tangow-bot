@@ -178,6 +178,7 @@ export default function Layout() {
                   sheetGrabberVisible: true,
                 }}
               />
+              <Stack.Screen name="external-agents" options={{ title: t("External agents") }} />
               <Stack.Screen name="providers" options={{ title: t("Connections") }} />
               <Stack.Screen name="models" options={{ title: t("Models") }} />
               <Stack.Screen name="usage" options={{ title: t("Usage") }} />
