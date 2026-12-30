@@ -139,8 +139,13 @@ const latestVersion = {
   },
 } as const;
 
+/** One query per widget: nested under several widgets, Prisma reads their whole history. */
+function readLatest(db: PrismaClient, widgetId: string) {
+  return db.homeWidgetVersion.findFirst({ where: { widgetId }, ...latestVersion });
+}
+
 function currentVersion(
-  latest: Prisma.HomeWidgetVersionGetPayload<typeof latestVersion> | undefined,
+  latest: Prisma.HomeWidgetVersionGetPayload<typeof latestVersion> | null | undefined,
 ) {
   const now = Date.now();
   // Never look past a clear, expiry, unknown format or deleted bot to an older version.
@@ -173,11 +178,19 @@ export async function listHomeWidgets(
       title: true,
       defaultOf: true,
       bot: { select: { name: true } },
-      versions: { ...latestVersion, select: { ...latestVersion.select, input: !!id } },
     },
     orderBy: { id: "asc" },
   });
   if (id && !widgets.length) return missing;
+  const versions = await Promise.all(
+    widgets.map((widget) =>
+      db.homeWidgetVersion.findFirst({
+        where: { widgetId: widget.id },
+        ...latestVersion,
+        select: { ...latestVersion.select, input: !!id },
+      }),
+    ),
+  );
   // Version ids are positive PostgreSQL bigint values.
   const previous =
     version && id && /^[1-9]\d{0,18}$/.test(version) && BigInt(version) < 2n ** 63n
@@ -188,8 +201,8 @@ export async function listHomeWidgets(
       : null;
   if (version !== undefined && !previous) return missing;
   return {
-    widgets: widgets.map((widget) => {
-      const latest = widget.versions[0];
+    widgets: widgets.map((widget, index) => {
+      const latest = versions[index];
       const current = currentVersion(latest);
       const expired = current?.expiresAt && !current.frames.length;
       const prior = previous ?? (id && expired ? latest : null);
@@ -287,17 +300,18 @@ export async function homeWidgetLibrary(db: PrismaClient, userId: string) {
         lastShownAt: true,
         bot: { select: { id: true, name: true, spaceId: true, archivedAt: true } },
         group: widgetGroup(userId),
-        versions: latestVersion,
       },
       orderBy: { id: "desc" },
     }),
   ]);
   const main = primary && { botId: primary.id, spaceId: primary.spaceId };
   const enabled = widgets.some((widget) => widget.defaultOf !== null);
-  const items = (enabled ? widgets : []).map((widget) => {
+  const shelf = enabled ? widgets : [];
+  const versions = await Promise.all(shelf.map((widget) => readLatest(db, widget.id)));
+  const items = shelf.map((widget, index) => {
     const isDefault = widget.defaultOf !== null;
     const maker = widget.bot;
-    const frame = currentVersion(widget.versions[0])?.frames[0];
+    const frame = currentVersion(versions[index])?.frames[0];
     return {
       id: widget.id,
       title: widget.title,
@@ -332,14 +346,13 @@ export async function readHomeWidget(db: PrismaClient, userId: string, id?: stri
           },
         },
         group: widgetGroup(userId),
-        versions: latestVersion,
       },
     });
   const selected = id && (await read({ id, AND: choices(userId) }));
   const widget = selected || (await read({ defaultOf: userId }));
   return {
     id: widget?.id,
-    current: currentVersion(widget?.versions[0]),
+    current: currentVersion(widget && (await readLatest(db, widget.id))),
     creator: widget?.bot,
     // Only a group the person can still open.
     group: openGroup(widget?.group ?? null),
