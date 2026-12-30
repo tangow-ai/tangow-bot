@@ -1478,13 +1478,21 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       if (editWidget)
         setReplyTarget({ message, messageId: messageId as EntryId, artifactId: editWidget });
     }
-    if (editWidget) composer.current?.prefill(messageId ? "" : editWidget);
+    if (editWidget) {
+      cancelRewind();
+      composer.current?.prefill(messageId ? "" : editWidget);
+    }
     router.setParams({ editWidget: undefined, messageId: undefined });
   }, [threadSettled, editWidget, messageId, pinnedMessageId, router]);
 
   function cancelRewind() {
     setRewindTarget(null);
     setRewindArtifactIds([]);
+  }
+
+  function startReply(message: MobileMessage, messageId: EntryId) {
+    cancelRewind();
+    setReplyTarget({ message, messageId });
   }
 
   function startRewind(message: MobileMessage) {
@@ -2015,7 +2023,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
                 name: "reply",
                 text: t("Reply"),
                 icon: { ios: "arrowshape.turn.up.left", android: "arrow-undo-outline" } as const,
-                onPress: () => setReplyTarget({ message, messageId }),
+                onPress: () => startReply(message, messageId),
               },
             ]
           : []),
@@ -2368,7 +2376,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       ? cardReplacesBubble(drawnBlocks, previewCard)
       : false;
     const replyToRow = () => {
-      if (row.messageId) setReplyTarget({ message, messageId: row.messageId });
+      if (row.messageId) startReply(message, row.messageId);
     };
     const bubble = (
       <MessageBubble

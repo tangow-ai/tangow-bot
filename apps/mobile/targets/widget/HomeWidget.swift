@@ -68,7 +68,10 @@ struct HomeProvider: AppIntentTimelineProvider {
   func timeline(for configuration: HomeIntent, in context: Context) async -> Timeline<HomeEntry> {
     let entries = await HomeTimeline.entries(
       id: configuration.choice?.widgetID, refresh: true, shown: !context.isPreview)
-    return Timeline(entries: entries, policy: .after(.now.addingTimeInterval(30 * 60)))
+    // Retry an unavailable first drawing sooner while keeping the usual cadence for cached data.
+    let minutes: TimeInterval
+    if case .loading = entries.first?.state { minutes = 20 } else { minutes = 30 }
+    return Timeline(entries: entries, policy: .after(.now.addingTimeInterval(minutes * 60)))
   }
 }
 
