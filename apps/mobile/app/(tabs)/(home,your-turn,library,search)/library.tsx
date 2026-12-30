@@ -31,6 +31,7 @@ import {
   LibraryVersionMenu,
   libraryVersionOptions,
 } from "../../../components/library/version-menu";
+import { WidgetIdeas } from "../../../components/library/widget-ideas";
 import { MarkdownArtifactPreview } from "../../../components/markdown-artifact-preview";
 import { NativeMenu } from "../../../components/native-menu";
 import { NativeSymbol } from "../../../components/native-symbol";
@@ -317,7 +318,9 @@ export default function LibraryTab() {
           <Text accessibilityRole="header" style={[shelfTitle, { color: native.label }]}>
             {item.title}
           </Text>
-          <Text style={[shelfCount, { color: native.secondaryLabel }]}>{item.count}</Text>
+          {item.count > 0 ? (
+            <Text style={[shelfCount, { color: native.secondaryLabel }]}>{item.count}</Text>
+          ) : null}
           {primary ? (
             <Pressable
               accessibilityRole="button"
@@ -348,6 +351,9 @@ export default function LibraryTab() {
           ) : null}
         </View>
       );
+    }
+    if (item.type === "ideas") {
+      return <WidgetIdeas primary={item.primary} near={isNear(rows, index, NEAR_ROWS)} />;
     }
     if (item.type === "retry") {
       return (

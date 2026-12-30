@@ -34,6 +34,7 @@ export type LibraryItem =
       icon: string | null;
       primary?: HomeWidgetLibrary["primaryBot"];
     }
+  | { type: "ideas"; key: string; primary: NonNullable<HomeWidgetLibrary["primaryBot"]> }
   | { type: "shelf"; key: string; entries: (LibraryEntry | HomeCard)[] }
   | { type: "retry"; key: string; spaceId: string; name: string };
 
@@ -68,7 +69,8 @@ export function libraryView(
       (filter === ALL_SPACES || card.spaceId === filter) &&
       (!card.isDefault || card.html !== null || card.shown),
   );
-  if (cards?.length) {
+  // No default row means this account has never enabled widgets on iPhone.
+  if (library?.primaryBot && cards && library.widgets.some((widget) => widget.isDefault)) {
     items.push(
       {
         type: "title",
@@ -76,9 +78,11 @@ export function libraryView(
         title: t("iOS widgets"),
         icon: null,
         count: cards.length,
-        primary: library?.primaryBot,
+        primary: library.primaryBot,
       },
-      { type: "shelf", key: "widgets", entries: cards },
+      cards.length
+        ? { type: "shelf", key: "widgets", entries: cards }
+        : { type: "ideas", key: "widgets:ideas", primary: library.primaryBot },
     );
   }
   let loading = false;
@@ -120,7 +124,8 @@ export function libraryView(
       items.push({ type: "shelf", key: `shelf:${space.id}:${shelf.key}`, entries: shelf.bots });
     }
   }
-  if (items.some((item) => item.type === "shelf")) return { status: "ready", items };
+  if (items.some((item) => item.type === "shelf" || item.type === "ideas"))
+    return { status: "ready", items };
   if (loading) return { status: "loading" };
   if (failed > 0 && failed === shown.length) return { status: "error" };
   return failed > 0 ? { status: "ready", items } : { status: "empty" };

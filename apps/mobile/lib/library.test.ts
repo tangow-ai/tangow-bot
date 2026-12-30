@@ -58,18 +58,35 @@ const TITLES = { other: "Other", bots: "Bots" };
 describe("libraryView", () => {
   const spaces = [space("perso"), space("work")];
 
-  it("keeps the server order above files, filters by space and hides an unused default", () => {
-    const main: HomeCard = {
-      id: "main",
-      title: null,
-      botName: "Scout",
-      spaceId: "perso",
-      isDefault: true,
-      html: null,
-      shown: false,
-      open: null,
-      versions: [],
+  const main: HomeCard = {
+    id: "main",
+    title: null,
+    botName: "Scout",
+    spaceId: "perso",
+    isDefault: true,
+    html: null,
+    shown: false,
+    open: null,
+    versions: [],
+  };
+  const primaryBot = { botId: "bot-1", spaceId: "perso", name: "Scout" };
+
+  it("only offers ideas until the first widget is visible on an enabled account", () => {
+    const rows = (widgets: HomeCard[], primary: typeof primaryBot | null = primaryBot) => {
+      const view = libraryView(ALL_SPACES, spaces, { perso: ok(), work: ok() }, TITLES, {
+        widgets,
+        primaryBot: primary,
+      });
+      return view.status === "ready" ? view.items.map((row) => row.type) : [];
     };
+    expect(rows([])).toEqual([]);
+    expect(rows([main], null)).toEqual([]);
+    expect(rows([main])).toEqual(["title", "ideas"]);
+    expect(rows([{ ...main, shown: true }])).toEqual(["title", "shelf"]);
+    expect(rows([main, { ...main, isDefault: false, id: "trip" }])).toEqual(["title", "shelf"]);
+  });
+
+  it("keeps the server order above files, filters by space and hides an unused default", () => {
     const trip = {
       ...main,
       id: "trip",
@@ -80,7 +97,7 @@ describe("libraryView", () => {
     };
     const shelf = (filter: string, changes: Partial<HomeCard>) => {
       const view = libraryView(filter, spaces, { perso: ok(entry("a")), work: ok() }, TITLES, {
-        primaryBot: { botId: "bot-1", spaceId: "perso", name: "Scout" },
+        primaryBot,
         widgets: [trip, { ...main, ...changes }],
       });
       const row = view.status === "ready" && view.items[1];

@@ -1472,7 +1472,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
         return;
       setReplyTarget({ message, messageId: messageId as EntryId });
     }
-    composer.current?.load(messageId ? "" : editWidget, true);
+    composer.current?.prefill(messageId ? "" : editWidget);
   }, [threadSettled, editWidget, messageId]);
 
   function cancelRewind() {

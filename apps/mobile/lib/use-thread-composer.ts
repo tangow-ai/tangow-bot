@@ -30,7 +30,7 @@ export type ComposerContent = {
   withoutLinkPreview: boolean;
 };
 
-export type ComposerHandle = { load: (text: string, focus?: boolean) => void };
+export type ComposerHandle = { load: (text: string) => void; prefill: (text: string) => void };
 
 export type ThreadComposerOptions = {
   ref: Ref<ComposerHandle>;
@@ -112,9 +112,13 @@ export function useThreadComposer({
   useEffect(clear, [threadKey]);
 
   useImperativeHandle(ref, () => ({
-    load(text: string, focus = false) {
+    prefill(text) {
+      // A widget can bring a request into the chat, but the person's own words stay.
+      if (text) setDraft((current) => (current ? `${current}\n${text}` : text));
+      textInputRef.current?.focus();
+    },
+    load(text) {
       setDraft(text);
-      if (focus) textInputRef.current?.focus();
       // Only what the edited message still names stays picked.
       setSelectedMentions(mentionsInDraft(text, selectedMentions));
       setSelectedSkill(skillInDraft(text, selectedSkill));
