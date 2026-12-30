@@ -10,7 +10,7 @@ import {
 import type { ExternalAgent } from "@tangow/contracts";
 import { sizes } from "@tangow/ui-tokens";
 import * as Clipboard from "expo-clipboard";
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   Alert,
@@ -227,6 +227,7 @@ function Help({ client }: { client: AgentClient }) {
 
 function Detail({ agent }: { agent: ExternalAgent }) {
   const router = useRouter();
+  const navigation = useNavigation();
   const [revoking, setRevoking] = useState(false);
   const name = nameOf(agent);
   const dates = agentDates(agent, dateLocaleForUi(), t("Today"), t("Never used"));
@@ -234,7 +235,7 @@ function Detail({ agent }: { agent: ExternalAgent }) {
     setRevoking(true);
     try {
       await rpc("oauthGrants/revoke", { grantId: agent.id });
-      router.back();
+      if (navigation.isFocused()) router.back();
     } catch {
       setRevoking(false);
       Alert.alert(t("Couldn't revoke access."));
