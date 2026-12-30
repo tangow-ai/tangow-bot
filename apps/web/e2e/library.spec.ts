@@ -671,6 +671,8 @@ test("iOS widgets open from the shelf and chat, reply to an old drawing and dele
   const library = page.getByTestId("library");
   const card = library.getByRole("button", { name: /Dépenses/ });
   await expect(card).toContainText("Affiché · 2 versions");
+  await expect(card.frameLocator("iframe").getByRole("img", { name: "Reste 560 €" })).toBeVisible();
+  await expect(card.locator('[aria-busy="true"]')).toHaveCount(0);
   await expect(library.getByText("Lisbonne en quatre jours")).toBeVisible();
   await captureWidgets(page, info, "shelf");
   await card.click();
@@ -679,11 +681,23 @@ test("iOS widgets open from the shelf and chat, reply to an old drawing and dele
     dialog.frameLocator("iframe").getByRole("img", { name: "Reste 560 €" }),
   ).toBeVisible();
   await captureWidgets(page, info, "viewer");
+  let releaseDrawing!: () => void;
+  const loading = new Promise<void>((resolve) => {
+    releaseDrawing = resolve;
+  });
+  await page.route("**/rpc/artifacts/get", async (route) => {
+    if (route.request().postDataJSON().json.artifactId === "older") await loading;
+    await route.fallback();
+  });
   await dialog.getByRole("button", { name: /Version 2 sur 2/ }).click();
   await page.getByRole("menuitemradio").last().click();
+  await expect(dialog.locator('[aria-busy="true"]')).toBeVisible();
+  await captureWidgets(page, info, "loading");
+  releaseDrawing();
   await expect(
     dialog.frameLocator("iframe").getByRole("img", { name: "1 240 € dépensés" }),
   ).toBeVisible();
+  await expect(dialog.locator('[aria-busy="true"]')).toHaveCount(0);
   await captureWidgets(page, info, "older");
   await dialog.getByRole("button", { name: "Modifier" }).click();
   const chip = page.getByTestId("reply-chip");

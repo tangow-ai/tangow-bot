@@ -286,23 +286,26 @@ export type HomeWidgetSource = {
 };
 export const OpenHomeWidget = createContext<((source: HomeWidgetSource) => void) | null>(null);
 
-/** Keep the drawing at its native dimensions. Its script fits text inside the frame. */
+/** Keep the drawing at its native dimensions. Its script fits text inside the frame.
+ * Undefined is still fetching a drawing. Null is a widget with nothing to report. */
 export function HomeWidgetPreview({
   html,
   title,
   character,
 }: {
-  html: string | null;
+  html: string | null | undefined;
   title: string;
   character?: string | null;
 }) {
   const { t } = useLingui();
   const theme = useDocumentTheme();
   const frame = useRef<HTMLIFrameElement>(null);
+  const [loaded, setLoaded] = useState<string>();
   const srcDoc = useMemo(
-    () => (html === null ? undefined : buildWidgetDocument({ html, theme, bare: true })),
+    () => (html == null ? undefined : buildWidgetDocument({ html, theme, bare: true })),
     [html, theme],
   );
+  const loading = html === undefined || (html !== null && loaded !== srcDoc);
   const { width, height } = homeWidgetSize;
   useEffect(() => {
     const element = frame.current;
@@ -315,29 +318,42 @@ export function HomeWidgetPreview({
   }, [html, width]);
   return (
     <div
+      aria-busy={loading}
       className="relative w-full overflow-hidden bg-card shadow-paper-edge"
       style={{
         aspectRatio: width / height,
         borderRadius: `${(100 * radii.block) / width}% / ${(100 * radii.block) / height}%`,
       }}
     >
-      {html === null ? (
+      {loading && (
+        <div
+          aria-hidden
+          className="absolute inset-x-1/20 inset-y-1/9 flex flex-col justify-between"
+        >
+          <Skeleton className="h-1/9 w-2/5 rounded-chip bg-secondary" />
+          <Skeleton className="h-1/3 w-7/10 rounded-chip bg-secondary" />
+          <Skeleton className="h-1/9 w-11/20 rounded-chip bg-secondary" />
+        </div>
+      )}
+      {html === null && (
         <div className="flex size-full flex-col items-center justify-center gap-1 text-meta text-muted-foreground">
           <BotAvatar character={character} size={sizes.tabBarAvatar * 2} />
           {t`Nothing to report`}
         </div>
-      ) : (
+      )}
+      {srcDoc && (
         <iframe
           ref={frame}
           title={title}
           sandbox="allow-scripts"
           tabIndex={-1}
-          loading="lazy"
           width={width}
           height={height}
           scrolling="no"
           className="pointer-events-none absolute top-0 left-0 origin-top-left border-0"
           srcDoc={srcDoc}
+          style={{ opacity: loading ? 0 : 1 }}
+          onLoad={() => setLoaded(srcDoc)}
         />
       )}
     </div>
@@ -354,12 +370,9 @@ export function DrawingPreview({
   title: string;
 }) {
   const state = useWidgetHtml(drawing, drawing.artifactId);
-  if (thumbnail && state.status !== "ready") return <div className="h-capsule" />;
-  if (state.status === "error") return <WidgetLoadError retry={state.retry} />;
-  return state.status === "ready" ? (
-    <HomeWidgetPreview html={state.html} title={title} />
-  ) : (
-    <WidgetSkeleton />
+  if (state.status === "error") return thumbnail ? null : <WidgetLoadError retry={state.retry} />;
+  return (
+    <HomeWidgetPreview html={state.status === "ready" ? state.html : undefined} title={title} />
   );
 }
 
@@ -380,7 +393,12 @@ export function WidgetBlockView({
   if (state.status === "error") return <WidgetLoadError retry={state.retry} />;
   const id = block.homeWidgetId;
   if (id && openHomeWidget) {
-    if (state.status !== "ready") return <WidgetSkeleton className="w-full" />;
+    if (state.status !== "ready")
+      return (
+        <div className="w-full" style={{ maxWidth: homeWidgetSize.width }}>
+          <HomeWidgetPreview html={undefined} title={block.title} />
+        </div>
+      );
     const { artifactId, title } = block;
     return (
       <button
