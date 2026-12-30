@@ -207,6 +207,7 @@ import {
   setModelRouting,
   setPrimaryBot,
   sharedBotThread,
+  sharedWithFilter,
   syncWakeRoutines,
   threadEventSeq,
   touchGroupUpdatedAt,
@@ -5523,7 +5524,12 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
   ]);
   const unreviewed = user.nightFailedBotIds.length
     ? await deps.prisma.bot.findMany({
-        where: { id: { in: user.nightFailedBotIds }, userId: user.id, archivedAt: null },
+        where: {
+          id: { in: user.nightFailedBotIds },
+          archivedAt: null,
+          space: { memberships: { some: { userId: user.id } } },
+          OR: [{ userId: user.id }, sharedWithFilter(user.id)],
+        },
         select: { name: true },
         orderBy: { name: "asc" },
       })

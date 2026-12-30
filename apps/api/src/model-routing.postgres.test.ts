@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { RPCHandler } from "@orpc/server/fetch";
 import { EncryptedSecretStore } from "@tangow/adapters";
 import type { Actor } from "@tangow/contracts";
-import type { PrismaClient } from "@tangow/db";
+import type { Prisma, PrismaClient } from "@tangow/db";
 import { createDb, findModelCategories, setModelCategory } from "@tangow/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { RouterDeps } from "./router.js";
@@ -164,19 +164,30 @@ describePostgres("model category settings (PostgreSQL)", () => {
     expect((await update({ nightModel: null })).body.json.nightModel).toBeNull();
   });
 
-  it("names only the caller's current bots after a failed night review", async () => {
-    const add = (id: string, owner: string, archivedAt: Date | null = null) =>
+  it("names only current bots the caller can use after a failed night review", async () => {
+    const add = (id: string, owner: string, data: Partial<Prisma.BotUncheckedCreateInput> = {}) =>
       prisma.bot.create({
-        data: { id, name: id, userId: owner, spaceId, color: "blue", archivedAt },
+        data: { id, name: id, userId: owner, spaceId, color: "blue", ...data },
       });
     await add("Unread", userId);
-    await add("Archived", userId, new Date());
+    await add("Archived", userId, { archivedAt: new Date() });
     await add("Foreign", otherUserId);
+    await add("Shared", otherUserId, { visibility: "space" });
+    const left = await prisma.space.create({
+      data: { id: randomUUID(), organizationId, name: "Left", createdByUserId: otherUserId },
+    });
+    await add("Left", otherUserId, { visibility: "space", spaceId: left.id });
     await prisma.user.update({
       where: { id: userId },
-      data: { nightFailed: true, nightFailedBotIds: ["Unread", "Archived", "Foreign", "Deleted"] },
+      data: {
+        nightFailed: true,
+        nightFailedBotIds: ["Unread", "Archived", "Foreign", "Shared", "Left", "Deleted"],
+      },
     });
-    expect((await rpc("preferences/update", {})).body.json.nightFailedBots).toEqual(["Unread"]);
+    expect((await rpc("preferences/update", {})).body.json.nightFailedBots).toEqual([
+      "Shared",
+      "Unread",
+    ]);
   });
 
   it("requires a working connection for memory while keeping Auto assignments editable", async () => {
