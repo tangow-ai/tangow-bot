@@ -15,6 +15,7 @@ vi.mock("expo-notifications", () => ({
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 
 import * as Notifications from "expo-notifications";
+import { onWidgetTap, redirectSystemPath } from "../app/+native-intent";
 import {
   configureForegroundNotifications,
   destinationIsOnScreen,
@@ -25,6 +26,25 @@ import {
 } from "./live-notifications";
 
 beforeEach(() => vi.clearAllMocks());
+
+it("handles only warm widget taps, leaving cold starts, live notifications and jumps to Expo", ({
+  onTestFinished,
+}) => {
+  const open = vi.fn();
+  onTestFinished(onWidgetTap(open));
+  const chat = "tangow://thread?botId=b&spaceId=s";
+  const group = "tangow://group-thread?groupId=g&spaceId=s";
+  expect(redirectSystemPath({ path: chat, initial: true })).toBe(chat);
+  for (const path of [`${chat}&name=Writer`, `${group}&messageId=m`]) {
+    expect(redirectSystemPath({ path, initial: false })).toBe(path);
+  }
+  expect(redirectSystemPath({ path: chat, initial: false })).toBeNull();
+  expect(redirectSystemPath({ path: group, initial: false })).toBeNull();
+  expect(open.mock.calls).toEqual([
+    [{ pathname: "/thread", params: { botId: "b", spaceId: "s" } }],
+    [{ pathname: "/group-thread", params: { groupId: "g", spaceId: "s" } }],
+  ]);
+});
 
 describe("notification destination", () => {
   it("opens the bot's chat in the space it came from", () => {
