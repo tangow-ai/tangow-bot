@@ -5062,6 +5062,10 @@ msgstr "कब चलाएं"
 msgid "When to use"
 msgstr "कब उपयोग करें"
 
+#: src/pages/shell/message-view.tsx:96
+msgid "Widget deleted · {title}"
+msgstr "विजेट हटाया गया · {title}"
+
 #: src/pages/KnowledgeSection.tsx:803
 msgid "Workspace root"
 msgstr "वर्कस्पेस रूट"

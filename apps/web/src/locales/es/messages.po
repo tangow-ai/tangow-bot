@@ -5062,6 +5062,10 @@ msgstr "Cuándo ejecutar"
 msgid "When to use"
 msgstr "Cuándo usar"
 
+#: src/pages/shell/message-view.tsx:96
+msgid "Widget deleted · {title}"
+msgstr "Widget eliminado · {title}"
+
 #: src/pages/KnowledgeSection.tsx:803
 msgid "Workspace root"
 msgstr "Raíz del espacio de trabajo"

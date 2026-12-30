@@ -5062,6 +5062,10 @@ msgstr "Ne zaman çalışacak"
 msgid "When to use"
 msgstr "Ne zaman kullanılır"
 
+#: src/pages/shell/message-view.tsx:96
+msgid "Widget deleted · {title}"
+msgstr "Widget silindi · {title}"
+
 #: src/pages/KnowledgeSection.tsx:803
 msgid "Workspace root"
 msgstr "Çalışma alanı kökü"

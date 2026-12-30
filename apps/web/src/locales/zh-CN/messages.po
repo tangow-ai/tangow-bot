@@ -5062,6 +5062,10 @@ msgstr "何时运行"
 msgid "When to use"
 msgstr "何时使用"
 
+#: src/pages/shell/message-view.tsx:96
+msgid "Widget deleted · {title}"
+msgstr "小组件已删除 · {title}"
+
 #: src/pages/KnowledgeSection.tsx:803
 msgid "Workspace root"
 msgstr "工作区根目录"
