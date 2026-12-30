@@ -296,7 +296,7 @@ it.skipIf(!existsSync(codexBinary() ?? ""))(
 );
 
 it.skipIf(!existsSync(codexBinary() ?? ""))(
-  "gives the pinned Codex a message sent while it works as a user message with its photo",
+  "gives the pinned Codex a message sent while it works, without cutting its script short",
   async () => {
     const { url, requests } = await startProvider([
       {
@@ -304,7 +304,7 @@ it.skipIf(!existsSync(codexBinary() ?? ""))(
         id: "call",
         call_id: "look_up",
         name: "exec",
-        input: "text(await tools.mcp__tangow__look_up({}))",
+        input: "await tools.mcp__tangow__look_up({}); text(await tools.mcp__tangow__look_up({}))",
       },
     ]);
     const photo = {
@@ -321,17 +321,20 @@ it.skipIf(!existsSync(codexBinary() ?? ""))(
       text: "Include the train.",
       images: [photo],
     };
+    let calls = 0;
     const events = codexRuntimeAt(url).run(
       {
         ...request,
         tools: [{ name: "look_up", description: "", inputSchema: { type: "object" } }],
-        executeTool: async () => ({ found: true }),
+        executeTool: async () => ({ call: ++calls }),
         claimSteering: async (seen) => (seen.includes(message.id) ? [] : [message]),
       },
       { userId: "member", signal: AbortSignal.timeout(15_000) },
     );
     for await (const event of events) if (event.type === "done") expect(event.text).toBe("Done.");
     expect(requests).toHaveLength(2);
+    const { output } = requests[1]!.input.find((item) => item.output)!;
+    expect(JSON.stringify(output)).toMatch(/call\W+2/);
     const sent = requests[1]!.input.filter((item) =>
       JSON.stringify(item).includes("Include the train."),
     );

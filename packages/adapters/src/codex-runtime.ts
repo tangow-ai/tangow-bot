@@ -9,6 +9,7 @@ import path from "node:path";
 import type { AgentInputImage, AgentRuntime } from "@tangow/adapter-kit";
 import { CODEX_HARNESS } from "@tangow/adapter-kit";
 import { CODEX_CONNECTION_PROVIDER, CODEX_SIGN_IN_REQUIRED } from "@tangow/contracts";
+import { getLogger } from "@tangow/logging";
 import { z } from "zod";
 import type { CliUsage } from "./cli-runtime.js";
 import { cliEffort, createCliRuntime } from "./cli-runtime.js";
@@ -30,6 +31,8 @@ const disabled = [
   "computer_use",
   "tool_suggest",
   "hooks",
+  // On, a message sent mid-run cuts off the script being run, whose later calls may never happen.
+  "instant_interrupt",
 ];
 
 /** The search tool Codex runs itself, and the provider path it calls for it. */
@@ -42,7 +45,11 @@ const turnSchema = z.object({ turn: z.object({ id: z.string() }) });
 /** Codex numbers its own requests, so an id alone does not make a reply. */
 const requestSchema = z.object({ id: z.union([z.string(), z.number()]), method: z.string() });
 /** A refused request has an `error` and no `result`. */
-const replySchema = z.object({ id: z.number(), result: z.unknown().optional() });
+const replySchema = z.object({
+  id: z.number(),
+  result: z.unknown().optional(),
+  error: z.object({ message: z.string() }).optional(),
+});
 
 const notificationSchema = z.discriminatedUnion("method", [
   z.object({
@@ -286,7 +293,9 @@ export function codexRuntimeAt(baseUrl: string, trace?: WorkerTrace): AgentRunti
           }
           const reply = replySchema.safeParse(message);
           if (reply.success) {
-            replies.get(reply.data.id)?.(reply.data.result);
+            const { id, result, error } = reply.data;
+            if (error) getLogger().error("codex request refused", new Error(error.message));
+            replies.get(id)?.(result);
             return null;
           }
           const { data } = notificationSchema.safeParse(message);

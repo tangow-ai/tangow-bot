@@ -413,10 +413,7 @@ async function execute<Auth>(
     );
     let running: CliProcess | undefined;
     let deliveries = Promise.resolve();
-    /**
-     * Hands over what the person sent meanwhile. One delivery at a time: calls that end together
-     * would each take the same message.
-     */
+    /** One delivery at a time: calls that end together would each take the same message. */
     function deliverMessages() {
       deliveries = deliveries
         .then(async () => {
@@ -485,7 +482,7 @@ async function execute<Auth>(
         },
         async callTool(...call) {
           const result = await callTool(...call);
-          // The next model request, which follows this result, reads both.
+          // Awaited so the next model request reads the message along with this result.
           await deliverMessages();
           return result;
         },
