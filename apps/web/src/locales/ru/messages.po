@@ -33,33 +33,33 @@ msgstr "Вставьте команду в терминал на компьют�
 msgid "Paste this in a terminal. Your browser will open so you can choose what to allow."
 msgstr "Вставьте команду в терминал. В открывшемся браузере выберите разрешения."
 
-#: src/pages/ExternalAgentsSettings.tsx:287
+#: src/pages/ExternalAgentsSettings.tsx:279
 msgid "Claude can't reach this server over the internet."
 msgstr "Этот сервер недоступен для Claude через интернет."
 
-#: src/pages/ExternalAgentsSettings.tsx:124
-#: src/pages/ExternalAgentsSettings.tsx:163
-#: src/pages/ExternalAgentsSettings.tsx:227
+#: src/pages/ExternalAgentsSettings.tsx:116
+#: src/pages/ExternalAgentsSettings.tsx:155
+#: src/pages/ExternalAgentsSettings.tsx:219
 msgid "Connect an agent"
 msgstr "Подключить агента"
 
-#: src/pages/ExternalAgentsSettings.tsx:267
+#: src/pages/ExternalAgentsSettings.tsx:259
 msgid "Couldn't copy."
 msgstr "Не удалось скопировать."
 
-#: src/pages/ExternalAgentsSettings.tsx:328
+#: src/pages/ExternalAgentsSettings.tsx:320
 msgid "Last used"
 msgstr "Последнее использование"
 
-#: src/pages/ExternalAgentsSettings.tsx:279
+#: src/pages/ExternalAgentsSettings.tsx:271
 msgid "Open Claude"
 msgstr "Открыть Claude"
 
-#: src/pages/ExternalAgentsSettings.tsx:338
+#: src/pages/ExternalAgentsSettings.tsx:330
 msgid "Revoke access"
 msgstr "Отозвать доступ"
 
-#: src/pages/ExternalAgentsSettings.tsx:329
+#: src/pages/ExternalAgentsSettings.tsx:321
 msgid "Today at {time}"
 msgstr "Сегодня в {time}"
 
@@ -71,18 +71,17 @@ msgstr "Разрешить"
 msgid "Choose a space"
 msgstr "Выберите пространство"
 
-#: src/pages/ExternalAgentsSettings.tsx:46
 #: src/pages/OAuthConsent.tsx:137
 msgid "Configure {spaceName}"
 msgstr "Настроить {spaceName}"
 
-#: src/pages/ExternalAgentsSettings.tsx:125
-#: src/pages/ExternalAgentsSettings.tsx:136
+#: src/pages/ExternalAgentsSettings.tsx:117
+#: src/pages/ExternalAgentsSettings.tsx:128
 #: src/pages/settings-sections.ts:39
 msgid "External agents"
 msgstr "Внешние агенты"
 
-#: src/pages/ExternalAgentsSettings.tsx:179
+#: src/pages/ExternalAgentsSettings.tsx:171
 msgid "Couldn't load external agents."
 msgstr "Не удалось загрузить список внешних агентов."
 
@@ -90,20 +89,19 @@ msgstr "Не удалось загрузить список внешних аг�
 msgid "Couldn't reach Tangow."
 msgstr "Не удалось подключиться к Tangow."
 
-#: src/pages/ExternalAgentsSettings.tsx:358
+#: src/pages/ExternalAgentsSettings.tsx:350
 msgid "Couldn't revoke access."
 msgstr "Не удалось отозвать доступ."
 
-#: src/pages/ExternalAgentsSettings.tsx:50
+#: src/pages/ExternalAgentsSettings.tsx:42
 msgid "Never used"
 msgstr "Ещё не использовался"
 
-#: src/pages/ExternalAgentsSettings.tsx:42
 #: src/pages/OAuthConsent.tsx:115
 msgid "Read your memory"
 msgstr "Читать вашу память"
 
-#: src/pages/ExternalAgentsSettings.tsx:350
+#: src/pages/ExternalAgentsSettings.tsx:342
 msgid "Revoke access for {revokingName}?"
 msgstr "Отозвать доступ для {revokingName}?"
 
@@ -112,12 +110,11 @@ msgid "Start again from your external agent."
 msgstr "Начните заново во внешнем агенте."
 
 #: src/pages/ExternalAgentsSettings.tsx:38
-#: src/pages/ExternalAgentsSettings.tsx:122
+#: src/pages/ExternalAgentsSettings.tsx:114
 #: src/pages/OAuthConsent.tsx:54
 msgid "Unnamed agent"
 msgstr "Агент без имени"
 
-#: src/pages/ExternalAgentsSettings.tsx:47
 #: src/pages/OAuthConsent.tsx:140
 msgid "View, create and update your bots, channels, routines and skills in this space."
 msgstr "Просматривать, создавать и изменять ваших ботов, каналы, процедуры и навыки в этом пространстве."
@@ -130,7 +127,6 @@ msgstr "Что может делать {clientName}?"
 msgid "You don't have access to a space."
 msgstr "У вас нет доступа ни к одному пространству."
 
-#: src/pages/ExternalAgentsSettings.tsx:43
 #: src/pages/OAuthConsent.tsx:120
 msgid "Your memories and your conversations with your bots, in all your spaces."
 msgstr "Ваши воспоминания и переписка с вашими ботами во всех ваших пространствах."
@@ -1175,7 +1171,7 @@ msgstr ""
 msgid "Can't reach the server."
 msgstr "Не удаётся связаться с сервером."
 
-#: src/pages/ExternalAgentsSettings.tsx:361
+#: src/pages/ExternalAgentsSettings.tsx:353
 #: src/components/ComputerMaintenanceActions.tsx:100
 #: src/components/ComputerUpdateProgress.tsx:259
 #: src/components/teach/TeachComputerOverlay.tsx:265
@@ -1525,7 +1521,7 @@ msgstr "Подключить API-ключ"
 msgid "Connect MCP server “{name}”"
 msgstr "Подключите MCP-сервер «{name}»"
 
-#: src/pages/ExternalAgentsSettings.tsx:326
+#: src/pages/ExternalAgentsSettings.tsx:318
 #: src/components/integrations/IntegrationSetup.tsx:118
 #: src/pages/DecisionModelSettingsPanel.tsx:100
 #: src/pages/McpOAuthCallback.tsx:54
@@ -1599,12 +1595,12 @@ msgstr "Продолжить в фоне"
 msgid "Conversation cleared"
 msgstr ""
 
-#: src/pages/ExternalAgentsSettings.tsx:262
+#: src/pages/ExternalAgentsSettings.tsx:254
 #: src/pages/SpaceGeneralSettings.tsx:265
 msgid "Copied"
 msgstr "Скопировано"
 
-#: src/pages/ExternalAgentsSettings.tsx:262
+#: src/pages/ExternalAgentsSettings.tsx:254
 #: src/components/DraftCard.tsx:302
 #: src/pages/shell/message-actions-sheet.tsx:76
 #: src/pages/shell/message-hover-actions.tsx:98
@@ -3638,7 +3634,7 @@ msgstr "Или подключить API-ключ"
 msgid "Or paste an API key"
 msgstr "Или вставьте ключ API"
 
-#: src/pages/ExternalAgentsSettings.tsx:230
+#: src/pages/ExternalAgentsSettings.tsx:222
 #: src/pages/shell/library.tsx:418
 msgid "Other"
 msgstr "Другое"
@@ -4083,7 +4079,7 @@ msgstr "Результат"
 msgid "Resume notifications"
 msgstr ""
 
-#: src/pages/ExternalAgentsSettings.tsx:186
+#: src/pages/ExternalAgentsSettings.tsx:178
 #: src/pages/bot-page/page-kit.tsx:54
 #: src/pages/bot-page/page-kit.tsx:90
 #: src/pages/ComputerSettingsPanel.tsx:97
@@ -4113,7 +4109,7 @@ msgstr "Вернуться в Tangow"
 msgid "rev {0}"
 msgstr "версия {0}"
 
-#: src/pages/ExternalAgentsSettings.tsx:367
+#: src/pages/ExternalAgentsSettings.tsx:359
 #: src/pages/MessagingSettingsOverlay.tsx:337
 #: src/pages/SpaceGeneralSettings.tsx:281
 msgid "Revoke"
@@ -4353,7 +4349,7 @@ msgstr "Сделать основным ботом"
 msgid "Set up"
 msgstr "Настроить"
 
-#: src/pages/ExternalAgentsSettings.tsx:143
+#: src/pages/ExternalAgentsSettings.tsx:135
 #: src/pages/bot-page/BotPage.tsx:106
 #: src/pages/MessagingSettingsOverlay.tsx:374
 #: src/pages/SettingsOverlay.tsx:152
@@ -4757,7 +4753,7 @@ msgstr ""
 msgid "To:"
 msgstr "К:"
 
-#: src/pages/ExternalAgentsSettings.tsx:50
+#: src/pages/ExternalAgentsSettings.tsx:42
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
 #: src/pages/shell/image-viewer.tsx:265
@@ -4803,7 +4799,7 @@ msgstr "Введите ответ"
 msgid "Unassigned"
 msgstr "Без раздела"
 
-#: src/pages/ExternalAgentsSettings.tsx:288
+#: src/pages/ExternalAgentsSettings.tsx:280
 #: src/components/SoftwareUpdateSection.tsx:272
 #: src/pages/bot-page/SettingDetails.tsx:134
 msgid "Unavailable"

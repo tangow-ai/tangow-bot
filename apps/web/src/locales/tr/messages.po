@@ -33,33 +33,33 @@ msgstr "Komutu bilgisayarınızdaki terminale yapıştırın. Açılan tarayıc�
 msgid "Paste this in a terminal. Your browser will open so you can choose what to allow."
 msgstr "Komutu terminale yapıştırın. Açılan tarayıcıda hangi izinleri vereceğinizi seçin."
 
-#: src/pages/ExternalAgentsSettings.tsx:287
+#: src/pages/ExternalAgentsSettings.tsx:279
 msgid "Claude can't reach this server over the internet."
 msgstr "Claude bu sunucuya internet üzerinden ulaşamıyor."
 
-#: src/pages/ExternalAgentsSettings.tsx:124
-#: src/pages/ExternalAgentsSettings.tsx:163
-#: src/pages/ExternalAgentsSettings.tsx:227
+#: src/pages/ExternalAgentsSettings.tsx:116
+#: src/pages/ExternalAgentsSettings.tsx:155
+#: src/pages/ExternalAgentsSettings.tsx:219
 msgid "Connect an agent"
 msgstr "Bir ajan bağla"
 
-#: src/pages/ExternalAgentsSettings.tsx:267
+#: src/pages/ExternalAgentsSettings.tsx:259
 msgid "Couldn't copy."
 msgstr "Kopyalanamadı."
 
-#: src/pages/ExternalAgentsSettings.tsx:328
+#: src/pages/ExternalAgentsSettings.tsx:320
 msgid "Last used"
 msgstr "Son kullanım"
 
-#: src/pages/ExternalAgentsSettings.tsx:279
+#: src/pages/ExternalAgentsSettings.tsx:271
 msgid "Open Claude"
 msgstr "Claude’u aç"
 
-#: src/pages/ExternalAgentsSettings.tsx:338
+#: src/pages/ExternalAgentsSettings.tsx:330
 msgid "Revoke access"
 msgstr "Erişimi iptal et"
 
-#: src/pages/ExternalAgentsSettings.tsx:329
+#: src/pages/ExternalAgentsSettings.tsx:321
 msgid "Today at {time}"
 msgstr "Bugün {time}"
 
@@ -71,18 +71,17 @@ msgstr "İzin ver"
 msgid "Choose a space"
 msgstr "Bir alan seç"
 
-#: src/pages/ExternalAgentsSettings.tsx:46
 #: src/pages/OAuthConsent.tsx:137
 msgid "Configure {spaceName}"
 msgstr "{spaceName} alanını yapılandır"
 
-#: src/pages/ExternalAgentsSettings.tsx:125
-#: src/pages/ExternalAgentsSettings.tsx:136
+#: src/pages/ExternalAgentsSettings.tsx:117
+#: src/pages/ExternalAgentsSettings.tsx:128
 #: src/pages/settings-sections.ts:39
 msgid "External agents"
 msgstr "Harici ajanlar"
 
-#: src/pages/ExternalAgentsSettings.tsx:179
+#: src/pages/ExternalAgentsSettings.tsx:171
 msgid "Couldn't load external agents."
 msgstr "Harici ajanlar yüklenemedi."
 
@@ -90,20 +89,19 @@ msgstr "Harici ajanlar yüklenemedi."
 msgid "Couldn't reach Tangow."
 msgstr "Tangow’a ulaşılamadı."
 
-#: src/pages/ExternalAgentsSettings.tsx:358
+#: src/pages/ExternalAgentsSettings.tsx:350
 msgid "Couldn't revoke access."
 msgstr "Erişim iptal edilemedi."
 
-#: src/pages/ExternalAgentsSettings.tsx:50
+#: src/pages/ExternalAgentsSettings.tsx:42
 msgid "Never used"
 msgstr "Hiç kullanılmadı"
 
-#: src/pages/ExternalAgentsSettings.tsx:42
 #: src/pages/OAuthConsent.tsx:115
 msgid "Read your memory"
 msgstr "Belleğini oku"
 
-#: src/pages/ExternalAgentsSettings.tsx:350
+#: src/pages/ExternalAgentsSettings.tsx:342
 msgid "Revoke access for {revokingName}?"
 msgstr "{revokingName} için erişim iptal edilsin mi?"
 
@@ -112,12 +110,11 @@ msgid "Start again from your external agent."
 msgstr "Harici ajanınızdan yeniden başlayın."
 
 #: src/pages/ExternalAgentsSettings.tsx:38
-#: src/pages/ExternalAgentsSettings.tsx:122
+#: src/pages/ExternalAgentsSettings.tsx:114
 #: src/pages/OAuthConsent.tsx:54
 msgid "Unnamed agent"
 msgstr "Adsız ajan"
 
-#: src/pages/ExternalAgentsSettings.tsx:47
 #: src/pages/OAuthConsent.tsx:140
 msgid "View, create and update your bots, channels, routines and skills in this space."
 msgstr "Bu alandaki botlarını, kanallarını, rutinlerini ve becerilerini görüntüleme, oluşturma ve düzenleme."
@@ -130,7 +127,6 @@ msgstr "{clientName} neler yapabilir?"
 msgid "You don't have access to a space."
 msgstr "Hiçbir alana erişimin yok."
 
-#: src/pages/ExternalAgentsSettings.tsx:43
 #: src/pages/OAuthConsent.tsx:120
 msgid "Your memories and your conversations with your bots, in all your spaces."
 msgstr "Tüm alanlarındaki anıların ve botlarınla yaptığın konuşmalar."
@@ -1175,7 +1171,7 @@ msgstr ""
 msgid "Can't reach the server."
 msgstr "Sunucuya ulaşılamıyor."
 
-#: src/pages/ExternalAgentsSettings.tsx:361
+#: src/pages/ExternalAgentsSettings.tsx:353
 #: src/components/ComputerMaintenanceActions.tsx:100
 #: src/components/ComputerUpdateProgress.tsx:259
 #: src/components/teach/TeachComputerOverlay.tsx:265
@@ -1525,7 +1521,7 @@ msgstr "API anahtarıyla bağlan"
 msgid "Connect MCP server “{name}”"
 msgstr "“{name}” MCP sunucusunu bağla"
 
-#: src/pages/ExternalAgentsSettings.tsx:326
+#: src/pages/ExternalAgentsSettings.tsx:318
 #: src/components/integrations/IntegrationSetup.tsx:118
 #: src/pages/DecisionModelSettingsPanel.tsx:100
 #: src/pages/McpOAuthCallback.tsx:54
@@ -1599,12 +1595,12 @@ msgstr ""
 msgid "Conversation cleared"
 msgstr ""
 
-#: src/pages/ExternalAgentsSettings.tsx:262
+#: src/pages/ExternalAgentsSettings.tsx:254
 #: src/pages/SpaceGeneralSettings.tsx:265
 msgid "Copied"
 msgstr "Kopyalandı"
 
-#: src/pages/ExternalAgentsSettings.tsx:262
+#: src/pages/ExternalAgentsSettings.tsx:254
 #: src/components/DraftCard.tsx:302
 #: src/pages/shell/message-actions-sheet.tsx:76
 #: src/pages/shell/message-hover-actions.tsx:98
@@ -3638,7 +3634,7 @@ msgstr "Veya bir API anahtarı bağla"
 msgid "Or paste an API key"
 msgstr "Veya bir API anahtarı yapıştır"
 
-#: src/pages/ExternalAgentsSettings.tsx:230
+#: src/pages/ExternalAgentsSettings.tsx:222
 #: src/pages/shell/library.tsx:418
 msgid "Other"
 msgstr "Diğer"
@@ -4083,7 +4079,7 @@ msgstr ""
 msgid "Resume notifications"
 msgstr ""
 
-#: src/pages/ExternalAgentsSettings.tsx:186
+#: src/pages/ExternalAgentsSettings.tsx:178
 #: src/pages/bot-page/page-kit.tsx:54
 #: src/pages/bot-page/page-kit.tsx:90
 #: src/pages/ComputerSettingsPanel.tsx:97
@@ -4113,7 +4109,7 @@ msgstr "Tangow'ya dön"
 msgid "rev {0}"
 msgstr "rev {0}"
 
-#: src/pages/ExternalAgentsSettings.tsx:367
+#: src/pages/ExternalAgentsSettings.tsx:359
 #: src/pages/MessagingSettingsOverlay.tsx:337
 #: src/pages/SpaceGeneralSettings.tsx:281
 msgid "Revoke"
@@ -4353,7 +4349,7 @@ msgstr "Birincil bot olarak ayarla"
 msgid "Set up"
 msgstr "Kur"
 
-#: src/pages/ExternalAgentsSettings.tsx:143
+#: src/pages/ExternalAgentsSettings.tsx:135
 #: src/pages/bot-page/BotPage.tsx:106
 #: src/pages/MessagingSettingsOverlay.tsx:374
 #: src/pages/SettingsOverlay.tsx:152
@@ -4757,7 +4753,7 @@ msgstr ""
 msgid "To:"
 msgstr "Kime:"
 
-#: src/pages/ExternalAgentsSettings.tsx:50
+#: src/pages/ExternalAgentsSettings.tsx:42
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
 #: src/pages/shell/image-viewer.tsx:265
@@ -4803,7 +4799,7 @@ msgstr "Yanıtını yaz"
 msgid "Unassigned"
 msgstr "Atanmamış"
 
-#: src/pages/ExternalAgentsSettings.tsx:288
+#: src/pages/ExternalAgentsSettings.tsx:280
 #: src/components/SoftwareUpdateSection.tsx:272
 #: src/pages/bot-page/SettingDetails.tsx:134
 msgid "Unavailable"

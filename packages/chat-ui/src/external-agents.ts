@@ -38,13 +38,30 @@ export function agentHelp(client: AgentClient, mobile: boolean) {
   }
 }
 
-type Access = { label: string; subline: string };
+// These IDs also name the permissions on the OAuth consent page.
+export const agentPermissions = [
+  {
+    scope: "tangow:memory",
+    label: "Read your memory",
+    subline: "Your memories and your conversations with your bots, in all your spaces.",
+  },
+  {
+    scope: "tangow:configure",
+    label: "Configure {spaceName}",
+    subline: "View, create and update your bots, channels, routines and skills in this space.",
+  },
+] as const;
 
-export function agentAccess(agent: ExternalAgent, memory: Access, configure: Access) {
-  const rows = [];
-  if (agent.scopes.includes("tangow:memory")) rows.push(memory);
-  if (agent.scopes.includes("tangow:configure")) rows.push(configure);
-  return rows;
+export function agentAccess(
+  agent: ExternalAgent,
+  translate: (message: string, values?: Record<string, string>) => string,
+) {
+  return agentPermissions
+    .filter(({ scope }) => agent.scopes.includes(scope))
+    .map(({ label, subline }) => ({
+      label: translate(label, { spaceName: agent.spaceName }),
+      subline: translate(subline),
+    }));
 }
 
 export function agentDates(agent: ExternalAgent, locale: string, today: string, never: string) {

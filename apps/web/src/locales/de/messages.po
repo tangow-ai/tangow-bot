@@ -33,33 +33,33 @@ msgstr "Füge den Befehl auf deinem Computer in ein Terminal ein. Im Browser kan
 msgid "Paste this in a terminal. Your browser will open so you can choose what to allow."
 msgstr "Füge den Befehl in ein Terminal ein. Im Browser kannst du dann die Berechtigungen auswählen."
 
-#: src/pages/ExternalAgentsSettings.tsx:287
+#: src/pages/ExternalAgentsSettings.tsx:279
 msgid "Claude can't reach this server over the internet."
 msgstr "Claude kann diesen Server über das Internet nicht erreichen."
 
-#: src/pages/ExternalAgentsSettings.tsx:124
-#: src/pages/ExternalAgentsSettings.tsx:163
-#: src/pages/ExternalAgentsSettings.tsx:227
+#: src/pages/ExternalAgentsSettings.tsx:116
+#: src/pages/ExternalAgentsSettings.tsx:155
+#: src/pages/ExternalAgentsSettings.tsx:219
 msgid "Connect an agent"
 msgstr "Agenten verbinden"
 
-#: src/pages/ExternalAgentsSettings.tsx:267
+#: src/pages/ExternalAgentsSettings.tsx:259
 msgid "Couldn't copy."
 msgstr "Kopieren fehlgeschlagen."
 
-#: src/pages/ExternalAgentsSettings.tsx:328
+#: src/pages/ExternalAgentsSettings.tsx:320
 msgid "Last used"
 msgstr "Zuletzt verwendet"
 
-#: src/pages/ExternalAgentsSettings.tsx:279
+#: src/pages/ExternalAgentsSettings.tsx:271
 msgid "Open Claude"
 msgstr "Claude öffnen"
 
-#: src/pages/ExternalAgentsSettings.tsx:338
+#: src/pages/ExternalAgentsSettings.tsx:330
 msgid "Revoke access"
 msgstr "Zugriff widerrufen"
 
-#: src/pages/ExternalAgentsSettings.tsx:329
+#: src/pages/ExternalAgentsSettings.tsx:321
 msgid "Today at {time}"
 msgstr "Heute um {time}"
 
@@ -71,18 +71,17 @@ msgstr "Erlauben"
 msgid "Choose a space"
 msgstr "Bereich auswählen"
 
-#: src/pages/ExternalAgentsSettings.tsx:46
 #: src/pages/OAuthConsent.tsx:137
 msgid "Configure {spaceName}"
 msgstr "{spaceName} einrichten"
 
-#: src/pages/ExternalAgentsSettings.tsx:125
-#: src/pages/ExternalAgentsSettings.tsx:136
+#: src/pages/ExternalAgentsSettings.tsx:117
+#: src/pages/ExternalAgentsSettings.tsx:128
 #: src/pages/settings-sections.ts:39
 msgid "External agents"
 msgstr "Externe Agenten"
 
-#: src/pages/ExternalAgentsSettings.tsx:179
+#: src/pages/ExternalAgentsSettings.tsx:171
 msgid "Couldn't load external agents."
 msgstr "Externe Agenten konnten nicht geladen werden."
 
@@ -90,20 +89,19 @@ msgstr "Externe Agenten konnten nicht geladen werden."
 msgid "Couldn't reach Tangow."
 msgstr "Tangow ist nicht erreichbar."
 
-#: src/pages/ExternalAgentsSettings.tsx:358
+#: src/pages/ExternalAgentsSettings.tsx:350
 msgid "Couldn't revoke access."
 msgstr "Der Zugriff konnte nicht widerrufen werden."
 
-#: src/pages/ExternalAgentsSettings.tsx:50
+#: src/pages/ExternalAgentsSettings.tsx:42
 msgid "Never used"
 msgstr "Noch nie verwendet"
 
-#: src/pages/ExternalAgentsSettings.tsx:42
 #: src/pages/OAuthConsent.tsx:115
 msgid "Read your memory"
 msgstr "Deine Erinnerungen lesen"
 
-#: src/pages/ExternalAgentsSettings.tsx:350
+#: src/pages/ExternalAgentsSettings.tsx:342
 msgid "Revoke access for {revokingName}?"
 msgstr "Zugriff für {revokingName} widerrufen?"
 
@@ -112,12 +110,11 @@ msgid "Start again from your external agent."
 msgstr "Starte den Vorgang in deinem externen Agenten erneut."
 
 #: src/pages/ExternalAgentsSettings.tsx:38
-#: src/pages/ExternalAgentsSettings.tsx:122
+#: src/pages/ExternalAgentsSettings.tsx:114
 #: src/pages/OAuthConsent.tsx:54
 msgid "Unnamed agent"
 msgstr "Unbenannter Agent"
 
-#: src/pages/ExternalAgentsSettings.tsx:47
 #: src/pages/OAuthConsent.tsx:140
 msgid "View, create and update your bots, channels, routines and skills in this space."
 msgstr "Deine Bots, Kanäle, Routinen und Fähigkeiten in diesem Bereich ansehen, erstellen und bearbeiten."
@@ -130,7 +127,6 @@ msgstr "Was darf {clientName}?"
 msgid "You don't have access to a space."
 msgstr "Du hast keinen Zugriff auf einen Bereich."
 
-#: src/pages/ExternalAgentsSettings.tsx:43
 #: src/pages/OAuthConsent.tsx:120
 msgid "Your memories and your conversations with your bots, in all your spaces."
 msgstr "Deine Erinnerungen und deine Gespräche mit deinen Bots in allen Bereichen."
@@ -1175,7 +1171,7 @@ msgstr ""
 msgid "Can't reach the server."
 msgstr "Server nicht erreichbar."
 
-#: src/pages/ExternalAgentsSettings.tsx:361
+#: src/pages/ExternalAgentsSettings.tsx:353
 #: src/components/ComputerMaintenanceActions.tsx:100
 #: src/components/ComputerUpdateProgress.tsx:259
 #: src/components/teach/TeachComputerOverlay.tsx:265
@@ -1525,7 +1521,7 @@ msgstr "API-Schlüssel verbinden"
 msgid "Connect MCP server “{name}”"
 msgstr "MCP-Server „{name}“ verbinden"
 
-#: src/pages/ExternalAgentsSettings.tsx:326
+#: src/pages/ExternalAgentsSettings.tsx:318
 #: src/components/integrations/IntegrationSetup.tsx:118
 #: src/pages/DecisionModelSettingsPanel.tsx:100
 #: src/pages/McpOAuthCallback.tsx:54
@@ -1599,12 +1595,12 @@ msgstr ""
 msgid "Conversation cleared"
 msgstr ""
 
-#: src/pages/ExternalAgentsSettings.tsx:262
+#: src/pages/ExternalAgentsSettings.tsx:254
 #: src/pages/SpaceGeneralSettings.tsx:265
 msgid "Copied"
 msgstr "Kopiert"
 
-#: src/pages/ExternalAgentsSettings.tsx:262
+#: src/pages/ExternalAgentsSettings.tsx:254
 #: src/components/DraftCard.tsx:302
 #: src/pages/shell/message-actions-sheet.tsx:76
 #: src/pages/shell/message-hover-actions.tsx:98
@@ -3638,7 +3634,7 @@ msgstr "Oder einen API-Schlüssel verbinden"
 msgid "Or paste an API key"
 msgstr "Oder einen API-Schlüssel einfügen"
 
-#: src/pages/ExternalAgentsSettings.tsx:230
+#: src/pages/ExternalAgentsSettings.tsx:222
 #: src/pages/shell/library.tsx:418
 msgid "Other"
 msgstr "Sonstiges"
@@ -4083,7 +4079,7 @@ msgstr ""
 msgid "Resume notifications"
 msgstr ""
 
-#: src/pages/ExternalAgentsSettings.tsx:186
+#: src/pages/ExternalAgentsSettings.tsx:178
 #: src/pages/bot-page/page-kit.tsx:54
 #: src/pages/bot-page/page-kit.tsx:90
 #: src/pages/ComputerSettingsPanel.tsx:97
@@ -4113,7 +4109,7 @@ msgstr "Zurück zu Tangow"
 msgid "rev {0}"
 msgstr "Rev. {0}"
 
-#: src/pages/ExternalAgentsSettings.tsx:367
+#: src/pages/ExternalAgentsSettings.tsx:359
 #: src/pages/MessagingSettingsOverlay.tsx:337
 #: src/pages/SpaceGeneralSettings.tsx:281
 msgid "Revoke"
@@ -4353,7 +4349,7 @@ msgstr "Als primären Bot festlegen"
 msgid "Set up"
 msgstr "Einrichten"
 
-#: src/pages/ExternalAgentsSettings.tsx:143
+#: src/pages/ExternalAgentsSettings.tsx:135
 #: src/pages/bot-page/BotPage.tsx:106
 #: src/pages/MessagingSettingsOverlay.tsx:374
 #: src/pages/SettingsOverlay.tsx:152
@@ -4757,7 +4753,7 @@ msgstr ""
 msgid "To:"
 msgstr "An:"
 
-#: src/pages/ExternalAgentsSettings.tsx:50
+#: src/pages/ExternalAgentsSettings.tsx:42
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
 #: src/pages/shell/image-viewer.tsx:265
@@ -4803,7 +4799,7 @@ msgstr "Gib deine Antwort ein"
 msgid "Unassigned"
 msgstr "Nicht zugewiesen"
 
-#: src/pages/ExternalAgentsSettings.tsx:288
+#: src/pages/ExternalAgentsSettings.tsx:280
 #: src/components/SoftwareUpdateSection.tsx:272
 #: src/pages/bot-page/SettingDetails.tsx:134
 msgid "Unavailable"

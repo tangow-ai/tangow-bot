@@ -42,18 +42,6 @@ import { nativeTextStyle } from "../lib/typography";
 
 const nameOf = (agent: ExternalAgent) => agent.clientName?.trim() || t("Unnamed agent");
 const clientName = (client: AgentClient) => (client === "Other" ? t("Other") : client);
-const accessOf = (agent: ExternalAgent) =>
-  agentAccess(
-    agent,
-    {
-      label: t("Read your memory"),
-      subline: t("Your memories and your conversations with your bots, in all your spaces."),
-    },
-    {
-      label: t("Configure {spaceName}", { spaceName: agent.spaceName }),
-      subline: t("View, create and update your bots, channels, routines and skills in this space."),
-    },
-  );
 
 export default function ExternalAgents() {
   useI18n();
@@ -130,7 +118,7 @@ function Grants({ grantId }: { grantId?: string }) {
           <Row
             key={agent.id}
             label={nameOf(agent)}
-            subline={accessOf(agent)
+            subline={agentAccess(agent, t)
               .map((row) => row.label)
               .join(" · ")}
             sublineLines={0}
@@ -262,7 +250,7 @@ function Detail({ agent }: { agent: ExternalAgent }) {
     <>
       <Stack.Screen options={{ title: name }} />
       <Group>
-        {accessOf(agent).map((row) => (
+        {agentAccess(agent, t).map((row) => (
           <Row key={row.label} {...row} sublineLines={0} />
         ))}
       </Group>

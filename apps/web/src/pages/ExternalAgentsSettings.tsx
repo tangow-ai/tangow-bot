@@ -1,3 +1,4 @@
+import { generateMessageId } from "@lingui/message-utils/generateMessageId";
 import { useLingui } from "@lingui/react/macro";
 import type { AgentClient } from "@tangow/chat-ui/external-agents";
 import {
@@ -33,19 +34,10 @@ import { usePushedFocus } from "./use-pushed-focus";
 
 function useAgent(agent: ExternalAgent) {
   const { t, i18n } = useLingui();
-  const { spaceName } = agent;
   return {
     name: agent.clientName?.trim() || t`Unnamed agent`,
-    access: agentAccess(
-      agent,
-      {
-        label: t`Read your memory`,
-        subline: t`Your memories and your conversations with your bots, in all your spaces.`,
-      },
-      {
-        label: t`Configure ${spaceName}`,
-        subline: t`View, create and update your bots, channels, routines and skills in this space.`,
-      },
+    access: agentAccess(agent, (message, values) =>
+      i18n._(generateMessageId(message), values, { message }),
     ),
     dates: agentDates(agent, i18n.locale, t`Today`, t`Never used`),
   };
