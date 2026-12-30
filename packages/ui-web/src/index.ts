@@ -71,7 +71,11 @@ export {
   type MessageRowProps,
 } from "./message-row.js";
 export { ModelThinkingOptions } from "./model-thinking-options.js";
-export { OnboardingFrame, type OnboardingFrameProps } from "./onboarding-frame.js";
+export {
+  ONBOARDING_STATUS_ID,
+  OnboardingFrame,
+  type OnboardingFrameProps,
+} from "./onboarding-frame.js";
 export { OptionField, type OptionFieldProps } from "./option-field.js";
 export { OptionTile, type OptionTileProps } from "./option-tile.js";
 export {

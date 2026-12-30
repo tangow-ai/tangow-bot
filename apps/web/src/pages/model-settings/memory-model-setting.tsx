@@ -84,7 +84,9 @@ export function MemoryModelSetting({
             subline={
               review?.state === "failed" ? (
                 <span className="flex flex-wrap items-baseline gap-x-1.5">
-                  <span className="text-destructive">{t`Last review failed`}</span>
+                  <span className="text-destructive">
+                    {review.bots ? t`Last review failed for ${review.bots}` : t`Last review failed`}
+                  </span>
                   <button
                     type="button"
                     className="rk-press relative font-medium text-foreground after:absolute after:-bottom-2.5 after:left-1/2 after:h-11 after:w-full after:min-w-11 after:-translate-x-1/2"

@@ -67,7 +67,7 @@ test("a failed nightly review can be retried and a removed memory restored in pl
     const toggle = page.getByRole("switch", { name: "Review every night" });
     await expect(toggle).not.toBeChecked();
     await toggle.click();
-    await expect(page.getByText("Last review failed")).toBeVisible();
+    await expect(page.getByText("Last review failed for Chief")).toBeVisible();
     await capture(page, testInfo, "night-failed");
     await prisma.bot.update({
       where: { id: botId },

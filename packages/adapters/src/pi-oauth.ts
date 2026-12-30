@@ -242,6 +242,11 @@ type ResolveModelOpts = {
   signal?: AbortSignal;
 };
 
+/** A hosted account that needs its owner to sign in again. */
+export class ModelSignInError extends Error {
+  override name = "ModelSignInError";
+}
+
 export async function resolveModelAuth(
   plaintext: string,
   provider: string,
@@ -265,14 +270,16 @@ export async function resolveModelAuth(
     } catch {
       opts?.signal?.throwIfAborted();
       // The SDK can include the token endpoint's response in its exception.
-      throw new Error("Subscription refresh failed. Sign in again.");
+      throw new ModelSignInError("Subscription refresh failed. Sign in again.");
     }
     if (!isUsableOAuthCredential(credential, opts?.now ?? Date.now()))
-      throw new Error("Subscription refresh returned an invalid credential.");
+      throw new ModelSignInError("Subscription refresh returned an invalid credential.");
   }
   const auth = await oauth.toAuth(credential);
   if (!auth.apiKey) {
-    throw new Error("Subscription sign-in did not produce a usable token. Sign in again.");
+    throw new ModelSignInError(
+      "Subscription sign-in did not produce a usable token. Sign in again.",
+    );
   }
   if (refresh) await opts?.persist?.(serializeModelSecret({ kind: "oauth", credential }));
   return { secret: { kind: "oauth", credential }, apiKey: auth.apiKey };

@@ -13,6 +13,148 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:31
+msgid "In Claude, add a custom connector with this address."
+msgstr "В Claude добавьте свой коннектор с этим адресом."
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:33
+msgid "Add this address as a remote MCP server in your app."
+msgstr "Добавьте этот адрес в приложение как удалённый MCP-сервер."
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:36
+msgid "Paste this in a terminal on your computer. Your browser will open so you can choose what to allow."
+msgstr "Вставьте команду в терминал на компьютере. В открывшемся браузере выберите разрешения."
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:37
+msgid "Paste this in a terminal. Your browser will open so you can choose what to allow."
+msgstr "Вставьте команду в терминал. В открывшемся браузере выберите разрешения."
+
+#: src/pages/ExternalAgentsSettings.tsx:279
+msgid "Claude can't reach this server over the internet."
+msgstr "Этот сервер недоступен для Claude через интернет."
+
+#: src/pages/ExternalAgentsSettings.tsx:116
+#: src/pages/ExternalAgentsSettings.tsx:155
+#: src/pages/ExternalAgentsSettings.tsx:219
+msgid "Connect an agent"
+msgstr "Подключить агента"
+
+#: src/pages/ExternalAgentsSettings.tsx:259
+msgid "Couldn't copy."
+msgstr "Не удалось скопировать."
+
+#: src/pages/ExternalAgentsSettings.tsx:320
+msgid "Last used"
+msgstr "Последнее использование"
+
+#: src/pages/ExternalAgentsSettings.tsx:271
+msgid "Open Claude"
+msgstr "Открыть Claude"
+
+#: src/pages/ExternalAgentsSettings.tsx:330
+msgid "Revoke access"
+msgstr "Отозвать доступ"
+
+#: src/pages/ExternalAgentsSettings.tsx:321
+msgid "Today at {time}"
+msgstr "Сегодня в {time}"
+
+#: src/pages/OAuthConsent.tsx:98
+msgid "Allow"
+msgstr "Разрешить"
+
+#: src/pages/OAuthSpace.tsx:58
+msgid "Choose a space"
+msgstr "Выберите пространство"
+
+#: src/pages/OAuthConsent.tsx:137
+msgid "Configure {spaceName}"
+msgstr "Настроить {spaceName}"
+
+#: src/pages/ExternalAgentsSettings.tsx:117
+#: src/pages/ExternalAgentsSettings.tsx:128
+#: src/pages/settings-sections.ts:39
+msgid "External agents"
+msgstr "Внешние агенты"
+
+#: src/pages/ExternalAgentsSettings.tsx:171
+msgid "Couldn't load external agents."
+msgstr "Не удалось загрузить список внешних агентов."
+
+#: src/pages/OAuthScreens.tsx:48
+msgid "Couldn't reach Tangow."
+msgstr "Не удалось подключиться к Tangow."
+
+#: src/pages/ExternalAgentsSettings.tsx:350
+msgid "Couldn't revoke access."
+msgstr "Не удалось отозвать доступ."
+
+#: src/pages/ExternalAgentsSettings.tsx:42
+msgid "Never used"
+msgstr "Ещё не использовался"
+
+#: src/pages/OAuthConsent.tsx:115
+msgid "Read your memory"
+msgstr "Читать вашу память"
+
+#: src/pages/ExternalAgentsSettings.tsx:342
+msgid "Revoke access for {revokingName}?"
+msgstr "Отозвать доступ для {revokingName}?"
+
+#: src/pages/OAuthScreens.tsx:35
+msgid "Start again from your external agent."
+msgstr "Начните заново во внешнем агенте."
+
+#: src/pages/ExternalAgentsSettings.tsx:38
+#: src/pages/ExternalAgentsSettings.tsx:114
+#: src/pages/OAuthConsent.tsx:54
+msgid "Unnamed agent"
+msgstr "Агент без имени"
+
+#: src/pages/OAuthConsent.tsx:140
+msgid "View, create and update your bots, channels, routines and skills in this space."
+msgstr "Просматривать, создавать и изменять ваших ботов, каналы, процедуры и навыки в этом пространстве."
+
+#: src/pages/OAuthConsent.tsx:132
+msgid "Access goes to an app on this computer"
+msgstr "Доступ будет передан приложению на этом компьютере"
+
+#: src/pages/OAuthConsent.tsx:130
+msgid "Access goes to {host}"
+msgstr "Доступ будет передан на {host}"
+
+#: src/pages/OAuthConsent.tsx:57
+msgid "What can {clientName} do?"
+msgstr "Что может делать {clientName}?"
+
+#: src/pages/OAuthSpace.tsx:94
+msgid "You don't have access to a space."
+msgstr "У вас нет доступа ни к одному пространству."
+
+#: src/pages/OAuthConsent.tsx:120
+msgid "Your memories and your conversations with your bots, in all your spaces."
+msgstr "Ваши воспоминания и переписка с вашими ботами во всех ваших пространствах."
+
+#: src/pages/shell/dialogs.tsx:385
+msgid "Set {name} as primary bot?"
+msgstr "Сделать {name} основным ботом?"
+
+#: src/pages/shell/dialogs.tsx:388
+msgid "{name} will no longer be shared. Other people will lose access."
+msgstr "Общий доступ к боту {name} будет закрыт. Другие пользователи потеряют доступ."
+
+#: src/pages/shell/dialogs.tsx:411
+msgid "Set as primary"
+msgstr "Сделать основным ботом"
+
+#: src/pages/ShareBotDialog.tsx:163
+msgid "Stop sharing"
+msgstr "Закрыть доступ"
+
 #: src/pages/model-settings/memory-model-setting.tsx:110
 msgid "Apps"
 msgstr "Приложения"
@@ -63,6 +205,11 @@ msgstr "Последняя проверка {0}"
 #: src/pages/model-settings/memory-model-setting.tsx:71
 msgid "Last review failed"
 msgstr "Не удалось завершить проверку"
+
+#. placeholder {0}: review.bots
+#: src/pages/model-settings/memory-model-setting.tsx:89
+msgid "Last review failed for {0}"
+msgstr "Не удалось завершить проверку: {0}"
 
 #: src/pages/MemoryLines.tsx:83
 msgid "Removed {count}"
@@ -1037,6 +1184,7 @@ msgstr ""
 msgid "Can't reach the server."
 msgstr "Не удаётся связаться с сервером."
 
+#: src/pages/ExternalAgentsSettings.tsx:353
 #: src/components/ComputerMaintenanceActions.tsx:100
 #: src/components/ComputerUpdateProgress.tsx:259
 #: src/components/teach/TeachComputerOverlay.tsx:265
@@ -1386,6 +1534,7 @@ msgstr "Подключить API-ключ"
 msgid "Connect MCP server “{name}”"
 msgstr "Подключите MCP-сервер «{name}»"
 
+#: src/pages/ExternalAgentsSettings.tsx:318
 #: src/components/integrations/IntegrationSetup.tsx:118
 #: src/pages/DecisionModelSettingsPanel.tsx:100
 #: src/pages/McpOAuthCallback.tsx:54
@@ -1459,10 +1608,12 @@ msgstr "Продолжить в фоне"
 msgid "Conversation cleared"
 msgstr ""
 
+#: src/pages/ExternalAgentsSettings.tsx:254
 #: src/pages/SpaceGeneralSettings.tsx:265
 msgid "Copied"
-msgstr ""
+msgstr "Скопировано"
 
+#: src/pages/ExternalAgentsSettings.tsx:254
 #: src/components/DraftCard.tsx:302
 #: src/pages/shell/message-actions-sheet.tsx:76
 #: src/pages/shell/message-hover-actions.tsx:98
@@ -3496,6 +3647,7 @@ msgstr "Или подключить API-ключ"
 msgid "Or paste an API key"
 msgstr "Или вставьте ключ API"
 
+#: src/pages/ExternalAgentsSettings.tsx:222
 #: src/pages/shell/library.tsx:418
 msgid "Other"
 msgstr "Другое"
@@ -3940,6 +4092,7 @@ msgstr "Результат"
 msgid "Resume notifications"
 msgstr ""
 
+#: src/pages/ExternalAgentsSettings.tsx:178
 #: src/pages/bot-page/page-kit.tsx:54
 #: src/pages/bot-page/page-kit.tsx:90
 #: src/pages/ComputerSettingsPanel.tsx:97
@@ -3969,6 +4122,7 @@ msgstr "Вернуться в Tangow"
 msgid "rev {0}"
 msgstr "версия {0}"
 
+#: src/pages/ExternalAgentsSettings.tsx:359
 #: src/pages/MessagingSettingsOverlay.tsx:337
 #: src/pages/SpaceGeneralSettings.tsx:281
 msgid "Revoke"
@@ -4202,12 +4356,13 @@ msgstr "URL-адрес сервера"
 
 #: src/pages/BotContextMenu.tsx:217
 msgid "Set as primary bot"
-msgstr ""
+msgstr "Сделать основным ботом"
 
 #: src/components/AutoReviewSettings.tsx:98
 msgid "Set up"
 msgstr "Настроить"
 
+#: src/pages/ExternalAgentsSettings.tsx:135
 #: src/pages/bot-page/BotPage.tsx:106
 #: src/pages/MessagingSettingsOverlay.tsx:374
 #: src/pages/SettingsOverlay.tsx:152
@@ -4611,13 +4766,14 @@ msgstr ""
 msgid "To:"
 msgstr "К:"
 
+#: src/pages/ExternalAgentsSettings.tsx:42
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
 #: src/pages/shell/image-viewer.tsx:265
 #: src/pages/shell/library.tsx:148
 #: src/pages/shell/thread-row.tsx:121
 msgid "Today"
-msgstr ""
+msgstr "Сегодня"
 
 #: src/pages/shell/session-view.tsx:233
 msgid "Tokens"
@@ -4656,6 +4812,7 @@ msgstr "Введите ответ"
 msgid "Unassigned"
 msgstr "Без раздела"
 
+#: src/pages/ExternalAgentsSettings.tsx:280
 #: src/components/SoftwareUpdateSection.tsx:272
 #: src/pages/bot-page/SettingDetails.tsx:134
 msgid "Unavailable"

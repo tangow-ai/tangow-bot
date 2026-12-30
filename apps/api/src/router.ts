@@ -97,7 +97,7 @@ import {
   updateRoutine,
   validateConnectedModelChoice,
 } from "@tangow/adapters";
-import type { Auth } from "@tangow/auth";
+import type { Auth, ExternalAgents } from "@tangow/auth";
 import type {
   Actor,
   Bot,
@@ -207,6 +207,7 @@ import {
   setModelRouting,
   setPrimaryBot,
   sharedBotThread,
+  sharedWithFilter,
   syncWakeRoutines,
   threadEventSeq,
   touchGroupUpdatedAt,
@@ -464,6 +465,9 @@ export interface RouterDeps {
   events: ThreadEvents;
   sessionLog: SessionLog<Prisma.TransactionClient>;
   auth: Auth;
+  /** External agents authorized over OAuth. */
+  externalAgents: ExternalAgents;
+  mcpEndpoint: string | null;
   jobs: JobPublisher;
   sandbox: SandboxProvider;
   workerLifecycle?: Pick<WorkerLifecycle, "releaseOwnerWorkers" | "sweepVolumes">;
@@ -561,7 +565,12 @@ function mapSpaceLifecycleError(error: unknown): unknown {
   return error;
 }
 
-type RouterContext = { actor: Actor | null; authSessionId?: string; signal?: AbortSignal };
+type RouterContext = {
+  actor: Actor | null;
+  viaMcp?: true;
+  authSessionId?: string;
+  signal?: AbortSignal;
+};
 
 export function createRouter(deps: RouterDeps): Router<typeof appContract, RouterContext> {
   const os = implement(appContract)
@@ -1039,6 +1048,15 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           token: input.token,
           userId: context.actor.userId,
         }).catch(mapSpaceMembershipError),
+      ),
+    },
+    oauthGrants: {
+      endpoint: authed.oauthGrants.endpoint.handler(() => deps.mcpEndpoint),
+      list: authed.oauthGrants.list.handler(({ context }) =>
+        deps.externalAgents.list(context.actor.userId),
+      ),
+      revoke: authed.oauthGrants.revoke.handler(({ context, input }) =>
+        deps.externalAgents.revoke(context.actor.userId, input.grantId),
       ),
     },
     bootstrap: authed.bootstrap.handler(async ({ context, input }) => {
@@ -1638,7 +1656,14 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         return { ok: true as const };
       }),
       setPrimary: authed.bots.setPrimary.handler(async ({ context, input }) => {
-        await setPrimaryBot(deps.prisma, context.actor.userId, input.botId);
+        const spaceId = await setPrimaryBot(
+          deps.prisma,
+          context.actor.userId,
+          input.botId,
+          input.stopSharing,
+        );
+        // A retry after a failed release finds the bot already private.
+        if (input.stopSharing) await endCancelledRunControl(deps, spaceId);
         return { ok: true as const };
       }),
       restore: authed.bots.restore.handler(async ({ context, input }) => {
@@ -1731,6 +1756,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           await endCancelledRunControl(deps, context.actor.spaceId);
           return sharing;
         }
+        await assertReachableByOthers(deps.prisma, input.botId);
         // A shared bot runs on its own computer, restarted without the owner's /workspace/shared.
         const bot = await repos.getBot(context.actor, input.botId);
         return switchBotComputer(context.actor, bot, "dedicated", share);
@@ -3110,6 +3136,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             githubEnabled: input.githubEnabled,
             messageProvider: input.messageProvider,
             requireToolApproval: input.requireToolApproval,
+            untrustedPrompt: context.viaMcp,
             nextRunAt,
           },
         });
@@ -3139,13 +3166,34 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         if (!existing) throw new IsolationError();
         const bot = await repos.getBot(context.actor, existing.botId);
         const { routineId: _routineId, ...change } = input;
-        // A prompt the owner saves is theirs, whoever wrote it first.
-        const owned = change.prompt === undefined ? change : { ...change, untrustedPrompt: false };
-        const updated = await updateRoutine(deps, existing, owned, {
-          spaceId: context.actor.spaceId,
-          botId: bot.id,
-          threadId: bot.thread?.id ?? null,
-        });
+        // A paused routine has no next run, so updateRoutine won't check its schedule.
+        if (context.viaMcp && change.crons?.length && !(change.active ?? existing.active)) {
+          nextRoutineDate(change.crons, change.timezone ?? existing.timezone);
+        }
+        // A person's approval opt-out covers the prompt and external triggers they chose.
+        const promptPolicy: { untrustedPrompt?: boolean; requireToolApproval?: true } = {};
+        if (context.viaMcp) {
+          const newPrompt = change.prompt !== undefined && change.prompt !== existing.prompt;
+          if (newPrompt) promptPolicy.untrustedPrompt = true;
+          if (
+            newPrompt ||
+            (change.webhookEnabled && !existing.webhookEnabled) ||
+            (change.githubEnabled && !existing.githubEnabled)
+          )
+            promptPolicy.requireToolApproval = true;
+        } else if (change.prompt !== undefined) {
+          promptPolicy.untrustedPrompt = false;
+        }
+        const updated = await updateRoutine(
+          deps,
+          existing,
+          { ...change, ...promptPolicy },
+          {
+            spaceId: context.actor.spaceId,
+            botId: bot.id,
+            threadId: bot.thread?.id ?? null,
+          },
+        );
         if ("error" in updated) throw new ORPCError("BAD_REQUEST", { message: updated.error });
         const row = updated.row;
         const lastRuns = await lastRunsByRoutine(deps.prisma, context.actor.spaceId, [row.id]);
@@ -5474,6 +5522,18 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     deps.prisma.user.findUniqueOrThrow({ where: { id: actor.userId } }),
     modelSetup(deps, actor),
   ]);
+  const unreviewed = user.nightFailedBotIds.length
+    ? await deps.prisma.bot.findMany({
+        where: {
+          id: { in: user.nightFailedBotIds },
+          archivedAt: null,
+          space: { memberships: { some: { userId: user.id } } },
+          OR: [{ userId: user.id }, sharedWithFilter(user.id)],
+        },
+        select: { name: true },
+        orderBy: { name: "asc" },
+      })
+    : [];
   return {
     ...(await onboardingState(deps, actor, user.primaryBotId, setup.needsModel)),
     userId: actor.userId,
@@ -5498,6 +5558,7 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     nightStartedAt: user.nightStartedAt?.toISOString() ?? null,
     nightEndedAt: user.nightEndedAt?.toISOString() ?? null,
     nightFailed: user.nightFailed,
+    nightFailedBots: unreviewed.map((bot) => bot.name),
     nightModel:
       user.nightModelProvider && user.nightModelId
         ? { provider: user.nightModelProvider, modelId: user.nightModelId }

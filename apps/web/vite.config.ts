@@ -129,6 +129,16 @@ function isInternalApiPath(url = "") {
   }
 }
 
+/** The pages where a person signs in or grants access, in every spelling the router accepts. */
+function isAuthorizationPage(url = "/"): boolean {
+  const pathname = url.split("?", 1)[0]!;
+  try {
+    return /^\/+(?:oauth\/|sign-in\/*$)/i.test(decodeURIComponent(pathname));
+  } catch {
+    return false;
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const rootEnv = loadEnv(mode, path.resolve(import.meta.dirname, "../.."), "");
   const api = process.env.API_PROXY_TARGET ?? rootEnv.API_PROXY_TARGET ?? "http://127.0.0.1:3100";
@@ -169,6 +179,18 @@ export default defineConfig(({ mode }) => {
         },
       },
       {
+        // Set here, not at a proxy: a tunnel can serve this app directly.
+        name: "tangow-authorization-framing",
+        configurePreviewServer(server) {
+          server.middlewares.use((req, res, next) => {
+            if (isAuthorizationPage(req.url)) {
+              res.setHeader("Content-Security-Policy", "frame-ancestors 'none'");
+            }
+            next();
+          });
+        },
+      },
+      {
         name: "tangow-novnc-proxy",
         configureServer: (server) => attachNovncProxy(server, screenProxySecret(), api),
         configurePreviewServer: (server) => attachNovncProxy(server, screenProxySecret(), api),
@@ -192,6 +214,8 @@ export default defineConfig(({ mode }) => {
       proxy: {
         "/api": apiProxy,
         "/rpc": apiProxy,
+        "^/mcp(?:\\?|$)": apiProxy,
+        "/.well-known/oauth-": apiProxy,
       },
     },
     preview: {
@@ -201,6 +225,8 @@ export default defineConfig(({ mode }) => {
       proxy: {
         "/api": apiProxy,
         "/rpc": apiProxy,
+        "^/mcp(?:\\?|$)": apiProxy,
+        "/.well-known/oauth-": apiProxy,
       },
     },
   };

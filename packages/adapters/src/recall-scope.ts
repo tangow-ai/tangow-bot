@@ -3,22 +3,74 @@ import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@tangow/contracts";
 import type { Prisma } from "@tangow/db";
 import { findModelCategories, sharedWithFilter } from "@tangow/db";
 import { MarkdownMemoryStore } from "@tangow/memory";
-import type { bindHarnesses, ModelAccess } from "./harness-registry.js";
-import { agentModelChoice, memberModelSelect, modelConnections } from "./harness-registry.js";
+import type { HarnessDeps, ModelAccess } from "./harness-registry.js";
+import {
+  agentModelChoice,
+  bindHarnesses,
+  defaultHarness,
+  memberModelSelect,
+  modelConnections,
+} from "./harness-registry.js";
 import { localMemoryOnly, memoryLabels } from "./memory-tools.js";
 import { connectedModelIssue } from "./model-selection.js";
-import { parseModelSecret } from "./pi-oauth.js";
+import { ModelSignInError, parseModelSecret } from "./pi-oauth.js";
 
-/** Undefined keeps the default. Null signals an unavailable saved model. */
+/**
+ * Resolve the bot's own model for a memory task outside a chat run.
+ * `signedOut` is true only for a hosted model. A missing connection may have been local.
+ */
+export async function memoryHarness(
+  deps: HarnessDeps,
+  scope: { userId: string; spaceId: string },
+  choice: ReturnType<typeof agentModelChoice>,
+  secrets: string[],
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  // A missing fixed connection must never send private history to a different model.
+  const bindRun = bindHarnesses(deps);
+  const { transport, loadModel } = bindRun(
+    choice.harness === "pi-native" && choice.model
+      ? { ...choice, source: "snapshot", mode: "fixed", model: choice.model }
+      : choice,
+  );
+  const prepare = await loadModel(scope);
+  signal.throwIfAborted();
+  const selected = await prepare({
+    hasImages: false,
+    secrets,
+    classify: "everyday",
+  }).catch((error: unknown) => {
+    if (error instanceof ModelSignInError) return error;
+    throw error;
+  });
+  signal.throwIfAborted();
+  if (selected instanceof ModelSignInError)
+    return { bindRun, error: selected.message, signedOut: true };
+  // Claude Code and Codex are always hosted.
+  if ("error" in selected)
+    return { bindRun, error: selected.error, signedOut: choice.harness !== defaultHarness };
+  return {
+    bindRun,
+    model: selected.model,
+    runtime: transport.runtime,
+    cli: transport.kind === "controller",
+  };
+}
+
+/**
+ * Undefined keeps the default. Null signals an unavailable saved model.
+ * Pass no parent only when the bot's own model is known to be hosted.
+ */
 export async function memoryModel(
   purpose: "search" | "night",
   { prisma }: ModelAccess,
   actor: { userId: string; spaceId: string },
-  parent: AgentRunModel,
+  parent: AgentRunModel | undefined,
   bindRun: ReturnType<typeof bindHarnesses>,
   secrets: string[],
 ) {
-  if (localMemoryOnly(parent)) return;
+  if (parent && localMemoryOnly(parent)) return;
   const { userId } = actor;
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
@@ -162,7 +214,9 @@ export async function remoteMemoryBots(
       modelProvider: true,
       modelId: true,
       thinkingLevel: true,
-      space: { select: { memberships: { where: { userId }, select: memberModelSelect } } },
+      space: {
+        select: { name: true, memberships: { where: { userId }, select: memberModelSelect } },
+      },
     },
   });
   const bots = [];
@@ -201,7 +255,14 @@ export async function remoteMemoryBots(
           continue;
       }
     }
-    bots.push({ id: other.id, name: other.name, visibility: other.visibility });
+    bots.push({
+      id: other.id,
+      name: other.name,
+      visibility: other.visibility,
+      spaceId: other.spaceId,
+      spaceName: other.space.name,
+      choice,
+    });
   }
   return bots;
 }

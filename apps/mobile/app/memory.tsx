@@ -122,7 +122,9 @@ export default function MemoryScreen() {
                   label={label}
                   subline={
                     review?.state === "failed"
-                      ? t("Last review failed")
+                      ? review.bots
+                        ? t("Last review failed for {bots}", { bots: review.bots })
+                        : t("Last review failed")
                       : review?.state === "running"
                         ? t("Reviewing now")
                         : review
@@ -130,6 +132,7 @@ export default function MemoryScreen() {
                           : null
                   }
                   sublineTone={review?.state === "failed" ? "destructive" : "muted"}
+                  sublineLines={0}
                   sublineAction={
                     review?.state === "failed" ? (
                       <GroupAction
