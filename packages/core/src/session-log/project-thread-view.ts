@@ -85,7 +85,11 @@ export type ThreadViewOptions = {
   othersRun?: (runId: string) => boolean;
 };
 
-const SHOWN_NOTES: ReadonlySet<string> = new Set(["skill.learnt", "system.note"]);
+const SHOWN_NOTES: ReadonlySet<string> = new Set([
+  "skill.learnt",
+  "home_widget.deleted",
+  "system.note",
+]);
 
 /** A run draws nothing: its reply is its bubbles, its tool activity their steps. */
 export function drawsNothing(

@@ -242,6 +242,19 @@ const widgetPrimaryBot = z
 // The group a widget belongs to, which a tap opens instead of a bot's chat.
 const widgetGroup = z.object({ groupId: Id, spaceId: Id }).nullable().optional();
 
+const widgetTarget = z.union([
+  z.object({ botId: Id, spaceId: Id }),
+  z.object({ groupId: Id, spaceId: Id }),
+]);
+const widgetDrawing = z
+  .object({
+    artifactId: Id,
+    messageId: Id,
+    createdAt: IsoDate,
+    editable: z.boolean(),
+  })
+  .and(widgetTarget);
+
 export const appContract = {
   // Mobile 2026.11.0 and earlier ask this before every send and block on a 404. Remove once they are gone.
   aiConsent: {
@@ -1082,6 +1095,25 @@ export const appContract = {
     bot: oc.input(botId).output(ExportManifestSchema),
   },
   homeWidget: {
+    library: oc.output(
+      z.object({
+        primaryBot: z.object({ botId: Id, spaceId: Id, name: z.string() }).nullable(),
+        widgets: z.array(
+          z.object({
+            id: Id,
+            title: z.string().nullable(),
+            isDefault: z.boolean(),
+            shown: z.boolean(),
+            botName: z.string().nullable(),
+            spaceId: Id.nullable(),
+            html: z.string().nullable(),
+            open: widgetTarget.nullable(),
+            versions: z.array(widgetDrawing),
+          }),
+        ),
+      }),
+    ),
+    remove: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
     list: oc.output(
       z.object({
         primaryBotName: z.string().nullable(),
@@ -1224,6 +1256,7 @@ export const appContract = {
 
 export type AppContract = typeof appContract;
 
+export type HomeWidgetLibrary = InferContractRouterOutputs<AppContract["homeWidget"]>["library"];
 export type HomeWidgetList = InferContractRouterOutputs<AppContract["homeWidget"]>["list"];
 
 export type ExternalAgent = InferContractRouterOutputs<AppContract["oauthGrants"]>["list"][number];

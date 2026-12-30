@@ -14,19 +14,23 @@ import {
 import type {
   AccountMemoryGroup,
   appContract,
+  HomeWidgetLibrary,
   Me,
   MemoryDocument,
   MemoryRecord,
   Space,
   SpaceNavigation,
 } from "@tangow/contracts";
-import { HOME_WIDGET_FORMAT } from "@tangow/contracts";
+import { HOME_WIDGET_FORMAT, SessionId } from "@tangow/contracts";
 import { resolveEncryptionKey, resolveScreenProxySecret } from "@tangow/core";
 import { normalizeHomeWidget } from "@tangow/core/home-widget";
 import { SCREEN_TARGET_ENDPOINT } from "@tangow/core/node/screen-capability";
 import {
   appendHomeWidgetVersion,
+  appendRewindInTransaction,
+  appendSessionEntryInTransaction,
   claimEmptySpaceDeletionForMember,
+  createBotMessageInTransaction,
   deleteEmptySpaceForMember,
   deleteHomeWidget,
   listHomeWidgets,
@@ -226,6 +230,8 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["export/bot", { botId: "missing-bot" }],
       ["homeWidget/get", { format: HOME_WIDGET_FORMAT }],
       ["homeWidget/list"],
+      ["homeWidget/library"],
+      ["homeWidget/remove", { id: "widget" }],
       ["notifications/registerPush", { token: "first-device" }],
       ["notifications/unregisterPush"],
       ["search/query", { q: "anything" }],
@@ -586,17 +592,23 @@ describeWithDatabase("API authorization and resource isolation", () => {
     expect(
       await rpc(app, owner, "homeWidget/get", { format: format + 1, knownVersionId: versionId }),
     ).toMatchObject({ frames: [] });
+    const library = () => rpc<HomeWidgetLibrary>(app, owner, "homeWidget/library");
+    expect((await library()).widgets).toMatchObject([
+      { isDefault: true, spaceId, html: expect.stringContaining(latest.summary!), versions: [] },
+    ]);
     await write("Expired", -1);
+    expect(await listHomeWidgets(handles.prisma, run, latest.widgetId)).toMatchObject({
+      widgets: [{ input: null, version_input: { summary: "Expired" } }],
+    });
+    expect((await library()).widgets[0]?.html).toBeNull();
     expect(await rpc(app, owner, "homeWidget/get", { format })).toMatchObject({ frames: [] });
   });
 
   it("keeps choices personal and in scope, falling back only when a choice disappears", async () => {
     const db = handles.prisma;
-    const owner = await signup(app, `choices-${stamp}@tangow.test`, "Owner");
-    const other = await signup(app, `different-${stamp}@tangow.test`, "Other");
+    const { owner, space, dana, bot: gardener } = await sharedBotSpace("widget-choices");
+    const other = dana.cookie;
     const { userId, primaryBotId } = await rpc<Me>(app, owner, "me");
-    const away = await rpc<Space>(app, owner, "spaces/create", { name: "Garden" });
-    const gardener = await rpc<Bot>(app, owner, "bots/create", botInput("Nino"), away.id);
     const local = await rpc<Bot>(app, owner, "bots/create", botInput("Félix"));
     const runOf = async (botId: string) => {
       const thread = await db.thread.findUniqueOrThrow({ where: { botId } });
@@ -607,6 +619,9 @@ describeWithDatabase("API authorization and resource isolation", () => {
     const home = await runOf(local.id);
     const format = HOME_WIDGET_FORMAT;
     const get = (id?: string, cookie = owner) => rpc(app, cookie, "homeWidget/get", { format, id });
+    const library = () => rpc<HomeWidgetLibrary>(app, owner, "homeWidget/library");
+    const remove = (cookie: string, id: string) => raw(app, cookie, "homeWidget/remove", { id });
+    expect((await library()).widgets).toEqual([]);
     await Promise.all([get(), get()]);
     const automatic = await db.homeWidget.findUniqueOrThrow({ where: { defaultOf: userId } });
     const setAt = new Date();
@@ -631,9 +646,22 @@ describeWithDatabase("API authorization and resource isolation", () => {
     const saved = await appendHomeWidgetVersion(db, garden, version("Water"), { title: "Plants" });
     if (!("id" in saved) || !saved.id) throw new Error("Missing widget id");
     const { id } = saved;
+    expect((await remove(owner, automatic.id)).status).toBe(404);
+    await get(undefined, other);
+    expect((await remove(other, id)).status).toBe(404);
+    expect(await rpc(app, other, "homeWidget/library")).toMatchObject({
+      widgets: [{ isDefault: true }],
+    });
+    expect(await library()).toMatchObject({
+      primaryBot: { botId: primaryBotId, spaceId: primary.spaceId },
+      widgets: [
+        { id, spaceId: space, open: { botId: garden.botId, spaceId: space }, versions: [] },
+        { id: automatic.id, open: { botId: primaryBotId, spaceId: primary.spaceId } },
+      ],
+    });
     expect(await rpc(app, owner, "homeWidget/list")).toMatchObject({
       primaryBotName: expect.any(String),
-      widgets: [{ id, title: "Plants", botName: "Nino" }],
+      widgets: [{ id, title: "Plants", botName: "Notes" }],
     });
     expect(await rpc(app, other, "homeWidget/list", { userId })).toMatchObject({ widgets: [] });
     expect(await get(id, other)).toEqual(await get("missing", other));
@@ -646,7 +674,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
     expect(await listHomeWidgets(db, primary)).toMatchObject({
       widgets: [
         { default: true, summary: "Train" },
-        { id, bot: "Nino", summary: "Water" },
+        { id, bot: "Notes", summary: "Water" },
       ],
     });
     expect(await listHomeWidgets(db, garden, id)).toMatchObject({
@@ -657,6 +685,48 @@ describeWithDatabase("API authorization and resource isolation", () => {
     );
     const versions = () => db.homeWidgetVersion.count({ where: { widgetId: id } });
     expect(await versions()).toBe(3);
+    expect(await listHomeWidgets(db, primary, id, saved.versionId)).toMatchObject({
+      widgets: [{ version_input: version("Water").input, input: version("Prune").input }],
+    });
+    expect(await listHomeWidgets(db, primary, automatic.id, saved.versionId)).toEqual(missing);
+    const post = (artifactId: string, homeWidgetVersionId?: string) =>
+      db.$transaction((tx) =>
+        createBotMessageInTransaction(tx, {
+          runId: garden.id,
+          botId: garden.botId,
+          threadId: garden.threadId,
+          toPerson: true,
+          blocks: [
+            { kind: "widget", title: "Plants", artifactId, homeWidgetId: id, homeWidgetVersionId },
+          ],
+        }),
+      );
+    const first = await post("legacy");
+    const latest = await db.homeWidgetVersion.findFirstOrThrow({
+      where: { widgetId: id, runId: garden.id },
+      orderBy: { id: "desc" },
+    });
+    const second = await post("new", String(latest.id));
+    const drawings = async () =>
+      (await library()).widgets.find((widget) => widget.id === id)?.versions;
+    expect(await drawings()).toMatchObject([
+      {
+        artifactId: "new",
+        messageId: second,
+        botId: garden.botId,
+        spaceId: space,
+        editable: true,
+      },
+      { artifactId: "legacy", messageId: first },
+    ]);
+    const { sessionId } = await db.thread.findUniqueOrThrow({ where: { id: garden.threadId } });
+    const thread = { sessionId: SessionId.parse(sessionId), feedBotId: garden.botId };
+    await db.$transaction((tx) => appendRewindInTransaction(tx, { ...thread, messageId: second! }));
+    expect(await drawings()).toMatchObject([{ messageId: first }]);
+    await db.$transaction((tx) =>
+      appendSessionEntryInTransaction(tx, { ...thread, type: "clear", payload: {} }),
+    );
+    expect(await drawings()).toEqual([]);
     expect(await get(id)).toMatchObject({ frames: [{ summary: "Prune" }] });
     await appendHomeWidgetVersion(
       db,
@@ -666,19 +736,36 @@ describeWithDatabase("API authorization and resource isolation", () => {
     );
     expect(await get(id)).toMatchObject({
       frames: [],
-      primaryBot: { botId: gardener.id, spaceId: away.id },
+      primaryBot: { botId: gardener.id, spaceId: space },
     });
-    expect(await deleteHomeWidget(db, primary, id)).toEqual({ ok: true });
+    expect((await library()).widgets.find((widget) => widget.id === id)?.html).toBeNull();
+    expect(await deleteHomeWidget(db, primary, id)).toMatchObject({
+      ok: true,
+      id,
+      title: "Plants",
+    });
     expect(await versions()).toBe(0);
     expect(await appendHomeWidgetVersion(db, garden, version("Old routine"), { id })).toEqual(
       missing,
     );
     expect(await get(id)).toEqual(fallback);
 
+    const race = await appendHomeWidgetVersion(db, garden, version("Seed"), { title: "Race" });
+    if (!("id" in race) || !race.id) throw new Error("Missing widget id");
+    const [removed, updated] = await Promise.all([
+      remove(owner, race.id),
+      appendHomeWidgetVersion(db, garden, version("Routine"), { id: race.id }),
+    ]);
+    expect(removed.status).toBe(200);
+    if ("error" in updated) expect(updated).toEqual(missing);
+    expect(await listHomeWidgets(db, primary, race.id)).toEqual(missing);
+
     const left = await appendHomeWidgetVersion(db, garden, version("Water"), { title: "Plants" });
     if (!("id" in left) || !left.id) throw new Error("Missing widget id");
-    await db.spaceMember.deleteMany({ where: { userId, spaceId: away.id } });
+    await db.spaceMember.deleteMany({ where: { userId, spaceId: space } });
     expect(await get(left.id)).toEqual(fallback);
+    expect((await remove(owner, left.id)).status).toBe(404);
+    expect((await library()).widgets.map((widget) => widget.id)).toEqual([automatic.id]);
     expect(await listHomeWidgets(db, primary, left.id)).toEqual(missing);
     expect(await rpc(app, owner, "homeWidget/list")).toMatchObject({ widgets: [] });
   });
@@ -717,6 +804,12 @@ describeWithDatabase("API authorization and resource isolation", () => {
     await get({ id: "deleted", shown: true });
     expect(await list()).toMatchObject({ default: { shown: true } });
 
+    await readAgo(id, 25);
+    expect(
+      (await rpc<HomeWidgetLibrary>(app, owner, "homeWidget/library")).widgets.map(
+        (widget) => widget.id,
+      ),
+    ).toEqual([main.id, id]);
     const recent = await readAgo(id, 0.5);
     await get({ id, shown: true });
     expect(await lastRead(id)).toEqual(recent);
@@ -783,11 +876,32 @@ describeWithDatabase("API authorization and resource isolation", () => {
       return (await rpc<{ group: unknown }>(app, owner, "homeWidget/get", input)).group;
     };
     const theGroup = { groupId: group.id, spaceId };
+    const madeBy = { botId: maker!.id, spaceId };
+    const card = async () =>
+      (await rpc<HomeWidgetLibrary>(app, owner, "homeWidget/library")).widgets.find(
+        (w) => w.id === shared,
+      );
+    await db.$transaction((tx) =>
+      createBotMessageInTransaction(tx, {
+        runId: inGroup.id,
+        threadId: inGroup.threadId,
+        botId: inGroup.botId,
+        toPerson: true,
+        blocks: [
+          { kind: "widget", title: "Shared", homeWidgetId: shared, artifactId: "group-art" },
+        ],
+      }),
+    );
     expect(await opened(own)).toBeNull();
     expect(await opened(shared)).toEqual(theGroup);
+    expect(await card()).toMatchObject({
+      open: theGroup,
+      versions: [{ ...theGroup, editable: true }],
+    });
     const person = { groupId_userId: { groupId: group.id, userId } };
     await db.chatGroupPerson.delete({ where: person });
     expect(await opened(shared)).toBeNull();
+    expect(await card()).toMatchObject({ open: madeBy, versions: [] });
     await db.chatGroupPerson.create({ data: { groupId: group.id, userId } });
     const where = { id: group.id };
     await db.chatGroup.update({ where, data: { archivedAt: new Date() } });
@@ -796,13 +910,16 @@ describeWithDatabase("API authorization and resource isolation", () => {
     const bots = { id: { in: [maker!.id, member!.id] } };
     await db.bot.updateMany({ where: bots, data: { archivedAt: new Date() } });
     expect(await opened(shared)).toBeNull();
+    expect(await card()).toMatchObject({ open: { botId: primaryBotId, spaceId }, versions: [] });
     await db.bot.updateMany({ where: bots, data: { archivedAt: null } });
 
     await db.chatGroupMember.deleteMany({ where: { groupId: group.id, botId: maker!.id } });
     expect(await changers(shared)).toEqual(["member", "primary"]);
+    expect(await card()).toMatchObject({ open: theGroup, versions: [{ editable: false }] });
     expect(await opened(shared)).toEqual(theGroup);
     await db.chatGroup.delete({ where: { id: group.id } });
     expect(await changers(shared)).toEqual(["maker", "primary"]);
+    expect(await card()).toMatchObject({ open: madeBy, versions: [] });
     expect(await opened(shared)).toBeNull();
   });
 

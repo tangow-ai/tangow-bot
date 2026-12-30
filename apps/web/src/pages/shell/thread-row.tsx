@@ -35,7 +35,7 @@ import type {
 } from "../../lib/thread-items";
 import { LinkPreviewRow } from "./block-views";
 import { threadJumpLocation } from "./layout";
-import { MessageView, skillLine, useLinkMentions } from "./message-view";
+import { deletedWidgetLine, MessageView, skillLine, useLinkMentions } from "./message-view";
 import { RoutineFailureLine } from "./routine-run-line";
 
 type PeerBot = (botId: string) =>
@@ -494,6 +494,9 @@ function NoteLine({
   onOpenSkill?: (skill: SkillSourceBlock) => void;
 }) {
   const { t } = useLingui();
+  if (item.type === "home_widget.deleted") {
+    return <MessageMeta lines={deletedWidgetLine(item.payload.title)} className="px-4" />;
+  }
   if (item.type === "skill.learnt") {
     const { skillId, name, change } = item.payload;
     return (

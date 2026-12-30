@@ -5062,6 +5062,10 @@ msgstr "실행 시간"
 msgid "When to use"
 msgstr "언제 사용할지"
 
+#: src/pages/shell/message-view.tsx:96
+msgid "Widget deleted · {title}"
+msgstr "위젯 삭제됨 · {title}"
+
 #: src/pages/KnowledgeSection.tsx:803
 msgid "Workspace root"
 msgstr "작업 공간 루트"

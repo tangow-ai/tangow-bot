@@ -4,10 +4,13 @@ import {
   LocalArtifactStore,
   localIso,
   WAKE_SKIPPED_NOTE,
+  writeSkillLines,
 } from "@tangow/adapters";
 import { ONCE_ROUTINE_CRON } from "@tangow/core";
 import {
+  appendSessionEntryInTransaction,
   createGroupInTransaction,
+  createGroupRepos,
   createThreadMessageInTransaction,
   dismissProposalWithTextInTransaction,
   syncWakeRoutines,
@@ -364,7 +367,13 @@ it("silently sets, keeps and clears the widget on wakes, then corrects a bad dra
   // In a chat the drawing shows in the conversation, once, and only when it was saved.
   const artifact = await run.prisma.artifact.findFirstOrThrow({ where: { isWidget: true } });
   const { id: homeWidgetId } = await run.prisma.homeWidget.findFirstOrThrow();
-  const block = { kind: "widget", title: input.summary, artifactId: artifact.id, homeWidgetId };
+  const block = {
+    kind: "widget",
+    title: input.summary,
+    artifactId: artifact.id,
+    homeWidgetId,
+    homeWidgetVersionId: String((await versions())[2]!.id),
+  };
   expect((await shown(asked)).filter((entry) => entry.includes('"widget"'))).toEqual([
     expect.stringContaining(JSON.stringify(block)),
   ]);
@@ -378,6 +387,53 @@ it("silently sets, keeps and clears the widget on wakes, then corrects a bad dra
   run.model.assertComplete();
   expect(await versions()).toHaveLength(4);
   expect((await shown(unseen)).join()).not.toContain('"widget"');
+}, 60_000);
+
+it("records a widget deletion under the bot's reply only once", async () => {
+  let id: string;
+  const { run } = await primaryBot([
+    {
+      expect() {},
+      response: () => ({
+        type: "tool",
+        name: "delete_home_widget",
+        id: "delete",
+        arguments: { id },
+      }),
+    },
+    {
+      expect: (request) => said(request, "Train"),
+      response: { type: "tool", id: "say", name: "message_user", arguments: { message: "Done." } },
+    },
+    { expect() {}, response: { type: "text", text: "" } },
+  ]);
+  const { prisma, userId, spaceId, bot } = run;
+  await prisma.homeWidget.create({ data: { userId, defaultOf: userId } });
+  ({ id } = await prisma.homeWidget.create({
+    data: { userId, spaceId, botId: bot.id, title: "Train" },
+  }));
+  const runId = await run.send("Delete my Train widget.");
+  await run.continueRun(runId);
+  run.model.assertComplete();
+  const entries = () =>
+    prisma.sessionEntry.findMany({
+      where: {
+        runId,
+        type: { in: ["assistant.text", "home_widget.deleted"] },
+        session: { kind: "thread" },
+      },
+      orderBy: { seq: "asc" },
+    });
+  const first = await entries();
+  expect(first).toMatchObject([
+    { type: "assistant.text", payload: { blocks: [{ text: "Done." }] } },
+    { type: "home_widget.deleted", payload: { title: "Train" } },
+  ]);
+  await writeSkillLines(
+    { prisma, events: run.events, sessionLog: { append: appendSessionEntryInTransaction } },
+    runId,
+  );
+  expect(await entries()).toEqual(first);
 }, 60_000);
 
 it("shows a group the widgets that belong to it, never one of the person's own", async () => {
@@ -428,6 +484,52 @@ it("shows a group the widgets that belong to it, never one of the person's own",
   expect(await prisma.artifact.findMany({ where: { isWidget: true } })).toMatchObject([
     { name: "trip.html", groupId: group.id },
   ]);
+}, 60_000);
+
+it("shows only the group's own deletion in its conversation and preview", async () => {
+  const remove = (id: string): ModelEmulatorStep => ({
+    expect() {},
+    response: { type: "tool", name: "delete_home_widget", id, arguments: { id } },
+  });
+  const { run } = await primaryBot([
+    remove("shared"),
+    remove("personal"),
+    {
+      expect() {},
+      response: { type: "tool", id: "say", name: "message_user", arguments: { message: "Done." } },
+    },
+    { expect() {}, response: { type: "text", text: "" } },
+  ]);
+  const { prisma, userId, spaceId, bot } = run;
+  const actor = { userId, spaceId, email: "owner@example.test", isDeploymentOwner: false };
+  const group = await prisma.$transaction((tx) =>
+    createGroupInTransaction(tx, actor, { name: "Family", botIds: [bot.id] }),
+  );
+  const owner = { userId, spaceId, botId: bot.id };
+  await prisma.homeWidget.createMany({
+    data: [
+      { userId, defaultOf: userId },
+      { ...owner, id: "shared", title: "Trip", groupId: group.id },
+      { ...owner, id: "personal", title: "Money" },
+    ],
+  });
+  const prompt = "Delete both widgets.";
+  const { runId } = await run.events.sendUserMessage({
+    ...owner,
+    threadId: group.thread!.id,
+    blocks: [{ kind: "text", text: prompt }],
+    prompt,
+    trigger: "user",
+  });
+  await run.continueRun(runId!);
+  run.model.assertComplete();
+  expect(await prisma.homeWidget.count({ where: { defaultOf: null } })).toBe(0);
+  expect(await createGroupRepos(prisma).listGroups(actor)).toMatchObject([
+    { preview: "Widget deleted · Trip" },
+  ]);
+  expect(
+    await prisma.sessionEntry.findMany({ where: { runId, type: "home_widget.deleted" } }),
+  ).toMatchObject([{ payload: { title: "Trip" } }]);
 }, 60_000);
 
 it("lets a personal routine create a widget without approval and a wake update it silently", async () => {

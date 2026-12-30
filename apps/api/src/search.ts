@@ -1,5 +1,11 @@
 import { isCaptureArtifact } from "@tangow/adapters";
-import type { Actor, LibraryArtifact, MessageBlock, SearchHit } from "@tangow/contracts";
+import type {
+  Actor,
+  HomeWidgetLibrary,
+  LibraryArtifact,
+  MessageBlock,
+  SearchHit,
+} from "@tangow/contracts";
 import { LINK_BLOCK_KINDS, toThreadEntry } from "@tangow/contracts";
 import { extractLinksFromText, matchesSearchQuery, snippetAroundMatch } from "@tangow/core";
 import type { PrismaClient, SessionEntryRow } from "@tangow/db";
@@ -79,6 +85,72 @@ async function shownMatches<R extends EntryColumns>(
 
 function blocksOfRow(row: EntryColumns): MessageBlock[] {
   return (row.payload as { blocks: MessageBlock[] }).blocks;
+}
+
+type WidgetVersion = HomeWidgetLibrary["widgets"][number]["versions"][number];
+
+/** A version in the Library is a drawing the person can still see, even before blocks carried a version id. */
+export async function homeWidgetDrawings(
+  prisma: PrismaClient,
+  userId: string,
+  widgetIds: string[],
+  primaryBotId?: string,
+) {
+  const versions = new Map<string, WidgetVersion[]>();
+  if (!widgetIds.length) return versions;
+  // A run can draw the same widget twice. Join its messages once and keep each drawing.
+  const rows = await prisma.$queryRaw<
+    Array<
+      EntryColumns & {
+        widgetId: string;
+        spaceId: string;
+        botId: string | null;
+        groupId: string | null;
+        editable: boolean;
+      }
+    >
+  >`
+    SELECT ${ENTRY_COLUMNS}, w.id AS "widgetId", t."spaceId", t."botId", t."groupId",
+      (b."archivedAt" IS NULL AND (t."botId" IS NOT NULL OR EXISTS (
+        SELECT 1 FROM chat_group_members m WHERE m."groupId" = t."groupId" AND m."botId" = b.id
+      )) AND (b.id = ${primaryBotId ?? null} OR
+        (w."groupId" IS NULL AND b.id = w."botId") OR EXISTS (
+          SELECT 1 FROM chat_group_members m WHERE m."groupId" = w."groupId" AND m."botId" = b.id
+        ))) IS TRUE AS editable
+    FROM (SELECT DISTINCT "widgetId", "runId" FROM home_widget_versions
+          WHERE "widgetId" = ANY(${widgetIds}::text[])) v
+    JOIN home_widgets w ON w.id = v."widgetId"
+    JOIN session_entries e ON e."runId" = v."runId"
+    JOIN sessions s ON s.id = e."sessionId" AND s.kind = 'thread'
+    JOIN threads t ON t.id = s."threadId"
+    JOIN spaces sp ON sp.id = t."spaceId" AND sp."deletingAt" IS NULL
+    JOIN space_members sm ON sm."spaceId" = sp.id AND sm."userId" = ${userId}
+    JOIN bots b ON b.id = e."botId" AND b."userId" = ${userId}
+    LEFT JOIN chat_groups g ON g.id = t."groupId"
+    WHERE CASE WHEN e.type = 'assistant.text' THEN e.payload @? '$.blocks[*].homeWidgetId' END
+      AND ((t."userId" = ${userId} AND t."botId" = b.id AND b."archivedAt" IS NULL)
+        OR (g."archivedAt" IS NULL AND ${groupPersonSql(userId, Prisma.sql`g.id`)}
+          AND EXISTS (SELECT 1 FROM chat_group_members m JOIN bots live ON live.id = m."botId"
+            WHERE m."groupId" = g.id AND live."archivedAt" IS NULL)))
+      AND ${ENTRY_ON_CHAIN}
+    ORDER BY e."createdAt" DESC, e.seq DESC, e.id
+  `;
+  for (const row of await shownRows(prisma, rows, userId)) {
+    for (const block of blocksOfRow(row)) {
+      if (block.kind !== "widget" || block.homeWidgetId !== row.widgetId) continue;
+      const drawings = versions.get(row.widgetId) ?? [];
+      drawings.push({
+        artifactId: block.artifactId,
+        messageId: row.id,
+        createdAt: row.createdAt.toISOString(),
+        spaceId: row.spaceId,
+        ...(row.groupId ? { groupId: row.groupId } : { botId: row.botId! }),
+        editable: row.editable,
+      });
+      versions.set(row.widgetId, drawings);
+    }
+  }
+  return versions;
 }
 
 async function findArtifactMessages(
