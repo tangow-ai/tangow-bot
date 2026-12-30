@@ -120,18 +120,13 @@ export function redactBrowserFieldValues<
   T extends { elements?: BrowserSnapshotNode[]; tree?: string; error?: string },
 >(result: T, values: ReadonlySet<string> | undefined): T {
   if (!values?.size || !result.elements) return result;
-  const lines = new Map<string, string>();
+  const redactedByRef = new Map<string, string>();
   const elements = result.elements.map((element) => {
     if (!element.value || !values.has(element.value)) return element;
-    const label = `- ${element.role} ${JSON.stringify(element.name)} [${element.ref}]`;
-    const disabled = element.disabled ? " disabled" : "";
-    lines.set(
-      `${label} value=${JSON.stringify(element.value)}${disabled}`,
-      `${label} value="[redacted]"${disabled}`,
-    );
+    redactedByRef.set(element.ref, JSON.stringify(element.value));
     return { ...element, value: "[redacted]" };
   });
-  if (!lines.size) return result;
+  if (!redactedByRef.size) return result;
   return {
     ...result,
     elements,
@@ -140,7 +135,13 @@ export function redactBrowserFieldValues<
       : {
           tree: result.tree
             .split("\n")
-            .map((line) => lines.get(line) ?? line)
+            .map((line) =>
+              line.replace(
+                /^(- \S+ "(?:[^"\\]|\\.)*" \[([^\]]+)\] value=)("(?:[^"\\]|\\.)*")((?: filled)?(?: disabled)?)$/,
+                (match, prefix, ref, value, suffix) =>
+                  redactedByRef.get(ref) === value ? `${prefix}"[redacted]"${suffix}` : match,
+              ),
+            )
             .join("\n"),
         }),
   };
