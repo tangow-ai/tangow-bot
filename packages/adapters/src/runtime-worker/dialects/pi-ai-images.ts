@@ -19,6 +19,7 @@ const toolResultImages = (message: PiAiMessage) =>
 export function prunePiAiImages<M extends PiAiMessage>(
   messages: readonly M[],
   maxImagesPerPrompt?: number,
+  onAttachmentOverflow: "reject" | "forward" = "reject",
 ): readonly M[] {
   const total = messages.reduce((count, message) => count + toolResultImages(message), 0);
   const attached =
@@ -27,6 +28,8 @@ export function prunePiAiImages<M extends PiAiMessage>(
       : messages.reduce((count, message) => count + images(message), 0) - total;
   const keep = (maxImagesPerPrompt ?? DEFAULT_COMPUTER_SCREENSHOTS_TO_KEEP) - attached;
   if (keep < 0) {
+    // The guest forwards this call intact so the controller owns the error and its trace.
+    if (onAttachmentOverflow === "forward") return messages;
     throw new Error(
       `The configured model image limit is ${maxImagesPerPrompt}, but the prompt contains ${attached} attached images.`,
     );
