@@ -725,7 +725,214 @@ it("hides whole histories and ended rows across reads, purges after success or o
   expect(await prisma.memory.findUnique({ where: { id: "off" } })).toBeNull();
 });
 
-it("limits every harness to memory calls and skips inaccessible, archived and shared bots", async () => {
+async function sharedBotNight(label: string, existingOwner?: Awaited<ReturnType<typeof fixture>>) {
+  const owner = existingOwner ?? (await fixture(label));
+  const member = await fixture(`${label}-member`);
+  const { spaceId, botId } = owner.target;
+  const { userId } = member;
+  await prisma.spaceMember.create({
+    data: { id: label, spaceId, userId, organizationId, createdAt },
+  });
+  const thread = await prisma.thread.create({ data: { spaceId, userId, memberBotId: botId } });
+  const send = (text: string) =>
+    createThreadMessage(prisma, {
+      threadId: thread.id,
+      role: "user",
+      blocks: [{ kind: "text", text }],
+    });
+  const share = (visibility: string) =>
+    prisma.bot.update({ where: { id: botId }, data: { visibility } });
+  return { owner, member, share, send, thread, target: { userId, botId, spaceId } };
+}
+
+it("refuses even a citation-free retirement once night access ends", async () => {
+  const { owner, member, share, thread, target } = await sharedBotNight("retirement");
+  const id = "expired";
+  await prisma.memory.create({ data: { ...target, id, text: "Until May" } });
+  const retire = () =>
+    writeNightMemory(
+      prisma,
+      { ...target, threadId: thread.id, through: 0 },
+      { id, expired: "Until May" },
+    );
+  await owner.toggle(true);
+  await share("space");
+  expect(await retire()).toHaveProperty("error");
+  await member.toggle(true);
+  await share("private");
+  expect(await retire()).toHaveProperty("error");
+  await share("space");
+  const membership = await prisma.spaceMember.delete({ where: { id: "retirement" } });
+  expect(await retire()).toHaveProperty("error");
+  await prisma.spaceMember.create({ data: membership });
+  expect(await retire()).toEqual({ ended: id });
+});
+
+it("stops a member's reads and writes on unshare and resumes from the last completed batch", async () => {
+  const { member, share, send, thread, target } = await sharedBotNight("unshare");
+  await member.toggle(true);
+  await share("space");
+  await send("First");
+  await member.night();
+  const next = await send("a".repeat(100000));
+  const last = await send("Last");
+  await prisma.memory.createMany({
+    data: [
+      { ...target, id: "paused", text: "Last", hiddenAt: new Date(), sourceMessageId: last.id },
+      { ...target, id: "oldpause", text: "Old", hiddenAt: new Date(Date.now() - 31 * 86400000) },
+    ],
+  });
+  const outcomes: unknown[] = [];
+  await member.night(async (r) => {
+    await share("private");
+    outcomes.push(
+      await r.executeTool!("memory_read", { id: next.id }, "read"),
+      await r.executeTool!("remember", { about: "bot", content: "Late", because: next.id }, "save"),
+    );
+  });
+  expect(outcomes).toEqual([
+    expect.objectContaining({ error: expect.any(String) }),
+    expect.objectContaining({ error: expect.any(String) }),
+  ]);
+  expect(member.runs).toHaveLength(2);
+  expect((await prisma.thread.findUniqueOrThrow({ where: { id: thread.id } })).dreamedSeq).toBe(0);
+  expect(await prisma.memory.findMany({ where: target })).toMatchObject([{ id: "paused" }]);
+  await member.night();
+  await share("space");
+  await member.night();
+  expect(JSON.parse(member.runs.at(-1)!.prompt).deleted).toEqual(["Last"]);
+  expect(await prisma.memory.count({ where: target })).toBe(0);
+  expect(member.runs.slice(2).map((r) => JSON.parse(r.prompt).messages[0].id)).toEqual([
+    next.id,
+    last.id,
+  ]);
+});
+
+it("keeps a shared bot's nightly evidence, search, model and usage personal", async () => {
+  const { owner, member, send, thread, target } = await sharedBotNight("personal");
+  const { botId, userId } = target;
+  await owner.toggle(true);
+  await owner.send("Before sharing");
+  await owner.night();
+  await prisma.bot.update({
+    where: { id: botId },
+    data: { visibility: "people", shares: { create: { userId } } },
+  });
+  const third = await sharedBotNight("third", owner);
+  await third.member.toggle(true);
+  const other = await third.send("Third message");
+  await third.member.night();
+  expect(third.member.runs).toHaveLength(0);
+  await prisma.botShare.create({ data: { botId, userId: third.member.userId } });
+  const theirs = await owner.send("Owner message");
+  const mine = await send("Member message");
+  await prisma.sessionEntry.create({
+    data: {
+      id: "member-recap",
+      sessionId: thread.sessionId,
+      seq: 1,
+      botId,
+      type: "run.recap",
+      payload: {
+        recap: { state: "available", facts: { version: 1, results: ["Printed"], references: [] } },
+      },
+    },
+  });
+  await prisma.memory.createMany({
+    data: [
+      { ...owner.target, id: "ownfact", text: "Owner fact", createdAt },
+      { ...target, id: "myfact", text: "Member fact", createdAt },
+      { id: "ownall", userId: owner.userId, text: "Owner account", createdAt },
+      { id: "ownpast", userId: owner.userId, text: "Owner removed", hiddenAt: new Date() },
+      { id: "myall", userId, text: "Member account", sourceThreadId: thread.id },
+      { id: "mypast", userId, text: "Member removed", hiddenAt: new Date() },
+      { id: "myspace", userId, spaceId: target.spaceId, text: "Member space", createdAt },
+      { ...target, id: "teamfact", userId: null, text: "Team fact" },
+      { ...target, id: "hidefact", text: "Member deletion", hiddenAt: new Date() },
+    ],
+  });
+  await prisma.memoryDocument.create({
+    data: { ...owner.target, scope: "team", path: "MEMORY.md", content: "Team note" },
+  });
+  await third.member.night();
+  expect(third.member.runs).toMatchObject([{ threadId: third.thread.id }]);
+  expect(JSON.parse(third.member.runs[0]!.prompt).messages).toMatchObject([{ id: other.id }]);
+  await member.night();
+  expect(member.runs).toHaveLength(0);
+  const search = (r: AgentRunRequest) =>
+    r.executeTool!("memory_grep", { in: "all", pattern: "Owner|Member|Team|Third" }, "search");
+  const searches: unknown[] = [];
+  await owner.night(async (r) => {
+    searches.push(await search(r));
+  });
+  expect(owner.runs).toHaveLength(2);
+  expect(JSON.parse(owner.runs[1]!.prompt)).toMatchObject({
+    messages: [{ id: theirs.id }],
+    alreadyRead: [{ text: "Before sharing" }],
+    memories: [{ text: "Owner account" }, { text: "Owner fact" }],
+    deleted: ["Owner removed"],
+  });
+  expect(owner.runs[1]!.prompt).not.toMatch(/Member|Team|Third/);
+  await owner.toggle(false);
+  await member.toggle(true);
+  const { models, transport } = harnessRegistry["claude-code"];
+  if (models.kind !== "managed" || transport.kind !== "controller") throw new Error("Missing CLI");
+  vi.spyOn(models, "access").mockResolvedValue({});
+  vi.spyOn(transport, "create").mockReturnValue(member.runtime);
+  onTestFinished(() => vi.restoreAllMocks());
+  await prisma.spaceMember.update({
+    where: { id: "personal" },
+    data: { agentHarness: "claude-code", harnessModel: "opus" },
+  });
+  const results: unknown[] = [];
+  await member.night(async (r) => {
+    searches.push(await search(r));
+    results.push(
+      await r.executeTool!("memory_read", { id: theirs.id }, "read"),
+      await r.executeTool!("retire", { id: "teamfact", because: mine.id }, "retire"),
+    );
+    for (const because of [theirs.id, mine.id])
+      results.push(
+        await r.executeTool!("remember", { about: "bot", content: "Saved", because }, because),
+      );
+  });
+  expect(member.runs).toMatchObject([{ threadId: thread.id, model: { id: "opus" } }]);
+  expect(member.runs[0]!.prompt).not.toMatch(/Owner|Team|Third/);
+  expect(JSON.parse(member.runs[0]!.prompt)).toMatchObject({
+    messages: [{ id: mine.id }, { text: "Printed" }],
+    memories: [{ text: "Member fact" }, { text: "Member space" }],
+    deleted: ["Member deletion"],
+  });
+  expect(await prisma.memory.count({ where: { id: "hidefact" } })).toBe(0);
+  expect(searches).toMatchObject([
+    {
+      lines: [
+        { excerpt: "Owner message" },
+        { excerpt: "Owner account" },
+        { excerpt: "Owner fact" },
+      ],
+    },
+    {
+      lines: [
+        { excerpt: "Member message" },
+        { excerpt: "Member fact" },
+        { excerpt: "Member space" },
+      ],
+    },
+  ]);
+  expect(results).toMatchObject([
+    { error: expect.any(String) },
+    { error: expect.any(String) },
+    { error: expect.any(String) },
+    { created: true },
+  ]);
+  expect(await prisma.memory.findMany({ where: { botId, text: "Saved" } })).toMatchObject([
+    { userId, sourceThreadId: thread.id, sourceMessageId: mine.id },
+  ]);
+  expect(await prisma.usageRecord.count({ where: { ...target, category: "night" } })).toBe(1);
+});
+
+it("limits every harness to memory calls and skips inaccessible and archived bots", async () => {
   const f = await fixture("tools");
   for (const id of ["codex", "claude-code"] as const) {
     const { models, transport } = harnessRegistry[id];
@@ -767,7 +974,7 @@ it("limits every harness to memory calls and skips inaccessible, archived and sh
     refused.push(await r.executeTool!("message_user", { text: "Hi" }, "call"));
   });
   expect(await offline.cursor()).toBeNull();
-  expect(f.runs.map((r) => r.botId)).toEqual([f.botId, claude.botId, codex.botId]);
+  expect(f.runs.map((r) => r.botId)).toEqual([f.botId, claude.botId, codex.botId, shared.botId]);
   for (const run of f.runs)
     expect(run.tools.map((t) => t.name).sort()).toEqual([
       "memory_grep",
@@ -775,7 +982,7 @@ it("limits every harness to memory calls and skips inaccessible, archived and sh
       "remember",
       "retire",
     ]);
-  expect(refused).toEqual(Array(3).fill({ error: "Unavailable" }));
+  expect(refused).toEqual(Array(4).fill({ error: "Unavailable" }));
 });
 
 it("reports partial failure, coalesces retries and leaves an interrupted review unfinished", async () => {
@@ -950,6 +1157,7 @@ it("only lets the bot owner recover retired note lines, preserving their date an
 
 it("restores alongside an identical saved or concurrent fact without duplicating it", async () => {
   const f = await fixture("duplicate");
+  await f.toggle(true);
   const because = (await f.send("Print in blue")).id;
   const scope = { ...f.target, threadId: f.threadId, through: 0 };
   for (const id of ["existing", "racing"]) {

@@ -287,6 +287,24 @@ export const appContract = {
   bootstrap: oc
     .input(z.object({ botId: Id.optional(), groupId: Id.optional() }))
     .output(AppBootstrapSchema),
+  /** Apps this person authorized. An OAuth token cannot call these. */
+  oauthGrants: {
+    endpoint: oc.output(z.url().nullable()),
+    list: oc.output(
+      z.array(
+        z.object({
+          id: Id,
+          clientName: z.string().nullable(),
+          spaceId: Id,
+          spaceName: z.string(),
+          createdAt: z.iso.datetime(),
+          lastUsedAt: z.iso.datetime().nullable(),
+          scopes: z.array(z.enum(["tangow:configure", "tangow:memory"])),
+        }),
+      ),
+    ),
+    revoke: oc.input(z.object({ grantId: Id })).output(z.object({ ok: z.literal(true) })),
+  },
   deployment: {
     get: oc.output(DeploymentSettingsSchema),
     update: oc
@@ -369,7 +387,9 @@ export const appContract = {
     archive: oc.input(botId).output(z.object({ ok: z.literal(true) })),
     restore: oc.input(botId).output(z.object({ ok: z.literal(true) })),
     /** Makes one of the person's own top-level bots in their personal space their primary bot. */
-    setPrimary: oc.input(botId).output(z.object({ ok: z.literal(true) })),
+    setPrimary: oc
+      .input(botId.extend({ stopSharing: z.boolean().optional() }))
+      .output(z.object({ ok: z.literal(true) })),
     remove: oc
       .input(z.object({ botId: Id, deleteMemories: z.boolean().default(false) }))
       .output(z.object({ ok: z.literal(true) })),
@@ -1136,6 +1156,8 @@ export const appContract = {
 };
 
 export type AppContract = typeof appContract;
+
+export type ExternalAgent = InferContractRouterOutputs<AppContract["oauthGrants"]>["list"][number];
 
 type MemoryOutputs = InferContractRouterOutputs<AppContract["memory"]>;
 export type NightApp = MemoryOutputs["nightApps"][number];

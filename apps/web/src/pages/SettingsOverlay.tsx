@@ -25,6 +25,7 @@ import { ProfileSettingsPanels, UpdatesSettingsPanel } from "./AccountSettingsOv
 import { BackCapsule } from "./BackCapsule";
 import { SettingsGroup } from "./bot-page/page-kit";
 import { ComputerSettingsPanel } from "./ComputerSettingsPanel";
+import { ExternalAgentsSettings } from "./ExternalAgentsSettings";
 import { ModelSettingsPanel } from "./ModelSettingsPanel";
 import type { ProviderDetail } from "./ProvidersSettings";
 import { ProvidersSettings, providerDetailOf } from "./ProvidersSettings";
@@ -267,7 +268,7 @@ export function SettingsOverlay({
           )}
 
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            {phoneHeader ? (
+            {section === "external-agents" ? null : phoneHeader ? (
               <div className="relative flex h-15 shrink-0 items-center px-4 pt-4">
                 {section ? (
                   <Button
@@ -310,7 +311,7 @@ export function SettingsOverlay({
                 {closeButton}
               </div>
             ) : null}
-            {phoneHeader ? null : (
+            {phoneHeader || section === "external-agents" ? null : (
               <div className="flex items-start justify-between gap-4 px-6 pt-6 sm:px-8 sm:pt-7">
                 {nightApps ? (
                   <Button
@@ -335,7 +336,10 @@ export function SettingsOverlay({
               // Space panels load once on mount, so a space switch remounts them for the new space.
               key={currentSpaceId}
               className={`min-h-0 flex-1 ${
-                section === "providers" || section === "models" || section === "voice"
+                section === "providers" ||
+                section === "models" ||
+                section === "voice" ||
+                section === "external-agents"
                   ? "flex flex-col overflow-hidden"
                   : phoneHeader
                     ? "rk-scroll overflow-y-auto overscroll-contain p-5"
@@ -369,6 +373,14 @@ export function SettingsOverlay({
                   stacked={phone}
                   detailOpen={providerDetail !== null}
                   onOpenDetail={setProviderDetail}
+                />
+              ) : null}
+              {section === "external-agents" ? (
+                <ExternalAgentsSettings
+                  closeButton={closeButton}
+                  phone={phone}
+                  settingsBack={back}
+                  onBack={() => setSection(null)}
                 />
               ) : null}
               {section === "space" ? (
