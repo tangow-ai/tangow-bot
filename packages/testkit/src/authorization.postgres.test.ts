@@ -682,6 +682,58 @@ describeWithDatabase("API authorization and resource isolation", () => {
     expect(await rpc(app, owner, "homeWidget/list")).toMatchObject({ widgets: [] });
   });
 
+  it("lets a bot change only its own widgets and those of the groups it is in", async () => {
+    const db = handles.prisma;
+    const owner = await signup(app, `widget-group-${stamp}@tangow.test`, "Owner");
+    const { userId, spaceId, primaryBotId } = await rpc<Me>(app, owner, "me");
+    const [maker, member, outsider] = await Promise.all(
+      ["Maker", "Member", "Outsider"].map((name) =>
+        rpc<Bot>(app, owner, "bots/create", botInput(name)),
+      ),
+    );
+    const group = await rpc<{ id: string }>(app, owner, "groups/create", {
+      name: "Garden",
+      botIds: [maker!.id, member!.id],
+    });
+    const groupThread = await db.thread.findUniqueOrThrow({ where: { groupId: group.id } });
+    const inGroup = await finishedRun(spaceId, maker!.id, userId, groupThread.id);
+    const alone = async (botId: string) => {
+      const thread = await db.thread.findUniqueOrThrow({ where: { botId } });
+      return finishedRun(spaceId, botId, userId, thread.id);
+    };
+    const runs = {
+      maker: await alone(maker!.id),
+      member: await alone(member!.id),
+      outsider: await alone(outsider!.id),
+      primary: await alone(primaryBotId!),
+    };
+    const cleared = { input: { layout: null }, setAt: new Date(), frames: [], expiresAt: null };
+    const make = async (run: typeof inGroup, title: string) => {
+      const saved = await appendHomeWidgetVersion(db, run, cleared, { title });
+      if (!("id" in saved) || !saved.id) throw new Error("Missing widget id");
+      return saved.id;
+    };
+    const own = await make(runs.maker, "Own");
+    const shared = await make(inGroup, "Shared");
+    const changers = async (id: string) => {
+      const names: string[] = [];
+      for (const [name, run] of Object.entries(runs)) {
+        const changed = "ok" in (await appendHomeWidgetVersion(db, run, cleared, { id }));
+        expect("widgets" in (await listHomeWidgets(db, run, id))).toBe(changed);
+        if (changed) names.push(name);
+        else expect(await deleteHomeWidget(db, run, id)).toHaveProperty("error");
+      }
+      return names;
+    };
+    expect(await changers(own)).toEqual(["maker", "primary"]);
+    expect(await changers(shared)).toEqual(["maker", "member", "primary"]);
+
+    await db.chatGroupMember.deleteMany({ where: { groupId: group.id, botId: maker!.id } });
+    expect(await changers(shared)).toEqual(["member", "primary"]);
+    await db.chatGroup.delete({ where: { id: group.id } });
+    expect(await changers(shared)).toEqual(["maker", "primary"]);
+  });
+
   it("keeps the widget empty after the bot that cleared it is removed", async () => {
     const owner = await signup(app, `widget-switch-${stamp}@tangow.test`, "Owner");
     const { userId, spaceId, primaryBotId } = await rpc<Me>(app, owner, "me");

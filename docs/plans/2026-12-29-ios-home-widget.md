@@ -80,14 +80,16 @@ Outils :
 | --- | --- | --- |
 | `set_home_widget` | Bot principal | Remplace le contenu du widget par défaut. |
 | `save_home_widget` | Tous les bots | Crée un widget, ou en modifie un si son identifiant est donné. |
-| `list_home_widgets` | Tous les bots | Donne les widgets que le bot peut lire, leur identifiant et leur contenu. |
+| `list_home_widgets` | Tous les bots | Donne les widgets que le bot peut modifier, leur identifiant et leur contenu. |
 | `delete_home_widget` | Tous les bots | Supprime un widget, seulement à la demande de la personne. Jamais celui par défaut. |
 
 Ces outils n'existent que pour les personnes qui ont l'app iPhone. Les autres n'en paient pas le coût.
 
 Règles décidées :
 
-- Un bot lit et modifie les widgets de son espace. Le bot principal les voit tous, widget par défaut compris.
+- Un bot ne lit et ne modifie que les widgets qu'il a créés.
+- Un widget créé dans un groupe appartient à ce groupe : seuls les bots membres du groupe peuvent le lire et le modifier, son créateur n'y a plus accès s'il en sort. Si le groupe est supprimé, le widget revient à son créateur.
+- Le bot principal lit et modifie tous les widgets, celui par défaut compris.
 - Un bot crée et modifie aussi des widgets dans un groupe, quand c'est sa propre personne qui le lui demande. Le widget par défaut ne change que dans la conversation privée du bot principal.
 - À chaque réveil, le bot a trois bonnes réponses : changer le contenu, ne rien toucher, ou revenir à l'état vide. Il vide le widget quand rien ne mérite d'être montré, ou quand le contenu affiché n'est plus pertinent et que rien ne le remplace.
 - Un réveil peut mettre à jour un widget, jamais en supprimer un. Il n'écrit rien dans la conversation quand il le fait.

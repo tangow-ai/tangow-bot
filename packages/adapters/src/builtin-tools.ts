@@ -68,7 +68,7 @@ ${HOME_WIDGET_GUIDE}`,
   {
     name: "list_home_widgets",
     description:
-      "List the user's iPhone home screen widgets, with their ids, titles and current content. With id, also its drawing.",
+      "List the iPhone home screen widgets you can change, with their ids, titles and current content. With id, also its drawing. A widget belongs to the bot that made it or to the group it was made in. The primary bot can change any.",
     inputSchema: { type: "object", properties: { id: widgetId }, additionalProperties: false },
   },
   {
