@@ -109,7 +109,6 @@ export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): A
     declaration: CLAUDE_CODE_HARNESS,
     webSearch: WEB_SEARCH,
     trace,
-    send,
     failed: "Claude Code could not complete the run. Check your Claude connection in Connections.",
     helperStopped: "Claude Code helper stopped.",
     async authorize(request, userId) {
@@ -123,7 +122,11 @@ export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): A
       if (!home && !request.model.apiKey) throw new Error(SIGN_IN_REQUIRED);
       return home;
     },
-    async start(home, { cwd, mcpUrl, instructions, prompt, images, model, maxTurns, webSearch }) {
+    async start(
+      home,
+      { cwd, mcpUrl, instructions, prompt, images, model, maxTurns, webSearch },
+      trace,
+    ) {
       const effort = cliEffort(model, claudeCodeChoices.models.thinkingLevels);
       const child = startClaude(
         home ?? cwd,
@@ -161,15 +164,13 @@ export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): A
         cwd,
         model.apiKey,
       );
-      void send(child.stdin, prompt, images);
-      return child;
-    },
-    createReader(trace, input) {
+      const input = child.stdin;
+      void send(input, prompt, images);
       let response: { id: string; model?: string; usage?: Record<string, unknown> } | undefined;
       // A message read after the final answer gets a turn, and a result, of its own.
       const texts: string[] = [];
       const total = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
-      return (event) => {
+      const read = (event: unknown) => {
         if (initSchema.safeParse(event).success) trace.started();
         const stream = streamSchema.safeParse(event);
         if (stream.success) {
@@ -219,6 +220,7 @@ export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): A
         }
         return { text: texts.join("\n\n"), last: text ?? "", usage: usage && { ...total } };
       };
+      return { child, read, send: (text, images) => send(input, text, images) };
     },
   });
 }
