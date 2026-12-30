@@ -11,7 +11,6 @@ import { WORKER_LIMITS } from "../../adapters/src/runtime-worker/limits.js";
 import { startWorkerRun } from "./worker-run-fixture.js";
 
 const launched = vi.hoisted(() => vi.fn());
-/** The running Codex, and what it was sent. */
 const codex = vi.hoisted(() => ({
   child: undefined as ChildProcess | undefined,
   sent: [] as { method?: string; params?: unknown }[],
