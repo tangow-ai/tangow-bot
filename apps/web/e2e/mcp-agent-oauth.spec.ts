@@ -257,6 +257,15 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
     await capture(page, testInfo, "07-confirm");
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(revoke).toBeFocused();
+    // Fail just the background list request. This uncached RPC cannot fail on demand in the fixture.
+    await page.route(
+      "**/rpc/oauthGrants/list",
+      (route) => route.fulfill({ status: 503, json: { error: "temporarily_unavailable" } }),
+      { times: 1 },
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(settings.getByText("Couldn't load external agents.")).toBeVisible();
+    await expect(revoke).toBeFocused();
     await revoke.click();
     await dialog.getByRole("button", { name: "Revoke" }).click();
     await expect(settings.locator("code")).toHaveText(command);

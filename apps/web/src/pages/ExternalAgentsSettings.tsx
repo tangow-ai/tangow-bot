@@ -104,8 +104,8 @@ export function ExternalAgentsSettings({
     return () => window.removeEventListener("focus", refresh);
   }, [refresh]);
   useEffect(() => {
-    if (failed) loadError.current?.focus();
-  }, [failed]);
+    if (failed && !agents) loadError.current?.focus();
+  }, [failed, agents]);
 
   const selected = agents?.find((agent) => agent.id === page);
   const connect = page === "connect" || agents?.length === 0;
