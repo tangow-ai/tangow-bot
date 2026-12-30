@@ -80,13 +80,16 @@ function jsonResponse(status: number, body: unknown): Response {
   return Response.json(body, { status, headers: { "cache-control": "no-store" } });
 }
 
-/** Report only the destination, never the path or query of a callback. */
+/**
+ * Report only the destination, never the path or query of a callback. A custom scheme keeps its
+ * host: some, such as `x-safari-https`, open a website rather than an app.
+ */
 function returnDestination(query: URLSearchParams) {
   const uri = new URL(query.get("redirect_uri")!);
   if (uri.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(uri.hostname))
     return { kind: "loopback" };
   if (uri.protocol === "https:") return { kind: "https", host: uri.host };
-  return { kind: "scheme", scheme: uri.protocol.slice(0, -1) };
+  return { kind: "scheme", scheme: uri.protocol.slice(0, -1), host: uri.host };
 }
 
 // Bound the public registration record, including optional lists and nested client metadata.

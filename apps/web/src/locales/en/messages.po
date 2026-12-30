@@ -119,6 +119,14 @@ msgstr "Unnamed agent"
 msgid "View, create and update your bots, channels, routines and skills in this space."
 msgstr "View, create and update your bots, channels, routines and skills in this space."
 
+#: src/pages/OAuthConsent.tsx:132
+msgid "Access goes to an app on this computer"
+msgstr "Access goes to an app on this computer"
+
+#: src/pages/OAuthConsent.tsx:130
+msgid "Access goes to {host}"
+msgstr "Access goes to {host}"
+
 #: src/pages/OAuthConsent.tsx:57
 msgid "What can {clientName} do?"
 msgstr "What can {clientName} do?"

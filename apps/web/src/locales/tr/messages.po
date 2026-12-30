@@ -119,6 +119,14 @@ msgstr "Adsız ajan"
 msgid "View, create and update your bots, channels, routines and skills in this space."
 msgstr "Bu alandaki botlarını, kanallarını, rutinlerini ve becerilerini görüntüleme, oluşturma ve düzenleme."
 
+#: src/pages/OAuthConsent.tsx:132
+msgid "Access goes to an app on this computer"
+msgstr "Erişim bu bilgisayardaki bir uygulamaya gönderilir"
+
+#: src/pages/OAuthConsent.tsx:130
+msgid "Access goes to {host}"
+msgstr "Erişim şuraya gönderilir: {host}"
+
 #: src/pages/OAuthConsent.tsx:57
 msgid "What can {clientName} do?"
 msgstr "{clientName} neler yapabilir?"

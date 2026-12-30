@@ -119,6 +119,14 @@ msgstr "이름 없는 에이전트"
 msgid "View, create and update your bots, channels, routines and skills in this space."
 msgstr "이 스페이스에서 내 봇, 채널, 루틴, 스킬을 보고 만들고 수정합니다."
 
+#: src/pages/OAuthConsent.tsx:132
+msgid "Access goes to an app on this computer"
+msgstr "접근 권한이 이 컴퓨터의 앱으로 전달됩니다"
+
+#: src/pages/OAuthConsent.tsx:130
+msgid "Access goes to {host}"
+msgstr "접근 권한이 {host}(으)로 전달됩니다"
+
 #: src/pages/OAuthConsent.tsx:57
 msgid "What can {clientName} do?"
 msgstr "{clientName}에 어떤 권한을 허용할까요?"
