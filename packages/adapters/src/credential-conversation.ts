@@ -26,6 +26,7 @@ export async function credentialConversationTrusted(
           ? { seq: { gt: source.seq } }
           : { createdAt: { gte: run.createdAt } }),
         type: { in: ["assistant.text", "bot.text", "handoff", "helper.report", "helper.question"] },
+        OR: [{ runId: null }, { runId: { not: run.id } }],
       },
       select: { sessionId: true, seq: true, type: true, runId: true, payload: true },
     }));
@@ -37,7 +38,7 @@ export async function credentialConversationTrusted(
     const id = helper ? (output.payload as { helperId?: unknown } | null)?.helperId : output.runId;
     if (typeof id !== "string") return false;
     if (id === run.id && !helper) continue;
-    const key = JSON.stringify([output.sessionId, output.type === "handoff", helper, id]);
+    const key = JSON.stringify([output.sessionId, output.type === "handoff", id]);
     if ((newestByWriter.get(key)?.output.seq ?? -1) < output.seq)
       newestByWriter.set(key, { id, helper, output });
   }
@@ -50,9 +51,9 @@ export async function credentialConversationTrusted(
     if (!vault && author?.trigger === "follow_up" && author.sourceMessage?.type === "handoff") {
       if (output.type === "handoff") return false;
       const sender = author.sourceMessage.runId;
-      author = author.userId === run.userId && sender ? await loadAuthor(sender) : null;
+      author = sender ? await loadAuthor(sender) : null;
     }
-    if (!author || author.userId !== run.userId || author.parentRunId) return false;
+    if (!author || (vault && author.userId !== run.userId) || author.parentRunId) return false;
     const origin = author.sourceMessage;
     const appFollowUp =
       origin?.sessionId === output.sessionId &&

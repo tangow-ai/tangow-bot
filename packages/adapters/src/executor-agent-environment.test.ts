@@ -49,6 +49,7 @@ type Options = {
   nonMember?: boolean;
   outsideSteering?: "initial" | "in-flight";
   conversation?: "clean" | "outside" | "reset" | "batch" | "report" | "handoff" | "late";
+  colleague?: boolean;
   unshare?: boolean;
   helper?:
     | "launch"
@@ -220,9 +221,11 @@ async function execute(options: Options = {}) {
     secrets: [],
   } as unknown as Parameters<typeof createRunExecutor>[0]);
 
-  const makeRun = async (runTrigger = trigger, target = bot) => {
-    const seeded = await person.seedRun(target, { status: "queued" });
-    const source = options.source && (await appendMessage(seeded.sessionId, options.source));
+  const makeRun = async (runTrigger = trigger, target = bot, requester = person) => {
+    const seeded = await requester.seedRun(target, { status: "queued" });
+    const authorId = requester === person ? undefined : requester.userId;
+    const source =
+      options.source && (await appendMessage(seeded.sessionId, options.source, authorId));
     return prisma.run.update({
       where: { id: seeded.id },
       data: {
@@ -234,13 +237,13 @@ async function execute(options: Options = {}) {
       },
     });
   };
-  const appendMessage = (sessionId: string, source: "app" | "channel") =>
+  const appendMessage = (sessionId: string, source: "app" | "channel", authorId?: string) =>
     prisma.$transaction((tx) =>
       appendSessionEntryInTransaction(tx, {
         type: "user.message",
         sessionId: SessionId.parse(sessionId),
         botId: bot.id,
-        payload: { source, blocks: [{ kind: "text", text: "Check the file" }] },
+        payload: { source, authorId, blocks: [{ kind: "text", text: "Check the file" }] },
       }),
     );
   const appendReply = (author: { id: string; botId: string }, sessionId: string) =>
@@ -286,21 +289,28 @@ async function execute(options: Options = {}) {
   const turn = options.conversation;
   const target = { ...bot };
   const other = turn === "handoff" ? await person.seedBot(spaceId, computer.id) : null;
-  if (other) {
+  const colleague = options.colleague ? workerFixture(prisma) : null;
+  await colleague?.seedOwner();
+  if (other || colleague) {
     const group = await prisma.chatGroup.create({
       data: {
         spaceId,
         userId: person.userId,
         name: "Test group",
-        members: { create: [{ botId: bot.id }, { botId: other.id }] },
+        members: { create: [bot, ...(other ? [other] : [])].map(({ id: botId }) => ({ botId })) },
       },
     });
+    if (colleague) {
+      await prisma.chatGroupPerson.createMany({
+        data: [person.userId, colleague.userId].map((userId) => ({ groupId: group.id, userId })),
+      });
+    }
     const thread = await prisma.thread.create({
       data: { spaceId, userId: person.userId, groupId: group.id },
     });
     target.threadId = thread.id;
   }
-  const prior = turn && (await makeRun("user", target));
+  const prior = turn && (await makeRun("user", target, colleague ?? person));
   const outside = turn && turn !== "clean" && turn !== "handoff";
   if (prior && outside) await appendMessage(prior.sessionId, "channel");
   const previous = turn === "batch" ? await makeRun("follow_up", target) : prior || null;
@@ -452,6 +462,16 @@ const cases: Array<[string, Options, boolean]> = [
     "a group handoff and reply",
     { trigger: "follow_up", source: "app", conversation: "handoff" },
     true,
+  ],
+  [
+    "a reply to a colleague in the app",
+    { trigger: "follow_up", source: "app", conversation: "clean", colleague: true },
+    true,
+  ],
+  [
+    "a reply to a colleague with outside context",
+    { trigger: "follow_up", source: "app", conversation: "outside", colleague: true },
+    false,
   ],
   ["an untrusted routine", { trigger: "routine", untrustedPrompt: true }, false],
   [
