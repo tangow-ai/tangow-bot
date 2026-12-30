@@ -304,7 +304,11 @@ describe("search_runs authorization and archive discovery", () => {
               ).toEqual(contact);
             } else {
               const searchArchive = (query: string, id: string, cursor?: string) =>
-                request.executeTool!("search_runs", { runId: old.id, query, cursor }, id);
+                request.executeTool!(
+                  "search_runs",
+                  { runId: old.id, query, ...(cursor ? { cursor } : {}) },
+                  id,
+                );
               if (request.runId === webhookId) {
                 for (const query of [email, "missing-id"]) {
                   let cursor: string | undefined;
