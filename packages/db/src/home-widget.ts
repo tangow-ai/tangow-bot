@@ -135,7 +135,7 @@ const latestVersion = {
     setAt: true,
     expiresAt: true,
     threadId: true,
-    run: { select: { botId: true, spaceId: true } },
+    run: { select: { botId: true, spaceId: true, bot: { select: { archivedAt: true } } } },
   },
 } as const;
 
@@ -160,7 +160,9 @@ function currentVersion(
     setAt: latest.setAt.toISOString(),
     expiresAt: latest.expiresAt?.toISOString() ?? null,
     threadId: latest.threadId,
-    ...latest.run,
+    botId: latest.run.botId,
+    spaceId: latest.run.spaceId,
+    botArchived: latest.run.bot.archivedAt !== null,
     frames: current < 0 ? [] : frames.slice(current),
   };
 }
@@ -342,6 +344,7 @@ export async function readHomeWidget(db: PrismaClient, userId: string, id?: stri
             id: true,
             spaceId: true,
             avatarCharacter: true,
+            archivedAt: true,
             thread: { select: { id: true } },
           },
         },
@@ -353,7 +356,7 @@ export async function readHomeWidget(db: PrismaClient, userId: string, id?: stri
   return {
     id: widget?.id,
     current: currentVersion(widget && (await readLatest(db, widget.id))),
-    creator: widget?.bot,
+    creator: widget?.bot?.archivedAt ? null : widget?.bot,
     // Only a group the person can still open.
     group: openGroup(widget?.group ?? null),
   };

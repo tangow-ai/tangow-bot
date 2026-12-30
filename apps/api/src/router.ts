@@ -5217,7 +5217,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         }
         if (input.shown && schedule.id) await markHomeWidgetShown(deps.prisma, schedule.id);
         const { group } = schedule;
-        const widget = input.format === format ? schedule.current : null;
+        const current = input.format === format ? schedule.current : null;
         // The phone uses this destination for the empty entry, including after offline expiry.
         const bot = schedule.creator ?? user?.primaryBot;
         const primaryBot = bot?.thread
@@ -5228,7 +5228,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               avatarCharacter: bot.avatarCharacter,
             }
           : null;
-        if (!widget)
+        if (!current)
           return {
             format,
             primaryBot,
@@ -5241,6 +5241,13 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             botId: null,
             spaceId: null,
           };
+        const { botArchived, ...widget } = current;
+        // An archived bot's chat cannot open. The phone takes a drawing's destination from its
+        // own copy, so it gets the drawing again rather than "unchanged".
+        if (botArchived && primaryBot) {
+          const { botId, spaceId, threadId } = primaryBot;
+          return { format, primaryBot, group, ...widget, botId, spaceId, threadId };
+        }
         if (widget.frames.length && input.knownVersionId === widget.versionId)
           return {
             format,
