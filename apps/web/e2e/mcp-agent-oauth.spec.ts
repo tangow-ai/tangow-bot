@@ -126,7 +126,7 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
   const listener = await listenForCallback();
   try {
     const settings = await openUserSettings(page, "external-agents");
-    const command = `claude mcp add --scope user --transport http tangow ${baseURL}/mcp && claude mcp login tangow`;
+    const command = `claude mcp add --scope user --transport http tangow ${baseURL}/mcp; claude mcp login tangow`;
     await expect(settings.locator("code")).toHaveText(command);
     await settings.getByText("Codex", { exact: true }).click();
     await expect(settings.locator("code")).toHaveText(`codex mcp add tangow --url ${baseURL}/mcp`);
@@ -190,7 +190,7 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
     );
     await connect.click();
     await expect(settings.locator("code")).toHaveText(
-      `claude mcp add --scope user --transport http tangow ${endpoint} && claude mcp login tangow`,
+      `claude mcp add --scope user --transport http tangow ${endpoint}; claude mcp login tangow`,
     );
     await page.unroute("**/rpc/oauthGrants/endpoint");
     await capture(page, testInfo, "05-connect");

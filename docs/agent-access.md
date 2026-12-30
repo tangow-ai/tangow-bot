@@ -58,7 +58,7 @@ Each client registers itself with your server (dynamic client registration), ope
 ### Claude Code
 
 ```sh
-claude mcp add --scope user --transport http tangow https://tangow.example.com/mcp && claude mcp login tangow
+claude mcp add --scope user --transport http tangow https://tangow.example.com/mcp; claude mcp login tangow
 ```
 
 You can also run `/mcp` in Claude Code, pick the server and sign in from there. `claude mcp remove --scope user tangow` forgets the connection on your machine but does not revoke it in Tangow. You can [revoke access](#revoke-access) there.

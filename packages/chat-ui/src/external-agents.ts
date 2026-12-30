@@ -13,7 +13,7 @@ export function agentSetup(client: AgentClient, endpoint: string | null) {
   const arg = url.hostname.startsWith("[") ? `'${endpoint}'` : endpoint;
   switch (client) {
     case "Claude Code":
-      return `claude mcp add --scope user --transport http tangow ${arg} && claude mcp login tangow`;
+      return `claude mcp add --scope user --transport http tangow ${arg}; claude mcp login tangow`;
     case "Codex":
       return `codex mcp add tangow --url ${arg}`;
     case "Claude":
