@@ -2007,6 +2007,7 @@ describeIntegration("reusable credential lifecycle", () => {
           status: "queued",
           completedAt: null,
           routineId: routine?.id,
+          routinePromptTrusted: routine?.untrustedPrompt === false,
           threadId: targetThread.id,
           sourceMessageId: source.id,
           trigger:
