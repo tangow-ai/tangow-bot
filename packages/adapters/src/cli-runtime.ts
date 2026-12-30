@@ -54,7 +54,6 @@ const WEB_SEARCH = "web_search";
 
 type CliUsage = Omit<Extract<AgentRuntimeEvent, { type: "usage" }>, "type" | "provider" | "model">;
 
-/** `last` is the closing answer alone, when the CLI gave several in `text`. */
 type CliResult = { text: string; last?: string; usage?: CliUsage };
 
 type ToolCall = (
@@ -96,19 +95,12 @@ type Cli<Auth> = {
   declaration: HarnessDeclaration;
   /** What the CLI calls its own web search, which stands in for Tangow's `web_search`. */
   webSearch: string;
-  /**
-   * Hands the running CLI a message of the conversation as a real user turn. A CLI that takes none
-   * while it runs reads the message in the next tool result instead, inside a tag. Settles once the
-   * message is written, or can no longer be.
-   */
   send?(input: Writable, text: string, images: AgentInputImage[] | undefined): Promise<void>;
-  /** What this CLI's models must also be told to read a tagged message. */
   sentMessageNote?: string;
   failed: string;
   helperStopped: string;
   authorize(request: AgentRunRequest, userId?: string): Promise<Auth>;
   start(auth: Auth, turn: CliTurn): Promise<ChildProcessByStdio<Writable, Readable, null>>;
-  /** A CLI whose input stays open for `send` only ends once its reader closes that input. */
   createReader(trace: CliTrace, input: Writable): (event: unknown) => CliResult | null;
   /** With an exporter, each run is exported as a trace. */
   trace?: WorkerTrace;
@@ -425,19 +417,16 @@ async function execute<Auth>(
     let input: Writable | undefined;
     const sentTag = `message_${randomUUID()}`;
     let claims: Promise<AgentSteeringMessage[]> = Promise.resolve([]);
-    /** One claim at a time: calls that end together would each take the same message. */
     function claimMessages() {
       claims = claims
         .then(async () => {
           if (helper || paused) return [];
-          // An ended input takes nothing more: what still waits starts a follow-up run.
           if (cli.send && input?.writableEnded) return [];
           const messages = (await request.claimSteering?.(seen)) ?? [];
           seen.push(...messages.map((message) => message.id));
           return messages;
         })
         .catch((error) => {
-          // A message not claimed waits for the next call. This one still returns what it did.
           getLogger().error("steering claim", error);
           return [];
         });

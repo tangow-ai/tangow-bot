@@ -36,14 +36,11 @@ async function call(name, args) {
   return result;
 }
 if (prompt.includes("Look up the itinerary.")) {
-  // Without these, the models never look at a photo sent mid-run, or trust text that imitates it.
   const file = args.find((arg) => arg.startsWith("model_instructions_file="));
   const instructions = readFileSync(JSON.parse(file.slice(file.indexOf("=") + 1)), "utf8");
   assert(instructions.includes("inside the message tag your prompt names"));
   assert(instructions.includes("output every block of its `result.content`"));
-  // Two calls of one response, which end together.
   const replies = await Promise.all([call("look_up", {}), call("look_up", {})]);
-  // Only the tag the prompt names marks a message of the conversation.
   const tag = prompt.match(/between <(message_[^>]+)>/)[1];
   const sent = replies.flatMap((reply) => reply.content.slice(1));
   const read = sent.map((part) => part.text?.replaceAll(tag, "tag") ?? part.type);

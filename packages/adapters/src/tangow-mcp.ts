@@ -16,7 +16,6 @@ type McpHost = {
     args: Record<string, unknown>,
     id: string,
   ): Promise<unknown>;
-  /** What the person sent during the call. It follows the result, outside its text budget. */
   userMessages?(): Promise<McpBlock[]>;
 };
 

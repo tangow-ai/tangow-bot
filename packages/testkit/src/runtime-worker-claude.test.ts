@@ -17,11 +17,8 @@ import { acmeApp } from "./draft-app.test-support.js";
 import { latestCard } from "./index.js";
 import { startWorkerRun } from "./worker-run-fixture.js";
 
-/** The text of each user turn the Claude CLIs were sent, in order. */
 const cliInputs = vi.hoisted((): string[] => []);
-/** Called when a Claude CLI is told that no more turns follow. */
 const inputEnded = vi.hoisted(() => vi.fn());
-/** What a user turn waits for before it is written to a Claude CLI. */
 const beforeWrite = vi.hoisted(() => vi.fn<() => Promise<void> | undefined>());
 
 vi.mock("node:child_process", async (importOriginal) => {
@@ -81,7 +78,6 @@ it("removes the profile folder of an abandoned first login so a saved key still 
   await vi.waitFor(async () => expect(await readdir(folder)).toEqual([]));
 });
 
-/** A value the bot must never see. */
 const SECRET = "fixture-secret-value";
 
 async function startClaudeRun(
@@ -198,7 +194,6 @@ const saidIn = async (run: Awaited<ReturnType<typeof startClaudeRun>>, runId: st
       : [],
   );
 
-/** An app with a `look_up` that runs `during`, and a `publish_note`. */
 function notesApp(during?: () => Promise<unknown>) {
   const published: unknown[] = [];
   const tool = (name: string) => ({
@@ -287,10 +282,8 @@ it.each(["user", "routine"])(
     await run.continueRun(runId);
     const entries = await run.runEntries(runId);
     if (trigger === "routine") {
-      // The thread shows what a routine ends on.
       expect(JSON.stringify(entries)).toMatch(/Brief written.*Photo judged/);
     } else {
-      // A conversation keeps the closing record alone.
       expect(entries.find((entry) => entry.type === "run.recap")?.payload).toMatchObject({
         recap: { state: "available", facts: { results: ["Photo judged."] } },
       });
@@ -353,7 +346,6 @@ it.each([
   if (died) await run.prisma.steeringMessage.updateMany({ data: { runId, claimedAt: new Date() } });
   await run.continueRun(runId);
   expect(cliInputs.at(-1)!.split("Look up the itinerary.")).toHaveLength(2);
-  // Only a message the person wrote in the app carries its own photo as the request.
   const photos = trigger === "user" ? 2 : 1;
   expect(await saidIn(run, runId)).toEqual([`Train asked 1 time, photos seen: ${photos}.`]);
 });
@@ -466,7 +458,6 @@ it.each([
   ["approved", "user", "allow", "published"],
   ["denied", "user", "deny", "User denied this action."],
   ["approved", "follow_up", "allow", "published"],
-  // Woken by a helper: the message it handles is not its source.
   ["approved", "helper_wake", "allow", "published"],
 ])(
   "resumes a Claude run after an %s call with the request before what the call did (%s run)",
@@ -510,7 +501,6 @@ it.each([
     await run.continueRun(runId);
     const reminder =
       "Before replying, check whether this message says how the person wants things done from now on, beyond this one item. If it does and your memory does not already say it, call mcp__tangow__remember first.";
-    // The contract follows as its own user turn.
     if (trigger === "user") {
       expect(cliInputs.at(-2)).toContain(`${reminder}\n\nPublish the plan.`);
     } else {
@@ -538,13 +528,11 @@ it.each([
     const asked = resumed.lastIndexOf("Publish the plan.");
     expect(asked).toBeGreaterThanOrEqual(0);
     expect(asked).toBeLessThan(resumed.indexOf(outcome));
-    // Handled before the pause, the contract is not asked for again, but its file can be opened.
     expect(resumed.split("Use this contract.")).toHaveLength(2);
     expect(resumed.indexOf("Use this contract.")).toBeLessThan(resumed.indexOf(outcome));
     expect(resumed).toMatch(
       /"contract\.pdf" \(application\/pdf, 8 bytes\): "attachments\/.+\.pdf"/,
     );
-    // Sent while the card waited, it is new to this attempt.
     expect(resumed.split("Mention the date.")).toHaveLength(2);
     expect(resumed.indexOf("Mention the date.")).toBeGreaterThan(resumed.indexOf(outcome));
     expect(await saidIn(run, runId)).toEqual(["Done."]);

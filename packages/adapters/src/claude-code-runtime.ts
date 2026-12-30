@@ -100,7 +100,6 @@ function send(input: Writable, text: string, images: AgentInputImage[] | undefin
     })),
   ];
   const line = `${JSON.stringify({ type: "user", message: { role: "user", content } })}\n`;
-  // Called with an error when the CLI is gone.
   return new Promise<void>((resolve) => input.write(line, () => resolve()));
 }
 

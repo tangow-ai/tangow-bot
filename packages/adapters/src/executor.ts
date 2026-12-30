@@ -6760,7 +6760,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
             };
           };
           const claimSteering = async (seenIds: string[]) => {
-            // The run no longer reaches the person: the message waits for the run that answers it.
             if (handedOff || (await wakeDraftAnswered())) return [];
             const steering = await deps.events.claimSteering({
               threadId: thread.id,
@@ -6808,9 +6807,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
               }),
             );
           };
-          // A harness without resume starts each attempt from history and a prompt, so every waiting
-          // message goes in that prompt instead of a later delivery. A routine run reads no history
-          // to repeat, and a CLI helper is never sent messages: both are left as they are.
           const opensWithMessages =
             canSteer && freshHarness && run.routineId == null && !backgroundHelper;
           const acts = historyEntries.filter(
@@ -6825,7 +6821,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ? await claimSteering(readBefore.map((message) => message.id))
             : [];
           const deliveredIds = [...readBefore, ...openingMessages].map((message) => message.id);
-          // History only names the files of a message read before.
           const readBeforeFiles = await loadAttachments(
             historyEntries.flatMap((entry) =>
               entry.type === "user.message" &&
@@ -6835,8 +6830,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ),
           );
           const promptedIds = new Set(openingMessages.map((message) => message.messageId));
-          // The history of a messaging run keeps its request, which is also its prompt until the run
-          // acts: an answered question puts the answer there instead.
           if (
             opensWithMessages &&
             run.trigger === "messaging" &&
@@ -8274,10 +8267,6 @@ const RUN_ACTS = new Set<SessionEntry["type"]>([
   "tool.result",
 ]);
 
-/**
- * The messages the run was given and then acted on. An attempt can die between a claim and its next
- * step, and the one after it must still answer the message.
- */
 function steeringActedOn<Row extends { claimedAt: Date | null }>(
   rows: readonly Row[],
   acts: readonly SessionEntry[],
