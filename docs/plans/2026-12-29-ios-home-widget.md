@@ -18,7 +18,7 @@ Bénéfice secondaire : Tangow reste présent sur l'écran d'accueil sans envoye
 
 1. **Ajouter.** Après avoir ouvert Tangow sur iPhone, on ajoute le widget moyen depuis la galerie iOS. Le bot principal choisit le contenu par défaut. On peut lui donner une consigne dans sa conversation.
 2. **Personnaliser.** On peut aussi demander un widget à un autre bot ou garder celui qu’il propose. Sur iPhone, sous le dessin, on trouve les gestes pour l’afficher. On choisit le widget dans « Modifier le widget » et on peut en poser plusieurs.
-3. **Regarder.** Le dessin change au fil de la journée et disparaît à l’expiration. Un toucher ouvre la conversation du groupe s’il est accessible, sinon celle du bot à l’origine du contenu. À vide, on retrouve le groupe ou le bot principal.
+3. **Regarder.** Le dessin change au fil de la journée et disparaît à l’expiration. Un toucher ouvre la conversation du groupe s’il est accessible, sinon celle du bot à l’origine du contenu. Si le widget est vide, on ouvre le groupe accessible, à défaut la conversation du bot créateur, puis celle du bot principal si le créateur n’est plus disponible.
 
 ## Bibliothèque et conversations
 
