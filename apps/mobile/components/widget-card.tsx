@@ -2,7 +2,7 @@ import type { MessageBlock } from "@tangow/contracts";
 import { buildWidgetDocument, parseWidgetHeightMessage } from "@tangow/core/widget";
 import { homeWidgetSize, radii, sizes } from "@tangow/ui-tokens";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, {
   cancelAnimation,
@@ -22,7 +22,9 @@ import { useResolvedAppearance } from "../lib/native";
 import { HAS_HOME_WIDGET } from "../lib/session-store";
 import { shadowsForAppearance } from "../lib/theme";
 import { nativeTextStyle } from "../lib/typography";
+import { useWidgetPage } from "../lib/use-widget-page";
 import { HomeWidgetLine } from "./home-widget-line";
+import { HomeWidgetPreview } from "./home-widget-preview";
 import { HomeWidgetViewer } from "./home-widget-viewer";
 import { NativeSymbol } from "./native-symbol";
 import { useWidgetHtml, WidgetViewer } from "./widget-viewer";
@@ -67,38 +69,31 @@ function WidgetSkeleton({ overlay = false }: { overlay?: boolean }) {
   );
 }
 
-function WidgetWebView({
-  html,
-  fullscreen = false,
-  bare = false,
-  onReady,
-}: {
-  html: string;
-  fullscreen?: boolean;
-  bare?: boolean;
-  /** First height report: the widget's content has painted. */
-  onReady?: () => void;
-}) {
+function WidgetWebView({ html, fullscreen = false }: { html: string; fullscreen?: boolean }) {
   const theme = useResolvedAppearance();
   const [height, setHeight] = useState(192);
   const frame = useRef<WebView>(null);
-  const [source] = useState(() => ({ html: buildWidgetDocument({ html, theme, bare }) }));
+  const page = useWidgetPage();
+  const [source] = useState(() => ({ html: buildWidgetDocument({ html, theme }) }));
   const themeScript = `window.postMessage(${JSON.stringify({ tangowWidgetTheme: theme })}, "*"); true;`;
   useEffect(() => {
     frame.current?.injectJavaScript(themeScript);
   }, [themeScript]);
-  return (
+  const webview = (
     <WebView
+      key={page.instance}
       ref={frame}
+      onContentProcessDidTerminate={page.terminate}
+      onLoad={fullscreen ? page.markPainted : undefined}
       onLoadEnd={() => frame.current?.injectJavaScript(themeScript)}
       source={source}
       originWhitelist={["*"]}
       onShouldStartLoadWithRequest={(request) => {
         if (request.url.startsWith("about:")) return true;
-        if (!bare && request.navigationType === "click") openWidgetLink(request.url);
+        if (request.navigationType === "click") openWidgetLink(request.url);
         return false;
       }}
-      onOpenWindow={bare ? undefined : ({ nativeEvent }) => openWidgetLink(nativeEvent.targetUrl)}
+      onOpenWindow={({ nativeEvent }) => openWidgetLink(nativeEvent.targetUrl)}
       scrollEnabled={fullscreen}
       bounces={false}
       overScrollMode="never"
@@ -108,11 +103,18 @@ function WidgetWebView({
         if (fullscreen) return;
         const measured = parseWidgetHeightMessage(event.nativeEvent.data);
         if (measured === null) return;
-        if (!bare) setHeight(Math.min(measured, 20_000));
-        onReady?.();
+        setHeight(Math.min(measured, 20_000));
+        page.markPainted();
       }}
-      style={[styles.webview, fullscreen || bare ? styles.fullscreen : { height, flex: 0 }]}
+      style={[styles.webview, fullscreen ? styles.fullscreen : { height, flex: 0 }]}
     />
+  );
+  if (fullscreen) return webview;
+  return (
+    <View>
+      <View style={page.painted ? null : styles.hidden}>{webview}</View>
+      {page.painted ? null : <WidgetSkeleton overlay />}
+    </View>
   );
 }
 
@@ -203,8 +205,6 @@ export function WidgetCard({
   const { t } = useI18n();
   const tokens = mobileTokens();
   const [expanded, setExpanded] = useState(false);
-  const [painted, setPainted] = useState(false);
-  const markPainted = useCallback(() => setPainted(true), []);
   const state = useWidgetHtml(artifactTarget, block.artifactId);
   // The bot's paper, exactly as its bubble draws it.
   const paper = {
@@ -223,22 +223,15 @@ export function WidgetCard({
           onPress={() => setExpanded(true)}
           accessibilityRole="button"
           accessibilityLabel={failure ?? block.title}
-          style={[styles.picture, { boxShadow: paper.boxShadow }]}
         >
-          {state.status === "ready" ? (
-            <View
-              accessibilityElementsHidden
-              pointerEvents="none"
-              style={[StyleSheet.absoluteFill, !painted && styles.hidden]}
-            >
-              <WidgetWebView key={block.artifactId} html={state.html} bare onReady={markPainted} />
-            </View>
-          ) : null}
           {error ? (
             <View style={styles.error}>{error}</View>
-          ) : state.status === "loading" || !painted ? (
-            <WidgetSkeleton overlay />
-          ) : null}
+          ) : (
+            <HomeWidgetPreview
+              html={state.status === "ready" ? state.html : undefined}
+              variant="chat"
+            />
+          )}
         </Pressable>
         {HAS_HOME_WIDGET ? <HomeWidgetLine id={block.homeWidgetId} /> : null}
         {expanded ? (
@@ -290,12 +283,7 @@ export function WidgetCard({
     <>
       <View style={[styles.card, paper]}>
         {header}
-        <View>
-          <View style={painted ? null : styles.hidden}>
-            <WidgetWebView key={block.artifactId} html={state.html} onReady={markPainted} />
-          </View>
-          {painted ? null : <WidgetSkeleton overlay />}
-        </View>
+        <WidgetWebView key={block.artifactId} html={state.html} />
       </View>
       <WidgetFullscreen
         visible={expanded}
@@ -310,11 +298,6 @@ export function WidgetCard({
 
 const styles = StyleSheet.create({
   homeWidget: { alignSelf: "flex-start", width: "100%", maxWidth: homeWidgetSize.width },
-  picture: {
-    aspectRatio: homeWidgetSize.width / homeWidgetSize.height,
-    borderRadius: radii.block,
-    overflow: "hidden",
-  },
   webview: { backgroundColor: "transparent" },
   fullscreen: { flex: 1 },
   skeleton: { height: 192, gap: 12, padding: 16 },

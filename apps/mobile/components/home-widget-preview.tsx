@@ -7,7 +7,7 @@ import { useMobileTokens, useResolvedAppearance } from "../lib/native";
 import { nativeTextStyle } from "../lib/typography";
 import { BotAvatar } from "./bot-avatar";
 import { useInboxNow } from "./home/inbox-provider";
-import { WidgetCardPage, WidgetPicture } from "./library/widget-card-page";
+import { WidgetPicture } from "./library/widget-card-page";
 
 function EmptyDrawing() {
   const { t } = useI18n();
@@ -29,18 +29,45 @@ function EmptyDrawing() {
   );
 }
 
-/** Only shelf pictures compete for the limited preview slots. The viewer and reply stay visible. */
+/** The three bars of the Home Screen widget's loading state, scaled with its canvas. */
+function Preparing({ scale }: { scale: number }) {
+  const tokens = useMobileTokens();
+  const backgroundColor = useResolvedAppearance() === "dark" ? tokens.well : tokens.muted;
+  const line = { backgroundColor, height: 14 * scale, borderRadius: radii.chip * scale };
+  return (
+    <View style={{ flex: 1, padding: 18 * scale, justifyContent: "space-between" }}>
+      <View style={{ ...line, width: "40%" }} />
+      <View
+        style={{
+          backgroundColor,
+          width: "70%",
+          height: 38 * scale,
+          borderRadius: radii.row * scale,
+        }}
+      />
+      <View style={{ ...line, width: "55%" }} />
+    </View>
+  );
+}
+
+/** Only nearby drawings mount a page. A file elsewhere on the shelf must never block one. */
 export function HomeWidgetPreview({
   html,
   live,
-  thumbnail = false,
+  variant,
 }: {
-  html: string | null;
+  html: string | null | undefined;
   live?: boolean;
-  thumbnail?: boolean;
+  variant?: "thumbnail" | "chat";
 }) {
   const [width, setWidth] = useState(0);
   const tokens = useMobileTokens();
+  const thumbnail = variant === "thumbnail";
+  const scale = width
+    ? width / homeWidgetSize.width
+    : thumbnail
+      ? sizes.capsule / homeWidgetSize.height
+      : 1;
   const shadows = shadowsForAppearance(useResolvedAppearance());
   return (
     <View
@@ -50,21 +77,18 @@ export function HomeWidgetPreview({
         aspectRatio: homeWidgetSize.width / homeWidgetSize.height,
         ...(thumbnail ? { height: sizes.capsule } : { width: "100%" }),
         backgroundColor: tokens.card,
-        borderRadius: (radii.block * width) / homeWidgetSize.width,
-        boxShadow: live === undefined && !thumbnail ? shadows.card : shadows.paperEdge,
+        borderRadius: radii.block * scale,
+        boxShadow:
+          variant === "chat"
+            ? shadows.bubble
+            : live === undefined && !thumbnail
+              ? shadows.card
+              : shadows.paperEdge,
         overflow: "hidden",
       }}
     >
-      {html === null ? (
-        <EmptyDrawing />
-      ) : (
-        width > 0 &&
-        (live === undefined ? (
-          <WidgetPicture html={html} homeWidth={width} />
-        ) : (
-          live && <WidgetCardPage html={html} homeWidth={width} />
-        ))
-      )}
+      {html === null ? <EmptyDrawing /> : <Preparing scale={scale} />}
+      {html && width > 0 && live !== false ? <WidgetPicture html={html} homeWidth={width} /> : null}
     </View>
   );
 }
