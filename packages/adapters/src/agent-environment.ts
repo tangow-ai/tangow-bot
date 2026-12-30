@@ -90,7 +90,8 @@ export async function allowedAgentEnvironment(
         (row) =>
           row.allBots ||
           row.allowedBots.some(
-            ({ selectedByUserId }) => selectedByUserId === userId || stillShared.has(selectedByUserId),
+            ({ selectedByUserId }) =>
+              selectedByUserId === userId || stillShared.has(selectedByUserId),
           ),
       )
       .map(({ name }) => name),

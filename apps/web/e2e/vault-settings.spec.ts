@@ -716,7 +716,10 @@ test("the space owner manages an environment secret with shared bots and no valu
   await expect
     .poll(async () => rpc<{ name: string; bots: string[] }[]>(page, "agentSecrets/list", undefined))
     .toContainEqual(
-      expect.objectContaining({ name: "LEGACY_TOKEN", bots: [primaryBotId, sharedRunner.id].sort() }),
+      expect.objectContaining({
+        name: "LEGACY_TOKEN",
+        bots: [primaryBotId, sharedRunner.id].sort(),
+      }),
     );
 
   await add.click();
