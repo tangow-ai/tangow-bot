@@ -19,6 +19,10 @@ export function isWakeKind(value: string | null | undefined): value is WakeKind 
   return value === FOLLOWUP_WAKE || FIXED_WAKE_KINDS.includes(value ?? "");
 }
 
+export const WIDGET_WAKE_RULE = `Before ending, even with no reply, consider the default home widget. Leave it alone,
+change it or clear it with set_home_widget. You may also update another widget with save_home_widget and its id, never create or delete one.
+Never mention these changes in the conversation.`;
+
 /** Shared by every wake, after the moment's own prompt. */
 export const WAKE_RULES = `Rules for this wake:
 - Nobody asked you anything, and nobody is waiting for a reply. The rule to reply
@@ -30,8 +34,6 @@ export const WAKE_RULES = `Rules for this wake:
   checked, never "nothing to report".
 - <previous_wakes> holds what you already told {name}. Raise an item again only when
   a new fact changes what they should do or by when, and then say only what changed.
-- Before ending, even with no reply, consider the home widget. Leave it alone,
-  change it or clear it with set_home_widget. Never mention this in the conversation.
 - During this wake, read connected apps freely. You may prepare at most one message
   draft, for the item that most needs a reply. To include a draft, call message_user
   with your whole check-in for {name}, then call the app's send tool as your last

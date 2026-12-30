@@ -145,6 +145,7 @@ const plain = z
     (s) => !/(?:<\/?[a-z!][^>]*>|\]\(|[a-z][\w+.-]*:\/\/|\bdata:[a-z]+\/|\bjavascript:\S)/i.test(s),
     "Use plain text without markup or links.",
   );
+export const HomeWidgetTitle = plain.trim().min(1);
 const summary = plain.refine((s) => s.trim().length > 0, "Write a short summary.");
 const instant = IsoDate.max(40);
 const unit = z.number().min(0).max(1);
