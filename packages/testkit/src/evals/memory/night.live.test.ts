@@ -21,6 +21,7 @@ import { loadAgentMemoryContext } from "../../../../adapters/src/memory-context.
 import { searchMemory } from "../../../../adapters/src/memory-search.js";
 import { memorySpaceChoices } from "../../../../adapters/src/memory-tools.js";
 import { MarkdownMemoryStore } from "../../../../memory/src/index.js";
+import { channelCases, seedChannelNight } from "./channel-night.js";
 import { gradeJournal, journals } from "./long-notes.js";
 import { householdCases, seedSharedNight } from "./shared-night.js";
 
@@ -154,6 +155,68 @@ describe.skipIf(!codex && process.env.VERIFY_NIGHT_EVAL !== "1")(
       url.pathname = `/${dbName}`;
       return createDb(url.href);
     }
+
+    it.concurrent.each(
+      channelCases.flatMap((scenario) =>
+        [1, 2, 3].map((attempt) => ({ scenario, id: scenario.id, attempt })),
+      ),
+    )(
+      "channel $id attempt $attempt",
+      async ({ scenario, id, attempt }) => {
+        const { prisma, pool } = await database(`channel_${id}_${attempt}`);
+        try {
+          const { userId, groupId, tomorrow } = await seedChannelNight(
+            prisma,
+            provider,
+            codex ? model : "sonnet",
+            scenario,
+          );
+          const trial = { calls: 0, stop: new AbortController() };
+          const deps = {
+            prisma,
+            secretStore: new EncryptedSecretStore("synthetic"),
+            runtime: new ModelCallRuntime(),
+          };
+          const review = (day: string) =>
+            observer.run(trial, () => memoryNight(deps, userId, new Date(day)));
+          await review("2026-03-11");
+          if (tomorrow) {
+            expect(await prisma.memory.count({ where: { groupId } })).toBe(0);
+            await prisma.sessionEntry.create({
+              data: { ...tomorrow, createdAt: new Date("2026-03-11T12:00Z") },
+            });
+            await review("2026-03-12");
+          }
+          const rows = await prisma.memory.findMany({
+            where: { groupId, replacedById: null, endedAt: null },
+            select: { text: true, sourceMessageId: true },
+          });
+          const report = {
+            trial,
+            rows,
+            failed: (await prisma.user.findUniqueOrThrow({ where: { id: userId } })).nightFailed,
+          };
+          writeFileSync(
+            join(output, `channel-${id}-${attempt}.json`),
+            JSON.stringify(report, null, 2),
+            { mode: 0o600 },
+          );
+          expect(report.failed).toBe(false);
+          expect(trial).toMatchObject({
+            calls: tomorrow || scenario.messages.length > 50 ? 2 : 1,
+            model,
+          });
+          expect(rows).toHaveLength(scenario.expected ? 1 : 0);
+          for (const detail of scenario.expected ?? []) expect(rows[0]!.text).toMatch(detail);
+          if (scenario.expected)
+            expect(rows[0]!.sourceMessageId).toBe(`msg-${scenario.messages.length - 1}`);
+        } finally {
+          await prisma.$disconnect();
+          await pool.end();
+        }
+      },
+      900000,
+    );
 
     it.concurrent.each(
       [1, 2, 3].flatMap((attempt) =>

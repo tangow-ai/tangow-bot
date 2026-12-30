@@ -11,6 +11,7 @@ export default defineConfig({
       // The auth error texts and the onboarding bots' lines are shared with the iPhone.
       include: [
         "src",
+        "../../packages/chat-ui/src/external-agents.ts",
         "../../packages/core/src/signup-policy.ts",
         "../../packages/contracts/src/onboarding-bots.ts",
       ],
