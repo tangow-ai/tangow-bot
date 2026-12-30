@@ -72,14 +72,19 @@ describe("libraryView", () => {
   const primaryBot = { botId: "bot-1", spaceId: "perso", name: "Scout" };
 
   it("only offers ideas until the first widget is visible on an enabled account", () => {
-    const rows = (widgets: HomeCard[], primary: typeof primaryBot | null = primaryBot) => {
-      const view = libraryView(ALL_SPACES, spaces, { perso: ok(), work: ok() }, TITLES, {
+    const rows = (
+      widgets: HomeCard[],
+      primary: typeof primaryBot | null = primaryBot,
+      filter = ALL_SPACES,
+    ) => {
+      const view = libraryView(filter, spaces, { perso: ok(), work: ok() }, TITLES, {
         widgets,
         primaryBot: primary,
       });
       return view.status === "ready" ? view.items.map((row) => row.type) : [];
     };
     expect(rows([])).toEqual([]);
+    expect(rows([{ ...main, shown: true }], primaryBot, "work")).toEqual([]);
     expect(rows([main], null)).toEqual([]);
     expect(rows([main])).toEqual(["title", "ideas"]);
     expect(rows([{ ...main, shown: true }])).toEqual(["title", "shelf"]);

@@ -64,13 +64,15 @@ export function libraryView(
   const seen = new Set<string>();
   const items: LibraryItem[] = [];
   // The server already orders shown widgets first and assigns the default to the primary space.
-  const cards = library?.widgets.filter(
-    (card) =>
-      (filter === ALL_SPACES || card.spaceId === filter) &&
-      (!card.isDefault || card.html !== null || card.shown),
-  );
-  // No default row means this account has never enabled widgets on iPhone.
-  if (library?.primaryBot && cards && library.widgets.some((widget) => widget.isDefault)) {
+  const available =
+    library?.widgets.filter((card) => !card.isDefault || card.html !== null || card.shown) ?? [];
+  const cards = available.filter((card) => filter === ALL_SPACES || card.spaceId === filter);
+  // Ideas belong to a first-time user, never to a space filter that hid real cards.
+  if (
+    library?.primaryBot &&
+    library.widgets.some((widget) => widget.isDefault) &&
+    (cards.length > 0 || available.length === 0)
+  ) {
     items.push(
       {
         type: "title",

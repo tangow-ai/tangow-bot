@@ -143,26 +143,12 @@ tags:
 - waitForAnimationToEnd
 - takeScreenshot: "04h-widget-default"
 - tapOn: "Close preview"
-# Studio has no widgets. The examples replace the cards and Try only fills the field.
+# Other spaces still have widgets, so filtering to Studio must not offer ideas.
 - tapOn:
     text: "Library.*"
     index: 0
 - tapOn: "Studio"
-- assertVisible: "Describe what you want to see.*"
-- assertNotVisible: "Spending, Shown · 2 versions"
-- waitForAnimationToEnd
-- takeScreenshot: "04i-widget-ideas"
-- tapOn:
-    text: "Try"
-    index: 0
-- assertVisible: "A widget that tells me when to leave.*"
-- waitForAnimationToEnd
-- takeScreenshot: "04j-widget-draft"
-- runFlow:
-    file: subflows/open-link.yaml
-    env:
-      LINK: "tangow:///"
-- tapOn: "Library"
+- assertNotVisible: "iOS widgets"
 - tapOn:
     text: "Library.*"
     index: 0

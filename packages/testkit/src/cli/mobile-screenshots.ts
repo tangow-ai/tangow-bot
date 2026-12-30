@@ -33,6 +33,7 @@ import {
   createThreadMessage,
   openRoutineSessionInTransaction,
 } from "@tangow/db";
+import mobile from "../../../../apps/mobile/app.json" with { type: "json" };
 import { sessionCookieHeader } from "../index.js";
 import { runProcess } from "./process.js";
 
@@ -91,7 +92,15 @@ async function main() {
 
   try {
     await waitForHealth(`${HOST_API_URL}/health`, 15_000);
-    for (const flow of ["screenshots", "notification-demo"]) {
+    for (const flow of ["screenshots", "widget-ideas", "notification-demo"]) {
+      // The final custom widget is gone and the default has expired.
+      if (flow === "widget-ideas") {
+        await handles.prisma.homeWidget.delete({ where: { id: fixture.spendingId } });
+        await handles.prisma.homeWidgetVersion.updateMany({
+          where: { widgetId: fixture.trainId },
+          data: { expiresAt: new Date() },
+        });
+      }
       await runProcess(
         "maestro",
         [
@@ -106,6 +115,8 @@ async function main() {
           "HTML",
           "--output",
           path.join(REPORT_DIR, `${flow}.html`),
+          "-e",
+          `APP_ID=${mobile.expo.ios.bundleIdentifier}`,
           "-e",
           `TANGOW_SCREENSHOT_EMAIL=${EMAIL}`,
           "-e",
@@ -495,6 +506,8 @@ async function seedFixture(app: App, prisma: PrismaClient) {
 
   return {
     botId: researcher.id,
+    spendingId: spending.id,
+    trainId: train.id,
     failedBotId: support.id,
     focusBotId: planner.id,
     groupId: group.id,

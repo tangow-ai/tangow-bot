@@ -1,0 +1,19 @@
+appId: ${APP_ID}
+name: First widget suggestions
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Researcher.*"
+    timeout: 30000
+- tapOn: "Library"
+- assertVisible: "Describe what you want to see.*"
+- assertNotVisible: "Spending, Shown · 2 versions"
+- waitForAnimationToEnd
+- takeScreenshot: "04i-widget-ideas"
+- tapOn:
+    text: "Try"
+    index: 0
+- assertVisible: "A widget that tells me when to leave.*"
+- assertVisible: "Send"
+- waitForAnimationToEnd
+- takeScreenshot: "04j-widget-draft"
