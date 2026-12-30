@@ -5874,6 +5874,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           if (name === "search_runs") {
             return searchRunsFromTool(deps, (callLog ?? runLog).runId, args, {
+              includeContactResults: await canUseRecords(),
               redact: (text) => redactSecrets(text, runSecrets),
             });
           }

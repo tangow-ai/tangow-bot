@@ -90,7 +90,7 @@ Tangow seals card numbers and contact details with the Vault secret store. Displ
 
 In a private conversation with your own bot, `list_secrets` shows only cards and contacts allowed for that bot in the current space. Channels cannot use them. Trusted routines set up in a private conversation can also use those entries. A card's billing contact ID appears only when the bot can use that contact too.
 
-Bots can use `read_contact` to read one allowed contact and fill a form. Contact fields pass through the model and can remain in run history, traces and your personal memory.
+Bots can use `read_contact` to read one allowed contact and fill a form. Contact fields pass through the model and can remain in run history, traces and your personal memory. Only runs allowed to read saved contacts can search past `read_contact` results. Contact details the bot copies into a reply remain visible in the conversation.
 
 For a purchase you request, an allowed bot can fill a saved card on the intended HTTPS checkout, including embedded payment forms. The number, expiry and security code go directly to the page. The run records the last four digits. A card field can pass the visibility check while another element covers it, and run activity shows the exact sites that received the card. Tangow notifies you after a card fill in a routine, and routines can make purchases while you're away. Your space's approval rules for tools still apply.
 

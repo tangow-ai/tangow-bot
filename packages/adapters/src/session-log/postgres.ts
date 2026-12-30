@@ -198,13 +198,17 @@ export class PostgresSessionLog implements SessionLog<Prisma.TransactionClient> 
     const found = await tx.$queryRaw<Array<{ id: string }>>`
       ${chain}, records AS (
         SELECT e.id, e.seq, e.type,
-          bool_or(e.type = 'tool.call') OVER (PARTITION BY e.payload ->> 'callId' ORDER BY e.seq) AS called
+          bool_or(e.type = 'tool.call') OVER calls AS called,
+          bool_or(e.type = 'tool.call' AND e.payload ->> 'name' = 'read_contact') OVER calls AS contact
         FROM chain c JOIN session_entries e ON e.id = c.id
         WHERE e.seq <= ${cursor.head.seq} AND e."runId" = ${runId} AND e."botId" = ${botId}
           AND e.type IN ('assistant.text', 'tool.call', 'tool.result', 'subagent', 'routine.finished')
+        WINDOW calls AS (PARTITION BY e.payload ->> 'callId' ORDER BY e.seq)
       )
       SELECT id FROM records
-      WHERE seq > ${cursor.after} AND type <> 'tool.call' AND (type <> 'tool.result' OR called)
+      WHERE seq > ${cursor.after} AND type <> 'tool.call'
+        AND (type <> 'tool.result' OR (called AND
+          (${input.scope.includeContactResults === true} OR contact IS NOT TRUE)))
       ORDER BY seq LIMIT ${RUN_SEARCH_SCAN_ENTRIES + 1}`;
     const ids = found.slice(0, RUN_SEARCH_SCAN_ENTRIES).map((row) => row.id);
     let more = found.length > ids.length;

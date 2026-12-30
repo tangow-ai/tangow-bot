@@ -120,13 +120,15 @@ describe("search_runs authorization and archive discovery", () => {
     await text(run, "Ready");
     return run;
   }
-  function search(callerId: string, args: unknown, redaction = unmasked) {
-    return searchRunsFromTool(
-      { prisma: database.prisma, sessionLog: log },
-      callerId,
-      args,
-      redaction,
-    );
+  function search(
+    callerId: string,
+    args: unknown,
+    redaction: typeof unmasked & { includeContactResults?: boolean } = unmasked,
+  ) {
+    return searchRunsFromTool({ prisma: database.prisma, sessionLog: log }, callerId, args, {
+      includeContactResults: false,
+      ...redaction,
+    });
   }
 
   it("finds a run older than twenty after compaction and retrieves its exact retained reference without a refetch", async () => {
@@ -185,7 +187,7 @@ describe("search_runs authorization and archive discovery", () => {
     ).toBe(false);
   });
 
-  it("the executor retrieves a retained receipt after compaction, posts it, and performs zero follow-up fetches", async () => {
+  it("recovers a receipt after compaction and filters saved contact results by caller", async () => {
     const c = await conversation();
     const root = await mkdtemp(path.join(tmpdir(), "tangow-search-executor-"));
     try {
@@ -209,7 +211,15 @@ describe("search_runs authorization and archive discovery", () => {
         create: { id: "default", defaultModelProvider: "scripted", defaultModelId: "scripted" },
         update: { defaultModelProvider: "scripted", defaultModelId: "scripted" },
       });
-      const old = await runOf(c, "Fetch the receipt");
+      const source = (prompt: string) =>
+        append({
+          sessionId: c.sessionId,
+          type: "user.message",
+          payload: { source: "app", blocks: [{ kind: "text", text: prompt }] },
+        });
+      const old = await runOf(c, "Fetch the receipt", {
+        sourceMessageId: (await source("Fetch the receipt")).id,
+      });
       await database.prisma.run.update({ where: { id: old.id }, data: { status: "queued" } });
       const web = new FakeWebProvider();
       const secret = 'fake-line-one"\\\nfake-line-two';
@@ -240,9 +250,23 @@ describe("search_runs authorization and archive discovery", () => {
           throw new Error("Unexpected memory import");
         },
       };
-      let currentId = old.id;
+      let webhookId: string | undefined;
       const requests: AgentRunRequest[] = [];
       const secretStore = new EncryptedSecretStore("fixture-only-key");
+      const email = "private-contact@example.test";
+      const contact = { kind: "contact", fullName: "Example Contact", emails: [email] } as const;
+      const contactId = crypto.randomUUID();
+      await database.prisma.vaultRecord.create({
+        data: {
+          id: contactId,
+          userId: c.bot.userId,
+          spaceId: c.bot.spaceId,
+          kind: "contact",
+          label: contact.fullName,
+          allBots: true,
+          ciphertext: await secretStore.seal(JSON.stringify(contact), contactId),
+        },
+      });
       const executor = createRunExecutor({
         prisma: database.prisma,
         sessionLog: log,
@@ -269,13 +293,33 @@ describe("search_runs authorization and archive discovery", () => {
           async *run(request): AsyncIterable<AgentRuntimeEvent> {
             requests.push(request);
             if (!request.executeTool) throw new Error("Missing executor dispatch");
-            if (currentId === old.id) {
+            if (request.runId === old.id) {
               await request.executeTool(
                 "web_fetch",
                 { url: "https://example.test/receipt" },
                 "fetch-1",
               );
+              expect(
+                await request.executeTool("read_contact", { id: contactId }, "read-contact"),
+              ).toEqual(contact);
             } else {
+              const searchArchive = (query: string, id: string) =>
+                request.executeTool!("search_runs", { runId: old.id, query }, id);
+              const contacts = await searchArchive(email, "search-contact");
+              if (request.runId === webhookId) {
+                expect(contacts).toEqual(await searchArchive("missing-id", "missing"));
+                expect(contacts).toMatchObject({ status: "ok", hits: [], nextCursor: null });
+                expect(await searchArchive("K731", "public-receipt")).toMatchObject({
+                  status: "ok",
+                  hits: [{ excerpt: expect.stringContaining("K731") }],
+                });
+                yield { type: "done", text: "" };
+                return;
+              }
+              expect(contacts).toMatchObject({
+                status: "ok",
+                hits: [{ excerpt: expect.stringContaining(email) }],
+              });
               const catalog = await request.executeTool(
                 "search_runs",
                 { query: "K731" },
@@ -325,7 +369,7 @@ describe("search_runs authorization and archive discovery", () => {
             yield {
               type: "done",
               text: "",
-              ...(currentId === old.id
+              ...(request.runId === old.id
                 ? {
                     privateFinalText: JSON.stringify({
                       version: 1,
@@ -372,8 +416,20 @@ describe("search_runs authorization and archive discovery", () => {
           coveredUpToSeq: EntrySeq.parse(compactedHead!.seq),
         },
       });
-      const current = await runOf(c, "What was the receipt?");
-      currentId = current.id;
+      const webhook = await runOf(c, "Search the archive", { trigger: "webhook" });
+      webhookId = webhook.id;
+      await database.prisma.run.update({ where: { id: webhook.id }, data: { status: "queued" } });
+      await executor.continueRun(webhook.id, "offline-worker");
+      expect(
+        await database.prisma.run.findUnique({
+          where: { id: webhook.id },
+          select: { status: true, error: true },
+        }),
+      ).toEqual({ status: "completed", error: null });
+
+      const current = await runOf(c, "What was the receipt?", {
+        sourceMessageId: (await source("What was the receipt?")).id,
+      });
       await database.prisma.run.update({ where: { id: current.id }, data: { status: "queued" } });
       await executor.continueRun(current.id, "offline-worker");
       expect(
@@ -395,9 +451,11 @@ describe("search_runs authorization and archive discovery", () => {
         }),
       ).toBe(0);
       expect(
-        requests[1]?.history.some(
-          (turn) => typeof turn.content === "string" && turn.content.includes("K731"),
-        ),
+        requests
+          .find((request) => request.runId === current.id)
+          ?.history.some(
+            (turn) => typeof turn.content === "string" && turn.content.includes("K731"),
+          ),
       ).toBe(false);
     } finally {
       await rm(root, { recursive: true, force: true });
@@ -748,7 +806,9 @@ describe("search_runs authorization and archive discovery", () => {
       },
     });
     const contactQuery = { runId: child.id, query: "private-contact" };
-    expect(await search(current.id, contactQuery)).toMatchObject({
+    expect(
+      await search(current.id, contactQuery, { ...unmasked, includeContactResults: true }),
+    ).toMatchObject({
       hits: [{ excerpt: '{"email":"private-contact@example.test"}' }],
     });
     const channel = await runOf(c, "Channel", { trigger: "messaging" });
