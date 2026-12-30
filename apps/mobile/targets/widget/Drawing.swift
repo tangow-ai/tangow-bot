@@ -270,6 +270,8 @@ private struct PrivateMask: ViewModifier {
 struct DrawingView: View {
   let drawing: Drawing
   let palette: Palette
+  @Environment(\.redactionReasons) private var reasons
+
   var body: some View {
     ViewThatFits(in: .vertical) {
       ForEach([1, 0.95, 0.9, 0.85, 0.8, 0.75] as [CGFloat], id: \.self) { scale in
@@ -280,7 +282,7 @@ struct DrawingView: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: placement(drawing.root))
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Text(verbatim: drawing.summary))
+    .accessibilityLabel(Text(verbatim: reasons.isEmpty ? drawing.summary : "Tangow"))
   }
 }
 
