@@ -13,6 +13,56 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:31
+msgid "In Claude, add a custom connector with this address."
+msgstr "Dans Claude, ajoutez un connecteur personnalisé avec cette adresse."
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:33
+msgid "Add this address as a remote MCP server in your app."
+msgstr "Ajoutez cette adresse comme serveur MCP distant dans votre application."
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:36
+msgid "Paste this in a terminal on your computer. Your browser will open so you can choose what to allow."
+msgstr "À coller dans un terminal, sur votre ordinateur. Son navigateur s’ouvre ensuite pour choisir les accès."
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:37
+msgid "Paste this in a terminal. Your browser will open so you can choose what to allow."
+msgstr "À coller dans un terminal. Votre navigateur s’ouvre ensuite pour choisir les accès."
+
+#: src/pages/ExternalAgentsSettings.tsx:279
+msgid "Claude can't reach this server over the internet."
+msgstr "Claude ne peut pas joindre ce serveur depuis internet."
+
+#: src/pages/ExternalAgentsSettings.tsx:116
+#: src/pages/ExternalAgentsSettings.tsx:155
+#: src/pages/ExternalAgentsSettings.tsx:219
+msgid "Connect an agent"
+msgstr "Connecter un agent"
+
+#: src/pages/ExternalAgentsSettings.tsx:259
+msgid "Couldn't copy."
+msgstr "Impossible de copier."
+
+#: src/pages/ExternalAgentsSettings.tsx:320
+msgid "Last used"
+msgstr "Dernière utilisation"
+
+#: src/pages/ExternalAgentsSettings.tsx:271
+msgid "Open Claude"
+msgstr "Ouvrir Claude"
+
+#: src/pages/ExternalAgentsSettings.tsx:330
+msgid "Revoke access"
+msgstr "Révoquer l’accès"
+
+#: src/pages/ExternalAgentsSettings.tsx:321
+msgid "Today at {time}"
+msgstr "Aujourd’hui à {time}"
+
 #: src/pages/OAuthConsent.tsx:98
 msgid "Allow"
 msgstr "Autoriser"
@@ -21,16 +71,17 @@ msgstr "Autoriser"
 msgid "Choose a space"
 msgstr "Choisir un espace"
 
-#: src/pages/ExternalAgentsSettings.tsx:47
 #: src/pages/OAuthConsent.tsx:137
 msgid "Configure {spaceName}"
 msgstr "Configurer {spaceName}"
 
+#: src/pages/ExternalAgentsSettings.tsx:117
+#: src/pages/ExternalAgentsSettings.tsx:128
 #: src/pages/settings-sections.ts:39
 msgid "External agents"
 msgstr "Agents externes"
 
-#: src/pages/ExternalAgentsSettings.tsx:116
+#: src/pages/ExternalAgentsSettings.tsx:171
 msgid "Couldn't load external agents."
 msgstr "Impossible de charger les agents externes."
 
@@ -38,36 +89,19 @@ msgstr "Impossible de charger les agents externes."
 msgid "Couldn't reach Tangow."
 msgstr "Impossible de joindre Tangow."
 
-#: src/pages/ExternalAgentsSettings.tsx:204
+#: src/pages/ExternalAgentsSettings.tsx:350
 msgid "Couldn't revoke access."
 msgstr "Impossible de révoquer l’accès."
 
-#: src/pages/ExternalAgentsSettings.tsx:154
+#: src/pages/ExternalAgentsSettings.tsx:42
 msgid "Never used"
 msgstr "Jamais utilisé"
 
-#: src/pages/ExternalAgentsSettings.tsx:140
-msgid "No external agents."
-msgstr "Aucun agent externe."
-
-#: src/pages/ExternalAgentsSettings.tsx:46
 #: src/pages/OAuthConsent.tsx:115
 msgid "Read your memory"
 msgstr "Consulter votre mémoire"
 
-#: src/pages/ExternalAgentsSettings.tsx:165
-msgid "Revoke access for {clientName}"
-msgstr "Révoquer l’accès de {clientName}"
-
-#: src/pages/ExternalAgentsSettings.tsx:164
-msgid "Revoke access for {clientName} in {spaceName}"
-msgstr "Révoquer l’accès de {clientName} dans {spaceName}"
-
-#: src/pages/ExternalAgentsSettings.tsx:192
-msgid "Revoke access for {revokingName} in {revokingSpace}?"
-msgstr "Révoquer l’accès de {revokingName} dans {revokingSpace} ?"
-
-#: src/pages/ExternalAgentsSettings.tsx:193
+#: src/pages/ExternalAgentsSettings.tsx:342
 msgid "Revoke access for {revokingName}?"
 msgstr "Révoquer l’accès de {revokingName} ?"
 
@@ -75,7 +109,8 @@ msgstr "Révoquer l’accès de {revokingName} ?"
 msgid "Start again from your external agent."
 msgstr "Recommencez depuis votre agent externe."
 
-#: src/pages/ExternalAgentsSettings.tsx:40
+#: src/pages/ExternalAgentsSettings.tsx:38
+#: src/pages/ExternalAgentsSettings.tsx:114
 #: src/pages/OAuthConsent.tsx:54
 msgid "Unnamed agent"
 msgstr "Agent sans nom"
@@ -1136,6 +1171,7 @@ msgstr "Occupé. Réessayez quand il sera inactif."
 msgid "Can't reach the server."
 msgstr "Impossible de joindre le serveur."
 
+#: src/pages/ExternalAgentsSettings.tsx:353
 #: src/components/ComputerMaintenanceActions.tsx:100
 #: src/components/ComputerUpdateProgress.tsx:259
 #: src/components/teach/TeachComputerOverlay.tsx:265
@@ -1485,6 +1521,7 @@ msgstr "Connecter une clé API"
 msgid "Connect MCP server “{name}”"
 msgstr "Connecter le serveur MCP « {name} »"
 
+#: src/pages/ExternalAgentsSettings.tsx:318
 #: src/components/integrations/IntegrationSetup.tsx:118
 #: src/pages/DecisionModelSettingsPanel.tsx:100
 #: src/pages/McpOAuthCallback.tsx:54
@@ -1558,10 +1595,12 @@ msgstr "Continuer en arrière-plan"
 msgid "Conversation cleared"
 msgstr "Conversation effacée"
 
+#: src/pages/ExternalAgentsSettings.tsx:254
 #: src/pages/SpaceGeneralSettings.tsx:265
 msgid "Copied"
 msgstr "Copié"
 
+#: src/pages/ExternalAgentsSettings.tsx:254
 #: src/components/DraftCard.tsx:302
 #: src/pages/shell/message-actions-sheet.tsx:76
 #: src/pages/shell/message-hover-actions.tsx:98
@@ -3595,6 +3634,7 @@ msgstr "Ou connecter une clé API"
 msgid "Or paste an API key"
 msgstr "Ou coller une clé API"
 
+#: src/pages/ExternalAgentsSettings.tsx:222
 #: src/pages/shell/library.tsx:418
 msgid "Other"
 msgstr "Autre"
@@ -4039,6 +4079,7 @@ msgstr "Résultat"
 msgid "Resume notifications"
 msgstr "Réactiver les notifications"
 
+#: src/pages/ExternalAgentsSettings.tsx:178
 #: src/pages/bot-page/page-kit.tsx:54
 #: src/pages/bot-page/page-kit.tsx:90
 #: src/pages/ComputerSettingsPanel.tsx:97
@@ -4068,6 +4109,7 @@ msgstr "Revenir à Tangow"
 msgid "rev {0}"
 msgstr "rév. {0}"
 
+#: src/pages/ExternalAgentsSettings.tsx:359
 #: src/pages/MessagingSettingsOverlay.tsx:337
 #: src/pages/SpaceGeneralSettings.tsx:281
 msgid "Revoke"
@@ -4307,6 +4349,7 @@ msgstr "Définir comme bot principal"
 msgid "Set up"
 msgstr "Configurer"
 
+#: src/pages/ExternalAgentsSettings.tsx:135
 #: src/pages/bot-page/BotPage.tsx:106
 #: src/pages/MessagingSettingsOverlay.tsx:374
 #: src/pages/SettingsOverlay.tsx:152
@@ -4710,6 +4753,7 @@ msgstr "à <0>{recipient}</0>"
 msgid "To:"
 msgstr "À :"
 
+#: src/pages/ExternalAgentsSettings.tsx:42
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
 #: src/pages/shell/image-viewer.tsx:265
@@ -4755,6 +4799,7 @@ msgstr "Saisissez votre réponse"
 msgid "Unassigned"
 msgstr "Non attribué"
 
+#: src/pages/ExternalAgentsSettings.tsx:280
 #: src/components/SoftwareUpdateSection.tsx:272
 #: src/pages/bot-page/SettingDetails.tsx:134
 msgid "Unavailable"

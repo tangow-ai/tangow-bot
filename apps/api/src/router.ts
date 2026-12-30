@@ -466,6 +466,7 @@ export interface RouterDeps {
   auth: Auth;
   /** External agents authorized over OAuth. */
   externalAgents: ExternalAgents;
+  mcpEndpoint: string | null;
   jobs: JobPublisher;
   sandbox: SandboxProvider;
   workerLifecycle?: Pick<WorkerLifecycle, "releaseOwnerWorkers" | "sweepVolumes">;
@@ -1049,6 +1050,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       ),
     },
     oauthGrants: {
+      endpoint: authed.oauthGrants.endpoint.handler(() => deps.mcpEndpoint),
       list: authed.oauthGrants.list.handler(({ context }) =>
         deps.externalAgents.list(context.actor.userId),
       ),

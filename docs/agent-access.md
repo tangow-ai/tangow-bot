@@ -44,32 +44,32 @@ Your server must be reachable on one public origin, and that origin must be the 
 
 ## Connect a client
 
+Open Settings → External agents on web, desktop or mobile. Choose Connect an agent if you already have one. Copy the command for your computer or share it from your phone. The examples below use a sample server.
+
 Each client registers itself with your server (dynamic client registration), opens your browser to sign in, and asks which space to configure when several qualify. Choose the space and the access, then select Allow.
 
 | Client | Connection | Checked |
 | --- | --- | --- |
-| [Claude Code](https://code.claude.com/docs/en/mcp) | From your machine | CLI reference checked 2026-12-29 |
-| [Codex CLI](https://developers.openai.com/codex/cli/reference/) | From your machine | CLI reference checked 2026-12-29 |
+| [Claude Code](https://code.claude.com/docs/en/mcp) | From your machine | 2.1.358, scope discovery checked 2026-12-30 |
+| [Codex CLI](https://developers.openai.com/codex/cli/reference/) | From your machine | 0.180.0, scope discovery checked 2026-12-30 |
 | Cursor desktop | From your machine | Not verified, see Cursor's MCP documentation |
 | [Claude.ai and Claude Desktop](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | From Anthropic's cloud | 2026-12-12, no version shown on the manual |
 
 ### Claude Code
 
 ```sh
-claude mcp add --transport http tangow https://tangow.example.com/mcp
-claude mcp login tangow
+claude mcp add --scope user --transport http tangow https://tangow.example.com/mcp; claude mcp login tangow
 ```
 
-You can also run `/mcp` in Claude Code, pick the server and sign in from there. `claude mcp remove tangow` forgets the connection on your machine but does not revoke it in Tangow. You can [revoke access](#revoke-access) there.
+You can also run `/mcp` in Claude Code, pick the server and sign in from there. `claude mcp remove --scope user tangow` forgets the connection on your machine but does not revoke it in Tangow. You can [revoke access](#revoke-access) there.
 
 ### Codex CLI
 
 ```sh
 codex mcp add tangow --url https://tangow.example.com/mcp
-codex mcp login tangow --scopes offline_access,tangow:memory,tangow:configure
 ```
 
-If adding the server already opened the browser and you approved access, skip the login command. To request memory alone, omit `,tangow:configure` from the scopes. The `offline_access` scope lets the client refresh its credentials.
+Both CLIs request the two permissions advertised by Tangow and `offline_access` for refresh tokens. Choose only the permissions you want when you sign in. Run `codex mcp login tangow` only if the browser did not open or you want to reconnect.
 
 ### Cursor desktop
 
@@ -85,7 +85,7 @@ Ask the agent to run `list_bots` for the space you chose, or use `ask_memory` to
 
 ## Revoke access
 
-Open Settings → Account → External agents on web or desktop, find the client, then select Revoke. The client's next call fails right away.
+Open Settings → External agents on web, desktop or mobile. Select the agent, choose Revoke access and confirm with Revoke. The client's next call fails right away.
 
 - Reconnecting a client can register it again as a new app. Revoke the old entry separately.
 - Each approval is interactive. Nothing connects without you in the browser.
@@ -93,4 +93,4 @@ Open Settings → Account → External agents on web or desktop, find the client
 
 ## For maintainers
 
-Before a release, connect each client above with a fresh registration (public HTTPS for the cloud clients), revoke it, remove the test connection, and correct this page where a manual has moved on. Record the client version or the ISO date next to its row. The CLI commands above were checked against the manuals. A live client sign-in still needs to be verified.
+Before a release, connect each client above with a fresh registration (public HTTPS for the cloud clients), revoke it, remove the test connection, and correct this page where a manual has moved on. Record the client version or the ISO date next to its row. Both CLIs completed sign-in against a local test server. Verify public HTTPS sign-in separately.
