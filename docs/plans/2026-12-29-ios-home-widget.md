@@ -51,6 +51,17 @@ Le bot envoie une description de l'interface, jamais du code exécuté sur le t�
 
 **Le style est libre.** Le bot choisit un univers adapté au sujet : panneau de gare, ciel, courbe de marée. Le style de l'app sert de repli quand le sujet n'en appelle aucun. Dans tous les cas, le widget reste lisible en clair, en sombre et en mode teinté.
 
+**La mise en page a des repères.** Le bot les reçoit avec l'outil. Ils portent sur la lisibilité, jamais sur le style :
+
+- le texte reste à 16 pt des bords, un dessin peut aller jusqu'au bord ;
+- un fait principal, puis quatre lignes courtes au plus ;
+- trois tailles de texte au plus, jamais sous 11 pt ;
+- des espaces serrés entre ce qui va ensemble, plus larges entre les groupes ;
+- un seul bord gauche, les montants alignés à droite ;
+- la hauteur est remplie : avec peu à dire, on agrandit.
+
+Si le bot oublie la marge, le serveur met 16 pt. Le reste n'est pas imposé.
+
 Le code ne fait que protéger : taille maximale, date d'expiration, éléments à masquer quand l'iPhone est verrouillé, repli lisible si l'app ne connaît pas une brique.
 
 ### Premier essai
