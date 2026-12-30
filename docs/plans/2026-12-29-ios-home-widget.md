@@ -88,6 +88,7 @@ Ces outils n'existent que pour les personnes qui ont l'app iPhone. Les autres n'
 Règles décidées :
 
 - Un bot lit et modifie les widgets de son espace. Le bot principal les voit tous, widget par défaut compris.
+- Un bot crée et modifie aussi des widgets dans un groupe, quand c'est sa propre personne qui le lui demande. Le widget par défaut ne change que dans la conversation privée du bot principal.
 - À chaque réveil, le bot a trois bonnes réponses : changer le contenu, ne rien toucher, ou revenir à l'état vide. Il vide le widget quand rien ne mérite d'être montré, ou quand le contenu affiché n'est plus pertinent et que rien ne le remplace.
 - Un réveil peut mettre à jour un widget, jamais en supprimer un. Il n'écrit rien dans la conversation quand il le fait.
 - Le widget se met à jour aussi quand l'iPhone est verrouillé, dès le premier déverrouillage après un redémarrage.
