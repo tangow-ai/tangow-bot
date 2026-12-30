@@ -312,9 +312,13 @@ export async function deleteGroupMemory(
 ) {
   return db.$transaction(async (tx) => {
     if (!(await lockGroupMemory(tx, actor, groupId))) throw new IsolationError();
-    const { count } = await tx.memory.deleteMany({
-      where: { id, ...activeMemories(actor, { scope: "group", groupId }) },
-    });
+    const [creator] = await tx.$queryRaw<{ dreamOn: boolean }[]>`
+      SELECT u."dreamOn" FROM "user" u JOIN chat_groups g ON g."userId" = u.id
+      WHERE g.id = ${groupId} FOR UPDATE OF u`;
+    const where = { id, ...activeMemories(actor, { scope: "group", groupId }) };
+    const { count } = creator?.dreamOn
+      ? await tx.memory.updateMany({ where, data: { endedAt: new Date() } })
+      : await tx.memory.deleteMany({ where });
     if (!count) throw new IsolationError();
     return { ok: true as const };
   });

@@ -8,6 +8,7 @@ import {
   Gauge,
   KeyRound,
   Monitor,
+  Plug,
   SlidersHorizontal,
   UserRound,
   Volume2,
@@ -15,7 +16,13 @@ import {
 import { desktopBridge } from "../lib/desktop";
 
 /** Settings that follow the person across spaces. */
-export const ACCOUNT_SETTINGS_SECTIONS = ["profile", "providers", "memory", "updates"] as const;
+export const ACCOUNT_SETTINGS_SECTIONS = [
+  "profile",
+  "providers",
+  "external-agents",
+  "memory",
+  "updates",
+] as const;
 
 /** Settings that belong to the active space. */
 export const SPACE_SETTINGS_SECTIONS = ["space", "models", "voice", "computer", "usage"] as const;
@@ -29,6 +36,7 @@ export const SETTINGS_NAV: Record<SettingsSection, { label: MessageDescriptor; i
   {
     profile: { label: msg`Profile`, icon: UserRound },
     providers: { label: msg`Connections`, icon: KeyRound },
+    "external-agents": { label: msg`External agents`, icon: Plug },
     updates: { label: msg`Updates`, icon: CloudDownload },
     space: { label: msg`General`, icon: SlidersHorizontal },
     models: { label: msg`Models`, icon: Cpu },

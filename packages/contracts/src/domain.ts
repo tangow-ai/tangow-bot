@@ -99,8 +99,13 @@ export const BotSchema = z.object({
   spawnKey: z.string().nullable(),
   /** False on a bot someone else shared with you: `threadId` is then your own thread with it. */
   isOwner: z.boolean(),
+  /** Sharing state for the owner, absent on older servers. */
+  isShared: z.boolean().optional(),
 });
 export type Bot = z.infer<typeof BotSchema>;
+
+export const PRIMARY_BOT_SHARING_CONFLICT =
+  "Confirm that you want to stop sharing this bot before making it primary.";
 
 /** Who besides its owner uses a bot: nobody, everyone in its Space, or the people listed. */
 export const BotVisibilitySchema = z.enum(["private", "space", "people"]);
@@ -1489,6 +1494,8 @@ export const MeSchema = z.object({
   nightStartedAt: z.string().nullable().optional(),
   nightEndedAt: z.string().nullable().optional(),
   nightFailed: z.boolean().optional(),
+  /** Names of the bots the last review could not read. */
+  nightFailedBots: z.array(z.string()).optional(),
   memoryModel: MemoryModelSchema.nullable().optional(),
   userId: Id,
   email: z.string().email(),

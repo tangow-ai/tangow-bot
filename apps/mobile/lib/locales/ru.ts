@@ -1,4 +1,29 @@
 export const RU_MESSAGES: Record<string, string> = {
+  "Add this address as a remote MCP server in your app.":
+    "Добавьте этот адрес в приложение как удалённый MCP-сервер.",
+  "Claude can't reach this server over the internet.":
+    "Этот сервер недоступен для Claude через интернет.",
+  "Configure {spaceName}": "Настроить {spaceName}",
+  "Connect an agent": "Подключить агента",
+  "Couldn't copy.": "Не удалось скопировать.",
+  "Couldn't revoke access.": "Не удалось отозвать доступ.",
+  "External agents": "Внешние агенты",
+  "In Claude, add a custom connector with this address.":
+    "В Claude добавьте свой коннектор с этим адресом.",
+  "Last used": "Последнее использование",
+  "Never used": "Ещё не использовался",
+  "Open Claude": "Открыть Claude",
+  "Paste this in a terminal on your computer. Your browser will open so you can choose what to allow.":
+    "Вставьте команду в терминал на компьютере. В открывшемся браузере выберите разрешения.",
+  "Read your memory": "Читать вашу память",
+  Revoke: "Отозвать",
+  "Revoke access": "Отозвать доступ",
+  "Revoke access for {revokingName}?": "Отозвать доступ для {revokingName}?",
+  "Unnamed agent": "Агент без имени",
+  "View, create and update your bots, channels, routines and skills in this space.":
+    "Просматривать, создавать и изменять ваших ботов, каналы, процедуры и навыки в этом пространстве.",
+  "Your memories and your conversations with your bots, in all your spaces.":
+    "Ваши воспоминания и переписка с вашими ботами во всех ваших пространствах.",
   Effort: "Усилие",
   Routing: "Маршрутизация",
   Requested: "Запрошено",
@@ -258,6 +283,11 @@ export const RU_MESSAGES: Record<string, string> = {
   Copy: "Копировать",
   "Select text": "Выделить текст",
   More: "Ещё",
+  "Set {name} as primary bot?": "Сделать {name} основным ботом?",
+  "{name} will no longer be shared. Other people will lose access.":
+    "Общий доступ к боту {name} будет закрыт. Другие пользователи потеряют доступ.",
+  "Stop sharing": "Закрыть доступ",
+  "Set as primary": "Сделать основным ботом",
   "Set as primary bot": "Сделать основным ботом",
   "Could not set the primary bot": "Не удалось сделать бота основным",
   "Could not archive bot": "Не удалось заархивировать бота",
@@ -428,6 +458,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Reviewing now": "Идёт проверка",
   "Last review {date}": "Последняя проверка {date}",
   "Last review failed": "Не удалось завершить проверку",
+  "Last review failed for {bots}": "Не удалось завершить проверку: {bots}",
   "Removed {count}": "Удалено {count}",
   "Removed {count}, collapsed": "Удалено {count}, список свёрнут",
   "Removed {date}": "Удалено {date}",

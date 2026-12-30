@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "nightFailedBotIds" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
