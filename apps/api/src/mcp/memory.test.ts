@@ -20,6 +20,7 @@ import { Hono } from "hono";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
+import { formatWebhookPrompt } from "../webhook-inbound.js";
 import { mountMcp } from "./http.js";
 
 const env = { signupsEnabled: "true", signupAllowlist: undefined };
@@ -200,19 +201,17 @@ it("limits memory-only clients to two read tools and refuses direct calls across
   const { tools } = await memory.listTools();
   expect(tools.map((t) => t.name).sort()).toEqual(["ask_memory", "read_messages"]);
   expect(tools.every((t) => t.annotations?.readOnlyHint)).toBe(true);
-  expect(
-    (
-      await memory.callTool({
-        name: "create_bot",
-        arguments: { name: "Unwanted", instructions: "You help." },
-      })
-    ).isError,
-  ).toBe(true);
+  await expect(
+    memory.callTool({
+      name: "create_bot",
+      arguments: { name: "Unwanted", instructions: "You help." },
+    }),
+  ).rejects.toThrow("Tool create_bot not found");
   await memory.close();
   const config = await connect(["tangow:configure"]);
-  expect(
-    (await config.callTool({ name: "read_messages", arguments: { bot: person.botId } })).isError,
-  ).toBe(true);
+  await expect(
+    config.callTool({ name: "read_messages", arguments: { bot: person.botId } }),
+  ).rejects.toThrow("Tool read_messages not found");
   await config.close();
 });
 
@@ -326,6 +325,24 @@ it("stops the running search when the HTTP client disconnects", async () => {
   await client.close();
 });
 
+it("explains how to restore a missing model without attempting a run", async () => {
+  const descriptor = runtime.describe();
+  const descriptorSpy = vi.spyOn(runtime, "describe").mockReturnValue({
+    ...descriptor,
+    capabilities: { ...descriptor.capabilities, scripted: false },
+  });
+  const run = vi.spyOn(runtime, "run");
+  try {
+    expect((await call("ask_memory", { question })).content[0]?.text).toContain(
+      "connect one in Tangow",
+    );
+    expect(run).not.toHaveBeenCalled();
+  } finally {
+    descriptorSpy.mockRestore();
+    run.mockRestore();
+  }
+});
+
 it("cannot wake a missing primary or send a local-only bot's history to a model", async () => {
   const { prisma } = database;
   const {
@@ -340,7 +357,9 @@ it("cannot wake a missing primary or send a local-only bot's history to a model"
       data: { modelProvider: "local", modelId: "offline" },
     });
     expect((await call("ask_memory", { question })).isError).toBe(true);
-    expect((await call("read_messages", { bot: botId })).content[0]?.text).toContain("local model");
+    expect((await call("read_messages", { bot: botId })).content[0]?.text).toContain(
+      "local or unavailable model",
+    );
     await prisma.user.update({ where: { id: userId }, data: { primaryBotId: null } });
     const missing = await call("ask_memory", { question });
     expect(missing.content[0]?.text).toMatch(/main bot/i);
@@ -409,20 +428,85 @@ it("reads only eligible own bots by id or exact name and disambiguates across sp
 });
 
 describe("reading messages", () => {
-  it("finds messages behind more tool steps than a thread page holds", async () => {
-    const run = await startRun();
-    await commit(async (tx) => {
-      await say(tx, run.id, TEXT("Before the steps."));
-      for (let step = 0; step < 210; step++) {
-        await appendSessionEntryInTransaction(tx, {
-          sessionId: person.sessionId,
-          botId: person.botId,
+  it("returns a routine's visible report without exposing failed work", async () => {
+    const { sessionId, botId } = person;
+    const usage = { inputTokens: 4, outputTokens: 2 };
+    for (const payload of [
+      { status: "completed", usage, result: "Two meetings today." },
+      { status: "failed", usage, error: "Timed out", result: "Incomplete draft" },
+    ] as const) {
+      const run = await startRun({ trigger: "routine" });
+      await commit((tx) =>
+        appendSessionEntryInTransaction(tx, {
+          sessionId,
+          botId,
           runId: run.id,
-          type: "assistant.reasoning",
-          payload: { text: `step ${step}` },
+          type: "routine.finished",
+          payload,
+        }),
+      );
+    }
+    const read = await result("read_messages", { bot: botId });
+    expect(read.messages).toMatchObject([{ from: "bot", text: "Two meetings today." }]);
+  });
+
+  it("keeps card text, answers and direct chat but excludes delivery payloads and private proposals", async () => {
+    const { sessionId, botId } = person;
+    await commit(async (tx) => {
+      await appendSessionEntryInTransaction(tx, {
+        sessionId,
+        botId,
+        type: "effect.requested",
+        payload: {
+          effectId: "approve",
+          effectKind: "send_email",
+          proposal: { to: "private@example.test" },
+          card: { kind: "ask", text: "Send the report?" },
+        },
+      });
+      for (const [source, text] of [
+        ["card", "Yes"],
+        ["channel", formatWebhookPrompt({ event: "build", payload: "Delivery data" })],
+        ["app", formatWebhookPrompt({ event: "build", payload: "Older delivery" })],
+        ["app", 'Run routine "Triage":\nCheck it\n\nInbound webhook payload:\nOlder payload'],
+        ["channel", "Got it"],
+        ["app", 'Run routine "Triage" for me'],
+        ["parent", "Internal request"],
+      ] as const) {
+        await appendSessionEntryInTransaction(tx, {
+          sessionId,
+          botId,
+          type: "user.message",
+          payload: { source, blocks: TEXT(text) },
         });
       }
     });
+    const read = await result("read_messages", { bot: botId });
+    expect(read.messages).toMatchObject([
+      { from: "bot", text: "Send the report?" },
+      { from: "user", text: "Yes" },
+      { from: "user", text: "Got it" },
+      { from: "user", text: 'Run routine "Triage" for me' },
+    ]);
+  });
+
+  it("finds messages behind more tool steps than a thread page holds", async () => {
+    const run = await startRun();
+    await commit((tx) => say(tx, run.id, TEXT("Before the steps.")));
+    // Keep each transaction comfortably below the timeout on a busy test worker.
+    for (let start = 0; start < 210; start += 30) {
+      await commit(async (tx) => {
+        for (let step = start; step < start + 30; step++) {
+          await appendSessionEntryInTransaction(tx, {
+            sessionId: person.sessionId,
+            botId: person.botId,
+            runId: run.id,
+            type: "assistant.reasoning",
+            payload: { text: `step ${step}` },
+          });
+        }
+      });
+    }
     expect(await result("read_messages", { bot: person.botId })).toMatchObject({
       messages: [{ text: "Before the steps." }],
     });

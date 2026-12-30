@@ -26,9 +26,6 @@ http://{$TANGOW_HOST:app.example.com} {
 	import cloudflare_only
 	encode zstd gzip
 
-	@authorization path /oauth/* /sign-in
-	header @authorization Content-Security-Policy "frame-ancestors 'none'"
-
 	handle /health {
 		reverse_proxy api:3100 {
 			import deploy_retry

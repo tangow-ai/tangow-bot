@@ -11,6 +11,31 @@ export const FR_MESSAGES: Record<string, string> = {
   "Use uppercase letters, digits or underscores, starting with a letter or underscore (64 characters max).":
     "Utilisez des majuscules, des chiffres ou des tirets bas. Commencez par une lettre ou un tiret bas (64 caractères max.).",
   Value: "Valeur",
+  "Add this address as a remote MCP server in your app.":
+    "Ajoutez cette adresse comme serveur MCP distant dans votre application.",
+  "Claude can't reach this server over the internet.":
+    "Claude ne peut pas joindre ce serveur depuis internet.",
+  "Configure {spaceName}": "Configurer {spaceName}",
+  "Connect an agent": "Connecter un agent",
+  "Couldn't copy.": "Impossible de copier.",
+  "Couldn't revoke access.": "Impossible de révoquer l’accès.",
+  "External agents": "Agents externes",
+  "In Claude, add a custom connector with this address.":
+    "Dans Claude, ajoutez un connecteur personnalisé avec cette adresse.",
+  "Last used": "Dernière utilisation",
+  "Never used": "Jamais utilisé",
+  "Open Claude": "Ouvrir Claude",
+  "Paste this in a terminal on your computer. Your browser will open so you can choose what to allow.":
+    "À coller dans un terminal, sur votre ordinateur. Son navigateur s’ouvre ensuite pour choisir les accès.",
+  "Read your memory": "Consulter votre mémoire",
+  Revoke: "Révoquer",
+  "Revoke access": "Révoquer l’accès",
+  "Revoke access for {revokingName}?": "Révoquer l’accès de {revokingName} ?",
+  "Unnamed agent": "Agent sans nom",
+  "View, create and update your bots, channels, routines and skills in this space.":
+    "Voir, créer et modifier vos bots, channels, routines et compétences dans cet espace.",
+  "Your memories and your conversations with your bots, in all your spaces.":
+    "Vos souvenirs et vos conversations avec vos bots, dans tous vos espaces.",
   Effort: "Effort",
   Routing: "Routage",
   Requested: "Demandé",

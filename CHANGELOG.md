@@ -15,12 +15,20 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-30
+
+#### Added
+
+- **External agents can now find Tangow’s bot design guide automatically.** With [configuration access](docs/agent-access.md#configure-a-space), agents that support MCP Skills can load `create-bot` when you ask for a bot or a team. Older agents can still read the same guide through a tool.
+- **Connect and manage external agents in Settings on web, desktop and mobile.** Copy the setup command or share it from your phone, check what each agent can access and when it last used Tangow, or revoke its access.
+- **Ask about your Tangow memories and set up bots from another agent.** On web or desktop, choose whether an [MCP client](docs/agent-access.md) can read memories and direct conversations across your spaces, configure bots, channels, routines and skills in one space, or both. Agents create a bot you clearly ask for right away, and propose a plan first for a team. The page shows where the access goes before you allow it. Revoke access in External agents.
+
 ### 2026-12-29
 
 #### Added
 
 - **Save website logins, API keys, cards, contact details and environment secrets in your Vault.** On web, desktop and mobile, choose which bots can sign in to a website using a private saved login with up to five websites and an optional username. Edit logins and API keys in place, and add instructions that tell your bots when to use them. You can also save API keys yourself or when a bot asks, choose which bots can use them, and share keys with people in your space. Save private cards with a security code and a linked billing contact, and save contact details with a structured address, multiple phones and emails. Let selected bots fill forms with saved contact details and use saved cards for purchases you request in private chats and routines. Routines notify you when they fill a card. Space owners can save environment variables there and choose which bots can use them. [About the Vault](docs/bot-secrets.md).
-
+- **Nightly review now saves decisions in channels you created.** On web, desktop and mobile, everyone in the channel can find and correct them in Channel settings → Memory.
 - **Ask privately what your channels decided on web, desktop and mobile.** Your primary bot can look up saved decisions in any channel you belong to across spaces. Other bots can look them up in channels you share with them.
 - **Share photos and text with Tangow from the iPhone share sheet.** Send up to four photos, selected text or a link to a bot or group with an optional message. Photos are sent without their location.
 - **Channels now remember decisions across bots on web, desktop and mobile.** Everyone in the channel can add, correct or delete facts in Channel settings → Memory. Bots keep personal memories out of conversations with other people.
@@ -30,11 +38,13 @@ How to write an entry:
 
 - On web, desktop and mobile, only selected bots receive environment secrets on eligible runs started in Tangow, trusted routines and authorized background helpers, so webhooks and outside messages lose shell access to existing and new variables.
 - Bots can now fill embedded website forms on web, desktop and mobile.
+- On web, desktop and mobile, you can no longer share your primary bot, and choosing a shared bot as primary asks you to confirm that others will lose access.
 - On web, desktop and mobile, bots can now use memory in a channel while you’re the only person there, and adding another person stops ongoing runs and turns private memory off.
 
 #### Fixed
 
 - On web and desktop, dialogs opened over another window now dim the window behind them.
+- On web, desktop and mobile, nightly review now saves memories from your own conversations with shared bots and keeps them private to you.
 - On web, desktop and mobile, bots no longer lose the start of a busy channel conversation while there is still room for it.
 - On iPhone, messages scrolling under the top of a conversation, Home, Your turn and the Library now fade out smoothly instead of showing horizontal lines.
 

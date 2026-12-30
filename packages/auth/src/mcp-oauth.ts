@@ -80,8 +80,54 @@ function jsonResponse(status: number, body: unknown): Response {
   return Response.json(body, { status, headers: { "cache-control": "no-store" } });
 }
 
+/**
+ * Report only the destination, never the path or query of a callback. A custom scheme keeps its
+ * host: some, such as `x-safari-https`, open a website rather than an app.
+ */
+function returnDestination(query: URLSearchParams) {
+  const uri = new URL(query.get("redirect_uri")!);
+  if (uri.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(uri.hostname))
+    return { kind: "loopback" };
+  if (uri.protocol === "https:") return { kind: "https", host: uri.host };
+  return { kind: "scheme", scheme: uri.protocol.slice(0, -1), host: uri.host };
+}
+
+// Bound the public registration record, including optional lists and nested client metadata.
+function boundedRegistration(body: Fields) {
+  const name = body.client_name;
+  if (
+    name !== undefined &&
+    (typeof name !== "string" || name.length > 80 || /[\p{Cc}\p{Cf}]/u.test(name))
+  )
+    return false;
+  const fits = (value: unknown) => typeof value !== "string" || value.length <= 2048;
+  return Object.values(body).every((value) =>
+    Array.isArray(value) ? value.length <= 10 && value.every(fits) : fits(value),
+  );
+}
+
+async function pruneRegistrations(prisma: PrismaClient) {
+  const now = new Date();
+  const expired = { expiresAt: { lte: now } };
+  const cutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  // Both parent relations cascade. Keep a parent while any live token still references it.
+  await prisma.$transaction([
+    prisma.oauthAccessToken.deleteMany({ where: expired }),
+    prisma.oauthRefreshToken.deleteMany({ where: { ...expired, oauthaccesstokens: { none: {} } } }),
+    prisma.oauthClient.deleteMany({
+      where: {
+        createdAt: { lt: cutoff },
+        oauthconsents: { none: {} },
+        oauthaccesstokens: { none: {} },
+        oauthrefreshtokens: { none: {} },
+      },
+    }),
+  ]);
+}
+
 function hasOAuthQueryField(contentType: string, text: string): boolean {
-  if (contentType.includes("json")) {
+  const type = contentType.toLowerCase();
+  if (type.includes("json")) {
     try {
       const body: unknown = JSON.parse(text);
       return isRecord(body) && "oauth_query" in body;
@@ -89,7 +135,7 @@ function hasOAuthQueryField(contentType: string, text: string): boolean {
       return false;
     }
   }
-  if (contentType.includes("x-www-form-urlencoded")) {
+  if (type.includes("x-www-form-urlencoded")) {
     return new URLSearchParams(text).has("oauth_query");
   }
   return text.includes("oauth_query");
@@ -210,6 +256,9 @@ export function createMcpOAuthHandler(
     const body = await readJson(request);
     if ("oauth_query" in body) throw invalidRequest();
     const method = body.token_endpoint_auth_method;
+    const metadata = JSON.stringify(body);
+    if (Buffer.byteLength(metadata) > 32 * 1024 || !boundedRegistration(body))
+      throw new HttpError(400, "invalid_client_metadata");
     if (
       method !== undefined &&
       !(typeof method === "string" && (MCP_AUTH_METHODS as readonly string[]).includes(method))
@@ -218,12 +267,19 @@ export function createMcpOAuthHandler(
     }
     const headers = withoutCookies(request);
     headers.delete("authorization");
-    return callProvider(requestWith(request, headers, JSON.stringify(body)));
+    const response = await callProvider(requestWith(request, headers, metadata));
+    if (response.ok) {
+      // A cleanup failure must not make a client repeat a successful registration.
+      await pruneRegistrations(prisma).catch(() =>
+        console.warn("OAuth registration cleanup failed"),
+      );
+    }
+    return response;
   };
 
   const formEndpoint = async (request: Request, fields: readonly string[], source: boolean) => {
     const contentType = request.headers.get("content-type") ?? "";
-    if (!contentType.includes("x-www-form-urlencoded")) throw invalidRequest();
+    if (!contentType.toLowerCase().includes("x-www-form-urlencoded")) throw invalidRequest();
     const received = new URLSearchParams(await request.clone().text());
     if (received.has("oauth_query")) throw invalidRequest();
     const forwarded = new URLSearchParams();
@@ -372,6 +428,7 @@ export function createMcpOAuthHandler(
     if (!choice) throw conflict();
     return jsonResponse(200, {
       clientName: client.name ?? null,
+      destination: returnDestination(query),
       space: choice,
       scopes: accessScopesOf(scopesOf(query.get("scope"))),
     });

@@ -4,6 +4,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
+    "./external-agents": "./src/external-agents.ts",
     "./memory": "./src/memory.ts",
     "./harness-auth": "./src/harness-auth.ts",
     "./ask-card": "./src/ask-card.ts",

@@ -38,7 +38,7 @@ export async function memoryHarness(
     classify: "everyday",
   });
   signal.throwIfAborted();
-  if ("error" in selected) throw new Error(selected.error);
+  if ("error" in selected) return selected;
   return {
     bindRun,
     model: selected.model,

@@ -5,8 +5,10 @@ import type {
   ConnectionCatalogItem,
   McpServer,
 } from "@tangow/contracts";
+import { PRIMARY_BOT_SHARING_CONFLICT } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
 import {
+  choosePrimaryBot,
   declareApp,
   givableSkills,
   keyAudienceLabel,
@@ -179,4 +181,20 @@ describe("vault keys", () => {
       "Everyone",
     );
   });
+});
+
+it("asks again on a stale private listing without retrying or treating other refusals as consent", async () => {
+  const bot = { isShared: false };
+  let requests = 0;
+  const result = await choosePrimaryBot(bot, async () => {
+    requests++;
+    throw new Error(PRIMARY_BOT_SHARING_CONFLICT);
+  });
+  expect(result).toBe("confirm");
+  expect(requests).toBe(1);
+  await expect(
+    choosePrimaryBot(bot, async () => {
+      throw new Error("Missing bot");
+    }),
+  ).rejects.toThrow("Missing bot");
 });

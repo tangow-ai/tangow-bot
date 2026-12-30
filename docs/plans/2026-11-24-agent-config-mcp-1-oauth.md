@@ -1,5 +1,7 @@
 # Authorize an MCP client and manage its access
 
+> Superseded. See [Agent access](../agent-access.md) for the current permissions, tools and setup.
+
 ## 1. Scope and vocabulary
 
 Authorize an external MCP client to configure one Tangow space using [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization), dynamic client registration (DCR), S256 PKCE and opaque tokens. Use the system browser and its cookies, including from Electron. Desktop shares the web settings panel. Mobile browsers need no Expo changes.

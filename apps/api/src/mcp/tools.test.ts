@@ -28,7 +28,7 @@ import { createRouter } from "../router.js";
 import { mountMcp } from "./http.js";
 
 const env = { signupsEnabled: "true", signupAllowlist: undefined };
-const GUIDE = new URL("./skills/team-design/SKILL.md", import.meta.url);
+const GUIDE = new URL("./skills/create-bot/SKILL.md", import.meta.url);
 const OWNER_INSTRUCTIONS = "seed-owner-private-instructions";
 const BOT_PREVIEW = "seed-bot-preview-text";
 const GROUP_PREVIEW = "seed-group-preview-text";
@@ -289,6 +289,21 @@ describe("MCP configuration tools", () => {
       crons: ["0 9 * * 1"],
     });
     const routineId = routine.structuredContent!.result.id as string;
+    expect(routine.structuredContent!.result).toEqual({
+      id: routineId,
+      botId,
+      name: "Morning",
+      prompt: "Summarize the news",
+      crons: ["0 9 * * 1"],
+      timezone: "Asia/Tokyo",
+      active: false,
+      notify: false,
+      webhookEnabled: false,
+      githubEnabled: false,
+      nextRunAt: null,
+      lastRunAt: null,
+      lastRunStatus: null,
+    });
     expect
       .soft((await tool("update_routine", { routineId, crons: ["85 9 * * *"] })).content[0]?.text)
       .toContain("Unknown timezone or schedule");
@@ -299,9 +314,7 @@ describe("MCP configuration tools", () => {
       timezone: "Asia/Tokyo",
     });
     const routines = await tool("list_routines", { botId });
-    expect(routines.structuredContent!.result.map((item: { id: string }) => item.id)).toEqual([
-      routineId,
-    ]);
+    expect(routines.structuredContent!.result).toEqual([edited.structuredContent!.result]);
 
     const skill = await tool("create_skill", {
       name: "greeter",
@@ -357,7 +370,41 @@ describe("MCP configuration tools", () => {
 
   it("explains refusals without returning provider errors or partial results", async () => {
     const schedule = { botId: ownBotId, name: "Schedule", prompt: "Summary", active: false };
+    const other = createRouterClient(router, {
+      context: { actor: { ...actor, userId: "owner", email: "owner@tangow.test" } },
+    });
+    const channel = await other.groups.create({
+      name: "Shared",
+      botIds: [sharedBotId],
+      userIds: [actor.userId],
+    });
+    const created = await tool("create_routine", { ...schedule, webhookEnabled: true });
+    const routineId = created.structuredContent!.result.id as string;
+    expect
+      .soft((await tool("update_routine", { routineId, webhookEnabled: false })).content[0]?.text)
+      .toContain("Add a schedule");
+    await database.prisma.routine.update({
+      where: { id: routineId },
+      data: { crons: ["@once"], webhookEnabled: false, lastRunAt: new Date() },
+    });
     for (const [name, args, reason] of [
+      [
+        "create_channel",
+        { name: "Duplicate", botIds: [ownBotId, ownBotId] },
+        "botIds must be distinct",
+      ],
+      [
+        "update_channel",
+        { channelId: channel.id, botIds: [ownBotId, ownBotId] },
+        "botIds must be distinct",
+      ],
+      ["update_channel", { channelId: channel.id, name: "New" }, "creator"],
+      ["update_routine", { routineId, active: true }, "already ran"],
+      [
+        "create_skill",
+        { name: "long", description: "Description", body: "x".repeat(100000) },
+        "100000",
+      ],
       ["update_bot", { botId: "missing", title: "New" }, "Call list_bots"],
       ["update_channel", { channelId: "missing", name: "New" }, "Call list_channels"],
       ["update_routine", { routineId: "missing", name: "New" }, "Call list_routines"],

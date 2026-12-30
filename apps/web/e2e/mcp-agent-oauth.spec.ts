@@ -104,6 +104,7 @@ async function botNames(page: Page, spaceId: string): Promise<string[]> {
 }
 
 async function capture(page: Page, testInfo: TestInfo, name: string) {
+  await page.mouse.move(0, 0);
   await captureScreenshot(page, testInfo, `${name}-desktop`);
   const desktop = page.viewportSize();
   await page.setViewportSize(PHONE);
@@ -124,6 +125,18 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
 
   const listener = await listenForCallback();
   try {
+    const settings = await openUserSettings(page, "external-agents");
+    const command = `claude mcp add --scope user --transport http tangow ${baseURL}/mcp; claude mcp login tangow`;
+    await expect(settings.locator("code")).toHaveText(command);
+    await settings.getByText("Codex", { exact: true }).click();
+    await expect(settings.locator("code")).toHaveText(`codex mcp add tangow --url ${baseURL}/mcp`);
+    await settings.getByText("Claude", { exact: true }).click();
+    await expect(
+      settings.getByText("Claude can't reach this server over the internet."),
+    ).toBeVisible();
+    await expect(settings.locator("code")).toHaveCount(0);
+    await settings.getByText("Other", { exact: true }).click();
+    await expect(settings.locator("code")).toHaveText(`${baseURL}/mcp`);
     const client = await startClient(baseURL!, listener.redirectUrl, EVERYTHING);
     // A client opens the system browser, which has no session of its own yet.
     const browserContext = await browser.newContext({ baseURL });
@@ -144,6 +157,7 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
     await expect(
       system.getByRole("heading", { name: "What can Local MCP client do?" }),
     ).toBeVisible();
+    await expect(system.getByText("Access goes to an app on this computer")).toBeVisible();
     await expect(system.getByRole("button", { name: "Allow" })).toBeDisabled();
     await capture(system, testInfo, "02-choose-access");
     await system.getByRole("switch", { name: "Read your memory" }).click();
@@ -162,12 +176,35 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
     expect(retried.access_token).toBe(refreshed.access_token);
     await browserContext.close();
 
-    const settings = await openUserSettings(page, "external-agents");
-    const row = settings.getByText("Local MCP client");
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    const row = settings.getByRole("button", { name: /Local MCP client/ });
     await expect(row).toBeVisible();
     await expect(settings.getByText("Read your memory · Configure Studio")).toBeVisible();
     await expect(settings.getByText("Never used")).toBeVisible();
     await capture(page, testInfo, "04-external-agents");
+    const connect = settings.getByRole("button", { name: "Connect an agent" });
+    // The local harness cannot advertise a public HTTPS origin. Intercept only this
+    // uncached RPC to prove that setup uses the server address even in a different window.
+    const endpoint = "https://tangow.example.com/mcp";
+    await page.route("**/rpc/oauthGrants/endpoint", (route) =>
+      route.fulfill({ json: { json: endpoint } }),
+    );
+    await connect.click();
+    await expect(settings.locator("code")).toHaveText(
+      `claude mcp add --scope user --transport http tangow ${endpoint}; claude mcp login tangow`,
+    );
+    await page.unroute("**/rpc/oauthGrants/endpoint");
+    await capture(page, testInfo, "05-connect");
+    await settings.getByText("Claude", { exact: true }).click();
+    await expect(settings.getByRole("link", { name: "Open Claude" })).toHaveAttribute(
+      "href",
+      "https://claude.ai/customize/connectors",
+    );
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await settings.getByRole("button", { name: "Copy", exact: true }).click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(endpoint);
+    await settings.getByRole("button", { name: "External agents", exact: true }).last().click();
+    await expect(connect).toBeFocused();
 
     // The agent configures the consented space, whatever space the request header names.
     const { spaces } = await rpc<{ spaces: { id: string; name: string }[] }>(
@@ -207,14 +244,30 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
     expect(await botNames(page, studio)).toContain("Agent Made");
     expect(await botNames(page, other)).not.toContain("Agent Made");
 
-    await page
-      .getByRole("button", { name: "Revoke access for Local MCP client in Studio" })
-      .click();
-    await expect(
-      page.getByRole("alertdialog").getByText("Revoke access for Local MCP client in Studio?"),
-    ).toBeVisible();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Revoke" }).click();
-    await expect(settings.getByText("No external agents.")).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(row).toContainText("Today");
+    await row.click();
+    await expect(settings.getByText("Connected", { exact: true })).toBeVisible();
+    await capture(page, testInfo, "06-detail");
+    const revoke = settings.getByRole("button", { name: "Revoke access" });
+    await revoke.click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog.getByText("Revoke access for Local MCP client?")).toBeVisible();
+    await capture(page, testInfo, "07-confirm");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(revoke).toBeFocused();
+    // Fail just the background list request. This uncached RPC cannot fail on demand in the fixture.
+    await page.route(
+      "**/rpc/oauthGrants/list",
+      (route) => route.fulfill({ status: 503, json: { error: "temporarily_unavailable" } }),
+      { times: 1 },
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(settings.getByText("Couldn't load external agents.")).toBeVisible();
+    await expect(revoke).toBeFocused();
+    await revoke.click();
+    await dialog.getByRole("button", { name: "Revoke" }).click();
+    await expect(settings.locator("code")).toHaveText(command);
     await expect(client.refresh(refreshed.refresh_token!)).rejects.toThrow();
     // The same bearer is refused at once, even with the app's cookies on the request.
     const afterRevoke = await page.request.post("/mcp", {
@@ -230,7 +283,7 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
 test("memory alone skips the space picker and shows no space in External agents", async ({
   page,
   baseURL,
-}) => {
+}, testInfo) => {
   await signup(page, `mcp-memory-${Date.now()}@tangow.test`, PASSWORD, "Memory Owner");
   await completeOnboarding(page);
   await rpc(page, "spaces/create", { name: "Studio" });
@@ -242,6 +295,20 @@ test("memory alone skips the space picker and shows no space in External agents"
       "offline_access tangow:memory",
     );
     const consent = await page.context().newPage();
+    // The same client name, but the access would leave this computer. Safari opens the first
+    // address as a website although it is not an https link.
+    for (const address of ["x-safari-https://agent.example.com", "https://agent.example.com"]) {
+      const hosted = await startClient(
+        baseURL!,
+        `${address}/callback`,
+        "offline_access tangow:memory",
+      );
+      await consent.goto(hosted.authorizationUrl.href);
+      await expect(
+        consent.getByText(`Access goes to ${address.replace(/^https:\/\//, "")}`, { exact: true }),
+      ).toBeVisible();
+    }
+    await capture(consent, testInfo, "08-hosted-agent");
     await consent.goto(client.authorizationUrl.href);
     await expect(consent.getByRole("switch")).toHaveCount(1);
     await expect(consent.getByRole("button", { name: "Allow" })).toBeDisabled();
@@ -252,9 +319,11 @@ test("memory alone skips the space picker and shows no space in External agents"
     await consent.close();
     const settings = await openUserSettings(page, "external-agents");
     await expect(settings.getByText("Read your memory", { exact: true })).toBeVisible();
-    await expect(
-      settings.getByRole("button", { name: "Revoke access for Local MCP client", exact: true }),
-    ).toBeVisible();
+    const row = settings.getByRole("button", { name: /Local MCP client/ });
+    await row.click();
+    await expect(settings.getByText(/Configure /)).toHaveCount(0);
+    await settings.getByRole("button", { name: "External agents", exact: true }).last().click();
+    await expect(row).toBeFocused();
   } finally {
     await listener.close();
   }

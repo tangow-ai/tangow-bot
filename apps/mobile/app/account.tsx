@@ -306,24 +306,25 @@ export default function Account() {
             </View>
             <Chevron />
           </Pressable>
-          <View style={styles.separator} />
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push("/providers")}
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-          >
-            <Text style={styles.rowLabel}>{t("Connections")}</Text>
-            <Chevron />
-          </Pressable>
-          <View style={styles.separator} />
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push("/memory")}
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-          >
-            <Text style={styles.rowLabel}>{t("Memory")}</Text>
-            <Chevron />
-          </Pressable>
+          {(
+            [
+              ["/providers", t("Connections")],
+              ["/external-agents", t("External agents")],
+              ["/memory", t("Memory")],
+            ] as const
+          ).map(([href, label]) => (
+            <Fragment key={href}>
+              <View style={styles.separator} />
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push(href)}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              >
+                <Text style={styles.rowLabel}>{label}</Text>
+                <Chevron />
+              </Pressable>
+            </Fragment>
+          ))}
         </View>
 
         <View style={styles.group}>

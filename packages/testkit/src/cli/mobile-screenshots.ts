@@ -39,7 +39,7 @@ const DEVICE_CONTROL_PORT = 3111;
 const HOST_API_URL = `http://127.0.0.1:${API_PORT}`;
 const DEVICE_CONTROL_URL = `http://127.0.0.1:${DEVICE_CONTROL_PORT}`;
 const EXPAND_NOTIFICATIONS_URL = `${DEVICE_CONTROL_URL}/expand-notifications`;
-const WEB_ORIGIN = "http://127.0.0.1:5180";
+const WEB_ORIGIN = "https://tangow.example.com";
 
 type App = { request: (input: string, init?: RequestInit) => Response | Promise<Response> };
 
@@ -195,7 +195,7 @@ function configureEnvironment() {
     BETTER_AUTH_SECRET: "mobile-screenshot-auth-secret-32chars",
     ENCRYPTION_KEY: "mobile-screenshot-encryption-key-32chars",
     SCREEN_PROXY_SECRET: "mobile-screenshot-screen-secret-32chars",
-    BETTER_AUTH_URL: HOST_API_URL,
+    BETTER_AUTH_URL: WEB_ORIGIN,
     WEB_ORIGIN,
     API_HOST: "0.0.0.0",
     API_PORT: String(API_PORT),
@@ -228,6 +228,41 @@ async function signInToChatGpt(app: App, cookie: string) {
     await rpc(app, cookie, "models/finishOAuth", { loginId: "fixture-login" });
   } finally {
     PiOAuthLogins.prototype.finish = finish;
+  }
+}
+
+async function seedExternalAgents(prisma: PrismaClient, userId: string, referenceId: string) {
+  const now = Date.now();
+  const day = 86_400_000;
+  const createdAt = new Date(now - 20 * day);
+  for (const [name, scopes, lastUsedAt] of [
+    ["Claude Code", ["tangow:memory", "tangow:configure"], new Date(now)],
+    ["Codex", ["tangow:configure"], new Date(now - 3 * day)],
+    ["Claude", ["tangow:memory"], null],
+  ] as const) {
+    const grant = {
+      userId,
+      referenceId,
+      scopes: [...scopes],
+      resources: [`${WEB_ORIGIN}/mcp`],
+      createdAt,
+    };
+    await prisma.oauthClient.create({
+      data: {
+        id: randomUUID(),
+        clientId: randomUUID(),
+        name,
+        oauthconsents: { create: { ...grant, id: randomUUID(), updatedAt: createdAt, lastUsedAt } },
+        oauthaccesstokens: {
+          create: {
+            ...grant,
+            id: randomUUID(),
+            token: randomUUID(),
+            expiresAt: new Date(now + day),
+          },
+        },
+      },
+    });
   }
 }
 
@@ -466,6 +501,7 @@ async function seedChannelCards(
 
   // Scout lives in Studio; Researcher, the primary bot, is not a member there.
   const studio = await rpc<{ id: string }>(app, cookie, "spaces/create", { name: "Studio" });
+  await seedExternalAgents(prisma, thread.userId, studio.id);
   const scout = await rpc<{ id: string }>(
     app,
     cookie,

@@ -10,6 +10,30 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Use uppercase letters, digits or underscores, starting with a letter or underscore (64 characters max).":
     "请使用大写字母、数字或下划线，并以大写字母或下划线开头（最多 64 个字符）。",
   Value: "值",
+  "Add this address as a remote MCP server in your app.":
+    "在你的应用中将此地址添加为远程 MCP 服务器。",
+  "Claude can't reach this server over the internet.": "Claude 无法通过互联网访问此服务器。",
+  "Configure {spaceName}": "配置 {spaceName}",
+  "Connect an agent": "连接智能体",
+  "Couldn't copy.": "无法复制。",
+  "Couldn't revoke access.": "无法撤销访问权限。",
+  "External agents": "外部智能体",
+  "In Claude, add a custom connector with this address.":
+    "在 Claude 中使用此地址添加自定义连接器。",
+  "Last used": "上次使用",
+  "Never used": "从未使用",
+  "Open Claude": "打开 Claude",
+  "Paste this in a terminal on your computer. Your browser will open so you can choose what to allow.":
+    "将命令粘贴到电脑的终端中，然后在打开的浏览器中选择要授予的权限。",
+  "Read your memory": "读取你的记忆",
+  Revoke: "撤销",
+  "Revoke access": "撤销访问权限",
+  "Revoke access for {revokingName}?": "撤销 {revokingName} 的访问权限吗？",
+  "Unnamed agent": "未命名智能体",
+  "View, create and update your bots, channels, routines and skills in this space.":
+    "查看、创建和修改你在此空间中的机器人、频道、例程和技能。",
+  "Your memories and your conversations with your bots, in all your spaces.":
+    "你在所有空间中的记忆和你与自己机器人的对话。",
   Effort: "思考强度",
   Routing: "路由",
   Requested: "请求",

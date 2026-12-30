@@ -302,6 +302,7 @@ export const appContract = {
     .output(AppBootstrapSchema),
   /** Apps this person authorized. An OAuth token cannot call these. */
   oauthGrants: {
+    endpoint: oc.output(z.url().nullable()),
     list: oc.output(
       z.array(
         z.object({
@@ -309,6 +310,7 @@ export const appContract = {
           clientName: z.string().nullable(),
           spaceId: Id,
           spaceName: z.string(),
+          createdAt: z.iso.datetime(),
           lastUsedAt: z.iso.datetime().nullable(),
           scopes: z.array(z.enum(["tangow:configure", "tangow:memory"])),
         }),
@@ -1184,6 +1186,8 @@ export const appContract = {
 };
 
 export type AppContract = typeof appContract;
+
+export type ExternalAgent = InferContractRouterOutputs<AppContract["oauthGrants"]>["list"][number];
 
 type MemoryOutputs = InferContractRouterOutputs<AppContract["memory"]>;
 export type NightApp = MemoryOutputs["nightApps"][number];

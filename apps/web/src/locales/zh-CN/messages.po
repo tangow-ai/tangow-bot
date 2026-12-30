@@ -93,6 +93,26 @@ msgstr "此电子邮件无法在此服务器上注册。"
 msgid "Email isn't set up on this server."
 msgstr "此服务器未设置邮件发送。"
 
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:31
+msgid "In Claude, add a custom connector with this address."
+msgstr "在 Claude 中使用此地址添加自定义连接器。"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:33
+msgid "Add this address as a remote MCP server in your app."
+msgstr "在你的应用中将此地址添加为远程 MCP 服务器。"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:36
+msgid "Paste this in a terminal on your computer. Your browser will open so you can choose what to allow."
+msgstr "将命令粘贴到电脑的终端中，然后在打开的浏览器中选择要授予的权限。"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:37
+msgid "Paste this in a terminal. Your browser will open so you can choose what to allow."
+msgstr "将命令粘贴到终端中，然后在打开的浏览器中选择要授予的权限。"
+
 #: src/pages/shell/command-palette.tsx:322
 #: src/pages/shell/sidebar-rail.tsx:47
 #: src/pages/shell/sidebar-rail.tsx:147
@@ -316,6 +336,10 @@ msgstr "{name} 已完成"
 msgid "{name} stopped"
 msgstr "{name} 已停止"
 
+#: src/pages/shell/dialogs.tsx:388
+msgid "{name} will no longer be shared. Other people will lose access."
+msgstr "{name} 将停止共享，其他人将无法再访问。"
+
 #: src/pages/shell/space-switcher.tsx:61
 msgid "{name}, switch space"
 msgstr ""
@@ -372,7 +396,7 @@ msgstr ""
 msgid "7d"
 msgstr ""
 
-#: src/pages/Auth.tsx:217
+#: src/pages/Auth.tsx:252
 msgid "A new key is on its way."
 msgstr "新钥匙正在路上。"
 
@@ -399,6 +423,14 @@ msgstr ""
 msgid "About you"
 msgstr "关于你"
 
+#: src/pages/OAuthConsent.tsx:130
+msgid "Access goes to {host}"
+msgstr "访问权限将发送至 {host}"
+
+#: src/pages/OAuthConsent.tsx:132
+msgid "Access goes to an app on this computer"
+msgstr "访问权限将发送至此电脑上的应用"
+
 #: src/components/integrations/IntegrationSetup.tsx:193
 #: src/pages/custom-apps/AppEditor.tsx:142
 #: src/pages/custom-apps/CustomApps.tsx:220
@@ -407,7 +439,7 @@ msgid "Access token"
 msgstr "访问令牌"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/SettingsOverlay.tsx:105
+#: src/pages/SettingsOverlay.tsx:106
 msgid "Account"
 msgstr "账户"
 
@@ -434,7 +466,7 @@ msgstr "操作确认"
 #: src/pages/bot-page/BotPage.tsx:350
 #: src/pages/BotContextMenu.tsx:152
 #: src/pages/custom-apps/CustomApps.tsx:307
-#: src/pages/shell/shell-overlays.tsx:444
+#: src/pages/shell/shell-overlays.tsx:470
 msgid "Actions for {0}"
 msgstr "{0} 的操作"
 
@@ -470,7 +502,7 @@ msgstr "实际大小"
 #: src/pages/PluginsOverlay.tsx:72
 #: src/pages/ScratchpadSection.tsx:196
 #: src/pages/shell/message-cards.tsx:201
-#: src/pages/VaultSettingsPanel.tsx:160
+#: src/pages/VaultSettingsPanel.tsx:212
 msgid "Add"
 msgstr "添加"
 
@@ -478,7 +510,7 @@ msgstr "添加"
 msgid "Add a model in Settings to use this."
 msgstr "请在设置中添加模型后再使用。"
 
-#: src/pages/VaultRecordDialog.tsx:528
+#: src/pages/VaultRecordDialog.tsx:563
 msgid "Add a phone"
 msgstr ""
 
@@ -490,11 +522,11 @@ msgstr "为此一次性任务添加运行时间。"
 msgid "Add a schedule, webhook, GitHub, or message trigger"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:588
+#: src/pages/VaultSettingsPanel.tsx:689
 msgid "Add a website"
 msgstr "添加网站"
 
-#: src/pages/VaultRecordDialog.tsx:528
+#: src/pages/VaultRecordDialog.tsx:563
 msgid "Add an email"
 msgstr ""
 
@@ -536,12 +568,13 @@ msgstr ""
 msgid "Adding…"
 msgstr "正在添加…"
 
-#: src/pages/VaultRecordDialog.tsx:134
+#: src/pages/VaultRecordDialog.tsx:190
+#: src/pages/VaultRecordDialog.tsx:398
 msgid "Address"
 msgstr "地址"
 
-#: src/pages/VaultRecordDialog.tsx:189
-#: src/pages/VaultRecordDialog.tsx:371
+#: src/pages/VaultRecordDialog.tsx:191
+#: src/pages/VaultRecordDialog.tsx:405
 msgid "Address line 2"
 msgstr ""
 
@@ -572,16 +605,17 @@ msgid "All"
 msgstr "全部"
 
 #. placeholder {0}: view.counts.all
-#: src/pages/VaultSettingsPanel.tsx:133
+#: src/pages/VaultSettingsPanel.tsx:170
 msgid "All {0}"
 msgstr "全部 {0}"
 
 #: src/pages/VaultBotPicker.tsx:26
 #: src/pages/VaultBotPicker.tsx:44
 #: src/pages/VaultBotPicker.tsx:47
-#: src/pages/VaultRecordDialog.tsx:211
-#: src/pages/VaultSettingsPanel.tsx:346
-#: src/pages/VaultSettingsPanel.tsx:351
+#: src/pages/VaultRecordDialog.tsx:213
+#: src/pages/VaultSettingsPanel.tsx:267
+#: src/pages/VaultSettingsPanel.tsx:400
+#: src/pages/VaultSettingsPanel.tsx:405
 msgid "All bots"
 msgstr ""
 
@@ -595,6 +629,10 @@ msgstr "所有集成"
 #: src/pages/shell/space-switcher.tsx:70
 msgid "All spaces"
 msgstr "所有空间"
+
+#: src/pages/OAuthConsent.tsx:115
+msgid "Allow"
+msgstr "允许"
 
 #. placeholder {0}: rule.matchValue
 #: src/components/ApprovalRulesSettings.tsx:21
@@ -627,7 +665,7 @@ msgstr "允许购买操作，无需询问"
 msgid "Allowed once"
 msgstr "已允许一次"
 
-#: src/pages/Auth.tsx:311
+#: src/pages/Auth.tsx:346
 #: src/pages/Invite.tsx:111
 msgid "Already have an account?"
 msgstr "已有账户？"
@@ -643,6 +681,10 @@ msgstr "始终允许此工具"
 #: src/components/AskCard.tsx:51
 msgid "Always allowed"
 msgstr "始终允许"
+
+#: src/pages/VaultEnvironmentSecretDialog.tsx:191
+msgid "An environment secret with this name already exists."
+msgstr ""
 
 #: src/pages/DesktopShortcutRow.tsx:62
 msgid "Another app uses {combo}"
@@ -678,6 +720,10 @@ msgstr "已回答：{answer}"
 msgid "Anthropic API key"
 msgstr "Anthropic API 密钥"
 
+#: src/pages/VaultEnvironmentSecretDialog.tsx:158
+msgid "Anyone in this space who uses the selected bots can use this value."
+msgstr ""
+
 #: src/components/SoftwareUpdateSection.tsx:205
 msgid "API is back, but the update did not finish. Check the host logs."
 msgstr "API 已恢复，但更新未完成。请查看宿主日志。"
@@ -690,13 +736,13 @@ msgstr "API 已恢复，但更新未完成。请查看宿主日志。"
 #: src/pages/onboarding-integrations.tsx:148
 #: src/pages/Onboarding.tsx:342
 #: src/pages/ProvidersSettings.tsx:296
-#: src/pages/VaultSettingsPanel.tsx:166
-#: src/pages/VaultSettingsPanel.tsx:202
+#: src/pages/VaultSettingsPanel.tsx:218
+#: src/pages/VaultSettingsPanel.tsx:292
 msgid "API key"
 msgstr "API 密钥"
 
 #. placeholder {0}: view.counts.api
-#: src/pages/VaultSettingsPanel.tsx:134
+#: src/pages/VaultSettingsPanel.tsx:171
 msgid "API keys {0}"
 msgstr "API 密钥 {0}"
 
@@ -740,15 +786,15 @@ msgstr "批准此服务器后，Agent 才能使用它的工具。"
 msgid "Apps"
 msgstr "应用"
 
-#: src/pages/SettingsOverlay.tsx:153
+#: src/pages/SettingsOverlay.tsx:154
 msgid "Apps read at night"
 msgstr "夜间读取的应用"
 
-#: src/pages/ShareBotDialog.tsx:229
+#: src/pages/ShareBotDialog.tsx:238
 msgid "Apps this bot can use"
 msgstr ""
 
-#: src/pages/bot-page/BotPage.tsx:384
+#: src/pages/bot-page/BotPage.tsx:386
 #: src/pages/BotContextMenu.tsx:230
 msgid "Archive"
 msgstr "归档"
@@ -899,14 +945,14 @@ msgstr "返回"
 msgid "Back to all usage"
 msgstr ""
 
-#: src/pages/SettingsOverlay.tsx:283
-#: src/pages/SettingsOverlay.tsx:326
+#: src/pages/SettingsOverlay.tsx:284
+#: src/pages/SettingsOverlay.tsx:327
 msgid "Back to Memory"
 msgstr "返回记忆"
 
-#: src/pages/Auth.tsx:233
-#: src/pages/Auth.tsx:410
-#: src/pages/Auth.tsx:419
+#: src/pages/Auth.tsx:268
+#: src/pages/Auth.tsx:445
+#: src/pages/Auth.tsx:454
 msgid "Back to sign in"
 msgstr "返回登录"
 
@@ -926,11 +972,11 @@ msgstr ""
 msgid "Billed to your Anthropic account."
 msgstr "费用将计入你的 Anthropic 账户。"
 
-#: src/pages/VaultRecordDialog.tsx:127
+#: src/pages/VaultRecordDialog.tsx:181
 msgid "Billing address"
 msgstr "账单地址"
 
-#: src/pages/VaultRecordDialog.tsx:208
+#: src/pages/VaultRecordDialog.tsx:366
 msgid "Billing address (Optional)"
 msgstr "账单地址（选填）"
 
@@ -982,7 +1028,7 @@ msgid "Bot screen preview"
 msgstr "Bot 屏幕预览"
 
 #: src/pages/shell/composer-pickers.tsx:247
-#: src/pages/shell/shell-overlays.tsx:204
+#: src/pages/shell/shell-overlays.tsx:220
 #: src/pages/shell/thread-header.tsx:186
 #: src/pages/shell/thread-header.tsx:187
 msgid "Bot settings"
@@ -997,8 +1043,8 @@ msgstr "要关联的 Bot"
 #: src/pages/shell/library.tsx:420
 #: src/pages/usage-settings.tsx:68
 #: src/pages/VaultBotPicker.tsx:37
-#: src/pages/VaultRecordDialog.tsx:209
-#: src/pages/VaultSettingsPanel.tsx:421
+#: src/pages/VaultRecordDialog.tsx:211
+#: src/pages/VaultSettingsPanel.tsx:475
 msgid "Bots"
 msgstr ""
 
@@ -1010,7 +1056,9 @@ msgstr "默认情况下 Bot 会直接执行。只有当你想先审核某类操�
 msgid "Bots are working"
 msgstr "Bot 正在工作"
 
-#: src/pages/VaultSettingsPanel.tsx:654
+#: src/pages/VaultRecordDialog.tsx:381
+#: src/pages/VaultRecordDialog.tsx:468
+#: src/pages/VaultSettingsPanel.tsx:755
 msgid "Bots read this to know when to use this entry"
 msgstr "机器人会阅读这段文字，了解何时使用此条目"
 
@@ -1035,7 +1083,7 @@ msgstr "浏览器代理"
 msgid "Busy. Try again when idle."
 msgstr ""
 
-#: src/App.tsx:196
+#: src/App.tsx:212
 msgid "Can't reach the server."
 msgstr "无法连接服务器。"
 
@@ -1047,21 +1095,25 @@ msgstr "无法连接服务器。"
 #: src/pages/bot-page/RoutineTriggers.tsx:305
 #: src/pages/custom-apps/AppEditor.tsx:163
 #: src/pages/custom-apps/CustomApps.tsx:255
+#: src/pages/ExternalAgentsSettings.tsx:353
 #: src/pages/KnowledgeSection.tsx:258
 #: src/pages/KnowledgeSection.tsx:723
 #: src/pages/MemoryLines.tsx:368
 #: src/pages/Onboarding.tsx:401
 #: src/pages/Onboarding.tsx:434
 #: src/pages/ProvidersSettings.tsx:378
-#: src/pages/shell/dialogs.tsx:90
-#: src/pages/shell/dialogs.tsx:201
-#: src/pages/shell/dialogs.tsx:265
-#: src/pages/shell/dialogs.tsx:397
-#: src/pages/shell/dialogs.tsx:487
-#: src/pages/shell/dialogs.tsx:540
-#: src/pages/shell/dialogs.tsx:597
-#: src/pages/VaultRecordDialog.tsx:461
-#: src/pages/VaultSettingsPanel.tsx:739
+#: src/pages/shell/dialogs.tsx:91
+#: src/pages/shell/dialogs.tsx:202
+#: src/pages/shell/dialogs.tsx:266
+#: src/pages/shell/dialogs.tsx:398
+#: src/pages/shell/dialogs.tsx:449
+#: src/pages/shell/dialogs.tsx:539
+#: src/pages/shell/dialogs.tsx:592
+#: src/pages/shell/dialogs.tsx:649
+#: src/pages/VaultEnvironmentSecretDialog.tsx:180
+#: src/pages/VaultEnvironmentSecretDialog.tsx:194
+#: src/pages/VaultRecordDialog.tsx:496
+#: src/pages/VaultSettingsPanel.tsx:793
 msgid "Cancel"
 msgstr "取消"
 
@@ -1083,19 +1135,19 @@ msgstr "取消回复"
 msgid "Cancelled"
 msgstr "已取消"
 
-#: src/pages/VaultRecordDialog.tsx:48
-#: src/pages/VaultSettingsPanel.tsx:193
-#: src/pages/VaultSettingsPanel.tsx:222
+#: src/pages/VaultRecordDialog.tsx:80
+#: src/pages/VaultSettingsPanel.tsx:229
+#: src/pages/VaultSettingsPanel.tsx:277
 msgid "Card"
 msgstr "卡片"
 
-#: src/pages/VaultRecordDialog.tsx:123
-#: src/pages/VaultRecordDialog.tsx:184
+#: src/pages/VaultRecordDialog.tsx:170
+#: src/pages/VaultRecordDialog.tsx:298
 msgid "Card number"
 msgstr "卡号"
 
 #. placeholder {0}: view.counts.card
-#: src/pages/VaultSettingsPanel.tsx:149
+#: src/pages/VaultSettingsPanel.tsx:176
 msgid "Cards {0}"
 msgstr "卡片 {0}"
 
@@ -1111,8 +1163,8 @@ msgstr "类别"
 msgid "Cc"
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:325
-#: src/pages/shell/shell-overlays.tsx:473
+#: src/pages/shell/dialogs.tsx:326
+#: src/pages/shell/shell-overlays.tsx:499
 msgid "Change icon"
 msgstr ""
 
@@ -1141,7 +1193,7 @@ msgstr "频道已创建"
 msgid "Channel settings"
 msgstr "频道设置"
 
-#: src/pages/shell/dialogs.tsx:133
+#: src/pages/shell/dialogs.tsx:134
 msgid "Channels"
 msgstr "频道"
 
@@ -1175,11 +1227,11 @@ msgstr "检查更新"
 msgid "Check in."
 msgstr "报到。"
 
-#: src/pages/VaultRecordDialog.tsx:72
+#: src/pages/VaultRecordDialog.tsx:110
 msgid "Check the fields and try again."
 msgstr "请检查填写内容，然后重试。"
 
-#: src/pages/Auth.tsx:263
+#: src/pages/Auth.tsx:298
 msgid "Check your email.<0/>The clay will keep."
 msgstr "请查看邮箱。<0/>黏土不会干。"
 
@@ -1196,14 +1248,22 @@ msgstr "工作副本有本地更改。请先清理再更新。"
 msgid "Choose a bot…"
 msgstr "选择 Bot…"
 
+#: src/pages/OAuthSpace.tsx:58
+msgid "Choose a space"
+msgstr "选择空间"
+
 #: src/pages/DecisionModelSettingsPanel.tsx:91
 msgid "Choose models for Claude Auto and help classify actions for approvals and Auto Review."
 msgstr "为 Claude Auto 选择模型，并协助对操作进行分类，以便审批和自动审核。"
 
-#: src/pages/VaultRecordDialog.tsx:190
-#: src/pages/VaultRecordDialog.tsx:379
+#: src/pages/VaultRecordDialog.tsx:192
+#: src/pages/VaultRecordDialog.tsx:413
 msgid "City"
 msgstr ""
+
+#: src/pages/ExternalAgentsSettings.tsx:279
+msgid "Claude can't reach this server over the internet."
+msgstr "Claude 无法通过互联网访问此服务器。"
 
 #: src/pages/Onboarding.tsx:451
 #: src/pages/ProvidersSettings.tsx:95
@@ -1215,17 +1275,17 @@ msgid "Clay"
 msgstr ""
 
 #: src/pages/bot-page/page-kit.tsx:182
-#: src/pages/shell/dialogs.tsx:411
-#: src/pages/VaultSettingsPanel.tsx:188
+#: src/pages/shell/dialogs.tsx:463
+#: src/pages/VaultSettingsPanel.tsx:256
 msgid "Clear"
 msgstr "清空"
 
 #. placeholder {0}: bot.name
-#: src/pages/shell/dialogs.tsx:385
+#: src/pages/shell/dialogs.tsx:437
 msgid "Clear {0}’s conversation?"
 msgstr "清空与 {0} 的对话？"
 
-#: src/pages/bot-page/BotPage.tsx:379
+#: src/pages/bot-page/BotPage.tsx:381
 #: src/pages/BotContextMenu.tsx:224
 #: src/pages/BotContextMenu.tsx:255
 msgid "Clear conversation"
@@ -1239,7 +1299,7 @@ msgstr "清空描述？"
 msgid "Clear instructions?"
 msgstr "清空指令？"
 
-#: src/pages/shell/dialogs.tsx:411
+#: src/pages/shell/dialogs.tsx:463
 msgid "Clearing…"
 msgstr "正在清空…"
 
@@ -1274,7 +1334,7 @@ msgstr "关闭图片预览"
 msgid "Close integrations"
 msgstr "关闭集成"
 
-#: src/pages/SettingsOverlay.tsx:164
+#: src/pages/SettingsOverlay.tsx:165
 msgid "Close memory settings"
 msgstr "关闭记忆设置"
 
@@ -1282,7 +1342,7 @@ msgstr "关闭记忆设置"
 msgid "Close messaging settings"
 msgstr "关闭消息设置"
 
-#: src/pages/SettingsOverlay.tsx:162
+#: src/pages/SettingsOverlay.tsx:163
 msgid "Close model settings"
 msgstr "关闭模型设置"
 
@@ -1299,11 +1359,11 @@ msgstr "关闭预览"
 msgid "Close skills"
 msgstr "关闭技能"
 
-#: src/pages/SettingsOverlay.tsx:167
+#: src/pages/SettingsOverlay.tsx:168
 msgid "Close user settings"
 msgstr "关闭用户设置"
 
-#: src/pages/SettingsOverlay.tsx:166
+#: src/pages/SettingsOverlay.tsx:167
 #: src/pages/VoiceSettingsOverlay.tsx:141
 msgid "Close voice settings"
 msgstr "关闭语音设置"
@@ -1342,7 +1402,7 @@ msgstr "复杂"
 
 #: src/pages/bot-page/SettingsTab.tsx:110
 #: src/pages/bot-page/SettingsTab.tsx:119
-#: src/pages/settings-sections.ts:45
+#: src/pages/settings-sections.ts:53
 #: src/pages/shell/block-views.tsx:136
 #: src/pages/shell/bot-panel.tsx:30
 msgid "Computer"
@@ -1376,13 +1436,17 @@ msgstr "电脑不可用"
 msgid "Computer updated"
 msgstr ""
 
+#: src/pages/OAuthConsent.tsx:161
+msgid "Configure {spaceName}"
+msgstr "配置 {spaceName}"
+
 #: src/pages/custom-apps/CustomApps.tsx:346
 #: src/pages/KnowledgeSection.tsx:718
 msgid "Confirm delete"
 msgstr "确认删除"
 
 #: src/pages/AccountProfileSettings.tsx:206
-#: src/pages/Auth.tsx:456
+#: src/pages/Auth.tsx:491
 msgid "Confirm password"
 msgstr "确认密码"
 
@@ -1409,6 +1473,12 @@ msgstr "连接语音提供商"
 msgid "Connect account"
 msgstr ""
 
+#: src/pages/ExternalAgentsSettings.tsx:116
+#: src/pages/ExternalAgentsSettings.tsx:155
+#: src/pages/ExternalAgentsSettings.tsx:219
+msgid "Connect an agent"
+msgstr "连接智能体"
+
 #: src/pages/model-settings/model-detail.tsx:293
 msgid "Connect API key"
 msgstr "连接 API 密钥"
@@ -1419,6 +1489,7 @@ msgstr "连接 MCP 服务器“{name}”"
 
 #: src/components/integrations/IntegrationSetup.tsx:118
 #: src/pages/DecisionModelSettingsPanel.tsx:100
+#: src/pages/ExternalAgentsSettings.tsx:318
 #: src/pages/McpOAuthCallback.tsx:54
 #: src/pages/onboarding-integrations.tsx:135
 #: src/pages/ProvidersSettings.tsx:186
@@ -1460,18 +1531,18 @@ msgstr "正在连接…"
 msgid "Connection to {0} is still pending. You can close this and check again."
 msgstr "与 {0} 的连接仍在等待。可以关闭此窗口稍后再看。"
 
-#: src/pages/settings-sections.ts:39
+#: src/pages/settings-sections.ts:46
 #: src/pages/VoiceSettingsOverlay.tsx:154
 msgid "Connections"
 msgstr "连接"
 
-#: src/pages/VaultSettingsPanel.tsx:197
-#: src/pages/VaultSettingsPanel.tsx:223
+#: src/pages/VaultSettingsPanel.tsx:233
+#: src/pages/VaultSettingsPanel.tsx:278
 msgid "Contact details"
 msgstr "联系信息"
 
 #. placeholder {0}: view.counts.contact
-#: src/pages/VaultSettingsPanel.tsx:152
+#: src/pages/VaultSettingsPanel.tsx:179
 msgid "Contacts {0}"
 msgstr "联系人 {0}"
 
@@ -1485,6 +1556,7 @@ msgstr "上下文限制"
 
 #: src/components/integrations/IntegrationSetup.tsx:241
 #: src/pages/Invite.tsx:83
+#: src/pages/OAuthSpace.tsx:115
 #: src/pages/onboarding-integrations.tsx:113
 #: src/pages/onboarding-picker.tsx:249
 #: src/pages/Onboarding.tsx:396
@@ -1500,11 +1572,13 @@ msgstr ""
 msgid "Conversation cleared"
 msgstr ""
 
+#: src/pages/ExternalAgentsSettings.tsx:254
 #: src/pages/SpaceGeneralSettings.tsx:265
 msgid "Copied"
-msgstr ""
+msgstr "已复制"
 
 #: src/components/DraftCard.tsx:302
+#: src/pages/ExternalAgentsSettings.tsx:254
 #: src/pages/shell/message-actions-sheet.tsx:76
 #: src/pages/shell/message-hover-actions.tsx:98
 #: src/pages/shell/message-hover-actions.tsx:170
@@ -1539,7 +1613,7 @@ msgstr ""
 msgid "Could not authorize this app"
 msgstr "无法授权此应用"
 
-#: src/pages/shell/dialogs.tsx:299
+#: src/pages/shell/dialogs.tsx:300
 msgid "Could not change icon"
 msgstr ""
 
@@ -1556,7 +1630,7 @@ msgstr "无法更改默认模型"
 msgid "Could not check teaching status. Refresh the view to continue."
 msgstr "无法检查教学状态。请刷新视图以继续。"
 
-#: src/pages/shell/dialogs.tsx:406
+#: src/pages/shell/dialogs.tsx:458
 msgid "Could not clear conversation"
 msgstr "无法清空对话"
 
@@ -1598,7 +1672,7 @@ msgstr "无法连接此语音提供方"
 msgid "Could not connect to the computer screen"
 msgstr "无法连接到电脑屏幕"
 
-#: src/pages/Auth.tsx:141
+#: src/pages/Auth.tsx:173
 #: src/pages/shell/use-computer-control.ts:212
 msgid "Could not continue"
 msgstr "无法继续"
@@ -1611,19 +1685,19 @@ msgstr "无法创建 Bot"
 msgid "Could not create channel"
 msgstr "无法创建频道"
 
-#: src/pages/shell/dialogs.tsx:175
+#: src/pages/shell/dialogs.tsx:176
 msgid "Could not create section"
 msgstr "无法创建分组"
 
-#: src/pages/shell/dialogs.tsx:54
+#: src/pages/shell/dialogs.tsx:55
 msgid "Could not create space"
 msgstr "无法创建工作区"
 
-#: src/pages/shell/dialogs.tsx:496
+#: src/pages/shell/dialogs.tsx:548
 msgid "Could not delete bot"
 msgstr "无法删除 Bot"
 
-#: src/pages/shell/dialogs.tsx:553
+#: src/pages/shell/dialogs.tsx:605
 msgid "Could not delete channel"
 msgstr "无法删除频道"
 
@@ -1632,7 +1706,7 @@ msgstr "无法删除频道"
 msgid "Could not delete memory"
 msgstr "无法删除记忆"
 
-#: src/pages/shell/dialogs.tsx:556
+#: src/pages/shell/dialogs.tsx:608
 msgid "Could not delete routine"
 msgstr "无法删除例行任务"
 
@@ -1640,7 +1714,7 @@ msgstr "无法删除例行任务"
 msgid "Could not delete skill"
 msgstr "无法删除技能"
 
-#: src/pages/shell/dialogs.tsx:555
+#: src/pages/shell/dialogs.tsx:607
 msgid "Could not delete space"
 msgstr ""
 
@@ -1671,7 +1745,7 @@ msgid "Could not import skill"
 msgstr "无法导入技能"
 
 #: src/pages/GroupPanel.tsx:370
-#: src/pages/shell/dialogs.tsx:606
+#: src/pages/shell/dialogs.tsx:658
 msgid "Could not leave channel"
 msgstr "无法退出频道"
 
@@ -1692,6 +1766,8 @@ msgstr "无法退出频道"
 #: src/pages/MemoryLines.tsx:47
 #: src/pages/MemoryLines.tsx:64
 #: src/pages/MemoryLines.tsx:173
+#: src/pages/VaultEnvironmentSecretDialog.tsx:86
+#: src/pages/VaultEnvironmentSecretDialog.tsx:88
 msgid "Could not load"
 msgstr "无法加载"
 
@@ -1791,8 +1867,9 @@ msgid "Could not read this file"
 msgstr "无法读取此文件"
 
 #: src/pages/ScratchpadSection.tsx:97
-#: src/pages/VaultRecordDialog.tsx:123
-#: src/pages/VaultSettingsPanel.tsx:362
+#: src/pages/VaultEnvironmentSecretDialog.tsx:102
+#: src/pages/VaultRecordDialog.tsx:125
+#: src/pages/VaultSettingsPanel.tsx:416
 msgid "Could not remove"
 msgstr "无法移除"
 
@@ -1808,11 +1885,11 @@ msgstr "无法移除规则"
 msgid "Could not rename connection"
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:241
+#: src/pages/shell/dialogs.tsx:242
 msgid "Could not rename section"
 msgstr ""
 
-#: src/pages/Auth.tsx:387
+#: src/pages/Auth.tsx:422
 msgid "Could not reset password"
 msgstr "无法重置密码"
 
@@ -1834,7 +1911,8 @@ msgstr "无法运行例行任务"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
-#: src/pages/VaultSettingsPanel.tsx:471
+#: src/pages/VaultEnvironmentSecretDialog.tsx:72
+#: src/pages/VaultSettingsPanel.tsx:572
 msgid "Could not save"
 msgstr "无法保存"
 
@@ -1874,7 +1952,7 @@ msgstr "无法保存该语音"
 msgid "Could not save this choice"
 msgstr "无法保存此选择"
 
-#: src/pages/Auth.tsx:105
+#: src/pages/Auth.tsx:137
 msgid "Could not send reset email"
 msgstr "无法发送重置邮件"
 
@@ -1926,6 +2004,10 @@ msgstr ""
 msgid "Couldn't copy the link"
 msgstr ""
 
+#: src/pages/ExternalAgentsSettings.tsx:259
+msgid "Couldn't copy."
+msgstr "无法复制。"
+
 #: src/components/AskCard.tsx:96
 #: src/pages/bot-page/RoutineTriggers.tsx:342
 msgid "Couldn't create"
@@ -1935,9 +2017,13 @@ msgstr "无法创建"
 msgid "Couldn't invite them"
 msgstr ""
 
-#: src/pages/ShareBotDialog.tsx:91
+#: src/pages/ShareBotDialog.tsx:95
 msgid "Couldn't load"
 msgstr ""
+
+#: src/pages/ExternalAgentsSettings.tsx:171
+msgid "Couldn't load external agents."
+msgstr "无法加载外部智能体。"
 
 #: src/pages/SpaceGeneralSettings.tsx:162
 msgid "Couldn't load members"
@@ -1947,8 +2033,12 @@ msgstr ""
 msgid "Couldn't load messaging settings"
 msgstr "无法加载消息设置"
 
-#: src/pages/Auth.tsx:133
-#: src/pages/Auth.tsx:390
+#: src/pages/OAuthScreens.tsx:48
+msgid "Couldn't reach Tangow."
+msgstr "无法连接到 Tangow。"
+
+#: src/pages/Auth.tsx:165
+#: src/pages/Auth.tsx:425
 msgid "Couldn't reach the server."
 msgstr "无法连接服务器。"
 
@@ -1961,15 +2051,20 @@ msgstr ""
 msgid "Couldn't rename the space"
 msgstr "无法重命名空间"
 
+#: src/pages/ExternalAgentsSettings.tsx:350
+msgid "Couldn't revoke access."
+msgstr "无法撤销访问权限。"
+
 #: src/pages/SpaceGeneralSettings.tsx:277
 msgid "Couldn't revoke the invite link"
 msgstr ""
 
-#: src/pages/ShareBotDialog.tsx:128
-#: src/pages/ShareBotDialog.tsx:143
-#: src/pages/ShareBotDialog.tsx:156
-#: src/pages/VaultSettingsPanel.tsx:489
-#: src/pages/VaultSettingsPanel.tsx:797
+#: src/pages/ShareBotDialog.tsx:133
+#: src/pages/ShareBotDialog.tsx:148
+#: src/pages/ShareBotDialog.tsx:161
+#: src/pages/shell/dialogs.tsx:406
+#: src/pages/VaultSettingsPanel.tsx:590
+#: src/pages/VaultSettingsPanel.tsx:837
 msgid "Couldn't save"
 msgstr ""
 
@@ -1985,24 +2080,24 @@ msgstr "无法设置 {name}。"
 msgid "Couldn't update messaging settings"
 msgstr "无法更新消息设置"
 
-#: src/pages/VaultRecordDialog.tsx:192
-#: src/pages/VaultRecordDialog.tsx:395
+#: src/pages/VaultRecordDialog.tsx:194
+#: src/pages/VaultRecordDialog.tsx:429
 msgid "Country"
 msgstr ""
 
 #: src/pages/bot-page/RoutineCreateForm.tsx:152
 #: src/pages/shell/bot-panel.tsx:160
-#: src/pages/shell/dialogs.tsx:204
+#: src/pages/shell/dialogs.tsx:205
 #: src/pages/shell/sidebar-header.tsx:43
 msgid "Create"
 msgstr "创建"
 
 #. placeholder {0}: bot.name
-#: src/pages/shell/dialogs.tsx:185
+#: src/pages/shell/dialogs.tsx:186
 msgid "Create a section and move {0} into it."
 msgstr "创建分组并把 {0} 移入。"
 
-#: src/pages/Auth.tsx:308
+#: src/pages/Auth.tsx:343
 #: src/pages/Invite.tsx:108
 msgid "Create account"
 msgstr "创建账户"
@@ -2042,7 +2137,7 @@ msgid "Create routine"
 msgstr "创建例行任务"
 
 #: src/lib/approval-labels.ts:10
-#: src/pages/shell/dialogs.tsx:93
+#: src/pages/shell/dialogs.tsx:94
 msgid "Create space"
 msgstr "创建工作区"
 
@@ -2053,8 +2148,8 @@ msgstr "已创建"
 #: src/components/AskCard.tsx:100
 #: src/pages/GroupPanel.tsx:282
 #: src/pages/shell/bot-panel.tsx:160
-#: src/pages/shell/dialogs.tsx:93
-#: src/pages/shell/dialogs.tsx:204
+#: src/pages/shell/dialogs.tsx:94
+#: src/pages/shell/dialogs.tsx:205
 msgid "Creating…"
 msgstr "正在创建…"
 
@@ -2071,7 +2166,7 @@ msgid "Cron expression"
 msgstr "Cron 表达式"
 
 #. placeholder {0}: space.name
-#: src/pages/VaultSettingsPanel.tsx:849
+#: src/pages/VaultSettingsPanel.tsx:889
 msgid "Current and future members of {0} can use this key on its site through the selected bots they can access."
 msgstr ""
 
@@ -2084,7 +2179,7 @@ msgstr "当前密码"
 msgid "Custom apps"
 msgstr "自定义应用"
 
-#: src/pages/shell/dialogs.tsx:83
+#: src/pages/shell/dialogs.tsx:84
 msgid "Customer support"
 msgstr "客户支持"
 
@@ -2140,14 +2235,14 @@ msgstr ""
 
 #: src/pages/AccountMemory.tsx:309
 #: src/pages/AccountMemory.tsx:361
-#: src/pages/bot-page/BotPage.tsx:392
+#: src/pages/bot-page/BotPage.tsx:394
 #: src/pages/BotContextMenu.tsx:236
 #: src/pages/custom-apps/CustomApps.tsx:348
 #: src/pages/KnowledgeSection.tsx:718
 #: src/pages/MemoryLines.tsx:259
 #: src/pages/MemoryLines.tsx:307
-#: src/pages/shell/dialogs.tsx:501
-#: src/pages/shell/dialogs.tsx:562
+#: src/pages/shell/dialogs.tsx:553
+#: src/pages/shell/dialogs.tsx:614
 #: src/pages/shell/sidebar-footer.tsx:88
 #: src/pages/shell/sidebar-footer.tsx:121
 msgid "Delete"
@@ -2165,8 +2260,8 @@ msgstr "删除 {0}"
 
 #. placeholder {0}: bot.name
 #. placeholder {0}: item.name
-#: src/pages/shell/dialogs.tsx:438
-#: src/pages/shell/dialogs.tsx:531
+#: src/pages/shell/dialogs.tsx:490
+#: src/pages/shell/dialogs.tsx:583
 msgid "Delete {0}?"
 msgstr "删除 {0}？"
 
@@ -2174,7 +2269,7 @@ msgstr "删除 {0}？"
 msgid "Delete channel"
 msgstr "删除频道"
 
-#: src/pages/shell/dialogs.tsx:476
+#: src/pages/shell/dialogs.tsx:528
 msgid "Delete memories too"
 msgstr "同时删除记忆"
 
@@ -2191,7 +2286,7 @@ msgstr ""
 msgid "Delete this memory?"
 msgstr "删除这条记忆？"
 
-#: src/pages/ShareBotDialog.tsx:102
+#: src/pages/ShareBotDialog.tsx:106
 #: src/pages/usage-settings.tsx:192
 msgid "Deleted"
 msgstr ""
@@ -2201,8 +2296,8 @@ msgid "Deleted bot"
 msgstr ""
 
 #: src/pages/GroupPanel.tsx:526
-#: src/pages/shell/dialogs.tsx:501
-#: src/pages/shell/dialogs.tsx:562
+#: src/pages/shell/dialogs.tsx:553
+#: src/pages/shell/dialogs.tsx:614
 msgid "Deleting…"
 msgstr "正在删除…"
 
@@ -2211,6 +2306,7 @@ msgid "Denied"
 msgstr "已拒绝"
 
 #: src/lib/approval-labels.ts:31
+#: src/pages/OAuthConsent.tsx:123
 msgid "Deny"
 msgstr "拒绝"
 
@@ -2252,7 +2348,7 @@ msgid "Direct MCP"
 msgstr "直连 MCP"
 
 #: src/pages/BotContextMenu.tsx:115
-#: src/pages/shell/shell-overlays.tsx:444
+#: src/pages/shell/shell-overlays.tsx:470
 #: src/pages/shell/use-sidebar-state.ts:136
 msgid "Direct messages"
 msgstr "私信"
@@ -2302,7 +2398,7 @@ msgstr "已关闭，可随时在 MCP 设置中重新连接。"
 msgid "Do not type passwords into the demo. Use Take control for credentials."
 msgstr "不要在示范中输入密码。凭据请用「接管」。"
 
-#: src/pages/Auth.tsx:176
+#: src/pages/Auth.tsx:211
 msgid "Don’t have an account?"
 msgstr "还没有账户？"
 
@@ -2310,8 +2406,8 @@ msgstr "还没有账户？"
 #: src/pages/bot-page/BotActivity.tsx:398
 #: src/pages/bot-page/RoutineTriggers.tsx:313
 #: src/pages/run-status-label.ts:17
-#: src/pages/VaultRecordDialog.tsx:236
-#: src/pages/VaultSettingsPanel.tsx:448
+#: src/pages/VaultRecordDialog.tsx:238
+#: src/pages/VaultSettingsPanel.tsx:502
 msgid "Done"
 msgstr "完成"
 
@@ -2352,7 +2448,7 @@ msgstr "技能草稿"
 msgid "Drop files to attach"
 msgstr ""
 
-#: src/pages/bot-page/BotPage.tsx:370
+#: src/pages/bot-page/BotPage.tsx:372
 #: src/pages/BotContextMenu.tsx:211
 msgid "Duplicate"
 msgstr "复制"
@@ -2371,8 +2467,8 @@ msgstr ""
 
 #: src/components/AskCard.tsx:441
 #: src/pages/custom-apps/CustomApps.tsx:315
-#: src/pages/VaultRecordDialog.tsx:235
-#: src/pages/VaultSettingsPanel.tsx:445
+#: src/pages/VaultRecordDialog.tsx:237
+#: src/pages/VaultSettingsPanel.tsx:499
 msgid "Edit"
 msgstr "编辑"
 
@@ -2381,11 +2477,19 @@ msgstr "编辑"
 msgid "Edit and resend"
 msgstr "编辑并重新发送"
 
+#: src/pages/VaultEnvironmentSecretDialog.tsx:121
+msgid "Edit environment secret"
+msgstr ""
+
+#: src/pages/VaultEnvironmentSecretDialog.tsx:197
+msgid "Edit existing secret"
+msgstr ""
+
 #: src/components/DraftCard.tsx:395
 msgid "Edit message"
 msgstr ""
 
-#: src/pages/shell/shell-overlays.tsx:204
+#: src/pages/shell/shell-overlays.tsx:220
 msgid "Edit Profile"
 msgstr "编辑资料"
 
@@ -2406,11 +2510,11 @@ msgstr "正在编辑 {rewindTime} 的消息 · 其后的 {0} 条消息将被移�
 msgid "Effort"
 msgstr "思考强度"
 
-#: src/pages/Auth.tsx:187
-#: src/pages/Auth.tsx:246
-#: src/pages/Auth.tsx:330
-#: src/pages/VaultRecordDialog.tsx:195
-#: src/pages/VaultRecordDialog.tsx:492
+#: src/pages/Auth.tsx:222
+#: src/pages/Auth.tsx:281
+#: src/pages/Auth.tsx:365
+#: src/pages/VaultRecordDialog.tsx:197
+#: src/pages/VaultRecordDialog.tsx:527
 msgid "Email"
 msgstr "邮箱"
 
@@ -2430,7 +2534,7 @@ msgstr ""
 msgid "Enter a 3 or 4 digit security code"
 msgstr ""
 
-#: src/pages/VaultRecordDialog.tsx:311
+#: src/pages/VaultRecordDialog.tsx:318
 msgid "Enter a current card expiry date"
 msgstr ""
 
@@ -2446,19 +2550,19 @@ msgstr "请输入 1 到 {MAX_MODEL_MAX_TOKENS} 之间的整数作为最大输出
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "请输入 1 到 1000 之间的整数作为图像限制。"
 
-#: src/pages/VaultRecordDialog.tsx:310
+#: src/pages/VaultRecordDialog.tsx:317
 msgid "Enter an expiry date in MM / YY format"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:498
+#: src/pages/VaultSettingsPanel.tsx:599
 msgid "Enter an HTTPS site address."
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:457
+#: src/pages/VaultSettingsPanel.tsx:558
 msgid "Enter the key to change where or how it is sent"
 msgstr "请输入密钥以更改发送地址或方式"
 
-#: src/pages/VaultSettingsPanel.tsx:456
+#: src/pages/VaultSettingsPanel.tsx:557
 msgid "Enter the password to change websites"
 msgstr "请输入密码以更改网站"
 
@@ -2467,6 +2571,16 @@ msgstr "请输入密码以更改网站"
 #: src/pages/Onboarding.tsx:509
 msgid "Enter this code at <0>{0}</0>"
 msgstr "在 <0>{0}</0> 输入此代码"
+
+#: src/pages/VaultSettingsPanel.tsx:238
+#: src/pages/VaultSettingsPanel.tsx:267
+msgid "Environment secret"
+msgstr ""
+
+#. placeholder {0}: view.counts.environment
+#: src/pages/VaultSettingsPanel.tsx:185
+msgid "Environment secrets {0}"
+msgstr ""
 
 #: src/pages/ExternalConversationSettings.tsx:196
 #: src/pages/RoutineSchedule.tsx:145
@@ -2478,11 +2592,11 @@ msgid "every {intervalAmountSelect} {intervalUnitSelect}"
 msgstr "每 {intervalAmountSelect} {intervalUnitSelect}"
 
 #. placeholder {0}: space.name
-#: src/pages/VaultSettingsPanel.tsx:848
+#: src/pages/VaultSettingsPanel.tsx:888
 msgid "Every current and future member of {0} can use this key on its site, from their bots and yours that you can see, including webhooks and routines."
 msgstr ""
 
-#: src/pages/ShareBotDialog.tsx:258
+#: src/pages/ShareBotDialog.tsx:267
 msgid "Every current and future member of {spaceName} can use ticked keys on this bot. Use on other bots depends on each key’s settings in Vault."
 msgstr ""
 
@@ -2517,22 +2631,22 @@ msgstr "每周"
 msgid "Everyday"
 msgstr "日常"
 
-#: src/pages/VaultSettingsPanel.tsx:121
+#: src/pages/VaultSettingsPanel.tsx:157
 msgid "Everyone"
 msgstr ""
 
 #. placeholder {0}: space.name
-#: src/pages/VaultSettingsPanel.tsx:807
-#: src/pages/VaultSettingsPanel.tsx:809
+#: src/pages/VaultSettingsPanel.tsx:847
+#: src/pages/VaultSettingsPanel.tsx:849
 msgid "Everyone in {0}"
 msgstr ""
 
-#: src/pages/ShareBotDialog.tsx:182
-#: src/pages/ShareBotDialog.tsx:184
+#: src/pages/ShareBotDialog.tsx:191
+#: src/pages/ShareBotDialog.tsx:193
 msgid "Everyone in {spaceName}"
 msgstr ""
 
-#: src/pages/ShareBotDialog.tsx:265
+#: src/pages/ShareBotDialog.tsx:274
 msgid "Everyone who uses this bot can see its files and browser sign-ins."
 msgstr ""
 
@@ -2541,21 +2655,27 @@ msgstr ""
 msgid "Expand {0}"
 msgstr "展开 {0}"
 
-#: src/pages/VaultRecordDialog.tsx:125
+#: src/pages/VaultRecordDialog.tsx:176
 msgid "Expires"
 msgstr "有效期至"
 
-#: src/pages/VaultRecordDialog.tsx:192
+#: src/pages/VaultRecordDialog.tsx:309
 msgid "Expiry date"
 msgstr "有效期"
 
-#: src/pages/bot-page/BotPage.tsx:374
+#: src/pages/bot-page/BotPage.tsx:376
 msgid "Export"
 msgstr "导出"
 
 #: src/components/teach/TeachComputerOverlay.tsx:246
 msgid "Export this week's list from the CRM and drop it in the shared folder"
 msgstr "从 CRM 导出本周名单并放到共享文件夹"
+
+#: src/pages/ExternalAgentsSettings.tsx:117
+#: src/pages/ExternalAgentsSettings.tsx:128
+#: src/pages/settings-sections.ts:47
+msgid "External agents"
+msgstr "外部智能体"
 
 #: src/pages/ExternalConversationSettings.tsx:84
 #: src/pages/MessagingSettingsOverlay.tsx:364
@@ -2654,7 +2774,7 @@ msgstr ""
 msgid "Fixed"
 msgstr ""
 
-#: src/pages/Auth.tsx:172
+#: src/pages/Auth.tsx:207
 msgid "Forgot password?"
 msgstr "忘记密码？"
 
@@ -2666,7 +2786,8 @@ msgstr "免费"
 msgid "From"
 msgstr ""
 
-#: src/pages/VaultRecordDialog.tsx:221
+#: src/pages/VaultRecordDialog.tsx:188
+#: src/pages/VaultRecordDialog.tsx:390
 msgid "Full name"
 msgstr "全名"
 
@@ -2678,7 +2799,7 @@ msgstr "全屏"
 msgid "FYI"
 msgstr "供参考"
 
-#: src/pages/settings-sections.ts:41
+#: src/pages/settings-sections.ts:49
 msgid "General"
 msgstr "通用"
 
@@ -2701,11 +2822,11 @@ msgstr "Git 事件"
 msgid "Global"
 msgstr "全局"
 
-#: src/pages/Auth.tsx:162
+#: src/pages/Auth.tsx:197
 msgid "Got the key?"
 msgstr "已有钥匙？"
 
-#: src/pages/Auth.tsx:302
+#: src/pages/Auth.tsx:337
 msgid "Grab some clay."
 msgstr "抓一把黏土。"
 
@@ -2739,14 +2860,14 @@ msgstr "请挂断，然后输入屏幕上的代码。"
 msgid "header"
 msgstr "请求头"
 
-#: src/pages/VaultSettingsPanel.tsx:346
-#: src/pages/VaultSettingsPanel.tsx:611
+#: src/pages/VaultSettingsPanel.tsx:456
+#: src/pages/VaultSettingsPanel.tsx:712
 msgid "Header"
 msgstr ""
 
 #: src/pages/custom-apps/AppEditor.tsx:133
-#: src/pages/VaultSettingsPanel.tsx:350
-#: src/pages/VaultSettingsPanel.tsx:628
+#: src/pages/VaultSettingsPanel.tsx:460
+#: src/pages/VaultSettingsPanel.tsx:729
 msgid "Header name"
 msgstr "请求头名称"
 
@@ -2758,7 +2879,7 @@ msgstr "试听"
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "你好，这是我朗读回复时的声音。"
 
-#: src/pages/shell/shell-overlays.tsx:496
+#: src/pages/shell/shell-overlays.tsx:522
 msgid "Hide direct messages"
 msgstr ""
 
@@ -2766,7 +2887,7 @@ msgstr ""
 msgid "Hide key"
 msgstr ""
 
-#: src/pages/Auth.tsx:150
+#: src/pages/Auth.tsx:182
 msgid "Hide password"
 msgstr "隐藏密码"
 
@@ -2824,11 +2945,11 @@ msgstr "如何检查"
 msgid "I’m done"
 msgstr "我做完了"
 
-#: src/pages/shell/dialogs.tsx:330
+#: src/pages/shell/dialogs.tsx:331
 msgid "Icon"
 msgstr ""
 
-#: src/pages/Auth.tsx:240
+#: src/pages/Auth.tsx:275
 msgid "If {sentTo} has an account, the link is in its inbox."
 msgstr "如果 {sentTo} 有账户，链接已在其收件箱中。"
 
@@ -2889,14 +3010,14 @@ msgstr "指令"
 #: src/components/AskCard.tsx:480
 #: src/pages/bot-page/SettingDetails.tsx:59
 #: src/pages/bot-page/SettingsTab.tsx:27
-#: src/pages/VaultRecordDialog.tsx:207
-#: src/pages/VaultRecordDialog.tsx:433
-#: src/pages/VaultSettingsPanel.tsx:417
+#: src/pages/VaultRecordDialog.tsx:209
+#: src/pages/VaultRecordDialog.tsx:467
+#: src/pages/VaultSettingsPanel.tsx:471
 msgid "Instructions"
 msgstr "指令"
 
-#: src/pages/VaultRecordDialog.tsx:347
-#: src/pages/VaultSettingsPanel.tsx:690
+#: src/pages/VaultRecordDialog.tsx:380
+#: src/pages/VaultSettingsPanel.tsx:744
 msgid "Instructions (Optional)"
 msgstr "使用说明（可选）"
 
@@ -2926,7 +3047,7 @@ msgstr "间隔单位"
 msgid "Invite"
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:441
+#: src/pages/shell/dialogs.tsx:493
 msgid "Its conversation, files, and routines will be permanently deleted. Bots it created stay in your list."
 msgstr "它的对话、文件和例行任务将被永久删除。它创建的 Bot 仍留在列表中。"
 
@@ -2942,7 +3063,7 @@ msgstr "跳到最新"
 msgid "Jump to replied message"
 msgstr "跳到被回复的消息"
 
-#: src/pages/shell/dialogs.tsx:460
+#: src/pages/shell/dialogs.tsx:512
 msgid "Keep memories"
 msgstr "保留记忆"
 
@@ -2950,12 +3071,12 @@ msgstr "保留记忆"
 msgid "key"
 msgstr "密钥"
 
-#: src/pages/VaultSettingsPanel.tsx:357
-#: src/pages/VaultSettingsPanel.tsx:635
+#: src/pages/VaultSettingsPanel.tsx:467
+#: src/pages/VaultSettingsPanel.tsx:736
 msgid "Key"
 msgstr ""
 
-#: src/pages/ShareBotDialog.tsx:244
+#: src/pages/ShareBotDialog.tsx:253
 msgid "Keys"
 msgstr ""
 
@@ -2963,8 +3084,8 @@ msgstr ""
 msgid "Knowledge"
 msgstr "知识"
 
-#: src/pages/VaultRecordDialog.tsx:196
-#: src/pages/VaultRecordDialog.tsx:427
+#: src/pages/VaultRecordDialog.tsx:198
+#: src/pages/VaultRecordDialog.tsx:461
 msgid "Label"
 msgstr ""
 
@@ -2991,6 +3112,10 @@ msgstr "上次回顾失败"
 msgid "Last run failed"
 msgstr "上次运行失败"
 
+#: src/pages/ExternalAgentsSettings.tsx:320
+msgid "Last used"
+msgstr "上次使用"
+
 #: src/components/DesktopUpdates.tsx:115
 msgid "Later"
 msgstr ""
@@ -3000,7 +3125,7 @@ msgid "Lead bot"
 msgstr "主导机器人"
 
 #: src/pages/MessagingSettingsOverlay.tsx:262
-#: src/pages/shell/dialogs.tsx:611
+#: src/pages/shell/dialogs.tsx:663
 #: src/pages/shell/sidebar-footer.tsx:130
 msgid "Leave"
 msgstr "退出"
@@ -3011,15 +3136,15 @@ msgid "Leave {0}"
 msgstr ""
 
 #. placeholder {0}: group.name
-#: src/pages/shell/dialogs.tsx:588
+#: src/pages/shell/dialogs.tsx:640
 msgid "Leave {0}?"
 msgstr ""
 
-#: src/pages/VaultRecordDialog.tsx:188
+#: src/pages/VaultRecordDialog.tsx:304
 msgid "Leave blank to keep the current number"
 msgstr "留空以保留当前卡号"
 
-#: src/pages/VaultSettingsPanel.tsx:459
+#: src/pages/VaultSettingsPanel.tsx:560
 msgid "Leave blank to keep the current value"
 msgstr "留空以保留当前值"
 
@@ -3033,7 +3158,7 @@ msgid "Leave channel"
 msgstr "退出频道"
 
 #: src/pages/GroupPanel.tsx:426
-#: src/pages/shell/dialogs.tsx:611
+#: src/pages/shell/dialogs.tsx:663
 msgid "Leaving…"
 msgstr "正在退出…"
 
@@ -3095,7 +3220,7 @@ msgstr ""
 msgid "Loading voice providers…"
 msgstr "正在加载语音提供方…"
 
-#: src/App.tsx:79
+#: src/App.tsx:89
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:165
 #: src/pages/shell/session-view.tsx:123
@@ -3107,16 +3232,16 @@ msgstr "加载中…"
 msgid "Log out"
 msgstr "退出登录"
 
-#: src/pages/VaultSettingsPanel.tsx:167
+#: src/pages/VaultSettingsPanel.tsx:219
 msgid "Login"
 msgstr "登录凭据"
 
 #. placeholder {0}: view.counts.login
-#: src/pages/VaultSettingsPanel.tsx:136
+#: src/pages/VaultSettingsPanel.tsx:173
 msgid "Logins {0}"
 msgstr "登录凭据 {0}"
 
-#: src/pages/Auth.tsx:217
+#: src/pages/Auth.tsx:252
 msgid "Lost the key?"
 msgstr "钥匙丢了？"
 
@@ -3181,7 +3306,7 @@ msgstr "成员（选择 {GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX} 个）"
 #: src/pages/bot-page/KnowledgeTab.tsx:40
 #: src/pages/KnowledgeSection.tsx:104
 #: src/pages/MemoryLines.tsx:339
-#: src/pages/settings-sections.ts:44
+#: src/pages/settings-sections.ts:52
 msgid "Memory"
 msgstr "记忆"
 
@@ -3317,7 +3442,7 @@ msgstr "模型已更新。"
 
 #: src/pages/ProvidersSettings.tsx:164
 #: src/pages/ProvidersSettings.tsx:166
-#: src/pages/settings-sections.ts:42
+#: src/pages/settings-sections.ts:50
 #: src/pages/usage-settings.tsx:69
 msgid "Models"
 msgstr "模型"
@@ -3342,7 +3467,7 @@ msgstr "每月 {day} 日 {time}"
 msgid "More computer actions"
 msgstr "更多电脑操作"
 
-#: src/pages/shell/dialogs.tsx:463
+#: src/pages/shell/dialogs.tsx:515
 msgid "Move them to your shared memory."
 msgstr "把它们移到共享记忆。"
 
@@ -3357,26 +3482,27 @@ msgstr ""
 
 #: src/components/AskCard.tsx:461
 #: src/components/teach/SkillDraftCard.tsx:79
-#: src/pages/Auth.tsx:322
+#: src/pages/Auth.tsx:357
 #: src/pages/bot-page/BotHero.tsx:38
 #: src/pages/bot-page/RoutineCreateForm.tsx:76
 #: src/pages/bot-page/RoutineDetail.tsx:112
 #: src/pages/GroupPanel.tsx:242
 #: src/pages/GroupPanel.tsx:446
 #: src/pages/shell/bot-panel.tsx:114
-#: src/pages/shell/dialogs.tsx:74
-#: src/pages/shell/dialogs.tsx:189
-#: src/pages/shell/dialogs.tsx:252
+#: src/pages/shell/dialogs.tsx:75
+#: src/pages/shell/dialogs.tsx:190
+#: src/pages/shell/dialogs.tsx:253
 #: src/pages/SpaceGeneralSettings.tsx:118
-#: src/pages/VaultSettingsPanel.tsx:594
+#: src/pages/VaultEnvironmentSecretDialog.tsx:132
+#: src/pages/VaultSettingsPanel.tsx:695
 msgid "Name"
 msgstr "名称"
 
-#: src/pages/VaultRecordDialog.tsx:124
+#: src/pages/VaultRecordDialog.tsx:174
 msgid "Name on card"
 msgstr "持卡人姓名"
 
-#: src/pages/VaultRecordDialog.tsx:198
+#: src/pages/VaultRecordDialog.tsx:352
 msgid "Name on card (Optional)"
 msgstr "持卡人姓名（选填）"
 
@@ -3408,7 +3534,11 @@ msgstr "需要你处理"
 msgid "Needs your call"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:538
+#: src/pages/ExternalAgentsSettings.tsx:42
+msgid "Never used"
+msgstr "从未使用"
+
+#: src/pages/VaultSettingsPanel.tsx:639
 msgid "New API key"
 msgstr "新建 API 密钥"
 
@@ -3416,7 +3546,7 @@ msgstr "新建 API 密钥"
 msgid "New bot"
 msgstr "新建 Bot"
 
-#: src/pages/VaultRecordDialog.tsx:49
+#: src/pages/VaultRecordDialog.tsx:82
 msgid "New card"
 msgstr "新建卡片"
 
@@ -3424,11 +3554,15 @@ msgstr "新建卡片"
 msgid "New channel"
 msgstr "新建频道"
 
-#: src/pages/VaultRecordDialog.tsx:49
+#: src/pages/VaultRecordDialog.tsx:83
 msgid "New contact details"
 msgstr "新建联系信息"
 
-#: src/pages/VaultSettingsPanel.tsx:538
+#: src/pages/VaultEnvironmentSecretDialog.tsx:121
+msgid "New environment secret"
+msgstr ""
+
+#: src/pages/VaultSettingsPanel.tsx:639
 msgid "New login"
 msgstr "新建登录凭据"
 
@@ -3437,7 +3571,7 @@ msgid "New open-work item"
 msgstr "新的待办"
 
 #: src/pages/AccountProfileSettings.tsx:200
-#: src/pages/Auth.tsx:445
+#: src/pages/Auth.tsx:480
 msgid "New password"
 msgstr "新密码"
 
@@ -3448,7 +3582,7 @@ msgid "New routine"
 msgstr "新建例行任务"
 
 #: src/pages/BotContextMenu.tsx:121
-#: src/pages/shell/dialogs.tsx:182
+#: src/pages/shell/dialogs.tsx:183
 msgid "New section"
 msgstr "新建分组"
 
@@ -3456,7 +3590,7 @@ msgstr "新建分组"
 msgid "New skill"
 msgstr "新建技能"
 
-#: src/pages/shell/dialogs.tsx:70
+#: src/pages/shell/dialogs.tsx:71
 #: src/pages/shell/space-switcher.tsx:97
 msgid "New space"
 msgstr "新建工作区"
@@ -3474,11 +3608,11 @@ msgstr "下一个 Bot"
 msgid "Next image"
 msgstr "下一张图片"
 
-#: src/pages/VaultRecordDialog.tsx:176
+#: src/pages/VaultRecordDialog.tsx:178
 msgid "Nickname"
 msgstr ""
 
-#: src/pages/VaultRecordDialog.tsx:202
+#: src/pages/VaultRecordDialog.tsx:359
 msgid "Nickname (Optional)"
 msgstr "昵称（选填）"
 
@@ -3494,13 +3628,13 @@ msgstr "还没有 Agent 连接。"
 msgid "No apps match your search."
 msgstr "没有匹配的应用。"
 
-#: src/pages/VaultRecordDialog.tsx:339
+#: src/pages/VaultRecordDialog.tsx:372
 msgid "No billing address"
 msgstr ""
 
 #: src/pages/VaultBotPicker.tsx:27
-#: src/pages/VaultRecordDialog.tsx:212
-#: src/pages/VaultSettingsPanel.tsx:347
+#: src/pages/VaultRecordDialog.tsx:214
+#: src/pages/VaultSettingsPanel.tsx:401
 msgid "No bots"
 msgstr ""
 
@@ -3546,7 +3680,7 @@ msgstr "已停用"
 msgid "No managed app catalog is configured on this deployment."
 msgstr "此部署未配置托管应用目录。"
 
-#: src/pages/VaultSettingsPanel.tsx:187
+#: src/pages/VaultSettingsPanel.tsx:255
 msgid "No match"
 msgstr ""
 
@@ -3625,46 +3759,8 @@ msgstr ""
 msgid "Not sent"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:182
+#: src/pages/VaultSettingsPanel.tsx:248
 msgid "Nothing in your vault yet"
-msgstr ""
-
-#: src/pages/VaultEnvironmentSecretDialog.tsx:133
-msgid "An environment secret with this name already exists."
-msgstr ""
-
-#: src/pages/VaultEnvironmentSecretDialog.tsx:120
-msgid "Anyone in this space who uses the selected bots can use this value."
-msgstr ""
-
-#: src/pages/VaultEnvironmentSecretDialog.tsx:106
-msgid "Edit environment secret"
-msgstr ""
-
-#: src/pages/VaultEnvironmentSecretDialog.tsx:137
-msgid "Edit existing secret"
-msgstr ""
-
-#: src/pages/VaultSettingsPanel.tsx:229
-#: src/pages/VaultSettingsPanel.tsx:256
-msgid "Environment secret"
-msgstr ""
-
-#. placeholder {0}: view.counts.environment
-#: src/pages/VaultSettingsPanel.tsx:178
-msgid "Environment secrets {0}"
-msgstr ""
-
-#: src/pages/VaultEnvironmentSecretDialog.tsx:106
-msgid "New environment secret"
-msgstr ""
-
-#: src/pages/VaultEnvironmentSecretDialog.tsx:114
-msgid "Use uppercase letters, digits or underscores, starting with a letter or underscore (64 characters max)."
-msgstr ""
-
-#: src/pages/VaultEnvironmentSecretDialog.tsx:118
-msgid "Value"
 msgstr ""
 
 #: src/components/ComputerUpdateProgress.tsx:277
@@ -3727,11 +3823,11 @@ msgstr "每月 1 日 {0}"
 msgid "One-time"
 msgstr "一次性"
 
-#: src/pages/shell/shell-overlays.tsx:355
+#: src/pages/shell/shell-overlays.tsx:381
 msgid "Only empty spaces can be deleted. Delete its bots and channels first."
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:591
+#: src/pages/shell/dialogs.tsx:643
 msgid "Only its creator can add you back."
 msgstr ""
 
@@ -3749,6 +3845,10 @@ msgstr "打开"
 #: src/components/AskCard.tsx:145
 msgid "Open channel"
 msgstr "打开频道"
+
+#: src/pages/ExternalAgentsSettings.tsx:271
+msgid "Open Claude"
+msgstr "打开 Claude"
 
 #: src/pages/bot-page/BotActivity.tsx:643
 #: src/pages/MemoryLines.tsx:291
@@ -3772,7 +3872,7 @@ msgstr ""
 msgid "Open the conversation with {where}"
 msgstr ""
 
-#: src/pages/Auth.tsx:289
+#: src/pages/Auth.tsx:324
 msgid "Open the link sent to <0>{checkEmail}</0>."
 msgstr "打开发送到 <0>{checkEmail}</0> 的链接。"
 
@@ -3788,7 +3888,7 @@ msgstr "OpenAI 兼容服务器 URL"
 msgid "Opened its thread."
 msgstr "已打开其对话。"
 
-#: src/App.tsx:240
+#: src/App.tsx:256
 msgid "Opening your Space…"
 msgstr "正在打开工作区…"
 
@@ -3812,6 +3912,7 @@ msgstr "或连接 API 密钥"
 msgid "Or paste an API key"
 msgstr "或粘贴 API 密钥"
 
+#: src/pages/ExternalAgentsSettings.tsx:222
 #: src/pages/shell/library.tsx:418
 msgid "Other"
 msgstr "其他"
@@ -3845,24 +3946,24 @@ msgstr "搁置"
 
 #: src/components/AskCard.tsx:224
 #: src/pages/AccountProfileSettings.tsx:180
-#: src/pages/Auth.tsx:197
-#: src/pages/Auth.tsx:341
-#: src/pages/VaultSettingsPanel.tsx:357
-#: src/pages/VaultSettingsPanel.tsx:635
+#: src/pages/Auth.tsx:232
+#: src/pages/Auth.tsx:376
+#: src/pages/VaultSettingsPanel.tsx:467
+#: src/pages/VaultSettingsPanel.tsx:736
 msgid "Password"
 msgstr "密码"
 
-#: src/pages/Auth.tsx:97
+#: src/pages/Auth.tsx:129
 msgid "Password recovery is not configured for this server"
 msgstr "此服务器未配置密码恢复"
 
 #: src/pages/AccountProfileSettings.tsx:225
-#: src/pages/Auth.tsx:434
+#: src/pages/Auth.tsx:469
 msgid "Password updated"
 msgstr "密码已更新"
 
 #: src/pages/AccountProfileSettings.tsx:150
-#: src/pages/Auth.tsx:379
+#: src/pages/Auth.tsx:414
 msgid "Passwords do not match"
 msgstr "两次密码不一致"
 
@@ -3894,8 +3995,8 @@ msgstr "成员"
 msgid "Period"
 msgstr ""
 
-#: src/pages/VaultRecordDialog.tsx:133
-#: src/pages/VaultRecordDialog.tsx:230
+#: src/pages/VaultRecordDialog.tsx:196
+#: src/pages/VaultRecordDialog.tsx:527
 msgid "Phone"
 msgstr "电话"
 
@@ -3915,8 +4016,8 @@ msgstr "接上一个大脑。"
 msgid "POST to"
 msgstr "POST 到"
 
-#: src/pages/VaultRecordDialog.tsx:193
-#: src/pages/VaultRecordDialog.tsx:408
+#: src/pages/VaultRecordDialog.tsx:195
+#: src/pages/VaultRecordDialog.tsx:442
 msgid "Postal code"
 msgstr ""
 
@@ -3946,11 +4047,11 @@ msgstr "私有"
 msgid "Private Computer"
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:139
+#: src/pages/shell/dialogs.tsx:140
 msgid "Private workspace with its own bots and channels."
 msgstr ""
 
-#: src/pages/settings-sections.ts:38
+#: src/pages/settings-sections.ts:45
 msgid "Profile"
 msgstr "个人资料"
 
@@ -3988,6 +4089,10 @@ msgstr "表情回应"
 #: src/pages/bot-page/SettingDetails.tsx:258
 msgid "Read replies aloud"
 msgstr "朗读回复"
+
+#: src/pages/OAuthConsent.tsx:139
+msgid "Read your memory"
+msgstr "读取你的记忆"
 
 #: src/pages/KnowledgeSection.tsx:524
 msgid "read-only"
@@ -4028,7 +4133,7 @@ msgstr ""
 msgid "Reconnect needed"
 msgstr "需要重新连接"
 
-#: src/App.tsx:194
+#: src/App.tsx:210
 #: src/components/ComputerUpdateProgress.tsx:59
 #: src/pages/shell/screen-frame.tsx:34
 msgid "Reconnecting"
@@ -4111,10 +4216,12 @@ msgstr ""
 #: src/pages/plugins/connection-detail.tsx:110
 #: src/pages/ScratchpadSection.tsx:165
 #: src/pages/SpaceGeneralSettings.tsx:244
-#: src/pages/VaultRecordDialog.tsx:116
-#: src/pages/VaultRecordDialog.tsx:229
-#: src/pages/VaultSettingsPanel.tsx:355
-#: src/pages/VaultSettingsPanel.tsx:440
+#: src/pages/VaultEnvironmentSecretDialog.tsx:95
+#: src/pages/VaultEnvironmentSecretDialog.tsx:173
+#: src/pages/VaultRecordDialog.tsx:118
+#: src/pages/VaultRecordDialog.tsx:231
+#: src/pages/VaultSettingsPanel.tsx:409
+#: src/pages/VaultSettingsPanel.tsx:494
 msgid "Remove"
 msgstr "移除"
 
@@ -4125,8 +4232,10 @@ msgstr "移除"
 msgid "Remove {0}"
 msgstr "移除 {0}"
 
+#. placeholder {0}: item.name
 #. placeholder {0}: owned.name
-#: src/pages/VaultSettingsPanel.tsx:299
+#: src/pages/VaultEnvironmentSecretDialog.tsx:95
+#: src/pages/VaultSettingsPanel.tsx:409
 msgid "Remove {0}?"
 msgstr ""
 
@@ -4134,11 +4243,11 @@ msgstr ""
 msgid "Remove {address}"
 msgstr ""
 
-#: src/pages/VaultRecordDialog.tsx:116
+#: src/pages/VaultRecordDialog.tsx:118
 msgid "Remove {name}?"
 msgstr ""
 
-#: src/pages/VaultRecordDialog.tsx:512
+#: src/pages/VaultRecordDialog.tsx:547
 msgid "Remove email"
 msgstr ""
 
@@ -4150,7 +4259,7 @@ msgstr "移除 Git 事件？"
 msgid "Remove message trigger?"
 msgstr "移除消息触发器？"
 
-#: src/pages/VaultRecordDialog.tsx:512
+#: src/pages/VaultRecordDialog.tsx:547
 msgid "Remove phone"
 msgstr ""
 
@@ -4167,7 +4276,7 @@ msgstr "移除预览"
 msgid "Remove webhook?"
 msgstr "移除 Webhook？"
 
-#: src/pages/VaultSettingsPanel.tsx:573
+#: src/pages/VaultSettingsPanel.tsx:674
 msgid "Remove website {number}"
 msgstr "移除网站 {number}"
 
@@ -4193,8 +4302,8 @@ msgid "Removing…"
 msgstr "正在移除…"
 
 #: src/pages/BotContextMenu.tsx:126
-#: src/pages/shell/dialogs.tsx:248
-#: src/pages/shell/shell-overlays.tsx:461
+#: src/pages/shell/dialogs.tsx:249
+#: src/pages/shell/shell-overlays.tsx:487
 msgid "Rename section"
 msgstr ""
 
@@ -4250,11 +4359,11 @@ msgstr "重置电脑"
 msgid "Reset computer?"
 msgstr "重置电脑？"
 
-#: src/pages/Auth.tsx:416
+#: src/pages/Auth.tsx:451
 msgid "Reset password"
 msgstr "重置密码"
 
-#: src/pages/Auth.tsx:427
+#: src/pages/Auth.tsx:462
 msgid "Reset your password"
 msgstr "重置你的密码"
 
@@ -4309,7 +4418,9 @@ msgstr ""
 #: src/pages/bot-page/page-kit.tsx:54
 #: src/pages/bot-page/page-kit.tsx:120
 #: src/pages/ComputerSettingsPanel.tsx:97
+#: src/pages/ExternalAgentsSettings.tsx:178
 #: src/pages/model-settings/memory-model-setting.tsx:92
+#: src/pages/OAuthScreens.tsx:52
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:142
 #: src/pages/shell/library.tsx:367
@@ -4318,7 +4429,7 @@ msgstr ""
 msgid "Retry"
 msgstr "重试"
 
-#: src/App.tsx:208
+#: src/App.tsx:224
 #: src/pages/PeerMessagesOverlay.tsx:176
 #: src/pages/shell/session-view.tsx:118
 msgid "Retry now"
@@ -4345,10 +4456,19 @@ msgstr "每晚回顾"
 msgid "Reviewing now"
 msgstr "正在回顾"
 
+#: src/pages/ExternalAgentsSettings.tsx:359
 #: src/pages/MessagingSettingsOverlay.tsx:337
 #: src/pages/SpaceGeneralSettings.tsx:281
 msgid "Revoke"
 msgstr "撤销"
+
+#: src/pages/ExternalAgentsSettings.tsx:330
+msgid "Revoke access"
+msgstr "撤销访问权限"
+
+#: src/pages/ExternalAgentsSettings.tsx:342
+msgid "Revoke access for {revokingName}?"
+msgstr "撤销 {revokingName} 的访问权限吗？"
 
 #: src/pages/ExternalConversationSettings.tsx:125
 msgid "Room guidance"
@@ -4432,9 +4552,10 @@ msgstr ""
 #: src/pages/KnowledgeSection.tsx:737
 #: src/pages/MemoryLines.tsx:376
 #: src/pages/model-settings/model-detail.tsx:289
-#: src/pages/shell/dialogs.tsx:268
-#: src/pages/VaultRecordDialog.tsx:462
-#: src/pages/VaultSettingsPanel.tsx:742
+#: src/pages/shell/dialogs.tsx:269
+#: src/pages/VaultEnvironmentSecretDialog.tsx:184
+#: src/pages/VaultRecordDialog.tsx:497
+#: src/pages/VaultSettingsPanel.tsx:796
 msgid "Save"
 msgstr "保存"
 
@@ -4481,7 +4602,7 @@ msgstr ""
 #: src/pages/bot-page/page-kit.tsx:51
 #: src/pages/GroupPanel.tsx:506
 #: src/pages/model-settings/model-detail.tsx:287
-#: src/pages/shell/dialogs.tsx:268
+#: src/pages/shell/dialogs.tsx:269
 msgid "Saving…"
 msgstr "正在保存…"
 
@@ -4501,7 +4622,7 @@ msgstr "屏幕"
 #: src/pages/shell/command-palette.tsx:221
 #: src/pages/shell/sidebar-rail.tsx:265
 #: src/pages/shell/sidebar-rail.tsx:281
-#: src/pages/VaultSettingsPanel.tsx:150
+#: src/pages/VaultSettingsPanel.tsx:202
 msgid "Search"
 msgstr "搜索"
 
@@ -4533,7 +4654,7 @@ msgstr "搜索模型"
 msgid "Search skills"
 msgstr "搜索技能"
 
-#: src/pages/VaultSettingsPanel.tsx:149
+#: src/pages/VaultSettingsPanel.tsx:201
 msgid "Search the vault"
 msgstr ""
 
@@ -4550,9 +4671,9 @@ msgid "Security code"
 msgstr ""
 
 #: src/pages/VaultBotPicker.tsx:28
-#: src/pages/VaultRecordDialog.tsx:213
-#: src/pages/VaultSettingsPanel.tsx:348
-#: src/pages/VaultSettingsPanel.tsx:352
+#: src/pages/VaultRecordDialog.tsx:215
+#: src/pages/VaultSettingsPanel.tsx:402
+#: src/pages/VaultSettingsPanel.tsx:406
 msgid "Selected bots"
 msgstr ""
 
@@ -4567,15 +4688,15 @@ msgstr "发送"
 msgid "Send <0>{linkCode}</0> to the line from your chat app within 10 minutes. You'll get a confirmation reply once linked."
 msgstr "请在 10 分钟内从聊天应用向该线路发送 <0>{linkCode}</0>。关联成功后你会收到确认回复。"
 
-#: src/pages/Auth.tsx:407
+#: src/pages/Auth.tsx:442
 msgid "Send a new link"
 msgstr "发送新链接"
 
-#: src/pages/Auth.tsx:280
+#: src/pages/Auth.tsx:315
 msgid "Send again"
 msgstr "重新发送"
 
-#: src/pages/Auth.tsx:229
+#: src/pages/Auth.tsx:264
 msgid "Send reset link"
 msgstr "发送重置链接"
 
@@ -4585,13 +4706,13 @@ msgid "Sending…"
 msgstr "正在发送…"
 
 #: src/components/DraftSent.tsx:22
-#: src/pages/Auth.tsx:280
+#: src/pages/Auth.tsx:315
 msgid "Sent"
 msgstr "已发送"
 
-#: src/pages/VaultSettingsPanel.tsx:345
-#: src/pages/VaultSettingsPanel.tsx:601
-#: src/pages/VaultSettingsPanel.tsx:603
+#: src/pages/VaultSettingsPanel.tsx:455
+#: src/pages/VaultSettingsPanel.tsx:702
+#: src/pages/VaultSettingsPanel.tsx:704
 msgid "Sent as"
 msgstr ""
 
@@ -4614,20 +4735,29 @@ msgstr "服务器名称"
 msgid "Server URL"
 msgstr "服务器 URL"
 
+#: src/pages/shell/dialogs.tsx:385
+msgid "Set {name} as primary bot?"
+msgstr "将 {name} 设为主 Bot？"
+
+#: src/pages/shell/dialogs.tsx:411
+msgid "Set as primary"
+msgstr "设为主 Bot"
+
 #: src/pages/BotContextMenu.tsx:217
 msgid "Set as primary bot"
-msgstr ""
+msgstr "设为主 Bot"
 
 #: src/components/AutoReviewSettings.tsx:98
 msgid "Set up"
 msgstr "设置"
 
 #: src/pages/bot-page/BotPage.tsx:104
+#: src/pages/ExternalAgentsSettings.tsx:135
 #: src/pages/MessagingSettingsOverlay.tsx:374
-#: src/pages/SettingsOverlay.tsx:158
-#: src/pages/SettingsOverlay.tsx:232
-#: src/pages/SettingsOverlay.tsx:283
-#: src/pages/SettingsOverlay.tsx:310
+#: src/pages/SettingsOverlay.tsx:159
+#: src/pages/SettingsOverlay.tsx:233
+#: src/pages/SettingsOverlay.tsx:284
+#: src/pages/SettingsOverlay.tsx:311
 #: src/pages/shell/command-palette.tsx:281
 #: src/pages/shell/user-menu.tsx:63
 #: src/pages/shell/user-menu.tsx:70
@@ -4647,30 +4777,30 @@ msgstr "设置：用量"
 msgid "Setup help"
 msgstr "设置帮助"
 
-#: src/pages/bot-page/BotPage.tsx:366
+#: src/pages/bot-page/BotPage.tsx:367
 #: src/pages/BotContextMenu.tsx:205
 msgid "Share"
 msgstr ""
 
 #. placeholder {0}: bot.name
-#: src/pages/ShareBotDialog.tsx:176
+#: src/pages/ShareBotDialog.tsx:181
 msgid "Share {0}"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:367
+#: src/pages/VaultSettingsPanel.tsx:477
 msgid "Shared by"
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:137
+#: src/pages/shell/dialogs.tsx:138
 msgid "Shared chat with 2-6 bots. They all reply in the same thread."
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:369
-#: src/pages/VaultSettingsPanel.tsx:805
+#: src/pages/VaultSettingsPanel.tsx:479
+#: src/pages/VaultSettingsPanel.tsx:845
 msgid "Shared with"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:214
+#: src/pages/VaultSettingsPanel.tsx:304
 msgid "Shared with you"
 msgstr ""
 
@@ -4686,7 +4816,7 @@ msgstr "显示智能体步骤和运行日志。"
 msgid "Show all {count}"
 msgstr "显示全部 {count} 条"
 
-#: src/pages/shell/shell-overlays.tsx:497
+#: src/pages/shell/shell-overlays.tsx:523
 msgid "Show direct messages"
 msgstr ""
 
@@ -4709,7 +4839,7 @@ msgstr ""
 msgid "Show more"
 msgstr "显示更多"
 
-#: src/pages/Auth.tsx:150
+#: src/pages/Auth.tsx:182
 msgid "Show password"
 msgstr "显示密码"
 
@@ -4717,9 +4847,9 @@ msgstr "显示密码"
 msgid "Show security code"
 msgstr ""
 
-#: src/pages/Auth.tsx:168
-#: src/pages/Auth.tsx:313
-#: src/pages/Auth.tsx:399
+#: src/pages/Auth.tsx:203
+#: src/pages/Auth.tsx:348
+#: src/pages/Auth.tsx:434
 #: src/pages/Invite.tsx:113
 #: src/pages/model-settings/subscription-sign-in.tsx:101
 #: src/pages/Onboarding.tsx:150
@@ -4729,7 +4859,7 @@ msgstr ""
 msgid "Sign in"
 msgstr "登录"
 
-#: src/pages/Auth.tsx:178
+#: src/pages/Auth.tsx:213
 #: src/pages/Welcome.tsx:30
 msgid "Sign up"
 msgstr "注册"
@@ -4751,8 +4881,8 @@ msgstr "自 {date} 起"
 msgid "Since {time}"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:333
-#: src/pages/VaultSettingsPanel.tsx:555
+#: src/pages/VaultSettingsPanel.tsx:443
+#: src/pages/VaultSettingsPanel.tsx:656
 msgid "Site"
 msgstr ""
 
@@ -4779,7 +4909,7 @@ msgstr ""
 msgid "Skills"
 msgstr "技能"
 
-#: src/pages/ShareBotDialog.tsx:216
+#: src/pages/ShareBotDialog.tsx:225
 msgid "Skills this bot can use"
 msgstr ""
 
@@ -4808,7 +4938,7 @@ msgstr "Slack 消息"
 msgid "Software update"
 msgstr "软件更新"
 
-#: src/pages/shell/dialogs.tsx:133
+#: src/pages/shell/dialogs.tsx:134
 #: src/pages/shell/space-switcher.tsx:110
 msgid "Spaces"
 msgstr ""
@@ -4832,6 +4962,10 @@ msgstr "朗读这条回复"
 msgid "Specific agents"
 msgstr "指定智能体"
 
+#: src/pages/OAuthScreens.tsx:35
+msgid "Start again from your external agent."
+msgstr "请从外部智能体重新开始。"
+
 #: src/components/teach/TeachComputerOverlay.tsx:261
 msgid "Start recording"
 msgstr "开始录制"
@@ -4849,8 +4983,8 @@ msgstr "正在开始"
 msgid "Starting…"
 msgstr "正在开始…"
 
-#: src/pages/VaultRecordDialog.tsx:191
-#: src/pages/VaultRecordDialog.tsx:386
+#: src/pages/VaultRecordDialog.tsx:193
+#: src/pages/VaultRecordDialog.tsx:420
 msgid "State or region"
 msgstr ""
 
@@ -4872,6 +5006,10 @@ msgstr "步骤"
 #: src/pages/shell/side-panel.tsx:367
 msgid "Stop"
 msgstr "停止"
+
+#: src/pages/ShareBotDialog.tsx:186
+msgid "Stop sharing"
+msgstr "停止共享"
 
 #: src/pages/shell/message-actions-sheet.tsx:94
 #: src/pages/shell/message-hover-actions.tsx:118
@@ -4918,7 +5056,7 @@ msgstr "支持图片"
 msgid "Supports thinking"
 msgstr "支持思考"
 
-#: src/pages/SettingsOverlay.tsx:601
+#: src/pages/SettingsOverlay.tsx:613
 msgid "Switch space"
 msgstr "切换空间"
 
@@ -4988,15 +5126,15 @@ msgstr ""
 msgid "The API did not come back. Refresh this page."
 msgstr "API 未恢复。请刷新此页面。"
 
-#: src/pages/VaultSettingsPanel.tsx:855
+#: src/pages/VaultSettingsPanel.tsx:895
 msgid "These people can use this key on its site through the selected bots they can access."
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:854
+#: src/pages/VaultSettingsPanel.tsx:894
 msgid "These people can use this key on its site, from their bots and yours that you can see, including webhooks and routines."
 msgstr ""
 
-#: src/pages/ShareBotDialog.tsx:259
+#: src/pages/ShareBotDialog.tsx:268
 msgid "These people can use ticked keys on this bot. Use on other bots depends on each key’s settings in Vault."
 msgstr ""
 
@@ -5016,8 +5154,8 @@ msgstr "此应用需要访问令牌。"
 msgid "This call ran before step details were recorded."
 msgstr "此调用发生在记录步骤详情之前。"
 
-#: src/pages/shell/dialogs.tsx:479
-#: src/pages/shell/dialogs.tsx:534
+#: src/pages/shell/dialogs.tsx:531
+#: src/pages/shell/dialogs.tsx:586
 msgid "This cannot be undone."
 msgstr "此操作无法撤销。"
 
@@ -5033,12 +5171,12 @@ msgstr "此文件不是有效的 UTF-8 文本。"
 msgid "This invite is for {email}."
 msgstr "此邀请发给的是 {email}。"
 
-#: src/pages/Auth.tsx:438
+#: src/pages/Auth.tsx:473
 #: src/pages/Invite.tsx:75
 msgid "This link has expired or was already used."
 msgstr "此链接已过期或已被使用。"
 
-#: src/pages/shell/dialogs.tsx:388
+#: src/pages/shell/dialogs.tsx:440
 msgid "This permanently removes every message and stops current work. The chat remains available."
 msgstr "将永久删除全部消息并停止当前工作。聊天仍可使用。"
 
@@ -5076,12 +5214,17 @@ msgid "To:"
 msgstr "至:"
 
 #: src/pages/bot-page/BotActivity.tsx:295
+#: src/pages/ExternalAgentsSettings.tsx:42
 #: src/pages/PeerMessagesOverlay.tsx:205
 #: src/pages/shell/image-viewer.tsx:265
 #: src/pages/shell/library.tsx:148
 #: src/pages/shell/thread-row.tsx:127
 msgid "Today"
 msgstr "今天"
+
+#: src/pages/ExternalAgentsSettings.tsx:321
+msgid "Today at {time}"
+msgstr "今天 {time}"
 
 #: src/components/RunFacts.tsx:42
 msgid "Tokens"
@@ -5111,7 +5254,7 @@ msgstr "触发"
 msgid "Try again"
 msgstr "重试"
 
-#: src/pages/VaultSettingsPanel.tsx:128
+#: src/pages/VaultSettingsPanel.tsx:165
 msgid "Type"
 msgstr "类型"
 
@@ -5126,6 +5269,7 @@ msgstr "未分配"
 
 #: src/components/SoftwareUpdateSection.tsx:272
 #: src/pages/bot-page/SettingDetails.tsx:134
+#: src/pages/ExternalAgentsSettings.tsx:280
 #: src/pages/model-settings/memory-model-setting.tsx:49
 msgid "Unavailable"
 msgstr "不可用"
@@ -5141,6 +5285,12 @@ msgstr ""
 #: src/pages/MessagingSettingsOverlay.tsx:150
 msgid "Unlink"
 msgstr "取消关联"
+
+#: src/pages/ExternalAgentsSettings.tsx:38
+#: src/pages/ExternalAgentsSettings.tsx:114
+#: src/pages/OAuthConsent.tsx:69
+msgid "Unnamed agent"
+msgstr "未命名智能体"
 
 #: src/pages/BotContextMenu.tsx:162
 msgid "Unpin"
@@ -5166,8 +5316,8 @@ msgstr ""
 
 #: src/components/ComputerMaintenanceActions.tsx:116
 #: src/components/SoftwareUpdateSection.tsx:260
-#: src/pages/SettingsOverlay.tsx:469
-#: src/pages/SettingsOverlay.tsx:469
+#: src/pages/SettingsOverlay.tsx:481
+#: src/pages/SettingsOverlay.tsx:481
 #: src/pages/shell/computer-preview.tsx:104
 msgid "Update available"
 msgstr "有可用更新"
@@ -5195,7 +5345,7 @@ msgstr ""
 msgid "Updated"
 msgstr "已更新"
 
-#: src/pages/settings-sections.ts:40
+#: src/pages/settings-sections.ts:48
 msgid "Updates"
 msgstr "更新"
 
@@ -5223,7 +5373,7 @@ msgstr ""
 msgid "Updating…"
 msgstr "正在更新…"
 
-#: src/pages/settings-sections.ts:47
+#: src/pages/settings-sections.ts:55
 #: src/pages/shell/user-menu.tsx:75
 #: src/pages/shell/user-menu.tsx:82
 msgid "Usage"
@@ -5238,7 +5388,7 @@ msgstr "使用找到的模型"
 msgid "Use another account"
 msgstr "使用其他账户"
 
-#: src/pages/Auth.tsx:283
+#: src/pages/Auth.tsx:318
 msgid "Use another email"
 msgstr "使用其他邮箱"
 
@@ -5255,16 +5405,20 @@ msgstr "使用 socks5://、http:// 或 https://，需包含主机和端口，不
 msgid "Use this model"
 msgstr "使用此模型"
 
-#: src/pages/VaultSettingsPanel.tsx:353
-#: src/pages/VaultSettingsPanel.tsx:621
+#: src/pages/VaultEnvironmentSecretDialog.tsx:137
+msgid "Use uppercase letters, digits or underscores, starting with a letter or underscore (64 characters max)."
+msgstr ""
+
+#: src/pages/VaultSettingsPanel.tsx:463
+#: src/pages/VaultSettingsPanel.tsx:722
 msgid "Username"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:353
+#: src/pages/VaultSettingsPanel.tsx:463
 msgid "Username or email"
 msgstr "用户名或电子邮箱"
 
-#: src/pages/VaultSettingsPanel.tsx:621
+#: src/pages/VaultSettingsPanel.tsx:722
 msgid "Username or email (Optional)"
 msgstr "用户名或邮箱（可选）"
 
@@ -5275,7 +5429,11 @@ msgstr "用户名或邮箱（可选）"
 msgid "v{0}"
 msgstr "第 {0} 版"
 
-#: src/pages/settings-sections.ts:46
+#: src/pages/VaultEnvironmentSecretDialog.tsx:144
+msgid "Value"
+msgstr ""
+
+#: src/pages/settings-sections.ts:54
 msgid "Vault"
 msgstr ""
 
@@ -5288,11 +5446,15 @@ msgstr "第 {0} 版，共 {total} 版"
 msgid "View in conversation"
 msgstr "在对话中查看"
 
+#: src/pages/OAuthConsent.tsx:164
+msgid "View, create and update your bots, channels, routines and skills in this space."
+msgstr "查看、创建和修改你在此空间中的机器人、频道、例程和技能。"
+
 #: src/pages/bot-page/SettingDetails.tsx:235
 #: src/pages/bot-page/SettingDetails.tsx:239
 #: src/pages/ProvidersSettings.tsx:235
 #: src/pages/ProvidersSettings.tsx:237
-#: src/pages/settings-sections.ts:43
+#: src/pages/settings-sections.ts:51
 #: src/pages/shell/thread-header.tsx:154
 #: src/pages/shell/thread-header.tsx:155
 #: src/pages/VoiceSettingsOverlay.tsx:137
@@ -5338,13 +5500,13 @@ msgstr "等待中…"
 msgid "Webhook"
 msgstr "Webhook"
 
-#: src/pages/VaultSettingsPanel.tsx:333
-#: src/pages/VaultSettingsPanel.tsx:555
+#: src/pages/VaultSettingsPanel.tsx:443
+#: src/pages/VaultSettingsPanel.tsx:656
 msgid "Website"
 msgstr "网站"
 
-#: src/pages/VaultSettingsPanel.tsx:339
-#: src/pages/VaultSettingsPanel.tsx:555
+#: src/pages/VaultSettingsPanel.tsx:449
+#: src/pages/VaultSettingsPanel.tsx:656
 msgid "Website {number}"
 msgstr "网站 {number}"
 
@@ -5358,9 +5520,13 @@ msgstr "工作日"
 msgid "Weekly on {weekday} at {time}"
 msgstr "每周{weekday} {time}"
 
-#: src/pages/shell/dialogs.tsx:449
+#: src/pages/shell/dialogs.tsx:501
 msgid "What about its memories?"
 msgstr "它的记忆怎么处理？"
+
+#: src/pages/OAuthConsent.tsx:74
+msgid "What can {clientName} do?"
+msgstr "允许 {clientName} 做什么？"
 
 #: src/pages/bot-page/BotHero.tsx:57
 msgid "What it does, in one line"
@@ -5441,16 +5607,20 @@ msgstr "如果没有自动跳转，可以关闭此标签页。"
 msgid "You can close this window."
 msgstr "可以关闭此窗口。"
 
+#: src/pages/OAuthSpace.tsx:94
+msgid "You don't have access to a space."
+msgstr "你没有任何空间的访问权限。"
+
 #: src/pages/ComputerSettingsPanel.tsx:122
 #: src/pages/shell/side-panel.tsx:350
 msgid "You have control"
 msgstr "你已接管"
 
-#: src/pages/VaultSettingsPanel.tsx:462
+#: src/pages/VaultSettingsPanel.tsx:563
 msgid "You will not see this key again after saving"
 msgstr "保存后将无法再次查看此密钥"
 
-#: src/pages/VaultSettingsPanel.tsx:461
+#: src/pages/VaultSettingsPanel.tsx:562
 msgid "You will not see this password again after saving"
 msgstr "保存后将无法再次查看此密码"
 
@@ -5462,7 +5632,7 @@ msgstr "被标记为危险的操作需要你确认。"
 msgid "Your answer: {answer}"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:659
+#: src/pages/VaultSettingsPanel.tsx:760
 msgid "Your bots can use this login to sign in for you"
 msgstr "你的机器人可以使用此凭据替你登录"
 
@@ -5470,6 +5640,10 @@ msgstr "你的机器人可以使用此凭据替你登录"
 #: src/pages/model-settings/routing-settings.tsx:57
 msgid "Your default"
 msgstr "你的默认模型"
+
+#: src/pages/OAuthConsent.tsx:144
+msgid "Your memories and your conversations with your bots, in all your spaces."
+msgstr "你在所有空间中的记忆和你与自己机器人的对话。"
 
 #: src/pages/shell/sidebar-rail.tsx:98
 #: src/pages/shell/your-turn.tsx:191

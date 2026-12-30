@@ -93,6 +93,26 @@ msgstr "Bu e-posta bu sunucuya kaydolamaz."
 msgid "Email isn't set up on this server."
 msgstr "Bu sunucuda e-posta ayarlanmamış."
 
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:31
+msgid "In Claude, add a custom connector with this address."
+msgstr "Claude’da bu adresle özel bir bağlayıcı ekleyin."
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:33
+msgid "Add this address as a remote MCP server in your app."
+msgstr "Bu adresi uygulamanıza uzak MCP sunucusu olarak ekleyin."
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:36
+msgid "Paste this in a terminal on your computer. Your browser will open so you can choose what to allow."
+msgstr "Komutu bilgisayarınızdaki terminale yapıştırın. Açılan tarayıcıda hangi izinleri vereceğinizi seçin."
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:37
+msgid "Paste this in a terminal. Your browser will open so you can choose what to allow."
+msgstr "Komutu terminale yapıştırın. Açılan tarayıcıda hangi izinleri vereceğinizi seçin."
+
 #: src/pages/shell/command-palette.tsx:322
 #: src/pages/shell/sidebar-rail.tsx:47
 #: src/pages/shell/sidebar-rail.tsx:147
@@ -316,6 +336,10 @@ msgstr "{name} çalışmasını tamamladı"
 msgid "{name} stopped"
 msgstr "{name} durduruldu"
 
+#: src/pages/shell/dialogs.tsx:388
+msgid "{name} will no longer be shared. Other people will lose access."
+msgstr "{name} artık paylaşılmayacak. Diğer kişiler erişimlerini kaybedecek."
+
 #: src/pages/shell/space-switcher.tsx:61
 msgid "{name}, switch space"
 msgstr ""
@@ -372,7 +396,7 @@ msgstr ""
 msgid "7d"
 msgstr ""
 
-#: src/pages/Auth.tsx:217
+#: src/pages/Auth.tsx:252
 msgid "A new key is on its way."
 msgstr "Yeni bir anahtar yolda."
 
@@ -399,6 +423,14 @@ msgstr ""
 msgid "About you"
 msgstr "Hakkınızda"
 
+#: src/pages/OAuthConsent.tsx:130
+msgid "Access goes to {host}"
+msgstr "Erişim şuraya gönderilir: {host}"
+
+#: src/pages/OAuthConsent.tsx:132
+msgid "Access goes to an app on this computer"
+msgstr "Erişim bu bilgisayardaki bir uygulamaya gönderilir"
+
 #: src/components/integrations/IntegrationSetup.tsx:193
 #: src/pages/custom-apps/AppEditor.tsx:142
 #: src/pages/custom-apps/CustomApps.tsx:220
@@ -407,7 +439,7 @@ msgid "Access token"
 msgstr "Erişim belirteci"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/SettingsOverlay.tsx:105
+#: src/pages/SettingsOverlay.tsx:106
 msgid "Account"
 msgstr "Hesap"
 
@@ -434,7 +466,7 @@ msgstr "İşlem onayları"
 #: src/pages/bot-page/BotPage.tsx:350
 #: src/pages/BotContextMenu.tsx:152
 #: src/pages/custom-apps/CustomApps.tsx:307
-#: src/pages/shell/shell-overlays.tsx:444
+#: src/pages/shell/shell-overlays.tsx:470
 msgid "Actions for {0}"
 msgstr "{0} için işlemler"
 
@@ -470,7 +502,7 @@ msgstr "Gerçek boyut"
 #: src/pages/PluginsOverlay.tsx:72
 #: src/pages/ScratchpadSection.tsx:196
 #: src/pages/shell/message-cards.tsx:201
-#: src/pages/VaultSettingsPanel.tsx:160
+#: src/pages/VaultSettingsPanel.tsx:212
 msgid "Add"
 msgstr "Ekle"
 
@@ -478,7 +510,7 @@ msgstr "Ekle"
 msgid "Add a model in Settings to use this."
 msgstr "Bunu kullanmak için Ayarlar'dan bir model ekleyin."
 
-#: src/pages/VaultRecordDialog.tsx:528
+#: src/pages/VaultRecordDialog.tsx:563
 msgid "Add a phone"
 msgstr ""
 
@@ -490,11 +522,11 @@ msgstr "Bu tek seferlik çalışma için bir çalışma zamanı ekleyin."
 msgid "Add a schedule, webhook, GitHub, or message trigger"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:588
+#: src/pages/VaultSettingsPanel.tsx:689
 msgid "Add a website"
 msgstr "Web sitesi ekle"
 
-#: src/pages/VaultRecordDialog.tsx:528
+#: src/pages/VaultRecordDialog.tsx:563
 msgid "Add an email"
 msgstr ""
 
@@ -536,12 +568,13 @@ msgstr ""
 msgid "Adding…"
 msgstr "Ekleniyor…"
 
-#: src/pages/VaultRecordDialog.tsx:134
+#: src/pages/VaultRecordDialog.tsx:190
+#: src/pages/VaultRecordDialog.tsx:398
 msgid "Address"
 msgstr "Adres"
 
-#: src/pages/VaultRecordDialog.tsx:189
-#: src/pages/VaultRecordDialog.tsx:371
+#: src/pages/VaultRecordDialog.tsx:191
+#: src/pages/VaultRecordDialog.tsx:405
 msgid "Address line 2"
 msgstr ""
 
@@ -572,16 +605,17 @@ msgid "All"
 msgstr "Tümü"
 
 #. placeholder {0}: view.counts.all
-#: src/pages/VaultSettingsPanel.tsx:133
+#: src/pages/VaultSettingsPanel.tsx:170
 msgid "All {0}"
 msgstr "Tümü {0}"
 
 #: src/pages/VaultBotPicker.tsx:26
 #: src/pages/VaultBotPicker.tsx:44
 #: src/pages/VaultBotPicker.tsx:47
-#: src/pages/VaultRecordDialog.tsx:211
-#: src/pages/VaultSettingsPanel.tsx:346
-#: src/pages/VaultSettingsPanel.tsx:351
+#: src/pages/VaultRecordDialog.tsx:213
+#: src/pages/VaultSettingsPanel.tsx:267
+#: src/pages/VaultSettingsPanel.tsx:400
+#: src/pages/VaultSettingsPanel.tsx:405
 msgid "All bots"
 msgstr ""
 
@@ -595,6 +629,10 @@ msgstr "Tüm entegrasyonlar"
 #: src/pages/shell/space-switcher.tsx:70
 msgid "All spaces"
 msgstr "Tüm alanlar"
+
+#: src/pages/OAuthConsent.tsx:115
+msgid "Allow"
+msgstr "İzin ver"
 
 #. placeholder {0}: rule.matchValue
 #: src/components/ApprovalRulesSettings.tsx:21
@@ -627,7 +665,7 @@ msgstr "Satın alma işlemlerine sormadan izin ver"
 msgid "Allowed once"
 msgstr "Bir kez izin verildi"
 
-#: src/pages/Auth.tsx:311
+#: src/pages/Auth.tsx:346
 #: src/pages/Invite.tsx:111
 msgid "Already have an account?"
 msgstr "Zaten hesabın var mı?"
@@ -643,6 +681,10 @@ msgstr "Bu araca her zaman izin ver"
 #: src/components/AskCard.tsx:51
 msgid "Always allowed"
 msgstr "Her zaman izinli"
+
+#: src/pages/VaultEnvironmentSecretDialog.tsx:191
+msgid "An environment secret with this name already exists."
+msgstr ""
 
 #: src/pages/DesktopShortcutRow.tsx:62
 msgid "Another app uses {combo}"
@@ -678,6 +720,10 @@ msgstr "Yanıtlandı: {answer}"
 msgid "Anthropic API key"
 msgstr "Anthropic API anahtarı"
 
+#: src/pages/VaultEnvironmentSecretDialog.tsx:158
+msgid "Anyone in this space who uses the selected bots can use this value."
+msgstr ""
+
 #: src/components/SoftwareUpdateSection.tsx:205
 msgid "API is back, but the update did not finish. Check the host logs."
 msgstr "API geri geldi ama güncelleme tamamlanmadı. Sunucu günlüklerini kontrol edin."
@@ -690,13 +736,13 @@ msgstr "API geri geldi ama güncelleme tamamlanmadı. Sunucu günlüklerini kont
 #: src/pages/onboarding-integrations.tsx:148
 #: src/pages/Onboarding.tsx:342
 #: src/pages/ProvidersSettings.tsx:296
-#: src/pages/VaultSettingsPanel.tsx:166
-#: src/pages/VaultSettingsPanel.tsx:202
+#: src/pages/VaultSettingsPanel.tsx:218
+#: src/pages/VaultSettingsPanel.tsx:292
 msgid "API key"
 msgstr "API anahtarı"
 
 #. placeholder {0}: view.counts.api
-#: src/pages/VaultSettingsPanel.tsx:134
+#: src/pages/VaultSettingsPanel.tsx:171
 msgid "API keys {0}"
 msgstr "API anahtarları {0}"
 
@@ -740,15 +786,15 @@ msgstr "Agent'ının bu sunucunun araçlarını kullanabilmesi için sunucuyu on
 msgid "Apps"
 msgstr "Uygulamalar"
 
-#: src/pages/SettingsOverlay.tsx:153
+#: src/pages/SettingsOverlay.tsx:154
 msgid "Apps read at night"
 msgstr "Gece okunan uygulamalar"
 
-#: src/pages/ShareBotDialog.tsx:229
+#: src/pages/ShareBotDialog.tsx:238
 msgid "Apps this bot can use"
 msgstr ""
 
-#: src/pages/bot-page/BotPage.tsx:384
+#: src/pages/bot-page/BotPage.tsx:386
 #: src/pages/BotContextMenu.tsx:230
 msgid "Archive"
 msgstr "Arşivle"
@@ -899,14 +945,14 @@ msgstr "Geri"
 msgid "Back to all usage"
 msgstr ""
 
-#: src/pages/SettingsOverlay.tsx:283
-#: src/pages/SettingsOverlay.tsx:326
+#: src/pages/SettingsOverlay.tsx:284
+#: src/pages/SettingsOverlay.tsx:327
 msgid "Back to Memory"
 msgstr "Belleğe dön"
 
-#: src/pages/Auth.tsx:233
-#: src/pages/Auth.tsx:410
-#: src/pages/Auth.tsx:419
+#: src/pages/Auth.tsx:268
+#: src/pages/Auth.tsx:445
+#: src/pages/Auth.tsx:454
 msgid "Back to sign in"
 msgstr "Oturum açmaya geri dön"
 
@@ -926,11 +972,11 @@ msgstr ""
 msgid "Billed to your Anthropic account."
 msgstr "Ücret Anthropic hesabınıza yansıtılır."
 
-#: src/pages/VaultRecordDialog.tsx:127
+#: src/pages/VaultRecordDialog.tsx:181
 msgid "Billing address"
 msgstr "Fatura adresi"
 
-#: src/pages/VaultRecordDialog.tsx:208
+#: src/pages/VaultRecordDialog.tsx:366
 msgid "Billing address (Optional)"
 msgstr "Fatura adresi (isteğe bağlı)"
 
@@ -982,7 +1028,7 @@ msgid "Bot screen preview"
 msgstr "Bot ekranı önizlemesi"
 
 #: src/pages/shell/composer-pickers.tsx:247
-#: src/pages/shell/shell-overlays.tsx:204
+#: src/pages/shell/shell-overlays.tsx:220
 #: src/pages/shell/thread-header.tsx:186
 #: src/pages/shell/thread-header.tsx:187
 msgid "Bot settings"
@@ -997,8 +1043,8 @@ msgstr "Bağlanacak bot"
 #: src/pages/shell/library.tsx:420
 #: src/pages/usage-settings.tsx:68
 #: src/pages/VaultBotPicker.tsx:37
-#: src/pages/VaultRecordDialog.tsx:209
-#: src/pages/VaultSettingsPanel.tsx:421
+#: src/pages/VaultRecordDialog.tsx:211
+#: src/pages/VaultSettingsPanel.tsx:475
 msgid "Bots"
 msgstr ""
 
@@ -1010,7 +1056,9 @@ msgstr "Botlar varsayılan olarak sormadan hareket eder. Yalnızca belirli bir i
 msgid "Bots are working"
 msgstr "Botlar çalışıyor"
 
-#: src/pages/VaultSettingsPanel.tsx:654
+#: src/pages/VaultRecordDialog.tsx:381
+#: src/pages/VaultRecordDialog.tsx:468
+#: src/pages/VaultSettingsPanel.tsx:755
 msgid "Bots read this to know when to use this entry"
 msgstr "Botlar bu kaydı ne zaman kullanacaklarını öğrenmek için bu metni okur"
 
@@ -1035,7 +1083,7 @@ msgstr ""
 msgid "Busy. Try again when idle."
 msgstr ""
 
-#: src/App.tsx:196
+#: src/App.tsx:212
 msgid "Can't reach the server."
 msgstr "Sunucuya ulaşılamıyor."
 
@@ -1047,21 +1095,25 @@ msgstr "Sunucuya ulaşılamıyor."
 #: src/pages/bot-page/RoutineTriggers.tsx:305
 #: src/pages/custom-apps/AppEditor.tsx:163
 #: src/pages/custom-apps/CustomApps.tsx:255
+#: src/pages/ExternalAgentsSettings.tsx:353
 #: src/pages/KnowledgeSection.tsx:258
 #: src/pages/KnowledgeSection.tsx:723
 #: src/pages/MemoryLines.tsx:368
 #: src/pages/Onboarding.tsx:401
 #: src/pages/Onboarding.tsx:434
 #: src/pages/ProvidersSettings.tsx:378
-#: src/pages/shell/dialogs.tsx:90
-#: src/pages/shell/dialogs.tsx:201
-#: src/pages/shell/dialogs.tsx:265
-#: src/pages/shell/dialogs.tsx:397
-#: src/pages/shell/dialogs.tsx:487
-#: src/pages/shell/dialogs.tsx:540
-#: src/pages/shell/dialogs.tsx:597
-#: src/pages/VaultRecordDialog.tsx:461
-#: src/pages/VaultSettingsPanel.tsx:739
+#: src/pages/shell/dialogs.tsx:91
+#: src/pages/shell/dialogs.tsx:202
+#: src/pages/shell/dialogs.tsx:266
+#: src/pages/shell/dialogs.tsx:398
+#: src/pages/shell/dialogs.tsx:449
+#: src/pages/shell/dialogs.tsx:539
+#: src/pages/shell/dialogs.tsx:592
+#: src/pages/shell/dialogs.tsx:649
+#: src/pages/VaultEnvironmentSecretDialog.tsx:180
+#: src/pages/VaultEnvironmentSecretDialog.tsx:194
+#: src/pages/VaultRecordDialog.tsx:496
+#: src/pages/VaultSettingsPanel.tsx:793
 msgid "Cancel"
 msgstr "İptal"
 
@@ -1083,19 +1135,19 @@ msgstr "Yanıtı iptal et"
 msgid "Cancelled"
 msgstr "İptal edildi"
 
-#: src/pages/VaultRecordDialog.tsx:48
-#: src/pages/VaultSettingsPanel.tsx:193
-#: src/pages/VaultSettingsPanel.tsx:222
+#: src/pages/VaultRecordDialog.tsx:80
+#: src/pages/VaultSettingsPanel.tsx:229
+#: src/pages/VaultSettingsPanel.tsx:277
 msgid "Card"
 msgstr "Kart"
 
-#: src/pages/VaultRecordDialog.tsx:123
-#: src/pages/VaultRecordDialog.tsx:184
+#: src/pages/VaultRecordDialog.tsx:170
+#: src/pages/VaultRecordDialog.tsx:298
 msgid "Card number"
 msgstr "Kart numarası"
 
 #. placeholder {0}: view.counts.card
-#: src/pages/VaultSettingsPanel.tsx:149
+#: src/pages/VaultSettingsPanel.tsx:176
 msgid "Cards {0}"
 msgstr "Kartlar {0}"
 
@@ -1111,8 +1163,8 @@ msgstr "Kategori"
 msgid "Cc"
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:325
-#: src/pages/shell/shell-overlays.tsx:473
+#: src/pages/shell/dialogs.tsx:326
+#: src/pages/shell/shell-overlays.tsx:499
 msgid "Change icon"
 msgstr ""
 
@@ -1141,7 +1193,7 @@ msgstr "Kanal oluşturuldu"
 msgid "Channel settings"
 msgstr "Kanal ayarları"
 
-#: src/pages/shell/dialogs.tsx:133
+#: src/pages/shell/dialogs.tsx:134
 msgid "Channels"
 msgstr "Kanallar"
 
@@ -1175,11 +1227,11 @@ msgstr "Güncellemeleri denetle"
 msgid "Check in."
 msgstr "Durum bildir."
 
-#: src/pages/VaultRecordDialog.tsx:72
+#: src/pages/VaultRecordDialog.tsx:110
 msgid "Check the fields and try again."
 msgstr "Alanları kontrol edip tekrar deneyin."
 
-#: src/pages/Auth.tsx:263
+#: src/pages/Auth.tsx:298
 msgid "Check your email.<0/>The clay will keep."
 msgstr "E-postana bak.<0/>Kil kurumaz."
 
@@ -1196,14 +1248,22 @@ msgstr "Checkout'ta yerel değişiklikler var. Güncellemeden önce temizleyin."
 msgid "Choose a bot…"
 msgstr "Bir bot seçin…"
 
+#: src/pages/OAuthSpace.tsx:58
+msgid "Choose a space"
+msgstr "Bir alan seç"
+
 #: src/pages/DecisionModelSettingsPanel.tsx:91
 msgid "Choose models for Claude Auto and help classify actions for approvals and Auto Review."
 msgstr "Claude Auto için modelleri seçin ve onaylar ile otomatik inceleme için eylemlerin sınıflandırılmasına yardımcı olun."
 
-#: src/pages/VaultRecordDialog.tsx:190
-#: src/pages/VaultRecordDialog.tsx:379
+#: src/pages/VaultRecordDialog.tsx:192
+#: src/pages/VaultRecordDialog.tsx:413
 msgid "City"
 msgstr ""
+
+#: src/pages/ExternalAgentsSettings.tsx:279
+msgid "Claude can't reach this server over the internet."
+msgstr "Claude bu sunucuya internet üzerinden ulaşamıyor."
 
 #: src/pages/Onboarding.tsx:451
 #: src/pages/ProvidersSettings.tsx:95
@@ -1215,17 +1275,17 @@ msgid "Clay"
 msgstr ""
 
 #: src/pages/bot-page/page-kit.tsx:182
-#: src/pages/shell/dialogs.tsx:411
-#: src/pages/VaultSettingsPanel.tsx:188
+#: src/pages/shell/dialogs.tsx:463
+#: src/pages/VaultSettingsPanel.tsx:256
 msgid "Clear"
 msgstr "Temizle"
 
 #. placeholder {0}: bot.name
-#: src/pages/shell/dialogs.tsx:385
+#: src/pages/shell/dialogs.tsx:437
 msgid "Clear {0}’s conversation?"
 msgstr "{0} sohbeti temizlensin mi?"
 
-#: src/pages/bot-page/BotPage.tsx:379
+#: src/pages/bot-page/BotPage.tsx:381
 #: src/pages/BotContextMenu.tsx:224
 #: src/pages/BotContextMenu.tsx:255
 msgid "Clear conversation"
@@ -1239,7 +1299,7 @@ msgstr "Açıklama temizlensin mi?"
 msgid "Clear instructions?"
 msgstr "Yönergeler temizlensin mi?"
 
-#: src/pages/shell/dialogs.tsx:411
+#: src/pages/shell/dialogs.tsx:463
 msgid "Clearing…"
 msgstr "Temizleniyor…"
 
@@ -1274,7 +1334,7 @@ msgstr "Görsel önizlemesini kapat"
 msgid "Close integrations"
 msgstr "Entegrasyonları kapat"
 
-#: src/pages/SettingsOverlay.tsx:164
+#: src/pages/SettingsOverlay.tsx:165
 msgid "Close memory settings"
 msgstr "Hafıza ayarlarını kapat"
 
@@ -1282,7 +1342,7 @@ msgstr "Hafıza ayarlarını kapat"
 msgid "Close messaging settings"
 msgstr "Mesajlaşma ayarlarını kapat"
 
-#: src/pages/SettingsOverlay.tsx:162
+#: src/pages/SettingsOverlay.tsx:163
 msgid "Close model settings"
 msgstr "Model ayarlarını kapat"
 
@@ -1299,11 +1359,11 @@ msgstr "Önizlemeyi kapat"
 msgid "Close skills"
 msgstr "Yetenekleri kapat"
 
-#: src/pages/SettingsOverlay.tsx:167
+#: src/pages/SettingsOverlay.tsx:168
 msgid "Close user settings"
 msgstr "Kullanıcı ayarlarını kapat"
 
-#: src/pages/SettingsOverlay.tsx:166
+#: src/pages/SettingsOverlay.tsx:167
 #: src/pages/VoiceSettingsOverlay.tsx:141
 msgid "Close voice settings"
 msgstr "Ses ayarlarını kapat"
@@ -1342,7 +1402,7 @@ msgstr "Karmaşık"
 
 #: src/pages/bot-page/SettingsTab.tsx:110
 #: src/pages/bot-page/SettingsTab.tsx:119
-#: src/pages/settings-sections.ts:45
+#: src/pages/settings-sections.ts:53
 #: src/pages/shell/block-views.tsx:136
 #: src/pages/shell/bot-panel.tsx:30
 msgid "Computer"
@@ -1376,13 +1436,17 @@ msgstr "Bilgisayar kullanılamıyor"
 msgid "Computer updated"
 msgstr ""
 
+#: src/pages/OAuthConsent.tsx:161
+msgid "Configure {spaceName}"
+msgstr "{spaceName} alanını yapılandır"
+
 #: src/pages/custom-apps/CustomApps.tsx:346
 #: src/pages/KnowledgeSection.tsx:718
 msgid "Confirm delete"
 msgstr "Silmeyi onayla"
 
 #: src/pages/AccountProfileSettings.tsx:206
-#: src/pages/Auth.tsx:456
+#: src/pages/Auth.tsx:491
 msgid "Confirm password"
 msgstr "Parolayı doğrulayın"
 
@@ -1409,6 +1473,12 @@ msgstr ""
 msgid "Connect account"
 msgstr ""
 
+#: src/pages/ExternalAgentsSettings.tsx:116
+#: src/pages/ExternalAgentsSettings.tsx:155
+#: src/pages/ExternalAgentsSettings.tsx:219
+msgid "Connect an agent"
+msgstr "Bir ajan bağla"
+
 #: src/pages/model-settings/model-detail.tsx:293
 msgid "Connect API key"
 msgstr "API anahtarıyla bağlan"
@@ -1419,6 +1489,7 @@ msgstr "“{name}” MCP sunucusunu bağla"
 
 #: src/components/integrations/IntegrationSetup.tsx:118
 #: src/pages/DecisionModelSettingsPanel.tsx:100
+#: src/pages/ExternalAgentsSettings.tsx:318
 #: src/pages/McpOAuthCallback.tsx:54
 #: src/pages/onboarding-integrations.tsx:135
 #: src/pages/ProvidersSettings.tsx:186
@@ -1460,18 +1531,18 @@ msgstr "Bağlanıyor…"
 msgid "Connection to {0} is still pending. You can close this and check again."
 msgstr "{0} bağlantısı hâlâ beklemede. Bunu kapatıp daha sonra tekrar kontrol edebilirsin."
 
-#: src/pages/settings-sections.ts:39
+#: src/pages/settings-sections.ts:46
 #: src/pages/VoiceSettingsOverlay.tsx:154
 msgid "Connections"
 msgstr "Bağlantılar"
 
-#: src/pages/VaultSettingsPanel.tsx:197
-#: src/pages/VaultSettingsPanel.tsx:223
+#: src/pages/VaultSettingsPanel.tsx:233
+#: src/pages/VaultSettingsPanel.tsx:278
 msgid "Contact details"
 msgstr "İletişim bilgileri"
 
 #. placeholder {0}: view.counts.contact
-#: src/pages/VaultSettingsPanel.tsx:152
+#: src/pages/VaultSettingsPanel.tsx:179
 msgid "Contacts {0}"
 msgstr "Kişiler {0}"
 
@@ -1485,6 +1556,7 @@ msgstr "Bağlam sınırı"
 
 #: src/components/integrations/IntegrationSetup.tsx:241
 #: src/pages/Invite.tsx:83
+#: src/pages/OAuthSpace.tsx:115
 #: src/pages/onboarding-integrations.tsx:113
 #: src/pages/onboarding-picker.tsx:249
 #: src/pages/Onboarding.tsx:396
@@ -1500,11 +1572,13 @@ msgstr ""
 msgid "Conversation cleared"
 msgstr ""
 
+#: src/pages/ExternalAgentsSettings.tsx:254
 #: src/pages/SpaceGeneralSettings.tsx:265
 msgid "Copied"
-msgstr ""
+msgstr "Kopyalandı"
 
 #: src/components/DraftCard.tsx:302
+#: src/pages/ExternalAgentsSettings.tsx:254
 #: src/pages/shell/message-actions-sheet.tsx:76
 #: src/pages/shell/message-hover-actions.tsx:98
 #: src/pages/shell/message-hover-actions.tsx:170
@@ -1539,7 +1613,7 @@ msgstr ""
 msgid "Could not authorize this app"
 msgstr "Bu uygulama yetkilendirilemedi"
 
-#: src/pages/shell/dialogs.tsx:299
+#: src/pages/shell/dialogs.tsx:300
 msgid "Could not change icon"
 msgstr ""
 
@@ -1556,7 +1630,7 @@ msgstr "Varsayılan model değiştirilemedi"
 msgid "Could not check teaching status. Refresh the view to continue."
 msgstr "Öğretme durumu denetlenemedi. Devam etmek için görünümü yenileyin."
 
-#: src/pages/shell/dialogs.tsx:406
+#: src/pages/shell/dialogs.tsx:458
 msgid "Could not clear conversation"
 msgstr "Sohbet temizlenemedi"
 
@@ -1598,7 +1672,7 @@ msgstr "Bu ses sağlayıcısı bağlanamadı"
 msgid "Could not connect to the computer screen"
 msgstr "Bilgisayar ekranına bağlanılamadı"
 
-#: src/pages/Auth.tsx:141
+#: src/pages/Auth.tsx:173
 #: src/pages/shell/use-computer-control.ts:212
 msgid "Could not continue"
 msgstr "Devam edilemedi"
@@ -1611,19 +1685,19 @@ msgstr "Bot oluşturulamadı"
 msgid "Could not create channel"
 msgstr "Kanal oluşturulamadı"
 
-#: src/pages/shell/dialogs.tsx:175
+#: src/pages/shell/dialogs.tsx:176
 msgid "Could not create section"
 msgstr "Bölüm oluşturulamadı"
 
-#: src/pages/shell/dialogs.tsx:54
+#: src/pages/shell/dialogs.tsx:55
 msgid "Could not create space"
 msgstr "Alan oluşturulamadı"
 
-#: src/pages/shell/dialogs.tsx:496
+#: src/pages/shell/dialogs.tsx:548
 msgid "Could not delete bot"
 msgstr "Bot silinemedi"
 
-#: src/pages/shell/dialogs.tsx:553
+#: src/pages/shell/dialogs.tsx:605
 msgid "Could not delete channel"
 msgstr "Kanal silinemedi"
 
@@ -1632,7 +1706,7 @@ msgstr "Kanal silinemedi"
 msgid "Could not delete memory"
 msgstr "Anı silinemedi"
 
-#: src/pages/shell/dialogs.tsx:556
+#: src/pages/shell/dialogs.tsx:608
 msgid "Could not delete routine"
 msgstr "Rutin silinemedi"
 
@@ -1640,7 +1714,7 @@ msgstr "Rutin silinemedi"
 msgid "Could not delete skill"
 msgstr "Beceri silinemedi"
 
-#: src/pages/shell/dialogs.tsx:555
+#: src/pages/shell/dialogs.tsx:607
 msgid "Could not delete space"
 msgstr ""
 
@@ -1671,7 +1745,7 @@ msgid "Could not import skill"
 msgstr "Yetenek içe aktarılamadı"
 
 #: src/pages/GroupPanel.tsx:370
-#: src/pages/shell/dialogs.tsx:606
+#: src/pages/shell/dialogs.tsx:658
 msgid "Could not leave channel"
 msgstr "Kanaldan ayrılınamadı"
 
@@ -1692,6 +1766,8 @@ msgstr "Kanaldan ayrılınamadı"
 #: src/pages/MemoryLines.tsx:47
 #: src/pages/MemoryLines.tsx:64
 #: src/pages/MemoryLines.tsx:173
+#: src/pages/VaultEnvironmentSecretDialog.tsx:86
+#: src/pages/VaultEnvironmentSecretDialog.tsx:88
 msgid "Could not load"
 msgstr "Yüklenemedi"
 
@@ -1791,8 +1867,9 @@ msgid "Could not read this file"
 msgstr "Bu dosya okunamadı"
 
 #: src/pages/ScratchpadSection.tsx:97
-#: src/pages/VaultRecordDialog.tsx:123
-#: src/pages/VaultSettingsPanel.tsx:362
+#: src/pages/VaultEnvironmentSecretDialog.tsx:102
+#: src/pages/VaultRecordDialog.tsx:125
+#: src/pages/VaultSettingsPanel.tsx:416
 msgid "Could not remove"
 msgstr "Kaldırılamadı"
 
@@ -1808,11 +1885,11 @@ msgstr "Kural kaldırılamadı"
 msgid "Could not rename connection"
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:241
+#: src/pages/shell/dialogs.tsx:242
 msgid "Could not rename section"
 msgstr ""
 
-#: src/pages/Auth.tsx:387
+#: src/pages/Auth.tsx:422
 msgid "Could not reset password"
 msgstr "Parola sıfırlanamadı"
 
@@ -1834,7 +1911,8 @@ msgstr "Rutin çalıştırılamadı"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
-#: src/pages/VaultSettingsPanel.tsx:471
+#: src/pages/VaultEnvironmentSecretDialog.tsx:72
+#: src/pages/VaultSettingsPanel.tsx:572
 msgid "Could not save"
 msgstr "Kaydedilemedi"
 
@@ -1874,7 +1952,7 @@ msgstr "Bu ses kaydedilemedi"
 msgid "Could not save this choice"
 msgstr "Bu seçim kaydedilemedi"
 
-#: src/pages/Auth.tsx:105
+#: src/pages/Auth.tsx:137
 msgid "Could not send reset email"
 msgstr "Sıfırlama e-postası gönderilemedi"
 
@@ -1926,6 +2004,10 @@ msgstr ""
 msgid "Couldn't copy the link"
 msgstr ""
 
+#: src/pages/ExternalAgentsSettings.tsx:259
+msgid "Couldn't copy."
+msgstr "Kopyalanamadı."
+
 #: src/components/AskCard.tsx:96
 #: src/pages/bot-page/RoutineTriggers.tsx:342
 msgid "Couldn't create"
@@ -1935,9 +2017,13 @@ msgstr "Oluşturulamadı"
 msgid "Couldn't invite them"
 msgstr ""
 
-#: src/pages/ShareBotDialog.tsx:91
+#: src/pages/ShareBotDialog.tsx:95
 msgid "Couldn't load"
 msgstr ""
+
+#: src/pages/ExternalAgentsSettings.tsx:171
+msgid "Couldn't load external agents."
+msgstr "Harici ajanlar yüklenemedi."
 
 #: src/pages/SpaceGeneralSettings.tsx:162
 msgid "Couldn't load members"
@@ -1947,8 +2033,12 @@ msgstr ""
 msgid "Couldn't load messaging settings"
 msgstr "Mesajlaşma ayarları yüklenemedi"
 
-#: src/pages/Auth.tsx:133
-#: src/pages/Auth.tsx:390
+#: src/pages/OAuthScreens.tsx:48
+msgid "Couldn't reach Tangow."
+msgstr "Tangow’a ulaşılamadı."
+
+#: src/pages/Auth.tsx:165
+#: src/pages/Auth.tsx:425
 msgid "Couldn't reach the server."
 msgstr "Sunucuya ulaşılamadı."
 
@@ -1961,15 +2051,20 @@ msgstr ""
 msgid "Couldn't rename the space"
 msgstr "Alan yeniden adlandırılamadı"
 
+#: src/pages/ExternalAgentsSettings.tsx:350
+msgid "Couldn't revoke access."
+msgstr "Erişim iptal edilemedi."
+
 #: src/pages/SpaceGeneralSettings.tsx:277
 msgid "Couldn't revoke the invite link"
 msgstr ""
 
-#: src/pages/ShareBotDialog.tsx:128
-#: src/pages/ShareBotDialog.tsx:143
-#: src/pages/ShareBotDialog.tsx:156
-#: src/pages/VaultSettingsPanel.tsx:489
-#: src/pages/VaultSettingsPanel.tsx:797
+#: src/pages/ShareBotDialog.tsx:133
+#: src/pages/ShareBotDialog.tsx:148
+#: src/pages/ShareBotDialog.tsx:161
+#: src/pages/shell/dialogs.tsx:406
+#: src/pages/VaultSettingsPanel.tsx:590
+#: src/pages/VaultSettingsPanel.tsx:837
 msgid "Couldn't save"
 msgstr ""
 
@@ -1985,24 +2080,24 @@ msgstr "{name} hazırlanamadı."
 msgid "Couldn't update messaging settings"
 msgstr "Mesajlaşma ayarları güncellenemedi"
 
-#: src/pages/VaultRecordDialog.tsx:192
-#: src/pages/VaultRecordDialog.tsx:395
+#: src/pages/VaultRecordDialog.tsx:194
+#: src/pages/VaultRecordDialog.tsx:429
 msgid "Country"
 msgstr ""
 
 #: src/pages/bot-page/RoutineCreateForm.tsx:152
 #: src/pages/shell/bot-panel.tsx:160
-#: src/pages/shell/dialogs.tsx:204
+#: src/pages/shell/dialogs.tsx:205
 #: src/pages/shell/sidebar-header.tsx:43
 msgid "Create"
 msgstr "Oluştur"
 
 #. placeholder {0}: bot.name
-#: src/pages/shell/dialogs.tsx:185
+#: src/pages/shell/dialogs.tsx:186
 msgid "Create a section and move {0} into it."
 msgstr "Bir bölüm oluştur ve {0} botunu içine taşı."
 
-#: src/pages/Auth.tsx:308
+#: src/pages/Auth.tsx:343
 #: src/pages/Invite.tsx:108
 msgid "Create account"
 msgstr "Hesap oluştur"
@@ -2042,7 +2137,7 @@ msgid "Create routine"
 msgstr "Rutin oluştur"
 
 #: src/lib/approval-labels.ts:10
-#: src/pages/shell/dialogs.tsx:93
+#: src/pages/shell/dialogs.tsx:94
 msgid "Create space"
 msgstr "Alan oluştur"
 
@@ -2053,8 +2148,8 @@ msgstr "Oluşturuldu"
 #: src/components/AskCard.tsx:100
 #: src/pages/GroupPanel.tsx:282
 #: src/pages/shell/bot-panel.tsx:160
-#: src/pages/shell/dialogs.tsx:93
-#: src/pages/shell/dialogs.tsx:204
+#: src/pages/shell/dialogs.tsx:94
+#: src/pages/shell/dialogs.tsx:205
 msgid "Creating…"
 msgstr "Oluşturuluyor…"
 
@@ -2071,7 +2166,7 @@ msgid "Cron expression"
 msgstr "Cron ifadesi"
 
 #. placeholder {0}: space.name
-#: src/pages/VaultSettingsPanel.tsx:849
+#: src/pages/VaultSettingsPanel.tsx:889
 msgid "Current and future members of {0} can use this key on its site through the selected bots they can access."
 msgstr ""
 
@@ -2084,7 +2179,7 @@ msgstr "Mevcut parola"
 msgid "Custom apps"
 msgstr "Özel uygulamalar"
 
-#: src/pages/shell/dialogs.tsx:83
+#: src/pages/shell/dialogs.tsx:84
 msgid "Customer support"
 msgstr "Müşteri desteği"
 
@@ -2140,14 +2235,14 @@ msgstr ""
 
 #: src/pages/AccountMemory.tsx:309
 #: src/pages/AccountMemory.tsx:361
-#: src/pages/bot-page/BotPage.tsx:392
+#: src/pages/bot-page/BotPage.tsx:394
 #: src/pages/BotContextMenu.tsx:236
 #: src/pages/custom-apps/CustomApps.tsx:348
 #: src/pages/KnowledgeSection.tsx:718
 #: src/pages/MemoryLines.tsx:259
 #: src/pages/MemoryLines.tsx:307
-#: src/pages/shell/dialogs.tsx:501
-#: src/pages/shell/dialogs.tsx:562
+#: src/pages/shell/dialogs.tsx:553
+#: src/pages/shell/dialogs.tsx:614
 #: src/pages/shell/sidebar-footer.tsx:88
 #: src/pages/shell/sidebar-footer.tsx:121
 msgid "Delete"
@@ -2165,8 +2260,8 @@ msgstr "{0} sil"
 
 #. placeholder {0}: bot.name
 #. placeholder {0}: item.name
-#: src/pages/shell/dialogs.tsx:438
-#: src/pages/shell/dialogs.tsx:531
+#: src/pages/shell/dialogs.tsx:490
+#: src/pages/shell/dialogs.tsx:583
 msgid "Delete {0}?"
 msgstr "{0} silinsin mi?"
 
@@ -2174,7 +2269,7 @@ msgstr "{0} silinsin mi?"
 msgid "Delete channel"
 msgstr "Kanalı sil"
 
-#: src/pages/shell/dialogs.tsx:476
+#: src/pages/shell/dialogs.tsx:528
 msgid "Delete memories too"
 msgstr "Hafızayı da sil"
 
@@ -2191,7 +2286,7 @@ msgstr ""
 msgid "Delete this memory?"
 msgstr "Bu anı silinsin mi?"
 
-#: src/pages/ShareBotDialog.tsx:102
+#: src/pages/ShareBotDialog.tsx:106
 #: src/pages/usage-settings.tsx:192
 msgid "Deleted"
 msgstr ""
@@ -2201,8 +2296,8 @@ msgid "Deleted bot"
 msgstr ""
 
 #: src/pages/GroupPanel.tsx:526
-#: src/pages/shell/dialogs.tsx:501
-#: src/pages/shell/dialogs.tsx:562
+#: src/pages/shell/dialogs.tsx:553
+#: src/pages/shell/dialogs.tsx:614
 msgid "Deleting…"
 msgstr "Siliniyor…"
 
@@ -2211,6 +2306,7 @@ msgid "Denied"
 msgstr "Reddedildi"
 
 #: src/lib/approval-labels.ts:31
+#: src/pages/OAuthConsent.tsx:123
 msgid "Deny"
 msgstr "Reddet"
 
@@ -2252,7 +2348,7 @@ msgid "Direct MCP"
 msgstr "Doğrudan MCP"
 
 #: src/pages/BotContextMenu.tsx:115
-#: src/pages/shell/shell-overlays.tsx:444
+#: src/pages/shell/shell-overlays.tsx:470
 #: src/pages/shell/use-sidebar-state.ts:136
 msgid "Direct messages"
 msgstr ""
@@ -2302,7 +2398,7 @@ msgstr "Kapatıldı. MCP ayarlarından istediğin zaman yeniden bağlanabilirsin
 msgid "Do not type passwords into the demo. Use Take control for credentials."
 msgstr "Demoya parola yazma. Kimlik bilgileri için Kontrolü al'ı kullan."
 
-#: src/pages/Auth.tsx:176
+#: src/pages/Auth.tsx:211
 msgid "Don’t have an account?"
 msgstr "Hesabın yok mu?"
 
@@ -2310,8 +2406,8 @@ msgstr "Hesabın yok mu?"
 #: src/pages/bot-page/BotActivity.tsx:398
 #: src/pages/bot-page/RoutineTriggers.tsx:313
 #: src/pages/run-status-label.ts:17
-#: src/pages/VaultRecordDialog.tsx:236
-#: src/pages/VaultSettingsPanel.tsx:448
+#: src/pages/VaultRecordDialog.tsx:238
+#: src/pages/VaultSettingsPanel.tsx:502
 msgid "Done"
 msgstr "Bitti"
 
@@ -2352,7 +2448,7 @@ msgstr "Taslak beceri"
 msgid "Drop files to attach"
 msgstr ""
 
-#: src/pages/bot-page/BotPage.tsx:370
+#: src/pages/bot-page/BotPage.tsx:372
 #: src/pages/BotContextMenu.tsx:211
 msgid "Duplicate"
 msgstr "Çoğalt"
@@ -2371,8 +2467,8 @@ msgstr ""
 
 #: src/components/AskCard.tsx:441
 #: src/pages/custom-apps/CustomApps.tsx:315
-#: src/pages/VaultRecordDialog.tsx:235
-#: src/pages/VaultSettingsPanel.tsx:445
+#: src/pages/VaultRecordDialog.tsx:237
+#: src/pages/VaultSettingsPanel.tsx:499
 msgid "Edit"
 msgstr "Düzenle"
 
@@ -2381,11 +2477,19 @@ msgstr "Düzenle"
 msgid "Edit and resend"
 msgstr "Düzenle ve yeniden gönder"
 
+#: src/pages/VaultEnvironmentSecretDialog.tsx:121
+msgid "Edit environment secret"
+msgstr ""
+
+#: src/pages/VaultEnvironmentSecretDialog.tsx:197
+msgid "Edit existing secret"
+msgstr ""
+
 #: src/components/DraftCard.tsx:395
 msgid "Edit message"
 msgstr ""
 
-#: src/pages/shell/shell-overlays.tsx:204
+#: src/pages/shell/shell-overlays.tsx:220
 msgid "Edit Profile"
 msgstr "Profili Düzenle"
 
@@ -2406,11 +2510,11 @@ msgstr "{rewindTime} tarihli mesaj düzenleniyor · sonraki {0} mesaj kaldırıl
 msgid "Effort"
 msgstr "Efor"
 
-#: src/pages/Auth.tsx:187
-#: src/pages/Auth.tsx:246
-#: src/pages/Auth.tsx:330
-#: src/pages/VaultRecordDialog.tsx:195
-#: src/pages/VaultRecordDialog.tsx:492
+#: src/pages/Auth.tsx:222
+#: src/pages/Auth.tsx:281
+#: src/pages/Auth.tsx:365
+#: src/pages/VaultRecordDialog.tsx:197
+#: src/pages/VaultRecordDialog.tsx:527
 msgid "Email"
 msgstr "E-posta"
 
@@ -2430,7 +2534,7 @@ msgstr ""
 msgid "Enter a 3 or 4 digit security code"
 msgstr ""
 
-#: src/pages/VaultRecordDialog.tsx:311
+#: src/pages/VaultRecordDialog.tsx:318
 msgid "Enter a current card expiry date"
 msgstr ""
 
@@ -2446,19 +2550,19 @@ msgstr "Maksimum çıktı token sayısı için 1 ile {MAX_MODEL_MAX_TOKENS} aras
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "Görüntü sınırı için 1 ile 1000 arasında bir tam sayı girin."
 
-#: src/pages/VaultRecordDialog.tsx:310
+#: src/pages/VaultRecordDialog.tsx:317
 msgid "Enter an expiry date in MM / YY format"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:498
+#: src/pages/VaultSettingsPanel.tsx:599
 msgid "Enter an HTTPS site address."
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:457
+#: src/pages/VaultSettingsPanel.tsx:558
 msgid "Enter the key to change where or how it is sent"
 msgstr "Anahtarın nereye veya nasıl gönderileceğini değiştirmek için anahtarı girin"
 
-#: src/pages/VaultSettingsPanel.tsx:456
+#: src/pages/VaultSettingsPanel.tsx:557
 msgid "Enter the password to change websites"
 msgstr "Web sitelerini değiştirmek için parolayı girin"
 
@@ -2467,6 +2571,16 @@ msgstr "Web sitelerini değiştirmek için parolayı girin"
 #: src/pages/Onboarding.tsx:509
 msgid "Enter this code at <0>{0}</0>"
 msgstr "Bu kodu <0>{0}</0> adresinde gir"
+
+#: src/pages/VaultSettingsPanel.tsx:238
+#: src/pages/VaultSettingsPanel.tsx:267
+msgid "Environment secret"
+msgstr ""
+
+#. placeholder {0}: view.counts.environment
+#: src/pages/VaultSettingsPanel.tsx:185
+msgid "Environment secrets {0}"
+msgstr ""
 
 #: src/pages/ExternalConversationSettings.tsx:196
 #: src/pages/RoutineSchedule.tsx:145
@@ -2478,11 +2592,11 @@ msgid "every {intervalAmountSelect} {intervalUnitSelect}"
 msgstr "her {intervalAmountSelect} {intervalUnitSelect}"
 
 #. placeholder {0}: space.name
-#: src/pages/VaultSettingsPanel.tsx:848
+#: src/pages/VaultSettingsPanel.tsx:888
 msgid "Every current and future member of {0} can use this key on its site, from their bots and yours that you can see, including webhooks and routines."
 msgstr ""
 
-#: src/pages/ShareBotDialog.tsx:258
+#: src/pages/ShareBotDialog.tsx:267
 msgid "Every current and future member of {spaceName} can use ticked keys on this bot. Use on other bots depends on each key’s settings in Vault."
 msgstr ""
 
@@ -2517,22 +2631,22 @@ msgstr "Her hafta"
 msgid "Everyday"
 msgstr "Günlük"
 
-#: src/pages/VaultSettingsPanel.tsx:121
+#: src/pages/VaultSettingsPanel.tsx:157
 msgid "Everyone"
 msgstr ""
 
 #. placeholder {0}: space.name
-#: src/pages/VaultSettingsPanel.tsx:807
-#: src/pages/VaultSettingsPanel.tsx:809
+#: src/pages/VaultSettingsPanel.tsx:847
+#: src/pages/VaultSettingsPanel.tsx:849
 msgid "Everyone in {0}"
 msgstr ""
 
-#: src/pages/ShareBotDialog.tsx:182
-#: src/pages/ShareBotDialog.tsx:184
+#: src/pages/ShareBotDialog.tsx:191
+#: src/pages/ShareBotDialog.tsx:193
 msgid "Everyone in {spaceName}"
 msgstr ""
 
-#: src/pages/ShareBotDialog.tsx:265
+#: src/pages/ShareBotDialog.tsx:274
 msgid "Everyone who uses this bot can see its files and browser sign-ins."
 msgstr ""
 
@@ -2541,21 +2655,27 @@ msgstr ""
 msgid "Expand {0}"
 msgstr "{0} ögesini genişlet"
 
-#: src/pages/VaultRecordDialog.tsx:125
+#: src/pages/VaultRecordDialog.tsx:176
 msgid "Expires"
 msgstr "Geçerlilik"
 
-#: src/pages/VaultRecordDialog.tsx:192
+#: src/pages/VaultRecordDialog.tsx:309
 msgid "Expiry date"
 msgstr "Son kullanma tarihi"
 
-#: src/pages/bot-page/BotPage.tsx:374
+#: src/pages/bot-page/BotPage.tsx:376
 msgid "Export"
 msgstr "Dışa aktar"
 
 #: src/components/teach/TeachComputerOverlay.tsx:246
 msgid "Export this week's list from the CRM and drop it in the shared folder"
 msgstr "Bu haftanın listesini CRM'den dışa aktar ve ortak klasöre bırak"
+
+#: src/pages/ExternalAgentsSettings.tsx:117
+#: src/pages/ExternalAgentsSettings.tsx:128
+#: src/pages/settings-sections.ts:47
+msgid "External agents"
+msgstr "Harici ajanlar"
 
 #: src/pages/ExternalConversationSettings.tsx:84
 #: src/pages/MessagingSettingsOverlay.tsx:364
@@ -2654,7 +2774,7 @@ msgstr ""
 msgid "Fixed"
 msgstr ""
 
-#: src/pages/Auth.tsx:172
+#: src/pages/Auth.tsx:207
 msgid "Forgot password?"
 msgstr "Parolanızı mı unuttunuz?"
 
@@ -2666,7 +2786,8 @@ msgstr "Ücretsiz"
 msgid "From"
 msgstr ""
 
-#: src/pages/VaultRecordDialog.tsx:221
+#: src/pages/VaultRecordDialog.tsx:188
+#: src/pages/VaultRecordDialog.tsx:390
 msgid "Full name"
 msgstr "Ad soyad"
 
@@ -2678,7 +2799,7 @@ msgstr "Tam ekran"
 msgid "FYI"
 msgstr ""
 
-#: src/pages/settings-sections.ts:41
+#: src/pages/settings-sections.ts:49
 msgid "General"
 msgstr "Genel"
 
@@ -2701,11 +2822,11 @@ msgstr "Git olayı"
 msgid "Global"
 msgstr "Genel"
 
-#: src/pages/Auth.tsx:162
+#: src/pages/Auth.tsx:197
 msgid "Got the key?"
 msgstr "Anahtarın var mı?"
 
-#: src/pages/Auth.tsx:302
+#: src/pages/Auth.tsx:337
 msgid "Grab some clay."
 msgstr "Biraz kil al."
 
@@ -2739,14 +2860,14 @@ msgstr "Görüşmeyi sonlandırın, sonra ekrandaki kodu girin."
 msgid "header"
 msgstr "başlık"
 
-#: src/pages/VaultSettingsPanel.tsx:346
-#: src/pages/VaultSettingsPanel.tsx:611
+#: src/pages/VaultSettingsPanel.tsx:456
+#: src/pages/VaultSettingsPanel.tsx:712
 msgid "Header"
 msgstr ""
 
 #: src/pages/custom-apps/AppEditor.tsx:133
-#: src/pages/VaultSettingsPanel.tsx:350
-#: src/pages/VaultSettingsPanel.tsx:628
+#: src/pages/VaultSettingsPanel.tsx:460
+#: src/pages/VaultSettingsPanel.tsx:729
 msgid "Header name"
 msgstr "Üstbilgi adı"
 
@@ -2758,7 +2879,7 @@ msgstr "Örnek dinle"
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "Merhaba, yanıtları sesli okuduğumda böyle duyulacağım."
 
-#: src/pages/shell/shell-overlays.tsx:496
+#: src/pages/shell/shell-overlays.tsx:522
 msgid "Hide direct messages"
 msgstr ""
 
@@ -2766,7 +2887,7 @@ msgstr ""
 msgid "Hide key"
 msgstr ""
 
-#: src/pages/Auth.tsx:150
+#: src/pages/Auth.tsx:182
 msgid "Hide password"
 msgstr "Parolayı gizle"
 
@@ -2824,11 +2945,11 @@ msgstr "Nasıl kontrol edilir"
 msgid "I’m done"
 msgstr "Bitirdim"
 
-#: src/pages/shell/dialogs.tsx:330
+#: src/pages/shell/dialogs.tsx:331
 msgid "Icon"
 msgstr ""
 
-#: src/pages/Auth.tsx:240
+#: src/pages/Auth.tsx:275
 msgid "If {sentTo} has an account, the link is in its inbox."
 msgstr "{sentTo} için bir hesap varsa bağlantı gelen kutusunda."
 
@@ -2889,14 +3010,14 @@ msgstr "Talimat"
 #: src/components/AskCard.tsx:480
 #: src/pages/bot-page/SettingDetails.tsx:59
 #: src/pages/bot-page/SettingsTab.tsx:27
-#: src/pages/VaultRecordDialog.tsx:207
-#: src/pages/VaultRecordDialog.tsx:433
-#: src/pages/VaultSettingsPanel.tsx:417
+#: src/pages/VaultRecordDialog.tsx:209
+#: src/pages/VaultRecordDialog.tsx:467
+#: src/pages/VaultSettingsPanel.tsx:471
 msgid "Instructions"
 msgstr "Yönergeler"
 
-#: src/pages/VaultRecordDialog.tsx:347
-#: src/pages/VaultSettingsPanel.tsx:690
+#: src/pages/VaultRecordDialog.tsx:380
+#: src/pages/VaultSettingsPanel.tsx:744
 msgid "Instructions (Optional)"
 msgstr "Talimatlar (isteğe bağlı)"
 
@@ -2926,7 +3047,7 @@ msgstr "Aralık birimi"
 msgid "Invite"
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:441
+#: src/pages/shell/dialogs.tsx:493
 msgid "Its conversation, files, and routines will be permanently deleted. Bots it created stay in your list."
 msgstr "Sohbeti, dosyaları ve rutinleri kalıcı olarak silinecek. Oluşturduğu botlar listende kalır."
 
@@ -2942,7 +3063,7 @@ msgstr "En son mesaja git"
 msgid "Jump to replied message"
 msgstr "Yanıtlanan mesaja git"
 
-#: src/pages/shell/dialogs.tsx:460
+#: src/pages/shell/dialogs.tsx:512
 msgid "Keep memories"
 msgstr "Hafızayı koru"
 
@@ -2950,12 +3071,12 @@ msgstr "Hafızayı koru"
 msgid "key"
 msgstr "anahtar"
 
-#: src/pages/VaultSettingsPanel.tsx:357
-#: src/pages/VaultSettingsPanel.tsx:635
+#: src/pages/VaultSettingsPanel.tsx:467
+#: src/pages/VaultSettingsPanel.tsx:736
 msgid "Key"
 msgstr ""
 
-#: src/pages/ShareBotDialog.tsx:244
+#: src/pages/ShareBotDialog.tsx:253
 msgid "Keys"
 msgstr ""
 
@@ -2963,8 +3084,8 @@ msgstr ""
 msgid "Knowledge"
 msgstr "Bilgi"
 
-#: src/pages/VaultRecordDialog.tsx:196
-#: src/pages/VaultRecordDialog.tsx:427
+#: src/pages/VaultRecordDialog.tsx:198
+#: src/pages/VaultRecordDialog.tsx:461
 msgid "Label"
 msgstr ""
 
@@ -2991,6 +3112,10 @@ msgstr "Son inceleme başarısız oldu"
 msgid "Last run failed"
 msgstr "Son çalışma başarısız oldu"
 
+#: src/pages/ExternalAgentsSettings.tsx:320
+msgid "Last used"
+msgstr "Son kullanım"
+
 #: src/components/DesktopUpdates.tsx:115
 msgid "Later"
 msgstr ""
@@ -3000,7 +3125,7 @@ msgid "Lead bot"
 msgstr "Ana bot"
 
 #: src/pages/MessagingSettingsOverlay.tsx:262
-#: src/pages/shell/dialogs.tsx:611
+#: src/pages/shell/dialogs.tsx:663
 #: src/pages/shell/sidebar-footer.tsx:130
 msgid "Leave"
 msgstr "Ayrıl"
@@ -3011,15 +3136,15 @@ msgid "Leave {0}"
 msgstr ""
 
 #. placeholder {0}: group.name
-#: src/pages/shell/dialogs.tsx:588
+#: src/pages/shell/dialogs.tsx:640
 msgid "Leave {0}?"
 msgstr ""
 
-#: src/pages/VaultRecordDialog.tsx:188
+#: src/pages/VaultRecordDialog.tsx:304
 msgid "Leave blank to keep the current number"
 msgstr "Mevcut numarayı korumak için boş bırakın"
 
-#: src/pages/VaultSettingsPanel.tsx:459
+#: src/pages/VaultSettingsPanel.tsx:560
 msgid "Leave blank to keep the current value"
 msgstr "Mevcut değeri korumak için boş bırakın"
 
@@ -3033,7 +3158,7 @@ msgid "Leave channel"
 msgstr "Kanaldan ayrıl"
 
 #: src/pages/GroupPanel.tsx:426
-#: src/pages/shell/dialogs.tsx:611
+#: src/pages/shell/dialogs.tsx:663
 msgid "Leaving…"
 msgstr "Ayrılınıyor…"
 
@@ -3095,7 +3220,7 @@ msgstr ""
 msgid "Loading voice providers…"
 msgstr "Ses sağlayıcıları yükleniyor…"
 
-#: src/App.tsx:79
+#: src/App.tsx:89
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:165
 #: src/pages/shell/session-view.tsx:123
@@ -3107,16 +3232,16 @@ msgstr "Yükleniyor…"
 msgid "Log out"
 msgstr "Çıkış yap"
 
-#: src/pages/VaultSettingsPanel.tsx:167
+#: src/pages/VaultSettingsPanel.tsx:219
 msgid "Login"
 msgstr "Giriş bilgileri"
 
 #. placeholder {0}: view.counts.login
-#: src/pages/VaultSettingsPanel.tsx:136
+#: src/pages/VaultSettingsPanel.tsx:173
 msgid "Logins {0}"
 msgstr "Giriş bilgileri {0}"
 
-#: src/pages/Auth.tsx:217
+#: src/pages/Auth.tsx:252
 msgid "Lost the key?"
 msgstr "Anahtarı mı kaybettin?"
 
@@ -3181,7 +3306,7 @@ msgstr "Üyeler ({GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX} seç)"
 #: src/pages/bot-page/KnowledgeTab.tsx:40
 #: src/pages/KnowledgeSection.tsx:104
 #: src/pages/MemoryLines.tsx:339
-#: src/pages/settings-sections.ts:44
+#: src/pages/settings-sections.ts:52
 msgid "Memory"
 msgstr "Hafıza"
 
@@ -3317,7 +3442,7 @@ msgstr "Model güncellendi."
 
 #: src/pages/ProvidersSettings.tsx:164
 #: src/pages/ProvidersSettings.tsx:166
-#: src/pages/settings-sections.ts:42
+#: src/pages/settings-sections.ts:50
 #: src/pages/usage-settings.tsx:69
 msgid "Models"
 msgstr "Modeller"
@@ -3342,7 +3467,7 @@ msgstr "Her ayın {day}. günü {time}"
 msgid "More computer actions"
 msgstr "Diğer bilgisayar eylemleri"
 
-#: src/pages/shell/dialogs.tsx:463
+#: src/pages/shell/dialogs.tsx:515
 msgid "Move them to your shared memory."
 msgstr "Bunları ortak hafızana taşı."
 
@@ -3357,26 +3482,27 @@ msgstr ""
 
 #: src/components/AskCard.tsx:461
 #: src/components/teach/SkillDraftCard.tsx:79
-#: src/pages/Auth.tsx:322
+#: src/pages/Auth.tsx:357
 #: src/pages/bot-page/BotHero.tsx:38
 #: src/pages/bot-page/RoutineCreateForm.tsx:76
 #: src/pages/bot-page/RoutineDetail.tsx:112
 #: src/pages/GroupPanel.tsx:242
 #: src/pages/GroupPanel.tsx:446
 #: src/pages/shell/bot-panel.tsx:114
-#: src/pages/shell/dialogs.tsx:74
-#: src/pages/shell/dialogs.tsx:189
-#: src/pages/shell/dialogs.tsx:252
+#: src/pages/shell/dialogs.tsx:75
+#: src/pages/shell/dialogs.tsx:190
+#: src/pages/shell/dialogs.tsx:253
 #: src/pages/SpaceGeneralSettings.tsx:118
-#: src/pages/VaultSettingsPanel.tsx:594
+#: src/pages/VaultEnvironmentSecretDialog.tsx:132
+#: src/pages/VaultSettingsPanel.tsx:695
 msgid "Name"
 msgstr "Ad"
 
-#: src/pages/VaultRecordDialog.tsx:124
+#: src/pages/VaultRecordDialog.tsx:174
 msgid "Name on card"
 msgstr "Kart üzerindeki ad"
 
-#: src/pages/VaultRecordDialog.tsx:198
+#: src/pages/VaultRecordDialog.tsx:352
 msgid "Name on card (Optional)"
 msgstr "Kart üzerindeki ad (isteğe bağlı)"
 
@@ -3408,7 +3534,11 @@ msgstr "Sizi bekliyor"
 msgid "Needs your call"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:538
+#: src/pages/ExternalAgentsSettings.tsx:42
+msgid "Never used"
+msgstr "Hiç kullanılmadı"
+
+#: src/pages/VaultSettingsPanel.tsx:639
 msgid "New API key"
 msgstr "Yeni API anahtarı"
 
@@ -3416,7 +3546,7 @@ msgstr "Yeni API anahtarı"
 msgid "New bot"
 msgstr "Yeni bot"
 
-#: src/pages/VaultRecordDialog.tsx:49
+#: src/pages/VaultRecordDialog.tsx:82
 msgid "New card"
 msgstr "Takma ad (isteğe bağlı)"
 
@@ -3424,11 +3554,15 @@ msgstr "Takma ad (isteğe bağlı)"
 msgid "New channel"
 msgstr "Yeni kanal"
 
-#: src/pages/VaultRecordDialog.tsx:49
+#: src/pages/VaultRecordDialog.tsx:83
 msgid "New contact details"
 msgstr "Yeni kart"
 
-#: src/pages/VaultSettingsPanel.tsx:538
+#: src/pages/VaultEnvironmentSecretDialog.tsx:121
+msgid "New environment secret"
+msgstr ""
+
+#: src/pages/VaultSettingsPanel.tsx:639
 msgid "New login"
 msgstr "Yeni giriş bilgileri"
 
@@ -3437,7 +3571,7 @@ msgid "New open-work item"
 msgstr "Yeni açık iş öğesi"
 
 #: src/pages/AccountProfileSettings.tsx:200
-#: src/pages/Auth.tsx:445
+#: src/pages/Auth.tsx:480
 msgid "New password"
 msgstr "Yeni parola"
 
@@ -3448,7 +3582,7 @@ msgid "New routine"
 msgstr "Yeni rutin"
 
 #: src/pages/BotContextMenu.tsx:121
-#: src/pages/shell/dialogs.tsx:182
+#: src/pages/shell/dialogs.tsx:183
 msgid "New section"
 msgstr "Yeni bölüm"
 
@@ -3456,7 +3590,7 @@ msgstr "Yeni bölüm"
 msgid "New skill"
 msgstr "Yeni beceri"
 
-#: src/pages/shell/dialogs.tsx:70
+#: src/pages/shell/dialogs.tsx:71
 #: src/pages/shell/space-switcher.tsx:97
 msgid "New space"
 msgstr "Yeni alan"
@@ -3474,11 +3608,11 @@ msgstr "Sonraki bot"
 msgid "Next image"
 msgstr ""
 
-#: src/pages/VaultRecordDialog.tsx:176
+#: src/pages/VaultRecordDialog.tsx:178
 msgid "Nickname"
 msgstr ""
 
-#: src/pages/VaultRecordDialog.tsx:202
+#: src/pages/VaultRecordDialog.tsx:359
 msgid "Nickname (Optional)"
 msgstr "Yeni iletişim bilgileri"
 
@@ -3494,13 +3628,13 @@ msgstr "Henüz ajan bağlantısı yok."
 msgid "No apps match your search."
 msgstr "Aramanla eşleşen uygulama yok."
 
-#: src/pages/VaultRecordDialog.tsx:339
+#: src/pages/VaultRecordDialog.tsx:372
 msgid "No billing address"
 msgstr ""
 
 #: src/pages/VaultBotPicker.tsx:27
-#: src/pages/VaultRecordDialog.tsx:212
-#: src/pages/VaultSettingsPanel.tsx:347
+#: src/pages/VaultRecordDialog.tsx:214
+#: src/pages/VaultSettingsPanel.tsx:401
 msgid "No bots"
 msgstr ""
 
@@ -3546,7 +3680,7 @@ msgstr "Artık etkin değil"
 msgid "No managed app catalog is configured on this deployment."
 msgstr "Bu kurulumda yönetilen bir uygulama kataloğu yapılandırılmamış."
 
-#: src/pages/VaultSettingsPanel.tsx:187
+#: src/pages/VaultSettingsPanel.tsx:255
 msgid "No match"
 msgstr ""
 
@@ -3625,46 +3759,8 @@ msgstr ""
 msgid "Not sent"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:182
+#: src/pages/VaultSettingsPanel.tsx:248
 msgid "Nothing in your vault yet"
-msgstr ""
-
-#: src/pages/VaultEnvironmentSecretDialog.tsx:133
-msgid "An environment secret with this name already exists."
-msgstr ""
-
-#: src/pages/VaultEnvironmentSecretDialog.tsx:120
-msgid "Anyone in this space who uses the selected bots can use this value."
-msgstr ""
-
-#: src/pages/VaultEnvironmentSecretDialog.tsx:106
-msgid "Edit environment secret"
-msgstr ""
-
-#: src/pages/VaultEnvironmentSecretDialog.tsx:137
-msgid "Edit existing secret"
-msgstr ""
-
-#: src/pages/VaultSettingsPanel.tsx:229
-#: src/pages/VaultSettingsPanel.tsx:256
-msgid "Environment secret"
-msgstr ""
-
-#. placeholder {0}: view.counts.environment
-#: src/pages/VaultSettingsPanel.tsx:178
-msgid "Environment secrets {0}"
-msgstr ""
-
-#: src/pages/VaultEnvironmentSecretDialog.tsx:106
-msgid "New environment secret"
-msgstr ""
-
-#: src/pages/VaultEnvironmentSecretDialog.tsx:114
-msgid "Use uppercase letters, digits or underscores, starting with a letter or underscore (64 characters max)."
-msgstr ""
-
-#: src/pages/VaultEnvironmentSecretDialog.tsx:118
-msgid "Value"
 msgstr ""
 
 #: src/components/ComputerUpdateProgress.tsx:277
@@ -3727,11 +3823,11 @@ msgstr "her ayın 1'inde saat {0}"
 msgid "One-time"
 msgstr "Tek seferlik"
 
-#: src/pages/shell/shell-overlays.tsx:355
+#: src/pages/shell/shell-overlays.tsx:381
 msgid "Only empty spaces can be deleted. Delete its bots and channels first."
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:591
+#: src/pages/shell/dialogs.tsx:643
 msgid "Only its creator can add you back."
 msgstr ""
 
@@ -3749,6 +3845,10 @@ msgstr "Aç"
 #: src/components/AskCard.tsx:145
 msgid "Open channel"
 msgstr "Kanalı aç"
+
+#: src/pages/ExternalAgentsSettings.tsx:271
+msgid "Open Claude"
+msgstr "Claude’u aç"
 
 #: src/pages/bot-page/BotActivity.tsx:643
 #: src/pages/MemoryLines.tsx:291
@@ -3772,7 +3872,7 @@ msgstr ""
 msgid "Open the conversation with {where}"
 msgstr ""
 
-#: src/pages/Auth.tsx:289
+#: src/pages/Auth.tsx:324
 msgid "Open the link sent to <0>{checkEmail}</0>."
 msgstr "<0>{checkEmail}</0> adresine gönderilen bağlantıyı aç."
 
@@ -3788,7 +3888,7 @@ msgstr "OpenAI uyumlu sunucu URL'si"
 msgid "Opened its thread."
 msgstr "Sohbeti açıldı."
 
-#: src/App.tsx:240
+#: src/App.tsx:256
 msgid "Opening your Space…"
 msgstr "Çalışma alanın açılıyor…"
 
@@ -3812,6 +3912,7 @@ msgstr "Veya bir API anahtarı bağla"
 msgid "Or paste an API key"
 msgstr "Veya bir API anahtarı yapıştır"
 
+#: src/pages/ExternalAgentsSettings.tsx:222
 #: src/pages/shell/library.tsx:418
 msgid "Other"
 msgstr "Diğer"
@@ -3845,24 +3946,24 @@ msgstr "Beklet"
 
 #: src/components/AskCard.tsx:224
 #: src/pages/AccountProfileSettings.tsx:180
-#: src/pages/Auth.tsx:197
-#: src/pages/Auth.tsx:341
-#: src/pages/VaultSettingsPanel.tsx:357
-#: src/pages/VaultSettingsPanel.tsx:635
+#: src/pages/Auth.tsx:232
+#: src/pages/Auth.tsx:376
+#: src/pages/VaultSettingsPanel.tsx:467
+#: src/pages/VaultSettingsPanel.tsx:736
 msgid "Password"
 msgstr "Parola"
 
-#: src/pages/Auth.tsx:97
+#: src/pages/Auth.tsx:129
 msgid "Password recovery is not configured for this server"
 msgstr "Bu sunucu için parola kurtarma yapılandırılmamış"
 
 #: src/pages/AccountProfileSettings.tsx:225
-#: src/pages/Auth.tsx:434
+#: src/pages/Auth.tsx:469
 msgid "Password updated"
 msgstr "Parola güncellendi"
 
 #: src/pages/AccountProfileSettings.tsx:150
-#: src/pages/Auth.tsx:379
+#: src/pages/Auth.tsx:414
 msgid "Passwords do not match"
 msgstr "Parolalar eşleşmiyor"
 
@@ -3894,8 +3995,8 @@ msgstr "Kişiler"
 msgid "Period"
 msgstr ""
 
-#: src/pages/VaultRecordDialog.tsx:133
-#: src/pages/VaultRecordDialog.tsx:230
+#: src/pages/VaultRecordDialog.tsx:196
+#: src/pages/VaultRecordDialog.tsx:527
 msgid "Phone"
 msgstr "Telefon"
 
@@ -3915,8 +4016,8 @@ msgstr "Bir beyin tak."
 msgid "POST to"
 msgstr "Şuraya POST"
 
-#: src/pages/VaultRecordDialog.tsx:193
-#: src/pages/VaultRecordDialog.tsx:408
+#: src/pages/VaultRecordDialog.tsx:195
+#: src/pages/VaultRecordDialog.tsx:442
 msgid "Postal code"
 msgstr ""
 
@@ -3946,11 +4047,11 @@ msgstr "Özel"
 msgid "Private Computer"
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:139
+#: src/pages/shell/dialogs.tsx:140
 msgid "Private workspace with its own bots and channels."
 msgstr ""
 
-#: src/pages/settings-sections.ts:38
+#: src/pages/settings-sections.ts:45
 msgid "Profile"
 msgstr "Profil"
 
@@ -3988,6 +4089,10 @@ msgstr "Tepkiler"
 #: src/pages/bot-page/SettingDetails.tsx:258
 msgid "Read replies aloud"
 msgstr "Yanıtları sesli oku"
+
+#: src/pages/OAuthConsent.tsx:139
+msgid "Read your memory"
+msgstr "Belleğini oku"
 
 #: src/pages/KnowledgeSection.tsx:524
 msgid "read-only"
@@ -4028,7 +4133,7 @@ msgstr ""
 msgid "Reconnect needed"
 msgstr "Yeniden bağlantı gerekiyor"
 
-#: src/App.tsx:194
+#: src/App.tsx:210
 #: src/components/ComputerUpdateProgress.tsx:59
 #: src/pages/shell/screen-frame.tsx:34
 msgid "Reconnecting"
@@ -4111,10 +4216,12 @@ msgstr ""
 #: src/pages/plugins/connection-detail.tsx:110
 #: src/pages/ScratchpadSection.tsx:165
 #: src/pages/SpaceGeneralSettings.tsx:244
-#: src/pages/VaultRecordDialog.tsx:116
-#: src/pages/VaultRecordDialog.tsx:229
-#: src/pages/VaultSettingsPanel.tsx:355
-#: src/pages/VaultSettingsPanel.tsx:440
+#: src/pages/VaultEnvironmentSecretDialog.tsx:95
+#: src/pages/VaultEnvironmentSecretDialog.tsx:173
+#: src/pages/VaultRecordDialog.tsx:118
+#: src/pages/VaultRecordDialog.tsx:231
+#: src/pages/VaultSettingsPanel.tsx:409
+#: src/pages/VaultSettingsPanel.tsx:494
 msgid "Remove"
 msgstr "Kaldır"
 
@@ -4125,8 +4232,10 @@ msgstr "Kaldır"
 msgid "Remove {0}"
 msgstr "{0} kaldır"
 
+#. placeholder {0}: item.name
 #. placeholder {0}: owned.name
-#: src/pages/VaultSettingsPanel.tsx:299
+#: src/pages/VaultEnvironmentSecretDialog.tsx:95
+#: src/pages/VaultSettingsPanel.tsx:409
 msgid "Remove {0}?"
 msgstr ""
 
@@ -4134,11 +4243,11 @@ msgstr ""
 msgid "Remove {address}"
 msgstr ""
 
-#: src/pages/VaultRecordDialog.tsx:116
+#: src/pages/VaultRecordDialog.tsx:118
 msgid "Remove {name}?"
 msgstr ""
 
-#: src/pages/VaultRecordDialog.tsx:512
+#: src/pages/VaultRecordDialog.tsx:547
 msgid "Remove email"
 msgstr ""
 
@@ -4150,7 +4259,7 @@ msgstr "Git olayı kaldırılsın mı?"
 msgid "Remove message trigger?"
 msgstr "Mesaj tetikleyicisi kaldırılsın mı?"
 
-#: src/pages/VaultRecordDialog.tsx:512
+#: src/pages/VaultRecordDialog.tsx:547
 msgid "Remove phone"
 msgstr ""
 
@@ -4167,7 +4276,7 @@ msgstr "Önizlemeyi kaldır"
 msgid "Remove webhook?"
 msgstr "Webhook kaldırılsın mı?"
 
-#: src/pages/VaultSettingsPanel.tsx:573
+#: src/pages/VaultSettingsPanel.tsx:674
 msgid "Remove website {number}"
 msgstr "{number} numaralı web sitesini kaldır"
 
@@ -4193,8 +4302,8 @@ msgid "Removing…"
 msgstr "Kaldırılıyor…"
 
 #: src/pages/BotContextMenu.tsx:126
-#: src/pages/shell/dialogs.tsx:248
-#: src/pages/shell/shell-overlays.tsx:461
+#: src/pages/shell/dialogs.tsx:249
+#: src/pages/shell/shell-overlays.tsx:487
 msgid "Rename section"
 msgstr ""
 
@@ -4250,11 +4359,11 @@ msgstr "Bilgisayarı sıfırla"
 msgid "Reset computer?"
 msgstr "Bilgisayar sıfırlansın mı?"
 
-#: src/pages/Auth.tsx:416
+#: src/pages/Auth.tsx:451
 msgid "Reset password"
 msgstr "Parolayı sıfırla"
 
-#: src/pages/Auth.tsx:427
+#: src/pages/Auth.tsx:462
 msgid "Reset your password"
 msgstr "Parolanızı sıfırlayın"
 
@@ -4309,7 +4418,9 @@ msgstr ""
 #: src/pages/bot-page/page-kit.tsx:54
 #: src/pages/bot-page/page-kit.tsx:120
 #: src/pages/ComputerSettingsPanel.tsx:97
+#: src/pages/ExternalAgentsSettings.tsx:178
 #: src/pages/model-settings/memory-model-setting.tsx:92
+#: src/pages/OAuthScreens.tsx:52
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:142
 #: src/pages/shell/library.tsx:367
@@ -4318,7 +4429,7 @@ msgstr ""
 msgid "Retry"
 msgstr "Tekrar dene"
 
-#: src/App.tsx:208
+#: src/App.tsx:224
 #: src/pages/PeerMessagesOverlay.tsx:176
 #: src/pages/shell/session-view.tsx:118
 msgid "Retry now"
@@ -4345,10 +4456,19 @@ msgstr "Her gece gözden geçir"
 msgid "Reviewing now"
 msgstr "Gözden geçiriliyor"
 
+#: src/pages/ExternalAgentsSettings.tsx:359
 #: src/pages/MessagingSettingsOverlay.tsx:337
 #: src/pages/SpaceGeneralSettings.tsx:281
 msgid "Revoke"
 msgstr "İptal et"
+
+#: src/pages/ExternalAgentsSettings.tsx:330
+msgid "Revoke access"
+msgstr "Erişimi iptal et"
+
+#: src/pages/ExternalAgentsSettings.tsx:342
+msgid "Revoke access for {revokingName}?"
+msgstr "{revokingName} için erişim iptal edilsin mi?"
 
 #: src/pages/ExternalConversationSettings.tsx:125
 msgid "Room guidance"
@@ -4432,9 +4552,10 @@ msgstr ""
 #: src/pages/KnowledgeSection.tsx:737
 #: src/pages/MemoryLines.tsx:376
 #: src/pages/model-settings/model-detail.tsx:289
-#: src/pages/shell/dialogs.tsx:268
-#: src/pages/VaultRecordDialog.tsx:462
-#: src/pages/VaultSettingsPanel.tsx:742
+#: src/pages/shell/dialogs.tsx:269
+#: src/pages/VaultEnvironmentSecretDialog.tsx:184
+#: src/pages/VaultRecordDialog.tsx:497
+#: src/pages/VaultSettingsPanel.tsx:796
 msgid "Save"
 msgstr "Kaydet"
 
@@ -4481,7 +4602,7 @@ msgstr ""
 #: src/pages/bot-page/page-kit.tsx:51
 #: src/pages/GroupPanel.tsx:506
 #: src/pages/model-settings/model-detail.tsx:287
-#: src/pages/shell/dialogs.tsx:268
+#: src/pages/shell/dialogs.tsx:269
 msgid "Saving…"
 msgstr "Kaydediliyor…"
 
@@ -4501,7 +4622,7 @@ msgstr "Ekran"
 #: src/pages/shell/command-palette.tsx:221
 #: src/pages/shell/sidebar-rail.tsx:265
 #: src/pages/shell/sidebar-rail.tsx:281
-#: src/pages/VaultSettingsPanel.tsx:150
+#: src/pages/VaultSettingsPanel.tsx:202
 msgid "Search"
 msgstr "Ara"
 
@@ -4533,7 +4654,7 @@ msgstr "Modellerde ara"
 msgid "Search skills"
 msgstr "Yeteneklerde ara"
 
-#: src/pages/VaultSettingsPanel.tsx:149
+#: src/pages/VaultSettingsPanel.tsx:201
 msgid "Search the vault"
 msgstr ""
 
@@ -4550,9 +4671,9 @@ msgid "Security code"
 msgstr ""
 
 #: src/pages/VaultBotPicker.tsx:28
-#: src/pages/VaultRecordDialog.tsx:213
-#: src/pages/VaultSettingsPanel.tsx:348
-#: src/pages/VaultSettingsPanel.tsx:352
+#: src/pages/VaultRecordDialog.tsx:215
+#: src/pages/VaultSettingsPanel.tsx:402
+#: src/pages/VaultSettingsPanel.tsx:406
 msgid "Selected bots"
 msgstr ""
 
@@ -4567,15 +4688,15 @@ msgstr "Gönder"
 msgid "Send <0>{linkCode}</0> to the line from your chat app within 10 minutes. You'll get a confirmation reply once linked."
 msgstr "10 dakika içinde sohbet uygulamanızdan hatta <0>{linkCode}</0> gönderin. Bağlantı kurulunca bir onay yanıtı alırsınız."
 
-#: src/pages/Auth.tsx:407
+#: src/pages/Auth.tsx:442
 msgid "Send a new link"
 msgstr "Yeni bağlantı gönder"
 
-#: src/pages/Auth.tsx:280
+#: src/pages/Auth.tsx:315
 msgid "Send again"
 msgstr "Yeniden gönder"
 
-#: src/pages/Auth.tsx:229
+#: src/pages/Auth.tsx:264
 msgid "Send reset link"
 msgstr "Sıfırlama bağlantısı gönder"
 
@@ -4585,13 +4706,13 @@ msgid "Sending…"
 msgstr "Gönderiliyor…"
 
 #: src/components/DraftSent.tsx:22
-#: src/pages/Auth.tsx:280
+#: src/pages/Auth.tsx:315
 msgid "Sent"
 msgstr "Gönderildi"
 
-#: src/pages/VaultSettingsPanel.tsx:345
-#: src/pages/VaultSettingsPanel.tsx:601
-#: src/pages/VaultSettingsPanel.tsx:603
+#: src/pages/VaultSettingsPanel.tsx:455
+#: src/pages/VaultSettingsPanel.tsx:702
+#: src/pages/VaultSettingsPanel.tsx:704
 msgid "Sent as"
 msgstr ""
 
@@ -4614,20 +4735,29 @@ msgstr "Sunucu adı"
 msgid "Server URL"
 msgstr "Sunucu URL'si"
 
+#: src/pages/shell/dialogs.tsx:385
+msgid "Set {name} as primary bot?"
+msgstr "{name} birincil bot olarak ayarlansın mı?"
+
+#: src/pages/shell/dialogs.tsx:411
+msgid "Set as primary"
+msgstr "Birincil bot olarak ayarla"
+
 #: src/pages/BotContextMenu.tsx:217
 msgid "Set as primary bot"
-msgstr ""
+msgstr "Birincil bot olarak ayarla"
 
 #: src/components/AutoReviewSettings.tsx:98
 msgid "Set up"
 msgstr "Kur"
 
 #: src/pages/bot-page/BotPage.tsx:104
+#: src/pages/ExternalAgentsSettings.tsx:135
 #: src/pages/MessagingSettingsOverlay.tsx:374
-#: src/pages/SettingsOverlay.tsx:158
-#: src/pages/SettingsOverlay.tsx:232
-#: src/pages/SettingsOverlay.tsx:283
-#: src/pages/SettingsOverlay.tsx:310
+#: src/pages/SettingsOverlay.tsx:159
+#: src/pages/SettingsOverlay.tsx:233
+#: src/pages/SettingsOverlay.tsx:284
+#: src/pages/SettingsOverlay.tsx:311
 #: src/pages/shell/command-palette.tsx:281
 #: src/pages/shell/user-menu.tsx:63
 #: src/pages/shell/user-menu.tsx:70
@@ -4647,30 +4777,30 @@ msgstr "Ayarlar: Kullanım"
 msgid "Setup help"
 msgstr "Kurulum yardımı"
 
-#: src/pages/bot-page/BotPage.tsx:366
+#: src/pages/bot-page/BotPage.tsx:367
 #: src/pages/BotContextMenu.tsx:205
 msgid "Share"
 msgstr ""
 
 #. placeholder {0}: bot.name
-#: src/pages/ShareBotDialog.tsx:176
+#: src/pages/ShareBotDialog.tsx:181
 msgid "Share {0}"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:367
+#: src/pages/VaultSettingsPanel.tsx:477
 msgid "Shared by"
 msgstr ""
 
-#: src/pages/shell/dialogs.tsx:137
+#: src/pages/shell/dialogs.tsx:138
 msgid "Shared chat with 2-6 bots. They all reply in the same thread."
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:369
-#: src/pages/VaultSettingsPanel.tsx:805
+#: src/pages/VaultSettingsPanel.tsx:479
+#: src/pages/VaultSettingsPanel.tsx:845
 msgid "Shared with"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:214
+#: src/pages/VaultSettingsPanel.tsx:304
 msgid "Shared with you"
 msgstr ""
 
@@ -4686,7 +4816,7 @@ msgstr "Ajan adımlarını ve çalıştırma günlüklerini göster."
 msgid "Show all {count}"
 msgstr "Tümünü göster ({count})"
 
-#: src/pages/shell/shell-overlays.tsx:497
+#: src/pages/shell/shell-overlays.tsx:523
 msgid "Show direct messages"
 msgstr ""
 
@@ -4709,7 +4839,7 @@ msgstr ""
 msgid "Show more"
 msgstr "Daha fazla göster"
 
-#: src/pages/Auth.tsx:150
+#: src/pages/Auth.tsx:182
 msgid "Show password"
 msgstr "Parolayı göster"
 
@@ -4717,9 +4847,9 @@ msgstr "Parolayı göster"
 msgid "Show security code"
 msgstr ""
 
-#: src/pages/Auth.tsx:168
-#: src/pages/Auth.tsx:313
-#: src/pages/Auth.tsx:399
+#: src/pages/Auth.tsx:203
+#: src/pages/Auth.tsx:348
+#: src/pages/Auth.tsx:434
 #: src/pages/Invite.tsx:113
 #: src/pages/model-settings/subscription-sign-in.tsx:101
 #: src/pages/Onboarding.tsx:150
@@ -4729,7 +4859,7 @@ msgstr ""
 msgid "Sign in"
 msgstr "Oturum aç"
 
-#: src/pages/Auth.tsx:178
+#: src/pages/Auth.tsx:213
 #: src/pages/Welcome.tsx:30
 msgid "Sign up"
 msgstr "Kaydol"
@@ -4751,8 +4881,8 @@ msgstr "{date} tarihinden beri"
 msgid "Since {time}"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:333
-#: src/pages/VaultSettingsPanel.tsx:555
+#: src/pages/VaultSettingsPanel.tsx:443
+#: src/pages/VaultSettingsPanel.tsx:656
 msgid "Site"
 msgstr ""
 
@@ -4779,7 +4909,7 @@ msgstr ""
 msgid "Skills"
 msgstr "Beceriler"
 
-#: src/pages/ShareBotDialog.tsx:216
+#: src/pages/ShareBotDialog.tsx:225
 msgid "Skills this bot can use"
 msgstr ""
 
@@ -4808,7 +4938,7 @@ msgstr "Slack mesajı"
 msgid "Software update"
 msgstr "Yazılım güncellemesi"
 
-#: src/pages/shell/dialogs.tsx:133
+#: src/pages/shell/dialogs.tsx:134
 #: src/pages/shell/space-switcher.tsx:110
 msgid "Spaces"
 msgstr ""
@@ -4832,6 +4962,10 @@ msgstr "Bu yanıtı seslendir"
 msgid "Specific agents"
 msgstr "Belirli ajanlar"
 
+#: src/pages/OAuthScreens.tsx:35
+msgid "Start again from your external agent."
+msgstr "Harici ajanınızdan yeniden başlayın."
+
 #: src/components/teach/TeachComputerOverlay.tsx:261
 msgid "Start recording"
 msgstr "Kaydı başlat"
@@ -4849,8 +4983,8 @@ msgstr "Başlıyor"
 msgid "Starting…"
 msgstr "Başlatılıyor…"
 
-#: src/pages/VaultRecordDialog.tsx:191
-#: src/pages/VaultRecordDialog.tsx:386
+#: src/pages/VaultRecordDialog.tsx:193
+#: src/pages/VaultRecordDialog.tsx:420
 msgid "State or region"
 msgstr ""
 
@@ -4872,6 +5006,10 @@ msgstr "Adımlar"
 #: src/pages/shell/side-panel.tsx:367
 msgid "Stop"
 msgstr "Durdur"
+
+#: src/pages/ShareBotDialog.tsx:186
+msgid "Stop sharing"
+msgstr "Paylaşımı durdur"
 
 #: src/pages/shell/message-actions-sheet.tsx:94
 #: src/pages/shell/message-hover-actions.tsx:118
@@ -4918,7 +5056,7 @@ msgstr "Görüntüleri destekler"
 msgid "Supports thinking"
 msgstr "Düşünmeyi destekler"
 
-#: src/pages/SettingsOverlay.tsx:601
+#: src/pages/SettingsOverlay.tsx:613
 msgid "Switch space"
 msgstr "Alan değiştir"
 
@@ -4988,15 +5126,15 @@ msgstr ""
 msgid "The API did not come back. Refresh this page."
 msgstr "API geri gelmedi. Bu sayfayı yenileyin."
 
-#: src/pages/VaultSettingsPanel.tsx:855
+#: src/pages/VaultSettingsPanel.tsx:895
 msgid "These people can use this key on its site through the selected bots they can access."
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:854
+#: src/pages/VaultSettingsPanel.tsx:894
 msgid "These people can use this key on its site, from their bots and yours that you can see, including webhooks and routines."
 msgstr ""
 
-#: src/pages/ShareBotDialog.tsx:259
+#: src/pages/ShareBotDialog.tsx:268
 msgid "These people can use ticked keys on this bot. Use on other bots depends on each key’s settings in Vault."
 msgstr ""
 
@@ -5016,8 +5154,8 @@ msgstr "Bu uygulama bir erişim belirteci istiyor."
 msgid "This call ran before step details were recorded."
 msgstr "Bu çağrı, adım ayrıntıları kaydedilmeden önce çalıştı."
 
-#: src/pages/shell/dialogs.tsx:479
-#: src/pages/shell/dialogs.tsx:534
+#: src/pages/shell/dialogs.tsx:531
+#: src/pages/shell/dialogs.tsx:586
 msgid "This cannot be undone."
 msgstr "Bu işlem geri alınamaz."
 
@@ -5033,12 +5171,12 @@ msgstr "Bu dosya geçerli bir UTF-8 metni değil."
 msgid "This invite is for {email}."
 msgstr "Bu davet {email} için."
 
-#: src/pages/Auth.tsx:438
+#: src/pages/Auth.tsx:473
 #: src/pages/Invite.tsx:75
 msgid "This link has expired or was already used."
 msgstr "Bu bağlantının süresi doldu ya da zaten kullanıldı."
 
-#: src/pages/shell/dialogs.tsx:388
+#: src/pages/shell/dialogs.tsx:440
 msgid "This permanently removes every message and stops current work. The chat remains available."
 msgstr "Bu, tüm mesajları kalıcı olarak siler ve devam eden işi durdurur. Sohbet kullanılabilir kalır."
 
@@ -5076,12 +5214,17 @@ msgid "To:"
 msgstr "Kime:"
 
 #: src/pages/bot-page/BotActivity.tsx:295
+#: src/pages/ExternalAgentsSettings.tsx:42
 #: src/pages/PeerMessagesOverlay.tsx:205
 #: src/pages/shell/image-viewer.tsx:265
 #: src/pages/shell/library.tsx:148
 #: src/pages/shell/thread-row.tsx:127
 msgid "Today"
 msgstr "Bugün"
+
+#: src/pages/ExternalAgentsSettings.tsx:321
+msgid "Today at {time}"
+msgstr "Bugün {time}"
 
 #: src/components/RunFacts.tsx:42
 msgid "Tokens"
@@ -5111,7 +5254,7 @@ msgstr "Tetikleyici"
 msgid "Try again"
 msgstr "Tekrar dene"
 
-#: src/pages/VaultSettingsPanel.tsx:128
+#: src/pages/VaultSettingsPanel.tsx:165
 msgid "Type"
 msgstr "Tür"
 
@@ -5126,6 +5269,7 @@ msgstr "Atanmamış"
 
 #: src/components/SoftwareUpdateSection.tsx:272
 #: src/pages/bot-page/SettingDetails.tsx:134
+#: src/pages/ExternalAgentsSettings.tsx:280
 #: src/pages/model-settings/memory-model-setting.tsx:49
 msgid "Unavailable"
 msgstr "Kullanılamıyor"
@@ -5141,6 +5285,12 @@ msgstr ""
 #: src/pages/MessagingSettingsOverlay.tsx:150
 msgid "Unlink"
 msgstr "Bağlantıyı kaldır"
+
+#: src/pages/ExternalAgentsSettings.tsx:38
+#: src/pages/ExternalAgentsSettings.tsx:114
+#: src/pages/OAuthConsent.tsx:69
+msgid "Unnamed agent"
+msgstr "Adsız ajan"
 
 #: src/pages/BotContextMenu.tsx:162
 msgid "Unpin"
@@ -5166,8 +5316,8 @@ msgstr ""
 
 #: src/components/ComputerMaintenanceActions.tsx:116
 #: src/components/SoftwareUpdateSection.tsx:260
-#: src/pages/SettingsOverlay.tsx:469
-#: src/pages/SettingsOverlay.tsx:469
+#: src/pages/SettingsOverlay.tsx:481
+#: src/pages/SettingsOverlay.tsx:481
 #: src/pages/shell/computer-preview.tsx:104
 msgid "Update available"
 msgstr "Güncelleme mevcut"
@@ -5195,7 +5345,7 @@ msgstr ""
 msgid "Updated"
 msgstr "Güncellendi"
 
-#: src/pages/settings-sections.ts:40
+#: src/pages/settings-sections.ts:48
 msgid "Updates"
 msgstr "Güncellemeler"
 
@@ -5223,7 +5373,7 @@ msgstr ""
 msgid "Updating…"
 msgstr "Güncelleniyor…"
 
-#: src/pages/settings-sections.ts:47
+#: src/pages/settings-sections.ts:55
 #: src/pages/shell/user-menu.tsx:75
 #: src/pages/shell/user-menu.tsx:82
 msgid "Usage"
@@ -5238,7 +5388,7 @@ msgstr "Bulunan bir modeli kullan"
 msgid "Use another account"
 msgstr "Başka bir hesap kullan"
 
-#: src/pages/Auth.tsx:283
+#: src/pages/Auth.tsx:318
 msgid "Use another email"
 msgstr "Başka bir e-posta kullan"
 
@@ -5255,16 +5405,20 @@ msgstr ""
 msgid "Use this model"
 msgstr "Bu modeli kullan"
 
-#: src/pages/VaultSettingsPanel.tsx:353
-#: src/pages/VaultSettingsPanel.tsx:621
+#: src/pages/VaultEnvironmentSecretDialog.tsx:137
+msgid "Use uppercase letters, digits or underscores, starting with a letter or underscore (64 characters max)."
+msgstr ""
+
+#: src/pages/VaultSettingsPanel.tsx:463
+#: src/pages/VaultSettingsPanel.tsx:722
 msgid "Username"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:353
+#: src/pages/VaultSettingsPanel.tsx:463
 msgid "Username or email"
 msgstr "Kullanıcı adı veya e-posta"
 
-#: src/pages/VaultSettingsPanel.tsx:621
+#: src/pages/VaultSettingsPanel.tsx:722
 msgid "Username or email (Optional)"
 msgstr "Kullanıcı adı veya e-posta (isteğe bağlı)"
 
@@ -5275,7 +5429,11 @@ msgstr "Kullanıcı adı veya e-posta (isteğe bağlı)"
 msgid "v{0}"
 msgstr "v{0}"
 
-#: src/pages/settings-sections.ts:46
+#: src/pages/VaultEnvironmentSecretDialog.tsx:144
+msgid "Value"
+msgstr ""
+
+#: src/pages/settings-sections.ts:54
 msgid "Vault"
 msgstr ""
 
@@ -5288,11 +5446,15 @@ msgstr "Sürüm {0}/{total}"
 msgid "View in conversation"
 msgstr "Sohbette göster"
 
+#: src/pages/OAuthConsent.tsx:164
+msgid "View, create and update your bots, channels, routines and skills in this space."
+msgstr "Bu alandaki botlarını, kanallarını, rutinlerini ve becerilerini görüntüleme, oluşturma ve düzenleme."
+
 #: src/pages/bot-page/SettingDetails.tsx:235
 #: src/pages/bot-page/SettingDetails.tsx:239
 #: src/pages/ProvidersSettings.tsx:235
 #: src/pages/ProvidersSettings.tsx:237
-#: src/pages/settings-sections.ts:43
+#: src/pages/settings-sections.ts:51
 #: src/pages/shell/thread-header.tsx:154
 #: src/pages/shell/thread-header.tsx:155
 #: src/pages/VoiceSettingsOverlay.tsx:137
@@ -5338,13 +5500,13 @@ msgstr "Bekleniyor…"
 msgid "Webhook"
 msgstr "Webhook"
 
-#: src/pages/VaultSettingsPanel.tsx:333
-#: src/pages/VaultSettingsPanel.tsx:555
+#: src/pages/VaultSettingsPanel.tsx:443
+#: src/pages/VaultSettingsPanel.tsx:656
 msgid "Website"
 msgstr "Web sitesi"
 
-#: src/pages/VaultSettingsPanel.tsx:339
-#: src/pages/VaultSettingsPanel.tsx:555
+#: src/pages/VaultSettingsPanel.tsx:449
+#: src/pages/VaultSettingsPanel.tsx:656
 msgid "Website {number}"
 msgstr "Web sitesi {number}"
 
@@ -5358,9 +5520,13 @@ msgstr "Hafta içi"
 msgid "Weekly on {weekday} at {time}"
 msgstr "Her hafta {weekday} {time}"
 
-#: src/pages/shell/dialogs.tsx:449
+#: src/pages/shell/dialogs.tsx:501
 msgid "What about its memories?"
 msgstr "Hafızası ne olsun?"
+
+#: src/pages/OAuthConsent.tsx:74
+msgid "What can {clientName} do?"
+msgstr "{clientName} neler yapabilir?"
 
 #: src/pages/bot-page/BotHero.tsx:57
 msgid "What it does, in one line"
@@ -5441,16 +5607,20 @@ msgstr "Otomatik yönlendirilmezsen bu sekmeyi kapatabilirsin."
 msgid "You can close this window."
 msgstr "Bu pencereyi kapatabilirsin."
 
+#: src/pages/OAuthSpace.tsx:94
+msgid "You don't have access to a space."
+msgstr "Hiçbir alana erişimin yok."
+
 #: src/pages/ComputerSettingsPanel.tsx:122
 #: src/pages/shell/side-panel.tsx:350
 msgid "You have control"
 msgstr "Kontrol sende"
 
-#: src/pages/VaultSettingsPanel.tsx:462
+#: src/pages/VaultSettingsPanel.tsx:563
 msgid "You will not see this key again after saving"
 msgstr "Kaydettikten sonra bu anahtarı tekrar göremezsiniz"
 
-#: src/pages/VaultSettingsPanel.tsx:461
+#: src/pages/VaultSettingsPanel.tsx:562
 msgid "You will not see this password again after saving"
 msgstr "Kaydettikten sonra bu parolayı tekrar göremezsiniz"
 
@@ -5462,7 +5632,7 @@ msgstr "Tehlikeli olarak işaretlenen eylemler için onayınız istenir."
 msgid "Your answer: {answer}"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:659
+#: src/pages/VaultSettingsPanel.tsx:760
 msgid "Your bots can use this login to sign in for you"
 msgstr "Botlarınız bu bilgilerle sizin adınıza oturum açabilir"
 
@@ -5470,6 +5640,10 @@ msgstr "Botlarınız bu bilgilerle sizin adınıza oturum açabilir"
 #: src/pages/model-settings/routing-settings.tsx:57
 msgid "Your default"
 msgstr "Varsayılan modeliniz"
+
+#: src/pages/OAuthConsent.tsx:144
+msgid "Your memories and your conversations with your bots, in all your spaces."
+msgstr "Tüm alanlarındaki anıların ve botlarınla yaptığın konuşmalar."
 
 #: src/pages/shell/sidebar-rail.tsx:98
 #: src/pages/shell/your-turn.tsx:191
