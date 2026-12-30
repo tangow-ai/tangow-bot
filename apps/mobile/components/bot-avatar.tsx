@@ -1,3 +1,4 @@
+import Ionicons from "@react-native-vector-icons/ionicons";
 import { isWorkingStatus } from "@tangow/core";
 import { memo } from "react";
 import { View } from "react-native";
@@ -81,9 +82,9 @@ export const BotAvatar = memo(function BotAvatar({
             justifyContent: "center",
           }}
         >
-          <NativeSymbol
-            ios="bell.slash.fill"
-            android="notifications-off"
+          {/* A font glyph: a native symbol in the thread's transparent title blurs the whole list on iOS. */}
+          <Ionicons
+            name="notifications-off"
             size={Math.max(8, Math.round(size * 0.17))}
             color={tokens.foreground}
           />

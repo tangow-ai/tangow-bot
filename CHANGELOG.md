@@ -23,6 +23,10 @@ How to write an entry:
 - **Connect and manage external agents in Settings on web, desktop and mobile.** Copy the setup command or share it from your phone, check what each agent can access and when it last used Tangow, or revoke its access.
 - **Ask about your Tangow memories and set up bots from another agent.** On web or desktop, choose whether an [MCP client](docs/agent-access.md) can read memories and direct conversations across your spaces, configure bots, channels, routines and skills in one space, or both. Agents create a bot you clearly ask for right away, and propose a plan first for a team. The page shows where the access goes before you allow it. Revoke access in External agents.
 
+#### Fixed
+
+- On iPhone, long conversations with a bot whose notifications are silenced no longer turn blurry.
+
 ### 2026-12-29
 
 #### Added
