@@ -93,7 +93,9 @@ describe("mobile i18n", () => {
     );
     const { ONBOARDING_BOTS, OPENAI_COMPATIBLE_BASE_URL_HINT } = await import("@tangow/contracts");
     const mobileRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+    const { agentClients, agentHelp } = await import("@tangow/chat-ui/external-agents");
     const ids = new Set<string>([
+      ...agentClients.map((client) => agentHelp(client, true)),
       EMPTY_PLUGIN_CATALOG_MESSAGE,
       OPENAI_COMPATIBLE_BASE_URL_HINT,
       ...SLASH_ACTIONS.map((action) => action.label),
