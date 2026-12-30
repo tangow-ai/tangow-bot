@@ -5380,14 +5380,17 @@ export function createRunExecutor(deps: ExecutorDeps) {
               choice,
             );
             if ("error" in saved) return finish(saved);
+            const { groupId, ...made } = saved;
             const steps =
               choice && !choice.id
                 ? `press and hold the Tangow widget on the home screen (add it first if it isn't there), tap Edit Widget, then choose “${saved.title}”.`
                 : undefined;
             const [frame] = widget.frames;
             let pictured = false;
+            // A group never sees a widget that belongs to one person.
+            const visible = !thread.groupId || groupId === thread.groupId;
             // A wake or a routine changes a widget without a word.
-            if (frame && userInitiated && deps.artifacts) {
+            if (frame && visible && userInitiated && deps.artifacts) {
               const title = saved.title ?? frame.summary;
               try {
                 const artifactId = await storeWidgetArtifact(
@@ -5414,9 +5417,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
               }
             }
             const note = pictured
-              ? `The user sees this drawing in the conversation.${steps ? " Under it, their iPhone app shows how to put it on the home screen: don't explain it yourself." : ""}`
+              ? `The user sees this drawing in the conversation.${steps ? " It isn't on their home screen until they add it: their iPhone app shows how under the drawing, so don't explain the steps." : ""}`
               : steps && `Tell the user to ${steps}`;
-            return finish({ ok: true, ...(choice && saved), ...(note && { note }) });
+            return finish({ ok: true, ...(choice && made), ...(note && { note }) });
           }
           if (name === "wake_me_at") {
             if (!primaryBot) return finish({ error: "Only the primary bot can schedule checks." });

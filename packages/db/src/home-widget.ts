@@ -104,7 +104,7 @@ export async function appendHomeWidgetVersion(
       },
       select: { id: true },
     });
-    return { ok: true, id: widget.id, title: widget.title };
+    return { ok: true, id: widget.id, title: widget.title, groupId: widget.groupId };
   });
 }
 

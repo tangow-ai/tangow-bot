@@ -380,6 +380,56 @@ it("silently sets, keeps and clears the widget on wakes, then corrects a bad dra
   expect((await shown(unseen)).join()).not.toContain('"widget"');
 }, 60_000);
 
+it("shows a group the widgets that belong to it, never one of the person's own", async () => {
+  let id: string;
+  const save = (input: Record<string, unknown>): ModelEmulatorStep["response"] => ({
+    type: "tool",
+    name: "save_home_widget",
+    id: input.id ? "change" : "create",
+    arguments: {
+      summary: "Total",
+      expires_at: IN_TWO_DAYS,
+      layout: { tree: { type: "text", value: "1 510 €" } },
+      ...input,
+    },
+  });
+  const { run } = await primaryBot([
+    { expect() {}, response: () => save({ id }) },
+    {
+      expect: (request) => expect(JSON.stringify(request.messages.at(-1))).not.toContain("sees"),
+      response: () => save({ title: "Trip" }),
+    },
+    {
+      expect: (request) => said(request, "sees this drawing"),
+      response: { type: "text", text: "Done" },
+    },
+    afterPrivateText,
+  ]);
+  const { prisma, userId, spaceId, bot } = run;
+  await prisma.homeWidget.create({ data: { userId, defaultOf: userId } });
+  ({ id } = await prisma.homeWidget.create({
+    data: { userId, spaceId, botId: bot.id, title: "Money" },
+  }));
+  const group = await prisma.$transaction((tx) =>
+    createGroupInTransaction(tx, { userId, spaceId }, { name: "Family", botIds: [bot.id] }),
+  );
+  const { runId } = await run.events.sendUserMessage({
+    spaceId,
+    userId,
+    threadId: group.thread!.id,
+    botId: bot.id,
+    blocks: [{ kind: "text", text: "Update both widgets." }],
+    prompt: "Update both widgets.",
+    trigger: "user",
+  });
+  await run.continueRun(runId!);
+  run.model.assertComplete();
+  expect(await prisma.homeWidgetVersion.count()).toBe(2);
+  expect(await prisma.artifact.findMany({ where: { isWidget: true } })).toMatchObject([
+    { name: "trip.html", groupId: group.id },
+  ]);
+}, 60_000);
+
 it("lets a personal routine create a widget without approval and a wake update it silently", async () => {
   let id: string;
   const { run, wake, shown } = await primaryBot([
