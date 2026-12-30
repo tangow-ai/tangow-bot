@@ -1,3 +1,4 @@
+import { HOME_WIDGET_FORMAT } from "@tangow/contracts";
 import * as Notifications from "expo-notifications";
 import {
   DarkTheme,
@@ -11,11 +12,11 @@ import {
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { ComputerUpdateProgress } from "../components/computer-update-progress";
-import { currentApiBase, loadApiBase, loadSessionToken, selectedSpaceId } from "../lib/api";
+import { currentApiBase, loadApiBase, loadSessionToken, rpc, selectedSpaceId } from "../lib/api";
 import { loadAppearancePreference, mobileTokens } from "../lib/appearance";
 import { useChatReducedMotion } from "../lib/chat-motion";
 import { loadDebugMode } from "../lib/debug-mode";
@@ -66,13 +67,13 @@ export default function Layout() {
   useEffect(() => {
     void Promise.all([
       Promise.all([loadApiBase(), loadAppearancePreference()])
-        .then(async () =>
-          resumeLiveNotifications(
-            currentApiBase(),
-            await loadSessionToken(),
-            selectedSpaceId() ?? "",
-          ),
-        )
+        .then(async () => {
+          const token = await loadSessionToken();
+          if (Platform.OS === "ios" && token) {
+            void rpc("homeWidget/get", { format: HOME_WIDGET_FORMAT }).catch(() => undefined);
+          }
+          return resumeLiveNotifications(currentApiBase(), token, selectedSpaceId() ?? "");
+        })
         .catch(() => undefined),
       bootstrapI18n(),
       loadDebugMode(),

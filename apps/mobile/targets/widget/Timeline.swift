@@ -98,17 +98,25 @@ struct HomeSchedule {
 }
 
 extension ExtensionSession {
-  fileprivate var owner: String {
+  var owner: String {
     let key = base + "\u{0}" + (headers["authorization"] ?? "")
     return Data(SHA256.hash(data: Data(key.utf8))).base64EncodedString()
   }
 }
 
 enum HomeTimeline {
-  private static var file: URL { URL.cachesDirectory.appending(path: "home-widget.json") }
+  private static var directory: URL { URL.cachesDirectory.appending(path: "home-widgets") }
+  private static var defaultFile: URL { URL.cachesDirectory.appending(path: "home-widget.json") }
+
+  private static func file(for id: String?) -> URL {
+    guard let id else { return defaultFile }
+    let name = SHA256.hash(data: Data(id.utf8)).map { String(format: "%02x", $0) }.joined()
+    return directory.appending(path: name)
+  }
+
   private static let limit = 256 * 1024
 
-  private static func read(owner: String) -> HomeSchedule? {
+  private static func read(_ file: URL, owner: String) -> HomeSchedule? {
     guard let data = try? Data(contentsOf: file), data.count <= limit,
       let saved = try? JSONSerialization.jsonObject(with: data) as? Object,
       saved["owner"] as? String == owner, let json = saved["json"] as? Object
@@ -116,11 +124,14 @@ enum HomeTimeline {
     return HomeSchedule(json)
   }
 
-  private static func save(_ schedule: HomeSchedule, owner: String) {
+  private static func save(_ schedule: HomeSchedule, to file: URL, owner: String) {
     do {
       let bytes = try JSONSerialization.data(withJSONObject: [
         "owner": owner, "json": schedule.data,
       ])
+      guard bytes.count <= limit else { throw URLError(.dataLengthExceedsMaximum) }
+      try FileManager.default.createDirectory(
+        at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
       try bytes.write(
         to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     } catch {
@@ -128,14 +139,18 @@ enum HomeTimeline {
     }
   }
 
-  static func entries(refresh: Bool) async -> [HomeEntry] {
+  static func entries(id: String?, refresh: Bool) async -> [HomeEntry] {
     do {
       guard let session = try ExtensionSession.load() else { return signedOut() }
-      let cached = read(owner: session.owner)
+      let file = file(for: id)
+      let cached = read(file, owner: session.owner)
       guard refresh else { return cached?.entries(now: .now) ?? [HomeEntry(.loading)] }
       let result: Result<Object?, Error>
       do {
-        result = .success(try await fetch(session, known: cached?.version))
+        var input: Object = ["format": HomeSchedule.format]
+        input["knownVersionId"] = cached?.version
+        input["id"] = id
+        result = .success(try await fetch(session, "get", input))
       } catch {
         result = .failure(error)
       }
@@ -147,7 +162,7 @@ enum HomeTimeline {
       }
       guard let json = answer else { return signedOut() }
       let schedule = HomeSchedule(json, cached: cached)
-      save(schedule, owner: session.owner)
+      save(schedule, to: file, owner: session.owner)
       return schedule.entries(now: .now)
     } catch {
       // Before first unlock even the owner is unknown. Leave the file alone.
@@ -156,18 +171,19 @@ enum HomeTimeline {
   }
 
   private static func signedOut() -> [HomeEntry] {
-    try? FileManager.default.removeItem(at: file)
+    try? FileManager.default.removeItem(at: defaultFile)
+    try? FileManager.default.removeItem(at: directory)
     return [HomeEntry(.signedOut)]
   }
 
   /// Nil when the server refuses the session. Any other answer that isn't Tangow's, such as a
   /// proxy page, throws so the current drawing stays.
-  private static func fetch(_ session: ExtensionSession, known: String?) async throws -> Object? {
-    guard let url = URL(string: session.base + "/rpc/homeWidget/get") else {
+  static func fetch(_ session: ExtensionSession, _ method: String, _ input: Object) async throws
+    -> Object?
+  {
+    guard let url = URL(string: session.base + "/rpc/homeWidget/" + method) else {
       throw URLError(.badURL)
     }
-    var input: Object = ["format": HomeSchedule.format]
-    input["knownVersionId"] = known
     let request = try session.request(url, input)
     let client = URLSession(configuration: .ephemeral)
     defer { client.invalidateAndCancel() }
