@@ -35,7 +35,7 @@ import {
   useFocusedRead,
 } from "../components/bot-page/kit";
 import { NativeSymbol } from "../components/native-symbol";
-import { rpc } from "../lib/api";
+import { MissingRpcRoute, rpc } from "../lib/api";
 import { dateLocaleForUi, t, useI18n } from "../lib/i18n";
 import { native, useThemedStyles } from "../lib/native";
 import { nativeTextStyle } from "../lib/typography";
@@ -61,10 +61,15 @@ export default function ExternalAgents() {
   );
 }
 
+function unavailableIfMissing(error: unknown) {
+  if (error instanceof MissingRpcRoute) return null;
+  throw error;
+}
+
 function Grants({ grantId }: { grantId?: string }) {
   const router = useRouter();
   const { read, retry, reload } = useFocusedRead(
-    () => rpc<ExternalAgent[]>("oauthGrants/list"),
+    () => rpc<ExternalAgent[]>("oauthGrants/list").catch(unavailableIfMissing),
     [],
   );
   useFocusEffect(
@@ -82,6 +87,7 @@ function Grants({ grantId }: { grantId?: string }) {
       </Group>
     );
   if (read.kind === "failed") return <LoadFailed onRetry={retry} />;
+  if (read.value === null) return <QuietLine>{t("Unavailable")}</QuietLine>;
   if (grantId) {
     const agent = read.value.find((item) => item.id === grantId);
     return agent ? <Detail agent={agent} /> : <QuietLine>{t("Unavailable")}</QuietLine>;
@@ -159,7 +165,10 @@ function Choices() {
 }
 
 function Help({ client }: { client: AgentClient }) {
-  const { read, retry } = useFocusedRead(() => rpc<string | null>("oauthGrants/endpoint"), []);
+  const { read, retry } = useFocusedRead(
+    () => rpc<string | null>("oauthGrants/endpoint").catch(unavailableIfMissing),
+    [],
+  );
   const [copied, setCopied] = useState(false);
   const styles = useThemedStyles(createStyles);
   const text = read.kind === "ready" ? agentSetup(client, read.value) : null;
