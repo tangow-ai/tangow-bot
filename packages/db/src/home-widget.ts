@@ -52,7 +52,7 @@ export async function appendHomeWidgetVersion(
     setAt: Date;
     expiresAt: string | null;
   },
-  choice?: { id?: string; title?: string; groupId?: string | null },
+  choice?: { id?: string; title?: string },
 ) {
   const { userId, spaceId, botId } = run;
   return db.$transaction(async (tx) => {
@@ -65,8 +65,12 @@ export async function appendHomeWidgetVersion(
         }))
       )
         return missing;
+      const { groupId } = await tx.thread.findUniqueOrThrow({
+        where: { id: run.threadId },
+        select: { groupId: true },
+      });
       widget = await tx.homeWidget.create({
-        data: { userId, spaceId, botId, groupId: choice.groupId, title: choice.title },
+        data: { userId, spaceId, botId, groupId, title: choice.title },
       });
     } else {
       // Take the row lock before assigning a version number, even when the title stays the same.

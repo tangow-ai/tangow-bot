@@ -3949,7 +3949,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           const saving = name === "save_home_widget";
           const widgetTime = saving || name === "set_home_widget" ? new Date() : undefined;
-          let choice: { id?: string; title?: string; groupId: string | null } | undefined;
+          let choice: { id?: string; title?: string } | undefined;
           let widgetInput = args;
           if (saving) {
             const { id, title, ...content } = args;
@@ -3963,7 +3963,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             const parsed = HomeWidgetTitle.optional().safeParse(title);
             if (!parsed.success || (!id && !parsed.data))
               return { error: "Give the widget a plain text title." };
-            choice = { id, title: parsed.data, groupId: thread.groupId };
+            choice = { id, title: parsed.data };
             widgetInput = content;
           }
           const widget = widgetTime && normalizeHomeWidget(widgetInput, widgetTime);

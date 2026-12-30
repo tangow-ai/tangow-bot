@@ -708,13 +708,13 @@ describeWithDatabase("API authorization and resource isolation", () => {
       primary: await alone(primaryBotId!),
     };
     const cleared = { input: { layout: null }, setAt: new Date(), frames: [], expiresAt: null };
-    const make = async (run: typeof inGroup, title: string, groupId: string | null) => {
-      const saved = await appendHomeWidgetVersion(db, run, cleared, { title, groupId });
+    const make = async (run: typeof inGroup, title: string) => {
+      const saved = await appendHomeWidgetVersion(db, run, cleared, { title });
       if (!("id" in saved) || !saved.id) throw new Error("Missing widget id");
       return saved.id;
     };
-    const own = await make(runs.maker, "Own", null);
-    const shared = await make(inGroup, "Shared", group.id);
+    const own = await make(runs.maker, "Own");
+    const shared = await make(inGroup, "Shared");
     const changers = async (id: string) => {
       const names: string[] = [];
       for (const [name, run] of Object.entries(runs)) {
