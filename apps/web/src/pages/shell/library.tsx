@@ -20,7 +20,7 @@ import {
   SuggestionCard,
 } from "@tangow/ui-web";
 import { Check, ChevronDown, Library, Plus } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArtifactFileCard, MarkdownPreviewDialog } from "../../components/ArtifactFileCard";
 import { SectionIcon } from "../../components/section-icon";
@@ -454,6 +454,14 @@ function WidgetShelf({
   const { t } = useLingui();
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Only the shelf that sent the request can open chat, using its current conversation.
+  const openChat = useRef<HomeWidgets["openChat"] | null>(null);
+  useLayoutEffect(() => {
+    openChat.current = widgets.openChat;
+    return () => {
+      openChat.current = null;
+    };
+  }, [widgets.openChat]);
   async function create() {
     setSending(true);
     setFailed(false);
@@ -466,7 +474,7 @@ function WidgetShelf({
         },
         { context: { spaceId: primary.spaceId } },
       );
-      widgets.openChat({ target: primary });
+      openChat.current?.({ target: primary });
     } catch {
       setFailed(true);
     } finally {
