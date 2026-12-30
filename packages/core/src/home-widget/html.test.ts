@@ -1,5 +1,7 @@
+import { UI_LOCALES } from "@tangow/contracts";
 import { expect, test } from "vitest";
 import { homeWidgetHtml } from "./html.js";
+import { homeWidgetIdeas } from "./ideas.js";
 import { normalizeHomeWidget } from "./normalize.js";
 
 function picture(tree: unknown, summary = "Départ") {
@@ -24,4 +26,12 @@ test("each appearance gets its own colour", () => {
   expect(light).not.toContain("#AABBCC");
   expect(dark).toContain("color:#AABBCC");
   expect(dark).not.toContain("#112233");
+});
+
+test("the three widget suggestions render in every UI locale", () => {
+  for (const locale of UI_LOCALES) {
+    const { cards } = homeWidgetIdeas(locale, "Scout");
+    expect(cards, locale).toHaveLength(3);
+    for (const card of cards) expect(card.html, locale).toContain('role="img"');
+  }
 });
