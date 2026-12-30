@@ -100,6 +100,7 @@ import {
   BOT_OFFER_PROPOSALS,
   botMessageAllowsSilence,
   botMessageRelaysToUser,
+  boundedSandboxCommandTimeoutMs,
   browserTabsInstruction,
   CONFIRM_CHANNEL_ERROR,
   cardFitsArguments,
@@ -131,6 +132,7 @@ import {
   isWakeKind,
   LIVE_WORKER_STATES,
   MAIN_BOT_BLOCKED_TOOLS,
+  MAX_SANDBOX_COMMAND_TIMEOUT_MS,
   messagingChannelId,
   messagingChannelPrivacyBlock,
   messagingDmSurfaceNote,
@@ -171,7 +173,6 @@ import {
   routineStateBlock,
   runAnswersPeople,
   runStartedByUser,
-  sandboxCommandTimeoutMs,
   secretRedactor,
   skillsReferencedInPrompt,
   skillWriteRefusal,
@@ -4895,6 +4896,12 @@ export function createRunExecutor(deps: ExecutorDeps) {
               cwd,
               agentEnvironment,
               context,
+              boundedSandboxCommandTimeoutMs(
+                Math.min(
+                  Math.round(Number(args.timeout_seconds) * 1000),
+                  MAX_SANDBOX_COMMAND_TIMEOUT_MS,
+                ),
+              ),
             );
             const redacted = redactAgentCommandResult(result, runSecrets);
             return finish({
@@ -9576,6 +9583,7 @@ async function runSandboxCommand(
     runId?: string;
     signal: AbortSignal;
   },
+  timeoutMs: number,
 ) {
   let stdout = "";
   let stderr = "";
@@ -9586,7 +9594,7 @@ async function runSandboxCommand(
       argv,
       cwd,
       env: Object.keys(env).length > 0 ? env : undefined,
-      timeoutMs: sandboxCommandTimeoutMs(),
+      timeoutMs,
     },
     context,
   )) {

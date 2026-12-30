@@ -8,6 +8,10 @@ import {
   SCREEN_RELEASE_TIMEOUT_MS,
 } from "./docker-sandbox.js";
 
+vi.mock("./undici-fetch.js", () => ({
+  dispatcherFetch: (...args: Parameters<typeof fetch>) => globalThis.fetch(...args),
+}));
+
 const context = {
   operationId: "docker-test",
   traceId: "docker-test",

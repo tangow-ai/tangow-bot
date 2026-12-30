@@ -158,6 +158,8 @@ export function createRunComputer(
     },
     async renew(): Promise<boolean> {
       const held = lease();
+      // A command can run for an hour without touching its provider, whose machine would idle out.
+      if (state.phase === "ready") void deps.sandbox.keepAlive?.(state.computer).catch(() => {});
       return (await renewComputerExecutionLease(deps.prisma, held)) || held !== lease();
     },
     holdForTakeover: () => holdComputerExecutionLeaseForTakeover(deps.prisma, lease()),

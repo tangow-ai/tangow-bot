@@ -9,7 +9,11 @@ import {
   SPAWN_BOT_PROMPT_MAX_LENGTH,
 } from "@tangow/contracts";
 import type { HelperProfile } from "@tangow/core";
-import { BOT_SKILL_DESCRIPTION_MAX_LENGTH } from "@tangow/core";
+import {
+  BOT_SKILL_DESCRIPTION_MAX_LENGTH,
+  MAX_SANDBOX_COMMAND_TIMEOUT_MS,
+  sandboxCommandTimeoutMs,
+} from "@tangow/core";
 import { UNNAMED_HELPER } from "@tangow/db";
 import { z } from "zod";
 
@@ -90,6 +94,20 @@ export function helperInstructions(name: string, ...extra: Array<string | undefi
     .filter(Boolean)
     .join(" ");
 }
+
+const MAX_COMMAND_TIMEOUT_SECONDS = MAX_SANDBOX_COMMAND_TIMEOUT_MS / 1000;
+
+const COMMAND_DURATION = `A command stops after ${sandboxCommandTimeoutMs() / 60_000} minutes unless you pass timeout_seconds, up to ${MAX_COMMAND_TIMEOUT_SECONDS}. Run long work in one call, writing out each parallel part with & and ending with wait, instead of detaching it and polling with sleep.`;
+
+const commandInputSchema = {
+  type: "object",
+  properties: {
+    command: { type: "string" },
+    cwd: { type: "string" },
+    timeout_seconds: { type: "integer", minimum: 1, maximum: MAX_COMMAND_TIMEOUT_SECONDS },
+  },
+  required: ["command"],
+};
 
 export const builtinAgentTools: ConnectorTool[] = [
   {
@@ -303,16 +321,8 @@ export const builtinAgentTools: ConnectorTool[] = [
   },
   {
     name: "shell",
-    description:
-      "Run a command inside this bot's computer. cwd defaults to the bot's folder on a Team Computer and the workspace root on a Private Computer.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        command: { type: "string" },
-        cwd: { type: "string" },
-      },
-      required: ["command"],
-    },
+    description: `Run a command inside this bot's computer. cwd defaults to the bot's folder on a Team Computer and the workspace root on a Private Computer. ${COMMAND_DURATION}`,
+    inputSchema: commandInputSchema,
   },
   {
     name: "open_path",
@@ -1114,16 +1124,8 @@ that merely narrate internal operations.`,
 /** The computer's shell in a worker run, named apart from the worker's own bash. */
 export const computerExecTool: ConnectorTool = {
   name: "computer_exec",
-  description:
-    "Run a command on this bot's computer, where its apps, browser and services run. bash runs on a separate machine with its own localhost: use computer_exec when a command needs the computer, and bash for file and code work. /workspace paths are the same on both. cwd defaults to your home.",
-  inputSchema: {
-    type: "object",
-    properties: {
-      command: { type: "string" },
-      cwd: { type: "string" },
-    },
-    required: ["command"],
-  },
+  description: `Run a command on this bot's computer, where its apps, browser and services run. bash runs on a separate machine with its own localhost: use computer_exec when a command needs the computer, and bash for file and code work. /workspace paths are the same on both. cwd defaults to your home. ${COMMAND_DURATION}`,
+  inputSchema: commandInputSchema,
 };
 
 export const COMPUTER_COMMAND_TOOLS = new Set(["shell", computerExecTool.name]);

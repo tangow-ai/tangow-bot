@@ -9,7 +9,7 @@ import type { AgentRuntime } from "@tangow/adapter-kit";
 import { CODEX_HARNESS } from "@tangow/adapter-kit";
 import { CODEX_CONNECTION_PROVIDER, CODEX_SIGN_IN_REQUIRED } from "@tangow/contracts";
 import { z } from "zod";
-import { cliEffort, createCliRuntime } from "./cli-runtime.js";
+import { CLI_TOOL_TIMEOUT_MS, cliEffort, createCliRuntime } from "./cli-runtime.js";
 import { codexChoices } from "./codex-choices.js";
 import type { WorkerTrace } from "./runtime-worker/runtime.js";
 
@@ -135,7 +135,7 @@ export function codexRuntimeAt(baseUrl: string, trace?: WorkerTrace): AgentRunti
         "-c",
         'model_provider="chatgpt"',
         "-c",
-        `mcp_servers.tangow={url=${JSON.stringify(mcpUrl)},required=true,default_tools_approval_mode="approve"}`,
+        `mcp_servers.tangow={url=${JSON.stringify(mcpUrl)},required=true,default_tools_approval_mode="approve",tool_timeout_sec=${CLI_TOOL_TIMEOUT_MS / 1000}}`,
         "-c",
         `model_instructions_file=${JSON.stringify(instructions)}`,
         "-c",

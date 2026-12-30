@@ -3,7 +3,7 @@ import { CLAUDE_CODE_HARNESS } from "@tangow/adapter-kit";
 import { ClaudeCodeAliasSchema, claudeCodeChoices } from "@tangow/contracts";
 import { z } from "zod";
 import { claudeProfile, SIGN_IN_REQUIRED, startClaude } from "./claude-code-auth.js";
-import { cliEffort, createCliRuntime } from "./cli-runtime.js";
+import { CLI_TOOL_TIMEOUT_MS, cliEffort, createCliRuntime } from "./cli-runtime.js";
 import { base64Images } from "./runtime-worker/guest-input.js";
 import type { WorkerTrace } from "./runtime-worker/runtime.js";
 
@@ -124,7 +124,9 @@ export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): A
           "--disable-slash-commands",
           "--strict-mcp-config",
           "--mcp-config",
-          JSON.stringify({ mcpServers: { tangow: { type: "http", url: mcpUrl } } }),
+          JSON.stringify({
+            mcpServers: { tangow: { type: "http", url: mcpUrl, timeout: CLI_TOOL_TIMEOUT_MS } },
+          }),
           // Files and commands stay with Tangow's own tools: a search only reads.
           "--tools",
           webSearch ? WEB_SEARCH : "",

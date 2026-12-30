@@ -16,8 +16,13 @@ import type {
   ScreenRequest,
   ScreenSession,
 } from "@tangow/adapter-kit";
-import { boundedSandboxCommandTimeoutMs, resolveSupervisorToken } from "@tangow/core";
+import {
+  boundedSandboxCommandTimeoutMs,
+  MAX_SANDBOX_COMMAND_TIMEOUT_MS,
+  resolveSupervisorToken,
+} from "@tangow/core";
 import { outgoingCorrelationHeaders } from "@tangow/logging";
+import { Agent } from "undici";
 import { z } from "zod";
 import { ComputerScreenUnavailableError, screenSessionKey } from "./computer-screens.js";
 import {
@@ -27,6 +32,7 @@ import {
   linkWorkspaceCommand,
   normalizeWorkspacePath,
 } from "./computer-support.js";
+import { dispatcherFetch } from "./undici-fetch.js";
 import { readBodyCapped, withAbort } from "./web-ssrf.js";
 
 export const MAX_SANDBOX_ERROR_RESPONSE_BYTES = 8 * 1024;
@@ -34,6 +40,8 @@ export const MAX_SANDBOX_SUCCESS_RESPONSE_BYTES = 16 * 1024 * 1024;
 export const SCREEN_RELEASE_TIMEOUT_MS = 8_000;
 const SANDBOX_ERROR_RESPONSE_TIMEOUT_MS = 1_000;
 const SANDBOX_SUCCESS_RESPONSE_TIMEOUT_MS = 30_000;
+// The supervisor answers an exec only when its command ends, later than fetch's default 300 s wait for headers.
+const commandDispatcher = new Agent({ headersTimeout: MAX_SANDBOX_COMMAND_TIMEOUT_MS + 60_000 });
 
 async function safeBody(res: Response, signal?: AbortSignal): Promise<string> {
   const declared = Number(res.headers.get("content-length") ?? 0);
@@ -230,7 +238,7 @@ export class DockerSandboxProvider implements SandboxProvider {
     request: CommandRequest,
     context: AdapterContext,
   ): AsyncIterable<ProcessEvent> {
-    const res = await fetch(this.url(`/computers/${computer.id}/exec`), {
+    const res = await dispatcherFetch(this.url(`/computers/${computer.id}/exec`), {
       method: "POST",
       headers: { ...this.headers(context, computer.botId), "content-type": "application/json" },
       body: JSON.stringify({
@@ -239,7 +247,8 @@ export class DockerSandboxProvider implements SandboxProvider {
         timeoutMs: boundedSandboxCommandTimeoutMs(request.timeoutMs),
       }),
       signal: context.signal,
-    });
+      dispatcher: commandDispatcher,
+    } as RequestInit & { dispatcher: Agent });
     if (!res.ok) {
       yield { type: "stderr", data: `exec failed: ${res.status}` };
       yield { type: "exit", code: 1 };
