@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Added
 
+- **External agents can now find Tangow’s bot design guide automatically.** With [configuration access](docs/agent-access.md#configure-a-space), agents that support MCP Skills can load `create-bot` when you ask for a bot or a team. Older agents can still read the same guide through a tool.
 - **Connect and manage external agents in Settings on web, desktop and mobile.** Copy the setup command or share it from your phone, check what each agent can access and when it last used Tangow, or revoke its access.
 - **Ask about your Tangow memories and set up bots from another agent.** On web or desktop, choose whether an [MCP client](docs/agent-access.md) can read memories and direct conversations across your spaces, configure bots, channels, routines and skills in one space, or both. Agents create a bot you clearly ask for right away, and propose a plan first for a team. The page shows where the access goes before you allow it. Revoke access in External agents.
 

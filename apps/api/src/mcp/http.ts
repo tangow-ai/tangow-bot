@@ -1,8 +1,13 @@
 import { readFile } from "node:fs/promises";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import {
+  createMcpHandler,
+  isLegacyRequest,
+  McpServer,
+  WebStandardStreamableHTTPServerTransport,
+} from "@modelcontextprotocol/server";
+import { memorySkillFiles, SkillsExtension } from "@modelcontextprotocol/server/ext/skills";
 import type { McpGrants } from "@tangow/auth";
-import { MCP_ACCESS_SCOPES } from "@tangow/auth";
+import { MCP_ACCESS_SCOPES, MCP_CONFIGURE_SCOPE } from "@tangow/auth";
 import { ActorSchema } from "@tangow/contracts";
 import { getLogger } from "@tangow/logging";
 import type { Context, Hono } from "hono";
@@ -24,7 +29,9 @@ export interface McpDeps {
 
 export async function mountMcp(app: Hono, deps: McpDeps): Promise<void> {
   const { grants, router, trusted } = deps;
-  const guide = await readFile(new URL("./skills/create-bot/SKILL.md", import.meta.url), "utf8");
+  const file = "create-bot/SKILL.md";
+  const guide = await readFile(new URL(`./skills/${file}`, import.meta.url), "utf8");
+  const skills = await SkillsExtension.load(memorySkillFiles({ [file]: guide }));
   const { version } = JSON.parse(
     await readFile(new URL("../../package.json", import.meta.url), "utf8"),
   ) as { version: string };
@@ -39,7 +46,14 @@ export async function mountMcp(app: Hono, deps: McpDeps): Promise<void> {
     origin: (origin) => origin,
     credentials: true,
     allowMethods: ["POST"],
-    allowHeaders: ["Authorization", "Content-Type", "Accept", "MCP-Protocol-Version"],
+    allowHeaders: [
+      "Authorization",
+      "Content-Type",
+      "Accept",
+      "MCP-Protocol-Version",
+      "Mcp-Method",
+      "Mcp-Name",
+    ],
     exposeHeaders: ["WWW-Authenticate"],
   });
 
@@ -121,49 +135,53 @@ export async function mountMcp(app: Hono, deps: McpDeps): Promise<void> {
             { status: 400 },
           );
         }
-        const server = new McpServer({ name: "tangow", version }, { instructions: INSTRUCTIONS });
-        registerTools({
-          server,
-          router,
-          actor,
-          memory: deps.memory,
-          scopes,
-          signal: limited.signal,
-          guide,
-        });
-        const transport = new WebStandardStreamableHTTPServerTransport({
-          sessionIdGenerator: undefined,
-          enableJsonResponse: true,
-        });
-        try {
-          await server.connect(transport);
-          const result = await transport.handleRequest(limited, {
-            parsedBody: defaultToolArguments(body),
+        const result = await handleMcpRequest(limited, body, () => {
+          const server = new McpServer(
+            { name: "tangow", version },
+            {
+              instructions: INSTRUCTIONS,
+              extensions: scopes.includes(MCP_CONFIGURE_SCOPE) ? [skills] : [],
+            },
+          );
+          registerTools({
+            server,
+            router,
+            actor,
+            memory: deps.memory,
+            scopes,
+            signal: limited.signal,
+            guide,
           });
-          if (result.status === 200 || result.status === 202) {
-            void Promise.resolve()
-              .then(() => grants.recordMcpUse(grantId))
-              .catch(() => undefined);
-          }
-          return result;
-        } catch {
-          getLogger().error("mcp request failed");
-          return new Response(null, { status: 500 });
-        } finally {
-          await server.close().catch(() => undefined);
+          return server;
+        }).catch(() => new Response(null, { status: 500 }));
+        if (result.status >= 500) getLogger().error("mcp request failed");
+        if (result.status === 200 || result.status === 202) {
+          void Promise.resolve()
+            .then(() => grants.recordMcpUse(grantId))
+            .catch(() => undefined);
         }
+        return result;
       }
     },
   );
 }
 
-/** Tools without inputs may be called without `arguments`: default only that absent field. */
-function defaultToolArguments(message: unknown): unknown {
-  if (!message || typeof message !== "object") return message;
-  const call = message as { method?: unknown; params?: unknown };
-  if (call.method !== "tools/call") return message;
-  const params = call.params;
-  if (!params || typeof params !== "object" || Array.isArray(params) || "arguments" in params)
-    return message;
-  return { ...call, params: { ...params, arguments: {} } };
+async function handleMcpRequest(request: Request, parsedBody: unknown, factory: () => McpServer) {
+  if (!(await isLegacyRequest(request, parsedBody))) {
+    return createMcpHandler(factory, { legacy: "reject", maxSubscriptions: 0 }).fetch(request, {
+      parsedBody,
+    });
+  }
+
+  const server = factory();
+  const transport = new WebStandardStreamableHTTPServerTransport({
+    sessionIdGenerator: undefined,
+    enableJsonResponse: true,
+  });
+  try {
+    await server.connect(transport);
+    return await transport.handleRequest(request, { parsedBody });
+  } finally {
+    await server.close().catch(() => undefined);
+  }
 }

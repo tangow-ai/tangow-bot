@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { memorySkillFiles, SkillsExtension } from "@modelcontextprotocol/server/ext/skills";
 import type { McpGrantResult, McpGrants } from "@tangow/auth";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
@@ -52,6 +54,79 @@ async function mounted(lookup: (token: string) => Promise<McpGrantResult> = asyn
     });
   return { app, send, resolveMcpGrant, recordMcpUse };
 }
+
+describe("MCP skills", () => {
+  const uri = "skill://create-bot/SKILL.md";
+  const guide = new URL("./skills/create-bot/SKILL.md", import.meta.url);
+  const modern = "2026-07-28";
+
+  async function client(version: string) {
+    const { send, resolveMcpGrant } = await mounted();
+    const rpc = async (method: string, params: Record<string, unknown> = {}, name?: string) => {
+      const headers: Record<string, string> = { "MCP-Protocol-Version": version };
+      if (version === modern) {
+        headers["Mcp-Method"] = method;
+        if (name) headers["Mcp-Name"] = name;
+        params = {
+          ...params,
+          _meta: {
+            "io.modelcontextprotocol/protocolVersion": version,
+            "io.modelcontextprotocol/clientInfo": INITIALIZE.params.clientInfo,
+            "io.modelcontextprotocol/clientCapabilities": {},
+          },
+        };
+      }
+      const response = await send({
+        headers,
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      });
+      expect(response.headers.get("content-type")).toContain("application/json");
+      return response.json();
+    };
+    return { rpc, resolveMcpGrant };
+  }
+
+  it("loads the create-bot catalog in strict mode", async () => {
+    const files = memorySkillFiles({ "create-bot/SKILL.md": await readFile(guide, "utf8") });
+    const catalog = await SkillsExtension.load(files, { strict: true });
+    expect(catalog.entries).toMatchObject([{ uri }]);
+  });
+
+  it.each([INITIALIZE.params.protocolVersion, modern])(
+    "only serves create-bot with configuration access on %s",
+    async (version) => {
+      const { rpc, resolveMcpGrant } = await client(version);
+      const skill = { uri, frontmatter: { name: "create-bot" } };
+      expect(await rpc("skills/list")).toMatchObject({ result: { skills: [skill] } });
+      expect(await rpc("skills/get", { uri })).toMatchObject({ result: { skill } });
+      expect(await rpc("resources/read", { uri }, uri)).toMatchObject({
+        result: { contents: [{ uri, text: await readFile(guide, "utf8") }] },
+      });
+
+      resolveMcpGrant.mockResolvedValue({ ...OK, scopes: ["tangow:memory"] });
+      const unavailable = { error: { code: -32601 } };
+      expect(await rpc("skills/list")).toMatchObject(unavailable);
+      expect(await rpc("skills/get", { uri })).toMatchObject(unavailable);
+      expect(await rpc("resources/read", { uri }, uri)).toMatchObject(unavailable);
+    },
+  );
+
+  it("advertises skills and serves tools without opening subscriptions on 2026-07-28", async () => {
+    const { rpc } = await client(modern);
+    expect(await rpc("server/discover")).toMatchObject({
+      result: { capabilities: { extensions: { "io.modelcontextprotocol/skills": {} } } },
+    });
+    const name = "get_team_design_guide";
+    expect(await rpc("tools/call", { name }, name)).toMatchObject({
+      result: { content: [{ text: await readFile(guide, "utf8") }] },
+    });
+    expect(
+      await rpc("subscriptions/listen", { notifications: { resourcesListChanged: true } }),
+    ).toMatchObject({
+      error: { code: -32603 },
+    });
+  });
+});
 
 describe("MCP endpoint admission", () => {
   it("challenges a missing credential without a lookup", async () => {
@@ -154,7 +229,8 @@ describe("MCP endpoint origins", () => {
       "access-control-allow-origin": "https://tangow.example.com",
       "access-control-allow-credentials": "true",
       "access-control-allow-methods": "POST",
-      "access-control-allow-headers": "Authorization,Content-Type,Accept,MCP-Protocol-Version",
+      "access-control-allow-headers":
+        "Authorization,Content-Type,Accept,MCP-Protocol-Version,Mcp-Method,Mcp-Name",
     });
     expect(trusted.headers.get("vary")).toContain("Origin");
     expect(trusted.headers.get("access-control-max-age")).toBeNull();
