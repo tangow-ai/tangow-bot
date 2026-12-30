@@ -63,8 +63,7 @@ export async function allowedAgentEnvironment(
   rows: Array<{
     name: string;
     allBots: boolean;
-    createdByUserId: string;
-    allowedBots: Array<{ botId: string }>;
+    allowedBots: Array<{ selectedByUserId: string }>;
   }>,
   values: Record<string, string>,
 ): Promise<Record<string, string>> {
@@ -73,10 +72,11 @@ export async function allowedAgentEnvironment(
   const { botId, spaceId, userId } = run;
 
   const selectors = new Set(
-    selected
-      .filter((row) => !row.allBots && row.createdByUserId !== userId)
-      .map((row) => row.createdByUserId),
+    selected.flatMap(({ allowedBots }) =>
+      allowedBots.map(({ selectedByUserId }) => selectedByUserId),
+    ),
   );
+  selectors.delete(userId);
   const stillShared = new Set(
     await Promise.all(
       [...selectors].map(async (selector) =>
@@ -88,7 +88,10 @@ export async function allowedAgentEnvironment(
     selected
       .filter(
         (row) =>
-          row.allBots || row.createdByUserId === userId || stillShared.has(row.createdByUserId),
+          row.allBots ||
+          row.allowedBots.some(
+            ({ selectedByUserId }) => selectedByUserId === userId || stillShared.has(selectedByUserId),
+          ),
       )
       .map(({ name }) => name),
   );

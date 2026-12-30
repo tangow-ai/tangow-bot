@@ -67,10 +67,15 @@ export async function setVaultItemBots(deps: VaultDeps, actor: Actor, input: Vau
 }
 
 function vaultUpdateError(error: unknown) {
-  const message = error instanceof Error ? error.message : "Could not save";
-  return new ORPCError(message === "Credential not found" ? "NOT_FOUND" : "BAD_REQUEST", {
-    message,
-  });
+  if (error instanceof Error && error.message === "Credential not found") {
+    return new ORPCError("NOT_FOUND");
+  }
+  if (error instanceof InvalidAnswerError) {
+    return new ORPCError(error.message === "Name already in use" ? "CONFLICT" : "BAD_REQUEST", {
+      message: error.message,
+    });
+  }
+  return new ORPCError("BAD_REQUEST", { message: "Could not save" });
 }
 
 /** Only the key's owner chooses who it is shared with: the lookup is scoped to the actor's keys. */
@@ -87,7 +92,7 @@ export async function shareVaultItem(deps: VaultDeps, actor: Actor, input: Vault
 export async function putVaultItem(
   deps: VaultDeps,
   actor: Actor,
-  { value, bots, instructions, ...destination }: VaultPutInput,
+  { value, bots, createOnly, instructions, ...destination }: VaultPutInput,
 ): Promise<BotSecretDestination> {
   try {
     return await deps.prisma.$transaction((tx) =>
@@ -98,11 +103,12 @@ export async function putVaultItem(
         destination,
         plaintext: value,
         bots,
+        createOnly,
         instructions,
       }),
     );
   } catch (error) {
-    throw vaultUpdateError(error instanceof InvalidAnswerError ? error : undefined);
+    throw vaultUpdateError(error);
   }
 }
 
@@ -110,7 +116,7 @@ export async function updateVaultItem(deps: VaultDeps, actor: Actor, input: Vaul
   try {
     await updateBotSecret(deps.prisma, deps.secrets, actor, input);
   } catch (error) {
-    throw vaultUpdateError(error instanceof InvalidAnswerError ? error : undefined);
+    throw vaultUpdateError(error);
   }
   return { ok: true as const };
 }

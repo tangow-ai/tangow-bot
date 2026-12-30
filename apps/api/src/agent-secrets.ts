@@ -36,15 +36,26 @@ export async function listAgentSecrets(deps: AgentSecretDeps, actor: Actor) {
   return rows.map(agentSecretDto);
 }
 
-async function botSettings(tx: Prisma.TransactionClient, actor: Actor, bots: VaultBots) {
-  const ids = bots === "all" ? [] : [...new Set(bots)];
-  const usable = await usableBotIds(tx, actor.userId, actor.spaceId, ids);
-  if (usable.size !== ids.length) {
+async function botSettings(
+  tx: Prisma.TransactionClient,
+  actor: Actor,
+  bots: VaultBots,
+  previous: ReadonlyArray<{ botId: string }> = [],
+) {
+  if (bots === "all") return { allBots: true, create: [], deleteMany: {} };
+  const current = new Set(previous.map(({ botId }) => botId));
+  const selected = new Set(bots);
+  const usable = await usableBotIds(tx, actor.userId, actor.spaceId, [...current, ...selected]);
+  const added = [...selected].filter((botId) => !current.has(botId));
+  if (added.some((botId) => !usable.has(botId))) {
     throw new ORPCError("BAD_REQUEST", { message: "Choose active bots you can use in this space" });
   }
   return {
-    allBots: bots === "all",
-    allowedBots: { create: ids.map((botId) => ({ botId })) },
+    allBots: false,
+    create: added.map((botId) => ({ botId, selectedByUserId: actor.userId })),
+    deleteMany: {
+      botId: { in: [...current].filter((botId) => usable.has(botId) && !selected.has(botId)) },
+    },
   };
 }
 
@@ -68,14 +79,13 @@ export async function putAgentSecret(
       async (tx) => {
         const existing = await tx.agentSecret.findUnique({
           where: { spaceId_name: { spaceId: actor.spaceId, name: input.name } },
-          select: { id: true, secretId: true },
+          select: { secretId: true, ...botSelection },
         });
         if (input.createOnly && existing) throw new ORPCError("CONFLICT");
         const settings =
-          input.bots === undefined ? undefined : await botSettings(tx, actor, input.bots);
-        if (existing && settings) {
-          await tx.agentSecretBot.deleteMany({ where: { secretId: existing.id } });
-        }
+          input.bots === undefined
+            ? undefined
+            : await botSettings(tx, actor, input.bots, existing?.allowedBots);
         await tx.secret.create({
           data: {
             id: stored.id,
@@ -90,7 +100,10 @@ export async function putAgentSecret(
           createdByUserId: actor.userId,
           name: input.name,
           secretId: stored.id,
-          ...settings,
+          ...(settings && {
+            allBots: settings.allBots,
+            allowedBots: { create: settings.create },
+          }),
         };
         if (input.createOnly) {
           try {
@@ -107,7 +120,11 @@ export async function putAgentSecret(
           create,
           update: {
             secretId: stored.id,
-            ...(settings && { createdByUserId: actor.userId, ...settings }),
+            ...(settings && {
+              createdByUserId: actor.userId,
+              allBots: settings.allBots,
+              allowedBots: { create: settings.create, deleteMany: settings.deleteMany },
+            }),
           },
           include: botSelection,
         });
@@ -134,13 +151,17 @@ export async function setAgentSecretBots(
     prisma.$transaction(
       async (tx) => {
         const where = { id: input.id, spaceId: actor.spaceId };
-        const existing = await tx.agentSecret.findUnique({ where, select: { id: true } });
+        const existing = await tx.agentSecret.findUnique({ where, select: botSelection });
         if (!existing) throw new ORPCError("NOT_FOUND");
-        const settings = await botSettings(tx, actor, input.bots);
-        await tx.agentSecretBot.deleteMany({ where: { secretId: existing.id } });
+        const { allBots, create, deleteMany } = await botSettings(
+          tx,
+          actor,
+          input.bots,
+          existing.allowedBots,
+        );
         return tx.agentSecret.update({
           where,
-          data: { createdByUserId: actor.userId, ...settings },
+          data: { createdByUserId: actor.userId, allBots, allowedBots: { create, deleteMany } },
           include: botSelection,
         });
       },

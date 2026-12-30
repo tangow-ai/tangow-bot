@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { ORPCError } from "@orpc/client";
 import type { AgentSecret, Bot, VaultBots } from "@tangow/contracts";
 import { AGENT_SECRET_NAME_PATTERN } from "@tangow/contracts";
+import { keepHiddenVaultBots, sameVaultBots } from "@tangow/core";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -46,7 +47,7 @@ export function VaultEnvironmentSecretDialog({
   const [conflict, setConflict] = useState(false);
   const [error, setError] = useState("");
   const validName = AGENT_SECRET_NAME_PATTERN.test(name.trim());
-  const changedBots = selection !== item?.bots;
+  const changedBots = item !== undefined && !sameVaultBots(selection, item.bots);
 
   async function save() {
     if (busy) return;
@@ -153,7 +154,7 @@ export function VaultEnvironmentSecretDialog({
               allowAll
               bots={bots}
               disabled={busy}
-              onChange={setSelection}
+              onChange={(next) => setSelection(keepHiddenVaultBots(next, item?.bots ?? [], bots))}
             />
             <p className="text-meta text-muted-foreground">{t`Anyone in this space who uses the selected bots can use this value.`}</p>
             {error ? (

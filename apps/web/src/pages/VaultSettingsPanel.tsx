@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { ORPCError } from "@orpc/client";
 import type {
   AgentSecret,
   Bot,
@@ -89,10 +90,12 @@ export function VaultSettingsPanel({
   space,
   userId,
   bots,
+  primaryBotId,
 }: {
   space?: Space;
   userId?: string;
   bots: readonly Bot[];
+  primaryBotId?: string | null;
 }) {
   const { t } = useLingui();
   const [vault, setVault] = useState<VaultList | null>(null);
@@ -352,6 +355,9 @@ export function VaultSettingsPanel({
           space={space}
           people={people}
           bots={ownedBots}
+          primaryBotId={
+            ownedBots.find((bot) => bot.id === primaryBotId && bot.spaceId === space?.id)?.id
+          }
           onShared={load}
           onClose={() => setSelection(null)}
           onSaved={onSaved}
@@ -406,7 +412,9 @@ function VaultDetailDialog({
       : t`Selected bots`;
 
   async function remove() {
-    if (!owned || busy || !(await confirm(t`Remove ${owned.name}?`, t`Remove`))) return;
+    if (!owned || busy) return;
+    const name = vaultItemTitle(owned);
+    if (!(await confirm(t`Remove ${name}?`, t`Remove`))) return;
     setBusy(true);
     setError(null);
     try {
@@ -512,6 +520,7 @@ function VaultItemDialog({
   space,
   people,
   bots,
+  primaryBotId,
   onShared,
   onClose,
   onSaved,
@@ -520,6 +529,7 @@ function VaultItemDialog({
   space?: Space;
   people: Member[];
   bots: readonly VaultBot[];
+  primaryBotId?: string;
   onShared: () => void;
   onClose: () => void;
   onSaved: () => void;
@@ -528,7 +538,9 @@ function VaultItemDialog({
   const item = selection.kind === "edit" ? selection.item : null;
   const login =
     selection.kind === "edit" ? selection.item.auth.type === "login" : selection.type === "login";
-  const [allowedBots, setAllowedBots] = useState<VaultBots>(item?.bots ?? (login ? [] : "all"));
+  const [allowedBots, setAllowedBots] = useState<VaultBots>(
+    item?.bots ?? (!login && primaryBotId ? [primaryBotId] : []),
+  );
   const [botsPending, setBotsPending] = useState(false);
   const [sites, setSites] = useState(() =>
     item ? [item.origin, ...item.otherOrigins].map((site) => new URL(site).host) : [""],
@@ -569,7 +581,13 @@ function VaultItemDialog({
       await action();
       onSaved();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t`Could not save`);
+      setError(
+        cause instanceof ORPCError && cause.code === "CONFLICT"
+          ? t`Name already in use`
+          : cause instanceof Error
+            ? cause.message
+            : t`Could not save`,
+      );
       setBusy(false);
     }
   }
@@ -614,7 +632,7 @@ function VaultItemDialog({
       void run(() =>
         rpc.vault.put({
           ...destination,
-          ...(login ? {} : { name }),
+          ...(login ? {} : { name, createOnly: true }),
           value,
           bots: allowedBots,
         }),
@@ -767,7 +785,7 @@ function VaultItemDialog({
                 disabled={busy || botsPending}
                 onChange={(next) => void changeBots(next)}
               />
-              {item && item.auth.type !== "login" && space && people.length > 0 ? (
+              {item && item.auth.type !== "login" && space ? (
                 <KeySharing
                   item={item}
                   allBots={allowedBots === "all"}
@@ -839,6 +857,8 @@ function KeySharing({
       setPending(false);
     }
   }
+
+  if (!share.space && people.length === 0) return null;
 
   return (
     <div className="flex flex-col gap-2">

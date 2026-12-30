@@ -845,6 +845,7 @@ async function seedSharedBots(app: App, cookie: string, prisma: PrismaClient, wr
       origin: "https://releases.example.test",
       auth: { type: "bearer" },
       value: "fake-fixture-teammate-key",
+      bots: "all",
     },
     spaceId,
   );
