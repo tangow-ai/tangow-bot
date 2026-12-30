@@ -474,6 +474,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Reviewing now": "Идёт проверка",
   "Last review {date}": "Последняя проверка {date}",
   "Last review failed": "Не удалось завершить проверку",
+  "Last review failed for {bots}": "Не удалось завершить проверку: {bots}",
   "Removed {count}": "Удалено {count}",
   "Removed {count}, collapsed": "Удалено {count}, список свёрнут",
   "Removed {date}": "Удалено {date}",
