@@ -261,8 +261,10 @@ const EntryShapes = z.discriminatedUnion("type", [
       routing: RunModelDecisionSchema.optional(),
       /** The server authorized this background helper to use its bot's environment secrets. */
       environmentSecretsAllowed: z.literal(true).optional(),
+      vaultAccess: z.enum(["logins", "records"]).optional(),
     }),
   ),
+  runEntry("run.vault_access_revoked", z.object({})),
   runEntry("run.finished", RunOutcome),
   runEntry("run.opened", z.object({ sessionId: SessionId })),
   runEntry(
@@ -564,6 +566,7 @@ export const ENTRY_AUDIENCE = {
   "bot.message.sent": { inference: "yes", ui: true },
   "bot.message.received": { inference: "yes", ui: true },
   "run.started": { inference: "context", ui: true },
+  "run.vault_access_revoked": { inference: "no", ui: false },
   "run.finished": { inference: "no", ui: true },
   "run.recap": { inference: "context", ui: false },
   "run.opened": { inference: "no", ui: false },

@@ -728,6 +728,58 @@ describe("search_runs authorization and archive discovery", () => {
     });
     await text(child, "receipt in child trace");
     await text(child, "receipt raised to parent", c.sessionId);
+    await append({
+      sessionId: childId,
+      runId: child.id,
+      botId: c.bot.id,
+      type: "tool.call",
+      payload: { callId: "contact", name: "read_contact", input: "{}" },
+    });
+    await append({
+      sessionId: childId,
+      runId: child.id,
+      botId: c.bot.id,
+      type: "tool.result",
+      payload: {
+        callId: "contact",
+        output: '{"email":"private-contact@example.test"}',
+        isError: false,
+        artifactIds: [],
+      },
+    });
+    const contactQuery = { runId: child.id, query: "private-contact" };
+    expect(await search(current.id, contactQuery)).toMatchObject({
+      hits: [{ excerpt: '{"email":"private-contact@example.test"}' }],
+    });
+    const channel = await runOf(c, "Channel", { trigger: "messaging" });
+    await text(channel, "Ready");
+    expect(await search(channel.id, contactQuery)).toEqual({
+      status: "unavailable",
+      reason: "not_found_or_denied",
+    });
+
+    const group = await database.prisma.chatGroup.create({
+      data: {
+        spaceId: c.bot.spaceId,
+        userId: c.bot.userId,
+        name: "Shared room",
+        members: { create: { botId: c.bot.id } },
+        people: { create: { userId: c.bot.userId } },
+      },
+    });
+    const groupThread = await database.prisma.thread.create({
+      data: { spaceId: c.bot.spaceId, userId: c.bot.userId, groupId: group.id },
+    });
+    const groupRun = await caller({
+      ...c,
+      thread: groupThread,
+      sessionId: SessionId.parse(groupThread.sessionId),
+    });
+    expect(await search(groupRun.id, contactQuery)).toEqual({
+      status: "unavailable",
+      reason: "not_found_or_denied",
+    });
+
     const first = await search(current.id, { runId: child.id, query: "receipt" });
     expect(first).toMatchObject({
       hits: [{ excerpt: "receipt in child trace" }],

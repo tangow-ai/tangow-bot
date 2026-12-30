@@ -5,6 +5,7 @@ import path from "node:path";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import type {
   AgentRuntime,
+  BrowserProvider,
   ConnectorProvider,
   MemoryStore,
   NotificationProvider,
@@ -136,6 +137,7 @@ export async function startWorkerRun<
   provider?: () => Provider;
   /** The bot's computer instead of the fake one on local volumes. */
   sandbox?: SandboxProvider;
+  browser?: BrowserProvider;
   /** The `DATA_DIR` the computer shares, homes included, as a Docker computer's supervisor does. */
   dataDir?: string;
   mode?: "memory" | "child";
@@ -330,6 +332,7 @@ export async function startWorkerRun<
       sessionLog,
       events,
       sandbox,
+      browser: options.browser,
       home: new LocalAgentHomeStore(homesRoot),
       dataDir,
       artifacts: new LocalArtifactStore(dataDir),

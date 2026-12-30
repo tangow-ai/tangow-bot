@@ -44,6 +44,7 @@ async function fixture(auth: BotSecretDestination["auth"] = destination.auth) {
     signal: new AbortController().signal,
     remote: { fetch, resolveHostname: publicResolver },
     registerRedactions,
+    canUseSiteLogin: async () => true,
   };
   return { input, fetch, row, registerRedactions };
 }
