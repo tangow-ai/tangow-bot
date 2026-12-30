@@ -97,7 +97,7 @@ export async function appendHomeWidgetVersion(
       id: widget.id,
       title: widget.title,
       ...(choice.id === undefined && {
-        note: `Tell the user to press and hold the Tangow widget on the home screen, tap Edit Widget, then choose “${widget.title}”.`,
+        note: `Tell the user to press and hold the Tangow widget on the home screen (add it first if it isn't there), tap Edit Widget, then choose “${widget.title}”.`,
       }),
     };
   });
