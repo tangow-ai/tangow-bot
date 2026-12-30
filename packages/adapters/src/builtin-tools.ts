@@ -53,7 +53,7 @@ ${HOME_WIDGET_GUIDE}`,
   {
     name: "save_home_widget",
     description:
-      "Create a lasting widget for the user's iPhone home screen, about one subject they want to follow, or change one that exists by passing its id from list_home_widgets. A new one joins the widgets they can choose from: only they can put it on screen, in the iOS widget's settings.",
+      "Create a lasting iPhone home screen widget about one subject, or edit one by id from list_home_widgets. Only the user can put it on screen in the iOS widget's settings.",
     inputSchema: {
       type: "object",
       properties: {
@@ -68,8 +68,12 @@ ${HOME_WIDGET_GUIDE}`,
   {
     name: "list_home_widgets",
     description:
-      "List the iPhone home screen widgets you can change, with their ids, titles and current content. With id, also its drawing. A widget belongs to the bot that made it or to the group it was made in. The primary bot can change any.",
-    inputSchema: { type: "object", properties: { id: widgetId }, additionalProperties: false },
+      "List the iPhone widgets you can change. Pass id for the current drawing, plus version for a previous drawing (version_input). To reuse it, redraw with today's facts using save_home_widget with the same id.",
+    inputSchema: {
+      type: "object",
+      properties: { id: widgetId, version: widgetId },
+      additionalProperties: false,
+    },
   },
   {
     name: "delete_home_widget",

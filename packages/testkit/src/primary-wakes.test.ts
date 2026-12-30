@@ -364,7 +364,13 @@ it("silently sets, keeps and clears the widget on wakes, then corrects a bad dra
   // In a chat the drawing shows in the conversation, once, and only when it was saved.
   const artifact = await run.prisma.artifact.findFirstOrThrow({ where: { isWidget: true } });
   const { id: homeWidgetId } = await run.prisma.homeWidget.findFirstOrThrow();
-  const block = { kind: "widget", title: input.summary, artifactId: artifact.id, homeWidgetId };
+  const block = {
+    kind: "widget",
+    title: input.summary,
+    artifactId: artifact.id,
+    homeWidgetId,
+    homeWidgetVersionId: String((await versions())[2]!.id),
+  };
   expect((await shown(asked)).filter((entry) => entry.includes('"widget"'))).toEqual([
     expect.stringContaining(JSON.stringify(block)),
   ]);

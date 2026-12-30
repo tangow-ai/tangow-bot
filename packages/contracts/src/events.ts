@@ -64,6 +64,7 @@ const WidgetBlock = z.object({
   artifactId: Id,
   /** The iPhone widget this page pictures, as it was drawn in this message. */
   homeWidgetId: Id.optional(),
+  homeWidgetVersionId: Id.optional(),
 });
 
 export const SecretAskPurpose = z.enum(["otp", "password", "api_key"]);

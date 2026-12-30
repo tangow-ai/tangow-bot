@@ -90,7 +90,7 @@ export async function appendHomeWidgetVersion(
         return missing;
       }
     }
-    await tx.homeWidgetVersion.create({
+    const saved = await tx.homeWidgetVersion.create({
       data: {
         widgetId: widget.id,
         runId: run.id,
@@ -104,7 +104,13 @@ export async function appendHomeWidgetVersion(
       },
       select: { id: true },
     });
-    return { ok: true, id: widget.id, title: widget.title, groupId: widget.groupId };
+    return {
+      ok: true,
+      id: widget.id,
+      title: widget.title,
+      groupId: widget.groupId,
+      versionId: String(saved.id),
+    };
   });
 }
 
@@ -143,7 +149,12 @@ function currentVersion(
   };
 }
 
-export async function listHomeWidgets(db: PrismaClient, run: WidgetRun, id?: string) {
+export async function listHomeWidgets(
+  db: PrismaClient,
+  run: WidgetRun,
+  id?: string,
+  version?: string,
+) {
   const widgets = await db.homeWidget.findMany({
     where: { id, OR: [ownDefault(run), reachable(run)] },
     select: {
@@ -156,6 +167,15 @@ export async function listHomeWidgets(db: PrismaClient, run: WidgetRun, id?: str
     orderBy: { id: "asc" },
   });
   if (id && !widgets.length) return missing;
+  // Version ids are positive PostgreSQL bigint values.
+  const previous =
+    version && id && /^[1-9]\d{0,18}$/.test(version) && BigInt(version) < 2n ** 63n
+      ? await db.homeWidgetVersion.findUnique({
+          where: { id: BigInt(version), widgetId: id },
+          select: { input: true },
+        })
+      : null;
+  if (version !== undefined && !previous) return missing;
   return {
     widgets: widgets.map((widget) => {
       const latest = widget.versions[0];
@@ -167,7 +187,8 @@ export async function listHomeWidgets(db: PrismaClient, run: WidgetRun, id?: str
         bot: widget.bot?.name ?? null,
         summary: current?.frames[0]?.summary ?? null,
         expires_at: current?.expiresAt ?? null,
-        ...(id && { input: latest?.input ?? null }),
+        ...(id && { input: current?.frames.length ? latest?.input : null }),
+        ...(previous && { version_input: previous.input }),
       };
     }),
   };
