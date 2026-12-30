@@ -2,7 +2,7 @@ import type { MessageBlock } from "@tangow/contracts";
 import { sizes, space } from "@tangow/ui-tokens";
 import { useRouter } from "expo-router";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { ActivityIndicator, Alert, Text, View } from "react-native";
+import { Alert, Text, View } from "react-native";
 import { refreshHomeWidgetLibrary, refreshHomeWidgets, rpc } from "../lib/api";
 import type { MobileArtifactTarget } from "../lib/artifact-open";
 import type { HomeCard } from "../lib/home-widgets";
@@ -33,13 +33,16 @@ export function DrawingPreview({
   const { t } = useI18n();
   const tokens = useMobileTokens();
   const state = useWidgetHtml(target, artifactId);
-  if (state.status === "ready")
-    return <HomeWidgetPreview html={state.html} thumbnail={thumbnail} />;
-  if (thumbnail) return null;
-  return state.status === "error" ? (
-    <Text style={{ color: tokens.mutedForeground }}>{t("Could not load this file.")}</Text>
-  ) : (
-    <ActivityIndicator />
+  if (state.status === "error") {
+    return thumbnail ? null : (
+      <Text style={{ color: tokens.mutedForeground }}>{t("Could not load this file.")}</Text>
+    );
+  }
+  return (
+    <HomeWidgetPreview
+      html={state.status === "ready" ? state.html : undefined}
+      variant={thumbnail ? "thumbnail" : undefined}
+    />
   );
 }
 
@@ -183,9 +186,9 @@ export function HomeWidgetViewer({
             <DrawingPreview key={picked} target={drawing} artifactId={picked} />
           ) : source ? (
             <DrawingPreview target={source.target} artifactId={source.block.artifactId} />
-          ) : card ? (
-            <HomeWidgetPreview html={card.html} />
-          ) : null}
+          ) : (
+            <HomeWidgetPreview html={card?.html} />
+          )}
         </View>
         <View style={{ flex: 2 }} />
         <View
