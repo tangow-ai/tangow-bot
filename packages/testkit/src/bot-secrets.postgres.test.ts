@@ -1214,12 +1214,12 @@ describeIntegration("reusable credential lifecycle", () => {
         mine: [{ ...login, bots: [] }],
         shared: [],
       });
-      expect(await listUsableSecrets(prisma, owner.me, owner.bot.id)).toEqual([]);
+      expect(await listUsableSecrets(prisma, owner.me, owner.bot.id, true)).toEqual([]);
       await expect(
         put({ ...login, auth: { type: "bearer", username: login.auth.username } }),
       ).rejects.toThrow();
       await rpc(owner.cookie, "vault/setBots", { name: login.name, bots: [owner.bot.id] });
-      expect(await listUsableSecrets(prisma, owner.me, owner.bot.id)).toEqual([
+      expect(await listUsableSecrets(prisma, owner.me, owner.bot.id, true)).toEqual([
         { ...login, shared: false },
       ]);
       await expect(
@@ -1235,7 +1235,12 @@ describeIntegration("reusable credential lifecycle", () => {
         data: { sharedWithSpace: true },
       });
       expect(
-        await listUsableSecrets(prisma, { ...owner.me, userId: guest.me.userId }, owner.bot.id),
+        await listUsableSecrets(
+          prisma,
+          { ...owner.me, userId: guest.me.userId },
+          owner.bot.id,
+          true,
+        ),
       ).toEqual([]);
       expect(await rpc<VaultList>(guest.cookie, "vault/list", {}, owner.me.spaceId)).toEqual({
         mine: [],
@@ -2003,8 +2008,18 @@ describeIntegration("reusable credential lifecycle", () => {
             snapshot.mockResolvedValueOnce({
               url: origin,
               title: "Test",
-              tree: JSON.stringify(echoes),
-              elements: [],
+              tree: [
+                JSON.stringify(echoes),
+                `Order reference: ${code}`,
+                `- textbox "Replacement" [e1] value="${code}"`,
+                `- textbox "Expiry" [e2] value="${expiry}"`,
+                `- textbox "Order" [e3] value="AB-${code}"`,
+              ].join("\n"),
+              elements: [
+                { ref: "e1", role: "textbox", name: "Replacement", value: code },
+                { ref: "e2", role: "textbox", name: "Expiry", value: expiry },
+                { ref: "e3", role: "textbox", name: "Order", value: `AB-${code}` },
+              ],
             });
             yield { type: "tool", name: "browser_snapshot", args: {}, executionId: "card-echo" };
           }
@@ -2053,7 +2068,29 @@ describeIntegration("reusable credential lifecycle", () => {
           /\b[\da-f-]{20,}\b/g,
           (value) => (/^[0-9]+$/.test(value) ? value : "[ref]"),
         );
-        for (const value of [...echoes, expiry, code]) expect(log).not.toContain(value);
+        for (const value of echoes) expect(log).not.toContain(value);
+        if (scenario === "default") {
+          const echo = entries
+            .map(({ payload }) => payload as { callId: string; output: string })
+            .find(({ callId }) => callId === "card-echo");
+          expect(JSON.parse(echo!.output)).toMatchObject({
+            tree: expect.stringContaining(
+              [
+                `Order reference: ${code}`,
+                '- textbox "Replacement" [e1] value="[redacted]"',
+                `- textbox "Expiry" [e2] value="${expiry}"`,
+                `- textbox "Order" [e3] value="AB-${code}"`,
+              ].join("\n"),
+            ),
+            elements: [
+              { ref: "e1", value: "[redacted]" },
+              { ref: "e2", value: expiry },
+              { ref: "e3", value: `AB-${code}` },
+            ],
+          });
+        } else {
+          for (const value of [expiry, code]) expect(log).not.toContain(value);
+        }
         const effects = await prisma.externalEffect.findMany({
           where: { runId: run.id, kind: "fill_card" },
         });

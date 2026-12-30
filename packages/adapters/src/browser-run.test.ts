@@ -705,6 +705,43 @@ describe("browser_run", () => {
     expect(browser.acts).toHaveLength(0);
   });
 
+  it("masks exact security-code field values before sending page state to the decision provider", async () => {
+    const browser = new FlowBrowser();
+    browser.sessions.get(pageBrowserSessionKey(computer, context)).load(
+      START,
+      `<input aria-label="Replacement" value="073" />
+        <input aria-label="Expiry" value="12/49" />
+        <input aria-label="Order" value="AB-073" />`,
+    );
+    const snapshot = browser.snapshot.bind(browser);
+    browser.snapshot = async (...args) => {
+      const current = await snapshot(...args);
+      return { ...current, tree: `Order reference: 073\n${current.tree}` };
+    };
+    const { provider, result } = run(
+      browser,
+      [step({ op: "done", goalDone: 1 })],
+      { goal: "Read the order" },
+      { browserFieldRedactions: new Set(["073"]) },
+    );
+    expect(await result).toMatchObject({
+      status: "done",
+      elements: [
+        { name: "Replacement", value: "[redacted]" },
+        { name: "Expiry", value: "12/49" },
+        { name: "Order", value: "AB-073" },
+      ],
+    });
+    expect(provider.calls[0]?.state).toMatchObject({
+      page: { text: "Order reference: 073" },
+      elements: [
+        '[1] textbox "Replacement" value="[redacted]"',
+        '[2] textbox "Expiry" value="12/49"',
+        '[3] textbox "Order" value="AB-073"',
+      ],
+    });
+  });
+
   it("sends only the documented state, redacted, and logs no content", async () => {
     const sink = createTestSink();
     installLogger(createLogger({ service: "tangow-worker", sinks: [sink] }));

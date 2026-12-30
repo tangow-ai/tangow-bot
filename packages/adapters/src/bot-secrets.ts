@@ -216,9 +216,15 @@ export async function listUsableSecrets(
   prisma: PrismaClient,
   run: BotSecretScope,
   botId: string,
+  includeLogins: boolean,
 ): Promise<Array<BotSecretDestination & { shared: boolean; instructions?: string }>> {
   const rows = await prisma.botSecret.findMany({
-    where: await usableSecretsWhere(prisma, run, botId),
+    where: {
+      AND: [
+        await usableSecretsWhere(prisma, run, botId),
+        ...(includeLogins ? [] : [shareableSecret]),
+      ],
+    },
     select: { ...ownMetadata, id: true, userId: true, createdAt: true },
   });
   const byName = new Map<
@@ -819,6 +825,7 @@ export async function fillCardWithVaultRecord(input: {
   canUseRecords: () => Promise<boolean>;
   previousUses: (id: string) => Promise<{ count: number; uncertain: boolean }>;
   registerRedactions: (values: string[]) => void;
+  registerBrowserFieldRedaction: (value: string) => void;
   fillProtected: (request: BrowserProtectedFillRequest) => Promise<PageBrowserResult>;
 }) {
   const parsed = FillCardInput.safeParse(input.args);
@@ -927,6 +934,9 @@ export async function fillCardWithVaultRecord(input: {
     };
   }
   input.registerRedactions(cardNumberRedactions(card.number));
+  if (refs.securityCodeRef && card.securityCode) {
+    input.registerBrowserFieldRedaction(card.securityCode);
+  }
   const result = await input
     .fillProtected({
       pageOrigin,

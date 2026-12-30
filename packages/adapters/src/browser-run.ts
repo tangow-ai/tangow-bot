@@ -15,6 +15,7 @@ import type {
 } from "@tangow/adapter-kit";
 import { abortableDelay, redactSecrets } from "@tangow/core";
 import { getLogger } from "@tangow/logging";
+import { redactBrowserFieldValues } from "./browser-tools.js";
 import { decideWithin, topChoices } from "./decision.js";
 
 /**
@@ -188,6 +189,7 @@ export interface BrowserRunOptions {
   /** Absent when the Space has no decision provider: the tool answers `unavailable`. */
   provider?: DecisionProvider;
   secrets: string[];
+  browserFieldRedactions?: ReadonlySet<string>;
   trace?: ToolCallTrace;
   /** Injected in tests. */
   now?: () => number;
@@ -376,7 +378,7 @@ async function runLoop(
     try {
       const snap = await browser.snapshot(computer, { signal: context.signal }, context);
       if (snap.fallback) return { error: snap.error ?? "Page browser could not read the page" };
-      return snap;
+      return redactBrowserFieldValues(snap, options.browserFieldRedactions);
     } catch (error) {
       context.signal.throwIfAborted();
       return { error: error instanceof Error ? error.message : String(error) };
@@ -528,7 +530,10 @@ async function runLoop(
     // The decision is consumed here: whatever happens next, it is never acted on twice.
     let acted: BrowserActResult;
     try {
-      acted = await browser.act(computer, { actions: [action], signal: context.signal }, context);
+      acted = redactBrowserFieldValues(
+        await browser.act(computer, { actions: [action], signal: context.signal }, context),
+        options.browserFieldRedactions,
+      );
     } catch (error) {
       context.signal.throwIfAborted();
       steps.push(summary);
