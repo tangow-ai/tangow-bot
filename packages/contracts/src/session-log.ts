@@ -610,6 +610,7 @@ export const RUN_TRACE_TYPES: ReadonlySet<SessionEntryType> = new Set([
   "clear",
   "compaction",
   "run.started",
+  "run.vault_access_revoked",
   "run.finished",
   "assistant.text",
   "assistant.reasoning",
