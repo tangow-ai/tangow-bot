@@ -22,7 +22,7 @@ import type { ThreadSync } from "./use-thread-sync";
 import type { ThreadViewState } from "./use-thread-view";
 import { messageIdOf } from "./use-thread-view";
 
-function newClientNonce(): string {
+export function newClientNonce(): string {
   const webCrypto = globalThis.crypto;
   if (webCrypto && typeof webCrypto.randomUUID === "function") {
     return webCrypto.randomUUID();
@@ -128,7 +128,7 @@ export function useThreadSend({
       const attachments = attachmentsForThread(pendingAttachments, originThreadKey);
       const rewindMessageId = activeRewindTarget?.id;
       const replyToMessageId = activeReplyTarget
-        ? messageIdOf(viewRef.current, activeReplyTarget)
+        ? (activeReplyTarget.drawing?.messageId ?? messageIdOf(viewRef.current, activeReplyTarget))
         : undefined;
       const restoredArtifactIds = rewindMessageId ? rewindArtifacts.map((item) => item.id) : [];
       const plan = resolveComposerSendPlan({

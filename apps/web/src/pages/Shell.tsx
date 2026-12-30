@@ -16,6 +16,7 @@ import { useAgentSkillCatalog } from "./shell/agent-skill-catalog";
 import type { BotAction, BotCommands } from "./shell/bot-commands";
 import { downloadBotExport, useBotCommands } from "./shell/bot-commands";
 import { commandModifierKey } from "./shell/command-palette-hotkey";
+import { useHomeWidgets } from "./shell/home-widgets";
 import { PHONE_MEDIA } from "./shell/layout";
 import { LibraryPage, useLibraryView } from "./shell/library";
 import { keyboardHeld, railHotkey } from "./shell/rail-hotkeys";
@@ -45,6 +46,7 @@ import { useThreadSync } from "./shell/use-thread-sync";
 import { useThreadView } from "./shell/use-thread-view";
 import { useTranscriptWindow } from "./shell/use-transcript-window";
 import { useVoice } from "./shell/use-voice";
+import { OpenHomeWidget } from "./shell/widget-block";
 import { useYourTurnView, YourTurnFeed } from "./shell/your-turn";
 import { usePrimaryShortcut } from "./use-primary-shortcut";
 
@@ -153,6 +155,15 @@ export function ShellPage() {
   const recordingSkill = activeTaughtSkills.find((skill) => skill.status === "recording") ?? null;
 
   const draft = useComposerDraft({ roster, thread });
+  const widgets = useHomeWidgets({
+    visible: library.open,
+    epoch: sync.widgetEpoch,
+    character: sidebar.primaryBot?.avatarCharacter,
+    openSpaceChat: sidebar.openSpaceChat,
+    draft,
+    thread,
+    showLatest: transcriptWindow.showLatest,
+  });
   const { createBot, createGroup } = useCreateChat({
     roster,
     navigate,
@@ -408,7 +419,12 @@ export function ShellPage() {
       ) : null}
 
       {library.open ? (
-        <LibraryPage spaces={roster.spaces} userId={userId} openSpaceChat={sidebar.openSpaceChat} />
+        <LibraryPage
+          widgets={widgets}
+          spaces={roster.spaces}
+          userId={userId}
+          openSpaceChat={sidebar.openSpaceChat}
+        />
       ) : null}
 
       {phone && (mobileSidebarOpen || pageOpen) ? (
@@ -557,5 +573,10 @@ export function ShellPage() {
     </div>
   );
 
-  return shell;
+  return (
+    <OpenHomeWidget.Provider value={widgets.open}>
+      {shell}
+      {widgets.viewer}
+    </OpenHomeWidget.Provider>
+  );
 }

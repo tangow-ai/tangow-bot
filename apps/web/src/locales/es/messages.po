@@ -1672,7 +1672,7 @@ msgstr "No se pudo borrar la conversación"
 
 #: src/components/ComputerUpdateProgress.tsx:196
 msgid "Could not complete action"
-msgstr ""
+msgstr "No se pudo completar la acción"
 
 #: src/pages/McpOAuthCallback.tsx:43
 msgid "Could not complete OAuth"
@@ -5132,3 +5132,40 @@ msgstr ""
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
+
+#: src/pages/shell/home-widgets.tsx:31
+#: src/pages/shell/library.tsx:479
+msgid "iOS widgets"
+msgstr "Widgets de iOS"
+
+#: src/pages/shell/library.tsx:110
+msgid "Shown"
+msgstr "Visible"
+
+#: src/pages/shell/library.tsx:489
+msgid "New widget"
+msgstr "Nuevo widget"
+
+#: src/pages/shell/home-widgets.tsx:31
+msgid "Chosen by {bot}"
+msgstr "Elegido por {bot}"
+
+#: src/pages/shell/library.tsx:464
+msgid "I’d like a new iOS widget."
+msgstr "Quiero un widget de iOS nuevo."
+
+#: src/pages/shell/home-widgets.tsx:209
+msgid "In the widget “{title}”: "
+msgstr "En el widget «{title}»: "
+
+#: src/pages/shell/widget-block.tsx:327
+msgid "Nothing to report"
+msgstr "Sin novedades"
+
+#: src/pages/shell/home-widgets.tsx:296
+msgid "On the Home Screen, content chosen by {bot} will replace it."
+msgstr "En la pantalla de inicio se mostrará en su lugar el contenido que elija {bot}."
+
+#: src/pages/shell/home-widgets.tsx:294
+msgid "Delete “{title}”?"
+msgstr "¿Eliminar «{title}»?"

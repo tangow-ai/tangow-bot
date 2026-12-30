@@ -1,7 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
 import type { MessageBlock } from "@tangow/contracts";
 import { buildWidgetDocument, parseWidgetHeightMessage } from "@tangow/core/widget";
+import { homeWidgetSize, radii, sizes } from "@tangow/ui-tokens";
 import {
+  BotAvatar,
   Button,
   Dialog,
   DialogClose,
@@ -12,7 +14,15 @@ import {
 } from "@tangow/ui-web";
 import { CircleX, Maximize2, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { ArtifactTarget } from "../../lib/artifact-open";
 import { fetchArtifactBytes } from "../../lib/artifact-open";
 
@@ -162,19 +172,21 @@ export function useDocumentTheme() {
 }
 
 /** A widget on the whole screen, with room in its header for the opener's own actions. */
-function WidgetDialog({
+export function WidgetDialog({
   open,
   onOpenChange,
-  html,
-  theme,
+  children,
   title,
+  subtitle,
+  home = false,
   actions,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  html: string;
-  theme: "light" | "dark";
+  children: ReactNode;
   title: string;
+  subtitle?: string | null;
+  home?: boolean;
   actions?: ReactNode;
 }) {
   const { t } = useLingui();
@@ -186,10 +198,18 @@ function WidgetDialog({
         ref={popup}
         initialFocus={popup}
         showCloseButton={false}
-        className="flex h-[92dvh] w-[94vw] max-w-none flex-col overflow-hidden p-2 sm:max-w-none"
+        variant={home ? "window" : "dialog"}
+        className="flex h-[92dvh] w-[94vw] max-w-none flex-col gap-4 overflow-hidden p-2 sm:max-w-none"
       >
         <div className="flex items-center justify-between gap-2 px-2">
-          <DialogTitle className="min-w-0 truncate text-meta">{title}</DialogTitle>
+          <div className="min-w-0">
+            <DialogTitle className={home ? "truncate text-title" : "truncate text-meta"}>
+              {title}
+            </DialogTitle>
+            {subtitle ? (
+              <p className="truncate text-meta text-muted-foreground">{subtitle}</p>
+            ) : null}
+          </div>
           <div className="flex shrink-0 items-center gap-1">
             {actions}
             <DialogClose aria-label={t`Close`} render={<Button variant="ghost" size="icon-sm" />}>
@@ -197,10 +217,7 @@ function WidgetDialog({
             </DialogClose>
           </div>
         </div>
-        {/* The widget's page is transparent, so it keeps the bot's paper under it here too. */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card bg-chat-bot">
-          <WidgetFrame html={html} theme={theme} title={title} fullscreen />
-        </div>
+        {children}
       </DialogContent>
     </Dialog>
   );
@@ -230,11 +247,11 @@ export function WidgetViewer({
       <WidgetDialog
         open
         onOpenChange={(open) => !open && onClose()}
-        html={state.html}
-        theme={theme}
         title={title}
         actions={actions}
-      />
+      >
+        <FullPage html={state.html} theme={theme} title={title} />
+      </WidgetDialog>
     );
   }
   return (
@@ -244,6 +261,105 @@ export function WidgetViewer({
         {state.status === "loading" ? <WidgetSkeleton /> : <WidgetLoadError retry={state.retry} />}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function FullPage({
+  html,
+  theme,
+  title,
+}: {
+  html: string;
+  theme: "light" | "dark";
+  title: string;
+}) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card bg-chat-bot">
+      <WidgetFrame html={html} theme={theme} title={title} fullscreen />
+    </div>
+  );
+}
+
+export type HomeWidgetSource = {
+  id: string;
+  drawing?: { artifactId: string; html: string; title: string };
+};
+export const OpenHomeWidget = createContext<((source: HomeWidgetSource) => void) | null>(null);
+
+/** Keep the drawing at its native dimensions. Its script fits text inside the frame. */
+export function HomeWidgetPreview({
+  html,
+  title,
+  character,
+}: {
+  html: string | null;
+  title: string;
+  character?: string | null;
+}) {
+  const { t } = useLingui();
+  const theme = useDocumentTheme();
+  const frame = useRef<HTMLIFrameElement>(null);
+  const srcDoc = useMemo(
+    () => (html === null ? undefined : buildWidgetDocument({ html, theme, bare: true })),
+    [html, theme],
+  );
+  const { width, height } = homeWidgetSize;
+  useEffect(() => {
+    const element = frame.current;
+    if (!element?.parentElement) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) element.style.transform = `scale(${entry.contentRect.width / width})`;
+    });
+    observer.observe(element.parentElement);
+    return () => observer.disconnect();
+  }, [html, width]);
+  return (
+    <div
+      className="relative w-full overflow-hidden bg-card shadow-paper-edge"
+      style={{
+        aspectRatio: width / height,
+        borderRadius: `${(100 * radii.block) / width}% / ${(100 * radii.block) / height}%`,
+      }}
+    >
+      {html === null ? (
+        <div className="flex size-full flex-col items-center justify-center gap-1 text-meta text-muted-foreground">
+          <BotAvatar character={character} size={sizes.tabBarAvatar * 2} />
+          {t`Nothing to report`}
+        </div>
+      ) : (
+        <iframe
+          ref={frame}
+          title={title}
+          sandbox="allow-scripts"
+          tabIndex={-1}
+          loading="lazy"
+          width={width}
+          height={height}
+          scrolling="no"
+          className="pointer-events-none absolute top-0 left-0 origin-top-left border-0"
+          srcDoc={srcDoc}
+        />
+      )}
+    </div>
+  );
+}
+
+export function DrawingPreview({
+  drawing,
+  title,
+  thumbnail,
+}: {
+  thumbnail?: boolean;
+  drawing: ArtifactTarget & { artifactId: string };
+  title: string;
+}) {
+  const state = useWidgetHtml(drawing, drawing.artifactId);
+  if (thumbnail && state.status !== "ready") return <div className="h-capsule" />;
+  if (state.status === "error") return <WidgetLoadError retry={state.retry} />;
+  return state.status === "ready" ? (
+    <HomeWidgetPreview html={state.html} title={title} />
+  ) : (
+    <WidgetSkeleton />
   );
 }
 
@@ -260,7 +376,24 @@ export function WidgetBlockView({
   const [painted, setPainted] = useState(false);
   const markPainted = useCallback(() => setPainted(true), []);
   const theme = useDocumentTheme();
+  const openHomeWidget = useContext(OpenHomeWidget);
   if (state.status === "error") return <WidgetLoadError retry={state.retry} />;
+  const id = block.homeWidgetId;
+  if (id && openHomeWidget) {
+    if (state.status !== "ready") return <WidgetSkeleton className="w-full" />;
+    const { artifactId, title } = block;
+    return (
+      <button
+        type="button"
+        className="rk-press w-full rounded-block"
+        style={{ maxWidth: homeWidgetSize.width }}
+        aria-label={title}
+        onClick={() => openHomeWidget({ id, drawing: { artifactId, title, html: state.html } })}
+      >
+        <HomeWidgetPreview html={state.html} title={title} />
+      </button>
+    );
+  }
   return (
     <>
       <Surface className="w-full overflow-hidden">
@@ -298,13 +431,9 @@ export function WidgetBlockView({
         )}
       </Surface>
       {state.status === "ready" ? (
-        <WidgetDialog
-          open={expanded}
-          onOpenChange={setExpanded}
-          html={state.html}
-          theme={theme}
-          title={block.title}
-        />
+        <WidgetDialog open={expanded} onOpenChange={setExpanded} title={block.title}>
+          <FullPage html={state.html} theme={theme} title={block.title} />
+        </WidgetDialog>
       ) : null}
     </>
   );

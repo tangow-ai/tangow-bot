@@ -261,19 +261,31 @@ export function CardPreview({ object }: { object: LibraryObject }) {
   return (
     // A picture of the page: the card's name and meta below are its label.
     <div ref={ref} aria-hidden className="relative">
-      {object.versions.length > 1 ? (
-        <>
-          <span
-            aria-hidden
-            className="absolute inset-0 -translate-x-px translate-y-0.5 -rotate-2 rounded-card bg-card shadow-paper-edge"
-          />
-          <span
-            aria-hidden
-            className="absolute inset-0 translate-x-px translate-y-px rotate-1.5 rounded-card bg-card shadow-paper-edge"
-          />
-        </>
-      ) : null}
+      <LibraryPile count={object.versions.length} />
       <div className="relative">{preview}</div>
     </div>
+  );
+}
+
+export function LibraryPile({ count, home = false }: { count: number; home?: boolean }) {
+  if (count < 2) return null;
+  const radius = home ? "rounded-mobile-group" : "rounded-card";
+  return (
+    <>
+      <span
+        aria-hidden
+        className={cn(
+          radius,
+          "absolute inset-0 -translate-x-px translate-y-0.5 -rotate-2 bg-card shadow-paper-edge",
+        )}
+      />
+      <span
+        aria-hidden
+        className={cn(
+          radius,
+          "absolute inset-0 translate-x-px translate-y-px rotate-1.5 bg-card shadow-paper-edge",
+        )}
+      />
+    </>
   );
 }

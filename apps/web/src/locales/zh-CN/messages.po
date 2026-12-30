@@ -1672,7 +1672,7 @@ msgstr "无法清空对话"
 
 #: src/components/ComputerUpdateProgress.tsx:196
 msgid "Could not complete action"
-msgstr ""
+msgstr "无法完成操作"
 
 #: src/pages/McpOAuthCallback.tsx:43
 msgid "Could not complete OAuth"
@@ -5132,3 +5132,40 @@ msgstr ""
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
+
+#: src/pages/shell/home-widgets.tsx:31
+#: src/pages/shell/library.tsx:479
+msgid "iOS widgets"
+msgstr "iOS 小组件"
+
+#: src/pages/shell/library.tsx:110
+msgid "Shown"
+msgstr "已显示"
+
+#: src/pages/shell/library.tsx:489
+msgid "New widget"
+msgstr "新建小组件"
+
+#: src/pages/shell/home-widgets.tsx:31
+msgid "Chosen by {bot}"
+msgstr "由 {bot} 选择"
+
+#: src/pages/shell/library.tsx:464
+msgid "I’d like a new iOS widget."
+msgstr "我想要一个新的 iOS 小组件。"
+
+#: src/pages/shell/home-widgets.tsx:209
+msgid "In the widget “{title}”: "
+msgstr "在“{title}”小组件中："
+
+#: src/pages/shell/widget-block.tsx:327
+msgid "Nothing to report"
+msgstr "暂无新消息"
+
+#: src/pages/shell/home-widgets.tsx:296
+msgid "On the Home Screen, content chosen by {bot} will replace it."
+msgstr "主屏幕上会改为显示 {bot} 选择的内容。"
+
+#: src/pages/shell/home-widgets.tsx:294
+msgid "Delete “{title}”?"
+msgstr "删除“{title}”？"
