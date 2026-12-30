@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { createInterface } from "node:readline";
 import { text } from "node:stream/consumers";
 
 const args = process.argv.slice(2);
@@ -44,7 +45,8 @@ if (args[0] === "auth") {
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
     });
     const { result, error } = await res.json();
-    assert(!error && !result.isError, JSON.stringify(error ?? result));
+    const ended = result?.content?.[0]?.text?.endsWith("End with no reply.");
+    assert(!error && (!result.isError || ended), JSON.stringify(error ?? result));
     return result;
   }
   // The stream-json events the real CLI prints around each model response and tool call.
@@ -81,7 +83,12 @@ if (args[0] === "auth") {
     });
     return result;
   }
-  const input = JSON.parse(await text(process.stdin)).message.content[0].text;
+  const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
+  const nextMessage = async () => {
+    const { value } = await lines.next();
+    return value && JSON.parse(value).message.content;
+  };
+  const [{ text: input }, ...photos] = await nextMessage();
   // Only the web search is ever native, and it replaces Tangow's own.
   const listed = (await rpc("tools/list", {})).tools.map((tool) => tool.name);
   const webSearch = option("--tools") === "WebSearch";
@@ -107,6 +114,41 @@ if (args[0] === "auth") {
   const formTask = input.includes("Fill in the form");
   if (!formTask) assert.equal(option("--model"), helperTask ? "opus" : "haiku");
   let result = "Done.";
+  if (input.includes("Reach the usage limit.")) {
+    // The real CLI ends only once its input is closed, after a failure too.
+    emit({ type: "result", is_error: true, result: "You've hit your limit" });
+    await nextMessage();
+    process.exit(1);
+  }
+  const finish = () =>
+    emit({
+      type: "result",
+      is_error: false,
+      result,
+      usage: {
+        input_tokens: 10,
+        output_tokens: 1,
+        cache_read_input_tokens: 90,
+        cache_creation_input_tokens: 5,
+      },
+    });
+  if (input.includes("Give up on the lookup.")) {
+    const late = call("look_up", {});
+    finish();
+    assert.equal(await nextMessage(), undefined);
+    await late;
+    process.exit(0);
+  }
+  if (input.includes("Write the brief.")) {
+    await call("look_up", {});
+    await call("look_up", {});
+    result = JSON.stringify({ version: 1, results: ["Brief written."], references: [] });
+    finish();
+    assert((await nextMessage())[0].text.includes("Is this one better?"));
+    result = JSON.stringify({ version: 1, results: ["Photo judged."], references: [] });
+    finish();
+    process.exit(0);
+  }
   if (input.includes("<previous_wakes>")) {
     await call("message_user", { message: "The team needs a date." });
     await call(
@@ -117,6 +159,8 @@ if (args[0] === "auth") {
         body: "Friday works.",
       },
     );
+  } else if (input.includes("Can I tile this?")) {
+    await call("message_user", { message: `Photos seen: ${photos.length}.` });
   } else if (input.includes("Fill in the form by hand.")) {
     const look = listed.includes("computer_observe") && (await call("computer_observe", {}));
     result = JSON.stringify({ listed, saw: look ? look.content.map((part) => part.type) : [] });
@@ -157,35 +201,30 @@ if (args[0] === "auth") {
     assert.equal(answer.content[0].text, "Checked.");
     await call("message_user", { message: "Finished." });
   } else if (input.includes("Look up the itinerary.")) {
-    const reply = await call("search_runs", { query: "itinerary" });
-    const { userMessages } = JSON.parse(reply.content[0].text);
+    const replies = await Promise.all([call("look_up", {}), call("look_up", {})]);
+    for (const { content } of replies) assert.equal(content.length, 1);
+    const prompted = input.split("Include the train.").length - 1;
+    const [sent, ...sentPhotos] = prompted ? [] : await nextMessage();
+    assert(prompted || sent.text.includes("Include the train."));
+    const seen = photos.length + sentPhotos.filter((part) => part.source.data).length;
     await call("message_user", {
-      message: userMessages?.some((text) => text.includes("Include the train."))
-        ? "Train included."
-        : "No updates.",
+      message: `Train asked ${prompted || 1} time, photos seen: ${seen}.`,
     });
   } else if (input.includes("Publish the plan.")) {
     // The approval pause ends this CLI; a later attempt reads how the call came out.
-    if (input.includes("published") || input.includes("User denied"))
+    if (input.includes("published") || input.includes("User denied")) {
       await call("message_user", { message: "Done." });
-    else await call("publish_note", { title: "Plan" });
+    } else {
+      if (listed.includes("look_up")) await call("look_up", {});
+      await call("publish_note", { title: "Plan" });
+    }
   } else if (input.includes("Paris")) {
     await call("message_user", { message: "Selected." });
   } else {
     await call("ask_user", { message: "Which city?", options: ["Paris", "Lyon"] });
   }
   respond([{ type: "text", text: result }]);
-  console.log(
-    JSON.stringify({
-      type: "result",
-      is_error: false,
-      result,
-      usage: {
-        input_tokens: 10,
-        output_tokens: 1,
-        cache_read_input_tokens: 90,
-        cache_creation_input_tokens: 5,
-      },
-    }),
-  );
+  finish();
+  // The real CLI answers what still waits in its input, and ends once that input is closed.
+  while (await nextMessage()) await call("message_user", { message: "Asked again." });
 }
