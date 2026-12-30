@@ -88,7 +88,6 @@ if (prompt.startsWith("Loop ")) {
   }
   await finish();
 } else if (prompt.includes("Look up the itinerary.")) {
-  // Two calls of one response, which end together.
   const replies = await Promise.all([call("look_up", {}), call("look_up", {})]);
   const photos = steered.filter(({ type }) => type === "localImage");
   say(

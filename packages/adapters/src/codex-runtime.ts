@@ -44,7 +44,6 @@ const turnSchema = z.object({ turn: z.object({ id: z.string() }) });
 
 /** Codex numbers its own requests, so an id alone does not make a reply. */
 const requestSchema = z.object({ id: z.union([z.string(), z.number()]), method: z.string() });
-/** A refused request has an `error` and no `result`. */
 const replySchema = z.object({
   id: z.number(),
   result: z.unknown().optional(),
@@ -60,7 +59,6 @@ const notificationSchema = z.discriminatedUnion("method", [
         z.object({
           type: z.literal("webSearch"),
           id: z.string(),
-          /** A search, or a page it opened: `type` and what it asked for. */
           action: z.record(z.string(), z.unknown()).nullable(),
           /** Null when the search failed or the provider answered with text only. */
           results: z.unknown().optional(),
@@ -213,7 +211,6 @@ export function codexRuntimeAt(baseUrl: string, trace?: WorkerTrace): AgentRunti
             TANGOW_CODEX_ACCOUNT: account,
           },
         });
-        // Codex does not report code-mode calls. Count actual requests, searches and retries included.
         let remaining = maxTurns;
         server.on("request", (req, res) => {
           if (
@@ -250,7 +247,6 @@ export function codexRuntimeAt(baseUrl: string, trace?: WorkerTrace): AgentRunti
         const replies = new Map<number, (result: unknown) => void>();
         const write = (message: object, failed?: () => void) =>
           child.stdin.write(`${JSON.stringify(message)}\n`, (error) => error && failed?.());
-        /** The result, or nothing when Codex refuses or is gone. */
         const ask = (method: string, params: object) =>
           new Promise<unknown>((resolve) => {
             const id = replies.size + 1;

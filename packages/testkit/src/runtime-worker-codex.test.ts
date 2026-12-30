@@ -84,7 +84,6 @@ const lookUp = {
 
 it("gives Codex a message sent during two parallel calls once, as user input with its photo", async () => {
   const secret = "fixture-secret-value";
-  // Repeated by Codex on one line, this photo would pass the limit on what one may hold.
   const data = new Uint8Array(WORKER_LIMITS.modelRequestBytes);
   const message = {
     id: "steering",
@@ -102,7 +101,6 @@ it("gives Codex a message sent during two parallel calls once, as user input wit
     },
   });
   const { text } = (await Array.fromAsync(events)).at(-1) as { text: string };
-  // Codex had the photo by the time the calls returned.
   expect(JSON.parse(text)).toEqual({
     results: ['{"found":true}', '{"found":true}'],
     photos: [data.byteLength],
@@ -177,7 +175,6 @@ it.each(["before", "during", "after"])(
       claimSteering,
     });
     await expect(Array.fromAsync(events)).rejects.toThrow("Codex could not complete the run");
-    // A message Codex can no longer take stays unclaimed, for a follow-up run.
     if (moment === "before") expect(claimSteering).not.toHaveBeenCalled();
     else expect(steers()).toHaveLength(1);
   },

@@ -94,12 +94,7 @@ type CliTurn = {
 
 type CliProcess = {
   child: ChildProcessByStdio<Writable, Readable, null>;
-  /** Reads one event of the CLI's output. The CLI only ends once this closes its input. */
   read(event: unknown): CliResult | null;
-  /**
-   * Hands the running CLI a message of the conversation as a real user turn. Settles once the CLI
-   * has the message, or can no longer take it.
-   */
   send(text: string, images: AgentInputImage[] | undefined): Promise<void>;
 };
 
@@ -412,18 +407,15 @@ async function execute<Auth>(
     );
     let running: CliProcess | undefined;
     let deliveries = Promise.resolve();
-    /** One delivery at a time: calls that end together would each take the same message. */
     function deliverMessages() {
       deliveries = deliveries
         .then(async () => {
-          // A closed input takes nothing more: what still waits starts a follow-up run.
           if (helper || paused || !running?.child.stdin.writable) return;
           const messages = (await request.claimSteering?.(seen)) ?? [];
           seen.push(...messages.map((message) => message.id));
           for (const { text, images } of messages) await running.send(clean(text), images);
         })
         .catch((error) => {
-          // A message not claimed waits for the next call. This one still returns what it did.
           getLogger().error("steering delivery", error);
         });
       return deliveries;
@@ -481,7 +473,6 @@ async function execute<Auth>(
         },
         async callTool(...call) {
           const result = await callTool(...call);
-          // Awaited so the next model request reads the message along with this result.
           await deliverMessages();
           return result;
         },
