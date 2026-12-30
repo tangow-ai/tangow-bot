@@ -2,7 +2,7 @@ import type { HomeWidgetList } from "@tangow/contracts";
 import type { t as translate } from "./i18n";
 import { createSharedRead } from "./shared-read";
 
-export const homeWidgets = createSharedRead<HomeWidgetList | null>();
+export const homeWidgets = createSharedRead<HomeWidgetList>();
 const checked = new Set<string>();
 
 export function resetHomeWidgets() {
@@ -18,15 +18,15 @@ function findWidget(list: HomeWidgetList, id: string) {
 
 /** A new card can arrive before the list includes it. Other people's cards never will. */
 export async function readHomeWidgets(load: () => Promise<HomeWidgetList>, id?: string) {
-  const refresh = () => homeWidgets.refresh(() => load().catch(() => null), { force: true });
+  const refresh = () => homeWidgets.refresh(load, { force: true });
   if (id === undefined) {
-    if (homeWidgets.state().kind === "ready") await refresh();
+    // Only once a card has asked for the list.
+    if (homeWidgets.state().kind !== "loading") await refresh();
     return;
   }
-  if (homeWidgets.state().kind === "loading") await refresh();
+  if (homeWidgets.state().kind !== "ready") await refresh();
   const state = homeWidgets.state();
-  if (state.kind !== "ready" || !state.value || findWidget(state.value, id) || checked.has(id))
-    return;
+  if (state.kind !== "ready" || findWidget(state.value, id) || checked.has(id)) return;
   checked.add(id);
   await refresh();
 }

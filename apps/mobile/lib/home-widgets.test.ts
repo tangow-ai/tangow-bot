@@ -59,5 +59,16 @@ it("shares the first read and one catch-up read, even when a missing card mounts
 
   load.mockRejectedValueOnce(new Error("offline"));
   await readHomeWidgets(load);
-  expect(homeWidgets.state()).toMatchObject({ value: null });
+  expect(homeWidgets.state()).toMatchObject({ value: list });
+});
+
+it("reads again after a failed first read, when a card mounts or the app comes back", async () => {
+  const load = vi.fn(async () => list).mockRejectedValue(new Error("offline"));
+  await readHomeWidgets(load, "trip");
+  expect(homeWidgets.state()).toEqual({ kind: "failed" });
+  await readHomeWidgets(load, "trip");
+  load.mockResolvedValue(list);
+  await readHomeWidgets(load);
+  expect(homeWidgets.state()).toMatchObject({ value: list });
+  expect(load).toHaveBeenCalledTimes(3);
 });

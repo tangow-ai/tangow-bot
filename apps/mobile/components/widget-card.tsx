@@ -249,19 +249,17 @@ export function WidgetCard({
     backgroundColor: tokens.chatBot,
     boxShadow: shadowsForAppearance(resolveMobileAppearance()).bubble,
   };
-  const error =
-    state.status === "error" ? (
-      <Text style={{ color: tokens.destructive, ...nativeTextStyle("meta") }}>
-        {t("Could not load this file.")}
-      </Text>
-    ) : null;
+  const failure = state.status === "error" ? t("Could not load this file.") : null;
+  const error = failure ? (
+    <Text style={{ color: tokens.destructive, ...nativeTextStyle("meta") }}>{failure}</Text>
+  ) : null;
   if (HAS_HOME_WIDGET && block.homeWidgetId) {
     return (
       <View style={styles.homeWidget}>
         <View
           accessible
           accessibilityRole="image"
-          accessibilityLabel={block.title}
+          accessibilityLabel={failure ?? block.title}
           pointerEvents="none"
           style={[styles.picture, { boxShadow: paper.boxShadow }]}
         >
