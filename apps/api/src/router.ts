@@ -160,6 +160,7 @@ import {
   createSpaceForMember,
   createSpaceInvitations,
   createThreadMessageInTransaction,
+  defaultHomeWidget,
   deleteEmptySpaceForMember,
   deleteUnreferencedCredentialSecret,
   findDefaultVoiceCredential,
@@ -178,6 +179,7 @@ import {
   listPendingForSpaces,
   listSpaceMembers,
   lockGroupForPerson,
+  markHomeWidgetShown,
   NotBotOwnerError,
   NotSpaceMemberError,
   NotSpaceOwnerError,
@@ -5137,14 +5139,15 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
     homeWidget: {
       list: authed.homeWidget.list.handler(async ({ context }) => {
         const { userId } = context.actor;
-        const [user, widgets] = await Promise.all([
+        const [user, main, widgets] = await Promise.all([
           deps.prisma.user.findUnique({
             where: { id: userId },
             select: { primaryBot: { select: { name: true } } },
           }),
+          defaultHomeWidget(deps.prisma, userId),
           homeWidgetChoices(deps.prisma, userId),
         ]);
-        return { primaryBotName: user?.primaryBot?.name ?? null, widgets };
+        return { primaryBotName: user?.primaryBot?.name ?? null, default: main, widgets };
       }),
       get: authed.homeWidget.get.handler(async ({ context, input }) => {
         const format = HOME_WIDGET_FORMAT;
@@ -5172,6 +5175,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             skipDuplicates: true,
           });
         }
+        if (input.shown && schedule.id) await markHomeWidgetShown(deps.prisma, schedule.id);
         const { group } = schedule;
         const widget = input.format === format ? schedule.current : null;
         // The phone uses this destination for the empty entry, including after offline expiry.

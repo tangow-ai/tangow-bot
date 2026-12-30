@@ -683,6 +683,49 @@ describeWithDatabase("API authorization and resource isolation", () => {
     expect(await rpc(app, owner, "homeWidget/list")).toMatchObject({ widgets: [] });
   });
 
+  it("records which widget a home screen reads, at most once an hour", async () => {
+    const db = handles.prisma;
+    const owner = await signup(app, `widget-shown-${stamp}@tangow.test`, "Owner");
+    const { userId, spaceId } = await rpc<Me>(app, owner, "me");
+    const get = (input: { id?: string; shown?: true }) =>
+      rpc(app, owner, "homeWidget/get", { format: HOME_WIDGET_FORMAT, ...input });
+    const list = () => rpc(app, owner, "homeWidget/list");
+    expect(await list()).toMatchObject({ default: null });
+    await get({});
+    const main = await db.homeWidget.findUniqueOrThrow({ where: { defaultOf: userId } });
+    const { id } = await db.homeWidget.create({ data: { userId, spaceId, title: "Plants" } });
+    const readAgo = async (widget: string, hours: number) => {
+      const lastShownAt = new Date(Date.now() - hours * 3600000);
+      await db.homeWidget.update({ where: { id: widget }, data: { lastShownAt } });
+      return lastShownAt;
+    };
+    const lastRead = async (widget: string) =>
+      (await db.homeWidget.findUniqueOrThrow({ where: { id: widget } })).lastShownAt;
+
+    // The app opening, or the widget gallery, is not a home screen.
+    await get({ id });
+    expect(await list()).toMatchObject({
+      default: { id: main.id, shown: false },
+      widgets: [{ id, shown: false }],
+    });
+    await get({ id, shown: true });
+    expect(await list()).toMatchObject({
+      default: { shown: false },
+      widgets: [{ id, shown: true }],
+    });
+    // A deleted choice shows the default widget, so that is the one on screen.
+    await get({ id: "deleted", shown: true });
+    expect(await list()).toMatchObject({ default: { shown: true } });
+
+    const recent = await readAgo(id, 0.5);
+    await get({ id, shown: true });
+    expect(await lastRead(id)).toEqual(recent);
+    await readAgo(id, 25);
+    expect(await list()).toMatchObject({ widgets: [{ id, shown: false }] });
+    await get({ id, shown: true });
+    expect(await list()).toMatchObject({ widgets: [{ id, shown: true }] });
+  });
+
   it("lets a bot change only its own widgets and those of the groups it is in", async () => {
     const db = handles.prisma;
     const owner = await signup(app, `widget-group-${stamp}@tangow.test`, "Owner");

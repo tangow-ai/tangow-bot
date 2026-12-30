@@ -1085,13 +1085,28 @@ export const appContract = {
     list: oc.output(
       z.object({
         primaryBotName: z.string().nullable(),
-        widgets: z.array(z.object({ id: Id, title: z.string(), botName: z.string().nullable() })),
+        // `shown`: an iPhone's home screen read it in the last day.
+        default: z.object({ id: Id, shown: z.boolean() }).nullable(),
+        widgets: z.array(
+          z.object({
+            id: Id,
+            title: z.string(),
+            botName: z.string().nullable(),
+            shown: z.boolean(),
+          }),
+        ),
       }),
     ),
     // Send the format the phone can render. Reuse a cached timeline only on explicit unchanged.
     get: oc
       .input(
-        z.object({ format: z.int().positive(), id: Id.optional(), knownVersionId: Id.optional() }),
+        z.object({
+          format: z.int().positive(),
+          id: Id.optional(),
+          knownVersionId: Id.optional(),
+          // Only a widget placed on a home screen says so, not the app or the widget gallery.
+          shown: z.literal(true).optional(),
+        }),
       )
       .output(
         z.union([
