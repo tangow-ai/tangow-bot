@@ -81,6 +81,9 @@ Outils :
 | `set_home_widget` | Bot principal | Remplace le contenu du widget par défaut. |
 | `save_home_widget` | Tous les bots | Crée un widget, ou en modifie un si son identifiant est donné. |
 | `list_home_widgets` | Tous les bots | Donne les widgets que le bot peut lire, leur identifiant et leur contenu. |
+| `delete_home_widget` | Tous les bots | Supprime un widget, seulement à la demande de la personne. Jamais celui par défaut. |
+
+Ces outils n'existent que pour les personnes qui ont l'app iPhone. Les autres n'en paient pas le coût.
 
 Règles décidées :
 
@@ -90,7 +93,7 @@ Règles décidées :
 - Le widget se met à jour aussi quand l'iPhone est verrouillé, dès le premier déverrouillage après un redémarrage.
 - « Fais-moi un widget de mes dépenses », sans dire où : le bot crée un widget iOS.
 - « Mets mes colis sur mon écran d'accueil » : le bot remplace le contenu du widget par défaut, même si un widget Colis existe.
-- On peut supprimer un widget dès la V1, en le demandant au bot ou depuis la Bibliothèque. L'outil reste à nommer et à essayer avec les autres.
+- On peut supprimer un widget dès la V1, en le demandant au bot ou depuis la Bibliothèque.
 - Si le widget supprimé était affiché, le contenu du widget par défaut prend sa place sur l'écran d'accueil.
 
 ### Essai des noms et des descriptions
@@ -111,6 +114,19 @@ Six versions des outils ont été comparées dans les conditions du bot principa
 - `save_widget` et `save_home_widget` sont à égalité. Le second est retenu pour la clarté.
 - Sur un modèle plus faible (Haiku, un passage), 39 sur 45 avec la version retenue. Les réveils et quelques vues du fil restent fragiles.
 - Pas testé : les autres moteurs que Claude Code, et de vraies conversations longues.
+
+Second essai avec les quatre outils et les vrais textes du produit : 67 demandes fictives, dont 63 notées, avec 13 nouvelles sur la suppression et les confusions.
+
+| Modèle | Demandes | Réussies |
+| --- | --- | --- |
+| Sonnet | Toutes, 2 passages | 123 sur 126 |
+| Sonnet | 25 demandes, surtout les difficiles, 4 passages | 94 sur 100 |
+| Haiku | Toutes, 1 passage | 55 sur 63 |
+
+- **Aucune suppression non demandée**, dans tous les passages.
+- **Le bot principal voit le nom de ses autres widgets.** Sans cela, il répond qu'il ne connaît pas les colis, ou modifie le mauvais widget.
+- **Une phrase rappelle que « widget » peut désigner une vue du fil.** Sans elle, « supprime ce widget » vidait l'écran d'accueil.
+- Sur Haiku, cette confusion reste possible.
 
 ## Règles de contenu
 
