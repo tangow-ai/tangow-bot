@@ -1,4 +1,5 @@
 import type { HomeWidgetLibrary, HomeWidgetList } from "@tangow/contracts";
+import { homeWidgetConversation } from "@tangow/core/home-widget";
 import { t as translate } from "./i18n";
 import { createSharedRead } from "./shared-read";
 
@@ -88,20 +89,7 @@ export function homeCardTitle(card: HomeCard) {
 }
 
 export function widgetConversation(card: HomeCard, drawing: Drawing | undefined, edit: boolean) {
-  if (drawing && (!edit || drawing.editable)) {
-    return {
-      target: drawing,
-      messageId: drawing.messageId,
-      editWidget: edit ? drawing.artifactId : undefined,
-    };
-  }
-  return (
-    card.open && {
-      target: card.open,
-      messageId: undefined,
-      editWidget: edit
-        ? translate("In the widget “{title}”: ", { title: homeCardTitle(card) })
-        : undefined,
-    }
+  return homeWidgetConversation(card, drawing, edit, () =>
+    translate("In the widget “{title}”: ", { title: homeCardTitle(card) }),
   );
 }

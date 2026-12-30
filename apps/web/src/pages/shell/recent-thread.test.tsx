@@ -56,6 +56,7 @@ const server = vi.hoisted(() => ({
   feeds: new Map<string, (event: unknown) => void>(),
   calls: [] as string[],
   voiceStatus: vi.fn(),
+  widgetLibrary: vi.fn(),
 }));
 vi.mock("../../lib/auth", () => ({
   authClient: { useSession: () => server.session },
@@ -114,6 +115,7 @@ vi.mock("../../lib/rpc", () => {
       return { [Symbol.asyncIterator]: () => ({ next }) };
     },
     "threads.send": async () => (await server.threads.get("send")?.()) ?? {},
+    "homeWidget.library": () => server.widgetLibrary(),
     "voice.status": () => server.voiceStatus(),
     "messaging.status": () => ({ enabled: false, providers: [], identities: [] }),
   };
@@ -247,6 +249,7 @@ beforeEach(async () => {
   });
   server.bots = [bot("A"), bot("B"), bot("C")];
   server.threads.clear();
+  server.widgetLibrary.mockReset().mockResolvedValue(widgets);
   server.subscribed.length = 0;
   server.feeds.clear();
   server.calls.length = 0;
@@ -627,6 +630,53 @@ it.each(chats)("keeps what lands in %s while a jump loads", async (_case, id, pa
   await arrives(id, 61);
   expect(texts(live())).toEqual([...WINDOW(id), `${id} 60`, `${id} 61`]);
   expect(count("threads.get")).toBe(0);
+});
+
+const widgets = {
+  primaryBot: { botId: "C", spaceId: "home", name: "C" },
+  widgets: [
+    { id: "default", isDefault: true, shown: true, html: null, botName: "C", versions: [] },
+  ],
+};
+const openLibrary = () => act(async () => navigate("/app/A", { state: { library: true } }));
+
+it("keeps the next chat and its draft when a widget request finishes after leaving the Library", async () => {
+  const accept = hold("send");
+  await openLibrary();
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('[aria-label="New widget"]')!.click(),
+  );
+  expect(server.calls).toContain("threads.send");
+  await go("/app/B");
+  const composer = container.querySelector<HTMLTextAreaElement>("main textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
+      composer,
+      "Still writing",
+    );
+    composer.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await accept(thread("C", 1));
+  await settle();
+  expect(location.pathname).toBe("/app/B");
+  expect(container.querySelector<HTMLTextAreaElement>("main textarea")?.value).toBe(
+    "Still writing",
+  );
+});
+
+it("retries a failed widget read, then keeps its cards when a refresh fails", async () => {
+  server.widgetLibrary.mockRejectedValueOnce(new Error("offline"));
+  await openLibrary();
+  const retry = container.querySelector<HTMLButtonElement>('[role="alert"] button');
+  expect(retry?.textContent).toBe("Retry");
+  await act(async () => retry!.click());
+  expect(container.querySelector('[data-testid="library"]')?.textContent).toContain("Chosen by C");
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  server.widgetLibrary.mockRejectedValueOnce(new Error("offline"));
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  expect(server.widgetLibrary).toHaveBeenCalledTimes(3);
+  expect(container.querySelector('[data-testid="library"]')?.textContent).toContain("Chosen by C");
+  expect(container.querySelector('[role="alert"]')).toBeNull();
 });
 
 async function sendMessage() {

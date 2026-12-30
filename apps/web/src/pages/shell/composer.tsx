@@ -15,7 +15,7 @@ import type { ComposerShellProps, ComposerState } from "@tangow/ui-web";
 import { Button, ComposerShell, cn, StopContour } from "@tangow/ui-web";
 import { ArrowUp } from "lucide-react";
 import type { ClipboardEvent, KeyboardEvent, ReactNode, RefObject } from "react";
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { isFilePaste } from "../../lib/pending-attachments";
 import type { MessageItem } from "../../lib/thread-items";
 import type { PreviewLink } from "./composer-attachments";
@@ -31,6 +31,7 @@ import { DraftMirror } from "./composer-mirror";
 import { ComposerNotices } from "./composer-notices";
 import { MentionPicker, SlashPicker, useComposerPickers } from "./composer-pickers";
 import type { PendingAttachment } from "./layout";
+import type { ComposerHandle, ReplyTarget } from "./use-composer-draft";
 
 export const Composer = memo(function Composer({
   activeName,
@@ -46,6 +47,7 @@ export const Composer = memo(function Composer({
   onRunErrorPresented,
   onDismissError,
   sending,
+  ref,
   fileInputRef,
   onAttachmentPick,
   onRemoveAttachment,
@@ -87,6 +89,7 @@ export const Composer = memo(function Composer({
   onRunErrorPresented: (runId: string) => void;
   onDismissError: () => void;
   sending: boolean;
+  ref?: RefObject<ComposerHandle | null>;
   fileInputRef: RefObject<HTMLInputElement | null>;
   onAttachmentPick: (files: FileList | null) => void | Promise<void>;
   onRemoveAttachment: (attachment: PendingAttachment) => void;
@@ -102,7 +105,7 @@ export const Composer = memo(function Composer({
    * engine used when Web Speech isn't available (Electron, most non-Chrome
    * browsers). */
   dictationTranscribe?: boolean;
-  replyTarget?: MessageItem | null;
+  replyTarget?: ReplyTarget | null;
   replyTargetName?: string;
   onClearReply?: () => void;
   rewindTarget?: MessageItem | null;
@@ -134,6 +137,17 @@ export const Composer = memo(function Composer({
   const [selectedMentions, setSelectedMentions] = useState<ComposerMention[]>([]);
   const [selection, setSelection] = useState<readonly [number, number]>([0, 0]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  useImperativeHandle(
+    ref,
+    () => ({
+      text: () => textareaRef.current?.value ?? "",
+      prefill(text: string) {
+        if (text) setDraft((current) => (current ? `${current}\n${text}` : text));
+        textareaRef.current?.focus();
+      },
+    }),
+    [],
+  );
   const mirrorRef = useRef<HTMLDivElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const segments = composerSegments(draft, selectedMentions, selectedSkill);

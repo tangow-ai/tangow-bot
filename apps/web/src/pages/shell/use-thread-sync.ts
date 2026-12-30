@@ -95,6 +95,19 @@ export function useThreadSync({
   const threadRefreshEpoch = useRef(0);
   const groupRefreshEpoch = useRef(0);
   const readVisibleGroups = useRef(new Set<string>());
+  const [widgetEpoch, setWidgetEpoch] = useState(0);
+  function refreshWidgets(event: ProductEvent) {
+    if (
+      appendedEntries(event).some(
+        (entry) =>
+          entry.type === "home_widget.deleted" ||
+          (entry.type === "assistant.text" &&
+            entry.payload.blocks.some((block) => block.kind === "widget" && block.homeWidgetId)),
+      )
+    ) {
+      setWidgetEpoch((value) => value + 1);
+    }
+  }
   const [activityEpoch, setActivityEpoch] = useState(0);
 
   function snapTranscriptToEndAfterFrame() {
@@ -287,6 +300,7 @@ export function useThreadSync({
         setActivityEpoch((epoch) => epoch + 1);
       },
       onEvent: (event, initial, replayed) => {
+        refreshWidgets(event);
         const currentBot = botsRef.current.find((bot) => bot.id === active.id);
         notifyBrowserForEvent(
           event,
@@ -411,6 +425,7 @@ export function useThreadSync({
         }
       },
       onEvent: (event, initial, replayed) => {
+        refreshWidgets(event);
         const eventBot = botsRef.current.find((bot) => bot.id === event.botId);
         notifyBrowserForEvent(
           event,
@@ -471,6 +486,7 @@ export function useThreadSync({
 
   return {
     activityEpoch,
+    widgetEpoch,
     refreshThread,
     refreshGroupThread,
     refreshThreadRef,

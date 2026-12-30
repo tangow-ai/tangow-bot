@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_COUNT } from "@tangow/contracts";
 import { attachmentsForThread, inferAttachmentMimeType } from "@tangow/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ArtifactTarget } from "../../lib/artifact-open";
 import { copyableMessageText } from "../../lib/message-text";
 import { revokePendingAttachmentPreviews } from "../../lib/pending-attachments";
 import { readSeenRunErrorIds, rememberSeenRunErrorId } from "../../lib/run-error-storage";
@@ -10,6 +11,15 @@ import type { MessageItem } from "../../lib/thread-items";
 import type { PendingAttachment } from "./layout";
 import type { Roster } from "./use-roster";
 import type { ThreadViewState } from "./use-thread-view";
+
+export type ReplyTarget = MessageItem & {
+  drawing?: ArtifactTarget & { messageId: string; artifactId: string; title: string };
+};
+
+export type ComposerHandle = {
+  text: () => string;
+  prefill: (text: string) => void;
+};
 
 /**
  * The composer's state around the text itself: attachments, the message it
@@ -20,7 +30,7 @@ export function useComposerDraft({ roster, thread }: { roster: Roster; thread: T
   const { active, groupId, inGroup, activeBotId, activeGroupId } = roster;
   const { activeSnapshot, view, rowIndexOf, resolveTranscriptMemberName, personOf } = thread;
   const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([]);
-  const [replyTarget, setReplyTarget] = useState<MessageItem | null>(null);
+  const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
   const [rewindTarget, setRewindTarget] = useState<MessageItem | null>(null);
   const [rewindArtifacts, setRewindArtifacts] = useState<{ id: string; name: string }[]>([]);
   // `key` re-seeds the composer draft: once when rewind starts, again when a failed send
@@ -32,6 +42,7 @@ export function useComposerDraft({ roster, thread }: { roster: Roster; thread: T
   } | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null);
+  const composer = useRef<ComposerHandle | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dismissedRunErrorIds, setDismissedRunErrorIds] =
     useState<ReadonlySet<string>>(readSeenRunErrorIds);
@@ -48,9 +59,10 @@ export function useComposerDraft({ roster, thread }: { roster: Roster; thread: T
     rememberSeenRunErrorId(runId);
   }, []);
   const replyTargetName = activeReplyTarget
-    ? activeReplyTarget.role === "user"
-      ? (personOf(activeReplyTarget)?.name ?? t`You`)
-      : (resolveTranscriptMemberName(activeReplyTarget.botId) ?? active?.name ?? t`Bot`)
+    ? (activeReplyTarget.drawing?.title ??
+      (activeReplyTarget.role === "user"
+        ? (personOf(activeReplyTarget)?.name ?? t`You`)
+        : (resolveTranscriptMemberName(activeReplyTarget.botId) ?? active?.name ?? t`Bot`)))
     : undefined;
   const rewindIndex = activeRewindTarget ? (rowIndexOf.get(activeRewindTarget.id) ?? -1) : -1;
   const rewindRemovedCount =
@@ -144,6 +156,7 @@ export function useComposerDraft({ roster, thread }: { roster: Roster; thread: T
     attachmentNotice,
     setAttachmentNotice,
     fileInputRef,
+    composer,
     onAttachmentPick,
     removeAttachment,
     setReplyTarget,

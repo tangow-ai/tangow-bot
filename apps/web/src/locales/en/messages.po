@@ -5132,3 +5132,40 @@ msgstr "Your turn"
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
+
+#: src/pages/shell/home-widgets.tsx:31
+#: src/pages/shell/library.tsx:479
+msgid "iOS widgets"
+msgstr "iOS widgets"
+
+#: src/pages/shell/library.tsx:110
+msgid "Shown"
+msgstr "Shown"
+
+#: src/pages/shell/library.tsx:489
+msgid "New widget"
+msgstr "New widget"
+
+#: src/pages/shell/home-widgets.tsx:31
+msgid "Chosen by {bot}"
+msgstr "Chosen by {bot}"
+
+#: src/pages/shell/library.tsx:464
+msgid "I’d like a new iOS widget."
+msgstr "I’d like a new iOS widget."
+
+#: src/pages/shell/home-widgets.tsx:209
+msgid "In the widget “{title}”: "
+msgstr "In the widget “{title}”: "
+
+#: src/pages/shell/widget-block.tsx:327
+msgid "Nothing to report"
+msgstr "Nothing to report"
+
+#: src/pages/shell/home-widgets.tsx:296
+msgid "On the Home Screen, content chosen by {bot} will replace it."
+msgstr "On the Home Screen, content chosen by {bot} will replace it."
+
+#: src/pages/shell/home-widgets.tsx:294
+msgid "Delete “{title}”?"
+msgstr "Delete “{title}”?"

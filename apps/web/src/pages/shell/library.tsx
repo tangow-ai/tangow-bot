@@ -2,27 +2,24 @@ import { plural } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Space } from "@tangow/contracts";
 import { EntryId } from "@tangow/contracts";
-import {
-  isPreviewablePdf,
-  libraryPreviewFamily,
-  opensInReader,
-  threadTimeMarkerLabel,
-} from "@tangow/core";
+import { isPreviewablePdf, libraryPreviewFamily, opensInReader } from "@tangow/core";
+import type { HomeCard } from "@tangow/core/home-widget/library";
+import { homeWidgetShelf } from "@tangow/core/home-widget/library";
+import { sizes, suggestionCard } from "@tangow/ui-tokens";
 import {
   Button,
+  cn,
   Dialog,
   DialogContent,
   DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuTrigger,
   Spinner,
 } from "@tangow/ui-web";
-import { Check, ChevronDown, Library } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, ChevronDown, Library, Plus } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArtifactFileCard, MarkdownPreviewDialog } from "../../components/ArtifactFileCard";
 import { SectionIcon } from "../../components/section-icon";
@@ -38,10 +35,20 @@ import {
 import { openPdfInTab, pdfOpening } from "../../lib/pdf-open";
 import { relativeTime } from "../../lib/relative-time";
 import { rpc } from "../../lib/rpc";
+import type { HomeWidgets } from "./home-widgets";
+import { homeCardTitle } from "./home-widgets";
 import { ImageViewer } from "./image-viewer";
 import { threadJumpLocation } from "./layout";
-import { CardPreview, targetOf } from "./library-card-preview";
+import { CardPreview, HomeCardPreview, targetOf } from "./library-card-preview";
+import { newClientNonce } from "./use-thread-send";
+import { VersionPicker } from "./version-picker";
 import { WidgetViewer } from "./widget-block";
+
+const WidgetIdeas = lazy(() => import("./widget-ideas"));
+
+const SHELF =
+  "-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3.5 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] md:-mx-8 md:scroll-px-8 md:px-8 [&::-webkit-scrollbar]:hidden";
+const SHELF_TITLE = "flex items-center gap-2 pb-3 text-shelf-title text-foreground";
 
 /** The Library rides on the history entry like Your turn, so Back leaves it. */
 export function useLibraryView() {
@@ -83,24 +90,44 @@ function useLibraryResults(spaceIds: readonly string[]) {
   return { results, load };
 }
 
-function LibraryCard({ object, onOpen }: { object: LibraryObject; onOpen: () => void }) {
-  const { i18n } = useLingui();
-  const meta =
+function LibraryCard({
+  object,
+  onOpen,
+  character,
+}: {
+  object: LibraryObject | HomeCard;
+  onOpen: () => void;
+  character?: string | null;
+}) {
+  const { t, i18n } = useLingui();
+  const home = "isDefault" in object;
+  const title = home ? homeCardTitle(object) : object.name;
+  const versions =
     object.versions.length > 1
       ? plural(object.versions.length, { one: "# version", other: "# versions" })
-      : (object.botName ?? relativeTime(object.createdAt, i18n.locale || "en"));
+      : null;
+  const meta = home
+    ? [object.shown && t`Shown`, versions].filter(Boolean).join(" · ") || object.botName
+    : (versions ?? object.botName ?? relativeTime(object.createdAt, i18n.locale || "en"));
   return (
-    <li className="w-library-card shrink-0 snap-start">
+    <li
+      className="shrink-0 snap-start max-w-full"
+      style={{ width: home ? sizes.libraryCard * 2 + suggestionCard.gap : sizes.libraryCard }}
+    >
       <button
         type="button"
         data-testid="library-card"
         onClick={onOpen}
         className="rk-press flex w-full flex-col rounded-card text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <CardPreview object={object} />
-        <span className="mt-2.5 flex min-h-15 flex-col">
+        {home ? (
+          <HomeCardPreview card={object} title={title} character={character} />
+        ) : (
+          <CardPreview object={object} />
+        )}
+        <span className={cn("mt-2.5 flex max-w-full flex-col", !home && "min-h-15")}>
           <span dir="auto" className="line-clamp-2 text-title text-pretty text-foreground">
-            {object.name}
+            {title}
           </span>
           <span dir="auto" className="mt-px truncate text-meta text-muted-foreground">
             {meta}
@@ -108,53 +135,6 @@ function LibraryCard({ object, onOpen }: { object: LibraryObject; onOpen: () => 
         </span>
       </button>
     </li>
-  );
-}
-
-/** A pile's versions, newest first, to pick the one the viewer shows. */
-function VersionPicker({
-  versions,
-  at,
-  onPick,
-  className,
-}: {
-  versions: LibraryObject["versions"];
-  at: number;
-  onPick: (index: number) => void;
-  className?: string;
-}) {
-  const { t, i18n } = useLingui();
-  const total = versions.length;
-  const label = t`Version ${total - at} of ${total}`;
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button variant="capsuleSecondary" size="capsule" className={className} />}
-      >
-        {/* A phone shows the version alone, so the way back to the conversation fits beside it;
-            its name keeps both, so the visible word still reaches voice control. */}
-        <span className="max-sm:sr-only">{label} </span>
-        <span className="sm:hidden">{t`v${total - at}`}</span>
-        <ChevronDown aria-hidden />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-auto min-w-(--anchor-width)">
-        <DropdownMenuRadioGroup value={at} onValueChange={(index: number) => onPick(index)}>
-          {versions.map((version, index) => (
-            <DropdownMenuRadioItem key={version.id} value={index} closeOnClick>
-              <span className="text-muted-foreground tabular-nums">{t`v${total - index}`}</span>
-              <span className="whitespace-nowrap">
-                {threadTimeMarkerLabel(version.createdAt, {
-                  locale: i18n.locale || "en",
-                  today: t`Today`,
-                  yesterday: t`Yesterday`,
-                  withTime: true,
-                })}
-              </span>
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 
@@ -271,7 +251,9 @@ export function LibraryPage({
   spaces,
   userId,
   openSpaceChat,
+  widgets,
 }: {
+  widgets: HomeWidgets;
   spaces: readonly Space[];
   userId: string | undefined;
   openSpaceChat: (spaceId: string, path: string) => void;
@@ -285,6 +267,7 @@ export function LibraryPage({
     .map((space) => space.id);
   const { results, load } = useLibraryResults(shownIds);
   const library = buildLibrary(spaces, filter, results);
+  const widgetShelf = homeWidgetShelf(widgets.library, filter === ALL_SPACES ? undefined : filter);
   const showNames = filter === ALL_SPACES && spaces.length > 1;
   const filterName =
     filter === ALL_SPACES ? t`All spaces` : spaces.find((s) => s.id === filter)?.name;
@@ -294,9 +277,14 @@ export function LibraryPage({
   };
   // Spaces answer one by one: the page shows what has come, and speaks only once all have.
   const states = library.map((entry) => entry.state);
+  const loadingWidgets = widgets.library === undefined && !widgets.failed;
   const loading = states.every((state) => state === "loading");
+  const spinner = <Spinner className="mx-auto mt-16 text-muted-foreground" />;
   const allFailed = states.length > 0 && states.every((state) => state === "error");
   const empty =
+    !widgetShelf &&
+    !widgets.failed &&
+    widgets.library !== undefined &&
     states.length > 0 &&
     states.every((state) => state === "ready") &&
     library.every((entry) => entry.shelves.length === 0);
@@ -356,89 +344,100 @@ export function LibraryPage({
             </DropdownMenu>
           ) : null}
         </h1>
-        {loading ? <Spinner className="mx-auto mt-16 text-muted-foreground" /> : null}
-        {allFailed ? (
-          <div
-            role="alert"
-            className="flex items-center gap-3 pt-6 text-body text-muted-foreground"
-          >
-            <Trans>Could not load the Library.</Trans>
-            <Button variant="capsuleSecondary" size="capsule" onClick={() => load(shownIds)}>
-              {t`Retry`}
-            </Button>
-          </div>
-        ) : null}
-        {empty ? (
-          <div className="flex animate-arrive flex-col items-center gap-3.5 pt-18 text-center">
-            <span className="grid size-16 place-items-center rounded-full bg-muted text-muted-foreground">
-              <Library className="size-7" aria-hidden />
-            </span>
-            <p className="max-w-65 text-body text-balance text-muted-foreground">
-              <Trans>What your bots make shows up here.</Trans>
-            </p>
-          </div>
-        ) : null}
-        {allFailed
-          ? null
-          : library.map(({ space, state, shelves }) => (
-              <div key={space.id} data-testid="library-space" className="pt-8">
-                {showNames && shelves.length > 0 ? (
-                  <p dir="auto" className="pb-2 text-meta text-muted-foreground">
-                    {space.name}
-                  </p>
-                ) : null}
-                {state === "error" ? (
-                  <div
-                    role="alert"
-                    className="flex items-center gap-3 text-body text-muted-foreground"
-                  >
-                    {t`Could not load ${space.name}.`}
-                    <Button
-                      variant="capsuleSecondary"
-                      size="capsule"
-                      onClick={() => load([space.id])}
+        {/* Reveal the shelves together so the examples never push the files down. */}
+        <Suspense fallback={spinner}>
+          {widgetShelf ? <WidgetShelf shelf={widgetShelf} widgets={widgets} /> : null}
+          {(loading || loadingWidgets) && !widgetShelf ? spinner : null}
+          {allFailed || widgets.failed ? (
+            <div
+              role="alert"
+              className="flex items-center gap-3 pt-6 text-body text-muted-foreground"
+            >
+              <Trans>Could not load the Library.</Trans>
+              <Button
+                variant="capsuleSecondary"
+                size="capsule"
+                onClick={() => {
+                  if (allFailed) load(shownIds);
+                  void widgets.refresh();
+                }}
+              >
+                {t`Retry`}
+              </Button>
+            </div>
+          ) : null}
+          {empty ? (
+            <div className="flex animate-arrive flex-col items-center gap-3.5 pt-18 text-center">
+              <span className="grid size-16 place-items-center rounded-full bg-muted text-muted-foreground">
+                <Library className="size-7" aria-hidden />
+              </span>
+              <p className="max-w-65 text-body text-balance text-muted-foreground">
+                <Trans>What your bots make shows up here.</Trans>
+              </p>
+            </div>
+          ) : null}
+          {allFailed || loadingWidgets
+            ? null
+            : library.map(({ space, state, shelves }) => (
+                <div key={space.id} data-testid="library-space" className="pt-8">
+                  {showNames && shelves.length > 0 ? (
+                    <p dir="auto" className="pb-2 text-meta text-muted-foreground">
+                      {space.name}
+                    </p>
+                  ) : null}
+                  {state === "error" ? (
+                    <div
+                      role="alert"
+                      className="flex items-center gap-3 text-body text-muted-foreground"
                     >
-                      {t`Retry`}
-                    </Button>
-                  </div>
-                ) : null}
-                {shelves.map((shelf) => {
-                  const icon = space.botSections.find(
-                    (section) => `section:${section.id}` === shelf.key,
-                  )?.icon;
-                  return (
-                    <div key={shelf.key} className="pb-6">
-                      {shelf.titled ? (
-                        <h2 className="flex items-center gap-2 pb-3 text-shelf-title text-foreground">
-                          {icon ? (
-                            <SectionIcon id={icon} className="size-library-shelf-icon" />
-                          ) : null}
-                          <span dir="auto" className="min-w-0 truncate">
-                            {shelf.key === "unassigned"
-                              ? t`Other`
-                              : shelf.key === "bots"
-                                ? t`Bots`
-                                : shelf.title}
-                          </span>
-                          <span className="text-body font-normal text-muted-foreground tabular-nums">
-                            {shelf.bots.length}
-                          </span>
-                        </h2>
-                      ) : null}
-                      <ul className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3.5 overflow-x-auto px-4 py-1.5 [scrollbar-width:none] md:-mx-8 md:scroll-px-8 md:px-8 [&::-webkit-scrollbar]:hidden">
-                        {shelf.bots.map((object) => (
-                          <LibraryCard
-                            key={object.id}
-                            object={object}
-                            onOpen={() => open(object)}
-                          />
-                        ))}
-                      </ul>
+                      {t`Could not load ${space.name}.`}
+                      <Button
+                        variant="capsuleSecondary"
+                        size="capsule"
+                        onClick={() => load([space.id])}
+                      >
+                        {t`Retry`}
+                      </Button>
                     </div>
-                  );
-                })}
-              </div>
-            ))}
+                  ) : null}
+                  {shelves.map((shelf) => {
+                    const icon = space.botSections.find(
+                      (section) => `section:${section.id}` === shelf.key,
+                    )?.icon;
+                    return (
+                      <div key={shelf.key} className="pb-6">
+                        {shelf.titled ? (
+                          <h2 className={SHELF_TITLE}>
+                            {icon ? (
+                              <SectionIcon id={icon} className="size-library-shelf-icon" />
+                            ) : null}
+                            <span dir="auto" className="min-w-0 truncate">
+                              {shelf.key === "unassigned"
+                                ? t`Other`
+                                : shelf.key === "bots"
+                                  ? t`Bots`
+                                  : shelf.title}
+                            </span>
+                            <span className="text-body font-normal text-muted-foreground tabular-nums">
+                              {shelf.bots.length}
+                            </span>
+                          </h2>
+                        ) : null}
+                        <ul className={SHELF}>
+                          {shelf.bots.map((object) => (
+                            <LibraryCard
+                              key={object.id}
+                              object={object}
+                              onOpen={() => open(object)}
+                            />
+                          ))}
+                        </ul>
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+        </Suspense>
       </div>
       {opened ? (
         <LibraryViewer
@@ -447,6 +446,86 @@ export function LibraryPage({
           onShow={viewInConversation}
         />
       ) : null}
+    </section>
+  );
+}
+
+type WidgetShelfData = NonNullable<ReturnType<typeof homeWidgetShelf>>;
+
+function WidgetShelf({
+  shelf: { primary, cards },
+  widgets,
+}: {
+  shelf: WidgetShelfData;
+  widgets: HomeWidgets;
+}) {
+  const { t } = useLingui();
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  // Only the shelf that sent the request can open chat, using its current conversation.
+  const openChat = useRef<HomeWidgets["openChat"] | null>(null);
+  useLayoutEffect(() => {
+    openChat.current = widgets.openChat;
+    return () => {
+      openChat.current = null;
+    };
+  }, [widgets.openChat]);
+  async function create() {
+    setSending(true);
+    setFailed(false);
+    try {
+      await rpc.threads.send(
+        {
+          botId: primary.botId,
+          text: t`I’d like a new iOS widget.`,
+          clientNonce: newClientNonce(),
+        },
+        { context: { spaceId: primary.spaceId } },
+      );
+      openChat.current?.({ target: primary });
+    } catch {
+      setFailed(true);
+    } finally {
+      setSending(false);
+    }
+  }
+  return (
+    <section className="pt-6">
+      <h2 className={cn(SHELF_TITLE, "pb-0")}>
+        {t`iOS widgets`}
+        {cards.length ? (
+          <span className="text-body font-normal text-muted-foreground tabular-nums">
+            {cards.length}
+          </span>
+        ) : null}
+        <Button
+          variant="roundIcon"
+          size="roundIcon"
+          className="ms-auto pointer-coarse:size-mobile-stack"
+          aria-label={t`New widget`}
+          disabled={sending}
+          onClick={create}
+        >
+          <Plus className="size-5" />
+        </Button>
+      </h2>
+      {failed ? (
+        <p role="alert" className="text-meta text-destructive">{t`Failed to send message`}</p>
+      ) : null}
+      {cards.length ? (
+        <ul className={SHELF}>
+          {cards.map((card) => (
+            <LibraryCard
+              key={card.id}
+              object={card}
+              character={widgets.character}
+              onOpen={() => widgets.open({ id: card.id })}
+            />
+          ))}
+        </ul>
+      ) : (
+        <WidgetIdeas className={cn(SHELF, "gap-3")} primary={primary} openChat={widgets.openChat} />
+      )}
     </section>
   );
 }

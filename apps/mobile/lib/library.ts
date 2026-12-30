@@ -1,5 +1,6 @@
 import type { HomeWidgetLibrary, LibraryArtifact } from "@tangow/contracts";
 import { groupLibraryShelves, libraryPreviewFamily, opensInReader } from "@tangow/core";
+import { homeWidgetShelf } from "@tangow/core/home-widget";
 import type { MobileSpace } from "./api";
 import type { MobileArtifactTarget } from "./artifact-open";
 import type { HomeCard } from "./home-widgets";
@@ -63,16 +64,9 @@ export function libraryView(
   // A space not in `spaces.list` answers with the default space's objects: the first read wins.
   const seen = new Set<string>();
   const items: LibraryItem[] = [];
-  // The server already orders shown widgets first and assigns the default to the primary space.
-  const available =
-    library?.widgets.filter((card) => !card.isDefault || card.html !== null || card.shown) ?? [];
-  const cards = available.filter((card) => filter === ALL_SPACES || card.spaceId === filter);
-  // Ideas belong to a first-time user, never to a space filter that hid real cards.
-  if (
-    library?.primaryBot &&
-    library.widgets.some((widget) => widget.isDefault) &&
-    (cards.length > 0 || available.length === 0)
-  ) {
+  const widgets = homeWidgetShelf(library, filter === ALL_SPACES ? undefined : filter);
+  if (widgets) {
+    const { primary, cards } = widgets;
     items.push(
       {
         type: "title",
@@ -80,11 +74,11 @@ export function libraryView(
         title: t("iOS widgets"),
         icon: null,
         count: cards.length,
-        primary: library.primaryBot,
+        primary,
       },
       cards.length
         ? { type: "shelf", key: "widgets", entries: cards }
-        : { type: "ideas", key: "widgets:ideas", primary: library.primaryBot },
+        : { type: "ideas", key: "widgets:ideas", primary },
     );
   }
   let loading = false;

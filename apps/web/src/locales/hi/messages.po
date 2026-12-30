@@ -1672,7 +1672,7 @@ msgstr "बातचीत साफ़ नहीं की जा सकी"
 
 #: src/components/ComputerUpdateProgress.tsx:196
 msgid "Could not complete action"
-msgstr ""
+msgstr "कार्रवाई पूरी नहीं हो सकी"
 
 #: src/pages/McpOAuthCallback.tsx:43
 msgid "Could not complete OAuth"
@@ -5132,3 +5132,40 @@ msgstr ""
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
+
+#: src/pages/shell/home-widgets.tsx:31
+#: src/pages/shell/library.tsx:479
+msgid "iOS widgets"
+msgstr "iOS विजेट"
+
+#: src/pages/shell/library.tsx:110
+msgid "Shown"
+msgstr "दिख रहा है"
+
+#: src/pages/shell/library.tsx:489
+msgid "New widget"
+msgstr "नया विजेट"
+
+#: src/pages/shell/home-widgets.tsx:31
+msgid "Chosen by {bot}"
+msgstr "{bot} की पसंद"
+
+#: src/pages/shell/library.tsx:464
+msgid "I’d like a new iOS widget."
+msgstr "मुझे एक नया iOS विजेट चाहिए।"
+
+#: src/pages/shell/home-widgets.tsx:209
+msgid "In the widget “{title}”: "
+msgstr "“{title}” विजेट में: "
+
+#: src/pages/shell/widget-block.tsx:327
+msgid "Nothing to report"
+msgstr "कोई नई जानकारी नहीं है"
+
+#: src/pages/shell/home-widgets.tsx:296
+msgid "On the Home Screen, content chosen by {bot} will replace it."
+msgstr "होम स्क्रीन पर इसकी जगह {bot} की चुनी हुई सामग्री दिखेगी।"
+
+#: src/pages/shell/home-widgets.tsx:294
+msgid "Delete “{title}”?"
+msgstr "“{title}” मिटाएँ?"

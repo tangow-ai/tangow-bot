@@ -1672,7 +1672,7 @@ msgstr "대화 내용을 비우지 못했습니다."
 
 #: src/components/ComputerUpdateProgress.tsx:196
 msgid "Could not complete action"
-msgstr ""
+msgstr "작업을 완료할 수 없습니다"
 
 #: src/pages/McpOAuthCallback.tsx:43
 msgid "Could not complete OAuth"
@@ -5132,3 +5132,40 @@ msgstr ""
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
+
+#: src/pages/shell/home-widgets.tsx:31
+#: src/pages/shell/library.tsx:479
+msgid "iOS widgets"
+msgstr "iOS 위젯"
+
+#: src/pages/shell/library.tsx:110
+msgid "Shown"
+msgstr "표시 중"
+
+#: src/pages/shell/library.tsx:489
+msgid "New widget"
+msgstr "새 위젯"
+
+#: src/pages/shell/home-widgets.tsx:31
+msgid "Chosen by {bot}"
+msgstr "{bot}의 선택"
+
+#: src/pages/shell/library.tsx:464
+msgid "I’d like a new iOS widget."
+msgstr "새 iOS 위젯을 만들어 주세요."
+
+#: src/pages/shell/home-widgets.tsx:209
+msgid "In the widget “{title}”: "
+msgstr "“{title}” 위젯에서: "
+
+#: src/pages/shell/widget-block.tsx:327
+msgid "Nothing to report"
+msgstr "새로운 소식 없음"
+
+#: src/pages/shell/home-widgets.tsx:296
+msgid "On the Home Screen, content chosen by {bot} will replace it."
+msgstr "홈 화면에 {bot}이 선택한 콘텐츠가 대신 표시됩니다."
+
+#: src/pages/shell/home-widgets.tsx:294
+msgid "Delete “{title}”?"
+msgstr "“{title}”을 삭제할까요?"

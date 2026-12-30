@@ -1672,7 +1672,7 @@ msgstr "Sohbet temizlenemedi"
 
 #: src/components/ComputerUpdateProgress.tsx:196
 msgid "Could not complete action"
-msgstr ""
+msgstr "İşlem tamamlanamadı"
 
 #: src/pages/McpOAuthCallback.tsx:43
 msgid "Could not complete OAuth"
@@ -5132,3 +5132,40 @@ msgstr ""
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
+
+#: src/pages/shell/home-widgets.tsx:31
+#: src/pages/shell/library.tsx:479
+msgid "iOS widgets"
+msgstr "iOS araç takımları"
+
+#: src/pages/shell/library.tsx:110
+msgid "Shown"
+msgstr "Gösteriliyor"
+
+#: src/pages/shell/library.tsx:489
+msgid "New widget"
+msgstr "Yeni araç takımı"
+
+#: src/pages/shell/home-widgets.tsx:31
+msgid "Chosen by {bot}"
+msgstr "{bot} seçti"
+
+#: src/pages/shell/library.tsx:464
+msgid "I’d like a new iOS widget."
+msgstr "Yeni bir iOS araç takımı istiyorum."
+
+#: src/pages/shell/home-widgets.tsx:209
+msgid "In the widget “{title}”: "
+msgstr "“{title}” araç takımında: "
+
+#: src/pages/shell/widget-block.tsx:327
+msgid "Nothing to report"
+msgstr "Yeni bir şey yok"
+
+#: src/pages/shell/home-widgets.tsx:296
+msgid "On the Home Screen, content chosen by {bot} will replace it."
+msgstr "Ana Ekran’da bunun yerine {bot} tarafından seçilen içerik gösterilecek."
+
+#: src/pages/shell/home-widgets.tsx:294
+msgid "Delete “{title}”?"
+msgstr "“{title}” silinsin mi?"

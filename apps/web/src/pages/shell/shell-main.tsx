@@ -342,6 +342,7 @@ export function ShellMain({
                 onRunErrorPresented={draft.handleRunErrorPresented}
                 onDismissError={draft.dismissComposerError}
                 sending={send.sending}
+                ref={draft.composer}
                 fileInputRef={draft.fileInputRef}
                 onAttachmentPick={draft.onAttachmentPick}
                 onRemoveAttachment={draft.removeAttachment}
