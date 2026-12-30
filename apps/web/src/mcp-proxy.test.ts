@@ -144,4 +144,22 @@ describe("Vite proxy of /mcp", () => {
     }
     expect(hits).toEqual([]);
   });
+
+  it("refuses framing of the sign-in and authorization pages only", async () => {
+    const framing = async (target: string) =>
+      (await fetch(`${bases.get("preview")}${target}`)).headers.get("content-security-policy");
+    for (const target of [
+      "/oauth/consent?client_id=a",
+      "/oauth/space",
+      "/sign-in?redirect=/app",
+      "/sign-in/",
+      "/Sign-In",
+      "/%6Fauth/consent",
+    ]) {
+      expect.soft(await framing(target), target).toBe("frame-ancestors 'none'");
+    }
+    for (const target of ["/", "/app/bots", "/mcp/oauth/callback"]) {
+      expect.soft(await framing(target), target).toBeNull();
+    }
+  });
 });
