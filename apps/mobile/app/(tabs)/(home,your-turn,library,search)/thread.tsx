@@ -1638,6 +1638,15 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
         .then((token) => resumeLiveNotifications(currentApiBase(), token, selectedSpaceId() ?? ""))
         .catch(() => undefined);
       if (isCurrentTarget(botTarget, groupTarget)) {
+        // A delivered reply leaves the around-page. The inverted live list mounts at the latest message.
+        if (pinnedAroundRef.current) {
+          pinnedAroundRef.current = null;
+          jumpScrollTarget.current = null;
+          expandedHistoryThread.current = null;
+          scrollBehavior.current.jumpToLatest();
+          setThreadScrollState(scrollBehavior.current.state());
+          router.setParams({ messageId: undefined });
+        }
         await refresh();
       }
     } catch (err) {
