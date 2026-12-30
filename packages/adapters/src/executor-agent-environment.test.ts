@@ -48,6 +48,7 @@ type Options = {
   allBots?: boolean;
   nonMember?: boolean;
   outsideSteering?: "initial" | "in-flight";
+  conversation?: "clean" | "outside" | "reset" | "batch" | "report" | "handoff" | "late";
   unshare?: boolean;
   helper?:
     | "launch"
@@ -179,6 +180,10 @@ async function execute(options: Options = {}) {
       expect(request.tools.map((tool) => tool.name)).toContain("shell");
       if (options.editRoutine === "before-command") await editRoutine();
       outputs.push(await request.executeTool!("shell", { command: "cat example.txt" }, "one"));
+      if (options.conversation === "late") {
+        await appendReply(previous!, run.sessionId);
+        outputs.push(await request.executeTool!("shell", { command: "cat example.txt" }, "two"));
+      }
       if (options.helper === "live-webhook") {
         await deliver("webhook");
         expect(await request.claimSteering!([])).toHaveLength(1);
@@ -215,8 +220,8 @@ async function execute(options: Options = {}) {
     secrets: [],
   } as unknown as Parameters<typeof createRunExecutor>[0]);
 
-  const makeRun = async (runTrigger = trigger) => {
-    const seeded = await person.seedRun(bot, { status: "queued" });
+  const makeRun = async (runTrigger = trigger, target = bot) => {
+    const seeded = await person.seedRun(target, { status: "queued" });
     const source = options.source && (await appendMessage(seeded.sessionId, options.source));
     return prisma.run.update({
       where: { id: seeded.id },
@@ -236,6 +241,16 @@ async function execute(options: Options = {}) {
         sessionId: SessionId.parse(sessionId),
         botId: bot.id,
         payload: { source, blocks: [{ kind: "text", text: "Check the file" }] },
+      }),
+    );
+  const appendReply = (author: { id: string; botId: string }, sessionId: string) =>
+    prisma.$transaction((tx) =>
+      appendSessionEntryInTransaction(tx, {
+        type: "assistant.text",
+        sessionId: SessionId.parse(sessionId),
+        botId: author.botId,
+        runId: author.id,
+        payload: { blocks: [{ kind: "text", text: "File checked" }] },
       }),
     );
   const appendOutside = async (target: { id: string; sessionId: string }, pending = false) => {
@@ -268,7 +283,67 @@ async function execute(options: Options = {}) {
     expect(outcome.status, outcome.error ?? undefined).toBe(status);
   }
 
-  let run = await makeRun();
+  const turn = options.conversation;
+  const target = { ...bot };
+  const other = turn === "handoff" ? await person.seedBot(spaceId, computer.id) : null;
+  if (other) {
+    const group = await prisma.chatGroup.create({
+      data: {
+        spaceId,
+        userId: person.userId,
+        name: "Test group",
+        members: { create: [{ botId: bot.id }, { botId: other.id }] },
+      },
+    });
+    const thread = await prisma.thread.create({
+      data: { spaceId, userId: person.userId, groupId: group.id },
+    });
+    target.threadId = thread.id;
+  }
+  const prior = turn && (await makeRun("user", target));
+  const outside = turn && turn !== "clean" && turn !== "handoff";
+  if (prior && outside) await appendMessage(prior.sessionId, "channel");
+  const previous = turn === "batch" ? await makeRun("follow_up", target) : prior || null;
+  let run = await makeRun(trigger, target);
+  if (previous && turn !== "late") {
+    if (turn === "report") {
+      const helper = await makeRun("helper", target);
+      await prisma.run.update({ where: { id: helper.id }, data: { parentRunId: previous.id } });
+      await prisma.$transaction((tx) =>
+        appendSessionEntryInTransaction(tx, {
+          type: "helper.report",
+          sessionId: SessionId.parse(run.sessionId),
+          botId: helper.botId,
+          payload: { helperId: helper.id, profile: null, status: "completed", report: "Done" },
+        }),
+      );
+    } else if (other) {
+      const handoff = await prisma.$transaction((tx) =>
+        appendSessionEntryInTransaction(tx, {
+          type: "handoff",
+          sessionId: SessionId.parse(run.sessionId),
+          botId: previous.botId,
+          runId: previous.id,
+          payload: { fromBotId: previous.botId, toBotId: other.id, text: "Check the file", hop: 1 },
+        }),
+      );
+      const receiver = await makeRun("follow_up", { ...other, threadId: target.threadId });
+      await prisma.run.update({
+        where: { id: receiver.id },
+        data: { sourceMessageId: handoff.id },
+      });
+      await appendReply(receiver, run.sessionId);
+    } else {
+      await appendReply(previous, run.sessionId);
+    }
+    if (turn === "reset") {
+      const source = await appendMessage(run.sessionId, "app");
+      run = await prisma.run.update({
+        where: { id: run.id },
+        data: { sourceMessageId: source.id },
+      });
+    }
+  }
   if (options.editRoutine === "before-run") await editRoutine();
   if (options.outsideSteering === "initial") await appendOutside(run);
   if (options.unshare) {
@@ -348,6 +423,36 @@ const cases: Array<[string, Options, boolean]> = [
   ["a skill", { trigger: "skill" }, true],
   ["an in-app follow-up", { trigger: "follow_up", source: "app" }, true],
   ["a trusted routine", { trigger: "routine" }, true],
+  [
+    "a reply with in-app context",
+    { trigger: "follow_up", source: "app", conversation: "clean" },
+    true,
+  ],
+  [
+    "a reply with outside context",
+    { trigger: "follow_up", source: "app", conversation: "outside" },
+    false,
+  ],
+  [
+    "a new request after the reply",
+    { trigger: "follow_up", source: "app", conversation: "reset" },
+    true,
+  ],
+  [
+    "a reply to a mixed batch",
+    { trigger: "follow_up", source: "app", conversation: "batch" },
+    false,
+  ],
+  [
+    "a helper report with outside context",
+    { trigger: "follow_up", source: "app", conversation: "report" },
+    false,
+  ],
+  [
+    "a group handoff and reply",
+    { trigger: "follow_up", source: "app", conversation: "handoff" },
+    true,
+  ],
   ["an untrusted routine", { trigger: "routine", untrustedPrompt: true }, false],
   [
     "a queued MCP routine edited by its owner",
@@ -479,4 +584,10 @@ it("stops supplying environment secrets after an in-flight routine edit through 
   expect(instructions).toContain(name);
   expect(commands).toHaveLength(1);
   expect(commands[0]?.env ?? {}).toEqual({});
+});
+
+it("rechecks a trusted routine's shell credentials when the conversation changes", async () => {
+  const { instructions, commands } = await execute({ trigger: "routine", conversation: "late" });
+  expect(instructions).toContain(name);
+  expect(commands.map(({ env }) => env)).toEqual([{ [name]: value }, undefined]);
 });

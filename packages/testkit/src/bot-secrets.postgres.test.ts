@@ -1502,6 +1502,41 @@ describeIntegration("reusable credential lifecycle", () => {
       },
     );
 
+    it.each(["app", "channel"] as const)(
+      "checks saved-login access after a reply informed by a %s message",
+      async (source) => {
+        const { run, thread, me } = await fromOwner(`login-reply-${source}`);
+        const { prisma } = handles;
+        const message = (source: "app" | "channel") =>
+          createThreadMessage(prisma, {
+            threadId: thread.id,
+            role: "user",
+            source,
+            blocks: [{ kind: "text", text: "Check the page" }],
+          });
+        await message(source);
+        const request = await message("app");
+        await prisma.$transaction((tx) =>
+          appendSessionEntryInTransaction(tx, {
+            sessionId: SessionId.parse(thread.sessionId),
+            botId: run.botId,
+            runId: run.id,
+            type: "assistant.text",
+            payload: { blocks: [{ kind: "text", text: "Page checked" }] },
+          }),
+        );
+        const access = (sourceMessageId: string) =>
+          runCanUseSiteLogin(
+            prisma,
+            { ...run, id: "next-run", trigger: "follow_up", sourceMessageId },
+            thread,
+            { botOwnerId: me.userId, trustedRoutine: false, steeredByOthers: false },
+          );
+        expect(await access(request.id)).toBe(source === "app");
+        expect(await access((await message("app")).id)).toBe(true);
+      },
+    );
+
     it.each(["default", "allow", "deny", "third-party"] as const)(
       "confines the password and respects an explicit approval rule (%s)",
       async (approval) => {
