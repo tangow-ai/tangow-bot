@@ -5414,7 +5414,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               }
             }
             const note = pictured
-              ? `The user sees this drawing in the conversation: don't send it again with show_widget.${steps ? ` Their iPhone app shows how to put it on the home screen. If they ask: ${steps}` : ""}`
+              ? `The user sees this drawing in the conversation.${steps ? " Under it, their iPhone app shows how to put it on the home screen: don't explain it yourself." : ""}`
               : steps && `Tell the user to ${steps}`;
             return finish({ ok: true, ...(choice && saved), ...(note && { note }) });
           }
