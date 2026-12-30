@@ -5,6 +5,7 @@ import {
   browserNavigateFromTool,
   browserSnapshotFromTool,
   parseBrowserActions,
+  redactBrowserFieldValues,
 } from "./browser-tools.js";
 import { filterPageBrowserTools, PAGE_BROWSER_TOOL_NAMES } from "./executor.js";
 import { FakeBrowserProvider } from "./fake-browser.js";
@@ -25,6 +26,23 @@ const computer: ComputerRef = {
 };
 
 describe("browser tools", () => {
+  it("masks the value by ref even when the label uses different JSON escaping", () => {
+    const name = 'Étiquette [e9] value="073"';
+    const label = String.raw`- textbox "\u00c9tiquette [e9] value=\"073\"" [e1]`;
+    const other = '- textbox "Other" [e9] value="073"';
+    const result = redactBrowserFieldValues(
+      {
+        tree: ["Order reference: 073", `${label} value="073" disabled`, other].join("\n"),
+        elements: [{ ref: "e1", role: "textbox", name, value: "073", disabled: true }],
+      },
+      new Set(["073"]),
+    );
+    expect(result).toEqual({
+      tree: ["Order reference: 073", `${label} value="[redacted]" disabled`, other].join("\n"),
+      elements: [{ ref: "e1", role: "textbox", name, value: "[redacted]", disabled: true }],
+    });
+  });
+
   it("parses click/fill/type actions and rejects bad batches", () => {
     expect(
       parseBrowserActions([
