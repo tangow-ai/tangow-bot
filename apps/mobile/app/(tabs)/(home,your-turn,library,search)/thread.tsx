@@ -730,7 +730,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   const currentBot = botId ? mentionBots.find((bot) => bot.id === botId) : undefined;
   // Your own thread with a bot shared with you: nothing here leads to its owner's screens.
   const shared = !inGroup && sharedWithMe(currentBot);
-  const displayName = currentBot?.name ?? name;
+  const displayName = currentBot?.name ?? currentGroup?.name ?? name;
   const notificationThreadId = snap?.threadId ?? currentBot?.threadId;
   activeThreadId.current = notificationThreadId;
   const [attachmentsRowWidth, setAttachmentsRowWidth] = useState<number | undefined>();
