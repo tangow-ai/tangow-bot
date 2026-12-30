@@ -39,10 +39,6 @@ export const ENTRY_ON_CHAIN = Prisma.sql`e.seq > COALESCE((
     WHERE r."sessionId" = e."sessionId" AND r.type = 'rewind' AND e.seq > p.seq AND e.seq < r.seq
   )`;
 
-export function isPostRunLine(type: string) {
-  return type === "skill.learnt" || type === "home_widget.deleted";
-}
-
 /** A `session_entries` row, as Prisma and `$queryRaw` both return it. */
 export interface SessionEntryRow {
   id: string;
@@ -294,7 +290,7 @@ export async function appendSessionEntryInTransaction(
   // snapshot taken after the session lock, so they see a cancel or a finish that committed while
   // this append waited.
   const runScoped = /^(run|assistant|tool)\./.test(entry.type);
-  const afterTheRun = isPostRunLine(entry.type);
+  const afterTheRun = entry.type === "skill.learnt" || entry.type === "home_widget.deleted";
   const written = await tx.$queryRaw<Array<{ fed: boolean }>>`
     WITH e AS (
       INSERT INTO session_entries (id, "sessionId", seq, "parentId", type, payload, "botId", "runId", "createdAt")
