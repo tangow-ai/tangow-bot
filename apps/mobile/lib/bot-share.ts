@@ -6,12 +6,12 @@ import type {
   Connection,
   ConnectionCatalogItem,
   McpServer,
+  Me,
   SpaceMembers,
 } from "@tangow/contracts";
 import type { ShareableApp } from "@tangow/core";
 import { givableSkills, shareableApps } from "@tangow/core";
 import { rpc } from "./api";
-import { readViewer } from "./bot-page";
 import { t } from "./i18n";
 
 /**
@@ -21,13 +21,14 @@ import { t } from "./i18n";
  */
 export type ShareSheet = {
   bot: Pick<Bot, "name" | "spaceId">;
+  primary: boolean;
   sharing: BotSharing;
   people: SpaceMembers["members"];
   skills: AgentSkillCatalogEntry[];
 };
 
 export async function readShareSheet(botId: string): Promise<ShareSheet> {
-  const [bot, me] = await Promise.all([rpc<Bot>("bots/get", { botId }), readViewer()]);
+  const [bot, me] = await Promise.all([rpc<Bot>("bots/get", { botId }), rpc<Me>("me")]);
   const [sharing, view, catalog] = await Promise.all([
     rpc<BotSharing>("bots/sharing", { botId }),
     rpc<SpaceMembers>("spaces/members", { spaceId: bot.spaceId }),
@@ -35,6 +36,7 @@ export async function readShareSheet(botId: string): Promise<ShareSheet> {
   ]);
   return {
     bot: { name: bot.name, spaceId: bot.spaceId },
+    primary: me.primaryBotId === botId,
     sharing,
     people: view.members.filter((member) => member.userId !== me.userId),
     skills: givableSkills(catalog),

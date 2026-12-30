@@ -258,6 +258,11 @@ export const RU_MESSAGES: Record<string, string> = {
   Copy: "Копировать",
   "Select text": "Выделить текст",
   More: "Ещё",
+  "Set {name} as primary bot?": "Сделать {name} основным ботом?",
+  "{name} will no longer be shared. Other people will lose access.":
+    "Общий доступ к боту {name} будет закрыт. Другие пользователи потеряют доступ.",
+  "Stop sharing": "Закрыть доступ",
+  "Set as primary": "Сделать основным ботом",
   "Set as primary bot": "Сделать основным ботом",
   "Could not set the primary bot": "Не удалось сделать бота основным",
   "Could not archive bot": "Не удалось заархивировать бота",

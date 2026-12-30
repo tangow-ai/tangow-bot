@@ -2,6 +2,7 @@ import type { Actor } from "@tangow/contracts";
 import { nextCronDate } from "@tangow/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bootstrapUserSpace } from "./bootstrap-user.js";
+import { setBotSharing } from "./bot-sharing.js";
 import type { PrismaClient } from "./client.js";
 import { createGroupRepos } from "./groups.js";
 import type { PgliteDatabase } from "./pglite.test-support.js";
@@ -103,6 +104,31 @@ describe("the primary bot pointer", () => {
 });
 
 describe("ensurePrimaryBot", () => {
+  it("skips a shared onboarding bot and makes a private Chief", async () => {
+    const owner = await person();
+    const shared = await createBot(owner, "Scout", { spawnKey: PRIMARY_BOT_SPAWN_KEY });
+    await prisma.user.update({ where: { id: owner.userId }, data: { primaryBotId: null } });
+    await setBotSharing(prisma, owner, { botId: shared.id, visibility: "space", userIds: [] });
+    const chief = await repos.ensurePrimaryBot(owner);
+    expect(await prisma.bot.findUniqueOrThrow({ where: { id: chief! } })).toMatchObject({
+      name: "Chief",
+      visibility: "private",
+    });
+    expect(await prisma.bot.findUniqueOrThrow({ where: { id: shared.id } })).toMatchObject({
+      visibility: "space",
+    });
+  });
+
+  it("adopts a private bot even when a shared bot comes first", async () => {
+    const owner = await person();
+    const shared = await createBot(owner, "Scout");
+    const kept = await createBot(owner, "Writer");
+    await prisma.user.update({ where: { id: owner.userId }, data: { primaryBotId: null } });
+    await setBotSharing(prisma, owner, { botId: shared.id, visibility: "space", userIds: [] });
+
+    expect(await repos.ensurePrimaryBot(owner)).toBe(kept.id);
+  });
+
   it("adopts the onboarding bot over earlier bots", async () => {
     const ana = await person();
     await createBot(ana, "Earlier");
@@ -146,18 +172,40 @@ describe("ensurePrimaryBot", () => {
 });
 
 describe("choosing and keeping the primary bot", () => {
+  it("refuses sharing a primary bot but lets its owner undo an existing share", async () => {
+    const owner = await person();
+    const { id: botId } = await createBot(owner, "Chief");
+    await expect(
+      setBotSharing(prisma, owner, { botId, visibility: "space", userIds: [] }),
+    ).rejects.toThrow(PrimaryBotError);
+    await prisma.bot.update({ where: { id: botId }, data: { visibility: "space" } });
+    await repos.ensurePrimaryBot(owner);
+    expect(await prisma.bot.findUniqueOrThrow({ where: { id: botId } })).toMatchObject({
+      visibility: "space",
+    });
+    await setBotSharing(prisma, owner, { botId, visibility: "private", userIds: [] });
+    expect(await prisma.bot.findUniqueOrThrow({ where: { id: botId } })).toMatchObject({
+      visibility: "private",
+    });
+  });
+
   it("moves the pointer to another eligible bot only", async () => {
     const ana = await person();
     const bob = await person();
     const first = await createBot(ana, "First");
     const second = await createBot(ana, "Second");
     const child = await createBot(ana, "Child", { parentBotId: first.id });
-    const bobs = await createBot(bob, "Bob's");
+    const bobs = await createBot(await joinSpaceOf(bob, ana), "Bob's");
+    await setBotSharing(
+      prisma,
+      { ...bob, spaceId: ana.spaceId },
+      { botId: bobs.id, visibility: "space", userIds: [] },
+    );
 
     await setPrimaryBot(prisma, ana.userId, second.id);
     expect(await pointer(ana)).toBe(second.id);
     await expect(setPrimaryBot(prisma, ana.userId, child.id)).rejects.toThrow(PrimaryBotError);
-    await expect(setPrimaryBot(prisma, ana.userId, bobs.id)).rejects.toThrow(PrimaryBotError);
+    await expect(setPrimaryBot(prisma, ana.userId, bobs.id, true)).rejects.toThrow(PrimaryBotError);
     expect(await pointer(ana)).toBe(second.id);
   }, 30_000);
 });

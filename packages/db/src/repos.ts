@@ -87,6 +87,7 @@ function mapBot(
     teamChatRules?: string;
     webhookSecretId?: string | null;
     spawnKey?: string | null;
+    visibility: string;
   },
   preview = "",
   status = "idle",
@@ -127,6 +128,7 @@ function mapBot(
     webhookConfigured: Boolean(bot.webhookSecretId),
     spawnKey: bot.spawnKey ?? null,
     isOwner: true,
+    isShared: bot.visibility !== "private",
   };
 }
 
@@ -677,15 +679,23 @@ export function createRepos(prisma: PrismaClient) {
       const spaceId = await personalSpaceId(prisma, actor.userId);
       if (!spaceId) return null;
       const candidates = await prisma.bot.findMany({
-        where: eligiblePrimaryBots(actor.userId, spaceId),
+        where: { ...eligiblePrimaryBots(actor.userId, spaceId), visibility: "private" },
         orderBy: [{ position: "asc" }, { createdAt: "asc" }],
         select: { id: true, spawnKey: true },
       });
       const adopted =
         candidates.find((bot) => bot.spawnKey === PRIMARY_BOT_SPAWN_KEY) ?? candidates[0];
-      if (adopted) {
-        await claimPrimaryBot(prisma, actor.userId, adopted.id);
-      } else {
+      if (!adopted || !(await claimPrimaryBot(prisma, actor.userId, adopted.id))) {
+        // A shared onboarding bot can still hold the key. Leave it shared and create a new Chief.
+        await prisma.bot.updateMany({
+          where: {
+            userId: actor.userId,
+            spaceId,
+            spawnKey: PRIMARY_BOT_SPAWN_KEY,
+            visibility: { not: "private" },
+          },
+          data: { spawnKey: null },
+        });
         // createBot claims the pointer for an eligible bot.
         await repos.createBot(
           { ...actor, spaceId },
