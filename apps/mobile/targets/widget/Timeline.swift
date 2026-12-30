@@ -109,6 +109,8 @@ extension ExtensionSession {
 }
 
 enum HomeTimeline {
+  private enum FetchError: Error { case notFound }
+
   private static var directory: URL { URL.cachesDirectory.appending(path: "home-widgets") }
   private static var defaultFile: URL { URL.cachesDirectory.appending(path: "home-widget.json") }
 
@@ -163,7 +165,10 @@ enum HomeTimeline {
       guard let current = try ExtensionSession.load() else { return signedOut() }
       guard current.owner == session.owner else { return [HomeEntry(.loading)] }
       guard case .success(let answer) = result else {
-        return cached?.entries(now: .now) ?? [HomeEntry(.loading)]
+        if let cached { return cached.entries(now: .now) }
+        // An older server has no widget endpoint.
+        if case .failure(FetchError.notFound) = result { return [HomeEntry(.empty)] }
+        return [HomeEntry(.loading)]
       }
       guard let json = answer else { return signedOut() }
       let schedule = HomeSchedule(json, cached: cached)
@@ -197,6 +202,7 @@ enum HomeTimeline {
     let (bytes, response) = try await client.bytes(for: request, delegate: NoRedirect())
     let status = (response as? HTTPURLResponse)?.statusCode
     if status == 401 { return nil }
+    if status == 404 { throw FetchError.notFound }
     guard status == 200 else { throw URLError(.badServerResponse) }
     var buffer = Data()
     for try await byte in bytes {
