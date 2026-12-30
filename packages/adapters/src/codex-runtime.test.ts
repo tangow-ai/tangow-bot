@@ -43,7 +43,13 @@ it.each([
 type Tool = { name?: string; type: string; description?: string; tools?: Tool[] };
 type ResponsesBody = {
   tools?: Tool[];
-  input: { tools?: Tool[]; call_id?: string; output?: string | { text: string }[] }[];
+  input: {
+    role?: string;
+    content?: unknown;
+    tools?: Tool[];
+    call_id?: string;
+    output?: string | { text: string }[];
+  }[];
 };
 
 function advertisedTools(body: ResponsesBody) {
@@ -286,5 +292,53 @@ it.skipIf(!existsSync(codexBinary() ?? ""))(
         .slice(1)
         .map((row) => JSON.parse(row.text)),
     ).toEqual([{ resources: [] }, { resourceTemplates: [] }]);
+  },
+);
+
+it.skipIf(!existsSync(codexBinary() ?? ""))(
+  "gives the pinned Codex a message sent while it works, without cutting its script short",
+  async () => {
+    const { url, requests } = await startProvider([
+      {
+        type: "custom_tool_call",
+        id: "call",
+        call_id: "look_up",
+        name: "exec",
+        input: "await tools.mcp__tangow__look_up({}); text(await tools.mcp__tangow__look_up({}))",
+      },
+    ]);
+    const photo = {
+      name: "wall.png",
+      mimeType: "image/png" as const,
+      data: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    };
+    const message = {
+      id: "steering",
+      messageId: "message",
+      text: "Include the train.",
+      images: [photo],
+    };
+    let calls = 0;
+    const events = codexRuntimeAt(url).run(
+      {
+        ...request,
+        tools: [{ name: "look_up", description: "", inputSchema: { type: "object" } }],
+        executeTool: async () => ({ call: ++calls }),
+        claimSteering: async (seen) => (seen.includes(message.id) ? [] : [message]),
+      },
+      { userId: "member", signal: AbortSignal.timeout(15_000) },
+    );
+    for await (const event of events) if (event.type === "done") expect(event.text).toBe("Done.");
+    expect(requests).toHaveLength(2);
+    const { output } = requests[1]!.input.find((item) => item.output)!;
+    expect(JSON.stringify(output)).toMatch(/call\W+2/);
+    const sent = requests[1]!.input.filter((item) =>
+      JSON.stringify(item).includes("Include the train."),
+    );
+    expect(sent).toEqual([expect.objectContaining({ role: "user" })]);
+    expect(JSON.stringify(sent)).toContain('"type":"input_image"');
   },
 );

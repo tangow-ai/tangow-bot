@@ -33,7 +33,7 @@ import type {
 } from "@tangow/adapters/runtime-worker";
 import { createRunWorkers } from "@tangow/adapters/runtime-worker";
 import type { GuestHarness } from "@tangow/agent-run-worker";
-import type { SessionEntry } from "@tangow/contracts";
+import type { MessageBlock, SessionEntry } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
 import { createThreadEvents } from "@tangow/db";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
@@ -377,13 +377,47 @@ export async function startWorkerRun<
       return current.lifecycle;
     },
     /** A user message that starts a queued run. */
-    async send(text: string) {
+    async send(
+      text: string,
+      attached?: { name: string; mimeType: "image/png" | "application/pdf"; bytes: Uint8Array },
+    ) {
+      const blocks: MessageBlock[] = [{ kind: "text", text }];
+      if (attached) {
+        const { name, mimeType, bytes } = attached;
+        const stored = await new LocalArtifactStore(dataDir).put(
+          { name, mimeType, bytes },
+          {
+            operationId: "worker-fixture-attachment",
+            traceId: "worker-fixture-attachment",
+            spaceId: SPACE,
+            userId: USER,
+            signal: new AbortController().signal,
+          },
+        );
+        const { id } = await prisma.artifact.create({
+          data: {
+            spaceId: SPACE,
+            userId: USER,
+            botId: bot.id,
+            name,
+            mimeType,
+            size: bytes.byteLength,
+            hash: stored.hash,
+            storageKey: stored.id,
+          },
+        });
+        blocks.push(
+          mimeType === "image/png"
+            ? { kind: "image", artifactId: id, name, mimeType }
+            : { kind: "file", artifactId: id, name, mimeType, size: bytes.byteLength },
+        );
+      }
       const sent = await events.sendUserMessage({
         spaceId: SPACE,
         threadId: thread.id,
         botId: bot.id,
         userId: USER,
-        blocks: [{ kind: "text", text }],
+        blocks,
         prompt: text,
         trigger: "user",
       });
