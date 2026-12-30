@@ -3,26 +3,28 @@ import Foundation
 import WidgetKit
 
 struct Conversation {
-  let bot: String
-  let space: String
+  let url: URL?
   let character: String?
 
-  init?(_ data: Object?) {
-    guard let bot = data?["botId"] as? String, !bot.isEmpty,
-      let space = data?["spaceId"] as? String, !space.isEmpty
+  /// A group's widget opens the group, any other the bot's chat.
+  init?(_ data: Object?, group: Object?) {
+    guard
+      let url = Self.link("group-thread", "groupId", group) ?? Self.link("thread", "botId", data)
     else { return nil }
-    self.bot = bot
-    self.space = space
+    self.url = url
     character = data?["avatarCharacter"] as? String
   }
 
-  // Expo Router's thread screen selects this space before loading the bot's chat.
-  var url: URL? {
+  // Expo Router's thread screen selects this space before loading the conversation.
+  private static func link(_ screen: String, _ key: String, _ data: Object?) -> URL? {
+    guard let id = data?[key] as? String, !id.isEmpty,
+      let space = data?["spaceId"] as? String, !space.isEmpty
+    else { return nil }
     var link = URLComponents()
     link.scheme = "tangow"
-    link.host = "thread"
+    link.host = screen
     link.queryItems = [
-      URLQueryItem(name: "botId", value: bot), URLQueryItem(name: "spaceId", value: space),
+      URLQueryItem(name: key, value: id), URLQueryItem(name: "spaceId", value: space),
     ]
     return link.url
   }
@@ -52,7 +54,7 @@ struct HomeSchedule {
     guard let format = response["format"] as? NSNumber, CFGetTypeID(format) != CFBooleanGetTypeID(),
       format == NSNumber(value: Self.format)
     else {
-      data = response.filter { $0.key == "primaryBot" }
+      data = response.filter { ["primaryBot", "group"].contains($0.key) }
       return
     }
     if response["unchanged"] as? NSNumber === kCFBooleanTrue,
@@ -60,6 +62,7 @@ struct HomeSchedule {
       var previous = cached?.data
     {
       if let primary = response["primaryBot"] { previous["primaryBot"] = primary }
+      previous["group"] = response["group"]
       data = previous
     } else {
       data = response
@@ -69,7 +72,8 @@ struct HomeSchedule {
   var version: String? { data["versionId"] as? String }
 
   func entries(now: Date) -> [HomeEntry] {
-    let primary = Conversation(data["primaryBot"] as? Object)
+    let group = data["group"] as? Object
+    let primary = Conversation(data["primaryBot"] as? Object, group: group)
     let empty = HomeEntry(.empty, at: now, destination: primary)
     let parser = ISO8601DateFormatter()
     parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -79,7 +83,7 @@ struct HomeSchedule {
     }
     guard version != nil, let expiry = date(data["expiresAt"]), expiry > now,
       let frames = data["frames"] as? [Object], (1...8).contains(frames.count),
-      let source = Conversation(data)
+      let source = Conversation(data, group: group)
     else { return [empty] }
 
     var entries: [HomeEntry] = []

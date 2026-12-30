@@ -21,7 +21,7 @@ Bénéfice secondaire : Tangow reste présent sur l'écran d'accueil sans envoye
 1. **Ajouter.** On pose le widget Tangow. Il fonctionne tout de suite, sans réglage : le bot principal choisit.
 2. **Décrire, si on veut.** On touche le widget, la conversation du bot principal s'ouvre, et on lui dit ce qu'on veut voir : « Mes prochains départs », « Ajoute ma place ». Il répond avec l'aperçu. Il peut aussi proposer deux ou trois idées.
 3. **Regarder.** Le contenu change avec la journée. Il disparaît quand il ne sert plus.
-4. **Toucher.** Le widget ouvre la conversation d'où vient l'information.
+4. **Toucher.** Le widget ouvre la conversation d'où vient l'information. Un widget de groupe ouvre toujours la conversation du groupe, même vide.
 5. **Retrouver ses widgets.** Dans la Bibliothèque, une étagère « Widgets iOS » les réunit, avec leurs versions. On y crée, modifie, reprend une ancienne version ou supprime. Créer et modifier passent toujours par la conversation avec un bot.
 6. **En ajouter un autre, si on veut.** On demande un widget à un bot, ou on garde celui qu'il propose. On le choisit ensuite dans « Modifier le widget », sur le widget déjà posé ou sur un deuxième. Sans choix, c'est le widget par défaut qui s'affiche.
 
