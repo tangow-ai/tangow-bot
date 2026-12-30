@@ -10,7 +10,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { createVaultRecord } from "../../../apps/api/src/vault-records.js";
 import { storeBotSecret } from "../../adapters/src/bot-secrets.js";
 import type { ModelEmulatorStep } from "./model-emulator.js";
-import { startWorkerRun } from "./worker-run-fixture.js";
+import { afterPrivateText, startWorkerRun } from "./worker-run-fixture.js";
 
 const origin = "https://checkout.example.test";
 const password = "fake-checkout-password";
@@ -265,6 +265,31 @@ it("signs in and pays from a Pi native computer helper, keeping protected values
       { ref: "r2", value: "[redacted]" },
     ],
   });
+});
+
+it("keeps vault access after the woken parent answers the helper's question", async () => {
+  let helperId = "";
+  const { run, childOf, result } = await fixture([
+    spawn("managed"),
+    ...rootClosing,
+    tool("ask_parent", { question: "Which checkout should I use?" }),
+    tool("helper_message", () => ({ helperId, message: "Use the saved checkout." })),
+    text(recap),
+    afterPrivateText,
+    signIn,
+    text("Signed in."),
+  ]);
+
+  const parentId = await run.send(task);
+  await run.continueRun(parentId);
+  helperId = (await childOf(parentId)).id;
+  await run.continueRun(helperId);
+  const wake = await run.prisma.run.findFirstOrThrow({ where: { trigger: "follow_up" } });
+  await run.continueRun(wake.id);
+  await run.continueRun(helperId);
+  run.model.assertComplete();
+  expect(await result(wake.id, "helper_message")).toEqual({ ok: true, delivered: "answered" });
+  expect(await result(helperId, "sign_in")).toEqual({ filled: true });
 });
 
 it.each([
