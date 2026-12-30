@@ -24,7 +24,7 @@ export interface McpDeps {
 
 export async function mountMcp(app: Hono, deps: McpDeps): Promise<void> {
   const { grants, router, trusted } = deps;
-  const guide = await readFile(new URL("./skills/team-design/SKILL.md", import.meta.url), "utf8");
+  const guide = await readFile(new URL("./skills/create-bot/SKILL.md", import.meta.url), "utf8");
   const { version } = JSON.parse(
     await readFile(new URL("../../package.json", import.meta.url), "utf8"),
   ) as { version: string };

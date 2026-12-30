@@ -318,7 +318,7 @@ export const TOOLS = {
   },
   get_team_design_guide: {
     description:
-      "Read how to design a team of several bots with the person: what to ask, what to propose, how to apply it. Call it when they want a team or do not know which bots they need, not for one simple change.",
+      "Read how to turn what the person wants into a good bot or team: what to create, when to propose first, how to write the instructions. Call it before you create a bot or a team, or when they describe a need without saying what to create. Not for a change they already spelled out.",
     annotations: read,
     input: z.strictObject({}),
   },

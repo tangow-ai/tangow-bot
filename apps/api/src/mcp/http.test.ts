@@ -227,7 +227,7 @@ describe("MCP endpoint requests", () => {
       params: { name: "get_team_design_guide" },
     });
     const single = await (await send({ body: JSON.stringify(call(2)) })).json();
-    expect(single.result.content[0].text).toContain("name: team-design");
+    expect(single.result.content[0].text).toContain("name: create-bot");
     const batch = await send({ body: JSON.stringify([call(2), call(3)]) });
     expect(batch.status).toBe(400);
     expect(await batch.json()).toMatchObject({ error: { code: -32600 } });
