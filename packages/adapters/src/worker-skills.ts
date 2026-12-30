@@ -15,15 +15,17 @@ export async function indexWorkerSkills(
   receivedAt = new Date(),
 ): Promise<void> {
   const sharedSecrets: string[] = [];
-  if (sources.includes("shared")) {
+  if (sources.includes("shared") && skills.some((skill) => skill.source === "shared")) {
     const rows = await prisma.botSecret.findMany({
       where: { spaceId: owner.spaceId },
       select: { id: true, ciphertext: true },
     });
     for (const row of rows) {
       const opened = await secretStore.open(row.ciphertext, row.id);
-      // Without every saved credential the report cannot be checked, so it is not indexed.
-      if (!opened.ok) throw new Error(`Saved credentials are not readable: ${opened.reason}`);
+      if (!opened.ok) {
+        getLogger().warn("skills.index_refused", { botId: owner.botId, reason: opened.reason });
+        return;
+      }
       sharedSecrets.push(opened.plaintext);
     }
   }
