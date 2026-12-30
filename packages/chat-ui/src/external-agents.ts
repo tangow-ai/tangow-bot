@@ -15,7 +15,7 @@ export function agentSetup(client: AgentClient, endpoint: string | null) {
     case "Claude Code":
       return `claude mcp add --scope user --transport http tangow ${arg} && claude mcp login tangow`;
     case "Codex":
-      return `codex mcp add tangow --url ${arg} && codex mcp login tangow`;
+      return `codex mcp add tangow --url ${arg}`;
     case "Claude":
       return url.protocol === "https:" && !url.port && !isPrivateHostLiteral(url.hostname)
         ? endpoint

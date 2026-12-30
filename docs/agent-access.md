@@ -66,10 +66,10 @@ You can also run `/mcp` in Claude Code, pick the server and sign in from there. 
 ### Codex CLI
 
 ```sh
-codex mcp add tangow --url https://tangow.example.com/mcp && codex mcp login tangow
+codex mcp add tangow --url https://tangow.example.com/mcp
 ```
 
-Both CLIs request the two permissions advertised by Tangow and `offline_access` for refresh tokens. Choose only the permissions you want when you sign in. If Codex opens the browser during `add` and you approve access there, you can skip the second sign-in.
+Both CLIs request the two permissions advertised by Tangow and `offline_access` for refresh tokens. Choose only the permissions you want when you sign in. Run `codex mcp login tangow` only if the browser did not open or you want to reconnect.
 
 ### Cursor desktop
 

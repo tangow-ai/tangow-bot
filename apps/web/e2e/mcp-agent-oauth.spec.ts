@@ -129,9 +129,7 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
     const command = `claude mcp add --scope user --transport http tangow ${baseURL}/mcp && claude mcp login tangow`;
     await expect(settings.locator("code")).toHaveText(command);
     await settings.getByText("Codex", { exact: true }).click();
-    await expect(settings.locator("code")).toHaveText(
-      `codex mcp add tangow --url ${baseURL}/mcp && codex mcp login tangow`,
-    );
+    await expect(settings.locator("code")).toHaveText(`codex mcp add tangow --url ${baseURL}/mcp`);
     await settings.getByText("Claude", { exact: true }).click();
     await expect(
       settings.getByText("Claude can't reach this server over the internet."),
