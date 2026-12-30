@@ -303,12 +303,21 @@ describe("search_runs authorization and archive discovery", () => {
                 await request.executeTool("read_contact", { id: contactId }, "read-contact"),
               ).toEqual(contact);
             } else {
-              const searchArchive = (query: string, id: string) =>
-                request.executeTool!("search_runs", { runId: old.id, query }, id);
-              const contacts = await searchArchive(email, "search-contact");
+              const searchArchive = (query: string, id: string, cursor?: string) =>
+                request.executeTool!("search_runs", { runId: old.id, query, cursor }, id);
               if (request.runId === webhookId) {
-                expect(contacts).toEqual(await searchArchive("missing-id", "missing"));
-                expect(contacts).toMatchObject({ status: "ok", hits: [], nextCursor: null });
+                for (const query of [email, "missing-id"]) {
+                  let cursor: string | undefined;
+                  let pageNumber = 0;
+                  do {
+                    const page = RunSearchPage.parse(
+                      await searchArchive(query, `search-${query}-${pageNumber++}`, cursor),
+                    );
+                    expect(page).toMatchObject({ status: "ok", hits: [], limitations: [] });
+                    if (page.status !== "ok") throw new Error("Archive search unavailable");
+                    cursor = page.nextCursor ?? undefined;
+                  } while (cursor);
+                }
                 expect(await searchArchive("K731", "public-receipt")).toMatchObject({
                   status: "ok",
                   hits: [{ excerpt: expect.stringContaining("K731") }],
@@ -316,7 +325,7 @@ describe("search_runs authorization and archive discovery", () => {
                 yield { type: "done", text: "" };
                 return;
               }
-              expect(contacts).toMatchObject({
+              expect(await searchArchive(email, "search-contact")).toMatchObject({
                 status: "ok",
                 hits: [{ excerpt: expect.stringContaining(email) }],
               });
