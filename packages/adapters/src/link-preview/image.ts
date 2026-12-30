@@ -11,7 +11,6 @@ export const MAX_PREVIEW_IMAGE_BYTES = 400 * 1024;
 /** Length cap of the thumbnail data URL as a whole, prefix and base64 included. */
 export const MAX_THUMBNAIL_DATA_URL_LENGTH = 50 * 1024;
 export const IMAGE_ENCODE_TIMEOUT_MS = 8_000;
-/** A JPEG or PNG this small reaches the model untouched. */
 export const MODEL_IMAGE_PASSTHROUGH_BYTES = 1024 * 1024;
 /** Anthropic refuses a request that holds a longer side. */
 const MODEL_IMAGE_PASSTHROUGH_SIDE = 8000;

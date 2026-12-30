@@ -12,7 +12,6 @@ const photo = (name: string, bytes: Uint8Array = png) => ({
   bytes,
 });
 
-/** A bot on a model that sees images, and what its runtime is given for each message. */
 async function photoRun(options: { maxImagesPerPrompt?: number } = {}) {
   let during: (() => Promise<unknown>) | undefined;
   let request: AgentRunRequest | undefined;
