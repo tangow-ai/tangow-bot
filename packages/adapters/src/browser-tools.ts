@@ -3,6 +3,7 @@ import type {
   BrowserActKind,
   BrowserActStep,
   BrowserProvider,
+  BrowserSnapshotNode,
   ComputerRef,
 } from "@tangow/adapter-kit";
 
@@ -113,4 +114,35 @@ function formatBrowserResult<T extends { fallback?: "computer_act"; error?: stri
     };
   }
   return result;
+}
+
+export function redactBrowserFieldValues<
+  T extends { elements?: BrowserSnapshotNode[]; tree?: string; error?: string },
+>(result: T, values: ReadonlySet<string> | undefined): T {
+  if (!values?.size || !result.elements) return result;
+  const redactedByRef = new Map<string, string>();
+  const elements = result.elements.map((element) => {
+    if (!element.value || !values.has(element.value)) return element;
+    redactedByRef.set(element.ref, JSON.stringify(element.value));
+    return { ...element, value: "[redacted]" };
+  });
+  if (!redactedByRef.size) return result;
+  return {
+    ...result,
+    elements,
+    ...(result.tree === undefined
+      ? {}
+      : {
+          tree: result.tree
+            .split("\n")
+            .map((line) =>
+              line.replace(
+                /^(- \S+ "(?:[^"\\]|\\.)*" \[([^\]]+)\] value=)("(?:[^"\\]|\\.)*")((?: filled)?(?: disabled)?)$/,
+                (match, prefix, ref, value, suffix) =>
+                  redactedByRef.get(ref) === value ? `${prefix}"[redacted]"${suffix}` : match,
+              ),
+            )
+            .join("\n"),
+        }),
+  };
 }

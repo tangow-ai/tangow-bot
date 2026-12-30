@@ -330,6 +330,7 @@ import {
   browserNavigateFromTool,
   browserSnapshotFromTool,
   parseBrowserActions,
+  redactBrowserFieldValues,
 } from "./browser-tools.js";
 import {
   agentConnectionTools,
@@ -1771,6 +1772,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           runId,
         }).catch((error) => getLogger().error("stranded routine cards", error));
       const runSecrets = [...deps.secrets];
+      const browserFieldRedactions = new Set<string>();
       // A skill write landed in this attempt: its line goes under the run's message at the end.
       let savedSkill = false;
       let setupFailures = 0;
@@ -5267,6 +5269,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   registerRedactions: (values) => {
                     runSecrets.push(...values.filter((value) => !runSecrets.includes(value)));
                   },
+                  registerBrowserFieldRedaction: (value) => browserFieldRedactions.add(value),
                   fillProtected: (request) =>
                     browser.fillProtected?.(computer, request, context) ??
                     Promise.resolve({ ok: false }),
@@ -5337,6 +5340,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                     {
                       provider: current ?? undefined,
                       secrets: runSecrets,
+                      browserFieldRedactions,
                       trace,
                     },
                   );
@@ -5361,7 +5365,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
             // Models follow what the last tool result says more than the system prompt.
             const nudge = decisionProvider && name !== "browser_act";
             return computerScreenToolResult(async () => {
-              const result = await tool(browser, requireComputer(), context, args);
+              const raw = await tool(browser, requireComputer(), context, args);
+              const result = redactBrowserFieldValues(raw, browserFieldRedactions);
               if (!("error" in result && result.error)) browserUsed = true;
               return nudge && !("error" in result && result.error)
                 ? { ...result, next: BROWSER_RUN_HINT }
@@ -5744,8 +5749,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 };
               return readUsableContact(deps.prisma, deps.vaultSecretStore, run, bot.id, args);
             }
-            const credentials = await listUsableSecrets(deps.prisma, run, bot.id);
-            return (await canUseRecords())
+            const loginsAllowed = await canUseSiteLogin();
+            const credentials = await listUsableSecrets(deps.prisma, run, bot.id, loginsAllowed);
+            return loginsAllowed && (await canUseRecords())
               ? [...credentials, ...(await listUsableVaultRecords(deps.prisma, run, bot.id))]
               : credentials;
           }
