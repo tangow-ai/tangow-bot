@@ -265,7 +265,7 @@ function fixture(
     thread: {
       findUniqueOrThrow: vi.fn(async () =>
         options.groupMembers
-          ? { id: run.threadId, botId: null, groupId: "group-1" }
+          ? { id: run.threadId, botId: null, groupId: "group-1", spaceId: "space-1" }
           : { id: run.threadId, botId: BOT, groupId: null, userId: "user-1", spaceId: "space-1" },
       ),
     },
@@ -1282,9 +1282,25 @@ describe("home widget access", () => {
     },
   );
 
+  it.each([true, false])(
+    "lets their own bot save widgets in a group, never the default one (primary: %s)",
+    async (primary) => {
+      const request = await fixture({ primary, iphone: true, groupMembers: [] }).request();
+      const names = request.tools.map((tool) => tool.name);
+      expect(names).toEqual(
+        expect.arrayContaining(["save_home_widget", "list_home_widgets", "delete_home_widget"]),
+      );
+      const text = request.tools.map((tool) => tool.description).join("\n");
+      expect(text.split(HOME_WIDGET_GUIDE)).toHaveLength(2);
+      expect(names.join() + text + request.prompt + request.instructions).not.toMatch(
+        /set_home_widget|<home_widget>/,
+      );
+    },
+  );
+
   it.each([
     ["someone without the iPhone app", { iphone: false }],
-    ["a group", { groupMembers: [] }],
+    ["another person in a group", { groupMembers: [], run: { userId: "other" } }],
     ["a webhook", { run: { trigger: "webhook", requireToolApproval: false } }],
     ["an external message", { run: { trigger: "messaging" } }],
     ["another person", { run: { userId: "other" } }],

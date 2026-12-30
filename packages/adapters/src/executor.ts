@@ -2501,9 +2501,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const homeWidgets =
           ownerRun &&
           !backgroundHelper &&
-          !thread.groupId &&
-          thread.botId === run.botId &&
-          thread.userId === run.userId &&
+          (Boolean(thread.groupId) ||
+            (thread.botId === run.botId && thread.userId === run.userId)) &&
           thread.spaceId === run.spaceId &&
           bot.spaceId === run.spaceId &&
           Boolean((await ownerLoad)?.homeWidgets?.length);
