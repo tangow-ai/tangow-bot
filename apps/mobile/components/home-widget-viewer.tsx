@@ -99,6 +99,9 @@ export function HomeWidgetViewer({
   useEffect(() => {
     if (source) void refreshHomeWidgetLibrary();
   }, [id, source?.block.artifactId]);
+  useEffect(() => {
+    if (library && !card && !source) onClose();
+  }, [library, card, source, onClose]);
   const title = card ? homeCardTitle(card) : (source?.block.title ?? t("iOS widgets"));
   const versions = card?.versions ?? [];
   const drawing = picked ? versions.find((version) => version.artifactId === picked) : versions[0];
@@ -113,6 +116,14 @@ export function HomeWidgetViewer({
       void refreshHomeWidgetLibrary();
       void refreshHomeWidgets();
     } catch {
+      await refreshHomeWidgetLibrary();
+      const latest = homeWidgetLibrary.state();
+      if (
+        latest.kind === "ready" &&
+        latest.value &&
+        !latest.value.widgets.some((widget) => widget.id === id)
+      )
+        return;
       Alert.alert(t("Could not complete action"), t("Try again."));
     }
   };
