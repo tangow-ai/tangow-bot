@@ -32,7 +32,7 @@ export const DELEGATION_TOOL_NAMES = new Set([
 const drawing = {
   summary: { type: "string" },
   layout: { anyOf: [{ type: "object" }, { type: "string" }, { type: "null" }] },
-  expires_at: { type: "string" },
+  expires_at: { type: "string", description: "Required with a layout." },
   later: { anyOf: [{ type: "array", items: { type: "object" } }, { type: "string" }] },
 };
 const widgetId = { type: "string", minLength: 1 };
