@@ -16,8 +16,6 @@ type McpHost = {
     args: Record<string, unknown>,
     id: string,
   ): Promise<unknown>;
-  /** What the person sent during the call. It follows the result, outside its text budget. */
-  userMessages?(): Promise<McpBlock[]>;
 };
 
 type JsonRpcId = string | number;
@@ -186,12 +184,7 @@ export function tangowMcpHandler(
         ? [tool.catalog.via, { id: tool.catalog.id, arguments: args }]
         : [tool.name, args as Record<string, unknown>];
       await host.emit({ type: "tool", name, args: relayed, executionId: callId });
-      const result = await mcpResult(
-        await host.callTool("root", name, relayed, callId),
-        screensDir,
-      );
-      const sent = (await host.userMessages?.()) ?? [];
-      return { ...result, content: [...result.content, ...sent] };
+      return await mcpResult(await host.callTool("root", name, relayed, callId), screensDir);
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
       return { content: clipToolResultContent([{ type: "text", text }]), isError: true };

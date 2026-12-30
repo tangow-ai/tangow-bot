@@ -45,7 +45,6 @@ if (args[0] === "auth") {
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
     });
     const { result, error } = await res.json();
-    // A wake that already prepared its draft reads this refusal and ends.
     const ended = result?.content?.[0]?.text?.endsWith("End with no reply.");
     assert(!error && (!result.isError || ended), JSON.stringify(error ?? result));
     return result;
@@ -84,7 +83,6 @@ if (args[0] === "auth") {
     });
     return result;
   }
-  // The input stays open: each line is a message of the conversation, and the result ends it.
   const lines = createInterface({ input: process.stdin })[Symbol.asyncIterator]();
   const nextMessage = async () => {
     const { value } = await lines.next();
@@ -135,7 +133,6 @@ if (args[0] === "auth") {
       },
     });
   if (input.includes("Give up on the lookup.")) {
-    // The real CLI can end its turn while a tool it stopped waiting for still runs.
     const late = call("look_up", {});
     finish();
     assert.equal(await nextMessage(), undefined);
@@ -145,7 +142,6 @@ if (args[0] === "auth") {
   if (input.includes("Write the brief.")) {
     await call("look_up", {});
     await call("look_up", {});
-    // Read after the final answer, the message sent meanwhile gets a turn and a result of its own.
     result = JSON.stringify({ version: 1, results: ["Brief written."], references: [] });
     finish();
     assert((await nextMessage())[0].text.includes("Is this one better?"));
@@ -205,9 +201,7 @@ if (args[0] === "auth") {
     assert.equal(answer.content[0].text, "Checked.");
     await call("message_user", { message: "Finished." });
   } else if (input.includes("Look up the itinerary.")) {
-    // Two calls of one response, which end together.
     const replies = await Promise.all([call("look_up", {}), call("look_up", {})]);
-    // A message of the conversation is a user turn, never part of what a tool returned.
     for (const { content } of replies) assert.equal(content.length, 1);
     const prompted = input.split("Include the train.").length - 1;
     const [sent, ...sentPhotos] = prompted ? [] : await nextMessage();
