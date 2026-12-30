@@ -3,8 +3,6 @@ import {
   createMcpHandler,
   isLegacyRequest,
   McpServer,
-  ProtocolError,
-  ProtocolErrorCode,
   WebStandardStreamableHTTPServerTransport,
 } from "@modelcontextprotocol/server";
 import { memorySkillFiles, SkillsExtension } from "@modelcontextprotocol/server/ext/skills";
@@ -176,26 +174,6 @@ async function handleMcpRequest(request: Request, parsedBody: unknown, factory: 
   }
 
   const server = factory();
-  // SDK 1.x returned unavailable tools as tool errors, including calls outside the grant.
-  server.server.use("tools/call", async (call, ctx, next) => {
-    try {
-      return await next(call, ctx);
-    } catch (error) {
-      const name = call.params?.name;
-      if (
-        !(error instanceof ProtocolError) ||
-        error.code !== ProtocolErrorCode.InvalidParams ||
-        typeof name !== "string" ||
-        error.message !== `Tool ${name} not found`
-      ) {
-        throw error;
-      }
-      return {
-        isError: true,
-        content: [{ type: "text", text: `MCP error ${error.code}: ${error.message}` }],
-      };
-    }
-  });
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
