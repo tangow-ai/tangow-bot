@@ -373,6 +373,7 @@ import {
   redactTranscript,
   sanitizeConnectorError,
 } from "./connector-safety.js";
+import { credentialConversationTrusted } from "./credential-conversation.js";
 import { formatCurrentTimeInstruction, readUserTimeContext } from "./current-time.js";
 import type { DecisionProviderResolver } from "./decision-provider-factory.js";
 import { onOwnBot } from "./decision-provider-factory.js";
@@ -2186,7 +2187,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
             return false;
           }
           environmentRunAccess ??= hasAgentEnvironmentAccess(deps.prisma, run);
-          return (await environmentRunAccess) && !steeredByOthers;
+          return (
+            (await environmentRunAccess) &&
+            (backgroundHelper || (await credentialConversationTrusted(deps.prisma, run, thread))) &&
+            !steeredByOthers
+          );
         };
         const agentEnvironment =
           agentSecretRows.length > 0 && (await canUseAgentEnvironment())

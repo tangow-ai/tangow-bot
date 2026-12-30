@@ -22,6 +22,7 @@ import {
 import type { Prisma, PrismaClient } from "@tangow/db";
 import { InvalidAnswerError } from "@tangow/db";
 import { combineSignals, redactConnectorPayload } from "./connector-safety.js";
+import { credentialConversationTrusted } from "./credential-conversation.js";
 import type { RemoteTransportDependencies } from "./remote-mcp.js";
 import { createSafeRemoteFetch } from "./remote-mcp.js";
 import { readBodyCapped, withAbort } from "./web-ssrf.js";
@@ -696,9 +697,10 @@ export async function runCanUseSiteLogin(
         ],
       },
     },
-    select: { type: true, payload: true, runId: true },
+    select: { type: true, payload: true, runId: true, seq: true, sessionId: true },
   });
   const writers: Array<{ id: string; helperOnly: boolean }> = [];
+  const outputs: typeof entries = [];
   for (const entry of entries) {
     switch (entry.type) {
       case "user.message":
@@ -714,7 +716,10 @@ export async function runCanUseSiteLogin(
       case "assistant.text":
       case "bot.text":
         if (!entry.runId) return false;
-        if (entry.runId !== run.id) writers.push({ id: entry.runId, helperOnly: false });
+        if (entry.runId !== run.id) {
+          writers.push({ id: entry.runId, helperOnly: false });
+          outputs.push(entry);
+        }
         break;
       default:
         return false;
@@ -729,8 +734,10 @@ export async function runCanUseSiteLogin(
     select: { id: true, parentRunId: true },
   });
   const parents = new Map(eligible.map(({ id, parentRunId }) => [id, parentRunId]));
-  return writers.every(({ id, helperOnly }) =>
-    helperOnly ? parents.get(id) === run.id : parents.has(id),
+  return (
+    writers.every(({ id, helperOnly }) =>
+      helperOnly ? parents.get(id) === run.id : parents.has(id),
+    ) && (await credentialConversationTrusted(prisma, run, thread, outputs))
   );
 }
 
