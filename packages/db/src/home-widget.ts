@@ -18,11 +18,16 @@ function choices(userId: string): Prisma.HomeWidgetWhereInput {
   };
 }
 
-// The person may have changed primary bots or left a space during the run.
+// A widget belongs to the group it was made in, or to the bot that made it. The primary bot reaches
+// them all. Checked on each call: the person may change primary bots or a group's bots during a run.
 function reachable(run: WidgetRun): Prisma.HomeWidgetWhereInput {
   return {
     ...choices(run.userId),
-    OR: [{ spaceId: run.spaceId }, { user: { primaryBotId: run.botId } }],
+    OR: [
+      { groupId: null, botId: run.botId },
+      { group: { members: { some: { botId: run.botId } } } },
+      { user: { primaryBotId: run.botId } },
+    ],
   };
 }
 
@@ -47,7 +52,7 @@ export async function appendHomeWidgetVersion(
     setAt: Date;
     expiresAt: string | null;
   },
-  choice?: { id?: string; title?: string },
+  choice?: { id?: string; title?: string; groupId?: string | null },
 ) {
   const { userId, spaceId, botId } = run;
   return db.$transaction(async (tx) => {
@@ -61,7 +66,7 @@ export async function appendHomeWidgetVersion(
       )
         return missing;
       widget = await tx.homeWidget.create({
-        data: { userId, spaceId, botId, title: choice.title },
+        data: { userId, spaceId, botId, groupId: choice.groupId, title: choice.title },
       });
     } else {
       // Take the row lock before assigning a version number, even when the title stays the same.

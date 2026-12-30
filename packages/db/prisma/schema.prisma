@@ -557,6 +557,7 @@ model ChatGroup {
   thread      Thread?
   artifacts   Artifact[]
   memories    Memory[]
+  homeWidgets HomeWidget[]
 
   @@index([spaceId, userId, archivedAt, updatedAt])
   @@index([leadBotId])
@@ -1274,10 +1275,14 @@ model HomeWidget {
   space     Space?              @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   botId     String?
   bot       Bot?                @relation(fields: [botId], references: [id], onDelete: SetNull)
+  /// The group it was made in, whose bots may change it; null leaves it to the bot that made it.
+  groupId   String?
+  group     ChatGroup?          @relation(fields: [groupId], references: [id], onDelete: SetNull)
   title     String?
   versions  HomeWidgetVersion[]
 
   @@index([userId])
+  @@index([groupId])
   @@map("home_widgets")
 }
 
