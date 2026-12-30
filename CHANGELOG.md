@@ -27,6 +27,7 @@ How to write an entry:
 
 - Bots on Claude Code or ChatGPT now act on what you send while they are working, photos included, instead of setting it aside, and a message sent right after you answer the draft of a morning check-in gets a reply instead of being lost.
 - Bots can still see the photos from your last few messages when you ask another question about them, instead of asking you to send them again.
+- On web, desktop and mobile, the nightly memory review now uses the night model you chose even when a bot’s own Claude, ChatGPT or Grok account is signed out, instead of failing for that bot.
 - On iPhone, long conversations with a bot whose notifications are silenced no longer turn blurry.
 - On web, desktop and mobile, a bot woken by a routine or another bot no longer offers again what a card already waiting for your answer covers.
 - On web, desktop and mobile, a failed nightly memory review now names the bots it could not review.
