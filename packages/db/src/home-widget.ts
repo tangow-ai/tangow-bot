@@ -1,6 +1,8 @@
 import type { HomeWidgetFrame } from "@tangow/contracts";
 import { HOME_WIDGET_FORMAT } from "@tangow/contracts";
-import type { HomeWidget, Prisma, PrismaClient } from "./client.js";
+import { homeWidgetHtml } from "@tangow/core/home-widget";
+import type { HomeWidget, PrismaClient } from "./client.js";
+import { Prisma } from "./client.js";
 
 type WidgetRun = { id: string; userId: string; botId: string; threadId: string; spaceId: string };
 
@@ -36,8 +38,17 @@ function ownDefault(run: WidgetRun) {
 }
 
 export async function deleteHomeWidget(db: PrismaClient, run: WidgetRun, id: string) {
-  const { count } = await db.homeWidget.deleteMany({ where: { id, ...reachable(run) } });
-  if (count) return { ok: true };
+  const widget = await db.homeWidget
+    .delete({
+      where: { id, AND: reachable(run) },
+      select: { title: true },
+    })
+    .catch((error) => {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025")
+        return null;
+      throw error;
+    });
+  if (widget) return { ok: true, id, title: widget.title };
   return (await db.homeWidget.findFirst({ where: { id, ...ownDefault(run) } }))
     ? clearDefault
     : missing;
@@ -231,6 +242,79 @@ export async function markHomeWidgetShown(db: PrismaClient, id: string) {
   });
 }
 
+function widgetGroup(userId: string) {
+  return {
+    select: {
+      id: true,
+      spaceId: true,
+      archivedAt: true,
+      people: { where: { userId } },
+      members: { where: { bot: { archivedAt: null } }, take: 1 },
+    },
+  } as const;
+}
+
+function openGroup(group: Prisma.ChatGroupGetPayload<ReturnType<typeof widgetGroup>> | null) {
+  return group?.people.length && group.members.length && !group.archivedAt
+    ? { groupId: group.id, spaceId: group.spaceId }
+    : null;
+}
+
+export async function removeHomeWidget(db: PrismaClient, userId: string, id: string) {
+  const { count } = await db.homeWidget.deleteMany({ where: { id, ...choices(userId) } });
+  return count > 0;
+}
+
+export async function homeWidgetLibrary(db: PrismaClient, userId: string) {
+  const [primary, widgets] = await Promise.all([
+    db.bot.findFirst({
+      where: {
+        primaryFor: { id: userId },
+        archivedAt: null,
+        space: { deletingAt: null, memberships: { some: { userId } } },
+      },
+      select: { id: true, name: true, spaceId: true },
+    }),
+    db.homeWidget.findMany({
+      where: { OR: [{ defaultOf: userId }, choices(userId)] },
+      select: {
+        id: true,
+        title: true,
+        defaultOf: true,
+        spaceId: true,
+        lastShownAt: true,
+        bot: { select: { id: true, name: true, spaceId: true, archivedAt: true } },
+        group: widgetGroup(userId),
+        versions: latestVersion,
+      },
+      orderBy: { id: "desc" },
+    }),
+  ]);
+  const main = primary && { botId: primary.id, spaceId: primary.spaceId };
+  const enabled = widgets.some((widget) => widget.defaultOf !== null);
+  const items = (enabled ? widgets : []).map((widget) => {
+    const isDefault = widget.defaultOf !== null;
+    const maker = widget.bot;
+    const frame = currentVersion(widget.versions[0])?.frames[0];
+    return {
+      id: widget.id,
+      title: widget.title,
+      isDefault,
+      shown: shown(widget),
+      botName: (isDefault ? primary : maker)?.name ?? null,
+      spaceId: isDefault ? (primary?.spaceId ?? null) : widget.spaceId,
+      html: frame ? homeWidgetHtml(frame) : null,
+      open:
+        openGroup(widget.group) ??
+        (maker && !maker.archivedAt ? { botId: maker.id, spaceId: maker.spaceId } : main),
+    };
+  });
+  return {
+    primaryBot: primary && { botId: primary.id, spaceId: primary.spaceId, name: primary.name },
+    widgets: items.sort((a, b) => Number(b.shown) - Number(a.shown)),
+  };
+}
+
 export async function readHomeWidget(db: PrismaClient, userId: string, id?: string) {
   const read = (where: Prisma.HomeWidgetWhereUniqueInput) =>
     db.homeWidget.findUnique({
@@ -245,29 +329,17 @@ export async function readHomeWidget(db: PrismaClient, userId: string, id?: stri
             thread: { select: { id: true } },
           },
         },
-        group: {
-          select: {
-            id: true,
-            spaceId: true,
-            archivedAt: true,
-            people: { where: { userId } },
-            members: { where: { bot: { archivedAt: null } }, take: 1 },
-          },
-        },
+        group: widgetGroup(userId),
         versions: latestVersion,
       },
     });
   const selected = id && (await read({ id, AND: choices(userId) }));
   const widget = selected || (await read({ defaultOf: userId }));
-  const group = widget?.group;
   return {
     id: widget?.id,
     current: currentVersion(widget?.versions[0]),
     creator: widget?.bot,
     // Only a group the person can still open.
-    group:
-      group?.people.length && group.members.length && !group.archivedAt
-        ? { groupId: group.id, spaceId: group.spaceId }
-        : null,
+    group: openGroup(widget?.group ?? null),
   };
 }

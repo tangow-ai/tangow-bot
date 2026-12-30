@@ -172,6 +172,7 @@ import {
   getBotSharing,
   groupMembershipFilter,
   homeWidgetChoices,
+  homeWidgetLibrary,
   InvalidAnswerError,
   InvalidSpaceNameError,
   IsolationError,
@@ -194,6 +195,7 @@ import {
   RESOURCE_NOT_FOUND,
   readHomeWidget,
   releaseSpaceDeletionClaim,
+  removeHomeWidget,
   removeSpaceMember,
   renewSpaceDeletionClaim,
   revokeSpaceInvitation,
@@ -271,7 +273,7 @@ import {
 import type { RoutineLastRun } from "./runs.js";
 import { lastRunsByRoutine, listSpaceRuns, NO_LAST_RUN, stopBackgroundTask } from "./runs.js";
 import { addScreenProxyCapability } from "./screen-proxy.js";
-import { listLibraryArtifacts, querySpaceSearch } from "./search.js";
+import { homeWidgetDrawings, listLibraryArtifacts, querySpaceSearch } from "./search.js";
 import { withSerializableRetry } from "./serializable-retry.js";
 import type { UpdaterProxyConfig } from "./server-update.js";
 import {
@@ -5137,6 +5139,28 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
     },
     homeWidget: {
+      library: authed.homeWidget.library.handler(async ({ context }) => {
+        const { userId } = context.actor;
+        const { primaryBot, widgets } = await homeWidgetLibrary(deps.prisma, userId);
+        const versions = await homeWidgetDrawings(
+          deps.prisma,
+          userId,
+          widgets.filter((widget) => !widget.isDefault).map((widget) => widget.id),
+          primaryBot?.botId,
+        );
+        return {
+          primaryBot,
+          widgets: widgets.map((widget) => ({
+            ...widget,
+            versions: versions.get(widget.id) ?? [],
+          })),
+        };
+      }),
+      remove: authed.homeWidget.remove.handler(async ({ context, input }) => {
+        if (!(await removeHomeWidget(deps.prisma, context.actor.userId, input.id)))
+          throw new ORPCError("NOT_FOUND");
+        return { ok: true as const };
+      }),
       list: authed.homeWidget.list.handler(async ({ context }) => {
         const { userId } = context.actor;
         const [user, main, widgets] = await Promise.all([
