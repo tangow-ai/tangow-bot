@@ -142,10 +142,22 @@ withDatabase("MCP grants against PostgreSQL", () => {
     const reset = (link: string) =>
       user.agent.post("/api/auth/reset-password", { token: link, newPassword: PASSWORD });
 
+    // An ordinary sign-in also returns a token and must not cut anything.
+    const signedIn = await user.agent.post("/api/auth/sign-in/email", {
+      email: user.email,
+      password: PASSWORD,
+    });
+    expect(signedIn.status).toBe(200);
     expect((await reset("unknown")).status).toBe(400);
     expect(await grants().resolveMcpGrant(tokens.access_token)).toMatchObject({ status: 200 });
     expect((await reset(token)).status).toBe(200);
     expect(await grants().resolveMcpGrant(tokens.access_token)).toEqual({ status: 401 });
+    // Signing out devices already revokes access tokens. The refresh token would restore access.
+    const refresh = await h.tokenRequest(client, {
+      grant_type: "refresh_token",
+      refresh_token: tokens.refresh_token,
+    });
+    expect(await json(refresh)).toMatchObject({ error: "invalid_grant" });
   });
 
   it("excludes older credentials once the grant is approved again in a later second", async () => {
