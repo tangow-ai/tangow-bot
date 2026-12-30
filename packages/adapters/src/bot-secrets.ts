@@ -317,9 +317,12 @@ async function findUsableSecret(
   run: BotSecretScope,
   botId: string,
   name: string,
+  kind: "api" | "login",
 ) {
+  const credentialType: Prisma.BotSecretWhereInput =
+    kind === "api" ? shareableSecret : { auth: { path: ["type"], equals: "login" } };
   const rows = await prisma.botSecret.findMany({
-    where: { AND: [await usableSecretsWhere(prisma, run, botId), { name }] },
+    where: { AND: [await usableSecretsWhere(prisma, run, botId), { name }, credentialType] },
   });
   return byPreference(rows, run.userId)[0];
 }
@@ -750,12 +753,11 @@ export async function signInWithBotSecret(input: {
   const parsed = SignInInput.safeParse(input.args);
   if (!parsed.success) return { error: "Pass a saved login name and a password field ref." };
   const { name, passwordRef, usernameRef } = parsed.data;
-  const row = await findUsableSecret(input.prisma, input.run, input.botId, name);
-  if (!row) {
+  const row = await findUsableSecret(input.prisma, input.run, input.botId, name, "login");
+  const destination = row && normalizeSecretDestination(row);
+  if (!row || destination?.auth.type !== "login") {
     return { error: "No available login with this name. Check list_secrets.", fallback: TAKEOVER };
   }
-  const destination = normalizeSecretDestination(row);
-  if (destination.auth.type !== "login") return { error: "Use secret_request for an API key." };
   const username = destination.auth.username;
   let request: BrowserSignInRequest | undefined;
   for (const origin of [destination.origin, ...(destination.otherOrigins ?? [])]) {
@@ -1023,11 +1025,12 @@ export async function requestWithBotSecret(input: {
   registerRedactions?: (values: string[]) => void;
 }): Promise<unknown> {
   const request = SecretHttpRequest.parse(input.request);
-  const row = await findUsableSecret(input.prisma, input.run, input.botId, request.name);
+  const row = await findUsableSecret(input.prisma, input.run, input.botId, request.name, "api");
+  const destination = row && normalizeSecretDestination(row);
   // Missing, someone's private key, or a shared key outside the rule: one answer, no owner.
-  if (!row) return { error: "Credential is unavailable. Use request_secret to save it first." };
-  const destination = normalizeSecretDestination(row);
-  if (destination.auth.type === "login") return { error: "Use sign_in for a saved website login." };
+  if (!row || !destination || destination.auth.type === "login") {
+    return { error: "Credential is unavailable. Use request_secret to save it first." };
+  }
   const url = new URL(request.url);
   if (url.origin !== destination.origin || url.username || url.password || url.hash) {
     return { error: "This credential cannot be sent to that destination." };

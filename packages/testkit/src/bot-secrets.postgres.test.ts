@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { AgentRuntimeEvent } from "@tangow/adapter-kit";
+import type { AgentRuntimeEvent, BrowserSignInRequest } from "@tangow/adapter-kit";
 import {
   ComputerBrowserProvider,
   EncryptedSecretStore,
@@ -977,6 +977,42 @@ describeIntegration("reusable credential lifecycle", () => {
       for (let attempt = 0; attempt < 2; attempt += 1) {
         expect((await use(a, x, "twin")).sent).toBe("Bearer fake-b-twin");
       }
+    });
+
+    it("resolves a shared API key independently of a private login with the same name", async () => {
+      const name = "same_name";
+      const password = "fake-private-password";
+      const login = { name, origin: "https://login.example.test", auth: { type: "login" } };
+      await rpc(a.cookie, "vault/put", { ...login, value: password, bots: [x] }, spaceId);
+      const onlyLogin = await use(a, x, name);
+      expect(onlyLogin.sent).toBeNull();
+      expect(onlyLogin.answer).toBe((await use(a, x, "missing")).answer);
+      expect(onlyLogin.answer).toContain("Credential is unavailable");
+
+      await put(b, name, "fake-shared-collision-key");
+      await share(b, name, [a.userId]);
+      expect((await use(a, x, name)).sent).toBe("Bearer fake-shared-collision-key");
+
+      const signIn = vi.fn(async (request: BrowserSignInRequest) =>
+        request.password === undefined ? { ok: true } : { ok: true, filled: true as const },
+      );
+      await expect(
+        signInWithBotSecret({
+          prisma: handles.prisma,
+          secretStore: new EncryptedSecretStore(encryptionKey),
+          run: { userId: a.userId, spaceId },
+          botId: x,
+          args: { name, passwordRef: "password" },
+          canUseSiteLogin: async () => true,
+          registerRedactions: () => undefined,
+          signIn,
+        }),
+      ).resolves.toEqual({ filled: true });
+      expect(signIn).toHaveBeenLastCalledWith({
+        origin: login.origin,
+        passwordRef: "password",
+        password,
+      });
     });
 
     it("lets only the key's owner choose who it is shared with", async () => {
