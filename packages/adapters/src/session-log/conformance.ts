@@ -182,6 +182,41 @@ export function runSessionLogConformance<Tx>(makeLog: () => Promise<SessionLogHa
       });
     });
 
+    it("omits protected contact results from search pages unless the caller can read them", async () => {
+      const { sessionId, runId } = await created();
+      const scope = { sessionId, runId, botId: BOT };
+      await append(replied(sessionId, runId, "contact lookup completed"));
+      await append({
+        ...scope,
+        type: "tool.call",
+        payload: { callId: "contact", name: "read_contact", input: "{}" },
+      });
+      const contact = await append({
+        ...scope,
+        type: "tool.result",
+        payload: {
+          callId: "contact",
+          output: "contact: private-address@example.test",
+          isError: false,
+          artifactIds: [],
+        },
+      });
+      const input = searchInput(sessionId, runId, "contact");
+      expect(await harness.log.searchRun(input)).toMatchObject({
+        hits: [{ excerpt: "contact lookup completed" }],
+        nextCursor: null,
+        incomplete: false,
+      });
+      expect(
+        await harness.log.searchRun({
+          ...input,
+          scope: { ...input.scope, includeContactResults: true },
+        }),
+      ).toMatchObject({
+        hits: [{ excerpt: "contact lookup completed" }, { entryId: contact.id }],
+      });
+    });
+
     it("finds each tool result once when its call id repeats, and none written before its call", async () => {
       const { sessionId, runId } = await created();
       const ofRun = { sessionId, runId, botId: BOT };

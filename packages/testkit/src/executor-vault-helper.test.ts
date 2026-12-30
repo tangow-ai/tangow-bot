@@ -10,7 +10,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { createVaultRecord } from "../../../apps/api/src/vault-records.js";
 import { storeBotSecret } from "../../adapters/src/bot-secrets.js";
 import type { ModelEmulatorStep } from "./model-emulator.js";
-import { startWorkerRun } from "./worker-run-fixture.js";
+import { afterPrivateText, startWorkerRun } from "./worker-run-fixture.js";
 
 const origin = "https://checkout.example.test";
 const password = "fake-checkout-password";
@@ -267,17 +267,44 @@ it("signs in and pays from a Pi native computer helper, keeping protected values
   });
 });
 
+it("keeps vault access after the woken parent answers the helper's question", async () => {
+  let helperId = "";
+  const { run, childOf, result } = await fixture([
+    spawn("managed"),
+    ...rootClosing,
+    tool("ask_parent", { question: "Which checkout should I use?" }),
+    tool("helper_message", () => ({ helperId, message: "Use the saved checkout." })),
+    text(recap),
+    afterPrivateText,
+    signIn,
+    text("Signed in."),
+  ]);
+
+  const parentId = await run.send(task);
+  await run.continueRun(parentId);
+  helperId = (await childOf(parentId)).id;
+  await run.continueRun(helperId);
+  const wake = await run.prisma.run.findFirstOrThrow({ where: { trigger: "follow_up" } });
+  await run.continueRun(wake.id);
+  await run.continueRun(helperId);
+  run.model.assertComplete();
+  expect(await result(wake.id, "helper_message")).toEqual({ ok: true, delivered: "answered" });
+  expect(await result(helperId, "sign_in")).toEqual({ filled: true });
+});
+
 it.each([
   "webhook",
   "external contact",
   "parent steered by someone else",
   "outside post after parent finished",
   "helper steered by someone else",
-  "untrusted routine",
+  "MCP routine edited by its owner after queueing",
+  "owner routine edited through MCP after queueing",
+  "owner routine edited through MCP after helper launch",
   "outside post during login preflight",
 ] as const)("refuses vault use in the computer helper after %s", async (scenario) => {
   let cardId = "";
-  const routineScenario = scenario === "untrusted routine";
+  const routineScenario = scenario.includes("routine");
   const { run, page, card, childOf, outsideMessage, result, threadScope, schedule } = await fixture(
     [
       {
@@ -296,7 +323,7 @@ it.each([
           });
         },
       },
-      ...(routineScenario ? [text("Checkout delegated.")] : rootClosing),
+      ...(routineScenario ? [tool("list_secrets"), text("Checkout delegated.")] : rootClosing),
       signIn,
       fillCard(() => cardId),
       tool("list_secrets"),
@@ -305,8 +332,18 @@ it.each([
   );
   cardId = card.id;
   let parentId: string;
+  const editedAfterLaunch = scenario === "owner routine edited through MCP after helper launch";
+  const oldPromptUntrusted = scenario === "MCP routine edited by its owner after queueing";
+  const editRoutine = async () => {
+    const parent = await run.prisma.run.findUniqueOrThrow({ where: { id: parentId } });
+    await run.prisma.routine.update({
+      where: { id: parent.routineId! },
+      data: { prompt: "Check another order.", untrustedPrompt: !oldPromptUntrusted },
+    });
+  };
   if (routineScenario) {
-    parentId = await schedule(true);
+    parentId = await schedule(oldPromptUntrusted);
+    if (!editedAfterLaunch) await editRoutine();
   } else {
     parentId =
       scenario === "external contact" ? (await outsideMessage(true)).runId! : await run.send(task);
@@ -322,6 +359,14 @@ it.each([
   }
   await run.continueRun(parentId);
   const child = await childOf(parentId);
+  if (routineScenario) {
+    expect(await result(parentId, "list_secrets")).toEqual(
+      editedAfterLaunch
+        ? expect.arrayContaining([expect.objectContaining({ type: "card", id: cardId })])
+        : [],
+    );
+    if (editedAfterLaunch) await editRoutine();
+  }
   const open = vi.spyOn(run.vaultSecretStore, "open");
   if (scenario === "outside post after parent finished") await outsideMessage(false);
   if (scenario === "helper steered by someone else") {

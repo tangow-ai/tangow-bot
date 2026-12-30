@@ -178,7 +178,7 @@ export async function searchRunsFromTool(
   deps: { prisma: PrismaClient; sessionLog: SessionLog<Prisma.TransactionClient> },
   callerRunId: string,
   args: unknown,
-  redaction: Redaction,
+  { includeContactResults, ...redaction }: Redaction & { includeContactResults: boolean },
 ) {
   const parsed = Args.safeParse(args);
   if (!parsed.success || (parsed.data.runId && !parsed.data.query.trim())) {
@@ -252,7 +252,7 @@ export async function searchRunsFromTool(
       if ("status" in scope) return scope;
       return deps.sessionLog.searchRun(
         {
-          scope: { ...scope, botId: actor.botId, runId },
+          scope: { ...scope, botId: actor.botId, runId, includeContactResults },
           query: query.trim(),
           cursor,
           redaction,

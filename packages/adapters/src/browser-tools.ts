@@ -127,22 +127,9 @@ export function redactBrowserFieldValues<
     return { ...element, value: "[redacted]" };
   });
   if (!redactedByRef.size) return result;
-  return {
-    ...result,
-    elements,
-    ...(result.tree === undefined
-      ? {}
-      : {
-          tree: result.tree
-            .split("\n")
-            .map((line) =>
-              line.replace(
-                /^(- \S+ "(?:[^"\\]|\\.)*" \[([^\]]+)\] value=)("(?:[^"\\]|\\.)*")((?: filled)?(?: disabled)?)$/,
-                (match, prefix, ref, value, suffix) =>
-                  redactedByRef.get(ref) === value ? `${prefix}"[redacted]"${suffix}` : match,
-              ),
-            )
-            .join("\n"),
-        }),
-  };
+  let tree = result.tree;
+  for (const [ref, value] of redactedByRef) {
+    tree = tree?.replaceAll(` [${ref}] value=${value}`, ` [${ref}] value="[redacted]"`);
+  }
+  return { ...result, elements, ...(tree === undefined ? {} : { tree }) };
 }

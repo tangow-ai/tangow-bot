@@ -36,7 +36,7 @@ export async function hasAgentEnvironmentAccess(
 }
 
 export async function helperEnvironmentAuthorized(
-  prisma: Pick<PrismaClient, "sessionEntry">,
+  prisma: Pick<PrismaClient, "sessionEntry" | "run">,
   { id: runId, sessionId }: Pick<Run, "id" | "sessionId">,
 ): Promise<boolean> {
   const entries = await prisma.sessionEntry.findMany({
@@ -50,10 +50,31 @@ export async function helperEnvironmentAuthorized(
     },
     select: { type: true },
   });
-  return (
-    entries.some(({ type }) => type === "run.started") &&
-    !entries.some(({ type }) => type === "tool.result")
-  );
+  if (
+    !entries.some(({ type }) => type === "run.started") ||
+    entries.some(({ type }) => type === "tool.result")
+  ) {
+    return false;
+  }
+  let ancestorId: string | null = runId;
+  while (ancestorId) {
+    const id: string = ancestorId;
+    const ancestor = await prisma.run.findUnique({
+      where: { id },
+      select: {
+        trigger: true,
+        parentRunId: true,
+        routinePromptTrusted: true,
+        routine: { select: { untrustedPrompt: true } },
+      },
+    });
+    if (!ancestor) return false;
+    if (ancestor.trigger === "routine") {
+      return ancestor.routinePromptTrusted && ancestor.routine?.untrustedPrompt === false;
+    }
+    ancestorId = ancestor.parentRunId;
+  }
+  return true;
 }
 
 /** The caller must first verify hasAgentEnvironmentAccess. */

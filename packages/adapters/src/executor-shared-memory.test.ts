@@ -43,6 +43,7 @@ function fixture(options: {
     status: "queued",
     createdAt: new Date(0),
     routineId: options.untrustedPrompt === undefined ? null : "routine-1",
+    routinePromptTrusted: options.untrustedPrompt === false,
     trigger: options.trigger ?? (options.channelId ? "messaging" : "user"),
     sourceMessageId: options.channelId || options.source ? "post" : null,
     leaseFence: 0,

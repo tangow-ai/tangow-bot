@@ -1490,6 +1490,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             status: "queued",
             trigger: "routine",
             routineId: routine.id,
+            routinePromptTrusted: routine.untrustedPrompt === false,
           },
         });
       });
@@ -2110,8 +2111,16 @@ export function createRunExecutor(deps: ExecutorDeps) {
         // One of the primary bot's wakes: reads freely, may leave one draft, and writes nothing else.
         const wakeRun = run.trigger === "routine" && isWakeKind(routine?.internal);
         const forceNotify = routine?.notify === true;
-        // A routine's runs may save skills only while its prompt is the user's (skillWriteRefusal).
-        const trustedRoutine = run.trigger === "routine" && routine?.untrustedPrompt === false;
+        const trustedRoutine =
+          run.trigger === "routine" &&
+          run.routinePromptTrusted &&
+          routine?.untrustedPrompt === false;
+        const routineStillTrusted = async (prisma: Prisma.TransactionClient) =>
+          trustedRoutine &&
+          run.routineId !== null &&
+          (await prisma.routine.count({
+            where: { id: run.routineId, userId: run.userId, untrustedPrompt: false },
+          })) === 1;
         // History can include steering before the runtime first asks for it. Keep previously
         // claimed messages on resume, and distinguish them from posts still waiting on a card.
         const receivedIds = historyEntries.flatMap((entry) =>
@@ -2168,11 +2177,15 @@ export function createRunExecutor(deps: ExecutorDeps) {
         let environmentRunAccess: Promise<boolean> | undefined;
         const canUseAgentEnvironment = async () => {
           if (steeredByOthers) return false;
-          environmentRunAccess ??= (async () =>
-            (userInitiated ||
-              trustedRoutine ||
-              (backgroundHelper && (await helperEnvironmentAuthorized(deps.prisma, run)))) &&
-            (await hasAgentEnvironmentAccess(deps.prisma, run)))();
+          if (
+            !userInitiated &&
+            !(backgroundHelper
+              ? await helperEnvironmentAuthorized(deps.prisma, run)
+              : await routineStillTrusted(deps.prisma))
+          ) {
+            return false;
+          }
+          environmentRunAccess ??= hasAgentEnvironmentAccess(deps.prisma, run);
           return (await environmentRunAccess) && !steeredByOthers;
         };
         const agentEnvironment =
@@ -2982,13 +2995,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           runCanUseSiteLogin(prisma, run, thread, {
             botOwnerId: bot.userId,
             trustedRoutine:
-              trustedRoutine &&
-              !wakeRun &&
-              routine?.userId === run.userId &&
-              run.routineId !== null &&
-              (await prisma.routine.count({
-                where: { id: run.routineId, userId: run.userId, untrustedPrompt: false },
-              })) === 1,
+              !wakeRun && routine?.userId === run.userId && (await routineStillTrusted(prisma)),
             steeredByOthers,
           });
         const rootCanUseRecords = async (prisma: Prisma.TransactionClient) =>
@@ -3044,6 +3051,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 sessionId: true,
                 createdAt: true,
                 thread: { select: { sessionId: true, groupId: true, userId: true } },
+                routinePromptTrusted: true,
                 routine: { select: { userId: true, untrustedPrompt: true, internal: true } },
               },
             }),
@@ -3064,6 +3072,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 botOwnerId: bot.userId,
                 trustedRoutine:
                   parent.trigger === "routine" &&
+                  parent.routinePromptTrusted &&
                   parent.routine?.userId === parent.userId &&
                   parent.routine.untrustedPrompt === false &&
                   !isWakeKind(parent.routine.internal),
@@ -5114,7 +5123,9 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 command,
               ],
               cwd,
-              steeredByOthers ? {} : agentEnvironment,
+              Object.keys(agentEnvironment).length > 0 && (await canUseAgentEnvironment())
+                ? agentEnvironment
+                : {},
               context,
             );
             const redacted = redactAgentCommandResult(result, runSecrets);
@@ -5863,6 +5874,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           if (name === "search_runs") {
             return searchRunsFromTool(deps, (callLog ?? runLog).runId, args, {
+              includeContactResults: await canUseRecords(),
               redact: (text) => redactSecrets(text, runSecrets),
             });
           }

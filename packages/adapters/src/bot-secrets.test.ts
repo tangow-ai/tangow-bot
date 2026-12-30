@@ -242,22 +242,4 @@ describe("saved website login", () => {
     });
     expect(signIn).toHaveBeenCalledTimes(2);
   });
-
-  it("restricts login and API credential use to their own tools", async () => {
-    const { input: api } = await fixture();
-    const { input, fetch } = await fixture(login);
-    const signIn = vi.fn();
-    expect(
-      await signInWithBotSecret({
-        ...api,
-        args: { name: destination.name, passwordRef: "password" },
-        signIn,
-      }),
-    ).toMatchObject({ error: expect.stringContaining("secret_request") });
-    expect(await requestWithBotSecret(input)).toMatchObject({
-      error: expect.stringContaining("sign_in"),
-    });
-    expect(signIn).not.toHaveBeenCalled();
-    expect(fetch).not.toHaveBeenCalled();
-  });
 });

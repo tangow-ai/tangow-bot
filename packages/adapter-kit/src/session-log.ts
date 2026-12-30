@@ -56,6 +56,7 @@ export type RunSearchInput = {
     sessionId: SessionId;
     /** Caller-derived owner, conversation, launch ancestry and chain revision binding. */
     authorizationKey: string;
+    includeContactResults?: boolean;
     /** The authorized main session when this run writes its trace in a child. */
     raisedSessionId?: SessionId;
   };

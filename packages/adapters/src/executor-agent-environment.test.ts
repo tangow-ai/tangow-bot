@@ -43,6 +43,7 @@ type Options = {
   trigger?: RunTrigger;
   source?: "app" | "channel";
   untrustedPrompt?: boolean;
+  editRoutine?: "before-run" | "before-helper" | "before-command";
   unselected?: boolean;
   allBots?: boolean;
   nonMember?: boolean;
@@ -118,6 +119,12 @@ async function execute(options: Options = {}) {
           },
         })
       : null;
+  const editRoutine = async () => {
+    await prisma.routine.update({
+      where: { id: routine!.id },
+      data: { prompt: "Check another file", untrustedPrompt: !routine!.untrustedPrompt },
+    });
+  };
   let instructions = "";
   const commands: CommandRequest[] = [];
   const outputs: unknown[] = [];
@@ -170,6 +177,7 @@ async function execute(options: Options = {}) {
     } else {
       instructions = request.instructions;
       expect(request.tools.map((tool) => tool.name)).toContain("shell");
+      if (options.editRoutine === "before-command") await editRoutine();
       outputs.push(await request.executeTool!("shell", { command: "cat example.txt" }, "one"));
       if (options.helper === "live-webhook") {
         await deliver("webhook");
@@ -216,6 +224,7 @@ async function execute(options: Options = {}) {
         trigger: runTrigger,
         requireToolApproval: false,
         routineId: routine?.id,
+        routinePromptTrusted: runTrigger === "routine" && routine?.untrustedPrompt === false,
         sourceMessageId: source ? source.id : undefined,
       },
     });
@@ -260,6 +269,7 @@ async function execute(options: Options = {}) {
   }
 
   let run = await makeRun();
+  if (options.editRoutine === "before-run") await editRoutine();
   if (options.outsideSteering === "initial") await appendOutside(run);
   if (options.unshare) {
     await executor.continueRun(run.id, "worker");
@@ -273,6 +283,7 @@ async function execute(options: Options = {}) {
     parentId = run.id;
     await continueTo(parentId, "completed");
     if (!helperId) throw new Error("The parent did not launch a helper");
+    if (options.editRoutine === "before-helper") await editRoutine();
     if (options.helper === "member-removed") {
       await prisma.spaceMember.delete({
         where: { spaceId_userId: { spaceId, userId: person.userId } },
@@ -338,6 +349,27 @@ const cases: Array<[string, Options, boolean]> = [
   ["an in-app follow-up", { trigger: "follow_up", source: "app" }, true],
   ["a trusted routine", { trigger: "routine" }, true],
   ["an untrusted routine", { trigger: "routine", untrustedPrompt: true }, false],
+  [
+    "a queued MCP routine edited by its owner",
+    { trigger: "routine", untrustedPrompt: true, editRoutine: "before-run" },
+    false,
+  ],
+  [
+    "a queued owner routine edited through MCP",
+    { trigger: "routine", editRoutine: "before-run" },
+    false,
+  ],
+  [
+    "a helper of a queued MCP routine edited by its owner",
+    { trigger: "routine", untrustedPrompt: true, editRoutine: "before-run", helper: "launch" },
+    false,
+  ],
+  [
+    "a helper of an owner routine edited through MCP after launch",
+    { trigger: "routine", editRoutine: "before-helper", helper: "launch" },
+    false,
+  ],
+  ["a helper of a trusted routine", { trigger: "routine", helper: "launch" }, true],
   ["a webhook", { trigger: "webhook" }, false],
   ["external messaging", { trigger: "messaging", source: "channel" }, false],
   ["an external follow-up", { trigger: "follow_up", source: "channel" }, false],
@@ -437,4 +469,14 @@ it("cuts off a running helper after it receives a message from a webhook run", a
     { stdout: "file contents: [redacted]", stderr: "", code: 0 },
     { stdout: "file contents: [redacted]", stderr: "", code: 0 },
   ]);
+});
+
+it("stops supplying environment secrets after an in-flight routine edit through MCP", async () => {
+  const { instructions, commands } = await execute({
+    trigger: "routine",
+    editRoutine: "before-command",
+  });
+  expect(instructions).toContain(name);
+  expect(commands).toHaveLength(1);
+  expect(commands[0]?.env ?? {}).toEqual({});
 });
