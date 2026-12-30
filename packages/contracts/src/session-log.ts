@@ -185,6 +185,12 @@ const SkillLearntEntry = entry(
   "skill.learnt",
   z.object({ ...risen, skillId: Id, name: z.string(), change: SkillChange }),
 );
+/** Clients predating this note cannot project a thread containing it. */
+export const WIDGET_LINES_HEADER = "x-tangow-widget-lines";
+const HomeWidgetDeletedEntry = entry(
+  "home_widget.deleted",
+  z.object({ ...risen, title: z.string() }),
+);
 const AttachmentAddedEntry = entry("attachment.added", z.object({ artifactId: Id }));
 const SessionTitleEntry = entry("session.title", z.object({ title: z.string() }));
 const SystemNoteEntry = entry("system.note", z.object({ text: z.string() }));
@@ -416,6 +422,7 @@ const EntryShapes = z.discriminatedUnion("type", [
   ComputerControlEntry,
   MemoryRevisedEntry,
   SkillLearntEntry,
+  HomeWidgetDeletedEntry,
   AttachmentAddedEntry,
   SessionTitleEntry,
   SystemNoteEntry,
@@ -574,6 +581,7 @@ export const ENTRY_AUDIENCE = {
   "computer.control": { inference: "context", ui: true },
   "memory.revised": { inference: "no", ui: true },
   "skill.learnt": { inference: "no", ui: true },
+  "home_widget.deleted": { inference: "no", ui: true },
   "attachment.added": { inference: "no", ui: true },
   "session.title": { inference: "no", ui: true },
   "system.note": { inference: "no", ui: true },
@@ -834,6 +842,7 @@ export const ThreadItemSchema = z.discriminatedUnion("kind", [
     ComputerControlEntry.pick(noteFields).extend(noteKind),
     MemoryRevisedEntry.pick(noteFields).extend(noteKind),
     SkillLearntEntry.pick(noteFields).extend(noteKind),
+    HomeWidgetDeletedEntry.pick(noteFields).extend(noteKind),
     AttachmentAddedEntry.pick(noteFields).extend(noteKind),
     SessionTitleEntry.pick(noteFields).extend(noteKind),
     SystemNoteEntry.pick(noteFields).extend(noteKind),

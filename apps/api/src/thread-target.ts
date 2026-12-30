@@ -537,6 +537,7 @@ export async function threadSnapshot(
     sessionLog: Pick<SessionLog<Prisma.TransactionClient>, "readPage" | "readAround">;
   },
   target: ThreadTarget,
+  widgetLines?: boolean,
 ): Promise<ThreadSnapshot> {
   if (target.kind === "bot") {
     // Whose thread this is: the owner's, or a member's own thread with a shared bot.
@@ -621,7 +622,7 @@ export async function threadSnapshot(
         const page = await loadEntryPage(
           { prisma: tx, sessionLog: deps.sessionLog },
           { threadId: target.threadId, sessionId },
-          { includePeerRuns: true },
+          { includePeerRuns: true, widgetLines },
         );
         return { last, run: currentRun, progress, page, backgroundTasks };
       }),
@@ -686,7 +687,7 @@ export async function threadSnapshot(
     const page = await loadEntryPage(
       { prisma: tx, sessionLog: deps.sessionLog },
       { threadId: target.threadId, sessionId },
-      { includePeerRuns: true },
+      { includePeerRuns: true, widgetLines },
     );
     return {
       last,

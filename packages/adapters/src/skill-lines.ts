@@ -1,9 +1,4 @@
-/**
- * The "Skill learned · <name>" line: written by the server from the run's recorded skill writes,
- * never from the bot's text, with a `skill.learnt` entry per line in the session log. A run gets
- * its lines once, recorded on the run, whatever the number of calls or attempts, so a resume, a
- * replay or the sweep changes nothing, and neither does a conversation the user emptied since.
- */
+/** The server writes lines about completed changes after the reply, once per run across retries and recovery. */
 import type { SessionLog } from "@tangow/adapter-kit";
 import type { SessionId } from "@tangow/contracts";
 import type { SkillSourceBlock } from "@tangow/core";
@@ -20,7 +15,8 @@ const FOLD = new Map<string, (before?: SkillChange) => SkillChange>([
   ["skill_update", (before) => (before === "learned" ? "learned" : "updated")],
   ["skill_delete", () => "deleted"],
 ]);
-const SKILL_WRITE_TOOLS = [...FOLD.keys()];
+const LINE_TOOLS = [...FOLD.keys(), "delete_home_widget"];
+type RunLine = SkillSourceBlock | { kind: "home_widget.deleted"; title: string };
 /** A run's writes have all landed by then, even those of a run cancelled mid-call. */
 const SWEEP_GRACE_MS = 5 * 60 * 1000;
 const SWEEP_LOOKBACK_MS = 24 * 60 * 60 * 1000;
@@ -34,38 +30,36 @@ export type SkillLineDeps = {
   lineOnlyMessages?: boolean;
 };
 
-/** Only a call that saved returns the skill's name; a refused one returns an error alone. */
-const savedName = (result: Prisma.JsonValue): string | undefined =>
-  result && typeof result === "object" && !Array.isArray(result) && typeof result.name === "string"
-    ? result.name
-    : undefined;
-
-/**
- * Per run, one line per skill it wrote, in the order it first wrote them, from the effects of its
- * skill calls that succeeded. A bot cannot rename a skill, so the name it wrote stays the skill's id.
- */
-export async function skillLinesByRun(
+/** One line per skill or widget, in the order the run first changed them. */
+export async function effectLinesByRun(
   prisma: Pick<PrismaClient, "externalEffect">,
   runIds: string[],
-): Promise<Map<string, SkillSourceBlock[]>> {
+): Promise<Map<string, RunLine[]>> {
   const effects = await prisma.externalEffect.findMany({
-    where: { runId: { in: runIds }, kind: { in: SKILL_WRITE_TOOLS }, status: "completed" },
+    where: { runId: { in: runIds }, kind: { in: LINE_TOOLS }, status: "completed" },
     orderBy: { createdAt: "asc" },
     select: { runId: true, kind: true, result: true },
   });
-  const byRun = new Map<string, Map<string, SkillSourceBlock>>();
+  const byRun = new Map<string, Map<string, RunLine>>();
   for (const { runId, kind, result } of effects) {
-    const fold = FOLD.get(kind);
-    const name = savedName(result);
-    if (!fold || !name) continue;
-    const lines = byRun.get(runId) ?? new Map<string, SkillSourceBlock>();
+    if (!result || typeof result !== "object" || Array.isArray(result)) continue;
+    const lines = byRun.get(runId) ?? new Map<string, RunLine>();
     byRun.set(runId, lines);
+    if (kind === "delete_home_widget") {
+      if (typeof result.id === "string" && typeof result.title === "string")
+        lines.set(`widget:${result.id}`, { kind: "home_widget.deleted", title: result.title });
+      continue;
+    }
+    const fold = FOLD.get(kind);
+    const { name } = result;
+    if (!fold || typeof name !== "string" || !name) continue;
     const skillId = userSkillKey(name);
+    const previous = lines.get(skillId);
     lines.set(skillId, {
       kind: "skill_source",
       skillId,
       name,
-      change: fold(lines.get(skillId)?.change),
+      change: fold(previous?.kind === "skill_source" ? previous.change : undefined),
     });
   }
   return new Map([...byRun].map(([runId, lines]) => [runId, [...lines.values()]]));
@@ -75,9 +69,11 @@ export async function skillLinesByRun(
 async function reachingOtherBots(
   tx: Prisma.TransactionClient,
   run: { spaceId: string; userId: string; botId: string },
-  lines: SkillSourceBlock[],
+  lines: RunLine[],
 ): Promise<SkillSourceBlock[]> {
-  const updated = lines.filter((line) => line.change === "updated");
+  const updated = lines.filter(
+    (line): line is SkillSourceBlock => line.kind === "skill_source" && line.change === "updated",
+  );
   if (updated.length === 0) return [];
   const scope = {
     spaceId: run.spaceId,
@@ -101,7 +97,7 @@ async function reachingOtherBots(
 }
 
 /**
- * Logs the line of each skill a finished run changed after what the run said. With
+ * Logs each change after what the run said. With
  * `lineOnlyMessages`, a run that said nothing gets its lines on their own, which marks nothing
  * unread: in its conversation when the user started the run, else in the bot's own conversation
  * and only for a skill other bots read. Without it the change shows nowhere. A cancelled run
@@ -124,7 +120,7 @@ export async function writeSkillLines(deps: SkillLineDeps, runId: string): Promi
     },
   });
   if (!run || !FINISHED.includes(run.status) || run.skillLinesAt) return;
-  const all = (await skillLinesByRun(deps.prisma, [run.id])).get(run.id) ?? [];
+  const all = (await effectLinesByRun(deps.prisma, [run.id])).get(run.id) ?? [];
   const startedByUser = runStartedByUser({
     trigger: run.trigger,
     sourceRole: run.sourceMessage && (run.sourceMessage.type === "user.message" ? "user" : "bot"),
@@ -142,19 +138,19 @@ export async function writeSkillLines(deps: SkillLineDeps, runId: string): Promi
           where: { botId: run.botId },
           select: { id: true, sessionId: true },
         })));
-  const logLines = async (
-    tx: Prisma.TransactionClient,
-    sessionId: string,
-    lines: SkillSourceBlock[],
-  ) => {
+  const logLines = async (tx: Prisma.TransactionClient, sessionId: string, lines: RunLine[]) => {
     for (const line of lines) {
-      await deps.sessionLog.append(tx, {
-        type: "skill.learnt",
-        sessionId: sessionId as SessionId,
-        botId: run.botId,
-        runId: run.id,
-        payload: { skillId: line.skillId, name: line.name, change: line.change },
-      });
+      const source = { sessionId: sessionId as SessionId, botId: run.botId, runId: run.id };
+      await deps.sessionLog.append(
+        tx,
+        line.kind === "home_widget.deleted"
+          ? { ...source, type: line.kind, payload: { title: line.title } }
+          : {
+              ...source,
+              type: "skill.learnt",
+              payload: { skillId: line.skillId, name: line.name, change: line.change },
+            },
+      );
     }
   };
   const written = await deps.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
@@ -194,7 +190,7 @@ export async function writeSkillLines(deps: SkillLineDeps, runId: string): Promi
 /**
  * Adds the lines of a run that ended over five minutes ago without them: a worker killed between
  * the write and the end of its run, a resumed run whose last attempt saved nothing. Only runs that
- * called a skill write and have no lines yet are read.
+ * called a tool that leaves a line and have no lines yet are read.
  */
 export async function sweepSkillLines(deps: SkillLineDeps, now = new Date()): Promise<void> {
   const runs = await deps.prisma.run.findMany({
@@ -205,7 +201,7 @@ export async function sweepSkillLines(deps: SkillLineDeps, now = new Date()): Pr
         lte: new Date(now.getTime() - SWEEP_GRACE_MS),
       },
       skillLinesAt: null,
-      effects: { some: { kind: { in: SKILL_WRITE_TOOLS } } },
+      effects: { some: { kind: { in: LINE_TOOLS } } },
     },
     select: { id: true },
   });

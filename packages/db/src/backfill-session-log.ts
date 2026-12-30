@@ -10,7 +10,7 @@ import * as z from "zod";
 import type { PrismaClient } from "./client.js";
 import { Prisma } from "./client.js";
 import type { SessionEntryRow } from "./sessions.js";
-import { runBlockBodies, sessionEntryFromRow } from "./sessions.js";
+import { isPostRunLine, runBlockBodies, sessionEntryFromRow } from "./sessions.js";
 
 type LegacyMessage = {
   id: string;
@@ -593,7 +593,7 @@ async function backfillThreadInTransaction(
         const shown = blocks
           .filter(isMessageBlock)
           .filter((block) => !NOT_SHOWN_ALONE.has(block.kind) && !isPreviewCard(block));
-        const standalone = outcome || later.some((draft) => draft.type === "skill.learnt");
+        const standalone = outcome || later.some((draft) => isPostRunLine(draft.type));
         if (!botId) {
           chain.append({
             id: id(),
@@ -619,7 +619,7 @@ async function backfillThreadInTransaction(
       }
 
       for (const draft of later) {
-        const claims = draft.type === "skill.learnt" && unclaimedId !== undefined;
+        const claims = isPostRunLine(draft.type) && unclaimedId !== undefined;
         chain.append(claims ? { ...draft, id: id() } : draft);
       }
       if (run && botId && outcome) {

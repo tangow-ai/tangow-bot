@@ -4,9 +4,11 @@ import {
   LocalArtifactStore,
   localIso,
   WAKE_SKIPPED_NOTE,
+  writeSkillLines,
 } from "@tangow/adapters";
 import { ONCE_ROUTINE_CRON } from "@tangow/core";
 import {
+  appendSessionEntryInTransaction,
   createGroupInTransaction,
   createThreadMessageInTransaction,
   dismissProposalWithTextInTransaction,
@@ -384,6 +386,53 @@ it("silently sets, keeps and clears the widget on wakes, then corrects a bad dra
   run.model.assertComplete();
   expect(await versions()).toHaveLength(4);
   expect((await shown(unseen)).join()).not.toContain('"widget"');
+}, 60_000);
+
+it("records a widget deletion under the bot's reply only once", async () => {
+  let id: string;
+  const { run } = await primaryBot([
+    {
+      expect() {},
+      response: () => ({
+        type: "tool",
+        name: "delete_home_widget",
+        id: "delete",
+        arguments: { id },
+      }),
+    },
+    {
+      expect: (request) => said(request, "Train"),
+      response: { type: "tool", id: "say", name: "message_user", arguments: { message: "Done." } },
+    },
+    { expect() {}, response: { type: "text", text: "" } },
+  ]);
+  const { prisma, userId, spaceId, bot } = run;
+  await prisma.homeWidget.create({ data: { userId, defaultOf: userId } });
+  ({ id } = await prisma.homeWidget.create({
+    data: { userId, spaceId, botId: bot.id, title: "Train" },
+  }));
+  const runId = await run.send("Delete my Train widget.");
+  await run.continueRun(runId);
+  run.model.assertComplete();
+  const entries = () =>
+    prisma.sessionEntry.findMany({
+      where: {
+        runId,
+        type: { in: ["assistant.text", "home_widget.deleted"] },
+        session: { kind: "thread" },
+      },
+      orderBy: { seq: "asc" },
+    });
+  const first = await entries();
+  expect(first).toMatchObject([
+    { type: "assistant.text", payload: { blocks: [{ text: "Done." }] } },
+    { type: "home_widget.deleted", payload: { title: "Train" } },
+  ]);
+  await writeSkillLines(
+    { prisma, events: run.events, sessionLog: { append: appendSessionEntryInTransaction } },
+    runId,
+  );
+  expect(await entries()).toEqual(first);
 }, 60_000);
 
 it("shows a group the widgets that belong to it, never one of the person's own", async () => {

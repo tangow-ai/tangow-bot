@@ -1292,7 +1292,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
     lock: deps.skillLock,
   };
   // Never fatal: the run already ended, and the sweep adds a line that failed here.
-  const writeRunSkillLines = (runId: string) =>
+  const writeRunLines = (runId: string) =>
     writeSkillLines(
       {
         prisma: deps.prisma,
@@ -1764,8 +1764,8 @@ export function createRunExecutor(deps: ExecutorDeps) {
           runId,
         }).catch((error) => getLogger().error("stranded routine cards", error));
       const runSecrets = [...deps.secrets];
-      // A skill write landed in this attempt: its line goes under the run's message at the end.
-      let savedSkill = false;
+      // A completed change leaves a line under the reply when the run ends.
+      let hasRunLines = false;
       let setupFailures = 0;
       try {
         if (
@@ -5370,6 +5370,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             if (name === "list_home_widgets")
               return finish(await listHomeWidgets(deps.prisma, run, id, version));
             const deleted = await deleteHomeWidget(deps.prisma, run, id);
+            if ("ok" in deleted) hasRunLines = true;
             return finish(deleted);
           }
           if (widget && widgetTime) {
@@ -5491,7 +5492,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             if (files && "error" in files) return finish(files);
             const result = await runSkillTool(name, args, files);
             if (name === "skill_read" || name === "skill_search") return result;
-            if ("ok" in result) savedSkill = true;
+            if ("ok" in result) hasRunLines = true;
             return finish(result);
           }
           if (name === "add_mcp_server") {
@@ -7539,7 +7540,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ...(recapRequested ? { recap: runRecap } : {}),
           });
           if (!completed) return;
-          if (savedSkill) await writeRunSkillLines(runId);
+          if (hasRunLines) await writeRunLines(runId);
           await writeTeamSaveLine().catch((error) => getLogger().error("team memory line", error));
           // After the commit, never inside it. Delegated runs report back to the ordering bot:
           // no preview for them.
@@ -7636,7 +7637,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             error: message,
           });
           if (!failed) return;
-          if (savedSkill) await writeRunSkillLines(runId);
+          if (hasRunLines) await writeRunLines(runId);
           await writeTeamSaveLine().catch((error) => getLogger().error("team memory line", error));
           await settleStrandedCards();
           if (failed.continuationRunId) {
