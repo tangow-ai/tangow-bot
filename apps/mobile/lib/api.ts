@@ -801,6 +801,7 @@ export type MobileMe = Pick<
   | "nightStartedAt"
   | "nightEndedAt"
   | "nightFailed"
+  | "nightFailedBots"
   | "needsModel"
   | "isDeploymentOwner"
   | "timezone"
