@@ -4245,7 +4245,7 @@ msgstr "Retirer {address}"
 
 #: src/pages/VaultRecordDialog.tsx:118
 msgid "Remove {name}?"
-msgstr ""
+msgstr "Retirer {name} ?"
 
 #: src/pages/VaultRecordDialog.tsx:547
 msgid "Remove email"
