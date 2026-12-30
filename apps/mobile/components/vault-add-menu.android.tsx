@@ -15,8 +15,10 @@ import { NativeSymbol } from "./native-symbol";
 
 export function VaultAddMenu({
   onAdd,
+  canManageEnvironmentSecrets,
 }: {
-  onAdd: (kind: VaultEntryKind | VaultRecordKind) => void;
+  onAdd: (kind: VaultEntryKind | VaultRecordKind | "environment") => void;
+  canManageEnvironmentSecrets: boolean;
 }) {
   const { t } = useI18n();
   const tokens = useMobileTokens();
@@ -37,6 +39,15 @@ export function VaultAddMenu({
               { kind: "login", label: t("Login"), icon: "lock-closed" },
               { kind: "card", label: t("Card"), icon: "card" },
               { kind: "contact", label: t("Contact details"), icon: "person" },
+              ...(canManageEnvironmentSecrets
+                ? [
+                    {
+                      kind: "environment",
+                      label: t("Environment secret"),
+                      icon: "terminal",
+                    } as const,
+                  ]
+                : []),
             ] as const
           ).map(({ kind, label, icon }) => (
             <DropdownMenuItem

@@ -19,7 +19,7 @@ How to write an entry:
 
 #### Added
 
-- **Save website logins, API keys, cards and contact details in your Vault.** On web, desktop and mobile, choose which bots can sign in to a website using a private saved login with up to five websites and an optional username. Edit logins and API keys in place, and add instructions that tell your bots when to use them. You can also save API keys yourself or when a bot asks, choose which bots can use them, and share keys with people in your space. Save private cards with a security code and a linked billing contact, and save contact details with a structured address, multiple phones and emails. Let selected bots fill forms with saved contact details and use saved cards for purchases you request in private chats and routines. Routines notify you when they fill a card. [About the Vault](docs/bot-secrets.md).
+- **Save website logins, API keys, cards, contact details and environment secrets in your Vault.** On web, desktop and mobile, choose which bots can sign in to a website using a private saved login with up to five websites and an optional username. Edit logins and API keys in place, and add instructions that tell your bots when to use them. You can also save API keys yourself or when a bot asks, choose which bots can use them, and share keys with people in your space. Save private cards with a security code and a linked billing contact, and save contact details with a structured address, multiple phones and emails. Let selected bots fill forms with saved contact details and use saved cards for purchases you request in private chats and routines. Routines notify you when they fill a card. Space owners can save environment variables there and choose which bots can use them. [About the Vault](docs/bot-secrets.md).
 
 - **Ask privately what your channels decided on web, desktop and mobile.** Your primary bot can look up saved decisions in any channel you belong to across spaces. Other bots can look them up in channels you share with them.
 - **Share photos and text with Tangow from the iPhone share sheet.** Send up to four photos, selected text or a link to a bot or group with an optional message. Photos are sent without their location.
@@ -28,7 +28,7 @@ How to write an entry:
 
 #### Changed
 
-- On web, desktop and mobile, bots now receive environment secrets only for eligible runs started in Tangow or by trusted routines and their authorized background helpers, so webhooks and outside messages lose shell access to these variables, including for existing secrets.
+- On web, desktop and mobile, only selected bots receive environment secrets on eligible runs started in Tangow, trusted routines and authorized background helpers, so webhooks and outside messages lose shell access to existing and new variables.
 - Bots can now fill embedded website forms on web, desktop and mobile.
 - On web, desktop and mobile, bots can now use memory in a channel while you’re the only person there, and adding another person stops ongoing runs and turns private memory off.
 

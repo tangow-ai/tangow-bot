@@ -62,6 +62,7 @@ export type AgentSecret = z.infer<typeof AgentSecretSchema>;
 export const AgentSecretInputSchema = z.object({
   name: z.string().trim().regex(AGENT_SECRET_NAME_PATTERN),
   bots: VaultBots.optional(),
+  createOnly: z.boolean().optional(),
   value: z.string().min(1).max(16_384),
 });
 export type AgentSecretInput = z.infer<typeof AgentSecretInputSchema>;

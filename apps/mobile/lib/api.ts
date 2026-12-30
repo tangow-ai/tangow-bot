@@ -676,7 +676,9 @@ export async function rpc<T>(
       const message = written ?? `rpc ${proc} failed`;
       // A 5xx message is the server's own "Internal server error", not a reason for the person.
       const failure = () =>
-        written && res.status < 500 ? serverError(written) : new Error(message);
+        Object.assign(written && res.status < 500 ? serverError(written) : new Error(message), {
+          status: res.status,
+        });
       const unauthorized = res.status === 401 || /unauthorized/i.test(message);
       // After a delete where SecureStore could not clear the stale id, restart
       // reloads it and the first RPCs 401. Probe once without a Space header:

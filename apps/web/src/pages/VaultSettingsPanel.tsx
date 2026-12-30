@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type {
+  AgentSecret,
   Bot,
   BotSecretDestination,
   SharedVaultItem,
@@ -57,6 +58,7 @@ import {
   LockKeyhole,
   Plus,
   Search,
+  Terminal,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useId, useState } from "react";
@@ -64,16 +66,18 @@ import { rpc } from "../lib/rpc";
 import { userInitials } from "../lib/user-initials";
 import { PendingRead, SettingsGroup, useConfirm } from "./bot-page/page-kit";
 import { VaultBotPicker } from "./VaultBotPicker";
+import { VaultEnvironmentSecretDialog } from "./VaultEnvironmentSecretDialog";
 import { VaultRecordDialog, VaultRecordIcon } from "./VaultRecordDialog";
 import { LabeledInput, VaultDetailRow } from "./vault-fields";
 
 type VaultBot = Pick<Bot, "id" | "name">;
 type Member = SpaceMembers["members"][number];
-type Space = { id: string; name: string };
+type Space = { id: string; name: string; canRename?: boolean };
 type VaultDialog =
   | { kind: "new"; type: VaultEntryKind }
   | { kind: "detail"; item: VaultItem | SharedVaultItem }
   | { kind: "edit"; item: VaultItem }
+  | { kind: "environment"; item?: AgentSecret }
   | { kind: "new-record"; type: VaultRecordKind }
   | { kind: "record"; item: VaultRecordSummary };
 
@@ -92,6 +96,8 @@ export function VaultSettingsPanel({
 }) {
   const { t } = useLingui();
   const [vault, setVault] = useState<VaultList | null>(null);
+  const [environmentSecrets, setEnvironmentSecrets] = useState<AgentSecret[]>([]);
+  const isOwner = space?.canRename === true;
   const [records, setRecords] = useState<VaultRecordSummary[]>([]);
   const [people, setPeople] = useState<Member[]>([]);
   const ownedBots = bots.filter((bot) => bot.isOwner && !bot.archivedAt);
@@ -99,10 +105,15 @@ export function VaultSettingsPanel({
   const [selection, setSelection] = useState<VaultDialog | null>(null);
   const [query, setQuery] = useState("");
   const [type, setType] = useState<VaultFilter>("all");
-  const view = vault && vaultTypeView(vault, records, query, type);
+  const ownerSecrets = isOwner ? environmentSecrets : [];
+  const view = vault && vaultTypeView(vault, records, query, type, ownerSecrets);
   const visible = view?.visible;
   const hasItems =
-    vault !== null && (vault.mine.length > 0 || vault.shared.length > 0 || records.length > 0);
+    vault !== null &&
+    (vault.mine.length > 0 ||
+      vault.shared.length > 0 ||
+      records.length > 0 ||
+      ownerSecrets.length > 0);
 
   function clearFilters() {
     setQuery("");
@@ -117,13 +128,18 @@ export function VaultSettingsPanel({
 
   const load = useCallback(() => {
     setFailed(false);
-    Promise.all([rpc.vault.list(), rpc.vaultRecords.list()])
-      .then(([items, records]) => {
+    Promise.all([
+      rpc.vault.list(),
+      rpc.vaultRecords.list(),
+      isOwner ? rpc.agentSecrets.list() : Promise.resolve([]),
+    ])
+      .then(([items, records, environmentSecrets]) => {
         setVault(items);
         setRecords(records);
+        setEnvironmentSecrets(environmentSecrets);
       })
       .catch(() => setFailed(true));
-  }, []);
+  }, [isOwner]);
   useEffect(load, [load]);
   useEffect(() => {
     if (!space) return;
@@ -161,6 +177,14 @@ export function VaultSettingsPanel({
                   : []),
                 ...(view.hasContacts
                   ? [{ value: "contact" as const, label: t`Contacts ${view.counts.contact}` }]
+                  : []),
+                ...(view.hasEnvironmentSecrets
+                  ? [
+                      {
+                        value: "environment" as const,
+                        label: t`Environment secrets ${view.counts.environment}`,
+                      },
+                    ]
                   : []),
               ]}
             />
@@ -208,6 +232,12 @@ export function VaultSettingsPanel({
               <Contact aria-hidden />
               {t`Contact details`}
             </DropdownMenuItem>
+            {isOwner ? (
+              <DropdownMenuItem onClick={() => setSelection({ kind: "environment" })}>
+                <Terminal aria-hidden />
+                {t`Environment secret`}
+              </DropdownMenuItem>
+            ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -216,17 +246,30 @@ export function VaultSettingsPanel({
       ) : !hasItems ? (
         <div className="flex flex-col items-center gap-1 rounded-card bg-group px-6 py-8 text-center shadow-group">
           <p className="text-row-name">{t`Nothing in your vault yet`}</p>
-          <p className="text-meta text-muted-foreground">{t`Add a key, or let a bot ask you for one.`}</p>
         </div>
-      ) : visible.mine.length === 0 && visible.shared.length === 0 && view.records.length === 0 ? (
+      ) : visible.mine.length === 0 &&
+        visible.shared.length === 0 &&
+        view.records.length === 0 &&
+        view.environmentSecrets.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-card bg-group px-6 py-8 shadow-group">
           <p className="text-row-name" role="status">{t`No match`}</p>
           <Button variant="ghost" onClick={clearFilters}>{t`Clear`}</Button>
         </div>
       ) : (
         <>
-          {visible.mine.length + view.records.length > 0 ? (
+          {visible.mine.length + view.records.length + view.environmentSecrets.length > 0 ? (
             <SettingsGroup>
+              {view.environmentSecrets.map((item) => (
+                <SettingRow
+                  key={item.id}
+                  leading={<Terminal aria-hidden className="size-4 text-muted-foreground" />}
+                  label={item.name}
+                  subline={item.bots === "all" ? t`All bots` : t`Environment secret`}
+                  chevron
+                  className="break-all"
+                  onClick={() => setSelection({ kind: "environment", item })}
+                />
+              ))}
               {view.records.map((item) => (
                 <SettingRow
                   key={item.id}
@@ -274,7 +317,18 @@ export function VaultSettingsPanel({
           ) : null}
         </>
       )}
-      {selection?.kind === "record" || selection?.kind === "new-record" ? (
+      {selection?.kind === "environment" ? (
+        isOwner ? (
+          <VaultEnvironmentSecretDialog
+            key={selection.item?.id ?? "new-environment"}
+            item={selection.item}
+            bots={bots.filter((bot) => bot.spaceId === space?.id && !bot.archivedAt)}
+            onClose={() => setSelection(null)}
+            onSaved={onSaved}
+            onExisting={(item) => setSelection({ kind: "environment", item })}
+          />
+        ) : null
+      ) : selection?.kind === "record" || selection?.kind === "new-record" ? (
         <VaultRecordDialog
           kind={selection.kind === "record" ? selection.item.kind : selection.type}
           summary={selection.kind === "record" ? selection.item : undefined}

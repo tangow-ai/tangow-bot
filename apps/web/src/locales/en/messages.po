@@ -474,10 +474,6 @@ msgstr "Actual size"
 msgid "Add"
 msgstr "Add"
 
-#: src/pages/VaultSettingsPanel.tsx:183
-msgid "Add a key, or let a bot ask you for one."
-msgstr "Add a key, or let a bot ask you for one."
-
 #: src/components/AutoReviewSettings.tsx:79
 msgid "Add a model in Settings to use this."
 msgstr "Add a model in Settings to use this."
@@ -3632,6 +3628,44 @@ msgstr "Not sent"
 #: src/pages/VaultSettingsPanel.tsx:182
 msgid "Nothing in your vault yet"
 msgstr "Nothing in your vault yet"
+
+#: src/pages/VaultEnvironmentSecretDialog.tsx:133
+msgid "An environment secret with this name already exists."
+msgstr "An environment secret with this name already exists."
+
+#: src/pages/VaultEnvironmentSecretDialog.tsx:120
+msgid "Anyone in this space who uses the selected bots can use this value."
+msgstr "Anyone in this space who uses the selected bots can use this value."
+
+#: src/pages/VaultEnvironmentSecretDialog.tsx:106
+msgid "Edit environment secret"
+msgstr "Edit environment secret"
+
+#: src/pages/VaultEnvironmentSecretDialog.tsx:137
+msgid "Edit existing secret"
+msgstr "Edit existing secret"
+
+#: src/pages/VaultSettingsPanel.tsx:229
+#: src/pages/VaultSettingsPanel.tsx:256
+msgid "Environment secret"
+msgstr "Environment secret"
+
+#. placeholder {0}: view.counts.environment
+#: src/pages/VaultSettingsPanel.tsx:178
+msgid "Environment secrets {0}"
+msgstr "Environment secrets {0}"
+
+#: src/pages/VaultEnvironmentSecretDialog.tsx:106
+msgid "New environment secret"
+msgstr "New environment secret"
+
+#: src/pages/VaultEnvironmentSecretDialog.tsx:114
+msgid "Use uppercase letters, digits or underscores, starting with a letter or underscore (64 characters max)."
+msgstr "Use uppercase letters, digits or underscores, starting with a letter or underscore (64 characters max)."
+
+#: src/pages/VaultEnvironmentSecretDialog.tsx:118
+msgid "Value"
+msgstr "Value"
 
 #: src/components/ComputerUpdateProgress.tsx:277
 msgid "Nothing is still running"

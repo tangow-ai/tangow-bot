@@ -1,4 +1,5 @@
 import type {
+  AgentSecret,
   BotSecretDestination,
   VaultBots,
   VaultItem,
@@ -17,7 +18,7 @@ import { siteOrigin } from "./bot-sharing.js";
 import { previewSiteInitial } from "./link-preview.js";
 
 export type VaultEntryKind = "api" | "login";
-export type VaultFilter = "all" | VaultEntryKind | VaultRecordKind;
+export type VaultFilter = "all" | "environment" | VaultEntryKind | VaultRecordKind;
 type VaultAuth = BotSecretDestination["auth"];
 export type VaultApiAuthType = Exclude<VaultAuth["type"], "login">;
 
@@ -83,6 +84,7 @@ export function vaultTypeView(
   records: readonly VaultRecordSummary[],
   query: string,
   type: VaultFilter,
+  environmentSecrets: readonly AgentSecret[],
 ) {
   const found = filterVault(vault, query);
   const search = query.trim().toLowerCase();
@@ -90,6 +92,9 @@ export function vaultTypeView(
     [record.label.toLowerCase(), record.kind === "card" ? record.last4 : ""]
       .join(" ")
       .includes(search),
+  );
+  const matchingSecrets = environmentSecrets.filter((item) =>
+    item.name.toLowerCase().includes(search),
   );
   const cards = matchingRecords.filter((record) => record.kind === "card").length;
   const items = [...found.mine, ...found.shared];
@@ -103,6 +108,7 @@ export function vaultTypeView(
     login: hasLogins,
     card: hasCards,
     contact: hasContacts,
+    environment: environmentSecrets.length > 0,
   };
   const filter = available[type] ? type : "all";
   const matches = (item: BotSecretDestination) =>
@@ -111,14 +117,17 @@ export function vaultTypeView(
     hasLogins,
     hasCards,
     hasContacts,
+    hasEnvironmentSecrets: available.environment,
     filter,
     counts: {
-      all: items.length + matchingRecords.length,
+      all: items.length + matchingRecords.length + matchingSecrets.length,
+      environment: matchingSecrets.length,
       api: items.length - logins,
       login: logins,
       card: cards,
       contact: matchingRecords.length - cards,
     },
+    environmentSecrets: filter === "all" || filter === "environment" ? matchingSecrets : [],
     records:
       filter === "all"
         ? matchingRecords

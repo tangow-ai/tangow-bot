@@ -1549,7 +1549,8 @@ describeIntegration("reusable credential lifecycle", () => {
       "all bots",
       "bot not selected",
       "permission revoked after listing",
-      "archived bot",
+      "bot archived during the run",
+      "bot archived before claim",
       "another member",
       "another space",
       "webhook",
@@ -1562,6 +1563,8 @@ describeIntegration("reusable credential lifecycle", () => {
       const { cookie, me, bot, thread, run, task } = await seedRun(
         `details-${scenario.replaceAll(" ", "-")}`,
         "Fill the form",
+        // The test drives continuation directly, so the reconciler must not claim this fixture.
+        { status: "waiting_input" },
       );
       const { prisma } = handles;
       const allowsContact = scenario === "selected bot" || scenario === "all bots";
@@ -1675,7 +1678,7 @@ describeIntegration("reusable credential lifecycle", () => {
       const runtime = vi
         .spyOn(ScriptedAgentRuntime.prototype, "run")
         .mockImplementation(async function* () {
-          if (scenario === "archived bot") {
+          if (scenario === "bot archived during the run") {
             await prisma.bot.update({ where: { id: bot.id }, data: { archivedAt: new Date() } });
           }
           yield { type: "tool", name: "list_secrets", args: {}, executionId: "details-list" };
@@ -1694,10 +1697,20 @@ describeIntegration("reusable credential lifecycle", () => {
           yield { type: "done", text: "Done" };
         });
       try {
+        if (scenario === "bot archived before claim") {
+          await prisma.bot.update({ where: { id: bot.id }, data: { archivedAt: new Date() } });
+        }
         await handles.executor.continueRun(run.id, "test-worker");
         const entries = await prisma.sessionEntry.findMany({
           where: { runId: run.id, type: "tool.result" },
         });
+        if (scenario === "bot archived before claim") {
+          expect(entries).toEqual([]);
+          expect(await prisma.attempt.count({ where: { runId: run.id } })).toBe(0);
+          expect(open).not.toHaveBeenCalled();
+          expect(await prisma.externalEffect.count({ where: { runId: run.id } })).toBe(0);
+          return;
+        }
         const outputs = new Map(
           entries.map(({ payload }) => {
             const { callId, output } = payload as { callId: string; output: string };

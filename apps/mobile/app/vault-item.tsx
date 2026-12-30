@@ -47,7 +47,6 @@ import { userInitials } from "../lib/inbox";
 import { useThemedStyles } from "../lib/native";
 import { serverMessage } from "../lib/server-error";
 import { nativeTextStyle } from "../lib/typography";
-import type { VaultScreen } from "../lib/vault";
 import { readSpacePeople, readVaultBots } from "../lib/vault";
 
 export default function VaultItem() {
@@ -498,7 +497,7 @@ function VaultItemScreen({
 function KeySharing({ item, allBots }: { item: Key; allBots: boolean }) {
   const { t } = useI18n();
   const styles = useThemedStyles(createVaultItemStyles);
-  const [others, setOthers] = useState<Omit<VaultScreen, "vault" | "records"> | null>(null);
+  const [others, setOthers] = useState<Awaited<ReturnType<typeof readSpacePeople>> | null>(null);
   const [share, setShare] = useState({ userIds: item.userIds, space: item.space });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
