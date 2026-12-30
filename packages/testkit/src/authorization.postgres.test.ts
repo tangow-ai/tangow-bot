@@ -724,6 +724,11 @@ describeWithDatabase("API authorization and resource isolation", () => {
     expect(await list()).toMatchObject({ widgets: [{ id, shown: false }] });
     await get({ id, shown: true });
     expect(await list()).toMatchObject({ widgets: [{ id, shown: true }] });
+
+    // The very first read, which creates the default widget, counts too.
+    const newcomer = await signup(app, `widget-first-${stamp}@tangow.test`, "Newcomer");
+    await rpc(app, newcomer, "homeWidget/get", { format: HOME_WIDGET_FORMAT, shown: true });
+    expect(await rpc(app, newcomer, "homeWidget/list")).toMatchObject({ default: { shown: true } });
   });
 
   it("lets a bot change only its own widgets and those of the groups it is in", async () => {

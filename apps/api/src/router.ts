@@ -5171,7 +5171,13 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         ]);
         if (!user?.homeWidgets.length) {
           await deps.prisma.homeWidget.createMany({
-            data: [{ userId, defaultOf: userId }],
+            data: [
+              {
+                userId,
+                defaultOf: userId,
+                lastShownAt: input.shown && !schedule.id ? new Date() : null,
+              },
+            ],
             skipDuplicates: true,
           });
         }
