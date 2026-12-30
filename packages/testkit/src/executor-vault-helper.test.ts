@@ -62,7 +62,7 @@ const fillCard = (cardId: () => string) =>
     fields: { numberRef: "number", expiryRef: "expiry", securityCodeRef: "code" },
   }));
 
-async function fixture(steps: ModelEmulatorStep[]) {
+async function fixture(steps: ModelEmulatorStep[], databaseUrl?: string) {
   const checkout = { url: origin, title: "Test checkout" };
   let shown: BrowserSnapshotResult = { ...checkout, tree: "Checkout", elements: [] };
   const page = Object.assign(new FakeBrowserProvider(), {
@@ -86,6 +86,7 @@ async function fixture(steps: ModelEmulatorStep[]) {
   const notifications = new CapturingNotificationProvider();
   const run = await startWorkerRun({
     steps,
+    databaseUrl,
     browser: page,
     harness: HARNESSES["pi-native"]!,
     notifications,
@@ -135,11 +136,11 @@ async function fixture(steps: ModelEmulatorStep[]) {
   };
   const childOf = (parentRunId: string) =>
     run.prisma.run.findFirstOrThrow({ where: { parentRunId } });
-  const result = async (id: string, name: string) => {
+  const result = async (id: string, name: string, occurrence = -1) => {
     const entries = await run.runEntries(id);
-    const call = entries.findLast(
-      (entry) => entry.type === "tool.call" && entry.payload.name === name,
-    );
+    const call = entries
+      .filter((entry) => entry.type === "tool.call" && entry.payload.name === name)
+      .at(occurrence);
     if (call?.type !== "tool.call") throw new Error(`Missing call to ${name}`);
     const output = entries.find(
       (entry) => entry.type === "tool.result" && entry.payload.callId === call.payload.callId,
@@ -401,6 +402,56 @@ it.each([
   expect(page.fillProtected).not.toHaveBeenCalled();
   expect(open).not.toHaveBeenCalled();
 });
+
+it.skipIf(process.env.VERIFY_DATABASE !== "1" || !process.env.DATABASE_URL)(
+  "keeps a computer helper's vault access revoked after the routine becomes trusted again",
+  async () => {
+    let routineId: string;
+    const setUntrustedPrompt = (untrustedPrompt: boolean) =>
+      run.prisma.routine.update({ where: { id: routineId }, data: { untrustedPrompt } });
+    const { run, childOf, result, schedule } = await fixture(
+      [
+        spawn("managed"),
+        text("Checkout delegated."),
+        tool("list_secrets", {}, "before-revocation"),
+        {
+          ...tool("list_secrets", {}, "while-untrusted"),
+          async expect() {
+            await setUntrustedPrompt(true);
+          },
+        },
+        {
+          ...tool("list_secrets", {}, "after-trust-restored"),
+          async expect() {
+            await setUntrustedPrompt(false);
+          },
+        },
+        text("Checkout blocked."),
+      ],
+      process.env.DATABASE_URL,
+    );
+    const parentId = await schedule(false);
+    const parent = await run.prisma.run.findUniqueOrThrow({ where: { id: parentId } });
+    routineId = parent.routineId!;
+    await run.continueRun(parentId);
+    const child = await childOf(parentId);
+    await run.continueRun(child.id);
+    run.model.assertComplete();
+
+    expect(await result(child.id, "list_secrets", 0)).toContainEqual({
+      ...login,
+      shared: false,
+    });
+    expect(await result(child.id, "list_secrets", 1)).toEqual([]);
+    expect(await result(child.id, "list_secrets", 2)).toEqual([]);
+    expect(
+      await run.prisma.sessionEntry.findMany({
+        where: { type: "run.vault_access_revoked" },
+        select: { sessionId: true, runId: true },
+      }),
+    ).toEqual([{ sessionId: child.sessionId, runId: child.id }]);
+  },
+);
 
 it.each(["plain", "sync"] as const)("keeps the vault from a %s helper", async (kind) => {
   const { run, childOf, result } = await fixture([
