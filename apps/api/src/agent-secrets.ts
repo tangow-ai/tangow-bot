@@ -53,6 +53,13 @@ async function botSettings(
   return {
     allBots: false,
     create: added.map((botId) => ({ botId, selectedByUserId: actor.userId })),
+    updateMany: {
+      where: {
+        botId: { in: [...current].filter((botId) => usable.has(botId) && selected.has(botId)) },
+        selectedByUserId: { not: actor.userId },
+      },
+      data: { selectedByUserId: actor.userId },
+    },
     deleteMany: {
       botId: { in: [...current].filter((botId) => usable.has(botId) && !selected.has(botId)) },
     },
@@ -123,7 +130,11 @@ export async function putAgentSecret(
             ...(settings && {
               createdByUserId: actor.userId,
               allBots: settings.allBots,
-              allowedBots: { create: settings.create, deleteMany: settings.deleteMany },
+              allowedBots: {
+                create: settings.create,
+                deleteMany: settings.deleteMany,
+                updateMany: settings.updateMany,
+              },
             }),
           },
           include: botSelection,
@@ -153,7 +164,7 @@ export async function setAgentSecretBots(
         const where = { id: input.id, spaceId: actor.spaceId };
         const existing = await tx.agentSecret.findUnique({ where, select: botSelection });
         if (!existing) throw new ORPCError("NOT_FOUND");
-        const { allBots, create, deleteMany } = await botSettings(
+        const { allBots, create, deleteMany, updateMany } = await botSettings(
           tx,
           actor,
           input.bots,
@@ -161,7 +172,11 @@ export async function setAgentSecretBots(
         );
         return tx.agentSecret.update({
           where,
-          data: { createdByUserId: actor.userId, allBots, allowedBots: { create, deleteMany } },
+          data: {
+            createdByUserId: actor.userId,
+            allBots,
+            allowedBots: { create, deleteMany, updateMany },
+          },
           include: botSelection,
         });
       },

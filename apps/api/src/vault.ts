@@ -22,7 +22,7 @@ import type {
 } from "@tangow/contracts";
 import { ApiSecretDestination } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
-import { InvalidAnswerError } from "@tangow/db";
+import { InvalidAnswerError, Prisma } from "@tangow/db";
 
 type VaultDeps = { prisma: PrismaClient; secrets: SecretStore };
 
@@ -66,7 +66,27 @@ export async function setVaultItemBots(deps: VaultDeps, actor: Actor, input: Vau
   return { ok: true as const };
 }
 
-function vaultUpdateError(error: unknown) {
+function vaultUpdateError(error: unknown, createOnly = false) {
+  if (createOnly && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    const meta = error.meta as
+      | {
+          target?: string | string[];
+          driverAdapterError?: {
+            cause?: { constraint?: { fields?: string[]; index?: string } };
+          };
+        }
+      | undefined;
+    const constraint = meta?.driverAdapterError?.cause?.constraint;
+    const target = meta?.target ?? constraint?.fields ?? constraint?.index;
+    if (
+      target === "bot_secrets_userId_spaceId_name_key" ||
+      (Array.isArray(target) &&
+        target.length === 3 &&
+        ["userId", "spaceId", "name"].every((field) => target.includes(field)))
+    ) {
+      return new ORPCError("CONFLICT", { message: "Name already in use" });
+    }
+  }
   if (error instanceof Error && error.message === "Credential not found") {
     return new ORPCError("NOT_FOUND");
   }
@@ -108,7 +128,7 @@ export async function putVaultItem(
       }),
     );
   } catch (error) {
-    throw vaultUpdateError(error);
+    throw vaultUpdateError(error, createOnly);
   }
 }
 

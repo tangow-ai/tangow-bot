@@ -538,9 +538,8 @@ function VaultItemDialog({
   const item = selection.kind === "edit" ? selection.item : null;
   const login =
     selection.kind === "edit" ? selection.item.auth.type === "login" : selection.type === "login";
-  const [allowedBots, setAllowedBots] = useState<VaultBots>(
-    item?.bots ?? (!login && primaryBotId ? [primaryBotId] : []),
-  );
+  const [chosenBots, setAllowedBots] = useState<VaultBots | undefined>(item?.bots);
+  const allowedBots = chosenBots ?? (!login && primaryBotId ? [primaryBotId] : []);
   const [botsPending, setBotsPending] = useState(false);
   const [sites, setSites] = useState(() =>
     item ? [item.origin, ...item.otherOrigins].map((site) => new URL(site).host) : [""],

@@ -194,7 +194,7 @@ it("restricts every operation to the space owner", async () => {
   await expect(ownApi.remove({ id })).resolves.toEqual({ ok: true });
 });
 
-it("keeps each owner's private bot and the original selector of bots left checked", async () => {
+it("keeps private bot grants and transfers visible grants when a co-owner saves the selection", async () => {
   const { prisma } = database;
   const spaceId = owner.spaceId;
   await prisma.spaceMember.update({
@@ -211,10 +211,6 @@ it("keeps each owner's private bot and the original selector of bots left checke
   await expect(
     otherApi.setBots({ id, bots: [sharedBot, otherPrivateBot] }),
   ).resolves.toMatchObject({ bots: selectedBots });
-  await expect(ownApi.put({ name, value, bots: [ownedBot, sharedBot] })).resolves.toMatchObject({
-    bots: selectedBots,
-  });
-
   async function environmentFor(botId: string, userId: string) {
     const rows = await prisma.agentSecret.findMany({
       where: { id },
@@ -228,6 +224,14 @@ it("keeps each owner's private bot and the original selector of bots left checke
   }
   await expect(environmentFor(ownedBot, owner.userId)).resolves.toEqual({ TWO_OWNERS: value });
   await expect(environmentFor(otherPrivateBot, member.userId)).resolves.toEqual({ TWO_OWNERS: value });
+  await prisma.bot.update({ where: { id: sharedBot }, data: { visibility: "private" } });
+  await expect(environmentFor(sharedBot, member.userId)).resolves.toEqual({ TWO_OWNERS: value });
+
+  await prisma.bot.update({ where: { id: sharedBot }, data: { visibility: "space" } });
+  await expect(ownApi.put({ name, value, bots: [ownedBot, sharedBot] })).resolves.toMatchObject({
+    bots: selectedBots,
+  });
+  await expect(otherApi.put({ name, value })).resolves.toMatchObject({ bots: selectedBots });
   await expect(environmentFor(sharedBot, member.userId)).resolves.toEqual({ TWO_OWNERS: value });
   await prisma.bot.update({ where: { id: sharedBot }, data: { visibility: "private" } });
   await expect(environmentFor(sharedBot, member.userId)).resolves.toEqual({});
