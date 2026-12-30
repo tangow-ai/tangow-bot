@@ -9,7 +9,7 @@ import { useWebViewSlot } from "../../lib/webview-slots";
 const SCALE = sizes.libraryCard / WIDGET_LAYOUT_WIDTH;
 
 /**
- * A widget's page drawn on its card, scaled down: no script, no network, no touch. It covers the
+ * A scaled, non-interactive picture. Only a home drawing runs its text-fitting script. It covers the
  * icon tile only once it has loaded, and only while it holds one of the Library's web view slots.
  */
 export function WidgetCardPage({ html, homeWidth }: { html: string; homeWidth?: number }) {
@@ -19,11 +19,10 @@ export function WidgetCardPage({ html, homeWidth }: { html: string; homeWidth?: 
 
 export function WidgetPicture({ html, homeWidth }: { html: string; homeWidth?: number }) {
   const theme = useResolvedAppearance();
-  // A fixed-size drawing fills the card, without the page preview's padding or fade.
-  const body = homeWidth ? `<style>body { padding: 0; mask-image: none; }</style>${html}` : html;
+  const home = homeWidth !== undefined;
   const document = useMemo(
-    () => buildWidgetDocument({ html: body, theme, preview: true }),
-    [body, theme],
+    () => buildWidgetDocument({ html, theme, bare: home, preview: !home }),
+    [html, theme, home],
   );
   return <Picture key={document} document={document} homeWidth={homeWidth} />;
 }
@@ -47,7 +46,7 @@ function Picture({ document, homeWidth }: { document: string; homeWidth?: number
         onShouldStartLoadWithRequest={(request) => request.url === "about:blank"}
         onLoad={() => setLoaded(true)}
         onContentProcessDidTerminate={() => setLoaded(false)}
-        javaScriptEnabled={false}
+        javaScriptEnabled={homeWidth !== undefined}
         pointerEvents="none"
         scrollEnabled={false}
         allowsLinkPreview={false}
