@@ -44,6 +44,7 @@ import { insightReview } from "./night-insights.js";
 import { nightPi } from "./night-pi.js";
 import { nightReads } from "./night-reads.js";
 import { channelReview, nightActions, nightGoal, nightTools, tidyReview } from "./night-tools.js";
+import { ModelSignInError } from "./pi-oauth.js";
 import { memoryHarness, memoryModel, remoteMemoryBots } from "./recall-scope.js";
 
 const key = (userId: string) => `memory.night:${userId}`;
@@ -420,19 +421,17 @@ async function runNight(
     const choice = agentModelChoice(userId, bot.space.memberships[0], bot);
     const secrets: string[] = [];
     const selected = await memoryHarness(deps, scope, choice, secrets, signal);
-    if ("error" in selected) throw new Error(selected.error);
-    if (typeof setup !== "function" && setup.localOnly && !localMemoryOnly(selected.model)) return;
-    const preferred = await memoryModel(
-      "night",
-      deps,
-      scope,
-      selected.model,
-      selected.bindRun,
-      secrets,
-    );
+    // A signed-out hosted model must not block the night model the person chose.
+    if ("error" in selected && !selected.signedOut) throw new Error(selected.error);
+    const parent = "error" in selected ? undefined : selected.model;
+    if (typeof setup !== "function" && setup.localOnly && !(parent && localMemoryOnly(parent)))
+      return;
+    const preferred = await memoryModel("night", deps, scope, parent, selected.bindRun, secrets);
     signal.throwIfAborted();
     if (preferred === null) throw new Error("Unavailable night model");
-    const runtime = preferred?.runtime ?? selected.runtime;
+    const active = preferred ?? selected;
+    if ("error" in active) throw new ModelSignInError(active.error);
+    const { model, runtime } = active;
     // Pi's night loop does not compact its context yet. The CLIs compact automatically.
     const contentLimit = runtime instanceof ModelCallRuntime ? 80_000 : 1_000_000;
     const review =
@@ -878,7 +877,7 @@ export async function memoryNight(deps: NightDeps, userId: string, now = new Dat
       deps.shutdownSignal?.throwIfAborted();
       getLogger().warn("memory.night.failed", {
         botId,
-        error: error instanceof Error ? error.name : "Unknown",
+        reason: error instanceof Error ? error.name : "Unknown",
       });
       pending.push({ id: botId, spaceId: thread.spaceId });
     }
