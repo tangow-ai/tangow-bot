@@ -35,7 +35,7 @@ export function targetOf(
 }
 
 /** Whether the element has come near the screen: a shelf's far cards read nothing until then. */
-function useWhenVisible<El extends HTMLElement>(mode: "once" | "while-visible" = "once") {
+function useWhenVisible<El extends HTMLElement>() {
   const ref = useRef<El>(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
@@ -43,15 +43,16 @@ function useWhenVisible<El extends HTMLElement>(mode: "once" | "while-visible" =
     if (!element || typeof IntersectionObserver === "undefined") return setVisible(true);
     const observer = new IntersectionObserver(
       (seen) => {
-        const nearby = seen.at(-1)?.isIntersecting ?? false;
-        setVisible(nearby);
-        if (nearby && mode === "once") observer.disconnect();
+        if (seen.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
       },
       { rootMargin: "320px" },
     );
     observer.observe(element);
     return () => observer.disconnect();
-  }, [mode]);
+  }, []);
   return [ref, visible] as const;
 }
 
@@ -267,7 +268,6 @@ export function CardPreview({ object }: { object: LibraryObject }) {
   );
 }
 
-/** File cards read once. A drawing runs a frame only while near the viewport. */
 export function HomeCardPreview({
   card,
   title,
@@ -277,12 +277,11 @@ export function HomeCardPreview({
   title: string;
   character?: string | null;
 }) {
-  const [ref, visible] = useWhenVisible<HTMLDivElement>("while-visible");
+  const [ref, visible] = useWhenVisible<HTMLDivElement>();
   return (
     <div ref={ref} aria-hidden className="relative w-full">
       <LibraryPile count={card.versions.length} home />
       <HomeWidgetPreview
-        key={String(visible)}
         html={visible ? card.html : undefined}
         title={title}
         character={character}
