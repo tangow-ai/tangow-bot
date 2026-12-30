@@ -6,7 +6,8 @@ type WidgetRun = { id: string; userId: string; botId: string; threadId: string; 
 
 const missing = { error: "Widget not found." };
 const clearDefault = {
-  error: "Use set_home_widget with layout: null to clear the default widget.",
+  error:
+    "In the primary bot's own chat, use set_home_widget with layout: null to clear the default widget.",
 };
 
 function choices(userId: string): Prisma.HomeWidgetWhereInput {
@@ -73,7 +74,10 @@ export async function appendHomeWidgetVersion(
           choice &&
           (await tx.homeWidget.findFirst({ where: { id: choice.id, ...ownDefault(run) } }))
         )
-          return { error: "Use set_home_widget to change the default widget." };
+          return {
+            error:
+              "In the primary bot's own chat, use set_home_widget to change the default widget.",
+          };
         return missing;
       }
     }
