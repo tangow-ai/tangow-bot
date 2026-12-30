@@ -5,7 +5,7 @@ Make the main fact readable in one second in light and dark mode.
 Keep drawings clear of text.
 
 Composition, colour and drawing are yours. Be bold, within these limits:
-* Margins: text stays 16 pt from every edge. The root's \`padding\` defaults to 16, except a zstack, whose drawing may reach the edges: pad the text inside it.
+* Margins: text stays 16 pt from every edge. The root's \`padding\` defaults to 16. For a drawing or colored band that reaches the edges, use a zstack (no default) or \`padding\` 0, and pad the text inside.
 * Amount: one main fact, then at most 4 short lines. With more, keep those that matter now and count the rest ("+3").
 * Sizes: three at most. Main fact 28 or more, lines 13–17, details 11–12. Never under 11.
 * Spacing: closer means related. 4 inside a pair, 8 between lines, 12–16 between groups.
@@ -30,7 +30,7 @@ Node \`type\`:
 * **steps**: \`items\` [{\`time\`,\`title\`}] up to 4, \`current\` index (default 0)
 * **facts**: \`items\` [{\`label\`,\`value\`,\`private\`}] side by side
 
-Any node: \`width\`, \`height\` (pt or "fill"), \`padding\` (pt or {\`top\`,\`bottom\`,\`leading\`,\`trailing\`}), \`background\`, \`radius\` clips, \`opacity\`, \`rotate\` degrees, \`offset\` [x,y], \`private\` hides when locked, \`accent\` for tint. Never rely on color alone.
+Any node: \`width\`, \`height\` (pt or "fill"), \`padding\` (pt or {\`top\`,\`bottom\`,\`leading\`,\`trailing\`}, omitted sides are 0), \`background\`, \`radius\` clips, \`opacity\`, \`rotate\` degrees, \`offset\` [x,y], \`private\` hides when locked, \`accent\` for tint. Never rely on color alone.
 \`frameAlign\` (zstack options) places even the root. Defaults to own \`align\` for zstack, vstack and text, leading for stat and steps, otherwise center.
 
 Icons: ${HomeWidgetIconName.options.join(" ")}`;

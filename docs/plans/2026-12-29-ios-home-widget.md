@@ -60,7 +60,7 @@ Le bot envoie une description de l'interface, jamais du code exécuté sur le t�
 - un seul bord gauche, les montants alignés à droite ;
 - la hauteur est remplie : avec peu à dire, on agrandit.
 
-Si le bot oublie la marge, le serveur met 16 pt. Le reste n'est pas imposé.
+Si le bot oublie la marge, le serveur met 16 pt, sauf quand la racine est un `zstack`, dont le dessin peut aller jusqu'au bord. Le reste n'est pas imposé.
 
 Le code ne fait que protéger : taille maximale, date d'expiration, éléments à masquer quand l'iPhone est verrouillé, repli lisible si l'app ne connaît pas une brique.
 
