@@ -3,7 +3,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "New widget": "Новый виджет",
   Shown: "На экране",
   "Chosen by {bot}": "Выбор бота {bot}",
-  "I'd like a new iOS widget.": "Хочу новый виджет iOS.",
+  "I’d like a new iOS widget.": "Хочу новый виджет iOS.",
   "In the widget “{title}”: ": "В виджете «{title}»: ",
   "On the Home Screen, content chosen by {bot} will replace it.":
     "На экране «Домой» его заменит содержимое, которое выберет {bot}.",

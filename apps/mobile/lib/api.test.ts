@@ -90,7 +90,7 @@ describe("mobile API authentication", () => {
     expect(sends[0]?.headers).toMatchObject({ "x-tangow-space-id": "personal" });
     expect(JSON.parse(String(sends[0]?.body)).json).toMatchObject({
       botId: "scout",
-      text: "I'd like a new iOS widget.",
+      text: "I’d like a new iOS widget.",
       clientNonce: expect.any(String),
     });
   });

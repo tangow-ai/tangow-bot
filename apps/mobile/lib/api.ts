@@ -464,7 +464,7 @@ export async function requestHomeWidget(primary: NonNullable<HomeWidgetLibrary["
     {
       botId: primary.botId,
       clientNonce: newClientNonce(),
-      text: t("I'd like a new iOS widget."),
+      text: t("I’d like a new iOS widget."),
     },
     { requestContext },
   );

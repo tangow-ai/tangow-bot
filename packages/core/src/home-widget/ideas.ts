@@ -30,7 +30,7 @@ const copy: Record<UiLocale, Copy> = {
       "A widget that shows how much I have left this month and if I’m spending too fast.",
       "You have left",
       "Slow down a little",
-      "€38 a day until the 31st",
+      "{daily} a day until the 31st",
     ],
   },
   fr: {
@@ -51,7 +51,7 @@ const copy: Record<UiLocale, Copy> = {
       "Un widget qui montre ce qu'il me reste ce mois-ci, et si je dépense trop vite.",
       "Il te reste",
       "Ralentis un peu",
-      "38 € par jour d'ici le 31",
+      "{daily} par jour d'ici le 31",
     ],
   },
   ru: {
@@ -72,7 +72,7 @@ const copy: Record<UiLocale, Copy> = {
       "Виджет, который покажет, сколько осталось на этот месяц и не слишком ли быстро я трачу деньги.",
       "Осталось",
       "Трать чуть меньше",
-      "38 € в день до 31-го",
+      "{daily} в день до 31-го",
     ],
   },
   "zh-CN": {
@@ -93,7 +93,7 @@ const copy: Record<UiLocale, Copy> = {
       "一个能显示我这个月还剩多少钱、花钱是否太快的小组件。",
       "剩余金额",
       "花钱慢一点",
-      "到 31 日每天可花 38 €",
+      "到 31 日每天可花 {daily}",
     ],
   },
   de: {
@@ -114,7 +114,7 @@ const copy: Record<UiLocale, Copy> = {
       "Ein Widget, das zeigt, wie viel mir diesen Monat bleibt und ob ich zu schnell Geld ausgebe.",
       "Noch übrig",
       "Etwas langsamer",
-      "38 € pro Tag bis zum 31.",
+      "{daily} pro Tag bis zum 31.",
     ],
   },
   es: {
@@ -135,7 +135,7 @@ const copy: Record<UiLocale, Copy> = {
       "Un widget que me diga cuánto me queda este mes y si gasto demasiado rápido.",
       "Te quedan",
       "Gasta un poco menos",
-      "38 € al día hasta el 31",
+      "{daily} al día hasta el 31",
     ],
   },
   "pt-BR": {
@@ -156,7 +156,7 @@ const copy: Record<UiLocale, Copy> = {
       "Um widget que mostre quanto me resta este mês e se estou gastando rápido demais.",
       "Ainda restam",
       "Vá mais devagar",
-      "38 € por dia até dia 31",
+      "{daily} por dia até dia 31",
     ],
   },
   ko: {
@@ -177,7 +177,7 @@ const copy: Record<UiLocale, Copy> = {
       "이번 달 남은 돈과 너무 빨리 쓰고 있는지 알려 주는 위젯.",
       "남은 금액",
       "조금만 아껴 보세요",
-      "31일까지 하루 38 €",
+      "31일까지 하루 {daily}",
     ],
   },
   tr: {
@@ -198,7 +198,7 @@ const copy: Record<UiLocale, Copy> = {
       "Bu ay ne kadar param kaldığını ve çok hızlı harcayıp harcamadığımı gösteren bir araç takımı.",
       "Kalan",
       "Biraz yavaşla",
-      "31’ine kadar günde 38 €",
+      "31’ine kadar günde {daily}",
     ],
   },
   hi: {
@@ -219,7 +219,7 @@ const copy: Record<UiLocale, Copy> = {
       "एक विजेट जो बताए कि इस महीने कितने पैसे बचे हैं और क्या मैं बहुत तेज़ी से खर्च कर रहा हूँ।",
       "बाकी रकम",
       "थोड़ा कम खर्च करें",
-      "31 तक रोज़ 38 €",
+      "31 तक रोज़ {daily}",
     ],
   },
 };
@@ -339,6 +339,12 @@ export function homeWidgetIdeas(locale: UiLocale, bot: string) {
     ]),
   };
   // 3. Budget: the month's spending against the steady pace.
+  const euro = new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency: "EUR",
+    maximumFractionDigits: 0,
+  });
+  const amount = (value: number) => euro.format(value).replaceAll("\u00a0", " ");
   const budget = {
     background: "#F4EFE6",
     tree: z([
@@ -369,14 +375,14 @@ export function homeWidgetIdeas(locale: UiLocale, bot: string) {
         strokeWidth: 3,
         offset: [271, 53],
       },
-      t("+90 €", 15, { weight: "bold", color: "#B93A16", offset: [228, 32] }),
+      t(`+${amount(90)}`, 15, { weight: "bold", color: "#B93A16", offset: [228, 32] }),
       col(
         [
           t(words.budget[1], 14, { weight: "medium", color: "#5C665F" }),
-          t("612 €", 40, { weight: "bold", design: "rounded", color: "#1F2A24" }),
+          t(amount(612), 40, { weight: "bold", design: "rounded", color: "#1F2A24" }),
           sp,
           t(words.budget[2], 14, { weight: "semibold", color: "#B93A16" }),
-          t(words.budget[3], 13, { color: "#5C665F" }),
+          t(words.budget[3].replace("{daily}", amount(38)), 13, { color: "#5C665F" }),
         ],
         { ...pad, spacing: 2 },
       ),

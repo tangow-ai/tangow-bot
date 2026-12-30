@@ -3,7 +3,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "New widget": "新建小组件",
   Shown: "已显示",
   "Chosen by {bot}": "由 {bot} 选择",
-  "I'd like a new iOS widget.": "我想要一个新的 iOS 小组件。",
+  "I’d like a new iOS widget.": "我想要一个新的 iOS 小组件。",
   "In the widget “{title}”: ": "在“{title}”小组件中：",
   "On the Home Screen, content chosen by {bot} will replace it.":
     "主屏幕上会改为显示 {bot} 选择的内容。",
