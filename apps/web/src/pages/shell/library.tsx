@@ -39,10 +39,10 @@ import type { HomeWidgets } from "./home-widgets";
 import { homeCardTitle } from "./home-widgets";
 import { ImageViewer } from "./image-viewer";
 import { threadJumpLocation } from "./layout";
-import { CardPreview, LibraryPile, targetOf } from "./library-card-preview";
+import { CardPreview, HomeCardPreview, targetOf } from "./library-card-preview";
 import { newClientNonce } from "./use-thread-send";
 import { VersionPicker } from "./version-picker";
-import { HomeWidgetPreview, WidgetViewer } from "./widget-block";
+import { WidgetViewer } from "./widget-block";
 
 const WidgetIdeas = lazy(() => import("./widget-ideas"));
 
@@ -121,10 +121,7 @@ function LibraryCard({
         className="rk-press flex w-full flex-col rounded-card text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         {home ? (
-          <div aria-hidden className="relative w-full">
-            <LibraryPile count={object.versions.length} home />
-            <HomeWidgetPreview html={object.html} title={title} character={character} />
-          </div>
+          <HomeCardPreview card={object} title={title} character={character} />
         ) : (
           <CardPreview object={object} />
         )}

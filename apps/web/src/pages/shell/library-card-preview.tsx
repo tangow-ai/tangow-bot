@@ -7,6 +7,7 @@ import {
   libraryPreviewText,
   libraryPreviewTitle,
 } from "@tangow/core";
+import type { HomeCard } from "@tangow/core/home-widget/library";
 import {
   buildWidgetDocument,
   WIDGET_LAYOUT_WIDTH,
@@ -22,7 +23,7 @@ import type { ArtifactTarget } from "../../lib/artifact-open";
 import { fetchArtifactBytes } from "../../lib/artifact-open";
 import type { LibraryObject } from "../../lib/library";
 import { useArtifactImageSrc } from "./use-artifact-image-src";
-import { useDocumentTheme } from "./widget-block";
+import { HomeWidgetPreview, useDocumentTheme } from "./widget-block";
 
 export function targetOf(
   object: Pick<LibraryObject, "botId" | "groupId" | "spaceId">,
@@ -34,7 +35,7 @@ export function targetOf(
 }
 
 /** Whether the element has come near the screen: a shelf's far cards read nothing until then. */
-function useWhenVisible<El extends HTMLElement>() {
+function useWhenVisible<El extends HTMLElement>(mode: "once" | "while-visible" = "once") {
   const ref = useRef<El>(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
@@ -42,16 +43,15 @@ function useWhenVisible<El extends HTMLElement>() {
     if (!element || typeof IntersectionObserver === "undefined") return setVisible(true);
     const observer = new IntersectionObserver(
       (seen) => {
-        if (seen.some((entry) => entry.isIntersecting)) {
-          setVisible(true);
-          observer.disconnect();
-        }
+        const nearby = seen.at(-1)?.isIntersecting ?? false;
+        setVisible(nearby);
+        if (nearby && mode === "once") observer.disconnect();
       },
       { rootMargin: "320px" },
     );
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [mode]);
   return [ref, visible] as const;
 }
 
@@ -267,7 +267,31 @@ export function CardPreview({ object }: { object: LibraryObject }) {
   );
 }
 
-export function LibraryPile({ count, home = false }: { count: number; home?: boolean }) {
+/** File cards read once. A drawing runs a frame only while near the viewport. */
+export function HomeCardPreview({
+  card,
+  title,
+  character,
+}: {
+  card: HomeCard;
+  title: string;
+  character?: string | null;
+}) {
+  const [ref, visible] = useWhenVisible<HTMLDivElement>("while-visible");
+  return (
+    <div ref={ref} aria-hidden className="relative w-full">
+      <LibraryPile count={card.versions.length} home />
+      <HomeWidgetPreview
+        key={String(visible)}
+        html={visible ? card.html : undefined}
+        title={title}
+        character={character}
+      />
+    </div>
+  );
+}
+
+function LibraryPile({ count, home = false }: { count: number; home?: boolean }) {
   if (count < 2) return null;
   const radius = home ? "rounded-mobile-group" : "rounded-card";
   return (
