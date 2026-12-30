@@ -184,7 +184,9 @@ enum HomeTimeline {
     guard let url = URL(string: session.base + "/rpc/homeWidget/" + method) else {
       throw URLError(.badURL)
     }
-    let request = try session.request(url, input)
+    var request = try session.request(url, input)
+    // iOS gives a refresh about 30 seconds, for the choices and then the schedule.
+    request.timeoutInterval = 10
     let client = URLSession(configuration: .ephemeral)
     defer { client.invalidateAndCancel() }
     let (bytes, response) = try await client.bytes(for: request, delegate: NoRedirect())
