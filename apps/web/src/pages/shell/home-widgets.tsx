@@ -275,7 +275,10 @@ function HomeWidgetViewer({
                 className="pointer-coarse:size-mobile-stack"
                 aria-label={t`Delete`}
                 title={t`Delete`}
-                onClick={() => setConfirm(true)}
+                onClick={() => {
+                  setFailed(false);
+                  setConfirm(true);
+                }}
               >
                 <Trash2 />
               </Button>
