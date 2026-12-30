@@ -171,6 +171,47 @@ test("an iPhone widget's drawing keeps its shape and fits whole on any screen", 
   }
 });
 
+test("an iPhone widget's rings and gaps keep the size they were given", async ({ page }) => {
+  const drawn = normalizeHomeWidget(
+    {
+      summary: "Un quart",
+      expires_at: "2026-03-12T09:00:00Z",
+      layout: {
+        tree: {
+          type: "hstack",
+          children: [
+            {
+              type: "circle",
+              width: 40,
+              height: 40,
+              trim: [0, 0.25],
+              stroke: "foreground",
+              strokeWidth: 8,
+            },
+            { type: "spacer", width: 12 },
+            { type: "text", value: "25 %" },
+          ],
+        },
+      },
+    },
+    new Date("2026-03-12T08:00:00Z"),
+  );
+  if ("errors" in drawn) throw new Error(drawn.errors.join());
+  await page.setContent(homeWidgetHtml(drawn.frames[0]!));
+  const measured = await page.locator("#home-widget .light").evaluate((element) => {
+    const ring = element.querySelector("svg")!.getBoundingClientRect();
+    const text = element.querySelector(".text")!.getBoundingClientRect();
+    // The middle of each quarter, clockwise from the right.
+    const quarters = [45, 135, 225, 315].map((degrees) => {
+      const [x, y] = [Math.cos, Math.sin].map((f) => 20 + 20 * f((degrees * Math.PI) / 180));
+      const hit = document.elementFromPoint(ring.x + x!, ring.y + y!);
+      return hit instanceof SVGGeometryElement;
+    });
+    return { quarters, gap: Math.round(text.left - ring.right) };
+  });
+  expect(measured).toEqual({ quarters: [true, false, false, false], gap: 12 });
+});
+
 test("caps and shrinks content height, then hides a widget that navigates its own frame", async ({
   page,
 }) => {

@@ -117,9 +117,7 @@ function contentGrows(node: Node, axis: Axis): boolean {
     case "hstack":
     case "zstack": {
       const spreads = node.type !== (axis === "width" ? "vstack" : "hstack");
-      return node.children.some((child) =>
-        child.type === "spacer" ? spreads : grows(child, axis),
-      );
+      return node.children.some((child) => (flexible(child, axis) ? spreads : grows(child, axis)));
     }
     default:
       return false;
@@ -130,6 +128,8 @@ function grows(node: Node, axis: Axis): boolean {
   const size = node[axis];
   return size === "fill" || (size === undefined && contentGrows(node, axis));
 }
+
+const flexible = (node: Node, axis: Axis) => node.type === "spacer" && node[axis] === undefined;
 
 /** What keeps a long text inside its parent. A width set by the bot may stick out. */
 const narrows = (node: Node) => typeof node.width !== "number" && "min-width:0;max-width:100%";
@@ -200,7 +200,7 @@ function drawTheme(frame: HomeWidgetFrame, theme: Theme): string {
     const longest = Math.max(...node.children.map(textWidth));
     const children = node.children.map((child, i) => {
       const gap = i > 0 && node.spacing && `margin-${vertical ? "top" : "left"}:${node.spacing}px`;
-      if (child.type === "spacer")
+      if (flexible(child, main))
         return `<i style="${css(gap || "", `flex:${contested ? 0 : 1} 1 0`)}"></i>`;
       // A short text beside a long one stays whole.
       const yields = !vertical && typeof child.width !== "number" && textWidth(child) * 2 > longest;
@@ -235,7 +235,7 @@ function drawTheme(frame: HomeWidgetFrame, theme: Theme): string {
           ? `display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:${node.lines};white-space:pre-wrap`
           : "white-space:pre",
       ),
-      content: escapeHtml(node.value),
+      content: escapeHtml(node.lines > 1 ? node.value : node.value.replace(/\n.*/s, "…")),
       className: "text",
     };
   }
@@ -278,14 +278,18 @@ function drawTheme(frame: HomeWidgetFrame, theme: Theme): string {
         };
       }
       case "circle": {
-        const fill = node.fill && paint(node.fill);
-        if (fill && typeof fill !== "string" && "radial" in fill && !node.stroke)
-          return { style: `border-radius:50%;background:${fill.css}` };
         const [start, end] = node.trim;
-        const arc =
-          end - start < 1 ? `stroke-dasharray:${end - start} 2;stroke-dashoffset:${-start}` : "";
-        const circle = `circle cx="50" cy="50" r="50" pathLength="1"`;
-        return { style: SHAPE, content: shape(node, [100, 100], "xMidYMid", circle, arc) };
+        const whole = end - start >= 1;
+        const fill = node.fill && paint(node.fill);
+        if (whole && fill && typeof fill !== "string" && "radial" in fill && !node.stroke)
+          return { style: `border-radius:50%;background:${fill.css}` };
+        if (end <= start) return { style: SHAPE };
+        const at = (turn: number) =>
+          [Math.cos, Math.sin].map((f) => +(50 + 50 * f(2 * Math.PI * turn)).toFixed(3)).join(" ");
+        const outline = whole
+          ? `circle cx="50" cy="50" r="50"`
+          : `path d="M${at(start)}A50 50 0 ${end - start > 0.5 ? 1 : 0} 1 ${at(end)}"`;
+        return { style: SHAPE, content: shape(node, [100, 100], "xMidYMid", outline) };
       }
       case "path": {
         const dash = node.dash && `stroke-dasharray:${node.dash.join(" ")}`;
