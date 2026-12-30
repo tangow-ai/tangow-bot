@@ -279,12 +279,17 @@ export async function listUsableVaultRecords(
   }));
 }
 
+export const SAVED_CONTACT_REFUSAL = {
+  error: "Saved contacts are only available on your own bot in a private run you started.",
+};
+
 export async function readUsableContact(
   prisma: PrismaClient,
   secretStore: SecretStore,
   run: BotSecretScope,
   botId: string,
   args: unknown,
+  canUseRecords: () => Promise<boolean>,
 ) {
   const unavailable = { error: "No available contact with this ID. Check list_secrets." };
   const storageUnavailable = { error: "Saved contacts are temporarily unavailable" };
@@ -296,6 +301,7 @@ export async function readUsableContact(
       select: { id: true, ciphertext: true },
     });
     if (!row) return unavailable;
+    if (!(await canUseRecords())) return SAVED_CONTACT_REFUSAL;
     const opened = await secretStore.open(row.ciphertext, row.id);
     if (!opened.ok) return opened.reason === "unavailable" ? storageUnavailable : unavailable;
     const parsed = VaultRecordContent.safeParse(JSON.parse(opened.plaintext));
@@ -598,7 +604,7 @@ export async function removeBotSecret(prisma: PrismaClient, scope: BotSecretScop
 
 /** Use the stored delivery and session, since other writers can bypass the steering queue. */
 export async function runCanUseSiteLogin(
-  prisma: PrismaClient,
+  prisma: Pick<PrismaClient, "sessionEntry" | "chatGroupPerson" | "steeringMessage" | "run">,
   run: {
     id: string;
     userId: string;
@@ -610,6 +616,7 @@ export async function runCanUseSiteLogin(
   },
   thread: { userId: string; groupId: string | null; sessionId: string },
   authority: { botOwnerId: string; trustedRoutine: boolean; steeredByOthers: boolean },
+  delegation?: { parentSessionId: string; launchedAt: Date },
 ): Promise<boolean> {
   if (
     run.userId !== authority.botOwnerId ||
@@ -646,10 +653,20 @@ export async function runCanUseSiteLogin(
   };
   if (!authority.trustedRoutine && (!delivery || !isOwnerMessage(delivery.payload))) return false;
 
+  const conversation = {
+    sessionId: thread.sessionId,
+    ...(delivery ? { seq: { gt: delivery.seq } } : { createdAt: { gte: run.createdAt } }),
+  };
   const entries = await prisma.sessionEntry.findMany({
     where: {
-      sessionId: thread.sessionId,
-      ...(delivery ? { seq: { gt: delivery.seq } } : { createdAt: { gte: run.createdAt } }),
+      ...(delegation && delegation.parentSessionId !== thread.sessionId
+        ? {
+            OR: [
+              conversation,
+              { sessionId: delegation.parentSessionId, createdAt: { gte: delegation.launchedAt } },
+            ],
+          }
+        : conversation),
       type: {
         in: [
           "user.message",
@@ -702,12 +719,17 @@ export async function runCanUseSiteLogin(
 
 const TAKEOVER = "request_takeover" as const;
 
+export const SAVED_LOGIN_REFUSAL = {
+  error: "Saved logins are only available on your own bot in a private run you started.",
+};
+
 export async function signInWithBotSecret(input: {
   prisma: PrismaClient;
   secretStore: SecretStore;
   run: BotSecretScope;
   botId: string;
   args: unknown;
+  canUseSiteLogin: () => Promise<boolean>;
   registerRedactions: (values: string[]) => void;
   signIn: (request: BrowserSignInRequest) => Promise<PageBrowserResult>;
 }) {
@@ -741,6 +763,7 @@ export async function signInWithBotSecret(input: {
       fallback: TAKEOVER,
     };
   }
+  if (!(await input.canUseSiteLogin())) return SAVED_LOGIN_REFUSAL;
   const opened = await input.secretStore.open(row.ciphertext, row.id);
   if (!opened.ok) {
     return {
@@ -890,12 +913,12 @@ export async function fillCardWithVaultRecord(input: {
       fallback: TAKEOVER,
     };
   }
-  if (!(await input.canUseRecords())) return SAVED_CARD_REFUSAL;
   const row = await input.prisma.vaultRecord.findFirst({
     where,
     select: { id: true, ciphertext: true, last4: true },
   });
   if (!row?.last4 || !/^\d{4}$/.test(row.last4)) return missing;
+  if (!(await input.canUseRecords())) return SAVED_CARD_REFUSAL;
   let card: Extract<VaultRecordContent, { kind: "card" }>;
   try {
     const opened = await input.secretStore.open(row.ciphertext, row.id);

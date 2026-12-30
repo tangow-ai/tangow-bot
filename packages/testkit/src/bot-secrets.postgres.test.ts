@@ -632,6 +632,7 @@ describeIntegration("reusable credential lifecycle", () => {
           run: scope,
           botId: x,
           args: { name: label, passwordRef: "password" },
+          canUseSiteLogin: async () => true,
           registerRedactions: () => undefined,
           signIn,
         }),

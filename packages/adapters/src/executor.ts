@@ -310,6 +310,8 @@ import {
   requestWithBotSecret,
   runCanUseSiteLogin,
   SAVED_CARD_REFUSAL,
+  SAVED_CONTACT_REFUSAL,
+  SAVED_LOGIN_REFUSAL,
   sameSecretDestination,
   signInWithBotSecret,
 } from "./bot-secrets.js";
@@ -2976,6 +2978,112 @@ export function createRunExecutor(deps: ExecutorDeps) {
         };
         const writeRunEntry = (entry: ToolLogEntry) => logEntry({ ...runLog, ...entry });
         const effort = runtimeModel.thinkingLevel ?? null;
+        type VaultAccess = NonNullable<SessionEntryOf<"run.started">["payload"]["vaultAccess"]>;
+        const rootCanUseSiteLogin = async (prisma: Prisma.TransactionClient) =>
+          runCanUseSiteLogin(prisma, run, thread, {
+            botOwnerId: bot.userId,
+            trustedRoutine:
+              trustedRoutine &&
+              !wakeRun &&
+              routine?.userId === run.userId &&
+              run.routineId !== null &&
+              (await prisma.routine.count({
+                where: { id: run.routineId, userId: run.userId, untrustedPrompt: false },
+              })) === 1,
+            steeredByOthers,
+          });
+        const rootCanUseRecords = async (prisma: Prisma.TransactionClient) =>
+          !thread.groupId &&
+          !channelId &&
+          (await prisma.bot.count({
+            where: {
+              id: bot.id,
+              userId: run.userId,
+              spaceId: run.spaceId,
+              archivedAt: null,
+            },
+          })) === 1;
+        const helperVaultAccess = async (): Promise<VaultAccess | undefined> => {
+          if (!backgroundHelper || run.helper !== "computer-use" || !run.parentRunId) return;
+          const entries = await deps.prisma.sessionEntry.findMany({
+            where: {
+              runId,
+              sessionId: run.sessionId,
+              OR: [
+                { type: "run.started" },
+                { type: "run.vault_access_revoked" },
+                {
+                  type: "tool.result",
+                  payload: { path: ["environmentSecretsAllowed"], equals: false },
+                },
+              ],
+            },
+            select: { type: true, payload: true, createdAt: true },
+          });
+          const launch = entries.find(({ type }) => type === "run.started");
+          const access = (launch?.payload as { vaultAccess?: unknown } | undefined)?.vaultAccess;
+          if (!launch || (access !== "logins" && access !== "records")) return;
+          if (entries.some(({ type }) => type !== "run.started")) return;
+          const [parent, outsideSteering] = await Promise.all([
+            deps.prisma.run.findFirst({
+              where: {
+                id: run.parentRunId,
+                parentRunId: null,
+                userId: run.userId,
+                spaceId: run.spaceId,
+                botId: run.botId,
+                threadId: run.threadId,
+                bot: { userId: run.userId, archivedAt: null },
+              },
+              select: {
+                id: true,
+                botId: true,
+                userId: true,
+                trigger: true,
+                parentRunId: true,
+                sourceMessageId: true,
+                sessionId: true,
+                createdAt: true,
+                thread: { select: { sessionId: true, groupId: true, userId: true } },
+                routine: { select: { userId: true, untrustedPrompt: true, internal: true } },
+              },
+            }),
+            deps.prisma.steeringMessage.findFirst({
+              where: { runId, untrusted: true },
+              select: { id: true },
+            }),
+          ]);
+          if (
+            parent &&
+            !outsideSteering &&
+            (access !== "records" || !parent.thread.groupId) &&
+            (await runCanUseSiteLogin(
+              deps.prisma,
+              parent,
+              parent.thread,
+              {
+                botOwnerId: bot.userId,
+                trustedRoutine:
+                  parent.trigger === "routine" &&
+                  parent.routine?.userId === parent.userId &&
+                  parent.routine.untrustedPrompt === false &&
+                  !isWakeKind(parent.routine.internal),
+                steeredByOthers,
+              },
+              { parentSessionId: parent.sessionId, launchedAt: launch.createdAt },
+            ))
+          ) {
+            return access;
+          }
+          await deps.prisma.$transaction((tx) =>
+            deps.sessionLog.append(tx, {
+              ...runLog,
+              type: "run.vault_access_revoked",
+              payload: {},
+            }),
+          );
+        };
+
         /**
          * The call, then the helper's session and run under it. A sync helper runs at once in
          * this attempt; a background one waits for an attempt of its own.
@@ -2985,6 +3093,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           call: SubagentCall,
           background: boolean,
           environmentSecretsAllowed = false,
+          vaultAccess?: VaultAccess,
         ) => {
           const callEntryId = EntryId.parse(randomUUID());
           await deps.sessionLog.append(tx, {
@@ -3058,6 +3167,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
               model: call.model,
               effort: call.model.thinkingLevel ?? null,
               routing: call.modelDecision,
+              ...(vaultAccess ? { vaultAccess } : {}),
               ...(environmentSecretsAllowed && !steeredByOthers
                 ? { environmentSecretsAllowed: true as const }
                 : {}),
@@ -3073,7 +3183,17 @@ export function createRunExecutor(deps: ExecutorDeps) {
             // The thread first, as every change to its list takes it: two launches at once would
             // each read a list without the other.
             await tx.$queryRaw`SELECT id FROM threads WHERE id = ${thread.id} FOR UPDATE`;
-            const opened = await openHelperRun(tx, call, true, environmentSecretsAllowed);
+            let vaultAccess: VaultAccess | undefined;
+            if (call.profile?.name === "computer-use" && (await rootCanUseSiteLogin(tx))) {
+              vaultAccess = (await rootCanUseRecords(tx)) ? "records" : "logins";
+            }
+            const opened = await openHelperRun(
+              tx,
+              call,
+              true,
+              environmentSecretsAllowed,
+              vaultAccess,
+            );
             await deps.sessionLog.append(tx, {
               ...runLog,
               type: "tool.result",
@@ -3871,34 +3991,20 @@ export function createRunExecutor(deps: ExecutorDeps) {
           ) {
             return { error: "Saved API keys can only be added on your own bots." };
           }
-          const canUseSiteLogin = () =>
+          const canUseSiteLogin = async () =>
             callLog?.runId === runId &&
-            runCanUseSiteLogin(deps.prisma, run, thread, {
-              botOwnerId: bot.userId,
-              trustedRoutine: trustedRoutine && !wakeRun && routine?.userId === run.userId,
-              steeredByOthers,
-            });
+            (backgroundHelper
+              ? Boolean(await helperVaultAccess())
+              : await rootCanUseSiteLogin(deps.prisma));
           // Contact values persist in tool history, so even a solo channel with
           // channel memory is outside the private vault boundary.
           const canUseRecords = async () =>
-            !thread.groupId &&
-            !channelId &&
-            (await canUseSiteLogin()) &&
-            (await deps.prisma.bot.count({
-              where: {
-                id: bot.id,
-                userId: run.userId,
-                spaceId: run.spaceId,
-                archivedAt: null,
-              },
-            })) === 1;
+            callLog?.runId === runId &&
+            (backgroundHelper
+              ? (await helperVaultAccess()) === "records"
+              : (await rootCanUseRecords(deps.prisma)) && (await rootCanUseSiteLogin(deps.prisma)));
           const siteLoginRefusal =
-            name === "sign_in" && !(await canUseSiteLogin())
-              ? {
-                  error:
-                    "Saved logins are only available on your own bot in a private run you started.",
-                }
-              : undefined;
+            name === "sign_in" && !(await canUseSiteLogin()) ? SAVED_LOGIN_REFUSAL : undefined;
           if (siteLoginRefusal && !replaysApproval) return siteLoginRefusal;
           const cardRefusal =
             name === "fill_card" && !(await canUseRecords()) ? SAVED_CARD_REFUSAL : undefined;
@@ -5246,7 +5352,14 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   previousUses: async (id) => {
                     const uses = await deps.prisma.externalEffect.findMany({
                       where: {
-                        runId,
+                        AND: [
+                          {
+                            OR: [
+                              { runId: run.parentRunId ?? runId },
+                              { run: { parentRunId: run.parentRunId ?? runId } },
+                            ],
+                          },
+                        ],
                         kind: "fill_card",
                         id: { not: applied!.effect.id },
                         request: { path: ["id"], equals: id },
@@ -5278,10 +5391,22 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 if ("filled" in result && result.filled) {
                   browserUsed = true;
                   browserActUnlocked = true;
-                  if (run.routineId) {
+                  const root = run.parentRunId
+                    ? await deps.prisma.run.findUnique({
+                        where: { id: run.parentRunId },
+                        select: {
+                          routineId: true,
+                          spaceId: true,
+                          botId: true,
+                          userId: true,
+                          threadId: true,
+                        },
+                      })
+                    : run;
+                  if (root?.routineId) {
                     await notifyRun(
                       deps,
-                      run,
+                      root,
                       {
                         kind: "completion",
                         title: "Saved card filled",
@@ -5310,6 +5435,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                   run,
                   botId: bot.id,
                   args,
+                  canUseSiteLogin,
                   registerRedactions: (values) => {
                     runSecrets.push(...values.filter((value) => !runSecrets.includes(value)));
                   },
@@ -5743,16 +5869,26 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           if (name === "list_secrets" || name === "read_contact") {
             if (name === "read_contact") {
-              if (!(await canUseRecords()))
-                return {
-                  error:
-                    "Saved contacts are only available on your own bot in a private run you started.",
-                };
-              return readUsableContact(deps.prisma, deps.vaultSecretStore, run, bot.id, args);
+              if (!(await canUseRecords())) return SAVED_CONTACT_REFUSAL;
+              return readUsableContact(
+                deps.prisma,
+                deps.vaultSecretStore,
+                run,
+                bot.id,
+                args,
+                canUseRecords,
+              );
             }
-            const loginsAllowed = await canUseSiteLogin();
+            const helperAccess =
+              backgroundHelper && callLog?.runId === runId ? await helperVaultAccess() : undefined;
+            const loginsAllowed = backgroundHelper
+              ? Boolean(helperAccess)
+              : await canUseSiteLogin();
             const credentials = await listUsableSecrets(deps.prisma, run, bot.id, loginsAllowed);
-            return loginsAllowed && (await canUseRecords())
+            const recordsAllowed = backgroundHelper
+              ? helperAccess === "records"
+              : loginsAllowed && (await rootCanUseRecords(deps.prisma));
+            return recordsAllowed
               ? [...credentials, ...(await listUsableVaultRecords(deps.prisma, run, bot.id))]
               : credentials;
           }
