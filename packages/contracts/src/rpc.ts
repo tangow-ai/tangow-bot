@@ -1080,28 +1080,38 @@ export const appContract = {
     bot: oc.input(botId).output(ExportManifestSchema),
   },
   homeWidget: {
-    // Send the format the phone can render. Reuse a cached timeline only on explicit unchanged.
-    get: oc.input(z.object({ format: z.int().positive(), knownVersionId: Id.optional() })).output(
-      z.union([
-        z.object({
-          format: z.int(),
-          versionId: Id,
-          unchanged: z.literal(true),
-          primaryBot: widgetPrimaryBot,
-        }),
-        z.object({
-          format: z.int(),
-          versionId: Id.nullable(),
-          frames: homeWidgetFrames,
-          primaryBot: widgetPrimaryBot,
-          setAt: IsoDate.nullable(),
-          expiresAt: IsoDate.nullable(),
-          threadId: Id.nullable(),
-          botId: Id.nullable(),
-          spaceId: Id.nullable(),
-        }),
-      ]),
+    list: oc.output(
+      z.object({
+        primaryBotName: z.string().nullable(),
+        widgets: z.array(z.object({ id: Id, title: z.string(), botName: z.string().nullable() })),
+      }),
     ),
+    // Send the format the phone can render. Reuse a cached timeline only on explicit unchanged.
+    get: oc
+      .input(
+        z.object({ format: z.int().positive(), id: Id.optional(), knownVersionId: Id.optional() }),
+      )
+      .output(
+        z.union([
+          z.object({
+            format: z.int(),
+            versionId: Id,
+            unchanged: z.literal(true),
+            primaryBot: widgetPrimaryBot,
+          }),
+          z.object({
+            format: z.int(),
+            versionId: Id.nullable(),
+            frames: homeWidgetFrames,
+            primaryBot: widgetPrimaryBot,
+            setAt: IsoDate.nullable(),
+            expiresAt: IsoDate.nullable(),
+            threadId: Id.nullable(),
+            botId: Id.nullable(),
+            spaceId: Id.nullable(),
+          }),
+        ]),
+      ),
   },
   notifications: {
     registerPush: oc

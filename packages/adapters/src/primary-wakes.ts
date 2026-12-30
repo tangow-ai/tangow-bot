@@ -243,7 +243,12 @@ export function wakeToolRefusal(input: {
   /** The model supplied a message with message_user in this attempt. */
   messageWritten: boolean;
 }): string | undefined {
-  if (input.name === "wake_me_at" || input.name === "set_home_widget") return undefined;
+  if (
+    input.name === "wake_me_at" ||
+    input.name === "set_home_widget" ||
+    input.name === "save_home_widget"
+  )
+    return undefined;
   // Another bot or a helper would act under rules of its own, past what a wake may do.
   if (WAKE_HIDDEN_TOOLS.has(input.name)) return WAKE_DELEGATION_REFUSAL;
   if (input.outbound.kind === "message") {

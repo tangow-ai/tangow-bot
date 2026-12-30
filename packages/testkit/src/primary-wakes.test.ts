@@ -128,6 +128,8 @@ it("gives only the morning model the other private bot’s memories in a single 
       {
         expect(request) {
           expect(seen(request)).toContain(fact);
+          expect(seen(request)).not.toContain("home_widget");
+          expect(offered(request).filter((name) => name.includes("home_widget"))).toEqual([]);
           expect(seen(request)).not.toContain("Local diary");
           expect(seen(request)).toMatch(
             /<previous_wakes>.*Should the editing schedule change.*<\/previous_wakes>/,
@@ -269,7 +271,24 @@ it("silently sets, keeps and clears the widget on wakes, then corrects a bad dra
     expect(seen(request)).toContain("<home_widget>empty</home_widget>");
   };
   const { run, wake, shown, pushes } = await primaryBot([
-    { expect: empty, response: { type: "tool", name, id: "set", arguments: input } },
+    {
+      expect(request) {
+        empty(request);
+        expect(offered(request)).toContain("list_home_widgets");
+        expect(offered(request)).toContain("save_home_widget");
+        expect(offered(request)).not.toContain("delete_home_widget");
+      },
+      response: {
+        type: "tool",
+        name: "save_home_widget",
+        id: "new",
+        arguments: { ...input, title: "Travel" },
+      },
+    },
+    {
+      expect: (request) => said(request, "existing widget"),
+      response: { type: "tool", name, id: "set", arguments: input },
+    },
     quiet,
     {
       expect(request) {
@@ -303,6 +322,7 @@ it("silently sets, keeps and clears the widget on wakes, then corrects a bad dra
     { expect() {}, response: { type: "text", text: "Done" } },
     afterPrivateText,
   ]);
+  await run.prisma.homeWidget.create({ data: { userId: run.userId, defaultOf: run.userId } });
   const versions = () => run.prisma.homeWidgetVersion.findMany({ orderBy: { id: "asc" } });
   for (const kind of ["morning", "midday", "evening"]) {
     const { id } = (await wake(`wake-${kind}-${run.userId}`))!;
@@ -327,6 +347,83 @@ it("silently sets, keeps and clears the widget on wakes, then corrects a bad dra
   await run.continueRun(await run.send("Show my departure again."));
   run.model.assertComplete();
   expect((await versions()).slice(2)).toMatchObject([{ input }]);
+}, 60_000);
+
+it("lets a personal routine create a widget without approval and a wake update it silently", async () => {
+  let id: string;
+  const { run, wake, shown } = await primaryBot([
+    {
+      expect(request) {
+        expect(offered(request)).not.toContain("delete_home_widget");
+      },
+      response: {
+        type: "tool",
+        name: "save_home_widget",
+        id: "create",
+        arguments: { title: "Plants & trees", layout: null },
+      },
+    },
+    {
+      expect: (request) => said(request, "Edit Widget"),
+      response: { type: "tool", name: "list_home_widgets", id: "list", arguments: {} },
+    },
+    { expect: (request) => said(request, "Plants"), response: { type: "text", text: "NO_REPLY" } },
+    {
+      expect: (request) =>
+        expect(seen(request)).toContain(`Other widgets: Plants &amp; trees (${id})`),
+      response: () => ({
+        type: "tool",
+        name: "save_home_widget",
+        id: "update",
+        arguments: {
+          id,
+          summary: "Water today",
+          expires_at: IN_TWO_DAYS,
+          layout: { tree: { type: "text", value: "Basil" } },
+        },
+      }),
+    },
+    { expect() {}, response: { type: "text", text: "NO_REPLY" } },
+  ]);
+  const { prisma, userId, spaceId } = run;
+  await prisma.homeWidget.create({ data: { userId, defaultOf: userId } });
+  await prisma.actionApprovalRule.createMany({
+    data: ["save_home_widget", "list_home_widgets"].map((matchValue) => ({
+      spaceId,
+      createdByUserId: userId,
+      effect: "require_approval",
+      matchKind: "tool",
+      matchValue,
+    })),
+  });
+  const routine = await prisma.routine.create({
+    data: {
+      spaceId,
+      userId,
+      botId: run.bot.id,
+      threadId: run.thread.id,
+      name: "Plants",
+      prompt: "Track the plants",
+      active: true,
+      crons: [ONCE_ROUTINE_CRON],
+    },
+  });
+  await run.continueRun((await wake(routine.id))!.id);
+  id = (await prisma.homeWidget.findFirstOrThrow({ where: { userId, title: "Plants & trees" } }))
+    .id;
+  const check = (await wake())!;
+  await run.continueRun(check.id);
+  run.model.assertComplete();
+  expect(await shown(check.id)).toEqual([]);
+  expect(
+    await prisma.homeWidget.findUnique({
+      where: { id },
+      include: { versions: { orderBy: { id: "asc" } } },
+    }),
+  ).toMatchObject({
+    title: "Plants & trees",
+    versions: [{ frames: [] }, { summary: "Water today" }],
+  });
 }, 60_000);
 
 it("shows a wake's message, then its one draft card, and refuses every other write", async () => {

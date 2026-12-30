@@ -18,6 +18,7 @@ import {
   SessionId as SessionIdSchema,
 } from "@tangow/contracts";
 import { projectThreadItems } from "@tangow/core";
+import { HOME_WIDGET_GUIDE } from "@tangow/core/home-widget";
 import type { PrismaClient } from "@tangow/db";
 import {
   appendSessionEntryInTransaction,
@@ -147,6 +148,7 @@ function fixture(
     groupMembers?: Array<{ id: string; name: string }>;
     /** The bot is its owner's primary bot. */
     primary?: boolean;
+    iphone?: boolean;
     /** Someone else's message was steered into the run. */
     steeredByOthers?: boolean;
     compaction?: boolean;
@@ -267,7 +269,10 @@ function fixture(
           : { id: run.threadId, botId: BOT, groupId: null, userId: "user-1", spaceId: "space-1" },
       ),
     },
-    homeWidget: options.database?.homeWidget ?? { findUnique: async () => null },
+    homeWidget: options.database?.homeWidget ?? {
+      findUnique: async () => null,
+      findMany: async () => [],
+    },
     chatGroup: {
       findUnique: vi.fn(async () => ({
         name: "Launch",
@@ -288,7 +293,12 @@ function fixture(
     },
     routine: { findUnique: vi.fn(async () => null), findFirst: async () => null },
     connection: { findMany: vi.fn(async () => []) },
-    user: { findUnique: async () => (options.primary ? { primaryBotId: BOT } : null) },
+    user: {
+      findUnique: async () => ({
+        primaryBotId: options.primary ? BOT : null,
+        homeWidgets: options.iphone ? [{ id: "default" }] : [],
+      }),
+    },
     spaceMember: {
       findFirst: async () => ({ spaceId: run.spaceId }),
       findMany: async () => [],
@@ -1255,9 +1265,25 @@ describe("wake_me_at for the primary bot", () => {
   });
 });
 
-describe("default home widget access", () => {
+describe("home widget access", () => {
+  it.each([true, false])(
+    "offers a single drawing guide in a personal chat (primary: %s)",
+    async (primary) => {
+      const request = await fixture({ primary, iphone: true }).request();
+      const names = request.tools.map((tool) => tool.name);
+      expect(names).toEqual(
+        expect.arrayContaining(["save_home_widget", "list_home_widgets", "delete_home_widget"]),
+      );
+      expect(names.includes("set_home_widget")).toBe(primary);
+      const text = request.tools.map((tool) => tool.description).join("\n");
+      expect(text.split(HOME_WIDGET_GUIDE)).toHaveLength(2);
+      expect(text.includes("set_home_widget")).toBe(primary);
+      expect(request.instructions.includes("<home_widget>")).toBe(primary);
+    },
+  );
+
   it.each([
-    ["another bot", { primary: false }],
+    ["someone without the iPhone app", { iphone: false }],
     ["a group", { groupMembers: [] }],
     ["a webhook", { run: { trigger: "webhook", requireToolApproval: false } }],
     ["an external message", { run: { trigger: "messaging" } }],
@@ -1270,13 +1296,18 @@ describe("default home widget access", () => {
       let result: unknown;
       const request = await fixture({
         primary: true,
+        iphone: true,
         ...options,
         runtime: async function* (request) {
-          result = await request.executeTool!("set_home_widget", { layout: null }, "clear");
+          result = await request.executeTool!(
+            "save_home_widget",
+            { title: "Plants", layout: null },
+            "clear",
+          );
           yield { type: "done" };
         },
       }).request();
-      expect(request.tools.map((tool) => tool.name)).not.toContain("set_home_widget");
+      expect(JSON.stringify(request.tools)).not.toContain("home_widget");
       expect(request.prompt).not.toContain("<home_widget>");
       expect(request.instructions).not.toContain("<home_widget>");
       expect(result).toMatchObject({ error: expect.stringContaining("unavailable") });
@@ -2482,6 +2513,7 @@ describe("interactive executor sessions with durable history", () => {
       database: prisma,
       run,
       primary: true,
+      iphone: true,
       dataDir,
       runtime: async function* (request) {
         remembered = await request.executeTool!(
@@ -2509,6 +2541,7 @@ describe("interactive executor sessions with durable history", () => {
     expect(Object.hasOwn(remember.inputSchema.properties as object, "about")).toBe(!untrusted);
     expect(f.allSpaces()).toBe(ownStart);
     expect(request.tools.some((tool) => tool.name === "set_home_widget")).toBe(!untrusted);
+    expect(request.tools.some((tool) => tool.name === "delete_home_widget")).toBe(!untrusted);
     expect
       .soft(skill)
       .toMatchObject(

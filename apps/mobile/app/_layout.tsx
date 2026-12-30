@@ -15,7 +15,13 @@ import { AppState } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { ComputerUpdateProgress } from "../components/computer-update-progress";
-import { currentApiBase, loadApiBase, loadSessionToken, selectedSpaceId } from "../lib/api";
+import {
+  currentApiBase,
+  loadApiBase,
+  loadSessionToken,
+  registerHomeWidget,
+  selectedSpaceId,
+} from "../lib/api";
 import { loadAppearancePreference, mobileTokens } from "../lib/appearance";
 import { useChatReducedMotion } from "../lib/chat-motion";
 import { loadDebugMode } from "../lib/debug-mode";
@@ -66,13 +72,14 @@ export default function Layout() {
   useEffect(() => {
     void Promise.all([
       Promise.all([loadApiBase(), loadAppearancePreference()])
-        .then(async () =>
-          resumeLiveNotifications(
+        .then(async () => {
+          void registerHomeWidget();
+          return resumeLiveNotifications(
             currentApiBase(),
             await loadSessionToken(),
             selectedSpaceId() ?? "",
-          ),
-        )
+          );
+        })
         .catch(() => undefined),
       bootstrapI18n(),
       loadDebugMode(),
