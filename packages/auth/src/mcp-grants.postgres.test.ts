@@ -2,7 +2,7 @@ import type { PrismaClient } from "@tangow/db";
 import { createDb } from "@tangow/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createExternalAgents, createMcpGrants, digest } from "./index.js";
-import { createHarness, json, ORIGIN, RESOURCE } from "./mcp-oauth.test-support.js";
+import { createHarness, json, ORIGIN, PASSWORD, RESOURCE } from "./mcp-oauth.test-support.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const withDatabase = process.env.VERIFY_DATABASE === "1" && databaseUrl ? describe : describe.skip;
@@ -88,6 +88,64 @@ withDatabase("MCP grants against PostgreSQL", () => {
     expect(await apps().revoke(stranger.userId, grant.id)).toEqual({ ok: true });
     expect(await apps().revoke(stranger.userId, "missing")).toEqual({ ok: true });
     expect(await grants().resolveMcpGrant(tokens.access_token)).toMatchObject({ status: 200 });
+  });
+
+  it("disconnects every agent of the person when a password change signs out other devices", async () => {
+    const user = await h.signUp("change");
+    const other = await h.signUp("change-other");
+    const second = await h.addSpace(user, "Second");
+    const client = await h.register();
+    const mine = [
+      await h.connect(user, client, user.spaceId),
+      await h.connect(user, client, second),
+    ];
+    const theirs = await h.connect(other, client);
+    const statuses = () =>
+      Promise.all(
+        [...mine, theirs].map(
+          async ({ tokens }) => (await grants().resolveMcpGrant(tokens.access_token)).status,
+        ),
+      );
+    const change = (currentPassword: string, revokeOtherSessions: boolean) =>
+      user.agent.post("/api/auth/change-password", {
+        currentPassword,
+        newPassword: PASSWORD,
+        revokeOtherSessions,
+      });
+
+    expect((await change("wrong-password", true)).status).toBe(400);
+    expect(await statuses()).toEqual([200, 200, 200]);
+    expect((await change(PASSWORD, false)).status).toBe(200);
+    expect(await statuses()).toEqual([200, 200, 200]);
+    expect((await change(PASSWORD, true)).status).toBe(200);
+    expect(await statuses()).toEqual([401, 401, 200]);
+    const refresh = await h.tokenRequest(client, {
+      grant_type: "refresh_token",
+      refresh_token: mine[0]!.tokens.refresh_token,
+    });
+    expect(await json(refresh)).toMatchObject({ error: "invalid_grant" });
+  });
+
+  it("disconnects every agent when the password is reset, not when the link is refused", async () => {
+    const user = await h.signUp("reset");
+    const client = await h.register();
+    const { tokens } = await h.connect(user, client);
+    const token = `reset-${user.userId}`;
+    await prisma.verification.create({
+      data: {
+        id: token,
+        identifier: `reset-password:${token}`,
+        value: user.userId,
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    const reset = (link: string) =>
+      user.agent.post("/api/auth/reset-password", { token: link, newPassword: PASSWORD });
+
+    expect((await reset("unknown")).status).toBe(400);
+    expect(await grants().resolveMcpGrant(tokens.access_token)).toMatchObject({ status: 200 });
+    expect((await reset(token)).status).toBe(200);
+    expect(await grants().resolveMcpGrant(tokens.access_token)).toEqual({ status: 401 });
   });
 
   it("excludes older credentials once the grant is approved again in a later second", async () => {

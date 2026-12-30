@@ -87,6 +87,7 @@ Ask the agent to run `list_bots` for the space you chose, or use `ask_memory` to
 
 Open Settings → External agents on web, desktop or mobile. Select the agent, choose Revoke access and confirm with Revoke. The client's next call fails right away.
 
+- Resetting your password, or changing it in Tangow, disconnects every external agent. Connect the ones you still want again.
 - Reconnecting a client can register it again as a new app. Revoke the old entry separately.
 - Each approval is interactive. Nothing connects without you in the browser.
 - A client that replays an old refresh token outside the short reuse interval is treated as compromised. Its access can be cut for every space it was approved for.

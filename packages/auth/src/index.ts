@@ -83,6 +83,10 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
     signupsEnabled: env.signupsEnabled,
     signupAllowlist: env.signupAllowlist,
   });
+  // Every token depends on its grant, so this cuts all external agents of the person at once.
+  const disconnectAgents = async (userId: string) => {
+    await prisma.oauthConsent.deleteMany({ where: { userId } });
+  };
   return betterAuth({
     appName: "Tangow",
     secret: env.secret,
@@ -96,6 +100,7 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
       // enforces it instead of freezing an environment value at process start.
       disableSignUp: false,
       revokeSessionsOnPasswordReset: true,
+      onPasswordReset: ({ user }) => disconnectAgents(user.id),
       resetPasswordTokenExpiresIn: 60 * 60,
       sendResetPassword: env.email
         ? async ({ user, url }) => {
@@ -249,6 +254,12 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
             },
           },
         };
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/change-password") return;
+        // The new token is only returned when the change succeeded and signed out other devices.
+        const changed = ctx.context.returned as { token?: string | null; user?: { id: string } };
+        if (changed?.token && changed.user) await disconnectAgents(changed.user.id);
       }),
     },
     databaseHooks: {
