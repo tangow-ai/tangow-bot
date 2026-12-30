@@ -19,6 +19,7 @@ import {
   currentApiBase,
   loadApiBase,
   loadSessionToken,
+  refreshHomeWidgets,
   registerHomeWidget,
   selectedSpaceId,
 } from "../lib/api";
@@ -89,6 +90,7 @@ export default function Layout() {
   useEffect(() => {
     const listener = AppState.addEventListener("change", (state) => {
       if (state === "background") reloadHomeWidget();
+      if (state === "active") void refreshHomeWidgets();
     });
     return () => listener.remove();
   }, []);

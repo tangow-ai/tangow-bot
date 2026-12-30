@@ -1,4 +1,20 @@
 export const RU_MESSAGES: Record<string, string> = {
+  "Show on Home Screen": "Показать на экране «Домой»",
+  "On Home Screen": "На экране «Домой»",
+  "Show {title}": "Показать «{title}»",
+  "Touch and hold an empty area.": "Нажмите и удерживайте пустую область.",
+  "Tap Edit, then Add Widget.": "Нажмите «Править», затем «Добавить виджет».",
+  "Choose Tangow.": "Выберите Tangow.",
+  "Touch and hold the Tangow widget.": "Нажмите и удерживайте виджет Tangow.",
+  "Tap Edit Widget.": "Нажмите «Изменить виджет».",
+  "Choose {title}.": "Выберите «{title}».",
+  "To also keep the content chosen by {bot}, add a second Tangow widget first.":
+    "Чтобы сохранить и то, что выбрал {bot}, сначала добавьте второй виджет Tangow.",
+  "Tap Edit, then Add Widget, and choose Tangow.":
+    "Нажмите «Править», затем «Добавить виджет» и выберите Tangow.",
+  "Touch and hold this widget, then tap Edit Widget.":
+    "Нажмите и удерживайте этот виджет, затем нажмите «Изменить виджет».",
+  "Got it": "Понятно",
   "Add this address as a remote MCP server in your app.":
     "Добавьте этот адрес в приложение как удалённый MCP-сервер.",
   "Claude can't reach this server over the internet.":

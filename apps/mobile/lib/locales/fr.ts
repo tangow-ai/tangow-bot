@@ -1,4 +1,20 @@
 export const FR_MESSAGES: Record<string, string> = {
+  "Show on Home Screen": "Afficher sur l'écran d'accueil",
+  "On Home Screen": "Sur l'écran d'accueil",
+  "Show {title}": "Afficher {title}",
+  "Touch and hold an empty area.": "Touchez longuement un endroit vide.",
+  "Tap Edit, then Add Widget.": "Touchez Modifier, puis Ajouter un widget.",
+  "Choose Tangow.": "Choisissez Tangow.",
+  "Touch and hold the Tangow widget.": "Touchez longuement le widget Tangow.",
+  "Tap Edit Widget.": "Touchez Modifier le widget.",
+  "Choose {title}.": "Choisissez {title}.",
+  "To also keep the content chosen by {bot}, add a second Tangow widget first.":
+    "Pour garder aussi le contenu choisi par {bot}, ajoutez d'abord un deuxième widget Tangow.",
+  "Tap Edit, then Add Widget, and choose Tangow.":
+    "Touchez Modifier, puis Ajouter un widget, et choisissez Tangow.",
+  "Touch and hold this widget, then tap Edit Widget.":
+    "Touchez longuement ce widget, puis Modifier le widget.",
+  "Got it": "Compris",
   "Add this address as a remote MCP server in your app.":
     "Ajoutez cette adresse comme serveur MCP distant dans votre application.",
   "Claude can't reach this server over the internet.":

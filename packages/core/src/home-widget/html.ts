@@ -1,5 +1,5 @@
 import type { HomeWidgetFrame, HomeWidgetPaint } from "@tangow/contracts";
-import { darkTokens, lightTokens } from "@tangow/ui-tokens";
+import { darkTokens, homeWidgetSize, lightTokens, radii } from "@tangow/ui-tokens";
 
 type Node = HomeWidgetFrame["tree"];
 type NodeOf<T extends Node["type"]> = Extract<Node, { type: T }>;
@@ -9,8 +9,7 @@ type Box = readonly [width: number, height: number];
 /** What a paint is once the theme is known, its colours in CSS. */
 type Paint = string | { linear: string[]; from: Box; to: Box } | { radial: string[]; css: string };
 
-/** The medium widget, in points. */
-const WIDGET: Box = [338, 158];
+const WIDGET: Box = [homeWidgetSize.width, homeWidgetSize.height];
 
 const WEIGHTS = {
   light: 300,
@@ -359,7 +358,7 @@ function drawTheme(frame: HomeWidgetFrame, theme: Theme): string {
 }
 
 const STYLE = `
-#home-widget { position: relative; width: 100%; max-width: ${WIDGET[0]}px; aspect-ratio: ${WIDGET.join(" / ")}; border-radius: 24px; overflow: hidden; }
+#home-widget { position: relative; width: 100%; max-width: ${WIDGET[0]}px; aspect-ratio: ${WIDGET.join(" / ")}; border-radius: ${radii.block}px; overflow: hidden; }
 #home-widget > div { position: absolute; top: 0; left: 0; width: ${WIDGET[0]}px; height: ${WIDGET[1]}px; transform-origin: 0 0; }
 :root[data-theme="light"] #home-widget > .dark, :root[data-theme="dark"] #home-widget > .light { visibility: hidden; }
 #home-widget .canvas { display: flex; width: 100%; height: 100%; transform-origin: 0 0; }

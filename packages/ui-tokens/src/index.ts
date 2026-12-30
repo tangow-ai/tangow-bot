@@ -552,6 +552,9 @@ export const sceneBrightness: Record<ResolvedAppearance, number> = { light: 1, d
 /** Width over height of a large link preview's picture: the one ratio, web and iOS. */
 export const linkLargeImageRatio = 1.91;
 
+/** The medium iPhone widget's canvas, scaled down as one picture in a narrower thread. */
+export const homeWidgetSize = { width: 338, height: 158 } as const;
+
 export type SizeKey = keyof typeof sizes;
 export type SizeTokens = typeof sizes;
 

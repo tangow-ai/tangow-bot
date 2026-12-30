@@ -1224,6 +1224,8 @@ export const appContract = {
 
 export type AppContract = typeof appContract;
 
+export type HomeWidgetList = InferContractRouterOutputs<AppContract["homeWidget"]>["list"];
+
 export type ExternalAgent = InferContractRouterOutputs<AppContract["oauthGrants"]>["list"][number];
 
 type MemoryOutputs = InferContractRouterOutputs<AppContract["memory"]>;
