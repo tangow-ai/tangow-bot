@@ -239,6 +239,8 @@ const widgetPrimaryBot = z
   })
   .nullable()
   .optional();
+// The group a widget belongs to, which a tap opens instead of a bot's chat.
+const widgetGroup = z.object({ groupId: Id, spaceId: Id }).nullable().optional();
 
 export const appContract = {
   // Mobile 2026.11.0 and earlier ask this before every send and block on a 404. Remove once they are gone.
@@ -1098,12 +1100,14 @@ export const appContract = {
             versionId: Id,
             unchanged: z.literal(true),
             primaryBot: widgetPrimaryBot,
+            group: widgetGroup,
           }),
           z.object({
             format: z.int(),
             versionId: Id.nullable(),
             frames: homeWidgetFrames,
             primaryBot: widgetPrimaryBot,
+            group: widgetGroup,
             setAt: IsoDate.nullable(),
             expiresAt: IsoDate.nullable(),
             threadId: Id.nullable(),

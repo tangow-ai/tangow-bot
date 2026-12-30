@@ -5172,6 +5172,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             skipDuplicates: true,
           });
         }
+        const { group } = schedule;
         const widget = input.format === format ? schedule.current : null;
         // The phone uses this destination for the empty entry, including after offline expiry.
         const bot = schedule.creator ?? user?.primaryBot;
@@ -5187,6 +5188,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           return {
             format,
             primaryBot,
+            group,
             versionId: null,
             frames: [],
             setAt: null,
@@ -5196,8 +5198,14 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             spaceId: null,
           };
         if (widget.frames.length && input.knownVersionId === widget.versionId)
-          return { format, primaryBot, versionId: widget.versionId, unchanged: true as const };
-        return { format, primaryBot, ...widget };
+          return {
+            format,
+            primaryBot,
+            group,
+            versionId: widget.versionId,
+            unchanged: true as const,
+          };
+        return { format, primaryBot, group, ...widget };
       }),
     },
     notifications: {

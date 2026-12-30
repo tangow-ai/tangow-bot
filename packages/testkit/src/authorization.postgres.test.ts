@@ -575,6 +575,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       format,
       versionId,
       unchanged: true,
+      group: null,
       primaryBot: { botId, spaceId, threadId, avatarCharacter: expect.anything() },
     });
     expect(await rpc(app, other, "homeWidget/get", { format, userId })).toMatchObject({
@@ -728,10 +729,25 @@ describeWithDatabase("API authorization and resource isolation", () => {
     expect(await changers(own)).toEqual(["maker", "primary"]);
     expect(await changers(shared)).toEqual(["maker", "member", "primary"]);
 
+    // A tap opens the group while the person can, then the maker's chat.
+    const opened = async (id: string) => {
+      const input = { format: HOME_WIDGET_FORMAT, id };
+      return (await rpc<{ group: unknown }>(app, owner, "homeWidget/get", input)).group;
+    };
+    const theGroup = { groupId: group.id, spaceId };
+    expect(await opened(own)).toBeNull();
+    expect(await opened(shared)).toEqual(theGroup);
+    const person = { groupId_userId: { groupId: group.id, userId } };
+    await db.chatGroupPerson.delete({ where: person });
+    expect(await opened(shared)).toBeNull();
+    await db.chatGroupPerson.create({ data: { groupId: group.id, userId } });
+
     await db.chatGroupMember.deleteMany({ where: { groupId: group.id, botId: maker!.id } });
     expect(await changers(shared)).toEqual(["member", "primary"]);
+    expect(await opened(shared)).toEqual(theGroup);
     await db.chatGroup.delete({ where: { id: group.id } });
     expect(await changers(shared)).toEqual(["maker", "primary"]);
+    expect(await opened(shared)).toBeNull();
   });
 
   it("keeps the widget empty after the bot that cleared it is removed", async () => {

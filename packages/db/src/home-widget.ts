@@ -203,10 +203,22 @@ export async function readHomeWidget(db: PrismaClient, userId: string, id?: stri
             thread: { select: { id: true } },
           },
         },
+        group: {
+          select: { id: true, spaceId: true, archivedAt: true, people: { where: { userId } } },
+        },
         versions: latestVersion,
       },
     });
   const selected = id && (await read({ id, AND: choices(userId) }));
   const widget = selected || (await read({ defaultOf: userId }));
-  return { current: currentVersion(widget?.versions[0]), creator: widget?.bot };
+  const group = widget?.group;
+  return {
+    current: currentVersion(widget?.versions[0]),
+    creator: widget?.bot,
+    // Only a group the person can still open.
+    group:
+      group?.people.length && !group.archivedAt
+        ? { groupId: group.id, spaceId: group.spaceId }
+        : null,
+  };
 }
