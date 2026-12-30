@@ -992,14 +992,23 @@ it("reports partial failure, coalesces retries and leaves an interrupted review 
   await f.send("First");
   await other.send("Second");
   const status = () => prisma.user.findUniqueOrThrow({ where: { id: f.userId } });
-  const running = { nightStartedAt: expect.any(Date), nightEndedAt: null, nightFailed: false };
+  const running = {
+    nightStartedAt: expect.any(Date),
+    nightEndedAt: null,
+    nightFailed: false,
+    nightFailedBotIds: [],
+  };
   await f.toggle(true);
   expect(await status()).toMatchObject(running);
   await f.night(async (r) => {
     if (r.botId === f.botId) throw new Error("Offline");
   });
   expect(await other.cursor()).toBe(0);
-  expect(await status()).toMatchObject({ nightEndedAt: expect.any(Date), nightFailed: true });
+  expect(await status()).toMatchObject({
+    nightEndedAt: expect.any(Date),
+    nightFailed: true,
+    nightFailedBotIds: [f.botId],
+  });
   await Promise.all([f.toggle(true), f.toggle(true)]);
   expect(f.jobs.enqueue).toHaveBeenCalledTimes(2);
   expect(await status()).toMatchObject(running);
@@ -1741,7 +1750,11 @@ it("retries a failed shared run without messages, retains recent deletions and s
   await f.night(async () => {
     throw new Error("offline");
   });
-  expect(await f.status()).toMatchObject({ nightFailed: true, tidiedHash: null });
+  expect(await f.status()).toMatchObject({
+    nightFailed: true,
+    nightFailedBotIds: [],
+    tidiedHash: null,
+  });
   expect(await hidden()).toBe(4);
   expect(JSON.parse(f.runs[0]!.prompt).deleted.sort()).toEqual(["Expired", "Removed"]);
   await f.toggle(true);

@@ -1494,6 +1494,8 @@ export const MeSchema = z.object({
   nightStartedAt: z.string().nullable().optional(),
   nightEndedAt: z.string().nullable().optional(),
   nightFailed: z.boolean().optional(),
+  /** Names of the bots the last review could not read. */
+  nightFailedBots: z.array(z.string()).optional(),
   memoryModel: MemoryModelSchema.nullable().optional(),
   userId: Id,
   email: z.string().email(),

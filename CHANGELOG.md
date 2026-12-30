@@ -26,7 +26,9 @@ How to write an entry:
 #### Fixed
 
 - On web, desktop and mobile, the nightly memory review now uses the night model you chose even when a bot’s own Claude, ChatGPT or Grok account is signed out, instead of failing for that bot.
+- On iPhone, long conversations with a bot whose notifications are silenced no longer turn blurry.
 - On web, desktop and mobile, a bot woken by a routine or another bot no longer offers again what a card already waiting for your answer covers.
+- On web, desktop and mobile, a failed nightly memory review now names the bots it could not review.
 
 ### 2026-12-29
 
