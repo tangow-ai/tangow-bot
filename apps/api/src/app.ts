@@ -67,7 +67,17 @@ import {
   toTeamChatInbound,
 } from "@tangow/adapters";
 import type { GuestConnector } from "@tangow/adapters/runtime-worker";
-import { createAuth, isBlockedAuthPath } from "@tangow/auth";
+import type { McpGrants } from "@tangow/auth";
+import {
+  createAuth,
+  createExternalAgents,
+  createMcpGrants,
+  createMcpOAuthHandler,
+  isBlockedAuthPath,
+  mcpAuthorizationServerMetadata,
+  mcpOAuthUrls,
+  mcpProtectedResourceMetadata,
+} from "@tangow/auth";
 import { signupPolicyFromEnv } from "@tangow/core";
 import type { Pool, PrismaClient } from "@tangow/db";
 import {
@@ -91,7 +101,8 @@ import { requestLogging } from "@tangow/logging/hono";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import type { AppEnv } from "./env.js";
-import { loadEnv } from "./env.js";
+import { loadEnv, mcpOAuthEnabled } from "./env.js";
+import { mountMcp } from "./mcp/http.js";
 import {
   createMessagingInboundHandler,
   teamChatSenderCanWakeMessageRoutines,
@@ -124,6 +135,8 @@ export interface AppHandles {
   connectors: ConnectorRegistry;
   messaging?: MessagingSurface;
   email?: TransactionalEmailProvider;
+  /** Resolves an OAuth access token to the one space it configures. */
+  mcpGrants: McpGrants;
   executor: ReturnType<typeof createRunExecutor>;
   runtime: AgentRuntime;
   stop: () => Promise<void>;
@@ -140,6 +153,7 @@ export async function createApp(
     email?: TransactionalEmailProvider;
     remoteConnectors?: RemoteTransportDependencies;
     logger?: Logger;
+    mcpGrants?: McpGrants;
   } = {},
 ): Promise<AppHandles> {
   const {
@@ -152,6 +166,7 @@ export async function createApp(
     email: emailOverride,
     remoteConnectors,
     logger: loggerOverride,
+    mcpGrants,
     ...envOverrides
   } = overrides;
   const env = { ...loadEnv(process.env), ...envOverrides };
@@ -385,16 +400,27 @@ export async function createApp(
   const skillLock = createPostgresSkillLock(skillLockPool);
   const sessionLog = new PostgresSessionLog(prisma);
   const feedback = createFeedbackProvider();
-  const executor = createRunExecutor({
+  const harness = {
     prisma,
-    sessionLog,
-    skillLock,
     runtime,
     workers: workers.runWorkers,
     trace,
+    decisionProviders,
+    deploymentModelKey: env.deploymentModelKey,
+    dataDir: env.dataDir,
+    secrets: [
+      env.deploymentModelKey ?? "",
+      env.composioApiKey ?? "",
+      feedback?.secret ?? "",
+    ].filter(Boolean),
+    secretStore: secrets,
+  };
+  const executor = createRunExecutor({
+    ...harness,
+    sessionLog,
+    skillLock,
     sandbox,
     memory,
-    decisionProviders,
     home,
     artifacts,
     connector: stack.connector,
@@ -410,15 +436,7 @@ export async function createApp(
         signal: AbortSignal.timeout(15_000),
       });
     },
-    secrets: [
-      env.deploymentModelKey ?? "",
-      env.composioApiKey ?? "",
-      feedback?.secret ?? "",
-    ].filter(Boolean),
-    secretStore: secrets,
     secretHttp: remoteConnectors,
-    deploymentModelKey: env.deploymentModelKey,
-    dataDir: env.dataDir,
     notifications,
     jobs,
     events,
@@ -471,6 +489,10 @@ export async function createApp(
     : undefined;
   reconciler?.start();
 
+  const grants = mcpGrants ?? createMcpGrants(prisma, env);
+  const oauthEnabled = mcpOAuthEnabled(env);
+  const oauthHandler = createMcpOAuthHandler(auth, prisma, env.authSecret, oauthEnabled);
+  const externalAgents = createExternalAgents(prisma, env);
   const router = createRouter({
     prisma,
     workerLifecycle: workers.lifecycle,
@@ -478,6 +500,7 @@ export async function createApp(
     events,
     sessionLog,
     auth,
+    externalAgents,
     jobs,
     sandbox,
     memory,
@@ -521,6 +544,16 @@ export async function createApp(
   });
   const app = new Hono();
   app.use("*", requestLogging(logger));
+  // Before the global CORS: /mcp answers its own preflight and never uses cookies.
+  // It shares the web origin with OAuth discovery, so neither is served when that origin is split.
+  if (oauthEnabled) {
+    await mountMcp(app, {
+      memory: harness,
+      grants,
+      router,
+      trusted: (origin) => isTrustedOrigin(origin, env),
+    });
+  }
   app.use(
     "*",
     cors({
@@ -548,12 +581,32 @@ export async function createApp(
   }
   mountApiRequestBodyLimits(app);
   mountScreenTarget(app, prisma, env.screenProxySecret);
+  const mcpUrls = mcpOAuthUrls(env.authUrl);
+  const discovery = (body: unknown) => () =>
+    new Response(JSON.stringify(body), {
+      headers: { "cache-control": "no-store", "content-type": "application/json" },
+    });
+  if (oauthEnabled) {
+    const protectedResource = discovery(mcpProtectedResourceMetadata(mcpUrls));
+    const authorizationServer = discovery(mcpAuthorizationServerMetadata(mcpUrls));
+    app.get("/.well-known/oauth-protected-resource/mcp", protectedResource);
+    app.get("/.well-known/oauth-protected-resource", protectedResource);
+    app.get("/.well-known/oauth-authorization-server/api/auth", authorizationServer);
+    // Better Auth serves its own, wider metadata at these two paths.
+    app.get("/api/auth/.well-known/oauth-authorization-server", authorizationServer);
+    app.get("/api/auth/.well-known/openid-configuration", authorizationServer);
+  } else {
+    app.get("/api/auth/.well-known/*", (c) => c.json({ error: "Not found" }, 404));
+    logger.warn(
+      "MCP OAuth and /mcp are off: BETTER_AUTH_URL and WEB_ORIGIN must share one origin for external agents to work",
+    );
+  }
   app.on(["GET", "POST"], "/api/auth/*", async (c) => {
     const path = new URL(c.req.url).pathname.replace("/api/auth", "");
-    if (isBlockedAuthPath(path)) {
+    if (isBlockedAuthPath(path, c.req.method)) {
       return c.json({ error: "Not available in version 1" }, 404);
     }
-    return auth.handler(c.req.raw);
+    return oauthHandler(c.req.raw);
   });
   app.use("/rpc/*", async (c, next) => {
     const session = await auth.api.getSession({ headers: sessionHeaders(c.req.raw) });
@@ -874,6 +927,7 @@ export async function createApp(
     connectors: stack.connector,
     messaging,
     email,
+    mcpGrants: grants,
     executor,
     runtime,
     stop: async () => {

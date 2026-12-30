@@ -5,6 +5,7 @@ import { Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 import { LoadingState } from "./components/ai/primitives";
 import { authClient } from "./lib/auth";
 import { QUICK_BAR_PATH } from "./lib/desktop";
+import { signedOAuthQuery } from "./lib/mcp-oauth";
 import { invitePath, pendingInvite } from "./lib/pending-invite";
 import { markAfterPaint, markOnce } from "./lib/performance";
 import { saveStore } from "./lib/save-store";
@@ -26,6 +27,15 @@ const PasswordResetPage = lazy(() =>
 );
 const OnboardingPage = lazy(() =>
   import("./pages/Onboarding").then((module) => ({ default: module.OnboardingPage })),
+);
+const OAuthSpacePage = lazy(() =>
+  import("./pages/OAuthSpace").then((module) => ({ default: module.OAuthSpacePage })),
+);
+const OAuthConsentPage = lazy(() =>
+  import("./pages/OAuthConsent").then((module) => ({ default: module.OAuthConsentPage })),
+);
+const OAuthErrorPage = lazy(() =>
+  import("./pages/OAuthError").then((module) => ({ default: module.OAuthErrorPage })),
 );
 const InvitePage = lazy(() =>
   import("./pages/Invite").then((module) => ({ default: module.InvitePage })),
@@ -84,6 +94,9 @@ export function App() {
   const user = session.data?.user;
   const invite = user ? pendingInvite() : null;
   const afterAuth = (destination: string) => (invite ? invitePath(invite) : destination);
+  // A signed authorization query means an app is waiting for this sign-in, even for someone
+  // already signed in. `next` is ignored: the server decides where authorization resumes.
+  const authorizing = signedOAuthQuery() !== null;
   return (
     <div className="h-full" data-tangow-app-state="ready">
       <Suspense
@@ -98,13 +111,16 @@ export function App() {
           <Route
             path="/sign-in"
             element={
-              user ? (
+              user && !authorizing ? (
                 <Navigate to={afterAuth(signInDestination)} replace />
               ) : (
                 <AuthPage key="in" mode="in" />
               )
             }
           />
+          <Route path="/oauth/space" element={<OAuthSpacePage />} />
+          <Route path="/oauth/consent" element={<OAuthConsentPage />} />
+          <Route path="/oauth/error" element={<OAuthErrorPage />} />
           <Route
             path="/sign-up"
             element={
