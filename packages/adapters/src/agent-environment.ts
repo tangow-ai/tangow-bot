@@ -58,8 +58,9 @@ export async function helperEnvironmentAuthorized(
   }
   let ancestorId: string | null = runId;
   while (ancestorId) {
+    const id: string = ancestorId;
     const ancestor = await prisma.run.findUnique({
-      where: { id: ancestorId },
+      where: { id },
       select: {
         trigger: true,
         parentRunId: true,
