@@ -284,7 +284,7 @@ import { useThreadComposer } from "../../../lib/use-thread-composer";
 import { speakText } from "../../../lib/voice";
 
 type PendingAttachment = PickedAttachment & { threadKey: string };
-type ReplyTarget = { message: MobileMessage; messageId: EntryId };
+type ReplyTarget = { message: MobileMessage; messageId: EntryId; artifactId?: string };
 type NoteItem = Extract<ThreadItem, { kind: "note" }>;
 type CardTarget = { runId: string; entryId: string };
 
@@ -1470,10 +1470,11 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
         )
       )
         return;
-      setReplyTarget({ message, messageId: messageId as EntryId });
+      setReplyTarget({ message, messageId: messageId as EntryId, artifactId: editWidget });
     }
     composer.current?.prefill(messageId ? "" : editWidget);
-  }, [threadSettled, editWidget, messageId]);
+    router.setParams({ editWidget: undefined });
+  }, [threadSettled, editWidget, messageId, router]);
 
   function cancelRewind() {
     setRewindTarget(null);
@@ -2660,7 +2661,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     (block): block is Extract<MessageBlock, { kind: "widget" }> =>
       block.kind === "widget" &&
       !!block.homeWidgetId &&
-      (!editWidget || replyTarget.messageId !== messageId || block.artifactId === editWidget),
+      (!replyTarget.artifactId || block.artifactId === replyTarget.artifactId),
   );
 
   function renderThreadBody(
