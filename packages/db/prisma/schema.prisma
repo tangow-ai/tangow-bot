@@ -703,6 +703,7 @@ model Run {
   sourceMessage        SessionEntry?       @relation("RunSourceMessage", fields: [sourceMessageId], references: [id], onDelete: SetNull)
   routineId            String?
   routine              Routine?            @relation(fields: [routineId], references: [id], onDelete: SetNull)
+  routinePromptTrusted Boolean             @default(false)
   // Inbound webhook runs only: false when the woken routine opted out of approving each action.
   requireToolApproval  Boolean             @default(true)
   startedAt            DateTime?

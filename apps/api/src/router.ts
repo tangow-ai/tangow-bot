@@ -3290,6 +3290,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
                 status: "queued",
                 trigger: "routine",
                 routineId: routine.id,
+                routinePromptTrusted: routine.untrustedPrompt === false,
                 clientNonce: nonce,
               },
               select: { id: true },

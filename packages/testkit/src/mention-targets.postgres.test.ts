@@ -66,6 +66,7 @@ describeWithDatabase("structured @ mention targets", () => {
     const run = await prisma.run.findUniqueOrThrow({ where: { id: tested.runId } });
     expect(run.botId).toBe(bot.id);
     expect(run.trigger).toBe("routine");
+    expect(run.routinePromptTrusted).toBe(true);
   });
 
   it("replays routine testRun with the same clientNonce", async () => {

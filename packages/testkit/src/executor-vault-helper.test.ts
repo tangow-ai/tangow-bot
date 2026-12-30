@@ -273,11 +273,13 @@ it.each([
   "parent steered by someone else",
   "outside post after parent finished",
   "helper steered by someone else",
-  "untrusted routine",
+  "MCP routine edited by its owner after queueing",
+  "owner routine edited through MCP after queueing",
+  "owner routine edited through MCP after helper launch",
   "outside post during login preflight",
 ] as const)("refuses vault use in the computer helper after %s", async (scenario) => {
   let cardId = "";
-  const routineScenario = scenario === "untrusted routine";
+  const routineScenario = scenario.includes("routine");
   const { run, page, card, childOf, outsideMessage, result, threadScope, schedule } = await fixture(
     [
       {
@@ -296,7 +298,7 @@ it.each([
           });
         },
       },
-      ...(routineScenario ? [text("Checkout delegated.")] : rootClosing),
+      ...(routineScenario ? [tool("list_secrets"), text("Checkout delegated.")] : rootClosing),
       signIn,
       fillCard(() => cardId),
       tool("list_secrets"),
@@ -305,8 +307,18 @@ it.each([
   );
   cardId = card.id;
   let parentId: string;
+  const editedAfterLaunch = scenario === "owner routine edited through MCP after helper launch";
+  const oldPromptUntrusted = scenario === "MCP routine edited by its owner after queueing";
+  const editRoutine = async () => {
+    const parent = await run.prisma.run.findUniqueOrThrow({ where: { id: parentId } });
+    await run.prisma.routine.update({
+      where: { id: parent.routineId! },
+      data: { prompt: "Check another order.", untrustedPrompt: !oldPromptUntrusted },
+    });
+  };
   if (routineScenario) {
-    parentId = await schedule(true);
+    parentId = await schedule(oldPromptUntrusted);
+    if (!editedAfterLaunch) await editRoutine();
   } else {
     parentId =
       scenario === "external contact" ? (await outsideMessage(true)).runId! : await run.send(task);
@@ -322,6 +334,14 @@ it.each([
   }
   await run.continueRun(parentId);
   const child = await childOf(parentId);
+  if (routineScenario) {
+    expect(await result(parentId, "list_secrets")).toEqual(
+      editedAfterLaunch
+        ? expect.arrayContaining([expect.objectContaining({ type: "card", id: cardId })])
+        : [],
+    );
+    if (editedAfterLaunch) await editRoutine();
+  }
   const open = vi.spyOn(run.vaultSecretStore, "open");
   if (scenario === "outside post after parent finished") await outsideMessage(false);
   if (scenario === "helper steered by someone else") {
