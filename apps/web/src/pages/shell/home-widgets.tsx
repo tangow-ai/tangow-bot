@@ -64,10 +64,12 @@ export function useHomeWidgets({
   const read = useRef(0);
   const refresh = useCallback(async () => {
     const current = ++read.current;
-    setFailed(false);
     try {
       const result = await rpc.homeWidget.library();
-      if (current === read.current) setLibrary(result);
+      if (current === read.current) {
+        setLibrary(result);
+        setFailed(false);
+      }
       return result;
     } catch (error) {
       if (current !== read.current) return null;
@@ -189,7 +191,16 @@ export function useHomeWidgets({
         refresh={refresh}
       />
     ) : null;
-  return { library, failed, refresh, open, openChat, viewer, character };
+  // A failed refresh keeps the cards already on screen.
+  return {
+    library,
+    failed: failed && library === undefined,
+    refresh,
+    open,
+    openChat,
+    viewer,
+    character,
+  };
 }
 export type HomeWidgets = ReturnType<typeof useHomeWidgets>;
 

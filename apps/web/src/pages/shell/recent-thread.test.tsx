@@ -664,12 +664,17 @@ it("keeps the next chat and its draft when a widget request finishes after leavi
   );
 });
 
-it("retries a failed widget read even when the file shelves loaded", async () => {
+it("retries a failed widget read, then keeps its cards when a refresh fails", async () => {
   server.widgetLibrary.mockRejectedValueOnce(new Error("offline"));
   await openLibrary();
   const retry = container.querySelector<HTMLButtonElement>('[role="alert"] button');
   expect(retry?.textContent).toBe("Retry");
   await act(async () => retry!.click());
+  expect(container.querySelector('[data-testid="library"]')?.textContent).toContain("Chosen by C");
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  server.widgetLibrary.mockRejectedValueOnce(new Error("offline"));
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  expect(server.widgetLibrary).toHaveBeenCalledTimes(3);
   expect(container.querySelector('[data-testid="library"]')?.textContent).toContain("Chosen by C");
   expect(container.querySelector('[role="alert"]')).toBeNull();
 });
