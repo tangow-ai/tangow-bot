@@ -6,7 +6,7 @@ import { resolveDeploymentModel } from "./deployment-model.js";
 import { LOCAL_PROVIDER_ID } from "./pi-local-provider.js";
 
 const DEFAULT_TIMEOUT_MS = 1_500;
-const MAX_TASK_CHARS = 400;
+const MAX_TASK_CHARS = 600;
 const MAX_BOT_CHARS = 240;
 const MAX_ARGS_CHARS = 1_200;
 const MAX_REASON_CHARS = 160;

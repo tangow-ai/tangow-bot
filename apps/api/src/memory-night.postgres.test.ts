@@ -155,6 +155,42 @@ async function fixture(label: string) {
   };
 }
 
+it("preserves spoken attribution when searching and saving a person’s message", async () => {
+  const f = await fixture("voice");
+  await f.toggle(true);
+  const message = await createThreadMessage(prisma, {
+    threadId: f.threadId,
+    role: "user",
+    voice: true,
+    blocks: [{ kind: "text", text: "I live in Lisbon" }],
+  });
+  const results: unknown[] = [];
+  await f.night(async (r) => {
+    results.push(
+      await r.executeTool!(
+        "memory_grep",
+        { pattern: "Lisbon", in: "conversations", from: "person" },
+        "1",
+      ),
+      await r.executeTool!("memory_read", { id: message.id }, "2"),
+      await r.executeTool!(
+        "remember",
+        { about: "bot", content: "Lives in Lisbon", because: message.id },
+        "3",
+      ),
+    );
+  });
+  expect(JSON.parse(f.runs[0]!.prompt).messages).toMatchObject([
+    { voice: true, author: "person", text: "I live in Lisbon" },
+  ]);
+  const source = {
+    voice: true,
+    author: "person (Studio)",
+    excerpt: "I live in Lisbon",
+  };
+  expect(results).toMatchObject([{ lines: [source] }, { sources: [source] }, { created: true }]);
+});
+
 it("does nothing by default, schedules at local 3am and starts without a real note", async () => {
   const f = await fixture("new");
   const second = await f.addBot("-b");

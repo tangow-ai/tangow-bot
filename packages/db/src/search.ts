@@ -20,6 +20,8 @@ export function botMessages(userId: string, sharedBotIds: string[]) {
       AND e.type IN ${MESSAGE_ENTRY_TYPES}`;
 }
 
+export const voiceMessage = Prisma.sql`e.payload->>'voice' = 'true'`;
+
 export const channelPersonMessage = Prisma.sql`e.type = 'user.message'
   AND e.payload->>'source' IN ('app', 'card', 'steering')`;
 
