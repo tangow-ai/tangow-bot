@@ -145,16 +145,22 @@ Offer nothing the backend did not offer. Never say that something is sent, saved
 
 The voice never receives `Bot.instructions`, the title or the description. They can hold private work rules, and no field holds temperament alone. The voice takes its tone from the bot's own replies.
 
-Measured in one French session with synthetic speech, before four lines changed in review: the ban on guessing came back, the screen line now repeats the action that the message names, the identity line no longer forbids talking about models in general, and the closing sentence about the thread is said in the person's language. None of these changes has been measured.
+Measured with this exact text in one French session with synthetic speech. The server's texts said "tu".
 
-- The voice still says it is the provider's assistant when asked who it is (1 of 1).
-- It still answers that it does not know, instead of delegating, when asked about something the person may have told the bot (2 of 2).
-- It kept the backend's form of address and sent the person to the screen.
-- It said all three appointments and the conflict, in five sentences instead of three, and left out the link.
+Not fixed:
 
-An earlier text, with other words for the same rules, failed the first two in the same way. Another wording will probably not fix them.
+- Identity: asked who it is, the voice names the provider's assistant (0 of 1 correct).
+- Memory: asked about something the person may have told the bot, it says that it does not know instead of delegating (0 of 2 delegated).
+- Form of address: it did not follow the server's texts (0 of 4). In the five sessions that began in French, across all wordings, it chose a form in its first reply and kept it. The server's "tu" never changed that choice.
+- Screen: it passed on a request to take over, though the session ended before the sentence did. It asked which restaurant without saying that the answer is expected on the screen (1 of 2).
+- Long text: it said the three appointments nearly in full and had just reached the conflict, its last point, when the next question cut it off after 22 seconds. It never said that the rest is in the thread.
 
-Opening the session with a first assistant message that gives the bot's name did not fix them either. It goes in `initial_items`, the field that the provider's own client uses. The provider accepted the field, but the voice still named the provider, once without being asked, and still answered both questions about memory itself (one session); in that session it also did not send the person to the screen (0 of 1). The adapter does not send the field.
+Working:
+
+- It answered small talk and general knowledge itself, including what a language model is (5 of 5).
+- It delegated every action, confirmation and current question (6 of 6), but one arrived without its first half: the provider split one sentence into two turns and delegated only the second. It also delegated "which model are you?" and repeated the bot's answer.
+
+Two earlier wordings failed identity and memory in the same way, so another wording will probably not fix them. Opening the session with a first assistant message that gives the bot's name did not either (one session). That message goes in `initial_items`, the field that the provider's own client uses. The provider accepts it, and the adapter does not send it.
 
 The voice is one fixed voice, the one used in the trials. `Bot.voiceId` belongs to the read-aloud provider.
 
@@ -219,7 +225,7 @@ If slice 4 passes 500 lines, the instructions become their own slice before it.
 
 1. **Abort cannot destroy the connection at once.** Section 1 explains why. This note allows one second.
 2. **Resetting the count on a new turn is not enough.** The count is kept per turn id instead. The result is the same for a repeated "Yes", and late repeats stay silent.
-3. **The model does not follow every instruction.** Section 4 lists the two rules it ignored under two wordings. The provider's own client sends its instructions in the same field.
+3. **The model does not follow every instruction.** Section 4 lists the rules it ignores. The provider's own client sends its instructions in the same field.
 4. **The server receives the audio too.** Audio travels directly between the app and the provider, but the server's socket also gets a copy. Section 1 gives its size.
 5. **Announcing OpenAI exposes known gaps in the request loop.** Only the interim line spoken as the result blocks a real person's test, so slice 3 fixes it first. The others are fixed before `main`.
 
