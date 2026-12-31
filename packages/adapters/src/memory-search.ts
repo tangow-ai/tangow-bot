@@ -19,6 +19,7 @@ export type MemorySearchScope = {
   sharedBotIds: string[];
   botIds: string[];
   memorySpaces?: ReadonlyMap<string, string>;
+  memoryBots?: ReadonlyMap<string, string>;
   night?: { sessionId: string; through: number };
 };
 
@@ -41,7 +42,7 @@ export const memorySearchTools: ConnectorTool[] = [
   {
     name: "memory_grep",
     description:
-      "Search lines newest first. Case-insensitive Postgres regex with \\b and \\B, ^ and $ per line. Accents matter, e.g. [eé]. Use from or exact bot name for conversations. Dates are exclusive. When more, use before to go back.",
+      "Search lines newest first. Case-insensitive Postgres regex with \\b and \\B, ^ and $ per line. Accents matter, e.g. [eé]. Use from for conversations or an exact bot name for conversations and memories. Dates are exclusive. When more, use before to go back.",
     inputSchema: z.toJSONSchema(grep),
     readOnly: true,
   },
@@ -84,14 +85,33 @@ type Filter = Partial<z.infer<typeof grep>> & {
   near?: { sessionId: string; seq: number; earlier: boolean };
 };
 
+export function privateBotMemories(userId: string, bots: ReadonlyMap<string, string>) {
+  return Prisma.sql`
+    FROM memories m
+    JOIN unnest(${[...bots.values()]}::text[], ${[...bots.keys()]}::text[]) choice(id, label)
+      ON choice.id = m."botId"
+    JOIN bots b ON b.id = m."botId" AND b."spaceId" = m."spaceId"
+    JOIN spaces s ON s.id = b."spaceId" AND s."deletingAt" IS NULL
+    JOIN space_members sm ON sm."spaceId" = s.id AND sm."userId" = m."userId"
+    WHERE m."userId" = ${userId} AND b."userId" = ${userId}
+      AND b.visibility = 'private' AND b."archivedAt" IS NULL AND ${activeMemorySql}`;
+}
+
 function records(scope: MemorySearchScope, filter: Filter) {
   const { userId, spaceId, botId, ownerId } = scope;
   const queries: Prisma.Sql[] = [];
   const all = !filter.in || filter.in === "all";
   const personal = userId === ownerId;
-  if (!filter.near && !filter.from && !filter.bot) {
+  if (!filter.near && !filter.from) {
     if (all || filter.in === "memories") {
-      const spaces = personal && scope.memorySpaces;
+      const bots = personal && !scope.night ? scope.memoryBots : undefined;
+      if (bots?.size)
+        queries.push(Prisma.sql`
+        SELECT m.id, m."createdAt" AS at, 'memory: ' || choice.label AS author, m.text AS body,
+          NULL::text AS "runId", NULL::text AS "sessionId", NULL::int AS seq
+        ${privateBotMemories(userId, bots)}
+        ${filter.bot ? Prisma.sql`AND lower(b.name) = lower(${filter.bot})` : Prisma.empty}`);
+      const spaces = personal && !filter.bot && scope.memorySpaces;
       if (spaces)
         queries.push(Prisma.sql`
         SELECT m.id, m."createdAt" AS at, 'memory: ' || choice.label AS author, m.text AS body,
@@ -110,9 +130,9 @@ function records(scope: MemorySearchScope, filter: Filter) {
         ("userId" = ${userId} AND "botId" IS NULL AND
           ((${!spaces} AND "spaceId" = ${spaceId}) OR (${personal} AND "spaceId" IS NULL)))
         OR ("spaceId" = ${spaceId} AND "botId" = ${botId} AND ("userId" = ${userId} OR "userId" IS NULL))
-      )`);
+      ) ${filter.bot ? Prisma.sql`AND "botId" IN (SELECT id FROM bots WHERE id = ${botId} AND lower(name) = lower(${filter.bot}))` : Prisma.empty}`);
     }
-    if (all || filter.in === "notes")
+    if (!filter.bot && (all || filter.in === "notes"))
       queries.push(Prisma.sql`
       SELECT id, "updatedAt" AS at, 'note: ' || path AS author, content AS body,
         NULL::text AS "runId", NULL::text AS "sessionId", NULL::int AS seq
@@ -155,7 +175,10 @@ function records(scope: MemorySearchScope, filter: Filter) {
         OFFSET 0
       ) e WHERE ${ENTRY_ON_CHAIN}`);
   }
-  if (!queries.length) throw new PatternError("Use from and bot only with conversations.");
+  if (!queries.length)
+    throw new PatternError(
+      "Use from only with conversations and bot only with conversations or memories.",
+    );
   return Prisma.join(queries, " UNION ALL ");
 }
 
