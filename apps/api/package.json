@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@hono/node-server": "2.1.1",
+    "@modelcontextprotocol/sdk": "1.30.0",
     "@orpc/server": "1.15.0",
     "@tangow/adapter-kit": "workspace:*",
     "@tangow/adapters": "workspace:*",
@@ -20,7 +21,8 @@
     "@tangow/db": "workspace:*",
     "@tangow/logging": "workspace:*",
     "@tangow/memory": "workspace:*",
-    "hono": "4.13.7"
+    "hono": "4.13.7",
+    "zod": "4.6.2"
   },
   "devDependencies": {
     "@types/yazl": "^3.3.1",

@@ -9,9 +9,9 @@ import {
 
 describe("auth policy", () => {
   it("blocks every Better Auth organization endpoint, reads and leave included", () => {
-    expect(isBlockedAuthPath("/organization/list-members")).toBe(true);
-    expect(isBlockedAuthPath("/organization/leave")).toBe(true);
-    expect(isBlockedAuthPath("/get-session")).toBe(false);
+    expect(isBlockedAuthPath("/organization/list-members", "GET")).toBe(true);
+    expect(isBlockedAuthPath("/organization/leave", "POST")).toBe(true);
+    expect(isBlockedAuthPath("/get-session", "GET")).toBe(false);
   });
 });
 
