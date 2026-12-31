@@ -13,10 +13,26 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#: src/pages/MemoryLines.tsx:56
+msgid "About you"
+msgstr "Hakkınızda"
+
+#: src/pages/MemoryLines.tsx:57
+msgid "About {spaceName}"
+msgstr "{spaceName} hakkında"
+
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:9
 msgid "Black belt in to-do lists."
 msgstr "Yapılacaklarda siyah kuşak."
+
+#: src/pages/MemoryLines.tsx:40
+msgid "Could not delete memory"
+msgstr "Anı silinemedi"
+
+#: src/pages/MemoryLines.tsx:38
+msgid "Delete this memory?"
+msgstr "Bu anı silinsin mi?"
 
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10

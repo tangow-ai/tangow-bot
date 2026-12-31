@@ -24,9 +24,13 @@ describe("memory store contract shape", () => {
       .mockResolvedValue([
         { id: "memory-1", path: "facts.md", content: "A fact", revision: 3, updatedAt },
       ]);
-    const store = new MarkdownMemoryStore({ memoryDocument: { findMany } } as never);
+    const store = new MarkdownMemoryStore({
+      memoryDocument: { findMany },
+      memory: { findMany: async () => [] },
+    } as never);
 
     await expect(store.read({ scope: "bot", botId: "bot-1" }, context)).resolves.toEqual({
+      memories: [],
       documents: [
         {
           id: "memory-1",
@@ -79,6 +83,7 @@ describe("memory commits", () => {
       tx,
       prisma: {
         memoryDocument: tx.memoryDocument,
+        memory: { findMany: async () => [] },
         $transaction: (run: (client: typeof tx) => Promise<unknown>) => run(tx),
       } as never,
     };

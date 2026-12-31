@@ -229,6 +229,9 @@ describe("search_runs authorization and archive discovery", () => {
         }),
         read: async () => ({ documents: [] }),
         search: async () => [],
+        save: async () => {
+          throw new Error("Unexpected memory write");
+        },
         commit: async () => {
           throw new Error("Unexpected memory write");
         },

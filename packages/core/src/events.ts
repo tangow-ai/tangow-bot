@@ -160,17 +160,17 @@ const JSON_CONTAINER_START = /^\s*[[{"]/;
  * `redactSecrets` for many strings against the same secrets: the secrets and their JSON-escaped
  * forms are prepared once. Each string still gets its own scan budget.
  */
-export function secretRedactor(secrets: string[]): (value: string) => string {
-  return makeRedactor(secrets, false);
+export function secretRedactor(secrets: string[], mode?: "excerpt"): (value: string) => string {
+  return makeRedactor(secrets, mode);
 }
 
 /** A snapshot can end inside a secret. Nested JSON needs its closing delimiters to be masked. */
 export function redactSecretPrefix(value: string, secrets: string[]): string {
   if (JSON_CONTAINER_START.test(value) && secrets.some(Boolean)) return "";
-  return makeRedactor(secrets, true)(value);
+  return makeRedactor(secrets, "prefix")(value);
 }
 
-function makeRedactor(secrets: string[], partial: boolean): (value: string) => string {
+function makeRedactor(secrets: string[], mode?: "prefix" | "excerpt"): (value: string) => string {
   const active = [...new Set(secrets.filter((secret) => secret.length > 0))];
   if (active.length === 0) return (value) => value;
   const variants = [
@@ -185,7 +185,24 @@ function makeRedactor(secrets: string[], partial: boolean): (value: string) => s
       for (const secret of variants) {
         remaining -= text.length;
         if (remaining < 0) return "[redacted]";
-        if (partial) {
+        // An excerpt may start or end inside a secret. Mark partial overlaps in
+        // the same mask as complete matches, only at the two outer cuts.
+        const excerpt = mode === "excerpt" && text === value;
+        if (excerpt && text.length) {
+          for (
+            let at = secret.indexOf(text[0]!, 1);
+            at !== -1;
+            at = secret.indexOf(text[0]!, at + 1)
+          ) {
+            remaining -= secret.length - at;
+            if (remaining < 0) return "[redacted]";
+            if (!text.startsWith(secret.slice(at))) continue;
+            ends ??= new Uint32Array(text.length);
+            ends[0] = Math.max(ends[0] ?? 0, secret.length - at);
+            break;
+          }
+        }
+        if (mode === "prefix" || excerpt) {
           // Look only where a match could straddle the next chunk. Keep complete overlaps
           // in the mask below, even when they cross the withheld suffix.
           const start = Math.max(0, text.length - secret.length + 1);
@@ -196,7 +213,13 @@ function makeRedactor(secrets: string[], partial: boolean): (value: string) => s
           ) {
             remaining -= text.length - at;
             if (remaining < 0) return "";
-            if (secret.startsWith(text.slice(at))) visible = at;
+            if (!secret.startsWith(text.slice(at))) continue;
+            if (excerpt) {
+              ends ??= new Uint32Array(text.length);
+              ends[at] = text.length;
+              break;
+            }
+            visible = at;
           }
         }
         for (let at = text.indexOf(secret); at !== -1; at = text.indexOf(secret, at + 1)) {
@@ -247,7 +270,7 @@ function makeRedactor(secrets: string[], partial: boolean): (value: string) => s
     }
 
     const safe = redactJson(value, 0);
-    return remaining < 0 ? (partial ? "" : "[redacted]") : safe;
+    return remaining < 0 ? (mode === "prefix" ? "" : "[redacted]") : safe;
   };
 }
 

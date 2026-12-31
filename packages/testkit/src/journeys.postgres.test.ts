@@ -444,10 +444,10 @@ describeJourneys("required product journeys", () => {
       path: "notes/result.txt",
     });
     expect(persisted.content).toContain("isolation-ok");
-    const coderMem = await rpc<Array<{ content: string }>>(app, ada, "memory/list", {
+    const coderMem = await rpc<Array<{ text: string }>>(app, ada, "memory/listRecords", {
       botId: coder.id,
     });
-    expect(coderMem.some((m) => m.content.toLowerCase().includes("rust"))).toBe(true);
+    expect(coderMem.some((m) => m.text.toLowerCase().includes("rust"))).toBe(true);
     const dedicated = await rpc<Bot>(app, ada, "bots/setComputer", {
       botId: coder.id,
       mode: "dedicated",
@@ -1627,12 +1627,29 @@ describeJourneys("required product journeys", () => {
     const forgetMemory = await prisma.memoryDocument.findFirstOrThrow({
       where: { botId: forget.id },
     });
-    await prisma.memoryDocument.update({
+    const retained = await prisma.memoryDocument.update({
       where: { id: goneMemory.id },
       data: { content: "important retained context" },
     });
     const goneTeamMemory = await prisma.memoryDocument.create({
       data: { ...goneMemory, id: undefined, scope: "team", content: "team context" },
+    });
+    const member = await signup(app, `archive-member-${stamp}@tangow.test`, "Member");
+    const { userId } = await rpc<Me>(app, member, "me");
+    const keys = { spaceId: goneMemory.spaceId, botId: gone.id };
+    await prisma.memory.createMany({
+      data: [
+        { ...keys, id: "private1", userId: goneMemory.userId, text: "Owner fact" },
+        { ...keys, id: "private2", userId, text: "Member fact" },
+        { ...keys, id: "teamgone", text: "Team fact" },
+        {
+          ...keys,
+          id: "forget01",
+          botId: forget.id,
+          userId: goneMemory.userId,
+          text: "Forget fact",
+        },
+      ],
     });
     await sendAndWait(
       app,
@@ -1742,15 +1759,19 @@ describeJourneys("required product journeys", () => {
     ).toMatchObject({
       botId: null,
       scope: "user",
-      content: "important retained context",
+      content: expect.stringMatching(/^important retained context\n- [\d-]+ Owner fact$/),
+      updatedAt: retained.updatedAt,
     });
-    const [kept, keptTeam] = await Promise.all(
-      [goneMemory.id, goneTeamMemory.id].map((id) =>
-        prisma.memoryDocument.findUniqueOrThrow({ where: { id } }),
-      ),
+    const archived = await prisma.memoryDocument.findMany({
+      where: { spaceId: keys.spaceId, path: { contains: gone.id } },
+    });
+    expect(archived).toHaveLength(2);
+    expect(archived[0]!.path).toBe(`Archived bots/Gone (${gone.id})/MEMORY.md`);
+    expect(archived).toContainEqual(
+      expect.objectContaining({ userId, content: expect.stringMatching(/^- [\d-]+ Member fact$/) }),
     );
-    expect(keptTeam).toMatchObject({ botId: null, scope: "user", content: "team context" });
-    expect(keptTeam!.path).toBe(kept!.path.replace(/\/MEMORY\.md$/, "/team/MEMORY.md"));
+    expect(await prisma.memoryDocument.findUnique({ where: { id: goneTeamMemory.id } })).toBeNull();
+    expect(await prisma.memory.count({ where: { botId: gone.id } })).toBe(0);
     // The name is the half that makes a detached usage row readable: bot_deletions is keyed by
     // the bot id, so a per-bot spend report can still label spend that belongs to a bot that
     // no longer exists.
@@ -1767,6 +1788,7 @@ describeJourneys("required product journeys", () => {
     ).toMatchObject({ botId: gone.id, inputTokens: 1200, outputTokens: 340 });
 
     await rpc(app, ada, "bots/remove", { botId: forget.id, deleteMemories: true });
+    expect(await prisma.memory.count({ where: { botId: forget.id } })).toBe(0);
     expect(await prisma.memoryDocument.findUnique({ where: { id: forgetMemory.id } })).toBeNull();
   });
 
@@ -1782,9 +1804,7 @@ describeJourneys("required product journeys", () => {
       notifyOnFinish: true,
     });
     await sendAndWait(app, cookie, bot.id, "Remember about me that I prefer short replies.");
-    expect(await prisma.memoryDocument.count({ where: { userId: me.userId, spaceId: null } })).toBe(
-      1,
-    );
+    expect(await prisma.memory.count({ where: { userId: me.userId, spaceId: null } })).toBe(1);
     await prisma.volume.createMany({
       data: [
         {
@@ -1844,6 +1864,7 @@ describeJourneys("required product journeys", () => {
     expect(await prisma.organization.findUnique({ where: { id: me.spaceId } })).toBeNull();
     expect(await prisma.bot.findUnique({ where: { id: bot.id } })).toBeNull();
     expect(await prisma.volume.count({ where: { spaceId: me.spaceId } })).toBe(0);
+    expect(await prisma.memory.count({ where: { userId: me.userId } })).toBe(0);
     expect(await prisma.memoryDocument.count({ where: { userId: me.userId } })).toBe(0);
     expect(await prisma.memoryDocument.count({ where: { botId: shared.id } })).toBe(1);
     expect((await raw(app, cookie, "me")).status).toBeGreaterThanOrEqual(400);

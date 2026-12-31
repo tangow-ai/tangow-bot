@@ -1,0 +1,114 @@
+import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@tangow/contracts";
+import { findModelCategories, sharedWithFilter } from "@tangow/db";
+import type { ModelAccess } from "./harness-registry.js";
+import { agentModelChoice, memberModelSelect, modelConnections } from "./harness-registry.js";
+import { localMemoryOnly } from "./memory-tools.js";
+import { parseModelSecret } from "./pi-oauth.js";
+
+type Credential = { provider: string; secretId: string };
+
+export async function recallScope(
+  { prisma, secretStore }: ModelAccess,
+  actor: { userId: string; spaceId: string },
+  bot: { id: string; userId: string },
+  primary: boolean,
+) {
+  const { userId, spaceId } = actor;
+  const own = bot.userId === userId;
+  const shared =
+    !own &&
+    (await prisma.bot.findFirst({
+      where: { id: bot.id, ...sharedWithFilter(userId, spaceId) },
+      select: { id: true },
+    }));
+  if (!own && !shared) throw new Error("Bot no longer shared");
+  const scope = {
+    userId,
+    spaceId,
+    botId: bot.id,
+    ownerId: bot.userId,
+    sharedBotIds: shared ? [bot.id] : [],
+    botIds: [bot.id],
+  };
+  if (!primary || !own) return scope;
+
+  // Many bots inherit the same connection. Decrypt its endpoint only once per recall.
+  const endpoints = new Map<string, boolean>();
+  async function local(credential: Credential) {
+    const { provider } = credential;
+    if (provider !== OPENAI_COMPATIBLE_PROVIDER_ID) return localMemoryOnly({ provider, id: "" });
+    const known = endpoints.get(credential.secretId);
+    if (known !== undefined) return known;
+    const row = await prisma.secret.findFirst({
+      where: { id: credential.secretId, userId, spaceId: null },
+      select: { ciphertext: true },
+    });
+    if (!row) return true;
+    let restricted: boolean;
+    try {
+      const secret = parseModelSecret(secretStore.load(row.ciphertext, credential.secretId));
+      restricted =
+        secret.kind !== "openai_compatible" ||
+        localMemoryOnly({ provider, id: "", baseUrl: secret.baseUrl });
+    } catch {
+      restricted = true;
+    }
+    endpoints.set(credential.secretId, restricted);
+    return restricted;
+  }
+
+  const others = await prisma.bot.findMany({
+    where: {
+      id: { not: bot.id },
+      userId,
+      archivedAt: null,
+      space: { deletingAt: null, memberships: { some: { userId } } },
+    },
+    select: {
+      id: true,
+      spaceId: true,
+      userId: true,
+      modelProvider: true,
+      modelId: true,
+      thinkingLevel: true,
+      space: { select: { memberships: { where: { userId }, select: memberModelSelect } } },
+    },
+  });
+  for (const other of others) {
+    let choice: ReturnType<typeof agentModelChoice>;
+    try {
+      choice = agentModelChoice(userId, other.space.memberships[0], other);
+    } catch {
+      // A stale model selection must not prevent searching unrelated threads.
+      continue;
+    }
+    if (choice.harness === "pi-native") {
+      const account = { userId, spaceId: other.spaceId };
+      const { overrideCredential, defaultCredential, settings } = await modelConnections(
+        prisma,
+        account,
+        choice,
+      );
+      if (
+        choice.model &&
+        localMemoryOnly({ provider: choice.model.provider, id: choice.model.modelId })
+      )
+        continue;
+      const credential = overrideCredential ?? defaultCredential;
+      if (
+        credential
+          ? await local(credential)
+          : localMemoryOnly({ provider: settings?.defaultModelProvider ?? "", id: "" })
+      )
+        continue;
+      // Automatic routing can choose any assigned category on the next turn.
+      if (choice.mode === "auto") {
+        const routes = await findModelCategories(prisma, account);
+        if ((await Promise.all(routes.map((route) => local(route.credential)))).some(Boolean))
+          continue;
+      }
+    }
+    scope.botIds.push(other.id);
+  }
+  return scope;
+}

@@ -240,6 +240,7 @@ import type { LinkPreviewApiDeps } from "./link-preview.js";
 import { previewLinkForComposer, removeMessageLinkPreview } from "./link-preview.js";
 import { buildMcpUpdateMaterial } from "./mcp-material.js";
 import { createMcpServer, mcpServerDto } from "./mcp-servers.js";
+import { deleteMemory, exportMemories, listMemories } from "./memories.js";
 import {
   chooseFocus,
   dismissFocus,
@@ -2891,6 +2892,12 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
     },
     memory: {
+      listRecords: authed.memory.listRecords.handler(({ context, input }) =>
+        listMemories(deps.prisma, context.actor, input.botId),
+      ),
+      delete: authed.memory.delete.handler(({ context, input }) =>
+        deleteMemory(deps.prisma, context.actor, input.id),
+      ),
       list: authed.memory.list.handler(async ({ context, input }) => {
         const docs = await deps.prisma.memoryDocument.findMany({
           where: {
@@ -2953,7 +2960,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             ...(input.botId ? { botId: input.botId } : {}),
           },
         });
-        return docs.map((d) => `# ${d.path}\n\n${d.content}`).join("\n\n");
+        const records = await exportMemories(deps.prisma, context.actor, input.botId);
+        return [...records, ...docs].map((d) => `# ${d.path}\n\n${d.content}`).join("\n\n");
       }),
     },
     decision: {
@@ -4904,7 +4912,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           userId: context.actor.userId,
           signal: new AbortController().signal,
         };
-        const [memory, routines, files, history] = await Promise.all([
+        const [records, memory, routines, files, history] = await Promise.all([
+          exportMemories(deps.prisma, context.actor, input.botId),
           // The owner's own memory of the bot and its team memory, never a member's.
           deps.prisma.memoryDocument.findMany({
             where: {
@@ -4946,10 +4955,13 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             description: bot.description,
             instructions: bot.instructions,
           },
-          memory: memory.map((m) => ({
-            path: m.scope === "team" ? `team/${m.path}` : m.path,
-            content: m.content,
-          })),
+          memory: [
+            ...records,
+            ...memory.map((m) => ({
+              path: m.scope === "team" ? `team/${m.path}` : m.path,
+              content: m.content,
+            })),
+          ],
           routines: routines.map((r) => ({
             name: r.name,
             prompt: r.prompt,

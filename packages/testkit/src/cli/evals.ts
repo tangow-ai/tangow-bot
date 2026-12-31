@@ -6,12 +6,14 @@ import { parseArgs } from "node:util";
 import { ModelConnectInputSchema } from "@tangow/contracts";
 import { DEFAULT_SKILL_LEARNING } from "@tangow/core";
 import { loadRootEnv } from "@tangow/core/node/load-root-env";
+import { createLogger, SERVICE_NAMES } from "@tangow/logging";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { PostgreSqlContainer } from "@testcontainers/postgresql";
 import type { EvalCase } from "../evals/cases.js";
 import { EVAL_CASES } from "../evals/cases.js";
 import { MEMORY_CASES } from "../evals/memory/cases.js";
 import { MODEL_ROUTE_CASES } from "../evals/model-route.js";
+import type { TrialResult } from "../evals/report.js";
 import { emptyTrial, redact, summarize, validateControls } from "../evals/report.js";
 
 async function main() {
@@ -204,8 +206,9 @@ async function main() {
     const { runTrial } = await import("../evals/runner.js");
     const { EvalSandboxProvider } = await import("../evals/sandbox.js");
     const { computerOnVolumes, LocalWorkerProvider } = await import("../local-worker-provider.js");
-    const run = (scenario: EvalCase, trial: number) =>
-      runTrial(scenario, trial, {
+    const run = async (scenario: EvalCase, trial: number) => {
+      const recall: NonNullable<TrialResult["recall"]> = [];
+      const result = await runTrial(scenario, trial, {
         ...controls,
         connection,
         createApp: async (composio, messaging) => {
@@ -217,6 +220,24 @@ async function main() {
           });
           const sandbox = new EvalSandboxProvider((volumeRef) => workers.volumePath(volumeRef));
           const handles = await createApp({
+            logger: values.memory
+              ? createLogger({
+                  service: SERVICE_NAMES.api,
+                  sinks: [
+                    {
+                      write({ message, durationMs, toolCalls, partial }) {
+                        if (
+                          message === "agent.recall.completed" &&
+                          typeof durationMs === "number" &&
+                          typeof toolCalls === "number" &&
+                          typeof partial === "boolean"
+                        )
+                          recall.push({ durationMs, toolCalls, partial });
+                      },
+                    },
+                  ],
+                })
+              : undefined,
             sandbox,
             workers,
             agentRuntime: "worker",
@@ -264,6 +285,8 @@ async function main() {
           };
         },
       });
+      return values.memory ? { ...result, recall } : result;
+    };
     if (values.memory) {
       const { runMemoryEval } = await import("../evals/memory/run.js");
       if (!(await runMemoryEval(memoryCases, controls, connection, run, writeReport)))
