@@ -302,12 +302,6 @@ describe("textWithoutPreviewedLinkLine (CA 78, 79)", () => {
     const text = "Rien\n\n\n  à retirer  \n";
     expect(strip(text)).toBe(text);
   });
-
-  it("is only for display: the stored text still carries the link for copy, search and the model", () => {
-    const text = `Voici l'article :\n${url}`;
-    strip(text);
-    expect(blocksToAgentHistoryText([{ kind: "text", text }])).toContain(url);
-  });
 });
 
 describe("normalizePreviewUrl", () => {

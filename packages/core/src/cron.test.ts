@@ -211,8 +211,10 @@ describe("resolveRoutineNextRunAt", () => {
   });
 
   it("computes cron schedules for repeating routines", () => {
-    const next = resolveRoutineNextRunAt("*/1 * * * *", new Date(), "UTC", null);
-    expect(next?.getTime()).toBeGreaterThan(Date.now());
+    const now = new Date("2030-01-01T09:00:30.000Z");
+    expect(resolveRoutineNextRunAt("*/1 * * * *", now, "UTC", null)).toEqual(
+      new Date("2030-01-01T09:01:00.000Z"),
+    );
   });
 });
 

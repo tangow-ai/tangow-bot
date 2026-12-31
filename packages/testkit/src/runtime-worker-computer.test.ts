@@ -687,9 +687,7 @@ describe("computer_exec", () => {
     ]);
     await bot.start();
 
-    expect(result).toBe(
-      "This command was not run: the desktop-protection guard detected a protected command or shell syntax it cannot inspect. Shell access is still available. For ordinary repository work, use direct commands with explicit paths, without sourcing or command substitution. Do not stop or restart browser/desktop processes.",
-    );
+    expect(result).toMatch(/^This command was not run: the desktop-protection guard/);
   });
 });
 

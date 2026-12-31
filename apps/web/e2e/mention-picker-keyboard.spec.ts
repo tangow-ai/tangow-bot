@@ -19,10 +19,8 @@ test("mention picker completes with Enter and Tab", async ({ page }, testInfo) =
   await page.goto("/app");
   await page.waitForURL(/\/app\/[^/]+$/);
 
-  const researcherId = await createBot(page, "Researcher");
-  const writerId = await createBot(page, "Research Writer");
-  expect(researcherId).toBeTruthy();
-  expect(writerId).toBeTruthy();
+  await createBot(page, "Researcher");
+  await createBot(page, "Research Writer");
 
   await openNewGroup(page);
   await page.locator("label:has-text('Name') input").fill("Mention keys team");

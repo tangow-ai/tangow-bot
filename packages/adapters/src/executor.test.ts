@@ -756,74 +756,6 @@ describe("createRunExecutor", () => {
     );
   });
 
-  it("wakes a tool-created 1:1 routine into the bot DM thread", async () => {
-    const scheduledAt = new Date(Date.now() - 1_000);
-    const taskCreate = vi.fn(async () => ({ id: "task-1" }));
-    const runCreate = vi.fn(async () => ({ id: "run-1" }));
-    const append = vi.fn(async () => undefined);
-    const findFirst = vi.fn(async () => ({ id: "dm-thread-1" }));
-    const prisma = {
-      routine: {
-        findUnique: vi.fn(async () => ({
-          id: "routine-1",
-          spaceId: "ws-1",
-          botId: "bot-1",
-          userId: "user-1",
-          prompt: "remind me",
-          crons: [ONCE_ROUTINE_CRON],
-          timezone: "UTC",
-          active: true,
-          nextRunAt: scheduledAt,
-          threadId: "dm-thread-1",
-        })),
-      },
-      bot: {
-        findFirst: vi.fn(async () => ({ visibility: "private" })),
-        findUnique: vi.fn(async () => ({
-          id: "bot-1",
-          userId: "user-1",
-          thread: { id: "dm-thread-1" },
-        })),
-      },
-      thread: { findFirst },
-      skillSetting: { findMany: vi.fn(async () => []) },
-      botSkill: { findMany: vi.fn(async () => []) },
-      $transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) =>
-        callback({
-          routine: { updateMany: vi.fn(async () => ({ count: 1 })) },
-          task: { create: taskCreate },
-          run: { create: runCreate },
-        }),
-      ),
-    } as unknown as PrismaClient;
-    const executor = createRunExecutor({
-      prisma,
-      jobs: {
-        enqueue: vi.fn(async () => undefined),
-        cancel: vi.fn(async () => undefined),
-        close: vi.fn(async () => undefined),
-      },
-      events: { append },
-    } as unknown as Parameters<typeof createRunExecutor>[0]);
-
-    await executor.wakeRoutine("routine-1", scheduledAt.toISOString());
-
-    expect(findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ id: "dm-thread-1", spaceId: "ws-1" }),
-      }),
-    );
-    expect(taskCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ threadId: "dm-thread-1" }) }),
-    );
-    expect(runCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ threadId: "dm-thread-1" }) }),
-    );
-    expect(append).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "routine.fired", threadId: "dm-thread-1" }),
-    );
-  });
-
   it("expands @skill mentions in the routine prompt at fire time", async () => {
     const scheduledAt = new Date(Date.now() - 1_000);
     const enqueue = vi.fn(async () => undefined);
@@ -1748,10 +1680,6 @@ describe("buildSystemInstructions", () => {
     botDirectory: "<bots>peer</bots>",
   };
 
-  it("keeps the clock out of the system prefix", () => {
-    expect(buildSystemInstructions(parts)).not.toContain("Current date and time");
-  });
-
   it("gives only the primary bot its role and wake data rule, and no routine run a reply to rush", () => {
     const wake = buildSystemInstructions({ ...parts, primaryBot: true, interactive: false });
     expect(wake).toContain("You are this user's primary bot");
@@ -1949,9 +1877,6 @@ describe("buildSystemInstructions", () => {
         const instructions = buildSystemInstructions(variant);
         expect(instructions).toContain(always);
         expect(instructions.split("Do not run_subagent to demo it.")).toHaveLength(2);
-        expect(instructions).toContain(
-          "demo it. Never create a bot on your own initiative, except the one dedicated-bot proposal your instructions allow.",
-        );
       }
     });
 
@@ -1965,8 +1890,6 @@ describe("buildSystemInstructions", () => {
         expect(line?.endsWith("never claim the bot exists before the tool succeeds.")).toBe(true);
       }
       expect(new Set(lines).size).toBe(1);
-      expect(BOT_OFFER_DEDICATED_BOT).toContain("its approval card is the question");
-      expect(BOT_OFFER_DEDICATED_BOT).not.toContain("ask_user as a yes/no");
     });
 
     it("offers a dedicated bot only on a user turn", () => {

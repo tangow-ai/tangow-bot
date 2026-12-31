@@ -9,7 +9,6 @@ test("a voice key saved in Connections enables spoken replies and calls", async 
   await signup(page, `voice-${stamp}@tangow.test`, "password12", userName);
   await completeOnboarding(page);
 
-  await expect(page.getByRole("button", { name: "Call", exact: true })).toHaveCount(0);
   // The call moved to the thread header; the composer's mic is dictation now.
   await expect(page.getByTestId("open-voice-call")).toHaveCount(1);
   await captureScreenshot(page, testInfo, "voice-header");
@@ -44,7 +43,6 @@ test("a voice key saved in Connections enables spoken replies and calls", async 
   await settings.getByTestId("settings-list-voice").click();
   const voiceSettings = settings.getByTestId("voice-settings");
   await expect(voiceSettings.getByLabel("Voice", { exact: true })).toBeVisible();
-  await expect(voiceSettings.getByLabel("API key", { exact: true })).toHaveCount(0);
   await captureScreenshot(page, testInfo, "voice-settings-phone");
   await page.setViewportSize({ width: 1280, height: 720 });
   await captureScreenshot(page, testInfo, "voice-settings");

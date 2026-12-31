@@ -9,12 +9,7 @@ import {
   SCRIPTED_VOICE_ID,
   ScriptedVoiceProvider,
 } from "./scripted-voice.js";
-import {
-  createVoiceProvider,
-  isVoiceProviderId,
-  listVoiceCatalog,
-  VOICE_CATALOG,
-} from "./voice-factory.js";
+import { createVoiceProvider, isVoiceProviderId, listVoiceCatalog } from "./voice-factory.js";
 import { MAX_SYNTHESIZED_AUDIO_BYTES } from "./voice-http.js";
 
 const ctx = {
@@ -37,12 +32,6 @@ afterEach(() => {
 describe("createVoiceProvider", () => {
   it("exposes the hosted catalog behind one factory", () => {
     process.env.AGENT_RUNTIME = "worker";
-    expect(VOICE_CATALOG.map((entry) => entry.id)).toEqual([
-      "elevenlabs",
-      "openai",
-      "cartesia",
-      "fish-audio",
-    ]);
     expect(listVoiceCatalog().map((entry) => entry.id)).toEqual([
       "elevenlabs",
       "openai",

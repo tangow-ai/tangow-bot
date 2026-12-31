@@ -1,4 +1,3 @@
-import { strict as assert } from "node:assert";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -47,7 +46,6 @@ describe("MCP transport seam", () => {
       }),
     ).rejects.toThrow("allowlist");
     await session.close();
-    assert.ok(true);
   });
 
   it("rejects remote endpoints that resolve to a private address", async () => {

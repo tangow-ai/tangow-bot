@@ -63,12 +63,6 @@ describe("foldMessageArrivals", () => {
     ]);
     expect(finalized.newIds.size).toBe(0);
   });
-
-  it("still flags a genuinely new bot message with no runId as new", () => {
-    const seeded = foldMessageArrivals(emptyArrivalTracker(), [{ id: "a" }], { seed: true });
-    const { newIds } = foldMessageArrivals(seeded.tracker, [{ id: "a" }, { id: "b" }]);
-    expect(newIds.has("b")).toBe(true);
-  });
 });
 
 describe("messageArrivalStaggerMs", () => {

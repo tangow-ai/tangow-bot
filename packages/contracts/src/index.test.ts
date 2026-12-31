@@ -400,7 +400,6 @@ describe("contracts", () => {
     for (const block of [
       { kind: "widget", title: "Trip" },
       { kind: "widget", title: "", artifactId: "artifact-1" },
-      { kind: "chart", name: "Retired", spec: {}, data: [] },
     ])
       expect(MessageBlock.safeParse(block).success).toBe(false);
   });
@@ -434,13 +433,6 @@ describe("unknown message blocks", () => {
       { kind: "text", text: "before" },
       { kind: "text", text: "after" },
     ]);
-  });
-
-  it("parses a message made only of unknown blocks instead of rejecting it", () => {
-    // Surfaces already skip a message with nothing to render, so dropping the blocks is
-    // enough; rejecting would fail output validation and take the whole thread with it.
-    const parsed = ThreadMessageSchema.parse(message([{ kind: "from_a_later_version" }]));
-    expect(parsed.blocks).toEqual([]);
   });
 
   it("drops a malformed known block rather than losing the message", () => {

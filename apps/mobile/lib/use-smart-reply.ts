@@ -1,11 +1,11 @@
 import type { ThreadRow } from "@tangow/core";
+import { sameJson } from "@tangow/core";
 import { requireOptionalNativeModule } from "expo";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useRef } from "react";
 import type { TextInput } from "react-native";
 import { findNodeHandle, Keyboard } from "react-native";
 import type { MobileMe, MobileSnapshot } from "./api";
-import { sameJson } from "./api";
 import type { SmartReplyConversation } from "./smart-reply";
 import { smartReplyConversation } from "./smart-reply";
 

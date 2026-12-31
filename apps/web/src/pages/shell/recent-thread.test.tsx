@@ -52,7 +52,7 @@ const server = vi.hoisted(() => ({
   threads: new Map<string, () => Promise<unknown>>(),
   head: vi.fn(),
   subscribed: [] as { botId?: string; cursor: number }[],
-  /** Delivers an event to a thread's open subscription, by bot or group. */
+  /** Delivers an event to a thread's open subscription, by bot or group; an error drops it. */
   feeds: new Map<string, (event: unknown) => void>(),
   calls: [] as string[],
   voiceStatus: vi.fn(),
@@ -106,9 +106,9 @@ vi.mock("../../lib/rpc", () => {
     "threads.subscribe": (input: { botId?: string; groupId?: string; cursor: number }) => {
       server.subscribed.push(input);
       const next = () =>
-        new Promise((resolve) =>
+        new Promise((resolve, reject) =>
           server.feeds.set(input.botId ?? input.groupId ?? "", (value) =>
-            resolve({ value, done: false }),
+            value instanceof Error ? reject(value) : resolve({ value, done: false }),
           ),
         );
       return { [Symbol.asyncIterator]: () => ({ next }) };
@@ -748,6 +748,88 @@ it("follows a link into a group on a fresh load", async () => {
   await release(part("G", 9, 11));
   await settle(3_000);
   expect(texts(live())).toEqual(WINDOW("G"));
+});
+
+const dropConnection = (id: string) =>
+  act(async () => server.feeds.get(id)!(new Error("network connection was lost")));
+
+it.each(
+  chats.flatMap(([name, id, path]) => [
+    [`${name} on screen`, id, path, true] as const,
+    [`${name} behind another window`, id, path, false] as const,
+  ]),
+)("reads %s once after a dropped connection, however many runs it missed", async (...row) => {
+  const [, id, path, focused] = row;
+  const notified: string[] = [];
+  vi.stubGlobal(
+    "Notification",
+    class {
+      static permission = "granted";
+      constructor(_title: string, options: { body: string }) {
+        notified.push(options.body);
+      }
+    },
+  );
+  server.bots = [bot("A", { notifyOnFinish: true }), bot("B", { notifyOnFinish: true })];
+  await withGroup();
+  await go(path);
+  vi.spyOn(document, "hasFocus").mockReturnValue(focused);
+  await dropConnection(id);
+  server.calls.length = 0;
+  reads(id, 12);
+  await settle(250);
+  const botId = id === "G" ? "A" : id;
+  for (const run of [1, 2, 3]) {
+    const seq = run * 3;
+    const more = { botId, runId: `run-${run}` };
+    await emit(id, seq, "run.started", more);
+    const reply = ThreadEntrySchema.parse({
+      id: `reply-${run}`,
+      seq: seq + 1,
+      parentId: `${id}-2`,
+      ts: "2026-09-01T10:00:00.000Z",
+      type: "assistant.text",
+      ...more,
+      payload: { blocks: [{ kind: "text", text: `Done ${run}.` }] },
+    });
+    await emit(id, seq + 1, "session.entry.appended", { ...more, payload: { entries: [reply] } });
+    await emit(id, seq + 2, "run.completed", more);
+  }
+  expect(count("threads.get")).toBe(1);
+  expect(count("spaces.list")).toBe(1);
+  expect(count("threads.markRead")).toBe(focused ? 1 : 0);
+  expect(notified).toEqual(focused ? [] : ["Done 1.", "Done 2.", "Done 3."]);
+
+  // What lands next is live again.
+  await arrives(id, 12);
+  await emit(id, 13, "run.completed", { botId, runId: "run-4" });
+  expect(texts(live()).at(-1)).toBe(`${id} 12`);
+  expect(count("threads.get")).toBe(2);
+});
+
+it("drops the earlier messages it had loaded when the thread was cleared while disconnected", async () => {
+  longThread("B");
+  await go("/app/B");
+  answer("B:before", async () => part("B", 54, 56));
+  await loadEarlier();
+  await dropConnection("B");
+  const clear = {
+    id: "clear",
+    seq: 60,
+    parentId: null,
+    ts: "2026-09-01T10:00:00.000Z",
+    type: "clear",
+    payload: {},
+  };
+  answer("B", async () =>
+    thread("B", 0, { cursor: 60, entries: [ThreadEntrySchema.parse(clear)] }),
+  );
+  server.calls.length = 0;
+  await settle(250);
+  await emit("B", 60, "session.entry.appended", { payload: { entries: [clear] } });
+  expect(live()!.textContent).not.toMatch(/B \d+\./);
+  expect(container.querySelector("main [data-testid=transcript] > button")).toBeNull();
+  expect(count("threads.get")).toBe(2);
 });
 
 it("closes Settings before voice readiness is back, and sends a call to Settings until it is", async () => {

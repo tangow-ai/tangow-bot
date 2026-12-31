@@ -1,5 +1,4 @@
 import type { AdapterContext } from "@tangow/adapter-kit";
-import { canReleaseScreenLease, canTakeScreenLease } from "@tangow/core";
 
 export const COMPUTER_SCREEN_UNAVAILABLE =
   "The computer screen is temporarily busy. Retry in a moment. File and shell tools still work.";
@@ -15,46 +14,6 @@ export class ComputerScreenUnavailableError extends Error {
 export function screenSessionKey(context: AdapterContext): string {
   if (!context.botId) return "default";
   return context.memberId ? `${context.botId}:${context.memberId}` : context.botId;
-}
-
-export class SingleScreenClaimTracker {
-  private readonly owners = new Map<string, { screenKey: string; leaseId?: string }>();
-
-  claim(computerId: string, context: AdapterContext): void {
-    const key = screenSessionKey(context);
-    const owner = this.owners.get(computerId);
-    if (owner && owner.screenKey !== key) {
-      throw new ComputerScreenUnavailableError();
-    }
-    if (owner && !canTakeScreenLease(owner.leaseId, context.screenLeaseId)) {
-      if (context.screenLeaseId && owner.leaseId && context.screenLeaseId !== owner.leaseId) {
-        throw new ComputerScreenUnavailableError();
-      }
-    }
-    this.owners.set(computerId, {
-      screenKey: key,
-      leaseId: canTakeScreenLease(owner?.leaseId, context.screenLeaseId)
-        ? context.screenLeaseId
-        : (owner?.leaseId ?? context.screenLeaseId),
-    });
-  }
-
-  /** Returns true when this call cleared the in-memory claim. */
-  release(computerId: string, context?: AdapterContext): boolean {
-    if (!context) {
-      this.owners.delete(computerId);
-      return true;
-    }
-    const owner = this.owners.get(computerId);
-    if (
-      owner?.screenKey === screenSessionKey(context) &&
-      canReleaseScreenLease(owner.leaseId, context.screenLeaseId)
-    ) {
-      this.owners.delete(computerId);
-      return true;
-    }
-    return false;
-  }
 }
 
 export function isComputerScreenUnavailable(error: unknown): error is Error {

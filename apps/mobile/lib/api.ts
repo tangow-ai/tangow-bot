@@ -19,7 +19,7 @@ import type {
   ThreadItem,
   ThreadMessagePage,
 } from "@tangow/contracts";
-import type { ProgressLayer, ThreadRow } from "@tangow/core";
+import type { ProgressLayer } from "@tangow/core";
 import {
   applyEntryEvent,
   authErrorText,
@@ -27,6 +27,7 @@ import {
   readBoundedJsonResponse,
   reduceProgressLayer,
   runFailureError,
+  sameJson,
   signupRequiresEmailVerification,
   withOlderEntries,
   withRefreshedEntries,
@@ -968,39 +969,6 @@ export function withOlderPage(
 ): MobileSnapshot | null {
   if (!prev || prev.threadId !== page.threadId) return prev;
   return withOlderEntries(prev, page);
-}
-
-export function keepUnchangedRows(
-  previous: ReadonlyMap<string, ThreadRow>,
-  rows: readonly ThreadRow[],
-): ThreadRow[] {
-  return rows.map((row) => {
-    const kept = previous.get(row.item.id);
-    if (!kept) return row;
-    if (sameJson(kept, row)) return kept;
-    return sameJson(kept.item, row.item) ? { ...row, item: kept.item } : row;
-  });
-}
-
-/** Deep equality for JSON-shaped values (what the API returns). */
-export function sameJson(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
-  if (a instanceof Map || b instanceof Map) {
-    return a instanceof Map && b instanceof Map && sameJson([...a], [...b]);
-  }
-  if (Array.isArray(a) !== Array.isArray(b)) return false;
-  if (Array.isArray(a)) {
-    const other = b as unknown[];
-    return a.length === other.length && a.every((item, index) => sameJson(item, other[index]));
-  }
-  const left = a as Record<string, unknown>;
-  const right = b as Record<string, unknown>;
-  const keys = Object.keys(left);
-  return (
-    keys.length === Object.keys(right).length &&
-    keys.every((key) => Object.hasOwn(right, key) && sameJson(left[key], right[key]))
-  );
 }
 
 const MESSAGING_PROVIDER_LABELS: Record<string, string> = {

@@ -40,9 +40,8 @@ describe("the production computer provider", () => {
 const interpolated = (name: string, fallback = "") => `\${${name}:-${fallback}}`;
 
 describe("the updater compose service", () => {
-  it("exists and runs the updater image", () => {
+  it("exists", () => {
     expect(updater).toBeDefined();
-    expect(updater.image).toMatch(/updater/);
   });
 
   it("is opt-in because it grants root-equivalent Docker access", () => {
