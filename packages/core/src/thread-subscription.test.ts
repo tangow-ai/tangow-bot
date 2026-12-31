@@ -77,6 +77,31 @@ describe("thread subscription recovery", () => {
     await running;
   });
 
+  it("reads the thread again when the committed snapshot is behind the head it subscribes from", async () => {
+    vi.useFakeTimers();
+    const { abort, channel, state, callbacks } = setup({ ...head, cursor: 4 });
+    // The first read timed out: only the head answered, past events 5 to 10.
+    callbacks.loadInitial.mockResolvedValue(null);
+    // The next read times out too, then one lands.
+    callbacks.refresh
+      .mockImplementationOnce(async () => {})
+      .mockImplementation(async () => {
+        state.committed = { ...head, cursor: 11 };
+      });
+    const running = runThreadSubscription(callbacks);
+    await vi.advanceTimersByTimeAsync(0);
+    channel.send(event(11));
+    await vi.advanceTimersByTimeAsync(0);
+    channel.send(event(12));
+    await vi.advanceTimersByTimeAsync(250);
+    expect(callbacks.applyEvent).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(callbacks.applyEvent.mock.calls.map(([item]) => item.seq)).toEqual([12]);
+    abort.abort();
+    channel.end();
+    await running;
+  });
+
   it("reconnects from the highest event cursor and resets backoff after delivery", async () => {
     vi.useFakeTimers();
     const { abort, channel, callbacks } = setup();

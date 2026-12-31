@@ -139,7 +139,7 @@ export async function showThread(
   drafts: readonly EntryDraft[],
   snapshot: Record<string, unknown> = {},
 ) {
-  await reshapeThreadPages(page, (thread) => {
+  const restore = await reshapeThreadPages(page, (thread) => {
     Object.assign(thread, {
       entries: chained(thread.entries, drafts),
       olderCursor: null,
@@ -148,6 +148,7 @@ export async function showThread(
     });
   });
   await page.reload({ waitUntil: "domcontentloaded" });
+  return restore;
 }
 
 function chained(real: readonly ThreadEntry[], drafts: readonly EntryDraft[]): ThreadEntry[] {

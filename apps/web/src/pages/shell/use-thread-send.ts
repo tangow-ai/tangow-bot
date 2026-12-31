@@ -192,6 +192,8 @@ export function useThreadSend({
               ? { groupId: groupTarget, messageId: rewindMessageId }
               : { botId: botTarget!, messageId: rewindMessageId },
           );
+          // The removed rows stay on screen until the feed says so: leaving now must not keep them.
+          if (botTarget) store.recentThread.current?.forget(botTarget);
         }
         const clientNonce = newClientNonce();
         replaced = editedWaitingDraft(viewRef.current, (itemId) => draftEdits.get(itemId));
@@ -244,7 +246,9 @@ export function useThreadSend({
         // The message is in the log and on the feed: the next one can go while the thread refreshes.
         setSending(false);
         // A send leaves a search jump's window for the latest page, where the message and its reply land.
-        store.leaveJumpWindow({ snapToEnd: true });
+        // Until the refresh lands, its rows are not the thread's end: leaving now must not keep them.
+        if (store.leaveJumpWindow({ snapToEnd: true }) && botTarget)
+          store.recentThread.current?.forget(botTarget);
         if (groupTarget) await refreshGroupThreadRef.current(groupTarget);
         else if (botTarget) await refreshThreadRef.current(botTarget);
       } catch (error) {

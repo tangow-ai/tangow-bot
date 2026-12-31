@@ -32,7 +32,14 @@ export async function runThreadSubscription(options: {
   if (!initial || signal.aborted) return;
   const head = initial;
   let cursor = head.cursor;
-  let snapshotReady = options.currentSnapshot()?.threadId === head.threadId;
+  // A snapshot from before the head, kept from an earlier visit, misses the events in between.
+  const caughtUp = () => {
+    const committed = options.currentSnapshot();
+    return committed?.threadId === head.threadId && committed.cursor >= head.cursor
+      ? committed
+      : null;
+  };
+  let snapshotReady = caughtUp() !== null;
   const pendingSnapshotEvents: ProductEvent[] = [];
   if (!snapshotReady) {
     void (async () => {
@@ -41,8 +48,8 @@ export async function runThreadSubscription(options: {
         if (!(await wait(snapshotRetryMs))) return;
         await options.refresh().catch(() => null);
         if (signal.aborted) return;
-        const committed = options.currentSnapshot();
-        if (committed?.threadId === head.threadId) {
+        const committed = caughtUp();
+        if (committed) {
           snapshotReady = true;
           for (const event of pendingSnapshotEvents.splice(0)) {
             if (event.seq > committed.cursor) options.applyEvent(event);
