@@ -20,6 +20,7 @@ import {
 import { getLogger } from "@tangow/logging";
 import type { RouterDeps, sendVoiceMessage } from "./router.js";
 import type { writeVoiceExchange } from "./voice-exchange.js";
+import { secretWaits } from "./voice-exchange.js";
 
 const failure = "The bot could not finish. Details are in the thread.";
 const waiting = "The bot is waiting for you on the screen.";
@@ -240,12 +241,22 @@ export function voiceLoop(
       }
     }
 
+    async function hold(turnId: string, text: string) {
+      held.set(turnId, text);
+      // The card may close before the write, which would then keep a secret said aloud.
+      const secret = await secretWaits(prisma, threadId).catch((error) => {
+        getLogger().error("live voice secret check", error);
+        return true;
+      });
+      if (secret) held.clear();
+    }
+
     async function accept(event: LiveVoiceEvent, session: LiveVoiceSession) {
       if (event.type === "speech") permit = true;
       if (signal.aborted) return;
       if (event.type === "turn") {
         if (event.role === "voice") await writeHeld(event.text);
-        else if (!requested.has(event.turnId)) held.set(event.turnId, event.text);
+        else if (!requested.has(event.turnId)) await hold(event.turnId, event.text);
       }
       if (event.type !== "request") return;
       if (!permit) return getLogger().warn("live voice request without new speech");
@@ -272,6 +283,7 @@ export function voiceLoop(
         if (sent && (!("waiting" in sent) || sent.waiting === "secret"))
           requested.add(event.turnId);
         else if (heard) held.set(event.turnId, heard);
+        if (signal.aborted) await writeHeld();
       }
       if (signal.aborted) return;
       const { runId } = sent;

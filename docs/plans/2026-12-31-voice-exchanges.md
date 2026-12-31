@@ -38,7 +38,7 @@ Rejected: comparing the texts. The final transcript of a turn can differ from it
 
 One transaction writes the person's message and the reply, both with `voice: true`. It creates no run, no steering row and no unread mark. If the reply is missing, it writes the message alone. The open thread is notified after the commit.
 
-While a run waits for a secret, the transaction writes nothing and the words are dropped. The person may have said the secret aloud. The words of a request refused for a secret are never held, so they are not written once the card closes either.
+While a run waits for a secret, held words are dropped. The person may have said the secret aloud. The server checks when the person's turn ends, because the card can close before the write, and again in the transaction. The words of a request refused for a secret are never held, so they are not written once the card closes either.
 
 A failed write is logged and the conversation goes on. Shutdown waits for a write, as it does for a request.
 
