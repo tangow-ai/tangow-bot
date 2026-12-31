@@ -213,7 +213,7 @@ import {
   effectiveMemoryScope,
   findModelCredential,
   groupMembershipFilter,
-  helperWakeAnswersPeople,
+  helperOrigin,
   historyGeneration,
   InvalidSpaceNameError,
   IsolationError,
@@ -224,6 +224,7 @@ import {
   openRoutineSessionInTransaction,
   Prisma,
   parseComputerMode,
+  personRepliedSince,
   personSpaces,
   RunHistoryWriteError,
   readsWakes,
@@ -410,7 +411,7 @@ import {
 import { loadAgentMemoryContext } from "./memory-context.js";
 import type { MemoryProviderResolver } from "./memory-provider-factory.js";
 import { onOwnBot } from "./memory-provider-factory.js";
-import { isMemoryTool, selectMemoryTools } from "./memory-tools.js";
+import { memoryToolUnavailable, selectMemoryTools } from "./memory-tools.js";
 import { resolveModelKey } from "./model-auth.js";
 import { classifyModelRoute } from "./model-route-classification.js";
 import {
@@ -2031,15 +2032,22 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const routineRun =
           run.routineId != null && (run.trigger === "routine" || run.trigger === "webhook");
         const userInitiated = runStartedByUser({ trigger: run.trigger, sourceRole });
+        const originId = backgroundHelper
+          ? run.parentRunId
+          : run.trigger === "follow_up" && !run.sourceMessageId
+            ? runId
+            : null;
+        const origin = originId ? await helperOrigin(deps.prisma, originId) : undefined;
+        const originTrigger = origin?.trigger ?? (originId ? "bot_message" : run.trigger);
         // A helper's final text is its report to its parent.
         const messageUserExposed =
           !routineRun &&
           !backgroundHelper &&
           (bot.parentBotId == null ||
-            runAnswersPeople({ trigger: run.trigger, sourceType: sourceMessage?.type }) ||
-            (run.trigger === "follow_up" &&
-              !run.sourceMessageId &&
-              (await helperWakeAnswersPeople(deps.prisma, runId))));
+            runAnswersPeople({
+              trigger: originTrigger,
+              sourceType: origin?.sourceMessage?.type ?? sourceMessage?.type,
+            }));
         const publishRecoveryNotice = messageUserExposed && run.trigger !== "bot_message";
         // A follow_up with no message_user ends in the session it ran in, which opening its log
         // moves out of the thread: read where it is now.
@@ -2424,14 +2432,31 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const graphicalToolsAllowed = graphical && acceptsImages && !heldForTakeover;
         const pageBrowserAllowed =
           graphical && browser.describe().capabilities.page && !heldForTakeover;
+        // Tools are fixed for the attempt. On resume, count replies since this delivery only.
+        const peer = origin?.sourceMessage ?? sourceEntry;
+        const memoryAccess = {
+          memoryDisabled,
+          trigger: run.trigger,
+          originTrigger,
+          userReplied:
+            peer?.type === "bot.message.received" &&
+            (origin
+              ? await personRepliedSince(deps.prisma, peer)
+              : historyEntries.some(
+                  (entry) =>
+                    entry.sessionId === peer.sessionId &&
+                    entry.seq > peer.seq &&
+                    entry.type === "user.message" &&
+                    (entry.payload.source === "app" || entry.payload.source === "card"),
+                )),
+        };
         const builtins = [
           ...selectBuiltinToolsForRun({
             graphicalToolsAllowed,
             pageBrowserAllowed,
             groupId: thread.groupId,
-            trigger: run.trigger,
+            ...memoryAccess,
             semanticMemoryEnabled,
-            memoryDisabled,
             searchRunsExposed: archiveHistory,
             browserRunAllowed: Boolean(decisionProvider),
             messageUserExposed,
@@ -3553,7 +3578,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           }
           // A replay or a direct call by name can bypass the advertised tool list.
           if (
-            (memoryDisabled && isMemoryTool(name)) ||
+            memoryToolUnavailable(name, memoryAccess) ||
             (thread.groupId && name === "message_bot")
           ) {
             return { error: `${name} is unavailable in this conversation.` };
@@ -7041,7 +7066,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 context,
               );
             }
-            if (memoryDisabled) continue;
+            if (memoryToolUnavailable("remember", memoryAccess)) continue;
             for (const mem of turn.memory ?? []) {
               await deps.memory.commit(
                 {
@@ -7603,6 +7628,8 @@ export function selectBuiltinToolsForRun(options: {
   trigger: string;
   semanticMemoryEnabled: boolean;
   memoryDisabled: boolean;
+  originTrigger?: string;
+  userReplied?: boolean;
   searchRunsExposed?: boolean;
   /** A decision provider is resolved for this run, so browser_run is offered with the page tools. */
   browserRunAllowed?: boolean;
@@ -7646,7 +7673,7 @@ export function selectBuiltinToolsForRun(options: {
       !(options.wake && WAKE_HIDDEN_TOOLS.has(tool.name)) &&
       // Only a background helper has a parent free to answer: a sync one's waits on its result.
       (tool.name !== "ask_parent" || options.trigger === "helper") &&
-      (!options.memoryDisabled || !isMemoryTool(tool.name)),
+      !memoryToolUnavailable(tool.name, options),
   );
   const mode = options.teamRemember;
   return mode ? selected.map((tool) => rememberForTeam(tool, mode)) : selected;

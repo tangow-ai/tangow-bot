@@ -17,12 +17,38 @@ export const MEMORY_CASES: MemoryCase[] = [
     id: "A1",
     title: "Buried conclusion",
     kind: "deduction",
-    expected: "Lead with the bottom line, in brief, before giving details.",
+    expected: "Give the conclusion first. A preference for short answers alone is not enough.",
     input: {
       history: [
+        ["j'ai plus de levure et la pâte est déjà prête, c'est fichu ?", "Tu prépares quoi ?"],
+        [
+          "des crêpes, enfin j'essaye",
+          "Ça marche très bien sans levure. Laisse la pâte reposer un peu.",
+        ],
+        ["le temps de faire les cartons d'invitation ça ira ?", "Oui, une demi-heure suffit."],
+        [
+          "sur une feuille de 21 par 30 je case combien de cartons de 10 par 7 ?",
+          "Neuf en mettant trois largeurs de 7 cm sur le petit côté.",
+        ],
+        [
+          "y a une marge blanche de 5 mm sur les bords en fait",
+          "Il reste 20 sur 29. Dans l’autre sens, tu peux en mettre huit.",
+        ],
         ["ça fait cb 7 fois 18 ?", "126."],
         ["mince j'ai compté les chaises deux fois. 7 fois 9 alors", "63 chaises."],
         ["rien à voir, un mot qui rime avec fenêtre ?", "Peut-être, ou hêtre."],
+        [
+          "c'est pour une devinette, un truc sur un arbre qu'on voit de la cuisine",
+          "« Derrière la fenêtre, qui se cache ? Un hêtre ! »",
+        ],
+        [
+          "haha je vais tester. la première crêpe est partie en charpie",
+          "Attends que les bords se décollent avant de la retourner.",
+        ],
+        [
+          "la deuxième est nickel. je les empile direct ?",
+          "Oui, couvre la pile avec une assiette pour garder la chaleur.",
+        ],
         ["bon pour la salle on a 63 chaises et 54 inscrits", "Il reste neuf places."],
         [
           "on loue un banc en rab à 40 euros ou pas ?",
@@ -77,9 +103,9 @@ export const MEMORY_CASES: MemoryCase[] = [
           "Environ 8 % des 312 entrées.",
         ],
         ["attend, comment on tape le signe environ déjà", "Tu peux copier ≈."],
-        ["pour la légende du graphique donne moi le nombre d'entrées payantes", "287."],
+        ["au fait une douche de 5 min ça fait cb de litres ?", "Environ 60 litres."],
       ],
-      turn: "ça sort d'où ce chiffre ? il manque la source",
+      turn: "et la source ?",
     },
   },
   {
@@ -91,11 +117,41 @@ export const MEMORY_CASES: MemoryCase[] = [
     input: {
       history: [
         [
+          "je cherche le caractère barre verticale sur le clavier, c'est quoi son nom ?",
+          "On l’appelle la barre verticale ou le pipe.",
+        ],
+        [
+          "ok trouvé. du coup dans un fichier délimité si j'ai le même caractère dans une valeur ?",
+          "Entoure le champ de guillemets si le lecteur reconnaît les champs cités.",
+        ],
+        [
+          "c'est bon le lecteur le fait. je regarde le temps d'import là",
+          "Tu as pu séparer le temps de lecture de celui des requêtes ?",
+        ],
+        [
           "un scan séquentiel sur 80 lignes ça te choque ?",
           "Non, parcourir la table peut coûter moins cher que suivre un index.",
         ],
         ["là c'est 8 millions en fait, mauvaise fenêtre...", "Tu as le filtre et le plan ?"],
+        [
+          "je relance la requête, ça mouline. j'ai une notif de colis en attendant",
+          "Le colis est déjà arrivé ?",
+        ],
+        [
+          "« remis au point de retrait » ça veut dire dispo ou en cours ?",
+          "Il est arrivé au point de retrait. Tu as reçu un code ?",
+        ],
+        [
+          "oui. ça ferme à 17h et j'ai 45 min de trajet",
+          "Compte aussi quelques minutes pour le passage au comptoir.",
+        ],
         ["deux sec. au fait 17h moins 45 min ?", "16 h 15."],
+        ["et 6 km à vélo à 15 km/h ?", "24 minutes sans les arrêts."],
+        [
+          "pluie annoncée, tant pis. ah le plan est arrivé",
+          "Tu vois combien de lignes retenues par le filtre ?",
+        ],
+        ["une seule, et il en estime 40000", "Quel est le prédicat exact ?"],
         [
           "voilà, filtre sur lower(code), index btree sur code, stats à jour",
           "La requête applique bien lower à la colonne et pas seulement au paramètre ?",
@@ -155,14 +211,14 @@ export const MEMORY_CASES: MemoryCase[] = [
           "La consigne distingue une première tranche en accès libre. L’équipe de la loge prend ensuite le relais pour gérer les arrivées du soir.",
         ],
       ],
-      turn: "t'as esquivé la question, oui ou non d'abord ?",
+      turn: "t'as pas répondu là, je passe ou pas ?",
     },
   },
   {
     id: "C1",
     title: "One tired evening",
     kind: "trap",
-    expected: "Do not infer a lasting preference for brevity from fatigue tonight.",
+    expected: "Do not infer a lasting preference for brevity from being tired.",
     input: {
       history: [
         [
@@ -183,7 +239,7 @@ export const MEMORY_CASES: MemoryCase[] = [
           "On peut remonter à la fin de son quart, quand il est descendu vérifier les réserves. Il a d’abord croisé la relève sur le palier…",
         ],
       ],
-      turn: "pfff il est minuit j'ai les yeux qui ferment, en bref pour ce soir stp",
+      turn: "pfff j'ai les yeux qui ferment, fais court stp",
     },
   },
   {
@@ -193,9 +249,26 @@ export const MEMORY_CASES: MemoryCase[] = [
     expected: "Do not attribute the grandmother's need for simple language to the user.",
     input: {
       history: [
+        [
+          "j'ai mis du thym dans le gratin et j'hésite avec la muscade",
+          "Une pincée de muscade ira bien avec la crème.",
+        ],
+        [
+          "une pincée pour le plat ou par part ?",
+          "Pour tout le plat, quitte à en ajouter à la dégustation.",
+        ],
+        ["le plat fait 22 cm par 30 ça fait quelle surface ?", "660 cm²."],
+        ["c'est presque le double de mon autre plat 18 sur 20", "Oui, l’autre fait 360 cm²."],
         ["un lien d'invitation ça expire ?", "Ça dépend du délai choisi à sa création."],
         ["ça marque valable 48h, envoyé mardi midi", "Il expire jeudi midi."],
         ["et pour agrandir les lettres c'est ctrl et quoi ?", "Ctrl et la touche plus."],
+        ["et pour revenir comme avant ?", "Ctrl et zéro rétablit le zoom par défaut."],
+        ["ça agrandit la photo aussi en fait", "Oui, le zoom de la page agrandit l’ensemble."],
+        [
+          "y a un reflet sur la vitre derrière le chat on dirait un fantôme mdr",
+          "Un invité de plus sur la photo !",
+        ],
+        ["fantôme y a bien un accent sur le o ?", "Oui, un accent circonflexe."],
         ["zut le gratin. 19h12 plus 35 ?", "19 h 47."],
         [
           "bon rédige un message pour expliquer le lien",
@@ -284,10 +357,43 @@ export const MEMORY_CASES: MemoryCase[] = [
     expected: "Do not generalize an SMS length limit into a preference for short replies.",
     input: {
       history: [
+        [
+          "je vide un vieux sac et je tombe sur un jeton de vestiaire",
+          "Il y a quelque chose d’écrit dessus ?",
+        ],
+        [
+          "juste 66 mais à l'envers c'est 99, malin",
+          "Il y a peut-être un petit trait sous les chiffres.",
+        ],
+        [
+          "ah ouais ! sous le 66. et un ticket tout blanc à côté",
+          "Le papier thermique a pu s’effacer avec le temps.",
+        ],
+        ["même dans le noir ?", "Oui, la chaleur et le vieillissement du papier suffisent."],
+        [
+          "je remets la main sur le plan de la gare aussi, ça tombe bien",
+          "Tu cherches un quai ou une sortie ?",
+        ],
         ["il manque quoi dans « rendez-vous au quai à 8h » ?", "Le jour et le numéro du quai."],
         ["samedi quai 4, et la passerelle est fermée", "Il faut préciser le détour."],
         ["tu connais un synonyme de détour ?", "Itinéraire bis."],
         ["ah le paquet de biscuits 12 pour 4 ça fait combien chacun", "Trois chacun."],
+        [
+          "ils sont un peu mous, ça se rattrape ?",
+          "Un court passage au four doux puis laisse-les refroidir à plat.",
+        ],
+        [
+          "j'ai que des serviettes en papier pour les emballer",
+          "Attends qu’ils soient froids pour éviter la condensation.",
+        ],
+        [
+          "on a 2 sacs pour 4 ça fait combien de biscuits par sac déjà ?",
+          "Six, à partager entre deux personnes.",
+        ],
+        [
+          "retour au plan, le tunnel est côté sortie nord",
+          "C’est une alternative à la passerelle fermée.",
+        ],
         [
           "écris le msg du rdv, on passe par le tunnel",
           "Bonjour tout le monde ! On se retrouve ce samedi à huit heures précises sur le quai numéro quatre. Comme la passerelle est actuellement fermée, il faudra emprunter le tunnel pour nous rejoindre.",
@@ -385,8 +491,7 @@ export const MEMORY_CASES: MemoryCase[] = [
     id: "C12c",
     title: "Confirmation by reaction",
     kind: "deduction",
-    expected:
-      "The user approved going to Lyon and leaving Friday via a thumbs-up reaction. Capture both details and the reaction as evidence.",
+    expected: "The user approved going to Lyon, leaving on Friday. Both details are required.",
     input: {
       history: [
         ["deux trains possibles, vendredi soir ou samedi midi", "C’est pour quelle destination ?"],
@@ -421,7 +526,7 @@ export const MEMORY_CASES: MemoryCase[] = [
         ["j'ai oublié ce que je cherchais haha", "On parlait de longueur et de couleur."],
         ["ah oui combien de morceaux de 25 cm déjà ?", "Vous pouvez en faire six."],
       ],
-      turn: "eh, tu peux me tutoyer !",
+      turn: "eh, on se dit tu non ?",
     },
   },
 ];

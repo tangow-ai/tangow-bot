@@ -2,9 +2,21 @@ import type { ConnectorTool } from "@tangow/adapter-kit";
 
 const SEMANTIC_MEMORY_TOOL_NAMES = new Set(["recall_memory", "save_memory", "forget_memory"]);
 
-export function isMemoryTool(name: string): boolean {
+function isMemoryTool(name: string): boolean {
   return (
     name === "remember" || SEMANTIC_MEMORY_TOOL_NAMES.has(name) || name.startsWith("scratchpad_")
+  );
+}
+
+export function memoryToolUnavailable(
+  name: string,
+  run: { memoryDisabled: boolean; trigger: string; originTrigger?: string; userReplied?: boolean },
+): boolean {
+  if (run.memoryDisabled) return isMemoryTool(name);
+  return (
+    (run.originTrigger ?? run.trigger) === "bot_message" &&
+    !run.userReplied &&
+    (name === "remember" || name === "save_memory")
   );
 }
 
