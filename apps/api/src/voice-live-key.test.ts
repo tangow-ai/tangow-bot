@@ -7,30 +7,13 @@ import type { RouterDeps } from "./router.js";
 import { createRouter } from "./router.js";
 import { findLiveVoice } from "./voice.js";
 
-vi.mock("@tangow/adapters", async (original) => {
-  const actual = await original<typeof import("@tangow/adapters")>();
-  const entry = {
-    id: "live-only",
-    name: "Live only",
-    description: "",
-    transcribe: false,
-    synthesize: false,
-    live: { key: true },
-  };
-  const provider = { verify: async () => ({ ok: true }) };
-  return {
-    ...actual,
-    listVoiceCatalog: () => [...actual.listVoiceCatalog(), entry],
-    voiceCatalogEntry: (id: string) => (id === entry.id ? entry : actual.voiceCatalogEntry(id)),
-    isVoiceProviderId: (id: string) => id === entry.id || actual.isVoiceProviderId(id),
-    createVoiceProvider: (id: string) =>
-      id === entry.id ? provider : actual.createVoiceProvider(id),
-  };
-});
-
 async function setup() {
   vi.stubEnv("AGENT_RUNTIME", "scripted");
-  onTestFinished(() => void vi.unstubAllEnvs());
+  vi.stubGlobal("fetch", async () => Response.json({ models: [{ name: "models/gemini-live-1" }] }));
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
   const database = await openPgliteDatabase();
   onTestFinished(() => database.close());
   const { prisma } = database;
@@ -42,7 +25,7 @@ async function setup() {
   const stranger = workerFixture(prisma);
   await stranger.seedOwner();
   await prisma.userVoiceCredential.create({
-    data: { userId: stranger.userId, provider: "live-only", secretId: "someone-else" },
+    data: { userId: stranger.userId, provider: "gemini", secretId: "someone-else" },
   });
   const actor = { spaceId, userId, email: "owner@example.test", isDeploymentOwner: false };
   const secrets = new EncryptedSecretStore("test-only-encryption-key");
@@ -67,22 +50,22 @@ it("keeps dictation and read-aloud on their provider when a key without synthesi
   const before = await voice.status();
   expect(before).toMatchObject({ provider: "scripted", ready: true, transcribe: true });
   for (const voiceId of [undefined, "any"]) {
-    expect(await connect("live-only", voiceId)).toMatchObject({ isDefault: false, voiceId: "" });
-    expect(await voice.status()).toEqual(before);
+    expect(await connect("gemini", voiceId)).toMatchObject({ isDefault: false, voiceId: "" });
+    expect(await voice.status()).toEqual({ ...before, relay: true });
   }
-  await expect(voice.setVoice({ provider: "live-only", voiceId: "any" })).rejects.toMatchObject({
+  await expect(voice.setVoice({ provider: "gemini", voiceId: "any" })).rejects.toMatchObject({
     code: "BAD_REQUEST",
   });
-  expect(await voice.status()).toEqual(before);
-  expect(await voice.voices({ provider: "live-only" })).toEqual([]);
-  expect(await live()).toEqual({ provider: "live-only" });
+  expect(await voice.status()).toEqual({ ...before, relay: true });
+  expect(await voice.voices({ provider: "gemini" })).toEqual([]);
+  expect(await live()).toEqual({ provider: "gemini" });
   await connect("scripted");
   expect(await live()).toEqual({ provider: "scripted" });
 });
 
 it("offers live voice but no dictation or read-aloud with only a key without synthesis", async () => {
   const { voice, connect } = await setup();
-  await connect("live-only");
+  await connect("gemini");
   expect(await voice.status()).toMatchObject({ configured: false, transcribe: false, live: true });
 });
 
@@ -90,13 +73,11 @@ const chatgpt = { provider: "openai", subscription: "openai-codex" };
 
 it.each([
   ["the subscription alone", true, null, chatgpt],
-  ["the key alone", false, "live-only", { provider: "live-only" }],
-  ["the subscription before the key", true, "live-only", chatgpt],
+  ["the key alone", false, "gemini", { provider: "gemini" }],
+  ["the subscription before the key", true, "gemini", chatgpt],
   ["nothing with only someone else's key", false, null, null],
   ["nothing with a key that only speaks", false, "openai", null],
 ])("serves live voice through %s", async (_, subscription, key, expected) => {
-  vi.stubGlobal("fetch", async () => Response.json({}));
-  onTestFinished(() => void vi.unstubAllGlobals());
   const { connect, signIn, live } = await setup();
   if (subscription) await signIn();
   if (key) await connect(key);

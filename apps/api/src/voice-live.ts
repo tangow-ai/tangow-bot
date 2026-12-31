@@ -59,9 +59,9 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
     relays = false,
   ) {
     const media = input.sdpOffer.split(/[\r\n]+/).filter((line) => line.startsWith("m="));
-    const other = media.filter((line) => !line.startsWith("m=audio "));
-    const channel = relays && other[0]?.startsWith("m=application ") ? 1 : 0;
-    if (media.length === other.length || other.length > channel) throw new ORPCError("BAD_REQUEST");
+    const other = media.map((line) => line.split(" ")[0]).filter((kind) => kind !== "m=audio");
+    if (media.length === other.length || other.join() !== (relays ? "m=application" : ""))
+      throw new ORPCError("BAD_REQUEST");
     const bot = await createRepos(prisma).getBot(actor, input.botId);
     if (bot.visibility !== "private" || !bot.thread) throw new IsolationError();
     signal.throwIfAborted();

@@ -276,8 +276,6 @@ Each slice merges into `feature/voice-live` on its own. Estimates include tests.
 
 Slice 6 is the only one that a person can see. A real session with a microphone follows it.
 
-**Slice 6 must also settle this:** the server refuses an offer without a data channel for a provider that relays. A tab loaded before slice 5 would otherwise open a voice that the bot does not hear.
-
 ### Plan for slice 4b
 
 All of it is in `voice-loop.ts`. No contract, copy or route changes. A request still needs new speech since the previous one.
@@ -295,6 +293,18 @@ All of it is in `voice-loop.ts`. No contract, copy or route changes. A request s
 
 **The held sentences have a limit together.** They hold at most 20,000 characters, ids included, or one sentence alone. When a new sentence would pass it, the loop first writes the ones that it holds, without a reply. As with every such write, the words are lost if a secret card waits or the database fails.
 
+### Plan for slice 6
+
+**The entry.** `voice-factory.ts` gains the entry of section 4 and builds `GeminiVoiceProvider`. The server already keeps `live` out of what the app reads. The Connections screen lists the entry from the catalog, with its name, "Gemini", and no other new text. The contract requires a description, but no screen shows it.
+
+**The offer.** An offer has audio, plus exactly one data channel if the provider relays, and nothing else. A tab loaded before slice 5 would otherwise open a voice that the bot does not hear. It now gets a refusal and shows "Resume", as for any lost session. Reloading the page fixes it.
+
+**The iPhone app.** It has no live voice, so it cannot open one. Its Connections screen lists Gemini by name and can save the key. The web app then uses that key, if the person has no ChatGPT sign-in. The iPhone's Voice screen leaves the provider out, and dictation stays on the device. An app built before slice 3 labels Gemini "Speak only". On its Voice screen, Gemini appears next to another connected provider with no voice to choose. With a Gemini key alone, that screen is empty. The server never makes Gemini the default for dictation or read-aloud.
+
+**The fixture.** With the scripted runtime, the catalog also has `scripted-relay`, which has no speech synthesis. No lookup finds it otherwise. Its messages are our own events as JSON, and its answers are `{ id, text }`. It needs no fake of the provider's protocol, which the adapter's tests already cover.
+
+**The web E2E.** The person saves the key on Connections, opens the voice and speaks. The second peer in the page sends the words on a channel of its own. The thread shows them, and the bot's answer comes back on the app's channel.
+
 ## 7. Offline tests
 
 - **Conformance.** The shared suite runs against `gemini-live.ts`, with the relay in place of a socket and a simulated connection.
@@ -302,7 +312,8 @@ All of it is in `voice-loop.ts`. No contract, copy or route changes. A request s
 - **The adapter.** The fixture, small talk before a request, a call with no new words and its answer, a waiting phrase before the call, two sentences before one call, a call while a sentence is open, an interruption, a reconnection warning, and every error and log line searched for the key, the token, the session id, the SDP and the words.
 - **The request loop.** A turn, a waiting phrase and then the request write one message. A call that joins a run is answered at once, and the next call can still answer the run's question. A call for a secret is refused after its card closed. Long sentences, and long ids, are written before they pass the limit.
 - **The relay.** Another person, an old `relayId`, a call that is too large, a call after the end, and order. `voice/relay` joins the anonymous-caller test beside `voice/live`.
-- **The catalog.** Dictation and read-aloud are the same before and after a key without synthesis is saved. The choice of the live provider is tested with a subscription, a key, both and neither.
+- **The catalog.** Dictation and read-aloud are the same before and after a key without synthesis is saved. The choice of the live provider is tested with a subscription, a key, both and neither. These tests use the real Gemini entry, with its key check simulated.
+- **The web.** Plan for slice 6, above.
 
 The fixture is written by hand from measured event shapes. It holds invented phrases and no key, token or session id.
 
@@ -314,3 +325,22 @@ The fixture is written by hand from measured event shapes. It holds invented phr
 - Whether the list of models always names the live model for a key that can use it. It did for one key on the free tier (measured once).
 - Whether an answer is spoken when it arrives more than 40 seconds after the call. At 40 seconds it was, 4 times out of 4.
 - An answer that arrives while the voice fills the wait was spoken 8.2 seconds late once in three trials, and the person's next request got no call.
+
+## 9. The real trial
+
+It runs after slice 6, on the web app, with a microphone, a Gemini key and no ChatGPT sign-in. Do every scenario in one language first. For each one, note what was heard, what the thread shows, and the time from the end of the speech to the answer. Never keep the key, the token, the session id or a raw message.
+
+1. **Opening.** Save the key on Connections, close Settings and open the voice. Ask who is speaking. The voice gives the bot's name. Dictation and read-aloud work as before.
+2. **The channel.** Note which channel carries the provider's events, whether they are text or bytes, and the longest message in bytes. Nothing is lost, and no message is refused for its size.
+3. **One request.** Ask for something that the bot must do. The thread shows the sentence once, and the voice says the result.
+4. **A result during speech (CA17).** Ask for something that takes about 20 seconds. Start a long sentence just before the result arrives. The voice must say the result when the person stops, and must not cut in.
+5. **A card during speech (CA19).** Ask for something that opens a question or an approval, then ask a general question whose answer is long. The card must open while the voice answers. The voice must finish its sentence, then say what waits on the screen.
+6. **A quick "no".** Repeat scenario 5 and say "no" before the voice speaks of the card. The card must stay open.
+7. **A second request during a run.** Ask for a long task, then for an addition. The second call gets "Added to the work in progress. The result will follow." Note what the voice says, and whether it makes the second call at all. Then ask for a third thing: the voice must still make a call.
+8. **A secret.** Open a card that asks for a password. The microphone must be off. Close the card and speak again: the next request must work. The sentence "The message was not sent, because it may contain a secret." needs a modified app, so this trial does not replay it.
+9. **A call without new words.** Stay silent after an answer. If the voice makes a call by itself, it gets "There was no new request." Note what it says.
+10. **`idle` after an interruption.** Cut the voice off and make a request in the same breath. Do it five times. Each request must reach the bot. Note whether `idle` came between the sentence and its call: the call would then get "There was no new request."
+11. **Two sentences.** Say two sentences with a short pause, then wait. Both must be in the thread, once each, and the bot must answer the second.
+12. **The end.** End the voice in the middle of an answer, then open it again. Then reload the page during a voice, and open it again.
+
+Scenarios 2, 9 and 10 need a temporary local log of event types, channel names and sizes. It must hold no words, and it is not committed.
