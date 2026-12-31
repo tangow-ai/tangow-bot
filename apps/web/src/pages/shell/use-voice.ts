@@ -1,4 +1,4 @@
-import type { VoiceStatus } from "@tangow/contracts";
+import type { Space, VoiceStatus } from "@tangow/contracts";
 import type { ThreadView } from "@tangow/core";
 import { isSecretAskBlock, speechFromBlocks } from "@tangow/core";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -14,7 +14,13 @@ import { speaker } from "../../lib/tts";
 import type { Roster } from "./use-roster";
 import { isWorking } from "./use-thread-view";
 
-type VoiceMode = { kind: "off" } | { kind: "live"; phase: "opening" | "on" | "paused" };
+type VoiceBot = { id: string; spaceId: string };
+
+type VoiceMode =
+  | { kind: "off" }
+  | { kind: "live"; phase: "opening" | "on" | "paused"; bot: VoiceBot };
+
+const AWAY_READ_MS = 3_000;
 
 /** The bot's voice: readiness, voice mode, and reading replies aloud. */
 export function useVoice({
@@ -22,21 +28,36 @@ export function useVoice({
   snapshot,
   view,
   hidden,
+  away,
 }: {
   roster: Roster;
   snapshot: ThreadState | null;
   view: ThreadView;
-  /** Something covers the conversation, and with it the header that shows the open microphone. */
+  /** Something covers the shell's page, and with it the pill that shows the open microphone. */
   hidden: boolean;
+  /** Another page of the shell stands in the conversation's place. */
+  away: boolean;
 }) {
-  const { active, activeBotId, inGroup } = roster;
+  const { active, activeBotId, bots, inGroup, spaces } = roster;
   const [mode, setMode] = useState<VoiceMode>({ kind: "off" });
   const session = useRef<ReturnType<typeof openLiveVoice> | null>(null);
   const [muted, setMuted] = useState(false);
-  const held = waitsOnSecret(snapshot, view);
+  const liveBot = mode.kind === "live" ? mode.bot : null;
+  const voiceBot = [...spaces.flatMap((space) => space.bots), ...bots].find(
+    (bot) => bot.id === liveBot?.id,
+  );
+  const detached = liveBot !== null && (away || inGroup || active?.id !== liveBot.id);
+  const detachedRef = useRef(detached);
+  detachedRef.current = detached;
+  const voiceThreadShown =
+    snapshot !== null && !snapshot.groupId && snapshot.botId === (liveBot ?? active)?.id;
+  const threadHeld = voiceThreadShown ? waitsOnSecret(snapshot, view) : null;
+  // While the thread is out of reach, what it last said stands until a read says otherwise.
+  const [heldAway, setHeldAway] = useState(false);
+  const held = threadHeld ?? heldAway;
   const microphoneOpen = !muted && !held;
   const composerFocusRef = useRef<Pick<HTMLElement, "focus">>(null);
-  const lastKind = useRef(mode.kind);
+  const shownInHeader = useRef(false);
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus | null>(null);
   /** The latest refresh: an older answer that arrives after it is dropped. */
   const voiceStatusRefresh = useRef<Promise<VoiceStatus> | null>(null);
@@ -63,26 +84,33 @@ export function useVoice({
     setMode(next);
   }, []);
   const close = useCallback(() => leaveSession({ kind: "off" }), [leaveSession]);
-  const pause = useCallback(() => leaveSession({ kind: "live", phase: "paused" }), [leaveSession]);
+  const pause = useCallback(
+    (bot: VoiceBot) => leaveSession({ kind: "live", phase: "paused", bot }),
+    [leaveSession],
+  );
 
   function openLive(onRefused: (message: string) => void) {
-    if (!active || hidden) return;
+    if (!active || hidden || away) return;
+    open({ id: active.id, spaceId: active.spaceId }, onRefused);
+  }
+
+  function open(bot: VoiceBot, onRefused?: (message: string) => void) {
     dictation.stop("cancel");
     speaker.stop();
     setMuted(false);
-    setMode({ kind: "live", phase: "opening" });
+    setMode({ kind: "live", phase: "opening", bot });
     let ended = false;
     const opened = openLiveVoice({
-      botId: active.id,
+      botId: bot.id,
+      spaceId: bot.spaceId,
       relays: voiceStatus?.relay,
-      onReady: () => setMode({ kind: "live", phase: "on" }),
+      onReady: () => setMode({ kind: "live", phase: "on", bot }),
       onEnd: (end) => {
         ended = true;
-        if (end.reason === "lost") {
-          // The provider may have changed elsewhere, and would refuse the same offer on every resume.
-          void refreshVoiceStatus(true);
-          return pause();
-        }
+        // The provider may have changed elsewhere, and would refuse the same offer on every resume.
+        if (end.reason === "lost") void refreshVoiceStatus(true);
+        // Away from the bot, the composer that would say why belongs to another conversation.
+        if (end.reason === "lost" || !onRefused || detachedRef.current) return pause(bot);
         close();
         onRefused(end.message);
       },
@@ -97,31 +125,64 @@ export function useVoice({
 
   const levels = useCallback(() => session.current?.levels() ?? [], []);
 
-  // A voice is bound to one bot; switching bots would otherwise
-  // silently re-target the mic and speaker at the new one instead of ending it.
-  useEffect(() => close, [active?.id, close]);
+  useEffect(() => close, [close]);
+
+  const botGone = liveBot !== null && spaces.length > 0 && !voiceBot;
+  useEffect(() => {
+    if (botGone) close();
+  }, [botGone, close]);
+
+  useEffect(() => {
+    if (threadHeld !== null) setHeldAway(threadHeld);
+  }, [threadHeld]);
+
+  // The roster's own poll stops in a hidden tab, where the voice goes on.
+  const readAwayId = voiceThreadShown ? undefined : liveBot?.id;
+  useEffect(() => {
+    if (!readAwayId) return;
+    let timer: number | undefined;
+    let stopped = false;
+    const read = async () => {
+      const navigation = await rpc.spaces.list().catch(() => null);
+      if (stopped) return;
+      if (navigation) setHeldAway(rosterWaitsOnSecret(navigation.spaces, readAwayId));
+      timer = window.setTimeout(read, AWAY_READ_MS);
+    };
+    void read();
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  }, [readAwayId]);
 
   // `mode` runs it again for a voice opened just as the cover arrives.
   useEffect(() => {
-    if (hidden && session.current) pause();
+    if (hidden && liveBot && session.current) pause(liveBot);
   }, [hidden, mode, pause]);
 
   useEffect(
     () =>
       desktopBridge()?.window.onHidden?.(() => {
-        if (session.current) pause();
+        if (liveBot && session.current) pause(liveBot);
       }),
-    [pause],
+    [liveBot, pause],
   );
 
   // Returns focus to the composer after a voice, unless the person already moved it, by opening
   // another bot for instance, or something covers it.
   useEffect(() => {
-    if (lastKind.current === "live" && !hidden && document.activeElement === document.body) {
+    if (
+      mode.kind === "off" &&
+      shownInHeader.current &&
+      !hidden &&
+      document.activeElement === document.body
+    ) {
       composerFocusRef.current?.focus();
     }
-    lastKind.current = mode.kind;
   }, [mode.kind]);
+  useEffect(() => {
+    shownInHeader.current = mode.kind === "live" && !detached;
+  }, [mode.kind, detached]);
 
   useEffect(() => {
     if (!active || !snapshot || snapshot.botId !== active.id) return;
@@ -167,11 +228,13 @@ export function useVoice({
   }
 
   return {
-    mode,
     live:
       mode.kind === "live"
         ? {
             phase: mode.phase,
+            bot: voiceBot,
+            detached,
+            resume: () => open(mode.bot),
             microphone: held ? ("held" as const) : muted ? ("muted" as const) : ("open" as const),
             toggleMicrophone: () => {
               if (!held) setMuted(!muted);
@@ -186,10 +249,10 @@ export function useVoice({
         active?.isOwner &&
         !active.isShared &&
         !hidden &&
+        !away &&
         mode.kind === "off",
     ),
     openLive,
-    close,
     composerFocusRef,
     voiceStatus,
     refreshVoiceStatus,
@@ -210,6 +273,17 @@ const CARD_OR_END: ReadonlySet<string> = new Set([
   "run.finished",
   "routine.finished",
 ]);
+
+function rosterWaitsOnSecret(spaces: Space[], botId: string) {
+  const cards = spaces
+    .flatMap((space) => space.pending)
+    .filter((item) => item.botId === botId && !item.groupId);
+  const status = spaces.flatMap((space) => space.bots).find((bot) => bot.id === botId)?.status;
+  return (
+    cards.some((item) => isSecretAskBlock(item.card)) ||
+    (status === "waiting_input" && cards.length === 0)
+  );
+}
 
 /** A secret is asked, or a card that cannot be read here waits: what is said must not be heard. */
 function waitsOnSecret(snapshot: ThreadState | null, view: ThreadView) {

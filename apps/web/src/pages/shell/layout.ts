@@ -117,15 +117,21 @@ export function panelIsOpen(
   return Boolean(panel && (active || activeGroup || panel === "create"));
 }
 
-/** Something covers the conversation, and with it the header that shows the open microphone. */
+export function conversationAway(shell: {
+  mobileSidebarOpen: boolean;
+  library: { open: boolean };
+  yourTurn: { open: boolean; peek: unknown };
+}): boolean {
+  const { yourTurn } = shell;
+  return shell.mobileSidebarOpen || shell.library.open || (yourTurn.open && !yourTurn.peek);
+}
+
+/** Something covers the shell's page, and with it the pill that shows the open microphone. */
 export function conversationHidden(shell: {
   phone: boolean;
-  mobileSidebarOpen: boolean;
   panels: { panelCoversColumn: boolean };
   screen: { computerOpen: boolean };
   control: { booting: boolean };
-  library: { open: boolean };
-  yourTurn: { open: boolean; peek: unknown };
   overlays: {
     settingsOpen: boolean;
     customizeOpen: boolean;
@@ -133,14 +139,11 @@ export function conversationHidden(shell: {
     mediaOpen: boolean;
   };
 }): boolean {
-  const { overlays, yourTurn } = shell;
+  const { overlays } = shell;
   return (
-    shell.mobileSidebarOpen ||
     shell.panels.panelCoversColumn ||
     shell.screen.computerOpen ||
     shell.control.booting ||
-    shell.library.open ||
-    (yourTurn.open && !yourTurn.peek) ||
     Boolean(overlays.peerConversation) ||
     overlays.mediaOpen ||
     (shell.phone && (overlays.settingsOpen || overlays.customizeOpen))

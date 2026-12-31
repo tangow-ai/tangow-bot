@@ -9,11 +9,14 @@ type LiveVoiceEnd = { reason: "lost" } | { reason: "microphone"; message: string
 
 export function openLiveVoice({
   botId,
+  spaceId,
   relays,
   onReady,
   onEnd,
 }: {
   botId: string;
+  /** The bot's own space, whichever space the app shows. */
+  spaceId: string;
   relays?: boolean;
   onReady: () => void;
   onEnd: (end: LiveVoiceEnd) => void;
@@ -93,7 +96,10 @@ export function openLiveVoice({
     await iceGathered(peer);
     const sdpOffer = peer.localDescription?.sdp;
     if (!sdpOffer) return;
-    for await (const event of await rpc.voice.live({ botId, sdpOffer }, { signal })) {
+    for await (const event of await rpc.voice.live(
+      { botId, sdpOffer },
+      { signal, context: { spaceId } },
+    )) {
       if (event.type === "ended") return;
       deadline.heartbeat();
       if (event.type === "relay") relay?.send(event.message);

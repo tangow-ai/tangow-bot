@@ -96,7 +96,7 @@ describe("window chrome", () => {
     );
     const pill = readFileSync(path.join(root, "shell/voice-pill.tsx"), "utf8");
     expect(pill.match(/<Button/g)).toHaveLength(3);
-    expect(pill.match(/"app-no-drag |className=\{(cn\(\s*)?PILL_BUTTON/g)).toHaveLength(4);
+    expect(pill.match(/"app-no-drag |className=\{(cn\(\s*)?PILL_BUTTON/g)).toHaveLength(5);
     // One computer button and one settings button in the capsule, each out of the drag region.
     expect(shell).toContain('const CAPSULE_BUTTON = "app-no-drag ');
     expect(shell.match(/data-testid="open-computer-panel"/g)).toHaveLength(1);

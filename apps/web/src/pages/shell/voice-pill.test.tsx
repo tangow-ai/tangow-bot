@@ -15,6 +15,9 @@ import { ThreadHeader } from "./thread-header";
 import { VoiceControls } from "./voice-pill";
 
 const voice = {
+  bot: undefined,
+  detached: false,
+  resume: vi.fn(),
   phase: "on" as const,
   microphone: "held" as const,
   toggleMicrophone: vi.fn(),
