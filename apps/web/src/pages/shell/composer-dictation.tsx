@@ -64,7 +64,7 @@ export function useComposerDictation({
   // tracks that brief window so the UI can show it and × can still cut in.
   const [dictateFinishing, setDictateFinishing] = useState(false);
   const dictateFinishCancelledRef = useRef(false);
-  // Set only by ×: every other way dictation ends (an engine error, a call
+  // Set only by ×: every other way dictation ends (an engine error, voice mode
   // cutting it off) keeps what was dictated rather than restoring the
   // pre-dictation draft.
   const dictateUserCancelRef = useRef(false);

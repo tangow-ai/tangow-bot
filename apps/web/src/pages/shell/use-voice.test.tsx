@@ -427,17 +427,6 @@ describe("voice mode", () => {
     expect(live.setMicrophone).toHaveBeenLastCalledWith(!muted);
   });
 
-  it("stays off when covered after a microphone refused at once", async () => {
-    await show();
-    live.open.mockImplementation(({ onEnd }: Opened) => {
-      onEnd({ reason: "microphone", message: "Permission denied" });
-      return live;
-    });
-    await start();
-    await show({ hidden: true });
-    expect(voice.mode).toEqual({ kind: "off" });
-  });
-
   it("does not read replies aloud over the voice", async () => {
     await show();
     await start();

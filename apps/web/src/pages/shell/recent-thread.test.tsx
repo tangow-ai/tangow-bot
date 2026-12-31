@@ -846,6 +846,7 @@ it("ignores a voice readiness answer that a newer request replaced", async () =>
       document.querySelector<HTMLButtonElement>('[aria-label="Close user settings"]')?.click(),
     );
     await settle();
+    expect(document.querySelector("[data-testid=user-settings]")).toBeNull();
     expect(refreshes).toHaveLength(visit);
   }
 
