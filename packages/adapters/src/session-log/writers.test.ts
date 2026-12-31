@@ -426,7 +426,7 @@ describe("session log writers", () => {
     );
   });
 
-  it("ends the history generation at a clear, and at a rewind only when it cuts a turn a compaction summarized", async () => {
+  it("keeps the newest compaction whose summarized turns survive a rewind", async () => {
     const { prisma } = database;
     const { bot, threadId, sessionId } = await seedBot(prisma, "Ada");
     const events = createThreadEvents(prisma);
@@ -462,12 +462,10 @@ describe("session log writers", () => {
     await send("f");
     const target = { spaceId: SPACE, threadId, botId: bot.id };
 
-    const keepsSummarized = await rewindThread(prisma, { ...target, messageId: e });
+    await rewindThread(prisma, { ...target, messageId: e });
     const keptTail = await log.readTail(sessionId);
-    const cutsSummarized = await rewindThread(prisma, { ...target, messageId: c });
+    await rewindThread(prisma, { ...target, messageId: c });
     const cutTail = await log.readTail(sessionId);
-    const firstClear = await clearThread(prisma, target);
-    const secondClear = await clearThread(prisma, target);
 
     const shown = (tail: readonly SessionEntry[]) =>
       tail.map((entry) =>
@@ -483,12 +481,6 @@ describe("session log writers", () => {
       ["C2", "d", "rewind"],
       ["C1", "b", "rewind"],
     ]);
-    expect([
-      keepsSummarized?.historyGeneration,
-      cutsSummarized?.historyGeneration,
-      firstClear.historyGeneration,
-      secondClear.historyGeneration,
-    ]).toEqual([undefined, 0, 10, 11]);
   });
 
   it("keeps a routine run's steps in its own session and its approval and ends in the thread's", async () => {

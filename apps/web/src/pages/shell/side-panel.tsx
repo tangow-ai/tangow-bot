@@ -7,7 +7,6 @@ import type {
   ComputerStatus,
   Group,
   Routine,
-  SpaceMemoryConfig,
   TaughtSkill,
   ThreadSnapshot,
 } from "@tangow/contracts";
@@ -59,7 +58,6 @@ export function SidePanel({
   refreshBots,
   activeRoutines,
   messagingProviders,
-  memoryProviderConfig,
   bots,
   groups,
   setGroups,
@@ -96,7 +94,6 @@ export function SidePanel({
   /** `null` until the open bot's routines are read. */
   activeRoutines: Routine[] | null;
   messagingProviders: string[];
-  memoryProviderConfig: SpaceMemoryConfig | null | undefined;
   bots: Bot[];
   groups: Group[];
   setGroups: Dispatch<SetStateAction<Group[]>>;
@@ -154,7 +151,6 @@ export function SidePanel({
               userId={userId}
               primary={pageBot.id === primaryBotId}
               routines={pageBot.id === active?.id ? activeRoutines : null}
-              memoryProviderConfigured={memoryProviderConfig != null}
               view={botPage}
               onView={onBotPage}
               onClose={() => setPanel(null)}

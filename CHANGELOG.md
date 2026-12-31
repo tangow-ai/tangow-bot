@@ -17,6 +17,10 @@ How to write an entry:
 
 ### 2026-12-26
 
+#### Reverted
+
+- Tangow now saves memories only in its own database. Upgrading deletes your saved Supermemory and Serenity keys, and bots stop reading facts from those services. To delete data held by either service, remove it from your account there.
+
 #### Fixed
 
 - Bots now wait for your confirmation before remembering a decision another bot reported.

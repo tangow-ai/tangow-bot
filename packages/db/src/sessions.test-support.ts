@@ -15,7 +15,6 @@ export async function stubbedDbSessions() {
     appendRewindInTransaction: vi.fn(async () => undefined),
     appendComputerControlInTransaction: vi.fn(async () => undefined),
     createSessionInTransaction: vi.fn(async (_tx: unknown, session: { id: string }) => session.id),
-    historyGeneration: vi.fn(async () => 0),
     threadOfSession: vi.fn(async (): Promise<string | null> => null),
   };
 }

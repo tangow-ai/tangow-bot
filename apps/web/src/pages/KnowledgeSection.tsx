@@ -29,10 +29,10 @@ function rowClass(open: boolean): string {
   return `w-full rounded-[11px] px-2.5 py-2.5 text-start ${open ? "bg-muted" : "hover:bg-muted"}`;
 }
 
-/** The space's shared memory documents, mounted in the Memory settings overlay. */
+/** The space's shared memory documents, shown in Settings. */
 export function SpaceMemorySection() {
   return (
-    <div className="mt-6" data-testid="space-memory-documents">
+    <div data-testid="space-memory-documents">
       <div className="mb-2 text-[12.5px] uppercase tracking-[0.08em] text-muted-foreground/80">
         <Trans>Shared documents</Trans>
       </div>

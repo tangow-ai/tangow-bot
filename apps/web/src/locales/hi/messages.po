@@ -572,10 +572,6 @@ msgstr "एक बार अनुमति दें"
 msgid "Allow purchase actions without asking"
 msgstr "खरीद कार्रवाइयों को बिना पूछे अनुमति दें"
 
-#: src/pages/memory-providers/SerenitySettingsForm.tsx:76
-msgid "Allow writing"
-msgstr ""
-
 #: src/components/AskCard.tsx:50
 msgid "Allowed once"
 msgstr "एक बार अनुमति दी गई"
@@ -840,7 +836,6 @@ msgid "Back to sign in"
 msgstr "साइन इन पर वापस जाएँ"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:146
-#: src/pages/memory-providers/SupermemorySettingsForm.tsx:47
 msgid "Base URL"
 msgstr "बेस URL"
 
@@ -851,10 +846,6 @@ msgstr ""
 #: src/components/section-icon.tsx:48
 msgid "Beanies"
 msgstr ""
-
-#: src/pages/memory-providers/SerenitySettingsForm.tsx:48
-msgid "Bearer token"
-msgstr "बियरर टोकन"
 
 #: src/pages/model-settings/use-model-settings.ts:143
 msgid "Billed to your Anthropic account."
@@ -936,10 +927,6 @@ msgstr "बॉट काम कर रहे हैं"
 #. placeholder {0}: item.bots.map((bot) => bot.name).join(", ")
 #: src/pages/ComputerSettingsPanel.tsx:117
 msgid "Bots: {0}"
-msgstr ""
-
-#: src/pages/memory-providers/SerenitySettingsForm.tsx:63
-msgid "Brain label"
 msgstr ""
 
 #: src/pages/usage-settings.tsx:151
@@ -1159,7 +1146,6 @@ msgstr "छवि प्रीव्यू बंद करें"
 msgid "Close integrations"
 msgstr "इंटीग्रेशन बंद करें"
 
-#: src/pages/MemorySettingsOverlay.tsx:168
 #: src/pages/SettingsOverlay.tsx:158
 msgid "Close memory settings"
 msgstr "मेमोरी सेटिंग्स बंद करें"
@@ -1193,10 +1179,6 @@ msgstr "उपयोगकर्ता सेटिंग्स बंद कर
 #: src/pages/VoiceSettingsOverlay.tsx:141
 msgid "Close voice settings"
 msgstr "आवाज़ सेटिंग्स बंद करें"
-
-#: src/pages/memory-providers/SupermemorySettingsForm.tsx:39
-msgid "Cloud"
-msgstr "क्लाउड"
 
 #: src/components/AskCard.tsx:208
 msgid "Code"
@@ -1280,8 +1262,6 @@ msgstr "पासवर्ड की पुष्टि करें"
 #: src/components/integrations/IntegrationSetup.tsx:175
 #: src/components/integrations/IntegrationSetup.tsx:207
 #: src/pages/DecisionModelSettingsPanel.tsx:178
-#: src/pages/memory-providers/SerenitySettingsForm.tsx:107
-#: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:118
 #: src/pages/onboarding-integrations.tsx:139
 #: src/pages/ProvidersSettings.tsx:318
@@ -1312,7 +1292,6 @@ msgstr "MCP सर्वर “{name}” कनेक्ट करें"
 #: src/components/integrations/IntegrationSetup.tsx:118
 #: src/pages/DecisionModelSettingsPanel.tsx:100
 #: src/pages/McpOAuthCallback.tsx:54
-#: src/pages/MemorySettingsOverlay.tsx:191
 #: src/pages/onboarding-integrations.tsx:135
 #: src/pages/ProvidersSettings.tsx:186
 #: src/pages/ProvidersSettings.tsx:222
@@ -1340,8 +1319,6 @@ msgstr "कनेक्टेड। इसके टूल आपके अग�
 #: src/components/integrations/IntegrationSetup.tsx:148
 #: src/components/integrations/IntegrationSetup.tsx:241
 #: src/pages/DecisionModelSettingsPanel.tsx:178
-#: src/pages/memory-providers/SerenitySettingsForm.tsx:107
-#: src/pages/memory-providers/SupermemorySettingsForm.tsx:82
 #: src/pages/onboarding-integrations.tsx:106
 #: src/pages/Onboarding.tsx:375
 #: src/pages/ProvidersSettings.tsx:314
@@ -1466,11 +1443,6 @@ msgstr ""
 msgid "Could not connect"
 msgstr "कनेक्ट नहीं हो सका"
 
-#. placeholder {0}: registration.name
-#: src/pages/MemorySettingsOverlay.tsx:119
-msgid "Could not connect {0}"
-msgstr "{0} कनेक्ट नहीं हो सका"
-
 #: src/pages/DecisionModelSettingsPanel.tsx:68
 msgid "Could not connect OpenRouter"
 msgstr ""
@@ -1528,10 +1500,6 @@ msgstr "स्किल हटाई नहीं जा सकी"
 #: src/pages/shell/dialogs.tsx:555
 msgid "Could not delete space"
 msgstr ""
-
-#: src/pages/MemorySettingsOverlay.tsx:133
-msgid "Could not disconnect memory provider"
-msgstr "मेमोरी प्रोवाइडर डिस्कनेक्ट नहीं हो सका"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:82
 msgid "Could not disconnect OpenRouter"
@@ -1791,10 +1759,6 @@ msgstr ""
 msgid "Could not update reaction"
 msgstr "रिएक्शन अपडेट नहीं हो सका"
 
-#: src/pages/MemorySettingsOverlay.tsx:147
-msgid "Could not update the default memory scope"
-msgstr "डिफ़ॉल्ट मेमोरी स्कोप अपडेट नहीं हो सका"
-
 #: src/pages/AccountProfileSettings.tsx:59
 msgid "Could not update your photo"
 msgstr ""
@@ -2005,10 +1969,6 @@ msgstr "डिफ़ॉल्ट"
 msgid "Default ({0})"
 msgstr ""
 
-#: src/pages/MemorySettingsOverlay.tsx:38
-msgid "Default scope"
-msgstr "डिफ़ॉल्ट स्कोप"
-
 #: src/pages/bot-page/BotPage.tsx:394
 #: src/pages/BotContextMenu.tsx:236
 #: src/pages/custom-apps/CustomApps.tsx:348
@@ -2132,14 +2092,12 @@ msgstr ""
 
 #: src/pages/custom-apps/CustomApps.tsx:327
 #: src/pages/DecisionModelSettingsPanel.tsx:113
-#: src/pages/MemorySettingsOverlay.tsx:211
 #: src/pages/ProvidersSettings.tsx:331
 #: src/pages/ProvidersSettings.tsx:390
 msgid "Disconnect"
 msgstr "डिस्कनेक्ट करें"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:113
-#: src/pages/MemorySettingsOverlay.tsx:211
 #: src/pages/ProvidersSettings.tsx:329
 msgid "Disconnecting…"
 msgstr "डिस्कनेक्ट हो रहा है…"
@@ -2655,10 +2613,6 @@ msgstr "निर्णय मॉडल सेट करके क्रिय�
 msgid "In progress"
 msgstr ""
 
-#: src/pages/bot-page/KnowledgeTab.tsx:138
-msgid "Inherit default"
-msgstr "डिफ़ॉल्ट का पालन करें"
-
 #: src/components/AgentSteps.tsx:96
 msgid "Input"
 msgstr "इनपुट"
@@ -2674,10 +2628,6 @@ msgstr ""
 #: src/pages/PluginsOverlay.tsx:168
 msgid "Installed integrations"
 msgstr "इंस्टॉल किए गए इंटीग्रेशन"
-
-#: src/pages/memory-providers/SupermemorySettingsForm.tsx:61
-msgid "Instance API key"
-msgstr "इंस्टेंस API कुंजी"
 
 #: src/pages/bot-page/RoutineCreateForm.tsx:92
 #: src/pages/bot-page/RoutineDetail.tsx:139
@@ -2715,11 +2665,6 @@ msgstr "अंतराल इकाई"
 #: src/pages/SpaceGeneralSettings.tsx:300
 msgid "Invite"
 msgstr ""
-
-#: src/pages/bot-page/KnowledgeTab.tsx:139
-#: src/pages/MemorySettingsOverlay.tsx:49
-msgid "Isolated"
-msgstr "पृथक"
 
 #: src/pages/shell/dialogs.tsx:441
 msgid "Its conversation, files, and routines will be permanently deleted. Bots it created stay in your list."
@@ -2834,10 +2779,6 @@ msgstr "पुराने संदेश लोड करें"
 msgid "Loading integrations…"
 msgstr "इंटीग्रेशन लोड हो रहे हैं…"
 
-#: src/pages/MemorySettingsOverlay.tsx:186
-msgid "Loading memory settings…"
-msgstr "मेमोरी सेटिंग्स लोड हो रही हैं…"
-
 #: src/pages/model-settings/model-detail.tsx:325
 #: src/pages/ModelSettingsPanel.tsx:30
 msgid "Loading model catalog…"
@@ -2867,10 +2808,6 @@ msgstr "आवाज़ प्रोवाइडर्स लोड हो र�
 msgid "Loading…"
 msgstr "लोड हो रहा है…"
 
-#: src/pages/memory-providers/SupermemorySettingsForm.tsx:39
-msgid "Local"
-msgstr "लोकल"
-
 #: src/pages/shell/user-menu.tsx:95
 msgid "Log out"
 msgstr "लॉग आउट"
@@ -2891,11 +2828,6 @@ msgstr "सुनिश्चित करें कि इस कंप्य�
 #: src/pages/SpaceGeneralSettings.tsx:43
 msgid "Manage messaging settings"
 msgstr "मैसेजिंग सेटिंग्स प्रबंधित करें"
-
-#: src/pages/MemorySettingsOverlay.tsx:163
-#: src/pages/MemorySettingsOverlay.tsx:177
-msgid "Manage the Space semantic memory provider."
-msgstr "वर्कस्पेस के सिमेंटिक मेमोरी प्रोवाइडर को प्रबंधित करें।"
 
 #: src/pages/BotContextMenu.tsx:193
 #: src/pages/BotContextMenu.tsx:250
@@ -2920,10 +2852,6 @@ msgstr "प्रति अनुरोध अधिकतम इमेज"
 msgid "Maximum output tokens"
 msgstr "अधिकतम आउटपुट टोकन"
 
-#: src/pages/memory-providers/SerenitySettingsForm.tsx:34
-msgid "MCP endpoint"
-msgstr ""
-
 #: src/pages/bot-page/model-options.ts:21
 #: src/pages/model-settings/model-detail.tsx:179
 msgid "Medium"
@@ -2946,15 +2874,9 @@ msgid "Members (pick {GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX})"
 msgstr "सदस्य ({GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX} चुनें)"
 
 #: src/pages/bot-page/KnowledgeTab.tsx:40
-#: src/pages/MemorySettingsOverlay.tsx:159
 #: src/pages/settings-sections.ts:43
 msgid "Memory"
 msgstr "मेमोरी"
-
-#: src/pages/bot-page/KnowledgeTab.tsx:129
-#: src/pages/bot-page/KnowledgeTab.tsx:133
-msgid "Memory scope"
-msgstr "मेमोरी स्कोप"
 
 #: src/pages/shell/composer-pickers.tsx:149
 msgid "Mentions"
@@ -3471,10 +3393,6 @@ msgstr "या एक API कुंजी कनेक्ट करें"
 msgid "Or paste an API key"
 msgstr "या एक API कुंजी पेस्ट करें"
 
-#: src/pages/memory-providers/SupermemorySettingsForm.tsx:61
-msgid "Organization API key"
-msgstr "संगठन API कुंजी"
-
 #: src/pages/shell/library.tsx:418
 msgid "Other"
 msgstr "अन्य"
@@ -3609,7 +3527,6 @@ msgstr "प्रोफ़ाइल"
 msgid "Profile photo"
 msgstr ""
 
-#: src/pages/MemorySettingsOverlay.tsx:219
 #: src/pages/Onboarding.tsx:445
 msgid "Provider"
 msgstr "प्रोवाइडर"
@@ -3649,14 +3566,6 @@ msgstr "केवल पढ़ने योग्य"
 #: src/pages/model-settings/routing-settings.tsx:120
 msgid "Reasoning effort"
 msgstr "रीज़निंग प्रयास"
-
-#: src/pages/memory-providers/SerenitySettingsForm.tsx:94
-msgid "Recall and write"
-msgstr ""
-
-#: src/pages/memory-providers/SerenitySettingsForm.tsx:85
-msgid "Recall only"
-msgstr ""
 
 #: src/components/ask/QuestionCard.tsx:164
 msgid "Recommended"
@@ -4230,11 +4139,6 @@ msgstr ""
 msgid "Share {0}"
 msgstr ""
 
-#: src/pages/bot-page/KnowledgeTab.tsx:140
-#: src/pages/MemorySettingsOverlay.tsx:49
-msgid "Shared"
-msgstr "साझा"
-
 #: src/pages/shell/dialogs.tsx:137
 msgid "Shared chat with 2-6 bots. They all reply in the same thread."
 msgstr ""
@@ -4528,10 +4432,6 @@ msgstr ""
 #: src/components/SoftwareUpdateSection.tsx:212
 msgid "The API did not come back. Refresh this page."
 msgstr "API वापस नहीं आया। इस पेज को रिफ़्रेश करें।"
-
-#: src/pages/MemorySettingsOverlay.tsx:245
-msgid "The selected memory provider is not available in this build."
-msgstr "चयनित मेमोरी प्रोवाइडर इस बिल्ड में उपलब्ध नहीं है।"
 
 #: src/pages/bot-page/SettingDetails.tsx:189
 msgid "Thinking"

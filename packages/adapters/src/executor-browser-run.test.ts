@@ -189,7 +189,6 @@ async function runWithDecisionProvider(
     sandbox: { describe: () => ({ capabilities: { graphical: true } }) },
     browser,
     memory: { read: async () => ({ documents: [] }) },
-    memoryProviders: { resolve: async () => null },
     decisionProviders: { resolve },
     events: { append: vi.fn(async () => undefined), finalizeRun },
     jobs: { enqueue: vi.fn(async () => undefined) },

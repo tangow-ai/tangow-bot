@@ -112,7 +112,6 @@ export async function startWorkerRun<
   steps: ModelEmulatorStep[];
   memory?: MemoryStore;
   decisionProviders?: Parameters<typeof createRunExecutor>[0]["decisionProviders"];
-  memoryProviders?: Parameters<typeof createRunExecutor>[0]["memoryProviders"];
   databaseUrl?: string;
   tools?: ConnectorProvider;
   /** Values the controller masks wherever the model would see them. */
@@ -329,7 +328,6 @@ export async function startWorkerRun<
       artifacts: new LocalArtifactStore(dataDir),
       memory: options.memory ?? emptyMemory,
       decisionProviders: options.decisionProviders,
-      memoryProviders: options.memoryProviders ?? { resolve: async () => null },
       secretStore,
       jobs: new InMemoryJobQueue(),
       skillLock: createInMemorySkillLock(),
@@ -431,7 +429,6 @@ export async function startWorkerRun<
         runtime: current.runtime,
         secretStore,
         memory: options.memory ?? emptyMemory,
-        memoryProviders: options.memoryProviders ?? { resolve: async () => null },
         workers: current.lifecycle,
       })["history.compact"]({ threadId: thread.id, historyBudget });
     },

@@ -20,8 +20,6 @@ function fixture(options: {
   trigger?: string;
   scripted?: boolean;
   tools?: string[];
-  /** The person set up semantic memory, so their own facts go to `save_memory`. */
-  semantic?: boolean;
 }) {
   const run = {
     id: "run-1",
@@ -72,7 +70,6 @@ function fixture(options: {
         name: "Notes",
         title: "Notes",
         description: "",
-        memoryScope: null,
         computerId: "computer-1",
         computer: { id: "computer-1", scope: "dedicated" },
       })),
@@ -150,10 +147,6 @@ function fixture(options: {
   const read = vi.fn(async ({ scope }: { scope: string }) => ({
     documents: [{ path: "MEMORY.md", revision: 1, content: `${scope}-canary` }],
   }));
-  const recall = vi.fn(async () => ({
-    ok: true,
-    value: [{ memory: "semantic-canary", score: 1 }],
-  }));
   const finalizeRun = vi.fn(async () => ({ continuationRunId: null }));
   const results: unknown[] = [];
   const runtimeRun = vi.fn(async function* (request: AgentRunRequest) {
@@ -175,20 +168,6 @@ function fixture(options: {
     },
     sandbox: { describe: () => ({ capabilities: { graphical: false } }) },
     memory: { read, commit },
-    memoryProviders: {
-      resolve: async () =>
-        options.semantic
-          ? {
-              defaultScope: "isolated" as const,
-              provider: {
-                describe: () => ({ capabilities: { recall: true, save: true } }),
-                recall,
-                save: vi.fn(),
-                purgeHistory: vi.fn(),
-              },
-            }
-          : null,
-    },
     events: {
       append: vi.fn(async () => undefined),
       pauseRunForInput: vi.fn(async () => true),
@@ -206,7 +185,6 @@ function fixture(options: {
     execute,
     results,
     read,
-    recall,
     commit,
     scratchpad: prisma.scratchpadItem.findMany,
     async run() {
@@ -217,7 +195,6 @@ function fixture(options: {
         offersTeam: Boolean(
           (remember.inputSchema as { properties: Record<string, unknown> }).properties.team,
         ),
-        description: remember.description,
       };
     },
   };
@@ -229,18 +206,12 @@ describe("remember on a shared bot", () => {
       visibility: "space",
       runUserId: "owner",
       trigger: "bot_message",
-      semantic: true,
-      tools: ["remember", "save_memory"],
     });
     const request = await f.execute();
     const names = request.tools.map((tool) => tool.name);
-    expect(names).toContain("recall_memory");
+    expect(request.prompt).toContain("bot-canary");
     expect(names).not.toContain("remember");
-    expect(names).not.toContain("save_memory");
-    expect(f.results).toEqual([
-      { error: expect.stringContaining("unavailable") },
-      { error: expect.stringContaining("unavailable") },
-    ]);
+    expect(f.results).toEqual([{ error: expect.stringContaining("unavailable") }]);
     expect(f.commit).not.toHaveBeenCalled();
   });
 
@@ -267,25 +238,12 @@ describe("remember on a shared bot", () => {
       offersTeam: false,
     });
   });
-
-  it("keeps remember for the team when the owner's own facts go to semantic memory", async () => {
-    const f = fixture({ visibility: "space", runUserId: "owner", args: {}, semantic: true });
-
-    await expect(f.run()).resolves.toEqual({
-      saved: { scope: "team", as: "owner", sourceRunId: "run-1" },
-      offersTeam: false,
-      description: expect.stringContaining("everyone who uses this bot"),
-    });
-  });
 });
 
 describe("memory isolation in group chats", () => {
-  const shared = { visibility: "space", runUserId: "owner", semantic: true };
+  const shared = { visibility: "space", runUserId: "owner" };
   const tools = [
     "remember",
-    "recall_memory",
-    "save_memory",
-    "forget_memory",
     "scratchpad_list",
     "scratchpad_add",
     "scratchpad_update",
@@ -295,7 +253,7 @@ describe("memory isolation in group chats", () => {
 
   it("keeps all memory sources and tools in a private conversation", async () => {
     const request = await fixture(shared).execute();
-    for (const source of ["user", "bot", "team", "scratchpad", "semantic"]) {
+    for (const source of ["user", "bot", "team", "scratchpad"]) {
       expect(request.prompt).toContain(`${source}-canary`);
     }
     expect(request.tools.map((tool) => tool.name)).toEqual(expect.arrayContaining(tools));
@@ -303,7 +261,10 @@ describe("memory isolation in group chats", () => {
   });
 
   it("keeps memory out of a linked channel on the bot's own thread", async () => {
-    const request = await fixture({ ...shared, channelId: "channel-1", tools: [] }).execute();
+    const f = fixture({ ...shared, channelId: "channel-1" });
+    const request = await f.execute();
+    expect(f.commit).not.toHaveBeenCalled();
+    expect(f.results).toEqual([{ error: expect.stringContaining("unavailable") }]);
     expect(JSON.stringify(request)).not.toContain("-canary");
   });
 
@@ -315,7 +276,6 @@ describe("memory isolation in group chats", () => {
       expect(JSON.stringify(request)).not.toContain("-canary");
       expect(f.read).not.toHaveBeenCalled();
       expect(f.scratchpad).not.toHaveBeenCalled();
-      expect(f.recall).not.toHaveBeenCalled();
       const names = request.tools.map((tool) => tool.name);
       for (const name of tools) {
         expect(names).not.toContain(name);

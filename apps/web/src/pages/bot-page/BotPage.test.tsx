@@ -120,7 +120,6 @@ async function render(
           userId="user-1"
           primary={false}
           routines={routines}
-          memoryProviderConfigured={false}
           view={view}
           onView={onView}
           onClose={vi.fn()}

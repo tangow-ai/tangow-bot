@@ -432,8 +432,6 @@ const EntryShapes = z.discriminatedUnion("type", [
     type: z.literal("rewind"),
     payload: z.object({
       reason: z.string().optional(),
-      /** It cut a turn a compaction on the chain had summarized, so it starts a history generation. */
-      cutsSummary: z.literal(true).optional(),
     }),
   }),
   z.object({

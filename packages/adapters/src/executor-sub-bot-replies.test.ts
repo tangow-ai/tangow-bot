@@ -149,7 +149,6 @@ describe("a sub-bot's follow-up in a thread", () => {
       runtime: { describe: () => ({ capabilities: { scripted: false } }), run: runtimeRun },
       sandbox: { describe: () => ({ capabilities: { graphical: false } }) },
       memory: { read: async () => ({ documents: [] }) },
-      memoryProviders: { resolve: async () => null },
       events: createThreadEvents(prisma),
       jobs: { enqueue: async () => undefined },
       secrets: [],

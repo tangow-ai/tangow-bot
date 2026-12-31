@@ -1,4 +1,4 @@
-import type { AgentRunRequest, SemanticMemoryRecallRequest } from "@tangow/adapter-kit";
+import type { AgentRunRequest } from "@tangow/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
 import type * as ComputerLifecycleModule from "./computer-lifecycle.js";
 import { createRunExecutor } from "./executor.js";
@@ -46,7 +46,6 @@ function fixture(runUserId = "user-1", timezones: Record<string, string> = {}) {
         name: "Assistant",
         title: "Assistant",
         description: "Test assistant",
-        memoryScope: "isolated",
         computerId: "computer-1",
         computer: { id: "computer-1", scope: "dedicated" },
       })),
@@ -101,10 +100,6 @@ function fixture(runUserId = "user-1", timezones: Record<string, string> = {}) {
     },
   };
   const resolveDecisions = vi.fn(async () => null);
-  const recall = vi.fn(async (_request: SemanticMemoryRecallRequest) => ({
-    ok: true as const,
-    value: [{ memory: "Ava decided to ship behind a feature flag.", score: 0.9 }],
-  }));
   const runtimeRun = vi.fn(async function* () {
     yield { type: "done" as const, text: "Done" };
   });
@@ -114,27 +109,6 @@ function fixture(runUserId = "user-1", timezones: Record<string, string> = {}) {
     runtime: { describe: () => ({ capabilities: { scripted: false } }), run: runtimeRun },
     sandbox: { describe: () => ({ capabilities: { graphical: false } }) },
     memory: { read: async () => ({ documents: [] }) },
-    memoryProviders: {
-      resolve: async () => ({
-        defaultScope: "isolated" as const,
-        provider: {
-          describe: () => ({
-            id: "test-memory",
-            contractVersion: "1",
-            adapterVersion: "1",
-            capabilities: {
-              recall: true,
-              save: true,
-              purgeHistory: true,
-              sharedScope: true,
-            } as const,
-          }),
-          recall,
-          save: vi.fn(),
-          purgeHistory: vi.fn(),
-        },
-      }),
-    },
     events: {
       append: vi.fn(async () => undefined),
       pauseRunForInput: vi.fn(async () => true),
@@ -145,7 +119,6 @@ function fixture(runUserId = "user-1", timezones: Record<string, string> = {}) {
     secrets: [],
   } as unknown as Parameters<typeof createRunExecutor>[0]);
   return {
-    recall,
     resolveDecisions,
     runtimeRun,
     async run() {
@@ -155,39 +128,14 @@ function fixture(runUserId = "user-1", timezones: Record<string, string> = {}) {
   };
 }
 
-describe("automatic semantic recall", () => {
-  it("recalls durable memory on a thread that was never compacted", async () => {
-    const f = fixture();
-
-    await f.run();
-
-    expect(f.recall).toHaveBeenCalledOnce();
-    const [request] = f.recall.mock.calls[0]!;
-    expect(request.query).toBe("What did Ava decide?");
-    expect(request.scope).toBe("isolated");
-    // No compaction yet, so the provider must not be pointed at a history generation.
-    expect(request).not.toHaveProperty("historyGeneration");
-    expect(request.limit).toBeGreaterThan(0);
-
-    const [runtimeRequest] = f.runtimeRun.mock.calls[0]! as unknown as [AgentRunRequest];
-    expect(runtimeRequest.history).toEqual([]);
-    expect(runtimeRequest.prompt).toContain(
-      "<recalled_memory>\n- Ava decided to ship behind a feature flag.\n</recalled_memory>\n\nWhat did Ava decide?",
-    );
-  });
-});
-
-describe("semantic memory and decisions on a shared bot", () => {
-  it("serve none of a member's runs, even with a connection the member set up", async () => {
-    // The resolvers answer for anyone here, as for a member who set up the Space's connection.
+describe("decisions on a shared bot", () => {
+  it("skips decisions even for a member who set up the connection", async () => {
     const f = fixture("member-1");
 
     await f.run();
 
-    expect(f.recall).not.toHaveBeenCalled();
     expect(f.resolveDecisions).not.toHaveBeenCalled();
     const [request] = f.runtimeRun.mock.calls[0]! as unknown as [AgentRunRequest];
-    expect(request.tools.map((tool) => tool.name)).not.toContain("recall_memory");
     expect(request.tools.map((tool) => tool.name)).toContain("remember");
   });
 });
