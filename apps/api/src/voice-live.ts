@@ -2,6 +2,7 @@ import type { ReadableStreamDefaultController } from "node:stream/web";
 import { ReadableStream } from "node:stream/web";
 import { ORPCError } from "@orpc/server";
 import type { AdapterContext, LiveVoiceSession } from "@tangow/adapter-kit";
+import { LiveVoiceError } from "@tangow/adapter-kit";
 import type { Actor, LiveVoiceInput, LiveVoiceStreamEvent } from "@tangow/contracts";
 import {
   LIVE_VOICE_HEARTBEAT_MS,
@@ -10,6 +11,7 @@ import {
 } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
 import { createRepos, IsolationError } from "@tangow/db";
+import { getLogger } from "@tangow/logging";
 import type { sendVoiceMessage } from "./router.js";
 import { settleWithTimeout } from "./team-chat-startup.js";
 import { voiceContext } from "./voice.js";
@@ -18,7 +20,10 @@ import type { voiceLoop } from "./voice-loop.js";
 const IDLE_MS = 2 * 60_000;
 const CLOSE_TIMEOUT_MS = 2_000;
 type Reason = Extract<LiveVoiceStreamEvent, { type: "ended" }>["reason"];
-type Open = (input: LiveVoiceInput, context: AdapterContext) => Promise<LiveVoiceSession>;
+type Open = (
+  request: { name: string; sdpOffer: string },
+  context: AdapterContext,
+) => Promise<LiveVoiceSession>;
 
 export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
   const active = new Map<string, (reason: Reason) => Promise<void>>();
@@ -91,7 +96,12 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
     }
 
     async function run() {
-      session = await open(input, voiceContext(actor, controller.signal));
+      try {
+        const request = { name: bot.name, sdpOffer: input.sdpOffer };
+        session = await open(request, voiceContext(actor, controller.signal));
+      } catch (error) {
+        return unopened(error);
+      }
       if (controller.signal.aborted) return await session.close();
       clearTimeout(opening);
       output.enqueue({ type: "ready", sdpAnswer: session.sdpAnswer });
@@ -108,6 +118,13 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
       return stop("failure");
     }
 
+    function unopened(error?: unknown) {
+      if (controller.signal.aborted) return;
+      const status = error instanceof LiveVoiceError ? error.status : undefined;
+      getLogger().warn("live voice could not open", { status });
+      return failed();
+    }
+
     return new ReadableStream<LiveVoiceStreamEvent>({
       start(stream) {
         output = stream;
@@ -115,7 +132,7 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
         active.set(actor.userId, stop);
         signal.addEventListener("abort", abort);
         limit = setTimeout(() => void stop("limit"), LIVE_VOICE_MAX_DURATION_MS);
-        opening = setTimeout(failed, LIVE_VOICE_SIGNAL_TIMEOUT_MS);
+        opening = setTimeout(unopened, LIVE_VOICE_SIGNAL_TIMEOUT_MS);
         void run().then(failed, failed);
       },
       cancel: () => stop("cancel"),

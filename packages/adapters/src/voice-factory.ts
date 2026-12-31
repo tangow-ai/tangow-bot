@@ -1,4 +1,6 @@
 import type { VoiceProvider } from "@tangow/adapter-kit";
+import type { VoiceCatalogEntry } from "@tangow/contracts";
+import { CODEX_CONNECTION_PROVIDER } from "@tangow/contracts";
 import { CartesiaVoiceProvider } from "./cartesia-voice.js";
 import { ElevenLabsVoiceProvider } from "./elevenlabs-voice.js";
 import { FishAudioVoiceProvider } from "./fish-audio-voice.js";
@@ -17,6 +19,7 @@ export const VOICE_CATALOG = [
     name: "OpenAI",
     description: "Simple TTS plus Whisper-class transcription. Reuse an OpenAI key.",
     transcribe: true,
+    live: { subscription: CODEX_CONNECTION_PROVIDER },
   },
   {
     id: "cartesia",
@@ -41,7 +44,13 @@ export function scriptedVoiceEnabled() {
   return process.env.AGENT_RUNTIME === "scripted";
 }
 
-export function listVoiceCatalog() {
+type ServerVoiceCatalogEntry = VoiceCatalogEntry & {
+  id: VoiceProviderId;
+  /** What opens a live session: the person's voice key, or their sign-in with a model provider. */
+  live?: { key: true; subscription?: never } | { key?: never; subscription: string };
+};
+
+export function listVoiceCatalog(): ServerVoiceCatalogEntry[] {
   return scriptedVoiceEnabled()
     ? [...VOICE_CATALOG, SCRIPTED_VOICE_CATALOG_ENTRY]
     : [...VOICE_CATALOG];

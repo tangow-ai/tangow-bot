@@ -1,22 +1,25 @@
 import { ORPCError } from "@orpc/server";
 import type { AdapterContext } from "@tangow/adapter-kit";
+import { LiveVoiceError } from "@tangow/adapter-kit";
 import type { EncryptedSecretStore } from "@tangow/adapters";
 import {
   createVoiceProvider,
   isVoiceProviderId,
+  languageName,
   listVoiceCatalog,
   MAX_SPEAK_CHARS,
   MAX_TRANSCRIBE_BYTES,
   NoVoiceConfigured,
-  scriptedVoiceEnabled,
+  subscriptionToken,
   voiceCatalogEntry,
 } from "@tangow/adapters";
 import type { Actor, VoiceCredential, VoiceStatus } from "@tangow/contracts";
-import { toUtterances } from "@tangow/core";
+import { liveVoiceInstructions, toUtterances } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
 import {
   deleteUnreferencedCredentialSecret,
   findDefaultVoiceCredential,
+  findModelCredential,
   findVoiceCredential,
   IsolationError,
   newestVoiceCredentialOrder,
@@ -53,18 +56,62 @@ export function catalogEntry(provider: string) {
   return voiceCatalogEntry(provider);
 }
 
-/** Scripted is the only live provider so far, and only for a person who selected it. */
-export function liveVoiceAvailable(cred: { provider: string } | null): boolean {
-  return cred?.provider === "scripted" && scriptedVoiceEnabled();
+type VoiceScope = Pick<Actor, "userId" | "spaceId">;
+
+/** The live voice a person can open with their own key or sign-in. Reads no secret. */
+export async function findLiveVoice({ prisma }: Pick<VoiceDeps, "prisma">, scope: VoiceScope) {
+  const catalog = listVoiceCatalog();
+  const cred = await findDefaultVoiceCredential(prisma, scope);
+  const keyed = catalog.find(({ id, live }) => id === cred?.provider && live?.key);
+  if (keyed) return { provider: keyed.id };
+  for (const { id, live } of catalog) {
+    const subscription = live?.subscription;
+    if (subscription && (await findModelCredential(prisma, scope, subscription)))
+      return { provider: id, subscription };
+  }
+  return null;
 }
 
-export function toVoiceStatus(cred: { provider: string; voiceId: string } | null): VoiceStatus {
+export async function openLiveVoice(
+  deps: VoiceDeps,
+  { name, sdpOffer }: { name: string; sdpOffer: string },
+  context: AdapterContext,
+) {
+  const voice = await findLiveVoice(deps, context);
+  if (!voice) throw new LiveVoiceError();
+  const { provider, subscription } = voice;
+  const kind = subscription ? "subscription" : "api-key";
+  const [token, user] = await Promise.all([
+    subscription
+      ? subscriptionToken({ prisma: deps.prisma, secretStore: deps.secrets }, context, subscription)
+      : loadVoiceCredential(deps, context, provider).then((loaded) => loaded?.apiKey),
+    deps.prisma.user.findUnique({ where: { id: context.userId }, select: { locale: true } }),
+  ]);
+  const adapter = createVoiceProvider(provider);
+  if (!token || !adapter.openLiveSession) throw new LiveVoiceError();
+  const language = user?.locale ? languageName(user.locale) : undefined;
+  const instructions = liveVoiceInstructions({ name, language });
+  return adapter.openLiveSession({ credential: { kind, token }, sdpOffer, instructions }, context);
+}
+
+export async function loadVoiceStatus(deps: Pick<VoiceDeps, "prisma">, scope: VoiceScope) {
+  const [cred, live] = await Promise.all([
+    findDefaultVoiceCredential(deps.prisma, scope),
+    findLiveVoice(deps, scope),
+  ]);
+  return toVoiceStatus(cred, live !== null);
+}
+
+export function toVoiceStatus(
+  cred: { provider: string; voiceId: string } | null,
+  live: boolean,
+): VoiceStatus {
   const entry = cred ? catalogEntry(cred.provider) : undefined;
   return {
     configured: Boolean(cred),
     ready: Boolean(cred?.voiceId),
     transcribe: Boolean(entry?.transcribe && cred),
-    live: liveVoiceAvailable(cred),
+    live,
     provider: cred?.provider ?? null,
     voiceId: cred?.voiceId ?? "",
   };
@@ -90,7 +137,7 @@ export async function loadDefaultVoiceCredential(deps: VoiceDeps, actor: Actor) 
   return loadVoiceCredential(deps, actor);
 }
 
-export async function loadVoiceCredential(deps: VoiceDeps, actor: Actor, provider?: string) {
+export async function loadVoiceCredential(deps: VoiceDeps, actor: VoiceScope, provider?: string) {
   const cred = provider
     ? await findVoiceCredential(deps.prisma, actor, provider)
     : await findDefaultVoiceCredential(deps.prisma, actor);

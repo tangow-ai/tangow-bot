@@ -161,7 +161,6 @@ import {
   createThreadMessageInTransaction,
   deleteEmptySpaceForMember,
   deleteUnreferencedCredentialSecret,
-  findDefaultVoiceCredential,
   findModelCategories,
   findModelCredential,
   findSpaceDecisionConfig,
@@ -302,14 +301,14 @@ import {
 } from "./thread-target.js";
 import {
   disconnectVoiceCredential,
+  findLiveVoice,
   listVoiceCatalog,
-  liveVoiceAvailable,
   loadDefaultVoiceCredential,
   loadVoiceCredential,
+  loadVoiceStatus,
   persistVoiceCredential,
   prepareVoice,
   toVoiceCredential,
-  toVoiceStatus,
   voiceContext,
 } from "./voice.js";
 import type { createLiveVoiceSessions } from "./voice-live.js";
@@ -5157,13 +5156,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
     },
     voice: {
       catalog: authed.voice.catalog.handler(async () => listVoiceCatalog()),
-      status: authed.voice.status.handler(async ({ context }) => {
-        const cred = await findDefaultVoiceCredential(deps.prisma, context.actor);
-        return toVoiceStatus(cred);
-      }),
+      status: authed.voice.status.handler(async ({ context }) =>
+        loadVoiceStatus(deps, context.actor),
+      ),
       live: authed.voice.live.handler(async ({ context, input }) => {
-        const cred = await findDefaultVoiceCredential(deps.prisma, context.actor);
-        if (!liveVoiceAvailable(cred)) throw new ORPCError("BAD_REQUEST");
+        if (!(await findLiveVoice(deps, context.actor))) throw new ORPCError("BAD_REQUEST");
         const stream = await deps.liveVoice.start(
           context.actor,
           input,
@@ -5203,7 +5200,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         disconnectVoiceCredential(deps, context.actor, { provider: input.provider }),
       ),
       setVoice: authed.voice.setVoice.handler(async ({ context, input }) => {
-        const cred = await withSerializableRetry(() =>
+        await withSerializableRetry(() =>
           deps.prisma.$transaction(
             async (tx) => {
               const found = input.provider
@@ -5227,12 +5224,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
               }
               // Picking a voice also makes its provider the one speak/transcribe use.
               await selectSpaceVoicePreference(tx, context.actor, found.id, input.voiceId);
-              return { ...found, voiceId: input.voiceId, isDefault: true };
             },
             { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
           ),
         );
-        return toVoiceStatus(cred);
+        return loadVoiceStatus(deps, context.actor);
       }),
       voices: authed.voice.voices.handler(async ({ context, input }) => {
         const loaded = await loadDefaultVoiceCredential(deps, context.actor);

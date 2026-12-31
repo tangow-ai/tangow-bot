@@ -62,7 +62,6 @@ import {
   pushTokenPath,
   reconcileComputerUpdates,
   removeUserSkillDirs,
-  ScriptedVoiceProvider,
   SmtpEmailProvider,
   SpaceDecisionProviderResolver,
   toTeamChatInbound,
@@ -123,7 +122,7 @@ import {
   startTeamChatBridge,
   TEAM_CHAT_STARTUP_SHUTDOWN_MS,
 } from "./team-chat-startup.js";
-import { mountVoiceHttpRoutes } from "./voice.js";
+import { mountVoiceHttpRoutes, openLiveVoice } from "./voice.js";
 import { createLiveVoiceSessions } from "./voice-live.js";
 import { mountWebhookHttpRoutes } from "./webhook.js";
 
@@ -498,15 +497,8 @@ export async function createApp(
   const oauthEnabled = mcpOAuthEnabled(env);
   const oauthHandler = createMcpOAuthHandler(auth, prisma, env.authSecret, oauthEnabled);
   const externalAgents = createExternalAgents(prisma, env);
-  const liveVoice = createLiveVoiceSessions(prisma, (input, context) =>
-    new ScriptedVoiceProvider().openLiveSession(
-      {
-        credential: { kind: "api-key", token: "" },
-        instructions: "",
-        sdpOffer: input.sdpOffer,
-      },
-      context,
-    ),
+  const liveVoice = createLiveVoiceSessions(prisma, (request, context) =>
+    openLiveVoice({ prisma, secrets }, request, context),
   );
   const router = createRouter({
     liveVoice,
