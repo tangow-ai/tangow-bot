@@ -96,6 +96,7 @@ export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
     async function watch(runId: string, tracked: Tracked) {
       const cursor = await threadEventSeq(prisma, threadId);
       let shown: string | undefined;
+      let beforePause: string | undefined;
       async function refresh() {
         const run = await prisma.run.findUniqueOrThrow({
           where: { id: runId },
@@ -146,6 +147,7 @@ export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
           const hidden = (await hiddenPeerRunIds(prisma, [runId])).has(runId);
           let text = "";
           for (const message of messages.reverse()) {
+            if (message.id === beforePause) break;
             if ((message.midTurn || hidden) && !message.toPerson) continue;
             text = liveVoiceReply(message.blocks.filter((block) => block.kind !== "meta"));
             if (text) break;
@@ -156,6 +158,7 @@ export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
         tracked.working = run.status !== "waiting_input" && run.status !== "waiting_takeover";
         const oldest = tracked.requests[0];
         if (!oldest || tracked.working) return false;
+        beforePause = (await runMessages(prisma, runId)).at(-1)?.id;
         if (run.status === "waiting_takeover") {
           const event = await prisma.event.findFirst({
             where: { threadId, runId, type: "computer.takeover.requested" },
