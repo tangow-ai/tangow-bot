@@ -53,22 +53,27 @@ export async function connect(
     if (status !== 200) getLogger().warn("live voice could not end at the provider", { status });
   }
 
-  const { auth_token: token } = await post(
-    `${interaction}/auth_tokens`,
-    key,
-    { expire_time: new Date(Date.now() + TOKEN_LIFETIME_MS).toISOString() },
-    z.object({ auth_token: z.string().min(1) }),
-    signal,
-  );
-  // Negotiated with the key, the provider does not refuse new instructions from the app.
-  const { answer_sdp: sdpAnswer } = await post(
-    `${interaction}:webrtc?auth_token=${encodeURIComponent(token)}`,
-    {},
-    { offer_sdp: sdpOffer },
-    z.object({ answer_sdp: z.string().min(1) }),
-    signal,
-  );
-  return { sdpAnswer, remove };
+  try {
+    const { auth_token: token } = await post(
+      `${interaction}/auth_tokens`,
+      key,
+      { expire_time: new Date(Date.now() + TOKEN_LIFETIME_MS).toISOString() },
+      z.object({ auth_token: z.string().min(1) }),
+      signal,
+    );
+    // Negotiated with the key, the provider does not refuse new instructions from the app.
+    const { answer_sdp: sdpAnswer } = await post(
+      `${interaction}:webrtc?auth_token=${encodeURIComponent(token)}`,
+      {},
+      { offer_sdp: sdpOffer },
+      z.object({ answer_sdp: z.string().min(1) }),
+      signal,
+    );
+    return { sdpAnswer, remove };
+  } catch (error) {
+    void remove();
+    throw error;
+  }
 }
 
 async function post<T>(
