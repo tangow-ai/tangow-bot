@@ -494,10 +494,6 @@ msgstr ""
 msgid "{bot} can't reply until you reconnect its model's account."
 msgstr ""
 
-#: src/pages/CallView.tsx:365
-msgid "{botName} is speaking"
-msgstr ""
-
 #: src/pages/shell/computer-preview.tsx:98
 msgid "{botName}’s computer"
 msgstr "Компьютер {botName}"
@@ -840,10 +836,6 @@ msgstr "Ответ"
 msgid "Answer {answerName}…"
 msgstr ""
 
-#: src/pages/CallView.tsx:396
-msgid "Answer in text"
-msgstr ""
-
 #: src/components/AskCard.tsx:47
 #: src/components/AskCard.tsx:84
 msgid "Answered"
@@ -903,11 +895,6 @@ msgstr "Границы одобрения"
 #: src/pages/shell/message-cards.tsx:295
 msgid "Approve"
 msgstr "Утвердить"
-
-#: src/pages/CallView.tsx:72
-#: src/pages/CallView.tsx:73
-msgid "Approve it in the chat, or say no to cancel."
-msgstr "Подтвердите в чате или скажите «нет», чтобы отменить."
 
 #: src/pages/shell/message-cards.tsx:286
 msgid "Approve this server to let your agent use its tools."
@@ -1967,11 +1954,6 @@ msgstr "Не удалось сохранить этот выбор."
 msgid "Could not send reset email"
 msgstr "Не удалось отправить электронное письмо для сброса"
 
-#: src/pages/CallView.tsx:183
-#: src/pages/CallView.tsx:197
-msgid "Could not send that"
-msgstr "Не удалось отправить это"
-
 #: src/components/teach/TeachComputerOverlay.tsx:169
 msgid "Could not start teaching"
 msgstr "Не удалось начать обучение"
@@ -2470,10 +2452,6 @@ msgstr "Электронная почта"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/CallView.tsx:418
-msgid "End call"
-msgstr ""
-
 #: src/pages/shell/voice-pill.tsx:63
 msgid "End voice"
 msgstr "Завершить голосовой режим"
@@ -2726,15 +2704,6 @@ msgstr "Обновления группы"
 #: src/pages/onboarding-integrations.tsx:100
 msgid "Hand it some tools."
 msgstr "Дайте ему инструменты."
-
-#: src/pages/CallView.tsx:70
-#: src/pages/CallView.tsx:71
-msgid "Hang up first, then enter the code on screen."
-msgstr "Сначала повесьте трубку, затем введите код на экране."
-
-#: src/pages/CallView.tsx:153
-msgid "Hang up, then enter the code on screen."
-msgstr "Повесьте трубку, затем введите код на экране."
 
 #: src/pages/bot-page/RoutineTriggers.tsx:391
 #: src/pages/bot-page/RoutineTriggers.tsx:394
@@ -3196,10 +3165,6 @@ msgstr ""
 msgid "Messaging"
 msgstr "Обмен сообщениями"
 
-#: src/pages/CallView.tsx:139
-msgid "Microphone failed"
-msgstr "Ошибка микрофона"
-
 #: src/pages/bot-page/model-options.ts:23
 #: src/pages/model-settings/model-detail.tsx:177
 msgid "Minimal"
@@ -3284,10 +3249,6 @@ msgstr "Переместите их в свою общую память."
 #: src/pages/BotContextMenu.tsx:184
 msgid "Move to"
 msgstr "Переместить в"
-
-#: src/pages/CallView.tsx:408
-msgid "Mute"
-msgstr ""
 
 #: src/pages/shell/voice-pill.tsx:41
 msgid "Mute microphone"
@@ -4262,11 +4223,6 @@ msgstr "Сохранение..."
 #: src/pages/shell/dialogs.tsx:268
 msgid "Saving…"
 msgstr "Сохранение…"
-
-#: src/pages/CallView.tsx:68
-#: src/pages/CallView.tsx:69
-msgid "Say yes or no, or answer in a sentence."
-msgstr "Скажите «да» или «нет» или ответьте предложением."
 
 #: src/pages/shell/thread-header.tsx:167
 #: src/pages/shell/thread-header.tsx:168

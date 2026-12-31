@@ -5,7 +5,7 @@ import { z } from "zod";
 import { readBodyCapped } from "./web-ssrf.js";
 
 const SERVICE = "https://generativelanguage.googleapis.com/v1beta/interactions";
-const MODEL = "gemini-live-1";
+export const MODEL = "gemini-live-1";
 const VOICE = "Fola";
 export const TOOL_NAME = "ask_backend";
 const TOOL = {

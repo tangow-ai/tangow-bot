@@ -467,7 +467,6 @@ export const sizes = {
   stack: 20,
   message: 32,
   row: 28,
-  call: 120,
   hoverIcon: 28,
   quickReply: 32,
   composerIcon: 34,
@@ -498,7 +497,6 @@ export const sizes = {
   mobilePrimary: 56,
   /** Mobile: an action in a decision card's row, round or capsule (a mail draft's). */
   mobileAction: 48,
-  callButton: 52,
   /** The ring of a chosen option, or of an answer field being typed in. */
   selectedRing: 1.5,
   /** The composer's attachment thumbnail / file-tile height (both devices). */

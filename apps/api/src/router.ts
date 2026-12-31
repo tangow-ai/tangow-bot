@@ -301,6 +301,7 @@ import {
   VoiceInputRequired,
 } from "./thread-target.js";
 import {
+  canSpeak,
   disconnectVoiceCredential,
   findLiveVoice,
   listVoiceCatalog,
@@ -5224,7 +5225,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
                       orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
                     })
                   )?.credential;
-              if (!found) {
+              if (!found || !canSpeak(found.provider)) {
                 throw new ORPCError("BAD_REQUEST", { message: "Connect a voice provider first." });
               }
               // Picking a voice also makes its provider the one speak/transcribe use.
@@ -5244,10 +5245,12 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             ? loaded
             : await loadVoiceCredential(deps, context.actor, providerId);
         if (!row) return [];
-        return createVoiceProvider(row.cred.provider).listVoices(
+        const provider = createVoiceProvider(row.cred.provider);
+        const listed = provider.listVoices?.(
           row.apiKey,
           voiceContext(context.actor, context.signal),
         );
+        return listed ?? [];
       }),
       prepare: authed.voice.prepare.handler(async ({ context, input }) =>
         prepareVoice(deps, context.actor, input),

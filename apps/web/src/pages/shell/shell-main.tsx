@@ -6,9 +6,8 @@ import { ATTACHMENT_MAX_BYTES } from "@tangow/contracts";
 import type { ComposerMention, SkillSourceBlock } from "@tangow/core";
 import { BotAvatar } from "@tangow/ui-web";
 import { Paperclip } from "lucide-react";
-import { lazy, Suspense, useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
-import { dictation } from "../../lib/dictation";
 import { rpc } from "../../lib/rpc";
 import { useUnchanged } from "../../lib/use-unchanged";
 import { Composer } from "./composer";
@@ -32,9 +31,7 @@ import type { Voice } from "./use-voice";
 
 const ATTACHMENT_MAX_MB = ATTACHMENT_MAX_BYTES / (1024 * 1024);
 
-const CallView = lazy(() => import("../CallView").then((module) => ({ default: module.CallView })));
-
-/** The conversation column: the call view over it, the thread header, transcript and composer. */
+/** The conversation column: the thread header, transcript and composer. */
 export function ShellMain({
   roster,
   store,
@@ -95,7 +92,6 @@ export function ShellMain({
   const { panel, setPanel, pickedBotId, showBotPage, panelOpen, panelSize } = panels;
   const { panelCoversColumn } = panels;
   const { voiceStatus } = voice;
-  const callOpen = voice.mode.kind === "call";
   const voiceOn = voice.live !== null;
   const { activeSnapshot, view } = thread;
   const { openCustomize, openSettings, setPeerConversation, runView, setRunView } = overlays;
@@ -161,33 +157,12 @@ export function ShellMain({
               : `flex-1 ${panelOpen ? (panelSize === "wide" ? "lg:pe-panel xl:pe-panel-wide" : "lg:pe-panel") : ""}`
         }`}
       >
-        {callOpen && active ? (
-          <Suspense fallback={null}>
-            {/* Above the composer (z-30), so it never hides Mute and End call. */}
-            <div className="rk-ambient absolute inset-0 z-40 flex flex-col">
-              <CallView
-                botId={active.id}
-                botName={active.name}
-                botColor={active.color}
-                botAvatarCharacter={active.avatarCharacter}
-                transcribe={Boolean(voiceStatus?.transcribe)}
-                // Older messages opened from a search are not what the call follows.
-                thread={activeSnapshot && !store.pinnedAroundRef.current ? thread.callThread : null}
-                onSend={send.sendMessage}
-                onFollowUp={send.followUpMessage}
-                onAnswer={send.answerCard}
-                onClose={voice.close}
-              />
-            </div>
-          </Suspense>
-        ) : null}
-        {/* Stays mounted behind an open call, or behind a panel that covers it
-          below `lg`, so the composer's draft and the thread's scroll
-          position survive, exactly as they did with the old dialog. */}
+        {/* Stays mounted behind a panel that covers it below `lg`, so the composer's
+          draft and the thread's scroll position survive. */}
         <div
           data-testid="conversation-column"
-          aria-hidden={callOpen || panelCoversColumn || undefined}
-          inert={callOpen || panelCoversColumn}
+          aria-hidden={panelCoversColumn || undefined}
+          inert={panelCoversColumn}
           data-dragging={draggingFiles ? "files" : undefined}
           {...dropHandlers}
           className="relative flex min-h-0 flex-1 flex-col"
@@ -219,24 +194,6 @@ export function ShellMain({
             onClose={yourTurn === "beside" ? onCloseBeside : undefined}
             liveVoice={voice.live}
             onResumeVoice={openLiveVoice}
-            onVoice={
-              !inGroup && active && !voiceOn
-                ? () => {
-                    // The composer's dictation and the call share the same
-                    // `Dictation` instance; starting the call must cancel a
-                    // dictation in progress first (the composer restores its
-                    // draft once it sees dictation get cut off from under it).
-                    dictation.stop("cancel");
-                    if (!voiceStatus?.ready || voice.voiceStatusRefresh.current) {
-                      openSettings(voiceStatus?.configured ? "voice" : "providers");
-                      return;
-                    }
-                    transcriptWindow.showLatest();
-                    voice.openCall();
-                  }
-                : undefined
-            }
-            voiceButtonRef={voice.voiceButtonRef}
           />
           <div className="mx-auto flex min-h-0 w-full max-w-thread flex-1 flex-col px-3.5">
             {!active && !activeGroup && initialBotsLoaded ? (

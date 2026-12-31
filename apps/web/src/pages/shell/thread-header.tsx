@@ -3,8 +3,8 @@ import { useLingui } from "@lingui/react/macro";
 import type { Bot, Group, ThreadSnapshot } from "@tangow/contracts";
 import { isWorkingStatus } from "@tangow/core";
 import { BackgroundTaskRing, BotAvatar, Button, cn, StackedAvatars } from "@tangow/ui-web";
-import { ChevronLeft, Monitor, Phone, Settings, X } from "lucide-react";
-import type { Dispatch, RefObject, SetStateAction } from "react";
+import { ChevronLeft, Monitor, Settings, X } from "lucide-react";
+import type { Dispatch, SetStateAction } from "react";
 import { useRef } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { desktopBridge } from "../../lib/desktop";
@@ -42,8 +42,6 @@ export function ThreadHeader({
   refreshThread,
   liveVoice,
   onResumeVoice,
-  onVoice,
-  voiceButtonRef,
   disabled,
   onClose,
 }: {
@@ -60,9 +58,6 @@ export function ThreadHeader({
   refreshThread: (id: string, signal?: AbortSignal) => Promise<ThreadSnapshot>;
   liveVoice?: LiveVoice | null;
   onResumeVoice?: () => void;
-  /** 1:1 conversations only — a group has no call, only the composer's dictation. */
-  onVoice?: () => void;
-  voiceButtonRef?: RefObject<HTMLButtonElement | null>;
   /** Same readiness logic as the composer's own buttons (e.g. a skill is being taught). */
   disabled?: boolean;
   /** Set when the conversation is open beside Your turn: closes it. */
@@ -171,21 +166,6 @@ export function ThreadHeader({
       <div className="flex shrink-0 items-center gap-2">
         {!inGroup && active && !shared && !onClose ? (
           <div className="rk-glass-control flex h-capsule shrink-0 items-center rounded-full p-0.5">
-            {onVoice ? (
-              <Button
-                ref={voiceButtonRef}
-                variant="roundIcon"
-                size="roundIcon"
-                data-testid="open-voice-call"
-                aria-label={t`Voice`}
-                title={t`Voice`}
-                disabled={disabled}
-                onClick={onVoice}
-                className={CAPSULE_BUTTON}
-              >
-                <Phone size={16} strokeWidth={1.8} aria-hidden="true" />
-              </Button>
-            ) : null}
             <Button
               variant="roundIcon"
               size="roundIcon"

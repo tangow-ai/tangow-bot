@@ -1,7 +1,6 @@
 import type { VoiceStatus } from "@tangow/contracts";
 import type { ThreadView } from "@tangow/core";
 import { isSecretAskBlock, speechFromBlocks } from "@tangow/core";
-import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { desktopBridge } from "../../lib/desktop";
 import { dictation } from "../../lib/dictation";
@@ -12,42 +11,34 @@ import { activeThreadRuns } from "../../lib/thread-events";
 import type { MessageItem } from "../../lib/thread-items";
 import { botIdOf } from "../../lib/thread-items";
 import { speaker } from "../../lib/tts";
-import type { Panel } from "./layout";
 import type { Roster } from "./use-roster";
 import { isWorking } from "./use-thread-view";
 
-type VoiceMode =
-  | { kind: "off" }
-  | { kind: "call" }
-  | { kind: "live"; phase: "opening" | "on" | "paused" };
+type VoiceMode = { kind: "off" } | { kind: "live"; phase: "opening" | "on" | "paused" };
 
-/** The bot's voice: readiness, the call view, voice mode, and reading replies aloud. */
+/** The bot's voice: readiness, voice mode, and reading replies aloud. */
 export function useVoice({
   roster,
   snapshot,
   view,
-  setPanel,
   hidden,
 }: {
   roster: Roster;
   snapshot: ThreadState | null;
   view: ThreadView;
-  setPanel: Dispatch<SetStateAction<Panel>>;
   /** Something covers the conversation, and with it the header that shows the open microphone. */
   hidden: boolean;
 }) {
   const { active, activeBotId, inGroup } = roster;
   const [mode, setMode] = useState<VoiceMode>({ kind: "off" });
-  const callOpen = mode.kind === "call";
   const session = useRef<ReturnType<typeof openLiveVoice> | null>(null);
   const [muted, setMuted] = useState(false);
   const held = waitsOnSecret(snapshot, view);
   const microphoneOpen = !muted && !held;
   const composerFocusRef = useRef<Pick<HTMLElement, "focus">>(null);
-  const voiceButtonRef = useRef<HTMLButtonElement>(null);
   const lastKind = useRef(mode.kind);
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus | null>(null);
-  /** The latest refresh still in flight: until it answers, `voiceStatus` may be out of date. */
+  /** The latest refresh: an older answer that arrives after it is dropped. */
   const voiceStatusRefresh = useRef<Promise<VoiceStatus> | null>(null);
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
   const autoSpoken = useRef<string | null>(null);
@@ -101,7 +92,7 @@ export function useVoice({
 
   const levels = useCallback(() => session.current?.levels() ?? [], []);
 
-  // A call or a voice is bound to one bot; switching bots would otherwise
+  // A voice is bound to one bot; switching bots would otherwise
   // silently re-target the mic and speaker at the new one instead of ending it.
   useEffect(() => close, [active?.id, close]);
 
@@ -118,18 +109,9 @@ export function useVoice({
     [pause],
   );
 
-  // The call view paints over an open side panel, which would otherwise stay
-  // focusable under it without being inert. Closing it here also makes the
-  // header button that opens it inert along with the rest of the conversation
-  // column while the call is up.
+  // Returns focus to the composer after a voice, unless the person already moved it, by opening
+  // another bot for instance, or something covers it.
   useEffect(() => {
-    if (callOpen) setPanel(null);
-  }, [callOpen]);
-
-  // Returns focus to the button that opened the call, or to the composer after a voice, unless
-  // the person already moved it, by opening another bot for instance, or something covers it.
-  useEffect(() => {
-    if (lastKind.current === "call" && mode.kind !== "call") voiceButtonRef.current?.focus();
     if (lastKind.current === "live" && !hidden && document.activeElement === document.body) {
       composerFocusRef.current?.focus();
     }
@@ -174,10 +156,8 @@ export function useVoice({
   async function refreshVoiceStatus() {
     const refresh = rpc.voice.status();
     voiceStatusRefresh.current = refresh;
-    // Prefer reopening Voice settings over CallView with stale readiness.
     const status = await refresh.catch(() => null);
     if (voiceStatusRefresh.current !== refresh) return;
-    voiceStatusRefresh.current = null;
     setVoiceStatus(status);
   }
 
@@ -204,12 +184,9 @@ export function useVoice({
         mode.kind === "off",
     ),
     openLive,
-    openCall: () => setMode({ kind: "call" }),
     close,
     composerFocusRef,
-    voiceButtonRef,
     voiceStatus,
-    voiceStatusRefresh,
     refreshVoiceStatus,
     speakingMessageId,
     speakMessage,

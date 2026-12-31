@@ -69,9 +69,6 @@ describe("Button — Quiet variants", () => {
         </Button>,
       ),
     ).toContain("h-mobile-stack");
-    expect(
-      renderToString(<Button variant="capsule" size="call" aria-label="End call" />),
-    ).toContain("size-call-button");
   });
 
   it("fills the secondary round icon button instead of leaving it transparent", () => {
@@ -114,7 +111,7 @@ describe("Button — Quiet variants", () => {
       expect(html, size).toContain("rk-press ");
       expect(html, size).not.toContain("rk-press-round");
     }
-    for (const size of ["roundIcon", "roundIconSm", "call"] as const) {
+    for (const size of ["roundIcon", "roundIconSm"] as const) {
       const html = renderToString(<Button variant="roundIcon" size={size} aria-label="Reply" />);
       expect(html, size).toContain("rk-press-round");
     }

@@ -64,7 +64,7 @@ export function useComposerDictation({
   // tracks that brief window so the UI can show it and × can still cut in.
   const [dictateFinishing, setDictateFinishing] = useState(false);
   const dictateFinishCancelledRef = useRef(false);
-  // Set only by ×: every other way dictation ends (an engine error, a call
+  // Set only by ×: every other way dictation ends (an engine error, voice mode
   // cutting it off) keeps what was dictated rather than restoring the
   // pre-dictation draft.
   const dictateUserCancelRef = useRef(false);
@@ -101,7 +101,7 @@ export function useComposerDictation({
 
   // The single place dictation actually exits: subscribing (not calling
   // stop() reactively) means × (below), a forced cancel, and the shared
-  // `dictation` instance being cut off from elsewhere (starting the call)
+  // `dictation` instance being cut off from elsewhere (starting voice mode)
   // all funnel through here: × restores the pre-dictation draft, anything
   // else keeps the dictated text and surfaces the engine's error, if any.
   // `insertDictation` is the one path

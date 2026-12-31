@@ -25,7 +25,6 @@ import { secretWaits } from "./voice-exchange.js";
 
 type AskBlock = Extract<MessageBlock, { kind: "ask" }>;
 
-const BEFORE_ANY_MESSAGE = -1;
 const failure = "The bot could not finish. Details are in the thread.";
 const waiting = "The bot is waiting for you on the screen.";
 
@@ -69,11 +68,19 @@ type Announced = {
   heard?: string;
 };
 type Request = {
-  seq: number;
+  arrival: number;
+  messageSeq?: number;
   settled?: true;
+  tookCard: boolean;
   answer: (text: string, card?: Announced) => Promise<void>;
 };
 type Tracked = { working: boolean; requests: Request[] };
+
+/** The request that hears about a run: the one that answered its last card, or the oldest. */
+function listener(requests: Request[]) {
+  const open = requests.filter((request) => !request.settled);
+  return open.findLast((request) => request.tookCard) ?? open[0];
+}
 
 export function voiceLoop(
   deps: RouterDeps,
@@ -97,6 +104,7 @@ export function voiceLoop(
     const requested = new Set<string>();
     const saved = new Set<string>();
     let announced: Announced | undefined;
+    let arrivals = 0;
     const held = new Map<string, string>();
     signal.addEventListener("abort", () => void writeHeld(), { once: true });
 
@@ -105,7 +113,7 @@ export function voiceLoop(
       if (current) {
         if (current.requests.includes(request)) return;
         current.requests.push(request);
-        current.requests.sort((a, b) => a.seq - b.seq);
+        current.requests.sort((a, b) => a.arrival - b.arrival);
         return;
       }
       const tracked = { working: true, requests: [request] };
@@ -117,10 +125,6 @@ export function voiceLoop(
           watched.delete(tracked);
           if (runs.get(runId) === tracked) runs.delete(runId);
         });
-    }
-
-    function settle(runId: string) {
-      for (const request of runs.get(runId)?.requests ?? []) request.settled = true;
     }
 
     async function routineResult(runId: string) {
@@ -145,8 +149,8 @@ export function voiceLoop(
           select: { status: true },
         });
         if (signal.aborted) return true;
-        const oldest = tracked.requests.find((request) => !request.settled);
-        if (!oldest) {
+        const told = listener(tracked.requests);
+        if (!told) {
           runs.delete(runId);
           return true;
         }
@@ -171,23 +175,23 @@ export function voiceLoop(
               OR: [{ runId: null }, { runId: { not: runId } }],
               message: {
                 session: { threadId, kind: "thread" },
-                seq: { in: tracked.requests.map((r) => r.seq) },
+                seq: { in: tracked.requests.flatMap((r) => r.messageSeq ?? []) },
               },
             },
             select: { runId: true, message: { select: { seq: true } } },
           });
           if (signal.aborted) return true;
-          let original: Request | undefined;
+          const staying: Request[] = [];
           for (const request of tracked.requests) {
             if (request.settled) continue;
-            const row = moved.find((row) => row.message.seq === request.seq);
+            const row = moved.find((row) => row.message.seq === request.messageSeq);
             const next = row?.runId ? [{ id: row.runId }] : row ? active : [];
             for (const { id } of next) track(id, request);
-            if (next.length) continue;
-            request.settled = true;
-            original ??= request;
+            if (!next.length) staying.push(request);
           }
+          const original = listener(staying);
           if (!original) return true;
+          for (const request of staying) request.settled = true;
           const { answer } = original;
           if (run.status !== "completed") {
             await answer(run.status === "cancelled" ? "The run was stopped." : failure);
@@ -224,7 +228,7 @@ export function voiceLoop(
               typeof payload.reason === "string"
                 ? payload.reason
                 : "";
-            await oldest.answer(bounded(speakable(reason), "Take over on the screen."));
+            await told.answer(bounded(speakable(reason), "Take over on the screen."));
           }
         } else {
           const card = await latestRunAsk(prisma, runId);
@@ -232,10 +236,7 @@ export function voiceLoop(
           if (shown !== key) {
             shown = key;
             const question = card && takesVoiceAnswer(card.block) && liveVoiceReply([card.block]);
-            await oldest.answer(
-              question || referral(card?.block),
-              card && { ...card, beforePause },
-            );
+            await told.answer(question || referral(card?.block), card);
           }
         }
         return false;
@@ -291,6 +292,7 @@ export function voiceLoop(
       if (event.type !== "request") return;
       if (!permit) return getLogger().warn("live voice request without new speech");
       permit = false;
+      const arrival = arrivals++;
       const first = !requested.has(event.turnId) && (announced?.heard ?? event.turnId);
       const card = announced?.said && first === event.turnId ? announced : undefined;
       announced = undefined;
@@ -324,7 +326,7 @@ export function voiceLoop(
       if (signal.aborted) return;
       const { runId } = sent;
       if ("refused" in sent) {
-        track(sent.runId, { seq: BEFORE_ANY_MESSAGE, answer }, card?.beforePause);
+        track(sent.runId, { arrival, tookCard: true, answer }, card?.beforePause);
         return answer(bounded(card ? subject(card.block) : "", "You refused it."));
       }
       if ("waiting" in sent) {
@@ -332,8 +334,11 @@ export function voiceLoop(
         const beforePause = await lastMessage(sent.runId);
         await answer(referral(waits?.block), waits && { ...waits, beforePause });
       } else if (runId) {
-        if (card) settle(runId);
-        track(runId, { seq: sent.seq, answer }, card?.beforePause);
+        track(
+          runId,
+          { arrival, messageSeq: sent.seq, tookCard: !!card, answer },
+          card?.beforePause,
+        );
       }
     }
     return {

@@ -225,7 +225,7 @@ export class Dictation {
      * dictate in the language they write in rather than the browser's own
      * language (see `dictationLangFor`). */
     recentTexts?: readonly string[];
-    /** Endpoint mode also reports empty recordings so the call can listen again. */
+    /** Endpoint mode also reports empty recordings so the caller can listen again. */
     onFinal: (text: string) => void;
   }): Promise<void> {
     this.stop("replace");

@@ -1,5 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { VoiceCatalogEntry, VoiceCredential, VoiceInfo, VoiceStatus } from "@tangow/contracts";
+import { speakingVoices } from "@tangow/core";
 import {
   Button,
   Dialog,
@@ -53,11 +54,15 @@ export function VoiceSettingsOverlay({
   }
 
   async function refresh(nextProvider?: string) {
-    const [nextCatalog, nextCredentials, nextStatus] = await Promise.all([
+    const [allProviders, allCredentials, nextStatus] = await Promise.all([
       rpc.voice.catalog(),
       rpc.voice.credentials(),
       rpc.voice.status(),
     ]);
+    const { catalog: nextCatalog, credentials: nextCredentials } = speakingVoices(
+      allProviders,
+      allCredentials,
+    );
     const selected =
       nextProvider || provider || nextStatus.provider || nextCredentials[0]?.provider || "";
     setCatalog(nextCatalog);

@@ -23,7 +23,7 @@ function serverLabel(label: string): string {
   }
 }
 
-/** The button label of an approval action, shared by the thread card and the voice call. */
+/** The button label of an approval action on the thread card. */
 export function approvalActionLabel(action: ApprovalAction): string {
   if (action.outcome) return serverLabel(action.label);
   if (action.id === "allow") return t`Allow once`;

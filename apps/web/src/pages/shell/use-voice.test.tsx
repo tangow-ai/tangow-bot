@@ -111,7 +111,7 @@ function Probe({ active, inGroup, hidden, replies, thread }: Props) {
     [thread, replies, active.id],
   );
   const { view } = useThreadView(snapshot, roster);
-  voice = useVoice({ roster, snapshot, view, setPanel: () => undefined, hidden });
+  voice = useVoice({ roster, snapshot, view, hidden });
   return null;
 }
 
@@ -425,18 +425,6 @@ describe("voice mode", () => {
     await show({ thread: follow(thread, end) });
     expect(voice.live?.microphone).toBe(muted ? "muted" : "open");
     expect(live.setMicrophone).toHaveBeenLastCalledWith(!muted);
-  });
-
-  it("leaves a call alone after a microphone refused at once", async () => {
-    await show();
-    live.open.mockImplementation(({ onEnd }: Opened) => {
-      onEnd({ reason: "microphone", message: "Permission denied" });
-      return live;
-    });
-    await start();
-    await act(async () => voice.openCall());
-    await show({ hidden: true });
-    expect(voice.mode).toEqual({ kind: "call" });
   });
 
   it("does not read replies aloud over the voice", async () => {

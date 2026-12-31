@@ -4,6 +4,7 @@ import {
   featuredModelProviders,
   providerModelId,
   selectedProviderOutsideSearchResults,
+  speakingVoices,
 } from "./model-providers.js";
 
 function provider(provider: string): ModelCatalogEntry {
@@ -15,6 +16,19 @@ function provider(provider: string): ModelCatalogEntry {
     billing: "",
   };
 }
+
+describe("speakingVoices", () => {
+  it("drops only a provider that says it cannot speak, and its key", () => {
+    const speaking = [{ id: "older-server" }, { id: "speaks", synthesize: true }];
+    const keys = [{ provider: "older-server" }, { provider: "not-in-catalog" }];
+    expect(
+      speakingVoices(
+        [...speaking, { id: "live-only", synthesize: false }],
+        [{ provider: "live-only" }, ...keys],
+      ),
+    ).toEqual({ catalog: speaking, credentials: keys });
+  });
+});
 
 describe("providerModelId", () => {
   it("keeps a saved choice on reconnect and preselects a model for a new catalog connection", () => {

@@ -119,7 +119,6 @@
   --spacing-tab-bar-padding: var(--size-tab-bar-padding);
   --spacing-tab-bar-inset: var(--size-tab-bar-inset);
   --spacing-mobile-stack: var(--size-mobile-stack);
-  --spacing-call-button: var(--size-call-button);
   --spacing-message: var(--size-message);
   --spacing-composer-attachment-thumb: var(--size-composer-attachment-thumb);
   --spacing-link-card: var(--size-link-card);
@@ -315,17 +314,6 @@
   }
 }
 
-/* The call view's glow behind the working avatar. */
-@keyframes rk-halo {
-  0%,
-  100% {
-    transform: scale(0.94);
-  }
-  50% {
-    transform: scale(1.08);
-  }
-}
-
 /* Send arriving with the first character: rotate -90deg -> 0 with a fade and scale. */
 @keyframes rk-pivot {
   from {
@@ -481,10 +469,6 @@
     animation: rk-dot 1.2s var(--motion-ease) infinite;
   }
 
-  .rk-halo {
-    animation: rk-halo 3.2s var(--motion-ease) infinite;
-  }
-
   /* The Stop button's edge: a 2px ring masked out of a conic gradient in the
      bot's colour (or a dim `foreground` when none is known), see StopContour. */
   .rk-stop-contour {
@@ -561,7 +545,6 @@
 
   .rk-bar,
   .rk-dot,
-  .rk-halo,
   .rk-shimmer,
   .rk-word-in {
     animation: none;

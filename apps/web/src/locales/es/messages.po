@@ -494,10 +494,6 @@ msgstr ""
 msgid "{bot} can't reply until you reconnect its model's account."
 msgstr ""
 
-#: src/pages/CallView.tsx:365
-msgid "{botName} is speaking"
-msgstr ""
-
 #: src/pages/shell/computer-preview.tsx:98
 msgid "{botName}’s computer"
 msgstr "Computadora de {botName}"
@@ -840,10 +836,6 @@ msgstr "Responder"
 msgid "Answer {answerName}…"
 msgstr ""
 
-#: src/pages/CallView.tsx:396
-msgid "Answer in text"
-msgstr ""
-
 #: src/components/AskCard.tsx:47
 #: src/components/AskCard.tsx:84
 msgid "Answered"
@@ -903,11 +895,6 @@ msgstr "Límites de aprobación"
 #: src/pages/shell/message-cards.tsx:295
 msgid "Approve"
 msgstr "Aprobar"
-
-#: src/pages/CallView.tsx:72
-#: src/pages/CallView.tsx:73
-msgid "Approve it in the chat, or say no to cancel."
-msgstr "Apruébalo en el chat o di no para cancelar."
 
 #: src/pages/shell/message-cards.tsx:286
 msgid "Approve this server to let your agent use its tools."
@@ -1967,11 +1954,6 @@ msgstr "No se pudo guardar esta opción"
 msgid "Could not send reset email"
 msgstr "No se pudo enviar el correo de restablecimiento"
 
-#: src/pages/CallView.tsx:183
-#: src/pages/CallView.tsx:197
-msgid "Could not send that"
-msgstr "No se pudo enviar eso"
-
 #: src/components/teach/TeachComputerOverlay.tsx:169
 msgid "Could not start teaching"
 msgstr "No se pudo iniciar la enseñanza"
@@ -2470,10 +2452,6 @@ msgstr "Correo"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/CallView.tsx:418
-msgid "End call"
-msgstr ""
-
 #: src/pages/shell/voice-pill.tsx:63
 msgid "End voice"
 msgstr "Terminar la voz"
@@ -2726,15 +2704,6 @@ msgstr ""
 #: src/pages/onboarding-integrations.tsx:100
 msgid "Hand it some tools."
 msgstr "Dale unas herramientas."
-
-#: src/pages/CallView.tsx:70
-#: src/pages/CallView.tsx:71
-msgid "Hang up first, then enter the code on screen."
-msgstr "Cuelga primero y luego ingresa el código en pantalla."
-
-#: src/pages/CallView.tsx:153
-msgid "Hang up, then enter the code on screen."
-msgstr "Cuelga y luego ingresa el código en pantalla."
 
 #: src/pages/bot-page/RoutineTriggers.tsx:391
 #: src/pages/bot-page/RoutineTriggers.tsx:394
@@ -3196,10 +3165,6 @@ msgstr ""
 msgid "Messaging"
 msgstr "Mensajería"
 
-#: src/pages/CallView.tsx:139
-msgid "Microphone failed"
-msgstr "Falló el micrófono"
-
 #: src/pages/bot-page/model-options.ts:23
 #: src/pages/model-settings/model-detail.tsx:177
 msgid "Minimal"
@@ -3284,10 +3249,6 @@ msgstr "Muévelas a tu memoria compartida."
 #: src/pages/BotContextMenu.tsx:184
 msgid "Move to"
 msgstr "Mover a"
-
-#: src/pages/CallView.tsx:408
-msgid "Mute"
-msgstr ""
 
 #: src/pages/shell/voice-pill.tsx:41
 msgid "Mute microphone"
@@ -4262,11 +4223,6 @@ msgstr ""
 #: src/pages/shell/dialogs.tsx:268
 msgid "Saving…"
 msgstr "Guardando…"
-
-#: src/pages/CallView.tsx:68
-#: src/pages/CallView.tsx:69
-msgid "Say yes or no, or answer in a sentence."
-msgstr "Di sí o no, o responde en una frase."
 
 #: src/pages/shell/thread-header.tsx:167
 #: src/pages/shell/thread-header.tsx:168

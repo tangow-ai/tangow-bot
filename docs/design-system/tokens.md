@@ -80,7 +80,7 @@ The one exception is a sent outbound draft: its confirmation is a 28 px
 settled card, because the message left the product and that is the one result
 the person must not miss.
 `destructive` marks a failure, and the controls that end or delete something
-(End call, a delete in a menu), and nothing else. "Needs you" carries the
+(Leave or a delete in a menu), and nothing else. "Needs you" carries the
 decision card's ink dot, never an amber pill.
 
 ## Typography
@@ -227,8 +227,8 @@ not count as an elevation.
 ## Sizes
 
 Avatars: `receipt 14`, `stackXs 16`, `interstitial 17`, `chip 18`, `stack 20`,
-`message 32`, `row 28`, `call 120`. Controls: `hoverIcon 28`, `quickReply 32`,
-`composerIcon 34`, `capsule 36`, `mobileStack 44`, `callButton 52`. Mobile composer:
+`message 32`, `row 28`. Controls: `hoverIcon 28`, `quickReply 32`,
+`composerIcon 34`, `capsule 36`, `mobileStack 44`. Mobile composer:
 `composerAttach 48` (the detached + bubble), `composerTarget 44` (a button's
 touch target in the capsule), `composerAction 36` (the send / stop disc).
 Composer attachments (both devices): `composerAttachmentThumb 64` (the image
@@ -258,7 +258,7 @@ preview's height), `libraryShelfIcon 26` (the clay object before a shelf's name)
 The sizes a primitive needs as a class are mapped into Tailwind's spacing
 namespace in `packages/ui-web/src/styles.css` — `--spacing-hover-icon`,
 `--spacing-quick-reply`, `--spacing-composer-icon`, `--spacing-capsule`,
-`--spacing-mobile-stack`, `--spacing-call-button`, `--spacing-message`,
+`--spacing-mobile-stack`, `--spacing-message`,
 `--spacing-composer-attachment-thumb`, `--spacing-composer-attachment-tile`,
 `--spacing-composer-remove`, `--spacing-link-card`, `--spacing-link-thumb`,
 `--spacing-link-icon-inset`, `--spacing-link-photo-max`, `--spacing-section-icon`,
