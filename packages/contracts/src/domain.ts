@@ -1118,6 +1118,7 @@ export const RunSchema = z.object({
   status: RunStatus,
   trigger: z.enum([
     "user",
+    "external_agent",
     "routine",
     "resume",
     "follow_up",

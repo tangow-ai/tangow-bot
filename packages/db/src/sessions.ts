@@ -490,15 +490,19 @@ export async function threadEventSeq(
   return nextEventSeq - 1;
 }
 
-/** The entry of a thread's main session that carries this clientNonce. */
+/** Grant-scoped agent requests can be retried after the person changes their primary bot. */
 export async function threadEntryByNonce(
   prisma: PrismaClient | Prisma.TransactionClient,
-  threadId: string,
+  scope: string | { userId: string },
   clientNonce: string,
 ): Promise<SessionEntry | undefined> {
+  const thread =
+    typeof scope === "string"
+      ? Prisma.sql`t.id = ${scope}`
+      : Prisma.sql`t."userId" = ${scope.userId} AND e.payload -> 'agent' IS NOT NULL`;
   const [row] = await prisma.$queryRaw<SessionEntryRow[]>`
     SELECT e.* FROM session_entries e JOIN threads t ON t."sessionId" = e."sessionId"
-    WHERE t.id = ${threadId} AND e.payload ->> 'clientNonce' = ${clientNonce}`;
+    WHERE ${thread} AND e.payload ->> 'clientNonce' = ${clientNonce}`;
   return row && sessionEntryFromRow(row);
 }
 

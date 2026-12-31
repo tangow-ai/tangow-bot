@@ -440,6 +440,7 @@ export async function messageBot(
           userId: run.userId,
           status: "queued",
           trigger: "bot_message",
+          externalAgentRunId: delivered?.externalAgentRunId,
           sourceMessageId: receivedId,
         },
         select: { id: true },

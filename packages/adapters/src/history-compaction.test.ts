@@ -1235,6 +1235,27 @@ describe("compactHistory", () => {
     expect(facts[9]).toBe("Fact 8");
   });
 
+  it("summarizes connected software separately and learns only from the personal exchange", async () => {
+    const seeded = await seedThread();
+    await append(seeded, [
+      {
+        type: "user.message",
+        payload: {
+          blocks: [{ kind: "text", text: "Agent request" }],
+          source: "channel",
+          agent: { name: "Client" },
+        },
+      },
+      replied(seeded, "Agent result"),
+      said("My preference"),
+      said("Next question"),
+    ]);
+    const h = harness(seeded);
+    await h.compact();
+    expect(conversationOf(h.calls("compact")[0]!)).toContain("agent: &lt;external_agent_message");
+    expect(conversationOf(h.calls("learn")[0]!)).toBe("user: My preference");
+  });
+
   it("learns nothing from a chunk that carries a messaging channel post", async () => {
     const seeded = await seedThread();
     await append(seeded, [

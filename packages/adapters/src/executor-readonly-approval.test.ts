@@ -99,6 +99,7 @@ function fixture({
   rules = [] as ActionApprovalRule[],
   autoReview = false,
   trigger = "user",
+  externalAgentRunId = undefined as string | undefined,
   requireToolApproval = true,
   inputSchema = {
     type: "object",
@@ -144,6 +145,7 @@ function fixture({
     userId: "user-1",
     status: "queued",
     trigger,
+    externalAgentRunId,
     routineId: trigger === "routine" ? "wake" : null,
     createdAt: new Date(),
     requireToolApproval,
@@ -556,6 +558,30 @@ describe("connector read-only metadata and approval enforcement", () => {
       await f.run();
       expect(f.pauseRunForInput).toHaveBeenCalledOnce();
       expect(isApprovalPausedResult(f.results[0])).toBe(true);
+      expect(runAutoReviewJudge).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["external_agent", "bot_message", "follow_up"])(
+    "asks before an external agent's %s write unless the person always allows it",
+    async (trigger) => {
+      vi.mocked(runAutoReviewJudge).mockResolvedValue({
+        decision: "pass",
+        reason: "OK",
+        model: "scripted/checker",
+      });
+      const name = "demo_send_message";
+      const options = { trigger, externalAgentRunId: "root", name, autoReview: true };
+      const guarded = fixture(options);
+      await guarded.run();
+      expect(guarded.execute).not.toHaveBeenCalled();
+      expect(guarded.pauseRunForInput).toHaveBeenCalledOnce();
+      const allowed = fixture({
+        ...options,
+        rules: [{ effect: "always_allow", matchKind: "tool", matchValue: name }],
+      });
+      await allowed.run();
+      expect(allowed.execute).toHaveBeenCalledOnce();
       expect(runAutoReviewJudge).not.toHaveBeenCalled();
     },
   );

@@ -48,6 +48,7 @@ export type RunStatus = z.infer<typeof RunStatus>;
 
 export const RunTrigger = z.enum([
   "user",
+  "external_agent",
   "routine",
   "resume",
   "follow_up",

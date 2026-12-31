@@ -682,6 +682,8 @@ model Run {
   userId               String
   status               String
   trigger              String
+  /// Root MCP chat run, shared by its bot exchanges and helpers.
+  externalAgentRunId   String?
   modelProvider        String?
   modelId              String?
   thinkingLevel        String?
