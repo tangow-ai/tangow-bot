@@ -268,6 +268,7 @@ import {
   UpdaterProxyError,
 } from "./server-update.js";
 import { assertTeachingSendAllowed, createTaughtSkillsService } from "./taught-skills.js";
+import type { ThreadRunCache } from "./thread-message-pages.js";
 import {
   forwardedThreadEvent,
   loadChain,
@@ -1873,7 +1874,15 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       messages: authed.threads.messages.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
         const sessionId = await threadSessionId(deps.prisma, target.threadId);
-        return loadEntryPage(deps, { threadId: target.threadId, sessionId }, input);
+        return loadEntryPage(
+          deps,
+          {
+            threadId: target.threadId,
+            sessionId,
+            viewerId: target.kind === "group" ? target.viewerId : undefined,
+          },
+          input,
+        );
       }),
       peerMessages: authed.threads.peerMessages.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, {
@@ -1884,7 +1893,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       subscribe: authed.threads.subscribe.handler(async function* ({ context, input }) {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
-        const peerRuns = new Map<string, Promise<boolean>>();
+        const runs: ThreadRunCache = new Map();
         // A person removed from a group, or who left it, stops seeing it at once.
         const allowed =
           target.kind === "group"
@@ -1902,7 +1911,12 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           context.signal,
           allowed,
         )) {
-          const forwarded = await forwardedThreadEvent(deps.prisma, event, peerRuns);
+          const forwarded = await forwardedThreadEvent(
+            deps.prisma,
+            event,
+            runs,
+            target.kind === "group" ? target.viewerId : undefined,
+          );
           if (forwarded) yield forwarded;
         }
       }),

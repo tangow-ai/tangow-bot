@@ -44,7 +44,6 @@ export const codexHarness = {
       return {
         provider: model.provider,
         id: model.modelId,
-        acceptsImages: true,
         thinkingLevel: thinkingLevel ?? null,
       };
     },

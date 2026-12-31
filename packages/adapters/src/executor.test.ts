@@ -181,7 +181,7 @@ describe("run tool selection", () => {
         groupId: null,
         trigger: "routine",
         semanticMemoryEnabled: false,
-        messagingChannelRun: false,
+        memoryDisabled: false,
         routineState: on,
       }).map((tool) => tool.name);
       expect(names.includes("routine_state_save")).toBe(on);
@@ -195,7 +195,7 @@ describe("run tool selection", () => {
       groupId: null,
       trigger: "message",
       semanticMemoryEnabled: false,
-      messagingChannelRun: false,
+      memoryDisabled: false,
     }).map((tool) => tool.name);
     expect(names.includes("browser_snapshot")).toBe(page);
     expect(names).not.toContain("computer_act");
@@ -212,7 +212,7 @@ describe("run tool selection", () => {
       groupId,
       trigger,
       semanticMemoryEnabled: false,
-      messagingChannelRun: false,
+      memoryDisabled: groupId != null,
     }).map((tool) => tool.name);
 
   it("keeps page browser tools without vision, and hides them without a graphical computer", () => {
@@ -259,7 +259,7 @@ describe("run tool selection", () => {
       groupId: null,
       trigger: "user",
       semanticMemoryEnabled: false,
-      messagingChannelRun: false,
+      memoryDisabled: false,
     });
     const schedule = tools.find((tool) => tool.name === "schedule_create");
     expect(JSON.stringify(schedule?.inputSchema)).toContain(
@@ -604,7 +604,7 @@ describe("createRunExecutor", () => {
       groupId: null,
       trigger: "messaging",
       semanticMemoryEnabled: true,
-      messagingChannelRun: true,
+      memoryDisabled: true,
     }).map((tool) => tool.name);
     expect(tools).not.toContain("recall_memory");
     expect(tools).not.toContain("remember");
@@ -1671,6 +1671,7 @@ describe("buildSystemInstructions", () => {
     computerInstruction: "You have a persistent computer.",
     pageBrowserAllowed: true,
     rememberExposed: true,
+    scratchpadExposed: true,
     workspaceInstruction: "This entire computer workspace is your private home.",
     agentEnvironmentInstruction: "Environment: linux",
     pluginLine: "No plugins are connected yet.",

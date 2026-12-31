@@ -164,7 +164,8 @@ export function ShellMain({
                 botColor={active.color}
                 botAvatarCharacter={active.avatarCharacter}
                 transcribe={Boolean(voiceStatus?.transcribe)}
-                thread={activeSnapshot ? thread.callThread : null}
+                // Older messages opened from a search are not what the call follows.
+                thread={activeSnapshot && !store.pinnedAroundRef.current ? thread.callThread : null}
                 onSend={send.sendMessage}
                 onFollowUp={send.followUpMessage}
                 onAnswer={send.answerCard}
@@ -221,6 +222,7 @@ export function ShellMain({
                       openSettings(voiceStatus?.configured ? "voice" : "providers");
                       return;
                     }
+                    transcriptWindow.showLatest();
                     setCallOpen(true);
                   }
                 : undefined

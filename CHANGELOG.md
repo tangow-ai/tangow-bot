@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-26
+
+#### Fixed
+
+- In group chats, bots no longer use your memory, the team's memory or your scratchpad, and for now they save nothing from the group to memory.
+
 ### 2026-12-25
 
 #### Changed
@@ -31,10 +37,15 @@ How to write an entry:
 
 #### Fixed
 
+- A bot you hand a task to in a channel, or one that finishes work it started in the background for you, now posts its answer in the conversation instead of staying silent.
 - If a saved model is no longer listed by its provider, the run now stops instead of sending that provider’s API key to OpenRouter.
+- When you ask a bot a follow-up in a group chat, it uses the shared conversation and the details of its earlier work for you.
+- In a group chat, everyone can follow the conversation and see approval cards, while detailed steps and approval arguments stay with the person who asked the bot.
 - With Auto on and no model assigned to a category, bots start answering up to five seconds sooner, because they no longer ask the Decision Model a question that could not change the model used.
+- Bots running on Claude Code can now see and click their computer's screen, so a form field the page tools cannot fill no longer stops them.
 - When a message to a linked chat such as Slack or WhatsApp fails to send, another conversation or routine finishing in the app no longer replaces its retry, which could delay the message by up to 30 seconds.
 - On web and desktop calls, Tangow keeps listening after a cough or other background noise so you can keep talking without muting and unmuting.
+- On web and desktop calls, every reply is now read aloud in turn, including one that arrives after your microphone has reopened, and waits if you are talking.
 - A bot can now search inside one of its long past runs, even one with hundreds of tool results, which used to fail after five seconds and held up any message you sent meanwhile.
 - On the web and desktop, an open conversation no longer stutters every few seconds on a slower computer while nothing in the sidebar changes.
 - On the web and desktop, renaming a custom app no longer erases its saved credentials when you leave the access token blank.
