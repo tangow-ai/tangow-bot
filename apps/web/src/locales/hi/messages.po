@@ -21,64 +21,64 @@ msgstr "अनुमति दें"
 msgid "Choose a space"
 msgstr "स्पेस चुनें"
 
-#: src/pages/ConnectedAppsSettings.tsx:47
+#: src/pages/ExternalAgentsSettings.tsx:47
 #: src/pages/OAuthConsent.tsx:137
 msgid "Configure {spaceName}"
 msgstr "{spaceName} सेट अप करें"
 
 #: src/pages/settings-sections.ts:39
-msgid "Connected apps"
-msgstr "जुड़े हुए ऐप"
+msgid "External agents"
+msgstr "बाहरी एजेंट"
 
-#: src/pages/ConnectedAppsSettings.tsx:116
-msgid "Couldn't load connected apps."
-msgstr "जुड़े हुए ऐप लोड नहीं हो सके।"
+#: src/pages/ExternalAgentsSettings.tsx:116
+msgid "Couldn't load external agents."
+msgstr "बाहरी एजेंट लोड नहीं हो सके।"
 
 #: src/pages/OAuthScreens.tsx:48
 msgid "Couldn't reach Tangow."
 msgstr "Tangow से कनेक्ट नहीं हो सका।"
 
-#: src/pages/ConnectedAppsSettings.tsx:204
+#: src/pages/ExternalAgentsSettings.tsx:204
 msgid "Couldn't revoke access."
 msgstr "ऐक्सेस रद्द नहीं हो सका।"
 
-#: src/pages/ConnectedAppsSettings.tsx:154
+#: src/pages/ExternalAgentsSettings.tsx:154
 msgid "Never used"
 msgstr "कभी इस्तेमाल नहीं हुआ"
 
-#: src/pages/ConnectedAppsSettings.tsx:140
-msgid "No connected apps."
-msgstr "कोई ऐप जुड़ा नहीं है।"
+#: src/pages/ExternalAgentsSettings.tsx:140
+msgid "No external agents."
+msgstr "कोई बाहरी एजेंट नहीं है।"
 
-#: src/pages/ConnectedAppsSettings.tsx:46
+#: src/pages/ExternalAgentsSettings.tsx:46
 #: src/pages/OAuthConsent.tsx:115
 msgid "Read your memory"
 msgstr "आपकी मेमोरी पढ़ना"
 
-#: src/pages/ConnectedAppsSettings.tsx:165
+#: src/pages/ExternalAgentsSettings.tsx:165
 msgid "Revoke access for {clientName}"
 msgstr "{clientName} का ऐक्सेस रद्द करें"
 
-#: src/pages/ConnectedAppsSettings.tsx:164
+#: src/pages/ExternalAgentsSettings.tsx:164
 msgid "Revoke access for {clientName} in {spaceName}"
 msgstr "{spaceName} में {clientName} का ऐक्सेस रद्द करें"
 
-#: src/pages/ConnectedAppsSettings.tsx:192
+#: src/pages/ExternalAgentsSettings.tsx:192
 msgid "Revoke access for {revokingName} in {revokingSpace}?"
 msgstr "{revokingSpace} में {revokingName} का ऐक्सेस रद्द करें?"
 
-#: src/pages/ConnectedAppsSettings.tsx:193
+#: src/pages/ExternalAgentsSettings.tsx:193
 msgid "Revoke access for {revokingName}?"
 msgstr "{revokingName} का ऐक्सेस रद्द करें?"
 
 #: src/pages/OAuthScreens.tsx:35
-msgid "Start again from your connected app."
-msgstr "जुड़े हुए ऐप से फिर से शुरू करें।"
+msgid "Start again from your external agent."
+msgstr "अपने बाहरी एजेंट से फिर शुरू करें।"
 
-#: src/pages/ConnectedAppsSettings.tsx:40
+#: src/pages/ExternalAgentsSettings.tsx:40
 #: src/pages/OAuthConsent.tsx:54
-msgid "Unnamed app"
-msgstr "बिना नाम का ऐप"
+msgid "Unnamed agent"
+msgstr "बिना नाम का एजेंट"
 
 #: src/pages/OAuthConsent.tsx:140
 msgid "View, create and update your bots, channels, routines and skills in this space."

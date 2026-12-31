@@ -20,7 +20,7 @@ import {
 import { createMcpOAuthHooks } from "./mcp-oauth-hooks.js";
 import { resolveSignupPolicy } from "./signup-policy.js";
 
-export * from "./mcp-connected-apps.js";
+export * from "./mcp-external-agents.js";
 export * from "./mcp-grants.js";
 export * from "./mcp-oauth.js";
 export * from "./mcp-oauth-config.js";

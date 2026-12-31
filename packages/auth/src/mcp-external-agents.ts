@@ -4,7 +4,7 @@ import { evaluateCredential, isIdentityAdmitted } from "./mcp-grants.js";
 import type { McpAccessScope } from "./mcp-oauth-config.js";
 import { accessScopesOf, compareText, mcpOAuthUrls } from "./mcp-oauth-config.js";
 
-export interface ConnectedApp {
+export interface ExternalAgent {
   id: string;
   clientName: string | null;
   spaceId: string;
@@ -13,13 +13,16 @@ export interface ConnectedApp {
   scopes: McpAccessScope[];
 }
 
-export interface ConnectedApps {
-  list(userId: string): Promise<ConnectedApp[]>;
+export interface ExternalAgents {
+  list(userId: string): Promise<ExternalAgent[]>;
   revoke(userId: string, grantId: string): Promise<{ ok: true }>;
 }
 
 /** Grants of one person that still have a live access or refresh token. */
-export function createConnectedApps(prisma: PrismaClient, config: McpGrantsConfig): ConnectedApps {
+export function createExternalAgents(
+  prisma: PrismaClient,
+  config: McpGrantsConfig,
+): ExternalAgents {
   const { resource } = mcpOAuthUrls(config.authUrl);
   return {
     async list(userId) {

@@ -15,7 +15,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { rpc } from "../lib/rpc";
 import { SettingsGroup } from "./bot-page/page-kit";
 
-interface ConnectedApp {
+interface ExternalAgent {
   id: string;
   clientName: string | null;
   spaceId: string;
@@ -24,27 +24,27 @@ interface ConnectedApp {
   scopes: string[];
 }
 
-type Load = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; apps: ConnectedApp[] };
+type Load = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; agents: ExternalAgent[] };
 
-/** Apps this person authorized, each revocable on its own. */
-export function ConnectedAppsSettings() {
+/** Agents this person authorized, each revocable on its own. */
+export function ExternalAgentsSettings() {
   const { t } = useLingui();
   const [load, setLoad] = useState<Load>({ kind: "loading" });
-  const [revoking, setRevoking] = useState<ConnectedApp | null>(null);
+  const [revoking, setRevoking] = useState<ExternalAgent | null>(null);
   const [revokeFailed, setRevokeFailed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const loadErrorRef = useRef<HTMLParagraphElement>(null);
   const revokeErrorRef = useRef<HTMLParagraphElement>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
-  const unnamed = t`Unnamed app`;
-  const nameOf = (app: ConnectedApp) => app.clientName?.trim() || unnamed;
-  const configures = (app: ConnectedApp) => app.scopes.includes("tangow:configure");
-  const accessOf = (app: ConnectedApp) => {
-    const { spaceName } = app;
+  const unnamed = t`Unnamed agent`;
+  const nameOf = (agent: ExternalAgent) => agent.clientName?.trim() || unnamed;
+  const configures = (agent: ExternalAgent) => agent.scopes.includes("tangow:configure");
+  const accessOf = (agent: ExternalAgent) => {
+    const { spaceName } = agent;
     return [
-      app.scopes.includes("tangow:memory") && t`Read your memory`,
-      configures(app) && t`Configure ${spaceName}`,
+      agent.scopes.includes("tangow:memory") && t`Read your memory`,
+      configures(agent) && t`Configure ${spaceName}`,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -54,7 +54,7 @@ export function ConnectedAppsSettings() {
 
   const refresh = useCallback(async () => {
     try {
-      setLoad({ kind: "ready", apps: await rpc.oauthGrants.list() });
+      setLoad({ kind: "ready", agents: await rpc.oauthGrants.list() });
     } catch {
       setLoad({ kind: "failed" });
     }
@@ -73,11 +73,11 @@ export function ConnectedAppsSettings() {
     if (revokeFailed) revokeErrorRef.current?.focus();
   }, [revokeFailed]);
 
-  async function revoke(app: ConnectedApp) {
+  async function revoke(agent: ExternalAgent) {
     setSubmitting(true);
     setRevokeFailed(false);
     try {
-      await rpc.oauthGrants.revoke({ grantId: app.id });
+      await rpc.oauthGrants.revoke({ grantId: agent.id });
     } catch {
       setRevokeFailed(true);
       setSubmitting(false);
@@ -90,10 +90,10 @@ export function ConnectedAppsSettings() {
   }
 
   function closeDialog() {
-    const app = revoking;
+    const agent = revoking;
     setRevoking(null);
     setRevokeFailed(false);
-    if (app) requestAnimationFrame(() => buttons.current.get(app.id)?.focus());
+    if (agent) requestAnimationFrame(() => buttons.current.get(agent.id)?.focus());
   }
 
   if (load.kind === "loading") {
@@ -113,7 +113,7 @@ export function ConnectedAppsSettings() {
           tabIndex={-1}
           className="text-muted-foreground outline-none"
         >
-          <Trans>Couldn&apos;t load connected apps.</Trans>
+          <Trans>Couldn&apos;t load external agents.</Trans>
         </p>
         <Button
           type="button"
@@ -135,21 +135,21 @@ export function ConnectedAppsSettings() {
   });
   return (
     <div ref={listRef} tabIndex={-1} className="outline-none">
-      {load.apps.length === 0 ? (
+      {load.agents.length === 0 ? (
         <p className="text-muted-foreground">
-          <Trans>No connected apps.</Trans>
+          <Trans>No external agents.</Trans>
         </p>
       ) : (
         <SettingsGroup>
-          {load.apps.map((app) => {
-            const clientName = nameOf(app);
-            const { spaceName } = app;
+          {load.agents.map((agent) => {
+            const clientName = nameOf(agent);
+            const { spaceName } = agent;
             return (
-              <SettingRow key={app.id} label={clientName} subline={accessOf(app)}>
+              <SettingRow key={agent.id} label={clientName} subline={accessOf(agent)}>
                 <div className="flex items-center gap-3">
                   <span className="text-meta text-muted-foreground">
-                    {app.lastUsedAt ? (
-                      dates.format(new Date(app.lastUsedAt))
+                    {agent.lastUsedAt ? (
+                      dates.format(new Date(agent.lastUsedAt))
                     ) : (
                       <Trans>Never used</Trans>
                     )}
@@ -160,15 +160,15 @@ export function ConnectedAppsSettings() {
                     size="sm"
                     disabled={submitting}
                     aria-label={
-                      configures(app)
+                      configures(agent)
                         ? t`Revoke access for ${clientName} in ${spaceName}`
                         : t`Revoke access for ${clientName}`
                     }
                     ref={(node) => {
-                      if (node) buttons.current.set(app.id, node);
-                      else buttons.current.delete(app.id);
+                      if (node) buttons.current.set(agent.id, node);
+                      else buttons.current.delete(agent.id);
                     }}
-                    onClick={() => setRevoking(app)}
+                    onClick={() => setRevoking(agent)}
                   >
                     <Trans>Revoke</Trans>
                   </Button>

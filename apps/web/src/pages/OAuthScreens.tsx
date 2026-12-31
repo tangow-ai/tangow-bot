@@ -26,13 +26,13 @@ export function OAuthLoading() {
   );
 }
 
-/** Nothing the person can do here: the connected app has to start again. */
+/** Nothing the person can do here: the external agent has to start again. */
 export function OAuthTerminal() {
   useHeadingFocus("terminal");
   return (
     <OnboardingScreen
       compact
-      title={<Trans>Start again from your connected app.</Trans>}
+      title={<Trans>Start again from your external agent.</Trans>}
       scene={scene}
       actions={null}
       onSubmit={prevent}

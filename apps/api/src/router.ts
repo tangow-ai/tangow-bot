@@ -97,7 +97,7 @@ import {
   updateRoutine,
   validateConnectedModelChoice,
 } from "@tangow/adapters";
-import type { Auth, ConnectedApps } from "@tangow/auth";
+import type { Auth, ExternalAgents } from "@tangow/auth";
 import type {
   Actor,
   Bot,
@@ -464,8 +464,8 @@ export interface RouterDeps {
   events: ThreadEvents;
   sessionLog: SessionLog<Prisma.TransactionClient>;
   auth: Auth;
-  /** Apps authorized over OAuth to configure a space. */
-  connectedApps: ConnectedApps;
+  /** External agents authorized over OAuth. */
+  externalAgents: ExternalAgents;
   jobs: JobPublisher;
   sandbox: SandboxProvider;
   workerLifecycle?: Pick<WorkerLifecycle, "releaseOwnerWorkers" | "sweepVolumes">;
@@ -565,7 +565,12 @@ function mapSpaceLifecycleError(error: unknown): unknown {
   return error;
 }
 
-type RouterContext = { actor: Actor | null; authSessionId?: string; signal?: AbortSignal };
+type RouterContext = {
+  actor: Actor | null;
+  viaMcp?: true;
+  authSessionId?: string;
+  signal?: AbortSignal;
+};
 
 export function createRouter(deps: RouterDeps): Router<typeof appContract, RouterContext> {
   const os = implement(appContract)
@@ -1048,10 +1053,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
     },
     oauthGrants: {
       list: authed.oauthGrants.list.handler(({ context }) =>
-        deps.connectedApps.list(context.actor.userId),
+        deps.externalAgents.list(context.actor.userId),
       ),
       revoke: authed.oauthGrants.revoke.handler(({ context, input }) =>
-        deps.connectedApps.revoke(context.actor.userId, input.grantId),
+        deps.externalAgents.revoke(context.actor.userId, input.grantId),
       ),
     },
     bootstrap: authed.bootstrap.handler(async ({ context, input }) => {
@@ -1544,9 +1549,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           const provider =
             input.modelProvider !== undefined ? input.modelProvider : existing.modelProvider;
           const modelId = input.modelId !== undefined ? input.modelId : existing.modelId;
-          const defaults = modelDefaults(deps, await modelSetup(deps, context.actor));
-          const effectiveProvider = provider ?? defaults.defaultProvider;
-          const effectiveModelId = modelId ?? defaults.defaultModel;
+          const me = await meDto(deps, context.actor);
+          const effectiveProvider = provider ?? me.defaultProvider;
+          const effectiveModelId = modelId ?? me.defaultModel;
           const harness = managedHarness(effectiveProvider);
           if (effectiveProvider && effectiveModelId) {
             const entry = listPiCatalog().find(
@@ -3131,6 +3136,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             githubEnabled: input.githubEnabled,
             messageProvider: input.messageProvider,
             requireToolApproval: input.requireToolApproval,
+            untrustedPrompt: context.viaMcp,
             nextRunAt,
           },
         });
@@ -3160,13 +3166,34 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         if (!existing) throw new IsolationError();
         const bot = await repos.getBot(context.actor, existing.botId);
         const { routineId: _routineId, ...change } = input;
-        // A prompt the owner saves is theirs, whoever wrote it first.
-        const owned = change.prompt === undefined ? change : { ...change, untrustedPrompt: false };
-        const updated = await updateRoutine(deps, existing, owned, {
-          spaceId: context.actor.spaceId,
-          botId: bot.id,
-          threadId: bot.thread?.id ?? null,
-        });
+        // A paused routine has no next run, so updateRoutine won't check its schedule.
+        if (context.viaMcp && change.crons?.length && !(change.active ?? existing.active)) {
+          nextRoutineDate(change.crons, change.timezone ?? existing.timezone);
+        }
+        // A person's approval opt-out covers the prompt and external triggers they chose.
+        const promptPolicy: { untrustedPrompt?: boolean; requireToolApproval?: true } = {};
+        if (context.viaMcp) {
+          const newPrompt = change.prompt !== undefined && change.prompt !== existing.prompt;
+          if (newPrompt) promptPolicy.untrustedPrompt = true;
+          if (
+            newPrompt ||
+            (change.webhookEnabled && !existing.webhookEnabled) ||
+            (change.githubEnabled && !existing.githubEnabled)
+          )
+            promptPolicy.requireToolApproval = true;
+        } else if (change.prompt !== undefined) {
+          promptPolicy.untrustedPrompt = false;
+        }
+        const updated = await updateRoutine(
+          deps,
+          existing,
+          { ...change, ...promptPolicy },
+          {
+            spaceId: context.actor.spaceId,
+            botId: bot.id,
+            threadId: bot.thread?.id ?? null,
+          },
+        );
         if ("error" in updated) throw new ORPCError("BAD_REQUEST", { message: updated.error });
         const row = updated.row;
         const lastRuns = await lastRunsByRoutine(deps.prisma, context.actor.spaceId, [row.id]);
@@ -5503,7 +5530,18 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     spaceId: actor.spaceId,
     isDeploymentOwner: actor.isDeploymentOwner,
     needsModel: setup.needsModel,
-    ...modelDefaults(deps, setup),
+    defaultProvider:
+      setup.choice.harness !== defaultHarness
+        ? setup.choice.harness
+        : (setup.credential?.provider ??
+          setup.settings?.defaultModelProvider ??
+          deps.env.defaultProvider),
+    defaultModel:
+      setup.choice.harness !== defaultHarness
+        ? (setup.choice.model?.modelId ?? "auto")
+        : (setup.credential?.defaultModel ??
+          setup.settings?.defaultModelId ??
+          deps.env.defaultModel),
     dreamOn: user.dreamOn,
     nightStartedAt: user.nightStartedAt?.toISOString() ?? null,
     nightEndedAt: user.nightEndedAt?.toISOString() ?? null,
@@ -5520,24 +5558,6 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     avatarStyle: user.avatarStyle === "robot" ? "robot" : "organic",
     timezone: user.timezone,
     locale: user.locale,
-  };
-}
-
-/** The provider and model a bot without its own falls back to, in the actor's space. */
-function modelDefaults(deps: RouterDeps, setup: Awaited<ReturnType<typeof modelSetup>>) {
-  return {
-    defaultProvider:
-      setup.choice.harness !== defaultHarness
-        ? setup.choice.harness
-        : (setup.credential?.provider ??
-          setup.settings?.defaultModelProvider ??
-          deps.env.defaultProvider),
-    defaultModel:
-      setup.choice.harness !== defaultHarness
-        ? (setup.choice.model?.modelId ?? "auto")
-        : (setup.credential?.defaultModel ??
-          setup.settings?.defaultModelId ??
-          deps.env.defaultModel),
   };
 }
 
