@@ -11,6 +11,7 @@ import {
 import type { PrismaClient } from "@tangow/db";
 import { createRepos, IsolationError } from "@tangow/db";
 import { voiceContext } from "./voice.js";
+import type { voiceLoop } from "./voice-loop.js";
 
 const IDLE_MS = 2 * 60_000;
 type Reason = Extract<LiveVoiceStreamEvent, { type: "ended" }>["reason"];
@@ -24,17 +25,18 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
     actor: Actor,
     input: LiveVoiceInput,
     signal: AbortSignal,
-    isWorking: () => boolean,
+    bind: ReturnType<typeof voiceLoop>,
   ) {
     const media = input.sdpOffer.split(/[\r\n]+/).filter((line) => line.startsWith("m="));
     if (!media.length || media.some((line) => !line.startsWith("m=audio ")))
       throw new ORPCError("BAD_REQUEST");
     const bot = await createRepos(prisma).getBot(actor, input.botId);
-    if (bot.visibility !== "private") throw new IsolationError();
+    if (bot.visibility !== "private" || !bot.thread) throw new IsolationError();
     signal.throwIfAborted();
     if (shuttingDown) throw new ORPCError("SERVICE_UNAVAILABLE");
 
     const controller = new AbortController();
+    const { accept, isWorking } = bind(actor, bot.id, bot.thread.id, controller.signal, failed);
     let session: LiveVoiceSession | undefined;
     let opening: NodeJS.Timeout;
     let idle: NodeJS.Timeout;
@@ -83,6 +85,7 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
       for await (const event of session.events) {
         if (controller.signal.aborted || event.type === "ended") break;
         if (event.type === "speech" || event.type === "turn") resetIdle();
+        await accept(event, session);
       }
     }
 

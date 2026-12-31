@@ -32,6 +32,10 @@ function fakeClock() {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 }
 
+function quiet(isWorking = () => false) {
+  return () => ({ isWorking, accept: async () => {} });
+}
+
 function fixture() {
   let push: (event: LiveVoiceEvent) => void;
   const provider = new ScriptedVoiceProvider((emit) => {
@@ -52,7 +56,9 @@ function fixture() {
   const sessions = createLiveVoiceSessions(db.prisma, open);
   const controller = new AbortController();
   const start = async (isWorking = () => false) =>
-    (await sessions.start(actor, { botId, sdpOffer }, controller.signal, isWorking)).getReader();
+    (
+      await sessions.start(actor, { botId, sdpOffer }, controller.signal, quiet(isWorking))
+    ).getReader();
   return { sessions, start, controller, open, push: (event: LiveVoiceEvent) => push(event) };
 }
 
@@ -63,7 +69,7 @@ it("refuses missing, non-audio and mixed media before opening", async () => {
     { botId, sdpOffer: "m=video 9 RTP/AVP 96" },
     { botId, sdpOffer: `${sdpOffer}m=application 9 UDP/DTLS/SCTP webrtc-datachannel` },
   ])
-    await expect(sessions.start(actor, input, controller.signal, () => false)).rejects.toThrow();
+    await expect(sessions.start(actor, input, controller.signal, quiet())).rejects.toThrow();
   expect(open).not.toHaveBeenCalled();
 });
 
@@ -92,7 +98,7 @@ it("refuses a shared bot for both its owner and a second account", async () => {
         { ...actor, userId },
         { botId: shared.id, sdpOffer },
         controller.signal,
-        () => false,
+        quiet(),
       ),
     ).rejects.toThrow(IsolationError);
   }
@@ -114,7 +120,7 @@ it.each(["other owner", "other space", "archived"])(
       await db.prisma.bot.update({ where: { id: bot.id }, data: { archivedAt: new Date() } });
     const { sessions, controller, open } = fixture();
     await expect(
-      sessions.start(actor, { botId: bot.id, sdpOffer }, controller.signal, () => false),
+      sessions.start(actor, { botId: bot.id, sdpOffer }, controller.signal, quiet()),
     ).rejects.toThrow(IsolationError);
     expect(open).not.toHaveBeenCalled();
   },
