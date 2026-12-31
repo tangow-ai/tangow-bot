@@ -68,7 +68,9 @@ export function smartReplyConversation(
     }
     let senderId = SELF;
     let name: string | undefined;
-    if (item.role === "bot") {
+    if (item.role === "bot" && item.voice) {
+      senderId = "voice";
+    } else if (item.role === "bot") {
       senderId = `bot:${item.botId}`;
       name = options.botName(item.botId);
     } else {

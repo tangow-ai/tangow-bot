@@ -3651,7 +3651,8 @@ const MessageBubble = memo(function MessageBubble({
   const mono = !groupId;
   const skillLines = useSkillLines(message, isNew);
   const taskLines = useBackgroundTaskLines(backgroundTasks, isNew, routineLinks ? botId : null);
-  const metaLines = taskLines.length > 0 ? [...skillLines, ...taskLines] : skillLines;
+  const spoken = message.role === "bot" && message.voice === true;
+  const metaLines = [...(spoken ? [voiceLine()] : []), ...skillLines, ...taskLines];
   // A card draws no bubble to hang the lines under, so they stand alone below it.
   const withSkillLines = (card: ReactNode) =>
     metaLines.length > 0 ? (
@@ -4522,6 +4523,14 @@ function useBackgroundTaskLines(
   }));
 }
 
+function voiceLine(): BotBubbleMeta {
+  return {
+    id: "voice",
+    label: t("Voice"),
+    icon: "voice",
+  };
+}
+
 function skillLineMeta(
   line: { skillId: string; name: string; change: "learned" | "updated" | "deleted" },
   live: boolean,
@@ -4752,6 +4761,7 @@ function MessageText({
         meta={meta}
       >
         <ChatMarkdown
+          allowImages={!message.voice}
           palette={tokens}
           colorScheme={colorScheme}
           streaming={isLiveMessage(message)}

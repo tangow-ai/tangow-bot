@@ -746,6 +746,8 @@ export const ThreadItemSchema = z.discriminatedUnion("kind", [
       blocks: z.array(MessageBlock),
       /** It holds the open run's streamed text, which its next entry replaces. */
       live: z.literal(true).optional(),
+      /** The voice assistant said it alone: never the bot's own words. */
+      voice: z.literal(true).optional(),
       ...itemOrigin,
     }),
   ]),

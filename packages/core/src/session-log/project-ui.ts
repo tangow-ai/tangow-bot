@@ -151,6 +151,7 @@ export function projectThread(
           ts,
           botId,
           blocks: [...payload.blocks],
+          ...(payload.voice && { voice: payload.voice }),
           ...origin(payload.originSessionId),
         };
         push(message, id);

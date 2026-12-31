@@ -57,6 +57,17 @@ history is still, and reduced motion stills both. The `skill_source` block
 carries the skill; `skillSourcesOf` in `packages/core/src/skill-source.ts` reads
 it.
 
+## A voice reply in the conversation
+
+What the live voice answers alone sits in an ordinary bot bubble with one glyph
+under it, on the page: the bars of the button that opens voice mode, 14 px wide,
+in `mutedForeground`. `voiceGlyph` in `packages/ui-tokens` holds the shape for
+web and iPhone, without side bearing, so the first bar starts on the text's left
+edge. It sits 6 px below the bubble, which stays as tall as an unmarked one. The
+reply closes its group, so the normal gap between groups follows the glyph. Its
+accessible name is "Voice" and no word is visible. The person's spoken messages
+have no mark. The reply loads no remote image, and automatic read-aloud skips it.
+
 ## A background task in the conversation
 
 While a background task the bot started runs, the conversation header shows
@@ -121,10 +132,10 @@ draws the proof lines inside the bubble, under the text, stacked left, one per
 line in `text-meta` `mutedForeground` with a 14 px leading `icon` and a chevron
 when it opens something. A label truncates to one line. A line with an
 `onClick` is a link (`role="link"`, as on iPhone) named by its label; the icon is
-decorative. `MessageMeta`
-draws the same lines on their own, at the bubble's 16 px inset with no bubble,
-for a message that is only lines. A bot's own markdown never reaches this slot,
-so text that looks like a line is not one. Its `data-slot="message-row-bubble"`
+decorative. `MessageMeta` draws the same lines on their own, at the bubble's
+16 px inset with no bubble, for a message that is only lines and for the glyph
+under a voice reply. A bot's own markdown never reaches this slot, so text that
+looks like a line is not one. Its `data-slot="message-row-bubble"`
 scopes the markdown rules for a bubble: code on `background`, tables without a
 surface, their hairlines running edge to edge.
 
