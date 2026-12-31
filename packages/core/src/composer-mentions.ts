@@ -196,7 +196,7 @@ export function buildComposerMentionOptions(input: {
       kind: "everyone",
       id: "everyone",
       name: "everyone",
-      subtitle: "Everyone in this group",
+      subtitle: "Everyone in this channel",
       color: "#85858A",
     });
   }
@@ -221,7 +221,7 @@ export function buildComposerMentionOptions(input: {
       kind: "group",
       id: group.id,
       name: group.name,
-      subtitle: "Group",
+      subtitle: "Channel",
     });
   }
 

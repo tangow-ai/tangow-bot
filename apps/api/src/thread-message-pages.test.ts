@@ -196,6 +196,19 @@ describe("thread feed forwarding", () => {
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
   });
 
+  it("tells other members a memory was saved without sending its text", async () => {
+    const saved = entry(1, "memory.revised", { facts: ["Ship on Thursdays"], team: true }, peer);
+    const forward = (own: boolean) => {
+      const prisma = threadDb();
+      vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: peer.runId, own, trigger: "user" }]);
+      return forwardedThreadEvent(prisma, appended([saved]), new Map(), "member");
+    };
+    expect((await forward(true))?.payload.entries).toMatchObject([{ payload: saved.payload }]);
+    expect((await forward(false))?.payload.entries).toMatchObject([
+      { payload: { facts: [], team: true } },
+    ]);
+  });
+
   it("caches peer-run classification for live events", async () => {
     const findMany = vi.fn(async () => [
       { id: "run-peer", bot: { parentBotId: "claudius-1" }, sourceMessageId: null },

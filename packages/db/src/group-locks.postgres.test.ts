@@ -3,7 +3,8 @@ import { setBotSharing } from "./bot-sharing.js";
 import type { PrismaClient } from "./client.js";
 import { createDb } from "./client.js";
 import { clearThread } from "./events.js";
-import { markThreadsUnread } from "./groups.js";
+import { createGroupRepos, markThreadsUnread } from "./groups.js";
+import { lockGroupMemory } from "./memories.js";
 import { createBotMessageInTransaction } from "./messages.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -140,6 +141,63 @@ describePostgres("thread lock order (PostgreSQL)", () => {
     );
 
     expect(probe).toBe("free");
+  });
+
+  it("denies the memory lock queued behind a membership removal", async () => {
+    const { groupId } = await groupThread();
+    const membership = { userId: id, organizationId: id, createdAt: new Date() };
+    await prisma.member.create({ data: { ...membership, id, role: "member" } });
+    await prisma.spaceMember.create({ data: { ...membership, id, spaceId: id } });
+    let access!: Promise<boolean>;
+    await prisma.$transaction(async (tx) => {
+      await tx.chatGroupPerson.deleteMany({ where: { groupId, userId: id } });
+      access = prisma.$transaction((tx) =>
+        lockGroupMemory(tx, { userId: id, spaceId: id }, groupId),
+      );
+      await waitForLockWaiter();
+    }, TRANSACTION);
+    expect(await access).toBe(false);
+  });
+
+  it("stops a run still being created when a second person joins", async () => {
+    const guest = `${id}-guest`;
+    await prisma.user.create({ data: { id: guest, name: "Ben", email: `${guest}@tangow.test` } });
+    const joinedAt = { userId: guest, organizationId: id, createdAt: new Date() };
+    await prisma.member.create({ data: { ...joinedAt, id: guest, role: "member" } });
+    await prisma.spaceMember.create({ data: { ...joinedAt, id: guest, spaceId: id } });
+    const { threadId, groupId, botId } = await groupThread();
+    const owned = { spaceId: id, userId: id, botId, threadId };
+    let created!: () => void;
+    let release!: () => void;
+    const creating = new Promise<void>((resolve) => {
+      created = resolve;
+    });
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const starting = prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM threads WHERE id = ${threadId} FOR UPDATE`;
+      const task = await tx.task.create({ data: { ...owned, prompt: "Work", status: "queued" } });
+      const run = await tx.run.create({
+        data: { ...owned, taskId: task.id, status: "queued", trigger: "user" },
+      });
+      created();
+      await released;
+      return run.id;
+    }, TRANSACTION);
+    await creating;
+    const joined = createGroupRepos(prisma).updateGroup(
+      { spaceId: id, userId: id, email: `${id}@tangow.test`, isDeploymentOwner: false },
+      { groupId, userIds: [guest] },
+    );
+    await waitForLockWaiter();
+    release();
+
+    const [runId, { cancelledRunIds }] = await Promise.all([starting, joined]);
+    expect(cancelledRunIds).toEqual([runId]);
+    expect(await prisma.run.findUniqueOrThrow({ where: { id: runId } })).toMatchObject({
+      status: "cancelled",
+    });
   });
 
   it("takes a bot back while a member's run of it finishes, which locks the thread first", async () => {

@@ -254,8 +254,7 @@ export async function writeNightMemory(
       if (
         old.some(
           (row) =>
-            (row.seenIn.length || (row.sourceThreadId && row.sourceThreadId !== threadId)) &&
-            row.createdAt > createdAt,
+            (row.seenIn.length || row.sourceThreadId !== threadId) && row.createdAt > createdAt,
         )
       )
         throw new Refused("A newer correction from another conversation takes precedence.");

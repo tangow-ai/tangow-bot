@@ -11,6 +11,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BotAvatar } from "../components/bot-avatar";
 import { BotMemberPicker, PersonPicker, useSpacePeople } from "../components/bot-member-picker";
+import { MemoryGroups } from "../components/bot-page/memory-groups";
 import { NativeMenu } from "../components/native-menu";
 import { NativeSymbol } from "../components/native-symbol";
 import type { MobileBot, MobileGroup } from "../lib/api";
@@ -71,7 +72,7 @@ export default function GroupSettingsScreen() {
       rpc<MobileBot[]>("bots/list"),
     ])
       .then(([nextGroup, nextBots]) => {
-        if (!nextGroup) throw new Error(t("Group not found"));
+        if (!nextGroup) throw new Error(t("Channel not found"));
         setGroup(nextGroup);
         setName(nextGroup.name);
         setDescription(nextGroup.description ?? "");
@@ -80,7 +81,7 @@ export default function GroupSettingsScreen() {
         setLeadBotId(nextGroup.leadBotId);
         setBots(nextBots);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : t("Could not load group")));
+      .catch((err) => setError(err instanceof Error ? err.message : t("Could not load channel")));
   }, [groupId]);
 
   // Someone the Space no longer lists stays pickable, so the creator can still take them out.
@@ -136,7 +137,7 @@ export default function GroupSettingsScreen() {
       if (Object.keys(input).length > 1) await rpc("groups/update", input);
       router.back();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not save group"));
+      setError(err instanceof Error ? err.message : t("Could not save channel"));
     } finally {
       setPending(null);
     }
@@ -148,13 +149,13 @@ export default function GroupSettingsScreen() {
     setError(null);
     rpc("groups/archive", { groupId })
       .then(() => backToTabList(router, navigation.getState()))
-      .catch((err) => setError(serverMessage(err) || t("Could not archive group")))
+      .catch((err) => setError(serverMessage(err) || t("Could not archive channel")))
       .finally(() => setPending(null));
   }
 
   function remove() {
     if (!groupId || !group) return;
-    Alert.alert(group.name, t("Delete this group? Bots and their solo threads are kept."), [
+    Alert.alert(group.name, t("Delete this channel? Bots and their solo threads are kept."), [
       { text: t("Cancel"), style: "cancel" },
       {
         text: t("Delete"),
@@ -164,7 +165,7 @@ export default function GroupSettingsScreen() {
             .then(() => backToTabList(router, navigation.getState()))
             .catch((err) =>
               Alert.alert(
-                t("Could not delete group"),
+                t("Could not delete channel"),
                 err instanceof Error ? err.message : t("Try again."),
               ),
             ),
@@ -177,7 +178,7 @@ export default function GroupSettingsScreen() {
     Alert.alert(group.name, undefined, [
       { text: t("Cancel"), style: "cancel" },
       {
-        text: t("Leave group"),
+        text: t("Leave channel"),
         style: "destructive",
         onPress: () =>
           void rpc("groups/leave", { groupId })
@@ -201,7 +202,7 @@ export default function GroupSettingsScreen() {
   if (!group) {
     return (
       <>
-        <Stack.Screen options={{ title: t("Group settings") }} />
+        <Stack.Screen options={{ title: t("Channel settings") }} />
         <ScrollView
           style={{ flex: 1, backgroundColor: tokens.background }}
           contentContainerStyle={{ padding: 24 }}
@@ -212,11 +213,16 @@ export default function GroupSettingsScreen() {
     );
   }
 
-  // Only its creator changes a group; everyone else sees who is in it and may leave.
+  const memory = (
+    <View style={{ marginTop: label.marginTop }}>
+      <MemoryGroups groupId={group.id} />
+    </View>
+  );
+  // All members can edit memory. Only the creator can change the channel settings.
   if (!group.canManage) {
     return (
       <>
-        <Stack.Screen options={{ title: t("Group settings") }} />
+        <Stack.Screen options={{ title: t("Channel settings") }} />
         <ScrollView
           testID="group-settings"
           style={{ flex: 1, backgroundColor: tokens.background }}
@@ -237,7 +243,8 @@ export default function GroupSettingsScreen() {
             bots={group.members.map((member) => ({ ...member, id: member.botId }))}
           />
           {error ? <Text style={{ color: tokens.destructive, marginTop: 12 }}>{error}</Text> : null}
-          <ActionRows rows={[{ label: t("Leave group"), destructive: true, onPress: leave }]} />
+          {memory}
+          <ActionRows rows={[{ label: t("Leave channel"), destructive: true, onPress: leave }]} />
         </ScrollView>
       </>
     );
@@ -245,7 +252,7 @@ export default function GroupSettingsScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: t("Group settings") }} />
+      <Stack.Screen options={{ title: t("Channel settings") }} />
       <ScrollView
         testID="group-settings"
         style={{ flex: 1, backgroundColor: tokens.background }}
@@ -256,7 +263,7 @@ export default function GroupSettingsScreen() {
         <TextInput
           value={name}
           onChangeText={setName}
-          placeholder={t("Group name")}
+          placeholder={t("Channel name")}
           placeholderTextColor={tokens.mutedForeground}
           style={field}
         />
@@ -265,7 +272,7 @@ export default function GroupSettingsScreen() {
           value={description}
           maxLength={GROUP_DESCRIPTION_MAX_LENGTH}
           onChangeText={setDescription}
-          placeholder={t("What this group is for")}
+          placeholder={t("What this channel is for")}
           placeholderTextColor={tokens.mutedForeground}
           multiline
           style={{ ...field, minHeight: 96, textAlignVertical: "top" }}
@@ -346,10 +353,11 @@ export default function GroupSettingsScreen() {
             {pending === "save" ? t("Saving…") : t("Save")}
           </Text>
         </Pressable>
+        {memory}
         <ActionRows
           rows={[
-            { label: t("Archive group"), disabled: busy, onPress: archive },
-            { label: t("Delete group"), destructive: true, disabled: busy, onPress: remove },
+            { label: t("Archive channel"), disabled: busy, onPress: archive },
+            { label: t("Delete channel"), destructive: true, disabled: busy, onPress: remove },
           ]}
         />
       </ScrollView>

@@ -152,7 +152,7 @@ describeWithDatabase("structured @ mention targets", () => {
       where: { id: sent.runId },
       include: { task: true },
     });
-    expect(run.task.prompt).toContain("Mentioned groups: Planning.");
+    expect(run.task.prompt).toContain("Mentioned channels: Planning.");
   });
 
   it("does not wake a bot whose name starts a mentioned group's name", async () => {

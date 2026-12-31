@@ -109,7 +109,8 @@ tags:
     file: subflows/open-link.yaml
     env:
       LINK: "tangow:///new-group"
-- assertVisible: "Name this group"
+- assertVisible: "Name this channel"
+- assertVisible: "Cancel"
 - takeScreenshot: "08-new-group"
 
 - runFlow:
@@ -137,6 +138,13 @@ tags:
 - assertVisible: "Search model.*Each bot's own.*"
 - assertVisible: "Last review failed"
 - takeScreenshot: "10b-night-failed"
+- tapOn:
+    text: "Add"
+    index: 0
+- inputText: "Keep summaries short."
+- takeScreenshot: "10b-memory-add"
+- tapOn: "Cancel"
+- tapOn: "Discard"
 - tapOn: "Retry"
 - extendedWaitUntil:
     visible: "Last review [0-9].*"
@@ -165,17 +173,7 @@ tags:
 - tapOn: "Planning starts on Mondays.*"
 - assertVisible: "Google Calendar, .*"
 - takeScreenshot: "10b-night-origin"
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - tapOn:
-          id: "BackButton"
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - back
+- tapOn: "Cancel"
 - scrollUntilVisible:
     element: "Noticed in your apps 2.*"
     direction: DOWN
@@ -592,9 +590,17 @@ tags:
 - assertVisible: "Grace Hopper"
 - takeScreenshot: "20-group-settings"
 - scrollUntilVisible:
-    element: "Delete group"
+    element: "Launch on Thursday.*"
     direction: DOWN
-- assertVisible: "Archive group"
+- takeScreenshot: "20a-channel-memory"
+- tapOn: "Launch on Thursday.*"
+- assertVisible: "Delete Launch on Thursday.*"
+- takeScreenshot: "20a-channel-memory-editor"
+- tapOn: "Cancel"
+- scrollUntilVisible:
+    element: "Delete channel"
+    direction: DOWN
+- assertVisible: "Archive channel"
 - takeScreenshot: "20b-group-settings-actions"
 
 - runFlow:
@@ -612,6 +618,14 @@ tags:
     visible: "Open in chat"
     timeout: 10000
 - takeScreenshot: "21c-run-result"
+- tapOn: "scripted/scripted.*1 step"
+- assertVisible: "web_search"
+- takeScreenshot: "21f-run-details"
+- tapOn: "web_search"
+- assertVisible: ".*Fixture launch notes.*"
+- takeScreenshot: "21g-run-tool-call"
+- tapOn: "Close"
+- tapOn: "scripted/scripted.*1 step"
 - swipe:
     start: "50%,46%"
     end: "50%,10%"
@@ -760,7 +774,10 @@ tags:
 - assertVisible: "Restore The spring catalogue.*"
 - takeScreenshot: "34-removed"
 - tapOn: "Restore The spring catalogue.*"
+- tapOn: "The spring catalogue.*"
 - assertVisible: "Delete The spring catalogue.*"
+- takeScreenshot: "34-memory-correction"
+- tapOn: "Cancel"
 - tapOn:
     text: "MEMORY[.]md.*"
     index: 0
@@ -776,10 +793,10 @@ tags:
     env:
       LINK: "tangow:///group-settings?groupId=${TANGOW_SCREENSHOT_MEMBER_GROUP_ID}"
 - extendedWaitUntil:
-    visible: "Leave group"
+    visible: "Leave channel"
     timeout: 10000
 - assertVisible: "Grace Hopper"
-- assertNotVisible: "Delete group"
+- assertNotVisible: "Delete channel"
 - takeScreenshot: "35-group-settings-member"
 
 - runFlow:
@@ -790,7 +807,7 @@ tags:
     visible: "Integrations(, .*)?"
     timeout: 10000
 - scrollUntilVisible:
-    element: "Archived groups"
+    element: "Archived channels"
     direction: DOWN
 - assertVisible: "Spring offsite"
 - takeScreenshot: "10f-archived-groups"
@@ -807,6 +824,14 @@ tags:
     timeout: 10000
 - tapOn: "Dark"
 - takeScreenshot: "22-account-dark"
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///memory"
+- extendedWaitUntil:
+    visible: "About you"
+    timeout: 10000
+- takeScreenshot: "22-memory-dark"
 
 - runFlow:
     file: subflows/open-link.yaml
@@ -819,7 +844,7 @@ tags:
     file: subflows/open-link.yaml
     env:
       LINK: "tangow:///new-group"
-- assertVisible: "Name this group"
+- assertVisible: "Name this channel"
 - takeScreenshot: "24-new-group-dark"
 
 - runFlow:

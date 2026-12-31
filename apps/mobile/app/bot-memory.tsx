@@ -1,11 +1,13 @@
-import type { MemoryDocument } from "@tangow/contracts";
+import type { MemoryDocument, MemoryRecord } from "@tangow/contracts";
+import { channelMemoryGroup, memorySaveInput } from "@tangow/core";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { LoadFailed } from "../components/bot-page/kit";
-import { accountMemory } from "../lib/account-memory";
+import { MemoryDetails } from "../components/bot-page/memory-groups";
+import { accountMemory, deleteAccountMemory } from "../lib/account-memory";
 import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
 import { useBotPageContext } from "../lib/bot-page";
@@ -14,17 +16,28 @@ import { useMobileTokens, useThemedStyles } from "../lib/native";
 import { serverMessage } from "../lib/server-error";
 import { nativeTextStyle } from "../lib/typography";
 
-type Read = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; doc: MemoryDocument };
+type Read =
+  | { kind: "loading" }
+  | { kind: "failed" }
+  | { kind: "ready"; item: MemoryDocument | MemoryRecord | null };
 
-/**
- * One memory document with explicit Save and Cancel: a save on leaving after an
- * accidental clear would wipe the bot's memory with no history. An archived bot's
- * document only reads, with Close alone.
- */
+const conflictMessage = "Memory changed elsewhere. Your edits weren’t saved.";
+
 export default function BotMemoryScreen() {
-  const { botId = "", documentId = "" } = useLocalSearchParams<{
-    botId: string;
-    documentId: string;
+  const {
+    botId = "",
+    groupId,
+    documentId,
+    recordId,
+    add,
+    spaceId,
+  } = useLocalSearchParams<{
+    botId?: string;
+    groupId?: string;
+    documentId?: string;
+    recordId?: string;
+    add?: string;
+    spaceId?: string;
   }>();
   const styles = useThemedStyles(createMemoryStyles);
   const tokens = useMobileTokens();
@@ -42,6 +55,7 @@ export default function BotMemoryScreen() {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const mounted = useRef(true);
   useEffect(
@@ -53,20 +67,30 @@ export default function BotMemoryScreen() {
 
   useEffect(() => {
     let cancelled = false;
-    (botId
-      ? rpc<MemoryDocument[]>("memory/list", { botId })
-      : accountMemory().then((groups) => groups.flatMap((group) => group.documents))
-    )
-      .then((docs) => {
+    async function load() {
+      if (add && !botId) return null;
+      if (recordId) {
+        const records = groupId
+          ? channelMemoryGroup(await rpc<MemoryRecord[]>("memory/listRecords", { groupId })).records
+          : botId
+            ? await rpc<MemoryRecord[]>("memory/listRecords", { botId })
+            : (await accountMemory()).flatMap((group) => group.records);
+        return records.find((item) => item.id === recordId && item.scope !== "team");
+      }
+      const docs = botId
+        ? await rpc<MemoryDocument[]>("memory/list", { botId })
+        : (await accountMemory()).flatMap((group) => group.documents);
+      return docs.find((item) => item.id === documentId);
+    }
+    load()
+      .then((item) => {
         if (cancelled) return;
-        const doc = docs.find((item) => item.id === documentId);
-        // A document that is gone (removed by the bot) leaves the list showing.
-        if (!doc) {
+        if (item === undefined) {
           router.back();
           return;
         }
-        setRead({ kind: "ready", doc });
-        setDraft(doc.content);
+        setRead({ kind: "ready", item });
+        setDraft(item ? ("text" in item ? item.text : item.content) : "");
       })
       .catch(() => {
         if (!cancelled) setRead({ kind: "failed" });
@@ -74,39 +98,62 @@ export default function BotMemoryScreen() {
     return () => {
       cancelled = true;
     };
-  }, [botId, documentId, attempt]);
+  }, [botId, groupId, documentId, recordId, add, attempt]);
 
-  const doc = read.kind === "ready" ? read.doc : null;
-  const dirty = doc !== null && draft !== doc.content;
-  const save = async () => {
-    if (!doc || busy) return;
+  const item = read.kind === "ready" ? read.item : null;
+  const doc = item && "content" in item ? item : null;
+  const record = item && "text" in item ? item : null;
+  const dirty = draft !== (doc?.content ?? record?.text ?? "");
+  const text = draft.trim();
+  const canSave =
+    !readOnly && !busy && dirty && !conflict && (doc || (text && text !== record?.text));
+  async function save() {
+    if (!canSave) return;
     setBusy(true);
     setFailed(null);
     try {
-      await rpc<MemoryDocument>("memory/update", {
-        documentId: doc.id,
-        ...(!botId && { account: true }),
-        content: draft,
-        revision: doc.revision,
-      });
-      // Only this sheet may close: a back after it is gone would pop the bot page.
+      if (doc) {
+        await rpc("memory/update", {
+          documentId: doc.id,
+          ...(!botId && { account: true }),
+          content: draft,
+          revision: doc.revision,
+        });
+      } else {
+        await rpc("memory/save", memorySaveInput(text, record?.id, groupId, spaceId));
+      }
       if (mounted.current) router.back();
     } catch (error) {
       if (!mounted.current) return;
-      setFailed(t(serverMessage(error) || "Could not save"));
+      const message = serverMessage(error);
+      const stale = message === conflictMessage;
+      setConflict(stale);
+      setFailed(t((doc || stale) && message ? message : "Could not save"));
       setBusy(false);
     }
-  };
-  const cancel = () => {
-    if (!dirty) {
-      router.back();
-      return;
+  }
+
+  async function forget() {
+    if (!record || busy || readOnly) return;
+    setBusy(true);
+    try {
+      if (groupId || botId) await rpc("memory/delete", { id: record.id, groupId });
+      else await deleteAccountMemory(record.id);
+      if (mounted.current) router.back();
+    } catch {
+      setFailed(t("Could not delete memory"));
+      setBusy(false);
     }
+  }
+
+  function leave(action: () => void) {
+    if (busy) return;
+    if (!dirty) return action();
     Alert.alert(t("Discard changes?"), undefined, [
       { text: t("Keep editing"), style: "cancel" },
-      { text: t("Discard"), style: "destructive", onPress: () => router.back() },
+      { text: t("Discard"), style: "destructive", onPress: action },
     ]);
-  };
+  }
 
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
@@ -129,7 +176,7 @@ export default function BotMemoryScreen() {
                   label: t("Cancel"),
                   variant: "plain",
                   disabled: busy,
-                  onPress: cancel,
+                  onPress: () => leave(() => router.back()),
                 },
           ],
           unstable_headerRightItems: () =>
@@ -140,7 +187,7 @@ export default function BotMemoryScreen() {
                     type: "button",
                     label: busy ? t("Saving…") : t("Save"),
                     variant: "done",
-                    disabled: busy || !dirty,
+                    disabled: !canSave,
                     onPress: () => void save(),
                   },
                 ],
@@ -153,11 +200,12 @@ export default function BotMemoryScreen() {
             setAttempt((value) => value + 1);
           }}
         />
-      ) : doc ? (
+      ) : read.kind === "ready" ? (
         <View style={[styles.screen, { paddingBottom: keyboardInset }]}>
           {failed ? <Text style={styles.error}>{failed}</Text> : null}
           <TextInput
-            accessibilityLabel={doc.path}
+            accessibilityLabel={doc?.path ?? t("Memory")}
+            autoFocus={!!add}
             value={draft}
             onChangeText={setDraft}
             editable={!readOnly && !busy}
@@ -166,6 +214,14 @@ export default function BotMemoryScreen() {
             placeholderTextColor={tokens.mutedForeground}
             style={styles.field}
           />
+          {record ? (
+            <MemoryDetails
+              record={record}
+              readOnly={readOnly || busy || conflict}
+              onDelete={() => void forget()}
+              onLeave={leave}
+            />
+          ) : null}
         </View>
       ) : (
         <View />

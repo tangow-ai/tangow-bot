@@ -50,7 +50,7 @@ export class CannotDeleteLastSpaceError extends Error {
 
 export class SpaceNotEmptyError extends Error {
   constructor() {
-    super("Delete its bots and groups first");
+    super("Delete its bots and channels first");
     this.name = "SpaceNotEmptyError";
   }
 }
@@ -431,7 +431,7 @@ export async function releaseSpaceDeletionClaim(
  * team sandboxes and clear those providerRefs before invoking this so a failed
  * `sandbox.destroy` cannot lose the only persisted handle, and a failed delete
  * cannot leave a stale ref to a destroyed sandbox. Callers should surface
- * `SpaceNotEmptyError` as "delete its bots and groups first" so an empty space
+ * `SpaceNotEmptyError` as "delete its bots and channels first" so an empty space
  * is always deletable in two steps without an onboarding trap. Returns the
  * space the client should switch to when the active space was deleted (the
  * current space when deleting another; otherwise the default, else the oldest

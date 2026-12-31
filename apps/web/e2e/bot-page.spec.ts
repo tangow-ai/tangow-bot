@@ -167,9 +167,9 @@ test("Activity lists chat replies, background tasks, routine runs and creations,
   await page.getByRole("button", { name: "Open in chat" }).click();
   expect(opened).toContain("open run from message-run-50");
 
-  // A routine still running has nothing to open yet: a line, not a button.
-  await expect(activity.getByTestId("activity-run").filter({ hasText: "Running" })).toBeVisible();
-  await expect(activity.getByRole("button", { name: /^Morning digest, Running/ })).toHaveCount(0);
+  await activity.getByRole("button", { name: /^Morning digest, Running/ }).click();
+  await expect(page.getByTestId("run-report")).toContainText("anthropic/claude-sonnet · 1 step");
+  await page.keyboard.press("Escape");
   await expect(
     activity.getByRole("button", { name: /^Weekly digest, Model error, Failed/ }),
   ).toBeVisible();
@@ -241,7 +241,11 @@ for (const theme of ["light", "dark"] as const) {
         .first()
         .click();
       await expect(result.locator("strong").first()).toBeVisible();
+      await expect(result.getByTestId("run-details")).toBeVisible();
       await captureScreenshot(page, testInfo, `bot-page-activity-result-${size}-${theme}`);
+      await result.getByTestId("run-details-toggle").click();
+      await expect(result.getByRole("button", { name: "web_search" })).toBeVisible();
+      await captureScreenshot(page, testInfo, `bot-page-activity-details-${size}-${theme}`);
       await page.keyboard.press("Escape");
       await activity
         .getByRole("button", { name: /^Morning digest, 3 runs, Done/ })

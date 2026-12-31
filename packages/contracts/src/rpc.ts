@@ -57,6 +57,7 @@ import {
   REPLY_QUOTE_MAX_LENGTH,
   ReorderBotsInput,
   RoutineSchema,
+  SaveMemorySchema,
   ScratchpadItemSchema,
   ScratchpadItemStatusSchema,
   ServerUpdateCheckSchema,
@@ -650,17 +651,24 @@ export const appContract = {
     dismissObservation: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
     promoteObservation: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
     account: oc.output(z.array(AccountMemoryGroupSchema)),
+    save: oc.input(SaveMemorySchema).output(z.object({ id: Id })),
     listRecords: oc
       .input(
         z.union([
-          z.object({ botId: Id, removed: z.literal(true) }),
-          z.object({ botId: Id.optional(), removed: z.literal(false).optional() }),
+          z.strictObject({ groupId: Id }),
+          z.strictObject({ botId: Id, removed: z.literal(true) }),
+          z.strictObject({ botId: Id.optional(), removed: z.literal(false).optional() }),
         ]),
       )
       .output(z.array(MemoryRecordSchema)),
     restore: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
     delete: oc
-      .input(z.object({ id: Id, account: z.literal(true).optional() }))
+      .input(
+        z.union([
+          z.strictObject({ id: Id, groupId: Id }),
+          z.strictObject({ id: Id, account: z.literal(true).optional() }),
+        ]),
+      )
       .output(z.object({ ok: z.literal(true) })),
     list: oc
       .input(z.object({ botId: Id.optional(), scope: MemoryScope.optional() }))

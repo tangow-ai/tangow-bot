@@ -239,7 +239,7 @@ describe("group members roster", () => {
       ],
       { id: "b_1", name: "Researcher" },
     );
-    expect(context).toContain('You are in the group chat "Launch desk".');
+    expect(context).toContain('You are in the channel "Launch desk", a chat in this app.');
     expect(context).toContain("<group_members>");
     expect(context).toContain("</group_members>");
     expect(context).toContain("Researcher (id: b_1) — Finds things");

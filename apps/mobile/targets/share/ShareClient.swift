@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-/// A bot or group the link can be sent to.
+/// A bot or group the selection can be sent to.
 struct ShareTarget: Identifiable, Hashable {
   enum Kind: String { case bot, group }
 
@@ -108,9 +108,11 @@ enum Keychain {
 
 struct ShareError: LocalizedError {
   let errorDescription: String?
+  var refused = false
+  var canRetry = true
 }
 
-/// The two procedures the extension calls, over the app's oRPC endpoint.
+/// The app's oRPC endpoint.
 struct ShareClient {
   let session: ShareSession
 
@@ -135,13 +137,28 @@ struct ShareClient {
     .sorted { $0.updatedAt > $1.updatedAt }
   }
 
-  func send(_ text: String, to target: ShareTarget) async throws {
-    _ = try await post(
+  func upload(_ photo: SharedPhoto, number: Int, to target: ShareTarget) async throws -> String {
+    struct Artifact: Decodable { let id: String }
+    let artifact: Artifact = try await call(
+      "artifacts/create",
+      [
+        target.kind == .bot ? "botId" : "groupId": target.targetId,
+        "name": "photo-\(number).jpg",
+        "mimeType": "image/jpeg",
+        "contentBase64": photo.jpeg.base64EncodedString(),
+      ], spaceId: target.spaceId)
+    return artifact.id
+  }
+
+  func send(_ text: String, artifactIds: [String], nonce: String, to target: ShareTarget) async throws {
+    struct Receipt: Decodable { let seq: Int }
+    let _: Receipt = try await call(
       "threads/send",
       [
         target.kind == .bot ? "botId" : "groupId": target.targetId,
-        "clientNonce": UUID().uuidString,
+        "clientNonce": nonce,
         "text": text,
+        "artifactIds": artifactIds,
       ], spaceId: target.spaceId)
   }
 
@@ -165,8 +182,10 @@ struct ShareClient {
 
   private struct Envelope<T: Decodable>: Decodable { let json: T }
 
-  private func call<T: Decodable>(_ procedure: String, _ input: [String: Any]) async throws -> T {
-    try JSONDecoder().decode(Envelope<T>.self, from: await post(procedure, input)).json
+  private func call<T: Decodable>(
+    _ procedure: String, _ input: [String: Any], spaceId: String? = nil
+  ) async throws -> T {
+    try JSONDecoder().decode(Envelope<T>.self, from: await post(procedure, input, spaceId: spaceId)).json
   }
 
   /// `spaceId` overrides the app's selected space for a target that lives in another one.
@@ -184,7 +203,9 @@ struct ShareClient {
     let (data, response) = try await URLSession.shared.data(for: request)
     let status = (response as? HTTPURLResponse)?.statusCode ?? 0
     guard (200..<300).contains(status) else {
-      throw ShareError(errorDescription: message(data) ?? "HTTP \(status)")
+      throw ShareError(
+        errorDescription: message(data) ?? String(localized: "Couldn’t reach Tangow."),
+        refused: (400..<500).contains(status))
     }
     return data
   }

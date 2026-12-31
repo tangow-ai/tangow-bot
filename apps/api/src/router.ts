@@ -246,11 +246,14 @@ import { buildMcpUpdateMaterial } from "./mcp-material.js";
 import { createMcpServer, mcpServerDto } from "./mcp-servers.js";
 import {
   accountMemories,
+  deleteGroupMemory,
   deleteMemory,
   documentDto,
   exportMemories,
+  listGroupMemories,
   listMemories,
   personalMemory,
+  saveMemory,
 } from "./memories.js";
 import {
   chooseFocus,
@@ -1792,6 +1795,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             deps.jobs.cancel(runJobKey(runId)).catch(() => undefined),
           ),
         );
+        await recoverBrowserApprovalScreens(deps, { runIds: updated.cancelledRunIds });
         return updated.group;
       }),
       archive: authed.groups.archive.handler(async ({ context, input }) => {
@@ -2985,14 +2989,21 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       account: authed.memory.account.handler(({ context }) =>
         accountMemories(deps.prisma, context.actor, cachedAppName),
       ),
+      save: authed.memory.save.handler(({ context, input }) =>
+        saveMemory(deps, context.actor, input),
+      ),
       listRecords: authed.memory.listRecords.handler(({ context, input }) =>
-        listMemories(deps.prisma, context.actor, input.botId, input.removed, cachedAppName),
+        "groupId" in input
+          ? listGroupMemories(deps.prisma, context.actor, input.groupId)
+          : listMemories(deps.prisma, context.actor, input.botId, input.removed, cachedAppName),
       ),
       restore: authed.memory.restore.handler(({ context, input }) =>
         restoreMemory(deps.prisma, context.actor, input.id),
       ),
       delete: authed.memory.delete.handler(({ context, input }) =>
-        deleteMemory(deps.prisma, context.actor, input.id, input.account),
+        "groupId" in input
+          ? deleteGroupMemory(deps.prisma, context.actor, input)
+          : deleteMemory(deps.prisma, context.actor, input.id, input.account),
       ),
       list: authed.memory.list.handler(async ({ context, input }) => {
         const docs = await deps.prisma.memoryDocument.findMany({
