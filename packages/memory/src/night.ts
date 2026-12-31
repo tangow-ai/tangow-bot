@@ -5,6 +5,7 @@ import {
   activeMemory,
   botMessages,
   ENTRY_ON_CHAIN,
+  nightThreads,
   personMessage,
   sharedWithFilter,
   withTransactionRetry,
@@ -234,6 +235,8 @@ export async function writeNightMemory(
     )
       throw new Refused("A list of memories requires note lines and non-empty contents");
 
+    const where = { ...nightThreads(userId, botId, spaceId), id: threadId };
+    if (!(await tx.thread.count({ where }))) throw new MemoryEditError();
     const current = (id: string) =>
       editableMemory(tx, scope, { id, botId, personal: false, team: false, keepLevel: true });
     const old = await Promise.all(ids.map(current));
@@ -245,9 +248,9 @@ export async function writeNightMemory(
         { sourceMessageId: string; sourceThreadId: string; createdAt: Date }[]
       >`
           SELECT e.id AS "sourceMessageId", t.id AS "sourceThreadId", e."createdAt"
-          ${botMessages(userId, [])}
+          ${botMessages(userId, [botId])}
           AND t.id = ${threadId} AND t."sessionId" = e."sessionId" AND t."spaceId" = ${spaceId}
-          AND b.id = ${botId} AND b."spaceId" = ${spaceId} AND b."userId" = ${userId} AND b.visibility = 'private'
+          AND b.id = ${botId} AND b."spaceId" = ${spaceId}
           AND e.id = ${because} AND e.seq <= ${through} AND ${personMessage} AND ${ENTRY_ON_CHAIN}`;
       if (!source) throw new Refused("Need an eligible message written by this person");
       const { createdAt } = source;
