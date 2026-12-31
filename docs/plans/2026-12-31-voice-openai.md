@@ -154,6 +154,8 @@ Measured in one French session with this text and synthetic speech:
 
 An earlier text, with other words for the same rules, failed the first two in the same way. Another wording will probably not fix them.
 
+Opening the session with a first assistant message that gives the bot's name did not fix them either. It goes in `initial_items`, the field that the provider's own client uses. The provider accepted the field, but the voice still named the provider, once without being asked, and still answered both questions about memory itself (one session). The adapter does not send the field.
+
 The voice is one fixed voice, the one used in the trials. `Bot.voiceId` belongs to the read-aloud provider.
 
 ## 5. Offline tests
@@ -231,4 +233,3 @@ If slice 4 passes 500 lines, the instructions become their own slice before it.
 - Whether an answer to the first request is always spoken after a repeat.
 - Whether real transcripts add words after punctuation that has no space, such as a full-width colon. `newWords` would send the whole turn again. Check the transcripts of sessions B and C.
 - How often a real voice splits a number. With a pause of 1.1 seconds inside a synthetic number, both halves came in one turn and only the second was sent as new (2 of 2). The provider wrote numbers as words and put a full stop between the halves, so `newWords` cannot tell this from a new sentence. Measure it in session D.
-- Whether opening the session with a first message, through the `initial_items` field that the provider's own client uses, makes the voice keep the bot's name or delegate questions about memory.
