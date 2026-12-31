@@ -41,15 +41,15 @@ class FakePeer extends EventTarget {
     this.dispatchEvent(new Event("icegatheringstatechange"));
   }
 
-  failed() {
-    this.connectionState = "failed";
+  becomes(state: RTCPeerConnectionState) {
+    this.connectionState = state;
     this.dispatchEvent(new Event("connectionstatechange"));
   }
 }
 
 let peer: FakePeer;
 let meter: { close: ReturnType<typeof vi.fn> };
-let speaker: { srcObject: FakeStream | null };
+let speaker: { autoplay: boolean; srcObject: FakeStream | null };
 let track: FakeTrack;
 let sound: FakeTrack;
 let getUserMedia: ReturnType<typeof vi.fn>;
@@ -111,6 +111,7 @@ beforeEach(() => {
   vi.stubGlobal(
     "Audio",
     class {
+      autoplay = false;
       srcObject: FakeStream | null = null;
       constructor() {
         speaker = this;
@@ -134,6 +135,7 @@ describe("live voice session", () => {
     expect(onReady).toHaveBeenCalledOnce();
 
     expect(speaker.srcObject?.getTracks()).toEqual([sound]);
+    expect(speaker.autoplay).toBe(true);
     expect(onEnd).not.toHaveBeenCalled();
   });
 
@@ -149,7 +151,7 @@ describe("live voice session", () => {
     ["the server ends it", () => server.enqueue({ type: "ended", reason: "idle" })],
     ["the stream closes", () => server.close()],
     ["the stream breaks", () => server.error(new Error("network"))],
-    ["the connection fails", () => peer.failed()],
+    ["the connection fails", () => peer.becomes("failed")],
     ["the microphone is unplugged", () => track.dispatchEvent(new Event("ended"))],
     [
       "the answer is refused",
@@ -163,7 +165,7 @@ describe("live voice session", () => {
     cause();
     await settle();
     expectReleased();
-    peer.failed();
+    peer.becomes("failed");
     await vi.advanceTimersByTimeAsync(60_000);
     expect(onEnd).toHaveBeenCalledExactlyOnceWith({ reason: "lost" });
   });
@@ -176,6 +178,16 @@ describe("live voice session", () => {
     await settle();
     expectReleased();
     expect(onEnd).toHaveBeenCalledExactlyOnceWith({ reason: "lost" });
+  });
+
+  it("survives a short network drop", async () => {
+    const { onEnd } = await openReady();
+    peer.becomes("disconnected");
+    await settle();
+    peer.becomes("connected");
+    await settle();
+    expect(onEnd).not.toHaveBeenCalled();
+    expect(peer.close).not.toHaveBeenCalled();
   });
 
   it("closes without reporting an end", async () => {
@@ -222,7 +234,7 @@ describe("live voice session", () => {
   });
 
   it("reports a refused microphone apart from a lost session", async () => {
-    getUserMedia.mockRejectedValueOnce(new Error("Permission denied"));
+    getUserMedia.mockRejectedValueOnce(new DOMException("Permission denied"));
     const { onEnd } = open();
     await settle();
     expect(onEnd).toHaveBeenCalledExactlyOnceWith({
@@ -231,6 +243,16 @@ describe("live voice session", () => {
     });
     expect(peer.close).toHaveBeenCalled();
     expect(live).not.toHaveBeenCalled();
+  });
+
+  it("reports at once, in plain words, a browser that hides its microphone on plain HTTP", () => {
+    vi.stubGlobal("navigator", {});
+    const { onEnd } = open();
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith({
+      reason: "microphone",
+      message: "Microphone failed",
+    });
+    expect(peer.close).toHaveBeenCalled();
   });
 
   it("counts the 30 seconds without a signal from the open microphone, not from the request", async () => {
