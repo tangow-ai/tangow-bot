@@ -27,6 +27,9 @@ type AskBlock = Extract<MessageBlock, { kind: "ask" }>;
 
 const failure = "The bot could not finish. Details are in the thread.";
 const waiting = "The bot is waiting for you on the screen.";
+const joined = "Added to the work in progress. The result will follow.";
+const withheld = "The message was not sent, because it may contain a secret.";
+const MAX_HELD_CHARS = 20_000;
 
 function bounded(text: string, end: string) {
   const detail = text.slice(0, 1500 - end.length - 2).trim();
@@ -73,6 +76,7 @@ type Request = {
   settled?: true;
   tookCard: boolean;
   answer: (text: string, card?: Announced) => Promise<void>;
+  acknowledge: () => Promise<void>;
 };
 type Tracked = { working: boolean; requests: Request[] };
 
@@ -106,6 +110,7 @@ export function voiceLoop(
     let announced: Announced | undefined;
     let arrivals = 0;
     const held = new Map<string, string>();
+    let dropped: string | undefined;
     signal.addEventListener("abort", () => void writeHeld(), { once: true });
 
     function track(runId: string, request: Request, beforePause?: string) {
@@ -114,6 +119,8 @@ export function voiceLoop(
         if (current.requests.includes(request)) return;
         current.requests.push(request);
         current.requests.sort((a, b) => a.arrival - b.arrival);
+        const told = listener(current.requests);
+        for (const other of current.requests) if (other !== told) other.acknowledge().catch(failed);
         return;
       }
       const tracked = { working: true, requests: [request] };
@@ -268,13 +275,18 @@ export function voiceLoop(
     }
 
     async function hold(turnId: string, text: string) {
+      const all = [...held, [turnId, text]].flat().join("\n");
+      const writing = all.length > MAX_HELD_CHARS ? writeHeld() : undefined;
       held.set(turnId, text);
+      await writing;
       // The card may close before the write, which would then keep a secret said aloud.
       const secret = await secretWaits(prisma, threadId).catch((error) => {
         getLogger().error("live voice secret check", error);
         return true;
       });
-      if (secret) held.clear();
+      if (!secret) return;
+      held.clear();
+      dropped = turnId;
     }
 
     async function accept(event: LiveVoiceEvent, session: LiveVoiceSession) {
@@ -292,15 +304,24 @@ export function voiceLoop(
       if (event.type !== "request") return;
       if (!permit) return getLogger().warn("live voice request without new speech");
       permit = false;
+      if (event.turnId === dropped) return session.answer(event.id, withheld);
       const arrival = arrivals++;
       const first = !requested.has(event.turnId) && (announced?.heard ?? event.turnId);
       const card = announced?.said && first === event.turnId ? announced : undefined;
       announced = undefined;
       requested.add(event.turnId);
+      // A relayed provider may stop calling until answered. Others would needlessly speak this.
+      let unanswered = !!session.relay;
       const answer = async (text: string, about?: Announced) => {
         if (signal.aborted) return;
+        unanswered = false;
         announced = about;
         await session.answer(event.id, text);
+      };
+      const acknowledge = async () => {
+        if (signal.aborted || !unanswered) return;
+        unanswered = false;
+        await session.answer(event.id, joined);
       };
       const heard = held.get(event.turnId);
       held.delete(event.turnId);
@@ -326,7 +347,7 @@ export function voiceLoop(
       if (signal.aborted) return;
       const { runId } = sent;
       if ("refused" in sent) {
-        track(sent.runId, { arrival, tookCard: true, answer }, card?.beforePause);
+        track(sent.runId, { arrival, tookCard: true, answer, acknowledge }, card?.beforePause);
         return answer(bounded(card ? subject(card.block) : "", "You refused it."));
       }
       if ("waiting" in sent) {
@@ -336,7 +357,7 @@ export function voiceLoop(
       } else if (runId) {
         track(
           runId,
-          { arrival, messageSeq: sent.seq, tookCard: !!card, answer },
+          { arrival, messageSeq: sent.seq, tookCard: !!card, answer, acknowledge },
           card?.beforePause,
         );
       }

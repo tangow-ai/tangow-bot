@@ -756,37 +756,114 @@ it.each(["before", "after"])(
   },
 );
 
-it("writes one message when Gemini ends a waiting phrase before it makes the call", async () => {
+async function geminiConversation(send?: typeof sendVoiceMessage) {
   vi.stubGlobal("fetch", async () =>
     Response.json({ id: "session", auth_token: "token", answer_sdp: "answer" }),
   );
   onTestFinished(() => void vi.unstubAllGlobals());
   let session!: LiveVoiceSession;
-  const { written, answers, sent, finish } = await conversation(
-    undefined,
-    undefined,
-    undefined,
-    async (...args) => {
-      session = await openGemini(...args);
-      return session;
-    },
-  );
-  function say(source: "user" | "model", id: string, text: string) {
-    const transcript = { transcript_id: id };
-    for (const event of [
-      { event_type: "output.transcript.start", source, ...transcript },
-      { event_type: "output.transcript.delta", transcription_type: "final", text, ...transcript },
-      { event_type: "output.transcript.stop", ...transcript },
-    ])
-      session.relay!.receive(JSON.stringify(event));
+  const data = await conversation(undefined, send, undefined, async (...args) => {
+    session = await openGemini(...args);
+    return session;
+  });
+  function receive(event: Record<string, string>) {
+    session.relay!.receive(JSON.stringify(event));
   }
-  say("user", "a", "Water the ferns.");
-  say("model", "b", "Looking into it.");
-  session.relay!.receive(JSON.stringify({ event_type: "function_call", call_id: "call" }));
+  function says(source: "user" | "model", id: string, text: string) {
+    const transcript = { transcript_id: id };
+    receive({ event_type: "output.transcript.start", source, ...transcript });
+    receive({
+      event_type: "output.transcript.delta",
+      transcription_type: "final",
+      text,
+      ...transcript,
+    });
+    receive({ event_type: "output.transcript.stop", ...transcript });
+  }
+  return {
+    ...data,
+    says,
+    calls: (call_id: string) => receive({ event_type: "function_call", call_id }),
+    idles: () => receive({ event_type: "interaction.status_update", status: "idle" }),
+  };
+}
+
+it("writes one message when Gemini ends a waiting phrase before it makes the call", async () => {
+  const { written, answers, sent, finish, says, calls } = await geminiConversation();
+  says("user", "a", "Water the ferns.");
+  says("model", "b", "Looking into it.");
+  calls("call");
   const run = await sent();
   await finish(run.id, [{ kind: "text", text: "Done." }]);
   await vi.waitFor(() => expect(answers).toEqual([["call", "Done."]]));
   expect(await written()).toEqual([["user.message", "Water the ferns."]]);
+});
+
+it("answers a Gemini call that joins a run before it ends, and keeps the question just asked", async () => {
+  const accepted = Promise.withResolvers<void>();
+  const { answers, sent, ask, finish, taken, says, calls, idles } = await geminiConversation(
+    async (deps, actor, input) => {
+      const result = await sendVoiceMessage(deps, actor, input);
+      if (input.text === "And the roses.") await accepted.promise;
+      return result;
+    },
+  );
+  says("user", "a", "Water the ferns.");
+  calls("first");
+  const run = await sent();
+  says("user", "b", "And the roses.");
+  calls("second");
+  await sent(2);
+  await ask(run.id, { kind: "ask", text: "Which day?" });
+  const question = ["first", "Which day?"];
+  await vi.waitFor(() => expect(answers).toEqual([question]));
+  accepted.resolve();
+  const joined = ["second", "Added to the work in progress. The result will follow."];
+  await vi.waitFor(() => expect(answers).toEqual([question, joined]));
+  says("model", "c", "Which day?");
+  idles();
+  await vi.waitFor(() => expect(taken).toContainEqual(expect.objectContaining({ role: "voice" })));
+  says("user", "d", "Friday.");
+  calls("third");
+  await sent(3);
+  await finish(run.id, [{ kind: "text", text: "Planned." }]);
+  await vi.waitFor(() => expect(answers).toEqual([question, joined, ["third", "Planned."]]));
+});
+
+it("refuses a Gemini call for a secret said aloud, even when its card closed before the call", async () => {
+  const data = await geminiConversation();
+  const { owner, bot, ask, answers, sent, written, taken, says, calls, prisma } = data;
+  const run = await owner.seedRun(bot, { status: "running" });
+  await ask(run.id, { kind: "ask", input: "secret", purpose: "password", text: "Password" });
+  says("user", "aloud", "private input");
+  await vi.waitFor(() => expect(taken).toContainEqual(expect.objectContaining({ type: "turn" })));
+  await prisma.run.update({ where: { id: run.id }, data: { status: "running" } });
+  calls("secret");
+  await vi.waitFor(() =>
+    expect(answers).toEqual([
+      ["secret", "The message was not sent, because it may contain a secret."],
+    ]),
+  );
+  says("user", "next", "Check my list.");
+  calls("list");
+  await sent();
+  expect(await written()).toEqual([["user.message", "Check my list."]]);
+});
+
+it.each([
+  ["words", "first", "a".repeat(15_000)],
+  ["ids", "a".repeat(15_000), "First."],
+])("writes the sentences it holds before their %s pass the limit", async (_, turnId, text) => {
+  const { heard, request, written, sent } = await conversation();
+  heard(turnId, text);
+  heard("second", "b".repeat(5_000));
+  await vi.waitFor(async () => expect(await written()).toEqual([["user.message", text]]));
+  request("second", "Second");
+  await sent(2);
+  expect(await written()).toEqual([
+    ["user.message", text],
+    ["user.message", "Second"],
+  ]);
 });
 
 it("writes the first half of a sentence before the request that holds the second", async () => {
