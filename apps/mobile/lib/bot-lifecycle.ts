@@ -1,3 +1,5 @@
+import type { Bot } from "@tangow/contracts";
+import { choosePrimaryBot } from "@tangow/core";
 import { Alert } from "react-native";
 import { rpc } from "./api";
 import { t } from "./i18n";
@@ -68,13 +70,26 @@ export function archiveBot(botId: string, onArchived: () => void) {
     );
 }
 
-export function setPrimaryBot(botId: string, onSet: () => void) {
-  void rpc("bots/setPrimary", { botId })
-    .then(onSet)
-    .catch((error) =>
-      Alert.alert(
-        t("Could not set the primary bot"),
-        error instanceof Error ? error.message : t("Try again."),
-      ),
+export function setPrimaryBot(bot: Pick<Bot, "id" | "name" | "isShared">, onSet: () => void) {
+  const failed = (error: unknown) =>
+    Alert.alert(
+      t("Could not set the primary bot"),
+      error instanceof Error ? error.message : t("Try again."),
     );
+  const choose = (stopSharing?: boolean) => rpc("bots/setPrimary", { botId: bot.id, stopSharing });
+  void choosePrimaryBot(bot, () => choose()).then((result) => {
+    if (result === "chosen") return onSet();
+    const name = bot.name;
+    Alert.alert(
+      t("Set {name} as primary bot?", { name }),
+      t("{name} will no longer be shared. Other people will lose access.", { name }),
+      [
+        { text: t("Cancel"), style: "cancel" },
+        {
+          text: t("Set as primary"),
+          onPress: () => void choose(true).then(onSet, failed),
+        },
+      ],
+    );
+  }, failed);
 }
