@@ -383,7 +383,7 @@ it("takes the next sentence as the answer to the question the voice just asked",
 
 it("answers a question from before the voice, and never speaks what preceded it", async () => {
   const data = await conversation();
-  const { owner, bot, request, sent, say, ask, replied, finish, answers } = data;
+  const { owner, bot, request, heard, sent, say, ask, replied, finish, answers } = data;
   const run = await owner.seedRun(bot, { status: "running" });
   await say(run.id, "I am preparing it.", { midTurn: true, toPerson: true });
   await ask(run.id, { kind: "ask", text: "Which day?" });
@@ -391,6 +391,7 @@ it("answers a question from before the voice, and never speaks what preceded it"
   const card = ["list", "Which day? Answer on the screen."];
   await vi.waitFor(() => expect(answers).toEqual([card]));
   replied("The bot asks which day.");
+  heard("day", "Tuesday.");
   request("day", "Tuesday");
   await sent();
   await finish(run.id, []);

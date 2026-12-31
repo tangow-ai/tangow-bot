@@ -6,21 +6,23 @@ While a card waits, the live voice sends nothing to the bot and points to the sc
 
 ## 1. When the voice has just spoken about a card
 
-`voice-loop.ts` keeps one value per session, the announced card: the entry id of the card and whether the voice has finished a turn since.
+`voice-loop.ts` keeps one value per session, the announced card: the entry id of the card, whether the voice has finished a turn since, and the first turn of the person that ended after that.
 
 | Event | Effect |
 | --- | --- |
 | The server gives the voice a text about a card | That card becomes the announced card. |
 | The server gives the voice any other text | No card is announced. |
 | A voice's turn ends | The announced card counts as said. |
-| A person's turn ends that made no request | If the card was said, it is no longer announced. |
-| A request arrives | It takes the announced card, and none is left. It counts only if the card was said and its turn made no earlier request. |
+| A person's turn ends that made no request | If the card was said and no turn is remembered yet, this turn is the first sentence. |
+| A request arrives | It takes the announced card, and none is left. It counts only if the card was said, its turn made no earlier request, and no other turn is the first sentence. |
 
 The loop remembers the id of every turn that made a request, refused ones included. The end of such a turn arrives late, and must not pass for a new sentence. A second request from the same turn holds only the words added since the first, so it is not a whole sentence.
 
 A request dropped by the speech barrier takes nothing. All of it stays in memory and ends with the session.
 
-The person's final turn is no use for the decision. It arrives seconds after the request, or only when the session closes (measured, 4 of 5). The request holds the person's own transcript, so the server decides on it.
+OpenAI sends a request before its own turn ends, and Gemini after (measured for both). Remembering the turn accepts the two orders.
+
+With OpenAI, the end of the person's turn is no use for the decision. It arrives seconds after the request, or only when the session closes (measured, 4 of 5). The request holds the person's own transcript, so the server decides on it.
 
 The person may start to speak before the voice's turn ends, as long as the turn ends before their request arrives. In one trial of five it ended after the "yes" had started. If it ends later still, the voice points to the screen.
 
@@ -62,12 +64,11 @@ If the card was answered meanwhile, nothing is refused and the voice points to t
 - **A pause after "no".** If the provider sends "no" as a request before the person adds "change the date", the card is refused. Waiting for the end of the turn would take seconds or never finish.
 - **A turn that is not about the card.** If the voice finishes "I'm looking into it" just after the server gave it the card, the card counts as said a few seconds early.
 - **A first sentence that makes no request and whose turn ends late.** The server cannot see it, so the next sentence counts as the first.
-- **A request that arrives after its own turn has ended.** It no longer counts, and the voice points to the screen. Requests came first in 12 of 12 sessions (measured).
 
 ## 6. Independent review
 
-A founding engineer reviewed this note and found it proportionate. Every correction was accepted.
+A founding engineer reviewed this note and found it proportionate. Every correction was accepted, except one cut.
 
-- Cut: remembering which turn was the first sentence. The end of a turn without a request clears the card instead.
+- Rejected: clearing the card when a turn ends without a request, instead of remembering that turn. With Gemini every turn ends before its request, so no answer or refusal would ever count.
 - Added: the ids of refused requests' turns, the rule for a second request from one turn, the start of a run not yet followed, the wake-up after a refusal and a card answered meanwhile.
 - Open for the product owner: the first three limits, because a refusal cannot be undone.

@@ -61,7 +61,7 @@ function referral(card?: Extract<MessageBlock, { kind: "ask" }>) {
   );
 }
 
-type Announced = { id: string; beforePause?: string; said?: true };
+type Announced = { id: string; beforePause?: string; said?: true; heard?: string };
 type Request = {
   seq: number;
   settled?: true;
@@ -278,14 +278,15 @@ export function voiceLoop(
           if (announced) announced.said = true;
           await writeHeld(event.text);
         } else {
-          if (announced?.said && !requested.has(event.turnId)) announced = undefined;
+          if (announced?.said && !requested.has(event.turnId)) announced.heard ??= event.turnId;
           if (!saved.has(event.turnId)) await hold(event.turnId, event.text);
         }
       }
       if (event.type !== "request") return;
       if (!permit) return getLogger().warn("live voice request without new speech");
       permit = false;
-      const card = announced?.said && !requested.has(event.turnId) ? announced : undefined;
+      const first = !requested.has(event.turnId) && (announced?.heard ?? event.turnId);
+      const card = announced?.said && first === event.turnId ? announced : undefined;
       announced = undefined;
       requested.add(event.turnId);
       const answer = async (text: string, about?: Announced) => {
