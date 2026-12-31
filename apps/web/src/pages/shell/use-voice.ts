@@ -3,6 +3,7 @@ import type { ThreadView } from "@tangow/core";
 import { isSecretAskBlock, speechFromBlocks, waitingAskBlock } from "@tangow/core";
 import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { desktopBridge } from "../../lib/desktop";
 import { dictation } from "../../lib/dictation";
 import { openLiveVoice } from "../../lib/live-voice";
 import { rpc } from "../../lib/rpc";
@@ -100,9 +101,12 @@ export function useVoice({
   // silently re-target the mic and speaker at the new one instead of ending it.
   useEffect(() => close, [active?.id, close]);
 
+  const sessionOpen = mode.kind === "live" && mode.phase !== "paused";
   useEffect(() => {
-    if (hidden && mode.kind === "live" && mode.phase !== "paused") pause();
-  }, [hidden, mode, pause]);
+    if (!sessionOpen) return;
+    if (hidden) return pause();
+    return desktopBridge()?.window.onHidden?.(pause);
+  }, [hidden, sessionOpen, pause]);
 
   // The call view paints over an open side panel, which would otherwise stay
   // focusable under it without being inert. Closing it here also makes the

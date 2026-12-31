@@ -4,6 +4,7 @@ import { act, createElement } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { TangowDesktop } from "../../lib/desktop";
 import type { openLiveVoice } from "../../lib/live-voice";
 import type { Roster } from "./use-roster";
 
@@ -164,6 +165,57 @@ describe("voice mode", () => {
     live.setMicrophone.mockClear();
     await start();
     expect(live.setMicrophone).toHaveBeenLastCalledWith(microphoneOpen);
+  });
+
+  describe("in the desktop app", () => {
+    const listeners = new Set<() => void>();
+    const hideWindow = () =>
+      act(async () => {
+        for (const listener of listeners) listener();
+      });
+
+    beforeEach(() => {
+      listeners.clear();
+      window.tangowDesktop = {
+        window: {
+          onHidden: (listener: () => void) => {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+          },
+        },
+      } as unknown as TangowDesktop;
+    });
+    afterEach(() => {
+      delete window.tangowDesktop;
+    });
+
+    it.each(["opening", "on"])("pauses when the window is hidden (%s)", async (phase) => {
+      await show();
+      const { opened } = await start();
+      if (phase === "on") await act(async () => opened.onReady());
+      await hideWindow();
+      expect(live.close).toHaveBeenCalledOnce();
+      expect(voice.live?.phase).toBe("paused");
+      await hideWindow();
+      expect(live.close).toHaveBeenCalledOnce();
+    });
+
+    it("stays off when the window is hidden", async () => {
+      await show();
+      await hideWindow();
+      expect(voice.mode).toEqual({ kind: "off" });
+      await start();
+      await act(async () => voice.close());
+      await hideWindow();
+      expect(voice.mode).toEqual({ kind: "off" });
+    });
+
+    it("opens on a desktop that does not tell when its window is hidden", async () => {
+      window.tangowDesktop = { window: {} } as unknown as TangowDesktop;
+      await show();
+      await start();
+      expect(voice.live?.phase).toBe("opening");
+    });
   });
 
   it("closes the microphone when the shell goes away", async () => {

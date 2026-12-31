@@ -7,6 +7,11 @@ contextBridge.exposeInMainWorld("tangowDesktop", {
     minimize: () => ipcRenderer.invoke("desktop.window.minimize"),
     toggleMaximize: () => ipcRenderer.invoke("desktop.window.toggleMaximize"),
     state: () => ipcRenderer.invoke("desktop.window.state"),
+    onHidden: (listener) => {
+      const handler = () => listener();
+      ipcRenderer.on("desktop.window.hidden", handler);
+      return () => ipcRenderer.off("desktop.window.hidden", handler);
+    },
   },
   update: {
     state: () => ipcRenderer.invoke("desktop.update.state"),

@@ -393,6 +393,9 @@ function createWindow(url: string, partition: string | null) {
       }, WARM_WINDOW_TTL_MS);
     }
   });
+  const tellHidden = () => win.webContents.send("desktop.window.hidden");
+  win.on("hide", tellHidden);
+  win.on("minimize", tellHidden);
   win.once("closed", () => {
     clearTimeout(warmWindowTimer);
     if (mainWindow === win) mainWindow = null;

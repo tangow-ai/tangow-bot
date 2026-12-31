@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -45,6 +46,7 @@ describe("desktop preload bridge", () => {
     expect(Object.keys(bridge.window).sort()).toEqual([
       "close",
       "minimize",
+      "onHidden",
       "state",
       "toggleMaximize",
     ]);
@@ -103,6 +105,25 @@ describe("desktop preload bridge", () => {
 
     unsubscribe();
     expect(off).toHaveBeenCalledWith("desktop.oauth.callback", expect.any(Function));
+  });
+});
+
+describe("window bridge", () => {
+  it("tells the page its window was hidden, without the IPC event, until it stops listening", () => {
+    const ipc = new EventEmitter();
+    const { exposeInMainWorld } = runPreload("preload.cjs", {
+      on: vi.fn(ipc.on.bind(ipc)),
+      off: vi.fn(ipc.off.bind(ipc)),
+    });
+    const [, bridge] = exposeInMainWorld.mock.calls[0] as [string, TangowDesktop];
+    const hidden = vi.fn();
+    const unsubscribe = bridge.window.onHidden?.(hidden);
+
+    ipc.emit("desktop.window.hidden", { sender: "ipc-event" });
+    expect(hidden).toHaveBeenCalledExactlyOnceWith();
+    unsubscribe?.();
+    ipc.emit("desktop.window.hidden", { sender: "ipc-event" });
+    expect(hidden).toHaveBeenCalledOnce();
   });
 });
 
