@@ -47,7 +47,7 @@ export function CallView({
   botAvatarCharacter?: string | null;
   transcribe: boolean;
   thread: CallThread | null;
-  onSend: (text: string) => Promise<void>;
+  onSend: (text: string) => Promise<unknown>;
   onFollowUp: (text: string) => Promise<void>;
   onAnswer: (target: CardAnswerTarget, text: string) => Promise<void>;
   onClose: () => void;

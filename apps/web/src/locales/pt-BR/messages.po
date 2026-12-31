@@ -2582,8 +2582,8 @@ msgstr "Falhou {when}"
 #: src/pages/quick-bar/use-quick-bar-thread.ts:198
 #: src/pages/shell/use-thread-send.ts:262
 #: src/pages/shell/use-thread-send.ts:264
-msgid "Failed to send message"
-msgstr "Ocorreu um erro ao enviar a mensagem"
+msgid "Argh, your message didn't send"
+msgstr "Eita, sua mensagem não foi enviada"
 
 #: src/pages/bot-page/BotActivity.tsx:438
 #: src/pages/quick-bar/use-quick-bar-thread.ts:212

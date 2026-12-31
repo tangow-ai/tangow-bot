@@ -2582,8 +2582,8 @@ msgstr "Ошибка {when}"
 #: src/pages/quick-bar/use-quick-bar-thread.ts:198
 #: src/pages/shell/use-thread-send.ts:262
 #: src/pages/shell/use-thread-send.ts:264
-msgid "Failed to send message"
-msgstr "Не удалось отправить сообщение"
+msgid "Argh, your message didn't send"
+msgstr "Ну вот, сообщение не отправилось"
 
 #: src/pages/bot-page/BotActivity.tsx:438
 #: src/pages/quick-bar/use-quick-bar-thread.ts:212
