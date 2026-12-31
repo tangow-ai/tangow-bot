@@ -8,6 +8,7 @@ import {
   liveVoiceReply,
   routineResultBlocks,
   speakable,
+  takesVoiceAnswer,
 } from "@tangow/core";
 import {
   conversationRunFilter,
@@ -60,8 +61,20 @@ function referral(card?: Extract<MessageBlock, { kind: "ask" }>) {
   );
 }
 
-type Request = { seq: number; settled?: true; answer: (text: string) => Promise<void> };
+type Announced = { id: string; beforePause?: string; said?: true; heard?: string };
+type Request = {
+  seq: number;
+  settled?: true;
+  tookCard: boolean;
+  answer: (text: string, card?: Announced) => Promise<void>;
+};
 type Tracked = { working: boolean; requests: Request[] };
+
+/** The request that hears about a run: the one that answered its last card, or the oldest. */
+function listener(requests: Request[]) {
+  const open = requests.filter((request) => !request.settled);
+  return open.findLast((request) => request.tookCard) ?? open[0];
+}
 
 export function voiceLoop(
   deps: RouterDeps,
@@ -83,10 +96,12 @@ export function voiceLoop(
     const watched = new Set<Tracked>();
     let sending = false;
     const requested = new Set<string>();
+    const saved = new Set<string>();
+    let announced: Announced | undefined;
     const held = new Map<string, string>();
     signal.addEventListener("abort", () => void writeHeld(), { once: true });
 
-    function track(runId: string, request: Request) {
+    function track(runId: string, request: Request, beforePause?: string) {
       const current = runs.get(runId);
       if (current) {
         if (current.requests.includes(request)) return;
@@ -97,7 +112,7 @@ export function voiceLoop(
       const tracked = { working: true, requests: [request] };
       runs.set(runId, tracked);
       watched.add(tracked);
-      void watch(runId, tracked)
+      void watch(runId, tracked, beforePause)
         .catch(failed)
         .finally(() => {
           watched.delete(tracked);
@@ -114,18 +129,21 @@ export function voiceLoop(
       return liveVoiceReply(routineResultBlocks(entry.payload));
     }
 
-    async function watch(runId: string, tracked: Tracked) {
+    async function lastMessage(runId: string) {
+      return (await runMessages(prisma, runId)).at(-1)?.id;
+    }
+
+    async function watch(runId: string, tracked: Tracked, beforePause?: string) {
       const cursor = await threadEventSeq(prisma, threadId);
       let shown: string | undefined;
-      let beforePause: string | undefined;
       async function refresh() {
         const run = await prisma.run.findUniqueOrThrow({
           where: { id: runId },
           select: { status: true },
         });
         if (signal.aborted) return true;
-        const oldest = tracked.requests.find((request) => !request.settled);
-        if (!oldest) {
+        const told = listener(tracked.requests);
+        if (!told) {
           runs.delete(runId);
           return true;
         }
@@ -156,17 +174,17 @@ export function voiceLoop(
             select: { runId: true, message: { select: { seq: true } } },
           });
           if (signal.aborted) return true;
-          let original: Request | undefined;
+          const staying: Request[] = [];
           for (const request of tracked.requests) {
             if (request.settled) continue;
             const row = moved.find((row) => row.message.seq === request.seq);
             const next = row?.runId ? [{ id: row.runId }] : row ? active : [];
             for (const { id } of next) track(id, request);
-            if (next.length) continue;
-            request.settled = true;
-            original ??= request;
+            if (!next.length) staying.push(request);
           }
+          const original = listener(staying);
           if (!original) return true;
+          for (const request of staying) request.settled = true;
           const { answer } = original;
           if (run.status !== "completed") {
             await answer(run.status === "cancelled" ? "The run was stopped." : failure);
@@ -187,7 +205,7 @@ export function voiceLoop(
         }
         tracked.working = run.status !== "waiting_input" && run.status !== "waiting_takeover";
         if (tracked.working) return false;
-        beforePause = (await runMessages(prisma, runId)).at(-1)?.id;
+        beforePause = await lastMessage(runId);
         if (run.status === "waiting_takeover") {
           const event = await prisma.event.findFirst({
             where: { threadId, runId, type: "computer.takeover.requested" },
@@ -203,14 +221,15 @@ export function voiceLoop(
               typeof payload.reason === "string"
                 ? payload.reason
                 : "";
-            await oldest.answer(screen(reason, "Take over"));
+            await told.answer(screen(reason, "Take over"));
           }
         } else {
           const card = await latestRunAsk(prisma, runId);
           const key = card?.entryId ?? "waiting";
           if (shown !== key) {
             shown = key;
-            await oldest.answer(referral(card?.block));
+            const question = card && takesVoiceAnswer(card.block) && liveVoiceReply([card.block]);
+            await told.answer(question || referral(card?.block), card && { id: card.entryId });
           }
         }
         return false;
@@ -255,14 +274,25 @@ export function voiceLoop(
       if (event.type === "speech") permit = true;
       if (signal.aborted) return;
       if (event.type === "turn") {
-        if (event.role === "voice") await writeHeld(event.text);
-        else if (!requested.has(event.turnId)) await hold(event.turnId, event.text);
+        if (event.role === "voice") {
+          if (announced) announced.said = true;
+          await writeHeld(event.text);
+        } else {
+          if (announced?.said && !requested.has(event.turnId)) announced.heard ??= event.turnId;
+          if (!saved.has(event.turnId)) await hold(event.turnId, event.text);
+        }
       }
       if (event.type !== "request") return;
       if (!permit) return getLogger().warn("live voice request without new speech");
       permit = false;
-      const answer = async (text: string) => {
-        if (!signal.aborted) await session.answer(event.id, text);
+      const first = !requested.has(event.turnId) && (announced?.heard ?? event.turnId);
+      const card = announced?.said && first === event.turnId ? announced : undefined;
+      announced = undefined;
+      requested.add(event.turnId);
+      const answer = async (text: string, about?: Announced) => {
+        if (signal.aborted) return;
+        announced = about;
+        await session.answer(event.id, text);
       };
       const heard = held.get(event.turnId);
       held.delete(event.turnId);
@@ -274,23 +304,26 @@ export function voiceLoop(
           botId,
           text: event.text,
           clientNonce: `voice:${id}:${event.id}`,
+          answering: card?.id,
         });
       } catch (error) {
         getLogger().error("live voice send", error);
         return answer("The message was not sent.");
       } finally {
         sending = false;
-        if (sent && (!("waiting" in sent) || sent.waiting === "secret"))
-          requested.add(event.turnId);
+        if (sent && (!("waiting" in sent) || sent.waiting === "secret")) saved.add(event.turnId);
         else if (heard) held.set(event.turnId, heard);
         if (signal.aborted) await writeHeld();
       }
       if (signal.aborted) return;
       const { runId } = sent;
       if ("waiting" in sent) {
-        const card = await latestRunAsk(prisma, sent.runId);
-        await answer(referral(card?.block));
-      } else if (runId) track(runId, { seq: sent.seq, answer });
+        const waits = await latestRunAsk(prisma, sent.runId);
+        const beforePause = await lastMessage(sent.runId);
+        await answer(referral(waits?.block), waits && { id: waits.entryId, beforePause });
+      } else if (runId) {
+        track(runId, { seq: sent.seq, tookCard: !!card, answer }, card?.beforePause);
+      }
     }
     return {
       accept,
