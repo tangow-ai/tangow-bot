@@ -502,7 +502,8 @@ export const Composer = memo(function Composer({
                   />
                 </Button>
               ) : null}
-              {!canSend ? (stopButton ?? voiceDisc) : null}
+              {/* Send clears the draft before the run starts: a second click must not open the microphone. */}
+              {!canSend ? (stopButton ?? (sending ? null : voiceDisc)) : null}
             </>
           )
         }

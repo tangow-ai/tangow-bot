@@ -515,6 +515,10 @@ describe("Composer while a bot runs", () => {
     expect(queryButton(working.container, "Voice")).toBeNull();
     unmount(working.root, working.container);
 
+    const sending = mount({ onVoice, sending: true });
+    expect(queryButton(sending.container, "Voice")).toBeNull();
+    unmount(sending.root, sending.container);
+
     const on = mount({ voiceOn: true });
     expect(queryButton(on.container, "Dictate")).toBeNull();
     unmount(on.root, on.container);

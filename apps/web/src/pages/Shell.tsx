@@ -16,7 +16,7 @@ import { useAgentSkillCatalog } from "./shell/agent-skill-catalog";
 import type { BotAction, BotCommands } from "./shell/bot-commands";
 import { downloadBotExport, useBotCommands } from "./shell/bot-commands";
 import { commandModifierKey } from "./shell/command-palette-hotkey";
-import { PHONE_MEDIA } from "./shell/layout";
+import { conversationHidden, PHONE_MEDIA } from "./shell/layout";
 import { LibraryPage, useLibraryView } from "./shell/library";
 import { keyboardHeld, railHotkey } from "./shell/rail-hotkeys";
 import type { RailCommand, RailVia, RailView } from "./shell/rail-state";
@@ -147,19 +147,6 @@ export function ShellPage() {
     refreshRoutines,
     showBotPage: panels.showBotPage,
   });
-  const voice = useVoice({
-    roster,
-    snapshot: store.snapshot,
-    view: thread.view,
-    setPanel,
-    hidden:
-      mobileSidebarOpen ||
-      panels.panelCoversColumn ||
-      screen.computerOpen ||
-      library.open ||
-      (yourTurn.open && !yourTurn.peek) ||
-      (phone && (overlays.settingsOpen || overlays.customizeOpen)),
-  });
   const mentionTargets = useComposerMentions(roster);
   const activeTaughtSkills = store.taughtSkillsBotId === active?.id ? store.taughtSkills : [];
   const recordingSkill = activeTaughtSkills.find((skill) => skill.status === "recording") ?? null;
@@ -187,6 +174,22 @@ export function ShellPage() {
     store,
     screen,
     sync,
+  });
+  const voice = useVoice({
+    roster,
+    snapshot: store.snapshot,
+    view: thread.view,
+    setPanel,
+    hidden: conversationHidden({
+      phone,
+      mobileSidebarOpen,
+      panels,
+      screen,
+      control,
+      library,
+      yourTurn,
+      overlays,
+    }),
   });
   // The transcript is memoized, so its Needs you card calls the latest openComputer through a ref.
   const openComputerRef = useRef(control.openComputer);
