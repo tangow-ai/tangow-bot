@@ -51,9 +51,12 @@ export function openLiveVoice({
     for (const track of microphone?.getTracks() ?? []) track.enabled = open;
   }
 
-  /** How loud the microphone is now, from 0 to 1, in five bands of the voice, the lowest in the middle. */
+  /**
+   * How loud the bot hears the microphone now, from 0 to 1, in five bands of the voice, the lowest
+   * in the middle: none while the connection is down.
+   */
   function levels() {
-    if (!meter) return [];
+    if (!meter || peer.connectionState !== "connected") return [];
     const bins = new Uint8Array(meter.analyser.frequencyBinCount);
     meter.analyser.getByteFrequencyData(bins);
     return BAR_BINS.map((bin) => (bins[bin] ?? 0) / 255);
@@ -70,7 +73,11 @@ export function openLiveVoice({
     if (signal.aborted) return stopTracks(stream);
 
     microphone = stream;
-    meter = listen(stream);
+    try {
+      meter = listen(stream);
+    } catch {
+      // Only the bars need it: the voice goes on with them at rest.
+    }
     setMicrophone(microphoneOpen);
     deadline = startLiveVoiceDeadline(lost);
     for (const track of stream.getTracks()) {
