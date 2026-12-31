@@ -74,10 +74,15 @@ export function useVoice({
     let ended = false;
     const opened = openLiveVoice({
       botId: active.id,
+      relays: voiceStatus?.relay,
       onReady: () => setMode({ kind: "live", phase: "on" }),
       onEnd: (end) => {
         ended = true;
-        if (end.reason === "lost") return pause();
+        if (end.reason === "lost") {
+          // The provider may have changed elsewhere, and would refuse the same offer on every resume.
+          void rpc.voice.status().then(setVoiceStatus, () => undefined);
+          return pause();
+        }
         close();
         onRefused(end.message);
       },

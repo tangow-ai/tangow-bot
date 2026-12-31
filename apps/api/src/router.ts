@@ -96,7 +96,6 @@ import {
   touchRunningComputer,
   updateRoutine,
   validateConnectedModelChoice,
-  voiceCatalogEntry,
 } from "@tangow/adapters";
 import type { Auth, ExternalAgents } from "@tangow/auth";
 import type {
@@ -310,6 +309,7 @@ import {
   loadVoiceStatus,
   persistVoiceCredential,
   prepareVoice,
+  relaysLiveVoice,
   toVoiceCredential,
   voiceContext,
 } from "./voice.js";
@@ -5176,7 +5176,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             deps.liveVoice.tracked(sendVoiceMessage),
             deps.liveVoice.tracked(writeVoiceExchange),
           ),
-          voiceCatalogEntry(voice.provider)?.live?.relay,
+          relaysLiveVoice(voice.provider),
         );
         return stream.values();
       }),
