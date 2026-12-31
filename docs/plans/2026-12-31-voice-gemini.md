@@ -49,7 +49,7 @@ A call with no new finished sentence is not a request. This keeps the barrier of
 
 Every call must get an answer. In one trial, one call was left unanswered. The voice then made no call for the next six requests, and only said that it was working on them (measured in one session). The adapter therefore answers such a call itself, with "There was no new request." What the voice says after that answer is unknown.
 
-The request loop in `voice-loop.ts` has the same duty, and does not always meet it. Section 6 lists the cases for slice 4.
+The request loop in `voice-loop.ts` has the same duty, and does not always meet it. Section 6 lists the cases for slice 4b.
 
 ### Two answers to one call
 
@@ -110,7 +110,7 @@ In 9 recorded interruptions, `idle` never came between the person's next sentenc
 - **A session that ends during a sentence.** The words of a sentence that is still open are lost.
 - **A session that the app or the server ends during a slow send.** The request loop stops reading, so sentences that finished meanwhile are lost. This is true of OpenAI too.
 - **A session that ends before `idle`.** The held reply is lost. The person's words are written without it.
-- **A secret said aloud.** The person says a secret, and its card closes before the voice makes a call for that sentence. The request loop dropped the turn, but the call still sends the words as a request. The loop must remember the id of a turn that it dropped for a secret, and refuse a request with that id. Slice 4 does this before any app uses Gemini.
+- **A secret said aloud.** The person says a secret, and its card closes before the voice makes a call for that sentence. The request loop dropped the turn, but the call still sends the words as a request. The loop must remember the id of a turn that it dropped for a secret, and refuse a request with that id. Slice 4b does this before any app uses Gemini.
 
 OpenAI's adapter holds nothing. Its request came before the person's turn ended in every session measured, but its code does not ensure this. The note on exchanges lists the other order as unknown.
 
@@ -153,7 +153,7 @@ A provider that has its own connection to the server leaves it out.
 
 ### Path
 
-- **Up.** `voice.relay({ relayId, messages })` carries what the app received. The app does not read the messages. It has at most one call in flight. The messages that arrive meanwhile wait for the next calls, each within the limits below. The app and the server share those limits as constants.
+- **Up.** `voice.relay({ relayId, messages })` carries what the app received. The app does not read the messages. It has at most one call in flight. The messages that arrive meanwhile wait for the next calls, each within the limit below.
 - **Down.** The `voice.live` stream gains `{ type: "relay", message }`. The app sends the message on the data channel.
 - `ready` gains an optional `relayId`, a random value for this opening. Its presence tells the app to relay.
 
@@ -168,9 +168,9 @@ The events come from the person's own app, so the server must treat them as the 
 | Change the instructions or the tools | The provider refuses it, because of the token. |
 | Reach another person's session | Impossible. The server finds the session by the signed-in person, never by `relayId`. |
 | Write in the person's own later session | `relayId` does not match, so the server refuses the call. Without this check, a late call from a replaced tab could send a sentence to another bot. |
-| Send huge messages | The server refuses a call above 64 KiB or 100 messages, before the adapter reads it. The largest message in the trials was about 600 bytes. |
+| Send huge messages | The server refuses a call above 64 KiB, before it reads the messages. The largest message in the trials was about 600 bytes. |
 | Send a call id that breaks storage | The id becomes part of a stored key. The adapter accepts 128 letters, digits, `_` and `-` at most. |
-| Grow the server's memory | The adapter keeps one open transcript per speaker, and at most 20,000 characters of each text. Events that wait for a slow send are not limited yet: see section 6. |
+| Grow the server's memory | The adapter keeps one open transcript per speaker, and at most 20,000 characters of each text. At most 100 events wait for a slow send. The sentences that the request loop holds are not limited yet: see slice 4b. |
 | Claim that the session ended, and stay connected | The person keeps talking to the provider on their own key. The bot hears nothing more. The server could not disconnect that app anyway. |
 | Repeat or reorder messages | Only one call is in flight, so an honest app keeps the order. A lost reply ends the session instead of being sent again. A modified app only confuses its own session. |
 | Keep the session open | False speech postpones the two-minute limit. The 30-minute limit does not move. |
@@ -184,7 +184,28 @@ The relayed messages hold the person's words. Neither the server nor the adapter
 
 `voice.live` accepts audio only. For a provider that relays, it also accepts one data channel. It refuses video for every provider, and it still refuses a data channel for OpenAI.
 
-The app must know this before it makes the offer, so `voice.status` gains `relay`.
+The app must know this before it makes the offer, so `voice.status` gains `relay` in slice 5.
+
+### Plan for slice 4
+
+**The route.** `voice.relay({ relayId, messages })` returns `{ ok: true }`. The server finds the session by the signed-in person, then compares `relayId`. It hands the messages to `receive` in order, in one step, and never waits for the bot. One answer, `NOT_FOUND`, covers another person, an old `relayId`, a session that is still opening, one that has ended, and one that has no relay.
+
+**The sessions.** `voice-live.ts` already keeps the one live session of each person. That entry gains the `relayId` and `receive` once the session is open, so everything that ends a session also closes the route. The same file copies `toApp` to the `voice.live` stream, after `ready`.
+
+**The offer.** The server catalog entry gains `live.relay`, which stays private. `voice.live` reads it to accept one data channel. No entry sets it in this slice.
+
+**The limits.**
+
+| Limit | Owner | Failure it prevents |
+| --- | --- | --- |
+| 64 KiB for the body of one call | The HTTP body limit, before the parser | The server handles a call in one step. A call of 16 MiB, the general limit, would block every other person meanwhile. |
+| 100 events queued during a slow send | The Gemini adapter | A send takes seconds, and the app keeps relaying. Each event can hold 20,000 characters, in the memory that everyone shares. |
+| 100 messages waiting for the app | `voice-live.ts`, on the `voice.live` stream | An app relays calls without new words and never reads its stream. Each call adds an answer in memory. |
+| 20 log lines about events per session | The Gemini adapter | One call of 64 KiB can hold hundreds of errors, and would write as many lines. |
+
+**What ends the session.** Too many events end it as `requires_reconnection` does: the adapter ignores what follows, and the request loop finishes the events that it has. The app hears `ended` after that. Too many messages for the app end it as `failure`, at once. A refused call ends nothing. When the app loses its connection to the provider, it leaves the `voice.live` stream, which already ends the session.
+
+**What this slice leaves out.** A limit on the number of messages in a call prevents no failure that the other limits leave open. `voice.status` gains `relay` with the app that reads it, in slice 5. The sentences that the request loop holds are not limited here: see slice 4b.
 
 ## 4. The catalog, and dictation and read-aloud
 
@@ -234,20 +255,19 @@ Each slice merges into `feature/voice-live` on its own. Estimates include tests.
 | 1 | `up/voice-live-7-connection` | Opening and ending a session, and this note. | 250, without this note | none |
 | 2 | `up/voice-live-7-adapter` | `relay` in the contract, events, answers, conformance and the fixture. No route uses it. | 450 | 1 |
 | 3 | `up/voice-live-7-default` | A key without synthesis never becomes the default. The voice screens and `findLiveVoice` follow. | 350 | none |
-| 4 | `up/voice-live-7-relay` | `voice.relay`, `relayId`, the data channel in the offer, limits and refusals, and the list below. | 350, before the list below | 2 |
-| 5 | `up/voice-live-7-app` | The web client opens the data channel and relays. The catalog entry turns Gemini on. | 300 | 3 and 4 |
+| 4 | `up/voice-live-7-relay` | `voice.relay`, `relayId`, the data channel in the offer, limits and refusals. | 350 | 2 |
+| 4b | `up/voice-live-7-loop` | The request loop's part: the list below. | 300 | 4 |
+| 5 | `up/voice-live-7-app` | The web client opens the data channel and relays. The catalog entry turns Gemini on. | 300 | 3 and 4b |
 
 Slice 5 is the only one that a person can see. A real session with a microphone follows it.
 
-**Slice 4 must also settle these, before any app uses Gemini:**
+**Slice 4b must settle these, before any app uses Gemini:**
 
-- Every call gets an answer. Three requests get none today: one refused for lack of new speech, the later ones of several that join one run, and one whose message was sent without a run. Try first to close such calls inside the Gemini adapter, so that OpenAI's voice does not speak extra sentences.
+- Every call gets an answer. Two requests get none today: the later ones of several that join one run, and one whose message was sent without a run. A request refused for lack of new speech gets none either, but the Gemini adapter always reports speech first. Try first to close such calls inside the Gemini adapter, so that OpenAI's voice does not speak extra sentences.
 - The request loop refuses the id of a turn that it dropped for a secret.
-- The events that wait for a slow send have a limit. Beyond it, the session ends. The messages in `toApp` have one too: each call without a new sentence adds an answer to them.
-- The sentences that the request loop holds have a limit together. Each one is limited, but a reply writes them all as one message, which can pass the 20,000 characters of a typed message.
-- The error codes that a modified app sends are logged at a limited rate.
-- The route has its own limit on the size of a body. Today a body of up to 16 MiB is parsed before a schema refuses it.
-- The app tells the server when its connection to the provider closes without a warning.
+- The sentences that the request loop holds have a limit together. Each one is limited, but an app that sends only sentences makes them grow without end. A reply also writes them all as one message, which can pass the 20,000 characters of a typed message.
+
+Slice 5 leaves the `voice.live` stream when the data channel closes without a warning.
 
 ## 7. Offline tests
 

@@ -50,7 +50,9 @@ When `sendThreadMessage` refuses a text for an approval or a draft, `sendVoiceMe
 - the waiting card is the announced one;
 - no other run of the thread waits for an answer.
 
-If the card was answered meanwhile, nothing is refused and the voice points to the screen. Otherwise the voice is told what was refused. The result of the run follows on the same request. Any other text, "yes" included, leaves the card alone, and the voice says that approval is given on the screen.
+The voice is told what was refused. The run's next card or result then goes to the request that refused, as it does for an answer.
+
+If the card was already answered on the screen, nothing is refused and the "no" joins the run like any other message. Any other text, "yes" included, leaves the card alone, and the voice says that approval is given on the screen.
 
 ## 4. Slices
 
@@ -62,7 +64,7 @@ If the card was answered meanwhile, nothing is refused and the voice points to t
 ## 5. Limits
 
 - **A pause after "no".** If the provider sends "no" as a request before the person adds "change the date", the card is refused. Waiting for the end of the turn would take seconds or never finish.
-- **A turn that is not about the card.** If the voice finishes "I'm looking into it" just after the server gave it the card, the card counts as said too early. The gap lasts as long as what the voice was saying: a few seconds for a waiting phrase, longer for a result it was reading. The person's next sentence, even about that result, then answers the card.
+- **A turn that is not about the card.** If the voice finishes "I'm looking into it" just after the server gave it the card, the card counts as said too early. The gap lasts as long as what the voice was saying: a few seconds for a waiting phrase, longer for a result it was reading. The person's next sentence, even about that result, then answers the card, and a "no" refuses it.
 - **A first sentence that makes no request and whose turn ends late.** The server cannot see it, so the next sentence counts as the first.
 
 ## 6. Independent review
@@ -71,4 +73,4 @@ A founding engineer reviewed this note and found it proportionate. Every correct
 
 - Rejected: clearing the card when a turn ends without a request, instead of remembering that turn. With Gemini every turn ends before its request, so no answer or refusal would ever count.
 - Added: the ids of refused requests' turns, the rule for a second request from one turn, the start of a run not yet followed, the wake-up after a refusal and a card answered meanwhile.
-- Open for the product owner: the first three limits, because a refusal cannot be undone.
+- Decided by the product owner: refusal ships to the feature branch with these limits, and a microphone trial measures them before `main`.

@@ -35,6 +35,12 @@ export function startLiveVoiceDeadline(disconnect: () => void) {
   return { heartbeat, cancel };
 }
 
+const REFUSALS = new Set(["non", "nonmerci", "refuse", "annule", "no", "nothanks", "cancel"]);
+
+export function isSpokenRefusal(sentence: string) {
+  return REFUSALS.has(sentence.toLowerCase().replace(/[\p{P}\p{S}\s]/gu, ""));
+}
+
 export function takesVoiceAnswer(card: Extract<MessageBlock, { kind: "ask" }>) {
   const several = (card.questions?.length ?? 0) > 1;
   return !several && !card.draft && !card.approvalEffectId && card.input !== "secret";

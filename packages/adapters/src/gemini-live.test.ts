@@ -236,6 +236,25 @@ describe("events", () => {
       if ("text" in event) expect(event.text.length).toBeLessThanOrEqual(20_000);
   });
 
+  it("ends the session when a modified app outruns a slow send", async () => {
+    const { session, remove } = await open();
+    for (let turn = 0; turn < 40; turn++) push(session, ...said(`${turn}`, "Hello."));
+    expect(remove).not.toHaveBeenCalled();
+    for (let turn = 40; turn < 1_000; turn++) push(session, ...said(`${turn}`, "Hello."));
+    expect(remove).toHaveBeenCalledOnce();
+    const events = await collect(session);
+    expect(events.length).toBeLessThan(110);
+    expect(events.at(-1)).toEqual({ type: "ended", reason: "unavailable" });
+  });
+
+  it("logs only the first events that a modified app sends to fill the log", async () => {
+    const logs = captureLogs();
+    const { session } = await open();
+    for (let i = 0; i < 100; i++)
+      push(session, { event_type: "error", error: { code: `code-${i}` } }, { event_type: "error" });
+    expect(logs.events).toHaveLength(20);
+  });
+
   it("ignores what it cannot read and logs no words", async () => {
     const logs = captureLogs();
     const { session } = await open();

@@ -230,6 +230,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["voice/voices", {}],
       ["voice/prepare", { text: "Nope" }],
       ["voice/live", { botId: "missing-bot", sdpOffer: "m=audio 9" }],
+      ["voice/relay", { relayId: "missing-relay", messages: [] }],
     ]);
 
     const results = await Promise.all(

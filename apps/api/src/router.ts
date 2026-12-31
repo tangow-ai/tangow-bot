@@ -96,6 +96,7 @@ import {
   touchRunningComputer,
   updateRoutine,
   validateConnectedModelChoice,
+  voiceCatalogEntry,
 } from "@tangow/adapters";
 import type { Auth, ExternalAgents } from "@tangow/auth";
 import type {
@@ -134,6 +135,7 @@ import {
   hasMixedOneShotSchedule,
   isOneShotRoutineCrons,
   isPiProvider,
+  isSpokenRefusal,
   isValidTimezone,
   MODEL_PROVIDER_NOT_CONNECTED_MESSAGE,
   nextCronDateAcrossStrict,
@@ -2199,10 +2201,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             message: "This prompt is no longer awaiting an answer",
           });
         }
-        await deps.jobs.enqueue(runContinueJob(input.runId)).catch((error) => {
-          // The answer and queued run are durable; the reconciler repairs a missed immediate wake.
-          getLogger().error("thread answer enqueue", error);
-        });
+        await wakeAnsweredRun(deps, input.runId);
         return { ok: true as const };
       }),
       markRead: authed.threads.markRead.handler(async ({ context, input }) => {
@@ -5164,7 +5163,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         loadVoiceStatus(deps, context.actor),
       ),
       live: authed.voice.live.handler(async ({ context, input }) => {
-        if (!(await findLiveVoice(deps, context.actor))) throw new ORPCError("BAD_REQUEST");
+        const voice = await findLiveVoice(deps, context.actor);
+        if (!voice) throw new ORPCError("BAD_REQUEST");
         const stream = await deps.liveVoice.start(
           context.actor,
           input,
@@ -5174,8 +5174,13 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             deps.liveVoice.tracked(sendVoiceMessage),
             deps.liveVoice.tracked(writeVoiceExchange),
           ),
+          voiceCatalogEntry(voice.provider)?.live?.relay,
         );
         return stream.values();
+      }),
+      relay: authed.voice.relay.handler(async ({ context, input }) => {
+        deps.liveVoice.relay(context.actor.userId, input);
+        return { ok: true as const };
       }),
       credentials: authed.voice.credentials.handler(async ({ context }) => {
         const rows = await deps.prisma.userVoiceCredential.findMany({
@@ -5637,9 +5642,38 @@ export async function sendVoiceMessage(
       refuseWhileWaiting: { answering },
     });
   } catch (error) {
-    if (error instanceof VoiceInputRequired) return { waiting: error.waiting, runId: error.runId };
-    throw error;
+    if (!(error instanceof VoiceInputRequired)) throw error;
+    const { waiting, runId } = error;
+    const refused =
+      answering &&
+      (waiting === "approval" || waiting === "draft") &&
+      isSpokenRefusal(input.text) &&
+      (await refuseCard(deps, actor, { botId: input.botId, runId, messageId: answering }));
+    if (refused) return { refused, runId };
+    return { waiting, runId };
   }
+}
+
+async function refuseCard(
+  deps: RouterDeps,
+  actor: Actor,
+  { botId, ...card }: { botId: string; runId: string; messageId: string },
+) {
+  const { threadId } = await resolveThreadTarget(deps.prisma, actor, { botId });
+  const waiting = await deps.prisma.run.count({ where: { threadId, status: "waiting_input" } });
+  if (waiting !== 1) return false;
+  const { spaceId, userId } = actor;
+  const answer = { spaceId, threadId, ...card, answeredByUserId: userId, answer: "deny" };
+  const refused = await deps.events.answerRunInput(answer);
+  if (refused) await wakeAnsweredRun(deps, card.runId);
+  return refused;
+}
+
+async function wakeAnsweredRun(deps: RouterDeps, runId: string) {
+  await deps.jobs.enqueue(runContinueJob(runId)).catch((error) => {
+    // The answer and queued run are durable; the reconciler repairs a missed immediate wake.
+    getLogger().error("thread answer enqueue", error);
+  });
 }
 
 async function sendMessage(
