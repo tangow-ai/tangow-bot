@@ -30,6 +30,7 @@ const added = (id: string, text: string, transcription_type = "final") => ({
 });
 const stopped = (id: string) => ({ event_type: "output.transcript.stop", transcript_id: id });
 const said = (id: string, text: string) => [started("user", id), added(id, text), stopped(id)];
+const replied = (id: string, text: string) => [started("model", id), added(id, text), stopped(id)];
 const called = (id: string, request = "Rewritten") => ({
   event_type: "function_call",
   call_id: id,
@@ -110,11 +111,6 @@ describe("events", () => {
 
   it.each([
     [
-      "two sentences before one call",
-      [...said("a", "Water the ferns."), ...said("b", "And the moss."), called("1")],
-      ["Water the ferns. And the moss."],
-    ],
-    [
       "nothing for a call without new words",
       [...said("a", "Water the ferns."), called("1"), called("2"), ...said("b", "…"), called("3")],
       ["Water the ferns."],
@@ -147,6 +143,17 @@ describe("events", () => {
       ["Water the ferns."],
     ],
     [
+      "none of the words that the voice answered while the person starts to speak",
+      [
+        ...said("a", "Thanks."),
+        started("user", "b"),
+        added("b", "Water"),
+        status("idle"),
+        called("1"),
+      ],
+      ["Water"],
+    ],
+    [
       "the same word again when it is said again",
       [...said("a", "Yes."), called("1"), ...said("b", "Yes."), called("2")],
       ["Yes.", "Yes."],
@@ -168,6 +175,68 @@ describe("events", () => {
     expect(events.flatMap((event) => (event.type === "request" ? [event.text] : []))).toEqual(
       texts,
     );
+  });
+
+  it.each([
+    [
+      "drops a waiting phrase that ends before the call",
+      [
+        ...said("a", "Water the ferns."),
+        ...replied("x", "Looking into it."),
+        status("in_progress"),
+        called("1"),
+        status("idle"),
+      ],
+      ["a: Water the ferns.", "request a: Water the ferns."],
+    ],
+    [
+      "gives two sentences and their one request the same id",
+      [...said("a", "Water the ferns."), ...said("b", "And the moss."), called("1")],
+      [
+        "a: Water the ferns.",
+        "a: Water the ferns. And the moss.",
+        "request a: Water the ferns. And the moss.",
+      ],
+    ],
+    [
+      "drops an interrupted reply and keeps the person's words",
+      [
+        ...said("a", "How are ferns green?"),
+        started("model", "x"),
+        added("x", "Their leaves"),
+        { event_type: "output.interrupted" },
+        stopped("x"),
+        ...said("b", "In winter too?"),
+        ...replied("y", "Yes, they are."),
+        status("idle"),
+      ],
+      [
+        "a: How are ferns green?",
+        "a: How are ferns green? In winter too?",
+        "voice: Yes, they are.",
+      ],
+    ],
+    [
+      "joins the phrases of one reply",
+      [
+        ...said("a", "Hello."),
+        ...replied("x", "Hello."),
+        ...replied("y", "How are you?"),
+        status("idle"),
+      ],
+      ["a: Hello.", "voice: Hello. How are you?"],
+    ],
+  ])("%s", async (_, frames, expected) => {
+    const { session } = await open();
+    push(session, ...frames, completed);
+    const events = await collect(session);
+    expect(
+      events.flatMap((event) => {
+        if (event.type === "request") return [`request ${event.turnId}: ${event.text}`];
+        if (event.type !== "turn") return [];
+        return [`${event.role === "person" ? event.turnId : "voice"}: ${event.text}`];
+      }),
+    ).toEqual(expected);
   });
 
   it("bounds the text that a modified app can make it keep", async () => {

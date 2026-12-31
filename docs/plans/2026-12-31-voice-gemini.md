@@ -34,11 +34,12 @@ The token travels in the URL, because the provider defines it that way. The adap
 
 | Provider event | Ours |
 | --- | --- |
-| Person's transcript, each text with a letter or digit | `speech` |
-| Person's transcript ends | `turn`, person |
-| Voice's transcript ends | `turn`, voice |
-| `function_call` | `request` with the person's words since the last request. Without new words, a fixed answer goes back and no `request` is sent. |
-| `interaction.status_update` with `idle` | nothing, but it clears the words of finished sentences |
+| Person's transcript, each text with a letter or digit | `speech`, at once |
+| Person's transcript ends | `turn`, person, at once |
+| Voice's transcript ends | `turn`, voice. It is held while a call can still follow the person's words. |
+| `function_call` | `request`. The held phrase is dropped. Without new words, a fixed answer goes back and nothing is sent. |
+| `interaction.status_update` with `idle` | the held reply, as one `turn` |
+| `output.interrupted` | nothing. The held reply and the sentence that was cut off are dropped. |
 | `interaction.completed` | `ended`, `finished` |
 | Everything else, `error` included | nothing. An error code is logged under the same rule as OpenAI's. |
 
@@ -50,18 +51,36 @@ Every call must get an answer. In one trial, one call was left unanswered. The v
 
 The request loop in `voice-loop.ts` has the same duty, and does not always meet it. When two requests join one run, only the first gets an answer. A message that was sent without a run gets none. Slice 4 must answer these before any app uses Gemini.
 
-`idle` means that the voice has finished its turn. Without it, small talk that the voice answered itself would be added to the next request.
+### Why the voice's reply is held
 
-If the person interrupts an answer that the voice gives alone, no `idle` arrives. The next request then also carries the earlier sentence. A repeated sentence is better than a lost one.
+The request loop reads the end of a voice's turn as an answer that the voice gave alone. It then writes the person's words and that answer in the thread. With Gemini, a request can still follow: the voice finished a waiting phrase between the transcript and the call in 17 of 30 calls (measured). Passed on as they come, these events write the sentence twice, once with the waiting phrase and once as the request.
+
+`idle` tells the two cases apart. It never came between a transcript and its call, in 30 calls. It came at most 12 milliseconds after the voice's last words, in all 25 turns that the voice answered alone (measured).
+
+So a turn of the person is everything they say until the voice finishes or makes a call. The adapter passes the words on at once and holds only the voice's reply. The request loop already keeps the words until a request or a reply covers them. It writes them if the person hangs up first, and it checks for a waiting secret in time.
+
+The waiting phrase is dropped at the call. If the request is then refused, the words are written with what the voice says about the refusal, and not with "I'm on it".
+
+Two cases are constructed from the event shapes and were not measured in this order:
+
+- **Two sentences before one call.** The second `turn` has the same id as the first and holds both sentences, so the request loop replaces the first. One request carries both.
+- **An interruption.** The cut-off reply is dropped. The earlier sentence stays in the person's turn, because the person may be adding to it before the call. If the voice had already answered it, the next request repeats it. A repeated sentence is better than a lost one.
+
+Two limits remain:
+
+- **A request that is still open.** The provider sends no `idle` until it has its answer. What the voice answers alone meanwhile is written late, and can carry the bot's answer as its reply. The next request can repeat it.
+- **A secret that joins a later sentence.** The person says a secret aloud, interrupts the voice and closes the card. Their next sentence then carries the secret again, in a turn or a request. The request loop must remember the id of a turn that it dropped for a secret and refuse that id afterwards. Slice 4 does this before any app uses Gemini.
+
+OpenAI's adapter holds nothing. Its request came before the person's turn ended in every session measured, but its code does not ensure this. The note on exchanges lists the other order as unknown.
 
 ### The turn id
 
-A later change to the contract adds a required `turnId` to `request` and to the person's `turn`. The adapter will send the provider's `transcript_id`. The provider documents it as unique within the session, and each of the person's transcripts has one.
+`turnId` is the provider's `transcript_id`. The provider documents it as unique within the session.
 
-- The transcript ends before the call, so the `turn` comes first and the `request` carries the same id.
-- One request can hold the words of two transcripts, when the person adds a sentence before the call. It carries the id of the last one. The first transcript then has a `turn` and no `request` of its own, although its words were sent. The server must not read that as a lost sentence.
+- A turn made of two transcripts has the id of the first one, and so does its request.
 - `function_call` has no reference to a transcript. The adapter makes the link from the order of the events.
-- The app relays the id, so the schema limits its length and characters, as it does for the call id.
+- The app relays the id, so the schema limits its length. The server only compares it and never stores it.
+- Words that the person adds to a sentence after its call keep the id. They reach the thread only if the provider requests them too, as with OpenAI.
 
 ### Closing
 
@@ -175,7 +194,7 @@ Each slice merges into `feature/voice-live` on its own. Estimates include tests.
 | 1 | `up/voice-live-7-connection` | Opening and ending a session, and this note. | 250, without this note | none |
 | 2 | `up/voice-live-7-adapter` | `relay` in the contract, events, answers, conformance and the fixture. No route uses it. | 450 | 1 |
 | 3 | `up/voice-live-7-default` | A key without synthesis never becomes the default. The voice screens and `findLiveVoice` follow. | 350 | none |
-| 4 | `up/voice-live-7-relay` | `voice.relay`, `relayId`, the data channel in the offer, limits and refusals. The request loop answers every request. | 350 | 2 |
+| 4 | `up/voice-live-7-relay` | `voice.relay`, `relayId`, the data channel in the offer, limits and refusals. The request loop answers every request and refuses the id of a turn that held a secret. | 350 | 2 |
 | 5 | `up/voice-live-7-app` | The web client opens the data channel and relays. The catalog entry turns Gemini on. | 300 | 3 and 4 |
 
 Slice 5 is the only one that a person can see. A real session with a microphone follows it.
@@ -184,7 +203,8 @@ Slice 5 is the only one that a person can see. A real session with a microphone 
 
 - **Conformance.** The shared suite runs against `gemini-live.ts`, with the relay in place of a socket and a simulated connection.
 - **The connection.** A local HTTP server: abort at each step, refusals, a redirect, and the `DELETE`.
-- **The adapter.** The fixture, small talk before a request, a call with no new words and its answer, two sentences in one request, and every error and log line searched for the key, the token, the session id, the SDP and the words.
+- **The adapter.** The fixture, small talk before a request, a call with no new words and its answer, a waiting phrase before the call, two sentences in one request, an interruption, and every error and log line searched for the key, the token, the session id, the SDP and the words.
+- **The request loop.** A turn, a waiting phrase and then the request write one message.
 - **The relay.** Another person, an old `relayId`, a call that is too large, a call after the end, and order. `voice/relay` joins the anonymous-caller test beside `voice/live`.
 - **The catalog.** Dictation and read-aloud are the same before and after a Gemini key is saved.
 
