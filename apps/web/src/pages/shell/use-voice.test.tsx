@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
-import type { ThreadView } from "@tangow/core";
-import { act, createElement } from "react";
+import type { ProductEvent, ThreadSnapshot } from "@tangow/contracts";
+import { ThreadEntrySchema } from "@tangow/contracts";
+import { threadEntriesOf } from "@tangow/core";
+import { act, createElement, useMemo } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { openLiveVoice } from "../../lib/live-voice";
+import type { ThreadState } from "../../lib/thread-events";
+import { reduceThreadState } from "../../lib/thread-events";
 import type { Roster } from "./use-roster";
 
 type Opened = Parameters<typeof openLiveVoice>[0];
@@ -21,6 +25,7 @@ vi.mock("../../lib/dictation", () => ({ dictation }));
 vi.mock("../../lib/tts", () => ({ speaker }));
 vi.mock("../../lib/rpc", () => ({ rpc: { voice: { status } } }));
 
+import { useThreadView } from "./use-thread-view";
 import { useVoice } from "./use-voice";
 
 const OWN = { id: "A", isOwner: true, isShared: false, autoSpeak: true };
@@ -29,39 +34,83 @@ type Props = {
   inGroup: boolean;
   hidden: boolean;
   replies: string[];
-  waitingOn?: "secret" | "text" | "missing" | "another run" | "nothing";
+  thread?: ThreadState;
 };
 let props: Props;
 let voice: ReturnType<typeof useVoice>;
 let root: Root;
 
-function Probe({ active, inGroup, hidden, replies, waitingOn }: Props) {
-  const card = { kind: "ask", input: waitingOn, status: "pending" };
-  voice = useVoice({
-    roster: { active, activeBotId: { current: active.id }, inGroup } as unknown as Roster,
-    snapshot: {
-      botId: active.id,
-      run: waitingOn
-        ? {
-            id: waitingOn === "another run" ? "other" : "run",
-            status: waitingOn === "nothing" ? "running" : "waiting_input",
-          }
-        : null,
-    } as never,
-    view: {
-      rows: [
-        ...replies.map((text) => ({
-          item: { kind: "message", role: "bot", id: text, blocks: [{ kind: "text", text }] },
-        })),
-        ...(waitingOn && !["missing", "nothing"].includes(waitingOn)
-          ? [{ item: { kind: "effect", id: "card", card } }]
-          : []),
-      ],
-      waiting: waitingOn && waitingOn !== "nothing" ? { runId: "run", itemId: "card" } : null,
-    } as unknown as ThreadView,
-    setPanel: () => undefined,
-    hidden,
-  });
+const at = "2026-10-01T08:00:00.000Z";
+
+function entry(seq: number, type: string, payload: object, runId?: string) {
+  const parentId = seq > 0 ? `entry-${seq - 1}` : null;
+  const ids = { id: `entry-${seq}`, seq, parentId, ts: at, botId: "A", runId };
+  return ThreadEntrySchema.parse({ ...ids, type, payload });
+}
+const ask = (seq: number, runId: string, input: "secret" | "text") =>
+  entry(seq, "assistant.ask", { block: { kind: "ask", text: "Which?", input } }, runId);
+const approval = (seq: number, runId: string) => {
+  const card = { kind: "ask", text: "Send it?", approvalEffectId: "effect" };
+  const payload = { effectId: "effect", effectKind: "send", proposal: {}, card };
+  return entry(seq, "effect.requested", payload, runId);
+};
+const answered = (seq: number, target: string) =>
+  entry(seq, "card.answered", { target, answer: "" });
+const stopped = (seq: number, runId: string) => {
+  const usage = { inputTokens: 0, outputTokens: 0 };
+  return entry(seq, "run.finished", { status: "cancelled", usage }, runId);
+};
+
+/** What a read of the thread returns, with the run it says waits on an answer. */
+function read(entries: ReturnType<typeof entry>[], waitingRunId?: string): ThreadState {
+  return threadEntriesOf({
+    botId: "A",
+    threadId: "thread",
+    cursor: entries.at(-1)?.seq ?? 0,
+    entries,
+    olderCursor: null,
+    progress: [],
+    run: waitingRunId ? { id: waitingRunId, botId: "A", status: "waiting_input" } : null,
+  } as unknown as ThreadSnapshot);
+}
+
+/** The thread once live events reached it. */
+function follow(thread: ThreadState, ...events: Partial<ProductEvent>[]): ThreadState {
+  return events.reduce<ThreadState>((held, event) => {
+    const envelope = { spaceId: "space", threadId: "thread", botId: "A", createdAt: at };
+    const seq = held.cursor + 1;
+    const full = { payload: {}, ...event, ...envelope, id: `event-${seq}`, seq } as ProductEvent;
+    return reduceThreadState(held, full)!;
+  }, thread);
+}
+const starts = (runId: string) => ({ type: "run.started" as const, runId });
+const logs = (...entries: ReturnType<typeof entry>[]) => ({
+  type: "session.entry.appended" as const,
+  payload: { entries },
+});
+
+const askedLive = follow(read([]), starts("run"), logs(ask(1, "run", "secret")));
+const askedBeforeRead = read([ask(1, "run", "secret")], "run");
+
+function Probe({ active, inGroup, hidden, replies, thread }: Props) {
+  const roster = {
+    active,
+    activeBotId: { current: active.id },
+    inGroup,
+    bots: [active],
+  } as unknown as Roster;
+  const snapshot = useMemo(
+    () =>
+      thread ?? {
+        ...read(
+          replies.map((text, seq) => entry(seq, "bot.text", { blocks: [{ kind: "text", text }] })),
+        ),
+        botId: active.id,
+      },
+    [thread, replies, active.id],
+  );
+  const { view } = useThreadView(snapshot, roster);
+  voice = useVoice({ roster, snapshot, view, setPanel: () => undefined, hidden });
   return null;
 }
 
@@ -163,6 +212,19 @@ describe("voice mode", () => {
     expect(focus).toHaveBeenCalledTimes(covered ? 0 : 1);
   });
 
+  it("leaves focus in the field the person moved to when it ends", async () => {
+    await show();
+    await start();
+    const composer = { focus: vi.fn() };
+    voice.composerFocusRef.current = composer;
+    const field = document.body.appendChild(document.createElement("input"));
+    field.focus();
+    await act(async () => voice.close());
+    field.remove();
+    expect(voice.mode).toEqual({ kind: "off" });
+    expect(composer.focus).not.toHaveBeenCalled();
+  });
+
   it("closes the microphone when the shell goes away", async () => {
     await show();
     await start();
@@ -204,31 +266,46 @@ describe("voice mode", () => {
   });
 
   it.each([
-    ["a secret", "secret", "held"],
-    ["a card not shown yet", "missing", "held"],
-    ["something other than the card shown", "another run", "held"],
-    ["a plain answer", "text", "open"],
-    ["nothing", "nothing", "open"],
-  ] as const)("while a run waits on %s", async (_what, waitingOn, microphone) => {
+    ["a secret asked live", askedLive, "held"],
+    ["a secret asked before the thread was read", askedBeforeRead, "held"],
+    ["a secret while another run starts", follow(askedBeforeRead, starts("other")), "held"],
+    [
+      "a secret under a newer plain question",
+      read([ask(1, "run", "secret"), ask(2, "other", "text")], "other"),
+      "held",
+    ],
+    ["a card not shown yet", read([], "run"), "held"],
+    ["a plain answer", read([ask(1, "run", "text")], "run"), "open"],
+    [
+      "a plain answer asked live",
+      follow(read([]), starts("run"), logs(ask(1, "run", "text"))),
+      "open",
+    ],
+    ["an approval", read([approval(1, "run")], "run"), "open"],
+    ["nothing", follow(read([]), starts("run")), "open"],
+  ] as const)("while the thread waits on %s", async (_what, thread, microphone) => {
     await show();
     await start();
-    await show({ waitingOn });
+    await show({ thread });
     expect(voice.live?.microphone).toBe(microphone);
     expect(live.setMicrophone).toHaveBeenLastCalledWith(microphone === "open");
   });
 
   it.each([
-    [false, "open"],
-    [true, "muted"],
-  ])("gives the microphone back as it was left (muted: %s)", async (muted, microphone) => {
+    ["the secret asked live is answered", askedLive, logs(answered(2, "entry-1")), false],
+    ["it was muted before the secret", askedLive, logs(answered(2, "entry-1")), true],
+    ["the secret read is answered", askedBeforeRead, logs(answered(2, "entry-1")), false],
+    ["the run that asked is stopped", askedBeforeRead, logs(stopped(2, "run")), false],
+    ["a run is stopped before its card shows", read([], "run"), logs(stopped(1, "run")), false],
+  ])("gives the microphone back as it was left when %s", async (_when, thread, end, muted) => {
     await show();
     await start();
     if (muted) await act(async () => voice.live?.toggleMicrophone());
-    await show({ waitingOn: "secret" });
+    await show({ thread });
     await act(async () => voice.live?.toggleMicrophone());
     expect(live.setMicrophone).toHaveBeenLastCalledWith(false);
-    await show({ waitingOn: undefined });
-    expect(voice.live?.microphone).toBe(microphone);
+    await show({ thread: follow(thread, end) });
+    expect(voice.live?.microphone).toBe(muted ? "muted" : "open");
     expect(live.setMicrophone).toHaveBeenLastCalledWith(!muted);
   });
 
