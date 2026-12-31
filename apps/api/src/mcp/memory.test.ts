@@ -28,6 +28,7 @@ import { Hono } from "hono";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
+import { listSpaceRuns } from "../runs.js";
 import { resolveThreadTarget, sendThreadMessage } from "../thread-target.js";
 import { formatWebhookPrompt } from "../webhook-inbound.js";
 import { mountMcp } from "./http.js";
@@ -668,6 +669,23 @@ it("isolates agent retries, ownership and cancellation from a simultaneous perso
   expect(
     await chatDeps().events.rewindThread({ ...run, messageId: run.sourceMessageId! }),
   ).toBeNull();
+});
+
+it("shows the agent's text in Activity even when it quotes a webhook", async () => {
+  const agent = await chat();
+  const { runId } = await agent.send("[Inbound Event: build]\nExplain this event");
+  const activity = await listSpaceRuns(
+    database.prisma,
+    { ...person.actor, spaceId: person.home },
+    "active",
+  );
+  expect(activity).toMatchObject([
+    {
+      runId,
+      trigger: "external_agent",
+      promptSnippet: "[Inbound Event: build] Explain this event",
+    },
+  ]);
 });
 
 it("replays the original request after the person changes their primary bot", async () => {
