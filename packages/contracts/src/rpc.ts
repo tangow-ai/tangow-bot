@@ -40,6 +40,7 @@ import {
   GroupSchema,
   ImportAgentSkillInput,
   LibraryArtifactSchema,
+  LiveVoiceStreamEventSchema,
   McpServerConfigInput,
   McpServerSchema,
   MemoryDocumentSchema,
@@ -225,6 +226,20 @@ const HarnessAuthStateSchema = z.discriminatedUnion("status", [
 ]);
 export type HarnessAuthAction = z.infer<typeof HarnessAuthActionSchema>;
 export type HarnessAuthState = z.infer<typeof HarnessAuthStateSchema>;
+
+const maxSdpOfferBytes = 64 * 1024;
+
+export const liveVoiceContract = oc
+  .input(
+    z.strictObject({
+      botId: Id,
+      sdpOffer: z
+        .string()
+        .min(1)
+        .refine((offer) => new TextEncoder().encode(offer).byteLength <= maxSdpOfferBytes),
+    }),
+  )
+  .output(eventIterator(LiveVoiceStreamEventSchema));
 
 export const appContract = {
   // Mobile 2026.11.0 and earlier ask this before every send and block on a 404. Remove once they are gone.
