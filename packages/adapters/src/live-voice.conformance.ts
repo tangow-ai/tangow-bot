@@ -1,11 +1,12 @@
 import { setImmediate } from "node:timers/promises";
 import type { LiveVoiceEvent, LiveVoiceSession } from "@tangow/adapter-kit";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 type Open = (signal: AbortSignal) => Promise<{
   session: LiveVoiceSession;
   push: (event: LiveVoiceEvent) => void;
   answers: [string, string][];
+  disconnected: () => Promise<void>;
 }>;
 
 const speech = { type: "speech" } as const;
@@ -22,7 +23,7 @@ export function liveVoiceConformance(name: string, open: Open) {
       expect((await events.next()).value).toEqual(speech);
       expect((await events.next()).value).toEqual(request);
       await session.answer("a", "See the screen");
-      expect(answers).toEqual([["a", "See the screen"]]);
+      await vi.waitFor(() => expect(answers).toEqual([["a", "See the screen"]]));
 
       const turn = { type: "turn", role: "person", text: "Check my list." } as const;
       push(turn);
@@ -30,10 +31,12 @@ export function liveVoiceConformance(name: string, open: Open) {
       const waiting = events.next();
       await setImmediate();
       await session.answer("a", "Three items");
-      expect(answers).toEqual([
-        ["a", "See the screen"],
-        ["a", "Three items"],
-      ]);
+      await vi.waitFor(() =>
+        expect(answers).toEqual([
+          ["a", "See the screen"],
+          ["a", "Three items"],
+        ]),
+      );
       const reply = { type: "turn", role: "voice", text: "Three." } as const;
       push(reply);
       expect((await waiting).value).toEqual(reply);
@@ -42,7 +45,7 @@ export function liveVoiceConformance(name: string, open: Open) {
 
     it.each(["close", "abort"])("finishes reads and ignores late answers on %s", async (action) => {
       const controller = new AbortController();
-      const { session, answers } = await open(controller.signal);
+      const { session, answers, disconnected } = await open(controller.signal);
       const events = session.events[Symbol.asyncIterator]();
       const waiting = events.next();
       expect(await Promise.race([waiting, setImmediate("pending")])).toBe("pending");
@@ -50,11 +53,12 @@ export function liveVoiceConformance(name: string, open: Open) {
       else controller.abort();
       expect((await waiting).done).toBe(true);
       await session.answer("a", "Too late");
+      await disconnected();
       expect(answers).toEqual([]);
     });
 
     it("ends the stream after ended and ignores late answers", async () => {
-      const { session, push, answers } = await open(new AbortController().signal);
+      const { session, push, answers, disconnected } = await open(new AbortController().signal);
       const events = session.events[Symbol.asyncIterator]();
       push(speech);
       push(request);
@@ -64,6 +68,7 @@ export function liveVoiceConformance(name: string, open: Open) {
       expect((await events.next()).value).toEqual(ended);
       expect((await events.next()).done).toBe(true);
       await session.answer("a", "Too late");
+      await disconnected();
       expect(answers).toEqual([]);
     });
   });

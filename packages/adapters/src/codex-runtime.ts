@@ -11,6 +11,7 @@ import { CODEX_HARNESS } from "@tangow/adapter-kit";
 import { CODEX_CONNECTION_PROVIDER, CODEX_SIGN_IN_REQUIRED } from "@tangow/contracts";
 import { getLogger } from "@tangow/logging";
 import { z } from "zod";
+import { chatgptAccountId } from "./chatgpt-account.js";
 import type { CliUsage } from "./cli-runtime.js";
 import { cliEffort, createCliRuntime } from "./cli-runtime.js";
 import { codexChoices } from "./codex-choices.js";
@@ -103,18 +104,6 @@ export function codexBinary() {
   }
 }
 
-function accountId(token: string) {
-  const parts = token.split(".");
-  if (parts.length !== 3 || !parts[1]) return null;
-  try {
-    const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString());
-    const id = payload?.["https://api.openai.com/auth"]?.chatgpt_account_id;
-    return typeof id === "string" && id.trim() ? id : null;
-  } catch {
-    return null;
-  }
-}
-
 export function createCodexRuntime(trace?: WorkerTrace): AgentRuntime {
   return codexRuntimeAt("https://chatgpt.com/backend-api/codex", trace);
 }
@@ -130,7 +119,7 @@ export function codexRuntimeAt(baseUrl: string, trace?: WorkerTrace): AgentRunti
     failed: "Codex could not complete the run. Try again.",
     helperStopped: "Codex helper stopped.",
     async authorize({ model }) {
-      const account = model.apiKey && accountId(model.apiKey);
+      const account = model.apiKey && chatgptAccountId(model.apiKey);
       if (model.provider !== CODEX_CONNECTION_PROVIDER || !model.apiKey || !account)
         throw new Error(CODEX_SIGN_IN_REQUIRED);
       return { token: model.apiKey, account };
