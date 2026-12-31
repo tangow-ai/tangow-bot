@@ -1,5 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LIVE_VOICE_HEARTBEAT_MS, startLiveVoiceDeadline } from "./live-voice.js";
+import {
+  LIVE_VOICE_HEARTBEAT_MS,
+  liveVoiceInstructions,
+  startLiveVoiceDeadline,
+} from "./live-voice.js";
+
+describe("liveVoiceInstructions", () => {
+  it("speaks as the bot, in the language of the app until the person speaks", () => {
+    const text = liveVoiceInstructions({ name: "Juniper", language: "French" });
+    expect(text).toContain("You are the live voice of Juniper,");
+    expect(text).toContain("Until they speak, assume French.");
+  });
+
+  it("assumes no language when the app has none", () => {
+    expect(liveVoiceInstructions({ name: "Juniper" })).not.toContain("Until they speak");
+  });
+});
 
 describe("live voice microphone deadline", () => {
   beforeEach(() => {
