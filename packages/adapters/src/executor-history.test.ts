@@ -18,7 +18,7 @@ import {
   SessionId as SessionIdSchema,
 } from "@tangow/contracts";
 import { projectThreadItems } from "@tangow/core";
-import { HOME_WIDGET_GUIDE } from "@tangow/core/home-widget";
+import { HOME_WIDGET_GUIDE, HOME_WIDGET_ICONS } from "@tangow/core/home-widget";
 import type { PrismaClient } from "@tangow/db";
 import {
   appendSessionEntryInTransaction,
@@ -1279,6 +1279,9 @@ describe("home widget access", () => {
       expect(names.includes("set_home_widget")).toBe(primary);
       const text = request.tools.map((tool) => tool.description).join("\n");
       expect(text.split(HOME_WIDGET_GUIDE)).toHaveLength(2);
+      expect(JSON.stringify(request.tools).split(HOME_WIDGET_ICONS)).toHaveLength(2);
+      // Claude Code cuts longer descriptions without an error.
+      expect(Math.max(...request.tools.map((tool) => tool.description.length))).toBeLessThan(4_096);
       expect(text.includes("set_home_widget")).toBe(primary);
       expect(request.instructions.includes("<home_widget>")).toBe(primary);
     },

@@ -1,5 +1,8 @@
 import { HomeWidgetIconName } from "@tangow/contracts";
 
+/** Goes on the `layout` parameter: Claude Code cuts a tool's description at 4,096 characters. */
+export const HOME_WIDGET_ICONS = `Icon names: ${HomeWidgetIconName.options.join(" ")}`;
+
 export const HOME_WIDGET_GUIDE = `Give the widget a look drawn from its subject. Fall back to text on a plain card.
 Make the main fact readable in one second in light and dark mode.
 Keep drawings clear of text.
@@ -23,7 +26,7 @@ Paint: #RRGGBB or #RRGGBBAA, foreground|muted|card|fill|border|success|warning|d
 Node \`type\`:
 * **vstack** (\`align\` leading|center|trailing), **hstack** (top|center|bottom|baseline), both with \`spacing\` 0. **zstack** (center|topLeading|top|topTrailing|leading|trailing|bottomLeading|bottom|bottomTrailing). All take \`children\`, default center.
 * **text**: \`value\`, \`size\` 15, \`weight\` regular|light|medium|semibold|bold|heavy|black, \`color\` foreground, \`design\` default|rounded|serif|mono, \`tracking\` 0, \`lines\` 1, \`align\` like vstack (default leading). Shrinks to 80%.
-* **icon**: \`name\` below, \`size\` 17, \`weight\`, \`color\`.
+* **icon**: \`name\` listed on the \`layout\` parameter, \`size\` 17, \`weight\`, \`color\`.
 * **rect**, **capsule**, **circle** (\`trim\` [0,0.7]), **path**: \`fill\`, \`stroke\`, \`strokeWidth\` 2. Set width and height. Path \`d\` uses M L H V C Q Z either case, \`viewBox\` [100,100] stretches to fit, \`dash\` [4,4].
 * **spacer**, **divider**, **progress** (\`value\` 0–1)
 * **stat**: \`label\`, \`value\`, optional \`detail\`
@@ -31,6 +34,4 @@ Node \`type\`:
 * **facts**: \`items\` [{\`label\`,\`value\`,\`private\`}] side by side
 
 Any node: \`width\`, \`height\` (pt or "fill"), \`padding\` (pt or {\`top\`,\`bottom\`,\`leading\`,\`trailing\`}, omitted sides are 0), \`background\`, \`radius\` clips, \`opacity\`, \`rotate\` degrees, \`offset\` [x,y], \`private\` hides when locked, \`accent\` for tint. Never rely on color alone.
-\`frameAlign\` (zstack options) places even the root. Defaults to own \`align\` for zstack, vstack and text, leading for stat and steps, otherwise center.
-
-Icons: ${HomeWidgetIconName.options.join(" ")}`;
+\`frameAlign\` (zstack options) places even the root. Defaults to own \`align\` for zstack, vstack and text, leading for stat and steps, otherwise center.`;
