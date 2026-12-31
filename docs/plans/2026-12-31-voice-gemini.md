@@ -265,6 +265,6 @@ The fixture is written by hand from measured event shapes. It holds invented phr
 - A real microphone, echo, a mobile network and the cost.
 - What the voice says after the fixed answer to a call without new words.
 - Other languages than French.
-- Whether the list of models always names the live model for a key that can use it.
+- Whether the list of models always names the live model for a key that can use it. It did for one key on the free tier (measured once).
 - Whether an answer is spoken when it arrives more than 40 seconds after the call. At 40 seconds it was, 4 times out of 4.
 - An answer that arrives while the voice fills the wait was spoken 8.2 seconds late once in three trials, and the person's next request got no call.
