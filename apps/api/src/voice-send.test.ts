@@ -1,11 +1,12 @@
 import type { LiveVoiceEvent } from "@tangow/adapter-kit";
 import { InMemoryJobQueue, ScriptedVoiceProvider } from "@tangow/adapters";
 import type { MessageBlock } from "@tangow/contracts";
-import { SessionId } from "@tangow/contracts";
+import { EntryId, SessionId } from "@tangow/contracts";
 import {
   appendRunFinishedInTransaction,
   appendSessionEntryInTransaction,
   createThreadEvents,
+  hiddenPeerRunIds,
   latestRunAsk,
   runMessages,
 } from "@tangow/db";
@@ -185,18 +186,26 @@ async function conversation(
     );
     return prisma.run.findFirstOrThrow({ where: { botId: bot.id } });
   }
+  async function say(
+    runId: string,
+    text: string | MessageBlock[],
+    marks: { midTurn?: true; toPerson?: true },
+  ) {
+    const blocks: MessageBlock[] = typeof text === "string" ? [{ kind: "text", text }] : text;
+    const run = await prisma.run.findUniqueOrThrow({ where: { id: runId } });
+    return prisma.$transaction((tx) =>
+      appendSessionEntryInTransaction(tx, {
+        type: "assistant.text",
+        botId: bot.id,
+        runId,
+        sessionId: SessionId.parse(run.sessionId),
+        payload: { blocks, ...marks },
+      }),
+    );
+  }
   async function finish(runId: string, blocks: MessageBlock[], status = "completed") {
+    if (blocks.length) await say(runId, blocks, { midTurn: true, toPerson: true });
     await prisma.$transaction(async (tx) => {
-      if (blocks.length) {
-        const run = await tx.run.findUniqueOrThrow({ where: { id: runId } });
-        await appendSessionEntryInTransaction(tx, {
-          type: "assistant.text",
-          botId: bot.id,
-          runId,
-          sessionId: SessionId.parse(run.sessionId),
-          payload: { blocks, midTurn: true, toPerson: true },
-        });
-      }
       await tx.run.update({ where: { id: runId }, data: { status } });
       await appendRunFinishedInTransaction(
         tx,
@@ -225,6 +234,7 @@ async function conversation(
     events: deps.events,
     request,
     sent,
+    say,
     finish,
     ask,
     answers,
@@ -280,6 +290,32 @@ it("refers a draft to the screen without the body and answers again after comple
   );
   await finish(run.id, [{ kind: "text", text: "Sent." }]);
   await vi.waitFor(() => expect(answers[1]).toEqual(["mail", "Sent."]));
+});
+
+it("announces a waiting card once when something else is logged on the thread", async () => {
+  const data = await setup();
+  const { events } = data.deps;
+  const handled: unknown[] = [];
+  const follow = events.follow;
+  events.follow = async function* (...args) {
+    for await (const event of follow(...args)) {
+      yield event;
+      // The loop asks for the next event only once it is done with this one.
+      handled.push(event.payload);
+    }
+  };
+  const { request, sent, ask, say, answers, owner, bot } = await conversation(data);
+  request("a");
+  const run = await sent();
+  await ask(run.id, { kind: "ask", text: "Which day?" });
+  const card = ["a", "Which day? Answer on the screen."];
+  await vi.waitFor(() => expect(answers).toEqual([card]));
+  const other = await owner.seedRun(bot, { status: "running" });
+  const { id } = await say(other.id, "Unrelated.", {});
+  await vi.waitFor(() =>
+    expect(handled).toContainEqual({ entries: [expect.objectContaining({ id })] }),
+  );
+  expect(answers).toEqual([card]);
 });
 
 it("never writes or repeats a spoken secret while a card waits", async () => {
@@ -345,6 +381,43 @@ it("ignores an unrelated run while waiting for the voice result", async () => {
   ]);
   await finish(run.id, [{ kind: "text", text: "Requested." }]);
   await vi.waitFor(() => expect(answers).toEqual([["a", "Requested."]]));
+});
+
+it.each([
+  ["the final text written for another bot", true, {}],
+  ["mid-turn text not addressed to the person", false, { midTurn: true }],
+] as const)("speaks the message to the person, never %s", async (_, hidden, marks) => {
+  const { request, sent, say, finish, answers, owner, bot, prisma } = await conversation();
+  const run = await owner.seedRun(bot, { status: "running" });
+  if (hidden) {
+    const peer = await owner.seedBot(bot.spaceId, null);
+    const received = await prisma.$transaction((tx) =>
+      appendSessionEntryInTransaction(tx, {
+        type: "bot.message.received",
+        sessionId: SessionId.parse(run.sessionId),
+        botId: bot.id,
+        payload: {
+          from: { kind: "bot", botId: peer.id, name: peer.name },
+          text: "Weather?",
+          intent: "request",
+          hop: 1,
+          exchangeId: EntryId.parse("exchange"),
+        },
+      }),
+    );
+    await prisma.run.update({
+      where: { id: run.id },
+      data: { trigger: "bot_message", sourceMessageId: received.id },
+    });
+  }
+  expect((await hiddenPeerRunIds(prisma, [run.id])).has(run.id)).toBe(hidden);
+  request("weather", "Tell me too");
+  await sent();
+  expect(await prisma.steeringMessage.findMany()).toMatchObject([{ runId: run.id }]);
+  await say(run.id, "It is sunny.", { midTurn: true, toPerson: true });
+  await say(run.id, "Private notes.", marks);
+  await finish(run.id, []);
+  await vi.waitFor(() => expect(answers).toEqual([["weather", "It is sunny."]]));
 });
 
 it("speaks message_user from the real executor without private final text", async () => {

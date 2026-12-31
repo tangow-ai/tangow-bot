@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { LiveVoiceEvent, LiveVoiceSession } from "@tangow/adapter-kit";
 import type { Actor, MessageBlock } from "@tangow/contracts";
 import { draftSentTo, isSecretAskBlock, liveVoiceReply, speakable } from "@tangow/core";
-import { latestRunAsk, runMessages, threadEventSeq } from "@tangow/db";
+import { hiddenPeerRunIds, latestRunAsk, runMessages, threadEventSeq } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import type { RouterDeps, sendVoiceMessage } from "./router.js";
 
@@ -109,9 +109,10 @@ export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
             return true;
           }
           const messages = await runMessages(prisma, runId);
+          const hidden = (await hiddenPeerRunIds(prisma, [runId])).has(runId);
           let text = "";
           for (const message of messages.reverse()) {
-            if (message.midTurn && !message.toPerson) continue;
+            if ((message.midTurn || hidden) && !message.toPerson) continue;
             text = liveVoiceReply(message.blocks.filter((block) => block.kind !== "meta"));
             if (text) break;
           }
