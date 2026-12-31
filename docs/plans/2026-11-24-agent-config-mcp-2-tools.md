@@ -132,7 +132,7 @@ Load `apps/api/src/mcp/skills/team-design/SKILL.md` relative to the module URL o
 Write the English file in UTF-8 without BOM, LF endings and exactly one final LF. Limit the whole file including YAML frontmatter to 400 whitespace-separated words. Use §4’s guide file rows for the required literals. Double-quote the YAML description. Write instructions for producing a plan. Only `create_bot` must be named. Use exact tool names throughout. Other formatting is free.
 
 1. Ask for outcomes, recipients, cadence or events, constraints and evidence of completion.
-2. List current configuration. Prefer updates. Propose one bot per responsibility with bullets `- {label}: {value}` in §4’s proposal order. Use routines for schedules, webhooks, GitHub or message events and groups for coordination.
+2. List current configuration. Prefer updates. Propose one bot per responsibility with bullets `- {label}: {value}` in §4’s proposal order. Use routines for schedules, webhooks, GitHub or message events and groups for coordination. Keep bots reusable: a bot's fields describe its craft and name no team; team-specific mission, roles and conventions go in the group description.
 3. Obtain approval before writes. Include a stable `spawnKey` on the first `create_bot` and reuse it for deliberate retries. Never automatically replay writes. Read back first after an ambiguous response.
 4. Summarize changes. Restate §1’s access limits in plain English in the guide. Give §4’s model instruction on a reported missing model or the disconnected-provider error. Use its connector instruction only for a person-reported routine connection requirement. Client OAuth login belongs to §5.
 

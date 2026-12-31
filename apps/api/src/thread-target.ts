@@ -864,6 +864,7 @@ export async function sendThreadMessage(
     replyQuote?: string;
     clientNonce?: string;
     linkPreview?: false;
+    keepWaitingCard?: true;
     draft?: DraftLeft;
   },
 ) {
@@ -920,6 +921,9 @@ export async function sendThreadMessage(
           },
           select: { id: true, taskId: true, status: true },
         });
+        if (input.keepWaitingCard && activeRuns.some((run) => run.status === "waiting_takeover")) {
+          throw new ORPCError("CONFLICT", { message: "Finish on the computer first." });
+        }
         // A run parked on an ask_user card resolves with this text instead of blocking (spec
         // ask-answer-via-composer, PR 1). Approval/secret asks and any other unresolvable state
         // fall through to the CONFLICT guard below, unchanged. The ask only resolves when it is
@@ -937,6 +941,7 @@ export async function sendThreadMessage(
             runId: waitingRun.id,
             userId: actor.userId,
             draft: input.draft,
+            keepDrafts: input.keepWaitingCard,
           }));
         const message = await createThreadMessageInTransaction(tx, {
           threadId: target.threadId,

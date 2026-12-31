@@ -13,6 +13,89 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#: src/pages/OAuthConsent.tsx:98
+msgid "Allow"
+msgstr "Autoriser"
+
+#: src/pages/OAuthSpace.tsx:58
+msgid "Choose a space"
+msgstr "Choisir un espace"
+
+#: src/pages/ConnectedAppsSettings.tsx:47
+#: src/pages/OAuthConsent.tsx:137
+msgid "Configure {spaceName}"
+msgstr "Configurer {spaceName}"
+
+#: src/pages/settings-sections.ts:39
+msgid "Connected apps"
+msgstr "Applications connectées"
+
+#: src/pages/ConnectedAppsSettings.tsx:116
+msgid "Couldn't load connected apps."
+msgstr "Impossible de charger les applications connectées."
+
+#: src/pages/OAuthScreens.tsx:48
+msgid "Couldn't reach Tangow."
+msgstr "Impossible de joindre Tangow."
+
+#: src/pages/ConnectedAppsSettings.tsx:204
+msgid "Couldn't revoke access."
+msgstr "Impossible de révoquer l’accès."
+
+#: src/pages/ConnectedAppsSettings.tsx:154
+msgid "Never used"
+msgstr "Jamais utilisée"
+
+#: src/pages/ConnectedAppsSettings.tsx:140
+msgid "No connected apps."
+msgstr "Aucune application connectée."
+
+#: src/pages/ConnectedAppsSettings.tsx:46
+#: src/pages/OAuthConsent.tsx:115
+msgid "Read your memory"
+msgstr "Consulter votre mémoire"
+
+#: src/pages/ConnectedAppsSettings.tsx:165
+msgid "Revoke access for {clientName}"
+msgstr "Révoquer l’accès de {clientName}"
+
+#: src/pages/ConnectedAppsSettings.tsx:164
+msgid "Revoke access for {clientName} in {spaceName}"
+msgstr "Révoquer l’accès de {clientName} dans {spaceName}"
+
+#: src/pages/ConnectedAppsSettings.tsx:192
+msgid "Revoke access for {revokingName} in {revokingSpace}?"
+msgstr "Révoquer l’accès de {revokingName} dans {revokingSpace} ?"
+
+#: src/pages/ConnectedAppsSettings.tsx:193
+msgid "Revoke access for {revokingName}?"
+msgstr "Révoquer l’accès de {revokingName} ?"
+
+#: src/pages/OAuthScreens.tsx:35
+msgid "Start again from your connected app."
+msgstr "Recommencez depuis l’application à connecter."
+
+#: src/pages/ConnectedAppsSettings.tsx:40
+#: src/pages/OAuthConsent.tsx:54
+msgid "Unnamed app"
+msgstr "Application sans nom"
+
+#: src/pages/OAuthConsent.tsx:140
+msgid "View, create and update your bots, channels, routines and skills in this space."
+msgstr "Voir, créer et modifier vos bots, channels, routines et compétences dans cet espace."
+
+#: src/pages/OAuthConsent.tsx:57
+msgid "What can {clientName} do?"
+msgstr "Que peut faire {clientName} ?"
+
+#: src/pages/OAuthSpace.tsx:94
+msgid "You don't have access to a space."
+msgstr "Vous n’avez accès à aucun espace."
+
+#: src/pages/OAuthConsent.tsx:120
+msgid "Your memories and your conversations with your bots, in all your spaces."
+msgstr "Vos souvenirs et vos conversations avec vos bots, dans tous vos espaces."
+
 #: src/pages/shell/dialogs.tsx:385
 msgid "Set {name} as primary bot?"
 msgstr "Définir {name} comme bot principal ?"
