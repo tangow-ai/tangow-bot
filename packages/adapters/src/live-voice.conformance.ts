@@ -40,15 +40,17 @@ export function liveVoiceConformance(name: string, open: Open) {
       await session.close();
     });
 
-    it.each(["close", "abort"])("finishes a pending read without ended on %s", async (action) => {
+    it.each(["close", "abort"])("finishes reads and ignores late answers on %s", async (action) => {
       const controller = new AbortController();
-      const { session } = await open(controller.signal);
+      const { session, answers } = await open(controller.signal);
       const events = session.events[Symbol.asyncIterator]();
       const waiting = events.next();
       expect(await Promise.race([waiting, setImmediate("pending")])).toBe("pending");
       if (action === "close") await session.close();
       else controller.abort();
       expect((await waiting).done).toBe(true);
+      await session.answer("a", "Too late");
+      expect(answers).toEqual([]);
     });
 
     it("ends the stream after ended and ignores late answers", async () => {

@@ -396,8 +396,9 @@ export type LiveVoiceEvent =
 
 /**
  * The context signal covers opening and the whole session. Abort and close finish pending
- * reads without emitting ended. After any end, answers are ignored. Each request carries
- * only the person's newly transcribed words.
+ * reads without emitting ended. After any end, answers are ignored. A request may be
+ * answered more than once, and a later answer must not reject. Each request carries only
+ * the person's newly transcribed words.
  */
 export interface LiveVoiceSession {
   sdpAnswer: string;
