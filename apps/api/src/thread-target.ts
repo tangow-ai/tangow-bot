@@ -28,6 +28,7 @@ import {
   routineResultBlocks,
   runFailureError,
   stripMentionToken,
+  takesVoiceAnswer,
 } from "@tangow/core";
 import type { DraftLeft, Prisma, PrismaClient, ThreadEvents } from "@tangow/db";
 import {
@@ -869,7 +870,7 @@ export async function sendThreadMessage(
   input: {
     text?: string;
     voice?: true;
-    onWaitingInput?: "refuse";
+    refuseWhileWaiting?: { answering?: string };
     artifactIds?: string[];
     mentions?: MentionTargetInput[];
     replyToMessageId?: string;
@@ -932,14 +933,18 @@ export async function sendThreadMessage(
           },
           select: { id: true, taskId: true, status: true },
         });
-        if (input.onWaitingInput === "refuse") {
+        if (input.refuseWhileWaiting) {
           const pending = activeRuns.find((run) => run.status === "waiting_input");
           if (pending) {
-            const card = (await latestRunAsk(tx, pending.id))?.block;
+            const ask = await latestRunAsk(tx, pending.id);
+            const card = ask?.block;
             if (card?.draft) throw new VoiceInputRequired(pending.id, "draft");
             if (card?.approvalEffectId) throw new VoiceInputRequired(pending.id, "approval");
             if (card?.input === "secret") throw new VoiceInputRequired(pending.id, "secret");
-            throw new VoiceInputRequired(pending.id, "question");
+            const { answering } = input.refuseWhileWaiting;
+            const answers = ask && ask.entryId === answering && takesVoiceAnswer(ask.block);
+            if (!answers || activeRuns.length > 1)
+              throw new VoiceInputRequired(pending.id, "question");
           }
         }
         // A run parked on an ask_user card resolves with this text instead of blocking (spec

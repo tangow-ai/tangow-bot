@@ -1,3 +1,5 @@
+import type { MessageBlock } from "@tangow/contracts";
+
 export const LIVE_VOICE_HEARTBEAT_MS = 10_000;
 export const LIVE_VOICE_SIGNAL_TIMEOUT_MS = 3 * LIVE_VOICE_HEARTBEAT_MS;
 export const LIVE_VOICE_MAX_DURATION_MS = 30 * 60_000;
@@ -31,6 +33,11 @@ export function startLiveVoiceDeadline(disconnect: () => void) {
   }
 
   return { heartbeat, cancel };
+}
+
+export function takesVoiceAnswer(card: Extract<MessageBlock, { kind: "ask" }>) {
+  const several = (card.questions?.length ?? 0) > 1;
+  return !several && !card.draft && !card.approvalEffectId && card.input !== "secret";
 }
 
 /** Only the name and the language: a bot's own instructions can hold private rules. */
