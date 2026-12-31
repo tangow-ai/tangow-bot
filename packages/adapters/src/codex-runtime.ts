@@ -14,6 +14,7 @@ import { codexChoices } from "./codex-choices.js";
 import type { WorkerTrace } from "./runtime-worker/runtime.js";
 
 const disabled = [
+  "default_mode_request_user_input",
   "shell_tool",
   "shell_snapshot",
   "unified_exec",

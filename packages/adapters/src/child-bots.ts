@@ -11,6 +11,7 @@ import type { Actor, Bot, ComputerMode } from "@tangow/contracts";
 import { ACTIVE_RUN_STATUSES } from "@tangow/core";
 import type { Prisma, PrismaClient, ThreadEvents } from "@tangow/db";
 import {
+  activeMemorySql,
   archiveGroupsLeftWithoutBots,
   assertNotPrimaryBot,
   createRepos,
@@ -423,7 +424,7 @@ export async function destroyBot(
                    string_agg('- ' || to_char("createdAt", 'YYYY-MM-DD') || ' ' || text,
                               chr(10) ORDER BY "createdAt" DESC, id DESC), max("createdAt")
             FROM memories
-            WHERE "botId" = ${bot.id} AND "userId" IS NOT NULL AND "replacedById" IS NULL
+            WHERE "botId" = ${bot.id} AND "userId" IS NOT NULL AND ${activeMemorySql}
             GROUP BY "userId", "spaceId", "botId"
             ON CONFLICT ("spaceId", scope, "botId", "userId", path) DO UPDATE SET
               content = concat_ws(chr(10), nullif(memory_documents.content, ''), excluded.content),

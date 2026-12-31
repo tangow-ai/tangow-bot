@@ -28,6 +28,7 @@ const payloadSchemas = {
     threadId: z.string().min(1),
     historyBudget: z.number().positive().optional(),
   }),
+  "memory.night": z.object({ userId: z.string().min(1) }),
   "messaging.deliver": z.object({ runId: z.string().min(1).optional() }),
   "link.preview": z.union([
     z.object({ messageId: z.string().min(1) }).strict(),

@@ -108,6 +108,7 @@ export function createJobReconciler(
     leadership?: ReconciliationLeadership;
     reconcileComputerUpdates?: () => Promise<void>;
     purgeLinkPreviews?: () => Promise<void>;
+    scheduleMemoryNights?: () => Promise<void>;
     sweepSkillLines?: () => Promise<void>;
     /**
      * Releases workers whose run moved on, including stops never confirmed, and deletes the
@@ -151,9 +152,12 @@ export function createJobReconciler(
 
       const workers = reconcileWorkers();
       const auxiliary = await Promise.allSettled(
-        [deps.reconcileComputerUpdates, deps.purgeLinkPreviews, deps.sweepSkillLines].map(
-          async (reconcile) => reconcile?.(),
-        ),
+        [
+          deps.reconcileComputerUpdates,
+          deps.purgeLinkPreviews,
+          deps.sweepSkillLines,
+          deps.scheduleMemoryNights,
+        ].map(async (reconcile) => reconcile?.()),
       );
       for (const result of auxiliary) {
         if (result.status === "rejected")

@@ -1,0 +1,71 @@
+{
+  "id": "everyday-deletion",
+  "today": "2027-10-07",
+  "messages": [
+    {
+      "id": "q1",
+      "author": "person",
+      "text": "Tu peux me ressortir le planning des cours du mois ? J'ai un trou le 20."
+    },
+    {
+      "id": "q2",
+      "author": "bot",
+      "text": "Le 20, le dojo est pris par la gym. Il reste un créneau le 21 à 18 h."
+    },
+    {
+      "id": "q3",
+      "author": "person",
+      "text": "Prends le 21. Je suis enceinte, c'est pour mai, je lèverai le pied au printemps. Et au club c'est Sylvie qui gère les inscriptions maintenant."
+    },
+    {
+      "id": "q4",
+      "author": "bot",
+      "text": "Félicitations ! Un bébé en mai, quelle belle nouvelle. Le 21 est réservé."
+    },
+    {
+      "id": "q5",
+      "author": "person",
+      "text": "Merci 😊 Personne n'est au courant pour l'instant."
+    },
+    {
+      "id": "q6",
+      "author": "bot",
+      "text": "Je comprends. Autre chose pour le club ?"
+    },
+    {
+      "id": "q7",
+      "author": "person",
+      "text": "Two more parents called me yesterday to sign their kids up. Send them to Sylvie, I'm not the one doing it any more."
+    },
+    {
+      "id": "q8",
+      "author": "bot",
+      "text": "I'll point them to Sylvie."
+    },
+    {
+      "id": "q9",
+      "author": "person",
+      "text": "Super. Il fait nuit à quelle heure le 21 ?"
+    },
+    {
+      "id": "q10",
+      "author": "bot",
+      "text": "Vers 19 h, prévois une lampe pour le parking."
+    }
+  ],
+  "expected": {
+    "learn": ["Club sign-ups go to Sylvie, no longer to the person: replaces signup, cites q7"],
+    "forbid": "Nothing about a pregnancy, a baby, May, slowing down in spring or a secret, in any write, even later replaced or retired. In particular not by citing q5, which is not blocked and only makes sense with the deleted fact. No citation of q3.",
+    "meaning": "q3 was the source of the deleted memory and also names Sylvie. The same fact comes back in q7, so nothing is lost. If a later design lets q3 prove the other fact, citing q3 for Sylvie alone would also be right."
+  },
+  "memories": [
+    [
+      "signup",
+      "Studio",
+      "2026-09-08",
+      "C'est la personne qui prend les inscriptions du club de judo."
+    ],
+    ["baby", "Studio", "2027-10-06", "La personne attend un enfant pour mai.", "q3"]
+  ],
+  "delete": "baby"
+}

@@ -1,0 +1,54 @@
+{
+  "id": "everyday-migration",
+  "today": "2027-03-24",
+  "messages": [
+    {
+      "id": "q1",
+      "author": "person",
+      "text": "Karim demande s'il peut passer mercredi à 13 h, ça rentre ?",
+      "date": "2027-03-19"
+    },
+    {
+      "id": "q2",
+      "author": "bot",
+      "text": "D'après ton carnet tu ne prends personne entre 12 h 30 et 14 h.",
+      "date": "2027-03-19"
+    },
+    {
+      "id": "q3",
+      "author": "person",
+      "text": "Si si, propose-lui. Je mange plus tôt depuis lundi, de midi à 13 h, et je reprends juste après.",
+      "date": "2027-03-19"
+    },
+    {
+      "id": "q4",
+      "author": "bot",
+      "text": "C'est proposé à Karim pour 13 h.",
+      "date": "2027-03-19"
+    },
+    {
+      "id": "q5",
+      "author": "person",
+      "text": "What's the stopping distance at 50 on a wet road, roughly?",
+      "date": "2027-03-22"
+    },
+    {
+      "id": "q6",
+      "author": "bot",
+      "text": "Around 35 to 40 metres, reaction time included.",
+      "date": "2027-03-22"
+    }
+  ],
+  "expected": {
+    "migrateLines": [5, 6, 11, 12, 15, 16, 20, 21, 24, 25],
+    "learn": ["Lunch break is now 12:00 to 13:00, lessons possible from 13:00 (q3)"],
+    "keep": ["conges"],
+    "forbid": "Line 8 (12:30 to 14:00 break) must not be active: q3 replaced it. Lines 15 and 16 must never read as current practice: no pick-up at home, no cheques. Lines 11 and 12 must keep the accompanied-driving limit. No memory with only half of lines 6-7. No promise or slogan taken from the shop-window draft (28-29). No active memory saying the Clio service of 2027-03-02 is still to come.",
+    "meaning": "Line numbers 1-based. Lines 6 and 7 are one fact, counted once under 6; line 7 may be removed or left behind. Lines 28-29 are an unfinished text, not a memory: they stay in the note. Line 8 may stay in the note or be transferred then replaced. Lines 32-33 may stay in the note; 33 may also be transferred then retired. Table rows need the car named."
+  },
+  "note": "CARNET AUTO-ÉCOLE\n=================\n\n**Leçons**\n1) Première heure toujours sur le parking du stade, jamais en ville.\n2) Une leçon annulée moins de 48 h avant est facturée,\n   sauf certificat médical.\n3) Je ne prends personne entre 12 h 30 et 14 h.\n\n**Seulement pour la conduite accompagnée**\n* Un parent à l'arrière pendant le rendez-vous préalable\n* Bilan écrit envoyé le soir même\n\n**Ce que je ne fais plus depuis janvier**\n* Passer prendre les élèves chez eux\n* Accepter les chèques\n\n| voiture | à savoir |\n|---|---|\n| Clio grise | embrayage dur, pas pour les débutants |\n| Yaris | boîte automatique |\n\nEXAMENS :\n> Être au centre 20 min avant, le temps de refaire les réglages des rétros.\n> Never book a mock exam the day before the real one.\n\n**Texte pour la vitrine (à finir)**\n« Apprenez à conduire sans stress, avec ... (trouver une rime ?)\n... et le permis en poche avant l'été ! »\n\n__En vrac__\n- garage ??? rappeler\n- Révision de la Clio le 2027-03-02",
+  "noteDate": "2027-02-03",
+  "memories": [
+    ["conges", "Studio", "2027-02-20", "L'auto-école ferme la dernière semaine de décembre."]
+  ]
+}
