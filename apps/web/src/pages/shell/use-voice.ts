@@ -39,7 +39,7 @@ export function useVoice({
   const [muted, setMuted] = useState(false);
   const held = waitsOnSecret(snapshot, view);
   const microphoneOpen = !muted && !held;
-  const voiceDiscRef = useRef<HTMLButtonElement>(null);
+  const composerFocusRef = useRef<Pick<HTMLElement, "focus">>(null);
   const voiceButtonRef = useRef<HTMLButtonElement>(null);
   const lastKind = useRef(mode.kind);
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus | null>(null);
@@ -110,12 +110,12 @@ export function useVoice({
     if (callOpen) setPanel(null);
   }, [callOpen]);
 
-  // Returns focus to the button that opened the call or the voice once it closes, unless
-  // the person already moved it, by opening another bot for instance.
+  // Returns focus to the button that opened the call, or to the composer after a voice, unless
+  // the person already moved it, by opening another bot for instance, or something covers it.
   useEffect(() => {
     if (lastKind.current === "call" && mode.kind !== "call") voiceButtonRef.current?.focus();
-    if (lastKind.current === "live" && document.activeElement === document.body) {
-      voiceDiscRef.current?.focus();
+    if (lastKind.current === "live" && !hidden && document.activeElement === document.body) {
+      composerFocusRef.current?.focus();
     }
     lastKind.current = mode.kind;
   }, [mode.kind]);
@@ -190,7 +190,7 @@ export function useVoice({
     openLive,
     openCall: () => setMode({ kind: "call" }),
     close,
-    voiceDiscRef,
+    composerFocusRef,
     voiceButtonRef,
     voiceStatus,
     voiceStatusRefresh,

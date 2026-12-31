@@ -362,7 +362,7 @@ export function ShellMain({
                     : undefined
                 }
                 voiceOn={voiceOn}
-                voiceDiscRef={voice.voiceDiscRef}
+                composerFocusRef={voice.composerFocusRef}
                 replyTarget={draft.activeReplyTarget}
                 replyTargetName={draft.replyTargetName}
                 onClearReply={() => setReplyTarget(null)}
