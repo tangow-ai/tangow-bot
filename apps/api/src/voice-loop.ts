@@ -6,6 +6,7 @@ import {
   draftSentTo,
   isSecretAskBlock,
   liveVoiceReply,
+  routineResultBlocks,
   speakable,
 } from "@tangow/core";
 import {
@@ -13,6 +14,7 @@ import {
   hiddenPeerRunIds,
   latestRunAsk,
   runMessages,
+  sessionEntryFromRow,
   threadEventSeq,
 } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
@@ -92,6 +94,15 @@ export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
         });
     }
 
+    async function routineResult(runId: string) {
+      const row = await prisma.sessionEntry.findFirst({
+        where: { runId, type: "routine.finished" },
+      });
+      const entry = row && sessionEntryFromRow(row);
+      if (entry?.type !== "routine.finished") return "";
+      return liveVoiceReply(routineResultBlocks(entry.payload));
+    }
+
     async function watch(runId: string, tracked: Tracked) {
       const cursor = await threadEventSeq(prisma, threadId);
       let shown: string | undefined;
@@ -151,6 +162,7 @@ export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
             text = liveVoiceReply(message.blocks.filter((block) => block.kind !== "meta"));
             if (text) break;
           }
+          if (!text) text = await routineResult(runId);
           await answer(text || "The result is in the thread.");
           return true;
         }
