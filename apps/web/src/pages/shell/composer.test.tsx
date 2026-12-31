@@ -605,7 +605,7 @@ describe("Composer tokens", () => {
     unmount(root, container);
   });
 
-  it("keeps a message that did not leave when dictation started meanwhile", async () => {
+  it("keeps a message that did not leave while dictation was finishing", async () => {
     vi.stubGlobal("matchMedia", () => ({ matches: true }));
     let settle: (delivered: boolean) => void = () => {};
     const sent = new Promise<boolean>((resolve) => {
@@ -615,10 +615,18 @@ describe("Composer tokens", () => {
     act(() => typeInto(draftTextarea(container), "first message"));
     act(() => button(container, "Send").click());
     act(() => button(container, "Dictate").click());
+    let finish: (dictated: string) => void = () => {};
+    dictationMock.finishDictate.mockReturnValueOnce(
+      new Promise<string>((resolve) => {
+        finish = resolve;
+      }),
+    );
 
+    // The recorder is still transcribing the last words when the send fails.
+    act(() => button(container, "Insert dictation").click());
     await act(async () => settle(false));
-    act(() => button(container, "Cancel dictation").click());
-    expect(draftTextarea(container).value).toBe("first message");
+    await act(async () => finish("spoken words"));
+    expect(draftTextarea(container).value).toBe("first message spoken words");
     unmount(root, container);
   });
 

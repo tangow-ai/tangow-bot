@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { ORPCError } from "@orpc/client";
+import type { ComposerMention } from "@tangow/core";
 import { act, createElement } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
@@ -8,7 +9,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({ t: (strings: TemplateStringsArray) => strings.join("") }),
 }));
-const rpc = vi.hoisted(() => ({ threads: { send: vi.fn() } }));
+const rpc = vi.hoisted(() => ({
+  threads: { send: vi.fn() },
+  routines: { testRun: vi.fn() },
+}));
 vi.mock("../../lib/rpc", () => ({ rpc }));
 
 import { setDebugMode } from "../../lib/debug-mode";
@@ -17,6 +21,7 @@ import { useThreadSend } from "./use-thread-send";
 const UNSENT = "Argh, your message didn't send";
 const setSendError = vi.fn();
 const refreshThread = vi.fn();
+let rewindArtifacts: { id: string; name: string }[] = [];
 let latest: ReturnType<typeof useThreadSend>;
 let root: Root;
 
@@ -43,7 +48,7 @@ function Sender() {
       setAttachmentNotice: () => undefined,
       setReplyTarget: () => undefined,
       cancelRewind: () => undefined,
-      rewindArtifacts: [],
+      rewindArtifacts,
       setSendError,
     },
     showLatest: () => undefined,
@@ -52,10 +57,10 @@ function Sender() {
   return null;
 }
 
-async function send() {
+async function send(...mentions: ComposerMention[]) {
   let delivered: boolean | undefined;
   await act(async () => {
-    delivered = await latest.sendMessage("hello");
+    delivered = await latest.sendMessage("hello", mentions);
   });
   return delivered;
 }
@@ -65,6 +70,8 @@ beforeEach(() => {
   setSendError.mockClear();
   refreshThread.mockReset();
   rpc.threads.send.mockReset();
+  rpc.routines.testRun.mockReset();
+  rewindArtifacts = [];
   root = createRoot(document.createElement("div"));
   act(() => root.render(createElement(Sender)));
 });
@@ -101,4 +108,26 @@ it("does not call a delivered message unsent when the refresh after it fails", a
   refreshThread.mockRejectedValue(new TypeError("Failed to fetch"));
   expect(await send()).toBe(true);
   expect(setSendError).toHaveBeenLastCalledWith(null);
+});
+
+it("does not start a mentioned routine again when its message is sent again", async () => {
+  const report: ComposerMention = { kind: "routine", id: "report", name: "Report" };
+  rpc.threads.send.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  rpc.threads.send.mockResolvedValue({ runId: null, taskId: null });
+  await send(report);
+  await send(report);
+  await send(report);
+  const [first, retry, next] = rpc.routines.testRun.mock.calls.map(([run]) => run.clientNonce);
+  expect(retry).toBe(first);
+  expect(next).not.toBe(first);
+});
+
+it("sends an edited message's photos again once its old version is gone", async () => {
+  rewindArtifacts = [{ id: "photo", name: "photo.png" }];
+  act(() => root.render(createElement(Sender)));
+  rpc.threads.send.mockResolvedValue({ runId: null, taskId: null });
+  await send();
+  expect(rpc.threads.send).toHaveBeenCalledWith(
+    expect.objectContaining({ artifactIds: ["photo"] }),
+  );
 });

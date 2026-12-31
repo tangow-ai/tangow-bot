@@ -322,6 +322,8 @@ export const Composer = memo(function Composer({
     setSelectedMentions((current) => prependMentions(unsent.mentions, current));
     setSelectedSkill(unsent.skill);
     if (withoutPreview) linkPreview.remove();
+    // A click on Send left the keyboard nowhere; a field the person moved to keeps it.
+    if (document.activeElement === document.body) textareaRef.current?.focus();
   }
 
   function send() {

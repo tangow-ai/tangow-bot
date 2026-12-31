@@ -208,7 +208,6 @@ export function useComposerDictation({
 
   async function insertDictation() {
     if (!isDictating || dictateInsertingRef.current) return;
-    const snapshot = dictateSnapshotRef.current;
     setDictateFinishing(true);
     dictateInsertingRef.current = true;
     dictateFinishCancelledRef.current = false;
@@ -231,6 +230,8 @@ export function useComposerDictation({
     // Partial text (a chunk failed or timed out) is kept, with the error shown.
     if (dictation.state.error) setDictationError(dictation.state.error);
     setIsDictating(false);
+    // Read after the wait: a message that did not leave may have joined it meanwhile.
+    const snapshot = dictateSnapshotRef.current;
     dictateSnapshotRef.current = null;
     setDictateSpeech({ committed: "", interim: "" });
     const merged = snapshot?.draft

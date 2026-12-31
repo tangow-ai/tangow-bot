@@ -7,7 +7,7 @@ import {
   inferAttachmentMimeType,
   resolveComposerSendPlan,
 } from "@tangow/core";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { CardEdits } from "../../components/AskCard";
 import { requestBrowserNotificationPermission } from "../../lib/browser-notifications";
 import { draftEdits } from "../../lib/draft-edits";
@@ -72,6 +72,8 @@ export function useThreadSend({
   const { activeReplyTarget, activeRewindTarget, rewindArtifacts, cancelRewind } = draft;
   const { setReplyTarget, setSendError } = draft;
   const [sending, setSending] = useState(false);
+  // Kept until a send goes through, so a retry does not start its routines a second time.
+  const routineNonce = useRef<string | null>(null);
 
   const answerCard = useCallback(
     async (target: CardAnswerTarget, text: string, edits?: CardEdits) => {
@@ -132,7 +134,8 @@ export function useThreadSend({
       const replyToMessageId = activeReplyTarget
         ? messageIdOf(viewRef.current, activeReplyTarget)
         : undefined;
-      const restoredArtifactIds = rewindMessageId ? rewindArtifacts.map((item) => item.id) : [];
+      // Not tied to the edited message: a retry comes after the server has already removed it.
+      const restoredArtifactIds = rewindArtifacts.map((item) => item.id);
       const plan = resolveComposerSendPlan({
         text,
         mentions,
@@ -154,7 +157,8 @@ export function useThreadSend({
       let delivered = false;
       try {
         if (plan.shouldRunRoutines) {
-          const sendNonce = newClientNonce();
+          routineNonce.current ??= newClientNonce();
+          const sendNonce = routineNonce.current;
           await Promise.all(
             plan.routineIds.map((routineId) =>
               rpc.routines.testRun({
@@ -166,6 +170,7 @@ export function useThreadSend({
         }
         if (!plan.shouldSend) {
           delivered = true;
+          routineNonce.current = null;
           setReplyTarget(null);
           revokePendingAttachmentPreviews(attachments);
           setPendingAttachments((current) =>
@@ -240,6 +245,7 @@ export function useThreadSend({
           }
         }
         delivered = true;
+        routineNonce.current = null;
         if (replaced) draftEdits.delete(replaced.itemId);
         setReplyTarget(null);
         cancelRewind();
