@@ -104,7 +104,7 @@ export function MessagingSettingsOverlay({
         showCloseButton={false}
         className="rk-scroll block max-h-[calc(100%-2rem)] w-[640px] overflow-y-auto p-6 sm:max-h-[calc(100%-5rem)] sm:max-w-[calc(100%-5rem)] sm:p-8"
       >
-        <div className="flex items-start justify-between gap-6">
+        <div className="flex items-start justify-between gap-6 max-md:in-data-voice-detached:-me-1">
           <DialogTitle className="text-2xl font-medium text-foreground">
             <Trans>Messaging</Trans>
           </DialogTitle>
@@ -115,7 +115,7 @@ export function MessagingSettingsOverlay({
             <XIcon />
           </DialogClose>
         </div>
-        <div aria-hidden="true" className="rk-voice-row md:hidden" />
+        <div aria-hidden="true" className="rk-voice-row -mb-9 md:hidden" />
 
         {error ? <p className="mt-4 text-[13px] text-destructive">{error}</p> : null}
 

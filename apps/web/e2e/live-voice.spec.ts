@@ -266,8 +266,7 @@ async function expectContentUnderPill(cover: Locator, where: string) {
       });
       return Math.min(...drawn.map((element) => element.getBoundingClientRect().top)) - pill.bottom;
     });
-  await expect.poll(gap, where).toBeLessThan(200);
-  expect(Math.abs((await gap()) - 24), where).toBeLessThanOrEqual(2);
+  await expect.poll(async () => Math.abs((await gap()) - 24), where).toBeLessThanOrEqual(2);
 }
 
 async function expectPillRaised(page: Page, where: string) {
@@ -682,9 +681,19 @@ test("the pill stays above what covers the conversation, and leads back", async 
   await page.setViewportSize({ width: 390, height: 844 });
   const messaging = page.getByTestId("messaging-settings");
   await expectPillClear(page, "messaging settings on a phone");
-  const row = (await pill.boundingBox())!;
-  const content = (await messaging.locator("section").first().boundingBox())!;
-  expect(content.y).toBeGreaterThanOrEqual(row.y + row.height + 16);
+  await expectContentUnderPill(messaging, "messaging settings on a phone");
+  const axis = async (button: Locator) => {
+    const box = (await button.boundingBox())!;
+    return box.x + box.width / 2;
+  };
+  await expect
+    .poll(async () =>
+      Math.abs(
+        (await axis(messaging.getByRole("button", { name: "Close messaging settings" }))) -
+          (await axis(pill.getByRole("button", { name: "End voice" }))),
+      ),
+    )
+    .toBeLessThanOrEqual(1);
   await captureBothThemes(page, testInfo, "detached-phone-messaging");
   await page.keyboard.press("Escape");
   await expect(messaging).toHaveCount(0);
