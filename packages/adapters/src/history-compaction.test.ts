@@ -1237,6 +1237,10 @@ describe("compactHistory", () => {
 
   it("summarizes connected software separately and learns only from the personal exchange", async () => {
     const seeded = await seedThread();
+    await database.prisma.run.update({
+      where: { id: seeded.runId },
+      data: { trigger: "external_agent", externalAgentRunId: seeded.runId },
+    });
     await append(seeded, [
       {
         type: "user.message",
@@ -1246,13 +1250,16 @@ describe("compactHistory", () => {
           agent: { name: "Client" },
         },
       },
-      replied(seeded, "Agent result"),
+      replied(seeded, "Agent progress"),
       said("My preference"),
+      replied(seeded, "Agent result"),
       said("Next question"),
     ]);
     const h = harness(seeded);
     await h.compact();
-    expect(conversationOf(h.calls("compact")[0]!)).toContain("agent: &lt;external_agent_message");
+    const summary = conversationOf(h.calls("compact")[0]!);
+    expect(summary).toContain("agent: &lt;external_agent_message");
+    expect(summary).toContain("Agent result");
     expect(conversationOf(h.calls("learn")[0]!)).toBe("user: My preference");
   });
 
