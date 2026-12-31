@@ -126,30 +126,6 @@ export function conversationAway(shell: {
   return shell.mobileSidebarOpen || shell.library.open || (yourTurn.open && !yourTurn.peek);
 }
 
-/** Something covers the shell's page, and with it the pill that shows the open microphone. */
-export function conversationHidden(shell: {
-  phone: boolean;
-  panels: { panelCoversColumn: boolean };
-  screen: { computerOpen: boolean };
-  control: { booting: boolean };
-  overlays: {
-    settingsOpen: boolean;
-    customizeOpen: boolean;
-    peerConversation: unknown;
-    mediaOpen: boolean;
-  };
-}): boolean {
-  const { overlays } = shell;
-  return (
-    shell.panels.panelCoversColumn ||
-    shell.screen.computerOpen ||
-    shell.control.booting ||
-    Boolean(overlays.peerConversation) ||
-    overlays.mediaOpen ||
-    (shell.phone && (overlays.settingsOpen || overlays.customizeOpen))
-  );
-}
-
 /** Below Tailwind's `md`: the phone layout, where the bot list is its own page. */
 export const PHONE_MEDIA = "(max-width: 767px)";
 

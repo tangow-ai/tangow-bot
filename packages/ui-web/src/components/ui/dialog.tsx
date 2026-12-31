@@ -2,6 +2,7 @@
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Button } from "@tangow/ui-web/components/ui/button";
+import { DialogCompanionStop } from "@tangow/ui-web/components/ui/dialog-companion";
 
 import { cn } from "@tangow/ui-web/lib/utils";
 import { XIcon } from "lucide-react";
@@ -45,21 +46,25 @@ function DialogContent({
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean;
   /** `window` is an overlay window (settings, Customize): a sheet with its own layout,
-   * full screen on the page background at phone width, where Safari paints its bars. */
-  variant?: "dialog" | "window";
+   * full screen on the page background at phone width, where Safari paints its bars.
+   * `screen` takes the whole window, edge to edge. */
+  variant?: "dialog" | "window" | "screen";
 }) {
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
+        data-variant={variant}
         // `grid-cols-1` is `minmax(0, 1fr)`: a wide child (a markdown table) scrolls
         // inside its own box instead of widening the track past the dialog, which
         // made the whole dialog scroll sideways on a phone.
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full grid-cols-1 max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-block bg-sheet p-4 text-sm text-foreground shadow-sheet duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed top-[calc(50%+var(--dialog-top,0px)/2)] left-1/2 z-50 grid w-full grid-cols-1 max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-block bg-sheet p-4 text-sm text-foreground shadow-sheet duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           variant === "window" &&
             "flex flex-col gap-0 overflow-hidden p-0 max-md:inset-0 max-md:h-full! max-md:max-h-none! max-md:w-full! max-md:max-w-none! max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:bg-background max-md:shadow-none",
+          variant === "screen" &&
+            "inset-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none p-0 shadow-none sm:max-w-none",
           className,
         )}
         {...props}
@@ -74,6 +79,7 @@ function DialogContent({
             <span className="sr-only">Close</span>
           </DialogPrimitive.Close>
         )}
+        <DialogCompanionStop />
       </DialogPrimitive.Popup>
     </DialogPortal>
   );

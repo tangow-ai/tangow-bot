@@ -3,6 +3,7 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import type { ReactNode, PointerEvent as ReactPointerEvent } from "react";
 import { useRef, useState } from "react";
+import { DialogCompanionStop } from "./components/ui/dialog-companion.js";
 import { usePrefersReducedMotion } from "./lib/reduced-motion.js";
 import { cn } from "./lib/utils.js";
 
@@ -99,6 +100,7 @@ export function ActionSheet({ open, onOpenChange, title, children, className }: 
             <span aria-hidden="true" className="h-1 w-9 rounded-full bg-border" />
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto pb-4">{children}</div>
+          <DialogCompanionStop />
         </DialogPrimitive.Popup>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

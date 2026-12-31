@@ -55,8 +55,6 @@ export function useShellOverlays(sessionUser: unknown) {
     peerBotId: string;
     peerBotName: string;
   } | null>(null);
-  /** An image or a widget opened from a message, on the whole screen. */
-  const [mediaOpen, setMediaOpen] = useState(false);
   const [runView, setRunView] = useState<RunView | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
@@ -153,8 +151,6 @@ export function useShellOverlays(sessionUser: unknown) {
     messagingProviders,
     peerConversation,
     setPeerConversation,
-    mediaOpen,
-    setMediaOpen,
     runView,
     setRunView,
     menuOpen,

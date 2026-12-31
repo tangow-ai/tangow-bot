@@ -15,7 +15,6 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ArtifactTarget } from "../../lib/artifact-open";
 import { fetchArtifactBytes } from "../../lib/artifact-open";
-import { useCoversConversation } from "./conversation-cover";
 
 /**
  * Stands in for a widget until its content has painted, at the frame's initial height: the kit's
@@ -179,7 +178,6 @@ function WidgetDialog({
   actions?: ReactNode;
 }) {
   const { t } = useLingui();
-  useCoversConversation(open);
   // Focus rests on the window, so no control wears a focus ring until Tab.
   const popup = useRef<HTMLDivElement>(null);
   return (
@@ -227,6 +225,7 @@ export function WidgetViewer({
 }) {
   const state = useWidgetHtml(target, artifactId);
   const theme = useDocumentTheme();
+  const popup = useRef<HTMLDivElement>(null);
   if (state.status === "ready") {
     return (
       <WidgetDialog
@@ -241,7 +240,13 @@ export function WidgetViewer({
   }
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent showCloseButton={false} className="bg-chat-bot p-0">
+      <DialogContent
+        ref={popup}
+        // Without a control of its own, it would hand its first focus to the voice's pill.
+        initialFocus={popup}
+        showCloseButton={false}
+        className="bg-chat-bot p-0"
+      >
         <DialogTitle className="sr-only">{title}</DialogTitle>
         {state.status === "loading" ? <WidgetSkeleton /> : <WidgetLoadError retry={state.retry} />}
       </DialogContent>

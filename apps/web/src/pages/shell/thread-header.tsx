@@ -108,7 +108,7 @@ export function ThreadHeader({
           data-testid={liveVoice ? "voice-pill" : undefined}
           className={cn(
             "flex min-w-0 items-center",
-            liveVoice ? cn(VOICE_PILL, "md:-ms-0.5") : "max-md:ms-0.5",
+            liveVoice ? cn(VOICE_PILL, "rk-glass-control md:-ms-0.5") : "max-md:ms-0.5",
           )}
         >
           <button
