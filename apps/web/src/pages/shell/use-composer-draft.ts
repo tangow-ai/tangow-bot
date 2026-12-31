@@ -23,13 +23,8 @@ export function useComposerDraft({ roster, thread }: { roster: Roster; thread: T
   const [replyTarget, setReplyTarget] = useState<MessageItem | null>(null);
   const [rewindTarget, setRewindTarget] = useState<MessageItem | null>(null);
   const [rewindArtifacts, setRewindArtifacts] = useState<{ id: string; name: string }[]>([]);
-  // `key` re-seeds the composer draft: once when rewind starts, again when a failed send
-  // has to hand the typed text back.
-  const [rewindDraft, setRewindDraft] = useState<{
-    key: string;
-    text: string;
-    linkPreviewRemoved?: boolean;
-  } | null>(null);
+  // `key` seeds the composer draft when rewind starts.
+  const [rewindDraft, setRewindDraft] = useState<{ key: string; text: string } | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -153,7 +148,6 @@ export function useComposerDraft({ roster, thread }: { roster: Roster; thread: T
     rewindArtifacts,
     setRewindArtifacts,
     rewindDraft,
-    setRewindDraft,
     rewindRemovedCount,
     startRewind,
     cancelRewind,

@@ -7,6 +7,7 @@ import { previewMessageText } from "./message-view";
 
 /** What sits above the composer bar: the error, the reply and rewind chips, and the attachment notice. */
 export function ComposerNotices({
+  variant = "capsule",
   sendError,
   runError,
   dictationError,
@@ -21,6 +22,8 @@ export function ComposerNotices({
   onCancelRewind,
   attachmentNotice,
 }: {
+  /** In the quick bar's `bar`, the error is a bare line under the field; typing dismisses it. */
+  variant?: "capsule" | "bar";
   sendError: string | null;
   runError: string | null;
   dictationError: string | null;
@@ -86,16 +89,32 @@ export function ComposerNotices({
     };
   }, [onRunErrorPresented, runError, runErrorId]);
 
+  const error = sendError ?? runError ?? dictationError;
+
+  if (variant === "bar") {
+    return error ? (
+      <div
+        ref={runErrorRef}
+        role="alert"
+        data-testid="composer-error"
+        className="-mt-1 flex gap-3 px-2.75 pb-3.5 text-meta text-destructive"
+      >
+        <span aria-hidden="true" className="w-composer-icon shrink-0" />
+        <span className="min-w-0 flex-1">{error}</span>
+      </div>
+    ) : null;
+  }
+
   return (
     <>
-      {sendError || runError || dictationError ? (
+      {error ? (
         <div
           ref={runErrorRef}
           role="alert"
           data-testid="composer-error"
           className="mb-3 flex items-center gap-2 rounded-card border border-destructive/40 bg-destructive/10 px-4 py-2 text-meta text-destructive"
         >
-          <span className="min-w-0 flex-1">{sendError ?? runError ?? dictationError}</span>
+          <span className="min-w-0 flex-1">{error}</span>
           <button
             type="button"
             aria-label={t`Dismiss error`}

@@ -27,7 +27,7 @@ export const SCRIPTED_VOICE_CATALOG_ENTRY = {
   name: "Scripted",
   description: "Deterministic fixture for tests. No billed speech.",
   transcribe: true,
-  live: { key: true },
+  live: { name: "Scripted" },
 } as const;
 
 export const SCRIPTED_RELAY_VOICE_CATALOG_ENTRY = {
@@ -36,7 +36,7 @@ export const SCRIPTED_RELAY_VOICE_CATALOG_ENTRY = {
   description: "Deterministic live voice whose messages the app carries.",
   transcribe: false,
   synthesize: false,
-  live: { key: true, relay: true },
+  live: { name: "Relay fixture", relay: true },
 } as const;
 
 export class ScriptedVoiceProvider implements VoiceProvider {

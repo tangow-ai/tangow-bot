@@ -126,10 +126,17 @@ describeVoice("voice credentials and speech HTTP", () => {
     expect(body).not.toMatch(/assume|English/);
   });
 
-  it("opens the provider the person has a live key for", async () => {
+  it.each([
+    ["the only live key of the person", false],
+    ["the live key that the person chose over their ChatGPT sign-in", true],
+  ])("opens live voice on %s", async (_, signedIn) => {
     const provider = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
-    const { cookie, open } = await liveVoicePerson("scripted");
+    const { cookie, me, open } = await liveVoicePerson(`scripted-${signedIn}`);
     await rpc(app, cookie, "voice/connect", { provider: "scripted", apiKey: "fake-voice-key" });
+    if (signedIn) {
+      await signInToChatGpt(me, "chosen-account");
+      await rpc(app, cookie, "voice/setLive", { provider: "scripted" });
+    }
     const response = await open();
     const reader = response.body!.getReader();
     let received = "";
