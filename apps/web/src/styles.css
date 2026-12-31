@@ -165,3 +165,6 @@ html[data-surface="quick-bar"] #root {
 [data-voice-detached] [data-slot="dialog-content"]:not([data-variant="screen"]) {
   max-height: calc(100dvh - var(--dialog-top) - 2rem);
 }
+[data-voice-detached] [data-slot="dialog-content"][data-variant="dialog"] {
+  overflow-y: auto;
+}

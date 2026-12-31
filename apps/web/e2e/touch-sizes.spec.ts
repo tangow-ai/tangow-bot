@@ -160,3 +160,16 @@ test("the window dialog fills the screen below 768px and floats from 768px", asy
   expect(floating.x).toBeGreaterThan(0);
   expect(floating.width).toBeLessThan(768);
 });
+
+test("a dialog the voice's pill makes shorter scrolls to its last control", async ({ page }) => {
+  await open(page, { width: 1280, height: 720 }, "tall-dialog");
+  const dialog = page.locator('[data-slot="dialog-content"]');
+  await box(page, '[data-slot="dialog-content"]');
+  await page.evaluate(() => document.documentElement.setAttribute("data-voice-detached", ""));
+  await dialog.hover();
+  await page.mouse.wheel(0, 2_000);
+  const bottom = (rect: { y: number; height: number }) => rect.y + rect.height;
+  await expect
+    .poll(async () => bottom(await box(page, '[data-testid="end"]')))
+    .toBeLessThanOrEqual(bottom(await box(page, '[data-slot="dialog-content"]')));
+});
