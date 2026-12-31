@@ -119,11 +119,13 @@ export function tidyReview(
 }
 
 // Parallel tool calls edit in order. A failed transaction invalidates the run.
-function serialActions(execute: (name: string, args: unknown) => Promise<unknown>) {
+export function serialActions(
+  execute: (name: string, args: Record<string, unknown>, executionId: string) => Promise<unknown>,
+) {
   let pending: Promise<unknown> = Promise.resolve();
   return {
-    executeTool(name: string, args: unknown) {
-      const task = pending.then(() => execute(name, args));
+    executeTool(name: string, args: Record<string, unknown>, executionId = name) {
+      const task = pending.then(() => execute(name, args, executionId));
       pending = task;
       return task;
     },

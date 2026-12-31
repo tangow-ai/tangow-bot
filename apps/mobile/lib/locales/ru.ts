@@ -1,4 +1,12 @@
 export const RU_MESSAGES: Record<string, string> = {
+  Apps: "Приложения",
+  "Apps read at night": "Какие приложения читать ночью",
+  "Noticed in your apps {count}": "Замечено в ваших приложениях ({count})",
+  "Noticed in your apps {count}, collapsed":
+    "Замечено в ваших приложениях ({count}), список свёрнут",
+  "Save to memory": "Сохранить в памяти",
+  "since {date}": "с {date}",
+  "{enabled} of {total}": "{enabled} из {total}",
   "Show all {count}": "Показать все ({count})",
   "About you": "О вас",
   "About {spaceName}": "О пространстве «{spaceName}»",

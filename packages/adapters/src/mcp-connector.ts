@@ -135,7 +135,7 @@ export class McpConnector implements ConnectorProvider {
     serverId?: string,
   ): Promise<Assignment[]> {
     if (context.allSpaces && !context.memberId) {
-      return this.primaryAssignments(context.userId, serverId);
+      return this.primaryAssignments(context.userId, serverId, context.nightRead);
     }
     const where = {
       botId: context.botId,
@@ -186,12 +186,17 @@ export class McpConnector implements ConnectorProvider {
    * The primary bot answering its owner reaches every enabled server of theirs, in every live space they belong
    * to, with no assignment. Read on each call, so leaving a space ends its servers' next call.
    */
-  private async primaryAssignments(userId: string, serverId?: string): Promise<Assignment[]> {
+  private async primaryAssignments(
+    userId: string,
+    serverId?: string,
+    nightRead?: boolean,
+  ): Promise<Assignment[]> {
     const spaces = await personSpaces(this.prisma, userId);
     const servers = await this.prisma.mcpServer.findMany({
       where: {
         userId,
         enabled: true,
+        nightRead,
         spaceId: { in: spaces.map((space) => space.id) },
         ...(serverId ? { id: serverId } : {}),
       },

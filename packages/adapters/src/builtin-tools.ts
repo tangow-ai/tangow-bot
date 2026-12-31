@@ -1176,3 +1176,7 @@ export const agentConnectionTools: ConnectorTool[] = [
     },
   },
 ];
+
+export const BUILTIN_AGENT_TOOL_NAMES = new Set(
+  [...builtinAgentTools, computerExecTool].map((tool) => tool.name),
+);

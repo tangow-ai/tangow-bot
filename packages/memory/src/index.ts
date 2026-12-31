@@ -81,7 +81,7 @@ export class MarkdownMemoryStore implements MemoryStore {
       target
         ? this.prisma.memory.findMany({
             where: activeMemories(context, target),
-            select: { id: true, text: true, createdAt: true },
+            select: { id: true, text: true, createdAt: true, seenIn: true },
             orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           })
         : [],
@@ -267,3 +267,5 @@ function snippet(content: string, q: string): string {
   if (idx < 0) return content.slice(0, 140);
   return content.slice(Math.max(0, idx - 40), idx + q.length + 80);
 }
+
+export { dismissObservation, writeInsight } from "./observations.js";

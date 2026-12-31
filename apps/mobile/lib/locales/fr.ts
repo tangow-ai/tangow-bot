@@ -1,4 +1,11 @@
 export const FR_MESSAGES: Record<string, string> = {
+  Apps: "Apps",
+  "Apps read at night": "Apps consultées la nuit",
+  "Noticed in your apps {count}": "Repéré dans vos apps ({count})",
+  "Noticed in your apps {count}, collapsed": "Repéré dans vos apps ({count}), liste réduite",
+  "Save to memory": "Garder en mémoire",
+  "since {date}": "depuis le {date}",
+  "{enabled} of {total}": "{enabled} sur {total}",
   "Show all {count}": "Tout afficher ({count})",
   "About you": "À propos de vous",
   "About {spaceName}": "À propos de {spaceName}",

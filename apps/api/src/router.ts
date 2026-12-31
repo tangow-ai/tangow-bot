@@ -181,6 +181,7 @@ import {
   NotSpaceOwnerError,
   newestModelCredentialOrder,
   newestVoiceCredentialOrder,
+  nightApps,
   OwnerWorkerLiveError,
   PrimaryBotError,
   Prisma,
@@ -211,9 +212,10 @@ import {
   touchGroupUpdatedAt,
   usableBotIds,
   usageBreakdown,
+  visibleObservations,
 } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
-import { restoreMemory } from "@tangow/memory";
+import { dismissObservation, restoreMemory } from "@tangow/memory";
 import { deleteAgentSecret, listAgentSecrets, putAgentSecret } from "./agent-secrets.js";
 import { createAgentSkillsService } from "./agent-skills.js";
 import {
@@ -577,6 +579,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }
     });
   const repos = createRepos(deps.prisma);
+
+  const cachedAppName = (connectorId: string, provider: string) =>
+    deps.connectors.managed(connectorId)?.cachedAppName?.(provider);
   const onboardingDeps = {
     prisma: deps.prisma,
     events: deps.events,
@@ -2939,11 +2944,49 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
     },
     memory: {
+      nightApps: authed.memory.nightApps.handler(({ context }) =>
+        nightApps(deps.prisma, context.actor.userId, cachedAppName),
+      ),
+      setNightRead: authed.memory.setNightRead.handler(async ({ context, input }) => {
+        const { userId } = context.actor;
+        const where = {
+          id: input.id,
+          userId,
+          space: { deletingAt: null, memberships: { some: { userId } } },
+        };
+        const data = { nightRead: input.nightRead };
+        const { count } =
+          input.kind === "mcp"
+            ? await deps.prisma.mcpServer.updateMany({ where: { ...where, enabled: true }, data })
+            : await deps.prisma.connection.updateMany({
+                where: { ...where, status: "connected" },
+                data,
+              });
+        if (!count) throw new IsolationError();
+        return { ok: true as const };
+      }),
+      observations: authed.memory.observations.handler(async ({ context }) =>
+        (await visibleObservations(deps.prisma, context.actor.userId, cachedAppName)).map(
+          ({ id, text, apps, firstSeenAt, lastSeenAt }) => ({
+            id,
+            text,
+            apps,
+            firstSeenAt: firstSeenAt.toISOString(),
+            lastSeenAt: lastSeenAt.toISOString(),
+          }),
+        ),
+      ),
+      dismissObservation: authed.memory.dismissObservation.handler(({ context, input }) =>
+        dismissObservation(deps.prisma, context.actor.userId, input.id),
+      ),
+      promoteObservation: authed.memory.promoteObservation.handler(({ context, input }) =>
+        dismissObservation(deps.prisma, context.actor.userId, input.id, true),
+      ),
       account: authed.memory.account.handler(({ context }) =>
-        accountMemories(deps.prisma, context.actor),
+        accountMemories(deps.prisma, context.actor, cachedAppName),
       ),
       listRecords: authed.memory.listRecords.handler(({ context, input }) =>
-        listMemories(deps.prisma, context.actor, input.botId, input.removed),
+        listMemories(deps.prisma, context.actor, input.botId, input.removed, cachedAppName),
       ),
       restore: authed.memory.restore.handler(({ context, input }) =>
         restoreMemory(deps.prisma, context.actor, input.id),
@@ -3914,12 +3957,21 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         // row that is inserted after SELECT FOR UPDATE and before remote revoke.
         const row = await deps.prisma.$transaction(async (tx) => {
           await lockProviderConnectionScope(tx, context.actor, input.connectorId, input.provider);
+          const scope = {
+            spaceId: context.actor.spaceId,
+            userId: context.actor.userId,
+            connectorId: input.connectorId,
+          };
+          const previous = await tx.connection.findFirst({
+            where: { ...scope, provider: { equals: input.provider, mode: "insensitive" } },
+            orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+            select: { nightRead: true },
+          });
           return tx.connection.create({
             data: {
-              spaceId: context.actor.spaceId,
-              userId: context.actor.userId,
-              connectorId: input.connectorId,
+              ...scope,
               provider: input.provider,
+              nightRead: previous?.nightRead,
               displayName: input.displayName,
               status: "pending",
             },

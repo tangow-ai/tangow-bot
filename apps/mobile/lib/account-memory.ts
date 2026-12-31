@@ -1,23 +1,49 @@
-import type { AccountMemoryGroup, MemoryDocument, MemoryRecord } from "@tangow/contracts";
+import type {
+  AccountMemoryGroup,
+  MemoryDocument,
+  MemoryObservation,
+  MemoryRecord,
+  NightApp,
+} from "@tangow/contracts";
 import { legacyMemoryGroups } from "@tangow/core";
 import type { MobileSpaceNavigation } from "./api";
 import { MissingRpcRoute, rpc } from "./api";
 
-const pendingDeletes = new Set<Promise<unknown>>();
+const pendingWrites = new Set<Promise<unknown>>();
 
-export async function deleteAccountMemory(id: string) {
-  const request = rpc("memory/delete", { id, account: true });
-  pendingDeletes.add(request);
+async function trackWrite(request: Promise<unknown>) {
+  pendingWrites.add(request);
   try {
     await request;
   } finally {
-    pendingDeletes.delete(request);
+    pendingWrites.delete(request);
   }
 }
 
+export function deleteAccountMemory(id: string) {
+  return trackWrite(rpc("memory/delete", { id, account: true }));
+}
+
+export function setNightRead(input: Pick<NightApp, "id" | "kind" | "nightRead">) {
+  return trackWrite(rpc("memory/setNightRead", input));
+}
+
+async function nightRows<T>(route: string) {
+  // Back can refocus Memory while the switch on the detail page is still saving.
+  if (pendingWrites.size) await Promise.allSettled(pendingWrites);
+  try {
+    return await rpc<T[]>(route);
+  } catch (error) {
+    if (error instanceof MissingRpcRoute) return [];
+    throw error;
+  }
+}
+
+export const nightApps = () => nightRows<NightApp>("memory/nightApps");
+export const observations = () => nightRows<MemoryObservation>("memory/observations");
+
 export async function accountMemory() {
-  // Back can refocus the list before the detail screen's delete has settled.
-  if (pendingDeletes.size) await Promise.allSettled(pendingDeletes);
+  if (pendingWrites.size) await Promise.allSettled(pendingWrites);
   try {
     return await rpc<AccountMemoryGroup[]>("memory/account");
   } catch (error) {

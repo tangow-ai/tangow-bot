@@ -49,3 +49,42 @@ it("stops Pi before executing the proposed edit when recording the model respons
   wire.assertComplete();
   expect(executeTool).not.toHaveBeenCalled();
 });
+
+it("offers long app names within the model limit and dispatches the original tool", async () => {
+  const name = `mcp__${"x".repeat(64)}__list_notes`;
+  const wire = await startWireFixture({
+    protocol: "openai-completions",
+    steps: [
+      ({ tools }) => ({
+        type: "message",
+        blocks: [{ type: "tool", id: "read", name: tools[0]!, arguments: {} }],
+      }),
+      () => ({ type: "message", blocks: [{ type: "text", text: "Done" }] }),
+    ],
+  });
+  onTestFinished(() => wire.close());
+  const executeTool = vi.fn(async () => ({}));
+  await nightPi(
+    {
+      runId: "night",
+      botId: "bot",
+      threadId: "thread",
+      prompt: "Read notes.",
+      instructions: nightGoal,
+      tools: [{ name, description: "Read notes", inputSchema: { type: "object", properties: {} } }],
+      executeTool,
+      history: [],
+      model: {
+        provider: "openai-compatible",
+        id: "proof-model",
+        baseUrl: wire.baseUrl,
+        apiKey: "fixture",
+      },
+    },
+    AbortSignal.timeout(10000),
+    async () => {},
+  );
+  wire.assertComplete();
+  expect(wire.requests[0]!.tools[0]!.length).toBeLessThanOrEqual(64);
+  expect(executeTool).toHaveBeenCalledWith(name, {}, "read");
+});

@@ -3,6 +3,7 @@ import type { ActionApprovalRule } from "./action-approval.js";
 import {
   applyJudgeDecision,
   connectorKindFromToolName,
+  connectorToolEffect,
   connectorToolRequiresApproval,
   isApprovalAskBlock,
   isSecretAskBlock,
@@ -104,6 +105,33 @@ describe("connectorToolRequiresApproval", () => {
   });
 });
 
+it.each([
+  ["get_report", false, "consequential", "consequential"],
+  ["inbox_search_open_and_private", true, "read_only", "read_only"],
+  ["find_notes_or_files", true, "read_only", "read_only"],
+  ["read_then_fetch", true, "read_only", "read_only"],
+  ["mcp__search__retrieve-data", true, "ask_model", "consequential"],
+  ["get_a_commit", true, "ask_model", "consequential"],
+  ["list_check_run_notes", true, "ask_model", "consequential"],
+  ["calendar_list_insert", true, "ask_model", "consequential"],
+  ["deleteItem", undefined, "consequential", "consequential"],
+  ["mcp__demo__createJiraIssue", undefined, "consequential", "consequential"],
+  ["createJIRAIssue", undefined, "consequential", "consequential"],
+  ["HTTPDelete", undefined, "consequential", "consequential"],
+  ["list_and_deleteItem", true, "ask_model", "consequential"],
+  ["get_then_delete", undefined, "consequential", "consequential"],
+  ["calendar_list_insert", undefined, "consequential", "consequential"],
+  ["search_public_and_private", undefined, "ask_model", "consequential"],
+  ["list_items", undefined, "ask_model", "read_only"],
+] as const)(
+  "classifies %s with readOnly=%s before and without a model",
+  (name, readOnly, initial, fallback) => {
+    const tool = { name, readOnly };
+    expect(connectorToolEffect(tool).effect).toBe(initial);
+    expect(connectorToolEffect(tool, "unavailable").effect).toBe(fallback);
+  },
+);
+
 describe("unattendedTriggerToolRequiresApproval", () => {
   const webhook = { trigger: "webhook", requireToolApproval: true };
 
@@ -145,13 +173,13 @@ describe("unattendedTriggerToolRequiresApproval", () => {
     ).toBe(false);
   });
 
-  it("adds a classified connector write to the name rule without removing one", () => {
+  it("uses the final connector effect for protected webhooks", () => {
     expect(
       unattendedTriggerToolRequiresApproval(webhook, "crm_get_report", true, undefined, true),
     ).toBe(true);
     expect(
-      unattendedTriggerToolRequiresApproval(webhook, "crm_create_note", true, undefined, false),
-    ).toBe(true);
+      unattendedTriggerToolRequiresApproval(webhook, "crm_get_a_commit", true, undefined, false),
+    ).toBe(false);
     expect(
       unattendedTriggerToolRequiresApproval(webhook, "crm_get_report", true, undefined, false),
     ).toBe(false);
@@ -332,16 +360,15 @@ describe("resolveActionApproval", () => {
     ).toBe("allow");
   });
 
-  it("lets a classified write match a category its name alone does not", () => {
+  it("matches categories against the final effect", () => {
     const requirePurchase: ActionApprovalRule[] = [
       { effect: "require_approval", matchKind: "category", matchValue: "purchase" },
     ];
-    const resolve = (toolName: string, classifiedConsequential: boolean) =>
-      resolveActionApprovalDetail({ toolName, rules: requirePurchase, classifiedConsequential })
-        .decision;
+    const resolve = (toolName: string, consequential: boolean) =>
+      resolveActionApprovalDetail({ toolName, rules: requirePurchase, consequential }).decision;
     expect(resolve("stripe_list_invoices", false)).toBe("allow");
     expect(resolve("stripe_list_invoices", true)).toBe("ask");
-    expect(resolve("stripe_create_charge", false)).toBe("ask");
+    expect(resolve("stripe_retrieve_charge", false)).toBe("allow");
     expect(resolve("acme_lookup_order", true)).toBe("allow");
   });
 

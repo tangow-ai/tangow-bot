@@ -107,14 +107,14 @@ function records(scope: MemorySearchScope, filter: Filter) {
       const bots = personal && !scope.night ? scope.memoryBots : undefined;
       if (bots?.size)
         queries.push(Prisma.sql`
-        SELECT m.id, m."createdAt" AS at, 'memory: ' || choice.label AS author, m.text AS body,
+        SELECT m.id, m."createdAt" AS at, (CASE WHEN cardinality(m."seenIn") > 0 THEN 'app memory: ' ELSE 'memory: ' END) || choice.label AS author, m.text AS body,
           NULL::text AS "runId", NULL::text AS "sessionId", NULL::int AS seq
         ${privateBotMemories(userId, bots)}
         ${filter.bot ? Prisma.sql`AND lower(b.name) = lower(${filter.bot})` : Prisma.empty}`);
       const spaces = personal && !filter.bot && scope.memorySpaces;
       if (spaces)
         queries.push(Prisma.sql`
-        SELECT m.id, m."createdAt" AS at, 'memory: ' || choice.label AS author, m.text AS body,
+        SELECT m.id, m."createdAt" AS at, (CASE WHEN cardinality(m."seenIn") > 0 THEN 'app memory: ' ELSE 'memory: ' END) || choice.label AS author, m.text AS body,
           NULL::text AS "runId", NULL::text AS "sessionId", NULL::int AS seq
         FROM memories m
         JOIN spaces s ON s.id = m."spaceId" AND s."deletingAt" IS NULL
@@ -123,7 +123,7 @@ function records(scope: MemorySearchScope, filter: Filter) {
         JOIN space_members sm ON sm."spaceId" = s.id AND sm."userId" = m."userId"
         WHERE m."userId" = ${userId} AND m."botId" IS NULL AND ${activeMemorySql}`);
       queries.push(Prisma.sql`
-      SELECT id, "createdAt" AS at, 'memory' AS author, text AS body,
+      SELECT id, "createdAt" AS at, CASE WHEN cardinality("seenIn") > 0 THEN 'app memory' ELSE 'memory' END AS author, text AS body,
         NULL::text AS "runId", NULL::text AS "sessionId", NULL::int AS seq
       FROM memories
       WHERE ${activeMemorySql} ${scope.night ? Prisma.sql`AND "userId" = ${userId}` : Prisma.empty} AND (

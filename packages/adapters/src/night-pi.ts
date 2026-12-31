@@ -1,6 +1,7 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { runAgentLoop } from "@earendil-works/pi-agent-core";
 import { normalizeContext } from "@earendil-works/pi-ai";
+import { createMcpToolName } from "@earendil-works/pi-mcp";
 import type { AgentRunRequest, AgentRuntimeEvent } from "@tangow/adapter-kit";
 import { guestRuntimeModel, streamRunModel } from "./pi-run-model.js";
 import { billedPromptTokens } from "./pi-runtime-limits.js";
@@ -12,8 +13,9 @@ export async function nightPi(
   record: (event: AgentRuntimeEvent) => Promise<void>,
 ) {
   const model = guestRuntimeModel(request.model);
+  // Some model APIs limit tool names to 64 characters. Keep the original for dispatch.
   const tools: AgentTool[] = request.tools.map(({ name, description, inputSchema }) => ({
-    name,
+    name: name.length > 64 ? createMcpToolName("tangow", name) : name,
     label: name,
     description,
     parameters: inputSchema,
