@@ -61,6 +61,11 @@ export function useLibrary() {
     }, [shownKey, load]),
   );
 
+  // The inbox just loaded, so the server answers: what could not load comes by itself.
+  useEffect(() => {
+    for (const id of shownIds) if (loads[id]?.status === "error") void load(id);
+  }, [spaces]);
+
   const refresh = useCallback(async () => {
     setRefreshing(true);
     await Promise.all(shownIds.map(load));
