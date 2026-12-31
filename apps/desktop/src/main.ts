@@ -50,6 +50,7 @@ import {
 } from "./setup-config.js";
 import { clearSetup, readSetup, writeSetup } from "./setup-store.js";
 import { DesktopShortcut, isShortcut, readShortcut, writeShortcut } from "./shortcut.js";
+import { tellPageWhenHidden } from "./window-hidden.js";
 import { shouldOpenInAppPopup } from "./window-open.js";
 import {
   browserWindowOptions,
@@ -393,9 +394,7 @@ function createWindow(url: string, partition: string | null) {
       }, WARM_WINDOW_TTL_MS);
     }
   });
-  const tellHidden = () => win.webContents.send("desktop.window.hidden");
-  win.on("hide", tellHidden);
-  win.on("minimize", tellHidden);
+  tellPageWhenHidden(win);
   win.once("closed", () => {
     clearTimeout(warmWindowTimer);
     if (mainWindow === win) mainWindow = null;

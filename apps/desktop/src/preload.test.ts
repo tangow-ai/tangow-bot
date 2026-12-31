@@ -92,7 +92,7 @@ describe("desktop preload bridge", () => {
     const on = vi.fn((_channel: string, handler: (event: unknown, callback: unknown) => void) => {
       listeners.push(handler);
     });
-    const off = vi.fn();
+    const off = vi.fn(() => "ipcRenderer");
     const { exposeInMainWorld } = runPreload("preload.cjs", { on, off });
 
     const [, bridge] = exposeInMainWorld.mock.calls[0] as [string, TangowDesktop];
@@ -103,7 +103,7 @@ describe("desktop preload bridge", () => {
     listeners[0]?.({ sender: "ipc-event" }, { code: "ac_123", state: "verifier_456" });
     expect(received).toEqual([{ code: "ac_123", state: "verifier_456" }]);
 
-    unsubscribe();
+    expect(unsubscribe()).toBeUndefined();
     expect(off).toHaveBeenCalledWith("desktop.oauth.callback", expect.any(Function));
   });
 });
@@ -121,7 +121,7 @@ describe("window bridge", () => {
 
     ipc.emit("desktop.window.hidden", { sender: "ipc-event" });
     expect(hidden).toHaveBeenCalledExactlyOnceWith();
-    unsubscribe?.();
+    expect(unsubscribe?.()).toBeUndefined();
     ipc.emit("desktop.window.hidden", { sender: "ipc-event" });
     expect(hidden).toHaveBeenCalledOnce();
   });
@@ -133,7 +133,7 @@ describe("macOS shortcut bridge", () => {
     const on = vi.fn((_channel: string, handler: (event: unknown) => void) => {
       listeners.push(handler);
     });
-    const off = vi.fn();
+    const off = vi.fn(() => "ipcRenderer");
     const invoke = vi.fn(async (channel: string) => channel === "desktop.shortcut.takePending");
     const { exposeInMainWorld } = runPreload("preload.cjs", { invoke, on, off }, "darwin");
     const [, bridge] = exposeInMainWorld.mock.calls[0] as [string, TangowDesktop];
@@ -155,7 +155,7 @@ describe("macOS shortcut bridge", () => {
     listeners[0]?.({ sender: "ipc-event" });
     expect(opened).toHaveBeenCalledTimes(2);
     expect(opened).toHaveBeenLastCalledWith();
-    unsubscribe?.();
+    expect(unsubscribe?.()).toBeUndefined();
     expect(off).toHaveBeenCalledWith("desktop.shortcut.openPrimary", listeners[0]);
 
     await bridge.quickBar?.resize(240);
