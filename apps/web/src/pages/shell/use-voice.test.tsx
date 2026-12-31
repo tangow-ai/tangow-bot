@@ -131,16 +131,39 @@ describe("voice mode", () => {
     expect(live.open).toHaveBeenCalledOnce();
   });
 
-  it.each([
-    ["another bot opens", { active: { ...OWN, id: "B" } }],
-    ["the conversation is hidden", { hidden: true }],
-  ])("closes the microphone when %s", async (_why, change) => {
+  it("goes off when another bot opens", async () => {
     await show();
     await start();
     expect(live.close).not.toHaveBeenCalled();
-    await show(change);
+    await show({ active: { ...OWN, id: "B" } });
     expect(live.close).toHaveBeenCalled();
     expect(voice.mode).toEqual({ kind: "off" });
+  });
+
+  it("pauses while the conversation is hidden, and waits to be resumed", async () => {
+    await show();
+    await start();
+    await show({ hidden: true });
+    expect(live.close).toHaveBeenCalled();
+    await show({ hidden: false });
+    expect(voice.live?.phase).toBe("paused");
+    expect(live.open).toHaveBeenCalledOnce();
+    await start();
+    expect(voice.live?.phase).toBe("opening");
+    expect(live.open).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [undefined, true],
+    ["secret", false],
+  ] as const)("resumes unmuted, but closed on a wait (%s)", async (waitingOn, microphoneOpen) => {
+    await show({ waitingOn });
+    const { opened } = await start();
+    await act(async () => voice.live?.toggleMicrophone());
+    await act(async () => opened.onEnd({ reason: "lost" }));
+    live.setMicrophone.mockClear();
+    await start();
+    expect(live.setMicrophone).toHaveBeenLastCalledWith(microphoneOpen);
   });
 
   it("closes the microphone when the shell goes away", async () => {
@@ -150,11 +173,11 @@ describe("voice mode", () => {
     expect(live.close).toHaveBeenCalled();
   });
 
-  it("goes off when the session is lost, with nothing to explain", async () => {
+  it("pauses when the session is lost, with nothing to explain", async () => {
     await show();
     const { opened, onRefused } = await start();
     await act(async () => opened.onEnd({ reason: "lost" }));
-    expect(voice.mode).toEqual({ kind: "off" });
+    expect(voice.live?.phase).toBe("paused");
     expect(onRefused).not.toHaveBeenCalled();
   });
 
@@ -167,6 +190,8 @@ describe("voice mode", () => {
     const { onRefused } = await start();
     expect(voice.mode).toEqual({ kind: "off" });
     expect(onRefused).toHaveBeenCalledExactlyOnceWith("Permission denied");
+    await show({ hidden: true });
+    expect(voice.mode).toEqual({ kind: "off" });
   });
 
   it("closes and reopens the microphone, and opens the next voice unmuted", async () => {

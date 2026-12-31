@@ -100,6 +100,11 @@ export function ShellMain({
   const { activeSnapshot, view } = thread;
   const { openCustomize, openSettings, setPeerConversation, runView, setRunView } = overlays;
   const { setReplyTarget, setRewindArtifacts } = draft;
+  const openLiveVoice = () => {
+    draft.setSendError(null);
+    transcriptWindow.showLatest();
+    voice.openLive(draft.setSendError);
+  };
   const [composerDictating, setComposerDictating] = useState(false);
   const { draggingFiles, dropHandlers } = useComposerFileDrop({
     disabled: recording || composerDictating || !(active || activeGroup),
@@ -213,6 +218,7 @@ export function ShellMain({
             disabled={recording}
             onClose={yourTurn === "beside" ? onCloseBeside : undefined}
             liveVoice={voice.live}
+            onResumeVoice={openLiveVoice}
             onVoice={
               !inGroup && active && !voiceOn
                 ? () => {
@@ -352,15 +358,7 @@ export function ShellMain({
                 previewLink={send.previewLink}
                 onStop={send.stopRun}
                 dictationTranscribe={Boolean(voiceStatus?.transcribe)}
-                onVoice={
-                  voice.canOpenLive
-                    ? () => {
-                        draft.setSendError(null);
-                        transcriptWindow.showLatest();
-                        voice.openLive(draft.setSendError);
-                      }
-                    : undefined
-                }
+                onVoice={voice.canOpenLive ? openLiveVoice : undefined}
                 voiceOn={voiceOn}
                 voiceDiscRef={voice.voiceDiscRef}
                 replyTarget={draft.activeReplyTarget}
