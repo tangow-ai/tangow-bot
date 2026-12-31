@@ -240,6 +240,11 @@ describe("liveVoiceReply", () => {
       "Alex, 100",
     ],
     ["text without spaces", "明日は晴れです。".repeat(250), "明日は晴れです。"],
+    [
+      "text with only an early space",
+      `天気\n${"明日は晴れです。".repeat(250)}`,
+      "明日は晴れです。",
+    ],
   ])("keeps content from a long %s before the referral", (_, text, content) => {
     const reply = liveVoiceReply([{ kind: "text", text }]);
     expect(reply.slice(750)).toContain(content);
