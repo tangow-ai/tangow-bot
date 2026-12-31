@@ -22,6 +22,7 @@ export function openLiveVoice({
   speaker.autoplay = true;
   let microphone: MediaStream | undefined;
   let microphoneOpen = true;
+  let connected = false;
   let meter: ReturnType<typeof listen> | undefined;
   let deadline: ReturnType<typeof startLiveVoiceDeadline> | undefined;
 
@@ -86,8 +87,6 @@ export function openLiveVoice({
       deadline.heartbeat();
       if (event.type !== "ready") continue;
       await peer.setRemoteDescription({ type: "answer", sdp: event.sdpAnswer });
-      if (signal.aborted) return;
-      onReady();
     }
   }
 
@@ -96,6 +95,9 @@ export function openLiveVoice({
   });
   peer.addEventListener("connectionstatechange", () => {
     if (peer.connectionState === "failed") lost();
+    if (peer.connectionState !== "connected" || connected) return;
+    connected = true;
+    onReady();
   });
   void run().then(lost, lost);
 
