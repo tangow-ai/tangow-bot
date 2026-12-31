@@ -5631,12 +5631,14 @@ async function sendMessage(
   if (target.kind === "bot")
     await assertTeachingSendAllowed(deps.prisma, actor.spaceId, target.botId);
   const sent = await sendThreadMessage(deps, actor, target, input).catch((error: unknown) => {
+    // A replaced draft's recipients the server refused: the reply goes back to the composer.
     if (error instanceof InvalidAnswerError) {
       throw new ORPCError("BAD_REQUEST", { message: error.message });
     }
     throw error;
   });
   if (target.kind === "bot") {
+    // The connector catalog can be slow: the cards follow the message, never hold it up.
     void offerMissingApps(onboardingDependencies(deps), actor, target).catch((error) => {
       getLogger().error("missing app cards", error);
     });

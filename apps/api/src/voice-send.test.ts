@@ -60,61 +60,66 @@ it("steers a working run with the spoken message", async () => {
   expect(await prisma.run.count()).toBe(1);
 });
 
-it.each(["question", "secret", "approval", "draft"] as const)(
-  "leaves a waiting %s untouched",
-  async (waiting) => {
-    const { prisma, owner, bot, send } = await setup();
-    const run = await owner.seedRun(bot, { status: "waiting_input" });
-    const step = { sessionId: SessionId.parse(run.sessionId), botId: bot.id, runId: run.id };
-    const card: Extract<MessageBlock, { kind: "ask" }> = {
-      kind: "ask",
-      text: "Continue?",
-      status: "pending",
+it.each([
+  ["question", false],
+  ["secret", false],
+  ["approval", false],
+  ["draft", false],
+  ["question", true],
+] as const)("leaves a waiting %s untouched (another run working: %s)", async (waiting, working) => {
+  const { prisma, owner, bot, send } = await setup();
+  const run = await owner.seedRun(bot, { status: "waiting_input" });
+  const step = { sessionId: SessionId.parse(run.sessionId), botId: bot.id, runId: run.id };
+  const card: Extract<MessageBlock, { kind: "ask" }> = {
+    kind: "ask",
+    text: "Continue?",
+    status: "pending",
+  };
+  if (waiting === "secret") card.input = "secret";
+  if (waiting === "draft")
+    card.draft = {
+      app: { name: "Mail", logo: null },
+      recipients: [{ role: "to", address: "reader@example.test" }],
+      body: "Hello",
     };
-    if (waiting === "secret") card.input = "secret";
-    if (waiting === "draft")
-      card.draft = {
-        app: { name: "Mail", logo: null },
-        recipients: [{ role: "to", address: "reader@example.test" }],
-        body: "Hello",
-      };
-    if (waiting === "approval" || waiting === "draft") {
-      card.approvalEffectId = "effect";
-      card.actions = [
-        { id: "allow", label: "Allow" },
-        { id: "deny", label: "Deny" },
-      ];
-      await prisma.externalEffect.create({
-        data: {
-          id: card.approvalEffectId,
-          spaceId: bot.spaceId,
-          runId: run.id,
-          kind: "send",
-          status: "intended",
-          idempotencyKey: "send",
-          request: { body: "Hello" },
-          draft: card.draft && { state: "pending", path: ["body"], proposed: card.draft.body },
-        },
-      });
-    }
-    await prisma.$transaction((tx) =>
-      appendSessionEntryInTransaction(
-        tx,
-        card.approvalEffectId
-          ? {
-              ...step,
-              type: "effect.requested",
-              payload: { effectKind: "send", effectId: card.approvalEffectId, proposal: {}, card },
-            }
-          : { ...step, type: "assistant.ask", payload: { block: card } },
-      ),
-    );
-    const effects = await prisma.externalEffect.findMany();
-    const before = await prisma.sessionEntry.findMany();
-    expect(await send()).toEqual({ waiting, runId: run.id });
-    expect(await prisma.sessionEntry.findMany()).toEqual(before);
-    expect(await prisma.externalEffect.findMany()).toEqual(effects);
-    expect(await prisma.run.findMany()).toEqual([run]);
-    expect(await prisma.steeringMessage.count()).toBe(0);
-  },
-);
+  if (waiting === "approval" || waiting === "draft") {
+    card.approvalEffectId = "effect";
+    card.actions = [
+      { id: "allow", label: "Allow" },
+      { id: "deny", label: "Deny" },
+    ];
+    await prisma.externalEffect.create({
+      data: {
+        id: card.approvalEffectId,
+        spaceId: bot.spaceId,
+        runId: run.id,
+        kind: "send",
+        status: "intended",
+        idempotencyKey: "send",
+        request: { body: "Hello" },
+        draft: card.draft && { state: "pending", path: ["body"], proposed: card.draft.body },
+      },
+    });
+  }
+  await prisma.$transaction((tx) =>
+    appendSessionEntryInTransaction(
+      tx,
+      card.approvalEffectId
+        ? {
+            ...step,
+            type: "effect.requested",
+            payload: { effectKind: "send", effectId: card.approvalEffectId, proposal: {}, card },
+          }
+        : { ...step, type: "assistant.ask", payload: { block: card } },
+    ),
+  );
+  if (working) await owner.seedRun(bot, { status: "running" });
+  const runs = await prisma.run.findMany({ orderBy: { id: "asc" } });
+  const effects = await prisma.externalEffect.findMany();
+  const before = await prisma.sessionEntry.findMany();
+  expect(await send()).toEqual({ waiting, runId: run.id });
+  expect(await prisma.sessionEntry.findMany()).toEqual(before);
+  expect(await prisma.externalEffect.findMany()).toEqual(effects);
+  expect(await prisma.run.findMany({ orderBy: { id: "asc" } })).toEqual(runs);
+  expect(await prisma.steeringMessage.count()).toBe(0);
+});
