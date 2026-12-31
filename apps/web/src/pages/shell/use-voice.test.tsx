@@ -175,6 +175,20 @@ describe("voice mode", () => {
     expect(live.setMicrophone).toHaveBeenLastCalledWith(microphoneOpen);
   });
 
+  it.each([
+    ["gives focus back to the composer when it ends", false],
+    ["leaves focus alone when it ends under a cover", true],
+  ])("%s", async (_what, covered) => {
+    await show();
+    await start();
+    const focus = vi.fn();
+    voice.composerFocusRef.current = { focus };
+    await show({ hidden: covered });
+    await act(async () => voice.close());
+    expect(voice.mode).toEqual({ kind: "off" });
+    expect(focus).toHaveBeenCalledTimes(covered ? 0 : 1);
+  });
+
   it("closes the microphone when the shell goes away", async () => {
     await show();
     await start();
