@@ -1317,15 +1317,13 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     historyEpoch.current += 1;
     const abort = new AbortController();
     void (async () => {
-      // Pending search jumps load the around-page separately; avoid replacing it with latest.
+      // Pending search jumps load the around-page separately, and say themselves what failed;
+      // avoid replacing it with latest.
       const next = messageId
         ? await rpc<MobileThreadResponse>(
             "threads/get",
             groupId ? { groupId } : { botId: botId! },
-          ).catch((err: Error) => {
-            setError(serverMessage(err) || t("Oh no, can't reach the server"));
-            return null;
-          })
+          ).catch(() => null)
         : await refresh().catch((err: Error) => {
             setError(serverMessage(err) || t("Oh no, can't reach the server"));
             return null;
