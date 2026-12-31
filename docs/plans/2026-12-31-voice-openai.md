@@ -90,7 +90,7 @@ A refusal by the voice provider cannot mark the bot's connection as broken, beca
 | Socket lost | `ended`, `unavailable` |
 | Everything else, `error` included | nothing. An error code is logged only if it is short and holds only letters, digits, `_`, `.` and `-`. |
 
-`speech` follows the transcript, not `turn.created`. The server allows one request per `speech`. A person can add a sentence inside the same provider turn, and with one `speech` per turn the server would drop it.
+`speech` follows the transcript, not `turn.created`. It only keeps the session from ending as idle. The server sends every request it receives, so silencing repeats is the adapter's job.
 
 ### Only new words
 
