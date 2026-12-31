@@ -216,3 +216,5 @@ If slice 4 passes 500 lines, the instructions become their own slice before it.
 - Whether the provider ends a session when its token expires. The token is valid for at least five minutes at opening, and a session can last 30.
 - What happens to a session whose opening is aborted between the POST and the socket.
 - Whether an answer to the first request is always spoken after a repeat.
+- Whether real transcripts add words after punctuation that has no space, such as a full-width colon. `newWords` would send the whole turn again. Check the transcripts of sessions B and C.
+- Whether real transcripts split a number. After "Pay 1", "Pay 1 000 euros" would send only "000 euros". Check the transcripts of sessions B and C.
