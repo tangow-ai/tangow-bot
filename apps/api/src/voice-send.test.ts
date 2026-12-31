@@ -138,9 +138,19 @@ it.each([
 async function conversation(
   data?: Omit<Awaited<ReturnType<typeof setup>>, "send">,
   send = sendVoiceMessage,
+  spoken?: Promise<void>,
 ) {
   const { deps, prisma, bot, actor, owner } = data ?? (await setup());
   const answers: [string, string][] = [];
+  const handled: unknown[] = [];
+  const follow = deps.events.follow;
+  deps.events.follow = async function* (...args) {
+    for await (const event of follow(...args)) {
+      yield event;
+      // The loop asks for the next event only once it is done with this one.
+      handled.push(event.payload);
+    }
+  };
   let push!: (event: LiveVoiceEvent) => void;
   const provider = new ScriptedVoiceProvider((emit) => {
     push = emit;
@@ -158,6 +168,7 @@ async function conversation(
       ...session,
       async answer(id, text) {
         answers.push([id, text]);
+        await spoken;
         await session.answer(id, text);
       },
     };
@@ -203,6 +214,14 @@ async function conversation(
       }),
     );
   }
+  /** Logs something else on the thread and waits until the loop is done with it. */
+  async function logUnrelated() {
+    const other = await owner.seedRun(bot, { status: "running" });
+    const { id } = await say(other.id, "Unrelated.", {});
+    await vi.waitFor(() =>
+      expect(handled).toContainEqual({ entries: [expect.objectContaining({ id })] }),
+    );
+  }
   async function finish(runId: string, blocks: MessageBlock[], status = "completed") {
     if (blocks.length) await say(runId, blocks, { midTurn: true, toPerson: true });
     await prisma.$transaction(async (tx) => {
@@ -235,6 +254,7 @@ async function conversation(
     request,
     sent,
     say,
+    logUnrelated,
     finish,
     ask,
     answers,
@@ -278,14 +298,14 @@ it("refers a draft to the screen without the body and answers again after comple
     text: "Send?",
     draft: {
       app: { name: "Mail", logo: null },
-      recipients: [{ role: "to", address: "reader@example.test" }],
-      subject: "Agenda",
+      recipients: [{ role: "to", address: "the_first_reader@example.test" }],
+      subject: "**Agenda**",
       body: "Private body",
     },
   });
   await vi.waitFor(() =>
     expect(answers).toEqual([
-      ["mail", "Send Agenda to reader@example.test. Review on the screen."],
+      ["mail", "Send Agenda to the_first_reader@example.test. Review on the screen."],
     ]),
   );
   await finish(run.id, [{ kind: "text", text: "Sent." }]);
@@ -293,28 +313,13 @@ it("refers a draft to the screen without the body and answers again after comple
 });
 
 it("announces a waiting card once when something else is logged on the thread", async () => {
-  const data = await setup();
-  const { events } = data.deps;
-  const handled: unknown[] = [];
-  const follow = events.follow;
-  events.follow = async function* (...args) {
-    for await (const event of follow(...args)) {
-      yield event;
-      // The loop asks for the next event only once it is done with this one.
-      handled.push(event.payload);
-    }
-  };
-  const { request, sent, ask, say, answers, owner, bot } = await conversation(data);
+  const { request, sent, ask, logUnrelated, answers } = await conversation();
   request("a");
   const run = await sent();
   await ask(run.id, { kind: "ask", text: "Which day?" });
   const card = ["a", "Which day? Answer on the screen."];
   await vi.waitFor(() => expect(answers).toEqual([card]));
-  const other = await owner.seedRun(bot, { status: "running" });
-  const { id } = await say(other.id, "Unrelated.", {});
-  await vi.waitFor(() =>
-    expect(handled).toContainEqual({ entries: [expect.objectContaining({ id })] }),
-  );
+  await logUnrelated();
   expect(answers).toEqual([card]);
 });
 
@@ -500,8 +505,72 @@ it("follows unread steering through finalization and keeps the oldest moved requ
   await vi.waitFor(() => expect(answers[1]).toEqual(["second", "Answer two."]));
 });
 
+it("follows unread steering to the routine run that will read it, never the ended run", async () => {
+  const { request, sent, prisma, owner, bot, events, ask, answers, finish } = await conversation();
+  const lease = { leaseOwner: "worker", leaseFence: 1 };
+  const run = await owner.seedRun(bot, { status: "running" });
+  await prisma.run.update({ where: { id: run.id }, data: lease });
+  const attempt = await owner.seedAttempt(run.id);
+  request("late");
+  await sent();
+  const scope = { spaceId: bot.spaceId, botId: bot.id, threadId: bot.threadId };
+  const routine = await prisma.routine.create({
+    data: { ...scope, userId: owner.userId, name: "Digest", prompt: "Digest", crons: [] },
+  });
+  const other = await owner.seedRun(bot, { status: "running" });
+  await prisma.run.update({
+    where: { id: other.id },
+    data: { trigger: "routine", routineId: routine.id },
+  });
+  await ask(other.id, { kind: "ask", text: "Which list?" });
+  const result = await events.finalizeRun({
+    ...scope,
+    ...lease,
+    runId: run.id,
+    taskId: run.taskId,
+    attemptId: attempt.id,
+    outcome: "completed",
+    blocks: [{ kind: "text", text: "Unrelated answer." }],
+  });
+  expect(result).toMatchObject({ continuationRunId: null });
+  const card = ["late", "Which list? Answer on the screen."];
+  await vi.waitFor(() => expect(answers).toEqual([card]));
+  await prisma.run.update({ where: { id: other.id }, data: { ...lease, status: "running" } });
+  const claim = { ...lease, threadId: bot.threadId, botId: bot.id, runId: other.id, seenIds: [] };
+  expect(await events.claimSteering(claim)).toHaveLength(1);
+  await finish(other.id, [{ kind: "text", text: "Your list is empty." }]);
+  await vi.waitFor(() => expect(answers).toEqual([card, ["late", "Your list is empty."]]));
+});
+
+it("answers a request that joined a run whose last answer is still being given", async () => {
+  const accepted = Promise.withResolvers<void>();
+  const spoken = Promise.withResolvers<void>();
+  const send: typeof sendVoiceMessage = async (deps, actor, input) => {
+    const result = await sendVoiceMessage(deps, actor, input);
+    if (input.text === "Also tomorrow") await accepted.promise;
+    return result;
+  };
+  const { request, sent, working, finish, answers } = await conversation(
+    undefined,
+    send,
+    spoken.promise,
+  );
+  request("first");
+  const run = await sent();
+  request("second", "Also tomorrow");
+  await sent(2);
+  await finish(run.id, [{ kind: "text", text: "All done." }]);
+  await vi.waitFor(() => expect(answers).toEqual([["first", "All done."]]));
+  accepted.resolve();
+  await vi.waitFor(() => expect(answers[1]).toEqual(["second", "All done."]));
+  expect(working()).toBe(true);
+  spoken.resolve();
+  await vi.waitFor(() => expect(working()).toBe(false));
+});
+
 it("announces takeover once and stops counting it as work", async () => {
-  const { request, sent, events, prisma, working, answers, finish } = await conversation();
+  const { request, sent, events, prisma, working, answers, logUnrelated, finish } =
+    await conversation();
   request("a");
   const run = await sent();
   await prisma.run.update({ where: { id: run.id }, data: { status: "waiting_takeover" } });
@@ -513,10 +582,11 @@ it("announces takeover once and stops counting it as work", async () => {
     type: "computer.takeover.requested",
     payload: { reason: "Sign in to Mail" },
   });
-  await vi.waitFor(() =>
-    expect(answers).toEqual([["a", "Sign in to Mail. Take over on the screen."]]),
-  );
+  const takeover = ["a", "Sign in to Mail. Take over on the screen."];
+  await vi.waitFor(() => expect(answers).toEqual([takeover]));
   expect(working()).toBe(false);
+  await logUnrelated();
+  expect(answers).toEqual([takeover]);
   await finish(run.id, []);
   await vi.waitFor(() => expect(answers[1]).toEqual(["a", "The result is in the thread."]));
 });
