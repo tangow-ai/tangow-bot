@@ -8,6 +8,7 @@ import {
   liveVoiceReply,
   routineResultBlocks,
   speakable,
+  takesVoiceAnswer,
 } from "@tangow/core";
 import {
   conversationRunFilter,
@@ -60,7 +61,12 @@ function referral(card?: Extract<MessageBlock, { kind: "ask" }>) {
   );
 }
 
-type Request = { seq: number; settled?: true; answer: (text: string) => Promise<void> };
+type Announced = { id: string; beforePause?: string; said?: true };
+type Request = {
+  seq: number;
+  settled?: true;
+  answer: (text: string, card?: Announced) => Promise<void>;
+};
 type Tracked = { working: boolean; requests: Request[] };
 
 export function voiceLoop(
@@ -83,10 +89,12 @@ export function voiceLoop(
     const watched = new Set<Tracked>();
     let sending = false;
     const requested = new Set<string>();
+    const saved = new Set<string>();
+    let announced: Announced | undefined;
     const held = new Map<string, string>();
     signal.addEventListener("abort", () => void writeHeld(), { once: true });
 
-    function track(runId: string, request: Request) {
+    function track(runId: string, request: Request, beforePause?: string) {
       const current = runs.get(runId);
       if (current) {
         if (current.requests.includes(request)) return;
@@ -97,12 +105,16 @@ export function voiceLoop(
       const tracked = { working: true, requests: [request] };
       runs.set(runId, tracked);
       watched.add(tracked);
-      void watch(runId, tracked)
+      void watch(runId, tracked, beforePause)
         .catch(failed)
         .finally(() => {
           watched.delete(tracked);
           if (runs.get(runId) === tracked) runs.delete(runId);
         });
+    }
+
+    function settle(runId: string) {
+      for (const request of runs.get(runId)?.requests ?? []) request.settled = true;
     }
 
     async function routineResult(runId: string) {
@@ -114,10 +126,13 @@ export function voiceLoop(
       return liveVoiceReply(routineResultBlocks(entry.payload));
     }
 
-    async function watch(runId: string, tracked: Tracked) {
+    async function lastMessage(runId: string) {
+      return (await runMessages(prisma, runId)).at(-1)?.id;
+    }
+
+    async function watch(runId: string, tracked: Tracked, beforePause?: string) {
       const cursor = await threadEventSeq(prisma, threadId);
       let shown: string | undefined;
-      let beforePause: string | undefined;
       async function refresh() {
         const run = await prisma.run.findUniqueOrThrow({
           where: { id: runId },
@@ -187,7 +202,7 @@ export function voiceLoop(
         }
         tracked.working = run.status !== "waiting_input" && run.status !== "waiting_takeover";
         if (tracked.working) return false;
-        beforePause = (await runMessages(prisma, runId)).at(-1)?.id;
+        beforePause = await lastMessage(runId);
         if (run.status === "waiting_takeover") {
           const event = await prisma.event.findFirst({
             where: { threadId, runId, type: "computer.takeover.requested" },
@@ -210,7 +225,11 @@ export function voiceLoop(
           const key = card?.entryId ?? "waiting";
           if (shown !== key) {
             shown = key;
-            await oldest.answer(referral(card?.block));
+            const question = card && takesVoiceAnswer(card.block) && liveVoiceReply([card.block]);
+            await oldest.answer(
+              question || referral(card?.block),
+              card && { id: card.entryId, beforePause },
+            );
           }
         }
         return false;
@@ -255,14 +274,24 @@ export function voiceLoop(
       if (event.type === "speech") permit = true;
       if (signal.aborted) return;
       if (event.type === "turn") {
-        if (event.role === "voice") await writeHeld(event.text);
-        else if (!requested.has(event.turnId)) await hold(event.turnId, event.text);
+        if (event.role === "voice") {
+          if (announced) announced.said = true;
+          await writeHeld(event.text);
+        } else {
+          if (announced?.said && !requested.has(event.turnId)) announced = undefined;
+          if (!saved.has(event.turnId)) await hold(event.turnId, event.text);
+        }
       }
       if (event.type !== "request") return;
       if (!permit) return getLogger().warn("live voice request without new speech");
       permit = false;
-      const answer = async (text: string) => {
-        if (!signal.aborted) await session.answer(event.id, text);
+      const card = announced?.said && !requested.has(event.turnId) ? announced : undefined;
+      announced = undefined;
+      requested.add(event.turnId);
+      const answer = async (text: string, about?: Announced) => {
+        if (signal.aborted) return;
+        announced = about;
+        await session.answer(event.id, text);
       };
       const heard = held.get(event.turnId);
       held.delete(event.turnId);
@@ -274,23 +303,27 @@ export function voiceLoop(
           botId,
           text: event.text,
           clientNonce: `voice:${id}:${event.id}`,
+          answering: card?.id,
         });
       } catch (error) {
         getLogger().error("live voice send", error);
         return answer("The message was not sent.");
       } finally {
         sending = false;
-        if (sent && (!("waiting" in sent) || sent.waiting === "secret"))
-          requested.add(event.turnId);
+        if (sent && (!("waiting" in sent) || sent.waiting === "secret")) saved.add(event.turnId);
         else if (heard) held.set(event.turnId, heard);
         if (signal.aborted) await writeHeld();
       }
       if (signal.aborted) return;
       const { runId } = sent;
       if ("waiting" in sent) {
-        const card = await latestRunAsk(prisma, sent.runId);
-        await answer(referral(card?.block));
-      } else if (runId) track(runId, { seq: sent.seq, answer });
+        const waits = await latestRunAsk(prisma, sent.runId);
+        const beforePause = await lastMessage(sent.runId);
+        await answer(referral(waits?.block), waits && { id: waits.entryId, beforePause });
+      } else if (runId) {
+        if (card) settle(runId);
+        track(runId, { seq: sent.seq, answer }, card?.beforePause);
+      }
     }
     return {
       accept,

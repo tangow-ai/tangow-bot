@@ -46,8 +46,9 @@ async function setup() {
     events: createThreadEvents(prisma, undefined, { catchUpMs: 10 }),
     env: { agentRuntime: "scripted" },
   } as RouterDeps;
-  const send = () =>
+  const send = (answering?: string) =>
     sendVoiceMessage(deps, actor, {
+      answering,
       botId: bot.id,
       text: "Check tomorrow",
       clientNonce: "voice:session:request",
@@ -116,7 +117,7 @@ it.each([
       },
     });
   }
-  await prisma.$transaction((tx) =>
+  const asked = await prisma.$transaction((tx) =>
     appendSessionEntryInTransaction(
       tx,
       card.approvalEffectId
@@ -132,7 +133,8 @@ it.each([
   const runs = await prisma.run.findMany({ orderBy: { id: "asc" } });
   const effects = await prisma.externalEffect.findMany();
   const before = await prisma.sessionEntry.findMany();
-  expect(await send()).toEqual({ waiting, runId: run.id });
+  const announced = waiting === "question" && !working ? undefined : asked.id;
+  expect(await send(announced)).toEqual({ waiting, runId: run.id });
   expect(await prisma.sessionEntry.findMany()).toEqual(before);
   expect(await prisma.externalEffect.findMany()).toEqual(effects);
   expect(await prisma.run.findMany({ orderBy: { id: "asc" } })).toEqual(runs);
@@ -201,9 +203,9 @@ async function conversation(
     },
   );
   await stream.getReader().read();
-  function request(id: string, text = "Check my list") {
+  function request(id: string, text = "Check my list", turnId = id) {
     push({ type: "speech" });
-    push({ type: "request", id, turnId: id, text });
+    push({ type: "request", id, turnId, text });
   }
   function heard(turnId: string, text: string) {
     push({ type: "speech" });
@@ -353,10 +355,99 @@ it("announces a waiting card once when something else is logged on the thread", 
   request("a");
   const run = await sent();
   await ask(run.id, { kind: "ask", text: "Which day?" });
-  const card = ["a", "Which day? Answer on the screen."];
+  const card = ["a", "Which day?"];
   await vi.waitFor(() => expect(answers).toEqual([card]));
   await logUnrelated();
   expect(answers).toEqual([card]);
+});
+
+it("takes the next sentence as the answer to the question the voice just asked", async () => {
+  const data = await conversation();
+  const { request, heard, sent, ask, replied, finish, answers, prisma } = data;
+  request("list");
+  const run = await sent();
+  await ask(run.id, { kind: "ask", text: "Which day?", status: "pending" });
+  await vi.waitFor(() => expect(answers).toEqual([["list", "Which day?"]]));
+  replied("Which day would you like?");
+  heard("list", "Check my list.");
+  request("day", "Tuesday");
+  await sent(2);
+  expect(await prisma.run.findMany({ include: { task: true } })).toMatchObject([
+    { id: run.id, status: "queued", task: { prompt: expect.stringContaining("Tuesday") } },
+  ]);
+  await finish(run.id, [{ kind: "text", text: "Two items." }]);
+  await vi.waitFor(() => expect(answers.slice(1)).toEqual([["day", "Two items."]]));
+});
+
+it("answers a question from before the voice, and never speaks what preceded it", async () => {
+  const data = await conversation();
+  const { owner, bot, request, sent, say, ask, replied, finish, answers } = data;
+  const run = await owner.seedRun(bot, { status: "running" });
+  await say(run.id, "I am preparing it.", { midTurn: true, toPerson: true });
+  await ask(run.id, { kind: "ask", text: "Which day?" });
+  request("list");
+  const card = ["list", "Which day? Answer on the screen."];
+  await vi.waitFor(() => expect(answers).toEqual([card]));
+  replied("The bot asks which day.");
+  request("day", "Tuesday");
+  await sent();
+  await finish(run.id, []);
+  await vi.waitFor(() => expect(answers).toEqual([card, ["day", "The result is in the thread."]]));
+});
+
+it.each([
+  ["before the voice has asked", ({ request }) => request("day", "Tuesday")],
+  [
+    "after another sentence",
+    ({ replied, heard, request }) => {
+      replied("Which day?");
+      heard("wait", "Hold on.");
+      replied("Sure.");
+      request("day", "Tuesday");
+    },
+  ],
+  [
+    "that continues the sentence before the question",
+    ({ replied, request }) => {
+      replied("Which day?");
+      request("day", "and tomorrow", "list");
+    },
+  ],
+] as [string, (data: Awaited<ReturnType<typeof conversation>>) => void][])(
+  "sends nothing for a sentence %s",
+  async (_, speak) => {
+    const data = await conversation();
+    const { request, sent, ask, answers, prisma } = data;
+    request("list");
+    const run = await sent();
+    await ask(run.id, { kind: "ask", text: "Which day?", status: "pending" });
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    speak(data);
+    await vi.waitFor(() => expect(answers[1]).toEqual(["day", "Which day? Answer on the screen."]));
+    expect((await latestRunAsk(prisma, run.id))?.block.status).toBe("pending");
+    expect(await prisma.run.findMany()).toMatchObject([{ id: run.id, status: "waiting_input" }]);
+  },
+);
+
+it("points a card with several questions to the screen and answers none", async () => {
+  const { request, sent, ask, replied, answers, prisma } = await conversation();
+  request("list");
+  const run = await sent();
+  await ask(run.id, {
+    kind: "ask",
+    text: "Which day?\nWhich hour?",
+    status: "pending",
+    questions: [
+      { id: "q1", question: "Which day?" },
+      { id: "q2", question: "Which hour?" },
+    ],
+  });
+  const referral = "Which day? Which hour? Answer on the screen.";
+  await vi.waitFor(() => expect(answers).toEqual([["list", referral]]));
+  replied("Which day and which hour? Answer on the screen.");
+  request("day", "Tuesday");
+  await vi.waitFor(() => expect(answers[1]).toEqual(["day", referral]));
+  expect(await prisma.run.findMany()).toMatchObject([{ id: run.id, status: "waiting_input" }]);
 });
 
 it("never writes or repeats a spoken secret while a card waits", async () => {
@@ -745,7 +836,7 @@ it("follows unread steering to the routine run that will read it, never the ende
     blocks: [{ kind: "text", text: "Unrelated answer." }],
   });
   expect(result).toMatchObject({ continuationRunId: null });
-  const card = ["late", "Which list? Answer on the screen."];
+  const card = ["late", "Which list?"];
   await vi.waitFor(() => expect(answers).toEqual([card]));
   await prisma.run.update({ where: { id: other.id }, data: { ...lease, status: "running" } });
   const claim = { ...lease, threadId: bot.threadId, botId: bot.id, runId: other.id, seenIds: [] };
@@ -898,12 +989,12 @@ it("announces each of two pauses and speaks only what follows the last one", asy
   const { id: runId } = await sent();
   const resume = () => prisma.run.update({ where: { id: runId }, data: { status: "running" } });
   await ask(runId, { kind: "ask", text: "Which day?" });
-  const day = ["a", "Which day? Answer on the screen."];
+  const day = ["a", "Which day?"];
   await vi.waitFor(() => expect(answers).toEqual([day]));
   await resume();
   await say(runId, "I am checking Monday.", { midTurn: true, toPerson: true });
   await ask(runId, { kind: "ask", text: "Which hour?" });
-  const hour = ["a", "Which hour? Answer on the screen."];
+  const hour = ["a", "Which hour?"];
   await vi.waitFor(() => expect(answers).toEqual([day, hour]));
   await resume();
   await finish(runId, []);
@@ -938,7 +1029,15 @@ it("cleans and bounds a long question without losing the screen instruction", as
   const { request, sent, ask, answers } = await conversation();
   request("a");
   const run = await sent();
-  await ask(run.id, { kind: "ask", text: `**Which** https://example.test ${"x".repeat(20000)}` });
+  const long = `**Which** https://example.test ${"x".repeat(20000)}`;
+  await ask(run.id, {
+    kind: "ask",
+    text: long,
+    questions: [
+      { id: "q1", question: long },
+      { id: "q2", question: "When?" },
+    ],
+  });
   await vi.waitFor(() => expect(answers.length).toBe(1));
   expect(answers[0][1].length).toBeLessThanOrEqual(1500);
   expect(answers[0][1]).toMatch(/^Which a link .*Answer on the screen\.$/);

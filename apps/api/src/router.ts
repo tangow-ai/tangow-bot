@@ -5625,10 +5625,14 @@ function onboardingDependencies(deps: RouterDeps) {
 export async function sendVoiceMessage(
   deps: RouterDeps,
   actor: Actor,
-  input: { botId: string; text: string; clientNonce: string },
+  { answering, ...input }: { botId: string; text: string; clientNonce: string; answering?: string },
 ) {
   try {
-    return await sendMessage(deps, actor, { ...input, voice: true, onWaitingInput: "refuse" });
+    return await sendMessage(deps, actor, {
+      ...input,
+      voice: true,
+      refuseWhileWaiting: { answering },
+    });
   } catch (error) {
     if (error instanceof VoiceInputRequired) return { waiting: error.waiting, runId: error.runId };
     throw error;
