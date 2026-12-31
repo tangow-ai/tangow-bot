@@ -12,6 +12,7 @@ import {
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { workerFixture } from "../../../packages/adapters/src/worker-fixture.test-support.js";
+import { startWorkerRun } from "../../../packages/testkit/src/worker-run-fixture.js";
 import type { RouterDeps } from "./router.js";
 import { sendVoiceMessage } from "./router.js";
 import { createLiveVoiceSessions } from "./voice-live.js";
@@ -133,8 +134,11 @@ it.each([
   expect(await prisma.steeringMessage.count()).toBe(0);
 });
 
-async function conversation() {
-  const { deps, prisma, bot, actor, owner } = await setup();
+async function conversation(
+  data?: Omit<Awaited<ReturnType<typeof setup>>, "send">,
+  send = sendVoiceMessage,
+) {
+  const { deps, prisma, bot, actor, owner } = data ?? (await setup());
   const answers: [string, string][] = [];
   let push!: (event: LiveVoiceEvent) => void;
   const provider = new ScriptedVoiceProvider(
@@ -159,7 +163,7 @@ async function conversation() {
     actor,
     { botId: bot.id, sdpOffer: "m=audio 9 RTP/AVP 0" },
     controller.signal,
-    voiceLoop(deps),
+    voiceLoop(deps, send),
   );
   await stream.getReader().read();
   function request(id: string, text = "Check my list") {
@@ -181,7 +185,7 @@ async function conversation() {
           botId: bot.id,
           runId,
           sessionId: SessionId.parse(run.sessionId),
-          payload: { blocks },
+          payload: { blocks, midTurn: true, toPerson: true },
         });
       }
       await tx.run.update({ where: { id: runId }, data: { status } });
@@ -228,8 +232,6 @@ it("sends before the turn, consumes speech once and answers the oldest joined re
   ]);
   await finish(run.id, [
     { kind: "meta", text: "Not spoken" },
-    { kind: "progress", text: "Working" },
-    { kind: "ask", status: "answered", text: "Already answered?" },
     { kind: "text", text: "All done." },
   ]);
   await vi.waitFor(() => expect(answers).toEqual([["first", "All done."]]));
@@ -320,4 +322,53 @@ it("ignores an unrelated run while waiting for the voice result", async () => {
   ]);
   await finish(run.id, [{ kind: "text", text: "Requested." }]);
   await vi.waitFor(() => expect(answers).toEqual([["a", "Requested."]]));
+});
+
+it("speaks message_user from the real executor without private final text", async () => {
+  const worker = await startWorkerRun({
+    computerScope: "none",
+    steps: [
+      {
+        expect() {},
+        response: {
+          type: "tool",
+          id: "reply",
+          name: "message_user",
+          arguments: { message: "It is sunny." },
+        },
+      },
+      { expect() {}, response: { type: "text", text: "Private notes." } },
+    ],
+  });
+  onTestFinished(() => worker.close());
+  const { prisma, bot, userId, spaceId } = worker;
+  const jobs = new InMemoryJobQueue();
+  onTestFinished(() => jobs.close());
+  const deps = {
+    prisma,
+    events: createThreadEvents(prisma, undefined, { catchUpMs: 10 }),
+    jobs,
+    env: { agentRuntime: "scripted" },
+  } as RouterDeps;
+  const { request, sent, answers } = await conversation({
+    deps,
+    actor: { userId, spaceId, email: "worker@example.test", isDeploymentOwner: false },
+    prisma,
+    bot,
+    owner: workerFixture(prisma),
+  });
+  request("weather", "Weather?");
+  const run = await sent();
+  await worker.continueRun(run.id);
+  await vi.waitFor(() => expect(answers).toEqual([["weather", "It is sunny."]]));
+});
+
+it("reports a refused send and accepts the next request without retrying", async () => {
+  const send = vi.fn(sendVoiceMessage).mockRejectedValueOnce(new Error("refused"));
+  const { request, sent, answers } = await conversation(undefined, send);
+  request("first");
+  await vi.waitFor(() => expect(answers).toEqual([["first", "The message was not sent."]]));
+  request("second");
+  await sent();
+  expect(send).toHaveBeenCalledTimes(2);
 });

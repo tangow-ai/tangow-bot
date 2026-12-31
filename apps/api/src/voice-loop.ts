@@ -3,8 +3,7 @@ import type { LiveVoiceEvent, LiveVoiceSession } from "@tangow/adapter-kit";
 import type { Actor, MessageBlock } from "@tangow/contracts";
 import { draftSentTo, isSecretAskBlock, liveVoiceReply } from "@tangow/core";
 import { latestRunAsk, runMessages, threadEventSeq } from "@tangow/db";
-import type { RouterDeps } from "./router.js";
-import { sendVoiceMessage } from "./router.js";
+import type { RouterDeps, sendVoiceMessage } from "./router.js";
 
 const failure = "The bot could not finish. Details are in the thread.";
 
@@ -25,7 +24,7 @@ function referral(card: Extract<MessageBlock, { kind: "ask" }>) {
   return `${action} ${card.approvalEffectId ? "Review" : "Answer"} on the screen.`;
 }
 
-export function voiceLoop(deps: RouterDeps) {
+export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
   const { prisma, events } = deps;
   return (
     actor: Actor,
@@ -54,15 +53,12 @@ export function voiceLoop(deps: RouterDeps) {
         }
         if (run.status === "completed") {
           const messages = await runMessages(prisma, runId);
-          const blocks = messages.findLast((m) => !m.midTurn)?.blocks ?? [];
-          const text = liveVoiceReply(
-            blocks.filter(
-              (b) =>
-                b.kind !== "meta" &&
-                b.kind !== "progress" &&
-                (b.kind !== "ask" || b.status !== "answered"),
-            ),
-          );
+          let text = "";
+          for (const message of messages.reverse()) {
+            if (message.midTurn && !message.toPerson) continue;
+            text = liveVoiceReply(message.blocks.filter((block) => block.kind !== "meta"));
+            if (text) break;
+          }
           await answer(text || "The result is in the thread.");
           return true;
         }
@@ -95,13 +91,19 @@ export function voiceLoop(deps: RouterDeps) {
         if (!signal.aborted) await session.answer(event.id, text);
       };
       sending = true;
-      const sent = await sendVoiceMessage(deps, actor, {
-        botId,
-        text: event.text,
-        clientNonce: `voice:${id}:${event.id}`,
-      });
+      let sent: Awaited<ReturnType<typeof send>>;
+      try {
+        sent = await send(deps, actor, {
+          botId,
+          text: event.text,
+          clientNonce: `voice:${id}:${event.id}`,
+        });
+      } catch {
+        return answer("The message was not sent.");
+      } finally {
+        sending = false;
+      }
       if (signal.aborted) return;
-      sending = false;
       const { runId } = sent;
       if ("waiting" in sent) {
         const card = await latestRunAsk(prisma, sent.runId);
