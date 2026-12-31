@@ -33,6 +33,7 @@ import {
   validateSpawnBotArgs,
   valueAt,
   withValueAt,
+  withVoiceContext,
 } from "@tangow/core";
 import { approvalEffectKey } from "@tangow/core/node/approval-effect-key";
 import { getLogger } from "@tangow/logging";
@@ -870,7 +871,10 @@ export async function claimSteering(
       return {
         id: item.id,
         messageId: item.messageId,
-        text: run.trigger === "helper" ? fromParent(text) : text,
+        text:
+          run.trigger === "helper"
+            ? fromParent(text)
+            : withVoiceContext(text, valueAt(item.message.payload, ["voice"]) === true),
         blocks,
         untrusted: item.untrusted,
       };

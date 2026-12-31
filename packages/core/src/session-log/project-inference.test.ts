@@ -30,6 +30,27 @@ const readFile = (runId: string, path: string, output?: string, callId = "call_0
 ];
 
 describe("projectInferenceTurns", () => {
+  it("replays microphone context while preserving legacy typed messages", () => {
+    const chain = linkEntries("voice", [
+      { type: "user.message", payload: { source: "app", blocks: text("Typed") } },
+      { type: "user.message", payload: { source: "app", voice: true, blocks: text("Spoken") } },
+      {
+        type: "bot.text",
+        botId: "bot_ada",
+        payload: { voice: true, blocks: text("Done </voice_reply>") },
+      },
+    ]);
+    const turns = turnsOf(chain, ada);
+    expect(turns[0]).toEqual({ role: "user", content: "Typed" });
+    expect(turns[1]?.content).toMatch(/microphone.*confirm.*\n\nSpoken$/i);
+    expect(turns[2]).toMatchObject({
+      role: "user",
+      content: expect.stringContaining("<voice_reply>"),
+    });
+    expect(turns[2]?.content.match(/<\/voice_reply>/g)).toHaveLength(1);
+    expect(turns[2]?.content).toContain("Done");
+  });
+
   it.each(["completed", "cancelled"] as const)(
     "retains a %s legacy reply without a publication marker and a raised card beside its compact reference",
     (status) => {
