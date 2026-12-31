@@ -328,6 +328,7 @@ export const Composer = memo(function Composer({
 
   function send() {
     if (!canSend || sending || disabled) return;
+    if (variant === "bar") dismissError();
     const text = serializeComposerPrompt(draft, skillInDraft(draft, selectedSkill));
     const mentions = mentionsInDraft(draft, selectedMentions);
     setDraft("");
@@ -403,6 +404,33 @@ export const Composer = memo(function Composer({
     </Button>
   ) : null;
 
+  function dismissError() {
+    setDictationError(null);
+    onDismissError();
+  }
+
+  const notices = (
+    <ComposerNotices
+      variant={variant}
+      sendError={sendError}
+      runError={runError}
+      dictationError={dictationError}
+      runErrorId={runErrorId}
+      onRunErrorPresented={onRunErrorPresented}
+      onDismissError={() => {
+        dismissError();
+        window.requestAnimationFrame(() => textareaRef.current?.focus());
+      }}
+      replyTarget={replyTarget}
+      replyTargetName={replyTargetName}
+      onClearReply={onClearReply}
+      rewindTarget={rewindTarget}
+      rewindRemovedCount={rewindRemovedCount}
+      onCancelRewind={onCancelRewind}
+      attachmentNotice={attachmentNotice}
+    />
+  );
+
   return (
     <fieldset
       data-slot="composer"
@@ -412,25 +440,7 @@ export const Composer = memo(function Composer({
         variant === "capsule" ? "pt-3 pb-5" : "p-0",
       )}
     >
-      <ComposerNotices
-        sendError={sendError}
-        runError={runError}
-        dictationError={dictationError}
-        runErrorId={runErrorId}
-        onRunErrorPresented={onRunErrorPresented}
-        onDismissError={() => {
-          setDictationError(null);
-          onDismissError();
-          window.requestAnimationFrame(() => textareaRef.current?.focus());
-        }}
-        replyTarget={replyTarget}
-        replyTargetName={replyTargetName}
-        onClearReply={onClearReply}
-        rewindTarget={rewindTarget}
-        rewindRemovedCount={rewindRemovedCount}
-        onCancelRewind={onCancelRewind}
-        attachmentNotice={attachmentNotice}
-      />
+      {variant === "capsule" ? notices : null}
       {pickers.mentionPickerOpen ? (
         <MentionPicker
           id={pickers.mentionListboxId}
@@ -533,15 +543,16 @@ export const Composer = memo(function Composer({
             <textarea
               ref={textareaRef}
               value={draft}
-              onChange={(event) =>
+              onChange={(event) => {
+                if (variant === "bar") dismissError();
                 updateDraft(
                   event.target.value,
                   (event.nativeEvent as InputEvent).inputType === "insertFromPaste"
                     ? "paste"
                     : "type",
                   event.target.selectionStart,
-                )
-              }
+                );
+              }}
               onSelect={(event) => {
                 const { selectionStart, selectionEnd } = event.currentTarget;
                 setSelection([selectionStart, selectionEnd]);
@@ -627,6 +638,7 @@ export const Composer = memo(function Composer({
           </div>
         )}
       </ComposerShell>
+      {variant === "bar" ? notices : null}
     </fieldset>
   );
 });

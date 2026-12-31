@@ -68,6 +68,11 @@ test("the quick bar writes to the primary bot and hands over to the app", async 
   await expect(bar.getByTestId("composer-error")).toHaveText("Argh, your message didn't send");
   await expect(field).toHaveValue("Remind me to call the kitchen fitter tomorrow at 9");
   await captureBothThemes(page, testInfo, "quick-bar-unsent");
+  // Typing again takes the sentence away.
+  await field.press("End");
+  await field.press("!");
+  await expect(bar.getByTestId("composer-error")).toHaveCount(0);
+  await field.press("Backspace");
   await page.unroute("**/rpc/threads/send");
 
   // The answer unfolds below the field, which stays on top for the next message.

@@ -19,7 +19,7 @@ How to write an entry:
 
 #### Fixed
 
-- On web, desktop and the macOS quick bar, a message that could not be sent comes back into the field with its mentions, ahead of anything you typed since, and a clear sentence in your language replaces the technical error, even when the connection hangs.
+- On web, desktop and the macOS quick bar, a message that could not be sent comes back into the field with its mentions, ahead of anything you typed since, and a clear sentence in your language replaces the technical error, even when the connection hangs. In the quick bar that sentence sits under the field, without the red frame.
 
 ### 2026-12-30
 

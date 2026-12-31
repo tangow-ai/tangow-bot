@@ -394,6 +394,22 @@ describe("Composer dictation forced-cancel paths", () => {
     unmount(root, container);
   });
 
+  it("the quick bar, which has no ×, drops a dictation error once the message is sent", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const { container, root } = mount({ variant: "bar" });
+    act(() => typeInto(draftTextarea(container), "keep me"));
+    act(() => button(container, "Dictate").click());
+    act(() => {
+      dictationMock.emit({ status: "idle", transcript: "", error: "Dictation failed: network" });
+    });
+    expect(container.querySelector('[data-testid="composer-error"]')).not.toBeNull();
+
+    await act(async () => button(container, "Send").click());
+    expect(container.querySelector('[data-testid="composer-error"]')).toBeNull();
+
+    unmount(root, container);
+  });
+
   it("× restores the pre-dictation draft", () => {
     const { container, root } = mount();
     act(() => {
