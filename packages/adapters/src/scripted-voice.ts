@@ -1,6 +1,9 @@
 import type {
   AdapterContext,
   AdapterDescriptor,
+  LiveVoiceEvent,
+  LiveVoiceRequest,
+  LiveVoiceSession,
   SpeechClip,
   VoiceCapabilities,
   VoiceInfo,
@@ -26,6 +29,58 @@ export const SCRIPTED_VOICE_CATALOG_ENTRY = {
 } as const;
 
 export class ScriptedVoiceProvider implements VoiceProvider {
+  constructor(
+    private readonly script: readonly LiveVoiceEvent[] = [],
+    private readonly onAnswer?: (id: string, text: string) => void,
+  ) {}
+
+  async openLiveSession(
+    _request: LiveVoiceRequest,
+    context: AdapterContext,
+  ): Promise<LiveVoiceSession> {
+    const { script, onAnswer } = this;
+    let closed = false;
+    async function* play() {
+      let previous: string[] = [];
+      let personTurnEnded = false;
+      for (const event of script) {
+        if (closed || context.signal.aborted) return;
+        if (event.type === "ended") {
+          closed = true;
+          yield event;
+          return;
+        }
+        if (event.type === "turn" && event.role === "person") personTurnEnded = true;
+        if (event.type === "speech" && personTurnEnded) {
+          previous = [];
+          personTurnEnded = false;
+        }
+        if (event.type === "request") {
+          const characters = [...event.text.matchAll(/[^\p{P}\s]/gu)];
+          const words = characters.map(([char]) => char.toLowerCase());
+          if (!words.length) continue;
+          const cumulative = previous.every((char, index) => words[index] === char);
+          if (cumulative && words.length === previous.length) continue;
+          const start = cumulative && previous.length ? characters[previous.length]?.index : 0;
+          previous = words;
+          yield { ...event, text: event.text.slice(start) };
+        } else {
+          yield event;
+        }
+      }
+    }
+    return {
+      sdpAnswer: "scripted-answer",
+      events: play(),
+      async answer(id, text) {
+        if (!closed && !context.signal.aborted) onAnswer?.(id, text);
+      },
+      async close() {
+        closed = true;
+      },
+    };
+  }
+
   describe(): AdapterDescriptor<VoiceCapabilities> {
     return {
       id: "scripted",

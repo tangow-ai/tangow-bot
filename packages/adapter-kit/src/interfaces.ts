@@ -382,7 +382,27 @@ export interface ExecutionRunner {
   dispatch(runId: string, target: "cloud" | "self-hosted" | "desktop"): Promise<void>;
 }
 
+export interface LiveVoiceRequest {
+  credential: { kind: "api-key" | "subscription"; token: string };
+  sdpOffer: string;
+  instructions: string;
+}
+
+export type LiveVoiceEvent =
+  | { type: "speech" }
+  | { type: "request"; id: string; text: string }
+  | { type: "turn"; role: "person" | "voice"; text: string }
+  | { type: "ended"; reason: string };
+
+export interface LiveVoiceSession {
+  sdpAnswer: string;
+  events: AsyncIterable<LiveVoiceEvent>;
+  answer(requestId: string, text: string): Promise<void>;
+  close(): Promise<void>;
+}
+
 export interface VoiceProvider {
+  openLiveSession?(request: LiveVoiceRequest, context: AdapterContext): Promise<LiveVoiceSession>;
   describe(): AdapterDescriptor<VoiceCapabilities>;
   verify(apiKey: string, context: AdapterContext): Promise<VoiceVerifyResult>;
   listVoices(apiKey: string, context: AdapterContext): Promise<VoiceInfo[]>;
