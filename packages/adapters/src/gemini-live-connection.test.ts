@@ -126,6 +126,15 @@ describe("opening", () => {
   });
 
   it.each([
+    ["create", "refused"],
+    ["token", "unavailable"],
+    ["exchange", "unavailable"],
+  ] as const)("takes a 400 at %s as %s", async (step, kind) => {
+    const provider = await fakeProvider({ [step]: { status: 400 } });
+    await expect(provider.open()).rejects.toMatchObject({ status: 400, kind });
+  });
+
+  it.each([
     ["create", ["create"]],
     ["token", ["create", "token", "delete"]],
     ["exchange", ["create", "token", "exchange", "delete"]],

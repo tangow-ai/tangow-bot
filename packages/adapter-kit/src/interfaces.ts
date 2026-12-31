@@ -1,4 +1,10 @@
-import type { EntryId, RunSearchPage, SessionEntry, SessionId } from "@tangow/contracts";
+import type {
+  EntryId,
+  LiveVoiceCause,
+  RunSearchPage,
+  SessionEntry,
+  SessionId,
+} from "@tangow/contracts";
 import type { NewSession, RunSearchInput, SessionEntryDraft } from "./session-log.js";
 import type {
   AdapterContext,
@@ -397,11 +403,19 @@ export type LiveVoiceEvent =
 
 /** A session that could not open. It never quotes the provider, whose words may be private. */
 export class LiveVoiceError extends Error {
-  /** Without a status, the provider gave no HTTP answer. */
-  constructor(readonly status?: number) {
+  /** Without a status, the provider gave no HTTP answer. An adapter names a kind its status hides. */
+  constructor(
+    readonly status?: number,
+    readonly kind: LiveVoiceCause = kindOf(status),
+  ) {
     super("Live voice could not open.");
     this.name = "LiveVoiceError";
   }
+}
+
+function kindOf(status?: number): LiveVoiceCause {
+  if (status === 401 || status === 403) return "refused";
+  return status === 429 ? "quota" : "unavailable";
 }
 
 /**

@@ -36,7 +36,18 @@ export async function connect(
     generation_config: { thinking_level: "low", speech_config: [{ voice: VOICE }] },
     tools: [TOOL],
   };
-  const { id } = await post(service, key, config, z.object({ id: z.string().min(1) }), signal);
+  const { id } = await post(
+    service,
+    key,
+    config,
+    z.object({ id: z.string().min(1) }),
+    signal,
+  ).catch((error) => {
+    // The provider answers 400 to a key that it does not know (measured on the list of models).
+    throw error instanceof LiveVoiceError && error.status === 400
+      ? new LiveVoiceError(400, "refused")
+      : error;
+  });
   const interaction = `${service}/${encodeURIComponent(id)}`;
 
   /** The app's sound goes on until the app leaves. After that, nobody can rejoin the session. */
