@@ -296,6 +296,28 @@ describe("voice mode", () => {
     expect(focus).toHaveBeenCalledTimes(covered ? 0 : 1);
   });
 
+  it("reads the bot's reply aloud, not what the voice says from another window", async () => {
+    const words = (seq: number, text: string, spoken?: true) =>
+      entry(seq, "bot.text", { voice: spoken, blocks: [{ kind: "text", text }] });
+    const asked = [words(0, "Hello.")];
+    await show({ thread: read(asked) });
+    await show({ thread: read([...asked, words(1, "Lisbon.", true)]) });
+    expect(speaker.speak).not.toHaveBeenCalled();
+    await show({
+      thread: read([
+        ...asked,
+        words(1, "Lisbon.", true),
+        words(2, "Report sent."),
+        words(3, "Goodbye.", true),
+      ]),
+    });
+    expect(speaker.speak).toHaveBeenCalledOnce();
+    expect(speaker.speak).toHaveBeenCalledWith("Report sent.", {
+      botId: "A",
+      messageId: "entry-2",
+    });
+  });
+
   it("leaves focus in the field the person moved to when it ends", async () => {
     await show();
     await start();

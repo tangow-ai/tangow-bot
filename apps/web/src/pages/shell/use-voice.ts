@@ -140,7 +140,7 @@ export function useVoice({
     if (!active || !snapshot || snapshot.botId !== active.id) return;
     const lastBot = view.rows.findLast(
       (row): row is typeof row & { item: MessageItem } =>
-        row.item.kind === "message" && row.item.role === "bot",
+        row.item.kind === "message" && row.item.role === "bot" && !row.item.voice,
     )?.item;
     if (autoSpokenBotId.current !== active.id) {
       autoSpokenBotId.current = active.id;

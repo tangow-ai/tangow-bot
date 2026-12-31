@@ -57,6 +57,14 @@ history is still, and reduced motion stills both. The `skill_source` block
 carries the skill; `skillSourcesOf` in `packages/core/src/skill-source.ts` reads
 it.
 
+## A voice reply in the conversation
+
+What the live voice answers alone sits in a bot bubble with one glyph in the
+`meta` slot: `AudioLines`, as on the button that opens voice mode, and `waveform`
+on iPhone. Its accessible name is "Voice" and no word is visible. The person's
+spoken messages have no mark. The reply loads no remote image, and automatic
+read-aloud skips it.
+
 ## A background task in the conversation
 
 While a background task the bot started runs, the conversation header shows
@@ -121,7 +129,7 @@ draws the proof lines inside the bubble, under the text, stacked left, one per
 line in `text-meta` `mutedForeground` with a 14 px leading `icon` and a chevron
 when it opens something. A label truncates to one line. A line with an
 `onClick` is a link (`role="link"`, as on iPhone) named by its label; the icon is
-decorative. `MessageMeta`
+decorative, except on a voice reply, where it is the whole line. `MessageMeta`
 draws the same lines on their own, at the bubble's 16 px inset with no bubble,
 for a message that is only lines. A bot's own markdown never reaches this slot,
 so text that looks like a line is not one. Its `data-slot="message-row-bubble"`

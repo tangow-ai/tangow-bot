@@ -29,7 +29,7 @@ import {
   UserAvatar,
   UserBubble,
 } from "@tangow/ui-web";
-import { BookOpen, Clock, Loader2 } from "lucide-react";
+import { AudioLines, BookOpen, Clock, Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { memo, useMemo, useRef } from "react";
 import { WidgetBlockView } from "./widget-block";
@@ -109,6 +109,10 @@ export function skillLine(
     className: live ? "bui-skill-line" : undefined,
     ...(onOpenSkill && skill.change !== "deleted" ? { onClick: () => onOpenSkill(skill) } : {}),
   };
+}
+
+function voiceLine(name: string): MessageRowMeta {
+  return { label: <AudioLines role="img" aria-label={name} className="size-3.5" /> };
 }
 
 /** A running background task, as a line under the message that started it. The label is plain text. */
@@ -304,7 +308,9 @@ export const MessageView = memo(function MessageView({
       />
     ) : null;
   const taskWords = { running: t`Running`, unnamed: t`Message` };
+  const voiceReply = message.role === "bot" && message.voice === true;
   const skillLines = [
+    ...(voiceReply ? [voiceLine(t`Voice`)] : []),
     ...skills.map((skill) => skillLine(skill, skillLinesLive, onOpenSkill)),
     ...(backgroundTasks ?? []).map((task) =>
       backgroundTaskLine(task, taskWords, onOpenBackgroundTask),
@@ -343,7 +349,11 @@ export const MessageView = memo(function MessageView({
             >
               {part.blocks.map((entry, j) => (
                 <div key={j}>
-                  <ChatMarkdown streaming={entry.streaming} mentions={mentions}>
+                  <ChatMarkdown
+                    allowImages={!voiceReply}
+                    streaming={entry.streaming}
+                    mentions={mentions}
+                  >
                     {entry.text}
                   </ChatMarkdown>
                 </div>

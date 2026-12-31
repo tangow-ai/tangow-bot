@@ -253,3 +253,48 @@ test("voice mode holds the microphone while a password is asked", async ({ page 
   await page.setViewportSize({ width: 390, height: 844 });
   await captureBothThemes(page, testInfo, "voice-held-phone");
 });
+
+test("the thread marks what the voice answered alone, and only that", async ({
+  page,
+}, testInfo) => {
+  await signUpWithVoice(page);
+  const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
+  const said = (
+    minute: number,
+    from: "person" | "bot" | "voice",
+    text: string,
+    spoken = false,
+  ) => ({
+    id: `said-${minute}`,
+    ts: at(minute),
+    type: from === "person" ? ("user.message" as const) : ("bot.text" as const),
+    ...(from !== "person" && { botId: chief!.id }),
+    payload: {
+      blocks: [{ kind: "text", text }],
+      ...(from === "person" && { source: "app" }),
+      ...((from === "voice" || spoken) && { voice: true }),
+    },
+  });
+  await showThread(
+    page,
+    [
+      said(1, "person", "Draft a two-day plan for Lisbon."),
+      said(2, "bot", "Done. Day one covers Alfama and Graça, day two Belém."),
+      said(3, "person", "What is the weather like there in October?", true),
+      said(4, "voice", "Mild, around twenty degrees, with a few showers."),
+      said(5, "person", "And what is a pastel de nata?", true),
+      said(
+        6,
+        "voice",
+        "It is a small custard tart with a crisp, flaky crust and a scorched top. Monks in Belém made the first ones before the nineteenth century, to use the egg yolks left over from starching clothes. People eat them warm, often with cinnamon, and usually standing at the counter with a coffee.",
+      ),
+    ],
+    { run: null },
+  );
+  const marks = page.getByTestId("message-bot-bubble").getByRole("img", { name: "Voice" });
+  await expect(marks).toHaveCount(2);
+  await captureBothThemes(page, testInfo, "voice-replies");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(marks).toHaveCount(2);
+  await captureBothThemes(page, testInfo, "voice-replies-phone");
+});

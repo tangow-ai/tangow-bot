@@ -37,6 +37,8 @@ export interface BotBubbleMeta {
   label: string;
   /** A symbol, or "spinner" for something still running: a small ink arc turning. */
   icon: { ios: string; android: ComponentProps<typeof NativeSymbol>["android"] } | "spinner";
+  /** Draws the icon alone: the label is only its accessible name. */
+  iconOnly?: boolean;
   onPress?: () => void;
   /** The line just arrived in this thread: it rises in, its icon pops, and a light tap
    * is felt when the thread is on screen. Never set for a line read from history. */
@@ -149,7 +151,7 @@ function MetaLine({ line, hitSlop }: { line: BotBubbleMeta; hitSlop: number }) {
   return (
     <Animated.View style={lineStyle}>
       <Pressable
-        accessibilityRole={line.onPress ? "link" : undefined}
+        accessibilityRole={line.onPress ? "link" : line.iconOnly ? "image" : undefined}
         accessibilityLabel={line.label}
         hitSlop={{ top: hitSlop, bottom: hitSlop }}
         onPress={line.onPress}
@@ -174,9 +176,11 @@ function MetaLine({ line, hitSlop }: { line: BotBubbleMeta; hitSlop: number }) {
             />
           )}
         </Animated.View>
-        <Text numberOfLines={1} style={[styles.metaText, styles.metaLabel]}>
-          {line.label}
-        </Text>
+        {line.iconOnly ? null : (
+          <Text numberOfLines={1} style={[styles.metaText, styles.metaLabel]}>
+            {line.label}
+          </Text>
+        )}
         {line.onPress ? (
           <Text accessibilityElementsHidden style={styles.metaText}>
             {"›"}

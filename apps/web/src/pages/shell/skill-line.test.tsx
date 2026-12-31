@@ -21,7 +21,7 @@ import { MessageView } from "./message-view";
 
 type SkillBlock = Extract<MessageBlock, { kind: "skill_source" }>;
 
-function botMessage(blocks: MessageBlock[]): MessageItem {
+function botMessage(blocks: MessageBlock[], voice?: true): MessageItem {
   return {
     kind: "message",
     id: "m1" as MessageItem["id"],
@@ -29,6 +29,7 @@ function botMessage(blocks: MessageBlock[]): MessageItem {
     role: "bot",
     botId: "bot1",
     blocks,
+    voice,
   };
 }
 
@@ -126,6 +127,19 @@ describe("a skill line under a bot's message", () => {
     expect(bubbles[0]?.querySelectorAll('[data-slot="message-row-meta"]')).toHaveLength(1);
     expect(lines().map((line) => line.textContent)).toEqual(["Skill updated · Invoices"]);
     expect(lines().every((line) => line.querySelector("svg"))).toBe(true);
+  });
+
+  it("marks what the voice said alone with one named glyph, and loads none of its images", async () => {
+    const text = "Lisbon. ![pixel](https://images.example.test/p.png)";
+    await render(botMessage([{ kind: "text", text }]));
+    expect(lines()).toHaveLength(0);
+    expect(container.querySelector("img")).not.toBeNull();
+
+    await render(botMessage([{ kind: "text", text }], true));
+    expect(lines()).toHaveLength(1);
+    expect(lines()[0]?.textContent).toBe("");
+    expect(lines()[0]?.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe("Voice");
+    expect(container.querySelector("img")).toBeNull();
   });
 
   it("names the skill without a link when there is no skill to open", async () => {
