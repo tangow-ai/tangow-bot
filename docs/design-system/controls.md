@@ -71,7 +71,7 @@ Props: `attach?` (the attach button — the capsule's **leading edge**, before
 the field: `+ · text · [mic] · action(s)`; picked mentions and skills sit
 inline in the text, see [EntityMention](primitives.md#entitymention)), `leading?`
 (the speaking bot's avatar), `children` (the field),
-`trailing?` (round-icon buttons: dictate, then send / stop), `attachments?` (a
+`trailing?` (round-icon buttons: dictate, then one of send / stop / voice), `attachments?` (a
 row of `ComposerAttachment`, rendered **above** the input line, inside the
 capsule — pending attachments and rewind artifacts both land here, wrapping on
 web), `state?: idle | typing | dictating | speaking`, `variant?: capsule | bar`.
@@ -100,10 +100,12 @@ is composed from the slots, so its label stays translatable.
 progress is now carried by the Stop button's own contour (`StopContour`), not
 by chrome inside the capsule.
 
-Do: show Send only when the draft is non-empty; put the attach
-button in `attach`, never in `trailing`; dictation and the call never fight
+Do: show Send only when the draft is non-empty, and the voice disc only at rest
+on a bot that can open it; put the attach
+button in `attach`, never in `trailing`; dictation, the call and voice mode never fight
 over the composer — the call moved to the thread header (a phone icon labelled `Voice`, 1:1
-only; the mic always means dictation) and cancels a dictation in progress before it opens. Don't: put a second
+only; the mic always means dictation), either cancels a dictation in progress before it opens,
+and dictate steps aside while voice mode is on. Don't: put a second
 shadow inside the capsule, reach for `state="working"` (removed), or let
 dictation send anything itself — ✓ only inserts into the draft.
 
