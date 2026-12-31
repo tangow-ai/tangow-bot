@@ -390,7 +390,7 @@ export default function LibraryTab() {
       <ServerUnreachable />
       {view.status === "error" ? (
         <LoadFailure
-          sentence={t("Could not load the library")}
+          sentence={t(unreachable ? "Oh no, can't reach the server" : "Could not load the library")}
           busy={refreshing}
           onRetry={() => void refresh()}
           bottomInset={clearance}
