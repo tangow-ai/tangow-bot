@@ -13,7 +13,7 @@ import {
 
 describe("toVoiceStatus", () => {
   it("treats a saved key without a voice as configured but not ready", () => {
-    expect(toVoiceStatus({ provider: "elevenlabs", voiceId: "" })).toEqual({
+    expect(toVoiceStatus({ provider: "elevenlabs", voiceId: "" }, false)).toEqual({
       configured: true,
       ready: false,
       transcribe: true,
@@ -24,12 +24,12 @@ describe("toVoiceStatus", () => {
   });
 
   it("is ready once a voice is chosen", () => {
-    expect(toVoiceStatus({ provider: "cartesia", voiceId: "katie" }).ready).toBe(true);
-    expect(toVoiceStatus({ provider: "cartesia", voiceId: "katie" }).transcribe).toBe(false);
+    expect(toVoiceStatus({ provider: "cartesia", voiceId: "katie" }, false).ready).toBe(true);
+    expect(toVoiceStatus({ provider: "cartesia", voiceId: "katie" }, false).transcribe).toBe(false);
   });
 
   it("is off when nothing is connected", () => {
-    expect(toVoiceStatus(null)).toEqual({
+    expect(toVoiceStatus(null, false)).toEqual({
       configured: false,
       ready: false,
       transcribe: false,

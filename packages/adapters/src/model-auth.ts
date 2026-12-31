@@ -5,6 +5,7 @@ import type {
 } from "@tangow/adapter-kit";
 import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
+import { findModelCredential } from "@tangow/db";
 import { resolveDeploymentModel } from "./deployment-model.js";
 import { catalogContextWindow } from "./model-catalog.js";
 import { modelIdSupportsImages } from "./model-vision.js";
@@ -47,6 +48,26 @@ export async function resolveModelKey(
   if (resolved.contextWindow !== undefined) return resolved;
   const [, , , , provider, modelId] = args;
   return { ...resolved, contextWindow: catalogContextWindow(provider, modelId) };
+}
+
+/** The member's own subscription sign-in, refreshed and saved under its lock. Never a deployment key. */
+export async function subscriptionToken(
+  { prisma, secretStore }: Pick<ModelAuthDeps, "prisma" | "secretStore">,
+  scope: { userId: string; spaceId: string },
+  provider: string,
+  modelId = "",
+): Promise<string | undefined> {
+  const credential = await findModelCredential(prisma, scope, provider, modelId);
+  if (!credential) return undefined;
+  const resolved = await resolveModelKey(
+    { prisma, secretStore },
+    scope.userId,
+    scope.spaceId,
+    credential,
+    provider,
+    modelId,
+  ).catch(() => null);
+  return resolved?.oauth && resolved.apiKey;
 }
 
 async function resolveCredentialModelKey(

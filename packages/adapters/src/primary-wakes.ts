@@ -37,7 +37,7 @@ const notWake: Prisma.RunWhereInput = {
   OR: [{ routineId: null }, { routine: { is: { internal: null } } }],
 };
 
-function languageName(locale: string | null): string {
+export function languageName(locale: string | null): string {
   if (!locale) return "English";
   try {
     return new Intl.DisplayNames(["en"], { type: "language" }).of(locale) ?? "English";

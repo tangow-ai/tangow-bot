@@ -23,7 +23,11 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-async function setup({ connected = true, hangingClose = false } = {}) {
+async function setup({
+  voiceKey = "scripted" as string | null,
+  chatgpt = null as "own" | "someone else's" | null,
+  hangingClose = false,
+} = {}) {
   vi.stubEnv("AGENT_RUNTIME", "scripted");
   const database = await openPgliteDatabase();
   onTestFinished(() => database.close());
@@ -39,13 +43,24 @@ async function setup({ connected = true, hangingClose = false } = {}) {
     email: "owner@example.test",
     isDeploymentOwner: false,
   };
-  if (connected) {
+  if (chatgpt) {
+    const signedIn = chatgpt === "own" ? owner : workerFixture(prisma);
+    if (signedIn !== owner) await signedIn.seedOwner();
+    const { userId } = signedIn;
+    await prisma.secret.create({
+      data: { id: "sign-in", userId, spaceId: null, kind: "model", ciphertext: "unreadable" },
+    });
+    await prisma.userModelCredential.create({
+      data: { userId, provider: "openai-codex", label: "", secretId: "sign-in" },
+    });
+  }
+  if (voiceKey) {
     const userId = owner.userId;
     const secret = await prisma.secret.create({
       data: { id: "voice-secret", userId, spaceId: null, kind: "voice", ciphertext: "fixture" },
     });
     const credential = await prisma.userVoiceCredential.create({
-      data: { userId, provider: "scripted", secretId: secret.id },
+      data: { userId, provider: voiceKey, secretId: secret.id },
     });
     await selectSpaceVoicePreference(prisma, actor, credential.id, "alloy-test");
   }
@@ -131,7 +146,13 @@ it("closes the provider when the app disconnects", async () => {
 });
 
 it.each([
-  ["no voice is connected", { connected: false }, "scripted"],
+  ["no voice is connected", { voiceKey: null }, "scripted"],
+  [
+    "only someone else signed in to ChatGPT",
+    { voiceKey: null, chatgpt: "someone else's" as const },
+    "scripted",
+  ],
+  ["the voice key's provider has no live voice", { voiceKey: "openai" }, "scripted"],
   ["the scripted provider is off", {}, "pi"],
 ])("offers and opens nothing when %s", async (_, options, runtime) => {
   const { client, bot, opened } = await setup(options);
@@ -142,6 +163,24 @@ it.each([
   });
   expect(opened).not.toHaveBeenCalled();
 });
+
+it.each([
+  ["no voice key", null, false],
+  ["a voice key that has no live voice", "elevenlabs", true],
+])(
+  "offers live voice through the person's ChatGPT sign-in with %s",
+  async (_, voiceKey, configured) => {
+    const { client } = await setup({ voiceKey, chatgpt: "own" });
+    const status = { configured, live: true };
+    expect(await client.voice.status()).toMatchObject(status);
+    if (voiceKey)
+      expect(await client.voice.setVoice({ voiceId: "picked" })).toMatchObject({
+        ...status,
+        provider: voiceKey,
+        voiceId: "picked",
+      });
+  },
+);
 
 it("refuses a bot that is not the person's", async () => {
   const { prisma, bot, client, opened } = await setup();

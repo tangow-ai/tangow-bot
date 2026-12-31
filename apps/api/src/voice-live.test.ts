@@ -1,11 +1,17 @@
 import type { AdapterContext, LiveVoiceEvent } from "@tangow/adapter-kit";
+import { LiveVoiceError } from "@tangow/adapter-kit";
 import { ScriptedVoiceProvider } from "@tangow/adapters";
 import type { Actor } from "@tangow/contracts";
-import { LIVE_VOICE_HEARTBEAT_MS, LIVE_VOICE_MAX_DURATION_MS } from "@tangow/core";
+import {
+  LIVE_VOICE_HEARTBEAT_MS,
+  LIVE_VOICE_MAX_DURATION_MS,
+  LIVE_VOICE_SIGNAL_TIMEOUT_MS,
+} from "@tangow/core";
 import { IsolationError, sharedBotThread } from "@tangow/db";
 import type { PgliteDatabase } from "@tangow/db/pglite.test-support";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
-import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
+import { createLogger, createTestSink, getLogger, installLogger } from "@tangow/logging";
+import { afterAll, afterEach, beforeAll, expect, it, onTestFinished, vi } from "vitest";
 import { workerFixture } from "../../../packages/adapters/src/worker-fixture.test-support.js";
 import { createLiveVoiceSessions } from "./voice-live.js";
 
@@ -258,9 +264,43 @@ it.each(["abort", "cancel", "shutdown", "provider", "replace"])(
   },
 );
 
-it("does not expose opening errors", async () => {
+function captureLogs() {
+  const previous = getLogger();
+  const sink = createTestSink();
+  installLogger(createLogger({ service: "api", sinks: [sink] }));
+  onTestFinished(() => installLogger(previous));
+  return sink;
+}
+
+it.each([
+  ["the provider's status", new LiveVoiceError(429), { status: 429 }],
+  ["no detail of another error", new Error("private detail"), {}],
+])("logs %s when a session cannot open", async (_, error, fields) => {
+  const logs = captureLogs();
   const { start, open } = fixture();
-  open.mockRejectedValueOnce(new Error("untrusted detail"));
+  open.mockRejectedValueOnce(error);
   const reader = await start();
   expect((await reader.read()).value).toEqual({ type: "ended", reason: "failure" });
+  expect(logs.events).toEqual([
+    expect.objectContaining({ level: "warn", message: "live voice could not open" }),
+  ]);
+  expect(logs.events[0]).toMatchObject(fields);
+  expect(JSON.stringify(logs.events)).not.toContain("private detail");
+});
+
+it("logs an opening that times out, but not one the person leaves", async () => {
+  fakeClock();
+  const logs = captureLogs();
+  const { start, controller, open } = fixture();
+  open.mockImplementation(
+    (_, { signal }) =>
+      new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason))),
+  );
+  await start();
+  await vi.advanceTimersByTimeAsync(LIVE_VOICE_SIGNAL_TIMEOUT_MS);
+  expect(logs.events).toHaveLength(1);
+  await start();
+  controller.abort();
+  await vi.advanceTimersByTimeAsync(LIVE_VOICE_SIGNAL_TIMEOUT_MS);
+  expect(logs.events).toHaveLength(1);
 });
