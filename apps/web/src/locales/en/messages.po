@@ -2474,7 +2474,7 @@ msgstr "Emails to invite"
 msgid "End call"
 msgstr "End call"
 
-#: src/pages/shell/thread-header.tsx:165
+#: src/pages/shell/voice-pill.tsx:36
 msgid "End voice"
 msgstr "End voice"
 
@@ -3288,6 +3288,10 @@ msgstr "Move to"
 #: src/pages/CallView.tsx:408
 msgid "Mute"
 msgstr "Mute"
+
+#: src/pages/shell/voice-pill.tsx:20
+msgid "Mute microphone"
+msgstr "Mute microphone"
 
 #: src/components/AskCard.tsx:441
 #: src/components/teach/SkillDraftCard.tsx:79

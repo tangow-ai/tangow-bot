@@ -1,5 +1,13 @@
+import type { Page } from "@playwright/test";
+import type { Bot } from "@tangow/contracts";
 import { captureBothThemes, completeOnboarding, rpc, signup } from "./helpers";
-import { answerScriptedVoice, botConnection, botIsHeard, TEST_MICROPHONE } from "./live-voice-peer";
+import {
+  answerScriptedVoice,
+  botIsHeard,
+  hear,
+  liveVoice,
+  TEST_MICROPHONE,
+} from "./live-voice-peer";
 import { expect, test } from "./test";
 
 const DOT =
@@ -7,42 +15,142 @@ const DOT =
 
 test.use({ permissions: ["microphone"], launchOptions: { args: TEST_MICROPHONE } });
 
-test("voice mode starts from the composer and ends from the header", async ({ page }, testInfo) => {
+async function signUpWithVoice(page: Page) {
   await answerScriptedVoice(page);
   await signup(page, `live-voice-${Date.now()}@tangow.test`, "password12", "Live Voice");
   await completeOnboarding(page);
   await rpc(page, "voice/connect", { provider: "scripted", apiKey: "fake-scripted-voice-key" });
   await page.reload();
+}
 
+async function expectRoomAround(page: Page) {
+  const box = (await page.getByTestId("voice-pill").boundingBox())!;
+  const back = (await page.getByRole("link", { name: "Back" }).boundingBox())!;
+  const actions = (await page.getByTestId("open-computer-panel").locator("..").boundingBox())!;
+  expect(box.x - (back.x + back.width)).toBeGreaterThanOrEqual(8);
+  expect(actions.x - (box.x + box.width)).toBeGreaterThanOrEqual(8);
+}
+
+/** What the pill paints: a disc's border is transparent, so it does not count. */
+function pillLayout(page: Page) {
+  return page.getByTestId("voice-pill").evaluate((pill) => {
+    const [title, bars, ...discs] = [...pill.children] as HTMLElement[];
+    const row = [title!, bars!, ...discs].map((element) => element.getBoundingClientRect());
+    const actions = document.querySelector("[data-testid=open-computer-panel]")!.parentElement!;
+    const glass = (element: Element) => {
+      const style = getComputedStyle(element);
+      return [style.background, style.boxShadow, style.backdropFilter].join();
+    };
+    return {
+      width: pill.getBoundingClientRect().width,
+      gaps: row
+        .slice(1)
+        .map((box, index) => Math.round((box.left - row[index]!.right) * 100) / 100),
+      discs: discs.map((disc) => disc.clientWidth),
+      bars: [...bars!.children].map((bar) => bar.getBoundingClientRect().width),
+      sameGlass: glass(pill) === glass(actions),
+    };
+  });
+}
+
+test("voice mode starts from the composer, mutes and ends from the header", async ({
+  page,
+}, testInfo) => {
+  await signUpWithVoice(page);
   const disc = page.getByTestId("open-voice");
   const pill = page.getByTestId("voice-pill");
+  const mute = pill.getByRole("button", { name: "Mute microphone" });
   const end = pill.getByRole("button", { name: "End voice" });
-  const avatar = page.getByTestId("bot-settings-trigger").locator("> *").first();
+  const title = page.getByTestId("bot-settings-trigger");
+  const avatar = title.locator("> *").first();
+  const bars = page.getByTestId("voice-bars");
+  const tallestBarInASecond = () =>
+    bars.evaluate(async (row) => {
+      let tallest = 0;
+      for (const end = performance.now() + 1_000; performance.now() < end; ) {
+        await new Promise(requestAnimationFrame);
+        for (const bar of row.children) {
+          tallest = Math.max(tallest, bar.getBoundingClientRect().height);
+        }
+      }
+      return tallest;
+    });
   await expect(disc).toBeVisible();
   await captureBothThemes(page, testInfo, "voice-disc");
   const resting = await avatar.boundingBox();
 
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/rpc/voice/live", (route) => answered.then(() => route.continue()), {
+    times: 1,
+  });
   await disc.click();
   await expect(end).toBeVisible();
-  await expect.poll(() => botConnection(page)).toBe("connected");
+  await expect(bars).toBeHidden();
+  answer();
+  await expect.poll(() => liveVoice(page)).toEqual({ connection: "connected", microphone: true });
   await expect.poll(() => botIsHeard(page)).toBe(true);
+  await expect(bars).toBeVisible();
+  expect(await tallestBarInASecond()).toBeGreaterThan(4);
+  await hear(page, "voice");
+  await expect.poll(tallestBarInASecond).toBe(20);
+  await captureBothThemes(page, testInfo, "voice-loud");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await tallestBarInASecond()).toBe(3);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   expect(await avatar.boundingBox()).toEqual(resting);
   await expect(disc).toHaveCount(0);
   await expect(page.getByTestId("open-voice-call")).toHaveCount(0);
+  await hear(page, "silence");
+  await expect.poll(tallestBarInASecond).toBe(3);
+  const layout = await pillLayout(page);
+  expect(layout).toMatchObject({
+    gaps: [12, 12, 12],
+    discs: [32, 32],
+    bars: [3, 3, 3, 3, 3],
+    sameGlass: true,
+  });
   await captureBothThemes(page, testInfo, "voice-pill");
+
+  await hear(page, "voice");
+  await mute.click();
+  await expect(mute).toHaveAttribute("aria-pressed", "true");
+  expect((await liveVoice(page)).microphone).toBe(false);
+  expect(await tallestBarInASecond()).toBe(3);
+  expect(await pillLayout(page)).toEqual(layout);
+  await captureBothThemes(page, testInfo, "voice-muted");
   await page.setViewportSize({ width: 390, height: 844 });
+  await captureBothThemes(page, testInfo, "voice-muted-phone");
+  await mute.click();
+  await expect(mute).toHaveAttribute("aria-pressed", "false");
+  expect((await liveVoice(page)).microphone).toBe(true);
+  await captureBothThemes(page, testInfo, "voice-loud-phone");
+  await hear(page, "silence");
   await captureBothThemes(page, testInfo, "voice-pill-phone");
 
   await page.keyboard.press("Escape");
   await expect(end).toBeVisible();
-  expect(await botConnection(page)).toBe("connected");
+  expect((await liveVoice(page)).connection).toBe("connected");
 
   const cross = (await end.boundingBox())!;
-  expect(cross.width).toBe(32);
   await page.mouse.click(cross.x - 5, cross.y + 16);
   await expect(pill).toHaveCount(0);
   await expect(disc).toBeFocused();
   await captureBothThemes(page, testInfo, "voice-disc-phone");
+
+  const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
+  await rpc(page, "bots/update", { botId: chief!.id, name: "Maximilien" });
+  await page.reload();
+  await expect(disc).toBeVisible();
+  await expect(avatar).toBeVisible();
+  const restingOnPhone = await avatar.boundingBox();
+  await disc.click();
+  await expect.poll(async () => (await liveVoice(page)).connection).toBe("connected");
+  expect(await avatar.boundingBox()).toEqual(restingOnPhone);
+  await expectRoomAround(page);
+  await captureBothThemes(page, testInfo, "voice-pill-phone-long-name");
 
   await page.locator('[data-slot="composer"] input[type="file"]').setInputFiles({
     name: "dot.png",
@@ -52,8 +160,6 @@ test("voice mode starts from the composer and ends from the header", async ({ pa
   await page.getByRole("button", { name: "Send", exact: true }).click();
   const image = page.locator('[data-slot="image-stack"]');
   await expect(image).toBeVisible();
-  await disc.click();
-  await expect.poll(() => botConnection(page)).toBe("connected");
   await image.click();
   await expect(page.getByRole("button", { name: "Close image preview" })).toBeVisible();
   await expect(pill).toHaveCount(0);

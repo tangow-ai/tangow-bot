@@ -62,7 +62,23 @@ export function botIsHeard(page: Page) {
   });
 }
 
-/** What the bot's side of the connection says of it. */
-export function botConnection(page: Page) {
-  return page.evaluate(() => (window as unknown as Peers).liveVoice?.bot.connectionState);
+/** The state of the bot's side of the connection, and whether the app lets the microphone through. */
+export function liveVoice(page: Page) {
+  return page.evaluate(() => {
+    const peers = (window as unknown as Peers).liveVoice;
+    return {
+      connection: peers?.bot.connectionState,
+      microphone: peers?.app.getSenders()[0]?.track?.enabled,
+    };
+  });
+}
+
+/** Stands in for what the microphone hears, on a page whose bars already followed the real one. */
+export function hear(page: Page, sound: "voice" | "silence") {
+  return page.evaluate(
+    (bands) => {
+      AnalyserNode.prototype.getByteFrequencyData = (bins) => bins.set(bands);
+    },
+    sound === "voice" ? [0, 255, 190, 170, 110, 90] : [0, 0, 0, 0, 0, 0],
+  );
 }

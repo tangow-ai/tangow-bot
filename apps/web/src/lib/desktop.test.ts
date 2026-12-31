@@ -94,6 +94,9 @@ describe("window chrome", () => {
     expect(shell).toContain(
       '"-mx-2 rounded-lg px-2 py-1 transition-colors enabled:hover:bg-muted"',
     );
+    const pill = readFileSync(path.join(root, "shell/voice-pill.tsx"), "utf8");
+    expect(pill.match(/<Button/g)).toHaveLength(2);
+    expect(pill.match(/"app-no-drag |className=\{(cn\(\s*)?PILL_BUTTON/g)).toHaveLength(3);
     // One computer button and one settings button in the capsule, each out of the drag region.
     expect(shell).toContain('const CAPSULE_BUTTON = "app-no-drag ');
     expect(shell.match(/data-testid="open-computer-panel"/g)).toHaveLength(1);

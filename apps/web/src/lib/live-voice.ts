@@ -2,6 +2,7 @@ import { startLiveVoiceDeadline } from "@tangow/core";
 import { rpc } from "./rpc";
 
 const ICE_GATHERING_LIMIT_MS = 1_000;
+const BAR_BINS = [4, 2, 1, 3, 5];
 
 type LiveVoiceEnd = { reason: "lost" } | { reason: "microphone"; message: string };
 
@@ -21,12 +22,16 @@ export function openLiveVoice({
   speaker.autoplay = true;
   let microphone: MediaStream | undefined;
   let microphoneOpen = true;
+  let connected = false;
+  let meter: ReturnType<typeof listen> | undefined;
   let deadline: ReturnType<typeof startLiveVoiceDeadline> | undefined;
 
   function close() {
+    if (signal.aborted) return;
     abort.abort();
     deadline?.cancel();
     if (microphone) stopTracks(microphone);
+    void meter?.context.close();
     peer.close();
     speaker.srcObject = null;
   }
@@ -46,6 +51,14 @@ export function openLiveVoice({
     for (const track of microphone?.getTracks() ?? []) track.enabled = open;
   }
 
+  /** How loud the microphone is now, from 0 to 1, in five bands of the voice, the lowest in the middle. */
+  function levels() {
+    if (!meter) return [];
+    const bins = new Uint8Array(meter.analyser.frequencyBinCount);
+    meter.analyser.getByteFrequencyData(bins);
+    return BAR_BINS.map((bin) => (bins[bin] ?? 0) / 255);
+  }
+
   async function run() {
     let stream: MediaStream;
     try {
@@ -57,6 +70,7 @@ export function openLiveVoice({
     if (signal.aborted) return stopTracks(stream);
 
     microphone = stream;
+    meter = listen(stream);
     setMicrophone(microphoneOpen);
     deadline = startLiveVoiceDeadline(lost);
     for (const track of stream.getTracks()) {
@@ -73,8 +87,6 @@ export function openLiveVoice({
       deadline.heartbeat();
       if (event.type !== "ready") continue;
       await peer.setRemoteDescription({ type: "answer", sdp: event.sdpAnswer });
-      if (signal.aborted) return;
-      onReady();
     }
   }
 
@@ -83,10 +95,23 @@ export function openLiveVoice({
   });
   peer.addEventListener("connectionstatechange", () => {
     if (peer.connectionState === "failed") lost();
+    if (peer.connectionState !== "connected" || connected) return;
+    connected = true;
+    onReady();
   });
   void run().then(lost, lost);
 
-  return { setMicrophone, close };
+  return { setMicrophone, levels, close };
+}
+
+function listen(stream: MediaStream) {
+  const context = new AudioContext();
+  const analyser = context.createAnalyser();
+  analyser.fftSize = 64;
+  analyser.minDecibels = -70;
+  analyser.maxDecibels = -20;
+  context.createMediaStreamSource(stream).connect(analyser);
+  return { context, analyser };
 }
 
 function stopTracks(stream: MediaStream) {

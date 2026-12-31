@@ -1,12 +1,13 @@
 import type { VoiceStatus } from "@tangow/contracts";
 import type { ThreadView } from "@tangow/core";
-import { speechFromBlocks } from "@tangow/core";
+import { isSecretAskBlock, speechFromBlocks } from "@tangow/core";
 import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dictation } from "../../lib/dictation";
 import { openLiveVoice } from "../../lib/live-voice";
 import { rpc } from "../../lib/rpc";
 import type { ThreadState } from "../../lib/thread-events";
+import { activeThreadRuns } from "../../lib/thread-events";
 import type { MessageItem } from "../../lib/thread-items";
 import { botIdOf } from "../../lib/thread-items";
 import { speaker } from "../../lib/tts";
@@ -34,8 +35,11 @@ export function useVoice({
   const { active, activeBotId, inGroup } = roster;
   const [mode, setMode] = useState<VoiceMode>({ kind: "off" });
   const callOpen = mode.kind === "call";
-  const session = useRef<Pick<ReturnType<typeof openLiveVoice>, "close"> | null>(null);
-  const voiceDiscRef = useRef<HTMLButtonElement>(null);
+  const session = useRef<ReturnType<typeof openLiveVoice> | null>(null);
+  const [muted, setMuted] = useState(false);
+  const held = waitsOnSecret(snapshot, view);
+  const microphoneOpen = !muted && !held;
+  const composerFocusRef = useRef<Pick<HTMLElement, "focus">>(null);
   const voiceButtonRef = useRef<HTMLButtonElement>(null);
   const lastKind = useRef(mode.kind);
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus | null>(null);
@@ -68,6 +72,7 @@ export function useVoice({
     if (!active) return;
     dictation.stop("cancel");
     speaker.stop();
+    setMuted(false);
     setMode({ kind: "live", phase: "opening" });
     let ended = false;
     const opened = openLiveVoice({
@@ -82,6 +87,12 @@ export function useVoice({
     // A refused microphone can end the session before it is returned.
     if (!ended) session.current = opened;
   }
+
+  useEffect(() => {
+    if (mode.kind === "live") session.current?.setMicrophone(microphoneOpen);
+  }, [mode.kind, microphoneOpen]);
+
+  const levels = useCallback(() => session.current?.levels() ?? [], []);
 
   // A call or a voice is bound to one bot; switching bots would otherwise
   // silently re-target the mic and speaker at the new one instead of ending it.
@@ -99,12 +110,12 @@ export function useVoice({
     if (callOpen) setPanel(null);
   }, [callOpen]);
 
-  // Returns focus to the button that opened the call or the voice once it closes, unless
-  // the person already moved it, by opening another bot for instance.
+  // Returns focus to the button that opened the call, or to the composer after a voice, unless
+  // the person already moved it, by opening another bot for instance, or something covers it.
   useEffect(() => {
     if (lastKind.current === "call" && mode.kind !== "call") voiceButtonRef.current?.focus();
-    if (lastKind.current === "live" && document.activeElement === document.body) {
-      voiceDiscRef.current?.focus();
+    if (lastKind.current === "live" && !hidden && document.activeElement === document.body) {
+      composerFocusRef.current?.focus();
     }
     lastKind.current = mode.kind;
   }, [mode.kind]);
@@ -156,6 +167,18 @@ export function useVoice({
 
   return {
     mode,
+    live:
+      mode.kind === "live"
+        ? {
+            phase: mode.phase,
+            microphone: held ? ("held" as const) : muted ? ("muted" as const) : ("open" as const),
+            toggleMicrophone: () => {
+              if (!held) setMuted(!muted);
+            },
+            levels,
+            end: close,
+          }
+        : null,
     canOpenLive: Boolean(
       voiceStatus?.live &&
         !inGroup &&
@@ -167,7 +190,7 @@ export function useVoice({
     openLive,
     openCall: () => setMode({ kind: "call" }),
     close,
-    voiceDiscRef,
+    composerFocusRef,
     voiceButtonRef,
     voiceStatus,
     voiceStatusRefresh,
@@ -178,3 +201,34 @@ export function useVoice({
 }
 
 export type Voice = ReturnType<typeof useVoice>;
+
+export type LiveVoice = NonNullable<Voice["live"]>;
+
+/** Once one of these is loaded for a run, its cards say what it waits on: its status may be stale. */
+const CARD_OR_END: ReadonlySet<string> = new Set([
+  "assistant.ask",
+  "assistant.choice",
+  "effect.requested",
+  "run.finished",
+  "routine.finished",
+]);
+
+/** A secret is asked, or a card that cannot be read here waits: what is said must not be heard. */
+function waitsOnSecret(snapshot: ThreadState | null, view: ThreadView) {
+  const asksSecret = view.open.some(({ itemId }) => {
+    const item = view.rows.find((row) => row.item.id === itemId)?.item;
+    if (item?.kind === "effect" && item.card) return isSecretAskBlock(item.card);
+    if (item?.kind !== "message") return true;
+    return item.blocks.some(
+      (block) => block.kind === "ask" && block.status !== "answered" && isSecretAskBlock(block),
+    );
+  });
+  return (
+    asksSecret ||
+    activeThreadRuns(snapshot).some(
+      (run) =>
+        run.status === "waiting_input" &&
+        !snapshot?.entries.some((entry) => entry.runId === run.id && CARD_OR_END.has(entry.type)),
+    )
+  );
+}

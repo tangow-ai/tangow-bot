@@ -2474,7 +2474,7 @@ msgstr ""
 msgid "End call"
 msgstr ""
 
-#: src/pages/shell/thread-header.tsx:165
+#: src/pages/shell/voice-pill.tsx:36
 msgid "End voice"
 msgstr "Завершить голосовой режим"
 
@@ -3288,6 +3288,10 @@ msgstr "Переместить в"
 #: src/pages/CallView.tsx:408
 msgid "Mute"
 msgstr ""
+
+#: src/pages/shell/voice-pill.tsx:20
+msgid "Mute microphone"
+msgstr "Выключить микрофон"
 
 #: src/components/AskCard.tsx:441
 #: src/components/teach/SkillDraftCard.tsx:79

@@ -48,6 +48,7 @@ class FakePeer extends EventTarget {
 }
 
 let peer: FakePeer;
+let meter: { close: ReturnType<typeof vi.fn> };
 let speaker: { autoplay: boolean; srcObject: FakeStream | null };
 let track: FakeTrack;
 let sound: FakeTrack;
@@ -62,7 +63,7 @@ function open() {
   return { onReady, onEnd, session: openLiveVoice({ botId: "bot", onReady, onEnd }) };
 }
 
-async function openReady() {
+async function openAnswered() {
   const opened = open();
   await settle();
   peer.gathered();
@@ -73,9 +74,16 @@ async function openReady() {
   return opened;
 }
 
+async function openReady() {
+  const opened = await openAnswered();
+  peer.becomes("connected");
+  return opened;
+}
+
 function expectReleased() {
   expect(track.stop).toHaveBeenCalled();
   expect(peer.close).toHaveBeenCalled();
+  expect(meter.close).toHaveBeenCalledOnce();
   expect(speaker.srcObject).toBeNull();
   expect(live.mock.lastCall?.[1].signal.aborted).toBe(true);
 }
@@ -95,6 +103,17 @@ beforeEach(() => {
   vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
   vi.stubGlobal("RTCPeerConnection", FakePeer);
   vi.stubGlobal("MediaStream", FakeStream);
+  vi.stubGlobal(
+    "AudioContext",
+    class {
+      close = vi.fn();
+      createAnalyser = () => ({});
+      createMediaStreamSource = () => ({ connect: () => {} });
+      constructor() {
+        meter = this;
+      }
+    },
+  );
   vi.stubGlobal(
     "Audio",
     class {
@@ -180,6 +199,7 @@ describe("live voice session", () => {
   it("closes without reporting an end", async () => {
     const { session, onEnd } = await openReady();
     session.close();
+    session.close();
     await vi.advanceTimersByTimeAsync(60_000);
     expectReleased();
     expect(onEnd).not.toHaveBeenCalled();
@@ -200,22 +220,24 @@ describe("live voice session", () => {
     expect(live).not.toHaveBeenCalled();
   });
 
-  it("stays silent when closed while the answer is being applied", async () => {
-    let applied = () => {};
-    const { session, onReady } = open();
-    await settle();
-    peer.setRemoteDescription.mockReturnValueOnce(
-      new Promise<void>((resolve) => {
-        applied = resolve;
-      }),
-    );
-    peer.gathered();
-    await settle();
-    server.enqueue({ type: "ready", sdpAnswer: "answer" });
-    await settle();
-    session.close();
-    applied();
-    await settle();
+  it("is ready once the bot is connected, not when the server answers", async () => {
+    const { onReady } = await openAnswered();
+    expect(onReady).not.toHaveBeenCalled();
+    for (const state of ["connecting", "connected", "disconnected", "connected"] as const) {
+      peer.becomes(state);
+    }
+    expect(onReady).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["fails", () => peer.becomes("failed"), 1],
+    ["goes 30 seconds without a signal", () => vi.advanceTimersByTimeAsync(30_000), 1],
+    ["is closed by the person", (close: () => void) => close(), 0],
+  ])("releases a connection that never forms when it %s", async (_how, finish, ends) => {
+    const { session, onReady, onEnd } = await openAnswered();
+    await finish(session.close);
+    expectReleased();
+    expect(onEnd).toHaveBeenCalledTimes(ends);
     expect(onReady).not.toHaveBeenCalled();
   });
 

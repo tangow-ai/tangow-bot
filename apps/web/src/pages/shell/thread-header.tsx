@@ -11,6 +11,8 @@ import { desktopBridge } from "../../lib/desktop";
 import { WindowChrome } from "../WindowChrome";
 import type { BotPageView, Panel } from "./layout";
 import { botPageFor } from "./layout";
+import type { LiveVoice } from "./use-voice";
+import { VoiceControls } from "./voice-pill";
 
 // 32 px buttons in the 36 px glass capsule; chrome icons are full ink.
 const CAPSULE_BUTTON = "app-no-drag size-8 text-foreground aria-pressed:bg-accent";
@@ -38,7 +40,7 @@ export function ThreadHeader({
   setPanel,
   onOpenBotPage,
   refreshThread,
-  onEndVoice,
+  liveVoice,
   onVoice,
   voiceButtonRef,
   disabled,
@@ -55,7 +57,7 @@ export function ThreadHeader({
   setPanel: Dispatch<SetStateAction<Panel>>;
   onOpenBotPage: (view: BotPageView) => void;
   refreshThread: (id: string, signal?: AbortSignal) => Promise<ThreadSnapshot>;
-  onEndVoice?: () => void;
+  liveVoice?: LiveVoice | null;
   /** 1:1 conversations only — a group has no call, only the composer's dictation. */
   onVoice?: () => void;
   voiceButtonRef?: RefObject<HTMLButtonElement | null>;
@@ -106,10 +108,12 @@ export function ThreadHeader({
           <ChevronLeft size={20} strokeWidth={1.8} aria-hidden className="rtl:-scale-x-100" />
         </Link>
         <div
-          data-testid={onEndVoice ? "voice-pill" : undefined}
+          data-testid={liveVoice ? "voice-pill" : undefined}
           className={cn(
             "flex min-w-0 items-center",
-            onEndVoice && "rk-glass-control -ms-0.5 h-capsule gap-3 rounded-full p-0.5",
+            liveVoice
+              ? "rk-glass-control h-capsule gap-3 rounded-full p-0.5 md:-ms-0.5"
+              : "max-md:ms-0.5",
           )}
         >
           <button
@@ -126,7 +130,7 @@ export function ThreadHeader({
             }
             className={cn(
               "app-no-drag flex min-w-0 items-center gap-3",
-              onEndVoice
+              liveVoice
                 ? "rounded-full"
                 : "-mx-2 rounded-lg px-2 py-1 transition-colors enabled:hover:bg-muted",
             )}
@@ -157,18 +161,7 @@ export function ThreadHeader({
               />
             ) : null}
           </button>
-          {onEndVoice ? (
-            <Button
-              autoFocus
-              variant="roundIconSecondary"
-              size="roundIcon"
-              aria-label={t`End voice`}
-              onClick={onEndVoice}
-              className="app-no-drag relative size-8 animate-arrive after:absolute after:-inset-1.5"
-            >
-              <X size={16} strokeWidth={1.8} aria-hidden="true" />
-            </Button>
-          ) : null}
+          {liveVoice ? <VoiceControls voice={liveVoice} /> : null}
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
