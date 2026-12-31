@@ -77,7 +77,11 @@ describe("opening", () => {
     expect((await open()).sdpAnswer).toBe("fixture-answer");
     expect(steps()).toEqual(["create", "token", "exchange"]);
     const [create, token, exchange] = calls;
-    expect(create!.body).toMatchObject({ system_instruction: "Answer briefly", store: false });
+    expect(create!.body).toMatchObject({
+      system_instruction: "Answer briefly",
+      store: false,
+      tools: [{ name: "ask_backend" }],
+    });
     expect(create!.headers).toMatchObject({ "x-goog-api-key": "fixture-key" });
     const { expire_time } = token!.body as { expire_time: string };
     expect(Date.parse(expire_time) - Date.now()).toBeLessThanOrEqual(60_000);
@@ -96,8 +100,19 @@ describe("opening", () => {
   it.each([
     ["a refused session", { create: { status: 429, body: secrets.join() } }, 429, ["create"]],
     ["a redirect", { create: { status: 307 } }, 307, ["create"]],
-    ["a refused token", { token: { status: 403 } }, 403, ["create", "token"]],
-    ["an unusable answer", { exchange: { body: "{}" } }, 200, ["create", "token", "exchange"]],
+    ["a refused token", { token: { status: 403 } }, 403, ["create", "token", "delete"]],
+    [
+      "an oversized answer",
+      { create: { body: JSON.stringify({ id: "fixture-session", filler: "x".repeat(300_000) }) } },
+      200,
+      ["create"],
+    ],
+    [
+      "an unusable answer",
+      { exchange: { body: "{}" } },
+      200,
+      ["create", "token", "exchange", "delete"],
+    ],
   ])("reports only the status of %s", async (_, replies, status, made) => {
     const logs = captureLogs();
     const provider = await fakeProvider(replies);
@@ -105,24 +120,27 @@ describe("opening", () => {
     expect(error).toBeInstanceOf(LiveVoiceError);
     expect(error).toMatchObject({ status });
     expect(error).not.toHaveProperty("cause");
-    expect(provider.steps()).toEqual(made);
+    await vi.waitFor(() => expect(provider.steps()).toEqual(made));
     const written = inspect([error, logs.events], { depth: null, showHidden: true });
     for (const secret of secrets) expect(written).not.toContain(secret);
   });
 
   it.each([
     ["create", ["create"]],
-    ["token", ["create", "token"]],
-    ["exchange", ["create", "token", "exchange"]],
-  ] as const)("stops when aborted during %s", async (step, made) => {
-    const provider = await fakeProvider({ [step]: { silent: true } });
-    const controller = new AbortController();
-    const opening = expect(provider.open(controller.signal)).rejects.toThrow("aborted");
-    await vi.waitFor(() => expect(provider.steps()).toContain(step));
-    controller.abort();
-    await opening;
-    expect(provider.steps()).toEqual(made);
-  });
+    ["token", ["create", "token", "delete"]],
+    ["exchange", ["create", "token", "exchange", "delete"]],
+  ] as const)(
+    "stops when aborted during %s, and ends a session already created",
+    async (step, made) => {
+      const provider = await fakeProvider({ [step]: { silent: true } });
+      const controller = new AbortController();
+      const opening = expect(provider.open(controller.signal)).rejects.toThrow("aborted");
+      await vi.waitFor(() => expect(provider.steps()).toContain(step));
+      controller.abort();
+      await opening;
+      await vi.waitFor(() => expect(provider.steps()).toEqual(made));
+    },
+  );
 });
 
 describe("ending", () => {
@@ -134,12 +152,17 @@ describe("ending", () => {
     expect(headers).toMatchObject({ "x-goog-api-key": "fixture-key" });
   });
 
-  it("logs only the status when the provider refuses", async () => {
+  it.each([
+    ["refuses", { status: 500, body: secrets.join() }, "500"],
+    ["redirects, without following it", { status: 307 }, "307"],
+    ["never answers", { silent: true }, "could not end"],
+  ])("logs only the status when the provider %s", async (_, reply, status) => {
     const logs = captureLogs();
-    const { open } = await fakeProvider({ delete: { status: 500, body: secrets.join() } });
+    const { open, steps } = await fakeProvider({ delete: reply });
     await (await open()).remove();
+    expect(steps()).toEqual(["create", "token", "exchange", "delete"]);
     const written = inspect(logs.events, { depth: null });
-    expect(written).toContain("500");
+    expect(written).toContain(status);
     for (const secret of secrets) expect(written).not.toContain(secret);
   });
 });
