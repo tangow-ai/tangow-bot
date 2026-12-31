@@ -1,6 +1,9 @@
 import type {
   AdapterContext,
   AdapterDescriptor,
+  LiveVoiceEvent,
+  LiveVoiceRequest,
+  LiveVoiceSession,
   SpeechClip,
   VoiceCapabilities,
   VoiceInfo,
@@ -26,6 +29,65 @@ export const SCRIPTED_VOICE_CATALOG_ENTRY = {
 } as const;
 
 export class ScriptedVoiceProvider implements VoiceProvider {
+  constructor(
+    private readonly onOpen?: (push: (event: LiveVoiceEvent) => void) => void,
+    private readonly onAnswer?: (id: string, text: string) => void,
+  ) {}
+
+  async openLiveSession(
+    _request: LiveVoiceRequest,
+    { signal }: AdapterContext,
+  ): Promise<LiveVoiceSession> {
+    const { onAnswer } = this;
+    let closed = false;
+    const queue: LiveVoiceEvent[] = [];
+    let wake: (() => void) | undefined;
+
+    function close() {
+      closed = true;
+      signal.removeEventListener("abort", close);
+      wake?.();
+    }
+
+    function push(event: LiveVoiceEvent) {
+      if (closed) return;
+      queue.push(event);
+      wake?.();
+    }
+
+    async function* play() {
+      while (!closed) {
+        const event = queue.shift();
+        if (!event) {
+          await new Promise<void>((resolve) => {
+            wake = resolve;
+          });
+          wake = undefined;
+          continue;
+        }
+        if (event.type === "ended") close();
+        yield event;
+      }
+    }
+
+    if (signal.aborted) close();
+    else {
+      signal.addEventListener("abort", close);
+      this.onOpen?.(push);
+    }
+
+    return {
+      sdpAnswer: "scripted-answer",
+      events: play(),
+      async answer(id, text) {
+        if (!closed) onAnswer?.(id, text);
+      },
+      async close() {
+        close();
+      },
+    };
+  }
+
   describe(): AdapterDescriptor<VoiceCapabilities> {
     return {
       id: "scripted",
