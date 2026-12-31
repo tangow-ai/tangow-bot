@@ -4,7 +4,7 @@ Connect a coding agent such as Claude Code or Codex CLI to Tangow over MCP. You 
 
 ## Choose what the agent can do
 
-Both permissions start off. You can allow either one or both. If the client requests only one, you see only that switch.
+All three permissions start off. Choose any combination. Only the permissions the client requests appear. Reconnect an existing client to give it chat access.
 
 ### Read your memory
 
@@ -12,6 +12,20 @@ This permission (`tangow:memory`) covers all your spaces. It does not need a spa
 
 - `ask_memory` asks the same search agent your primary bot uses. It searches saved memories, including accessible channel memories, and past conversations. You get an answer and the sources the agent read. It needs an existing primary bot that can use remote memory. Each search can take up to 45 seconds and uses your configured search model, with the primary bot’s model as a fallback. Model usage may cost money and appears under the primary bot.
 - `read_messages` reads your direct conversation with one of your own bots by exact name or ID. It returns messages in chronological order and attachment names. Use `olderCursor` as `before` for the preceding page. It excludes channels, bots shared with you, reasoning, tool steps and exchanges between bots. Archived bots and bots restricted to local models are unavailable.
+
+Messages sent by connected software have `from: "agent"` and a `name` in `read_messages`. The client chooses its own name.
+
+### Talk to your primary bot
+
+With `tangow:chat`, an agent talks to your primary bot in its usual conversation. The bot can use your apps and bots across all spaces, even if you chose a single space to configure. **The bot can repeat anything it reads to the agent, even without memory access.** Only give chat access to software you trust.
+
+- `send_message` takes `text` and a new `requestId`. Retry with the same ID and text to get the same run. While the conversation is busy, a new request returns `busy` and leaves no message.
+- `wait_for_reply` takes the returned `runId` and waits up to 45 seconds. Call again while the state is `working`. Replies include visible messages from the work the bot delegated. The agent can only follow its own requests.
+- `stop_work` takes the same `runId` and stops that request and its delegated work. Your own conversation can continue separately.
+
+If the bot is `waiting`, the agent can use `send_message` to answer a simple question marked `answerWith: "send_message"`. Open Tangow for anything marked `tangow_app`, including approvals, drafts, secrets and computer takeover. Actions you always allow can happen without asking. Other sensitive actions require your approval even with automatic review on. The bot can still use its computer and browser without asking.
+
+Chat accepts text only. It cannot target another bot, post to a channel or start a routine directly. In the conversation, `via` shows the name the client gave itself. Older apps may omit it.
 
 ### Configure a space
 
@@ -27,13 +41,13 @@ With configuration access, agents that support MCP Skills (`io.modelcontextproto
 | `list_skills`, `read_skill`, `create_skill`, `update_skill` | Read skill descriptions, visibility and available Markdown bodies. Create or edit reusable instructions. Read-only skills cannot be edited. For skills on a shared volume, Tangow returns only metadata and an empty body. |
 | `get_team_design_guide` | Read guidance on designing a bot or a team: what to create, when to propose it to you first and how to write its instructions. |
 
-The agent cannot send messages, start a bot run, approve actions, delete or archive items, or manage credentials or connections. An active routine can run later at its scheduled time or when an event triggers it. Bot instructions and skills can influence what your bots do next.
+Configuration access alone cannot send messages, start a bot run, approve actions, delete or archive items, or manage credentials or connections. An active routine can run later at its scheduled time or when an event triggers it. Bot instructions and skills can influence what your bots do next.
 
 ## What leaves Tangow
 
 Only connect agents you trust. Your agent can send tool results to its model provider, including memory excerpts, direct messages, attachment names and any configuration you let it read. A memory search also sends the question and relevant evidence to the model you use in Tangow. It starts without chat context and adds nothing to a thread.
 
-Tangow masks known deployment secrets and registered agent secrets from your spaces in memory answers, sources and direct messages. **A secret pasted into a message and never registered can still be visible.** Keep secrets out of messages, bot instructions, routine prompts and skills.
+Tangow masks known deployment secrets and registered agent secrets from your spaces in memory answers, sources, direct messages and chat replies. **A secret pasted into a message and never registered can still be visible.** Keep secrets out of messages, bot instructions, routine prompts and skills.
 
 ## Before you connect
 
@@ -71,7 +85,7 @@ You can also run `/mcp` in Claude Code, pick the server and sign in from there. 
 codex mcp add tangow --url https://tangow.example.com/mcp
 ```
 
-Both CLIs request the two permissions advertised by Tangow and `offline_access` for refresh tokens. Choose only the permissions you want when you sign in. Run `codex mcp login tangow` only if the browser did not open or you want to reconnect.
+Both CLIs request the permissions advertised by Tangow and `offline_access` for refresh tokens. Choose only the permissions you want when you sign in. Run `codex mcp login tangow` only if the browser did not open or you want to reconnect.
 
 ### Cursor desktop
 
@@ -87,7 +101,7 @@ Ask the agent to run `list_bots` for the space you chose, or use `ask_memory` to
 
 ## Revoke access
 
-Open Settings → External agents on web, desktop or mobile. Select the agent, choose Revoke access and confirm with Revoke. The client's next call fails right away.
+Open Settings → External agents on web, desktop or mobile. Select the agent, choose Revoke access and confirm with Revoke. The client's next call fails right away. A pending wait ends when it detects the revocation.
 
 - Reconnecting a client can register it again as a new app. Revoke the old entry separately.
 - Each approval is interactive. Nothing connects without you in the browser.

@@ -550,6 +550,7 @@ export async function createApp(
   // It shares the web origin with OAuth discovery, so neither is served when that origin is split.
   if (oauthEnabled) {
     await mountMcp(app, {
+      chat: { jobs, events, sandbox, sessionLog },
       memory: harness,
       grants,
       router,

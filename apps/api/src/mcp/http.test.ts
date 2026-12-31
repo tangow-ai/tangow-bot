@@ -12,6 +12,7 @@ const BASE = `Bearer resource_metadata="${METADATA}"`;
 const OK: McpGrantResult = {
   status: 200,
   grantId: "grant-1",
+  clientName: null,
   userId: "user-1",
   spaceId: "space-1",
   email: "ana@tangow.test",
@@ -36,6 +37,7 @@ async function mounted(lookup: (token: string) => Promise<McpGrantResult> = asyn
   const app = new Hono();
   await mountMcp(app, {
     grants,
+    chat: {} as import("./conversation.js").ChatDeps,
     memory: {} as import("./memory.js").MemoryAccess,
     router: {} as ReturnType<typeof createRouter>,
     trusted: (origin) => origin === "https://tangow.example.com",
@@ -277,7 +279,7 @@ describe("MCP endpoint requests", () => {
     const body = await initialized.json();
     expect(body.result).toMatchObject({
       serverInfo: { name: "tangow", version: expect.any(String) },
-      instructions: expect.stringContaining("cannot send a message"),
+      instructions: expect.any(String),
     });
     const notified = await send({
       body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
