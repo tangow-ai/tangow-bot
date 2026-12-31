@@ -227,7 +227,7 @@ export function liveVoiceReply(blocks: MessageBlock[]): string {
   const suffix = `… ${referral}`;
   const available = limit - suffix.length;
   const space = text.lastIndexOf(" ", available);
-  const cut = space > 0 ? space : available;
+  const cut = space >= limit / 2 ? space : available;
   return text.slice(0, cut) + suffix;
 }
 

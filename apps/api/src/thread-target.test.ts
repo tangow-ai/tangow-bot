@@ -1792,11 +1792,14 @@ describe("sendThreadMessage", () => {
       },
       actor,
       target,
-      { text: "@everyone Kyoto works, keep going", clientNonce: "nonce-group-ask" },
+      { text: "@everyone Kyoto works, keep going", voice: true, clientNonce: "nonce-group-ask" },
     );
 
     // bot-a's ask resolves in place; bot-b, already queued, is steered — no CONFLICT anywhere.
     expect(result).toMatchObject({ runIds: ["run-a-waiting", "run-b-queued"] });
+    expect(tx.task.updateMany.mock.calls[0]?.[0].data.prompt).toMatch(
+      /microphone.*clear yes settles it.\n\n@everyone Kyoto works, keep going/,
+    );
     expect(tx.run.updateMany).toHaveBeenCalledWith({
       where: {
         id: "run-a-waiting",
@@ -2324,7 +2327,7 @@ describe("sendThreadMessage", () => {
     }
   });
 
-  it("persists the quote excerpt on a group send", async () => {
+  it("persists the quote excerpt and the voice mark on a group send", async () => {
     const tx = {
       thread: { findUniqueOrThrow: vi.fn().mockResolvedValue(THREAD) },
       sessionEntry: {
@@ -2382,6 +2385,7 @@ describe("sendThreadMessage", () => {
       target,
       {
         text: "why this?",
+        voice: true,
         replyToMessageId: "parent",
         replyQuote: "just this span",
         clientNonce: "nonce-1",
@@ -2389,6 +2393,10 @@ describe("sendThreadMessage", () => {
     );
 
     expect(result).toMatchObject({ runId: "run-1", taskId: "task-1" });
+    expect(sentMessages()[0]?.payload).toMatchObject({ voice: true });
+    expect(tx.task.create.mock.calls[0]?.[0].data.prompt).toMatch(
+      /microphone.*clear yes settles it.\n\nwhy this\?$/,
+    );
     expect(sentMessages()[0]!.payload.replyTo).toEqual({
       entryId: "parent",
       quote: "just this span",
