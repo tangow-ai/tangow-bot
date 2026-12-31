@@ -13,6 +13,39 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: src/pages/model-settings/memory-model-setting.tsx:66
+msgid "At night"
+msgstr "Por la noche"
+
+#: src/pages/model-settings/memory-model-setting.tsx:61
+msgid "Review every night"
+msgstr "Revisar cada noche"
+
+#: src/pages/model-settings/memory-model-setting.tsx:74
+msgid "Reviewing now"
+msgstr "Revisando"
+
+#. placeholder {0}: review.date
+#: src/pages/model-settings/memory-model-setting.tsx:74
+msgid "Last review {0}"
+msgstr "Última revisión el {0}"
+
+#: src/pages/model-settings/memory-model-setting.tsx:71
+msgid "Last review failed"
+msgstr "Error en la última revisión"
+
+#: src/pages/MemoryLines.tsx:83
+msgid "Removed {count}"
+msgstr "Eliminados ({count})"
+
+#: src/pages/MemoryLines.tsx:94
+msgid "Removed {date}"
+msgstr "Eliminado el {date}"
+
+#: src/pages/MemoryLines.tsx:96
+msgid "Restore {text}"
+msgstr "Restaurar {text}"
+
 #: src/pages/model-settings/memory-model-setting.tsx:16
 msgid "Each bot's own"
 msgstr "El de cada bot"
@@ -2906,6 +2939,14 @@ msgstr "Memoria"
 #: src/pages/KnowledgeSection.tsx:215
 msgid "Memory changed elsewhere. Your edits weren’t saved."
 msgstr "La memoria se modificó en otro lugar. No se guardaron tus cambios."
+
+#: src/pages/usage-settings.tsx:49
+msgid "Memory review"
+msgstr "Revisión de la memoria"
+
+#: src/pages/usage-settings.tsx:50
+msgid "Memory search"
+msgstr "Búsqueda en la memoria"
 
 #: src/pages/shell/composer-pickers.tsx:149
 msgid "Mentions"

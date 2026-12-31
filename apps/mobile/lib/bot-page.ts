@@ -45,7 +45,13 @@ export type BotPatch = Partial<
  * What every part of the page works on: the bot, whose saves these are, whether it may change, and
  * whether it is the person's primary bot, which only talks to them and other Tangow bots.
  */
-export type BotPageContext = { bot: Bot; userId: string; readOnly: boolean; primary: boolean };
+export type BotPageContext = {
+  bot: Bot;
+  userId: string;
+  readOnly: boolean;
+  primary: boolean;
+  supportsRemoved: boolean;
+};
 
 export function readBotPage(botId: string): Promise<void> {
   return botRecords.read(botId, () => rpc<Bot>("bots/get", { botId }));
@@ -270,6 +276,7 @@ export function useBotPageContext(botId: string): BotPageContext | null {
         userId: me.userId,
         readOnly: bot.archivedAt != null,
         primary: bot.id === me.primaryBotId,
+        supportsRemoved: bot.isOwner && me.dreamOn !== undefined,
       }
     : null;
 }

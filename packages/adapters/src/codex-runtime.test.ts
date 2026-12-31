@@ -43,7 +43,7 @@ it.each([
 type Tool = { name?: string; type: string; description?: string; tools?: Tool[] };
 type ResponsesBody = {
   tools?: Tool[];
-  input: { tools?: Tool[]; call_id?: string; output?: string }[];
+  input: { tools?: Tool[]; call_id?: string; output?: string | { text: string }[] }[];
 };
 
 function advertisedTools(body: ResponsesBody) {
@@ -261,7 +261,11 @@ it.skipIf(!existsSync(codexBinary() ?? ""))(
         "read_mcp_resource",
       ]),
     );
-    const output = (n: number) => requests[n]?.input.at(-1)?.output as { text: string }[];
+    const output = (n: number) => {
+      const result = requests[n]?.input.at(-1)?.output;
+      if (!Array.isArray(result)) throw new Error("Missing code output");
+      return result;
+    };
     expect(JSON.parse(output(1)[1]!.text)).toEqual([
       "apply_patch",
       "clock__curr_time",

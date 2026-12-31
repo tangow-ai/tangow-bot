@@ -272,7 +272,7 @@ async function loadConnectedModels(
         hasImages,
         defaultAcceptsImages: await imageCapability(defaultCredential),
       },
-      classify,
+      typeof classify === "string" ? async () => ({ category: classify }) : classify,
     );
     if ("error" in selection) return selection;
     const model = await connectedModel(

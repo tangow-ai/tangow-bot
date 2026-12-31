@@ -8,7 +8,7 @@ import {
   setDreamOn,
 } from "@tangow/adapters";
 import { activeMemory, createDb, createThreadMessage, sendUserMessage } from "@tangow/db";
-import { MarkdownMemoryStore, writeNightMemory } from "@tangow/memory";
+import { MarkdownMemoryStore, restoreMemory, writeNightMemory } from "@tangow/memory";
 import { afterAll, beforeAll, expect, it, onTestFinished, vi } from "vitest";
 import {
   loadAgentMemoryContext,
@@ -70,8 +70,12 @@ async function fixture(label: string) {
   const jobs = { enqueue: vi.fn(), cancel: vi.fn(), close: vi.fn() };
   const toggle = (on: boolean) => setDreamOn({ prisma, jobs }, userId, on);
   const runs: AgentRunRequest[] = [];
+  const decisionProviders = { resolve: vi.fn(async () => null) };
   const runtime: AgentRuntime = new ScriptedAgentRuntime();
-  async function night(step?: (request: AgentRunRequest) => Promise<void>) {
+  async function night(
+    step?: (request: AgentRunRequest) => Promise<void>,
+    shutdownSignal?: AbortSignal,
+  ) {
     runtime.run = async function* (request) {
       runs.push(request);
       await step?.(request);
@@ -85,11 +89,29 @@ async function fixture(label: string) {
       yield { type: "done", text: "private result" };
     };
     await memoryNight(
-      { prisma, secretStore: new EncryptedSecretStore("fixture"), runtime },
+      {
+        prisma,
+        secretStore: new EncryptedSecretStore("fixture"),
+        runtime,
+        shutdownSignal,
+        decisionProviders,
+      },
       userId,
     );
   }
-  return { ...main, userId, actor, addBot, addSpace, jobs, toggle, night, runs, runtime };
+  return {
+    ...main,
+    userId,
+    actor,
+    addBot,
+    addSpace,
+    jobs,
+    toggle,
+    night,
+    runs,
+    runtime,
+    decisionProviders,
+  };
 }
 
 it("does nothing by default, schedules at local 3am and starts without a real note", async () => {
@@ -107,7 +129,7 @@ it("does nothing by default, schedules at local 3am and starts without a real no
   expect(f.jobs.enqueue).toHaveBeenCalledWith(
     expect.objectContaining({ name: "memory.night", payload: { userId: f.userId } }),
   );
-  await scheduleMemoryNights({ prisma, jobs: f.jobs }, new Date("2026-04-04T17:59:30Z"));
+  await scheduleMemoryNights({ prisma, jobs: f.jobs }, new Date("2026-04-04T03:30:00Z"));
   expect(f.jobs.enqueue).toHaveBeenLastCalledWith(
     expect.objectContaining({ availableAt: new Date("2026-04-04T18:00Z") }),
   );
@@ -123,18 +145,21 @@ it("does nothing by default, schedules at local 3am and starts without a real no
   ]);
 });
 
-it("resumes a failed batch, without steering a live send, seeing the future or delaying another bot", async () => {
+it("drains a fixed conversation in batches without steering a live send or seeing the future", async () => {
   const f = await fixture("batch");
-  const other = await f.addBot("-b");
   await f.toggle(true);
-  await other.send("Keep going");
   const first = await f.send("Use red");
-  for (let i = 1; i < 50; i++) await f.send(`Next ${i}`);
+  for (let i = 1; i < 119; i++) await f.send(`Next ${i}`);
   const last = await f.send("Future");
+  await prisma.memory.create({
+    data: { ...f.target, id: "batch", text: "No blue", hiddenAt: new Date() },
+  });
+  await prisma.memoryDocument.create({
+    data: { ...f.target, scope: "bot", path: "MEMORY.md", content: "Use green\nDraft" },
+  });
   const outcomes: unknown[] = [];
-  const save = { about: "bot", content: "Use red", because: first.id };
   await f.night(async (r) => {
-    if (r.botId !== f.botId) return;
+    if (f.runs.length !== 1) return;
     const live = await sendUserMessage(prisma, {
       ...f.target,
       threadId: f.threadId,
@@ -144,13 +169,16 @@ it("resumes a failed batch, without steering a live send, seeing the future or d
     });
     outcomes.push(
       live.runId,
-      await r.executeTool!("remember", save, "1"),
+      await r.executeTool!(
+        "remember",
+        { about: "bot", content: "Use green", fromNote: "Use green" },
+        "1",
+      ),
       await r.executeTool!("memory_read", { id: last.id }, "2"),
       await r.executeTool!("memory_grep", { pattern: "Future|Hello", in: "conversations" }, "3"),
-      await r.executeTool!("remember", { ...save, because: last.id }, "4"),
+      await r.executeTool!("remember", { about: "bot", content: "Future", because: last.id }, "4"),
       await r.executeTool!("shell", {}, "5"),
     );
-    throw new Error("interrupted");
   });
   expect(outcomes).toMatchObject([
     expect.any(String),
@@ -160,29 +188,210 @@ it("resumes a failed batch, without steering a live send, seeing the future or d
     { error: expect.any(String) },
     { error: expect.any(String) },
   ]);
-  expect(await f.cursor()).toBeNull();
-  expect(await other.cursor()).toBe(0);
   expect(await prisma.run.findMany({ where: f.target })).toMatchObject([
     { status: "queued", id: outcomes[0] },
   ]);
   expect(await prisma.steeringMessage.count({ where: { botId: f.botId } })).toBe(0);
-  await f.night(async (r) => {
-    outcomes.push(await r.executeTool!("remember", save, "6"));
-  });
-  expect(outcomes.at(-1)).toMatchObject({ created: false });
-  expect(await prisma.memory.count({ where: f.target })).toBe(1);
-  expect(await f.cursor()).toBe(49);
-  await f.night();
-  expect(JSON.parse(f.runs.at(-1)!.prompt)).toMatchObject({
+  const batches = f.runs.map((r) => JSON.parse(r.prompt));
+  expect(batches.map((b) => b.messages.length)).toEqual([50, 50, 20]);
+  expect(batches[0].messages[0].id).toBe(first.id);
+  expect(batches[1]).toMatchObject({
+    memories: [{ text: "Use green" }],
+    oldNote: "Draft",
     alreadyRead: [
       { text: "Next 46" },
       { text: "Next 47" },
       { text: "Next 48" },
       { text: "Next 49" },
     ],
-    messages: [{ text: "Future" }, { text: "Hello" }],
   });
-  expect(await f.cursor()).toBe(51);
+  expect(batches[2].messages.at(-1).id).toBe(last.id);
+  for (const batch of batches) expect(batch.deleted).toEqual(["No blue"]);
+  expect(await f.cursor()).toBe(119);
+  expect(await prisma.memory.findUnique({ where: { id: "batch" } })).toBeNull();
+  await f.night();
+  expect(JSON.parse(f.runs.at(-1)!.prompt).messages).toMatchObject([{ text: "Hello" }]);
+});
+
+it("resumes at the second size-limited batch after failure and lets the next bot run", async () => {
+  const f = await fixture("size");
+  const other = await f.addBot("-b");
+  await f.toggle(true);
+  await other.send("Keep going");
+  await f.send("a".repeat(60000));
+  const second = await f.send("b".repeat(40001));
+  await f.send("c".repeat(110000));
+  const save = { about: "bot", content: "Use red", because: second.id };
+  const writes: unknown[] = [];
+  await f.night(async (r) => {
+    if (r.botId !== f.botId || f.runs.length !== 2) return;
+    writes.push(await r.executeTool!("remember", save, "save"));
+    throw new Error("interrupted");
+  });
+  expect(await f.cursor()).toBe(0);
+  expect(await other.cursor()).toBe(0);
+  await expect(
+    f.runs[1]!.executeTool!("remember", { ...save, content: "Late" }, "late"),
+  ).rejects.toThrow();
+  await f.night(async (r) => {
+    if (JSON.parse(r.prompt).messages[0].id === second.id)
+      writes.push(await r.executeTool!("remember", save, "retry"));
+  });
+  expect(writes).toMatchObject([{ created: true }, { created: false }]);
+  expect(await prisma.memory.count({ where: { ...f.target, ...activeMemory } })).toBe(1);
+  const batches = f.runs
+    .filter((r) => r.botId === f.botId)
+    .map((r) => JSON.parse(r.prompt).messages);
+  expect(batches.map((batch) => batch.map((m: { text: string }) => m.text.length))).toEqual([
+    [60000],
+    [40001],
+    [40001],
+    [100000],
+  ]);
+  expect(await f.cursor()).toBe(2);
+});
+
+it("stops before the next batch and bot when switched off mid-night", async () => {
+  const f = await fixture("stop");
+  const other = await f.addBot("-b");
+  await f.send("a".repeat(100000));
+  await f.send("One");
+  await other.send("Two");
+  await f.toggle(true);
+  await f.night(() => f.toggle(false));
+  expect(f.runs).toHaveLength(1);
+  expect(await other.cursor()).toBeNull();
+});
+
+it("moves on when a runtime ignores its deadline", async () => {
+  const f = await fixture("timeout");
+  const other = await f.addBot("-b");
+  await f.send("One");
+  await other.send("Two");
+  await f.toggle(true);
+  const deadline = new AbortController();
+  const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(deadline.signal);
+  onTestFinished(() => timeout.mockRestore());
+  await f.night(async (r) => {
+    if (r.botId !== f.botId) return;
+    deadline.abort();
+    await new Promise(() => {});
+  });
+  expect(await f.cursor()).toBeNull();
+  expect(await other.cursor()).toBe(0);
+}, 5000);
+
+it("reads main-session questions, replies and run facts as context, never as the person's proof", async () => {
+  const f = await fixture("context");
+  await f.toggle(true);
+  const { botId, sessionId, threadId } = f;
+  const recap = {
+    recap: {
+      state: "available",
+      facts: {
+        version: 1,
+        results: ["Printed"],
+        decisions: ["Used blue"],
+        limits: ["No proof"],
+        references: [],
+      },
+    },
+  };
+  const reply = (entryId: string, text: string, quote?: string) => ({
+    source: "app",
+    replyTo: { entryId, quote },
+    blocks: [{ kind: "text", text }],
+  });
+  const task = await prisma.task.create({
+    data: { ...f.target, threadId, prompt: "", status: "completed" },
+  });
+  const peer = await prisma.run.create({
+    data: {
+      ...f.target,
+      threadId,
+      taskId: task.id,
+      status: "completed",
+      trigger: "bot_message",
+    },
+  });
+  await prisma.conversationSession.create({
+    data: {
+      id: "child",
+      parentSessionId: sessionId,
+      spaceId: f.actor.spaceId,
+      kind: "routine",
+    },
+  });
+  const options = [
+    { id: "a", letter: "A", label: "Red" },
+    { id: "b", letter: "B", label: "Blue" },
+  ];
+  await prisma.sessionEntry.createMany({
+    data: [
+      {
+        id: "ask",
+        type: "assistant.ask",
+        payload: {
+          block: {
+            kind: "ask",
+            text: "Stock?",
+            questions: [{ id: "stock", question: "Paper?", options }],
+          },
+        },
+      },
+      { id: "answer", type: "user.message", payload: { ...reply("ask", "Blue"), source: "card" } },
+      {
+        id: "choice",
+        type: "assistant.choice",
+        payload: { block: { kind: "choice", question: "Ink?", options } },
+      },
+      {
+        id: "outside",
+        type: "bot.text",
+        payload: { blocks: [{ kind: "choice", question: "Cover?", options }] },
+      },
+      { id: "pick", type: "user.message", payload: reply("choice", "B") },
+      { id: "facts", type: "run.recap", payload: recap },
+      { id: "result", type: "routine.finished", payload: { result: "Proof is ready" } },
+      { id: "selection", type: "user.message", payload: reply("result", "Check it", "Proof") },
+      { id: "reaction", type: "user.message", payload: reply("result", "👍") },
+      { id: "rewound", type: "routine.finished", payload: { result: "Removed" } },
+      { id: "rewind", type: "rewind", parentId: "reaction", payload: {} },
+      {
+        id: "missing",
+        type: "run.recap",
+        payload: { recap: { state: "missing", reason: "absent" } },
+      },
+      { id: "empty", type: "routine.finished", payload: {} },
+      { id: "foreign-recap", type: "run.recap", botId: "other", payload: recap },
+      { id: "peer", type: "run.recap", runId: peer.id, payload: recap },
+      { id: "child-entry", type: "run.recap", sessionId: "child", payload: recap },
+      { id: "reasoning", type: "assistant.reasoning", payload: { text: "omit" } },
+      { id: "tool", type: "tool.result", payload: { text: "omit" } },
+    ].map((entry, seq) => ({ sessionId, botId, seq, ...entry })),
+  });
+  const results: unknown[] = [];
+  await f.night(async (r) => {
+    for (const because of ["ask", "choice", "facts", "result", "answer"])
+      results.push(
+        await r.executeTool!("remember", { about: "bot", content: "Blue paper", because }, because),
+      );
+  });
+  expect(JSON.parse(f.runs[0]!.prompt).messages).toMatchObject([
+    { author: "bot", text: expect.stringMatching(/Paper.*Red.*Blue/) },
+    { author: "person", text: "Blue", replyTo: "ask" },
+    { author: "bot", text: expect.stringMatching(/Ink.*A.*Red.*B.*Blue/s) },
+    { author: "bot", text: expect.stringMatching(/Cover.*Red.*Blue/s) },
+    { author: "person", text: "B", replyTo: "choice" },
+    { author: "bot", text: expect.stringMatching(/Printed.*Used blue.*No proof/s) },
+    { author: "bot", text: "Proof is ready" },
+    { author: "person", text: "Check it", replyTo: "result", quote: "Proof" },
+    { author: "person", text: "👍", replyTo: "result" },
+  ]);
+  expect(results).toMatchObject([
+    ...Array(4).fill({ error: expect.any(String) }),
+    { created: true },
+  ]);
 });
 
 it("checks authors and audience, serializes competing edits and inherits only the winning evidence", async () => {
@@ -317,6 +526,9 @@ it("hides whole histories and ended rows across reads, purges after success or o
   await deleteMemory(prisma, f.actor, "personal", true);
   expect((await accountMemories(prisma, f.actor)).flatMap((g) => g.records)).toEqual([]);
   expect(await listMemories(prisma, f.actor, f.botId)).toEqual([]);
+  expect(await listMemories(prisma, f.actor, f.botId, true)).toMatchObject([{ id: "past" }]);
+  for (const id of ["hidden", "prior"])
+    await expect(restoreMemory(prisma, f.actor, id)).rejects.toThrow();
   expect(await exportMemories(prisma, f.actor)).toEqual([]);
   expect(
     await loadAgentMemoryContext(store, { id: f.botId, userId: f.userId }, context, {
@@ -345,15 +557,44 @@ it("hides whole histories and ended rows across reads, purges after success or o
       ),
     ).rejects.toMatchObject({ current: undefined });
   }
-  await f.night(async (r) => {
-    if (r.botId !== other.botId) throw new Error("offline");
+  await f.send("One");
+  await other.send("Two");
+  const archived = await f.addBot("-old");
+  await prisma.bot.update({ where: { id: archived.botId }, data: { archivedAt: new Date() } });
+  await prisma.memory.createMany({
+    data: [
+      { ...archived.target, id: "archived", text, hiddenAt: new Date() },
+      {
+        ...f.target,
+        id: "expired",
+        text: "old deletion",
+        hiddenAt: new Date(Date.now() - 31 * 86400000),
+      },
+    ],
   });
-  expect(f.runs.map((r) => JSON.parse(r.prompt).deleted)).toEqual([
+  await f.night(async () => {
+    throw new Error("offline");
+  });
+  const hidden = async () =>
+    (
+      await prisma.memory.findMany({
+        where: { userId: f.userId, hiddenAt: { not: null } },
+        orderBy: { id: "asc" },
+      })
+    ).map((m) => m.id);
+  expect(await hidden()).toEqual(["hidden", "personal"]);
+  await f.night(async (r) => {
+    if (r.botId === other.botId) throw new Error("offline");
+    await prisma.memory.create({ data: { ...f.target, id: "during", text, hiddenAt: new Date() } });
+  });
+  expect(f.runs.slice(-2).map((r) => JSON.parse(r.prompt).deleted.sort())).toEqual([
     [text, "personal deletion"],
     ["personal deletion"],
   ]);
+  expect(await hidden()).toEqual(["during", "personal"]);
   await f.night();
-  expect(JSON.parse(f.runs.at(-1)!.prompt).deleted).toEqual([text]);
+  expect(f.runs).toHaveLength(5);
+  expect(JSON.parse(f.runs.at(-1)!.prompt).deleted).toEqual(["personal deletion"]);
   expect(await prisma.memory.findMany({ where: { userId: f.userId } })).toMatchObject([
     { id: "past" },
   ]);
@@ -378,6 +619,12 @@ it("limits every harness to memory calls and skips inaccessible, archived and sh
   await f.send("First");
   const claude = await f.addBot("-b");
   const codex = await f.addBot("-c");
+  const offline = await f.addBot("-0");
+  await offline.send("Only use the selected connection");
+  await prisma.bot.update({
+    where: { id: offline.botId },
+    data: { modelProvider: "openai-compatible", modelId: "unavailable" },
+  });
   const archived = await f.addBot("-d");
   const shared = await f.addBot("-e");
   await f.addSpace("left");
@@ -398,6 +645,7 @@ it("limits every harness to memory calls and skips inaccessible, archived and sh
   await f.night(async (r) => {
     refused.push(await r.executeTool!("message_user", { text: "Hi" }, "call"));
   });
+  expect(await offline.cursor()).toBeNull();
   expect(f.runs.map((r) => r.botId)).toEqual([f.botId, claude.botId, codex.botId]);
   for (const run of f.runs)
     expect(run.tools.map((t) => t.name).sort()).toEqual([
@@ -407,4 +655,179 @@ it("limits every harness to memory calls and skips inaccessible, archived and sh
       "retire",
     ]);
   expect(refused).toEqual(Array(3).fill({ error: "Unavailable" }));
+});
+
+it("reports partial failure, coalesces retries and leaves an interrupted review unfinished", async () => {
+  const f = await fixture("retry");
+  const other = await f.addBot("-b");
+  await f.send("First");
+  await other.send("Second");
+  const status = () => prisma.user.findUniqueOrThrow({ where: { id: f.userId } });
+  const running = { nightStartedAt: expect.any(Date), nightEndedAt: null, nightFailed: false };
+  await f.toggle(true);
+  expect(await status()).toMatchObject(running);
+  await f.night(async (r) => {
+    if (r.botId === f.botId) throw new Error("Offline");
+  });
+  expect(await other.cursor()).toBe(0);
+  expect(await status()).toMatchObject({ nightEndedAt: expect.any(Date), nightFailed: true });
+  await Promise.all([f.toggle(true), f.toggle(true)]);
+  expect(f.jobs.enqueue).toHaveBeenCalledTimes(2);
+  expect(await status()).toMatchObject(running);
+  const shutdown = new AbortController();
+  await expect(f.night(async () => shutdown.abort(), shutdown.signal)).rejects.toMatchObject({
+    name: "AbortError",
+  });
+  expect(await status()).toMatchObject(running);
+  await f.night();
+  expect(await f.cursor()).toBe(0);
+  expect(await status()).toMatchObject({ nightEndedAt: expect.any(Date), nightFailed: false });
+});
+
+it("reviews automatic bots on Everyday without a decision connection and honors fixed models", async () => {
+  const f = await fixture("auto");
+  const { userId, spaceId } = f.actor;
+  const secret = await new EncryptedSecretStore("fixture").put("fixture-key", {
+    ...f.actor,
+    traceId: "test",
+    operationId: "test",
+    signal: new AbortController().signal,
+  });
+  await prisma.secret.create({ data: { ...secret, kind: "model", userId } });
+  const credential = await prisma.userModelCredential.create({
+    data: { userId, provider: "anthropic", label: "Test", secretId: secret.id },
+  });
+  await prisma.spaceMember.update({ where: { id: spaceId }, data: { modelAuto: true } });
+  await prisma.spaceModelCategory.create({
+    data: { userId, spaceId, credentialId: credential.id, category: "everyday", modelId: "daily" },
+  });
+  const { transport } = harnessRegistry["claude-code"];
+  if (transport.kind !== "controller") throw new Error("Missing CLI");
+  vi.spyOn(transport, "create").mockReturnValue(f.runtime);
+  onTestFinished(() => vi.restoreAllMocks());
+  for (const modelId of ["auto", "opus"]) {
+    const bot = await f.addBot(`-${modelId}`);
+    await prisma.bot.update({
+      where: { id: bot.botId },
+      data: { modelProvider: "claude-code", modelId },
+    });
+    await bot.send("Review this");
+  }
+  await f.send("Review this");
+  await f.toggle(true);
+  await f.night();
+  expect(f.runs.map((r) => r.model.id)).toEqual(["daily", "sonnet", "opus"]);
+  expect(f.decisionProviders.resolve).not.toHaveBeenCalled();
+});
+
+it("keeps a local bot local and never falls back from an unavailable review model", async () => {
+  const f = await fixture("model");
+  const { userId, spaceId } = f.actor;
+  const local = await f.addBot("-local");
+  const key = await new EncryptedSecretStore("fixture").put(
+    JSON.stringify({ kind: "openai_compatible", baseUrl: "http://127.0.0.1" }),
+    { ...f.actor, traceId: "test", operationId: "test", signal: new AbortController().signal },
+  );
+  await prisma.secret.create({ data: { ...key, kind: "model", userId } });
+  const provider = "openai-compatible";
+  const credential = await prisma.userModelCredential.create({
+    data: { userId, provider, label: "Local", secretId: key.id },
+  });
+  await prisma.spaceModelPreference.create({
+    data: { userId, spaceId, credentialId: credential.id, modelId: "local" },
+  });
+  await prisma.bot.update({
+    where: { id: local.botId },
+    data: { modelProvider: provider, modelId: "local" },
+  });
+  const { models, transport } = harnessRegistry["claude-code"];
+  if (models.kind !== "managed" || transport.kind !== "controller") throw new Error("Missing CLI");
+  const access = vi.spyOn(models, "access").mockResolvedValue({});
+  vi.spyOn(transport, "create").mockReturnValue(f.runtime);
+  onTestFinished(() => vi.restoreAllMocks());
+  await prisma.user.update({
+    where: { id: userId },
+    data: { nightModelProvider: "claude-code", nightModelId: "sonnet" },
+  });
+  await f.toggle(true);
+  await f.send("First");
+  await local.send("Private");
+  await f.night();
+  expect(f.runs.map((r) => r.model.id)).toEqual(["sonnet", "local"]);
+  access.mockResolvedValue({ error: "Unavailable" });
+  await f.send("Second");
+  await f.night();
+  expect(f.runs).toHaveLength(2);
+  expect(await f.cursor()).toBe(0);
+  expect((await prisma.user.findUniqueOrThrow({ where: { id: userId } })).nightFailed).toBe(true);
+});
+
+it("only lets the bot owner recover retired note lines, preserving their date and empty source", async () => {
+  const f = await fixture("retire");
+  const peer = await fixture("visitor");
+  const visitor = { ...peer.actor, spaceId: f.actor.spaceId };
+  const text = "Draft due Friday";
+  const lines = [`- ${text}`, "  * Print two copies", "+ - Keep this dash"];
+  await prisma.memory.create({ data: { ...f.target, id: "original", text } });
+  const note = await prisma.memoryDocument.create({
+    data: {
+      ...f.target,
+      scope: "bot",
+      path: "MEMORY.md",
+      content: lines.join("\n"),
+      createdAt: new Date("2025-01-01"),
+    },
+  });
+  const message = await f.send("Cancel the draft");
+  await f.toggle(true);
+  await f.night(async (r) => {
+    await Promise.all(
+      lines.map((fromNote) =>
+        r.executeTool!("retire", { fromNote, because: message.id }, fromNote),
+      ),
+    );
+  });
+  expect((await prisma.memoryDocument.findUniqueOrThrow({ where: { id: note.id } })).content).toBe(
+    "",
+  );
+  const removed = await listMemories(prisma, f.actor, f.botId, true);
+  expect(removed.map((row) => row.text).sort()).toEqual([
+    "- Keep this dash",
+    text,
+    "Print two copies",
+  ]);
+  const { id } = removed.find((row) => row.text === text)!;
+  const print = removed.find((row) => row.text === "Print two copies")!;
+  expect(print).toMatchObject({ endedAt: expect.any(String), canDelete: false });
+  await prisma.memory.create({
+    data: { ...f.target, id: "visitor", userId: visitor.userId, text, endedAt: new Date() },
+  });
+  expect(await listMemories(prisma, visitor, f.botId, true)).toEqual([]);
+  for (const foreignId of [id, "visitor"])
+    await expect(restoreMemory(prisma, visitor, foreignId)).rejects.toThrow();
+  await restoreMemory(prisma, f.actor, id);
+  expect(await listMemories(prisma, f.actor, f.botId)).toMatchObject([{ id: "original", text }]);
+  await restoreMemory(prisma, f.actor, print.id);
+  expect(await listMemories(prisma, f.actor, f.botId)).toContainEqual(
+    expect.objectContaining({
+      id: print.id,
+      text: print.text,
+      createdAt: note.createdAt.toISOString(),
+      source: null,
+    }),
+  );
+});
+
+it("restores alongside an identical saved or concurrent fact without duplicating it", async () => {
+  const f = await fixture("duplicate");
+  const because = (await f.send("Print in blue")).id;
+  const scope = { ...f.target, threadId: f.threadId, through: 0 };
+  for (const id of ["existing", "racing"]) {
+    await prisma.memory.create({ data: { ...f.target, id, text: id, endedAt: new Date() } });
+    const save = writeNightMemory(prisma, scope, { content: id, because });
+    if (id === "existing") await save;
+    const [saved] = await Promise.all([save, restoreMemory(prisma, f.actor, id)]);
+    const rows = await prisma.memory.findMany({ where: { ...f.target, text: id } });
+    expect(rows).toMatchObject([{ id: "id" in saved && saved.id, endedAt: null }]);
+  }
 });

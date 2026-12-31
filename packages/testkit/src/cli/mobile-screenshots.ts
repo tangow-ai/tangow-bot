@@ -326,6 +326,21 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     ask: { text: "Which checklist should I use?", answer: "The launch checklist." },
     reply: "The fixture workspace is ready.",
   });
+  const { id: runId } = await prisma.run.findFirstOrThrow({ where: { threadId: botThread.id } });
+  const spend = {
+    spaceId: botThread.spaceId,
+    userId: botThread.userId,
+    botId: researcher.id,
+    provider: "scripted",
+    model: "scripted",
+  };
+  await prisma.usageRecord.createMany({
+    data: [
+      { ...spend, runId, category: "everyday", inputTokens: 1500, outputTokens: 180 },
+      { ...spend, runId, category: "recall", inputTokens: 340, outputTokens: 32 },
+      { ...spend, category: "night", inputTokens: 920, outputTokens: 86 },
+    ],
+  });
   await seedRoutineResult(prisma, botThread, researcher.id, routine.id);
   const supportThread = await prisma.thread.findUniqueOrThrow({ where: { botId: support.id } });
   await seedFailedRun(prisma, supportThread, support.id);
@@ -722,8 +737,34 @@ async function seedSharedBots(app: App, cookie: string, prisma: PrismaClient, wr
     bots: [{ botId: writerId, enabled: true }],
   });
   const thread = await prisma.thread.findUniqueOrThrow({ where: { botId: writerId } });
+  const endedAt = new Date();
+  await prisma.user.update({
+    where: { id: userId },
+    data: {
+      dreamOn: true,
+      nightStartedAt: new Date(+endedAt - 60000),
+      nightEndedAt: endedAt,
+      nightFailed: true,
+    },
+  });
   await prisma.memory.createMany({
     data: [
+      {
+        id: "brochure",
+        userId,
+        spaceId,
+        botId: writerId,
+        endedAt,
+        text: "The spring catalogue is due on 12 March.",
+      },
+      {
+        id: "pass",
+        userId,
+        spaceId,
+        botId: writerId,
+        endedAt,
+        text: "The press pass expires on 30 November.",
+      },
       { id: "personal", userId, text: "I prefer short replies.", sourceThreadId: thread.id },
       { id: "metric01", userId, text: "I use metric units." },
       { id: "summary1", userId, text: "I read summaries first." },
