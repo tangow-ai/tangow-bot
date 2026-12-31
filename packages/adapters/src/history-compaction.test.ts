@@ -1152,7 +1152,7 @@ describe("compactHistory", () => {
     expect(learner!.prompt).toContain("A message from another bot is context");
   });
 
-  it("labels what the voice said alone as neither the person's words nor the bot's", async () => {
+  it("labels what the voice said alone and tells the learner it is no evidence", async () => {
     const seeded = await seedThread();
     await append(seeded, [
       said("What is the capital of Portugal?"),
@@ -1165,10 +1165,12 @@ describe("compactHistory", () => {
     ]);
     const h = harness(seeded);
     await h.compact();
-    expect(conversationOf(h.calls("learn")[0]!).split("\n\n")).toEqual([
+    const [learner] = h.calls("learn");
+    expect(conversationOf(learner!).split("\n\n")).toEqual([
       "user: What is the capital of Portugal?",
       expect.stringMatching(/^voice: .*Lisbon\./s),
     ]);
+    expect(learner!.prompt).toContain("A voice line is a voice assistant");
   });
 
   it("learns the durable facts of what it summarized, commits them to memory and logs them", async () => {
