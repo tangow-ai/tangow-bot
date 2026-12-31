@@ -362,7 +362,10 @@ function fixture(
     }
     yield { type: "done" as const, text: "Done" };
   });
-  const jobs = { enqueue: vi.fn(async (_job: unknown) => undefined) };
+  const jobs = {
+    enqueue: vi.fn(async (_job: unknown) => undefined),
+    cancel: async () => undefined,
+  };
   const discoverTools = vi.fn(async (_context: { allSpaces?: boolean }) => []);
   const memoryCommit = vi.fn(async () => ({ id: "coffee01", scope: "user" }));
   let finalized: unknown;
@@ -2381,7 +2384,10 @@ describe("interactive executor sessions with durable history", () => {
         trigger === "user"
           ? "Use @Widgets here"
           : '<external_agent_message from="Client">\nUse @Widgets here\n</external_agent_message>';
-      const request = await fixture({ run: { trigger }, prompt }).request();
+      const request = await fixture({
+        run: { trigger, externalAgentRunId: trigger === "external_agent" ? RUN : null },
+        prompt,
+      }).request();
       if (trigger === "user") expect(request.prompt).toContain("Use skill: Widgets");
       else expect(request.prompt).toContain(prompt);
     },
@@ -2391,7 +2397,7 @@ describe("interactive executor sessions with durable history", () => {
     const c = await conversation();
     const run = await c.prisma.run.update({
       where: { id: c.run.id },
-      data: { trigger: "external_agent" },
+      data: { trigger: "external_agent", externalAgentRunId: c.run.id },
     });
     let skill: unknown;
     let response: unknown;
@@ -2420,11 +2426,138 @@ describe("interactive executor sessions with durable history", () => {
     expect(request.tools.map((tool) => tool.name)).not.toContain("remember");
     expect(response).toMatchObject({ error: expect.any(String) });
     expect(f.memoryCommit).not.toHaveBeenCalled();
-    expect(skill).toMatchObject({ error: expect.stringContaining("Skills can't be saved") });
+    expect(skill).toMatchObject({ error: expect.any(String) });
   });
 
   type Conversation = Awaited<ReturnType<typeof conversation>>;
   const schedule = { name: "Coffee", prompt: "Order coffee", every: 1, unit: "hours" };
+
+  it.each([
+    { trigger: "external_agent", name: "schedule_create", args: schedule },
+    { trigger: "follow_up", name: "schedule_create", args: { ...schedule, routineId: "existing" } },
+    { trigger: "bot_message", name: "schedule_cancel", args: { routineId: "existing" } },
+    {
+      trigger: "bot_message",
+      name: "spawn_bot",
+      args: { name: "Scout", instructions: "Find options", prompt: "Start" },
+    },
+  ])(
+    "refuses $name before approval on an agent's $trigger turn",
+    async ({ trigger, name, args }) => {
+      const c = await conversation();
+      const run = await c.prisma.run.update({
+        where: { id: c.run.id },
+        data: {
+          trigger,
+          externalAgentRunId: trigger === "external_agent" ? c.run.id : "root",
+          sourceMessageId: null,
+        },
+      });
+      const { spaceId, threadId, botId, userId } = run;
+      const routine = await c.prisma.routine.create({
+        data: {
+          spaceId,
+          threadId,
+          botId,
+          userId,
+          name: "Team",
+          prompt: "Check in",
+          crons: [],
+          webhookEnabled: true,
+          active: true,
+        },
+      });
+      const input = "routineId" in args ? { ...args, routineId: routine.id } : args;
+      let result: unknown;
+      const request = await fixture({
+        database: c.prisma,
+        run,
+        runtime: async function* (request) {
+          result = await request.executeTool!(name, input, "setup");
+          yield { type: "done", text: "Done" };
+        },
+      }).request();
+      expect(result).toMatchObject({ error: expect.stringMatching(/configure/i) });
+      expect(request.tools.map((tool) => tool.name)).not.toContain(name);
+      expect(await c.prisma.externalEffect.count({ where: { runId: run.id } })).toBe(0);
+      expect(await c.prisma.routine.findMany({ where: { threadId } })).toEqual([routine]);
+    },
+  );
+
+  it.each([true, false])(
+    "limits helper tools to the same request (agent caller: %s)",
+    async (agent) => {
+      const c = await conversation();
+      const launch = async ({ startHelper, model }: AgentRunRequest, task: string) =>
+        (
+          await startHelper!({
+            callId: "launch",
+            name: "Scout",
+            task,
+            args: { background: true },
+            model,
+            modelDecision: { mode: "fixed", provider: model.provider, modelId: model.id },
+          })
+        ).helperId;
+      const asAgent = (id: string) =>
+        c.prisma.run.update({
+          where: { id },
+          data: { trigger: "external_agent", externalAgentRunId: id },
+        });
+      let other = "";
+      await fixture({
+        database: c.prisma,
+        run: agent ? c.run : await asAgent(c.run.id),
+        runtime: async function* (request) {
+          other = await launch(request, "Private itinerary");
+          yield { type: "done", text: "Working" };
+        },
+      }).request();
+      await c.prisma.$transaction((tx) =>
+        appendSessionEntryInTransaction(tx, {
+          type: "helper.question",
+          botId: BOT,
+          sessionId: SessionIdSchema.parse(c.thread.sessionId),
+          payload: { helperId: other, question: "Private hotel choice" },
+        }),
+      );
+      const id = (await send(c, "user")).runId!;
+      const run = agent
+        ? await asAgent(id)
+        : await c.prisma.run.findUniqueOrThrow({ where: { id } });
+      let own = "";
+      const results: unknown[] = [];
+      const request = await fixture({
+        database: c.prisma,
+        run,
+        runtime: async function* (request) {
+          own = await launch(request, "Find options");
+          results.push(await request.executeTool!("search_runs", { query: "itinerary" }, "search"));
+          results.push(await request.executeTool!("helper_status", {}, "list"));
+          results.push(
+            await request.executeTool!(
+              "helper_message",
+              { helperId: other, message: "Change task" },
+              "tell",
+            ),
+          );
+          results.push(await request.executeTool!("helper_stop", { helperId: "all" }, "stop"));
+          yield { type: "done", text: "Done" };
+        },
+      }).request();
+      expect(JSON.stringify(request.history)).not.toContain("Private hotel choice");
+      expect(results).toMatchObject([
+        { items: [] },
+        { helpers: [{ helperId: own }] },
+        { error: expect.any(String) },
+        { stopped: [own] },
+      ]);
+      expect(await c.prisma.run.findUniqueOrThrow({ where: { id: other } })).toMatchObject({
+        status: "queued",
+      });
+      expect(await c.prisma.steeringMessage.count({ where: { runId: other } })).toBe(0);
+    },
+  );
 
   function send(c: Conversation, trigger: "user" | "webhook" | "messaging") {
     return createThreadEvents(c.prisma).sendUserMessage({

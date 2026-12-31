@@ -15,6 +15,7 @@ import type { Prisma, PrismaClient } from "@tangow/db";
 import { getLogger, redactSensitiveText } from "@tangow/logging";
 import { formatCurrentTimeInstruction } from "./current-time.js";
 import { resolveDeploymentModel } from "./deployment-model.js";
+import { helperRunId } from "./group-history.js";
 import { loadAgentMemoryContext } from "./memory-context.js";
 
 export const DEFAULT_COMPACTION_SETTINGS = { reserveTokens: 16_384, keepRecentTokens: 20_000 };
@@ -821,6 +822,18 @@ export async function compactHistory(
     botId: botId,
     signal: new AbortController().signal,
   };
+  // Replies can land after the person starts a different exchange. Attribute them by run,
+  // including reports that reference their helper in the payload instead of the run column.
+  const ownerRun = (entry: SessionEntry) => entry.runId ?? helperRunId(entry);
+  const agentRuns = await deps.prisma.run.findMany({
+    where: {
+      threadId,
+      externalAgentRunId: { not: null },
+      id: { in: [...new Set(uncompacted.flatMap((entry) => ownerRun(entry) ?? []))] },
+    },
+    select: { id: true },
+  });
+  const excluded = new Set(agentRuns.map((run) => run.id));
   // A channel's content never reaches durable memory: that privacy boundary is the point of
   // keeping channel runs memory-less.
   // ponytail: one channel post skips its whole chunk. Filter per exchange if bots that are active
@@ -831,10 +844,20 @@ export async function compactHistory(
     const personal = chunk.filter(
       ({ entries: [start] }) => start?.type !== "user.message" || !start.payload.agent,
     );
-    if (!personal.length) continue;
+    const transcript = transcriptOf(
+      excluded.size
+        ? exchangesOf(
+            personal.flatMap(({ entries }) =>
+              entries.filter((entry) => !excluded.has(ownerRun(entry) ?? "")),
+            ),
+            botId,
+          )
+        : personal,
+    );
+    if (!transcript) continue;
     try {
       await learnDurableFacts(deps, botThread, {
-        transcript: transcriptOf(personal),
+        transcript,
         fromSeq: chunk[0]!.entries[0]!.seq,
         model,
         context: memoryContext,

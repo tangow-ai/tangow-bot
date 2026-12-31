@@ -562,6 +562,18 @@ describe("connector read-only metadata and approval enforcement", () => {
     },
   );
 
+  it("asks on a delegated read with no declaration or classifier", async () => {
+    const f = fixture({
+      trigger: "bot_message",
+      externalAgentRunId: "root",
+      readOnly: null,
+      requireToolApproval: false,
+    });
+    await f.run();
+    expect(f.execute).not.toHaveBeenCalled();
+    expect(f.pauseRunForInput).toHaveBeenCalledOnce();
+  });
+
   it.each(["external_agent", "bot_message", "follow_up"])(
     "asks before an external agent's %s write unless the person always allows it",
     async (trigger) => {

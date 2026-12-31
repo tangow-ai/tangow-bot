@@ -312,7 +312,6 @@ export interface SendUserMessageResult {
 export const conversationRunFilter = {
   parentRunId: null,
   externalAgentRunId: null,
-  trigger: { not: "external_agent" },
   NOT: {
     routineId: { not: null },
     OR: [{ trigger: "webhook" }, { trigger: "routine", bot: { parentBotId: { not: null } } }],
@@ -1825,7 +1824,14 @@ export async function pauseRunForParent(
  */
 export async function messageHelper(
   prisma: PrismaClient,
-  input: { threadId: string; botId: string; userId: string; helperId: string; text: string },
+  input: {
+    threadId: string;
+    botId: string;
+    userId: string;
+    externalAgentRunId?: string | null;
+    helperId: string;
+    text: string;
+  },
 ): Promise<"answered" | "steered" | "ended" | "unknown"> {
   return prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     await tx.$queryRaw`SELECT id FROM threads WHERE id = ${input.threadId} FOR UPDATE`;
@@ -1836,6 +1842,7 @@ export async function messageHelper(
         botId: input.botId,
         // A helper runs as its parent's person; another person's is not this run's to message.
         userId: input.userId,
+        externalAgentRunId: input.externalAgentRunId ?? null,
         trigger: "helper",
       },
       select: { status: true, sessionId: true, userId: true },

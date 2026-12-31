@@ -10,7 +10,13 @@ import {
   sanitizeMessagingLabel,
 } from "@tangow/core";
 import type { PrismaClient, ThreadEvents } from "@tangow/db";
-import { isPrimaryBot, markThreadsUnread, threadEntryByNonce, threadEventSeq } from "@tangow/db";
+import {
+  isPrimaryBot,
+  loadBotMessageContext,
+  markThreadsUnread,
+  threadEntryByNonce,
+  threadEventSeq,
+} from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import { appendBotMessageInTransaction, resolveRunHop } from "./bot-messages.js";
 
@@ -332,6 +338,7 @@ export async function messageConnectedAgent(
         status: "queued",
       },
     });
+    const delivered = await loadBotMessageContext(tx, receivedId);
     const nextRun = await tx.run.create({
       data: {
         spaceId: targetIdentity.spaceId,
@@ -341,6 +348,7 @@ export async function messageConnectedAgent(
         userId: targetIdentity.userId,
         status: "queued",
         trigger: "bot_message",
+        externalAgentRunId: delivered?.externalAgentRunId,
         sourceMessageId: receivedId,
       },
       select: { id: true },
