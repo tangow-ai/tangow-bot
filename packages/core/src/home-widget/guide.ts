@@ -33,5 +33,5 @@ Node \`type\`:
 * **steps**: \`items\` [{\`time\`,\`title\`}] up to 4, \`current\` index (default 0)
 * **facts**: \`items\` [{\`label\`,\`value\`,\`private\`}] side by side
 
-Any node: \`width\`, \`height\` (pt or "fill"), \`padding\` (pt or {\`top\`,\`bottom\`,\`leading\`,\`trailing\`}, omitted sides are 0), \`background\`, \`radius\` clips, \`opacity\`, \`rotate\` degrees, \`offset\` [x,y], \`private\` hides when locked, \`accent\` for tint. Never rely on color alone.
+Any node: \`width\`, \`height\` (pt or "fill"), \`padding\` (pt or {\`top\`,\`bottom\`,\`leading\`,\`trailing\`}, omitted sides are 0), \`background\`, \`radius\` clips, \`opacity\`, \`rotate\` degrees, \`offset\` [x,y], \`private\` true hides when locked, \`accent\` true takes the tint (not a color). Never rely on color alone.
 \`frameAlign\` (zstack options) places even the root. Defaults to own \`align\` for zstack, vstack and text, leading for stat and steps, otherwise center.`;
