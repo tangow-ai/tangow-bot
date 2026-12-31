@@ -21,64 +21,64 @@ msgstr "Разрешить"
 msgid "Choose a space"
 msgstr "Выберите пространство"
 
-#: src/pages/ConnectedAppsSettings.tsx:47
+#: src/pages/ExternalAgentsSettings.tsx:47
 #: src/pages/OAuthConsent.tsx:137
 msgid "Configure {spaceName}"
 msgstr "Настроить {spaceName}"
 
 #: src/pages/settings-sections.ts:39
-msgid "Connected apps"
-msgstr "Подключённые приложения"
+msgid "External agents"
+msgstr "Внешние агенты"
 
-#: src/pages/ConnectedAppsSettings.tsx:116
-msgid "Couldn't load connected apps."
-msgstr "Не удалось загрузить список подключённых приложений."
+#: src/pages/ExternalAgentsSettings.tsx:116
+msgid "Couldn't load external agents."
+msgstr "Не удалось загрузить список внешних агентов."
 
 #: src/pages/OAuthScreens.tsx:48
 msgid "Couldn't reach Tangow."
 msgstr "Не удалось подключиться к Tangow."
 
-#: src/pages/ConnectedAppsSettings.tsx:204
+#: src/pages/ExternalAgentsSettings.tsx:204
 msgid "Couldn't revoke access."
 msgstr "Не удалось отозвать доступ."
 
-#: src/pages/ConnectedAppsSettings.tsx:154
+#: src/pages/ExternalAgentsSettings.tsx:154
 msgid "Never used"
-msgstr "Ещё не использовалось"
+msgstr "Ещё не использовался"
 
-#: src/pages/ConnectedAppsSettings.tsx:140
-msgid "No connected apps."
-msgstr "Нет подключённых приложений."
+#: src/pages/ExternalAgentsSettings.tsx:140
+msgid "No external agents."
+msgstr "Нет внешних агентов."
 
-#: src/pages/ConnectedAppsSettings.tsx:46
+#: src/pages/ExternalAgentsSettings.tsx:46
 #: src/pages/OAuthConsent.tsx:115
 msgid "Read your memory"
 msgstr "Читать вашу память"
 
-#: src/pages/ConnectedAppsSettings.tsx:165
+#: src/pages/ExternalAgentsSettings.tsx:165
 msgid "Revoke access for {clientName}"
 msgstr "Отозвать доступ для {clientName}"
 
-#: src/pages/ConnectedAppsSettings.tsx:164
+#: src/pages/ExternalAgentsSettings.tsx:164
 msgid "Revoke access for {clientName} in {spaceName}"
 msgstr "Отозвать доступ для {clientName} в пространстве {spaceName}"
 
-#: src/pages/ConnectedAppsSettings.tsx:192
+#: src/pages/ExternalAgentsSettings.tsx:192
 msgid "Revoke access for {revokingName} in {revokingSpace}?"
 msgstr "Отозвать доступ для {revokingName} в пространстве {revokingSpace}?"
 
-#: src/pages/ConnectedAppsSettings.tsx:193
+#: src/pages/ExternalAgentsSettings.tsx:193
 msgid "Revoke access for {revokingName}?"
 msgstr "Отозвать доступ для {revokingName}?"
 
 #: src/pages/OAuthScreens.tsx:35
-msgid "Start again from your connected app."
-msgstr "Начните заново в подключённом приложении."
+msgid "Start again from your external agent."
+msgstr "Начните заново во внешнем агенте."
 
-#: src/pages/ConnectedAppsSettings.tsx:40
+#: src/pages/ExternalAgentsSettings.tsx:40
 #: src/pages/OAuthConsent.tsx:54
-msgid "Unnamed app"
-msgstr "Приложение без названия"
+msgid "Unnamed agent"
+msgstr "Агент без имени"
 
 #: src/pages/OAuthConsent.tsx:140
 msgid "View, create and update your bots, channels, routines and skills in this space."

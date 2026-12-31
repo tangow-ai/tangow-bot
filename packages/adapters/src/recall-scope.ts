@@ -3,11 +3,49 @@ import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@tangow/contracts";
 import type { Prisma } from "@tangow/db";
 import { findModelCategories, sharedWithFilter } from "@tangow/db";
 import { MarkdownMemoryStore } from "@tangow/memory";
-import type { bindHarnesses, ModelAccess } from "./harness-registry.js";
-import { agentModelChoice, memberModelSelect, modelConnections } from "./harness-registry.js";
+import type { HarnessDeps, ModelAccess } from "./harness-registry.js";
+import {
+  agentModelChoice,
+  bindHarnesses,
+  memberModelSelect,
+  modelConnections,
+} from "./harness-registry.js";
 import { localMemoryOnly, memoryLabels } from "./memory-tools.js";
 import { connectedModelIssue } from "./model-selection.js";
 import { parseModelSecret } from "./pi-oauth.js";
+
+/** Resolve the bot's own model for a memory task outside a chat run. */
+export async function memoryHarness(
+  deps: HarnessDeps,
+  scope: { userId: string; spaceId: string },
+  choice: ReturnType<typeof agentModelChoice>,
+  secrets: string[],
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  // A missing fixed connection must never send private history to a different model.
+  const bindRun = bindHarnesses(deps);
+  const { transport, loadModel } = bindRun(
+    choice.harness === "pi-native" && choice.model
+      ? { ...choice, source: "snapshot", mode: "fixed", model: choice.model }
+      : choice,
+  );
+  const prepare = await loadModel(scope);
+  signal.throwIfAborted();
+  const selected = await prepare({
+    hasImages: false,
+    secrets,
+    classify: "everyday",
+  });
+  signal.throwIfAborted();
+  if ("error" in selected) return selected;
+  return {
+    bindRun,
+    model: selected.model,
+    runtime: transport.runtime,
+    cli: transport.kind === "controller",
+  };
+}
 
 /** Undefined keeps the default. Null signals an unavailable saved model. */
 export async function memoryModel(
@@ -162,7 +200,9 @@ export async function remoteMemoryBots(
       modelProvider: true,
       modelId: true,
       thinkingLevel: true,
-      space: { select: { memberships: { where: { userId }, select: memberModelSelect } } },
+      space: {
+        select: { name: true, memberships: { where: { userId }, select: memberModelSelect } },
+      },
     },
   });
   const bots = [];
@@ -201,7 +241,14 @@ export async function remoteMemoryBots(
           continue;
       }
     }
-    bots.push({ id: other.id, name: other.name, visibility: other.visibility });
+    bots.push({
+      id: other.id,
+      name: other.name,
+      visibility: other.visibility,
+      spaceId: other.spaceId,
+      spaceName: other.space.name,
+      choice,
+    });
   }
   return bots;
 }

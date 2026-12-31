@@ -70,7 +70,7 @@ import type { GuestConnector } from "@tangow/adapters/runtime-worker";
 import type { McpGrants } from "@tangow/auth";
 import {
   createAuth,
-  createConnectedApps,
+  createExternalAgents,
   createMcpGrants,
   createMcpOAuthHandler,
   isBlockedAuthPath,
@@ -400,16 +400,27 @@ export async function createApp(
   const skillLock = createPostgresSkillLock(skillLockPool);
   const sessionLog = new PostgresSessionLog(prisma);
   const feedback = createFeedbackProvider();
-  const executor = createRunExecutor({
+  const harness = {
     prisma,
-    sessionLog,
-    skillLock,
     runtime,
     workers: workers.runWorkers,
     trace,
+    decisionProviders,
+    deploymentModelKey: env.deploymentModelKey,
+    dataDir: env.dataDir,
+    secrets: [
+      env.deploymentModelKey ?? "",
+      env.composioApiKey ?? "",
+      feedback?.secret ?? "",
+    ].filter(Boolean),
+    secretStore: secrets,
+  };
+  const executor = createRunExecutor({
+    ...harness,
+    sessionLog,
+    skillLock,
     sandbox,
     memory,
-    decisionProviders,
     home,
     artifacts,
     connector: stack.connector,
@@ -425,15 +436,7 @@ export async function createApp(
         signal: AbortSignal.timeout(15_000),
       });
     },
-    secrets: [
-      env.deploymentModelKey ?? "",
-      env.composioApiKey ?? "",
-      feedback?.secret ?? "",
-    ].filter(Boolean),
-    secretStore: secrets,
     secretHttp: remoteConnectors,
-    deploymentModelKey: env.deploymentModelKey,
-    dataDir: env.dataDir,
     notifications,
     jobs,
     events,
@@ -489,7 +492,7 @@ export async function createApp(
   const grants = mcpGrants ?? createMcpGrants(prisma, env);
   const oauthEnabled = mcpOAuthEnabled(env);
   const oauthHandler = createMcpOAuthHandler(auth, prisma, env.authSecret, oauthEnabled);
-  const connectedApps = createConnectedApps(prisma, env);
+  const externalAgents = createExternalAgents(prisma, env);
   const router = createRouter({
     prisma,
     workerLifecycle: workers.lifecycle,
@@ -497,7 +500,7 @@ export async function createApp(
     events,
     sessionLog,
     auth,
-    connectedApps,
+    externalAgents,
     jobs,
     sandbox,
     memory,
@@ -545,6 +548,7 @@ export async function createApp(
   // It shares the web origin with OAuth discovery, so neither is served when that origin is split.
   if (oauthEnabled) {
     await mountMcp(app, {
+      memory: harness,
       grants,
       router,
       trusted: (origin) => isTrustedOrigin(origin, env),
@@ -594,7 +598,7 @@ export async function createApp(
   } else {
     app.get("/api/auth/.well-known/*", (c) => c.json({ error: "Not found" }, 404));
     logger.warn(
-      "MCP OAuth and /mcp are off: BETTER_AUTH_URL and WEB_ORIGIN must share one origin for connected apps to work",
+      "MCP OAuth and /mcp are off: BETTER_AUTH_URL and WEB_ORIGIN must share one origin for external agents to work",
     );
   }
   app.on(["GET", "POST"], "/api/auth/*", async (c) => {

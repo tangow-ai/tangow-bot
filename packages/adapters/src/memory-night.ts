@@ -37,14 +37,14 @@ import {
 import { getLogger } from "@tangow/logging";
 import { localIso } from "./current-time.js";
 import type { HarnessDeps } from "./harness-registry.js";
-import { agentModelChoice, bindHarnesses, memberModelSelect } from "./harness-registry.js";
+import { agentModelChoice, memberModelSelect } from "./harness-registry.js";
 import { localMemoryOnly, memoryLabels } from "./memory-tools.js";
 import { ModelCallRuntime } from "./model-call-runtime.js";
 import { insightReview } from "./night-insights.js";
 import { nightPi } from "./night-pi.js";
 import { nightReads } from "./night-reads.js";
 import { channelReview, nightActions, nightGoal, nightTools, tidyReview } from "./night-tools.js";
-import { memoryModel, remoteMemoryBots } from "./recall-scope.js";
+import { memoryHarness, memoryModel, remoteMemoryBots } from "./recall-scope.js";
 
 const key = (userId: string) => `memory.night:${userId}`;
 type Jobs = { prisma: PrismaClient; jobs: JobPublisher };
@@ -418,28 +418,21 @@ async function runNight(
     signal.throwIfAborted();
     const context = { ...scope, runId, traceId: runId, operationId: runId, signal };
     const choice = agentModelChoice(userId, bot.space.memberships[0], bot);
-    // A missing fixed connection must never send private history to a different model.
-    const bindRun = bindHarnesses(deps);
-    const { transport, loadModel } = bindRun(
-      choice.harness === "pi-native" && choice.model
-        ? { ...choice, source: "snapshot", mode: "fixed", model: choice.model }
-        : choice,
-    );
-    const prepare = await loadModel(scope);
-    signal.throwIfAborted();
     const secrets: string[] = [];
-    const selected = await prepare({
-      hasImages: false,
-      secrets,
-      classify: "everyday",
-    });
-    signal.throwIfAborted();
+    const selected = await memoryHarness(deps, scope, choice, secrets, signal);
     if ("error" in selected) throw new Error(selected.error);
     if (typeof setup !== "function" && setup.localOnly && !localMemoryOnly(selected.model)) return;
-    const preferred = await memoryModel("night", deps, scope, selected.model, bindRun, secrets);
+    const preferred = await memoryModel(
+      "night",
+      deps,
+      scope,
+      selected.model,
+      selected.bindRun,
+      secrets,
+    );
     signal.throwIfAborted();
     if (preferred === null) throw new Error("Unavailable night model");
-    const runtime = preferred?.runtime ?? transport.runtime;
+    const runtime = preferred?.runtime ?? selected.runtime;
     // Pi's night loop does not compact its context yet. The CLIs compact automatically.
     const contentLimit = runtime instanceof ModelCallRuntime ? 80_000 : 1_000_000;
     const review =

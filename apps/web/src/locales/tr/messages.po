@@ -21,64 +21,64 @@ msgstr "İzin ver"
 msgid "Choose a space"
 msgstr "Bir alan seç"
 
-#: src/pages/ConnectedAppsSettings.tsx:47
+#: src/pages/ExternalAgentsSettings.tsx:47
 #: src/pages/OAuthConsent.tsx:137
 msgid "Configure {spaceName}"
 msgstr "{spaceName} alanını yapılandır"
 
 #: src/pages/settings-sections.ts:39
-msgid "Connected apps"
-msgstr "Bağlı uygulamalar"
+msgid "External agents"
+msgstr "Harici ajanlar"
 
-#: src/pages/ConnectedAppsSettings.tsx:116
-msgid "Couldn't load connected apps."
-msgstr "Bağlı uygulamalar yüklenemedi."
+#: src/pages/ExternalAgentsSettings.tsx:116
+msgid "Couldn't load external agents."
+msgstr "Harici ajanlar yüklenemedi."
 
 #: src/pages/OAuthScreens.tsx:48
 msgid "Couldn't reach Tangow."
 msgstr "Tangow’a ulaşılamadı."
 
-#: src/pages/ConnectedAppsSettings.tsx:204
+#: src/pages/ExternalAgentsSettings.tsx:204
 msgid "Couldn't revoke access."
 msgstr "Erişim iptal edilemedi."
 
-#: src/pages/ConnectedAppsSettings.tsx:154
+#: src/pages/ExternalAgentsSettings.tsx:154
 msgid "Never used"
 msgstr "Hiç kullanılmadı"
 
-#: src/pages/ConnectedAppsSettings.tsx:140
-msgid "No connected apps."
-msgstr "Bağlı uygulama yok."
+#: src/pages/ExternalAgentsSettings.tsx:140
+msgid "No external agents."
+msgstr "Harici ajan yok."
 
-#: src/pages/ConnectedAppsSettings.tsx:46
+#: src/pages/ExternalAgentsSettings.tsx:46
 #: src/pages/OAuthConsent.tsx:115
 msgid "Read your memory"
 msgstr "Belleğini oku"
 
-#: src/pages/ConnectedAppsSettings.tsx:165
+#: src/pages/ExternalAgentsSettings.tsx:165
 msgid "Revoke access for {clientName}"
 msgstr "{clientName} için erişimi iptal et"
 
-#: src/pages/ConnectedAppsSettings.tsx:164
+#: src/pages/ExternalAgentsSettings.tsx:164
 msgid "Revoke access for {clientName} in {spaceName}"
 msgstr "{spaceName} alanında {clientName} için erişimi iptal et"
 
-#: src/pages/ConnectedAppsSettings.tsx:192
+#: src/pages/ExternalAgentsSettings.tsx:192
 msgid "Revoke access for {revokingName} in {revokingSpace}?"
 msgstr "{revokingSpace} alanında {revokingName} için erişim iptal edilsin mi?"
 
-#: src/pages/ConnectedAppsSettings.tsx:193
+#: src/pages/ExternalAgentsSettings.tsx:193
 msgid "Revoke access for {revokingName}?"
 msgstr "{revokingName} için erişim iptal edilsin mi?"
 
 #: src/pages/OAuthScreens.tsx:35
-msgid "Start again from your connected app."
-msgstr "Bağlı uygulamadan yeniden başla."
+msgid "Start again from your external agent."
+msgstr "Harici ajanınızdan yeniden başlayın."
 
-#: src/pages/ConnectedAppsSettings.tsx:40
+#: src/pages/ExternalAgentsSettings.tsx:40
 #: src/pages/OAuthConsent.tsx:54
-msgid "Unnamed app"
-msgstr "Adsız uygulama"
+msgid "Unnamed agent"
+msgstr "Adsız ajan"
 
 #: src/pages/OAuthConsent.tsx:140
 msgid "View, create and update your bots, channels, routines and skills in this space."
