@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
-import type { MemoryDocument } from "@tangow/contracts";
+import type { Me, MemoryDocument } from "@tangow/contracts";
+import { createDb } from "../../../packages/db/src/client";
 import {
   activeBotId,
   captureBothThemes,
@@ -12,6 +13,89 @@ import {
   signup,
 } from "./helpers";
 import { expect, test } from "./test";
+
+test("a failed nightly review can be retried and a removed memory restored in place", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `review-${Date.now()}@tangow.test`, "password12", "Studio");
+  await completeOnboarding(page);
+  await rpc(page, "models/connect", {
+    provider: "scripted",
+    apiKey: "fake-scripted-key",
+    modelId: "scripted",
+  });
+  const { userId, spaceId } = await rpc<Me>(page, "me", {});
+  const botId = activeBotId(page);
+  const target = { userId, spaceId, botId };
+  const desktop = { width: 1280, height: 960 };
+  async function capture(name: string) {
+    await page.mouse.move(0, 0);
+    await captureScreenshot(page, testInfo, `${name}-desktop`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await captureScreenshot(page, testInfo, `${name}-phone`);
+    await page.setViewportSize(desktop);
+  }
+
+  // Seed the isolated harness database with a disconnected bot and two retired facts.
+  if (!process.env.VERIFY_DATABASE) throw new Error("Run with the web E2E harness");
+  const { prisma, pool } = createDb(process.env.DATABASE_URL!);
+  const first = "The spring catalogue is due on 12 March.";
+  try {
+    const endedAt = new Date();
+    const prefix = crypto.randomUUID().slice(0, 7);
+    await prisma.memory.createMany({
+      data: [
+        { id: `${prefix}1`, userId, text: "Compare options in a table." },
+        { id: `${prefix}2`, userId, text: "Start with the conclusion." },
+        { id: `${prefix}3`, ...target, text: "Keep captions under two lines." },
+        { id: `${prefix}4`, ...target, text: first, endedAt },
+        { id: `${prefix}5`, ...target, text: "The press pass expires on 30 November.", endedAt },
+      ],
+    });
+    await prisma.memoryDocument.updateMany({
+      where: { ...target, scope: "bot" },
+      data: { content: "Drafts use short captions." },
+    });
+    await prisma.bot.update({
+      where: { id: botId },
+      data: { modelProvider: "openai-compatible", modelId: "offline" },
+    });
+    await page.setViewportSize(desktop);
+    await openUserSettings(page, "memory");
+    const toggle = page.getByRole("switch", { name: "Review every night" });
+    await expect(toggle).not.toBeChecked();
+    await toggle.click();
+    await expect(page.getByText("Last review failed")).toBeVisible();
+    await capture("night-failed");
+    await prisma.bot.update({
+      where: { id: botId },
+      data: { modelProvider: "scripted", modelId: "scripted" },
+    });
+    await page.getByRole("button", { name: "Retry", exact: true }).click();
+    await expect(page.getByText(/^Last review (?!failed)/)).toBeVisible();
+    await capture("night-on");
+    const picker = page.getByRole("combobox", { name: "Model", exact: true });
+    await picker.click();
+    await page.getByRole("option", { name: /Scripted/ }).click();
+    await expect(picker).toContainText("Scripted");
+    await expect(page.getByRole("combobox", { name: "Search model" })).toContainText(
+      "Each bot's own",
+    );
+    await toggle.click();
+    await expect(picker).toHaveCount(0);
+  } finally {
+    await prisma.$disconnect();
+    await pool.end();
+  }
+  await page.getByLabel("Close memory settings").click();
+  const memory = (await openBotTab(page, "Knowledge")).getByTestId("bot-knowledge-memory");
+  await memory.getByRole("button", { name: "Removed 2" }).click();
+  await expect(memory.getByText(first)).toBeVisible();
+  await capture("night-removed");
+  await memory.getByRole("button", { name: `Restore ${first}` }).click();
+  await expect(memory.getByRole("button", { name: "Removed 1" })).toBeVisible();
+  await expect(memory.getByRole("button", { name: `Delete ${first}` })).toBeVisible();
+});
 
 test("the memory search model persists and can return to each bot's own", async ({
   page,

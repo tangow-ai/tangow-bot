@@ -1027,6 +1027,30 @@ describe("compactHistory", () => {
     expect(summary.endsWith("[summary truncated]")).toBe(true);
   });
 
+  it("keeps summarizing but hands extraction to the night only after its first success", async () => {
+    const { prisma } = database;
+    const setNight = (dreamOn: boolean) =>
+      prisma.user.update({ where: { id: USER }, data: { dreamOn } });
+    try {
+      for (const [dreamOn, dreamedSeq, learns] of [
+        [true, null, 1],
+        [true, 0, 0],
+        [false, 0, 1],
+      ] as const) {
+        const seeded = await seedThread();
+        await setNight(dreamOn);
+        await prisma.thread.update({ where: { id: seeded.threadId }, data: { dreamedSeq } });
+        await append(seeded, exchanges(seeded, 2));
+        const h = harness(seeded);
+        await h.compact();
+        expect(await compactionOf(seeded)).toBeDefined();
+        expect(h.calls("learn")).toHaveLength(learns);
+      }
+    } finally {
+      await setNight(false);
+    }
+  });
+
   it("records the summarizer's and the extraction's spend as usage log lines and usage records", async () => {
     const seeded = await seedThread();
     await append(seeded, exchanges(seeded, 2));

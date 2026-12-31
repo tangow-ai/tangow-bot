@@ -1,8 +1,9 @@
+import { memoryDate } from "@tangow/chat-ui/memory";
 import type { BotSharing, MemoryDocument, MemoryRecord } from "@tangow/contracts";
 import { memoryGroupLines, showsTeamMemory } from "@tangow/core";
 import { useNavigation, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert } from "react-native";
+import { Alert, Platform } from "react-native";
 import { accountMemory, deleteAccountMemory } from "../../lib/account-memory";
 import { rpc } from "../../lib/api";
 import { dateLocaleForUi, useI18n } from "../../lib/i18n";
@@ -11,26 +12,33 @@ import { Group, GroupAction, LoadFailed, LoadingRows, QuietLine, Row, useFocused
 
 export function MemoryGroups({
   botId,
+  supportsRemoved,
   epoch,
   recordId,
 }: {
   botId?: string;
+  supportsRemoved?: boolean;
   epoch?: number;
   recordId?: string;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const navigation = useNavigation();
+  const [open, setOpen] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const [expanded, setExpanded] = useState(new Set<string | null>());
-  const { read, write, retry } = useFocusedRead(async () => {
+  const { read, write, retry, reload } = useFocusedRead(async () => {
     if (!botId) return { groups: await accountMemory() };
-    const [records, notes, sharing] = await Promise.all([
+    const [records, notes, sharing, removed] = await Promise.all([
       rpc<MemoryRecord[]>("memory/listRecords", { botId }).catch(() => null),
       rpc<MemoryDocument[]>("memory/list", { botId }),
       rpc<BotSharing>("bots/sharing", { botId }).catch(() => null),
+      supportsRemoved
+        ? rpc<MemoryRecord[]>("memory/listRecords", { botId, removed: true }).catch(() => [])
+        : [],
     ]);
-    return { records, notes, sharing };
-  }, [botId, epoch]);
+    return { records, notes, sharing, removed };
+  }, [botId, epoch, supportsRemoved]);
   if (read.kind !== "ready")
     return (
       <Group label={t("Memory")}>
@@ -73,7 +81,7 @@ export function MemoryGroups({
       },
     ]);
   }
-  function detail({ id, text, source, createdAt, canDelete }: MemoryRecord) {
+  function detail({ id, text, source, createdAt, canDelete, scope: recordScope }: MemoryRecord) {
     return (
       <Row
         key={id}
@@ -102,6 +110,7 @@ export function MemoryGroups({
           canDelete ? (
             <GroupAction
               label={t("Delete")}
+              emphasized={recordScope === "bot"}
               destructive={!botId}
               accessibilityLabel={t("Delete {name}", { name: text })}
               onPress={() => forget(id)}
@@ -165,7 +174,19 @@ export function MemoryGroups({
     });
   }
 
-  const { records, notes, sharing } = read.value;
+  async function restore(id: string) {
+    setRestoring(true);
+    try {
+      await rpc("memory/restore", { id });
+      reload();
+    } catch {
+      Alert.alert(t("Could not save"));
+    } finally {
+      setRestoring(false);
+    }
+  }
+
+  const { records, notes, sharing, removed } = read.value;
   const failure = records === null ? <LoadFailed onRetry={retry} /> : null;
   function section(
     scope: "bot" | "team",
@@ -174,13 +195,48 @@ export function MemoryGroups({
     showEmpty = false,
   ) {
     const rows = records?.filter((record) => record.scope === scope) ?? [];
-    const empty = !rows.length && !docs.length;
+    const count = scope === "bot" ? removed.length : 0;
+    const empty = !rows.length && !docs.length && !count;
     if (empty && (!showEmpty || !records)) return null;
     return (
       <Group label={label}>
         {empty ? <QuietLine>{t("Nothing remembered yet")}</QuietLine> : null}
         {rows.map(detail)}
         {docs.map(note)}
+        {count ? (
+          <Row
+            muted
+            label={t("Removed {count}", { count })}
+            accessibilityLabel={
+              Platform.OS === "ios" && !open
+                ? t("Removed {count}, collapsed", { count })
+                : undefined
+            }
+            expanded={open}
+            chevron={open ? "down" : true}
+            onPress={() => setOpen(!open)}
+          />
+        ) : null}
+        {count && open
+          ? removed.map(({ id, text, endedAt }) => (
+              <Row
+                key={id}
+                muted
+                label={text}
+                labelLines={0}
+                subline={t("Removed {date}", { date: memoryDate(endedAt!, locale) })}
+                control={
+                  <GroupAction
+                    emphasized
+                    label={t("Restore")}
+                    accessibilityLabel={t("Restore {name}", { name: text })}
+                    disabled={restoring}
+                    onPress={() => void restore(id)}
+                  />
+                }
+              />
+            ))
+          : null}
       </Group>
     );
   }

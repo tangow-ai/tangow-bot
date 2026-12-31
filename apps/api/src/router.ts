@@ -89,6 +89,7 @@ import {
   screenLeaseIdForRun,
   scriptedCatalogEntry,
   serializeModelSecret,
+  setDreamOn,
   settleCancelledRunCards,
   takeoverLeaseMs,
   toComputerRef,
@@ -212,6 +213,7 @@ import {
   usageBreakdown,
 } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
+import { restoreMemory } from "@tangow/memory";
 import { deleteAgentSecret, listAgentSecrets, putAgentSecret } from "./agent-secrets.js";
 import { createAgentSkillsService } from "./agent-skills.js";
 import {
@@ -728,9 +730,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
     }),
     preferences: {
       update: authed.preferences.update.handler(async ({ context, input }): Promise<Me> => {
-        const { memoryModel } = input;
-        if (memoryModel) {
-          const { provider, modelId } = memoryModel;
+        const { memoryModel, nightModel, dreamOn } = input;
+        for (const model of [memoryModel, nightModel]) {
+          if (!model) continue;
+          const { provider, modelId } = model;
           const harness = managedHarness(provider);
           if (harness) {
             if (modelId === "auto")
@@ -763,6 +766,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         await deps.prisma.user.update({
           where: { id: context.actor.userId },
           data: {
+            ...(nightModel !== undefined && {
+              nightModelProvider: nightModel?.provider ?? null,
+              nightModelId: nightModel?.modelId ?? null,
+            }),
             ...(memoryModel !== undefined && {
               memoryModelProvider: memoryModel?.provider ?? null,
               memoryModelId: memoryModel?.modelId ?? null,
@@ -773,6 +780,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             locale: isUiLocale(input.locale) ? input.locale : undefined,
           },
         });
+        if (dreamOn !== undefined) await setDreamOn(deps, context.actor.userId, dreamOn);
         // The primary bot's wakes start with the first time zone and follow every change.
         if (input.timezone) await syncWakeRoutines(deps.prisma, context.actor.userId);
         return meDto(deps, context.actor);
@@ -2935,7 +2943,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         accountMemories(deps.prisma, context.actor),
       ),
       listRecords: authed.memory.listRecords.handler(({ context, input }) =>
-        listMemories(deps.prisma, context.actor, input.botId),
+        listMemories(deps.prisma, context.actor, input.botId, input.removed),
+      ),
+      restore: authed.memory.restore.handler(({ context, input }) =>
+        restoreMemory(deps.prisma, context.actor, input.id),
       ),
       delete: authed.memory.delete.handler(({ context, input }) =>
         deleteMemory(deps.prisma, context.actor, input.id, input.account),
@@ -4930,9 +4941,15 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
     },
     usage: {
-      breakdown: authed.usage.breakdown.handler(({ context, input }) =>
-        usageBreakdown(deps.prisma, context.actor, input.period),
-      ),
+      breakdown: authed.usage.breakdown.handler(async ({ context, input }) => {
+        const cells = await usageBreakdown(deps.prisma, context.actor, input.period);
+        // Older clients have no label for an unfamiliar category.
+        if (!input.memoryCategories) {
+          for (const cell of cells)
+            if (cell.category === "night" || cell.category === "recall") cell.category = null;
+        }
+        return cells;
+      }),
     },
     export: {
       bot: authed.export.bot.handler(async ({ context, input }) => {
@@ -5417,6 +5434,14 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
         : (setup.credential?.defaultModel ??
           setup.settings?.defaultModelId ??
           deps.env.defaultModel),
+    dreamOn: user.dreamOn,
+    nightStartedAt: user.nightStartedAt?.toISOString() ?? null,
+    nightEndedAt: user.nightEndedAt?.toISOString() ?? null,
+    nightFailed: user.nightFailed,
+    nightModel:
+      user.nightModelProvider && user.nightModelId
+        ? { provider: user.nightModelProvider, modelId: user.nightModelId }
+        : null,
     memoryModel:
       user.memoryModelProvider && user.memoryModelId
         ? { provider: user.memoryModelProvider, modelId: user.memoryModelId }

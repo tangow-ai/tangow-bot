@@ -31,7 +31,7 @@ export type ModelCatalog = {
   routing?: ModelRouting;
   credentials: ModelCredential[];
   catalog: ModelCatalogEntry[];
-  me: Pick<Me, "defaultProvider" | "defaultModel" | "memoryModel"> | null;
+  me: Pick<Me, "defaultProvider" | "defaultModel" | "memoryModel" | "nightModel"> | null;
 };
 
 function modelOptionKey(provider: string, modelId: string): string {
@@ -181,8 +181,9 @@ export function memoryModelChoices(
   catalog: ModelCatalog,
   signedIn: boolean | undefined,
   labels: { own: string; unavailable: string },
+  field: "memoryModel" | "nightModel" = "memoryModel",
 ) {
-  const saved = catalog.me?.memoryModel;
+  const saved = catalog.me?.[field];
   if (saved === undefined) return null;
   const credentials = catalog.credentials
     .filter((credential) => !credential.needsReconnect)
@@ -193,7 +194,7 @@ export function memoryModelChoices(
     );
   const available = { ...catalog, credentials };
   const options = connectedChoices(available, signedIn, null, piOptions(available));
-  if (!saved && !options.length) return null;
+  if (field === "memoryModel" && !saved && !options.length) return null;
   options.unshift({ value: "", group: "", label: labels.own });
   const value = saved ? modelOptionKey(saved.provider, saved.modelId) : "";
   const selected = options.find((option) => option.value === value);

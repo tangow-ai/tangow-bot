@@ -726,6 +726,7 @@ export const ImportAgentSkillInput = z.object({
 });
 
 export const MemoryRecordSchema = z.object({
+  endedAt: z.string().optional(),
   id: Id,
   scope: z.enum(["user", "space", "bot", "team"]),
   text: z.string(),
@@ -947,7 +948,13 @@ export const UsagePeriodSchema = z.enum(USAGE_PERIODS);
 export type UsagePeriod = z.infer<typeof UsagePeriodSchema>;
 
 /** What a model call counted under: its routing category, or why it had none. */
-export const UsageCategorySchema = z.enum([...ModelCategorySchema.options, "fixed", "compaction"]);
+export const UsageCategorySchema = z.enum([
+  ...ModelCategorySchema.options,
+  "fixed",
+  "compaction",
+  "night",
+  "recall",
+]);
 export type UsageCategory = z.infer<typeof UsageCategorySchema>;
 
 /**
@@ -1468,6 +1475,11 @@ export const MemoryModelSchema = z.object({
 });
 
 export const MeSchema = z.object({
+  dreamOn: z.boolean().optional(),
+  nightModel: MemoryModelSchema.nullable().optional(),
+  nightStartedAt: z.string().nullable().optional(),
+  nightEndedAt: z.string().nullable().optional(),
+  nightFailed: z.boolean().optional(),
   memoryModel: MemoryModelSchema.nullable().optional(),
   userId: Id,
   email: z.string().email(),

@@ -610,7 +610,14 @@ it.each([
     await f.execute();
     expect(f.results).toMatchObject([{ answer: "Found", sources: [{ id: "source" }] }]);
     expect(search.mock.calls[0]?.[1]).toMatchObject({ userId: runUserId, botIds: bots });
-    expect(f.usage.mock.calls.map(([row]) => row.data.userId)).toEqual([runUserId, runUserId]);
+    const spend = {
+      userId: runUserId,
+      botId: "bot-1",
+      runId: "run-1",
+      category: "recall",
+      model: "small",
+    };
+    expect(f.usage.mock.calls.map(([row]) => row.data)).toMatchObject([spend, spend]);
   },
 );
 
