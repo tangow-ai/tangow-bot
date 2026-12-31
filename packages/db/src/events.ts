@@ -1416,7 +1416,7 @@ export interface ResumeAskWithComposerTextInput {
   spaceId: string;
   threadId: string;
   runId: string;
-  /** Free text typed in the main composer while the run is parked on an ask. */
+  voice?: true;
   text: string;
 }
 
@@ -1505,7 +1505,9 @@ export async function resumeAskWithComposerTextInTransaction(
 
   const task = await tx.task.updateMany({
     where: { runs: { some: { id: input.runId } } },
-    data: { prompt: buildComposerResumePrompt(text, pendingAsk.questions) },
+    data: {
+      prompt: buildComposerResumePrompt(withVoiceContext(text, input.voice), pendingAsk.questions),
+    },
   });
   if (task.count !== 1) throw new Error("Run task was not available to answer");
 

@@ -9,6 +9,7 @@ import {
   Prisma,
   personMessage,
   readableMemoryGroups,
+  voiceAuthor,
 } from "@tangow/db";
 import { z } from "zod";
 
@@ -71,8 +72,15 @@ function postgresPattern(pattern: string) {
   });
 }
 
-export type MemorySource = { id: string; at: string; author: string; excerpt: string };
+export type MemorySource = {
+  voice?: true;
+  id: string;
+  at: string;
+  author: string;
+  excerpt: string;
+};
 type Row = {
+  voice: boolean | null;
   id: string;
   at: Date;
   author: string;
@@ -109,7 +117,7 @@ function records(scope: MemorySearchScope, filter: Filter) {
       if (!scope.night && !filter.bot)
         queries.push(Prisma.sql`
         SELECT m.id, m."createdAt" AS at, 'channel memory: ' || g.name AS author, m.text AS body,
-          NULL::text AS "runId", NULL::text AS "sessionId", NULL::int AS seq
+          NULL::text AS "runId", NULL::text AS "sessionId", NULL::int AS seq, NULL::boolean AS voice
         FROM (${readableMemoryGroups(userId)}) g
         JOIN memories m ON m."groupId" = g.id AND m."spaceId" = g."spaceId"
         WHERE m."replacedById" IS NULL AND m."endedAt" IS NULL
@@ -120,14 +128,14 @@ function records(scope: MemorySearchScope, filter: Filter) {
       if (bots?.size)
         queries.push(Prisma.sql`
         SELECT m.id, m."createdAt" AS at, (CASE WHEN cardinality(m."seenIn") > 0 THEN 'app memory: ' ELSE 'memory: ' END) || choice.label AS author, m.text AS body,
-          NULL::text AS "runId", NULL::text AS "sessionId", NULL::int AS seq
+          NULL::text AS "runId", NULL::text AS "sessionId", NULL::int AS seq, NULL::boolean AS voice
         ${privateBotMemories(userId, bots)}
         ${filter.bot ? Prisma.sql`AND lower(b.name) = lower(${filter.bot})` : Prisma.empty}`);
       const spaces = personal && !filter.bot && scope.memorySpaces;
       if (spaces)
         queries.push(Prisma.sql`
         SELECT m.id, m."createdAt" AS at, (CASE WHEN cardinality(m."seenIn") > 0 THEN 'app memory: ' ELSE 'memory: ' END) || choice.label AS author, m.text AS body,
-          NULL::text AS "runId", NULL::text AS "sessionId", NULL::int AS seq
+          NULL::text AS "runId", NULL::text AS "sessionId", NULL::int AS seq, NULL::boolean AS voice
         FROM memories m
         JOIN spaces s ON s.id = m."spaceId" AND s."deletingAt" IS NULL
         JOIN unnest(${[...spaces.values()]}::text[], ${[...spaces.keys()]}::text[]) choice(id, label)
@@ -136,7 +144,7 @@ function records(scope: MemorySearchScope, filter: Filter) {
         WHERE m."userId" = ${userId} AND m."botId" IS NULL AND ${activeMemorySql}`);
       queries.push(Prisma.sql`
       SELECT id, "createdAt" AS at, CASE WHEN cardinality("seenIn") > 0 THEN 'app memory' ELSE 'memory' END AS author, text AS body,
-        NULL::text AS "runId", NULL::text AS "sessionId", NULL::int AS seq
+        NULL::text AS "runId", NULL::text AS "sessionId", NULL::int AS seq, NULL::boolean AS voice
       FROM memories
       WHERE ${activeMemorySql} ${scope.night ? Prisma.sql`AND "userId" = ${userId}` : Prisma.empty} AND (
         ("userId" = ${userId} AND "botId" IS NULL AND
@@ -147,7 +155,7 @@ function records(scope: MemorySearchScope, filter: Filter) {
     if (!filter.bot && (all || filter.in === "notes"))
       queries.push(Prisma.sql`
       SELECT id, "updatedAt" AS at, 'note: ' || path AS author, content AS body,
-        NULL::text AS "runId", NULL::text AS "sessionId", NULL::int AS seq
+        NULL::text AS "runId", NULL::text AS "sessionId", NULL::int AS seq, NULL::boolean AS voice
       FROM memory_documents WHERE ${scope.night ? Prisma.sql`scope <> 'team' AND` : Prisma.empty} (
         ("userId" = ${userId} AND scope = 'user' AND "botId" IS NULL AND
           ("spaceId" = ${spaceId} OR (${personal} AND "spaceId" IS NULL AND path = ${ABOUT_YOU.path})))
@@ -158,9 +166,10 @@ function records(scope: MemorySearchScope, filter: Filter) {
     const near = filter.near;
     // Keep the expensive chain test outside the text filter, including for a broad search.
     queries.push(Prisma.sql`
-      SELECT id, at, sender || ' (' || name || ')' AS author, body, "runId", "sessionId", seq FROM (
+      SELECT id, at, COALESCE(voice_author, sender) || ' (' || name || ')' AS author,
+        body, "runId", "sessionId", seq, voice_author IS NOT NULL AS voice FROM (
         SELECT * FROM (
-          SELECT e.id, e."createdAt" AS at, e."sessionId", e.seq,
+          SELECT e.id, e."createdAt" AS at, ${voiceAuthor} AS voice_author, e."sessionId", e.seq,
             CASE WHEN e.type = 'assistant.text' AND e.payload->>'toPerson' = 'true'
               THEN NULL ELSE e."runId" END AS "runId",
             (CASE WHEN e.type <> 'user.message' THEN 'bot'
@@ -213,9 +222,9 @@ async function visible(
   const pageSize = Math.max(count, 100);
   for (let offset = 0; rows.length < count; offset += pageSize) {
     const page = await tx.$queryRaw<Row[]>`
-      SELECT id, at, author, "runId", "sessionId", seq, ${excerpt} AS excerpt
+      SELECT id, at, author, "runId", "sessionId", seq, voice, ${excerpt} AS excerpt
       FROM (
-        SELECT id, at, author, "runId", "sessionId", seq, ${pattern ? Prisma.sql`line` : Prisma.sql`body`}
+        SELECT id, at, author, "runId", "sessionId", seq, voice, ${pattern ? Prisma.sql`line` : Prisma.sql`body`}
         FROM (${query}) sources
         ${pattern ? Prisma.sql`CROSS JOIN LATERAL string_to_table(body, chr(10)) WITH ORDINALITY AS lines(line, n)` : Prisma.empty}
         WHERE true
@@ -237,8 +246,8 @@ async function visible(
   return rows.slice(0, count);
 }
 
-function source({ id, at, author, excerpt }: Row): MemorySource {
-  return { id, at: at.toISOString(), author, excerpt };
+function source({ id, at, author, excerpt, voice }: Row): MemorySource {
+  return { id, at: at.toISOString(), author, excerpt, ...(voice && { voice: true }) };
 }
 
 export async function searchMemory(

@@ -30,6 +30,21 @@ const readFile = (runId: string, path: string, output?: string, callId = "call_0
 ];
 
 describe("projectInferenceTurns", () => {
+  it.each(["user.message", "bot.text"])("keeps the voice mark when quoting %s", (type) => {
+    const chain = linkEntries("spoken", [
+      type === "user.message"
+        ? { type, payload: { source: "app", voice: true, blocks: text("Hello") } }
+        : { type, botId: "bot_ada", payload: { voice: true, blocks: text("Hello") } },
+      {
+        type: "user.message",
+        payload: { source: "app", blocks: text("Explain"), replyTo: { entryId: "spoken-0" } },
+      },
+    ]);
+    const reply = turnsOf(chain, ada).at(-1)?.content;
+    expect(reply).toContain('"voice":true');
+    expect(reply).toContain(type === "user.message" ? '"role":"user"' : '"role":"voice"');
+  });
+
   it("replays microphone context while preserving legacy typed messages", () => {
     const chain = linkEntries("voice", [
       { type: "user.message", payload: { source: "app", blocks: text("Typed") } },

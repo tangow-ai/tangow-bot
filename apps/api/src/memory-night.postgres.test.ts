@@ -155,6 +155,42 @@ async function fixture(label: string) {
   };
 }
 
+it("keeps microphone transcripts searchable as context without accepting them as proof", async () => {
+  const f = await fixture("voice");
+  await f.toggle(true);
+  const message = await createThreadMessage(prisma, {
+    threadId: f.threadId,
+    role: "user",
+    voice: true,
+    blocks: [{ kind: "text", text: "I live in Lisbon" }],
+  });
+  const results: unknown[] = [];
+  await f.night(async (r) => {
+    results.push(
+      await r.executeTool!("memory_grep", { pattern: "Lisbon", in: "conversations" }, "1"),
+      await r.executeTool!("memory_read", { id: message.id }, "2"),
+      await r.executeTool!(
+        "remember",
+        { about: "bot", content: "Lives in Lisbon", because: message.id },
+        "3",
+      ),
+    );
+  });
+  expect(JSON.parse(f.runs[0]!.prompt).messages).toMatchObject([
+    { voice: true, author: "microphone transcript", text: "I live in Lisbon" },
+  ]);
+  const source = {
+    voice: true,
+    author: expect.stringContaining("microphone transcript"),
+    excerpt: "I live in Lisbon",
+  };
+  expect(results).toMatchObject([
+    { lines: [source] },
+    { sources: [source] },
+    { error: expect.any(String) },
+  ]);
+});
+
 it("does nothing by default, schedules at local 3am and starts without a real note", async () => {
   const f = await fixture("new");
   const second = await f.addBot("-b");

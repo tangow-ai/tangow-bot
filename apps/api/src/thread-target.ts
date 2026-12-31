@@ -974,6 +974,7 @@ export async function sendThreadMessage(
             threadId: target.threadId,
             runId: waitingRun.id,
             text: input.text ?? "",
+            voice: input.voice,
           });
           if (!resolution.resolvable) {
             throw new ORPCError("CONFLICT", {
@@ -1152,6 +1153,7 @@ export async function sendThreadMessage(
             threadId: target.threadId,
             runId: soleActiveRun.id,
             text: input.text ?? "",
+            voice: input.voice,
           });
           if (!resolution.resolvable) {
             throw new ORPCError("CONFLICT", {

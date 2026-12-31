@@ -123,7 +123,6 @@ export interface CreateBotMessageInput {
   threadId: string;
   botId: string;
   blocks: MessageBlock[];
-  voice?: true;
   /** The run that wrote the words; without one they are the bot's words outside any run. */
   runId?: string;
   toPerson?: true;
@@ -163,7 +162,7 @@ export async function createBotMessageInTransaction(
     type: "bot.text",
     sessionId: thread.sessionId,
     botId: input.botId,
-    payload: { blocks: input.blocks, ...(input.voice && { voice: input.voice }) },
+    payload: { blocks: input.blocks },
   });
   return id;
 }

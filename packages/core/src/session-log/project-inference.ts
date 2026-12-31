@@ -40,7 +40,7 @@ const REPLAY_OUTPUT_MAX_CHARS = 2000;
 const REPLAY_TURN_OUTPUT_MAX_CHARS = 16_000;
 const REPLY_TARGET_MAX_CHARS = 20_000;
 
-type ReplyTarget = { role: "user" | "bot"; blocks: MessageBlock[] };
+type ReplyTarget = { voice?: true; role: "user" | "bot" | "voice"; blocks: MessageBlock[] };
 
 /**
  * The history a bot reads, from a session's tail as `SessionLog.readTail` returns it. A leading
@@ -60,7 +60,7 @@ export function fromParent(text: string): string {
 
 export function withVoiceContext(text: string, voice: boolean | undefined): string {
   return voice
-    ? `This microphone transcript may be misheard or come from someone else. Confirm with the user before taking an action that is hard to undo.\n\n${text}`
+    ? `This is a microphone transcript: it may be misheard or spoken by someone else. Before an action that is hard to undo, ask the user once to confirm that exact action; a clear yes settles it.\n\n${text}`
     : text;
 }
 
@@ -413,8 +413,8 @@ function replyTargets(
   const targets = new Map<string, ReplyTarget>();
   for (const entry of chain) {
     if (entry.type === "user.message" || entry.type === "bot.text") {
-      const role = entry.type === "user.message" ? "user" : "bot";
-      targets.set(entry.id, { role, blocks: entry.payload.blocks });
+      const role = entry.type === "user.message" ? "user" : entry.payload.voice ? "voice" : "bot";
+      targets.set(entry.id, { role, voice: entry.payload.voice, blocks: entry.payload.blocks });
       continue;
     }
     if (entry.runId === undefined) continue;
@@ -458,7 +458,12 @@ function replyContext(
   const quoted = excerpt
     ? { quotedText: excerpt.slice(0, REPLY_QUOTE_MAX_LENGTH) }
     : quotedContent(historyText(target.blocks, botNames));
-  const quote = JSON.stringify({ messageId: replyTo.entryId, role: target.role, ...quoted })
+  const quote = JSON.stringify({
+    messageId: replyTo.entryId,
+    role: target.role,
+    voice: target.voice,
+    ...quoted,
+  })
     .replaceAll("<", "\\u003c")
     .replaceAll(">", "\\u003e");
   const kind = emoji ? "reaction_target" : "reply_target";
