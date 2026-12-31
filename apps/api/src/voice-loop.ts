@@ -3,6 +3,7 @@ import type { LiveVoiceEvent, LiveVoiceSession } from "@tangow/adapter-kit";
 import type { Actor, MessageBlock } from "@tangow/contracts";
 import { draftSentTo, isSecretAskBlock, liveVoiceReply } from "@tangow/core";
 import { latestRunAsk, runMessages, threadEventSeq } from "@tangow/db";
+import { getLogger } from "@tangow/logging";
 import type { RouterDeps, sendVoiceMessage } from "./router.js";
 
 const failure = "The bot could not finish. Details are in the thread.";
@@ -98,7 +99,8 @@ export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
           text: event.text,
           clientNonce: `voice:${id}:${event.id}`,
         });
-      } catch {
+      } catch (error) {
+        getLogger().error("live voice send", error);
         return answer("The message was not sent.");
       } finally {
         sending = false;
