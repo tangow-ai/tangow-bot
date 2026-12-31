@@ -60,7 +60,7 @@ function baseProps(overrides: Record<string, unknown> = {}) {
     fileInputRef: { current: null },
     onAttachmentPick: () => {},
     onRemoveAttachment: () => {},
-    onSend: async () => {},
+    onSend: async () => true,
     onStop: async () => {},
     mentionTargets: [],
     agentSkills: [],
@@ -217,7 +217,7 @@ describe("Composer link preview", () => {
 
   it("sends with linkPreview: false once the preview was removed, even for another link", async () => {
     const previewLink = vi.fn<Preview>(async () => ({ format: "compact", title: "Page" }));
-    const onSend = vi.fn(async () => {});
+    const onSend = vi.fn(async () => true);
     mount({ previewLink, onSend });
     paste(PAGE);
     await wait(800);
@@ -236,7 +236,7 @@ describe("Composer link preview", () => {
 
   it("sends a message with a visible preview as usual, and starts clean afterwards", async () => {
     const previewLink = vi.fn<Preview>(async () => ({ format: "compact", title: "Page" }));
-    const onSend = vi.fn(async () => {});
+    const onSend = vi.fn(async () => true);
     mount({ previewLink, onSend });
     paste(PAGE);
     await wait(800);
@@ -253,21 +253,22 @@ describe("Composer link preview", () => {
     expect(card()).toBeTruthy();
   });
 
-  it("a retried edit keeps the removed preview: no read, and the message still goes without a card", async () => {
+  it("a message handed back keeps the removed preview: no read, and the retry still goes without a card", async () => {
     const previewLink = vi.fn<Preview>(async () => ({ format: "compact", title: "Page" }));
-    const onSend = vi.fn(async () => {});
-    mount({
-      previewLink,
-      onSend,
-      rewindDraft: { key: "retry:1", text: `${PAGE} `, linkPreviewRemoved: true },
-    });
+    const onSend = vi.fn(async () => false);
+    mount({ previewLink, onSend });
+    paste(PAGE);
+    await wait(800);
+    act(() => button("Remove preview")?.click());
+    await act(async () => button("Send")?.click());
     await wait(5_000);
-    expect(textarea().value).toBe(`${PAGE} `);
-    expect(previewLink).not.toHaveBeenCalled();
+    expect(textarea().value).toBe(PAGE);
+    expect(previewLink).toHaveBeenCalledOnce();
     expect(card()).toBeNull();
 
-    act(() => button("Send")?.click());
-    expect(onSend).toHaveBeenCalledWith(PAGE, [], { linkPreview: false });
+    await act(async () => button("Send")?.click());
+    expect(onSend).toHaveBeenCalledTimes(2);
+    expect(onSend).toHaveBeenLastCalledWith(PAGE, [], { linkPreview: false });
   });
 
   it("clearing the draft drops the preview and a pending read", async () => {

@@ -66,22 +66,54 @@ export function relaysLiveVoice(provider: string) {
 
 type VoiceScope = Pick<Actor, "userId" | "spaceId">;
 
-/** The live voice a person can open with their own key or sign-in. Reads no secret. */
-export async function findLiveVoice(
-  { prisma }: Pick<VoiceDeps, "prisma">,
+type LiveVoiceConnection = { provider: string; subscription?: string };
+
+/** The live voices a person can open with their own sign-ins, then their own keys, newest first. */
+async function connectedLiveVoices(
+  prisma: PrismaClient,
   scope: VoiceScope,
-): Promise<{ provider: string; subscription?: string } | null> {
-  const catalog = listVoiceCatalog();
-  for (const { id, live } of catalog) {
-    const subscription = live?.subscription;
-    if (subscription && (await findModelCredential(prisma, scope, subscription)))
-      return { provider: id, subscription };
+): Promise<LiveVoiceConnection[]> {
+  const signIns: LiveVoiceConnection[] = [];
+  const keyed: string[] = [];
+  for (const { id, live } of listVoiceCatalog()) {
+    if (!live) continue;
+    const { subscription } = live;
+    if (!subscription) keyed.push(id);
+    else if (await findModelCredential(prisma, scope, subscription))
+      signIns.push({ provider: id, subscription });
   }
-  const keyed = catalog.filter(({ live }) => live?.key).map(({ id }) => id);
-  return prisma.userVoiceCredential.findFirst({
+  const keys = await prisma.userVoiceCredential.findMany({
     where: { userId: scope.userId, provider: { in: keyed } },
     orderBy: newestVoiceCredentialOrder,
     select: { provider: true },
+  });
+  return [...signIns, ...keys];
+}
+
+/** The live voice the person chose while they can still open it, else the first. Reads no secret. */
+export async function findLiveVoice(
+  { prisma }: Pick<VoiceDeps, "prisma">,
+  scope: VoiceScope,
+): Promise<LiveVoiceConnection | null> {
+  const [connected, person] = await Promise.all([
+    connectedLiveVoices(prisma, scope),
+    prisma.user.findUnique({ where: { id: scope.userId }, select: { liveVoiceProvider: true } }),
+  ]);
+  const chosen = connected.find(({ provider }) => provider === person?.liveVoiceProvider);
+  return chosen ?? connected[0] ?? null;
+}
+
+export async function chooseLiveVoice(
+  { prisma }: Pick<VoiceDeps, "prisma">,
+  scope: VoiceScope,
+  provider: string,
+) {
+  const connected = await connectedLiveVoices(prisma, scope);
+  if (!connected.some((voice) => voice.provider === provider))
+    throw new ORPCError("BAD_REQUEST", { message: "Connect a voice provider first." });
+  await prisma.user.update({
+    where: { id: scope.userId },
+    data: { liveVoiceProvider: provider },
   });
 }
 
@@ -114,6 +146,7 @@ export async function loadVoiceStatus(deps: Pick<VoiceDeps, "prisma">, scope: Vo
   ]);
   return {
     ...toVoiceStatus(cred, live !== null),
+    liveProvider: live?.provider,
     relay: live ? relaysLiveVoice(live.provider) : undefined,
   };
 }

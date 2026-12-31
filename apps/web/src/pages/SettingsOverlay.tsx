@@ -371,7 +371,7 @@ export function SettingsOverlay({
               ) : null}
               {section === "providers" ? (
                 <ProvidersSettings
-                  initialProvider={initialAccount?.provider}
+                  initialRow={chosenProvider?.key}
                   onBusyChange={setProvidersBusy}
                   stacked={phone}
                   detailOpen={providerDetail !== null}
