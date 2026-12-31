@@ -1,0 +1,172 @@
+// @vitest-environment jsdom
+import type { ReactNode } from "react";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vitest";
+
+const rpc = vi.hoisted(() => ({
+  voice: { catalog: vi.fn(), credentials: vi.fn(), status: vi.fn(), setLive: vi.fn() },
+  models: { credentials: vi.fn() },
+}));
+vi.mock("../lib/rpc", () => ({ rpc }));
+vi.mock("@lingui/react/macro", () => ({
+  useLingui: () => ({
+    t: (parts: TemplateStringsArray, ...values: unknown[]) => String.raw(parts, ...values),
+  }),
+  Trans: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock("./VoiceSettingsOverlay", () => ({ VoiceSettingsOverlay: () => null }));
+
+import type { VoiceUse } from "./VoicePage";
+import { VoicePage } from "./VoicePage";
+
+const catalog = [
+  { id: "cartesia", name: "Cartesia", description: "", transcribe: false },
+  { id: "elevenlabs", name: "ElevenLabs", description: "", transcribe: true },
+  {
+    id: "openai",
+    name: "OpenAI",
+    description: "",
+    transcribe: true,
+    live: { name: "ChatGPT", recommended: true, subscription: "openai-codex" },
+  },
+  {
+    id: "gemini",
+    name: "Google Gemini",
+    description: "",
+    transcribe: false,
+    synthesize: false,
+    live: { name: "Google Gemini" },
+  },
+];
+
+const chatgpt = { provider: "openai-codex" };
+const key = (provider: string) => ({ provider });
+
+async function show(
+  use: VoiceUse | null,
+  {
+    keys = [] as object[],
+    signIns = [] as object[],
+    status = {} as { provider?: string; liveProvider?: string },
+  } = {},
+) {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  rpc.voice.catalog.mockResolvedValue(catalog);
+  rpc.voice.credentials.mockResolvedValue(keys);
+  rpc.voice.status.mockResolvedValue(status);
+  rpc.models.credentials.mockResolvedValue(signIns);
+  const onOpenConnection = vi.fn();
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const open = (next: VoiceUse | null) =>
+    act(async () =>
+      root.render(
+        <VoicePage use={next} onOpenUse={() => {}} onOpenConnection={onOpenConnection} />,
+      ),
+    );
+  await open(use);
+  const row = (name: string) =>
+    [...container.querySelectorAll("button")].find((button) =>
+      button.textContent?.startsWith(name),
+    )!;
+  const chosen = () =>
+    [...container.querySelectorAll('[aria-pressed="true"]')].map((button) => button.textContent);
+  return { container, open, row, chosen, onOpenConnection };
+}
+
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it("names the service in effect for each use, and says when it only reads aloud", async () => {
+  const status = { provider: "cartesia", liveProvider: "openai" };
+  const { row } = await show(null, { status });
+  expect(row("Voice mode").textContent).toBe("Voice modeChatGPT");
+  expect(row("Dictation").textContent).toBe("Dictation and read aloudRead aloud onlyCartesia");
+});
+
+it("asks to choose a service for each use that has none", async () => {
+  const { row } = await show(null);
+  expect(row("Voice mode").textContent).toBe("Voice modeChoose");
+  expect(row("Dictation").textContent).toBe("Dictation and read aloudChoose");
+});
+
+it("lists only live services, says how each connects, and opens the connection it needs", async () => {
+  const { container, row, chosen, onOpenConnection } = await show("voice-live", {
+    keys: [key("openai")],
+  });
+  expect(row("ChatGPT").textContent).toBe("ChatGPTSubscriptionRecommended");
+  expect(row("Google Gemini").textContent).toBe("Google GeminiAPI key");
+  expect(container.querySelectorAll("button")).toHaveLength(2);
+  expect(chosen()).toEqual([]);
+
+  await act(async () => row("ChatGPT").click());
+  expect(onOpenConnection).toHaveBeenLastCalledWith({
+    key: "model:openai-codex",
+    title: "ChatGPT",
+  });
+  await act(async () => row("Google Gemini").click());
+  expect(onOpenConnection).toHaveBeenLastCalledWith({
+    key: "voice:gemini",
+    title: "Google Gemini",
+  });
+  expect(rpc.voice.setLive).not.toHaveBeenCalled();
+});
+
+it("recommends a service only until one is in effect", async () => {
+  const { row } = await show("voice-live", {
+    keys: [key("gemini")],
+    status: { liveProvider: "gemini" },
+  });
+  expect(row("ChatGPT").textContent).toBe("ChatGPTSubscription");
+});
+
+it("saves a connected service as soon as it is chosen", async () => {
+  const { row, chosen, onOpenConnection } = await show("voice-live", {
+    keys: [key("gemini")],
+    signIns: [chatgpt],
+    status: { liveProvider: "openai" },
+  });
+  expect(chosen()).toEqual(["ChatGPT"]);
+  rpc.voice.setLive.mockResolvedValue({ liveProvider: "gemini" });
+  await act(async () => row("Google Gemini").click());
+  expect(rpc.voice.setLive).toHaveBeenCalledWith({ provider: "gemini" });
+  expect(chosen()).toEqual(["Google Gemini"]);
+  expect(onOpenConnection).not.toHaveBeenCalled();
+});
+
+it("keeps a choice made while the page was still reading the one before", async () => {
+  const before = { liveProvider: "openai" };
+  const { open, row, chosen } = await show(null, {
+    keys: [key("gemini")],
+    signIns: [chatgpt],
+    status: before,
+  });
+  let answer = (_: object) => {};
+  rpc.voice.status.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  await open("voice-live");
+  rpc.voice.setLive.mockResolvedValue({ liveProvider: "gemini" });
+  await act(async () => row("Google Gemini").click());
+  await act(async () => answer(before));
+  expect(chosen()).toEqual(["Google Gemini"]);
+});
+
+it("says why the server refused a choice, and shows what is still connected", async () => {
+  const { container, row, chosen } = await show("voice-live", {
+    keys: [key("gemini")],
+    signIns: [chatgpt],
+    status: { liveProvider: "openai" },
+  });
+  rpc.voice.setLive.mockRejectedValue(new Error("Connect a voice provider first."));
+  rpc.voice.credentials.mockResolvedValue([]);
+  await act(async () => row("Google Gemini").click());
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+    "Connect a voice provider first.",
+  );
+  expect(chosen()).toEqual(["ChatGPT"]);
+  expect(row("Google Gemini").textContent).toBe("Google GeminiAPI key");
+});

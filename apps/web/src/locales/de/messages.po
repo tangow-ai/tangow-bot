@@ -435,7 +435,7 @@ msgid "Access token"
 msgstr "Zugriffstoken"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/SettingsOverlay.tsx:101
+#: src/pages/SettingsOverlay.tsx:102
 msgid "Account"
 msgstr "Konto"
 
@@ -682,6 +682,7 @@ msgstr "Die API ist wieder da, aber das Update wurde nicht abgeschlossen. Prüfe
 #: src/pages/onboarding-integrations.tsx:148
 #: src/pages/Onboarding.tsx:342
 #: src/pages/ProvidersSettings.tsx:304
+#: src/pages/VoicePage.tsx:185
 msgid "API key"
 msgstr "API-Schlüssel"
 
@@ -720,7 +721,7 @@ msgstr "Genehmige diesen Server, damit dein Agent seine Tools verwenden kann."
 msgid "Apps"
 msgstr "Apps"
 
-#: src/pages/SettingsOverlay.tsx:149
+#: src/pages/SettingsOverlay.tsx:153
 msgid "Apps read at night"
 msgstr "Nachts gelesene Apps"
 
@@ -876,6 +877,7 @@ msgstr "Verfügbar, sobald {0} frei ist"
 
 #: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
+#: src/pages/SettingsOverlay.tsx:337
 #: src/pages/shell/thread-header.tsx:96
 msgid "Back"
 msgstr "Zurück"
@@ -884,8 +886,8 @@ msgstr "Zurück"
 msgid "Back to all usage"
 msgstr ""
 
-#: src/pages/SettingsOverlay.tsx:279
-#: src/pages/SettingsOverlay.tsx:322
+#: src/pages/SettingsOverlay.tsx:287
+#: src/pages/SettingsOverlay.tsx:337
 msgid "Back to Memory"
 msgstr "Zurück zu Erinnerungen"
 
@@ -1142,6 +1144,11 @@ msgstr "Wird geprüft …"
 msgid "Checkout has local changes. Clean it before updating."
 msgstr "Das Checkout hat lokale Änderungen. Bereinige es vor dem Update."
 
+#: src/pages/VoicePage.tsx:139
+#: src/pages/VoicePage.tsx:148
+msgid "Choose"
+msgstr "Auswählen"
+
 #: src/pages/MessagingSettingsOverlay.tsx:169
 msgid "Choose a bot…"
 msgstr "Bot auswählen …"
@@ -1226,7 +1233,7 @@ msgstr "Bildvorschau schließen"
 msgid "Close integrations"
 msgstr "Integrationen schließen"
 
-#: src/pages/SettingsOverlay.tsx:160
+#: src/pages/SettingsOverlay.tsx:168
 msgid "Close memory settings"
 msgstr "Erinnerungseinstellungen schließen"
 
@@ -1234,7 +1241,7 @@ msgstr "Erinnerungseinstellungen schließen"
 msgid "Close messaging settings"
 msgstr "Nachrichteneinstellungen schließen"
 
-#: src/pages/SettingsOverlay.tsx:158
+#: src/pages/SettingsOverlay.tsx:166
 msgid "Close model settings"
 msgstr "Modelleinstellungen schließen"
 
@@ -1251,11 +1258,11 @@ msgstr "Vorschau schließen"
 msgid "Close skills"
 msgstr "Skills schließen"
 
-#: src/pages/SettingsOverlay.tsx:163
+#: src/pages/SettingsOverlay.tsx:171
 msgid "Close user settings"
 msgstr "Benutzereinstellungen schließen"
 
-#: src/pages/SettingsOverlay.tsx:162
+#: src/pages/SettingsOverlay.tsx:170
 #: src/pages/VoiceSettingsOverlay.tsx:147
 msgid "Close voice settings"
 msgstr "Stimmeinstellungen schließen"
@@ -1788,6 +1795,7 @@ msgstr "Routine konnte nicht ausgeführt werden"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
+#: src/pages/VoicePage.tsx:80
 msgid "Could not save"
 msgstr "Speichern fehlgeschlagen"
 
@@ -2200,6 +2208,8 @@ msgid "Dictating"
 msgstr ""
 
 #: src/components/VoiceProviderUses.tsx:7
+#: src/pages/SettingsOverlay.tsx:157
+#: src/pages/VoicePage.tsx:146
 msgid "Dictation and read aloud"
 msgstr "Diktat und Vorlesen"
 
@@ -2970,6 +2980,10 @@ msgstr "Niedrig"
 #: src/components/ComputerUpdateProgress.tsx:254
 msgid "Make sure nothing is still running on this computer."
 msgstr "Stelle sicher, dass auf diesem Computer nichts mehr läuft."
+
+#: src/pages/VoicePage.tsx:212
+msgid "Manage {name}"
+msgstr "{name} verwalten"
 
 #: src/pages/SpaceGeneralSettings.tsx:43
 msgid "Manage messaging settings"
@@ -3753,6 +3767,7 @@ msgid "Reasoning effort"
 msgstr "Denkaufwand"
 
 #: src/components/ask/QuestionCard.tsx:164
+#: src/pages/VoicePage.tsx:189
 msgid "Recommended"
 msgstr ""
 
@@ -4344,10 +4359,10 @@ msgstr "Einrichten"
 #: src/pages/bot-page/BotPage.tsx:104
 #: src/pages/ExternalAgentsSettings.tsx:135
 #: src/pages/MessagingSettingsOverlay.tsx:374
-#: src/pages/SettingsOverlay.tsx:154
-#: src/pages/SettingsOverlay.tsx:228
-#: src/pages/SettingsOverlay.tsx:279
-#: src/pages/SettingsOverlay.tsx:306
+#: src/pages/SettingsOverlay.tsx:162
+#: src/pages/SettingsOverlay.tsx:236
+#: src/pages/SettingsOverlay.tsx:287
+#: src/pages/SettingsOverlay.tsx:321
 #: src/pages/shell/command-palette.tsx:281
 #: src/pages/shell/user-menu.tsx:63
 #: src/pages/shell/user-menu.tsx:70
@@ -4591,6 +4606,10 @@ msgstr ""
 msgid "Submit"
 msgstr "Absenden"
 
+#: src/pages/VoicePage.tsx:185
+msgid "Subscription"
+msgstr "Abo"
+
 #: src/components/section-icon.tsx:52
 msgid "Suitcase"
 msgstr ""
@@ -4604,7 +4623,7 @@ msgstr "Unterstützt Bilder"
 msgid "Supports thinking"
 msgstr "Unterstützt Denkmodus"
 
-#: src/pages/SettingsOverlay.tsx:605
+#: src/pages/SettingsOverlay.tsx:624
 msgid "Switch space"
 msgstr "Space wechseln"
 
@@ -4848,8 +4867,8 @@ msgstr ""
 
 #: src/components/ComputerMaintenanceActions.tsx:116
 #: src/components/SoftwareUpdateSection.tsx:260
-#: src/pages/SettingsOverlay.tsx:473
-#: src/pages/SettingsOverlay.tsx:473
+#: src/pages/SettingsOverlay.tsx:492
+#: src/pages/SettingsOverlay.tsx:492
 #: src/pages/shell/computer-preview.tsx:104
 msgid "Update available"
 msgstr "Update verfügbar"
@@ -4975,6 +4994,8 @@ msgid "Voice and replies"
 msgstr "Stimme und Antworten"
 
 #: src/components/VoiceProviderUses.tsx:5
+#: src/pages/SettingsOverlay.tsx:156
+#: src/pages/VoicePage.tsx:138
 msgid "Voice mode"
 msgstr "Sprachmodus"
 

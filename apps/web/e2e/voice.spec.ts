@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import {
   captureBothThemes,
   captureScreenshot,
@@ -43,6 +44,7 @@ test("a voice key saved in Connections enables spoken replies", async ({ page },
   await settings.getByRole("button", { name: "Connections", exact: true }).click();
   await settings.getByRole("button", { name: "Settings", exact: true }).click();
   await settings.getByTestId("settings-list-voice").click();
+  await settings.getByRole("button", { name: "Dictation and read aloud Scripted" }).click();
   const voiceSettings = settings.getByTestId("voice-settings");
   await expect(voiceSettings.getByLabel("Voice", { exact: true })).toBeVisible();
   await captureScreenshot(page, testInfo, "voice-settings-phone");
@@ -97,4 +99,110 @@ test("a voice key saved in Connections enables spoken replies", async ({ page },
   await expect(rpc<Array<{ provider: string }>>(page, "voice/credentials", {})).resolves.toEqual(
     [],
   );
+});
+
+test("the service chosen for voice mode is saved at once, for every space", async ({ page }) => {
+  await signup(page, `voice-service-${Date.now()}@tangow.test`, "password12", "Alex");
+  await completeOnboarding(page);
+  for (const provider of ["scripted", "scripted-relay"])
+    await rpc(page, "voice/connect", { provider, apiKey: "fake-voice-service-key" });
+  await rpc(page, "spaces/create", { name: "Family" });
+  await page.reload();
+
+  const settings = await openUserSettings(page, "voice");
+  const service = (name: string) => settings.getByRole("button", { name, exact: true });
+  const chosen = settings.getByRole("button", { pressed: true });
+  await service("Voice mode Relay fixture").press("Enter");
+  await expect(service("Back")).toBeFocused();
+  await expect(chosen).toHaveAccessibleName("Relay fixture");
+  await service("Scripted").press("Enter");
+  await expect(chosen).toHaveAccessibleName("Scripted");
+  await expect(service("Scripted")).toBeFocused();
+  await service("Back").press("Enter");
+  await expect(service("Voice mode Scripted")).toBeFocused();
+
+  await page.reload();
+  await openUserSettings(page, "voice");
+  await service("Voice mode Scripted").click();
+  await settings.getByTestId("settings-space-switcher").click();
+  await page.getByRole("menuitemradio", { name: "Family" }).click();
+  await expect(settings.getByTestId("settings-space-switcher")).toContainText("Family");
+  await expect(chosen).toHaveAccessibleName("Scripted");
+
+  await rpc(page, "voice/disconnect", { provider: "scripted-relay" });
+  await service("Relay fixture").click();
+  await expect(settings.getByRole("alert")).toHaveText("Connect a voice provider first.");
+  await expect(chosen).toHaveAccessibleName("Scripted");
+  await service("Relay fixture API key").click();
+  await expect(settings).toHaveAttribute("data-settings-section", "providers");
+  await expect(settings.getByLabel("API key", { exact: true })).toBeVisible();
+});
+
+/** Real services cannot connect offline, so this answers the reads that report them connected. */
+async function answerVoiceSetup(page: Page) {
+  const setup = { signedIn: false, keys: [] as string[], status: {} };
+  const fake = (provider: string) => ({
+    id: `fake-${provider}`,
+    provider,
+    label: provider,
+    hasKey: true,
+    isDefault: false,
+    voiceId: "",
+    transcribe: false,
+  });
+  const answer = (procedure: string, change: (json: never) => unknown) =>
+    page.route(`**/rpc/${procedure}`, async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      await route.fulfill({ response, json: { ...body, json: change(body.json as never) } });
+    });
+  await answer("voice/catalog", (entries: { id: string }[]) =>
+    entries.filter(({ id }) => !id.startsWith("scripted")),
+  );
+  await answer("voice/credentials", () => setup.keys.map(fake));
+  await answer("models/credentials", (credentials: object[]) => [
+    ...credentials,
+    ...(setup.signedIn ? [fake("openai-codex")] : []),
+  ]);
+  await answer("voice/status", (status: object) => ({ ...status, ...setup.status }));
+  return setup;
+}
+
+test("the Voice page shows which service runs each use", async ({ page }, testInfo) => {
+  const setup = await answerVoiceSetup(page);
+  await signup(page, `voice-page-${Date.now()}@tangow.test`, "password12", "Alex");
+  await completeOnboarding(page);
+
+  const settings = await openUserSettings(page, "profile");
+  const liveRow = settings.locator('[data-opens="voice-live"]');
+  const phone = { width: 390, height: 844 };
+  const desktop = { width: 1280, height: 720 };
+
+  async function capture(name: string, { signedIn = false, keys = [] as string[], status = {} }) {
+    Object.assign(setup, { signedIn, keys, status });
+    await settings.getByTestId("settings-nav-profile").click();
+    await settings.getByTestId("settings-nav-voice").click();
+    await expect(liveRow).toBeVisible();
+    await captureBothThemes(page, testInfo, `voice-page-${name}`);
+    await page.setViewportSize(phone);
+    await captureBothThemes(page, testInfo, `voice-page-${name}-phone`);
+    await liveRow.click();
+    await expect(settings.getByRole("button", { name: /^Google Gemini/ })).toBeVisible();
+    await captureBothThemes(page, testInfo, `voice-mode-${name}-phone`);
+    await page.setViewportSize(desktop);
+    await captureBothThemes(page, testInfo, `voice-mode-${name}`);
+  }
+
+  await capture("none", {});
+  await capture("chatgpt", { signedIn: true, status: { liveProvider: "openai" } });
+  await capture("gemini-chosen", {
+    signedIn: true,
+    keys: ["gemini", "elevenlabs"],
+    status: { liveProvider: "gemini", provider: "elevenlabs" },
+  });
+  await capture("chatgpt-disconnected", { keys: ["gemini"], status: { liveProvider: "gemini" } });
+  await settings.getByTestId("settings-nav-profile").click();
+  await settings.getByTestId("ui-locale-select").click();
+  await settings.getByRole("option", { name: "Français", exact: true }).click();
+  await capture("french", { keys: ["cartesia"], status: { provider: "cartesia" } });
 });

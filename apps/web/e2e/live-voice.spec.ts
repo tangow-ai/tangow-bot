@@ -509,6 +509,9 @@ test("a key saved in Connections opens a voice that the app carries to the bot a
 
   await disc.click();
   await expect.poll(() => liveVoice(page)).toEqual({ connection: "connected", microphone: true });
+  // Another service chosen meanwhile, from another window, is for the next voice.
+  await rpc(page, "voice/connect", { provider: "scripted", apiKey: "fake-scripted-voice-key" });
+  await rpc(page, "voice/setLive", { provider: "scripted" });
   const words = { turnId: "turn", text: "Water the ferns" };
   await providerSends(page, [
     { type: "speech" },
