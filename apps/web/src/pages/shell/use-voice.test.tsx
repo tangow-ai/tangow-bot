@@ -351,6 +351,22 @@ describe("voice mode", () => {
     expect((await start()).opened.relays).toBe(true);
   });
 
+  it("keeps a newer status when the one read after a loss arrives late", async () => {
+    await show();
+    const { opened } = await start();
+    let answer = (_: { live: boolean }) => {};
+    status.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    await act(async () => opened.onEnd({ reason: "lost" }));
+    status.mockResolvedValueOnce({ live: true, relay: true });
+    await act(async () => voice.refreshVoiceStatus());
+    await act(async () => answer({ live: false }));
+    expect(voice.voiceStatus).toEqual({ live: true, relay: true });
+  });
+
   it("pauses when the session is lost, with nothing to explain", async () => {
     await show();
     const { opened, onRefused } = await start();

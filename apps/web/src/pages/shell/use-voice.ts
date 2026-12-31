@@ -80,7 +80,7 @@ export function useVoice({
         ended = true;
         if (end.reason === "lost") {
           // The provider may have changed elsewhere, and would refuse the same offer on every resume.
-          void rpc.voice.status().then(setVoiceStatus, () => undefined);
+          void refreshVoiceStatus(true);
           return pause();
         }
         close();
@@ -158,11 +158,11 @@ export function useVoice({
     if (text && id) void speaker.speak(text, { botId: id, messageId: message.id });
   }, []);
 
-  async function refreshVoiceStatus() {
+  async function refreshVoiceStatus(keepOnFailure = false) {
     const refresh = rpc.voice.status();
     voiceStatusRefresh.current = refresh;
     const status = await refresh.catch(() => null);
-    if (voiceStatusRefresh.current !== refresh) return;
+    if (voiceStatusRefresh.current !== refresh || (!status && keepOnFailure)) return;
     setVoiceStatus(status);
   }
 
