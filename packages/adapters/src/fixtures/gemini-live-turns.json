@@ -1,0 +1,68 @@
+{
+  "about": "Hand-written from the event shapes of real sessions. Every phrase and id is invented.",
+  "events": [
+    { "event_type": "interaction.connected" },
+    {
+      "event_type": "interaction.status_update",
+      "interaction_id": "interaction-1",
+      "status": "in_progress"
+    },
+    { "event_type": "output.transcript.start", "transcript_id": "heard-1", "source": "user" },
+    {
+      "event_type": "output.transcript.delta",
+      "transcript_id": "heard-1",
+      "transcription_type": "final",
+      "text": "How are ferns green?"
+    },
+    { "event_type": "output.transcript.stop", "transcript_id": "heard-1" },
+    { "event_type": "output.audio.start", "stream_id": "audio-1", "mime_type": "audio/opus" },
+    { "event_type": "output.transcript.start", "transcript_id": "said-1", "source": "model" },
+    {
+      "event_type": "output.transcript.delta",
+      "transcript_id": "said-1",
+      "transcription_type": "final",
+      "text": "Their leaves hold "
+    },
+    {
+      "event_type": "output.transcript.delta",
+      "transcript_id": "said-1",
+      "transcription_type": "final",
+      "text": "chlorophyll."
+    },
+    { "event_type": "output.transcript.stop", "transcript_id": "said-1" },
+    { "event_type": "output.audio.stop", "stream_id": "audio-1" },
+    {
+      "event_type": "interaction.status_update",
+      "interaction_id": "interaction-1",
+      "status": "idle"
+    },
+    { "event_type": "output.transcript.start", "transcript_id": "heard-2", "source": "user" },
+    {
+      "event_type": "output.transcript.delta",
+      "transcript_id": "heard-2",
+      "transcription_type": "final",
+      "text": "Water the ferns."
+    },
+    { "event_type": "output.transcript.stop", "transcript_id": "heard-2" },
+    { "event_type": "output.transcript.start", "transcript_id": "said-2", "source": "model" },
+    {
+      "event_type": "output.transcript.delta",
+      "transcript_id": "said-2",
+      "transcription_type": "final",
+      "text": "Looking into it."
+    },
+    {
+      "event_type": "function_call",
+      "call_id": "call-1",
+      "name": "ask_backend",
+      "arguments": { "request": "The person wants their ferns watered." }
+    },
+    { "event_type": "output.transcript.stop", "transcript_id": "said-2" },
+    {
+      "event_type": "interaction.status_update",
+      "interaction_id": "interaction-1",
+      "status": "requires_action"
+    },
+    { "event_type": "interaction.completed", "usage": { "total_tokens": 1 } }
+  ]
+}

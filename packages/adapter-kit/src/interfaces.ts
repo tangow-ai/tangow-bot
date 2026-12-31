@@ -409,10 +409,18 @@ export class LiveVoiceError extends Error {
  * reads without emitting ended. After any end, answers are ignored. A request may be
  * answered more than once, and a later answer must not reject. Each request carries only
  * the person's newly transcribed words, and names the turn they come from.
+ * Between two requests there is at least one speech, or the second is refused.
+ * An adapter holds back a voice's turn while a request can still follow for the person's
+ * turns before it.
  */
 export interface LiveVoiceSession {
   sdpAnswer: string;
   events: AsyncIterable<LiveVoiceEvent>;
+  /**
+   * Present when only the app is connected to the provider: the app then carries every message.
+   * A person can modify their app, so what it hands over is untrusted.
+   */
+  relay?: { toApp: AsyncIterable<string>; receive(message: string): void };
   answer(requestId: string, text: string): Promise<void>;
   close(): Promise<void>;
 }

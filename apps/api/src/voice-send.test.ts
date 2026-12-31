@@ -1,4 +1,4 @@
-import type { LiveVoiceEvent } from "@tangow/adapter-kit";
+import type { LiveVoiceEvent, LiveVoiceRequest, LiveVoiceSession } from "@tangow/adapter-kit";
 import { InMemoryJobQueue, ScriptedVoiceProvider } from "@tangow/adapters";
 import type { MessageBlock } from "@tangow/contracts";
 import { EntryId, SessionId } from "@tangow/contracts";
@@ -15,6 +15,7 @@ import {
 } from "@tangow/db";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { expect, it, onTestFinished, vi } from "vitest";
+import { openLiveSession as openGemini } from "../../../packages/adapters/src/gemini-live.js";
 import { workerFixture } from "../../../packages/adapters/src/worker-fixture.test-support.js";
 import { startWorkerRun } from "../../../packages/testkit/src/worker-run-fixture.js";
 import type { RouterDeps } from "./router.js";
@@ -145,6 +146,7 @@ async function conversation(
   data?: Omit<Awaited<ReturnType<typeof setup>>, "send">,
   send = sendVoiceMessage,
   spoken?: Promise<void>,
+  open?: (request: LiveVoiceRequest, signal: AbortSignal) => Promise<LiveVoiceSession>,
 ) {
   const { deps, prisma, bot, actor, owner } = data ?? (await setup());
   const answers: [string, string][] = [];
@@ -165,14 +167,14 @@ async function conversation(
     push = emit;
   });
   const sessions = createLiveVoiceSessions(prisma, async (input, context) => {
-    const session = await provider.openLiveSession(
-      {
-        credential: { kind: "api-key", token: "fixture" },
-        instructions: "",
-        sdpOffer: input.sdpOffer,
-      },
-      context,
-    );
+    const request: LiveVoiceRequest = {
+      credential: { kind: "api-key", token: "fixture" },
+      instructions: "",
+      sdpOffer: input.sdpOffer,
+    };
+    const session = open
+      ? await open(request, context.signal)
+      : await provider.openLiveSession(request, context);
     return {
       ...session,
       events: (async function* () {
@@ -537,6 +539,39 @@ it.each(["before", "after"])(
     expect(await prisma.run.count()).toBe(1);
   },
 );
+
+it("writes one message when Gemini ends a waiting phrase before it makes the call", async () => {
+  vi.stubGlobal("fetch", async () =>
+    Response.json({ id: "session", auth_token: "token", answer_sdp: "answer" }),
+  );
+  onTestFinished(() => void vi.unstubAllGlobals());
+  let session!: LiveVoiceSession;
+  const { written, answers, sent, finish } = await conversation(
+    undefined,
+    undefined,
+    undefined,
+    async (...args) => {
+      session = await openGemini(...args);
+      return session;
+    },
+  );
+  function say(source: "user" | "model", id: string, text: string) {
+    const transcript = { transcript_id: id };
+    for (const event of [
+      { event_type: "output.transcript.start", source, ...transcript },
+      { event_type: "output.transcript.delta", transcription_type: "final", text, ...transcript },
+      { event_type: "output.transcript.stop", ...transcript },
+    ])
+      session.relay!.receive(JSON.stringify(event));
+  }
+  say("user", "a", "Water the ferns.");
+  say("model", "b", "Looking into it.");
+  session.relay!.receive(JSON.stringify({ event_type: "function_call", call_id: "call" }));
+  const run = await sent();
+  await finish(run.id, [{ kind: "text", text: "Done." }]);
+  await vi.waitFor(() => expect(answers).toEqual([["call", "Done."]]));
+  expect(await written()).toEqual([["user.message", "Water the ferns."]]);
+});
 
 it("writes the first half of a sentence before the request that holds the second", async () => {
   const { heard, request, written, sent } = await conversation();

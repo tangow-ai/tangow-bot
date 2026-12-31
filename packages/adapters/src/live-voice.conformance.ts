@@ -13,26 +13,29 @@ const speech = { type: "speech" } as const;
 const request = { type: "request", id: "a", turnId: "turn-1", text: "Check my list" } as const;
 const ended = { type: "ended", reason: "finished" } as const;
 
-export function liveVoiceConformance(name: string, open: Open) {
+export function liveVoiceConformance(name: string, open: Open, { turnFirst = false } = {}) {
+  const order = turnFirst ? "after" : "before";
+  const turn = {
+    type: "turn",
+    role: "person",
+    turnId: "turn-1",
+    text: turnFirst ? request.text : "Check my list.",
+  } as const;
+  const heard = turnFirst ? [speech, turn, request] : [speech, request];
+
   describe(name, () => {
-    it("delivers a request before the final transcript and accepts answers while waiting", async () => {
+    it(`delivers a request ${order} the final transcript and accepts answers while waiting`, async () => {
       const { session, push, answers, disconnected } = await open(new AbortController().signal);
       const events = session.events[Symbol.asyncIterator]();
-      push(speech);
-      push(request);
-      expect((await events.next()).value).toEqual(speech);
-      expect((await events.next()).value).toEqual(request);
+      for (const event of heard) push(event);
+      for (const event of heard) expect((await events.next()).value).toEqual(event);
       await session.answer("a", "See the screen");
       await vi.waitFor(() => expect(answers).toEqual([["a", "See the screen"]]));
 
-      const turn = {
-        type: "turn",
-        role: "person",
-        turnId: "turn-1",
-        text: "Check my list.",
-      } as const;
-      push(turn);
-      expect((await events.next()).value).toEqual(turn);
+      if (!turnFirst) {
+        push(turn);
+        expect((await events.next()).value).toEqual(turn);
+      }
       const waiting = events.next();
       await setImmediate();
       await session.answer("a", "Three items");
@@ -66,10 +69,8 @@ export function liveVoiceConformance(name: string, open: Open) {
     it("ends the stream after ended and ignores late answers", async () => {
       const { session, push, answers, disconnected } = await open(new AbortController().signal);
       const events = session.events[Symbol.asyncIterator]();
-      push(speech);
-      push(request);
-      await events.next();
-      await events.next();
+      for (const event of heard) push(event);
+      for (const _ of heard) await events.next();
       push(ended);
       expect((await events.next()).value).toEqual(ended);
       expect((await events.next()).done).toBe(true);
