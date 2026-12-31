@@ -59,6 +59,7 @@
     "tar": "7.5.22",
     "tldts": "7.4.10",
     "undici": "8.12.4",
+    "ws": "8.21.3",
     "yauzl": "3.4.0",
     "zod": "4.6.2"
   },
@@ -68,6 +69,7 @@
     "@types/jsdom": "30.0.0",
     "@types/nodemailer": "8.0.1",
     "@types/pg": "8.23.1",
+    "@types/ws": "8.18.1",
     "@types/yauzl": "3.4.0",
     "@types/yazl": "3.3.1",
     "typescript": "7.0.2",

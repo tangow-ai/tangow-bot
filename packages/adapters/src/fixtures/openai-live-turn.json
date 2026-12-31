@@ -1,0 +1,97 @@
+{
+  "about": "Hand-written from the event shapes of a real session. Every phrase, id and time is invented.",
+  "events": [
+    {
+      "type": "session.started",
+      "session": { "id": "session-1", "status": "active", "expires_at": 7200 }
+    },
+    {
+      "type": "input_transcript.added",
+      "item": { "id": "heard-1", "type": "input_transcript", "text": " Water" },
+      "start_ms": 1000,
+      "end_ms": 1200
+    },
+    {
+      "type": "turn.created",
+      "turn": {
+        "id": "turn-1",
+        "role": "user",
+        "transcript": " Water",
+        "start_ms": 1000,
+        "end_ms": 1200
+      }
+    },
+    {
+      "type": "input_transcript.added",
+      "item": { "id": "heard-2", "type": "input_transcript", "text": " the ferns" },
+      "start_ms": 1200,
+      "end_ms": 1600
+    },
+    {
+      "type": "turn.delta",
+      "turn_id": "turn-1",
+      "delta": " the ferns",
+      "start_ms": 1200,
+      "end_ms": 1600
+    },
+    {
+      "type": "delegation.created",
+      "item": {
+        "id": "request-1",
+        "type": "delegation",
+        "content": [{ "type": "input_text", "text": "Water the ferns" }],
+        "handoff_id": "handoff_1",
+        "target": "client",
+        "user_bidi_turn_id": "turn-1"
+      },
+      "offset_ms": 2000
+    },
+    {
+      "type": "turn.done",
+      "turn": {
+        "id": "turn-1",
+        "role": "user",
+        "transcript": " Water the ferns.",
+        "start_ms": 1000,
+        "end_ms": 1600
+      }
+    },
+    {
+      "type": "output_transcript.added",
+      "item": { "id": "spoken-1", "type": "output_transcript", "text": " Looking" },
+      "start_ms": 2400,
+      "end_ms": 2600
+    },
+    {
+      "type": "turn.created",
+      "turn": {
+        "id": "turn-2",
+        "role": "assistant",
+        "transcript": " Looking",
+        "start_ms": 2400,
+        "end_ms": 2600
+      }
+    },
+    {
+      "type": "delegation.context.appended",
+      "delegation_item_id": "request-1",
+      "start_ms": 2800,
+      "end_ms": 3000
+    },
+    {
+      "type": "turn.done",
+      "turn": {
+        "id": "turn-2",
+        "role": "assistant",
+        "transcript": " Looking into it.",
+        "start_ms": 2400,
+        "end_ms": 3400
+      }
+    },
+    {
+      "type": "session.closed",
+      "reason": "expired",
+      "usage": { "audio_duration_ms": 3400, "backend_model_usage": [] }
+    }
+  ]
+}
