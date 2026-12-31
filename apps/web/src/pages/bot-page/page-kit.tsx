@@ -15,7 +15,7 @@ import {
   useFieldSave,
 } from "@tangow/ui-web";
 import type { ReactNode } from "react";
-import { Children, Fragment, useCallback, useState } from "react";
+import { Children, Fragment, isValidElement, useCallback, useState } from "react";
 import type { BotCommands, UpdateBotPatch } from "../shell/bot-commands";
 
 /** What every part of the page works on. */
@@ -57,15 +57,40 @@ export function useSaveLabels(): SaveMetaLabels & { restore: string } {
 }
 
 /** A labelled group of rows on one surface, with hairlines inset from the leading edge. */
-export function SettingsGroup({ label, children }: { label?: ReactNode; children: ReactNode }) {
+export function SettingsGroup({
+  label,
+  children,
+  phoneRows,
+}: {
+  label?: ReactNode;
+  children: ReactNode;
+  phoneRows?: boolean;
+}) {
   const rows = Children.toArray(children);
   return (
-    <section className="flex flex-col gap-1.5">
-      {label ? <h2 className="mx-3.5 text-label text-muted-foreground">{label}</h2> : null}
-      <div className="overflow-hidden rounded-card bg-group shadow-group">
+    <section className={phoneRows ? "flex flex-col gap-2 md:gap-1.5" : "flex flex-col gap-1.5"}>
+      {label ? (
+        <h2
+          className={
+            phoneRows
+              ? "mx-4 text-meta font-medium text-muted-foreground md:mx-3.5 md:text-label"
+              : "mx-3.5 text-label text-muted-foreground"
+          }
+        >
+          {label}
+        </h2>
+      ) : null}
+      <div
+        className={`overflow-hidden rounded-card bg-group shadow-group ${phoneRows ? "max-md:rounded-mobile-group" : ""}`}
+      >
         {rows.map((row, index) => (
-          <Fragment key={index}>
-            {index > 0 ? <div aria-hidden className="ms-3.5 h-px bg-border" /> : null}
+          <Fragment key={isValidElement(row) ? row.key : index}>
+            {index > 0 ? (
+              <div
+                aria-hidden
+                className={`ms-3.5 h-px bg-border ${phoneRows ? "max-md:ms-4" : ""}`}
+              />
+            ) : null}
             {row}
           </Fragment>
         ))}

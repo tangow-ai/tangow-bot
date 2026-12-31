@@ -1,7 +1,8 @@
 import type { AdapterContext, MemorySnapshot, MemoryStore } from "@tangow/adapter-kit";
 import { ABOUT_YOU } from "@tangow/adapter-kit";
 import { escapePromptData } from "@tangow/core";
-import { memoryLine } from "@tangow/db";
+import type { PrismaClient } from "@tangow/db";
+import { isMemoryStarter, memoryLine } from "@tangow/db";
 
 const MAX_AGENT_MEMORY_BYTES = 32 * 1024;
 
@@ -16,15 +17,18 @@ const headings = {
   team: "Shared with the team",
 };
 
+export type OmittedMemories = Partial<Record<keyof typeof headings, string[]>>;
+
 export async function loadAgentMemoryContext(
   memory: MemoryStore,
-  bot: { id: string; userId: string },
+  bot: { id: string; userId: string; name?: string },
   context: AdapterContext,
   {
     personal,
     maxBytes,
     includeIds = true,
-  }: { personal: boolean; maxBytes?: number; includeIds?: boolean },
+    omitted,
+  }: { personal: boolean; maxBytes?: number; includeIds?: boolean; omitted?: OmittedMemories },
 ): Promise<string | undefined> {
   const [person, space, own, team] = await Promise.all([
     // Another owner controls a shared bot's instructions.
@@ -42,8 +46,13 @@ export async function loadAgentMemoryContext(
   ];
   const main = (doc: ScopedMemoryDocument) => doc.scope === "user" || doc.path === "MEMORY.md";
   documents.sort((a, b) => Number(main(b)) - Number(main(a)));
+  const ownedBotName = context.userId === bot.userId ? bot.name : undefined;
   return formatAgentMemoryContext(
-    documents,
+    documents.filter(
+      (doc) =>
+        doc.content.trim() &&
+        (doc.path !== "MEMORY.md" || !isMemoryStarter(doc.content, doc.scope, ownedBotName)),
+    ),
     maxBytes,
     {
       user: person?.memories,
@@ -52,6 +61,7 @@ export async function loadAgentMemoryContext(
       team: team.memories,
     },
     includeIds,
+    omitted,
   );
 }
 
@@ -60,6 +70,7 @@ export function formatAgentMemoryContext(
   maxBytes = MAX_AGENT_MEMORY_BYTES,
   memories: Partial<Record<keyof typeof headings, MemorySnapshot["memories"]>> = {},
   includeIds = false,
+  omitted?: OmittedMemories,
 ): string | undefined {
   const hasMemories = Object.values(memories).some((rows) => rows?.length);
   if (!hasMemories && documents.length === 0) return undefined;
@@ -81,7 +92,13 @@ export function formatAgentMemoryContext(
     for (const row of memories[scope] ?? []) {
       const line = prefix + escapePromptData(memoryLine(row, includeIds ? row.id : undefined));
       const size = byteLength(line);
-      if (size > remainingBytes) continue;
+      if (size > remainingBytes) {
+        if (omitted) {
+          omitted[scope] ??= [];
+          omitted[scope].push(row.id);
+        }
+        continue;
+      }
       sections.push(line);
       remainingBytes -= size;
       prefix = "\n";
@@ -102,6 +119,36 @@ export function formatAgentMemoryContext(
   }
 
   return `${preamble}${sections.join("")}${closing}`;
+}
+
+// Only ids skipped by this prompt at the saved level qualify. A correction or deletion
+// since the prompt was assembled must take effect before we suggest anything.
+export async function similarMemories(
+  prisma: PrismaClient,
+  omittedIds: string[],
+  savedId: string,
+  text: string,
+) {
+  const rows = await prisma.$queryRaw<{ id: string; createdAt: Date; text: string }[]>`
+    WITH keywords AS (
+      SELECT DISTINCT word FROM regexp_split_to_table(lower(${text}), '[^[:alnum:]]+') AS word
+      WHERE length(word) >= 3 AND ts_lexize('english_stem', word) <> '{}'
+        AND ts_lexize('french_stem', word) <> '{}'
+    )
+    SELECT m.id, m."createdAt", m.text
+    FROM memories m
+    CROSS JOIN LATERAL regexp_split_to_table(lower(m.text), '[^[:alnum:]]+') AS word
+    JOIN keywords USING (word)
+    WHERE m.id = ANY(${omittedIds}::text[]) AND m.id <> ${savedId} AND m."replacedById" IS NULL
+    GROUP BY m.id
+    HAVING count(DISTINCT word) >= 2
+    ORDER BY count(DISTINCT word) DESC, m."createdAt" DESC, m.id DESC
+    LIMIT 3`;
+  return rows.map(({ id, createdAt, text }) => ({
+    id,
+    date: createdAt.toISOString().slice(0, 10),
+    text,
+  }));
 }
 
 function byteLength(value: string): number {

@@ -4,6 +4,7 @@ import { cn } from "./lib/utils.js";
 
 interface SettingRowContent {
   label: ReactNode;
+  phoneRows?: boolean;
   /** An avatar or a dot ahead of the label. */
   leading?: ReactNode;
   /** One quiet line under the label. */
@@ -45,6 +46,7 @@ const pressableClass =
  */
 export function SettingRow({
   label,
+  phoneRows,
   leading,
   subline,
   value,
@@ -58,7 +60,10 @@ export function SettingRow({
     <>
       {leading}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span data-slot="setting-row-label" className="text-row-name text-foreground">
+        <span
+          data-slot="setting-row-label"
+          className={cn("text-row-name text-foreground", phoneRows && "max-md:text-composer")}
+        >
           {label}
         </span>
         {subline ? (
@@ -98,7 +103,12 @@ export function SettingRow({
       <button
         type="button"
         data-slot="setting-row"
-        className={cn(rowClass, pressableClass, className)}
+        className={cn(
+          rowClass,
+          pressableClass,
+          phoneRows && "max-md:min-h-13 max-md:px-4",
+          className,
+        )}
         {...props}
       >
         {body}
@@ -106,7 +116,11 @@ export function SettingRow({
     );
   }
   return (
-    <div data-slot="setting-row" className={cn(rowClass, className)} {...props}>
+    <div
+      data-slot="setting-row"
+      className={cn(rowClass, phoneRows && "max-md:min-h-13 max-md:px-4", className)}
+      {...props}
+    >
       {body}
     </div>
   );

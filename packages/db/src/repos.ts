@@ -611,7 +611,7 @@ export function createRepos(prisma: PrismaClient) {
               botId: created.id,
               scope: "bot",
               path: "MEMORY.md",
-              content: `# ${input.name}\n\n`,
+              content: "",
             },
           });
           return tx.bot.findFirstOrThrow({

@@ -333,7 +333,7 @@ type CompactionThread = {
   id: string;
   botId: string;
   /** Who owns the bot: its team memory is stored under them. */
-  bot: { userId: string };
+  bot: { userId: string; name: string };
   spaceId: string;
   userId: string;
   sessionId: string;
@@ -718,7 +718,7 @@ export async function compactHistory(
     botId,
     bot: await deps.prisma.bot.findUniqueOrThrow({
       where: { id: botId },
-      select: { userId: true },
+      select: { userId: true, name: true },
     }),
     spaceId: thread.spaceId,
     userId: thread.userId,

@@ -602,7 +602,7 @@ export function ShellOverlays({
             }}
             spaces={spaces}
             currentSpaceId={bootstrapMe?.spaceId}
-            onSwitchSpace={(spaceId) => openSpaceChat(spaceId, "/app")}
+            onSwitchSpace={(spaceId, path = "/app") => openSpaceChat(spaceId, path)}
             onSpaceRenamed={() => refreshBots()}
             onVoiceStatusMaybeChanged={voice.refreshVoiceStatus}
             onClose={() => {

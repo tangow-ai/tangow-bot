@@ -1,4 +1,5 @@
 export const ZH_MESSAGES: Record<string, string> = {
+  "Show all {count}": "显示全部 {count} 条",
   "About you": "关于你",
   "About {spaceName}": "关于{spaceName}",
   "Delete this memory?": "删除这条记忆？",
@@ -401,6 +402,8 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Message…": "发消息…",
   Message: "消息",
   "Message {name}": "给 {name} 发消息",
+  "Search model": "搜索模型",
+  "Each bot's own": "各机器人自己的模型",
   Model: "模型",
   "Model id": "模型 ID",
   "Model updated.": "模型已更新。",
@@ -772,6 +775,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   Knowledge: "知识",
   Memory: "记忆",
   "No files yet": "尚无文件",
+  "Nothing yet": "暂无内容",
   "Nothing remembered yet": "暂无记忆",
   Settings: "设置",
   "{size} KB": "{size} KB",

@@ -731,7 +731,14 @@ export const MemoryRecordSchema = z.object({
   text: z.string(),
   createdAt: z.string(),
   canDelete: z.boolean(),
-  source: z.object({ botId: Id, messageId: Id.nullable() }).nullable(),
+  source: z
+    .object({
+      botId: Id,
+      messageId: Id.nullable(),
+      spaceId: Id.optional(),
+      botName: z.string().optional(),
+    })
+    .nullable(),
 });
 export type MemoryRecord = z.infer<typeof MemoryRecordSchema>;
 
@@ -745,6 +752,14 @@ export const MemoryDocumentSchema = z.object({
   updatedAt: z.string(),
 });
 export type MemoryDocument = z.infer<typeof MemoryDocumentSchema>;
+
+export const AccountMemoryGroupSchema = z.object({
+  spaceId: Id.nullable(),
+  spaceName: z.string().nullable(),
+  records: z.array(MemoryRecordSchema),
+  documents: z.array(MemoryDocumentSchema),
+});
+export type AccountMemoryGroup = z.infer<typeof AccountMemoryGroupSchema>;
 
 export const ConnectionSchema = z.object({
   id: Id,
@@ -1447,7 +1462,13 @@ export const ServerUpdateRequestSchema = z.object({
 });
 export type ServerUpdateRequest = z.infer<typeof ServerUpdateRequestSchema>;
 
+export const MemoryModelSchema = z.object({
+  provider: z.string().trim().min(1),
+  modelId: z.string().trim().min(1),
+});
+
 export const MeSchema = z.object({
+  memoryModel: MemoryModelSchema.nullable().optional(),
   userId: Id,
   email: z.string().email(),
   name: z.string(),

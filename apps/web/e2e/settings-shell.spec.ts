@@ -94,13 +94,14 @@ test("settings shell is two-pane and deep-links Connections Models Memory Voice 
   await expect(decisionModelSettings.getByLabel("Model")).toBeVisible();
   await captureScreenshot(page, testInfo, "settings-shell-decision-model");
 
+  await expect(settings.getByRole("group").getByRole("button", { name: "Memory" })).toHaveCount(0);
   await settings.getByTestId("settings-nav-memory").click();
   await expect(settings).toHaveAttribute("data-settings-section", "memory");
   await expect(settings.getByRole("heading", { name: "Memory", exact: true })).toBeVisible();
-  await expect(settings.getByTestId("space-memory-list")).toContainText("MEMORY.md");
+  await expect(settings.getByTestId("account-memory")).toContainText("Nothing yet");
   await captureScreenshot(page, testInfo, "settings-shell-memory");
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(settings.getByTestId("space-memory-list")).toBeInViewport();
+  await expect(settings.getByTestId("account-memory")).toBeInViewport();
   await captureScreenshot(page, testInfo, "settings-shell-memory-phone");
   await page.setViewportSize(desktop);
 
