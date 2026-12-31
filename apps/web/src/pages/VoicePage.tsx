@@ -119,7 +119,6 @@ export function VoicePage({
           onSave={(request) => void save(request)}
           onOpenConnection={onOpenConnection}
           onError={setError}
-          onBusyChange={onBusyChange}
         />
       ) : (
         <VoiceUses setup={setup} onOpenUse={onOpenUse} />

@@ -15,7 +15,9 @@ const rpc = vi.hoisted(() => ({
   },
   models: { credentials: vi.fn() },
 }));
+const speaker = vi.hoisted(() => ({ speak: vi.fn(), stop: vi.fn(), state: {} }));
 vi.mock("../lib/rpc", () => ({ rpc }));
+vi.mock("../lib/tts", () => ({ speaker }));
 vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({
     t: (parts: TemplateStringsArray, ...values: unknown[]) => String.raw(parts, ...values),
@@ -252,4 +254,25 @@ it("comes back to a service with the voice just picked for it", async () => {
     provider: "openai",
     voiceId: "openai-2",
   });
+});
+
+it("plays one sample without locking Settings, and stops only its own on leaving", async () => {
+  const { open, row, onBusyChange } = await show("voice-speech", {
+    keys: [key("openai", "openai-1")],
+    status: { provider: "openai", voiceId: "openai-1" },
+  });
+  let finish = () => {};
+  speaker.speak.mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)));
+  await act(async () => row("Hear a sample").click());
+  await act(async () => row("Playing").click());
+  expect(speaker.speak).toHaveBeenCalledTimes(1);
+  expect(onBusyChange).not.toHaveBeenCalled();
+  await open(null);
+  expect(speaker.stop).toHaveBeenCalledTimes(1);
+
+  await open("voice-speech");
+  await act(async () => row("Hear a sample").click());
+  await act(async () => finish());
+  await open(null);
+  expect(speaker.stop).toHaveBeenCalledTimes(1);
 });

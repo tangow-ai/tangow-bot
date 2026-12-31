@@ -682,7 +682,7 @@ msgstr "La API volvió, pero la actualización no terminó. Revisa los logs del 
 #: src/pages/onboarding-integrations.tsx:148
 #: src/pages/Onboarding.tsx:342
 #: src/pages/ProvidersSettings.tsx:304
-#: src/pages/VoicePage.tsx:185
+#: src/pages/VoicePage.tsx:184
 msgid "API key"
 msgstr "Clave de API"
 
@@ -1144,7 +1144,7 @@ msgstr "Comprobando…"
 msgid "Checkout has local changes. Clean it before updating."
 msgstr "El checkout tiene cambios locales. Límpialo antes de actualizar."
 
-#: src/pages/VoicePage.tsx:140
+#: src/pages/VoicePage.tsx:139
 msgid "Choose"
 msgstr "Elegir"
 
@@ -1719,7 +1719,7 @@ msgstr "No se pudo cargar el estado de actualización"
 
 #: src/pages/ProvidersSettings.tsx:100
 #: src/pages/SpeechServices.tsx:41
-#: src/pages/SpeechServices.tsx:50
+#: src/pages/SpeechServices.tsx:57
 msgid "Could not load voice settings"
 msgstr "No se pudo cargar la configuración de voz"
 
@@ -1727,10 +1727,6 @@ msgstr "No se pudo cargar la configuración de voz"
 #: src/pages/Onboarding.tsx:318
 msgid "Could not open your bot"
 msgstr "No se pudo abrir tu bot"
-
-#: src/pages/SpeechServices.tsx:64
-msgid "Could not play a test clip"
-msgstr "No se pudo reproducir un clip de prueba"
 
 #: src/pages/AccountProfileSettings.tsx:61
 #: src/pages/AccountProfileSettings.tsx:171
@@ -2198,7 +2194,7 @@ msgstr ""
 
 #: src/components/VoiceProviderUses.tsx:7
 #: src/pages/SettingsOverlay.tsx:157
-#: src/pages/VoicePage.tsx:158
+#: src/pages/VoicePage.tsx:157
 msgid "Dictation and read aloud"
 msgstr "Dictado y lectura en voz alta"
 
@@ -2629,11 +2625,11 @@ msgstr "Encabezado"
 msgid "Header name"
 msgstr "Nombre del encabezado"
 
-#: src/pages/SpeechServices.tsx:125
+#: src/pages/SpeechServices.tsx:126
 msgid "Hear a sample"
 msgstr "Escuchar una muestra"
 
-#: src/pages/SpeechServices.tsx:61
+#: src/pages/SpeechServices.tsx:66
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "Hola, así sonaré cuando lea las respuestas en voz alta."
 
@@ -3649,7 +3645,7 @@ msgstr ""
 msgid "Pin"
 msgstr "Fijar"
 
-#: src/pages/SpeechServices.tsx:125
+#: src/pages/SpeechServices.tsx:126
 msgid "Playing…"
 msgstr "Reproduciendo…"
 
@@ -3748,7 +3744,7 @@ msgid "Reasoning effort"
 msgstr "Esfuerzo de razonamiento"
 
 #: src/components/ask/QuestionCard.tsx:164
-#: src/pages/VoicePage.tsx:194
+#: src/pages/VoicePage.tsx:193
 msgid "Recommended"
 msgstr ""
 
@@ -4587,7 +4583,7 @@ msgstr ""
 msgid "Submit"
 msgstr "Enviar"
 
-#: src/pages/VoicePage.tsx:185
+#: src/pages/VoicePage.tsx:184
 msgid "Subscription"
 msgstr "Suscripción"
 
@@ -4964,8 +4960,8 @@ msgstr "Ver, crear y editar tus bots, canales, rutinas y habilidades en este esp
 #: src/pages/settings-sections.ts:43
 #: src/pages/shell/composer.tsx:424
 #: src/pages/shell/message-view.tsx:380
-#: src/pages/SpeechServices.tsx:97
-#: src/pages/SpeechServices.tsx:109
+#: src/pages/SpeechServices.tsx:98
+#: src/pages/SpeechServices.tsx:110
 msgid "Voice"
 msgstr "Voz"
 
@@ -4976,7 +4972,7 @@ msgstr "Voz y respuestas"
 
 #: src/components/VoiceProviderUses.tsx:5
 #: src/pages/SettingsOverlay.tsx:156
-#: src/pages/VoicePage.tsx:150
+#: src/pages/VoicePage.tsx:149
 msgid "Voice mode"
 msgstr "Modo de voz"
 

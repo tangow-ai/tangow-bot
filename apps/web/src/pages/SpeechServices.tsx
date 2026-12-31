@@ -3,10 +3,11 @@ import type { VoiceInfo, VoiceStatus } from "@tangow/contracts";
 import { speakingVoices } from "@tangow/core";
 import { NativeSelect, NativeSelectOption, SettingRow } from "@tangow/ui-web";
 import { ChevronsUpDown, Play, Volume2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { VoiceProviderUses } from "../components/VoiceProviderUses";
 import { VoiceServiceRow } from "../components/VoiceServiceRow";
 import { rpc } from "../lib/rpc";
+import { speaker } from "../lib/tts";
 import { SettingsGroup } from "./bot-page/page-kit";
 import type { ProviderDetail } from "./ProvidersSettings";
 import type { VoiceSetup } from "./VoicePage";
@@ -16,19 +17,18 @@ export function SpeechServices({
   onSave,
   onOpenConnection,
   onError,
-  onBusyChange,
 }: {
   setup: VoiceSetup;
   onSave: (save: () => Promise<VoiceStatus>) => void;
   onOpenConnection: (connection: ProviderDetail) => void;
   onError: (message: string | null) => void;
-  onBusyChange?: (busy: boolean) => void;
 }) {
   const { t } = useLingui();
   const { status } = setup;
   const { catalog, credentials: keys } = speakingVoices(setup.catalog, setup.keys);
   const [voices, setVoices] = useState<VoiceInfo[]>([]);
   const [playing, setPlaying] = useState(false);
+  const sampling = useRef(false);
   const chosen = status.provider;
 
   useEffect(() => {
@@ -45,6 +45,13 @@ export function SpeechServices({
     };
   }, [chosen]);
 
+  useEffect(
+    () => () => {
+      if (sampling.current) speaker.stop();
+    },
+    [],
+  );
+
   async function chooseService(provider: string, voiceId: string) {
     const voice = voiceId || (await rpc.voice.voices({ provider }))[0]?.id;
     if (!voice) throw new Error(t`Could not load voice settings`);
@@ -52,20 +59,14 @@ export function SpeechServices({
   }
 
   async function playSample() {
-    if (playing) return;
+    if (sampling.current) return;
+    sampling.current = true;
     setPlaying(true);
-    onBusyChange?.(true);
     onError(null);
-    try {
-      const { speaker } = await import("../lib/tts.js");
-      await speaker.speak(t`Hi, this is how I'll sound when I read replies out loud.`);
-      if (speaker.state.error) onError(speaker.state.error);
-    } catch (err) {
-      onError(err instanceof Error ? err.message : t`Could not play a test clip`);
-    } finally {
-      setPlaying(false);
-      onBusyChange?.(false);
-    }
+    await speaker.speak(t`Hi, this is how I'll sound when I read replies out loud.`);
+    sampling.current = false;
+    setPlaying(false);
+    if (speaker.state.error) onError(speaker.state.error);
   }
 
   return (
@@ -97,7 +98,7 @@ export function SpeechServices({
               label={t`Voice`}
               value={
                 <span className="flex max-w-full items-center gap-3">
-                  <span className="min-w-0 text-end wrap-break-word">
+                  <span className="min-w-0 text-end text-balance wrap-break-word">
                     {voices.find(({ id }) => id === status.voiceId)?.label}
                   </span>
                   <ChevronsUpDown aria-hidden className="size-4 shrink-0" />
