@@ -4,8 +4,14 @@ import { CODEX_CONNECTION_PROVIDER } from "@tangow/contracts";
 import { CartesiaVoiceProvider } from "./cartesia-voice.js";
 import { ElevenLabsVoiceProvider } from "./elevenlabs-voice.js";
 import { FishAudioVoiceProvider } from "./fish-audio-voice.js";
+import { GeminiVoiceProvider } from "./gemini-voice.js";
 import { OpenAIVoiceProvider } from "./openai-voice.js";
-import { SCRIPTED_VOICE_CATALOG_ENTRY, ScriptedVoiceProvider } from "./scripted-voice.js";
+import {
+  SCRIPTED_RELAY_VOICE_CATALOG_ENTRY,
+  SCRIPTED_VOICE_CATALOG_ENTRY,
+  ScriptedRelayVoiceProvider,
+  ScriptedVoiceProvider,
+} from "./scripted-voice.js";
 
 export const VOICE_CATALOG = [
   {
@@ -33,12 +39,20 @@ export const VOICE_CATALOG = [
     description: "Voice models, cloning, and expressive speech with optional transcription.",
     transcribe: true,
   },
+  {
+    id: "gemini",
+    name: "Gemini",
+    description: "Live voice only.",
+    transcribe: false,
+    synthesize: false,
+    live: { key: true, relay: true },
+  },
 ] as const;
 
 export { SCRIPTED_VOICE_CATALOG_ENTRY };
 
 export type HostedVoiceProviderId = (typeof VOICE_CATALOG)[number]["id"];
-export type VoiceProviderId = HostedVoiceProviderId | "scripted";
+export type VoiceProviderId = HostedVoiceProviderId | "scripted" | "scripted-relay";
 
 export function scriptedVoiceEnabled() {
   return process.env.AGENT_RUNTIME === "scripted";
@@ -55,18 +69,16 @@ type ServerVoiceCatalogEntry = VoiceCatalogEntry & {
 
 export function listVoiceCatalog(): ServerVoiceCatalogEntry[] {
   return scriptedVoiceEnabled()
-    ? [...VOICE_CATALOG, SCRIPTED_VOICE_CATALOG_ENTRY]
+    ? [...VOICE_CATALOG, SCRIPTED_VOICE_CATALOG_ENTRY, SCRIPTED_RELAY_VOICE_CATALOG_ENTRY]
     : [...VOICE_CATALOG];
 }
 
 export function voiceCatalogEntry(id: string): ServerVoiceCatalogEntry | undefined {
-  if (id === SCRIPTED_VOICE_CATALOG_ENTRY.id) return SCRIPTED_VOICE_CATALOG_ENTRY;
-  return VOICE_CATALOG.find((entry) => entry.id === id);
+  return listVoiceCatalog().find((entry) => entry.id === id);
 }
 
 export function isVoiceProviderId(value: string): value is VoiceProviderId {
-  if (value === "scripted") return scriptedVoiceEnabled();
-  return VOICE_CATALOG.some((entry) => entry.id === value);
+  return voiceCatalogEntry(value) !== undefined;
 }
 
 /** Construct the provider adapter selected by a persisted voice credential. */
@@ -80,14 +92,19 @@ export function createVoiceProvider(kind: string): VoiceProvider {
       return new CartesiaVoiceProvider();
     case "fish-audio":
       return new FishAudioVoiceProvider();
+    case "gemini":
+      return new GeminiVoiceProvider();
     case "scripted":
       if (!scriptedVoiceEnabled()) break;
       return new ScriptedVoiceProvider();
+    case "scripted-relay":
+      if (!scriptedVoiceEnabled()) break;
+      return new ScriptedRelayVoiceProvider();
     default:
       break;
   }
   throw new Error(
-    `Unknown voice provider "${kind}". Use elevenlabs | openai | cartesia | fish-audio.`,
+    `Unknown voice provider "${kind}". Use elevenlabs | openai | cartesia | fish-audio | gemini.`,
   );
 }
 
