@@ -220,7 +220,7 @@ describe("live voice session", () => {
   });
 
   it("reports a refused microphone apart from a lost session", async () => {
-    getUserMedia.mockRejectedValueOnce(new Error("Permission denied"));
+    getUserMedia.mockRejectedValueOnce(new DOMException("Permission denied"));
     const { onEnd } = open();
     await settle();
     expect(onEnd).toHaveBeenCalledExactlyOnceWith({
@@ -229,6 +229,16 @@ describe("live voice session", () => {
     });
     expect(peer.close).toHaveBeenCalled();
     expect(live).not.toHaveBeenCalled();
+  });
+
+  it("reports at once, in plain words, a browser that hides its microphone on plain HTTP", () => {
+    vi.stubGlobal("navigator", {});
+    const { onEnd } = open();
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith({
+      reason: "microphone",
+      message: "Microphone failed",
+    });
+    expect(peer.close).toHaveBeenCalled();
   });
 
   it("counts the 30 seconds without a signal from the open microphone, not from the request", async () => {

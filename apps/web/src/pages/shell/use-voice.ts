@@ -3,6 +3,8 @@ import type { ThreadView } from "@tangow/core";
 import { speechFromBlocks } from "@tangow/core";
 import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { dictation } from "../../lib/dictation";
+import { openLiveVoice } from "../../lib/live-voice";
 import { rpc } from "../../lib/rpc";
 import type { ThreadState } from "../../lib/thread-events";
 import type { MessageItem } from "../../lib/thread-items";
@@ -12,22 +14,30 @@ import type { Panel } from "./layout";
 import type { Roster } from "./use-roster";
 import { isWorking } from "./use-thread-view";
 
-/** The bot's voice: readiness, the call view, and reading replies aloud. */
+type VoiceMode = { kind: "off" } | { kind: "call" } | { kind: "live"; phase: "opening" | "on" };
+
+/** The bot's voice: readiness, the call view, voice mode, and reading replies aloud. */
 export function useVoice({
   roster,
   snapshot,
   view,
   setPanel,
+  hidden,
 }: {
   roster: Roster;
   snapshot: ThreadState | null;
   view: ThreadView;
   setPanel: Dispatch<SetStateAction<Panel>>;
+  /** Something covers the conversation, and with it the header that shows the open microphone. */
+  hidden: boolean;
 }) {
-  const { active, activeBotId } = roster;
-  const [callOpen, setCallOpen] = useState(false);
+  const { active, activeBotId, inGroup } = roster;
+  const [mode, setMode] = useState<VoiceMode>({ kind: "off" });
+  const callOpen = mode.kind === "call";
+  const session = useRef<Pick<ReturnType<typeof openLiveVoice>, "close"> | null>(null);
+  const voiceDiscRef = useRef<HTMLButtonElement>(null);
   const voiceButtonRef = useRef<HTMLButtonElement>(null);
-  const wasCallOpen = useRef(false);
+  const lastKind = useRef(mode.kind);
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus | null>(null);
   /** The latest refresh still in flight: until it answers, `voiceStatus` may be out of date. */
   const voiceStatusRefresh = useRef<Promise<VoiceStatus> | null>(null);
@@ -48,11 +58,38 @@ export function useVoice({
     };
   }, []);
 
-  // A call is bound to one bot; switching bots mid-call would otherwise
+  const close = useCallback(() => {
+    session.current?.close();
+    session.current = null;
+    setMode({ kind: "off" });
+  }, []);
+
+  function openLive(onRefused: (message: string) => void) {
+    if (!active) return;
+    dictation.stop("cancel");
+    speaker.stop();
+    setMode({ kind: "live", phase: "opening" });
+    let ended = false;
+    const opened = openLiveVoice({
+      botId: active.id,
+      onReady: () => setMode({ kind: "live", phase: "on" }),
+      onEnd: (end) => {
+        ended = true;
+        close();
+        if (end.reason === "microphone") onRefused(end.message);
+      },
+    });
+    // A refused microphone can end the session before it is returned.
+    if (!ended) session.current = opened;
+  }
+
+  // A call or a voice is bound to one bot; switching bots would otherwise
   // silently re-target the mic and speaker at the new one instead of ending it.
+  useEffect(() => close, [active?.id, close]);
+
   useEffect(() => {
-    setCallOpen(false);
-  }, [active?.id]);
+    if (hidden && session.current) close();
+  }, [hidden, close]);
 
   // The call view paints over an open side panel, which would otherwise stay
   // focusable under it without being inert. Closing it here also makes the
@@ -62,14 +99,15 @@ export function useVoice({
     if (callOpen) setPanel(null);
   }, [callOpen]);
 
-  // Returns focus to the button that opened the call once it closes; it
-  // opens the call view itself, which focuses its own root.
+  // Returns focus to the button that opened the call or the voice once it closes, unless
+  // the person already moved it, by opening another bot for instance.
   useEffect(() => {
-    if (wasCallOpen.current && !callOpen) {
-      voiceButtonRef.current?.focus();
+    if (lastKind.current === "call" && mode.kind !== "call") voiceButtonRef.current?.focus();
+    if (lastKind.current === "live" && document.activeElement === document.body) {
+      voiceDiscRef.current?.focus();
     }
-    wasCallOpen.current = callOpen;
-  }, [callOpen]);
+    lastKind.current = mode.kind;
+  }, [mode.kind]);
 
   useEffect(() => {
     if (!active || !snapshot || snapshot.botId !== active.id) return;
@@ -82,7 +120,7 @@ export function useVoice({
       autoSpoken.current = lastBot?.id ?? null;
       return;
     }
-    if (callOpen || !active.autoSpeak) {
+    if (mode.kind !== "off" || !active.autoSpeak) {
       autoSpoken.current = lastBot?.id ?? null;
       return;
     }
@@ -92,7 +130,7 @@ export function useVoice({
     if (!text) return;
     autoSpoken.current = lastBot.id;
     void speaker.speak(text, { botId: active.id, messageId: lastBot.id });
-  }, [view, snapshot?.run, snapshot?.botId, active?.autoSpeak, active?.id, callOpen]);
+  }, [view, snapshot?.run, snapshot?.botId, active?.autoSpeak, active?.id, mode.kind]);
 
   const speakingMessageIdRef = useRef(speakingMessageId);
   speakingMessageIdRef.current = speakingMessageId;
@@ -117,8 +155,19 @@ export function useVoice({
   }
 
   return {
-    callOpen,
-    setCallOpen,
+    mode,
+    canOpenLive: Boolean(
+      voiceStatus?.live &&
+        !inGroup &&
+        active?.isOwner &&
+        !active.isShared &&
+        !hidden &&
+        mode.kind === "off",
+    ),
+    openLive,
+    openCall: () => setMode({ kind: "call" }),
+    close,
+    voiceDiscRef,
     voiceButtonRef,
     voiceStatus,
     voiceStatusRefresh,

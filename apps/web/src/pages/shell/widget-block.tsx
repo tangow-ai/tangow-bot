@@ -15,6 +15,7 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ArtifactTarget } from "../../lib/artifact-open";
 import { fetchArtifactBytes } from "../../lib/artifact-open";
+import { useCoversConversation } from "./conversation-cover";
 
 /**
  * Stands in for a widget until its content has painted, at the frame's initial height: the kit's
@@ -178,6 +179,7 @@ function WidgetDialog({
   actions?: ReactNode;
 }) {
   const { t } = useLingui();
+  useCoversConversation(open);
   // Focus rests on the window, so no control wears a focus ring until Tab.
   const popup = useRef<HTMLDivElement>(null);
   return (

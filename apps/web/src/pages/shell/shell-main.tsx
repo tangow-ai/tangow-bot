@@ -94,7 +94,9 @@ export function ShellMain({
   const sharedHistory = inGroup && (activeGroup?.people.length ?? 0) > 1;
   const { panel, setPanel, pickedBotId, showBotPage, panelOpen, panelSize } = panels;
   const { panelCoversColumn } = panels;
-  const { callOpen, setCallOpen, voiceStatus } = voice;
+  const { voiceStatus } = voice;
+  const callOpen = voice.mode.kind === "call";
+  const voiceOn = voice.mode.kind === "live";
   const { activeSnapshot, view } = thread;
   const { openCustomize, openSettings, setPeerConversation, runView, setRunView } = overlays;
   const { setReplyTarget, setRewindArtifacts } = draft;
@@ -169,7 +171,7 @@ export function ShellMain({
                 onSend={send.sendMessage}
                 onFollowUp={send.followUpMessage}
                 onAnswer={send.answerCard}
-                onClose={() => setCallOpen(false)}
+                onClose={voice.close}
               />
             </div>
           </Suspense>
@@ -210,8 +212,9 @@ export function ShellMain({
             refreshThread={sync.refreshThread}
             disabled={recording}
             onClose={yourTurn === "beside" ? onCloseBeside : undefined}
+            onEndVoice={voiceOn ? voice.close : undefined}
             onVoice={
-              !inGroup && active
+              !inGroup && active && !voiceOn
                 ? () => {
                     // The composer's dictation and the call share the same
                     // `Dictation` instance; starting the call must cancel a
@@ -223,7 +226,7 @@ export function ShellMain({
                       return;
                     }
                     transcriptWindow.showLatest();
-                    setCallOpen(true);
+                    voice.openCall();
                   }
                 : undefined
             }
@@ -292,7 +295,7 @@ export function ShellMain({
                   }
                   onOpenIntegrations={openIntegrations}
                   onOpenSpaceChat={onOpenSpaceChat}
-                  voiceReady={Boolean(voiceStatus?.ready)}
+                  voiceReady={Boolean(voiceStatus?.ready) && !voiceOn}
                   speakingMessageId={voice.speakingMessageId}
                   onSpeak={voice.speakMessage}
                 />
@@ -349,6 +352,17 @@ export function ShellMain({
                 previewLink={send.previewLink}
                 onStop={send.stopRun}
                 dictationTranscribe={Boolean(voiceStatus?.transcribe)}
+                onVoice={
+                  voice.canOpenLive
+                    ? () => {
+                        draft.setSendError(null);
+                        transcriptWindow.showLatest();
+                        voice.openLive(draft.setSendError);
+                      }
+                    : undefined
+                }
+                voiceOn={voiceOn}
+                voiceDiscRef={voice.voiceDiscRef}
                 replyTarget={draft.activeReplyTarget}
                 replyTargetName={draft.replyTargetName}
                 onClearReply={() => setReplyTarget(null)}
