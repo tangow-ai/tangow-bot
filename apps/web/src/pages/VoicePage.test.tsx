@@ -276,3 +276,56 @@ it("plays one sample without locking Settings, and stops only its own on leaving
   await open(null);
   expect(speaker.stop).toHaveBeenCalledTimes(1);
 });
+
+it("opens the connection of a connected service without choosing it", async () => {
+  const { container, onOpenConnection } = await show("voice-speech", {
+    keys: [key("cartesia", "cartesia-1")],
+  });
+  await act(async () =>
+    container.querySelector<HTMLElement>('[aria-label="Manage Cartesia"]')!.click(),
+  );
+  expect(onOpenConnection).toHaveBeenCalledWith({ key: "voice:cartesia", title: "Cartesia" });
+  expect(rpc.voice.setVoice).not.toHaveBeenCalled();
+});
+
+it("saves nothing for a service without a voice, and says so", async () => {
+  const { container, row, chosen } = await show("voice-speech", {
+    keys: [key("openai", "openai-1"), key("cartesia")],
+    status: { provider: "openai", voiceId: "openai-1" },
+  });
+  rpc.voice.voices.mockResolvedValue([]);
+  await act(async () => row("Cartesia").click());
+  expect(rpc.voice.setVoice).not.toHaveBeenCalled();
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+    "Could not load voice settings",
+  );
+  expect(chosen()).toEqual(["OpenAI"]);
+});
+
+it("shows no voice as picked when the saved one no longer exists", async () => {
+  const { container } = await show("voice-speech", {
+    keys: [key("openai", "removed")],
+    status: { provider: "openai", voiceId: "removed" },
+  });
+  const select = container.querySelector("select")!;
+  expect(select.selectedOptions[0]?.textContent).toBe("");
+  rpc.voice.setVoice.mockImplementation(async (saved) => saved);
+  await act(async () => {
+    select.value = "openai-1";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(select.selectedOptions[0]?.textContent).toBe("Ada · Calm");
+});
+
+it("says why a sample could not play, and offers it again", async () => {
+  const { container, row } = await show("voice-speech", {
+    keys: [key("openai", "openai-1")],
+    status: { provider: "openai", voiceId: "openai-1" },
+  });
+  speaker.speak.mockResolvedValue(undefined);
+  speaker.state = { error: "That key was rejected." };
+  await act(async () => row("Hear a sample").click());
+  speaker.state = {};
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe("That key was rejected.");
+  expect(row("Hear a sample")).toBeDefined();
+});

@@ -30,6 +30,7 @@ export function SpeechServices({
   const [playing, setPlaying] = useState(false);
   const sampling = useRef(false);
   const chosen = status.provider;
+  const picked = voices.find(({ id }) => id === status.voiceId);
 
   useEffect(() => {
     setVoices([]);
@@ -99,7 +100,7 @@ export function SpeechServices({
               value={
                 <span className="flex max-w-full items-center gap-3">
                   <span className="min-w-0 text-end text-balance wrap-break-word">
-                    {voices.find(({ id }) => id === status.voiceId)?.label}
+                    {picked?.label}
                   </span>
                   <ChevronsUpDown aria-hidden className="size-4 shrink-0" />
                 </span>
@@ -114,6 +115,8 @@ export function SpeechServices({
                 onSave(() => rpc.voice.setVoice({ provider: chosen, voiceId: target.value }))
               }
             >
+              {/* Without it a missing voice selects the first one, which then cannot be picked. */}
+              {picked ? null : <NativeSelectOption value={status.voiceId} hidden />}
               {voices.map(({ id, label, description }) => (
                 <NativeSelectOption key={id} value={id}>
                   {description ? `${label} · ${description}` : label}
