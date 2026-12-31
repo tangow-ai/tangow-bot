@@ -490,6 +490,24 @@ describe("reading messages", () => {
     ]);
   });
 
+  it("names the voice as the author of what it said alone", async () => {
+    const { threadId, botId } = person;
+    await createThreadMessage(database.prisma, {
+      threadId,
+      role: "user",
+      voice: true,
+      blocks: TEXT("What is the capital of Portugal?"),
+    });
+    await commit((tx) =>
+      createBotMessageInTransaction(tx, { threadId, botId, voice: true, blocks: TEXT("Lisbon.") }),
+    );
+    const read = await result("read_messages", { bot: botId });
+    expect(read.messages).toMatchObject([
+      { from: "user", text: "What is the capital of Portugal?" },
+      { from: "voice", text: "Lisbon." },
+    ]);
+  });
+
   it("finds messages behind more tool steps than a thread page holds", async () => {
     const run = await startRun();
     await commit((tx) => say(tx, run.id, TEXT("Before the steps.")));

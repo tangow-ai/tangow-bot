@@ -21,7 +21,7 @@ function appended(type: "assistant.text" | "user.message", text: string) {
   );
 }
 
-function entryPayload(entry: { type: string; payload: unknown }) {
+function entryPayload(entry: { type: string; payload: unknown; runId?: undefined }) {
   const bot = entry.type === "user.message" ? {} : { botId: "bot-1", runId: "run-1" };
   return {
     entries: [
@@ -143,6 +143,15 @@ describe("browser notifications", () => {
       { title: "Chief", body: "Pick a city" },
       { title: "Chief", body: "Write this note to the CRM?" },
     ]);
+  });
+
+  it("stays silent on what the voice says alone, which the person hears", () => {
+    const payload = entryPayload({
+      type: "bot.text",
+      runId: undefined,
+      payload: { voice: true, blocks: [{ kind: "text", text: "Lisbon." }] },
+    });
+    expect(shouldNotifyBrowser(event({ payload }), context())).toBe(false);
   });
 
   it("shows the bot message's words without its markdown, cut for a notification", () => {

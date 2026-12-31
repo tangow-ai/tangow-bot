@@ -151,12 +151,17 @@ function messagesOf(entries: readonly ThreadEntry[], clean: (value: string) => s
     if (!full && attachments.length === 0) return [];
     return {
       id: entry.id,
-      from: entry.type === "user.message" ? ("user" as const) : ("bot" as const),
+      from: authorOf(entry),
       text: full,
       ...(attachments.length > 0 ? { attachments } : {}),
       at: entry.ts,
     };
   });
+}
+
+function authorOf(entry: ThreadEntry) {
+  if (entry.type === "user.message") return "user";
+  return entry.type === "bot.text" && entry.payload.voice ? "voice" : "bot";
 }
 
 const OLD_ROUTINE_DELIVERY =

@@ -10,6 +10,7 @@ import {
   personMessage,
   readableMemoryGroups,
   voiceMessage,
+  voiceReply,
 } from "@tangow/db";
 import { z } from "zod";
 
@@ -172,7 +173,8 @@ function records(scope: MemorySearchScope, filter: Filter) {
           SELECT e.id, e."createdAt" AS at, ${voiceMessage} AS voice, e."sessionId", e.seq,
             CASE WHEN e.type = 'assistant.text' AND e.payload->>'toPerson' = 'true'
               THEN NULL ELSE e."runId" END AS "runId",
-            (CASE WHEN e.type <> 'user.message' THEN 'bot'
+            (CASE WHEN ${voiceReply} THEN 'voice'
+              WHEN e.type <> 'user.message' THEN 'bot'
               WHEN ${personMessage} THEN 'person'
               ELSE 'external' END) AS sender, b.name,
             array_to_string(ARRAY(

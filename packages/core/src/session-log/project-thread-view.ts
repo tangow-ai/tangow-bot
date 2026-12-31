@@ -414,7 +414,10 @@ const BOT_WORDS: ReadonlySet<string> = new Set(BOT_WORDS_TYPES);
 
 /** What a bot said to the person in this event: a reply, a question, or a card to act on. */
 export function botWordsOf(event: ProductEvent): BotWords[] {
-  return appendedEntries(event).filter((entry): entry is BotWords => BOT_WORDS.has(entry.type));
+  return appendedEntries(event).filter(
+    (entry): entry is BotWords =>
+      BOT_WORDS.has(entry.type) && !(entry.type === "bot.text" && entry.payload.voice),
+  );
 }
 
 export function blocksOfBotWords(entry: BotWords): readonly MessageBlock[] {

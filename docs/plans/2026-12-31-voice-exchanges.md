@@ -52,7 +52,7 @@ The voice hears the person and receives the bot's answers. An answer can quote a
 - **It approves nothing.** The approval check reads the prompt of the task, and an exchange has no task. The person's side does count as a message from them, as typed small talk does: a run that another bot started may then save a note for its bot.
 - **The person's side keeps its warning.** The bot reads it as a microphone transcript.
 
-Memory search, the nightly review and the external agents' reading tool still name the author of the reply "bot". The nightly review also takes `voice: true` to mean a microphone transcript. Slice 2 names the author "voice", corrects that sentence and labels the compaction transcript the same way. It merges before a real person tests the voice.
+Memory search, the nightly review and the external agents' reading tool still name the author of the reply "bot". The nightly review also takes `voice: true` to mean a microphone transcript. Slice 2 names the author "voice", corrects that sentence and labels the compaction transcript the same way. It also stops a hidden browser tab from notifying these words under the bot's name. It merges before a real person tests the voice.
 
 ## 4. The mark
 
