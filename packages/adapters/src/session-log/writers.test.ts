@@ -1039,7 +1039,18 @@ describe("session log writers", () => {
       expect(
         (await log.readTail(opened.sessionId)).filter((entry) => entry.type === "run.finished"),
       ).toHaveLength(1);
-      expect(projectThreadItems(main)).toEqual([]);
+      expect(projectThreadItems(main)).toEqual(
+        scenario === "failed"
+          ? [
+              expect.objectContaining({
+                kind: "failure",
+                runId: run.id,
+                failure: "other",
+                error: "Connection interrupted",
+              }),
+            ]
+          : [],
+      );
       expect(
         (await prisma.thread.findUniqueOrThrow({ where: { id: owner.threadId } })).unread,
       ).toBe(false);

@@ -1103,6 +1103,91 @@ describe("projectThreadView rows", () => {
   });
 });
 
+describe("projectThreadView failed runs", () => {
+  const LIMIT = "You have hit your ChatGPT usage limit (go plan). Try again in ~42977 min.";
+  const log = (...entries: Record<string, unknown>[]) =>
+    entries.map((entry, seq) =>
+      toThreadEntry(
+        SessionEntrySchema.parse({
+          id: `fail-${seq}`,
+          sessionId: "session_1",
+          parentId: seq ? `fail-${seq - 1}` : null,
+          seq,
+          ts: at(seq),
+          ...entry,
+        }),
+      ),
+    );
+  const said = (words: string) => ({
+    type: "user.message",
+    payload: { blocks: text(words), source: "app" },
+  });
+  const replied = (runId: string, botId = "bot_ada") => ({
+    type: "assistant.text",
+    botId,
+    runId,
+    payload: { blocks: text("Alfama in the morning, and I am checking") },
+  });
+  const ended = (runId: string, status: string, botId = "bot_ada") => ({
+    type: "run.recap",
+    botId,
+    runId,
+    payload: {
+      version: 1,
+      sessionId: `session_${runId}`,
+      outcome: {
+        status,
+        ...(status === "failed" ? { error: LIMIT } : {}),
+        usage: { inputTokens: 0, outputTokens: 0 },
+      },
+      recap: { state: "missing", reason: "interrupted" },
+    },
+  });
+  const failures = (entries: ThreadEntry[]) =>
+    projectThreadView(entries, { rendersNothing: (item) => drawsNothing(item, () => true) })
+      .rows.filter((row) => row.item.kind === "failure")
+      .map((row) => [row.item.kind === "failure" && row.item.runId, row.settled, row.cutsReply]);
+
+  it("leaves a line with the reason and the original error where the run failed", () => {
+    const { rows } = projectThreadView(log(said("Plan it."), ended("run_1", "failed")));
+    expect(rows.map((row) => row.item)).toMatchObject([
+      { kind: "message" },
+      { kind: "failure", id: "fail-1", botId: "bot_ada", failure: "model_limit", error: LIMIT },
+    ]);
+  });
+
+  it("leaves only the bot's newest failure to fix, and none once it completes a run", () => {
+    const twice = [ended("run_1", "failed"), ended("run_2", "failed")];
+    expect(failures(log(...twice))).toEqual([
+      ["run_1", true, undefined],
+      ["run_2", undefined, undefined],
+    ]);
+    expect(failures(log(...twice, ended("run_3", "cancelled")))[1]).toEqual([
+      "run_2",
+      undefined,
+      undefined,
+    ]);
+    expect(failures(log(...twice, ended("run_3", "completed", "bot_bo")))[1]).toEqual([
+      "run_2",
+      undefined,
+      undefined,
+    ]);
+    expect(failures(log(...twice, ended("run_3", "completed")))).toEqual([
+      ["run_1", true, undefined],
+      ["run_2", true, undefined],
+    ]);
+  });
+
+  it("ties the line to the reply it cut, not to another run's", () => {
+    expect(failures(log(replied("run_1"), ended("run_1", "failed")))).toEqual([
+      ["run_1", undefined, true],
+    ]);
+    expect(failures(log(replied("run_1"), ended("run_2", "failed")))).toEqual([
+      ["run_2", undefined, undefined],
+    ]);
+  });
+});
+
 describe("projectThreadView image stacks", () => {
   const shot = (name: string) => ({
     kind: "image",

@@ -23,6 +23,10 @@ type RoutineItem = Extract<ThreadItem, { kind: "routine" }>;
 type MessageItem = Extract<ThreadItem, { kind: "message" }>;
 type DividerItem = Extract<ThreadItem, { kind: "divider" }>;
 
+type Recap = ThreadEntryOf<"run.recap">;
+/** Of the recaps, which are model context, the thread shows only a failed run's. */
+type ShownEntry = UiEntry | Recap;
+
 type CardSlot = { item: MessageItem; index: number } | { item: EffectItem };
 
 export type WaitingCard = { itemId: EntryId; entryId: EntryId; runId: string };
@@ -61,7 +65,9 @@ export function projectThread(
       entry.type === "run.finished" || entry.type === "run.recap" ? [[entry.runId, entry.seq]] : [],
     ),
   );
-  const visible = entries.filter(isUiEntry);
+  const visible = entries.filter(
+    (entry): entry is ShownEntry => isUiEntry(entry) || isFailedRecap(entry),
+  );
   const received = new Map<string, ThreadEntryOf<"bot.message.received">[]>();
   for (const entry of visible) {
     if (entry.type !== "bot.message.received") continue;
@@ -213,6 +219,23 @@ export function projectThread(
           shownBy.set(segment.id, run.id);
           stampDuration(runMessages.get(segment.runId) ?? [], durationMs);
         }
+        break;
+      }
+      case "run.recap": {
+        const { outcome } = segment.payload;
+        if (outcome.status !== "failed") break;
+        push(
+          {
+            kind: "failure",
+            id: segment.id,
+            ts: segment.ts,
+            runId: segment.runId,
+            botId: segment.botId,
+            failure: classifyRunFailure("failed", outcome.error) ?? "other",
+            error: outcome.error,
+          },
+          segment.id,
+        );
         break;
       }
       case "subagent":
@@ -514,7 +537,7 @@ export function projectThread(
         break;
       }
       default:
-        segment satisfies Exclude<ThreadEntry, UiEntry>;
+        segment satisfies Exclude<ThreadEntry, ShownEntry>;
     }
   }
 
@@ -541,6 +564,10 @@ export function projectThread(
   const waiting = last ? shown(last) : null;
   const openCards = open.flatMap((card) => shown(card) ?? []);
   return { items, shownBy, messageIds, previewHosts, waiting, open: openCards };
+}
+
+function isFailedRecap(entry: ThreadEntry): entry is Recap {
+  return entry.type === "run.recap" && entry.payload.outcome.status === "failed";
 }
 
 function stampDuration(messages: readonly MessageItem[], durationMs: number) {
