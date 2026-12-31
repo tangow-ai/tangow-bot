@@ -208,10 +208,18 @@ async function attach(
   };
 }
 
+const KNOWN_EVENTS = new Set<unknown>(eventSchema.options.map(({ shape }) => shape.type.value));
+
 function parseEvent(frame: string) {
+  let raw: unknown;
   try {
-    return eventSchema.safeParse(JSON.parse(frame)).data;
+    raw = JSON.parse(frame);
   } catch {
     return undefined;
   }
+  const event = eventSchema.safeParse(raw);
+  if (event.success) return event.data;
+  const type = (raw as { type?: unknown } | null)?.type;
+  if (KNOWN_EVENTS.has(type)) getLogger().warn("live voice event not understood", { type });
+  return undefined;
 }

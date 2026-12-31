@@ -313,6 +313,20 @@ describe("events", () => {
     for (const secret of [...secrets, "ferns", long]) expect(written).not.toContain(secret);
   });
 
+  it("warns with the type alone when a known event cannot be read", async () => {
+    const logs = captureLogs();
+    const { open, push } = await fakeProvider();
+    const session = await open();
+    push({ type: "delegation.created", item: { id: "a", content: "Water the ferns" } });
+    push({ type: "turn.delta", delta: " the ferns" });
+    push({ type: "session.closed" });
+    expect(await collect(session)).toEqual([{ type: "ended", reason: "finished" }]);
+    expect(logs.events).toHaveLength(1);
+    const written = inspect(logs.events, { depth: null });
+    expect(written).toContain("delegation.created");
+    expect(written).not.toContain("ferns");
+  });
+
   it("ends as unavailable when the provider's socket drops", async () => {
     const { open, upgrades } = await fakeProvider();
     const session = await open();
