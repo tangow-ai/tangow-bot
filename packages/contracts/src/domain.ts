@@ -1384,6 +1384,8 @@ export const VoiceStatusSchema = z.object({
   ready: z.boolean(),
   transcribe: z.boolean(),
   live: z.boolean(),
+  /** The catalog entry that voice mode opens. */
+  liveProvider: z.string().optional(),
   /** The app must offer a data channel, and carry the provider's messages with `voice.relay`. */
   relay: z.boolean().optional(),
   provider: z.string().nullable(),

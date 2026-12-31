@@ -1,5 +1,6 @@
 import { createRouterClient } from "@orpc/server";
 import { EncryptedSecretStore } from "@tangow/adapters";
+import type { Actor } from "@tangow/contracts";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { workerFixture } from "../../../packages/adapters/src/worker-fixture.test-support.js";
@@ -24,13 +25,21 @@ async function setup() {
   const { userId } = owner;
   const stranger = workerFixture(prisma);
   await stranger.seedOwner();
-  await prisma.userVoiceCredential.create({
-    data: { userId: stranger.userId, provider: "gemini", secretId: "someone-else" },
+  await prisma.userVoiceCredential.createMany({
+    data: ["gemini", "scripted-relay"].map((provider, order) => ({
+      userId: stranger.userId,
+      provider,
+      secretId: "someone-else",
+      updatedAt: new Date(order),
+    })),
   });
   const actor = { spaceId, userId, email: "owner@example.test", isDeploymentOwner: false };
   const secrets = new EncryptedSecretStore("test-only-encryption-key");
   const deps = { prisma, secrets, env: { agentRuntime: "scripted" } } as RouterDeps;
-  const { voice } = createRouterClient(createRouter(deps), { context: { actor } });
+  const router = createRouter(deps);
+  const { voice } = createRouterClient(router, { context: { actor } });
+  const status = (person: Partial<Actor>) =>
+    createRouterClient(router, { context: { actor: { ...actor, ...person } } }).voice.status();
   const connect = (provider: string, voiceId?: string) =>
     voice.connect({ provider, apiKey: "fixture-key", voiceId });
   async function signIn() {
@@ -41,7 +50,18 @@ async function setup() {
       data: { userId, provider: "openai-codex", label: "", secretId: "sign-in" },
     });
   }
-  return { voice, connect, signIn, live: () => findLiveVoice(deps, actor) };
+  return {
+    voice,
+    connect,
+    signIn,
+    live: () => findLiveVoice(deps, actor),
+    statusInAnotherSpace: async () => {
+      const anotherSpaceId = await owner.seedSpace();
+      await owner.seedMembership(anotherSpaceId);
+      return status({ spaceId: anotherSpaceId });
+    },
+    strangerStatus: () => status({ userId: stranger.userId }),
+  };
 }
 
 it("keeps dictation and read-aloud on their provider when a key without synthesis is saved", async () => {
@@ -51,12 +71,12 @@ it("keeps dictation and read-aloud on their provider when a key without synthesi
   expect(before).toMatchObject({ provider: "scripted", ready: true, transcribe: true });
   for (const voiceId of [undefined, "any"]) {
     expect(await connect("gemini", voiceId)).toMatchObject({ isDefault: false, voiceId: "" });
-    expect(await voice.status()).toEqual({ ...before, relay: true });
+    expect(await voice.status()).toEqual({ ...before, liveProvider: "gemini", relay: true });
   }
   await expect(voice.setVoice({ provider: "gemini", voiceId: "any" })).rejects.toMatchObject({
     code: "BAD_REQUEST",
   });
-  expect(await voice.status()).toEqual({ ...before, relay: true });
+  expect(await voice.status()).toEqual({ ...before, liveProvider: "gemini", relay: true });
   expect(await voice.voices({ provider: "gemini" })).toEqual([]);
   expect(await live()).toEqual({ provider: "gemini" });
   await connect("scripted");
@@ -82,4 +102,45 @@ it.each([
   if (subscription) await signIn();
   if (key) await connect(key);
   expect(await live()).toEqual(expected);
+});
+
+it("lets the person choose between their sign-in and their key, in every space", async () => {
+  const { voice, connect, signIn, live, statusInAnotherSpace, strangerStatus } = await setup();
+  await signIn();
+  await connect("gemini");
+  expect(await voice.setLive({ provider: "gemini" })).toMatchObject({
+    live: true,
+    liveProvider: "gemini",
+    relay: true,
+  });
+  expect(await live()).toEqual({ provider: "gemini" });
+  expect(await statusInAnotherSpace()).toMatchObject({ liveProvider: "gemini", relay: true });
+  expect(await strangerStatus()).toMatchObject({ liveProvider: "scripted-relay" });
+  const chosen = await voice.setLive({ provider: "openai" });
+  expect(chosen).toMatchObject({ live: true, liveProvider: "openai" });
+  expect(chosen.relay).toBeUndefined();
+  expect(await live()).toEqual(chatgpt);
+});
+
+it("keeps the chosen key when a newer one is saved, and leaves it only while it is disconnected", async () => {
+  const { voice, connect, signIn, live } = await setup();
+  await connect("gemini");
+  await voice.setLive({ provider: "gemini" });
+  await connect("scripted");
+  expect(await live()).toEqual({ provider: "gemini" });
+  await signIn();
+  await voice.disconnect({ provider: "gemini" });
+  expect(await live()).toEqual(chatgpt);
+  await connect("gemini");
+  expect(await live()).toEqual({ provider: "gemini" });
+});
+
+it.each([
+  ["only someone else has connected", "gemini"],
+  ["has a key that only speaks", "openai"],
+  ["does not exist", "nobody"],
+])("refuses to choose a service that %s", async (_, provider) => {
+  const { voice, connect } = await setup();
+  await connect("openai");
+  await expect(voice.setLive({ provider })).rejects.toMatchObject({ code: "BAD_REQUEST" });
 });

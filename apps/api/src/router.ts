@@ -302,6 +302,7 @@ import {
 } from "./thread-target.js";
 import {
   canSpeak,
+  chooseLiveVoice,
   disconnectVoiceCredential,
   findLiveVoice,
   listVoiceCatalog,
@@ -5241,6 +5242,10 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
           ),
         );
+        return loadVoiceStatus(deps, context.actor);
+      }),
+      setLive: authed.voice.setLive.handler(async ({ context, input }) => {
+        await chooseLiveVoice(deps, context.actor, input.provider);
         return loadVoiceStatus(deps, context.actor);
       }),
       voices: authed.voice.voices.handler(async ({ context, input }) => {
