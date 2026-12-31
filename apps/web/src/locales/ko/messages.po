@@ -1718,8 +1718,8 @@ msgid "Could not load update status"
 msgstr "업데이트 상태를 불러올 수 없습니다"
 
 #: src/pages/ProvidersSettings.tsx:100
-#: src/pages/SpeechServices.tsx:40
-#: src/pages/SpeechServices.tsx:49
+#: src/pages/SpeechServices.tsx:41
+#: src/pages/SpeechServices.tsx:50
 msgid "Could not load voice settings"
 msgstr "음성 설정을 불러오지 못했습니다."
 
@@ -1728,7 +1728,7 @@ msgstr "음성 설정을 불러오지 못했습니다."
 msgid "Could not open your bot"
 msgstr "봇을 열 수 없어요"
 
-#: src/pages/SpeechServices.tsx:63
+#: src/pages/SpeechServices.tsx:64
 msgid "Could not play a test clip"
 msgstr "샘플 음성을 재생하지 못했습니다."
 
@@ -2629,11 +2629,11 @@ msgstr "header"
 msgid "Header name"
 msgstr "헤더 이름"
 
-#: src/pages/SpeechServices.tsx:121
+#: src/pages/SpeechServices.tsx:125
 msgid "Hear a sample"
 msgstr "샘플 듣기"
 
-#: src/pages/SpeechServices.tsx:60
+#: src/pages/SpeechServices.tsx:61
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "안녕하세요. 답변을 소리 내어 읽을 때 이런 목소리로 들립니다."
 
@@ -3649,7 +3649,7 @@ msgstr ""
 msgid "Pin"
 msgstr "고정"
 
-#: src/pages/SpeechServices.tsx:121
+#: src/pages/SpeechServices.tsx:125
 msgid "Playing…"
 msgstr "재생 중…"
 
@@ -4964,8 +4964,8 @@ msgstr "이 스페이스에서 내 봇, 채널, 루틴, 스킬을 보고 만들�
 #: src/pages/settings-sections.ts:43
 #: src/pages/shell/composer.tsx:424
 #: src/pages/shell/message-view.tsx:380
-#: src/pages/SpeechServices.tsx:95
-#: src/pages/SpeechServices.tsx:105
+#: src/pages/SpeechServices.tsx:97
+#: src/pages/SpeechServices.tsx:109
 msgid "Voice"
 msgstr "음성"
 

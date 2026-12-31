@@ -98,7 +98,7 @@ export function VoicePage({
   return (
     <div
       data-testid="voice-page"
-      className="rk-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-6 pt-5 pb-6 sm:px-8 sm:pb-8"
+      className="rk-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-6 pt-5 pb-6 sm:px-8 sm:pb-8"
     >
       {error ? (
         <p role="alert" className="text-meta text-destructive">

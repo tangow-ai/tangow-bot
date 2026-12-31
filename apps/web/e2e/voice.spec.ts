@@ -166,6 +166,7 @@ async function answerVoiceSetup(page: Page) {
   ]);
   await answer("voice/voices", () => [
     { id: "sarah", label: "Sarah - Mature, Reassuring, Confident", description: "american" },
+    { id: "wrapping", label: "Sarah - Mature, Reassuring, Confident Storyteller for Long Books" },
     { id: "laura", label: "Laura", description: "american, sassy" },
   ]);
   await answer("voice/status", (status: object) => ({ ...status, ...setup.status }));
@@ -217,6 +218,8 @@ test("the Voice page shows which service runs each use", async ({ page }, testIn
     status: { liveProvider: "gemini", provider: "elevenlabs", voiceId: "sarah" },
   });
   await captureSpeech("elevenlabs");
+  setup.status = { ...setup.status, voiceId: "wrapping" };
+  await captureSpeech("wrapping-voice");
   await capture("chatgpt-disconnected", { keys: ["gemini"], status: { liveProvider: "gemini" } });
   await settings.getByTestId("settings-nav-profile").click();
   await settings.getByTestId("ui-locale-select").click();

@@ -1718,8 +1718,8 @@ msgid "Could not load update status"
 msgstr "No se pudo cargar el estado de actualización"
 
 #: src/pages/ProvidersSettings.tsx:100
-#: src/pages/SpeechServices.tsx:40
-#: src/pages/SpeechServices.tsx:49
+#: src/pages/SpeechServices.tsx:41
+#: src/pages/SpeechServices.tsx:50
 msgid "Could not load voice settings"
 msgstr "No se pudo cargar la configuración de voz"
 
@@ -1728,7 +1728,7 @@ msgstr "No se pudo cargar la configuración de voz"
 msgid "Could not open your bot"
 msgstr "No se pudo abrir tu bot"
 
-#: src/pages/SpeechServices.tsx:63
+#: src/pages/SpeechServices.tsx:64
 msgid "Could not play a test clip"
 msgstr "No se pudo reproducir un clip de prueba"
 
@@ -2629,11 +2629,11 @@ msgstr "Encabezado"
 msgid "Header name"
 msgstr "Nombre del encabezado"
 
-#: src/pages/SpeechServices.tsx:121
+#: src/pages/SpeechServices.tsx:125
 msgid "Hear a sample"
 msgstr "Escuchar una muestra"
 
-#: src/pages/SpeechServices.tsx:60
+#: src/pages/SpeechServices.tsx:61
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "Hola, así sonaré cuando lea las respuestas en voz alta."
 
@@ -3649,7 +3649,7 @@ msgstr ""
 msgid "Pin"
 msgstr "Fijar"
 
-#: src/pages/SpeechServices.tsx:121
+#: src/pages/SpeechServices.tsx:125
 msgid "Playing…"
 msgstr "Reproduciendo…"
 
@@ -4964,8 +4964,8 @@ msgstr "Ver, crear y editar tus bots, canales, rutinas y habilidades en este esp
 #: src/pages/settings-sections.ts:43
 #: src/pages/shell/composer.tsx:424
 #: src/pages/shell/message-view.tsx:380
-#: src/pages/SpeechServices.tsx:95
-#: src/pages/SpeechServices.tsx:105
+#: src/pages/SpeechServices.tsx:97
+#: src/pages/SpeechServices.tsx:109
 msgid "Voice"
 msgstr "Voz"
 

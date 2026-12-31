@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { VoiceInfo, VoiceStatus } from "@tangow/contracts";
 import { speakingVoices } from "@tangow/core";
 import { NativeSelect, NativeSelectOption, SettingRow } from "@tangow/ui-web";
+import { ChevronsUpDown, Play, Volume2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { VoiceProviderUses } from "../components/VoiceProviderUses";
 import { VoiceServiceRow } from "../components/VoiceServiceRow";
@@ -92,13 +93,16 @@ export function SpeechServices({
             <SettingRow
               phoneRows
               aria-hidden
+              className="gap-4 *:first:flex-none *:data-[slot=setting-row-value]:min-w-0 *:data-[slot=setting-row-value]:flex-1"
               label={t`Voice`}
               value={
-                <span className="max-w-60 text-end">
-                  {voices.find(({ id }) => id === status.voiceId)?.label}
+                <span className="flex max-w-full items-center gap-3">
+                  <span className="min-w-0 text-end wrap-break-word">
+                    {voices.find(({ id }) => id === status.voiceId)?.label}
+                  </span>
+                  <ChevronsUpDown aria-hidden className="size-4 shrink-0" />
                 </span>
               }
-              chevron
             />
             {/* The system menu over the row, whose own field would cut a long voice name. */}
             <NativeSelect
@@ -119,6 +123,13 @@ export function SpeechServices({
           <SettingRow
             phoneRows
             label={playing ? t`Playing…` : t`Hear a sample`}
+            value={
+              playing ? (
+                <Volume2 aria-hidden className="size-4" />
+              ) : (
+                <Play aria-hidden className="size-4" />
+              )
+            }
             onClick={() => void playSample()}
           />
         </SettingsGroup>
