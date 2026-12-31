@@ -201,19 +201,17 @@ it("limits memory-only clients to two read tools and refuses direct calls across
   const { tools } = await memory.listTools();
   expect(tools.map((t) => t.name).sort()).toEqual(["ask_memory", "read_messages"]);
   expect(tools.every((t) => t.annotations?.readOnlyHint)).toBe(true);
-  expect(
-    (
-      await memory.callTool({
-        name: "create_bot",
-        arguments: { name: "Unwanted", instructions: "You help." },
-      })
-    ).isError,
-  ).toBe(true);
+  await expect(
+    memory.callTool({
+      name: "create_bot",
+      arguments: { name: "Unwanted", instructions: "You help." },
+    }),
+  ).rejects.toThrow("Tool create_bot not found");
   await memory.close();
   const config = await connect(["tangow:configure"]);
-  expect(
-    (await config.callTool({ name: "read_messages", arguments: { bot: person.botId } })).isError,
-  ).toBe(true);
+  await expect(
+    config.callTool({ name: "read_messages", arguments: { bot: person.botId } }),
+  ).rejects.toThrow("Tool read_messages not found");
   await config.close();
 });
 

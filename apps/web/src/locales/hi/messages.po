@@ -206,6 +206,11 @@ msgstr "पिछली समीक्षा {0}"
 msgid "Last review failed"
 msgstr "पिछली समीक्षा विफल रही"
 
+#. placeholder {0}: review.bots
+#: src/pages/model-settings/memory-model-setting.tsx:89
+msgid "Last review failed for {0}"
+msgstr "{0} की पिछली समीक्षा विफल रही"
+
 #: src/pages/MemoryLines.tsx:83
 msgid "Removed {count}"
 msgstr "हटाई गईं ({count})"
