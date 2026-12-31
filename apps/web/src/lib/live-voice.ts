@@ -63,7 +63,7 @@ export function openLiveVoice({
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true } });
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Microphone failed";
+      const message = error instanceof DOMException ? error.message : "Microphone failed";
       return end({ reason: "microphone", message });
     }
     if (signal.aborted) return stopTracks(stream);
