@@ -85,7 +85,11 @@ const settle = () => vi.advanceTimersByTimeAsync(0);
 function open(relays?: boolean) {
   const onReady = vi.fn();
   const onEnd = vi.fn();
-  return { onReady, onEnd, session: openLiveVoice({ botId: "bot", relays, onReady, onEnd }) };
+  return {
+    onReady,
+    onEnd,
+    session: openLiveVoice({ botId: "bot", spaceId: "space", relays, onReady, onEnd }),
+  };
 }
 
 async function openAnswered() {
@@ -181,7 +185,10 @@ describe("live voice session", () => {
     const { onReady, onEnd } = await openReady();
 
     expect(peer.addTrack).toHaveBeenCalledWith(track, expect.anything());
-    expect(live.mock.calls[0]?.[0]).toEqual({ botId: "bot", sdpOffer: "offer with candidates" });
+    expect(live).toHaveBeenCalledExactlyOnceWith(
+      { botId: "bot", sdpOffer: "offer with candidates" },
+      expect.objectContaining({ context: { spaceId: "space" } }),
+    );
     expect(peer.setRemoteDescription).toHaveBeenCalledWith({ type: "answer", sdp: "answer" });
     expect(onReady).toHaveBeenCalledOnce();
 

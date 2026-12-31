@@ -1,12 +1,70 @@
 import { useLingui } from "@lingui/react/macro";
-import { Button, cn, usePrefersReducedMotion } from "@tangow/ui-web";
+import type { SpaceBot } from "@tangow/contracts";
+import { BotAvatar, Button, cn, usePrefersReducedMotion } from "@tangow/ui-web";
 import { Mic, MicOff, X } from "lucide-react";
 import { useEffect, useRef } from "react";
+import type { PanelSize } from "./layout";
 import type { LiveVoice } from "./use-voice";
 
 const BARS = ["a", "b", "c", "d", "e"];
+export const VOICE_PILL = "rk-glass-control h-capsule gap-3 rounded-full p-0.5";
+export const VOICE_PILL_AVATAR = "*:bg-avatar-disc";
 const PILL_BUTTON =
   "app-no-drag relative size-8 animate-arrive border-0 after:absolute after:-inset-1.5";
+
+function focusIfLost(element: HTMLElement | null) {
+  if (document.activeElement === document.body) element?.focus();
+}
+
+export function DetachedVoicePill({
+  bot,
+  voice,
+  onReturn,
+  beside,
+}: {
+  bot: SpaceBot;
+  voice: LiveVoice;
+  onReturn: () => void;
+  beside: PanelSize | null;
+}) {
+  return (
+    <div
+      className={cn(
+        "rk-voice-room pointer-events-none absolute inset-0 z-45",
+        beside && "lg:pe-panel",
+        beside === "wide" && "xl:pe-panel-wide",
+      )}
+    >
+      <div className="rk-voice-place flex h-header items-center justify-center px-4 pt-1.5">
+        <div
+          data-testid="voice-pill"
+          className={cn(
+            VOICE_PILL,
+            "app-no-drag pointer-events-auto flex min-w-0 max-w-voice-pill items-center",
+          )}
+        >
+          <button
+            type="button"
+            onClick={onReturn}
+            className="flex min-w-0 items-center gap-3 rounded-full"
+          >
+            <BotAvatar
+              character={bot.avatarCharacter}
+              status={bot.status}
+              size={32}
+              live
+              className={VOICE_PILL_AVATAR}
+            />
+            <span className="block min-w-0 truncate text-title text-foreground" dir="auto">
+              {bot.name}
+            </span>
+          </button>
+          <VoiceControls voice={voice} onResume={voice.resume} />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function VoiceControls({
   voice,
@@ -35,7 +93,7 @@ export function VoiceControls({
         <>
           <VoiceBars ready={voice.phase === "on"} open={open} levels={voice.levels} />
           <Button
-            autoFocus
+            ref={focusIfLost}
             variant="roundIconSecondary"
             size="roundIcon"
             aria-label={t`Mute microphone`}
@@ -57,7 +115,7 @@ export function VoiceControls({
         </>
       )}
       <Button
-        autoFocus
+        ref={focusIfLost}
         variant="roundIconSecondary"
         size="roundIcon"
         aria-label={t`End voice`}

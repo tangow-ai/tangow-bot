@@ -1,12 +1,12 @@
 # Voice mode: the entry and the header pill (web and desktop)
 
-Built on the server side (`voice.live`, `voice.status.live`, `startLiveVoiceDeadline`). Out of scope: a real provider, the detached pill, the large view, iPhone.
+Built on the server side (`voice.live`, `voice.status.live`, `startLiveVoiceDeadline`). Out of scope: a real provider, the large view, iPhone.
 
 ## The session
 
 `apps/web/src/lib/live-voice.ts`, no React. One object per session, never reused:
 
-    openLiveVoice({ botId, onReady, onEnd(end) }) -> { setMicrophone(open), levels(), close() }
+    openLiveVoice({ botId, spaceId, onReady, onEnd(end) }) -> { setMicrophone(open), levels(), close() }
 
 - It alone owns the microphone track, the peer connection, the `<audio>` element, the sound meter, the server stream and the deadline. `close()` releases them all, once; `onEnd` fires at most once.
 - Order: microphone, deadline, offer, ICE gathering (one second at most), `voice.live`, answer. A microphone granted after `close()` is stopped at once.
@@ -15,16 +15,18 @@ Built on the server side (`voice.live`, `voice.status.live`, `startLiveVoiceDead
 
 ## The state
 
-`use-voice.ts` holds one mode, so a call and a voice cannot both be open:
+`use-voice.ts` holds one mode, with the bot the voice belongs to:
 
-    { kind: "off" } | { kind: "call" } | { kind: "live", phase: "opening" | "on" | "paused" }
+    { kind: "off" } | { kind: "live", phase: "opening" | "on" | "paused", bot: { id, spaceId } }
 
 - **Offered** with a live provider, in a one-to-one thread, on a private bot of your own, with an empty composer and no active or waiting run: the composer's trailing slot shows `stopButton ?? disc`.
-- **Off** with the cross or another bot. A refused microphone also goes off, with the browser's message in the composer's error banner.
-- **Paused** on every other end, and when the conversation is out of sight: a panel or computer screen over the column, Your turn in its place, Library, the phone's chat list, phone-width Settings, the desktop window hidden or minimized, the computer locked, asleep or switched to another user. Your turn beside a visible conversation and another browser tab do not pause.
+- **Off** with the cross, or when the bot is deleted. A refused microphone also goes off, with the browser's message in the composer's error banner. When a voice is resumed, a refusal leaves it paused.
+- **Detached** when its bot's conversation is not the one shown: another bot, a group, another space, Library, Your turn in the conversation's place, the phone's chat list. The voice goes on.
+- **Paused** on every other end, and when something covers the page: a panel or computer screen over the column, an image or widget on the whole screen, an exchange between bots, phone-width Settings, the desktop window hidden or minimized, the computer locked, asleep or switched to another user. Another browser tab does not pause.
 - `paused` means no session exists. "Resume" opens a new one, with the microphone open whatever it was before.
 - **The microphone** is closed when the person mutes it, and while a run waits on a secret or on a card that is not shown. When that wait ends, it returns to how the person left it. This also holds for a voice resumed during the wait.
-- Opening voice cancels dictation and read-aloud. While it is on or paused, the disc, dictation, read-aloud and the call button are hidden.
+- **Away from the thread**, the same rule reads `spaces.list` every three seconds, in a hidden tab too. A bot that waits without a listed card counts as asking for a secret, and a failed read changes nothing. A secret asked while the person is away can therefore be spoken over for up to about three seconds. The server still refuses to write that speech.
+- Opening voice cancels dictation and read-aloud. While it is on or paused, the disc, dictation and read-aloud are hidden in every conversation.
 
 Rejected: the session inside a React effect (its resources would follow renders, and Strict Mode opens it twice); a second hook beside `useVoice` (two owners for "one voice at a time"); page visibility (macOS may report a covered window as hidden).
 
@@ -36,6 +38,15 @@ Rejected: the session inside a React effect (its resources would follow renders,
 - Paused: avatar, name, "Resume", cross.
 - 12 px between elements, 32 px discs with a 44 px target, 36 px high, 8 px at least from the header's other controls. The name keeps its size and is cut when room lacks.
 - It uses the glass of the header's other controls. On a wide dark window the ambient light behind it is brighter, so its edge shows less there.
+
+### Away from its bot
+
+`DetachedVoicePill` is drawn once by the shell, over every page: the same avatar, name, bars, microphone and cross. The avatar and name lead back to the conversation, in its own space.
+
+- Where the column leaves the conversation's title about 160 px beside it: centred in the header's row. A long title stops before it.
+- Everywhere else, and always at phone width: the row under it, and the page starts lower.
+- It is centred on the column, so its horizontal place follows the list and the panel. It does not move there with an animation yet.
+- 356 px wide at most, about 180 for the name, then the name is cut. At least 16 px from other controls.
 
 ## The desktop window
 
@@ -53,6 +64,11 @@ macOS also reports a window covered by another app as hidden. So on `hide`, the 
 ## Copy
 
 Accessible names "Voice" (existing), "Mute microphone" and "End voice", since icon buttons have no text, and one visible word, "Resume". Without it, a person would think the voice still listens.
+
+## Known limits
+
+- A secret asked while the person is away: the three seconds above. The bot has already told the person to type it on the screen.
+- The macOS quick bar is another window: it still offers dictation during a voice.
 
 ## Still open
 

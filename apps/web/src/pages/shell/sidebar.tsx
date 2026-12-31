@@ -243,6 +243,7 @@ export function BotsSidebar(props: BotsSidebarProps) {
               )
             }
           />
+          <div aria-hidden="true" className="rk-voice-row shrink-0 md:hidden" />
           {/* At phone width the rail lies over the list's foot: the last rows scroll clear of it.
               The list's titles sit 16 from the screen's edge, as content does on every page. */}
           <SpacePager pages={pages} activeId={restId} near={nearPage} onSettle={selectSpaceView}>
