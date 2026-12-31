@@ -9,7 +9,7 @@ import {
   Prisma,
   personMessage,
   readableMemoryGroups,
-  voiceAuthor,
+  voiceMessage,
 } from "@tangow/db";
 import { z } from "zod";
 
@@ -166,10 +166,10 @@ function records(scope: MemorySearchScope, filter: Filter) {
     const near = filter.near;
     // Keep the expensive chain test outside the text filter, including for a broad search.
     queries.push(Prisma.sql`
-      SELECT id, at, COALESCE(voice_author, sender) || ' (' || name || ')' AS author,
-        body, "runId", "sessionId", seq, voice_author IS NOT NULL AS voice FROM (
+      SELECT id, at, sender || ' (' || name || ')' AS author,
+        body, "runId", "sessionId", seq, voice FROM (
         SELECT * FROM (
-          SELECT e.id, e."createdAt" AS at, ${voiceAuthor} AS voice_author, e."sessionId", e.seq,
+          SELECT e.id, e."createdAt" AS at, ${voiceMessage} AS voice, e."sessionId", e.seq,
             CASE WHEN e.type = 'assistant.text' AND e.payload->>'toPerson' = 'true'
               THEN NULL ELSE e."runId" END AS "runId",
             (CASE WHEN e.type <> 'user.message' THEN 'bot'

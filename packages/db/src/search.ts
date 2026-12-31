@@ -20,13 +20,9 @@ export function botMessages(userId: string, sharedBotIds: string[]) {
       AND e.type IN ${MESSAGE_ENTRY_TYPES}`;
 }
 
-const voiceMessage = Prisma.sql`e.payload->>'voice' = 'true'`;
-export const voiceAuthor = Prisma.sql`CASE WHEN ${voiceMessage} THEN
-  CASE WHEN e.type = 'user.message' THEN 'microphone transcript' ELSE 'voice assistant' END
-END`;
+export const voiceMessage = Prisma.sql`e.payload->>'voice' = 'true'`;
 
 export const channelPersonMessage = Prisma.sql`e.type = 'user.message'
-  AND (${voiceMessage}) IS NOT TRUE
   AND e.payload->>'source' IN ('app', 'card', 'steering')`;
 
 export const personMessage = Prisma.sql`${channelPersonMessage}

@@ -33,7 +33,7 @@ import {
   personSpaces,
   readableMemoryGroups,
   visibleObservations,
-  voiceAuthor,
+  voiceMessage,
 } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import { localIso } from "./current-time.js";
@@ -116,7 +116,7 @@ type Conversation = { userId: string; sessionId: string } & (
 );
 type Message = Pick<SessionEntry, "id" | "seq" | "type" | "payload" | "createdAt" | "runId"> & {
   author: string;
-  voiceAuthor: string | null;
+  voice: boolean | null;
   authorId: string;
   name?: string;
   replyTo: string | null;
@@ -177,7 +177,7 @@ async function messages(
   const rows: (Message & { text: string })[] = [];
   for (let offset = 0; rows.length < limit; offset += limit) {
     const page = await db.$queryRaw<Message[]>`
-      SELECT e.id, e.seq, e.type, e.payload, ${voiceAuthor} AS "voiceAuthor", e."createdAt",
+      SELECT e.id, e.seq, e.type, e.payload, ${voiceMessage} AS voice, e."createdAt",
         e.payload->'replyTo'->>'entryId' AS "replyTo", e.payload->'replyTo'->>'quote' AS quote,
         CASE WHEN e.type = 'assistant.text' AND e.payload->>'toPerson' = 'true'
           THEN NULL ELSE e."runId" END AS "runId",
@@ -196,10 +196,7 @@ async function messages(
     );
     for (const row of page) {
       if (row.runId && hidden.has(row.runId)) continue;
-      if (row.voiceAuthor) {
-        row.author = row.voiceAuthor;
-        row.name = undefined;
-      } else if (!channel || row.author === "external") row.name = undefined;
+      if (!channel || row.author === "external") row.name = undefined;
       else if (row.author === "person") row.name = scope.people.get(row.authorId);
       const text = messageText(row);
       if (text !== undefined) rows.push({ ...row, text });
@@ -270,7 +267,7 @@ async function nightBatch(
     id: row.id,
     date: date(row.createdAt),
     author: row.author,
-    voice: row.voiceAuthor ? true : undefined,
+    voice: row.voice || undefined,
     name: row.name,
     text: row.text,
     quote: row.quote ?? undefined,
@@ -788,11 +785,11 @@ async function reviewApps(
         select: { text: true },
       });
       const recent = await messages(prisma, scope, Prisma.sql`TRUE`, messageLimit, true);
-      const history = recent.reverse().map(({ id, createdAt, author, voiceAuthor, text }) => ({
+      const history = recent.reverse().map(({ id, createdAt, author, voice, text }) => ({
         id,
         date: createdAt,
         author,
-        voice: voiceAuthor ? true : undefined,
+        voice: voice || undefined,
         text: text.slice(0, 2000),
       }));
       const prompt = JSON.stringify({
