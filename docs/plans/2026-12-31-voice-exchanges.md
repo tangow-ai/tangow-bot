@@ -28,7 +28,7 @@ A request that is refused, because a card waits or the send fails, saves nothing
 
 ### The turn id
 
-A request and a person's turn both gain `turnId`. A provider can split one sentence into two turns and request only the second (measured once). Without the id, the server cannot tell this case from a request that repeats the held words. It would lose the first half or write the sentence twice. OpenAI already sends the id with both events.
+A request and a person's turn both gain `turnId`. A provider can split one sentence into two turns and request only the second (measured once). Without the id, the server cannot tell this case from a request that repeats the held words. It would lose the first half or write the sentence twice. OpenAI already sends the id with both events, and the two ids are the same: each request carried the id of exactly one finished turn of the person (measured, 45 of 45). The repository's fixture is hand-written, so it shows the shape and not this equality.
 
 A request normally arrives before its own turn ends (measured, 12 of 12 sessions). The id also covers the other order.
 
@@ -84,6 +84,7 @@ All tests use the scripted provider.
 
 - **The end of the last sentence can be lost.** The adapter ignores turns that the provider finishes after the close command, and the provider often finishes the last turn only then (measured, 4 of 5). Reading them needs a change to the closing contract. Measure how often it happens first.
 - **Words added after a request in the same turn.** They are written only if the provider requests them too. It did each time this was measured.
+- **Two requests in one turn, one refused.** The id is marked for the turn, not for the request. If a card changes state between the two requests, the words of the refused one are not written.
 - **Speech that overlaps the voice.** The order is unknown. If the person speaks during a waiting phrase and that phrase ends last, it is written as the reply to the new words. If a request arrives before the voice's previous answer ends, the earlier words are written without that answer. Check both in the microphone trial.
 - **A voice's turn that ends before the person's turn.** Unknown. The words would be written with the next reply or at the end, and this reply would be lost.
 - **A first request after the voice has finished.** Unknown. The exchange and the request would both be written.
