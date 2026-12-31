@@ -100,14 +100,19 @@ describe("opening", () => {
   it.each([
     ["a refused session", { create: { status: 429, body: secrets.join() } }, 429, ["create"]],
     ["a redirect", { create: { status: 307 } }, 307, ["create"]],
-    ["a refused token", { token: { status: 403 } }, 403, ["create", "token"]],
+    ["a refused token", { token: { status: 403 } }, 403, ["create", "token", "delete"]],
     [
       "an oversized answer",
       { create: { body: JSON.stringify({ id: "fixture-session", filler: "x".repeat(300_000) }) } },
       200,
       ["create"],
     ],
-    ["an unusable answer", { exchange: { body: "{}" } }, 200, ["create", "token", "exchange"]],
+    [
+      "an unusable answer",
+      { exchange: { body: "{}" } },
+      200,
+      ["create", "token", "exchange", "delete"],
+    ],
   ])("reports only the status of %s", async (_, replies, status, made) => {
     const logs = captureLogs();
     const provider = await fakeProvider(replies);
@@ -115,24 +120,27 @@ describe("opening", () => {
     expect(error).toBeInstanceOf(LiveVoiceError);
     expect(error).toMatchObject({ status });
     expect(error).not.toHaveProperty("cause");
-    expect(provider.steps()).toEqual(made);
+    await vi.waitFor(() => expect(provider.steps()).toEqual(made));
     const written = inspect([error, logs.events], { depth: null, showHidden: true });
     for (const secret of secrets) expect(written).not.toContain(secret);
   });
 
   it.each([
     ["create", ["create"]],
-    ["token", ["create", "token"]],
-    ["exchange", ["create", "token", "exchange"]],
-  ] as const)("stops when aborted during %s", async (step, made) => {
-    const provider = await fakeProvider({ [step]: { silent: true } });
-    const controller = new AbortController();
-    const opening = expect(provider.open(controller.signal)).rejects.toThrow("aborted");
-    await vi.waitFor(() => expect(provider.steps()).toContain(step));
-    controller.abort();
-    await opening;
-    expect(provider.steps()).toEqual(made);
-  });
+    ["token", ["create", "token", "delete"]],
+    ["exchange", ["create", "token", "exchange", "delete"]],
+  ] as const)(
+    "stops when aborted during %s, and ends a session already created",
+    async (step, made) => {
+      const provider = await fakeProvider({ [step]: { silent: true } });
+      const controller = new AbortController();
+      const opening = expect(provider.open(controller.signal)).rejects.toThrow("aborted");
+      await vi.waitFor(() => expect(provider.steps()).toContain(step));
+      controller.abort();
+      await opening;
+      await vi.waitFor(() => expect(provider.steps()).toEqual(made));
+    },
+  );
 });
 
 describe("ending", () => {
