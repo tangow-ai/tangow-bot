@@ -45,11 +45,13 @@ How to write an entry:
 
 #### Changed
 
+- On web, desktop and mobile, only selected bots receive environment secrets on eligible runs started in Tangow, trusted routines and authorized background helpers, so webhooks and outside messages lose shell access to existing and new variables.
 - On web, desktop and mobile, you can no longer share your primary bot, and choosing a shared bot as primary asks you to confirm that others will lose access.
 - On web, desktop and mobile, bots can now use memory in a channel while you’re the only person there, and adding another person stops ongoing runs and turns private memory off.
 
 #### Fixed
 
+- On web and desktop, dialogs opened over another window now dim the window behind them.
 - On web, desktop and mobile, nightly review now saves memories from your own conversations with shared bots and keeps them private to you.
 - On web, desktop and mobile, bots no longer lose the start of a busy channel conversation while there is still room for it.
 - On iPhone, messages scrolling under the top of a conversation, Home, Your turn and the Library now fade out smoothly instead of showing horizontal lines.
