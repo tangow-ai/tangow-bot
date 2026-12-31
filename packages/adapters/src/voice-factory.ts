@@ -47,7 +47,10 @@ export function scriptedVoiceEnabled() {
 type ServerVoiceCatalogEntry = VoiceCatalogEntry & {
   id: VoiceProviderId;
   /** What opens a live session: the person's voice key, or their sign-in with a model provider. */
-  live?: { key: true; subscription?: never } | { key?: never; subscription: string };
+  live?: ({ key: true; subscription?: never } | { key?: never; subscription: string }) & {
+    /** The app carries the provider's messages, on a data channel. */
+    relay?: true;
+  };
 };
 
 export function listVoiceCatalog(): ServerVoiceCatalogEntry[] {
@@ -56,7 +59,7 @@ export function listVoiceCatalog(): ServerVoiceCatalogEntry[] {
     : [...VOICE_CATALOG];
 }
 
-export function voiceCatalogEntry(id: string) {
+export function voiceCatalogEntry(id: string): ServerVoiceCatalogEntry | undefined {
   if (id === SCRIPTED_VOICE_CATALOG_ENTRY.id) return SCRIPTED_VOICE_CATALOG_ENTRY;
   return VOICE_CATALOG.find((entry) => entry.id === id);
 }
