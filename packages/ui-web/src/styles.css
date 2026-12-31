@@ -76,6 +76,7 @@
   --radius-chip: var(--corner-chip);
   --radius-row: var(--corner-row);
   --radius-card: var(--corner-card);
+  --radius-mobile-group: var(--corner-mobile-group);
   --radius-block: var(--corner-block);
   --radius-bubble: var(--corner-bubble);
   --radius-composer: var(--corner-composer);

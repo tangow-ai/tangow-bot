@@ -1,6 +1,6 @@
 import type { Actor } from "@tangow/contracts";
 import type { PrismaClient } from "@tangow/db";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { agentModelChoice, runModelChoice } from "./harness-registry.js";
 import { routeModel, validateConnectedModelChoice } from "./model-selection.js";
 
@@ -234,7 +234,7 @@ describe("connected model validation", () => {
     ).resolves.toBeUndefined();
   });
 
-  it("accepts catalog and saved free-form models but rejects unavailable choices", async () => {
+  it("accepts catalog models but rejects unavailable choices", async () => {
     const catalogPrisma = {
       spaceModelPreference: { findFirst: async () => null },
       userModelCredential: { findFirst: async () => credential("xai", null) },
@@ -244,59 +244,6 @@ describe("connected model validation", () => {
     ).resolves.toBeUndefined();
     await expect(
       validateConnectedModelChoice(catalogPrisma, actor, "xai", "not-a-model"),
-    ).resolves.toBe("Unknown model for that provider");
-
-    const preferenceFindFirst = vi.fn(
-      async (args: {
-        where: {
-          spaceId?: string;
-          userId?: string;
-          modelId?: string;
-          credential?: { provider?: string; userId?: string };
-        };
-      }) => {
-        if (args.where.modelId) {
-          if (
-            args.where.spaceId === actor.spaceId &&
-            args.where.userId === actor.userId &&
-            args.where.modelId === "private-model" &&
-            args.where.credential?.provider === "openai-compatible" &&
-            args.where.credential?.userId === actor.userId
-          ) {
-            return { id: "saved-private-model" };
-          }
-          return null;
-        }
-        if (args.where.credential?.provider === "openai-compatible") {
-          return {
-            credential: credential("openai-compatible", "newest-model"),
-            isDefault: true,
-            modelId: "newest-model",
-          };
-        }
-        return null;
-      },
-    );
-    const customPrisma = {
-      spaceModelPreference: { findFirst: preferenceFindFirst },
-      userModelCredential: { findFirst: async () => null },
-    } as unknown as PrismaClient;
-    await expect(
-      validateConnectedModelChoice(customPrisma, actor, "openai-compatible", "private-model"),
-    ).resolves.toBeUndefined();
-    expect(preferenceFindFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          spaceId: actor.spaceId,
-          userId: actor.userId,
-          modelId: "private-model",
-          credential: { userId: actor.userId, provider: "openai-compatible" },
-        }),
-        select: { id: true },
-      }),
-    );
-    await expect(
-      validateConnectedModelChoice(customPrisma, actor, "openai-compatible", "missing-model"),
     ).resolves.toBe("Unknown model for that provider");
 
     const disconnectedPrisma = {

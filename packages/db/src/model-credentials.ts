@@ -53,6 +53,7 @@ function withModelPreference<
       provider: string;
       label: string;
       secretId: string;
+      authFailedAt?: Date | null;
       createdAt: Date;
       updatedAt: Date;
     };

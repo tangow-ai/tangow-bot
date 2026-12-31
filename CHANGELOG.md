@@ -19,6 +19,7 @@ How to write an entry:
 
 #### Added
 
+- **Choose which model searches your memory.** In Settings → Memory on web, desktop and mobile, pick a connected model or leave each bot on its own. Local bots always search locally.
 - **Your bot can look up past decisions in a private chat.** On web, desktop and mobile, it can check saved memories, notes and earlier messages before answering. Your primary bot can also check your conversations with your other bots across spaces, except those using local models.
 - **Your bot can correct what it remembers.** When a meeting moves, tell your bot the new room in a web, desktop or mobile chat. It can update the saved location instead of keeping both rooms.
 - **You can open the conversation behind a memory and delete individual memories.** On web, desktop and mobile, find dated personal and space memories in Settings and bot and team memories in Knowledge. Existing notes stay editable.
@@ -26,6 +27,7 @@ How to write an entry:
 
 #### Changed
 
+- On web and desktop, you can review and delete individual facts from plain lists at the start of [converted memory notes](docs/self-host.md#converting-older-memory-notes).
 - When you delete a bot and keep memories, each person keeps their own notes and memories, and the bot’s team memory is deleted.
 - Bots answering another bot, a linked phone or a team chat no longer read the private memories you keep for a space.
 
@@ -35,6 +37,9 @@ How to write an entry:
 
 #### Fixed
 
+- On web, desktop and mobile, Memory now sits under your account in Settings and shows your personal memories from all your spaces together.
+- Your bot can now correct an older memory even when it has too many memories to read them all at once.
+- Bots are less likely to save a one-off request as a lasting preference or save a preference they already know.
 - In a private chat, your bot now remembers your preferences and space details when it picks up where a background helper left off.
 - When your bot catches up on messages, it now respects which requests came from you when saving skills, setting up routines and offering to create a bot.
 - On web, desktop and mobile, saving an older memory draft now keeps your edits open and warns you if a bot or another editor has saved changes since you opened it.

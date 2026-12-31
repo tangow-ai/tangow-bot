@@ -3,6 +3,7 @@ import * as z from "zod";
 import { ATTACHMENT_MAX_BASE64_LENGTH, ATTACHMENT_MAX_COUNT } from "./attachments.js";
 import { BrowserProxySettingSchema } from "./browser-proxy.js";
 import {
+  AccountMemoryGroupSchema,
   ActionApprovalRuleSchema,
   ActionAutoReviewSettingsSchema,
   AgentSecretInputSchema,
@@ -41,6 +42,7 @@ import {
   McpServerConfigInput,
   McpServerSchema,
   MemoryDocumentSchema,
+  MemoryModelSchema,
   MemoryRecordSchema,
   MeSchema,
   MessagingAgentConnectionSchema,
@@ -234,6 +236,7 @@ export const appContract = {
     update: oc
       .input(
         z.object({
+          memoryModel: MemoryModelSchema.nullable().optional(),
           avatarStyle: AvatarStyleSchema.optional(),
           timezone: z.string().max(100).optional(),
           locale: z.string().max(35).optional(),
@@ -614,8 +617,11 @@ export const appContract = {
     heartbeat: oc.input(botId).output(z.object({ ok: z.literal(true) })),
   },
   memory: {
+    account: oc.output(z.array(AccountMemoryGroupSchema)),
     listRecords: oc.input(z.object({ botId: Id.optional() })).output(z.array(MemoryRecordSchema)),
-    delete: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
+    delete: oc
+      .input(z.object({ id: Id, account: z.literal(true).optional() }))
+      .output(z.object({ ok: z.literal(true) })),
     list: oc
       .input(z.object({ botId: Id.optional(), scope: MemoryScope.optional() }))
       .output(z.array(MemoryDocumentSchema)),
@@ -623,6 +629,7 @@ export const appContract = {
       .input(
         z.object({
           documentId: Id,
+          account: z.literal(true).optional(),
           content: z.string(),
           revision: z.number().int().positive().optional(),
         }),

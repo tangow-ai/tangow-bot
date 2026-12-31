@@ -162,7 +162,7 @@ test("phone Settings is a list of sections: a row pushes one, Back and close lea
   const settings = page.getByTestId("user-settings");
   await expect(settings.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
   await expect(settings.getByTestId("settings-nav")).toHaveCount(0);
-  for (const id of ["profile", "providers", "space", "models", "usage"]) {
+  for (const id of ["profile", "providers", "memory", "space", "models", "usage"]) {
     const row = await settings.getByTestId(`settings-list-${id}`).boundingBox();
     expect(row?.height, `${id} row`).toBeGreaterThanOrEqual(44);
   }

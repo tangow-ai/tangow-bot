@@ -622,6 +622,79 @@ pnpm exec tsx scripts/migrate-docker-homes.ts
 
 then starts them again. Product contracts stay compatible across cloud and self-hosted.
 
+### Converting older memory notes
+
+After the normal schema upgrade, an operator can move plain bullets into individually
+deletable memories. This is a one-time command. Neither Prisma nor the Compose startup
+service runs it automatically. Both formats remain readable. Use the same application
+version and database as the API. Take a verified backup before applying. For a clean
+rollback, stop writers from backup through verification.
+
+Converted facts disappear from the original notes. They won't be visible in the native
+iOS app until the installed version displays structured memories. Confirm that people
+can review them on web or desktop before proceeding.
+
+From the checkout with `DATABASE_URL` set, run the preview first. Under Compose, prefix
+each command with `docker compose … run --rm --no-deps migrate`.
+
+```bash
+pnpm exec tsx scripts/convert-memories.ts --dry-run
+```
+
+The preview makes no writes. Each level reports eligible main documents, convertible
+bullets, unordered list items left as notes and duplicates. Subtract duplicates from
+convertible bullets to get new memories. The `keptForContext` count is the subset of
+`notes` that would qualify on their own but follow a heading, introduction or other block.
+
+Only plain, unindented, single-line bullets in opening lists qualify. The converter
+recognizes the original space and user templates and the owner's bot name heading.
+It stops at the first other block. Other files, archived bots and ambiguous audiences
+are skipped. The date comes from the first revision with a matching bullet line or
+the document's creation date. Matching ignores the bullet marker and trailing whitespace.
+Converted facts have no chat link.
+
+**Before applying, read a few actual notes you have permission to inspect.** Check
+that each opening bullet would still mean the same thing on its own. Counts can't
+show whether a fact depends on a project name or a warning. If it does, keep the list
+under a descriptive heading and preview again. When satisfied, run
+
+```bash
+pnpm exec tsx scripts/convert-memories.ts --apply
+```
+
+Each document commits separately. If a document fails, `--apply` reports its ID, the error
+class and any available Prisma and PostgreSQL codes. It omits the original error message
+because it can contain note text. If interrupted, fix the failure, preview again and
+repeat `--apply`. A later write can add new bullets, so check the final preview before
+resuming service. A rerun also converts newly added qualifying bullets. The command
+keeps the previous revision history, including copies of converted facts, even if a
+person deletes the new memory. Protect backups accordingly.
+
+To roll back, stop the API and worker, restore the pre-conversion database backup and
+restart the matching version. This rewinds **all** later writes. If writes resumed,
+restore into an isolated database first and reconcile subsequent changes, including
+deletions, before cutover. Reverting the code cannot undo the data changes. Old revisions
+alone cannot identify which facts already existed or recover a missing first snapshot.
+
+#### Purging old memory revisions
+
+Only after separately approving the loss of history and verifying the conversion, run
+
+```bash
+pnpm exec tsx scripts/convert-memories.ts --purge-revisions
+```
+
+For each converted document this deletes **every revision before its latest conversion
+snapshot**, including earlier conversions, revisions containing only prose, and the old
+timestamps and source references. The live database can no longer restore those versions,
+their original formatting and bullet order, or facts available only in those revisions.
+This includes documents whose bullets were all duplicates.
+
+The latest conversion snapshot, later edits, current documents, structured memories and
+unconverted documents' history remain. If interrupted, rerun the same purge command.
+Backups and independent copies are unaffected. Apply the deployment's retention policy
+to them and account for subsequent deletions before restoring any backup.
+
 ### Session log migration
 
 This release moves every conversation into the session log and drops the `messages` table.

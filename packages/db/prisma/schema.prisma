@@ -21,6 +21,8 @@ model User {
   timezone                    String?
   /// UI locale code the app runs in, e.g. "fr".
   locale                      String?
+  memoryModelProvider         String?
+  memoryModelId               String?
   /// The person's primary bot: a top-level bot of theirs in their personal space. The only marker.
   primaryBotId                String?                      @unique
   primaryBot                  Bot?                         @relation("UserPrimaryBot", fields: [primaryBotId], references: [id], onDelete: SetNull)
