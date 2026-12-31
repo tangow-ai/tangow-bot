@@ -117,6 +117,36 @@ export function panelIsOpen(
   return Boolean(panel && (active || activeGroup || panel === "create"));
 }
 
+/** Something covers the conversation, and with it the header that shows the open microphone. */
+export function conversationHidden(shell: {
+  phone: boolean;
+  mobileSidebarOpen: boolean;
+  panels: { panelCoversColumn: boolean };
+  screen: { computerOpen: boolean };
+  control: { booting: boolean };
+  library: { open: boolean };
+  yourTurn: { open: boolean; peek: unknown };
+  overlays: {
+    settingsOpen: boolean;
+    customizeOpen: boolean;
+    peerConversation: unknown;
+    mediaOpen: boolean;
+  };
+}): boolean {
+  const { overlays, yourTurn } = shell;
+  return (
+    shell.mobileSidebarOpen ||
+    shell.panels.panelCoversColumn ||
+    shell.screen.computerOpen ||
+    shell.control.booting ||
+    shell.library.open ||
+    (yourTurn.open && !yourTurn.peek) ||
+    Boolean(overlays.peerConversation) ||
+    overlays.mediaOpen ||
+    (shell.phone && (overlays.settingsOpen || overlays.customizeOpen))
+  );
+}
+
 /** Below Tailwind's `md`: the phone layout, where the bot list is its own page. */
 export const PHONE_MEDIA = "(max-width: 767px)";
 

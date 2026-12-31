@@ -11,6 +11,9 @@ import {
 } from "./live-voice-peer";
 import { expect, test } from "./test";
 
+const DOT =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
 test.use({ permissions: ["microphone"], launchOptions: { args: TEST_MICROPHONE } });
 
 async function signUpWithVoice(page: Page) {
@@ -149,6 +152,20 @@ test("voice mode starts from the composer, mutes and ends from the header", asyn
   expect(await avatar.boundingBox()).toEqual(restingOnPhone);
   await expectRoomAround(page);
   await captureBothThemes(page, testInfo, "voice-pill-phone-long-name");
+
+  await page.locator('[data-slot="composer"] input[type="file"]').setInputFiles({
+    name: "dot.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(DOT, "base64"),
+  });
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  const image = page.locator('[data-slot="image-stack"]');
+  await expect(image).toBeVisible();
+  await image.click();
+  await expect(page.getByRole("button", { name: "Close image preview" })).toBeVisible();
+  await expect.poll(async () => (await liveVoice(page)).connection).not.toBe("connected");
+  await page.keyboard.press("Escape");
+  await expect(pill.getByRole("button", { name: "Resume" })).toBeVisible();
 });
 
 test("voice mode pauses when it ends on its own or is out of sight, and resumes", async ({
