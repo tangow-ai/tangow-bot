@@ -1,5 +1,6 @@
 import type { AgentRunModel } from "@tangow/adapter-kit";
 import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@tangow/contracts";
+import type { Prisma } from "@tangow/db";
 import { findModelCategories, sharedWithFilter } from "@tangow/db";
 import type { bindHarnesses, ModelAccess } from "./harness-registry.js";
 import { agentModelChoice, memberModelSelect, modelConnections } from "./harness-registry.js";
@@ -68,11 +69,12 @@ export async function memoryModel(
 type Credential = { provider: string; secretId: string };
 
 export async function recallScope(
-  { prisma, secretStore }: ModelAccess,
+  deps: ModelAccess,
   actor: { userId: string; spaceId: string },
   bot: { id: string; userId: string },
   primary: boolean,
 ) {
+  const { prisma } = deps;
   const { userId, spaceId } = actor;
   const own = bot.userId === userId;
   const shared =
@@ -90,8 +92,17 @@ export async function recallScope(
     sharedBotIds: shared ? [bot.id] : [],
     botIds: [bot.id],
   };
-  if (!primary || !own) return scope;
+  if (primary && own)
+    scope.botIds.push(...(await remoteMemoryBots(deps, userId, { id: { not: bot.id } })));
+  return scope;
+}
 
+export async function remoteMemoryBots(
+  { prisma, secretStore }: ModelAccess,
+  userId: string,
+  filter: Prisma.BotWhereInput,
+  primaryBotId?: string,
+) {
   // Many bots inherit the same connection. Decrypt its endpoint only once per recall.
   const endpoints = new Map<string, boolean>();
   async function local(credential: Credential) {
@@ -119,7 +130,7 @@ export async function recallScope(
 
   const others = await prisma.bot.findMany({
     where: {
-      id: { not: bot.id },
+      AND: filter,
       userId,
       archivedAt: null,
       space: { deletingAt: null, memberships: { some: { userId } } },
@@ -134,11 +145,13 @@ export async function recallScope(
       space: { select: { memberships: { where: { userId }, select: memberModelSelect } } },
     },
   });
+  const ids: string[] = [];
   for (const other of others) {
     let choice: ReturnType<typeof agentModelChoice>;
     try {
       choice = agentModelChoice(userId, other.space.memberships[0], other);
-    } catch {
+    } catch (error) {
+      if (other.id === primaryBotId) throw error;
       // A stale model selection must not prevent searching unrelated threads.
       continue;
     }
@@ -168,7 +181,7 @@ export async function recallScope(
           continue;
       }
     }
-    scope.botIds.push(other.id);
+    ids.push(other.id);
   }
-  return scope;
+  return ids;
 }
