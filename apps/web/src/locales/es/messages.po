@@ -71,7 +71,8 @@ msgstr "Permitir"
 msgid "Choose a space"
 msgstr "Elige un espacio"
 
-#: src/pages/OAuthConsent.tsx:137
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:56
 msgid "Configure {spaceName}"
 msgstr "Configurar {spaceName}"
 
@@ -97,7 +98,8 @@ msgstr "No se pudo revocar el acceso."
 msgid "Never used"
 msgstr "Sin usar"
 
-#: src/pages/OAuthConsent.tsx:115
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:45
 msgid "Read your memory"
 msgstr "Consultar tu memoria"
 
@@ -115,7 +117,8 @@ msgstr "Vuelve a empezar desde tu agente externo."
 msgid "Unnamed agent"
 msgstr "Agente sin nombre"
 
-#: src/pages/OAuthConsent.tsx:140
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:58
 msgid "View, create and update your bots, channels, routines and skills in this space."
 msgstr "Ver, crear y editar tus bots, canales, rutinas y habilidades en este espacio."
 
@@ -135,7 +138,8 @@ msgstr "¿Qué puede hacer {clientName}?"
 msgid "You don't have access to a space."
 msgstr "No tienes acceso a ningún espacio."
 
-#: src/pages/OAuthConsent.tsx:120
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:46
 msgid "Your memories and your conversations with your bots, in all your spaces."
 msgstr "Tus recuerdos y tus conversaciones con tus bots en todos tus espacios."
 
@@ -5128,3 +5132,13 @@ msgstr ""
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:50
+msgid "Talk to your primary bot"
+msgstr "Hablar con tu bot principal"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:52
+msgid "It acts with your apps and bots, in all your spaces. What you always allow happens without asking."
+msgstr "Actúa con tus apps y bots en todos tus espacios. Lo que siempre permites se hace sin preguntar."

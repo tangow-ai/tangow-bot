@@ -17,7 +17,7 @@ import { expect, test } from "./test";
 
 const PASSWORD = "password12";
 const CONFIGURE = "offline_access tangow:configure";
-const EVERYTHING = `${CONFIGURE} tangow:memory`;
+const EVERYTHING = `${CONFIGURE} tangow:chat tangow:memory`;
 const PHONE = { width: 390, height: 844 };
 
 /** A loopback callback, the way a desktop MCP client listens for the browser's return. */
@@ -159,7 +159,11 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
     ).toBeVisible();
     await expect(system.getByText("Access goes to an app on this computer")).toBeVisible();
     await expect(system.getByRole("button", { name: "Allow" })).toBeDisabled();
+    const chat = system.getByRole("switch", { name: "Talk to your primary bot" });
+    await expect(chat).not.toBeChecked();
     await capture(system, testInfo, "02-choose-access");
+    await chat.click();
+    await expect(system.getByRole("button", { name: "Allow" })).toBeEnabled();
     await system.getByRole("switch", { name: "Read your memory" }).click();
     await system.getByRole("switch", { name: "Configure Studio" }).click();
     await capture(system, testInfo, "03-access-chosen");
@@ -179,7 +183,9 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     const row = settings.getByRole("button", { name: /Local MCP client/ });
     await expect(row).toBeVisible();
-    await expect(settings.getByText("Read your memory · Configure Studio")).toBeVisible();
+    await expect(
+      settings.getByText("Read your memory · Talk to your primary bot · Configure Studio"),
+    ).toBeVisible();
     await expect(settings.getByText("Never used")).toBeVisible();
     await capture(page, testInfo, "04-external-agents");
     const connect = settings.getByRole("button", { name: "Connect an agent" });
@@ -248,6 +254,7 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
     await expect(row).toContainText("Today");
     await row.click();
     await expect(settings.getByText("Connected", { exact: true })).toBeVisible();
+    await expect(settings.getByText("Talk to your primary bot", { exact: true })).toBeVisible();
     await capture(page, testInfo, "06-detail");
     const revoke = settings.getByRole("button", { name: "Revoke access" });
     await revoke.click();

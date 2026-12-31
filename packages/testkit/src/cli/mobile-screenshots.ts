@@ -236,7 +236,7 @@ async function seedExternalAgents(prisma: PrismaClient, userId: string, referenc
   const day = 86_400_000;
   const createdAt = new Date(now - 20 * day);
   for (const [name, scopes, lastUsedAt] of [
-    ["Claude Code", ["tangow:memory", "tangow:configure"], new Date(now)],
+    ["Claude Code", ["tangow:memory", "tangow:chat", "tangow:configure"], new Date(now)],
     ["Codex", ["tangow:configure"], new Date(now - 3 * day)],
     ["Claude", ["tangow:memory"], null],
   ] as const) {

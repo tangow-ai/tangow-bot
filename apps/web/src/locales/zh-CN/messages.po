@@ -71,7 +71,8 @@ msgstr "允许"
 msgid "Choose a space"
 msgstr "选择空间"
 
-#: src/pages/OAuthConsent.tsx:137
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:56
 msgid "Configure {spaceName}"
 msgstr "配置 {spaceName}"
 
@@ -97,7 +98,8 @@ msgstr "无法撤销访问权限。"
 msgid "Never used"
 msgstr "从未使用"
 
-#: src/pages/OAuthConsent.tsx:115
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:45
 msgid "Read your memory"
 msgstr "读取你的记忆"
 
@@ -115,7 +117,8 @@ msgstr "请从外部智能体重新开始。"
 msgid "Unnamed agent"
 msgstr "未命名智能体"
 
-#: src/pages/OAuthConsent.tsx:140
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:58
 msgid "View, create and update your bots, channels, routines and skills in this space."
 msgstr "查看、创建和修改你在此空间中的机器人、频道、例程和技能。"
 
@@ -135,7 +138,8 @@ msgstr "允许 {clientName} 做什么？"
 msgid "You don't have access to a space."
 msgstr "你没有任何空间的访问权限。"
 
-#: src/pages/OAuthConsent.tsx:120
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:46
 msgid "Your memories and your conversations with your bots, in all your spaces."
 msgstr "你在所有空间中的记忆和你与自己机器人的对话。"
 
@@ -5128,3 +5132,13 @@ msgstr ""
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:50
+msgid "Talk to your primary bot"
+msgstr "与你的主 Bot 对话"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:52
+msgid "It acts with your apps and bots, in all your spaces. What you always allow happens without asking."
+msgstr "它会使用你所有空间中的应用和 Bot 执行操作。你始终允许的操作无需再次询问。"

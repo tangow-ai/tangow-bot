@@ -61,7 +61,7 @@ tags:
     env:
       LINK: "tangow:///account"
 - tapOn: "External agents(, .*)?"
-- assertVisible: "(?s).*Claude Code.*Read your memory.*Configure Studio.*"
+- assertVisible: "(?s).*Claude Code.*Read your memory.*Talk to your primary bot.*Configure Studio.*"
 - takeScreenshot: "04-agents"
 - tapOn: "Connect an agent"
 - assertVisible: "Other(, .*)?"
@@ -77,6 +77,7 @@ tags:
       LINK: "tangow:///external-agents"
 - tapOn: "(?s).*Claude Code.*Read your memory.*"
 - assertVisible: "Last used.*"
+- assertVisible: "Talk to your primary bot.*"
 - takeScreenshot: "04-agent-detail"
 - tapOn: "Revoke access(, .*)?"
 - assertVisible: "Revoke access for Claude Code[?]"
