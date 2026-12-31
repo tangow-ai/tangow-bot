@@ -127,6 +127,29 @@ tags:
     visible: "Integrations(, .*)?"
     timeout: 10000
 - takeScreenshot: "10-settings"
+- scrollUntilVisible:
+    element: "Memory(, .*)?"
+    direction: DOWN
+- tapOn: "Memory(, .*)?"
+- extendedWaitUntil:
+    visible: "About you"
+    timeout: 10000
+- takeScreenshot: "10b-memory"
+- tapOn: "Open in chat I prefer short replies.*"
+- extendedWaitUntil:
+    visible: "Designer search"
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    visible: "Researcher.*"
+    timeout: 10000
+- runFlow:
+    file: subflows/open-link.yaml
+    env:
+      LINK: "tangow:///account"
+- scrollUntilVisible:
+    element: "Usage(, .*)?"
+    direction: DOWN
 - tapOn: "Usage(, .*)?"
 - extendedWaitUntil:
     visible: "Model spend uses your provider keys."
@@ -642,9 +665,17 @@ tags:
     timeout: 10000
 - tapOn: "Knowledge"
 - extendedWaitUntil:
-    visible: "Team memory"
+    visible: "Release notes go out on Thursdays.*"
     timeout: 10000
 - takeScreenshot: "34-team-memory"
+- tapOn:
+    text: "MEMORY[.]md.*"
+    index: 0
+- extendedWaitUntil:
+    visible: "Save"
+    timeout: 10000
+- takeScreenshot: "34b-memory-editor"
+- tapOn: "Cancel"
 
 # A group the teammate created with the user: who is in it, read-only, and Leave group.
 - runFlow:

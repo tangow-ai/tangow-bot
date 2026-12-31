@@ -1,4 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import { ORPCError } from "@orpc/client";
 import type {
   AgentSkill,
   AgentSkillCatalogEntry,
@@ -17,10 +18,14 @@ import {
 } from "@tangow/ui-web";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { formatBytes } from "../components/ArtifactFileCard";
 import { downloadArtifactBytes } from "../lib/artifact-open";
 import { rpc } from "../lib/rpc";
+import type { MemorySource } from "./MemoryLines";
+import { MemoryLines, useMemoryRecords } from "./MemoryLines";
+import { threadJumpLocation } from "./shell/layout";
 
 const fieldClass =
   "mt-2 w-full rounded-[11px] border border-border bg-transparent px-3.5 py-3 font-mono text-[13px] leading-relaxed text-foreground";
@@ -29,15 +34,26 @@ function rowClass(open: boolean): string {
   return `w-full rounded-[11px] px-2.5 py-2.5 text-start ${open ? "bg-muted" : "hover:bg-muted"}`;
 }
 
-/** The space's shared memory documents, shown in Settings. */
-export function SpaceMemorySection() {
+/** The person's private documents, shown in Settings. */
+export function SpaceMemorySection({
+  spaceName,
+  onClose,
+}: {
+  spaceName: string;
+  onClose: () => void;
+}) {
+  const navigate = useNavigate();
+  const memories = useMemoryRecords();
   return (
     <div data-testid="space-memory-documents">
-      <div className="mb-2 text-[12.5px] uppercase tracking-[0.08em] text-muted-foreground/80">
-        <Trans>Shared documents</Trans>
-      </div>
       <MemoryDocumentList
         load={() => rpc.memory.list({ scope: "user" })}
+        memories={memories}
+        spaceName={spaceName}
+        onSource={(source) => {
+          onClose();
+          navigate(threadJumpLocation(source));
+        }}
         exportFilename="space-memory.md"
         emptyLabel={<Trans>Nothing remembered yet</Trans>}
         testId="space-memory-list"
@@ -51,6 +67,10 @@ export function SpaceMemorySection() {
  * With `onOpen` a row hands its document to the caller instead of expanding.
  */
 export function MemoryDocumentList({
+  memories,
+  onSource,
+  spaceName,
+  scope,
   load,
   epoch,
   exportFilename,
@@ -58,6 +78,10 @@ export function MemoryDocumentList({
   testId,
   onOpen,
 }: {
+  memories: ReturnType<typeof useMemoryRecords>;
+  onSource: (source: MemorySource) => void;
+  spaceName?: string;
+  scope?: "bot" | "team";
   load: () => Promise<MemoryDocument[]>;
   /** A change reads the list again, keeping the rows shown until it answers. */
   epoch?: number;
@@ -67,6 +91,7 @@ export function MemoryDocumentList({
   onOpen?: (doc: MemoryDocument) => void;
 }) {
   const { t } = useLingui();
+  const records = memories.records.filter((row) => !scope || row.scope === scope);
   const [docs, setDocs] = useState<MemoryDocument[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -75,24 +100,25 @@ export function MemoryDocumentList({
   const loadRef = useRef(load);
   loadRef.current = load;
 
-  useEffect(() => {
+  const refresh = useCallback(async () => {
     const current = ++generation.current;
-    void loadRef
-      .current()
-      .then((list) => {
-        if (current !== generation.current) return;
-        setDocs(list);
-        setError(null);
-      })
-      .catch(() => {
-        if (current !== generation.current) return;
-        setDocs([]);
-        setError(t`Could not load`);
-      });
+    try {
+      const list = await loadRef.current();
+      if (current !== generation.current) return;
+      setDocs(list);
+      setError(null);
+    } catch {
+      // Keep the rows mounted so a failed refresh cannot discard an open draft.
+      if (current === generation.current) setError(t`Could not load`);
+    }
+  }, [t]);
+
+  useEffect(() => {
+    void refresh();
     return () => {
       generation.current += 1;
     };
-  }, [t, epoch]);
+  }, [refresh, epoch]);
 
   function openDoc(doc: MemoryDocument) {
     if (onOpen) {
@@ -110,10 +136,24 @@ export function MemoryDocumentList({
     try {
       // Re-fetch through the section's own loader so the file is current,
       // then sync the list so the export matches what is displayed.
-      const fresh = await loadRef.current();
+      const [fresh, saved] = await Promise.all([loadRef.current(), memories.refresh()]);
       generation.current += 1;
       setDocs(fresh);
-      const markdown = fresh.map((doc) => `# ${doc.path}\n\n${doc.content}`).join("\n\n");
+      const headings = {
+        user: t`About you`,
+        space: t`About ${spaceName}`,
+        bot: t`Memory`,
+        team: t`Team memory`,
+      };
+      const markdown = [
+        ...(scope ? [scope] : (["user", "space"] as const)).flatMap((level) => {
+          const lines = saved
+            .filter((row) => row.scope === level)
+            .map((row) => `- ${row.createdAt.slice(0, 10)} ${row.text}`);
+          return lines.length ? [`# ${headings[level]}\n\n${lines.join("\n")}`] : [];
+        }),
+        ...fresh.map((doc) => `# ${doc.path}\n\n${doc.content}`),
+      ].join("\n\n");
       downloadArtifactBytes(exportFilename, "text/markdown", new TextEncoder().encode(markdown));
     } catch {
       setError(t`Could not load`);
@@ -125,7 +165,22 @@ export function MemoryDocumentList({
   return (
     <div data-testid={testId}>
       {error ? <div className="px-2.5 pb-2 text-[13px] text-destructive">{error}</div> : null}
-      {docs.length === 0 && !error ? (
+      {memories.error ? (
+        <p role="alert" className="text-meta text-destructive">
+          {memories.error}
+        </p>
+      ) : null}
+      {records.length ? (
+        <div className={spaceName ? "flex flex-col gap-5 mb-4" : undefined}>
+          <MemoryLines
+            records={records}
+            remove={memories.remove}
+            spaceName={spaceName}
+            onSource={onSource}
+          />
+        </div>
+      ) : null}
+      {docs.length === 0 && !records.length && !memories.error && !error ? (
         <div className="px-2.5 py-1 text-[13.5px] text-muted-foreground/80">{emptyLabel}</div>
       ) : null}
       {docs.map((doc) => (
@@ -150,6 +205,7 @@ export function MemoryDocumentList({
             <MemoryDocumentEditor
               doc={doc}
               onSaving={setBusy}
+              onConflict={refresh}
               onSaved={(updated) => {
                 setDocs((current) =>
                   current.map((entry) => (entry.id === updated.id ? updated : entry)),
@@ -161,7 +217,7 @@ export function MemoryDocumentList({
           ) : null}
         </div>
       ))}
-      {docs.length ? (
+      {docs.length || records.length ? (
         <button
           type="button"
           disabled={busy}
@@ -180,18 +236,22 @@ export function MemoryDocumentList({
  * after an accidental clear would wipe the bot's memory with no history.
  */
 export function MemoryDocumentEditor({
-  doc,
+  doc: initialDoc,
   onSaving,
+  onConflict,
   onSaved,
   onCancel,
 }: {
   doc: MemoryDocument;
   /** Tells a list around the editor to hold its other rows while the save runs. */
   onSaving?: (saving: boolean) => void;
+  onConflict?: () => Promise<void>;
   onSaved: (updated: MemoryDocument) => void;
   onCancel: () => void;
 }) {
   const { t } = useLingui();
+  // List refreshes must not advance the revision of an open draft.
+  const [doc] = useState(initialDoc);
   const [draft, setDraft] = useState(doc.content);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -202,10 +262,17 @@ export function MemoryDocumentEditor({
     onSaving?.(true);
     setError(null);
     try {
-      onSaved(await rpc.memory.update({ documentId: doc.id, content: draft }));
-    } catch {
-      setError(t`Could not save`);
+      onSaved(
+        await rpc.memory.update({ documentId: doc.id, content: draft, revision: doc.revision }),
+      );
+    } catch (failure) {
       setBusy(false);
+      if (failure instanceof ORPCError && failure.code === "CONFLICT") {
+        setError(t`Memory changed elsewhere. Your edits weren’t saved.`);
+        await onConflict?.();
+      } else {
+        setError(t`Could not save`);
+      }
     } finally {
       onSaving?.(false);
     }
@@ -213,7 +280,11 @@ export function MemoryDocumentEditor({
 
   return (
     <div className="px-2.5 pb-2">
-      {error ? <div className="pt-2 text-[13px] text-destructive">{error}</div> : null}
+      {error ? (
+        <div role="alert" className="pt-2 text-[13px] text-destructive">
+          {error}
+        </div>
+      ) : null}
       <textarea
         value={draft}
         disabled={busy}

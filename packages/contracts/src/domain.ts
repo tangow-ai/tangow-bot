@@ -725,6 +725,16 @@ export const ImportAgentSkillInput = z.object({
     .max(Math.ceil(SKILL_BUNDLE_MAX_BYTES / 3) * 4),
 });
 
+export const MemoryRecordSchema = z.object({
+  id: Id,
+  scope: z.enum(["user", "space", "bot", "team"]),
+  text: z.string(),
+  createdAt: z.string(),
+  canDelete: z.boolean(),
+  source: z.object({ botId: Id, messageId: Id.nullable() }).nullable(),
+});
+export type MemoryRecord = z.infer<typeof MemoryRecordSchema>;
+
 export const MemoryDocumentSchema = z.object({
   id: Id,
   scope: MemoryScope,

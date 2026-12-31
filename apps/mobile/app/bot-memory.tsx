@@ -30,7 +30,8 @@ export default function BotMemoryScreen() {
   const { t } = useI18n();
   const router = useRouter();
   // Read only until the bot is known, so an archived bot never opens editable.
-  const readOnly = useBotPageContext(botId)?.readOnly !== false;
+  const page = useBotPageContext(botId);
+  const readOnly = Boolean(botId) && page?.readOnly !== false;
   const insets = useSafeAreaInsets();
   // The keyboard covers the bottom inset the safe area already pads.
   const keyboardInset = useKeyboardState((state) =>
@@ -51,8 +52,7 @@ export default function BotMemoryScreen() {
 
   useEffect(() => {
     let cancelled = false;
-    // The owner's memory of the bot, or its team memory.
-    rpc<MemoryDocument[]>("memory/list", { botId })
+    rpc<MemoryDocument[]>("memory/list", botId ? { botId } : { scope: "user" })
       .then((docs) => {
         if (cancelled) return;
         const doc = docs.find((item) => item.id === documentId);
@@ -79,12 +79,16 @@ export default function BotMemoryScreen() {
     setBusy(true);
     setFailed(null);
     try {
-      await rpc<MemoryDocument>("memory/update", { documentId: doc.id, content: draft });
+      await rpc<MemoryDocument>("memory/update", {
+        documentId: doc.id,
+        content: draft,
+        revision: doc.revision,
+      });
       // Only this sheet may close: a back after it is gone would pop the bot page.
       if (mounted.current) router.back();
     } catch (error) {
       if (!mounted.current) return;
-      setFailed(serverMessage(error) || t("Could not save"));
+      setFailed(t(serverMessage(error) || "Could not save"));
       setBusy(false);
     }
   };

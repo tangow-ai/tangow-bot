@@ -1,4 +1,8 @@
 export const FR_MESSAGES: Record<string, string> = {
+  "About you": "À propos de vous",
+  "About {spaceName}": "À propos de {spaceName}",
+  "Delete this memory?": "Supprimer ce souvenir ?",
+  "Could not delete memory": "Impossible de supprimer ce souvenir",
   "Configure a plugin catalog on the server to connect apps.":
     "Configurez un catalogue de plugins sur le serveur pour connecter des apps.",
   "Paste the OpenAI-compatible address from your server. Tangow adds /v1 if needed.":
@@ -82,6 +86,8 @@ export const FR_MESSAGES: Record<string, string> = {
   Restore: "Restaurer",
   Delete: "Supprimer",
   Retry: "Réessayer",
+  "Memory changed elsewhere. Your edits weren’t saved.":
+    "La mémoire a été modifiée ailleurs. Vos modifications n’ont pas été enregistrées.",
   "Could not save": "Impossible d'enregistrer",
   "Discard changes?": "Abandonner les modifications ?",
   "Keep editing": "Continuer à modifier",

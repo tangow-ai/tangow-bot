@@ -1,4 +1,8 @@
 export const ZH_MESSAGES: Record<string, string> = {
+  "About you": "关于你",
+  "About {spaceName}": "关于{spaceName}",
+  "Delete this memory?": "删除这条记忆？",
+  "Could not delete memory": "无法删除记忆",
   "Action confirmations": "操作确认",
   "Improve accuracy by setting up a decision model.": "设置决策模型可以更准确地标记操作。",
   "Auto-review bot actions": "自动审核 Bot 操作",
@@ -746,6 +750,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Clear description?": "清空描述？",
   "Clear instructions?": "清空指令？",
   "Could not load · Retry": "无法加载 · 重试",
+  "Memory changed elsewhere. Your edits weren’t saved.": "记忆已在别处更新。你的修改未保存。",
   "Could not save": "无法保存",
   "Could not save · Retry": "无法保存 · 重试",
   "Default ({level})": "默认（{level}）",

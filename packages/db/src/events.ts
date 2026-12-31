@@ -28,7 +28,6 @@ import {
   messagingChannelId,
   normalizeSpawnBotArgs,
   readDraft,
-  runStartedByUser,
   spawnBotApprovalBlock,
   spawnBotToolArgs,
   validateSpawnBotArgs,
@@ -588,12 +587,14 @@ export async function sendUserMessage(
       // transaction. Created in separate transactions, the run could land inside the clear's
       // window and later repopulate the cleared conversation, and a clear could strand the
       // message without its event.
+      const source =
+        input.trigger === "messaging" || input.trigger === "webhook" ? "channel" : "app";
       const message = await createThreadMessageInTransaction(tx, {
         threadId: input.threadId,
         role: "user",
         blocks: input.blocks,
         clientNonce: input.clientNonce,
-        source: input.trigger === "messaging" || input.trigger === "webhook" ? "channel" : "app",
+        source,
         feedBotId: input.botId,
       });
       const createRun = input.createRun !== false;
@@ -645,7 +646,7 @@ export async function sendUserMessage(
             botId: input.botId,
             userId: input.userId,
             runId: busy.id,
-            untrusted: !runStartedByUser({ trigger: input.trigger, sourceRole: "user" }),
+            untrusted: source !== "app",
           },
         });
       }
@@ -2493,6 +2494,7 @@ async function newestHelperEntry(
  */
 export async function helperOrigin(prisma: PrismaClient, runId: string) {
   const select = {
+    id: true,
     threadId: true,
     botId: true,
     userId: true,
@@ -2501,6 +2503,7 @@ export async function helperOrigin(prisma: PrismaClient, runId: string) {
     sourceMessage: { select: { type: true, sessionId: true, seq: true } },
   } as const;
   let origin = await prisma.run.findUniqueOrThrow({ where: { id: runId }, select });
+  const parentIds: string[] = [];
   for (let hop = 0; origin.trigger === "follow_up" && !origin.sourceMessage; hop++) {
     if (hop === 8) return undefined;
     const entry = await newestHelperEntry(prisma, origin, origin.userId, {
@@ -2513,8 +2516,45 @@ export async function helperOrigin(prisma: PrismaClient, runId: string) {
     });
     if (!helper?.parentRun) return undefined;
     origin = helper.parentRun;
+    parentIds.push(origin.id);
   }
-  return origin;
+  return { ...origin, parentIds };
+}
+
+// Steering rows disappear when a turn ends. The session keeps the original posts, including
+// those that arrived after launch. A batch's source is its last post, so check the whole session
+// for a batched origin. A single wake can also answer reports from unrelated helper chains.
+export async function privateHelperWake(
+  prisma: PrismaClient,
+  sessionId: string,
+  origin: NonNullable<Awaited<ReturnType<typeof helperOrigin>>>,
+) {
+  const { sourceMessage: source, trigger, parentIds } = origin;
+  if (
+    !parentIds.length ||
+    (trigger !== "user" && trigger !== "follow_up") ||
+    source?.type !== "user.message" ||
+    source.sessionId !== sessionId
+  )
+    return false;
+  // A routine that was already running could still have messaged the helper.
+  const from = trigger === "follow_up" ? 0 : source.seq;
+  const outside = await prisma.$queryRaw<{ seq: number }[]>`
+    SELECT e.seq FROM session_entries e
+    WHERE e."sessionId" = ${sessionId} AND (e.seq >= ${from} OR e.type = 'routine.started')
+      AND (e.type IN ('bot.message.received', 'handoff')
+        OR (e.type = 'user.message' AND COALESCE(e.payload ->> 'source', '') NOT IN ('app', 'card'))
+        OR (e.type = 'routine.started' AND e.payload ->> 'readsWakes' IS DISTINCT FROM 'true'
+          AND NOT EXISTS (
+            SELECT 1 FROM session_entries f WHERE f."runId" = e."runId"
+              AND f."sessionId" = e."sessionId" AND f.type = 'routine.finished' AND f.seq < ${from}
+          ))
+        OR (e.type IN ('helper.report', 'helper.question') AND NOT EXISTS (
+          SELECT 1 FROM runs helper WHERE helper.id = e.payload ->> 'helperId'
+            AND helper."parentRunId" IN (${Prisma.join(parentIds)})
+        )))
+    LIMIT 1`;
+  return outside.length === 0;
 }
 
 // A helper reads only its own session and its wake may see a compacted thread.

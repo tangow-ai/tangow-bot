@@ -181,6 +181,7 @@ function fixture({
         return row;
       }),
     },
+    steeringMessage: { findMany: async () => [] },
     sessionEntry: log.sessionEntry,
     $queryRaw: log.queryRaw,
     run: {

@@ -280,13 +280,40 @@ export type ConnectorCatalogItem = ConnectionCatalogItem;
  */
 export type MarkdownMemoryScope = "bot" | "user" | "team";
 
+export const ABOUT_YOU = { scope: "user", path: "About you.md", acrossSpaces: true } as const;
+
 export interface MemoryReadRequest {
+  /** Only the About you document lives outside the current space. */
+  acrossSpaces?: true;
   scope: MarkdownMemoryScope;
   botId?: string;
   path?: string;
 }
 
+export class MemoryEditError extends Error {
+  constructor(readonly current?: { id: string; text: string }) {
+    super(current ? "Memory already replaced." : "Memory not found.");
+  }
+}
+
+export type SaveMemoryRequest = (
+  | { scope: "user" | "space" }
+  | { scope: "bot" | "team"; botId: string }
+) & {
+  replaces?: {
+    id: string;
+    botId: string;
+    personal: "user" | "space" | false;
+    team: boolean;
+    keepLevel: boolean;
+  };
+  text: string;
+  sourceThreadId: string | null;
+  sourceMessageId: string | null;
+};
+
 export interface MemorySnapshot {
+  memories?: Array<{ id: string; text: string; createdAt: Date }>;
   documents: Array<{
     id: string;
     path: string;
@@ -308,9 +335,7 @@ export interface MemorySearchResult {
   score: number;
 }
 
-export interface MemoryCommitRequest {
-  scope: MarkdownMemoryScope;
-  botId?: string;
+export interface MemoryCommitRequest extends MemoryReadRequest {
   path: string;
   content: string;
   /**
@@ -319,8 +344,16 @@ export interface MemoryCommitRequest {
    * document inside the same transaction, so concurrent writers cannot lose a fact.
    */
   mode?: "replace" | "append";
+  /** Refuse the edit if the document has changed since the caller read it. */
+  expectedRevision?: number;
   sourceRunId?: string;
   sourceThreadId?: string;
+}
+
+export class MemoryConflictError extends Error {
+  constructor() {
+    super("Memory changed elsewhere. Your edits weren’t saved.");
+  }
 }
 
 export interface MemoryRevision {
@@ -559,7 +592,6 @@ export interface ScriptedTurn {
   };
   takeover?: { reason: string };
   files?: Array<{ path: string; content: string }>;
-  memory?: Array<{ scope: "bot" | "user"; path: string; content: string }>;
   complete?: boolean;
 }
 

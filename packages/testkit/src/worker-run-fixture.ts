@@ -82,7 +82,7 @@ export function offeredToolNames(step: ModelEmulatorStep): ModelEmulatorStep {
 const SPACE = "space-worker";
 const USER = "user-worker";
 
-const emptyMemory: MemoryStore = {
+export const emptyMemory: MemoryStore = {
   describe: () => ({
     id: "empty",
     contractVersion: "1",
@@ -91,6 +91,9 @@ const emptyMemory: MemoryStore = {
   }),
   read: async () => ({ documents: [] }),
   search: async () => [],
+  save: async () => {
+    throw new Error("Unexpected memory write");
+  },
   commit: async () => {
     throw new Error("Unexpected memory write");
   },

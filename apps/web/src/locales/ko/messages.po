@@ -13,10 +13,26 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#: src/pages/MemoryLines.tsx:56
+msgid "About you"
+msgstr "나에 대해"
+
+#: src/pages/MemoryLines.tsx:57
+msgid "About {spaceName}"
+msgstr "{spaceName} 정보"
+
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:9
 msgid "Black belt in to-do lists."
 msgstr "할 일 목록의 검은 띠예요."
+
+#: src/pages/MemoryLines.tsx:40
+msgid "Could not delete memory"
+msgstr "기억을 삭제할 수 없습니다"
+
+#: src/pages/MemoryLines.tsx:38
+msgid "Delete this memory?"
+msgstr "이 기억을 삭제할까요?"
 
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10
@@ -2878,6 +2894,10 @@ msgstr "참여 Bot ({GROUP_MEMBER_MIN}~{GROUP_MEMBER_MAX}개 선택)"
 msgid "Memory"
 msgstr "기억"
 
+#: src/pages/KnowledgeSection.tsx:215
+msgid "Memory changed elsewhere. Your edits weren’t saved."
+msgstr "다른 곳에서 메모리가 변경되어 수정 내용이 저장되지 않았습니다."
+
 #: src/pages/shell/composer-pickers.tsx:149
 msgid "Mentions"
 msgstr "멘션"
@@ -4142,10 +4162,6 @@ msgstr ""
 #: src/pages/shell/dialogs.tsx:137
 msgid "Shared chat with 2-6 bots. They all reply in the same thread."
 msgstr ""
-
-#: src/pages/KnowledgeSection.tsx:37
-msgid "Shared documents"
-msgstr "공유 문서"
 
 #: src/pages/DesktopShortcutRow.tsx:43
 msgid "Shortcut"

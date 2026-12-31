@@ -531,6 +531,15 @@ export function inferScript(
       },
     ];
   }
+  const preference = prompt.match(/remember about (me|this space) that (.+)/i);
+  if (preference) {
+    const content = preference[2]!.trim();
+    const about = preference[1]!.toLowerCase() === "me" ? "user" : "space";
+    return [
+      { toolCalls: [{ name: "remember", args: { content, about } }] },
+      { assistant: "noted.", complete: true },
+    ];
+  }
   if (lower.includes("remember for the team")) {
     const fact = prompt.replace(/^.*remember for the team( that)?\s*/i, "").trim() || prompt;
     return [
@@ -541,8 +550,10 @@ export function inferScript(
   if (lower.includes("remember")) {
     return [
       {
+        toolCalls: [{ name: "remember", args: { content: prompt } }],
+      },
+      {
         assistant: "noted — i will keep that in memory.",
-        memory: [{ scope: "bot", path: "MEMORY.md", content: `# Memory\n\n- ${prompt}\n` }],
         complete: true,
       },
     ];

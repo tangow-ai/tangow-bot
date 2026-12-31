@@ -13,10 +13,26 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#: src/pages/MemoryLines.tsx:56
+msgid "About you"
+msgstr "关于你"
+
+#: src/pages/MemoryLines.tsx:57
+msgid "About {spaceName}"
+msgstr "关于{spaceName}"
+
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:9
 msgid "Black belt in to-do lists."
 msgstr "待办清单黑带选手。"
+
+#: src/pages/MemoryLines.tsx:40
+msgid "Could not delete memory"
+msgstr "无法删除记忆"
+
+#: src/pages/MemoryLines.tsx:38
+msgid "Delete this memory?"
+msgstr "删除这条记忆？"
 
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10
@@ -2878,6 +2894,10 @@ msgstr "成员（选择 {GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX} 个）"
 msgid "Memory"
 msgstr "记忆"
 
+#: src/pages/KnowledgeSection.tsx:215
+msgid "Memory changed elsewhere. Your edits weren’t saved."
+msgstr "记忆已在别处更新。你的修改未保存。"
+
 #: src/pages/shell/composer-pickers.tsx:149
 msgid "Mentions"
 msgstr "提及"
@@ -4142,10 +4162,6 @@ msgstr ""
 #: src/pages/shell/dialogs.tsx:137
 msgid "Shared chat with 2-6 bots. They all reply in the same thread."
 msgstr ""
-
-#: src/pages/KnowledgeSection.tsx:37
-msgid "Shared documents"
-msgstr "共享文档"
 
 #: src/pages/DesktopShortcutRow.tsx:43
 msgid "Shortcut"

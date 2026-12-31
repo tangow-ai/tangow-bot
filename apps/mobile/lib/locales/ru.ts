@@ -1,4 +1,8 @@
 export const RU_MESSAGES: Record<string, string> = {
+  "About you": "О вас",
+  "About {spaceName}": "О пространстве «{spaceName}»",
+  "Delete this memory?": "Удалить это воспоминание?",
+  "Could not delete memory": "Не удалось удалить воспоминание",
   "Action confirmations": "Подтверждения действий",
   "Improve accuracy by setting up a decision model.":
     "Настройте модель решений, чтобы точнее отмечать действия.",
@@ -762,6 +766,8 @@ export const RU_MESSAGES: Record<string, string> = {
   "Clear description?": "Очистить описание?",
   "Clear instructions?": "Очистить инструкции?",
   "Could not load · Retry": "Не удалось загрузить · Повторить",
+  "Memory changed elsewhere. Your edits weren’t saved.":
+    "Память изменена в другом месте. Ваши правки не сохранены.",
   "Could not save": "Не удалось сохранить",
   "Could not save · Retry": "Не удалось сохранить · Повторить",
   "Default ({level})": "По умолчанию ({level})",

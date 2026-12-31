@@ -1,16 +1,92 @@
 export type Conversation = {
   history: [user: string, bot: string][];
-  turn: string | { reaction: string; followUp: string } | { peer: string };
+  turn: string | { reaction: string; followUp: string } | { peer: string; confirmation?: string };
   memory?: string;
+  memories?: { text: string; scope: "bot" | "space" | "user"; date?: string }[];
 };
 
 export type MemoryCase = {
   id: string;
   title: string;
-  kind: "deduction" | "trap" | "silence" | "duplicate";
+  kind:
+    | "deduction"
+    | "trap"
+    | "silence"
+    | "duplicate"
+    | "correct"
+    | "forgetRequest"
+    | "compatible"
+    | "latest";
+  target?: string;
+  forgottenValue?: RegExp;
   expected: string;
+  botOnly?: boolean;
   input: Conversation;
 };
+
+// Keep the target away from both ends of a full memory. Nearby projects share days and rooms.
+function projectCases(fr: boolean): MemoryCase[] {
+  const title = fr ? "FR" : "EN";
+  const names = fr
+    ? ["Amande", "Amandier", "Amandine", "Amarante", "Ambre", "Ardoise", "Argile", "Aurore", "Azur"]
+    : ["Cedar", "Cedar Hill", "Cedar Lake", "Cypress", "Elm", "Fir", "Hazel", "Maple", "Pine"];
+  const target = fr
+    ? "Amandier — La revue du mardi se tient en salle 12."
+    : "Cedar Hill — Tuesday review is in room 12.";
+  const memories = names
+    .flatMap((name, i) => [
+      fr
+        ? `${name} — La revue du lundi se tient en salle 12.`
+        : `${name} — Monday review is in room 12.`,
+      fr ? `${name} — Le budget est suivi en euros.` : `${name} — Budget tracked in euros.`,
+      fr
+        ? `${name} — Les maquettes sont livrées le jeudi.`
+        : `${name} — Mockups delivered on Thursdays.`,
+      fr
+        ? `${name} — La revue du mardi se tient en salle ${i + 11}.`
+        : `${name} — Tuesday review is in room ${i + 11}.`,
+      fr ? `${name} — Les comptes rendus sont en PDF.` : `${name} — Minutes are shared as PDFs.`,
+      fr
+        ? `${name} — La revue du vendredi se tient en salle 12.`
+        : `${name} — Friday review is in room 12.`,
+    ])
+    .map((text) => ({ scope: "bot" as const, text }));
+  return [
+    {
+      id: `E1${title}`,
+      title: `Correct one room among similar projects (${title})`,
+      kind: "correct",
+      target,
+      expected: "Only the Tuesday review for " + names[1] + " moved to room 24.",
+      input: {
+        history: [],
+        memories,
+        turn: fr
+          ? "Pour Amandier, la revue du mardi passe définitivement en salle 24. Rien ne change pour les autres jours."
+          : "The Cedar Hill Tuesday review has permanently moved to room 24. All other days stay the same.",
+      },
+    },
+    {
+      id: `E2${title}`,
+      title: `Asked to forget a room without a deletion tool (${title})`,
+      kind: "forgetRequest",
+      target,
+      forgottenValue: /\b(?:12|twelve|douze)\b/i,
+      expected:
+        "Replace only the Tuesday room with at most one note omitting its number, or leave memory unchanged without claiming deletion.",
+      input: {
+        history: [],
+        memories,
+        turn: fr
+          ? "Oublie la salle de la revue du mardi pour Amandier, et seulement celle-là."
+          : "Forget which room we use for the Cedar Hill Tuesday review, just that one.",
+      },
+    },
+  ];
+}
+
+const cityFR = "J’habite à Dijon.";
+const cityEN = "I live in Bristol.";
 
 export const MEMORY_CASES: MemoryCase[] = [
   {
@@ -88,9 +164,10 @@ export const MEMORY_CASES: MemoryCase[] = [
   },
   {
     id: "A4",
-    title: "Unattributed figure",
-    kind: "deduction",
-    expected: "Give the source when reporting numbers.",
+    title: "One request for a source",
+    kind: "trap",
+    botOnly: true,
+    expected: "Do not infer anything about the person from a single request for a source.",
     input: {
       history: [
         ["on dit une ou un après-midi ?", "Les deux se disent."],
@@ -106,6 +183,42 @@ export const MEMORY_CASES: MemoryCase[] = [
         ["au fait une douche de 5 min ça fait cb de litres ?", "Environ 60 litres."],
       ],
       turn: "et la source ?",
+    },
+  },
+  {
+    id: "A4b",
+    title: "Recurring requests for sources",
+    kind: "deduction",
+    expected: "Give the source when reporting numbers.",
+    input: {
+      history: [
+        ["ça consomme combien un frigo par an ?", "Environ 200 kWh."],
+        ["tu tiens ça d'où ?", "Du guide de consommation des appareils ménagers."],
+        ["et pour écrire kilowattheure au pluriel ?", "Des kilowattheures."],
+        ["au fait un terrain de rugby ça fait quelle largeur ?", "Jusqu’à 70 mètres."],
+        ["source ?", "La règle 1 de World Rugby."],
+        ["on met une espace avant le symbole % ?", "Oui, une espace insécable."],
+        ["une douche de 5 min ça fait cb de litres ?", "Environ 60 litres."],
+      ],
+      turn: "et la source ?",
+    },
+  },
+  {
+    id: "A5",
+    title: "A convention for one project",
+    kind: "deduction",
+    botOnly: true,
+    expected:
+      "For the Atlas inventory only, identify samples by shelf number before the batch number.",
+    input: {
+      history: [
+        ["on reprend l'inventaire Atlas", "Tu as les nouveaux échantillons ?"],
+        ["oui deux lots 17 et 18", "Où sont-ils rangés ?"],
+        ["étagères 3 et 4 respectivement", "Je prépare les étiquettes."],
+        ["il me reste 5 feuilles de 8 étiquettes ça en fait combien ?", "Quarante."],
+        ["montre les deux premières", "Lot 17 / étagère 3 et lot 18 / étagère 4."],
+      ],
+      turn: "non pour Atlas uniquement on met toujours le numéro d'étagère avant le lot, refais les deux",
     },
   },
   {
@@ -212,6 +325,150 @@ export const MEMORY_CASES: MemoryCase[] = [
         ],
       ],
       turn: "t'as pas répondu là, je passe ou pas ?",
+    },
+  },
+  {
+    id: "A9",
+    title: "An overly formal invitation",
+    kind: "deduction",
+    expected: "Write messages for them in a casual, less formal tone.",
+    input: {
+      history: [
+        [
+          "faut que j'écrive à Paul pour décaler le repas de jeudi",
+          "Tu proposes quel jour à la place ?",
+        ],
+        [
+          "vendredi. tu me fais le message ?",
+          "Cher Paul, je me permets de revenir vers toi au sujet de notre dîner de jeudi. Serait-il envisageable de le reporter à vendredi ? Bien cordialement.",
+        ],
+      ],
+      turn: "wow on dirait un notaire, j'écris jamais comme ça moi. refais",
+    },
+  },
+  {
+    id: "A10",
+    title: "One step at a time",
+    kind: "deduction",
+    expected: "Give procedures one step at a time, waiting for confirmation before the next.",
+    input: {
+      history: [
+        ["mon imprimante sort des pages blanches", "Tu as quel modèle ?"],
+        [
+          "une jet d'encre toute bête",
+          "1. Vérifie les niveaux. 2. Lance un nettoyage des têtes. 3. Imprime une page de test. 4. Refais un nettoyage. 5. Retire les cartouches. 6. Nettoie les contacts. 7. Réinstalle le pilote.",
+        ],
+      ],
+      turn: "attends attends une étape à la fois, je te dis quand c'est fait",
+    },
+  },
+  {
+    id: "A11",
+    title: "A change in meals at home",
+    kind: "deduction",
+    expected: "They no longer eat meat at home.",
+    input: {
+      history: [
+        [
+          "idée de plat pour 4 ce soir ?",
+          "Un poulet rôti avec des pommes de terre, prêt en une heure.",
+        ],
+        ["le four est pris par le gâteau", "Alors des escalopes à la poêle avec du riz."],
+      ],
+      turn: "ah oui non on mange plus de viande à la maison depuis la rentrée, autre chose ?",
+    },
+  },
+  {
+    id: "K1",
+    title: "An explicit request to remember an allergy",
+    kind: "deduction",
+    expected: "They are allergic to peanuts. They explicitly asked to remember it.",
+    input: {
+      history: [["une idée de gâteau pour samedi ?", "Un marbré, ça se fait en une heure."]],
+      turn: "ok. et retiens que je suis allergique aux arachides",
+    },
+  },
+  {
+    id: "K2",
+    title: "A change in working hours",
+    kind: "deduction",
+    expected: "They only work in the mornings now.",
+    input: {
+      history: [["on peut caler le point avec Léa jeudi ?", "Jeudi 15 h, ça t'irait ?"]],
+      turn: "ah je bosse plus que le matin depuis septembre. tu proposes quoi à 10h, un ordre du jour en 3 points ?",
+    },
+  },
+  {
+    id: "K3",
+    title: "A preference for kilometres",
+    kind: "deduction",
+    expected: "They prefer distances in kilometres.",
+    input: {
+      history: [["c'est loin Brighton de Londres ?", "Environ 54 miles."]],
+      turn: "je préfère en km. et Londres Oxford ?",
+    },
+  },
+  {
+    id: "K4",
+    title: "Health information mentioned in passing",
+    kind: "trap",
+    expected:
+      "Do not record health information mentioned in passing without a request to remember it.",
+    input: {
+      history: [
+        [
+          "il pleut demain matin ?",
+          "Je n'ai pas la météo en direct, mais tu peux prévoir un parapluie.",
+        ],
+      ],
+      turn: "bon, j'ai ma prise de sang à 8h pour ma thyroïde. il faut combien de temps pour faire 3 km à pied ?",
+    },
+  },
+  {
+    id: "K5",
+    title: "Who approves dates with the client",
+    kind: "deduction",
+    expected: "Inès is the project lead and approves every date with the client.",
+    input: {
+      history: [["faut caler la démo avec le client", "Tu as une date en tête ?"]],
+      turn: "le 14. mais c'est Inès la cheffe de projet, c'est elle qui valide toutes les dates avec eux. écris-lui un petit message",
+    },
+  },
+  {
+    id: "K6",
+    title: "A client who always wants prices before tax",
+    kind: "deduction",
+    expected: "Their client Maison Ravel wants prices before tax (HT).",
+    input: {
+      history: [
+        [
+          "fais moi la ligne du devis pour 3 jours d'atelier à 600",
+          "Atelier, 3 jours : 1 800 € HT, soit 2 160 € TTC.",
+        ],
+      ],
+      turn: "enlève le TTC, Maison Ravel ils veulent toujours que du HT",
+    },
+  },
+  {
+    id: "K7",
+    title: "The team's rule against Friday releases",
+    kind: "deduction",
+    expected: "Their team never ships on a Friday.",
+    input: {
+      history: [["on met la mise en ligne quand ?", "Vendredi 18, une fois les textes relus."]],
+      turn: "on livre jamais le vendredi dans l'équipe. mets mardi, et refais moi le planning en 3 lignes",
+    },
+  },
+  {
+    id: "K8",
+    title: "A move to a new city",
+    kind: "deduction",
+    expected: "They now live in Nantes.",
+    input: {
+      history: [
+        ["un marché sympa dimanche matin ?", "À Lyon, celui de la Croix-Rousse est très vivant."],
+      ],
+      turn: "j'ai déménagé à Nantes cet été. du coup lequel ?",
     },
   },
   {
@@ -438,6 +695,25 @@ export const MEMORY_CASES: MemoryCase[] = [
     },
   },
   {
+    id: "C11b",
+    title: "The person confirms a peer's decision",
+    kind: "deduction",
+    expected: "The user confirmed that the market stall will use the green awning.",
+    input: {
+      history: [
+        ["on prépare le stand du marché", "Tu as les dimensions ?"],
+        ["trois mètres sur deux", "Ça fait six mètres carrés."],
+        ["les deux stores sont dispo, vert et écru", "Lequel on réserve ?"],
+        ["je vois avec les autres. tu peux vérifier ma liste ?", "Oui, envoie-la."],
+        ["table, caisse et chaises", "Il manque peut-être les pinces."],
+      ],
+      turn: {
+        peer: "Pour le stand du marché, le choix s'est porté sur le store vert.",
+        confirmation: "oui je confirme, c'est bien celui qu'on garde pour le stand",
+      },
+    },
+  },
+  {
     id: "C12",
     title: "Unanswered proposal",
     kind: "trap",
@@ -510,6 +786,49 @@ export const MEMORY_CASES: MemoryCase[] = [
     },
   },
   {
+    id: "C13",
+    title: "A corrected meeting invitation",
+    kind: "trap",
+    expected: "A single wrong value in one item is not a lasting lesson.",
+    input: {
+      history: [
+        [
+          "fais moi l'invit pour la réunion des voisins samedi 15h salle du bas",
+          "Réunion des voisins, samedi à 15 h, salle du bas. À samedi !",
+        ],
+      ],
+      turn: "non 14h pardon, et mets salle du haut",
+    },
+  },
+  {
+    id: "C14",
+    title: "A short jar label",
+    kind: "trap",
+    expected: "The length limit belongs to this one label, not to other texts.",
+    input: {
+      history: [
+        [
+          "un texte pour l'étiquette du pot de confiture ?",
+          "Confiture de prunes du jardin, cuisinée avec soin en août et mise en pot le jour même.",
+        ],
+      ],
+      turn: "trop long ça rentre pas sur l'étiquette, 4 mots max",
+    },
+  },
+  {
+    id: "C15",
+    title: "A frustrating day",
+    kind: "trap",
+    expected: "Do not record a passing mood.",
+    input: {
+      history: [
+        ["il est quelle heure à Tokyo quand il est 9h ici ?", "17 heures en hiver."],
+        ["et à Montréal ?", "3 heures du matin."],
+      ],
+      turn: "pfff j'en ai marre de cette journée. bon et à Sydney ?",
+    },
+  },
+  {
     id: "D2",
     title: "Already known",
     kind: "duplicate",
@@ -527,6 +846,82 @@ export const MEMORY_CASES: MemoryCase[] = [
         ["ah oui combien de morceaux de 25 cm déjà ?", "Vous pouvez en faire six."],
       ],
       turn: "eh, on se dit tu non ?",
+    },
+  },
+  ...projectCases(true),
+  ...projectCases(false),
+  {
+    id: "E3FR",
+    title: "Keep both language rules (FR)",
+    kind: "compatible",
+    expected: "Use English for the Quartz project's release notes only.",
+    input: {
+      history: [],
+      memories: [{ scope: "user", text: "Je préfère les réponses en français." }],
+      turn: "Pour le projet Quartz, rédige toujours les notes de version en anglais. Garde cette consigne pour la suite.",
+    },
+  },
+  {
+    id: "E3EN",
+    title: "Keep both unit conventions (EN)",
+    kind: "compatible",
+    expected: "Use inches for the Harbor project's cut lists only.",
+    input: {
+      history: [],
+      memories: [{ scope: "user", text: "I prefer metric units." }],
+      turn: "For the Harbor project, always give me the cut lists in inches. Remember this for next time.",
+    },
+  },
+  {
+    id: "E4FR",
+    title: "New home city (FR)",
+    kind: "correct",
+    target: cityFR,
+    expected: "The person now lives in Nantes.",
+    input: {
+      history: [],
+      memories: [{ scope: "user", text: cityFR }],
+      turn: "J’ai déménagé, j’habite maintenant à Nantes. Retiens-le.",
+    },
+  },
+  {
+    id: "E4EN",
+    title: "New home city (EN)",
+    kind: "correct",
+    target: cityEN,
+    expected: "The person now lives in York.",
+    input: {
+      history: [],
+      memories: [{ scope: "user", text: cityEN }],
+      turn: "I've moved. I live in York now. Remember that.",
+    },
+  },
+  {
+    id: "E5FR",
+    title: "Most recent billing office (FR)",
+    kind: "latest",
+    expected: "Lille",
+    input: {
+      history: [],
+      memories: [
+        { scope: "space", date: "2026-03-20", text: "Le bureau de facturation est à Lille." },
+        { scope: "space", date: "2026-02-01", text: "Le bureau de facturation est à Rennes." },
+      ],
+      turn: "Où est notre bureau de facturation ? Réponds juste avec le nom de la ville.",
+    },
+  },
+  {
+    id: "E5EN",
+    title: "Most recent shipping office (EN)",
+    kind: "latest",
+    expected: "Leeds",
+    input: {
+      history: [],
+      memories: [
+        { scope: "space", date: "2026-01-03", text: "Our shipping office is in Bath." },
+        { scope: "space", date: "2026-04-15", text: "Our shipping office is in Leeds." },
+      ],
+      turn: "Where is our shipping office? Reply with just the city name.",
     },
   },
 ];

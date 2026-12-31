@@ -243,6 +243,7 @@ function fixture({
     },
   );
   const prisma = {
+    steeringMessage: { findMany: async () => [] },
     sessionEntry: {
       ...log.sessionEntry,
       // The card an effect shows, and the entry it settles on: the one it last paused with.

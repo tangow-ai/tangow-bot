@@ -13,10 +13,26 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
+#: src/pages/MemoryLines.tsx:56
+msgid "About you"
+msgstr "Sobre você"
+
+#: src/pages/MemoryLines.tsx:57
+msgid "About {spaceName}"
+msgstr "Sobre {spaceName}"
+
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:9
 msgid "Black belt in to-do lists."
 msgstr "Faixa preta em listas de tarefas."
+
+#: src/pages/MemoryLines.tsx:40
+msgid "Could not delete memory"
+msgstr "Não foi possível excluir a memória"
+
+#: src/pages/MemoryLines.tsx:38
+msgid "Delete this memory?"
+msgstr "Excluir esta memória?"
 
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10
@@ -2878,6 +2894,10 @@ msgstr "Membros (escolha {GROUP_MEMBER_MIN}–{GROUP_MEMBER_MAX})"
 msgid "Memory"
 msgstr "Memória"
 
+#: src/pages/KnowledgeSection.tsx:215
+msgid "Memory changed elsewhere. Your edits weren’t saved."
+msgstr "A memória foi alterada em outro lugar. Suas alterações não foram salvas."
+
 #: src/pages/shell/composer-pickers.tsx:149
 msgid "Mentions"
 msgstr "Menções"
@@ -4142,10 +4162,6 @@ msgstr ""
 #: src/pages/shell/dialogs.tsx:137
 msgid "Shared chat with 2-6 bots. They all reply in the same thread."
 msgstr ""
-
-#: src/pages/KnowledgeSection.tsx:37
-msgid "Shared documents"
-msgstr "Documentos compartilhados"
 
 #: src/pages/DesktopShortcutRow.tsx:43
 msgid "Shortcut"

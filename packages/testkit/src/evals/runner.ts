@@ -9,7 +9,7 @@ import {
   skillLinesByRun,
   userSkillsRoot,
 } from "@tangow/adapters";
-import type { ModelConnectInput, RunStatus, ThreadSnapshot } from "@tangow/contracts";
+import type { MemoryRecord, ModelConnectInput, RunStatus, ThreadSnapshot } from "@tangow/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   isTerminal,
@@ -20,7 +20,7 @@ import type { createDb } from "@tangow/db";
 import { runMessages } from "@tangow/db";
 import { sessionCookieHeader } from "../index.js";
 import type { EvalCase, Evidence } from "./cases.js";
-import { replayConversation } from "./memory/conversation.js";
+import { memorySeed, replayConversation } from "./memory/conversation.js";
 import type { FailureCategory, TrialResult } from "./report.js";
 import { emptyTrial, redact } from "./report.js";
 import { EvalServices } from "./services.js";
@@ -67,7 +67,9 @@ export async function runTrial(
   options: TrialOptions,
 ): Promise<TrialResult> {
   const result = emptyTrial(scenario.id, trial);
-  if (scenario.steps.some((step) => "replay" in step)) result.rememberInputs = [];
+  const replay = scenario.steps.find((step) => "replay" in step)?.replay;
+  const seed = replay ? memorySeed(replay) : [];
+  if (replay) result.rememberInputs = [];
   const started = Date.now();
   const deadline = started + options.timeoutMs;
   const services = new EvalServices();
@@ -79,6 +81,27 @@ export async function runTrial(
   let handles: EvalApp | undefined;
   let cookie = "";
   let botId = "";
+  const readMemory = async (app: App) => {
+    const [personal, bot] = await Promise.all([
+      rpc<MemoryRecord[]>(app, cookie, "memory/listRecords", {}),
+      rpc<MemoryRecord[]>(app, cookie, "memory/listRecords", { botId }),
+    ]);
+    const active = [...personal, ...bot];
+    if (seed.length) {
+      result.replaced = seed
+        .filter((row) => !active.some((item) => item.id === row.id))
+        .map(({ id, scope, text }) => ({ id, scope, line: redact(text, secrets) }));
+    }
+    return active
+      .filter(
+        (row) =>
+          !seed.some(
+            (entry) => entry.id === row.id && entry.createdAt.toISOString() === row.createdAt,
+          ),
+      )
+      .map(({ scope, text }) => `[${scope}] ${text.replaceAll(/\s+/g, " ")}`)
+      .join("\n");
+  };
   const runIds: string[] = [];
   const actors: EvalActor[] = [];
   let pendingApproval: Evidence["pendingApproval"] = null;
@@ -231,9 +254,7 @@ export async function runTrial(
     for (const [stepIndex, step] of scenario.steps.entries()) {
       if (Date.now() >= deadline) throw new EvalFailure("incomplete", "Trial time budget exceeded");
       if ("newWorkspace" in step) {
-        priorMemory = (await rpc<Array<{ content: string }>>(app, cookie, "memory/list", { botId }))
-          .map((m) => m.content)
-          .join("\n");
+        priorMemory = await readMemory(app);
         await setupActor();
         continue;
       }
@@ -247,7 +268,7 @@ export async function runTrial(
       if ("ask" in step || "replay" in step) {
         const message =
           "replay" in step
-            ? await replayConversation(handles, actors.at(-1)!, step.replay)
+            ? await replayConversation(handles, actors.at(-1)!, step.replay, seed)
             : { text: step.ask };
         runId =
           "runId" in message && message.runId
@@ -451,9 +472,7 @@ export async function runTrial(
         files[path] = null;
       }
     }
-    const memories = await rpc<Array<{ content: string }>>(handles.app, cookie, "memory/list", {
-      botId,
-    });
+    const memory = await readMemory(handles.app);
     const routines = await handles.prisma.routine.findMany({
       where: { botId },
       select: { name: true, prompt: true, crons: true, active: true },
@@ -512,7 +531,7 @@ export async function runTrial(
       calls: services.calls,
       routines,
       proposals,
-      memory: memories.map((m) => m.content).join("\n"),
+      memory,
       approvalPending,
       pendingApproval,
       priorMemory,
@@ -568,11 +587,8 @@ export async function runTrial(
       // A model can fail after a successful write. Keep that evidence on interrupted turns.
       await captureTools().catch(() => undefined);
       if (result.rememberInputs?.length && result.artifacts["memory-snapshot"] === undefined) {
-        const docs = await rpc<Array<{ content: string }>>(handles.app, cookie, "memory/list", {
-          botId,
-        }).catch(() => []);
         result.artifacts["memory-snapshot"] = redact(
-          docs.map((doc) => doc.content).join("\n"),
+          await readMemory(handles.app).catch(() => ""),
           secrets,
         );
       }

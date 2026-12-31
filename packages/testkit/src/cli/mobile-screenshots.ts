@@ -711,6 +711,22 @@ async function seedSharedBots(app: App, cookie: string, prisma: PrismaClient, wr
     skillId: skill.id,
     bots: [{ botId: writerId, enabled: true }],
   });
+  const thread = await prisma.thread.findUniqueOrThrow({ where: { botId: writerId } });
+  await prisma.memory.createMany({
+    data: [
+      { id: "personal", userId, text: "I prefer short replies.", sourceThreadId: thread.id },
+      { id: "calendar", userId, spaceId, text: "Planning starts on Mondays." },
+      {
+        id: "briefing",
+        userId,
+        spaceId,
+        botId: writerId,
+        text: "Start drafts with a one-line summary.",
+        sourceThreadId: thread.id,
+      },
+      { id: "releases", spaceId, botId: writerId, text: "Release notes go out on Thursdays." },
+    ],
+  });
   await prisma.memoryDocument.create({
     data: {
       spaceId,

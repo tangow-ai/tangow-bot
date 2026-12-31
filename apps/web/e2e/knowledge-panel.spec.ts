@@ -14,11 +14,25 @@ import { expect, test } from "./test";
 
 test("memory and skills are readable and editable in the app", async ({ page }, testInfo) => {
   const stamp = Date.now();
-  const userName = `Knowledge ${stamp}`;
+  const userName = "Design";
   await signup(page, `knowledge-${stamp}@tangow.test`, "password12", userName);
   await completeOnboarding(page);
   await page.goto("/app");
   await page.waitForURL(/\/app\/[^/]+$/);
+
+  await page.getByPlaceholder(/Message/).fill("Remember about me that I prefer short replies.");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByTestId("message-bot-bubble").getByText("noted.", { exact: true }),
+  ).toBeVisible();
+
+  await page
+    .getByPlaceholder(/Message/)
+    .fill("Remember about this space that Planning starts on Mondays.");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByTestId("message-bot-bubble").getByText("noted.", { exact: true }),
+  ).toHaveCount(2);
 
   // Ask the agent for a working file up front so the Files tab has something
   // real to show by the time memory and skills are done.
@@ -29,16 +43,32 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
     .fill(`write a file in your home called notes/result.csv that says ${fileMarker}`);
   await page.keyboard.press("Enter");
 
-  // Space-wide documents live in Settings → Memory. Open that before bot
+  // Personal documents live in Settings → Memory. Open that before bot
   // settings so the Knowledge Memory tab cannot steal this click.
   await openUserSettings(page, "memory");
   await expect(page.getByLabel("Close memory settings")).toBeVisible();
   const spaceDocs = page.getByTestId("space-memory-documents");
-  await expect(spaceDocs.getByText("Shared documents")).toBeVisible();
   const memoryRow = spaceDocs.getByRole("button", { name: /MEMORY\.md/ });
   await expect(memoryRow).toBeVisible();
-  await memoryRow.click();
   const docEditor = spaceDocs.locator("textarea");
+  const preference = spaceDocs.getByText("I prefer short replies.", { exact: true });
+  await expect(preference).toBeVisible();
+  await expect(spaceDocs.getByText("Planning starts on Mondays.")).toBeVisible();
+  await captureScreenshot(page, testInfo, "82-about-you");
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureScreenshot(page, testInfo, "82-about-you-phone");
+  await page.setViewportSize(viewport);
+  await spaceDocs.getByRole("button", { name: "Open in chat I prefer short replies." }).click();
+  await expect(page).toHaveURL(/\?m=.+/);
+  await expect(
+    page
+      .getByTestId("message-user-bubble")
+      .filter({ hasText: "Remember about me that I prefer short replies." }),
+  ).toBeInViewport();
+  await expect(page.getByLabel("Close memory settings")).toHaveCount(0);
+  await openUserSettings(page, "memory");
+  await memoryRow.click();
   const marker = `Edited in e2e ${stamp}`;
   await docEditor.fill(`# Memory\n\n${marker}\n`);
   await captureScreenshot(page, testInfo, "83-space-memory-editor");
@@ -72,8 +102,31 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   expect(sharedDocuments).toContainEqual(
     expect.objectContaining({ content: `# Memory\n\n${marker}\n`, revision: 2 }),
   );
-  // Export must fetch fresh content and exclude the bot's private document.
+  // Another editor saves while this draft is open.
   const sharedDocument = sharedDocuments.find((doc) => doc.path === "MEMORY.md")!;
+  const newer = "Use bullet points.";
+  await rpc(page, "memory/update", { documentId: sharedDocument.id, content: newer });
+  const draft = "Keep summaries short.";
+  await docEditor.fill(draft);
+  await spaceDocs.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(spaceDocs.getByRole("alert")).toHaveText(
+    "Memory changed elsewhere. Your edits weren’t saved.",
+  );
+  await expect(docEditor).toBeEditable();
+  await expect(docEditor).toHaveValue(draft);
+  await captureScreenshot(page, testInfo, "84a-memory-conflict");
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureScreenshot(page, testInfo, "84b-memory-conflict-narrow");
+  await page.setViewportSize(desktop);
+  await spaceDocs.getByRole("button", { name: "Cancel", exact: true }).click();
+  await memoryRow.click();
+  await expect(docEditor).toHaveValue(newer);
+  await docEditor.fill(`${newer} ${draft}`);
+  await spaceDocs.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(spaceDocs.getByText("rev 4")).toBeVisible();
+
+  // Export must fetch fresh content and exclude the bot's private document.
   const latestMarker = `Latest shared memory ${stamp}`;
   await rpc(page, "memory/update", { documentId: sharedDocument.id, content: latestMarker });
   const downloadPromise = page.waitForEvent("download");
@@ -82,8 +135,16 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   expect(download.suggestedFilename()).toBe("space-memory.md");
   const exported = await readFile((await download.path())!, "utf8");
   expect(exported).toContain(latestMarker);
-  expect(exported).not.toContain(marker);
+  expect(exported).toContain("I prefer short replies.");
+  expect(exported).toContain("Planning starts on Mondays.");
+  expect(exported).not.toContain(draft);
   expect(exported).not.toContain("# Chief");
+  await spaceDocs
+    .getByRole("button", { name: "Delete I prefer short replies.", exact: true })
+    .click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(preference).toHaveCount(0);
+
   await page.getByLabel("Close memory settings").click();
   await expect(page.getByLabel("Close memory settings")).toHaveCount(0);
 

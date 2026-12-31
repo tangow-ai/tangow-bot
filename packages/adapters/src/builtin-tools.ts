@@ -530,12 +530,16 @@ that merely narrate internal operations.`,
   {
     name: "remember",
     description:
-      "Append a durable fact to this bot's explicit memory. Each call adds one line; nothing already stored is replaced.",
+      "Save one new, lasting lesson from the user's corrections, repeated requests, rewrites or decisions as soon as it becomes clear. Defaults to this bot.",
     inputSchema: {
       type: "object",
       properties: {
         content: { type: "string" },
-        path: { type: "string" },
+        replaces: {
+          type: "string",
+          description:
+            "Only when this makes a saved memory false: that memory's id, without brackets. Compatible memories stay separate.",
+        },
       },
       required: ["content"],
     },

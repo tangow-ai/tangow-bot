@@ -12,7 +12,9 @@ import type {
   SessionLog,
 } from "@tangow/adapter-kit";
 import {
+  ABOUT_YOU,
   computerControlExpireJobKey,
+  MemoryConflictError,
   messagingDeliverJob,
   routineJobKey,
   routineWakeupJob,
@@ -238,6 +240,7 @@ import type { LinkPreviewApiDeps } from "./link-preview.js";
 import { previewLinkForComposer, removeMessageLinkPreview } from "./link-preview.js";
 import { buildMcpUpdateMaterial } from "./mcp-material.js";
 import { createMcpServer, mcpServerDto } from "./mcp-servers.js";
+import { deleteMemory, exportMemories, listMemories } from "./memories.js";
 import {
   chooseFocus,
   dismissFocus,
@@ -546,6 +549,13 @@ function mapSpaceLifecycleError(error: unknown): unknown {
   return error;
 }
 
+function personalMemory({ userId, spaceId }: Actor) {
+  return {
+    userId,
+    OR: [{ spaceId }, { spaceId: null, scope: ABOUT_YOU.scope, path: ABOUT_YOU.path, botId: null }],
+  };
+}
+
 type RouterContext = { actor: Actor | null; authSessionId?: string; signal?: AbortSignal };
 
 export function createRouter(deps: RouterDeps): Router<typeof appContract, RouterContext> {
@@ -558,7 +568,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         if (error instanceof IsolationError && error.message === RESOURCE_NOT_FOUND) {
           throw new ORPCError("NOT_FOUND", { message: RESOURCE_NOT_FOUND, cause: error });
         }
-        if (error instanceof PrimaryBotError) {
+        if (error instanceof PrimaryBotError || error instanceof MemoryConflictError) {
           throw new ORPCError("CONFLICT", { message: error.message, cause: error });
         }
         throw error;
@@ -2885,11 +2895,16 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
     },
     memory: {
+      listRecords: authed.memory.listRecords.handler(({ context, input }) =>
+        listMemories(deps.prisma, context.actor, input.botId),
+      ),
+      delete: authed.memory.delete.handler(({ context, input }) =>
+        deleteMemory(deps.prisma, context.actor, input.id),
+      ),
       list: authed.memory.list.handler(async ({ context, input }) => {
         const docs = await deps.prisma.memoryDocument.findMany({
           where: {
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
+            ...personalMemory(context.actor),
             ...(input.botId ? { botId: input.botId } : {}),
             ...(input.scope ? { scope: input.scope } : {}),
           },
@@ -2908,8 +2923,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         const doc = await deps.prisma.memoryDocument.findFirst({
           where: {
             id: input.documentId,
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
+            ...personalMemory(context.actor),
           },
         });
         if (!doc) throw new IsolationError();
@@ -2918,7 +2932,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             scope: doc.scope as MemoryScope,
             botId: doc.botId ?? undefined,
             path: doc.path,
+            ...(doc.spaceId === null && ABOUT_YOU),
             content: input.content,
+            expectedRevision: input.revision,
           },
           {
             operationId: "mem",
@@ -2943,12 +2959,12 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       exportMarkdown: authed.memory.exportMarkdown.handler(async ({ context, input }) => {
         const docs = await deps.prisma.memoryDocument.findMany({
           where: {
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
+            ...personalMemory(context.actor),
             ...(input.botId ? { botId: input.botId } : {}),
           },
         });
-        return docs.map((d) => `# ${d.path}\n\n${d.content}`).join("\n\n");
+        const records = await exportMemories(deps.prisma, context.actor, input.botId);
+        return [...records, ...docs].map((d) => `# ${d.path}\n\n${d.content}`).join("\n\n");
       }),
     },
     decision: {
@@ -4899,7 +4915,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           userId: context.actor.userId,
           signal: new AbortController().signal,
         };
-        const [memory, routines, files, history] = await Promise.all([
+        const [records, memory, routines, files, history] = await Promise.all([
+          exportMemories(deps.prisma, context.actor, input.botId),
           // The owner's own memory of the bot and its team memory, never a member's.
           deps.prisma.memoryDocument.findMany({
             where: {
@@ -4941,10 +4958,13 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             description: bot.description,
             instructions: bot.instructions,
           },
-          memory: memory.map((m) => ({
-            path: m.scope === "team" ? `team/${m.path}` : m.path,
-            content: m.content,
-          })),
+          memory: [
+            ...records,
+            ...memory.map((m) => ({
+              path: m.scope === "team" ? `team/${m.path}` : m.path,
+              content: m.content,
+            })),
+          ],
           routines: routines.map((r) => ({
             name: r.name,
             prompt: r.prompt,
