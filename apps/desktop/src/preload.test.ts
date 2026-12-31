@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -45,6 +46,7 @@ describe("desktop preload bridge", () => {
     expect(Object.keys(bridge.window).sort()).toEqual([
       "close",
       "minimize",
+      "onHidden",
       "state",
       "toggleMaximize",
     ]);
@@ -90,7 +92,7 @@ describe("desktop preload bridge", () => {
     const on = vi.fn((_channel: string, handler: (event: unknown, callback: unknown) => void) => {
       listeners.push(handler);
     });
-    const off = vi.fn();
+    const off = vi.fn(() => "ipcRenderer");
     const { exposeInMainWorld } = runPreload("preload.cjs", { on, off });
 
     const [, bridge] = exposeInMainWorld.mock.calls[0] as [string, TangowDesktop];
@@ -101,8 +103,27 @@ describe("desktop preload bridge", () => {
     listeners[0]?.({ sender: "ipc-event" }, { code: "ac_123", state: "verifier_456" });
     expect(received).toEqual([{ code: "ac_123", state: "verifier_456" }]);
 
-    unsubscribe();
+    expect(unsubscribe()).toBeUndefined();
     expect(off).toHaveBeenCalledWith("desktop.oauth.callback", expect.any(Function));
+  });
+});
+
+describe("window bridge", () => {
+  it("tells the page its window was hidden, without the IPC event, until it stops listening", () => {
+    const ipc = new EventEmitter();
+    const { exposeInMainWorld } = runPreload("preload.cjs", {
+      on: vi.fn(ipc.on.bind(ipc)),
+      off: vi.fn(ipc.off.bind(ipc)),
+    });
+    const [, bridge] = exposeInMainWorld.mock.calls[0] as [string, TangowDesktop];
+    const hidden = vi.fn();
+    const unsubscribe = bridge.window.onHidden?.(hidden);
+
+    ipc.emit("desktop.window.hidden", { sender: "ipc-event" });
+    expect(hidden).toHaveBeenCalledExactlyOnceWith();
+    expect(unsubscribe?.()).toBeUndefined();
+    ipc.emit("desktop.window.hidden", { sender: "ipc-event" });
+    expect(hidden).toHaveBeenCalledOnce();
   });
 });
 
@@ -112,7 +133,7 @@ describe("macOS shortcut bridge", () => {
     const on = vi.fn((_channel: string, handler: (event: unknown) => void) => {
       listeners.push(handler);
     });
-    const off = vi.fn();
+    const off = vi.fn(() => "ipcRenderer");
     const invoke = vi.fn(async (channel: string) => channel === "desktop.shortcut.takePending");
     const { exposeInMainWorld } = runPreload("preload.cjs", { invoke, on, off }, "darwin");
     const [, bridge] = exposeInMainWorld.mock.calls[0] as [string, TangowDesktop];
@@ -134,7 +155,7 @@ describe("macOS shortcut bridge", () => {
     listeners[0]?.({ sender: "ipc-event" });
     expect(opened).toHaveBeenCalledTimes(2);
     expect(opened).toHaveBeenLastCalledWith();
-    unsubscribe?.();
+    expect(unsubscribe?.()).toBeUndefined();
     expect(off).toHaveBeenCalledWith("desktop.shortcut.openPrimary", listeners[0]);
 
     await bridge.quickBar?.resize(240);
