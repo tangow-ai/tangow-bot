@@ -1,6 +1,8 @@
-import type { ThreadMessage } from "@tangow/contracts";
+import type { ThreadItem, ThreadMessage } from "@tangow/contracts";
+import { EntryId } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
 import {
+  computeItemGroups,
   computeMessageGroups,
   continuesImageStack,
   isNarrationMessage,
@@ -280,13 +282,16 @@ describe("computeMessageGroups", () => {
   });
 
   it("a voice reply closes its group, so the mark under it stays nearer its own bubble", () => {
-    const at = (minute: number) => localIso(2026, 9, 2, 12, minute);
-    const messages = [
-      makeMessage({ createdAt: at(0) }),
-      { ...makeMessage({ createdAt: at(1) }), voice: true },
-      makeMessage({ createdAt: at(2) }),
-    ];
-    expect(computeMessageGroups(messages)).toEqual([
+    const said = (minute: number, voice?: true): ThreadItem => ({
+      kind: "message",
+      id: EntryId.parse(`said-${minute}`),
+      ts: localIso(2026, 9, 2, 12, minute),
+      role: "bot",
+      botId: "bot-1",
+      blocks: [{ kind: "text", text: "Hi." }],
+      voice,
+    });
+    expect(computeItemGroups([said(0), said(1, true), said(2)])).toEqual([
       { isFirstOfGroup: true, isLastOfGroup: false },
       { isFirstOfGroup: false, isLastOfGroup: true },
       { isFirstOfGroup: true, isLastOfGroup: true },
