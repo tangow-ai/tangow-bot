@@ -234,7 +234,7 @@ Today the last key saved becomes the default for dictation and read-aloud. Gemin
 
 A person who has only a Gemini key gets `configured: false, live: true`. This is the state that a person with only ChatGPT already has, so the app keeps dictation on the device.
 
-A person who talks through ChatGPT and saves a Gemini key stays on ChatGPT until Settings offers a choice. A key that may be billed must not silently replace a paid subscription, with no way back if the key fails.
+A person who talks through ChatGPT and saves a Gemini key stays on ChatGPT until they choose another service. A key that may be billed must not silently replace a paid subscription, with no way back if the key fails.
 
 The server never uses a deployment key for live voice.
 
@@ -299,7 +299,7 @@ All of it is in `voice-loop.ts`. No contract, copy or route changes. A request s
 
 **The offer.** An offer has audio, plus exactly one data channel if the provider relays, and nothing else. A tab loaded before slice 5 would otherwise open a voice that the bot does not hear. It now gets a refusal and shows "Resume", as for any lost session. Reloading the page fixes it.
 
-**Several spaces.** The app may resume a voice while it shows another space, with the `relay` value of that space. The value cannot differ between two spaces of one person: `findLiveVoice` looks for a sign-in or a key of the person, and a space only decides which of several sign-ins with the same provider is used. If a space can choose its own live provider one day, the app must read the status of the bot's space. The offer would otherwise be refused at each "Resume".
+**Several spaces.** The app may resume a voice while it shows another space, with the `relay` value of that space. The value cannot differ between two spaces of one person: `findLiveVoice` looks for a sign-in or a key of the person, and a space only decides which of several sign-ins with the same provider is used. The service that the person chooses with `voice.setLive` is stored on the person, so it is the same in every space too. If a space can choose its own live provider one day, the app must read the status of the bot's space. The offer would otherwise be refused at each "Resume".
 
 **The iPhone app.** It has no live voice, so it cannot open one. Its Connections screen lists Gemini by name and can save the key. The web app then uses that key, if the person has no ChatGPT sign-in. The iPhone's Voice screen leaves the provider out, and dictation stays on the device. An app built before slice 3 labels Gemini "Speak only". On its Voice screen, Gemini appears next to another connected provider with no voice to choose. With a Gemini key alone, that screen is empty. The server never makes Gemini the default for dictation or read-aloud.
 
