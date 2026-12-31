@@ -192,6 +192,18 @@ describe("events", () => {
       ],
       ["a: Hello.", "voice: Hello. How are you?"],
     ],
+    [
+      "keeps the person's sentence for a call that follows an interruption",
+      [
+        ...said("a", "Water the ferns."),
+        started("model", "x"),
+        added("x", "Let me"),
+        { event_type: "output.interrupted" },
+        stopped("x"),
+        called("call-1"),
+      ],
+      ["a: Water the ferns.", "request a: Water the ferns."],
+    ],
   ])("%s", async (_, frames, expected) => {
     const { session } = await open();
     push(session, ...frames, completed);
