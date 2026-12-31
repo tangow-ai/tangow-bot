@@ -1140,6 +1140,11 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     });
   }
 
+  /** The server answered: the line that said it could not be reached goes by itself. */
+  function clearUnreachable() {
+    setError((shown) => (shown === t("Oh no, can't reach the server") ? null : shown));
+  }
+
   async function refresh() {
     if (!botId && !groupId) return;
     const targetBotId = botId;
@@ -1151,8 +1156,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
         targetGroupId ? { groupId: targetGroupId } : { botId: targetBotId! },
       ),
     );
-    // The server answered: the line that said it could not be reached goes by itself.
-    setError((shown) => (shown === t("Oh no, can't reach the server") ? null : shown));
+    clearUnreachable();
     if (
       !shouldApplyMobileThreadRefresh({
         requestEpoch: epoch,
@@ -1182,6 +1186,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
         around: { entryId: target.messageId },
       }),
     ]);
+    clearUnreachable();
     const snap = threadEntriesOf(response);
     // The epoch check drops a jump that raced a conversation clear (or a bot switch); the
     // generation check drops an older same-thread jump that finished after a newer one.
@@ -1421,7 +1426,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     let left = false;
     void applyMessageJump(groupId ? { groupId, messageId } : { botId: botId!, messageId })
       .catch((err) => {
-        setError(serverMessage(err) || t("Could not open message"));
+        setError(serverMessage(err) || t("Oh no, can't reach the server"));
       })
       .finally(() => {
         if (!left) setSettledThread(groupId ?? botId ?? null);

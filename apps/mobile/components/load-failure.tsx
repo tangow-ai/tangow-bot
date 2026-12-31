@@ -1,5 +1,6 @@
 import { radii } from "@tangow/ui-tokens";
 import * as Clipboard from "expo-clipboard";
+import { useEffect, useState } from "react";
 import type { TextStyle } from "react-native";
 import {
   ActivityIndicator,
@@ -96,18 +97,28 @@ function Retry({
 }) {
   const { t } = useI18n();
   const styles = useThemedStyles(createStyles);
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    if (!held) return;
+    const timer = setTimeout(() => setHeld(false), RETRY_SHOWN_MS);
+    return () => clearTimeout(timer);
+  }, [held]);
+  const waiting = busy || held;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={t("Try again")}
-      accessibilityState={{ busy, disabled: busy }}
-      disabled={busy}
-      onPress={onPress}
+      accessibilityState={{ busy: waiting, disabled: waiting }}
+      disabled={waiting}
+      onPress={() => {
+        setHeld(true);
+        onPress();
+      }}
       style={style}
     >
       {/* The word keeps its place under the wheel, so nothing changes size. */}
-      <Text style={[label, busy && { opacity: 0 }]}>{t("Try again")}</Text>
-      {busy ? (
+      <Text style={[label, waiting && { opacity: 0 }]}>{t("Try again")}</Text>
+      {waiting ? (
         <View style={[StyleSheet.absoluteFill, styles.wheel, { alignItems }]}>
           <ActivityIndicator color={native.secondaryLabel} />
         </View>
@@ -141,6 +152,8 @@ function Detail({ text }: { text: string }) {
   );
 }
 
+/** A retry shows at least this long: a refused connection fails at once. */
+const RETRY_SHOWN_MS = 500;
 const MARGIN = 16;
 /** Optically centred: the block sits half of this above the middle of the screen. */
 const RAISED = 42;

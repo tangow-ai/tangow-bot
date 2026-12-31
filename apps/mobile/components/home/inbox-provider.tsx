@@ -44,9 +44,6 @@ import { refreshProfilePhoto } from "../../lib/profile-photo";
 import { registerPushToken } from "../../lib/push";
 import { serverMessage } from "../../lib/server-error";
 
-/** A retry the person asked for shows at least this long: a refused connection fails at once. */
-const RETRY_SHOWN_MS = 500;
-
 /** What Organize shows for a space: its sections, the section of each chat, Direct messages' place. */
 export type OrganizedSpace = {
   spaceId: string;
@@ -128,6 +125,8 @@ function useInboxState() {
       void refreshProfilePhoto(nextMe.userId, fetchProfileImage).catch(() => undefined);
     } catch (err) {
       if (requestId !== inboxRequestId.current) return;
+      // Out of the app, iOS cuts the requests short: the reload on return says how things are.
+      if (AppState.currentState !== "active") return;
       // Kept until a load succeeds, so the retries every few seconds never make it blink.
       const reason = serverMessage(err);
       setError(reason || null);
@@ -147,10 +146,7 @@ function useInboxState() {
   const retryInbox = useCallback(async () => {
     setRetrying(true);
     try {
-      await Promise.all([
-        loadBots(),
-        new Promise((resolve) => setTimeout(resolve, RETRY_SHOWN_MS)),
-      ]);
+      await loadBots();
     } finally {
       setRetrying(false);
     }

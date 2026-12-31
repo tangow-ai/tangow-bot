@@ -61,7 +61,7 @@ export default function YourTurn() {
             <Text accessibilityRole="header" style={[styles.largeTitle, { paddingBottom: 16 }]}>
               {t("Your turn")}
             </Text>
-            <ServerUnreachableLine />
+            <ServerUnreachableLine gapBelow={12} />
           </>
         }
         topInset={top}

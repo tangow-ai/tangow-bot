@@ -455,7 +455,6 @@ export const FR_MESSAGES: Record<string, string> = {
   Table: "Tableau",
   "Opens the full table": "Ouvre le tableau complet",
   "Could not load earlier messages": "Impossible de charger les messages précédents",
-  "Could not open message": "Impossible d'ouvrir le message",
   Dictating: "Dictée en cours",
   "Failed to send message": "Impossible d'envoyer le message",
   "Failed to stop work": "Impossible d'arrêter le travail",

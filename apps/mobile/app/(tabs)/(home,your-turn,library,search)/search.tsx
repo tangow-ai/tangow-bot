@@ -15,6 +15,7 @@ import { useI18n } from "../../../lib/i18n";
 import { useThemedStyles } from "../../../lib/native";
 import { querySpaceSearch } from "../../../lib/search";
 import { mobileSearchDestination } from "../../../lib/search-destination";
+import { serverMessage } from "../../../lib/server-error";
 import { sharedWithMe } from "../../../lib/shared-bot";
 
 export default function SearchTab() {
@@ -25,21 +26,29 @@ export default function SearchTab() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const clearance = useTabBarClearance();
-  const { bots } = useInbox();
+  const { bots, unreachable } = useInbox();
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
+  /** Why the last search found nothing out, until one gets an answer. */
+  const [failure, setFailure] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [retrying, setRetrying] = useState(false);
 
   useFocusEffect(useCallback(() => () => Keyboard.dismiss(), []));
+
+  // The server answers again: a search it missed runs by itself.
+  useEffect(() => {
+    if (!unreachable && failure) setAttempt((count) => count + 1);
+  }, [unreachable]);
 
   useEffect(() => {
     const trimmed = query.trim();
     if (!trimmed) {
       setHits([]);
-      setFailed(false);
+      setFailure(null);
       setLoading(false);
+      setRetrying(false);
       return;
     }
     const abort = new AbortController();
@@ -49,15 +58,17 @@ export default function SearchTab() {
         .then((found) => {
           if (abort.signal.aborted) return;
           setHits(found);
-          setFailed(false);
+          setFailure(null);
         })
-        .catch(() => {
+        .catch((err) => {
           if (abort.signal.aborted) return;
           setHits([]);
-          setFailed(true);
+          setFailure(serverMessage(err) || t("Oh no, can't reach the server"));
         })
         .finally(() => {
-          if (!abort.signal.aborted) setLoading(false);
+          if (abort.signal.aborted) return;
+          setLoading(false);
+          setRetrying(false);
         });
     }, 200);
     return () => {
@@ -84,6 +95,7 @@ export default function SearchTab() {
             autoFocus
             value={query}
             onChangeText={setQuery}
+            maxLength={200}
             placeholder={t("Search")}
             placeholderTextColor={tokens.mutedForeground}
             autoCorrect={false}
@@ -105,11 +117,14 @@ export default function SearchTab() {
         indicatorStyle={appearance === "dark" ? "white" : "black"}
         contentContainerStyle={[styles.list, { paddingBottom: clearance }]}
         ListEmptyComponent={
-          failed ? (
+          failure ? (
             <LoadFailureLine
-              sentence={t("Oh no, can't reach the server")}
-              busy={loading}
-              onRetry={() => setAttempt((count) => count + 1)}
+              sentence={failure}
+              busy={retrying}
+              onRetry={() => {
+                setRetrying(true);
+                setAttempt((count) => count + 1);
+              }}
             />
           ) : (
             <Text style={styles.empty}>
