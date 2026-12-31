@@ -858,6 +858,7 @@ export async function sendThreadMessage(
   target: ThreadTarget,
   input: {
     text?: string;
+    voice?: true;
     artifactIds?: string[];
     mentions?: MentionTargetInput[];
     replyToMessageId?: string;
@@ -944,6 +945,7 @@ export async function sendThreadMessage(
           blocks,
           replyToMessageId: input.replyToMessageId,
           replyQuote,
+          voice: input.voice,
           clientNonce: input.clientNonce,
         });
 
@@ -972,6 +974,7 @@ export async function sendThreadMessage(
             threadId: target.threadId,
             runId: waitingRun.id,
             text: input.text ?? "",
+            voice: input.voice,
           });
           if (!resolution.resolvable) {
             throw new ORPCError("CONFLICT", {
@@ -1012,7 +1015,7 @@ export async function sendThreadMessage(
             botId: target.botId,
             threadId: target.threadId,
             userId: actor.userId,
-            prompt: buildSendPrompt(input.text, artifacts, connectorNames, groupNames),
+            prompt: buildSendPrompt(input, artifacts, connectorNames, groupNames),
             status: "queued",
           },
         });
@@ -1115,6 +1118,7 @@ export async function sendThreadMessage(
         blocks,
         replyToMessageId: input.replyToMessageId,
         replyQuote,
+        voice: input.voice,
         clientNonce: input.clientNonce,
         feedBotId: eventBotId,
         targets: targetBotIds,
@@ -1149,6 +1153,7 @@ export async function sendThreadMessage(
             threadId: target.threadId,
             runId: soleActiveRun.id,
             text: input.text ?? "",
+            voice: input.voice,
           });
           if (!resolution.resolvable) {
             throw new ORPCError("CONFLICT", {
@@ -1181,7 +1186,7 @@ export async function sendThreadMessage(
             botId,
             threadId: target.threadId,
             userId: actor.userId,
-            prompt: buildSendPrompt(input.text, artifacts, connectorNames, groupNames),
+            prompt: buildSendPrompt(input, artifacts, connectorNames, groupNames),
             status: "queued",
           },
         });

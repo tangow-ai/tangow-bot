@@ -8,6 +8,7 @@ import {
   messageBlockForArtifact,
   promptTextForAttachments,
   validateAttachmentMimeType,
+  withVoiceContext,
 } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
 import { IsolationError } from "@tangow/db";
@@ -256,12 +257,15 @@ export function buildFollowUpBlocks(text: string, options: { linkPreview?: false
 }
 
 export function buildSendPrompt(
-  text: string | undefined,
+  { text, voice }: { text?: string; voice?: true },
   artifacts: Array<{ name: string; mimeType: string; size: number }>,
   connectorNames: string[] = [],
   groupNames: string[] = [],
 ) {
-  const prompt = withConnectorLine(promptTextForAttachments(text, artifacts), connectorNames);
+  const prompt = withVoiceContext(
+    withConnectorLine(promptTextForAttachments(text, artifacts), connectorNames),
+    voice,
+  );
   if (groupNames.length === 0) return prompt;
   const line = `Mentioned channels: ${groupNames.join(", ")}.`;
   return prompt ? `${prompt}\n\n${line}` : line;
