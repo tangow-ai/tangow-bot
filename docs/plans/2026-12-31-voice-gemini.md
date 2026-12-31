@@ -2,7 +2,7 @@
 
 This note covers the second real provider behind `openLiveSession`. It builds on `2026-12-31-voice-openai.md`. The provider choice in Settings, failure messages and iPhone are out of scope.
 
-"Measured" means seen in trials against `gemini-live-1` with synthetic French speech. "Unknown" means nobody has tried it.
+"Measured" means seen in trials against `gemini-live-1` with synthetic French speech. "Documented" means that the provider's public guide says so, as read on 2026-12-31. "Unknown" means nobody has tried it.
 
 ## 1. What differs from OpenAI
 
@@ -41,6 +41,7 @@ The token travels in the URL, because the provider defines it that way. The adap
 | `interaction.status_update` with `idle` | the held reply, as one `turn` |
 | `output.interrupted` | nothing. The held reply and the sentence that was cut off are dropped. |
 | `interaction.completed` | `ended`, `finished` |
+| `interaction.requires_reconnection` | `ended`, `unavailable` |
 | Everything else, `error` included | nothing. An error code is logged under the same rule as OpenAI's. |
 
 The adapter ignores the text that the model writes in the call. The model rewrote "Yes" once into a full sentence (measured).
@@ -49,7 +50,23 @@ A call with no new words is not a request. This keeps the barrier of the request
 
 Every call must get an answer. In one trial, one call was left unanswered. The voice then made no call for the next six requests, and only said that it was working on them (measured in one session). The adapter therefore answers a call without new words itself, with "There was no new request." What the voice says after that answer is unknown.
 
-The request loop in `voice-loop.ts` has the same duty, and does not always meet it. When two requests join one run, only the first gets an answer. A message that was sent without a run gets none. Slice 4 must answer these before any app uses Gemini.
+The request loop in `voice-loop.ts` has the same duty, and does not always meet it. Section 6 lists the cases for slice 4.
+
+### Two answers to one call
+
+The request loop can answer one request twice: first that a card waits on the screen, then the result. The adapter sends both as a `function_result` for the same call.
+
+The guide says to return "a `function_result` event" for a call. It gives no limit and does not say what a second one does. In the trials the voice spoke both, 3 times out of 3, with the second sent after 25 seconds of silence (measured). A result that arrives while the voice is speaking is less sure: see section 8.
+
+If the provider refuses a second result one day, it should send an `error` event. No code is documented for this case. The adapter logs the code, does not send the result again and keeps the session open. The person does not hear the result, but it is in the thread. If the provider ends the session instead, that is an ordinary end.
+
+### When the provider restarts a connection
+
+The provider closes each connection after 60 minutes at most, and often sooner for maintenance. It sends `interaction.requires_reconnection` first (documented). The guide gives no time between the two, and no trial has seen the event.
+
+The adapter then ends the session as `unavailable`, at once. The request loop writes the words that it holds, and a run that is working continues in the thread. The person can open the voice again.
+
+Reconnecting is possible over WebRTC, but it is not small. It needs a new token, and a new offer and answer between the app and the server. The guide does not say what happens to a call that waits for its answer. Reconsider it if real sessions are often cut. The server's own limit of 30 minutes already ends a session before the 60 minutes.
 
 ### Why the voice's reply is held
 
@@ -61,7 +78,19 @@ So a turn of the person is everything they say until the voice finishes or makes
 
 The waiting phrase is dropped at the call. If the request is then refused, the words are written with what the voice says about the refusal, and not with "I'm on it".
 
-Two cases are constructed from the event shapes and were not measured in this order:
+### Which words a request takes
+
+A request takes the sentences whose transcript has ended. If the person has already begun the next sentence, its words stay for the next turn. The voice made the call for what it had heard before, and half a sentence is a bad request.
+
+If no transcript has ended, the request takes the words of the open one. The call can only be about them, and a refusal would lose them.
+
+In the trials the person's transcript had ended before the call in 60 of 60 calls. Its text came in one piece, about 1.1 seconds after the end of the speech (measured). So a sentence that the person is still saying normally has no text yet when the call arrives. No trial had the person speak between a sentence and its call, and the guide states no order. The rule is therefore constructed.
+
+If the open sentence already has words when the call arrives, the adapter sends `speech` again after the request. The request loop allows one request for each `speech`, so it would refuse the next one otherwise.
+
+### Cases that were not measured
+
+Two cases are constructed from the event shapes:
 
 - **Two sentences before one call.** The second `turn` has the same id as the first and holds both sentences, so the request loop replaces the first. One request carries both.
 - **An interruption.** The cut-off reply is dropped. The earlier sentence stays in the person's turn, because the person may be adding to it before the call. If the voice had already answered it, the next request repeats it. A repeated sentence is better than a lost one.
@@ -130,7 +159,7 @@ The events come from the person's own app, so the server must treat them as the 
 | Write in the person's own later session | `relayId` does not match, so the server refuses the call. Without this check, a late call from a replaced tab could send a sentence to another bot. |
 | Send huge messages | The server refuses a call above 64 KiB or 100 messages, before the adapter reads it. The largest message in the trials was about 600 bytes. |
 | Send a call id that breaks storage | The id becomes part of a stored key. The adapter accepts 128 letters, digits, `_` and `-` at most. |
-| Grow the server's memory | The adapter keeps one open transcript per speaker, and at most 20,000 characters of each text. Events that wait for a slow send are not limited, because the rate of calls is not. |
+| Grow the server's memory | The adapter keeps one open transcript per speaker, and at most 20,000 characters of each text. Events that wait for a slow send are not limited yet: see section 6. |
 | Claim that the session ended, and stay connected | The person keeps talking to the provider on their own key. The bot hears nothing more. The server could not disconnect that app anyway. |
 | Repeat or reorder messages | Only one call is in flight, so an honest app keeps the order. A lost reply ends the session instead of being sent again. A modified app only confuses its own session. |
 | Keep the session open | False speech postpones the two-minute limit. The 30-minute limit does not move. |
@@ -153,7 +182,7 @@ Today the last key saved becomes the default for dictation and read-aloud. Gemin
 - `synthesize` and `listVoices` become optional on `VoiceProvider`, as `transcribe` is.
 - The catalog entry gains a public `synthesize`. A key for a provider without it is saved with no preference row, so the default does not change. `voice.setVoice` refuses it, and `voice.voices` returns an empty list.
 - The web and mobile screens that choose a voice leave out such a provider. Connections stops labelling it "Speak only".
-- `verify` reads the list of models with the key. It proves that the key is valid, not that the live model is available.
+- `verify` reads the list of models with the key. It proves that the key is valid. Slice 3 also makes it check that the list holds the live model.
 - `findLiveVoice` stops reading the default. It returns the newest key whose provider is live by key, or else the subscription that the catalog names.
 - The entry is `{ id: "gemini", name: "Gemini", description, transcribe: false, synthesize: false, live: { key: true, relay: true } }`.
 
@@ -194,16 +223,28 @@ Each slice merges into `feature/voice-live` on its own. Estimates include tests.
 | 1 | `up/voice-live-7-connection` | Opening and ending a session, and this note. | 250, without this note | none |
 | 2 | `up/voice-live-7-adapter` | `relay` in the contract, events, answers, conformance and the fixture. No route uses it. | 450 | 1 |
 | 3 | `up/voice-live-7-default` | A key without synthesis never becomes the default. The voice screens and `findLiveVoice` follow. | 350 | none |
-| 4 | `up/voice-live-7-relay` | `voice.relay`, `relayId`, the data channel in the offer, limits and refusals. The request loop answers every request and refuses the id of a turn that held a secret. | 350 | 2 |
+| 4 | `up/voice-live-7-relay` | `voice.relay`, `relayId`, the data channel in the offer, limits and refusals, and the list below. | 350, before the list below | 2 |
 | 5 | `up/voice-live-7-app` | The web client opens the data channel and relays. The catalog entry turns Gemini on. | 300 | 3 and 4 |
 
 Slice 5 is the only one that a person can see. A real session with a microphone follows it.
+
+**Slice 4 must also settle these, before any app uses Gemini:**
+
+- Every call gets an answer. Three requests get none today: one refused for lack of new speech, the later ones of several that join one run, and one whose message was sent without a run. Try first to close such calls inside the Gemini adapter, so that OpenAI's voice does not speak extra sentences.
+- The request loop refuses the id of a turn that it dropped for a secret.
+- The events that wait for a slow send have a limit. Beyond it, the session ends.
+- The route has its own limit on the size of a body. Today a body of up to 16 MiB is parsed before a schema refuses it.
+- The app tells the server when its connection to the provider closes without a warning.
+
+**Slice 3 must also settle this:** a key is saved only if it has access to the live model. `verify` already reads the list of models.
+
+**Open question for the maintainer, not decided here:** should saving a Gemini key move live voice from the ChatGPT sign-in to a key that is billed, and what happens when that key fails? Section 4 describes the simplest behavior, not a decision.
 
 ## 7. Offline tests
 
 - **Conformance.** The shared suite runs against `gemini-live.ts`, with the relay in place of a socket and a simulated connection.
 - **The connection.** A local HTTP server: abort at each step, refusals, a redirect, and the `DELETE`.
-- **The adapter.** The fixture, small talk before a request, a call with no new words and its answer, a waiting phrase before the call, two sentences in one request, an interruption, and every error and log line searched for the key, the token, the session id, the SDP and the words.
+- **The adapter.** The fixture, small talk before a request, a call with no new words and its answer, a waiting phrase before the call, two sentences in one request, a call while the next sentence is open, an interruption, a reconnection warning, and every error and log line searched for the key, the token, the session id, the SDP and the words.
 - **The request loop.** A turn, a waiting phrase and then the request write one message.
 - **The relay.** Another person, an old `relayId`, a call that is too large, a call after the end, and order. `voice/relay` joins the anonymous-caller test beside `voice/live`.
 - **The catalog.** Dictation and read-aloud are the same before and after a Gemini key is saved.

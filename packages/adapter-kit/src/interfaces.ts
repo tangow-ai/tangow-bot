@@ -409,6 +409,7 @@ export class LiveVoiceError extends Error {
  * reads without emitting ended. After any end, answers are ignored. A request may be
  * answered more than once, and a later answer must not reject. Each request carries only
  * the person's newly transcribed words, and names the turn they come from.
+ * Between two requests there is at least one speech, or the second is refused.
  * An adapter holds back a voice's turn while a request can still follow for the person's
  * turns before it. A person's turn can come again with the same id and more words, which
  * replace the earlier ones.

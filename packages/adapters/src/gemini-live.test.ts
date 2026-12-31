@@ -112,7 +112,15 @@ describe("events", () => {
   it.each([
     [
       "nothing for a call without new words",
-      [...said("a", "Water the ferns."), called("1"), called("2"), ...said("b", "…"), called("3")],
+      [
+        ...said("a", "Water the ferns."),
+        called("1"),
+        called("2"),
+        ...said("b", "…"),
+        started("user", "c"),
+        added("c", "…"),
+        called("3"),
+      ],
       ["Water the ferns."],
     ],
     [
@@ -217,6 +225,24 @@ describe("events", () => {
       ],
     ],
     [
+      "leaves a sentence still being said for the next request",
+      [
+        ...said("a", "Water the ferns."),
+        started("user", "b"),
+        added("b", "And the"),
+        called("1"),
+        added("b", " moss."),
+        stopped("b"),
+        called("2"),
+      ],
+      [
+        "a: Water the ferns.",
+        "request a: Water the ferns.",
+        "b: And the moss.",
+        "request b: And the moss.",
+      ],
+    ],
+    [
       "joins the phrases of one reply",
       [
         ...said("a", "Hello."),
@@ -285,6 +311,27 @@ it("deletes the session once when aborted and then closed, and ignores later mes
   await session.close();
   push(session, ...said("a", "Too late."), called("1"));
   expect(await collect(session)).toEqual([]);
+  expect(remove).toHaveBeenCalledOnce();
+});
+
+it("allows a request for words that were already heard when an earlier call came", async () => {
+  const { session } = await open();
+  push(session, ...said("a", "Water the ferns."), started("user", "b"), added("b", "Thanks."));
+  push(session, called("1"), stopped("b"), called("2"), completed);
+  const types = (await collect(session)).map((event) => event.type);
+  expect(types.slice(types.indexOf("request"))).toEqual([
+    "request",
+    "speech",
+    "turn",
+    "request",
+    "ended",
+  ]);
+});
+
+it("ends as unavailable when the provider is about to close the connection", async () => {
+  const { session, remove } = await open();
+  push(session, { event_type: "interaction.requires_reconnection" }, ...said("a", "Too late."));
+  expect(await collect(session)).toEqual([{ type: "ended", reason: "unavailable" }]);
   expect(remove).toHaveBeenCalledOnce();
 });
 

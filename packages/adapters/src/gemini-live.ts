@@ -25,6 +25,7 @@ const eventSchema = z.discriminatedUnion("event_type", [
   z.object({ event_type: z.literal("interaction.status_update"), status: z.string() }),
   z.object({ event_type: z.literal("output.interrupted") }),
   z.object({ event_type: z.literal("interaction.completed") }),
+  z.object({ event_type: z.literal("interaction.requires_reconnection") }),
   z.object({
     event_type: z.literal("error"),
     error: z.object({
@@ -60,8 +61,8 @@ export async function openLiveSession(
   const { sdpAnswer, remove } = await connect(request, signal);
   const events = queue<LiveVoiceEvent>();
   const toApp = queue<string>();
-  const speaking: Partial<Record<Source, { id: string; text: string }>> = {};
-  let openTurn: { turnId: string; finished: string; unsent: string } | undefined;
+  const speaking: Partial<Record<Source, { id: string; text: string; sent: number }>> = {};
+  let finished: { turnId: string; text: string } | undefined;
   let reply = "";
   let ending: Promise<void> | undefined;
 
@@ -77,59 +78,66 @@ export async function openLiveSession(
     const event = ending ? undefined : parseEvent(message);
     if (!event) return;
     if (event.event_type === "output.transcript.start") {
-      speaking[event.source] = { id: event.transcript_id, text: "" };
-      if (event.source === "user" && openTurn) openTurn.unsent = joined(openTurn.unsent, " ");
+      speaking[event.source] = { id: event.transcript_id, text: "", sent: 0 };
     } else if (event.event_type === "output.transcript.delta") {
       const source = speakerOf(event.transcript_id);
       const transcript = source && speaking[source];
       if (!transcript || event.transcription_type !== "final") return;
       transcript.text = joined(transcript.text, event.text);
-      if (source === "model") return;
-      if (hasWords(event.text)) {
-        openTurn ??= { turnId: transcript.id, finished: "", unsent: "" };
-        events.output.enqueue({ type: "speech" });
-      }
-      if (openTurn) openTurn.unsent = joined(openTurn.unsent, event.text);
+      if (source === "user" && hasWords(event.text)) events.output.enqueue({ type: "speech" });
     } else if (event.event_type === "output.transcript.stop") {
       const source = speakerOf(event.transcript_id);
       const text = source && speaking[source]?.text.trim();
       if (!source) return;
-      delete speaking[source];
-      if (!text || !hasWords(text)) return;
-      if (source === "user") finishSentence(event.transcript_id, text);
+      if (source === "user") finishSentence();
       // A call can still follow, and the person's words would then be a request, not small talk.
-      else if (openTurn) reply = joined(reply, ` ${text}`);
-      else events.output.enqueue({ type: "turn", role: "voice", text });
+      else if (finished) reply = joined(reply, ` ${text}`);
+      else if (text) events.output.enqueue({ type: "turn", role: "voice", text });
+      delete speaking[source];
     } else if (event.event_type === "function_call") {
-      if (openTurn) {
-        const { turnId, unsent } = openTurn;
-        events.output.enqueue({ type: "request", id: event.call_id, turnId, text: unsent.trim() });
-      }
+      const heard = finished ?? takeOpenSentence();
+      if (heard) events.output.enqueue({ type: "request", id: event.call_id, ...heard });
       // An unanswered call stops the voice from making any other.
       else answer(event.call_id, "There was no new request.");
-      openTurn = undefined;
+      if (hasWords(unsent())) events.output.enqueue({ type: "speech" });
+      finished = undefined;
       reply = "";
     } else if (event.event_type === "interaction.status_update") {
       if (event.status !== "idle") return;
-      if (reply) events.output.enqueue({ type: "turn", role: "voice", text: reply.trim() });
+      if (reply.trim()) events.output.enqueue({ type: "turn", role: "voice", text: reply.trim() });
+      finished = undefined;
       reply = "";
-      const { user } = speaking;
-      openTurn = undefined;
-      if (user && hasWords(user.text))
-        openTurn = { turnId: user.id, finished: "", unsent: user.text };
     } else if (event.event_type === "output.interrupted") {
       delete speaking.model;
       reply = "";
     } else if (event.event_type === "interaction.completed") {
       events.output.enqueue({ type: "ended", reason: "finished" });
       end();
+    } else if (event.event_type === "interaction.requires_reconnection") {
+      events.output.enqueue({ type: "ended", reason: "unavailable" });
+      end();
     } else getLogger().warn("live voice provider error", { code: event.error.code });
   }
 
-  function finishSentence(id: string, sentence: string) {
-    const text = joined(openTurn?.finished ?? "", ` ${sentence}`).trim();
-    if (openTurn) openTurn.finished = text;
-    events.output.enqueue({ type: "turn", role: "person", turnId: openTurn?.turnId ?? id, text });
+  function unsent() {
+    return speaking.user?.text.slice(speaking.user.sent) ?? "";
+  }
+
+  function takeOpenSentence() {
+    const text = unsent().trim();
+    if (!speaking.user || !hasWords(text)) return undefined;
+    speaking.user.sent = speaking.user.text.length;
+    return { turnId: speaking.user.id, text };
+  }
+
+  function finishSentence() {
+    const { user } = speaking;
+    if (!user || !hasWords(user.text)) return;
+    const turnId = finished?.turnId ?? user.id;
+    const earlier = finished ? `${finished.text} ` : "";
+    const text = joined(earlier, user.text.trim());
+    events.output.enqueue({ type: "turn", role: "person", turnId, text });
+    if (hasWords(unsent())) finished = { turnId, text: joined(earlier, unsent().trim()) };
   }
 
   function answer(call_id: string, text: string) {
