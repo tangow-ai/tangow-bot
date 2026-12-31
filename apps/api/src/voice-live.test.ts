@@ -92,7 +92,7 @@ it("refuses a shared bot for both its owner and a second account", async () => {
   expect(open).not.toHaveBeenCalled();
 });
 
-it("keeps a pending read alive with heartbeats and resets silence only on speech", async () => {
+it("sends heartbeats and resets silence on speech but not a voice transcript", async () => {
   const { start, push, open } = fixture();
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const reader = await start();
@@ -109,18 +109,39 @@ it("keeps a pending read alive with heartbeats and resets silence only on speech
   expect((await open.mock.results[0].value).close).toHaveBeenCalledOnce();
 });
 
-it("ends an already idle session when its run stops working", async () => {
-  const { start } = fixture();
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  let working = true;
-  const reader = await start(() => working);
-  await reader.read();
-  await vi.advanceTimersByTimeAsync(120_000);
-  working = false;
-  await vi.advanceTimersByTimeAsync(LIVE_VOICE_HEARTBEAT_MS);
-  for (let i = 0; i < 12; i++) expect((await reader.read()).value).toEqual(heartbeat);
-  expect((await reader.read()).value).toEqual({ type: "ended", reason: "idle" });
-});
+it.each([
+  { run: false, speech: false, endMinute: 2 },
+  { run: true, speech: false, endMinute: 8 },
+  { run: true, speech: true, endMinute: 9 },
+])(
+  "ends at minute $endMinute after two idle minutes (run=$run, speech=$speech)",
+  async ({ run, speech, endMinute }) => {
+    const { start, push, open } = fixture();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let working = false;
+    const reader = await start(() => working);
+    await reader.read();
+    const { close } = await open.mock.results[0].value;
+    const minute = 60_000;
+    if (run) {
+      await vi.advanceTimersByTimeAsync(minute);
+      working = true;
+      await vi.advanceTimersByTimeAsync(5 * minute);
+      working = false;
+    }
+    if (speech) {
+      await vi.advanceTimersByTimeAsync(minute);
+      push({ type: "speech" });
+    }
+    await vi.advanceTimersByTimeAsync(2 * minute - 1);
+    expect(close).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(close).toHaveBeenCalledOnce();
+    for (let t = LIVE_VOICE_HEARTBEAT_MS; t < endMinute * minute; t += LIVE_VOICE_HEARTBEAT_MS)
+      expect((await reader.read()).value).toEqual(heartbeat);
+    expect((await reader.read()).value).toEqual({ type: "ended", reason: "idle" });
+  },
+);
 
 it("keeps a working run alive only until the hard cap", async () => {
   const { start } = fixture();

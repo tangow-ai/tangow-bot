@@ -55,12 +55,13 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
       await session?.close().catch(() => undefined);
     }
 
-    function checkIdle() {
-      if (!isWorking()) return void stop("idle");
-      idle = setTimeout(checkIdle, LIVE_VOICE_HEARTBEAT_MS);
+    function resetIdle() {
+      clearTimeout(idle);
+      idle = setTimeout(() => void stop("idle"), IDLE_MS);
     }
 
     function beat() {
+      if (isWorking()) resetIdle();
       output.enqueue({ type: "heartbeat" });
       heartbeat = setTimeout(beat, LIVE_VOICE_HEARTBEAT_MS);
     }
@@ -70,13 +71,10 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
       if (controller.signal.aborted) return await session.close();
       output.enqueue({ type: "ready", sdpAnswer: session.sdpAnswer });
       heartbeat = setTimeout(beat, LIVE_VOICE_HEARTBEAT_MS);
-      idle = setTimeout(checkIdle, IDLE_MS);
+      resetIdle();
       for await (const event of session.events) {
         if (controller.signal.aborted || event.type === "ended") break;
-        if (event.type === "speech") {
-          clearTimeout(idle);
-          idle = setTimeout(checkIdle, IDLE_MS);
-        }
+        if (event.type === "speech") resetIdle();
       }
     }
 
