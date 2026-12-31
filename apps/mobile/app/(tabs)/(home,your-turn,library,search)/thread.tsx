@@ -262,6 +262,7 @@ import {
 import { pinnedJumpOffset } from "../../../lib/pinned-jump";
 import { reactionPopKey, useReactionPops } from "../../../lib/reaction-pop";
 import { threadRefreshDelayMs } from "../../../lib/refresh";
+import { serverMessage } from "../../../lib/server-error";
 import { isViewedRunLine, originSession } from "../../../lib/session-sheet";
 import { rosterMuted, sharedWithMe, threadBotActions } from "../../../lib/shared-bot";
 import { closeSheet, openSheet } from "../../../lib/sheet";
@@ -1150,6 +1151,8 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
         targetGroupId ? { groupId: targetGroupId } : { botId: targetBotId! },
       ),
     );
+    // The server answered: the line that said it could not be reached goes by itself.
+    setError((shown) => (shown === t("Oh no, can't reach the server") ? null : shown));
     if (
       !shouldApplyMobileThreadRefresh({
         requestEpoch: epoch,
@@ -1315,11 +1318,11 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
             "threads/get",
             groupId ? { groupId } : { botId: botId! },
           ).catch((err: Error) => {
-            setError(err.message);
+            setError(serverMessage(err) || t("Oh no, can't reach the server"));
             return null;
           })
         : await refresh().catch((err: Error) => {
-            setError(err.message);
+            setError(serverMessage(err) || t("Oh no, can't reach the server"));
             return null;
           });
       if (abort.signal.aborted) return;
@@ -1418,7 +1421,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     let left = false;
     void applyMessageJump(groupId ? { groupId, messageId } : { botId: botId!, messageId })
       .catch((err) => {
-        setError(err instanceof Error ? err.message : t("Could not open message"));
+        setError(serverMessage(err) || t("Could not open message"));
       })
       .finally(() => {
         if (!left) setSettledThread(groupId ?? botId ?? null);

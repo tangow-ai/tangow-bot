@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-31
+
+#### Fixed
+
+- On iPhone and Android, when the server can’t be reached, Home, Your turn, the Library and Search now say so in one clear line with a Try again button instead of a technical error, a list already on screen stays readable, and the line leaves by itself once the server answers.
+
 ### 2026-12-30
 
 #### Added

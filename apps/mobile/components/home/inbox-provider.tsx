@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Alert, AppState } from "react-native";
+import { AccessibilityInfo, Alert, AppState } from "react-native";
 import type {
   MobileBot,
   MobileBotSection,
@@ -42,6 +42,10 @@ import { syncAppBadge } from "../../lib/live-notifications";
 import { followOnboarding } from "../../lib/primary-onboarding";
 import { refreshProfilePhoto } from "../../lib/profile-photo";
 import { registerPushToken } from "../../lib/push";
+import { serverMessage } from "../../lib/server-error";
+
+/** A retry the person asked for shows at least this long: a refused connection fails at once. */
+const RETRY_SHOWN_MS = 500;
 
 /** What Organize shows for a space: its sections, the section of each chat, Direct messages' place. */
 export type OrganizedSpace = {
@@ -78,6 +82,9 @@ function useInboxState() {
   const [spaces, setSpaces] = useState<MobileSpace[]>([]);
   const [me, setMe] = useState<MobileMe | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The technical text of the last load that got no answer from the server, until one succeeds. */
+  const [unreachable, setUnreachable] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const [ready, setReady] = useState(false);
   const [hasSession, setHasSession] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -93,17 +100,21 @@ function useInboxState() {
   const loadBots = useCallback(async () => {
     if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
     const requestId = ++inboxRequestId.current;
-    setError(null);
     try {
       const [navigation, nextMe] = await Promise.all([
         rpc<MobileSpaceNavigation>("spaces/list"),
         rpc<MobileMe>("me"),
       ]);
       if (requestId !== inboxRequestId.current) return;
-      if (!(await selectInitialSpace(nextMe.spaceId))) {
-        throw new Error(t("Could not save the default space"));
-      }
+      const saved = await selectInitialSpace(nextMe.spaceId);
       if (requestId !== inboxRequestId.current) return;
+      if (!saved) {
+        setError(t("Could not save the default space"));
+        setUnreachable(null);
+        return;
+      }
+      setError(null);
+      setUnreachable(null);
       currentSpaceId.current = navigation.current.id;
       setBots(navigation.current.bots);
       setBotSections(navigation.current.botSections);
@@ -117,7 +128,10 @@ function useInboxState() {
       void refreshProfilePhoto(nextMe.userId, fetchProfileImage).catch(() => undefined);
     } catch (err) {
       if (requestId !== inboxRequestId.current) return;
-      setError(err instanceof Error ? err.message : t("Could not load bots"));
+      // Kept until a load succeeds, so the retries every few seconds never make it blink.
+      const reason = serverMessage(err);
+      setError(reason || null);
+      setUnreachable(reason ? null : String(err));
     }
   }, []);
 
@@ -129,6 +143,25 @@ function useInboxState() {
       setRefreshing(false);
     }
   }, [loadBots]);
+
+  const retryInbox = useCallback(async () => {
+    setRetrying(true);
+    try {
+      await Promise.all([
+        loadBots(),
+        new Promise((resolve) => setTimeout(resolve, RETRY_SHOWN_MS)),
+      ]);
+    } finally {
+      setRetrying(false);
+    }
+  }, [loadBots]);
+
+  const isUnreachable = unreachable !== null;
+  useEffect(() => {
+    if (isUnreachable) {
+      AccessibilityInfo.announceForAccessibility(t("Oh no, can't reach the server"));
+    }
+  }, [isUnreachable]);
 
   useEffect(
     () => subscribeBotSaved((saved) => setBots((list) => withSavedAvatar(list, saved))),
@@ -206,7 +239,7 @@ function useInboxState() {
       if (!selected) throw new Error(t("Could not switch spaces"));
       return true;
     } catch (err) {
-      const message = err instanceof Error ? err.message : t("Could not switch spaces");
+      const message = serverMessage(err) || t("Could not switch spaces");
       setError(message);
       Alert.alert(message, t("Try again."));
       return false;
@@ -235,6 +268,8 @@ function useInboxState() {
         spaceActionRef.current.recoveryId = recoveryId;
         setSpaceRecoveryId(recoveryId);
         setError(t("Could not switch spaces"));
+        // Loads stop until the space is recovered, so nothing else would take the line away.
+        setUnreachable(null);
       }
     } catch (err) {
       Alert.alert(
@@ -258,6 +293,9 @@ function useInboxState() {
     me,
     error,
     setError,
+    unreachable,
+    retrying,
+    retryInbox,
     ready,
     hasSession,
     refreshing,
