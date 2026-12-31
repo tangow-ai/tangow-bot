@@ -65,9 +65,16 @@ type Announced = { id: string; beforePause?: string; said?: true; heard?: string
 type Request = {
   seq: number;
   settled?: true;
+  tookCard: boolean;
   answer: (text: string, card?: Announced) => Promise<void>;
 };
 type Tracked = { working: boolean; requests: Request[] };
+
+/** The request that hears about a run: the one that answered its last card, or the oldest. */
+function listener(requests: Request[]) {
+  const open = requests.filter((request) => !request.settled);
+  return open.findLast((request) => request.tookCard) ?? open[0];
+}
 
 export function voiceLoop(
   deps: RouterDeps,
@@ -113,10 +120,6 @@ export function voiceLoop(
         });
     }
 
-    function settle(runId: string) {
-      for (const request of runs.get(runId)?.requests ?? []) request.settled = true;
-    }
-
     async function routineResult(runId: string) {
       const row = await prisma.sessionEntry.findFirst({
         where: { runId, type: "routine.finished" },
@@ -139,8 +142,8 @@ export function voiceLoop(
           select: { status: true },
         });
         if (signal.aborted) return true;
-        const oldest = tracked.requests.find((request) => !request.settled);
-        if (!oldest) {
+        const told = listener(tracked.requests);
+        if (!told) {
           runs.delete(runId);
           return true;
         }
@@ -171,17 +174,17 @@ export function voiceLoop(
             select: { runId: true, message: { select: { seq: true } } },
           });
           if (signal.aborted) return true;
-          let original: Request | undefined;
+          const staying: Request[] = [];
           for (const request of tracked.requests) {
             if (request.settled) continue;
             const row = moved.find((row) => row.message.seq === request.seq);
             const next = row?.runId ? [{ id: row.runId }] : row ? active : [];
             for (const { id } of next) track(id, request);
-            if (next.length) continue;
-            request.settled = true;
-            original ??= request;
+            if (!next.length) staying.push(request);
           }
+          const original = listener(staying);
           if (!original) return true;
+          for (const request of staying) request.settled = true;
           const { answer } = original;
           if (run.status !== "completed") {
             await answer(run.status === "cancelled" ? "The run was stopped." : failure);
@@ -218,7 +221,7 @@ export function voiceLoop(
               typeof payload.reason === "string"
                 ? payload.reason
                 : "";
-            await oldest.answer(screen(reason, "Take over"));
+            await told.answer(screen(reason, "Take over"));
           }
         } else {
           const card = await latestRunAsk(prisma, runId);
@@ -226,10 +229,7 @@ export function voiceLoop(
           if (shown !== key) {
             shown = key;
             const question = card && takesVoiceAnswer(card.block) && liveVoiceReply([card.block]);
-            await oldest.answer(
-              question || referral(card?.block),
-              card && { id: card.entryId, beforePause },
-            );
+            await told.answer(question || referral(card?.block), card && { id: card.entryId });
           }
         }
         return false;
@@ -322,8 +322,7 @@ export function voiceLoop(
         const beforePause = await lastMessage(sent.runId);
         await answer(referral(waits?.block), waits && { id: waits.entryId, beforePause });
       } else if (runId) {
-        if (card) settle(runId);
-        track(runId, { seq: sent.seq, answer }, card?.beforePause);
+        track(runId, { seq: sent.seq, tookCard: !!card, answer }, card?.beforePause);
       }
     }
     return {

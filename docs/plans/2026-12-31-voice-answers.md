@@ -36,7 +36,7 @@ The loop passes the entry id of the announced card to `sendVoiceMessage`. `sendT
 
 The text then takes the path of a typed answer. Otherwise the request is refused as today and the voice points to the screen.
 
-The result of the run goes to the request that answered. The earlier requests of that run were already told about the card, so they end there. If the session was not following that run, it starts after the last message before the card, so it never reads an old message as the result.
+The run's next card or result goes to the request that answered, and only to it. If the card was answered on the screen meanwhile, the sentence joins the run like any other message. If the run ends without reading it, the result goes to the oldest request, and the sentence is followed to the run that reads it. If the session was not following that run, it starts after the last message before the card, so it never reads an old message as the result.
 
 When a single question opens, the voice says only the question. It no longer says to answer on the screen. A card with several questions still points to the screen.
 
@@ -62,7 +62,7 @@ If the card was answered meanwhile, nothing is refused and the voice points to t
 ## 5. Limits
 
 - **A pause after "no".** If the provider sends "no" as a request before the person adds "change the date", the card is refused. Waiting for the end of the turn would take seconds or never finish.
-- **A turn that is not about the card.** If the voice finishes "I'm looking into it" just after the server gave it the card, the card counts as said a few seconds early.
+- **A turn that is not about the card.** If the voice finishes "I'm looking into it" just after the server gave it the card, the card counts as said too early. The gap lasts as long as what the voice was saying: a few seconds for a waiting phrase, longer for a result it was reading. The person's next sentence, even about that result, then answers the card.
 - **A first sentence that makes no request and whose turn ends late.** The server cannot see it, so the next sentence counts as the first.
 
 ## 6. Independent review
