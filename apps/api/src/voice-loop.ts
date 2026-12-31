@@ -1,29 +1,63 @@
 import { randomUUID } from "node:crypto";
 import type { LiveVoiceEvent, LiveVoiceSession } from "@tangow/adapter-kit";
 import type { Actor, MessageBlock } from "@tangow/contracts";
-import { draftSentTo, isSecretAskBlock, liveVoiceReply } from "@tangow/core";
-import { hiddenPeerRunIds, latestRunAsk, runMessages, threadEventSeq } from "@tangow/db";
+import {
+  ACTIVE_RUN_STATUSES,
+  draftSentTo,
+  isSecretAskBlock,
+  liveVoiceReply,
+  speakable,
+} from "@tangow/core";
+import {
+  conversationRunFilter,
+  hiddenPeerRunIds,
+  latestRunAsk,
+  runMessages,
+  threadEventSeq,
+} from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import type { RouterDeps, sendVoiceMessage } from "./router.js";
 
 const failure = "The bot could not finish. Details are in the thread.";
+const waiting = "The bot is waiting for you on the screen.";
 
-function referral(card: Extract<MessageBlock, { kind: "ask" }>) {
+function screen(text: string, action: string) {
+  return bounded(speakable(text), action);
+}
+
+function bounded(text: string, action: string) {
+  const end = `${action} on the screen.`;
+  const detail = text.slice(0, 1500 - end.length - 2).trim();
+  if (!detail) return end;
+  return detail + (/[.!?]$/.test(detail) ? " " : ". ") + end;
+}
+
+function referral(card?: Extract<MessageBlock, { kind: "ask" }>) {
+  if (!card) return waiting;
   if (isSecretAskBlock(card)) {
     const fields = { password: "password", otp: "verification code", api_key: "API key" };
     const field = card.purpose ? fields[card.purpose] : "secret";
-    const target = card.credential ? ` for ${card.credential.name}` : "";
-    return `Enter the ${field}${target} on the screen.`;
+    return screen(
+      card.credential ? "" : card.text,
+      `Enter the ${field}${card.credential ? ` for ${card.credential.name}` : ""}`,
+    );
   }
   if (card.draft) {
     const { subject, app } = card.draft;
-    return `Review sending ${subject || `the ${app.name} message`} to ${draftSentTo(card.draft)} on the screen.`;
+    const what = speakable(subject ?? "") || `the ${app.name} message`;
+    // Cleaning an address would drop its underscores.
+    return bounded(`Send ${what} to ${draftSentTo(card.draft)}`, "Review");
   }
   const target = card.routine?.name ?? card.channel?.name ?? card.spawnBot?.name;
-  if (target) return `${card.text} Review ${target} on the screen.`;
-  const action = card.questions?.map((q) => q.question).join(" ") || card.text;
-  return `${action} ${card.approvalEffectId ? "Review" : "Answer"} on the screen.`;
+  if (target) return screen(`${card.text} ${target}`, "Review");
+  return screen(
+    card.questions?.map((q) => q.question).join(" ") || card.text,
+    card.approvalEffectId ? "Review" : "Answer",
+  );
 }
+
+type Request = { seq: number; answer: (text: string) => Promise<void> };
+type Tracked = { working: boolean; requests: Request[] };
 
 export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
   const { prisma, events } = deps;
@@ -36,10 +70,30 @@ export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
   ) => {
     const id = randomUUID();
     let permit = false;
-    const runs = new Map<string, "working" | "waiting">();
+    const runs = new Map<string, Tracked>();
+    // An ended run takes no more requests but counts as work until its last answer is given.
+    const watched = new Set<Tracked>();
     let sending = false;
 
-    async function watch(runId: string, answer: (text: string) => Promise<void>) {
+    function track(runId: string, request: Request) {
+      const current = runs.get(runId);
+      if (current) {
+        current.requests.push(request);
+        current.requests.sort((a, b) => a.seq - b.seq);
+        return;
+      }
+      const tracked = { working: true, requests: [request] };
+      runs.set(runId, tracked);
+      watched.add(tracked);
+      void watch(runId, tracked)
+        .catch(failed)
+        .finally(() => {
+          watched.delete(tracked);
+          if (runs.get(runId) === tracked) runs.delete(runId);
+        });
+    }
+
+    async function watch(runId: string, tracked: Tracked) {
       const cursor = await threadEventSeq(prisma, threadId);
       let shown: string | undefined;
       async function refresh() {
@@ -48,11 +102,46 @@ export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
           select: { status: true },
         });
         if (signal.aborted) return true;
-        if (run.status === "failed" || run.status === "cancelled") {
-          await answer(failure);
-          return true;
-        }
-        if (run.status === "completed") {
+        if (["completed", "failed", "cancelled"].includes(run.status)) {
+          runs.delete(runId);
+          // Steering this run left unread stays without a run while the person has another active
+          // one, which reads it. Look for that run first: if it ends meanwhile, the row names the
+          // continuation.
+          const active = await prisma.run.findFirst({
+            where: {
+              threadId,
+              botId,
+              userId: actor.userId,
+              ...conversationRunFilter,
+              status: { in: [...ACTIVE_RUN_STATUSES] },
+            },
+            select: { id: true },
+          });
+          const moved = await prisma.steeringMessage.findMany({
+            where: {
+              botId,
+              OR: [{ runId: null }, { runId: { not: runId } }],
+              message: {
+                session: { threadId, kind: "thread" },
+                seq: { in: tracked.requests.map((r) => r.seq) },
+              },
+            },
+            select: { runId: true, message: { select: { seq: true } } },
+          });
+          if (signal.aborted) return true;
+          let original: Request | undefined;
+          for (const request of tracked.requests) {
+            const row = moved.find((row) => row.message.seq === request.seq);
+            const next = row && (row.runId ?? active?.id);
+            if (next) track(next, request);
+            else original ??= request;
+          }
+          if (!original) return true;
+          const { answer } = original;
+          if (run.status !== "completed") {
+            await answer(run.status === "cancelled" ? "The run was stopped." : failure);
+            return true;
+          }
           const messages = await runMessages(prisma, runId);
           const hidden = (await hiddenPeerRunIds(prisma, [runId])).has(runId);
           let text = "";
@@ -64,24 +153,48 @@ export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
           await answer(text || "The result is in the thread.");
           return true;
         }
-        runs.set(
-          runId,
-          run.status === "waiting_input" || run.status === "waiting_takeover"
-            ? "waiting"
-            : "working",
-        );
-        if (run.status === "waiting_input") {
+        tracked.working = run.status !== "waiting_input" && run.status !== "waiting_takeover";
+        const oldest = tracked.requests[0];
+        if (!oldest || tracked.working) return false;
+        if (run.status === "waiting_takeover") {
+          const event = await prisma.event.findFirst({
+            where: { threadId, runId, type: "computer.takeover.requested" },
+            orderBy: { seq: "desc" },
+          });
+          if (event && shown !== event.id) {
+            shown = event.id;
+            const payload = event.payload;
+            const reason =
+              payload &&
+              typeof payload === "object" &&
+              "reason" in payload &&
+              typeof payload.reason === "string"
+                ? payload.reason
+                : "";
+            await oldest.answer(screen(reason, "Take over"));
+          }
+        } else {
           const card = await latestRunAsk(prisma, runId);
-          if (card && card.entryId !== shown) {
-            shown = card.entryId;
-            await answer(referral(card.block));
+          const key = card?.entryId ?? "waiting";
+          if (shown !== key) {
+            shown = key;
+            await oldest.answer(referral(card?.block));
           }
         }
         return false;
       }
       if (await refresh()) return;
       for await (const event of events.follow(threadId, cursor, signal)) {
-        if (event.type === "session.entry.appended" && (await refresh())) return;
+        if (
+          (event.type === "session.entry.appended" ||
+            event.type === "computer.takeover.requested" ||
+            event.type === "thread.ask" ||
+            event.type === "run.completed" ||
+            event.type === "run.failed" ||
+            event.type === "run.cancelled") &&
+          (await refresh())
+        )
+          return;
       }
     }
 
@@ -110,14 +223,12 @@ export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
       const { runId } = sent;
       if ("waiting" in sent) {
         const card = await latestRunAsk(prisma, sent.runId);
-        if (card) await answer(referral(card.block));
-      } else if (runId && !runs.has(runId)) {
-        runs.set(runId, "working");
-        void watch(runId, answer)
-          .catch(failed)
-          .finally(() => runs.delete(runId));
-      }
+        await answer(referral(card?.block));
+      } else if (runId) track(runId, { seq: sent.seq, answer });
     }
-    return { accept, isWorking: () => sending || Array.from(runs.values()).includes("working") };
+    return {
+      accept,
+      isWorking: () => sending || Array.from(watched).some((run) => run.working),
+    };
   };
 }
