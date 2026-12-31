@@ -16,20 +16,18 @@ import { rpc } from "../../lib/rpc";
 import { sendFailureText } from "../../lib/send-failure";
 import { applyThreadSendReceipt, clearActiveThreadRuns } from "../../lib/thread-events";
 import type { CardAnswerTarget, MessageItem } from "../../lib/thread-items";
+import {
+  newClientNonce,
+  SEND_TIMEOUT_MS,
+  UPLOAD_TIMEOUT_MS,
+  useMessagePost,
+} from "../../lib/use-message-post";
 import type { ComposerDraft } from "./use-composer-draft";
 import type { Roster } from "./use-roster";
 import type { ThreadStore } from "./use-thread-store";
 import type { ThreadSync } from "./use-thread-sync";
 import type { ThreadViewState } from "./use-thread-view";
 import { messageIdOf } from "./use-thread-view";
-
-function newClientNonce(): string {
-  const webCrypto = globalThis.crypto;
-  if (webCrypto && typeof webCrypto.randomUUID === "function") {
-    return webCrypto.randomUUID();
-  }
-  return `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
 
 function readFileAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -72,6 +70,7 @@ export function useThreadSend({
   const { activeReplyTarget, activeRewindTarget, rewindArtifacts, cancelRewind } = draft;
   const { setReplyTarget, setSendError } = draft;
   const [sending, setSending] = useState(false);
+  const postMessage = useMessagePost();
   // Kept until a send goes through, so a retry does not start its routines a second time.
   const routineNonce = useRef<string | null>(null);
 
@@ -161,10 +160,10 @@ export function useThreadSend({
           const sendNonce = routineNonce.current;
           await Promise.all(
             plan.routineIds.map((routineId) =>
-              rpc.routines.testRun({
-                routineId,
-                clientNonce: `routine-mention:${sendNonce}:${routineId}`,
-              }),
+              rpc.routines.testRun(
+                { routineId, clientNonce: `routine-mention:${sendNonce}:${routineId}` },
+                { signal: AbortSignal.timeout(SEND_TIMEOUT_MS) },
+              ),
             ),
           );
         }
@@ -195,6 +194,7 @@ export function useThreadSend({
             groupTarget
               ? { groupId: groupTarget, name: pending.file.name, mimeType, contentBase64 }
               : { botId: botTarget!, name: pending.file.name, mimeType, contentBase64 },
+            { signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS) },
           );
           artifactIds.push(artifact.id);
         }
@@ -204,34 +204,39 @@ export function useThreadSend({
             groupTarget
               ? { groupId: groupTarget, messageId: rewindMessageId }
               : { botId: botTarget!, messageId: rewindMessageId },
+            { signal: AbortSignal.timeout(SEND_TIMEOUT_MS) },
           );
           // The removed rows stay on screen until the feed says so: leaving now must not keep them.
           if (botTarget) store.recentThread.current?.forget(botTarget);
         }
-        const clientNonce = newClientNonce();
+        const uploads = attachments.map((pending) => pending.id);
         const replaced = editedWaitingDraft(viewRef.current, (itemId) => draftEdits.get(itemId));
         if (groupTarget) {
-          await rpc.threads.send({
-            groupId: groupTarget,
-            clientNonce,
-            text: trimmed || undefined,
-            mentions: plan.mentionPayload.length ? plan.mentionPayload : undefined,
-            artifactIds: artifactIds.length ? artifactIds : undefined,
-            replyToMessageId,
-            linkPreview: options.linkPreview,
-            draft: replaced?.draft,
-          });
+          await postMessage(
+            {
+              groupId: groupTarget,
+              text: trimmed || undefined,
+              mentions: plan.mentionPayload.length ? plan.mentionPayload : undefined,
+              artifactIds: artifactIds.length ? artifactIds : undefined,
+              replyToMessageId,
+              linkPreview: options.linkPreview,
+              draft: replaced?.draft,
+            },
+            uploads,
+          );
         } else if (botTarget) {
-          const sent = await rpc.threads.send({
-            botId: botTarget,
-            clientNonce,
-            text: trimmed || undefined,
-            mentions: plan.mentionPayload.length ? plan.mentionPayload : undefined,
-            artifactIds: artifactIds.length ? artifactIds : undefined,
-            replyToMessageId,
-            linkPreview: options.linkPreview,
-            draft: replaced?.draft,
-          });
+          const sent = await postMessage(
+            {
+              botId: botTarget,
+              text: trimmed || undefined,
+              mentions: plan.mentionPayload.length ? plan.mentionPayload : undefined,
+              artifactIds: artifactIds.length ? artifactIds : undefined,
+              replyToMessageId,
+              linkPreview: options.linkPreview,
+              draft: replaced?.draft,
+            },
+            uploads,
+          );
           const { runId, taskId } = sent;
           // A bot's own thread always answers with a run; only a group message may have none.
           if (activeBotId.current === botTarget && runId && taskId) {
@@ -282,6 +287,7 @@ export function useThreadSend({
       activeRewindTarget?.id,
       cancelRewind,
       flushPendingBrowserNotifications,
+      postMessage,
       pendingAttachments,
       rewindArtifacts,
       sending,

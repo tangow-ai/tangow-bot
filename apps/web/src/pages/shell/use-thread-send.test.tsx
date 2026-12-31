@@ -57,6 +57,14 @@ function Sender() {
   return null;
 }
 
+async function sendText(text: string) {
+  let delivered: boolean | undefined;
+  await act(async () => {
+    delivered = await latest.sendMessage(text);
+  });
+  return delivered;
+}
+
 async function send(...mentions: ComposerMention[]) {
   let delivered: boolean | undefined;
   await act(async () => {
@@ -129,5 +137,41 @@ it("sends an edited message's photos again once its old version is gone", async 
   await send();
   expect(rpc.threads.send).toHaveBeenCalledWith(
     expect.objectContaining({ artifactIds: ["photo"] }),
+    expect.anything(),
   );
+});
+
+it("gives up on a connection that hangs without failing", async () => {
+  const deadline = new AbortController();
+  const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(deadline.signal);
+  rpc.threads.send.mockImplementation(
+    (_message: unknown, { signal }: { signal: AbortSignal }) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason));
+        deadline.abort(new DOMException("signal timed out", "TimeoutError"));
+      }),
+  );
+  expect(await send()).toBe(false);
+  expect(setSendError).toHaveBeenLastCalledWith(UNSENT);
+  timeout.mockRestore();
+});
+
+it("does not post a message twice when it is sent again without an answer", async () => {
+  rpc.threads.send.mockRejectedValueOnce(new DOMException("signal timed out", "TimeoutError"));
+  rpc.threads.send.mockResolvedValue({ runId: null, taskId: null });
+  await sendText("hello");
+  await sendText("hello");
+  await sendText("hello");
+  const [first, retry, next] = rpc.threads.send.mock.calls.map(([message]) => message.clientNonce);
+  expect(retry).toBe(first);
+  expect(next).not.toBe(first);
+});
+
+it("posts a message changed after a failure as a new one", async () => {
+  rpc.threads.send.mockRejectedValueOnce(new DOMException("signal timed out", "TimeoutError"));
+  rpc.threads.send.mockResolvedValue({ runId: null, taskId: null });
+  await sendText("hello");
+  await sendText("hello there");
+  const [first, changed] = rpc.threads.send.mock.calls.map(([message]) => message.clientNonce);
+  expect(changed).not.toBe(first);
 });

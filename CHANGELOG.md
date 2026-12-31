@@ -19,7 +19,7 @@ How to write an entry:
 
 #### Fixed
 
-- On web, desktop and the macOS quick bar, a message that could not be sent comes back into the field with its mentions, ahead of anything you typed since, and a clear sentence in your language replaces the technical error.
+- On web, desktop and the macOS quick bar, a message that could not be sent comes back into the field with its mentions, ahead of anything you typed since, and a clear sentence in your language replaces the technical error. A connection that hangs now counts as a failure after 8 seconds, as on iPhone, instead of leaving you without an answer, and sending the same message again never posts it twice.
 
 ### 2026-12-30
 
