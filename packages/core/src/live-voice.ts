@@ -1,5 +1,5 @@
 export const LIVE_VOICE_HEARTBEAT_MS = 10_000;
-export const LIVE_VOICE_SIGNAL_TIMEOUT_MS = 3 * LIVE_VOICE_HEARTBEAT_MS;
+const LIVE_VOICE_SIGNAL_TIMEOUT_MS = 3 * LIVE_VOICE_HEARTBEAT_MS;
 export const LIVE_VOICE_MAX_DURATION_MS = 30 * 60_000;
 
 export function startLiveVoiceDeadline(disconnect: () => void) {
