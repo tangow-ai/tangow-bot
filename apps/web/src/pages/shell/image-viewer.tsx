@@ -250,12 +250,12 @@ export function ImageViewer({
         showCloseButton={false}
         onKeyDown={onKeyDown}
         variant="screen"
+        data-theme="dark"
         className="bg-media-backdrop text-media-backdrop-foreground"
       >
         <DialogTitle className="sr-only">{current}</DialogTitle>
-        {/* At phone width, or under the voice's pill, the opener's actions take their own row. */}
         <div className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 pt-3 pb-2">
-          <div className="min-w-0 flex-1 text-meta md:in-data-voice-detached:max-w-52">
+          <div className="min-w-0 flex-1 text-meta">
             <div className="truncate" dir="auto">
               {author}
             </div>
@@ -270,7 +270,7 @@ export function ImageViewer({
           </div>
           <div aria-hidden="true" className="rk-voice-row order-last w-full" />
           {actions ? (
-            <div className="order-last flex w-full items-center gap-1 sm:not-in-data-voice-detached:order-none sm:not-in-data-voice-detached:w-auto">
+            <div className="order-last flex w-full items-center gap-1 sm:order-none sm:w-auto">
               {actions}
             </div>
           ) : null}

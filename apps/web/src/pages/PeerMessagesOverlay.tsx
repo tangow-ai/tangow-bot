@@ -142,7 +142,7 @@ export function PeerMessagesOverlay({
         className="bg-background"
       >
         <div className="app-drag flex items-center justify-between gap-4 border-b border-sidebar-border px-[18px] py-3.5">
-          <div className="app-no-drag flex min-w-0 flex-1 items-center gap-3 md:in-data-voice-detached:max-w-52">
+          <div className="app-no-drag flex min-w-0 flex-1 items-center gap-3">
             {/* The overlay covers the shell header, so it reserves room for the window controls itself. */}
             {desktopBridge() ? <WindowChrome /> : null}
             <div className="flex items-center -space-x-2">

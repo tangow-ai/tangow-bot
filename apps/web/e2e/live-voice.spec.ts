@@ -21,8 +21,15 @@ import {
 import { expect, test } from "./test";
 import { at, showThread } from "./thread-log";
 
-const DOT =
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+function picture(width: number, height: number) {
+  const tall = height > width;
+  const [sky, low, far, near] = tall
+    ? ["#4f7cae", "#f7d9a8", "#8a6f86", "#2f3b4c"]
+    : ["#eaf6ff", "#fffdf4", "#d9ecd2", "#a9d08e"];
+  const person = `<path d="M320 1200q10-330 280-340 270 10 280 340z" fill="#c4553d"/><circle cx="600" cy="690" r="150" fill="#e2b08c"/><path d="M440 690q-10-210 160-210t160 210q-60-110-160-110t-160 110z" fill="#3a2a25"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 1200 1200" preserveAspectRatio="xMidYMax slice"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="${sky}"/><stop offset="1" stop-color="${low}"/></linearGradient></defs><path d="M-900-1200h3000v2400h-3000z" fill="url(#sky)"/><circle cx="930" cy="420" r="90" fill="#fff6d0"/><path d="M-900 900l500-240 420 180 380-260 520 300 460-190 720 260v250h-3000z" fill="${far}"/><path d="M-900 1060q700-170 1500-20t1500-60v220h-3000z" fill="${near}"/>${tall ? person : ""}</svg>`;
+  return Buffer.from(svg).toString("base64");
+}
 
 test.use({ permissions: ["microphone"], launchOptions: { args: TEST_MICROPHONE } });
 
@@ -244,6 +251,43 @@ async function expectPillClear(page: Page, where: string) {
   expect(shown, `${where}: the title`).toBeGreaterThanOrEqual(Math.min(full, 160));
 }
 
+async function expectPillRaised(page: Page, where: string) {
+  const picture = page.locator('[role="dialog"][data-theme="dark"] img[style]');
+  if (await page.getByRole("button", { name: "Close image preview" }).isVisible()) {
+    await expect(picture).toBeVisible();
+    await expect.poll(() => picture.evaluate((img) => img.clientHeight)).toBeGreaterThan(200);
+  }
+  const seen = await page.getByTestId("voice-pill").evaluate((pill) => {
+    const from = pill.getBoundingClientRect();
+    const pictures = [
+      ...document.querySelectorAll('[role="dialog"][data-theme="dark"] img[style]'),
+    ];
+    const numbers = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number);
+    const fill = numbers(getComputedStyle(pill).backgroundColor);
+    const ink = numbers(getComputedStyle(pill.querySelector("button span")!).color);
+    const luminance = (color: number[]) => {
+      const [r, g, b] = color.map((value) => {
+        const part = value / 255;
+        return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const [low, high] = [luminance(fill.slice(0, 3)), luminance(ink.slice(0, 3))].sort(
+      (a, b) => a - b,
+    );
+    return {
+      offCentre: Math.abs(from.x + from.width / 2 - window.innerWidth / 2),
+      above: pictures.every((img) => img.getBoundingClientRect().top >= from.bottom + 16),
+      opacity: fill[3] ?? 1,
+      contrast: (high! + 0.05) / (low! + 0.05),
+    };
+  });
+  expect(seen.offCentre, where).toBeLessThan(1);
+  expect(seen.above, `${where}: the picture`).toBe(true);
+  expect(seen.opacity, where).toBeGreaterThan(0.9);
+  expect(seen.contrast, where).toBeGreaterThan(7);
+}
+
 test("the voice follows the person out of its conversation and back", async ({
   page,
 }, testInfo) => {
@@ -384,15 +428,19 @@ test("the pill stays above what covers the conversation, and leads back", async 
   await expect(page.getByTestId("message-bot-bubble").first()).toBeVisible({ timeout: 30_000 });
   const files: Record<string, string> = {
     widget: Buffer.from("<h1>Trains to Lisbon</h1>").toString("base64"),
-    image: DOT,
+    portrait: picture(1200, 2000),
+    bright: picture(2400, 1350),
     notes: Buffer.from(`# Lisbon\n\n${"A line to read.\n\n".repeat(60)}`).toString("base64"),
   };
   await page.route("**/rpc/artifacts/get", (route) => {
     const id = Object.keys(files).find((file) => route.request().postData()?.includes(file));
-    return route.fulfill({ json: { json: { contentBase64: files[id!] } } });
+    const picture = id === "portrait" || id === "bright";
+    const type = picture ? { mimeType: "image/svg+xml" } : {};
+    return route.fulfill({ json: { json: { ...type, contentBase64: files[id!] } } });
   });
   const blocks = [
-    { kind: "image", artifactId: "image", mimeType: "image/png", name: "dot.png" },
+    { kind: "image", artifactId: "portrait", mimeType: "image/svg+xml", name: "portrait.svg" },
+    { kind: "image", artifactId: "bright", mimeType: "image/svg+xml", name: "bright.svg" },
     { kind: "widget", artifactId: "widget", title: "Trains" },
     { kind: "file", artifactId: "notes", mimeType: "text/markdown", name: "notes.md", size: 900 },
   ];
@@ -458,7 +506,13 @@ test("the pill stays above what covers the conversation, and leads back", async 
       await expect(opened).toBeVisible();
       await expect(back).toBeVisible();
       await expectPillClear(page, `${cover}, ${width} wide`);
+      await expectPillRaised(page, `${cover}, ${width} wide`);
       await captureBothThemes(page, testInfo, `detached-cover-${cover}${size}`);
+      if (cover === "viewer") {
+        await page.keyboard.press("ArrowRight");
+        await expectPillRaised(page, `tall picture, ${width} wide`);
+        await captureBothThemes(page, testInfo, `detached-cover-viewer-tall${size}`);
+      }
       await page.keyboard.press("Escape");
       await expect(opened).toHaveCount(0);
       await expect(detached).toHaveCount(0);
@@ -474,6 +528,7 @@ test("the pill stays above what covers the conversation, and leads back", async 
       const run = page.getByTestId("session-view");
       await expect(run).toBeVisible();
       await expectPillClear(page, `run view, ${width} wide`);
+      await expectPillRaised(page, `run view, ${width} wide`);
       await captureBothThemes(page, testInfo, `detached-cover-run${size}`);
       await back.focus();
       await page.keyboard.press("Escape");
@@ -488,11 +543,12 @@ test("the pill stays above what covers the conversation, and leads back", async 
 
   const [, openViewer, close] = covers[0]!;
   await openViewer();
-  await close.focus();
+  const last = page.getByRole("dialog").getByRole("button").last();
+  await last.focus();
   await page.keyboard.press("Tab");
   await expect(back).toBeFocused();
   await page.keyboard.press("Shift+Tab");
-  await expect(close).toBeFocused();
+  await expect(last).toBeFocused();
   await pill.getByRole("button", { name: "End voice" }).focus();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("dialog")).toBeFocused();
@@ -514,16 +570,16 @@ test("the pill stays above what covers the conversation, and leads back", async 
   await expect(thread).toHaveCSS("padding-top", "140px");
   await captureBothThemes(page, testInfo, "detached-beside-your-turn-900");
 
-  const version = { id: "image", messageId: "files", size: 90, createdAt: at(2) };
+  const version = { id: "bright", messageId: "files", size: 90, createdAt: at(2) };
   const object = {
     ...version,
-    name: "dot.png",
-    mimeType: "image/png",
+    name: "bright.svg",
+    mimeType: "image/svg+xml",
     botId: chief!.id,
     botName: name,
     groupId: null,
     isWidget: false,
-    versions: [version, { ...version, id: "image-1", createdAt: at(1) }],
+    versions: [version, { ...version, id: "bright-1", createdAt: at(1) }],
   };
   await page.route("**/rpc/artifacts/list", (route) => route.fulfill({ json: { json: [object] } }));
   await page.getByRole("tab", { name: "Library" }).click();
@@ -532,6 +588,7 @@ test("the pill stays above what covers the conversation, and leads back", async 
     await page.getByTestId("library-card").click();
     await expect(close).toBeVisible();
     await expectPillClear(page, `an image of the Library, ${width} wide`);
+    await expectPillRaised(page, `an image of the Library, ${width} wide`);
     await captureBothThemes(page, testInfo, `detached-cover-library-image-${width}`);
     await page.keyboard.press("Escape");
     await expect(close).toHaveCount(0);

@@ -9,7 +9,7 @@ import type { PanelSize } from "./layout";
 import type { LiveVoice } from "./use-voice";
 
 const BARS = ["a", "b", "c", "d", "e"];
-export const VOICE_PILL = "rk-glass-control h-capsule gap-3 rounded-full p-0.5";
+export const VOICE_PILL = "h-capsule gap-3 rounded-full p-0.5";
 export const VOICE_PILL_AVATAR = "*:bg-avatar-disc";
 const PILL_BUTTON =
   "app-no-drag relative size-8 animate-arrive border-0 after:absolute after:-inset-1.5";
@@ -56,10 +56,11 @@ export function DetachedVoicePill({
       aria-live="off"
       onKeyDown={closeDialog}
       className={cn(
-        "rk-voice-room pointer-events-none absolute inset-0",
-        dialog ? "z-60" : "z-45",
-        beside && "lg:pe-panel",
-        beside === "wide" && "xl:pe-panel-wide",
+        "pointer-events-none inset-0",
+        // Without `rk-voice-room` it stays on the row under the header, which dialogs leave free.
+        dialog ? "fixed z-60" : "rk-voice-room absolute z-45",
+        !dialog && beside && "lg:pe-panel",
+        !dialog && beside === "wide" && "xl:pe-panel-wide",
       )}
     >
       {voice && bot ? (
@@ -68,8 +69,10 @@ export function DetachedVoicePill({
           <div
             ref={pillRef}
             data-testid="voice-pill"
+            data-theme={dialog?.theme}
             className={cn(
               VOICE_PILL,
+              dialog ? "rk-glass-list" : "rk-glass-control",
               "app-no-drag pointer-events-auto flex min-w-0 max-w-voice-pill items-center",
             )}
           >

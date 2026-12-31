@@ -46,8 +46,8 @@ Rejected: the session inside a React effect (its resources would follow renders,
 - Where the column leaves the conversation's title about 160 px beside it: centred in the header's row. A long title stops before it.
 - Everywhere else, and always at phone width: the row under it, and the page starts lower.
 - It is centred on the column, so its horizontal place follows the list and the panel. It does not move there with an animation yet.
-- It stays above every dialog, sheet and panel, the same element at the same place, even over its own conversation. Dialogs report themselves through `DialogCompanion` in `packages/ui-web`.
-- A dialog stands in the room left under the pill's lower row. What takes the whole screen (image viewer, exchange between bots, phone-width Settings, Customize and bot page) keeps its header at the top and starts its content under the pill; the viewer's actions go there too.
+- It stays above every dialog, sheet and panel, the same element, even over its own conversation. While a dialog is open it is centred on the window, as the dialog is, on the row under the header at every width, and its fill is nearly opaque: with the usual glass, the veil made it look disabled. Over the image viewer, black in both themes, it takes the dark theme. Dialogs report themselves through `DialogCompanion` in `packages/ui-web`.
+- A dialog stands in the room left under the pill's lower row. What takes the whole screen (image viewer, exchange between bots, phone-width Settings, Customize and bot page) keeps its header at the top and starts its content under the pill; at phone width the viewer's actions go there too.
 - Tab goes from the dialog's last control to the pill and back. Escape on the pill closes the topmost dialog only. The avatar and name close every dialog, unless one refuses, as Settings does while it saves.
 - 356 px wide at most, about 180 for the name, then the name is cut. At least 16 px from other controls.
 
