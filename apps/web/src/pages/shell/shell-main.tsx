@@ -360,7 +360,7 @@ export function ShellMain({
                 dictationTranscribe={Boolean(voiceStatus?.transcribe)}
                 onVoice={voice.canOpenLive ? openLiveVoice : undefined}
                 voiceOn={voiceOn}
-                voiceDiscRef={voice.voiceDiscRef}
+                composerFocusRef={voice.composerFocusRef}
                 replyTarget={draft.activeReplyTarget}
                 replyTargetName={draft.replyTargetName}
                 onClearReply={() => setReplyTarget(null)}

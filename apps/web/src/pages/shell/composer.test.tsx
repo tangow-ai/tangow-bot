@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import type { ComponentProps, ReactNode, Ref } from "react";
-import { act, forwardRef } from "react";
+import { act, createRef, forwardRef } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -522,6 +522,17 @@ describe("Composer while a bot runs", () => {
     const on = mount({ voiceOn: true });
     expect(queryButton(on.container, "Dictate")).toBeNull();
     unmount(on.root, on.container);
+  });
+
+  it.each([
+    ["the voice disc at rest", {}, "Voice"],
+    ["the message field while a bot runs", { running: true }, "Message Maya"],
+  ])("takes focus back on %s", (_where, change, label) => {
+    const composerFocusRef: ComponentProps<typeof Composer>["composerFocusRef"] = createRef();
+    const { container, root } = mount({ onVoice: vi.fn(), composerFocusRef, ...change });
+    act(() => composerFocusRef.current?.focus());
+    expect(document.activeElement?.getAttribute("aria-label")).toBe(label);
+    unmount(root, container);
   });
 });
 

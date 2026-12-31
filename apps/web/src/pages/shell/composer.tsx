@@ -14,8 +14,8 @@ import {
 import type { ComposerShellProps, ComposerState } from "@tangow/ui-web";
 import { Button, ComposerShell, cn, StopContour } from "@tangow/ui-web";
 import { ArrowUp, AudioLines } from "lucide-react";
-import type { ClipboardEvent, KeyboardEvent, ReactNode, RefObject } from "react";
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { ClipboardEvent, KeyboardEvent, ReactNode, Ref, RefObject } from "react";
+import { memo, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { isFilePaste } from "../../lib/pending-attachments";
 import type { MessageItem } from "../../lib/thread-items";
 import type { PreviewLink } from "./composer-attachments";
@@ -55,7 +55,7 @@ export const Composer = memo(function Composer({
   dictationTranscribe,
   onVoice,
   voiceOn,
-  voiceDiscRef,
+  composerFocusRef,
   replyTarget,
   replyTargetName,
   onClearReply,
@@ -107,7 +107,8 @@ export const Composer = memo(function Composer({
   dictationTranscribe?: boolean;
   onVoice?: () => void;
   voiceOn?: boolean;
-  voiceDiscRef?: RefObject<HTMLButtonElement | null>;
+  /** Takes focus back once the voice ends: on the disc, or on the message field when it is not there. */
+  composerFocusRef?: Ref<Pick<HTMLElement, "focus">>;
   replyTarget?: MessageItem | null;
   replyTargetName?: string;
   onClearReply?: () => void;
@@ -140,6 +141,10 @@ export const Composer = memo(function Composer({
   const [selectedMentions, setSelectedMentions] = useState<ComposerMention[]>([]);
   const [selection, setSelection] = useState<readonly [number, number]>([0, 0]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const voiceDiscRef = useRef<HTMLButtonElement>(null);
+  useImperativeHandle(composerFocusRef, () => ({
+    focus: () => (voiceDiscRef.current ?? textareaRef.current)?.focus(),
+  }));
   const mirrorRef = useRef<HTMLDivElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const segments = composerSegments(draft, selectedMentions, selectedSkill);
