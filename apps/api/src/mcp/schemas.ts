@@ -375,7 +375,7 @@ export const messages = z.object({
   messages: z.array(
     z.object({
       id,
-      from: z.enum(["user", "bot"]),
+      from: z.enum(["user", "bot", "voice"]),
       text: z.string(),
       attachments: z.array(z.string()).optional(),
       at: z.string(),

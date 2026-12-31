@@ -265,6 +265,45 @@ it.each(["person", "bot", "archive", "space"])(
   },
 );
 
+it("names the voice as the author of what it said alone", async () => {
+  const { sessionId } = await prisma.thread.findUniqueOrThrow({ where: { id: "local" } });
+  const payload = { voice: true, blocks: [{ kind: "text", text: "Lisbon is sunny" }] };
+  await prisma.sessionEntry.createMany({
+    data: [
+      {
+        id: "asked",
+        sessionId,
+        createdAt: stamp(200),
+        seq: 500,
+        type: "user.message",
+        payload: { ...payload, source: "app" },
+      },
+      {
+        id: "spoken",
+        sessionId,
+        createdAt: stamp(201),
+        seq: 501,
+        type: "bot.text",
+        botId: "local",
+        payload,
+      },
+    ],
+  });
+  onTestFinished(async () => {
+    await prisma.sessionEntry.deleteMany({ where: { id: { in: ["asked", "spoken"] } } });
+  });
+  const access = { ...(await scope()), botIds: ["local"] };
+  const grep = (from?: string) =>
+    searchMemory(prisma, access, "memory_grep", { in: "conversations", pattern: "Lisbon", from });
+  const reply = expect.objectContaining({ id: "spoken", author: "voice (local)" });
+  expect(await grep()).toMatchObject({
+    lines: [reply, { id: "asked", author: "person (local)", voice: true }],
+  });
+  const read = await searchMemory(prisma, access, "memory_read", { id: "spoken" });
+  expect(read).toEqual({ sources: [expect.not.objectContaining({ voice: true })] });
+  expect(await grep("bot")).toMatchObject({ lines: [] });
+});
+
 it("recalls shared channels and lets only the primary bot search all the person's channels", async () => {
   await channel("joint", "home", "person", ["main", "shared"]);
   await channel("solo", "home", "person", ["local"]);

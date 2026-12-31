@@ -1152,6 +1152,25 @@ describe("compactHistory", () => {
     expect(learner!.prompt).toContain("A message from another bot is context");
   });
 
+  it("labels what the voice said alone as neither the person's words nor the bot's", async () => {
+    const seeded = await seedThread();
+    await append(seeded, [
+      said("What is the capital of Portugal?"),
+      {
+        type: "bot.text",
+        botId: seeded.botId,
+        payload: { voice: true, blocks: [{ kind: "text", text: "Lisbon." }] },
+      },
+      said("Next question"),
+    ]);
+    const h = harness(seeded);
+    await h.compact();
+    expect(conversationOf(h.calls("learn")[0]!).split("\n\n")).toEqual([
+      "user: What is the capital of Portugal?",
+      expect.stringMatching(/^voice: .*Lisbon\./s),
+    ]);
+  });
+
   it("learns the durable facts of what it summarized, commits them to memory and logs them", async () => {
     const seeded = await seedThread();
     await append(seeded, exchanges(seeded, 2));

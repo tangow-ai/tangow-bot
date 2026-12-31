@@ -547,8 +547,13 @@ export function formatCompactionTranscript(
         : [],
     ),
   );
+  const voiceReplies = new Set<string>(
+    entries.flatMap((entry) => (entry.type === "bot.text" && entry.payload.voice ? entry.id : [])),
+  );
+  const speaker = (id = "") =>
+    personMessages.has(id) ? "user" : voiceReplies.has(id) ? "voice" : "bot";
   return turns
-    .map((turn) => `${turn.id && personMessages.has(turn.id) ? "user" : "bot"}: ${turn.content}`)
+    .map((turn) => `${speaker(turn.id)}: ${turn.content}`)
     .join("\n\n")
     .slice(0, MAX_TRANSCRIPT_CHARS);
 }

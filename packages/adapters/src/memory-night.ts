@@ -34,6 +34,7 @@ import {
   readableMemoryGroups,
   visibleObservations,
   voiceMessage,
+  voiceReply,
 } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import { localIso } from "./current-time.js";
@@ -182,7 +183,8 @@ async function messages(
         CASE WHEN e.type = 'assistant.text' AND e.payload->>'toPerson' = 'true'
           THEN NULL ELSE e."runId" END AS "runId",
         COALESCE(e.payload->>'authorId', t."userId") AS "authorId", b.name,
-        CASE WHEN ${channel ? channelPersonMessage : personMessage} THEN 'person' WHEN e.type = 'user.message' THEN 'external' ELSE 'bot' END AS author
+        CASE WHEN ${channel ? channelPersonMessage : personMessage} THEN 'person' WHEN e.type = 'user.message' THEN 'external'
+          WHEN ${voiceReply} THEN 'voice' ELSE 'bot' END AS author
       FROM session_entries e JOIN threads t ON t."sessionId" = e."sessionId"
       LEFT JOIN bots b ON b.id = e."botId"
       WHERE t."userId" = ${scope.userId} AND ${thread} AND e."sessionId" = ${scope.sessionId}
