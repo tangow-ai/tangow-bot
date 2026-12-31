@@ -1,0 +1,186 @@
+import { createRouterClient } from "@orpc/server";
+import type { LiveVoiceEvent } from "@tangow/adapter-kit";
+import { InMemoryJobQueue, ScriptedVoiceProvider } from "@tangow/adapters";
+import { SessionId } from "@tangow/contracts";
+import {
+  appendRunFinishedInTransaction,
+  appendSessionEntryInTransaction,
+  createThreadEvents,
+  selectSpaceVoicePreference,
+} from "@tangow/db";
+import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { workerFixture } from "../../../packages/adapters/src/worker-fixture.test-support.js";
+import type { RouterDeps } from "./router.js";
+import { createRouter } from "./router.js";
+import { createLiveVoiceSessions } from "./voice-live.js";
+
+const sdpOffer = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
+const ended = { done: false, value: { type: "ended", reason: "failure" } };
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
+
+async function setup({ connected = true, hangingClose = false } = {}) {
+  vi.stubEnv("AGENT_RUNTIME", "scripted");
+  const database = await openPgliteDatabase();
+  onTestFinished(() => database.close());
+  const { prisma } = database;
+  const owner = workerFixture(prisma);
+  await owner.seedOwner();
+  const spaceId = await owner.seedSpace();
+  await owner.seedMembership(spaceId);
+  const bot = await owner.seedBot(spaceId, null);
+  const actor = {
+    spaceId,
+    userId: owner.userId,
+    email: "owner@example.test",
+    isDeploymentOwner: false,
+  };
+  if (connected) {
+    const userId = owner.userId;
+    const secret = await prisma.secret.create({
+      data: { id: "voice-secret", userId, spaceId: null, kind: "voice", ciphertext: "fixture" },
+    });
+    const credential = await prisma.userVoiceCredential.create({
+      data: { userId, provider: "scripted", secretId: secret.id },
+    });
+    await selectSpaceVoicePreference(prisma, actor, credential.id, "alloy-test");
+  }
+  const jobs = new InMemoryJobQueue();
+  onTestFinished(() => jobs.close());
+
+  let push!: (event: LiveVoiceEvent) => void;
+  const answer = vi.fn();
+  const close = vi.fn();
+  const provider = new ScriptedVoiceProvider((emit) => {
+    push = emit;
+  }, answer);
+  const opened = vi.spyOn(provider, "openLiveSession");
+  const liveVoice = createLiveVoiceSessions(prisma, async (input, context) => {
+    const session = await provider.openLiveSession(
+      {
+        credential: { kind: "api-key", token: "fixture" },
+        instructions: "",
+        sdpOffer: input.sdpOffer,
+      },
+      context,
+    );
+    return {
+      ...session,
+      async close() {
+        close();
+        await session.close();
+        if (hangingClose) await new Promise<void>(() => {});
+      },
+    };
+  });
+  const router = createRouter({
+    prisma,
+    jobs,
+    events: createThreadEvents(prisma, undefined, { catchUpMs: 10 }),
+    env: { agentRuntime: "scripted" },
+    liveVoice,
+  } as RouterDeps);
+  const controller = new AbortController();
+  onTestFinished(() => controller.abort());
+  const client = createRouterClient(router, { context: { actor, signal: controller.signal } });
+  async function open() {
+    const stream = await client.voice.live({ botId: bot.id, sdpOffer });
+    expect(await stream.next()).toEqual({
+      done: false,
+      value: { type: "ready", sdpAnswer: "scripted-answer" },
+    });
+    return stream;
+  }
+  function say(text: string) {
+    push({ type: "speech" });
+    push({ type: "request", id: "request", text });
+  }
+  return { prisma, bot, client, open, opened, say, answer, close, controller, liveVoice, jobs };
+}
+
+it("sends a spoken request to the bot and speaks its reply", async () => {
+  const { prisma, client, open, say, answer, bot } = await setup();
+  expect(await client.voice.status()).toMatchObject({ live: true });
+  await open();
+  say("Check my list");
+  const run = await vi.waitFor(() => prisma.run.findFirstOrThrow({ where: { botId: bot.id } }));
+  await prisma.$transaction(async (tx) => {
+    await appendSessionEntryInTransaction(tx, {
+      type: "assistant.text",
+      botId: bot.id,
+      runId: run.id,
+      sessionId: SessionId.parse(run.sessionId),
+      payload: { blocks: [{ kind: "text", text: "All done." }] },
+    });
+    await tx.run.update({ where: { id: run.id }, data: { status: "completed" } });
+    await appendRunFinishedInTransaction(tx, run.id, { status: "completed" });
+  });
+  await vi.waitFor(() => expect(answer).toHaveBeenCalledWith("request", "All done."));
+});
+
+it("closes the provider when the app disconnects", async () => {
+  const { open, controller, close } = await setup();
+  const stream = await open();
+  controller.abort();
+  expect(await stream.next()).toMatchObject({ done: true });
+  expect(close).toHaveBeenCalled();
+});
+
+it.each([
+  ["no voice is connected", { connected: false }, "scripted"],
+  ["the scripted provider is off", {}, "pi"],
+])("offers and opens nothing when %s", async (_, options, runtime) => {
+  const { client, bot, opened } = await setup(options);
+  vi.stubEnv("AGENT_RUNTIME", runtime);
+  expect(await client.voice.status()).toMatchObject({ live: false });
+  await expect(client.voice.live({ botId: bot.id, sdpOffer })).rejects.toMatchObject({
+    code: "BAD_REQUEST",
+  });
+  expect(opened).not.toHaveBeenCalled();
+});
+
+it("refuses a bot that is not the person's", async () => {
+  const { prisma, bot, client, opened } = await setup();
+  const other = workerFixture(prisma);
+  await other.seedOwner();
+  const theirs = await other.seedBot(bot.spaceId, null, other.userId);
+  await expect(client.voice.live({ botId: theirs.id, sdpOffer })).rejects.toMatchObject({
+    code: "NOT_FOUND",
+  });
+  expect(opened).not.toHaveBeenCalled();
+});
+
+it("ends sessions on shutdown even when the provider never closes", async () => {
+  const { open, liveVoice } = await setup({ hangingClose: true });
+  const stream = await open();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const stopped = liveVoice.shutdown();
+  expect(await stream.next()).toEqual(ended);
+  await vi.advanceTimersByTimeAsync(2_000);
+  await stopped;
+});
+
+it("waits for a send in flight before shutdown completes", async () => {
+  const { open, say, liveVoice, jobs } = await setup();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const enqueue = vi.spyOn(jobs, "enqueue").mockImplementation(() => held);
+  const stream = await open();
+  say("Check my list");
+  await vi.waitFor(() => expect(enqueue).toHaveBeenCalled());
+  let stopped = false;
+  const shutdown = liveVoice.shutdown().then(() => {
+    stopped = true;
+  });
+  expect(await stream.next()).toEqual(ended);
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(stopped).toBe(false);
+  release();
+  await shutdown;
+});

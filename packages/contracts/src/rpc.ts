@@ -1130,6 +1130,7 @@ export const appContract = {
   voice: {
     catalog: oc.output(z.array(VoiceCatalogEntrySchema)),
     status: oc.output(VoiceStatusSchema),
+    live: liveVoiceContract,
     credentials: oc.output(z.array(VoiceCredentialSchema)),
     connect: oc
       .input(

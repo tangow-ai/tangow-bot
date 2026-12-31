@@ -1375,6 +1375,7 @@ export const VoiceStatusSchema = z.object({
   configured: z.boolean(),
   ready: z.boolean(),
   transcribe: z.boolean(),
+  live: z.boolean(),
   provider: z.string().nullable(),
   voiceId: z.string(),
 });

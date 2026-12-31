@@ -303,6 +303,7 @@ import {
 import {
   disconnectVoiceCredential,
   listVoiceCatalog,
+  liveVoiceAvailable,
   loadDefaultVoiceCredential,
   loadVoiceCredential,
   persistVoiceCredential,
@@ -311,6 +312,8 @@ import {
   toVoiceStatus,
   voiceContext,
 } from "./voice.js";
+import type { createLiveVoiceSessions } from "./voice-live.js";
+import { voiceLoop } from "./voice-loop.js";
 import { loadWebhookSecret, WEBHOOK_SECRET_KIND } from "./webhook-inbound.js";
 
 const MAX_COMPUTER_TEXT_FILE_BYTES = 2 * 1024 * 1024;
@@ -475,6 +478,7 @@ export interface RouterDeps {
   memory: MemoryStore;
   home: AgentHomeStore;
   secrets: EncryptedSecretStore;
+  liveVoice: ReturnType<typeof createLiveVoiceSessions>;
   oauthLogins: PiOAuthLogins;
   harnessLogins: ClaudeCodeLogins;
   decisionProviders: DecisionProviderResolver;
@@ -5156,6 +5160,17 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       status: authed.voice.status.handler(async ({ context }) => {
         const cred = await findDefaultVoiceCredential(deps.prisma, context.actor);
         return toVoiceStatus(cred);
+      }),
+      live: authed.voice.live.handler(async ({ context, input }) => {
+        const cred = await findDefaultVoiceCredential(deps.prisma, context.actor);
+        if (!liveVoiceAvailable(cred)) throw new ORPCError("BAD_REQUEST");
+        const stream = await deps.liveVoice.start(
+          context.actor,
+          input,
+          context.signal ?? new AbortController().signal,
+          voiceLoop(deps, deps.liveVoice.tracked(sendVoiceMessage)),
+        );
+        return stream.values();
       }),
       credentials: authed.voice.credentials.handler(async ({ context }) => {
         const rows = await deps.prisma.userVoiceCredential.findMany({

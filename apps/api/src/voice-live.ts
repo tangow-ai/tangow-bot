@@ -10,16 +10,31 @@ import {
 } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
 import { createRepos, IsolationError } from "@tangow/db";
+import type { sendVoiceMessage } from "./router.js";
+import { settleWithTimeout } from "./team-chat-startup.js";
 import { voiceContext } from "./voice.js";
 import type { voiceLoop } from "./voice-loop.js";
 
 const IDLE_MS = 2 * 60_000;
+const CLOSE_TIMEOUT_MS = 2_000;
 type Reason = Extract<LiveVoiceStreamEvent, { type: "ended" }>["reason"];
 type Open = (input: LiveVoiceInput, context: AdapterContext) => Promise<LiveVoiceSession>;
 
 export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
   const active = new Map<string, (reason: Reason) => Promise<void>>();
+  const sends = new Set<ReturnType<typeof sendVoiceMessage>>();
   let shuttingDown = false;
+
+  /** A send outlives its session, so shutdown has to wait for it before the database closes. */
+  function tracked(send: typeof sendVoiceMessage): typeof sendVoiceMessage {
+    return (...args) => {
+      const sent = send(...args);
+      sends.add(sent);
+      const done = () => sends.delete(sent);
+      void sent.then(done, done);
+      return sent;
+    };
+  }
 
   async function start(
     actor: Actor,
@@ -109,8 +124,10 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
 
   async function shutdown() {
     shuttingDown = true;
-    await Promise.all([...active.values()].map((stop) => stop("failure")));
+    const closing = [...active.values()].map((stop) => stop("failure"));
+    await settleWithTimeout(Promise.all(closing), CLOSE_TIMEOUT_MS);
+    await Promise.allSettled(sends);
   }
 
-  return { start, shutdown };
+  return { start, tracked, shutdown };
 }
