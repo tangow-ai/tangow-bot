@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  liveVoiceReply,
   narrateTool,
   speakable,
   speechFromBlocks,
@@ -186,5 +187,43 @@ describe("spokenDecision", () => {
     expect(spokenDecision("No thanks")).toBe("no");
     expect(spokenDecision("I'm sure that's fine, go look at the logs")).toBeNull();
     expect(spokenDecision("")).toBeNull();
+  });
+});
+
+describe("liveVoiceReply", () => {
+  it("renders a list, table, link and code as speech before applying the limit", () => {
+    expect(
+      liveVoiceReply([
+        { kind: "text", text: "- Apples\n- Pears" },
+        { kind: "text", text: "| Fruit | Count |\n| --- | --- |\n| Apples | Two |" },
+        { kind: "text", text: "See [details](https://example.com)" },
+        { kind: "text", text: `\`\`\`ts\n${"const x = 1;\n".repeat(150)}\`\`\`` },
+      ]),
+    ).toMatch(
+      /^Apples\. Pears\. Fruit, Count[. ]*Apples, Two\. See details\. \(a TypeScript code block\)$/,
+    );
+  });
+
+  it("keeps a short answer intact", () => {
+    expect(liveVoiceReply([{ kind: "text", text: "All done!" }])).toBe("All done!");
+  });
+
+  it("stays silent for an empty reply", () => {
+    expect(liveVoiceReply([])).toBe("");
+  });
+
+  it("keeps the last complete sentence that leaves room for the referral", () => {
+    const prefix = "Ready. ".repeat(209).trim();
+    expect(
+      liveVoiceReply([
+        { kind: "text", text: `${prefix} Another complete sentence. More details follow.` },
+      ]),
+    ).toBe(`${prefix} The rest is in the thread.`);
+  });
+
+  it("refers to the thread alone when even the first sentence is too long", () => {
+    expect(liveVoiceReply([{ kind: "text", text: `${"word ".repeat(301)}done.` }])).toBe(
+      "The rest is in the thread.",
+    );
   });
 });

@@ -210,6 +210,21 @@ export function speechFromBlocks(blocks: MessageBlock[]): string {
     .join("\n");
 }
 
+export function liveVoiceReply(blocks: MessageBlock[]): string {
+  const text = speakable(speechFromBlocks(blocks));
+  const limit = 1500;
+  if (text.length <= limit) return text;
+
+  const referral = "The rest is in the thread.";
+  let end = 0;
+  for (const match of text.matchAll(BOUNDARY)) {
+    const next = match.index + match[0].length;
+    if (next + referral.length > limit) break;
+    end = next;
+  }
+  return text.slice(0, end) + referral;
+}
+
 const YES = /^(yes|yeah|yep|yup|ok|okay|sure|do it|go ahead|approve|confirmed|affirmative)\b/i;
 const NO = /^(no|nope|nah|cancel|stop|don't|do not|reject|deny|negative)\b/i;
 
