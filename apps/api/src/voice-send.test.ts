@@ -141,29 +141,38 @@ async function conversation(
   const { deps, prisma, bot, actor, owner } = data ?? (await setup());
   const answers: [string, string][] = [];
   let push!: (event: LiveVoiceEvent) => void;
-  const provider = new ScriptedVoiceProvider(
-    (emit) => {
-      push = emit;
-    },
-    (id, text) => answers.push([id, text]),
-  );
-  const sessions = createLiveVoiceSessions(prisma, (input, context) =>
-    provider.openLiveSession(
+  const provider = new ScriptedVoiceProvider((emit) => {
+    push = emit;
+  });
+  const sessions = createLiveVoiceSessions(prisma, async (input, context) => {
+    const session = await provider.openLiveSession(
       {
         credential: { kind: "api-key", token: "fixture" },
         instructions: "",
         sdpOffer: input.sdpOffer,
       },
       context,
-    ),
-  );
+    );
+    return {
+      ...session,
+      async answer(id, text) {
+        answers.push([id, text]);
+        await session.answer(id, text);
+      },
+    };
+  });
+  let working!: () => boolean;
   const controller = new AbortController();
   onTestFinished(() => controller.abort());
   const stream = await sessions.start(
     actor,
     { botId: bot.id, sdpOffer: "m=audio 9 RTP/AVP 0" },
     controller.signal,
-    voiceLoop(deps, send),
+    (...args) => {
+      const loop = voiceLoop(deps, send)(...args);
+      working = loop.isWorking;
+      return loop;
+    },
   );
   await stream.getReader().read();
   function request(id: string, text = "Check my list") {
@@ -211,7 +220,20 @@ async function conversation(
       }),
     );
   }
-  return { request, sent, finish, ask, answers, push, controller, prisma, owner, bot };
+  return {
+    working,
+    events: deps.events,
+    request,
+    sent,
+    finish,
+    ask,
+    answers,
+    push,
+    controller,
+    prisma,
+    owner,
+    bot,
+  };
 }
 
 it("sends before the turn, consumes speech once and answers the oldest joined request", async () => {
@@ -253,7 +275,7 @@ it("refers a draft to the screen without the body and answers again after comple
   });
   await vi.waitFor(() =>
     expect(answers).toEqual([
-      ["mail", "Review sending Agenda to reader@example.test on the screen."],
+      ["mail", "Send Agenda to reader@example.test. Review on the screen."],
     ]),
   );
   await finish(run.id, [{ kind: "text", text: "Sent." }]);
@@ -266,7 +288,7 @@ it("never writes or repeats a spoken secret while a card waits", async () => {
   await ask(run.id, { kind: "ask", input: "secret", purpose: "password", text: "Password" });
   request("secret", "private input");
   await vi.waitFor(() =>
-    expect(answers).toEqual([["secret", "Enter the password on the screen."]]),
+    expect(answers).toEqual([["secret", "Password. Enter the password on the screen."]]),
   );
   expect(await prisma.sessionEntry.count({ where: { type: "user.message" } })).toBe(0);
 });
@@ -293,6 +315,7 @@ it("leaves a late question waiting in the thread after disconnect", async () => 
   request("a");
   const run = await sent();
   controller.abort();
+  expect((await prisma.run.findUniqueOrThrow({ where: { id: run.id } })).status).toBe("queued");
   await ask(run.id, { kind: "ask", text: "Which day?" });
   expect((await latestRunAsk(prisma, run.id))?.block.text).toBe("Which day?");
   expect(answers).toEqual([]);
@@ -371,4 +394,83 @@ it("reports a refused send and accepts the next request without retrying", async
   request("second");
   await sent();
   expect(send).toHaveBeenCalledTimes(2);
+});
+
+it("follows unread steering through finalization and keeps the oldest moved request", async () => {
+  const { request, sent, prisma, owner, events, working, answers, finish } = await conversation();
+  request("first");
+  const run = await sent();
+  await prisma.run.update({
+    where: { id: run.id },
+    data: { status: "running", leaseOwner: "worker", leaseFence: 1 },
+  });
+  const attempt = await owner.seedAttempt(run.id);
+  request("second", "Also tomorrow");
+  request("third", "And Friday");
+  await sent(3);
+  const result = await events.finalizeRun({
+    spaceId: run.spaceId,
+    botId: run.botId,
+    threadId: run.threadId,
+    runId: run.id,
+    taskId: run.taskId,
+    attemptId: attempt.id,
+    leaseOwner: "worker",
+    leaseFence: 1,
+    outcome: "completed",
+    blocks: [{ kind: "text", text: "Answer one." }],
+  });
+  if (result === false || !result.continuationRunId) throw new Error("Missing continuation");
+  await vi.waitFor(() => expect(answers).toEqual([["first", "Answer one."]]));
+  expect(working()).toBe(true);
+  await finish(result.continuationRunId, [{ kind: "text", text: "Answer two." }]);
+  await vi.waitFor(() => expect(answers[1]).toEqual(["second", "Answer two."]));
+});
+
+it("announces takeover once and stops counting it as work", async () => {
+  const { request, sent, events, prisma, working, answers, finish } = await conversation();
+  request("a");
+  const run = await sent();
+  await prisma.run.update({ where: { id: run.id }, data: { status: "waiting_takeover" } });
+  await events.append({
+    threadId: run.threadId,
+    spaceId: run.spaceId,
+    botId: run.botId,
+    runId: run.id,
+    type: "computer.takeover.requested",
+    payload: { reason: "Sign in to Mail" },
+  });
+  await vi.waitFor(() =>
+    expect(answers).toEqual([["a", "Sign in to Mail. Take over on the screen."]]),
+  );
+  expect(working()).toBe(false);
+  await finish(run.id, []);
+  await vi.waitFor(() => expect(answers[1]).toEqual(["a", "The result is in the thread."]));
+});
+
+it("cleans and bounds a long question without losing the screen instruction", async () => {
+  const { request, sent, ask, answers } = await conversation();
+  request("a");
+  const run = await sent();
+  await ask(run.id, { kind: "ask", text: `**Which** https://example.test ${"x".repeat(20000)}` });
+  await vi.waitFor(() => expect(answers.length).toBe(1));
+  expect(answers[0][1].length).toBeLessThanOrEqual(1500);
+  expect(answers[0][1]).toMatch(/^Which a link .*Answer on the screen\.$/);
+});
+
+it("reports a missing card and then a stop without claiming failure", async () => {
+  const { request, sent, prisma, events, answers } = await conversation();
+  request("a");
+  const run = await sent();
+  const target = { threadId: run.threadId, spaceId: run.spaceId, botId: run.botId, runId: run.id };
+  await prisma.run.update({ where: { id: run.id }, data: { status: "waiting_input" } });
+  await events.append({ ...target, type: "thread.ask", payload: {} });
+  await vi.waitFor(() =>
+    expect(answers[0]).toEqual(["a", "The bot is waiting for you on the screen."]),
+  );
+  await prisma.$transaction(async (tx) => {
+    await appendRunFinishedInTransaction(tx, run.id, { status: "cancelled" });
+    await tx.run.update({ where: { id: run.id }, data: { status: "cancelled" } });
+  });
+  await vi.waitFor(() => expect(answers[1]).toEqual(["a", "The run was stopped."]));
 });
