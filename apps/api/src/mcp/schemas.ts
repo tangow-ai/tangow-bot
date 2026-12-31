@@ -45,7 +45,7 @@ const channelBots = z.array(z.string().min(1)).min(GROUP_MEMBER_MIN).max(GROUP_M
 export const TOOLS = {
   ask_memory: {
     description:
-      "Ask what Tangow knows about the person: a search agent looks through their saved memories and their past conversations with their bots, in all their spaces, and returns an answer with its sources. Use it for any question about their preferences, people, projects, plans or past decisions. Takes up to 45 seconds. For what one bot just said, use read_messages.",
+      "Ask what Tangow knows about the person: a search agent looks through their saved memories and their past conversations with their bots, in all their spaces, and returns an answer with its sources. If the search is incomplete, say so and avoid claiming anything is missing. Use it for any question about their preferences, people, projects, plans or past decisions. Takes up to 45 seconds. For what a named bot said, use read_messages first.",
     annotations: read,
     input: z.strictObject({
       question: z
@@ -76,7 +76,7 @@ export const TOOLS = {
   },
   send_message: {
     description:
-      "Send text to the primary bot, or answer its pending question. Use a new requestId per message and reuse it only to retry the same text. If busy, try later.",
+      "Send text to the primary bot, or answer its pending question. Use a fresh random UUID as requestId for each message. Reuse it only to retry the same send. If busy, try later.",
     annotations: { ...create, idempotentHint: true, openWorldHint: true },
     input: z.strictObject({
       text: z.string().max(32000).regex(/\S/),
