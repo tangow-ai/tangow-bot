@@ -6809,7 +6809,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
             );
           };
           const opensWithMessages =
-            canSteer && freshHarness && run.routineId == null && !backgroundHelper;
+            canSteer &&
+            nativeLoop &&
+            persistence?.start.mode !== "resume" &&
+            run.routineId == null &&
+            !backgroundHelper;
           const acts = historyEntries.filter(
             (entry) => entry.runId === runId && RUN_ACTS.has(entry.type),
           );
@@ -6821,7 +6825,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
           const openingMessages = opensWithMessages
             ? await claimSteering(readBefore.map((message) => message.id))
             : [];
-          const deliveredIds = [...readBefore, ...openingMessages].map((message) => message.id);
+          const claimedBeforePause =
+            persistence?.start.mode === "resume"
+              ? receivedSteering.filter((row) => row.claimedAt)
+              : [];
+          const deliveredIds = [...claimedBeforePause, ...readBefore, ...openingMessages].map(
+            (message) => message.id,
+          );
           const readBeforeFiles = await loadAttachments(
             historyEntries.flatMap((entry) =>
               entry.type === "user.message" &&
