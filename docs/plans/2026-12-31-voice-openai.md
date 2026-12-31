@@ -150,7 +150,7 @@ Measured in one French session with this text and synthetic speech:
 - The voice still says it is the provider's assistant when asked who it is (1 of 1).
 - It still answers that it does not know, instead of delegating, when asked about something the person may have told the bot (2 of 2).
 - It kept the backend's form of address and sent the person to the screen.
-- It said all three appointments and the conflict, in four sentences instead of three, and left out the link.
+- It said all three appointments and the conflict, in five sentences instead of three, and left out the link.
 
 An earlier text, with other words for the same rules, failed the first two in the same way. Another wording will probably not fix them.
 
