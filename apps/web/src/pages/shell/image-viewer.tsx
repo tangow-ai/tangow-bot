@@ -268,7 +268,7 @@ export function ImageViewer({
               })}
             </time>
           </div>
-          <div aria-hidden="true" className="rk-voice-row order-last w-full" />
+          <div aria-hidden="true" className="rk-voice-row order-last w-full max-sm:-mb-7" />
           {actions ? (
             <div className="order-last flex w-full items-center gap-1 sm:order-none sm:w-auto">
               {actions}

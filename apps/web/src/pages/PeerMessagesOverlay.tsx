@@ -161,7 +161,7 @@ export function PeerMessagesOverlay({
           </DialogClose>
         </div>
 
-        <div aria-hidden="true" className="rk-voice-row shrink-0" />
+        <div aria-hidden="true" className="rk-voice-row shrink-0 max-md:-mb-1" />
         {!historyReady ? (
           <div className="grid flex-1 place-items-center px-8 text-center text-[13.5px] text-muted-foreground/80">
             <Trans>Loading…</Trans>

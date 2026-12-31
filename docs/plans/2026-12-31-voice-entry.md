@@ -49,7 +49,7 @@ Rejected: the session inside a React effect (its resources would follow renders,
 - It stays above every dialog, sheet and panel, the same element, even over its own conversation. While a dialog is open it is centred on the window, as the dialog is, on the row under the header at every width, and its fill is nearly opaque: with the usual glass, the veil made it look disabled. Over the image viewer, black in both themes, it takes the dark theme. Dialogs report themselves through `DialogCompanion` in `packages/ui-web`.
 - A dialog stands in the room left under the pill's lower row. What takes the whole screen (image viewer, exchange between bots, phone-width Settings, Customize and bot page) keeps its header at the top and starts its content under the pill; at phone width the viewer's actions go there too.
 - Tab goes from the dialog's last control to the pill and back. Escape on the pill closes the topmost dialog only. The avatar and name close every dialog, unless one refuses, as Settings does while it saves.
-- 356 px wide at most, about 180 for the name, then the name is cut. At phone width it can reach the composer's edges. At least 16 px from other controls.
+- 356 px wide at most, about 180 for the name, then the name is cut. At phone width it stops 16 px from the window's edges, like the dialogs under it, and what a cover shows starts about 24 px under it. The cross of Settings and Customize stands on the axis of the pill's cross. At least 16 px from other controls.
 
 ## The desktop window
 

@@ -252,6 +252,24 @@ async function expectPillClear(page: Page, where: string) {
   expect(shown, `${where}: the title`).toBeGreaterThanOrEqual(Math.min(full, room));
 }
 
+async function expectContentUnderPill(cover: Locator, where: string) {
+  const gap = () =>
+    cover.evaluate((root) => {
+      const pill = document.querySelector('[data-testid="voice-pill"]')!.getBoundingClientRect();
+      const drawn = [...root.querySelectorAll<HTMLElement>("*")].filter((element) => {
+        const { backgroundColor, boxShadow } = getComputedStyle(element);
+        const filled = !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(backgroundColor);
+        const text = [...element.childNodes].some((node) => node.nodeType === 3 && node.nodeValue);
+        const box = element.getBoundingClientRect();
+        if (box.width < 2 || box.height < 2 || box.top < pill.bottom) return false;
+        return text || filled || boxShadow !== "none" || /^(img|svg)$/i.test(element.tagName);
+      });
+      return Math.min(...drawn.map((element) => element.getBoundingClientRect().top)) - pill.bottom;
+    });
+  await expect.poll(gap, where).toBeLessThan(200);
+  expect(Math.abs((await gap()) - 24), where).toBeLessThanOrEqual(2);
+}
+
 async function expectPillRaised(page: Page, where: string) {
   const picture = page.locator('[role="dialog"][data-theme="dark"] img[style]');
   if (await page.getByRole("button", { name: "Close image preview" }).isVisible()) {
@@ -287,6 +305,28 @@ async function expectPillRaised(page: Page, where: string) {
   expect(seen.above, `${where}: the picture`).toBe(true);
   expect(seen.opacity, where).toBeGreaterThan(0.9);
   expect(seen.contrast, where).toBeGreaterThan(7);
+}
+
+async function expectStackedCloseTargets(cross: Locator) {
+  const end = cross.page().getByTestId("voice-pill").getByRole("button", { name: "End voice" });
+  const [above, below] = await Promise.all(
+    [cross, end].map((button) =>
+      button.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const spread = Number.parseFloat(getComputedStyle(element, "::after").top) || 0;
+        return {
+          axis: box.x + box.width / 2,
+          top: box.top + spread,
+          bottom: box.bottom - spread,
+        };
+      }),
+    ),
+  );
+  expect(above!.axis).toBeCloseTo(below!.axis, 0);
+  for (const target of [above!, below!]) {
+    expect(target.bottom - target.top).toBeGreaterThanOrEqual(44);
+  }
+  expect(above!.bottom).toBeLessThanOrEqual(below!.top);
 }
 
 test("the voice follows the person out of its conversation and back", async ({
@@ -386,21 +426,42 @@ test("the voice follows the person out of its conversation and back", async ({
   await expectPillClear(page, "phone list");
   await captureBothThemes(page, testInfo, "detached-phone-list");
   const settings = page.getByTestId("user-settings");
-  for (const section of [undefined, "memory", "usage", "external-agents"] as const) {
+  for (const section of [
+    undefined,
+    "memory",
+    "usage",
+    "providers",
+    "models",
+    "external-agents",
+  ] as const) {
     await openUserSettings(page, section);
     await expect(settings.getByRole("heading").first()).toBeVisible();
     await expectPillClear(page, `phone settings, ${section}`);
+    await expectContentUnderPill(settings, `phone settings, ${section}`);
+    await expectStackedCloseTargets(settings.getByRole("button", { name: /^Close/ }));
     await captureBothThemes(page, testInfo, `detached-phone-settings-${section ?? "list"}`);
     await page.keyboard.press("Escape");
     await expect(settings).toHaveCount(0);
   }
+  await page.getByTestId("user-menu-trigger").click();
+  await page.getByRole("button", { name: "Customize", exact: true }).click();
+  const customize = page.getByRole("dialog", { name: /Customize|Integrations/ });
+  for (const section of ["Customize", "Integrations"]) {
+    if (section !== "Customize") await customize.getByRole("button", { name: section }).click();
+    await expect(customize.getByRole("heading", { name: section, exact: true })).toBeVisible();
+    await expectPillClear(page, `phone ${section}`);
+    await expectContentUnderPill(customize, `phone ${section}`);
+    await expectStackedCloseTargets(customize.getByRole("button", { name: /^Close/ }));
+    await captureBothThemes(page, testInfo, `detached-phone-customize-${section.toLowerCase()}`);
+  }
+  await page.keyboard.press("Escape");
+  await expect(customize).toHaveCount(0);
   await list.getByRole("button", { name: other }).click();
   await expect(page.getByPlaceholder(`Message ${other}`)).toBeVisible();
   await expect(disc).toHaveCount(0);
   await expectPillClear(page, "phone, another bot");
-  const composer = (await page.locator('[data-slot="composer-shell"]').boundingBox())!;
   const wide = (await pill.boundingBox())!;
-  expect([wide.x, wide.width]).toEqual([composer.x, composer.width]);
+  expect([wide.x, wide.width]).toEqual([16, 358]);
   await captureBothThemes(page, testInfo, "detached-phone-other-bot");
   await page.getByRole("link", { name: "Back" }).click();
   await page.getByRole("tab", { name: "Your turn" }).click();
@@ -511,6 +572,11 @@ test("the pill stays above what covers the conversation, and leads back", async 
       await expect(back).toBeVisible();
       await expectPillClear(page, `${cover}, ${width} wide`);
       await expectPillRaised(page, `${cover}, ${width} wide`);
+      if (width === 390) {
+        const box = (await page.getByRole("dialog").boundingBox())!;
+        if (box.x === 0) await expectContentUnderPill(page.getByRole("dialog"), cover);
+        else expect([box.x, box.y, box.width], cover).toEqual([16, 128, 358]);
+      }
       await captureBothThemes(page, testInfo, `detached-cover-${cover}${size}`);
       if (cover === "viewer") {
         await page.keyboard.press("ArrowRight");
@@ -526,6 +592,7 @@ test("the pill stays above what covers the conversation, and leads back", async 
       await panel.getByRole("tab", { name: "Activity" }).click();
       if (width === 390) {
         await expectPillClear(page, "bot page on a phone");
+        await expectContentUnderPill(panel, "bot page on a phone");
         await captureBothThemes(page, testInfo, "detached-cover-bot-page-phone");
       }
       await panel.getByTestId("activity-run").first().click();

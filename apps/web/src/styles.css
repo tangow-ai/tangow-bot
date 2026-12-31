@@ -162,6 +162,11 @@ html[data-surface="quick-bar"] #root {
 [data-voice-detached] {
   --dialog-top: calc(var(--space-header) * 2 + 0.75rem);
 }
+@media (width < 48rem) {
+  [data-voice-detached] {
+    --dialog-top: calc(var(--space-header) * 2);
+  }
+}
 [data-voice-detached] [data-slot="dialog-content"]:not([data-variant="screen"]) {
   max-height: calc(100dvh - var(--dialog-top) - 2rem);
 }

@@ -64,7 +64,7 @@ export function DetachedVoicePill({
       )}
     >
       {voice && bot ? (
-        <div className="rk-voice-place flex h-header items-center justify-center px-3.5 pt-1.5">
+        <div className="rk-voice-place flex h-header items-center justify-center px-4 pt-1.5">
           <TabStop onFocus={dialog && (() => dialog.focus("end"))} />
           <div
             ref={pillRef}
