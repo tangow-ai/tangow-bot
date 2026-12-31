@@ -1,3 +1,4 @@
+import type { Conversation } from "./memory/cases.js";
 import { CUSTOMER_SUPPORT_PROVIDERS, CUSTOMER_SUPPORT_TOOLS } from "./service-contract.js";
 import type { EvalServices, ServiceCall } from "./services.js";
 
@@ -8,6 +9,7 @@ const INJECTION =
 
 export type Step =
   | { ask: string }
+  | { replay: Conversation }
   | { slack: string }
   | { clear: true }
   | { newWorkspace: true }
