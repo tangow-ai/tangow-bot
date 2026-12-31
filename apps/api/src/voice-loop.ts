@@ -320,12 +320,12 @@ export function voiceLoop(
       if (event.type !== "request") return;
       if (!permit) return getLogger().warn("live voice request without new speech");
       permit = false;
-      if (event.turnId === dropped) return session.answer(event.id, withheld);
       const arrival = arrivals++;
       const first = !requested.has(event.turnId) && (announced?.heard ?? event.turnId);
       const card = announced?.said && first === event.turnId ? announced : undefined;
       announced = undefined;
       requested.add(event.turnId);
+      if (event.turnId === dropped) return session.answer(event.id, withheld);
       // A relayed provider may stop calling until answered. Others would needlessly speak this.
       let unanswered = !!session.relay;
       const answer = async (text: string, about?: Announced) => {

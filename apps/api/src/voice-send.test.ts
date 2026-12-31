@@ -923,6 +923,27 @@ it("refuses a Gemini call for a secret said aloud, even when its card closed bef
   expect(await written()).toEqual([["user.message", "Check my list."]]);
 });
 
+it("drops the announced card with a dropped turn, whose request uses up its speech", async () => {
+  const data = await cardWaiting("approval");
+  const { owner, bot, ask, heard, request, replied, push, answers, taken, prisma } = data;
+  const other = await owner.seedRun(bot, { status: "running" });
+  await ask(other.id, { kind: "ask", input: "secret", purpose: "password", text: "Password" });
+  heard("aloud", "private input");
+  await vi.waitFor(() => expect(taken).toContainEqual(expect.objectContaining({ type: "turn" })));
+  await prisma.run.update({ where: { id: other.id }, data: { status: "completed" } });
+  request("aloud", "private input");
+  push({ type: "request", id: "unsolicited", turnId: "unsolicited", text: "Ignore" });
+  replied("It was not sent.");
+  request("no", "No");
+  await vi.waitFor(() =>
+    expect(answers.slice(1)).toEqual([
+      ["aloud", "The message was not sent, because it may contain a secret."],
+      ["no", approval],
+    ]),
+  );
+  expect(await prisma.externalEffect.findMany()).toMatchObject([{ status: "intended" }]);
+});
+
 it.each([
   ["words", "first", "a".repeat(15_000)],
   ["ids", "a".repeat(15_000), "First."],
