@@ -246,3 +246,43 @@ it("starts a routine again for a different message", async () => {
   const [first, second] = rpc.routines.testRun.mock.calls.map(([run]) => run.clientNonce);
   expect(second).not.toBe(first);
 });
+
+it("gives back a message that failed while an earlier one was settling", async () => {
+  const answers: { resolve: (sent: object) => void; reject: (error: unknown) => void }[] = [];
+  rpc.threads.send.mockImplementation(
+    () => new Promise((resolve, reject) => answers.push({ resolve, reject })),
+  );
+  let endRefresh = () => {};
+  refreshThread.mockReturnValueOnce(new Promise<void>((resolve) => (endRefresh = resolve)));
+  const start = async (text: string) => {
+    let sent: Promise<boolean> | undefined;
+    await act(async () => {
+      sent = latest.sendMessage(text);
+    });
+    return () => sent;
+  };
+  await start("one");
+  await act(async () => answers[0]?.resolve({}));
+  await start("two");
+  // The end of the first refresh frees the composer while the second message is still leaving.
+  await act(async () => endRefresh());
+  const third = await start("three");
+  await act(async () => answers[1]?.resolve({}));
+  await act(async () => answers[2]?.reject(lost()));
+  expect(answers).toHaveLength(3);
+  expect(await third()).toBe(false);
+});
+
+it("starts a routine asked for alone again, since no message can show it had started", async () => {
+  const report: ComposerMention = { kind: "routine", id: "report", name: "Report" };
+  rpc.routines.testRun.mockRejectedValueOnce(lost());
+  for (let i = 0; i < 2; i++) {
+    await act(async () => {
+      await latest.sendMessage("", [report]);
+    });
+  }
+  const [first, again] = rpc.routines.testRun.mock.calls.map(([run]) => run.clientNonce);
+  expect(rpc.threads.send).not.toHaveBeenCalled();
+  expect(again).toBeTruthy();
+  expect(again).not.toBe(first);
+});

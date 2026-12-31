@@ -19,9 +19,10 @@ import type { CardAnswerTarget, MessageItem } from "../../lib/thread-items";
 import {
   newClientNonce,
   sendDeadline,
+  unlessArrived,
   uploadDeadline,
-  useSendNonce,
-} from "../../lib/use-send-nonce";
+  useSendAttempt,
+} from "../../lib/use-send-attempt";
 import type { ComposerDraft } from "./use-composer-draft";
 import type { Roster } from "./use-roster";
 import type { ThreadStore } from "./use-thread-store";
@@ -70,7 +71,7 @@ export function useThreadSend({
   const { activeReplyTarget, activeRewindTarget, rewindArtifacts, cancelRewind } = draft;
   const { setReplyTarget, setSendError } = draft;
   const [sending, setSending] = useState(false);
-  const { nonceFor, settle, unlessArrived } = useSendNonce(store.snapshot?.entries);
+  const { attemptFor, settle } = useSendAttempt(store.snapshot?.entries);
 
   const answerCard = useCallback(
     async (target: CardAnswerTarget, text: string, edits?: CardEdits) => {
@@ -149,13 +150,14 @@ export function useThreadSend({
       const trimmed = plan.trimmed;
       const jump = store.jumpGeneration.current;
       // Files go by their pick: uploading them again gives them new artifact ids.
-      const clientNonce = nonceFor({
+      const attempt = attemptFor({
         thread: originThreadKey,
         text: trimmed,
         mentions,
         linkPreview: options.linkPreview,
         replyToMessageId,
         restoredArtifactIds,
+        draft: editedWaitingDraft(viewRef.current, (itemId) => draftEdits.get(itemId))?.draft,
         files: attachments.map((pending) => pending.id),
       });
       setSending(true);
@@ -167,7 +169,7 @@ export function useThreadSend({
           await Promise.all(
             plan.routineIds.map((routineId) =>
               rpc.routines.testRun(
-                { routineId, clientNonce: `routine-mention:${clientNonce}:${routineId}` },
+                { routineId, clientNonce: `routine-mention:${attempt.nonce}:${routineId}` },
                 { signal: sendDeadline() },
               ),
             ),
@@ -175,7 +177,7 @@ export function useThreadSend({
         }
         if (!plan.shouldSend) {
           delivered = true;
-          settle();
+          settle(attempt);
           setReplyTarget(null);
           revokePendingAttachmentPreviews(attachments);
           setPendingAttachments((current) =>
@@ -221,7 +223,7 @@ export function useThreadSend({
             .send(
               {
                 groupId: groupTarget,
-                clientNonce,
+                clientNonce: attempt.nonce,
                 text: trimmed || undefined,
                 mentions: plan.mentionPayload.length ? plan.mentionPayload : undefined,
                 artifactIds: artifactIds.length ? artifactIds : undefined,
@@ -231,13 +233,13 @@ export function useThreadSend({
               },
               { signal: sendDeadline() },
             )
-            .catch(unlessArrived);
+            .catch(unlessArrived(attempt));
         } else if (botTarget) {
           const sent = await rpc.threads
             .send(
               {
                 botId: botTarget,
-                clientNonce,
+                clientNonce: attempt.nonce,
                 text: trimmed || undefined,
                 mentions: plan.mentionPayload.length ? plan.mentionPayload : undefined,
                 artifactIds: artifactIds.length ? artifactIds : undefined,
@@ -247,7 +249,7 @@ export function useThreadSend({
               },
               { signal: sendDeadline() },
             )
-            .catch(unlessArrived);
+            .catch(unlessArrived(attempt));
           const { runId, taskId } = sent;
           // A bot's own thread always answers with a run; only a group message may have none.
           if (activeBotId.current === botTarget && runId && taskId) {
@@ -261,7 +263,7 @@ export function useThreadSend({
           }
         }
         delivered = true;
-        settle();
+        settle(attempt);
         if (replaced) draftEdits.delete(replaced.itemId);
         setReplyTarget(null);
         cancelRewind();
@@ -284,6 +286,8 @@ export function useThreadSend({
         return true;
       } catch (error) {
         if (delivered) return true;
+        // No message will show that these routines started, so asking again starts them again.
+        if (!plan.shouldSend) settle(attempt);
         const stillHere = groupTarget
           ? activeGroupId.current === groupTarget
           : activeBotId.current === botTarget;
@@ -296,16 +300,15 @@ export function useThreadSend({
     [
       activeReplyTarget,
       activeRewindTarget?.id,
+      attemptFor,
       cancelRewind,
       flushPendingBrowserNotifications,
-      nonceFor,
       pendingAttachments,
       rewindArtifacts,
       sending,
       settle,
       showLatest,
       t,
-      unlessArrived,
     ],
   );
   const followUpMessage = useCallback(async (text: string) => {
