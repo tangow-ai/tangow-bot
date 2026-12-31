@@ -10,7 +10,7 @@ import {
 } from "@tangow/contracts";
 import type { HelperProfile } from "@tangow/core";
 import { BOT_SKILL_DESCRIPTION_MAX_LENGTH } from "@tangow/core";
-import { HOME_WIDGET_GUIDE } from "@tangow/core/home-widget";
+import { HOME_WIDGET_GUIDE, HOME_WIDGET_ICONS } from "@tangow/core/home-widget";
 import { UNNAMED_HELPER } from "@tangow/db";
 import { z } from "zod";
 
@@ -35,6 +35,10 @@ const drawing = {
   expires_at: { type: "string", description: "Required with a layout." },
   later: { anyOf: [{ type: "array", items: { type: "object" } }, { type: "string" }] },
 };
+const guidedDrawing = {
+  ...drawing,
+  layout: { ...drawing.layout, description: HOME_WIDGET_ICONS },
+};
 const widgetId = { type: "string", minLength: 1 };
 
 const homeWidgetTools: ConnectorTool[] = [
@@ -45,7 +49,7 @@ const homeWidgetTools: ConnectorTool[] = [
 ${HOME_WIDGET_GUIDE}`,
     inputSchema: {
       type: "object",
-      properties: drawing,
+      properties: guidedDrawing,
       required: ["layout"],
       additionalProperties: false,
     },
@@ -97,9 +101,13 @@ export function describeWidgetTool(tool: ConnectorTool, primary: boolean) {
   }
   const now = primary ? " For something that matters now and will pass, use set_home_widget." : "";
   const guide = primary ? "Drawing format: as in set_home_widget." : HOME_WIDGET_GUIDE;
+  const { properties } = tool.inputSchema as { properties: object };
   return {
     ...tool,
     description: `${tool.description}${now} For a view in the conversation use show_widget.\n\n${guide}`,
+    ...(!primary && {
+      inputSchema: { ...tool.inputSchema, properties: { ...properties, ...guidedDrawing } },
+    }),
   };
 }
 
