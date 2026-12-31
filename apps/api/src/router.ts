@@ -298,6 +298,7 @@ import {
   stopThreadRuns,
   threadHead,
   threadSnapshot,
+  VoiceInputRequired,
 } from "./thread-target.js";
 import {
   disconnectVoiceCredential,
@@ -592,12 +593,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
 
   const cachedAppName = (connectorId: string, provider: string) =>
     deps.connectors.managed(connectorId)?.cachedAppName?.(provider);
-  const onboardingDeps = {
-    prisma: deps.prisma,
-    events: deps.events,
-    connectors: deps.connectors,
-    mcpStdio: deps.env,
-  };
+  const onboardingDeps = onboardingDependencies(deps);
   const mcpOAuth = deps.mcpOAuth ?? new McpOAuthBroker(deps.prisma, deps.secrets);
   const groupRepos = createGroupRepos(deps.prisma);
   /** Cancels the jobs and stops the computers of the runs a group archive or delete just cancelled. */
@@ -1958,38 +1954,9 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           if (forwarded) yield forwarded;
         }
       }),
-      send: authed.threads.send.handler(async ({ context, input }) => {
-        const target = await resolveThreadTarget(deps.prisma, context.actor, input);
-        const bots =
-          target.kind === "bot"
-            ? [target.bot]
-            : await groupSendBots(deps.prisma, context.actor, target, input);
-        const setups = await Promise.all(bots.map((bot) => modelSetup(deps, context.actor, bot)));
-        const issue = await agentModelIssue(
-          { ...deps, secretStore: deps.secrets },
-          context.actor,
-          setups,
-        );
-        if (issue) throw new ORPCError("BAD_REQUEST", { message: issue });
-        if (target.kind === "bot")
-          await assertTeachingSendAllowed(deps.prisma, context.actor.spaceId, target.botId);
-        const sent = await sendThreadMessage(deps, context.actor, target, input).catch(
-          (error: unknown) => {
-            // A replaced draft's recipients the server refused: the reply goes back to the composer.
-            if (error instanceof InvalidAnswerError) {
-              throw new ORPCError("BAD_REQUEST", { message: error.message });
-            }
-            throw error;
-          },
-        );
-        if (target.kind === "bot") {
-          // The connector catalog can be slow: the cards follow the message, never hold it up.
-          void offerMissingApps(onboardingDeps, context.actor, target).catch((error) => {
-            getLogger().error("missing app cards", error);
-          });
-        }
-        return sent;
-      }),
+      send: authed.threads.send.handler(({ context, input }) =>
+        sendMessage(deps, context.actor, input),
+      ),
       react: authed.threads.react.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
         const result = await reactToThreadMessage(deps, context.actor, target, input);
@@ -5626,6 +5593,55 @@ function assertPiProvider(provider: string) {
     throw new ORPCError("BAD_REQUEST", {
       message: SIGN_IN_REQUIRED,
     });
+}
+
+function onboardingDependencies(deps: RouterDeps) {
+  return {
+    prisma: deps.prisma,
+    events: deps.events,
+    connectors: deps.connectors,
+    mcpStdio: deps.env,
+  };
+}
+
+export async function sendVoiceMessage(
+  deps: RouterDeps,
+  actor: Actor,
+  input: { botId: string; text: string; clientNonce: string },
+) {
+  try {
+    return await sendMessage(deps, actor, { ...input, voice: true, onWaitingInput: "refuse" });
+  } catch (error) {
+    if (error instanceof VoiceInputRequired) return { waiting: error.waiting, runId: error.runId };
+    throw error;
+  }
+}
+
+async function sendMessage(
+  deps: RouterDeps,
+  actor: Actor,
+  input: Parameters<typeof sendThreadMessage>[3] & { botId?: string; groupId?: string },
+) {
+  const target = await resolveThreadTarget(deps.prisma, actor, input);
+  const bots =
+    target.kind === "bot" ? [target.bot] : await groupSendBots(deps.prisma, actor, target, input);
+  const setups = await Promise.all(bots.map((bot) => modelSetup(deps, actor, bot)));
+  const issue = await agentModelIssue({ ...deps, secretStore: deps.secrets }, actor, setups);
+  if (issue) throw new ORPCError("BAD_REQUEST", { message: issue });
+  if (target.kind === "bot")
+    await assertTeachingSendAllowed(deps.prisma, actor.spaceId, target.botId);
+  const sent = await sendThreadMessage(deps, actor, target, input).catch((error: unknown) => {
+    if (error instanceof InvalidAnswerError) {
+      throw new ORPCError("BAD_REQUEST", { message: error.message });
+    }
+    throw error;
+  });
+  if (target.kind === "bot") {
+    void offerMissingApps(onboardingDependencies(deps), actor, target).catch((error) => {
+      getLogger().error("missing app cards", error);
+    });
+  }
+  return sent;
 }
 
 function modelSetup(deps: RouterDeps, actor: Actor, bot?: Parameters<typeof agentModelSetup>[3]) {

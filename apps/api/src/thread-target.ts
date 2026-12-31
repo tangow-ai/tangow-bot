@@ -43,6 +43,7 @@ import {
   groupThreadAuthorBots,
   groupThreadPeople,
   IsolationError,
+  latestRunAsk,
   listBackgroundTasks,
   lockGroupForPerson,
   logCancelledRunsInTransaction,
@@ -848,6 +849,15 @@ export async function groupSendBots(
   });
 }
 
+export class VoiceInputRequired extends Error {
+  constructor(
+    readonly runId: string,
+    readonly waiting: "question" | "approval" | "draft" | "secret",
+  ) {
+    super(waiting);
+  }
+}
+
 export async function sendThreadMessage(
   deps: {
     prisma: PrismaClient;
@@ -859,6 +869,7 @@ export async function sendThreadMessage(
   input: {
     text?: string;
     voice?: true;
+    onWaitingInput?: "refuse";
     artifactIds?: string[];
     mentions?: MentionTargetInput[];
     replyToMessageId?: string;
@@ -921,6 +932,16 @@ export async function sendThreadMessage(
           },
           select: { id: true, taskId: true, status: true },
         });
+        if (input.onWaitingInput === "refuse") {
+          const pending = activeRuns.find((run) => run.status === "waiting_input");
+          if (pending) {
+            const card = (await latestRunAsk(tx, pending.id))?.block;
+            if (card?.draft) throw new VoiceInputRequired(pending.id, "draft");
+            if (card?.approvalEffectId) throw new VoiceInputRequired(pending.id, "approval");
+            if (card?.input === "secret") throw new VoiceInputRequired(pending.id, "secret");
+            throw new VoiceInputRequired(pending.id, "question");
+          }
+        }
         // A run parked on an ask_user card resolves with this text instead of blocking (spec
         // ask-answer-via-composer, PR 1). Approval/secret asks and any other unresolvable state
         // fall through to the CONFLICT guard below, unchanged. The ask only resolves when it is
