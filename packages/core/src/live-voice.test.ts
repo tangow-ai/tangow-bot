@@ -1,0 +1,66 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LIVE_VOICE_HEARTBEAT_MS, startLiveVoiceDeadline } from "./live-voice.js";
+
+describe("live voice microphone deadline", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["performance", "setTimeout", "clearTimeout"] });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it("disconnects after 30 seconds without a signal and stays disconnected", () => {
+    const disconnect = vi.fn();
+    const deadline = startLiveVoiceDeadline(disconnect);
+    vi.advanceTimersByTime(29_999);
+    expect(disconnect).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(disconnect).toHaveBeenCalledOnce();
+    deadline.heartbeat();
+    vi.advanceTimersByTime(30_000);
+    expect(disconnect).toHaveBeenCalledOnce();
+  });
+
+  it("tolerates two missed signals and counts from the last received heartbeat", () => {
+    const disconnect = vi.fn();
+    const deadline = startLiveVoiceDeadline(disconnect);
+    vi.advanceTimersByTime(10_000);
+    deadline.heartbeat();
+    vi.advanceTimersByTime(29_999);
+    expect(disconnect).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(disconnect).toHaveBeenCalledOnce();
+  });
+
+  it("cannot extend the local 30 minute limit with steady heartbeats", () => {
+    const disconnect = vi.fn();
+    const deadline = startLiveVoiceDeadline(disconnect);
+    for (let i = 1; i < 180; i++) {
+      vi.advanceTimersByTime(LIVE_VOICE_HEARTBEAT_MS);
+      deadline.heartbeat();
+    }
+    vi.advanceTimersByTime(9_999);
+    expect(disconnect).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(disconnect).toHaveBeenCalledOnce();
+  });
+
+  it("rejects a heartbeat delivered after expiry before the timer can run", () => {
+    const disconnect = vi.fn();
+    const deadline = startLiveVoiceDeadline(disconnect);
+    vi.spyOn(performance, "now").mockReturnValueOnce(30_001);
+    deadline.heartbeat();
+    expect(disconnect).toHaveBeenCalledOnce();
+  });
+
+  it("cancels the timer on local teardown even if another heartbeat arrives", () => {
+    const disconnect = vi.fn();
+    const deadline = startLiveVoiceDeadline(disconnect);
+    deadline.cancel();
+    deadline.heartbeat();
+    vi.advanceTimersByTime(30 * 60_000);
+    expect(disconnect).not.toHaveBeenCalled();
+  });
+});

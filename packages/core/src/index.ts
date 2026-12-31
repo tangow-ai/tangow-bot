@@ -55,6 +55,7 @@ export * from "./http-response.js";
 export * from "./image-stack.js";
 export * from "./library-preview.js";
 export * from "./link-preview.js";
+export * from "./live-voice.js";
 export * from "./mcp.js";
 export * from "./message-grouping.js";
 export * from "./message-reactions.js";
