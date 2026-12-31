@@ -19,14 +19,20 @@ How to write an entry:
 
 #### Added
 
+- **Your primary bot can remember and correct facts for any of your spaces.** Tell it which space a fact belongs to in your private chat on web, desktop or mobile.
 - **You can turn on nightly memory reviews on web, desktop and mobile.** Choose a review model in Settings → Memory, check the last review or retry a failed one. Open Removed in a bot’s Knowledge tab to restore a memory.
 
 #### Changed
 
+- On web, desktop and mobile, bots now keep narrow personal details and one-off corrections with the bot you told and reserve About you for context useful across topics.
+- Nightly reviews now merge duplicate memories across private bots and move shared facts to the right space or to About you on web, desktop and mobile.
+- When one of your private bots asks another to help you, the second bot can now use your preferences and what you’ve saved about its space on web, desktop and mobile.
+- A bot’s Activity now shows chat replies, routine runs and background tasks together on web, desktop and mobile, whether debug mode is on or off.
 - Self-hosted installations no longer include the standalone command for converting older memory notes, which remain editable.
 
 #### Fixed
 
+- Nightly reviews now use dates from older notes and can save unrelated facts from one line separately so you can correct or delete each one.
 - Bots in automatic mode now use Everyday for nightly memory reviews unless you choose a review model.
 - On web, desktop and mobile, Usage now lists memory reviews and new memory searches separately under Categories.
 

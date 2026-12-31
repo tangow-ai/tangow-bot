@@ -86,7 +86,7 @@ export function ProfileSettingsPanels({
               <Trans>Debug mode</Trans>
             </h3>
             <p className="mt-1 text-[12.5px] text-muted-foreground/80">
-              <Trans>Show agent steps, and every run in a bot's activity.</Trans>
+              <Trans>Show agent steps and run logs.</Trans>
             </p>
           </div>
           <Switch

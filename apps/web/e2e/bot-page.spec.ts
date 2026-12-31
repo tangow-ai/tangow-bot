@@ -53,6 +53,10 @@ for (const theme of ["light", "dark"] as const) {
         await expect(page.getByRole("dialog")).toBeVisible();
       }
       await captureScreenshot(page, testInfo, `bot-page-${state.name}-${theme}`);
+      if (state.name === "activity") {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await captureScreenshot(page, testInfo, `bot-page-activity-phone-${theme}`);
+      }
     });
   }
 }
@@ -150,13 +154,19 @@ test("a new bot offers its first instructions under its creation on Activity", a
   await expect(created.getByRole("button")).toHaveCount(0);
 });
 
-test("Activity lists routine runs and creations, pages back, and opens a run's result in a dialog", async ({
+test("Activity lists chat replies, background tasks, routine runs and creations, pages back, and opens a run's result in a dialog", async ({
   page,
 }) => {
   const opened: string[] = [];
   page.on("console", (message) => opened.push(message.text()));
   await page.goto(`${FIXTURE}?tab=activity`);
   const activity = page.getByTestId("bot-activity");
+  await expect(activity.getByText("Check hotel availability")).toBeVisible();
+  await activity.getByRole("button", { name: /^Compare flights/ }).click();
+  await expect(page.getByTestId("run-report")).toContainText("The morning flight is the cheapest.");
+  await page.getByRole("button", { name: "Open in chat" }).click();
+  expect(opened).toContain("open run from message-run-50");
+
   // A routine still running has nothing to open yet: a line, not a button.
   await expect(activity.getByTestId("activity-run").filter({ hasText: "Running" })).toBeVisible();
   await expect(activity.getByRole("button", { name: /^Morning digest, Running/ })).toHaveCount(0);

@@ -732,8 +732,7 @@ export const RU_MESSAGES: Record<string, string> = {
   Output: "Вывод",
   "Profile photo": "Фото профиля",
   "Search skills": "Поиск навыков",
-  "Show agent steps, and every run in a bot's activity.":
-    "Показывать шаги агента и все запуски в активности бота.",
+  "Show agent steps.": "Показывать шаги агента.",
   "Skill content": "Содержимое навыка",
   Skills: "Навыки",
   Skipped: "Пропущено",

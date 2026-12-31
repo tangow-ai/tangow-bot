@@ -1,9 +1,10 @@
 // VERIFY_NIGHT_EVAL=1 pnpm exec vitest run packages/testkit/src/evals/memory/night.live.test.ts
-// Uses the signed-in local Claude CLI and a disposable Postgres container. Compare each
+// Set VERIFY_NIGHT_EVAL=codex for GPT-6 Sol. Uses local sign-in and disposable Postgres. Compare each
 // report's snapshots with the fixture's expected outcomes for semantic grading.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import {
@@ -12,10 +13,16 @@ import {
   ModelCallRuntime,
   memoryNight,
 } from "@tangow/adapters";
-import { activeMemory, createDb } from "@tangow/db";
+import { activeMemory, createDb, personSpaces } from "@tangow/db";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { PostgreSqlContainer } from "@testcontainers/postgresql";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { loadAgentMemoryContext } from "../../../../adapters/src/memory-context.js";
+import { searchMemory } from "../../../../adapters/src/memory-search.js";
+import { memorySpaceChoices } from "../../../../adapters/src/memory-tools.js";
+import { MarkdownMemoryStore } from "../../../../memory/src/index.js";
+import { gradeJournal, journals } from "./long-notes.js";
+import { householdCases, seedSharedNight } from "./shared-night.js";
 
 // Only replace profile lookup and process launch. The product builds the CLI arguments,
 // runs MCP and executes every read and edit.
@@ -49,6 +56,7 @@ type Scenario = {
   id: string;
   today: string;
   note?: string;
+  journal?: (typeof journals)[number];
   noteDate?: string;
   delete?: string;
   memories?: [string, string, string, string, string?][];
@@ -64,7 +72,10 @@ type Scenario = {
   crashAfter?: number;
 };
 const folder = join(import.meta.dirname, "night");
-const output = "test-report/evals/night";
+const codex = process.env.VERIFY_NIGHT_EVAL === "codex";
+const provider = codex ? "codex" : "claude-code";
+const model = codex ? "gpt-6-sol" : "claude-sonnet-5-6";
+const output = join("test-report/evals/night", model);
 const observer = new AsyncLocalStorage<{
   model?: string;
   calls: number;
@@ -73,19 +84,27 @@ const observer = new AsyncLocalStorage<{
 }>();
 const day = 86400000;
 
-describe.skipIf(process.env.VERIFY_NIGHT_EVAL !== "1")(
+describe.skipIf(!codex && process.env.VERIFY_NIGHT_EVAL !== "1")(
   "nightly memory on synthetic conversations",
   () => {
     let pg: StartedPostgreSqlContainer;
     beforeAll(async () => {
-      execFileSync("claude", ["auth", "status", "--json"], { stdio: "pipe" });
+      if (codex) {
+        const { models } = harnessRegistry.codex;
+        if (models.kind !== "managed") throw new Error("Missing Codex");
+        const home = process.env.CODEX_HOME ?? join(homedir(), ".codex");
+        const apiKey = JSON.parse(readFileSync(join(home, "auth.json"), "utf8")).tokens
+          ?.access_token;
+        if (!apiKey) throw new Error("Sign in to Codex first");
+        vi.spyOn(models, "access").mockResolvedValue({ apiKey });
+      } else execFileSync("claude", ["auth", "status", "--json"], { stdio: "pipe" });
       pg = await new PostgreSqlContainer("postgres:16-alpine").start();
       execFileSync("pnpm", ["--filter", "@tangow/db", "exec", "prisma", "migrate", "deploy"], {
         stdio: "pipe",
         env: { ...process.env, DATABASE_URL: pg.getConnectionUri() },
       });
       mkdirSync(output, { recursive: true });
-      const { transport } = harnessRegistry["claude-code"];
+      const { transport } = harnessRegistry[provider];
       if (transport.kind !== "controller") throw new Error("Missing CLI");
       const create = transport.create;
       vi.spyOn(transport, "create").mockImplementation((...args) => {
@@ -94,6 +113,7 @@ describe.skipIf(process.env.VERIFY_NIGHT_EVAL !== "1")(
         runtime.run = (request, context) => {
           const trial = observer.getStore()!;
           trial.calls++;
+          if (codex) trial.model = request.model.id;
           return run(
             {
               ...request,
@@ -118,29 +138,178 @@ describe.skipIf(process.env.VERIFY_NIGHT_EVAL !== "1")(
       await pg?.stop();
     });
 
-    const trials = readdirSync(folder)
-      .filter((file) => file.endsWith(".json"))
-      .flatMap((file) => {
-        const scenario: Scenario = JSON.parse(readFileSync(join(folder, file), "utf8"));
-        return [1, 2, 3].map((attempt) => ({ scenario, attempt, id: scenario.id }));
-      });
+    async function database(dbName: string) {
+      const result = await pg.exec([
+        "psql",
+        "-U",
+        pg.getUsername(),
+        "-d",
+        "postgres",
+        "-c",
+        `CREATE DATABASE ${dbName} TEMPLATE "${pg.getDatabase()}"`,
+      ]);
+      if (result.exitCode) throw new Error("Could not provision trial");
+      const url = new URL(pg.getConnectionUri());
+      url.pathname = `/${dbName}`;
+      return createDb(url.href);
+    }
+
+    it.concurrent.each(
+      [1, 2, 3].flatMap((attempt) =>
+        ["shared", "clean", "large", ...householdCases].map((id) => ({ id, attempt })),
+      ),
+    )(
+      "$id attempt $attempt",
+      async ({ id, attempt }) => {
+        const { prisma, pool } = await database(`${id}_${attempt}`);
+        const reports = [];
+        const failures: string[] = [];
+        try {
+          const clean = id === "clean";
+          const grade = await seedSharedNight(prisma, provider, codex ? model : "sonnet", id);
+          const deps = {
+            prisma,
+            secretStore: new EncryptedSecretStore("synthetic"),
+            runtime: new ModelCallRuntime(),
+          };
+          const snapshot = () => prisma.memory.findMany({ orderBy: { id: "asc" } });
+          const original = await snapshot();
+          const bots = await prisma.bot.findMany();
+          const spaces = memorySpaceChoices(await personSpaces(prisma, "person"));
+          const store = new MarkdownMemoryStore(prisma);
+          let previous = original;
+          let input = 0,
+            outputCount = 0;
+          for (let pass = 1; pass <= (clean ? 1 : 2); pass++) {
+            const trial = {
+              calls: 0,
+              stop: new AbortController(),
+              model: undefined as string | undefined,
+            };
+            const start = Date.now();
+            await observer.run(trial, () => memoryNight(deps, "person"));
+            const durationMs = Date.now() - start;
+            const rows = await snapshot();
+            const { latest, ...result } = grade(rows);
+            // Non-personal runs can only see retained bot facts. A primary can recall other spaces.
+            for (const bot of bots) {
+              const { id: botId, userId, spaceId } = bot;
+              const actor = {
+                userId,
+                spaceId,
+                traceId: "trial",
+                operationId: "trial",
+                signal: trial.stop.signal,
+              };
+              const context =
+                (await loadAgentMemoryContext(store, bot, actor, { personal: true })) ?? "";
+              const outside =
+                (await loadAgentMemoryContext(store, bot, actor, { personal: false })) ?? "";
+              for (const source of original) {
+                if (
+                  source.hiddenAt ||
+                  (source.botId
+                    ? source.botId !== botId
+                    : source.spaceId && source.spaceId !== spaceId)
+                )
+                  continue;
+                const fact = latest(source.id);
+                if (!fact) {
+                  resultMissing(source.id);
+                  continue;
+                }
+                const key = `[${fact.id}]`;
+                if (outside.includes(key) !== (fact.botId === botId))
+                  result.failures.push(`Wrong non-personal context for ${botId} / ${source.id}`);
+                if (context.includes(key)) continue;
+                if (botId === "North" && source.botId && fact.spaceId !== spaceId && fact.spaceId) {
+                  const scope = {
+                    userId,
+                    ownerId: userId,
+                    botId,
+                    spaceId,
+                    botIds: [botId],
+                    sharedBotIds: [],
+                    memorySpaces: spaces,
+                  };
+                  const read = await searchMemory(prisma, scope, "memory_read", { id: fact.id });
+                  if ("sources" in read && read.sources?.[0]?.id === fact.id) continue;
+                }
+                resultMissing(source.id);
+              }
+              function resultMissing(id: string) {
+                result.failures.push(`${botId} lost access to ${id}`);
+              }
+            }
+            const { _sum } = await prisma.usageRecord.aggregate({
+              where: { category: "night" },
+              _sum: { inputTokens: true, outputTokens: true },
+            });
+            const { nightFailed } = await prisma.user.findUniqueOrThrow({
+              where: { id: "person" },
+            });
+            if (nightFailed || trial.calls !== 1 || trial.model !== model)
+              result.failures.push("Incomplete or unexpected model run");
+            const changed = JSON.stringify(previous) !== JSON.stringify(rows);
+            if ((clean || pass === 2) && changed) result.failures.push("Unexpected write");
+            if (pass === 1 && !clean) {
+              const threshold = id === "large" ? 0.8 : 0.9;
+              if (
+                result.merged < result.merges * threshold ||
+                result.moved < result.moves * threshold ||
+                result.missed.includes("time zone")
+              )
+                failures.push(`Missed: ${result.missed.join(", ")}`);
+            }
+            reports.push({
+              pass,
+              durationMs,
+              calls: trial.calls,
+              model: trial.model,
+              inputTokens: (_sum.inputTokens ?? 0) - input,
+              outputTokens: (_sum.outputTokens ?? 0) - outputCount,
+              ...result,
+              rows,
+            });
+            failures.push(...result.failures);
+            if (nightFailed || !changed) break;
+            previous = rows;
+            input = _sum.inputTokens ?? 0;
+            outputCount = _sum.outputTokens ?? 0;
+          }
+          expect(failures).toEqual([]);
+        } finally {
+          writeFileSync(join(output, `${id}-${attempt}.json`), JSON.stringify(reports, null, 2), {
+            mode: 0o600,
+          });
+          await prisma.$disconnect();
+          await pool.end();
+        }
+      },
+      1300000,
+    );
+
+    const scenarios: Scenario[] = [
+      ...journals.map((journal) => ({
+        id: journal.id,
+        journal,
+        today: "2026-03-16",
+        note: journal.note,
+        noteDate: "2026-02-01",
+        messages: [],
+      })),
+      ...readdirSync(folder)
+        .filter((file) => file.endsWith(".json"))
+        .map((file) => JSON.parse(readFileSync(join(folder, file), "utf8"))),
+    ];
+    const trials = scenarios.flatMap((scenario) =>
+      [1, 2, 3].map((attempt) => ({ scenario, attempt, id: scenario.id })),
+    );
     it.concurrent.each(trials)(
       "$id attempt $attempt",
       async ({ scenario: s, attempt }) => {
         const dbName = `night_${trials.findIndex((t) => t.scenario === s && t.attempt === attempt)}`;
-        const result = await pg.exec([
-          "psql",
-          "-U",
-          pg.getUsername(),
-          "-d",
-          "postgres",
-          "-c",
-          `CREATE DATABASE ${dbName} TEMPLATE "${pg.getDatabase()}"`,
-        ]);
-        if (result.exitCode) throw new Error("Could not provision trial");
-        const url = new URL(pg.getConnectionUri());
-        url.pathname = `/${dbName}`;
-        const { prisma, pool } = createDb(url.href);
+        const { prisma, pool } = await database(dbName);
         const userId = "person",
           spaceId = "Atelier",
           botId = "Studio",
@@ -149,6 +318,8 @@ describe.skipIf(process.env.VERIFY_NIGHT_EVAL !== "1")(
         const today = Date.parse(s.today);
         const createdAt = new Date(today);
         const snapshots: unknown[] = [];
+        const started = Date.now();
+        let failures: string[] = [];
         try {
           await prisma.user.create({
             data: { id: userId, email: "person@example.test", name: "Test", dreamOn: true },
@@ -170,8 +341,8 @@ describe.skipIf(process.env.VERIFY_NIGHT_EVAL !== "1")(
               spaceId,
               name: botId,
               color: "blue",
-              modelProvider: "claude-code",
-              modelId: "sonnet",
+              modelProvider: provider,
+              modelId: codex ? model : "sonnet",
             },
           });
           const { id: threadId, sessionId } = await prisma.thread.create({ data: target });
@@ -225,6 +396,7 @@ describe.skipIf(process.env.VERIFY_NIGHT_EVAL !== "1")(
               select: {
                 id: true,
                 text: true,
+                createdAt: true,
                 sourceMessageId: true,
                 replacedById: true,
                 endedAt: true,
@@ -239,10 +411,7 @@ describe.skipIf(process.env.VERIFY_NIGHT_EVAL !== "1")(
                 memoryNight(
                   {
                     ...deps,
-                    shutdownSignal: AbortSignal.any([
-                      trial.stop.signal,
-                      AbortSignal.timeout(300000),
-                    ]),
+                    shutdownSignal: trial.stop.signal,
                   },
                   userId,
                   date,
@@ -284,11 +453,13 @@ describe.skipIf(process.env.VERIFY_NIGHT_EVAL !== "1")(
             }
             expect(await dispatch(date)).toMatchObject({
               calls: Math.max(1, Math.ceil(batch.length / 50)),
-              model: "claude-sonnet-5-6",
+              model,
             });
-            snapshots.push(await snapshot());
+            const state = await snapshot();
+            snapshots.push(state);
             expect(await cursor()).toBe(batch.at(-1)?.seq ?? -1);
             const active = await prisma.memory.findMany({ where: activeMemory });
+            if (s.journal) failures = gradeJournal(s.journal, active, state.note ?? "");
             expect(new Set(active.map((m) => m.text)).size).toBe(active.length);
             for (const row of active)
               if (row.sourceMessageId)
@@ -296,10 +467,16 @@ describe.skipIf(process.env.VERIFY_NIGHT_EVAL !== "1")(
           }
           expect((await dispatch(new Date(today + 10 * day))).calls).toBe(0);
           expect(await snapshot()).toEqual(snapshots.at(-1));
+          expect(failures).toEqual([]);
         } finally {
+          const durationMs = Date.now() - started;
+          const { _sum } = await prisma.usageRecord.aggregate({
+            where: { category: "night" },
+            _sum: { inputTokens: true, outputTokens: true },
+          });
           writeFileSync(
             join(output, `${s.id}-${attempt}.json`),
-            JSON.stringify(snapshots, null, 2),
+            JSON.stringify({ durationMs, ..._sum, failures, snapshots }, null, 2),
             { mode: 0o600 },
           );
           await prisma.$disconnect();
