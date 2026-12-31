@@ -16,9 +16,10 @@ export function tellPageWhenHidden(win: HideableWindow) {
   win.on("minimize", tell);
 }
 
+type MachineLeaves = "lock-screen" | "suspend" | "user-did-resign-active";
+
 export interface PowerEvents {
-  on(event: "lock-screen", listener: () => void): unknown;
-  on(event: "suspend", listener: () => void): unknown;
+  on(event: MachineLeaves, listener: () => void): unknown;
 }
 
 export function tellPageWhenMachineLeaves(
@@ -26,6 +27,6 @@ export function tellPageWhenMachineLeaves(
   currentWindow: () => Pick<HideableWindow, "webContents"> | null,
 ) {
   const tell = () => currentWindow()?.webContents.send("desktop.window.hidden");
-  power.on("lock-screen", tell);
-  power.on("suspend", tell);
+  for (const event of ["lock-screen", "suspend", "user-did-resign-active"] as const)
+    power.on(event, tell);
 }
