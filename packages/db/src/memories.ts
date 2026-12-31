@@ -10,7 +10,7 @@ export const activeMemorySql = Prisma.join(
 
 type Keys = Pick<Memory, "userId" | "spaceId" | "botId"> & { groupId?: string | null };
 
-// Channel memories are hard-deleted. hiddenAt is only for personal review and older readers.
+// Channel deletions use endedAt. hiddenAt protects channel rows from older readers.
 export function activeFact(groupId?: string | null) {
   return groupId ? { ...activeMemory, hiddenAt: undefined } : activeMemory;
 }
@@ -80,16 +80,19 @@ export function memoryLine(
   return `- ${id ? `[${id}] ` : ""}${createdAt.toISOString().slice(0, 10)} ${seenIn?.length ? "(from app) " : ""}${text}`;
 }
 
+export function readableMemoryGroups(userId: string) {
+  return Prisma.sql`
+    SELECT g.id, g."spaceId", g.name FROM chat_groups g JOIN chat_group_people p ON p."groupId" = g.id
+    JOIN spaces s ON s.id = g."spaceId" AND s."deletingAt" IS NULL
+    JOIN space_members sm ON sm."spaceId" = s.id AND sm."userId" = p."userId"
+    WHERE g."archivedAt" IS NULL AND p."userId" = ${userId}`;
+}
+
 export function readableMemoryGroup(
   { userId, spaceId }: Pick<AdapterContext, "userId" | "spaceId">,
   groupId: string,
 ) {
-  return Prisma.sql`
-    SELECT g.id FROM chat_groups g JOIN chat_group_people p ON p."groupId" = g.id
-    JOIN spaces s ON s.id = g."spaceId" AND s."deletingAt" IS NULL
-    JOIN space_members sm ON sm."spaceId" = s.id AND sm."userId" = p."userId"
-    WHERE g.id = ${groupId} AND g."spaceId" = ${spaceId} AND g."archivedAt" IS NULL
-      AND p."userId" = ${userId}`;
+  return Prisma.sql`${readableMemoryGroups(userId)} AND g.id = ${groupId} AND g."spaceId" = ${spaceId}`;
 }
 
 export async function lockGroupMemory(

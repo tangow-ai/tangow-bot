@@ -8,6 +8,7 @@ import {
   hiddenPeerRunIds,
   Prisma,
   personMessage,
+  readableMemoryGroups,
 } from "@tangow/db";
 import { z } from "zod";
 
@@ -18,6 +19,7 @@ export type MemorySearchScope = {
   ownerId: string;
   sharedBotIds: string[];
   botIds: string[];
+  allMemory?: boolean;
   memorySpaces?: ReadonlyMap<string, string>;
   memoryBots?: ReadonlyMap<string, string>;
   night?: { sessionId: string; through: number };
@@ -104,6 +106,16 @@ function records(scope: MemorySearchScope, filter: Filter) {
   const personal = userId === ownerId;
   if (!filter.near && !filter.from) {
     if (all || filter.in === "memories") {
+      if (!scope.night && !filter.bot)
+        queries.push(Prisma.sql`
+        SELECT m.id, m."createdAt" AS at, 'channel memory: ' || g.name AS author, m.text AS body,
+          NULL::text AS "runId", NULL::text AS "sessionId", NULL::int AS seq
+        FROM (${readableMemoryGroups(userId)}) g
+        JOIN memories m ON m."groupId" = g.id AND m."spaceId" = g."spaceId"
+        WHERE m."replacedById" IS NULL AND m."endedAt" IS NULL
+          AND (${scope.allMemory ?? false} OR (g."spaceId" = ${spaceId} AND EXISTS (
+            SELECT 1 FROM chat_group_members gm WHERE gm."groupId" = g.id AND gm."botId" = ${botId}
+          )))`);
       const bots = personal && !scope.night ? scope.memoryBots : undefined;
       if (bots?.size)
         queries.push(Prisma.sql`
