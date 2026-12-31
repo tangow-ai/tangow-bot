@@ -222,7 +222,13 @@ export function liveVoiceReply(blocks: MessageBlock[]): string {
     if (next + referral.length > limit) break;
     end = next;
   }
-  return text.slice(0, end) + referral;
+  if (end >= limit / 2) return text.slice(0, end) + referral;
+
+  const suffix = `… ${referral}`;
+  const available = limit - suffix.length;
+  const space = text.lastIndexOf(" ", available);
+  const cut = space > 0 ? space : available;
+  return text.slice(0, cut) + suffix;
 }
 
 const YES = /^(yes|yeah|yep|yup|ok|okay|sure|do it|go ahead|approve|confirmed|affirmative)\b/i;

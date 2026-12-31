@@ -221,9 +221,29 @@ describe("liveVoiceReply", () => {
     ).toBe(`${prefix} The rest is in the thread.`);
   });
 
-  it("refers to the thread alone when even the first sentence is too long", () => {
-    expect(liveVoiceReply([{ kind: "text", text: `${"word ".repeat(301)}done.` }])).toBe(
-      "The rest is in the thread.",
+  it("cuts an oversized sentence at the last word that fits", () => {
+    const text = "word ".repeat(301);
+    expect(liveVoiceReply([{ kind: "text", text }])).toBe(
+      `${"word ".repeat(294).trim()}… The rest is in the thread.`,
     );
+  });
+
+  it.each([
+    [
+      "numeric list",
+      `Here is your agenda.\n${"- Meeting in room 10\n".repeat(100)}`,
+      "Meeting in room 10",
+    ],
+    [
+      "numeric table",
+      `| Name | Amount |\n| --- | --- |\n${"| Alex | 100 |\n".repeat(180)}`,
+      "Alex, 100",
+    ],
+    ["text without spaces", "明日は晴れです。".repeat(250), "明日は晴れです。"],
+  ])("keeps content from a long %s before the referral", (_, text, content) => {
+    const reply = liveVoiceReply([{ kind: "text", text }]);
+    expect(reply.slice(750)).toContain(content);
+    expect(reply.endsWith("The rest is in the thread.")).toBe(true);
+    expect(reply.length).toBeLessThanOrEqual(1500);
   });
 });
