@@ -3,6 +3,7 @@ import type { ThreadView } from "@tangow/core";
 import { isSecretAskBlock, speechFromBlocks } from "@tangow/core";
 import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { desktopBridge } from "../../lib/desktop";
 import { dictation } from "../../lib/dictation";
 import { openLiveVoice } from "../../lib/live-voice";
 import { rpc } from "../../lib/rpc";
@@ -108,6 +109,14 @@ export function useVoice({
   useEffect(() => {
     if (hidden && session.current) pause();
   }, [hidden, mode, pause]);
+
+  useEffect(
+    () =>
+      desktopBridge()?.window.onHidden?.(() => {
+        if (session.current) pause();
+      }),
+    [pause],
+  );
 
   // The call view paints over an open side panel, which would otherwise stay
   // focusable under it without being inert. Closing it here also makes the

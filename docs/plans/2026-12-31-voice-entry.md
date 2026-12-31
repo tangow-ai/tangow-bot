@@ -41,6 +41,8 @@ Rejected: the session inside a React effect (its resources would follow renders,
 
 The main process sends one message on the window's `hide` and `minimize`; the preload exposes it as the optional `window.onHidden`. Older desktops lack it, and voice works there without this pause. There is no message for the window's return.
 
+macOS also reports a window covered by another app as hidden. So on `hide`, the main process first checks that the window is really no longer visible.
+
 ## Tests
 
 - Unit: the session, the state, the preload's bridge, and that the pill's buttons stay out of the title bar's drag area.
@@ -54,7 +56,7 @@ Accessible names "Voice" (existing), "Mute microphone" and "End voice", since ic
 
 ## Still open
 
-- **On a real Mac**: whether the voice pauses on Hide Tangow, on closing the window and on minimizing it, and stays on when another app covers it. No automated test covers the window's own events.
+- **On a real Mac**: whether the voice pauses on Hide Tangow, on closing the window and on minimizing it, and stays on when another app covers it or when it is on another Space. No automated test covers the window's own events.
 - **Echo**: only a real computer with speakers can judge it.
 - **ICE without trickle**: the API takes one offer, so a VPN or many network interfaces can delay opening, by one second at most.
 - **After the first hand test**: the bot's colour on the bars, tuning on real speech, the working arc around the avatar.
