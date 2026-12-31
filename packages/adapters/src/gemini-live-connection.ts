@@ -1,5 +1,6 @@
 import type { LiveVoiceRequest } from "@tangow/adapter-kit";
 import { LiveVoiceError } from "@tangow/adapter-kit";
+import type { LiveVoiceCause } from "@tangow/contracts";
 import { getLogger } from "@tangow/logging";
 import { z } from "zod";
 import { readBodyCapped } from "./web-ssrf.js";
@@ -21,6 +22,8 @@ const TOOL = {
 const TOKEN_LIFETIME_MS = 60_000;
 const DELETE_TIMEOUT_MS = 1_500;
 const MAX_ANSWER_BYTES = 256 * 1024;
+/** The provider answers 400 to a key that it does not know, as to a bad request (measured). */
+const UNKNOWN_KEY = /"reason":\s*"API_KEY_INVALID"/;
 
 export async function connect(
   { credential, sdpOffer, instructions }: LiveVoiceRequest,
@@ -36,18 +39,7 @@ export async function connect(
     generation_config: { thinking_level: "low", speech_config: [{ voice: VOICE }] },
     tools: [TOOL],
   };
-  const { id } = await post(
-    service,
-    key,
-    config,
-    z.object({ id: z.string().min(1) }),
-    signal,
-  ).catch((error) => {
-    // The provider answers 400 to a key that it does not know (measured on the list of models).
-    throw error instanceof LiveVoiceError && error.status === 400
-      ? new LiveVoiceError(400, "refused")
-      : error;
-  });
+  const { id } = await post(service, key, config, z.object({ id: z.string().min(1) }), signal);
   const interaction = `${service}/${encodeURIComponent(id)}`;
 
   /** The app's sound goes on until the app leaves. After that, nobody can rejoin the session. */
@@ -95,6 +87,7 @@ async function post<T>(
   signal: AbortSignal,
 ) {
   let status: number | undefined;
+  let kind: LiveVoiceCause | undefined;
   try {
     const response = await fetch(url, {
       method: "POST",
@@ -104,10 +97,13 @@ async function post<T>(
       signal,
     });
     status = response.status;
-    const answer = await readBodyCapped(response, MAX_ANSWER_BYTES, signal);
-    if (response.ok) return schema.parse(JSON.parse(new TextDecoder().decode(answer)));
+    const answer = new TextDecoder().decode(
+      await readBodyCapped(response, MAX_ANSWER_BYTES, signal),
+    );
+    if (response.ok) return schema.parse(JSON.parse(answer));
+    if (status === 400 && UNKNOWN_KEY.test(answer)) kind = "refused";
   } catch {
     signal.throwIfAborted();
   }
-  throw new LiveVoiceError(status);
+  throw new LiveVoiceError(status, kind);
 }

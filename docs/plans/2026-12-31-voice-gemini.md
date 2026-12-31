@@ -130,7 +130,7 @@ Abort, `close()` and the provider's own end share one ending, which runs once. I
 
 A modified app can stay connected after the `DELETE`. The person then talks to the provider on their own key, and the bot hears nothing. No server call that we tried prevents this. `POST /interactions/{id}/cancel` is published, but it returned 400, "not supported".
 
-A 400 at the creation of a session is told to the app as a refused key. The provider answers 400 to an unknown key on the list of models (measured), and nobody has measured the creation itself.
+The provider answers 400 to an unknown key when a session is created, with the reason `API_KEY_INVALID` in the body (measured once, with a made-up key). Only that reason is told to the app as `refused`. Any other 400 is `unavailable`, because reconnecting the key would not repair it.
 
 A session that fails or is aborted after it was created gets the same `DELETE`, without waiting for its answer. No sound flows in it, but the provider would keep it for up to an hour, and it caps the sessions open at once.
 

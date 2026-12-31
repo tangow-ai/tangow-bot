@@ -126,12 +126,15 @@ describe("opening", () => {
   });
 
   it.each([
-    ["create", "refused"],
-    ["token", "unavailable"],
-    ["exchange", "unavailable"],
-  ] as const)("takes a 400 at %s as %s", async (step, kind) => {
-    const provider = await fakeProvider({ [step]: { status: 400 } });
-    await expect(provider.open()).rejects.toMatchObject({ status: 400, kind });
+    ["a key it does not know", "API_KEY_INVALID", "refused"],
+    ["settings it does not take", "FIELD_INVALID", "unavailable"],
+  ])("reads a 400 for %s, without the provider's words", async (_, reason, kind) => {
+    const message = "Private words: API_KEY_INVALID";
+    const body = JSON.stringify([{ error: { code: 400, message, details: [{ reason }] } }]);
+    const provider = await fakeProvider({ create: { status: 400, body } });
+    const error = await provider.open().catch((error: unknown) => error);
+    expect(error).toMatchObject({ status: 400, kind });
+    expect(inspect(error, { depth: null, showHidden: true })).not.toContain("Private words");
   });
 
   it.each([
