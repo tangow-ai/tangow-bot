@@ -114,6 +114,18 @@ describeVoice("voice credentials and speech HTTP", () => {
     ).resolves.toMatchObject({ authFailedAt: null });
   });
 
+  it("names no language to live voice when the person has none", async () => {
+    const { me, open } = await liveVoicePerson("no-language");
+    await signInToChatGpt(me, "no-language-account");
+    const provider = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("", { status: 429 }));
+    await (await open()).text();
+    const body = String(provider.mock.calls[0]![1]!.body);
+    expect(body).toContain("the live voice of Juniper,");
+    expect(body).not.toMatch(/assume|English/);
+  });
+
   it("opens the provider the person has a live key for", async () => {
     const provider = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
     const { cookie, me, open } = await liveVoicePerson("scripted");

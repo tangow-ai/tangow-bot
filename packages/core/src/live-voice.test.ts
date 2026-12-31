@@ -12,6 +12,12 @@ describe("liveVoiceInstructions", () => {
     expect(text).toContain("Until they speak, assume French.");
   });
 
+  it("answers as the bot when asked who it is, and leaves tu or vous to the conversation", () => {
+    const text = liveVoiceInstructions({ name: "Juniper", language: "French" });
+    expect(text).toContain('answer only "I\'m Juniper, your assistant"');
+    expect(text).not.toMatch(/\b(tu|vous)\b/i);
+  });
+
   it("assumes no language when the app has none", () => {
     expect(liveVoiceInstructions({ name: "Juniper" })).not.toContain("Until they speak");
   });
