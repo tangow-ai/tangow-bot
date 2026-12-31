@@ -6,9 +6,11 @@ import {
   botIsHeard,
   hear,
   liveVoice,
+  replaceLiveVoice,
   TEST_MICROPHONE,
 } from "./live-voice-peer";
 import { expect, test } from "./test";
+import { at, showThread } from "./thread-log";
 
 const DOT =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -162,7 +164,92 @@ test("voice mode starts from the composer, mutes and ends from the header", asyn
   await expect(image).toBeVisible();
   await image.click();
   await expect(page.getByRole("button", { name: "Close image preview" })).toBeVisible();
-  await expect(pill).toHaveCount(0);
+  await expect.poll(async () => (await liveVoice(page)).connection).not.toBe("connected");
   await page.keyboard.press("Escape");
-  await expect(disc).toBeVisible();
+  await expect(pill.getByRole("button", { name: "Resume" })).toBeVisible();
+});
+
+test("voice mode pauses when it ends on its own or is out of sight, and resumes", async ({
+  page,
+}, testInfo) => {
+  await signUpWithVoice(page);
+  const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
+  const disc = page.getByTestId("open-voice");
+  const pill = page.getByTestId("voice-pill");
+  const mute = pill.getByRole("button", { name: "Mute microphone" });
+  const resume = pill.getByRole("button", { name: "Resume" });
+  const listening = { connection: "connected", microphone: true };
+  await disc.click();
+  await expect.poll(() => liveVoice(page)).toEqual(listening);
+  await mute.click();
+
+  await replaceLiveVoice(page, chief!.id);
+  await expect(resume).toBeVisible();
+  await expect(mute).toHaveCount(0);
+  await expect(page.getByTestId("voice-bars")).toHaveCount(0);
+  await expect(disc).toHaveCount(0);
+  await captureBothThemes(page, testInfo, "voice-paused");
+  await resume.click();
+  await expect.poll(() => liveVoice(page)).toEqual(listening);
+  await expect(mute).toBeFocused();
+
+  await page.getByRole("tab", { name: "Library" }).click();
+  await expect.poll(async () => (await liveVoice(page)).connection).not.toBe("connected");
+  await page.getByRole("tab", { name: "Home" }).click();
+  await expect(resume).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectRoomAround(page);
+  await captureBothThemes(page, testInfo, "voice-paused-phone");
+
+  await rpc(page, "bots/update", { botId: chief!.id, name: "Maximilien" });
+  await page.reload();
+  await disc.click();
+  await expect.poll(() => liveVoice(page)).toEqual(listening);
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect.poll(async () => (await liveVoice(page)).connection).not.toBe("connected");
+  await page
+    .getByRole("navigation", { name: "Navigation" })
+    .getByRole("button", { name: "Maximilien" })
+    .click({ timeout: 10_000 });
+  await expect(resume).toBeVisible();
+  await expectRoomAround(page);
+  expect(await resume.evaluate((button) => button.scrollWidth > button.clientWidth)).toBe(false);
+  const capsule = (await resume.boundingBox())!;
+  const cross = pill.getByRole("button", { name: "End voice" });
+  const crossBox = (await cross.boundingBox())!;
+  expect(crossBox.x - (capsule.x + capsule.width)).toBeCloseTo(12);
+  for (const button of [resume, cross]) {
+    expect(await button.evaluate((element) => element.clientHeight)).toBe(32);
+  }
+  await captureBothThemes(page, testInfo, "voice-paused-phone-long-name");
+});
+
+test("voice mode holds the microphone while a password is asked", async ({ page }, testInfo) => {
+  await signUpWithVoice(page);
+  const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
+  const block = { kind: "ask", text: "What is the password?", input: "secret", status: "pending" };
+  await showThread(
+    page,
+    [
+      {
+        id: "secret",
+        ts: at(1),
+        type: "assistant.ask",
+        botId: chief!.id,
+        runId: "run",
+        payload: { block },
+      },
+    ],
+    { run: null },
+  );
+  await page.getByTestId("open-voice").click();
+  await expect.poll(() => liveVoice(page)).toEqual({ connection: "connected", microphone: false });
+  const mute = page.getByRole("button", { name: "Mute microphone" });
+  await expect(mute).toBeDisabled();
+  await mute.hover();
+  await mute.evaluate((element) => Promise.all(element.getAnimations().map((a) => a.finished)));
+  await expect(mute).toHaveCSS("opacity", "0.5");
+  await captureBothThemes(page, testInfo, "voice-held");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureBothThemes(page, testInfo, "voice-held-phone");
 });

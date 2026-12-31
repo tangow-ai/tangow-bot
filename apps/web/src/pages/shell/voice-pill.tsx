@@ -8,27 +8,54 @@ const BARS = ["a", "b", "c", "d", "e"];
 const PILL_BUTTON =
   "app-no-drag relative size-8 animate-arrive border-0 after:absolute after:-inset-1.5";
 
-export function VoiceControls({ voice }: { voice: LiveVoice }) {
+export function VoiceControls({
+  voice,
+  onResume,
+  resumeDisabled,
+}: {
+  voice: LiveVoice;
+  onResume?: () => void;
+  resumeDisabled?: boolean;
+}) {
   const { t } = useLingui();
   const open = voice.microphone === "open";
   return (
     <>
-      <VoiceBars ready={voice.phase === "on"} open={open} levels={voice.levels} />
-      <Button
-        variant="roundIconSecondary"
-        size="roundIcon"
-        aria-label={t`Mute microphone`}
-        aria-pressed={!open}
-        aria-disabled={voice.microphone === "held"}
-        onClick={voice.toggleMicrophone}
-        className={cn(PILL_BUTTON, "aria-pressed:bg-primary aria-pressed:text-primary-foreground")}
-      >
-        {open ? (
-          <Mic size={16} strokeWidth={1.8} aria-hidden="true" />
-        ) : (
-          <MicOff size={16} strokeWidth={1.8} aria-hidden="true" />
-        )}
-      </Button>
+      {voice.phase === "paused" ? (
+        <Button
+          variant="capsule"
+          size="quickReply"
+          disabled={resumeDisabled}
+          onClick={onResume}
+          className="app-no-drag relative animate-arrive border-0 after:absolute after:inset-x-0 after:-inset-y-1.5"
+        >
+          {t`Resume`}
+        </Button>
+      ) : (
+        <>
+          <VoiceBars ready={voice.phase === "on"} open={open} levels={voice.levels} />
+          <Button
+            autoFocus
+            variant="roundIconSecondary"
+            size="roundIcon"
+            aria-label={t`Mute microphone`}
+            aria-pressed={!open}
+            disabled={voice.microphone === "held"}
+            focusableWhenDisabled
+            onClick={voice.toggleMicrophone}
+            className={cn(
+              PILL_BUTTON,
+              "aria-pressed:bg-primary aria-pressed:text-primary-foreground",
+            )}
+          >
+            {open ? (
+              <Mic size={16} strokeWidth={1.8} aria-hidden="true" />
+            ) : (
+              <MicOff size={16} strokeWidth={1.8} aria-hidden="true" />
+            )}
+          </Button>
+        </>
+      )}
       <Button
         autoFocus
         variant="roundIconSecondary"

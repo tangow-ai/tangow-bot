@@ -2474,7 +2474,7 @@ msgstr ""
 msgid "End call"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:36
+#: src/pages/shell/voice-pill.tsx:63
 msgid "End voice"
 msgstr "结束语音"
 
@@ -3289,7 +3289,7 @@ msgstr "移动到"
 msgid "Mute"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:20
+#: src/pages/shell/voice-pill.tsx:41
 msgid "Mute microphone"
 msgstr "将麦克风静音"
 
@@ -4095,6 +4095,10 @@ msgstr ""
 #: src/pages/shell/thread-row.tsx:390
 msgid "Result"
 msgstr "结果"
+
+#: src/pages/shell/voice-pill.tsx:32
+msgid "Resume"
+msgstr "继续"
 
 #: src/pages/BotContextMenu.tsx:168
 msgid "Resume notifications"

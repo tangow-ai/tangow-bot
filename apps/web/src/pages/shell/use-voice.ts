@@ -15,7 +15,10 @@ import type { Panel } from "./layout";
 import type { Roster } from "./use-roster";
 import { isWorking } from "./use-thread-view";
 
-type VoiceMode = { kind: "off" } | { kind: "call" } | { kind: "live"; phase: "opening" | "on" };
+type VoiceMode =
+  | { kind: "off" }
+  | { kind: "call" }
+  | { kind: "live"; phase: "opening" | "on" | "paused" };
 
 /** The bot's voice: readiness, the call view, voice mode, and reading replies aloud. */
 export function useVoice({
@@ -62,14 +65,16 @@ export function useVoice({
     };
   }, []);
 
-  const close = useCallback(() => {
+  const leaveSession = useCallback((next: VoiceMode) => {
     session.current?.close();
     session.current = null;
-    setMode({ kind: "off" });
+    setMode(next);
   }, []);
+  const close = useCallback(() => leaveSession({ kind: "off" }), [leaveSession]);
+  const pause = useCallback(() => leaveSession({ kind: "live", phase: "paused" }), [leaveSession]);
 
   function openLive(onRefused: (message: string) => void) {
-    if (!active) return;
+    if (!active || hidden) return;
     dictation.stop("cancel");
     speaker.stop();
     setMuted(false);
@@ -80,8 +85,9 @@ export function useVoice({
       onReady: () => setMode({ kind: "live", phase: "on" }),
       onEnd: (end) => {
         ended = true;
+        if (end.reason === "lost") return pause();
         close();
-        if (end.reason === "microphone") onRefused(end.message);
+        onRefused(end.message);
       },
     });
     // A refused microphone can end the session before it is returned.
@@ -90,7 +96,7 @@ export function useVoice({
 
   useEffect(() => {
     if (mode.kind === "live") session.current?.setMicrophone(microphoneOpen);
-  }, [mode.kind, microphoneOpen]);
+  }, [mode, microphoneOpen]);
 
   const levels = useCallback(() => session.current?.levels() ?? [], []);
 
@@ -98,9 +104,10 @@ export function useVoice({
   // silently re-target the mic and speaker at the new one instead of ending it.
   useEffect(() => close, [active?.id, close]);
 
+  // `mode` runs it again for a voice opened just as the cover arrives.
   useEffect(() => {
-    if (hidden && session.current) close();
-  }, [hidden, close]);
+    if (hidden && session.current) pause();
+  }, [hidden, mode, pause]);
 
   // The call view paints over an open side panel, which would otherwise stay
   // focusable under it without being inert. Closing it here also makes the

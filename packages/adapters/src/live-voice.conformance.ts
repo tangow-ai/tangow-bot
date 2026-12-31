@@ -16,7 +16,7 @@ const ended = { type: "ended", reason: "finished" } as const;
 export function liveVoiceConformance(name: string, open: Open) {
   describe(name, () => {
     it("delivers a request before the final transcript and accepts answers while waiting", async () => {
-      const { session, push, answers } = await open(new AbortController().signal);
+      const { session, push, answers, disconnected } = await open(new AbortController().signal);
       const events = session.events[Symbol.asyncIterator]();
       push(speech);
       push(request);
@@ -31,16 +31,17 @@ export function liveVoiceConformance(name: string, open: Open) {
       const waiting = events.next();
       await setImmediate();
       await session.answer("a", "Three items");
-      await vi.waitFor(() =>
-        expect(answers).toEqual([
-          ["a", "See the screen"],
-          ["a", "Three items"],
-        ]),
-      );
+      const both = [
+        ["a", "See the screen"],
+        ["a", "Three items"],
+      ];
+      await vi.waitFor(() => expect(answers).toEqual(both));
       const reply = { type: "turn", role: "voice", text: "Three." } as const;
       push(reply);
       expect((await waiting).value).toEqual(reply);
       await session.close();
+      await disconnected();
+      expect(answers).toEqual(both);
     });
 
     it.each(["close", "abort"])("finishes reads and ignores late answers on %s", async (action) => {

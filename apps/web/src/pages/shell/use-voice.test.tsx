@@ -188,26 +188,58 @@ describe("voice mode", () => {
   });
 
   it.each([
-    ["another bot opens", { active: { ...OWN, id: "B" } }],
-    ["the conversation is hidden", { hidden: true }],
-  ])("closes the microphone when %s", async (_why, change) => {
+    ["another bot opens", false],
+    ["another bot opens as something covers the conversation", true],
+  ])("goes off when %s", async (_when, hidden) => {
     await show();
     await start();
     expect(live.close).not.toHaveBeenCalled();
-    await show(change);
+    await show({ active: { ...OWN, id: "B" }, hidden });
     expect(live.close).toHaveBeenCalled();
     expect(voice.mode).toEqual({ kind: "off" });
   });
 
+  it("pauses while the conversation is hidden, and waits to be resumed", async () => {
+    await show();
+    await start();
+    await show({ hidden: true });
+    expect(live.close).toHaveBeenCalled();
+    await start();
+    expect(live.open).toHaveBeenCalledOnce();
+    await show({ hidden: false });
+    expect(voice.live?.phase).toBe("paused");
+    expect(live.open).toHaveBeenCalledOnce();
+    await start();
+    expect(voice.live?.phase).toBe("opening");
+    expect(live.open).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["unmuted", undefined, true],
+    ["closed while a secret asked during the pause is open", askedLive, false],
+    ["closed while a secret read with the thread is open", askedBeforeRead, false],
+    ["unmuted once the secret is answered", follow(askedLive, logs(answered(2, "entry-1"))), true],
+  ])("resumes with the microphone %s", async (_how, thread, microphoneOpen) => {
+    await show();
+    const { opened } = await start();
+    await act(async () => voice.live?.toggleMicrophone());
+    await act(async () => opened.onEnd({ reason: "lost" }));
+    await show({ thread });
+    live.setMicrophone.mockClear();
+    await start();
+    expect(live.setMicrophone).toHaveBeenLastCalledWith(microphoneOpen);
+  });
+
   it.each([
     ["gives focus back to the composer when it ends", false],
-    ["leaves focus alone when a cover ends it", true],
+    ["leaves focus alone when it ends under a cover", true],
   ])("%s", async (_what, covered) => {
     await show();
     await start();
     const focus = vi.fn();
     voice.composerFocusRef.current = { focus };
-    await (covered ? show({ hidden: true }) : act(async () => voice.close()));
+    await show({ hidden: covered });
+    await act(async () => voice.close());
     expect(voice.mode).toEqual({ kind: "off" });
     expect(focus).toHaveBeenCalledTimes(covered ? 0 : 1);
   });
@@ -232,11 +264,11 @@ describe("voice mode", () => {
     expect(live.close).toHaveBeenCalled();
   });
 
-  it("goes off when the session is lost, with nothing to explain", async () => {
+  it("pauses when the session is lost, with nothing to explain", async () => {
     await show();
     const { opened, onRefused } = await start();
     await act(async () => opened.onEnd({ reason: "lost" }));
-    expect(voice.mode).toEqual({ kind: "off" });
+    expect(voice.live?.phase).toBe("paused");
     expect(onRefused).not.toHaveBeenCalled();
   });
 
@@ -249,6 +281,8 @@ describe("voice mode", () => {
     const { onRefused } = await start();
     expect(voice.mode).toEqual({ kind: "off" });
     expect(onRefused).toHaveBeenCalledExactlyOnceWith("Permission denied");
+    await show({ hidden: true });
+    expect(voice.mode).toEqual({ kind: "off" });
   });
 
   it("closes and reopens the microphone, and opens the next voice unmuted", async () => {
@@ -272,6 +306,16 @@ describe("voice mode", () => {
     [
       "a secret under a newer plain question",
       read([ask(1, "run", "secret"), ask(2, "other", "text")], "other"),
+      "held",
+    ],
+    [
+      "a plain question after an answered secret in the same message",
+      read([ask(1, "run", "secret"), answered(2, "entry-1"), ask(3, "run", "text")], "run"),
+      "open",
+    ],
+    [
+      "a secret after an unanswered plain question in the same message",
+      read([ask(1, "run", "text"), ask(2, "run", "secret")], "run"),
       "held",
     ],
     ["a card not shown yet", read([], "run"), "held"],

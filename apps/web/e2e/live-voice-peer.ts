@@ -73,6 +73,18 @@ export function liveVoice(page: Page) {
   });
 }
 
+/** Opens a second session for the same person, which makes the server end the one on screen. */
+export function replaceLiveVoice(page: Page, botId: string) {
+  return page.evaluate((id) => {
+    const sdpOffer = (window as unknown as Peers).liveVoice?.app.localDescription?.sdp;
+    void fetch("/rpc/voice/live", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ json: { botId: id, sdpOffer } }),
+    });
+  }, botId);
+}
+
 /** Stands in for what the microphone hears, on a page whose bars already followed the real one. */
 export function hear(page: Page, sound: "voice" | "silence") {
   return page.evaluate(
