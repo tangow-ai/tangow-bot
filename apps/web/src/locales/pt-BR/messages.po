@@ -2291,6 +2291,10 @@ msgstr ""
 msgid "Dictating"
 msgstr ""
 
+#: src/components/VoiceProviderUses.tsx:8
+msgid "Dictation and read aloud"
+msgstr "Ditado e leitura em voz alta"
+
 #: src/components/integrations/IntegrationSetup.tsx:30
 #: src/pages/onboarding-integrations.tsx:29
 msgid "Direct MCP"
@@ -3777,6 +3781,10 @@ msgstr "Reagir"
 msgid "Reactions"
 msgstr "Reações"
 
+#: src/components/VoiceProviderUses.tsx:10
+msgid "Read aloud only"
+msgstr "Somente leitura em voz alta"
+
 #: src/pages/bot-page/SettingDetails.tsx:254
 #: src/pages/bot-page/SettingDetails.tsx:258
 msgid "Read replies aloud"
@@ -4490,16 +4498,6 @@ msgstr "Atualização de software"
 msgid "Spaces"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:264
-#: src/pages/VoiceSettingsOverlay.tsx:183
-msgid "Speak + transcribe"
-msgstr "Falar + transcrever"
-
-#: src/pages/ProvidersSettings.tsx:266
-#: src/pages/VoiceSettingsOverlay.tsx:185
-msgid "Speak only"
-msgstr "Falar apenas"
-
 #: src/pages/shell/message-actions-sheet.tsx:94
 #: src/pages/shell/message-hover-actions.tsx:118
 msgid "Speak this reply"
@@ -4943,6 +4941,10 @@ msgstr "Voz"
 #: src/pages/bot-page/SettingsTab.tsx:37
 msgid "Voice and replies"
 msgstr "Voz e respostas"
+
+#: src/components/VoiceProviderUses.tsx:6
+msgid "Voice mode"
+msgstr "Modo de voz"
 
 #: src/pages/bot-page/BotActivity.tsx:378
 msgid "Waiting"

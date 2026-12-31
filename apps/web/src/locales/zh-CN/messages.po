@@ -2291,6 +2291,10 @@ msgstr ""
 msgid "Dictating"
 msgstr ""
 
+#: src/components/VoiceProviderUses.tsx:8
+msgid "Dictation and read aloud"
+msgstr "听写和朗读"
+
 #: src/components/integrations/IntegrationSetup.tsx:30
 #: src/pages/onboarding-integrations.tsx:29
 msgid "Direct MCP"
@@ -3777,6 +3781,10 @@ msgstr "回应"
 msgid "Reactions"
 msgstr "表情回应"
 
+#: src/components/VoiceProviderUses.tsx:10
+msgid "Read aloud only"
+msgstr "仅朗读"
+
 #: src/pages/bot-page/SettingDetails.tsx:254
 #: src/pages/bot-page/SettingDetails.tsx:258
 msgid "Read replies aloud"
@@ -4490,16 +4498,6 @@ msgstr "软件更新"
 msgid "Spaces"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:264
-#: src/pages/VoiceSettingsOverlay.tsx:183
-msgid "Speak + transcribe"
-msgstr "朗读 + 转写"
-
-#: src/pages/ProvidersSettings.tsx:266
-#: src/pages/VoiceSettingsOverlay.tsx:185
-msgid "Speak only"
-msgstr "仅朗读"
-
 #: src/pages/shell/message-actions-sheet.tsx:94
 #: src/pages/shell/message-hover-actions.tsx:118
 msgid "Speak this reply"
@@ -4943,6 +4941,10 @@ msgstr "语音"
 #: src/pages/bot-page/SettingsTab.tsx:37
 msgid "Voice and replies"
 msgstr "语音与回复"
+
+#: src/components/VoiceProviderUses.tsx:6
+msgid "Voice mode"
+msgstr "语音模式"
 
 #: src/pages/bot-page/BotActivity.tsx:378
 msgid "Waiting"

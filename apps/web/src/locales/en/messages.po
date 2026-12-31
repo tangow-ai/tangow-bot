@@ -2291,6 +2291,10 @@ msgstr "Dictate"
 msgid "Dictating"
 msgstr "Dictating"
 
+#: src/components/VoiceProviderUses.tsx:8
+msgid "Dictation and read aloud"
+msgstr "Dictation and read aloud"
+
 #: src/components/integrations/IntegrationSetup.tsx:30
 #: src/pages/onboarding-integrations.tsx:29
 msgid "Direct MCP"
@@ -3777,6 +3781,10 @@ msgstr "React"
 msgid "Reactions"
 msgstr "Reactions"
 
+#: src/components/VoiceProviderUses.tsx:10
+msgid "Read aloud only"
+msgstr "Read aloud only"
+
 #: src/pages/bot-page/SettingDetails.tsx:254
 #: src/pages/bot-page/SettingDetails.tsx:258
 msgid "Read replies aloud"
@@ -4490,16 +4498,6 @@ msgstr "Software update"
 msgid "Spaces"
 msgstr "Spaces"
 
-#: src/pages/ProvidersSettings.tsx:264
-#: src/pages/VoiceSettingsOverlay.tsx:183
-msgid "Speak + transcribe"
-msgstr "Speak + transcribe"
-
-#: src/pages/ProvidersSettings.tsx:266
-#: src/pages/VoiceSettingsOverlay.tsx:185
-msgid "Speak only"
-msgstr "Speak only"
-
 #: src/pages/shell/message-actions-sheet.tsx:94
 #: src/pages/shell/message-hover-actions.tsx:118
 msgid "Speak this reply"
@@ -4943,6 +4941,10 @@ msgstr "Voice"
 #: src/pages/bot-page/SettingsTab.tsx:37
 msgid "Voice and replies"
 msgstr "Voice and replies"
+
+#: src/components/VoiceProviderUses.tsx:6
+msgid "Voice mode"
+msgstr "Voice mode"
 
 #: src/pages/bot-page/BotActivity.tsx:378
 msgid "Waiting"

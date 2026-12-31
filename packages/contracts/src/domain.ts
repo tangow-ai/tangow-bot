@@ -1346,6 +1346,16 @@ export const VoiceCatalogEntrySchema = z.object({
   transcribe: z.boolean(),
   /** False when the provider cannot read text aloud. Missing means that it can. */
   synthesize: z.boolean().optional(),
+  /** Present when the provider can run voice mode. */
+  live: z
+    .object({
+      /** What the person chooses, which can differ from the brand of the voice key. */
+      name: z.string(),
+      recommended: z.boolean().optional(),
+      /** The model provider whose sign-in opens it. Missing means the person's voice key. */
+      subscription: z.string().optional(),
+    })
+    .optional(),
 });
 export type VoiceCatalogEntry = z.infer<typeof VoiceCatalogEntrySchema>;
 

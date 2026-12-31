@@ -76,9 +76,10 @@ async function connectedLiveVoices(
   const signIns: LiveVoiceConnection[] = [];
   const keyed: string[] = [];
   for (const { id, live } of listVoiceCatalog()) {
-    if (live?.key) keyed.push(id);
-    const subscription = live?.subscription;
-    if (subscription && (await findModelCredential(prisma, scope, subscription)))
+    if (!live) continue;
+    const { subscription } = live;
+    if (!subscription) keyed.push(id);
+    else if (await findModelCredential(prisma, scope, subscription))
       signIns.push({ provider: id, subscription });
   }
   const keys = await prisma.userVoiceCredential.findMany({

@@ -14,6 +14,7 @@ import {
 } from "@tangow/ui-web";
 import { XIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
+import { VoiceProviderUses } from "../components/VoiceProviderUses";
 import { rpc } from "../lib/rpc";
 
 export function VoiceSettingsOverlay({
@@ -182,13 +183,11 @@ export function VoiceSettingsOverlay({
                   }`}
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] text-foreground">{entry.name}</span>
-                    <span className="mt-0.5 block text-[12px] text-muted-foreground/80">
-                      {entry.transcribe ? (
-                        <Trans>Speak + transcribe</Trans>
-                      ) : (
-                        <Trans>Speak only</Trans>
-                      )}
+                    <span className="block truncate text-row-name text-foreground">
+                      {entry.name}
+                    </span>
+                    <span className="block text-row-status text-muted-foreground">
+                      <VoiceProviderUses entry={entry} />
                     </span>
                   </span>
                 </button>
