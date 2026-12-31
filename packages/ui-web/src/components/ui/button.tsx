@@ -21,9 +21,9 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
         // Quiet — see docs/design-system.md. Pair each one with its matching `size`.
         capsule:
-          "rounded-full bg-primary px-3.75 text-capsule font-medium text-primary-foreground duration-(--duration-hover) ease-quiet hover:opacity-85",
+          "rounded-full bg-primary px-3.75 text-capsule font-medium text-primary-foreground duration-(--duration-hover) ease-quiet hover:opacity-85 data-disabled:hover:opacity-50",
         capsuleSecondary:
-          "rounded-full bg-secondary px-3.75 text-capsule font-normal text-foreground duration-(--duration-hover) ease-quiet hover:opacity-85",
+          "rounded-full bg-secondary px-3.75 text-capsule font-normal text-foreground duration-(--duration-hover) ease-quiet hover:opacity-85 data-disabled:hover:opacity-50",
         tertiary:
           "rounded-full bg-transparent px-3 text-capsule font-normal text-muted-foreground duration-(--duration-hover) ease-quiet hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground",
         quickReply:
@@ -31,7 +31,7 @@ const buttonVariants = cva(
         roundIcon:
           "rounded-full bg-transparent p-0 text-muted-foreground duration-(--duration-hover) ease-quiet hover:bg-accent hover:text-foreground",
         roundIconSecondary:
-          "rounded-full bg-secondary p-0 text-foreground duration-(--duration-hover) ease-quiet hover:opacity-85",
+          "rounded-full bg-secondary p-0 text-foreground duration-(--duration-hover) ease-quiet hover:opacity-85 data-disabled:hover:opacity-50",
       },
       size: {
         default:

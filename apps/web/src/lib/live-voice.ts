@@ -113,12 +113,17 @@ export function openLiveVoice({
 
 function listen(stream: MediaStream) {
   const context = new AudioContext();
-  const analyser = context.createAnalyser();
-  analyser.fftSize = 64;
-  analyser.minDecibels = -70;
-  analyser.maxDecibels = -20;
-  context.createMediaStreamSource(stream).connect(analyser);
-  return { context, analyser };
+  try {
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 64;
+    analyser.minDecibels = -70;
+    analyser.maxDecibels = -20;
+    context.createMediaStreamSource(stream).connect(analyser);
+    return { context, analyser };
+  } catch (error) {
+    void context.close();
+    throw error;
+  }
 }
 
 function stopTracks(stream: MediaStream) {

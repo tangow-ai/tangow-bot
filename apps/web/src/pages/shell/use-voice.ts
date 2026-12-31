@@ -104,8 +104,9 @@ export function useVoice({
   // silently re-target the mic and speaker at the new one instead of ending it.
   useEffect(() => close, [active?.id, close]);
 
+  // `mode` runs it again for a voice opened just as the cover arrives.
   useEffect(() => {
-    if (hidden && mode.kind === "live" && mode.phase !== "paused") pause();
+    if (hidden && session.current) pause();
   }, [hidden, mode, pause]);
 
   // The call view paints over an open side panel, which would otherwise stay

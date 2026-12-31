@@ -247,6 +247,7 @@ test("voice mode holds the microphone while a password is asked", async ({ page 
   const mute = page.getByRole("button", { name: "Mute microphone" });
   await expect(mute).toBeDisabled();
   await mute.hover();
+  await mute.evaluate((element) => Promise.all(element.getAnimations().map((a) => a.finished)));
   await expect(mute).toHaveCSS("opacity", "0.5");
   await captureBothThemes(page, testInfo, "voice-held");
   await page.setViewportSize({ width: 390, height: 844 });

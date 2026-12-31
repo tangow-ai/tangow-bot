@@ -163,7 +163,9 @@ export function ThreadHeader({
               />
             ) : null}
           </button>
-          {liveVoice ? <VoiceControls voice={liveVoice} onResume={onResumeVoice} /> : null}
+          {liveVoice ? (
+            <VoiceControls voice={liveVoice} onResume={onResumeVoice} resumeDisabled={disabled} />
+          ) : null}
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">

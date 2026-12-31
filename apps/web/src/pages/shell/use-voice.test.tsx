@@ -187,11 +187,14 @@ describe("voice mode", () => {
     expect(live.open).toHaveBeenCalledOnce();
   });
 
-  it("goes off when another bot opens", async () => {
+  it.each([
+    ["another bot opens", false],
+    ["another bot opens as something covers the conversation", true],
+  ])("goes off when %s", async (_when, hidden) => {
     await show();
     await start();
     expect(live.close).not.toHaveBeenCalled();
-    await show({ active: { ...OWN, id: "B" } });
+    await show({ active: { ...OWN, id: "B" }, hidden });
     expect(live.close).toHaveBeenCalled();
     expect(voice.mode).toEqual({ kind: "off" });
   });

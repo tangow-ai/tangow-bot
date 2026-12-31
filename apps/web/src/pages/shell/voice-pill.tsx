@@ -8,7 +8,15 @@ const BARS = ["a", "b", "c", "d", "e"];
 const PILL_BUTTON =
   "app-no-drag relative size-8 animate-arrive border-0 after:absolute after:-inset-1.5";
 
-export function VoiceControls({ voice, onResume }: { voice: LiveVoice; onResume?: () => void }) {
+export function VoiceControls({
+  voice,
+  onResume,
+  resumeDisabled,
+}: {
+  voice: LiveVoice;
+  onResume?: () => void;
+  resumeDisabled?: boolean;
+}) {
   const { t } = useLingui();
   const open = voice.microphone === "open";
   return (
@@ -17,6 +25,7 @@ export function VoiceControls({ voice, onResume }: { voice: LiveVoice; onResume?
         <Button
           variant="capsule"
           size="quickReply"
+          disabled={resumeDisabled}
           onClick={onResume}
           className="app-no-drag relative animate-arrive border-0 after:absolute after:inset-x-0 after:-inset-y-1.5"
         >
