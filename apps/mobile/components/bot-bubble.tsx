@@ -1,4 +1,4 @@
-import { motion, radii, sizes } from "@tangow/ui-tokens";
+import { motion, radii, sizes, voiceGlyph } from "@tangow/ui-tokens";
 import { useIsFocused } from "expo-router";
 import type { ComponentProps } from "react";
 import { useEffect } from "react";
@@ -10,6 +10,7 @@ import Animated, {
   withDelay,
   withTiming,
 } from "react-native-reanimated";
+import Svg, { Path } from "react-native-svg";
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance";
 import { CHAT_MOTION, useChatReducedMotion } from "../lib/chat-motion";
 import { commitHaptic } from "../lib/haptics";
@@ -35,10 +36,12 @@ export interface BotBubbleMeta {
   id: string;
   /** Already translated ("From Monday review", "Skill learned · Coffee"). */
   label: string;
-  /** A symbol, or "spinner" for something still running: a small ink arc turning. */
-  icon: { ios: string; android: ComponentProps<typeof NativeSymbol>["android"] } | "spinner";
-  /** Draws the icon alone: the label is only its accessible name. */
-  iconOnly?: boolean;
+  /** A symbol, "spinner" for something still running (a small ink arc turning), or "voice" for
+   * the mark of a voice reply, drawn alone: the label is only its accessible name. */
+  icon:
+    | { ios: string; android: ComponentProps<typeof NativeSymbol>["android"] }
+    | "spinner"
+    | "voice";
   onPress?: () => void;
   /** The line just arrived in this thread: it rises in, its icon pops, and a light tap
    * is felt when the thread is on screen. Never set for a line read from history. */
@@ -151,7 +154,7 @@ function MetaLine({ line, hitSlop }: { line: BotBubbleMeta; hitSlop: number }) {
   return (
     <Animated.View style={lineStyle}>
       <Pressable
-        accessibilityRole={line.onPress ? "link" : line.iconOnly ? "image" : undefined}
+        accessibilityRole={line.onPress ? "link" : line.icon === "voice" ? "image" : undefined}
         accessibilityLabel={line.label}
         hitSlop={{ top: hitSlop, bottom: hitSlop }}
         onPress={line.onPress}
@@ -167,6 +170,15 @@ function MetaLine({ line, hitSlop }: { line: BotBubbleMeta; hitSlop: number }) {
                 tail={0.25}
               />
             </View>
+          ) : line.icon === "voice" ? (
+            <Svg width={voiceGlyph.size} height={voiceGlyph.size} viewBox={voiceGlyph.viewBox}>
+              <Path
+                d={voiceGlyph.path}
+                stroke={tokens.mutedForeground}
+                strokeWidth={voiceGlyph.strokeWidth}
+                strokeLinecap="round"
+              />
+            </Svg>
           ) : (
             <NativeSymbol
               ios={line.icon.ios}
@@ -176,7 +188,7 @@ function MetaLine({ line, hitSlop }: { line: BotBubbleMeta; hitSlop: number }) {
             />
           )}
         </Animated.View>
-        {line.iconOnly ? null : (
+        {line.icon === "voice" ? null : (
           <Text numberOfLines={1} style={[styles.metaText, styles.metaLabel]}>
             {line.label}
           </Text>

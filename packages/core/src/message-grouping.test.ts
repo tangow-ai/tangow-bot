@@ -279,6 +279,20 @@ describe("computeMessageGroups", () => {
     ]);
   });
 
+  it("a voice reply closes its group, so the mark under it stays nearer its own bubble", () => {
+    const at = (minute: number) => localIso(2026, 9, 2, 12, minute);
+    const messages = [
+      makeMessage({ createdAt: at(0) }),
+      { ...makeMessage({ createdAt: at(1) }), voice: true },
+      makeMessage({ createdAt: at(2) }),
+    ];
+    expect(computeMessageGroups(messages)).toEqual([
+      { isFirstOfGroup: true, isLastOfGroup: false },
+      { isFirstOfGroup: false, isLastOfGroup: true },
+      { isFirstOfGroup: true, isLastOfGroup: true },
+    ]);
+  });
+
   it("a message without createdAt never continues and is never continued into", () => {
     const messages: ThreadMessage[] = [
       makeMessage({ createdAt: localIso(2026, 9, 2, 12, 0) }),

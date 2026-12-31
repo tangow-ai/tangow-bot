@@ -4527,8 +4527,7 @@ function voiceLine(): BotBubbleMeta {
   return {
     id: "voice",
     label: t("Voice"),
-    icon: { ios: "waveform", android: "pulse-outline" },
-    iconOnly: true,
+    icon: "voice",
   };
 }
 

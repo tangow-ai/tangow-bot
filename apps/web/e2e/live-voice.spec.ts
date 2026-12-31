@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import type { Bot } from "@tangow/contracts";
 import { captureBothThemes, completeOnboarding, rpc, signup } from "./helpers";
 import {
@@ -286,13 +286,27 @@ test("the thread marks what the voice answered alone, and only that", async ({
       said(
         6,
         "voice",
-        "It is a small custard tart with a crisp, flaky crust and a scorched top. Monks in Belém made the first ones before the nineteenth century, to use the egg yolks left over from starching clothes. People eat them warm, often with cinnamon, and usually standing at the counter with a coffee.",
+        "It is a small custard tart with a crisp, flaky crust and a scorched top. Monks in Belém made the first ones before the nineteenth century. People eat them warm, often with cinnamon, and usually standing at the counter with a coffee.",
       ),
     ],
     { run: null },
   );
-  const marks = page.getByTestId("message-bot-bubble").getByRole("img", { name: "Voice" });
+  const marks = page.getByRole("img", { name: "Voice", exact: true });
   await expect(marks).toHaveCount(2);
+  const bubbles = page.getByTestId("message-bot-bubble");
+  await expect(bubbles.getByRole("img")).toHaveCount(0);
+  const boxOf = async (locator: Locator) => (await locator.boundingBox())!;
+  const [plain, spoken, mark, words, next] = await Promise.all([
+    boxOf(bubbles.nth(0)),
+    boxOf(bubbles.nth(1)),
+    boxOf(marks.first()),
+    boxOf(bubbles.nth(1).getByText("Mild, around")),
+    boxOf(page.getByTestId("message-user-bubble").nth(2)),
+  ]);
+  expect(spoken.height).toBe(plain.height);
+  expect(mark.x).toBeCloseTo(words.x);
+  expect(mark.y - (spoken.y + spoken.height)).toBeCloseTo(6);
+  expect(next.y - (mark.y + mark.height)).toBeCloseTo(14);
   await captureBothThemes(page, testInfo, "voice-replies");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(marks).toHaveCount(2);

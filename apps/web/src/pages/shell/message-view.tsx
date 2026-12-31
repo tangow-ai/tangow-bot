@@ -17,6 +17,7 @@ import {
   skillSourcesOf,
   textWithoutPreviewedLinkLine,
 } from "@tangow/core";
+import { voiceGlyph } from "@tangow/ui-tokens";
 import type { MessageRowMeta, StackedAvatarItem } from "@tangow/ui-web";
 import {
   BotAvatar,
@@ -29,7 +30,7 @@ import {
   UserAvatar,
   UserBubble,
 } from "@tangow/ui-web";
-import { AudioLines, BookOpen, Clock, Loader2 } from "lucide-react";
+import { BookOpen, Clock, Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { memo, useMemo, useRef } from "react";
 import { WidgetBlockView } from "./widget-block";
@@ -112,7 +113,23 @@ export function skillLine(
 }
 
 function voiceLine(name: string): MessageRowMeta {
-  return { label: <AudioLines role="img" aria-label={name} className="size-3.5" /> };
+  return {
+    label: (
+      <svg
+        role="img"
+        aria-label={name}
+        width={voiceGlyph.size}
+        height={voiceGlyph.size}
+        viewBox={voiceGlyph.viewBox}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={voiceGlyph.strokeWidth}
+        strokeLinecap="round"
+      >
+        <path d={voiceGlyph.path} />
+      </svg>
+    ),
+  };
 }
 
 /** A running background task, as a line under the message that started it. The label is plain text. */
@@ -310,7 +327,6 @@ export const MessageView = memo(function MessageView({
   const taskWords = { running: t`Running`, unnamed: t`Message` };
   const voiceReply = message.role === "bot" && message.voice === true;
   const skillLines = [
-    ...(voiceReply ? [voiceLine(t`Voice`)] : []),
     ...skills.map((skill) => skillLine(skill, skillLinesLive, onOpenSkill)),
     ...(backgroundTasks ?? []).map((task) =>
       backgroundTaskLine(task, taskWords, onOpenBackgroundTask),
@@ -361,6 +377,7 @@ export const MessageView = memo(function MessageView({
             </MessageBubble>
           ),
         )}
+        {voiceReply ? <MessageMeta lines={voiceLine(t`Voice`)} className="-mt-0.5 px-4" /> : null}
         {previewView()}
         {lastBubble < 0 && skillLines.length > 0 ? (
           <MessageMeta lines={skillLines} className="px-4" />

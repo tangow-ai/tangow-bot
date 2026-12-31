@@ -450,6 +450,14 @@ export const springEasing = (() => {
   return `linear(${[...points, "1"].join(", ")})`;
 })();
 
+/** Voice-reply mark: lucide's `audio-lines`, cropped so the first bar starts on the box's left edge. */
+export const voiceGlyph = {
+  size: 14,
+  viewBox: "0.95 0.95 22.1 22.1",
+  strokeWidth: 2.1,
+  path: "M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3",
+} as const;
+
 /** Sizes — avatars and round controls, in px. Consumed via primitive `size` props. */
 export const sizes = {
   receipt: 14,

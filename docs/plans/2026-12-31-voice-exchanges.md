@@ -56,7 +56,7 @@ Memory search, the nightly review and the external agents' reading tool still na
 
 ## 4. The mark
 
-`projectThread` already passes `voice` on the person's messages. It gains it on the bot's. Web and iPhone draw the glyph of the button that opens voice mode under each reply the voice gave alone, with the accessible name "Voice". There is no visible word. The person's spoken messages have no mark.
+`projectThread` already passes `voice` on the person's messages. It gains it on the bot's. Web and iPhone draw the glyph of the button that opens voice mode under each reply the voice gave alone, with the accessible name "Voice". It sits on the page under the bubble, from the text's left edge, so the bubble keeps its height, and the normal gap between groups follows it. There is no visible word. The person's spoken messages have no mark.
 
 A reply renders without remote images, as a routine's message does. Automatic read-aloud skips it, because a second open window would say it again.
 
