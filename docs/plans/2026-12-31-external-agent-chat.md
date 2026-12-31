@@ -46,6 +46,7 @@ Line numbers move: find the code by name. Earlier code for these tools is in git
 ## Run
 
 - New trigger `external_agent`. `readsWakes` true, `runStartedByUser` false, `remember` refused.
+- Chat runs, delegates and continuations cannot create or change bots or routines. The agent must use the separate `tangow:configure` tools.
 - Separate from the person's conversation: excluded by `conversationRunFilter`. If the person writes meanwhile, their message starts its own run with their full rights.
 - If a run is active in that conversation, the agent gets `busy` and nothing is written. Decide this under the conversation lock.
 - Idempotency key `mcp:<grantId>:<requestId>`. Same id and same text returns the same run; same id and other text is refused.

@@ -917,7 +917,6 @@ export async function sendThreadMessage(
             botId: target.botId,
             parentRunId: null,
             externalAgentRunId: null,
-            trigger: { not: "external_agent" },
             status: { in: [...ACTIVE_RUN_STATUSES] },
           },
           select: { id: true, taskId: true, status: true },
