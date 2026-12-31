@@ -9,6 +9,10 @@ export function localMemoryOnly(model: AgentRunModel): boolean {
   );
 }
 
+export function rememberReminder(remember: string): string {
+  return `Before replying, check whether this message says how the person wants things done from now on. If it does, call ${remember} first.`;
+}
+
 export function memoryInstructions(
   tool: (name: string) => string,
   {
