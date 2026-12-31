@@ -11,6 +11,8 @@ export type OpenDialog = {
   focus: (at?: "start" | "end") => void;
   /** False when the dialog refused, as Settings does while it saves. */
   close: () => boolean;
+  /** The dialog's own `data-theme`, absent when it follows the page's. */
+  theme: string | undefined;
 };
 
 /** The one control an app keeps above its modal dialogs, which tell it when they open. */
@@ -29,6 +31,7 @@ export function DialogCompanionStop() {
     const popup = stop.current?.closest<HTMLElement>('[role="dialog"], [role="alertdialog"]');
     if (!onOpen || !popup) return;
     return onOpen({
+      theme: popup.dataset.theme,
       focus: (at) => {
         const last =
           at === "end"
