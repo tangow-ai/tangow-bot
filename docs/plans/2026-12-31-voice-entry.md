@@ -39,7 +39,7 @@ Rejected: the session inside a React effect (its resources would follow renders,
 
 ## The desktop window
 
-The main process sends one message on the window's `hide` and `minimize`; the preload exposes it as the optional `window.onHidden`. Older desktops lack it, and voice works there without this pause. There is no message for the window's return.
+The main process sends one message on the window's `hide` and `minimize`, and on the computer's `lock-screen` and `suspend`; the preload exposes it as the optional `window.onHidden`. Older desktops lack it, and voice works there without this pause. There is no message for the return.
 
 macOS also reports a window covered by another app as hidden. So on `hide`, the main process first checks that the window is really no longer visible.
 
