@@ -3732,7 +3732,7 @@ msgstr "Réactions"
 
 #: src/components/VoiceProviderUses.tsx:9
 msgid "Read aloud only"
-msgstr "Lecture seulement"
+msgstr "Lecture à voix haute seulement"
 
 #: src/pages/bot-page/SettingDetails.tsx:254
 #: src/pages/bot-page/SettingDetails.tsx:258
