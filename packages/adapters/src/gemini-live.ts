@@ -100,6 +100,7 @@ export async function openLiveSession(
       // An unanswered call stops the voice from making any other.
       else answer(event.call_id, "There was no new request.");
       if (hasWords(unsent())) events.output.enqueue({ type: "speech" });
+      delete speaking.model;
       finished = undefined;
       reply = "";
     } else if (event.event_type === "interaction.status_update") {

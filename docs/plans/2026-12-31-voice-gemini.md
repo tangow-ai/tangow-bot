@@ -37,7 +37,7 @@ The token travels in the URL, because the provider defines it that way. The adap
 | Person's transcript, each text with a letter or digit | `speech`, at once |
 | Person's transcript ends | `turn`, person, at once |
 | Voice's transcript ends | `turn`, voice. It is held while a call can still follow the person's words. |
-| `function_call` | `request`. The held phrase is dropped. Without new words, a fixed answer goes back and nothing is sent. |
+| `function_call` | `request`. The waiting phrase is dropped, even if it is still being said. Without new words, a fixed answer goes back and nothing is sent. |
 | `interaction.status_update` with `idle` | the held reply, as one `turn` |
 | `output.interrupted` | nothing. The held reply and the sentence that was cut off are dropped. |
 | `interaction.completed` | `ended`, `finished` |
@@ -76,7 +76,7 @@ The request loop reads the end of a voice's turn as an answer that the voice gav
 
 So a turn of the person is everything they say until the voice finishes or makes a call. The adapter passes the words on at once and holds only the voice's reply. The request loop already keeps the words until a request or a reply covers them. It writes them if the person hangs up first, and it checks for a waiting secret in time.
 
-The waiting phrase is dropped at the call. If the request is then refused, the words are written with what the voice says about the refusal, and not with "I'm on it".
+The waiting phrase is dropped at the call, finished or not. If the request is then refused, the words are written with what the voice says about the refusal, and not with "I'm on it".
 
 ### Which words a request takes
 
@@ -98,7 +98,7 @@ Two cases are constructed from the event shapes:
 Two limits remain:
 
 - **A request that is still open.** The provider sends no `idle` until it has its answer. What the voice answers alone meanwhile is written late, and can carry the bot's answer as its reply. The next request can repeat it.
-- **A secret that joins a later sentence.** The person says a secret aloud, interrupts the voice and closes the card. Their next sentence then carries the secret again, in a turn or a request. The request loop must remember the id of a turn that it dropped for a secret and refuse that id afterwards. Slice 4 does this before any app uses Gemini.
+- **A secret that joins a later sentence.** The person says a secret aloud, closes the card and speaks again before `idle`, with or without an interruption. Their next sentence then carries the secret again, in a turn or a request. The request loop must remember the id of a turn that it dropped for a secret and refuse that id afterwards. Slice 4 does this before any app uses Gemini.
 
 OpenAI's adapter holds nothing. Its request came before the person's turn ended in every session measured, but its code does not ensure this. The note on exchanges lists the other order as unknown.
 

@@ -104,7 +104,6 @@ describe("events", () => {
       { type: "speech" },
       { type: "turn", role: "person", turnId: "heard-2", text: "Water the ferns." },
       { type: "request", id: "call-1", turnId: "heard-2", text: "Water the ferns." },
-      { type: "turn", role: "voice", text: "Looking into it." },
       { type: "ended", reason: "finished" },
     ]);
   });
