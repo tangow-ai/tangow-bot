@@ -28,6 +28,7 @@ type AskBlock = Extract<MessageBlock, { kind: "ask" }>;
 
 const failure = "The bot could not finish. Details are in the thread.";
 const waiting = "The bot is waiting for you on the screen.";
+const MAX_SPOKEN_CHOICES = 500;
 
 function bounded(text: string, end: string) {
   const detail = text.slice(0, 1500 - end.length - 2).trim();
@@ -51,7 +52,8 @@ function choices(card: AskBlock) {
   const questions = askFormOf(card)?.questions ?? [];
   const [{ options } = { options: [] }] = questions;
   if (questions.length > 1 || !options.length) return "";
-  return speakable(`${options.map((option) => option.label).join(" or ")}.`);
+  const said = speakable(`${options.map((option) => option.label).join(" or ")}.`);
+  return said.length > MAX_SPOKEN_CHOICES ? "" : said;
 }
 
 function asked(card: AskBlock) {

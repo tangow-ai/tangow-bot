@@ -38,7 +38,7 @@ The text then takes the path of a typed answer. Otherwise the request is refused
 
 The run's next card or result goes to the request that answered, and only to it. If the card was answered on the screen meanwhile, the sentence joins the run like any other message. If the run ends without reading it, the result goes to the oldest request, and the sentence is followed to the run that reads it. If the session was not following that run, it starts after the last message before the card, so it never reads an old message as the result.
 
-When a single question opens, the voice says the question, then its options in order, joined by "or". It no longer says to answer on the screen. If the text is too long, the question is shortened and the options stay. The descriptions of the options and the recommended one stay on the screen.
+When a single question opens, the voice says the question, then its options in order, joined by "or". It no longer says to answer on the screen. If the text is too long, the question is shortened and the options stay. Options that take more than 500 characters to say are left to the screen: the voice then says only the question. The descriptions of the options and the recommended one stay on the screen.
 
 The answer is not compared to the options. The bot reads the sentence next to its own question and options, so "the second one" is an answer. A card with several questions still points to the screen.
 

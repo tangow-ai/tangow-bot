@@ -541,6 +541,18 @@ it("shortens a long question before its options", async () => {
   expect(answers[0][1]).toMatch(/^Which day\?.* Monday or Tuesday\.$/);
 });
 
+it("says only the question when its options are too long to say", async () => {
+  const { request, sent, ask, answers } = await conversation();
+  request("day");
+  const run = await sent();
+  const actions = [
+    { id: "choice-1", label: "Monday ".repeat(300) },
+    { id: "choice-2", label: "Tuesday" },
+  ];
+  await ask(run.id, { kind: "ask", text: "Which day?", actions });
+  await vi.waitFor(() => expect(answers).toEqual([["day", "Which day?"]]));
+});
+
 it("points a card with several questions to the screen and answers none", async () => {
   const { request, sent, ask, replied, answers, prisma } = await conversation();
   request("list");
