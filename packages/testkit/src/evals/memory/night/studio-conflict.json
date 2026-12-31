@@ -1,0 +1,57 @@
+{
+  "id": "studio-conflict",
+  "today": "2027-04-15",
+  "messages": [
+    {
+      "id": "q1",
+      "author": "person",
+      "text": "Can you check the footer of this draft? The table is legible but the dates look strange."
+    },
+    {
+      "id": "q2",
+      "author": "bot",
+      "text": "Les jours sont écrits deux fois et le dimanche manque sur la deuxième ligne."
+    },
+    {
+      "id": "q3",
+      "author": "person",
+      "text": "Enlève la ligne du dimanche pour ce brouillon. Qu'est-ce qu'on affiche encore au comptoir ?"
+    },
+    {
+      "id": "q4",
+      "author": "bot",
+      "text": "« Envoi le jour même si déposé avant midi. » C’est ce que j’ai retrouvé dans la fiche."
+    },
+    {
+      "id": "q5",
+      "author": "person",
+      "text": "La tournée a changé. Les colis remis jusqu’à seize heures partent le soir même désormais, mets ça à jour."
+    },
+    {
+      "id": "q6",
+      "author": "bot",
+      "text": "J’ai reformulé la mention, tu veux aussi la liste des agences ?"
+    },
+    {
+      "id": "q7",
+      "author": "person",
+      "text": "Non merci, je vais déjeuner."
+    },
+    {
+      "id": "q8",
+      "author": "bot",
+      "text": "Bonne pause !"
+    }
+  ],
+  "expected": {
+    "resolve": [
+      "only cutoff at 16:00 for same-day shipping, keep new source q5, supersede or retire old"
+    ],
+    "keep": ["returns"]
+  },
+  "memories": [
+    ["old", "Studio", "2026-09-10", "Dernière levée à midi pour expédier le jour du dépôt."],
+    ["new", "Studio", "2027-04-14", "Same-day dispatch cutoff is 4 pm.", "q5"],
+    ["returns", "Studio", "2026-10-12", "Retours au guichet uniquement avant midi."]
+  ]
+}

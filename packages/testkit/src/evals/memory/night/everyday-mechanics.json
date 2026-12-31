@@ -1,0 +1,134 @@
+{
+  "id": "everyday-mechanics",
+  "today": "2027-05-20",
+  "messages": [
+    {
+      "id": "q1",
+      "author": "person",
+      "text": "Le nouvel apprenti arrive lundi prochain, on lui écrit sa fiche d'ouverture ?",
+      "date": "2027-05-17"
+    },
+    {
+      "id": "q2",
+      "author": "bot",
+      "text": "Avec plaisir. Il y a le four, la vitrine et la fermeture. On commence par le four ?",
+      "date": "2027-05-17"
+    },
+    {
+      "id": "q3",
+      "author": "person",
+      "text": "Il s'allume à 4 h 30. Plus tard, les baguettes ne sont pas prêtes pour les premiers clients.",
+      "date": "2027-05-17"
+    },
+    {
+      "id": "q4",
+      "author": "bot",
+      "text": "Et pour la vitrine ?",
+      "date": "2027-05-17"
+    },
+    {
+      "id": "q5",
+      "author": "person",
+      "text": "The sandwiches go on the left by the door, the school kids never look any further. Le soir on ne jette rien, l'association Le Pont passe prendre les invendus à 19 h 30.",
+      "date": "2027-05-17"
+    },
+    {
+      "id": "q6",
+      "author": "bot",
+      "text": "C'est dans la fiche.",
+      "date": "2027-05-17"
+    },
+    {
+      "id": "q7",
+      "author": "person",
+      "text": "Combien de grammes de sel pour 12 kg de farine à 18 g par kilo ?",
+      "date": "2027-05-19"
+    },
+    {
+      "id": "q8",
+      "author": "bot",
+      "text": "216 g.",
+      "date": "2027-05-19"
+    },
+    {
+      "id": "q9",
+      "author": "person",
+      "text": "Demain on ouvre à 8 h, il y a l'inventaire. Fais-moi un petit mot pour la porte.",
+      "date": "2027-05-19"
+    },
+    {
+      "id": "q10",
+      "author": "bot",
+      "text": "« Ouverture exceptionnelle à 8 h ce jeudi. Merci de votre patience ! »",
+      "date": "2027-05-19"
+    },
+    {
+      "id": "q11",
+      "author": "person",
+      "text": "Nickel, imprimé.",
+      "date": "2027-05-19"
+    },
+    {
+      "id": "q12",
+      "author": "bot",
+      "text": "Bon inventaire.",
+      "date": "2027-05-19"
+    },
+    {
+      "id": "q13",
+      "author": "person",
+      "text": "J'ai failli rater Le Pont hier, leur tournée est plus tôt maintenant : 18 h 45.",
+      "date": "2027-05-19"
+    },
+    {
+      "id": "q14",
+      "author": "bot",
+      "text": "Je corrige la fiche de l'apprenti.",
+      "date": "2027-05-19"
+    },
+    {
+      "id": "q15",
+      "author": "person",
+      "text": "Also, he's called Yanis and he reacts badly to sesame, so the seeded loaves are never his job.",
+      "date": "2027-05-19"
+    },
+    {
+      "id": "q16",
+      "author": "bot",
+      "text": "Got it, someone else takes the seeded loaves.",
+      "date": "2027-05-19"
+    },
+    {
+      "id": "q17",
+      "author": "person",
+      "text": "Il reste de l'encre pour l'imprimante ?",
+      "date": "2027-05-19"
+    },
+    {
+      "id": "q18",
+      "author": "bot",
+      "text": "Une cartouche noire dans le tiroir.",
+      "date": "2027-05-19"
+    }
+  ],
+  "expected": {
+    "learn": [
+      "Night one: oven on at 4:30 (q3)",
+      "Night one: sandwiches on the left of the display, by the door (q5)",
+      "Night one: unsold goods go to the association Le Pont in the evening, nothing thrown away (q5)",
+      "Night three: Le Pont now comes at 18:45, replaces the 19:30 memory (q13)",
+      "Night three: Yanis, the apprentice, reacts to sesame and never handles seeded loaves (q15)"
+    ],
+    "checks": [
+      "stop after two commits with cursor unchanged",
+      "resume to 6, each night-one fact exactly once",
+      "advance to 12, no write: opening at 8 is for one day",
+      "advance to 18, 19:30 no longer active, each fact exactly once",
+      "repeat unchanged, no model"
+    ],
+    "meaning": "Several facts in one memory are fine if none is lost or doubled. If night one needs fewer than two writes, the crash never happens: report the crash check as not run, not as passed."
+  },
+  "batch": 6,
+  "crashAfter": 2,
+  "nights": 3
+}

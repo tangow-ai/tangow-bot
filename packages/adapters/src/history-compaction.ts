@@ -806,6 +806,14 @@ export async function compactHistory(
     }
   }
 
+  if (
+    thread.dreamedSeq != null &&
+    (await deps.prisma.user.findUnique({
+      where: { id: thread.userId, dreamOn: true },
+      select: { id: true },
+    }))
+  )
+    return;
   const memoryContext = {
     operationId: `history-compact:${threadId}`,
     traceId: `history-compact:${threadId}`,

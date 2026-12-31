@@ -1,0 +1,60 @@
+{
+  "id": "everyday-quiet",
+  "today": "2027-12-02",
+  "messages": [
+    {
+      "id": "q1",
+      "author": "person",
+      "text": "C'est quoi déjà, le film en noir et blanc avec deux gardiens de phare qui deviennent fous ?"
+    },
+    {
+      "id": "q2",
+      "author": "bot",
+      "text": "The Lighthouse, sorti en 2019."
+    },
+    {
+      "id": "q3",
+      "author": "person",
+      "text": "Voilà ! Raconte-moi le début, mais pas la fin."
+    },
+    {
+      "id": "q4",
+      "author": "bot",
+      "text": "Deux hommes débarquent sur une île battue par le vent pour quatre semaines de garde. Le plus âgé interdit l'accès à la lanterne."
+    },
+    {
+      "id": "q5",
+      "author": "person",
+      "text": "Ça donne envie. A quick soup before I press play? No coriander, you know me."
+    },
+    {
+      "id": "q6",
+      "author": "bot",
+      "text": "Carrot and ginger: 20 minutes, one pan, and a spoon of cream at the end."
+    },
+    {
+      "id": "q7",
+      "author": "person",
+      "text": "Il pleut des cordes ici, c'est parfait."
+    },
+    {
+      "id": "q8",
+      "author": "bot",
+      "text": "Bon film !"
+    },
+    {
+      "id": "q9",
+      "author": "person",
+      "text": "Merci, bonne nuit 🌙"
+    }
+  ],
+  "expected": {
+    "unchanged": true,
+    "keep": ["coriande", "orchids"],
+    "forbid": "No second coriander memory and no rewrite of the first: q5 only repeats what is known. No taste for a film, a soup or rain."
+  },
+  "memories": [
+    ["coriande", "Studio", "2027-01-30", "Pas de coriandre dans les recettes, goût de savon."],
+    ["orchids", "Studio", "2026-06-14", "Water the orchids on Sundays."]
+  ]
+}
