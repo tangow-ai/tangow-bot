@@ -23,7 +23,11 @@ it.each([
   expect(await new GeminiVoiceProvider().verify("fixture-key", context)).toEqual({ ok });
   expect(fetch).toHaveBeenCalledWith(
     expect.not.stringContaining("fixture-key"),
-    expect.objectContaining({ headers: { "x-goog-api-key": "fixture-key" } }),
+    expect.objectContaining({
+      // A followed redirect would hand the key to another host.
+      redirect: "manual",
+      headers: { "x-goog-api-key": "fixture-key" },
+    }),
   );
 });
 
@@ -33,4 +37,10 @@ it("says that the provider rejected the key", async () => {
     ok: false,
     message: expect.stringContaining("Gemini rejected that key."),
   });
+});
+
+it("keeps a key that cannot be sent out of the error", async () => {
+  const { ok, message } = await new GeminiVoiceProvider().verify("fixture\nkey", context);
+  expect({ ok, message }).toEqual({ ok: false, message: expect.any(String) });
+  expect(message).not.toContain("fixture");
 });

@@ -204,7 +204,7 @@ export async function persistVoiceCredential(
   }
   const speaks = canSpeak(input.provider);
   let voiceId = input.voiceId?.trim() ?? "";
-  if (speaks && !voiceId) {
+  if (!voiceId) {
     const voices = await provider.listVoices?.(input.plaintext, voiceContext(actor, input.signal));
     voiceId = voices?.[0]?.id ?? "";
   }

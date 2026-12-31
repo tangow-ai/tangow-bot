@@ -30,6 +30,7 @@ export class GeminiVoiceProvider implements VoiceProvider {
   async verify(apiKey: string, context: AdapterContext): Promise<VoiceVerifyResult> {
     try {
       const res = await fetch(MODELS, {
+        redirect: "manual",
         headers: { "x-goog-api-key": apiKey },
         signal: voiceDeadline(context.signal, 20_000),
       });

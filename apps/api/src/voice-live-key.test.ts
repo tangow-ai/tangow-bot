@@ -39,11 +39,17 @@ async function setup() {
   const spaceId = await owner.seedSpace();
   await owner.seedMembership(spaceId);
   const { userId } = owner;
+  const stranger = workerFixture(prisma);
+  await stranger.seedOwner();
+  await prisma.userVoiceCredential.create({
+    data: { userId: stranger.userId, provider: "live-only", secretId: "someone-else" },
+  });
   const actor = { spaceId, userId, email: "owner@example.test", isDeploymentOwner: false };
   const secrets = new EncryptedSecretStore("test-only-encryption-key");
   const deps = { prisma, secrets, env: { agentRuntime: "scripted" } } as RouterDeps;
   const { voice } = createRouterClient(createRouter(deps), { context: { actor } });
-  const connect = (provider: string) => voice.connect({ provider, apiKey: "fixture-key" });
+  const connect = (provider: string, voiceId?: string) =>
+    voice.connect({ provider, apiKey: "fixture-key", voiceId });
   async function signIn() {
     await prisma.secret.create({
       data: { id: "sign-in", userId, spaceId: null, kind: "model", ciphertext: "unreadable" },
@@ -56,12 +62,12 @@ async function setup() {
 }
 
 it("keeps dictation and read-aloud on their provider when a key without synthesis is saved", async () => {
-  const { voice, connect } = await setup();
+  const { voice, connect, live } = await setup();
   await connect("scripted");
   const before = await voice.status();
   expect(before).toMatchObject({ provider: "scripted", ready: true, transcribe: true });
-  for (const _ of ["first key", "replaced key"]) {
-    expect(await connect("live-only")).toMatchObject({ isDefault: false, voiceId: "" });
+  for (const voiceId of [undefined, "any"]) {
+    expect(await connect("live-only", voiceId)).toMatchObject({ isDefault: false, voiceId: "" });
     expect(await voice.status()).toEqual(before);
   }
   await expect(voice.setVoice({ provider: "live-only", voiceId: "any" })).rejects.toMatchObject({
@@ -69,6 +75,9 @@ it("keeps dictation and read-aloud on their provider when a key without synthesi
   });
   expect(await voice.status()).toEqual(before);
   expect(await voice.voices({ provider: "live-only" })).toEqual([]);
+  expect(await live()).toEqual({ provider: "live-only" });
+  await connect("scripted");
+  expect(await live()).toEqual({ provider: "scripted" });
 });
 
 it("offers live voice but no dictation or read-aloud with only a key without synthesis", async () => {
@@ -83,7 +92,7 @@ it.each([
   ["the subscription alone", true, null, chatgpt],
   ["the key alone", false, "live-only", { provider: "live-only" }],
   ["the subscription before the key", true, "live-only", chatgpt],
-  ["nothing without either", false, null, null],
+  ["nothing with only someone else's key", false, null, null],
   ["nothing with a key that only speaks", false, "openai", null],
 ])("serves live voice through %s", async (_, subscription, key, expected) => {
   vi.stubGlobal("fetch", async () => Response.json({}));
