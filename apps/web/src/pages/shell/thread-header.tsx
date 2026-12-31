@@ -2,7 +2,7 @@ import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { Bot, Group, ThreadSnapshot } from "@tangow/contracts";
 import { isWorkingStatus } from "@tangow/core";
-import { BackgroundTaskRing, BotAvatar, Button, StackedAvatars } from "@tangow/ui-web";
+import { BackgroundTaskRing, BotAvatar, Button, cn, StackedAvatars } from "@tangow/ui-web";
 import { ChevronLeft, Monitor, Phone, Settings, X } from "lucide-react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { useRef } from "react";
@@ -11,6 +11,8 @@ import { desktopBridge } from "../../lib/desktop";
 import { WindowChrome } from "../WindowChrome";
 import type { BotPageView, Panel } from "./layout";
 import { botPageFor } from "./layout";
+import type { LiveVoice } from "./use-voice";
+import { VoiceControls } from "./voice-pill";
 
 // 32 px buttons in the 36 px glass capsule; chrome icons are full ink.
 const CAPSULE_BUTTON = "app-no-drag size-8 text-foreground aria-pressed:bg-accent";
@@ -38,6 +40,7 @@ export function ThreadHeader({
   setPanel,
   onOpenBotPage,
   refreshThread,
+  liveVoice,
   onVoice,
   voiceButtonRef,
   disabled,
@@ -54,6 +57,7 @@ export function ThreadHeader({
   setPanel: Dispatch<SetStateAction<Panel>>;
   onOpenBotPage: (view: BotPageView) => void;
   refreshThread: (id: string, signal?: AbortSignal) => Promise<ThreadSnapshot>;
+  liveVoice?: LiveVoice | null;
   /** 1:1 conversations only — a group has no call, only the composer's dictation. */
   onVoice?: () => void;
   voiceButtonRef?: RefObject<HTMLButtonElement | null>;
@@ -103,44 +107,62 @@ export function ThreadHeader({
         >
           <ChevronLeft size={20} strokeWidth={1.8} aria-hidden className="rtl:-scale-x-100" />
         </Link>
-        <button
-          type="button"
-          data-testid="bot-settings-trigger"
-          disabled={shared || (!inGroup && !active)}
-          aria-label={
-            taskCount > 0 && active
-              ? t`${active.name}, ${plural(taskCount, { one: "# task running", other: "# tasks running" })}`
-              : undefined
-          }
-          onClick={() =>
-            inGroup ? setPanel("group-settings") : onOpenBotPage(botPageFor("header"))
-          }
-          className="app-no-drag -mx-2 flex min-w-0 items-center gap-3 rounded-lg px-2 py-1 transition-colors enabled:hover:bg-muted"
+        <div
+          data-testid={liveVoice ? "voice-pill" : undefined}
+          className={cn(
+            "flex min-w-0 items-center",
+            liveVoice
+              ? "rk-glass-control h-capsule gap-3 rounded-full p-0.5 md:-ms-0.5"
+              : "max-md:ms-0.5",
+          )}
         >
-          {/* D2-a: a mono (single-bot) thread carries the bot's identity here
+          <button
+            type="button"
+            data-testid="bot-settings-trigger"
+            disabled={shared || (!inGroup && !active)}
+            aria-label={
+              taskCount > 0 && active
+                ? t`${active.name}, ${plural(taskCount, { one: "# task running", other: "# tasks running" })}`
+                : undefined
+            }
+            onClick={() =>
+              inGroup ? setPanel("group-settings") : onOpenBotPage(botPageFor("header"))
+            }
+            className={cn(
+              "app-no-drag flex min-w-0 items-center gap-3",
+              liveVoice
+                ? "rounded-full"
+                : "-mx-2 rounded-lg px-2 py-1 transition-colors enabled:hover:bg-muted",
+            )}
+          >
+            {/* D2-a: a mono (single-bot) thread carries the bot's identity here
               instead of on every message — no per-message avatar or name. */}
-          {!inGroup && active ? (
-            <BotAvatar character={active.avatarCharacter} status={active.status} size={32} live />
-          ) : null}
-          <span className="block min-w-0 truncate text-title text-foreground" dir="auto">
-            {inGroup
-              ? (activeGroup?.name ?? activeSnapshot?.groupName ?? t`Channel`)
-              : (active?.name ?? null)}
-          </span>
-          {taskCount > 0 ? <BackgroundTaskRing count={taskCount} entering={ringEntering} /> : null}
-          {inGroup ? (
-            <StackedAvatars
-              size={20}
-              className="shrink-0"
-              label={members.map((member) => member.name).join(", ")}
-              items={members.map((member) => ({
-                identity: member.botId,
-                character: member.avatarCharacter,
-                working: isWorkingStatus(member.status),
-              }))}
-            />
-          ) : null}
-        </button>
+            {!inGroup && active ? (
+              <BotAvatar character={active.avatarCharacter} status={active.status} size={32} live />
+            ) : null}
+            <span className="block min-w-0 truncate text-title text-foreground" dir="auto">
+              {inGroup
+                ? (activeGroup?.name ?? activeSnapshot?.groupName ?? t`Channel`)
+                : (active?.name ?? null)}
+            </span>
+            {taskCount > 0 ? (
+              <BackgroundTaskRing count={taskCount} entering={ringEntering} />
+            ) : null}
+            {inGroup ? (
+              <StackedAvatars
+                size={20}
+                className="shrink-0"
+                label={members.map((member) => member.name).join(", ")}
+                items={members.map((member) => ({
+                  identity: member.botId,
+                  character: member.avatarCharacter,
+                  working: isWorkingStatus(member.status),
+                }))}
+              />
+            ) : null}
+          </button>
+          {liveVoice ? <VoiceControls voice={liveVoice} /> : null}
+        </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {!inGroup && active && !shared && !onClose ? (

@@ -2474,6 +2474,10 @@ msgstr ""
 msgid "End call"
 msgstr ""
 
+#: src/pages/shell/voice-pill.tsx:36
+msgid "End voice"
+msgstr "结束语音"
+
 #: src/pages/ExternalConversationSettings.tsx:152
 msgid "Engage when... Ignore..."
 msgstr ""
@@ -3284,6 +3288,10 @@ msgstr "移动到"
 #: src/pages/CallView.tsx:408
 msgid "Mute"
 msgstr ""
+
+#: src/pages/shell/voice-pill.tsx:20
+msgid "Mute microphone"
+msgstr "将麦克风静音"
 
 #: src/components/AskCard.tsx:441
 #: src/components/teach/SkillDraftCard.tsx:79

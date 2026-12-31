@@ -2474,6 +2474,10 @@ msgstr ""
 msgid "End call"
 msgstr ""
 
+#: src/pages/shell/voice-pill.tsx:36
+msgid "End voice"
+msgstr "आवाज़ बंद करें"
+
 #: src/pages/ExternalConversationSettings.tsx:152
 msgid "Engage when... Ignore..."
 msgstr ""
@@ -3284,6 +3288,10 @@ msgstr "यहां ले जाएं"
 #: src/pages/CallView.tsx:408
 msgid "Mute"
 msgstr ""
+
+#: src/pages/shell/voice-pill.tsx:20
+msgid "Mute microphone"
+msgstr "माइक्रोफ़ोन म्यूट करें"
 
 #: src/components/AskCard.tsx:441
 #: src/components/teach/SkillDraftCard.tsx:79

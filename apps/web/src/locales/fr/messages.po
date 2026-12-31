@@ -2474,6 +2474,10 @@ msgstr "E-mails à inviter"
 msgid "End call"
 msgstr "Raccrocher"
 
+#: src/pages/shell/voice-pill.tsx:36
+msgid "End voice"
+msgstr "Terminer la voix"
+
 #: src/pages/ExternalConversationSettings.tsx:152
 msgid "Engage when... Ignore..."
 msgstr "Intervenir quand... Ignorer..."
@@ -3283,6 +3287,10 @@ msgstr "Déplacer vers"
 
 #: src/pages/CallView.tsx:408
 msgid "Mute"
+msgstr "Couper le micro"
+
+#: src/pages/shell/voice-pill.tsx:20
+msgid "Mute microphone"
 msgstr "Couper le micro"
 
 #: src/components/AskCard.tsx:441
