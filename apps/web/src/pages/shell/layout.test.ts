@@ -1,6 +1,12 @@
 import type { Bot } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
-import { botPageFor, pageBotOf, panelSizeFor, threadJumpLocation } from "./layout";
+import {
+  botPageFor,
+  conversationHidden,
+  pageBotOf,
+  panelSizeFor,
+  threadJumpLocation,
+} from "./layout";
 
 describe("panelSizeFor", () => {
   it("widens the bot panel for long text, routines, memory documents and skills only", () => {
@@ -90,5 +96,49 @@ describe("pageBotOf", () => {
     const shared = bot("shared", false);
     expect(pageBotOf(null, [alpha, shared], [], shared)).toBeUndefined();
     expect(pageBotOf("shared", [alpha, shared], [], alpha)).toBeUndefined();
+  });
+});
+
+describe("conversationHidden", () => {
+  const shown: Parameters<typeof conversationHidden>[0] = {
+    phone: false,
+    mobileSidebarOpen: false,
+    panels: { panelCoversColumn: false },
+    screen: { computerOpen: false },
+    control: { booting: false },
+    library: { open: false },
+    yourTurn: { open: false, peek: null },
+    overlays: {
+      settingsOpen: false,
+      customizeOpen: false,
+      peerConversation: null,
+      mediaOpen: false,
+    },
+  };
+  const settings = { ...shown.overlays, settingsOpen: true };
+  const customize = { ...shown.overlays, customizeOpen: true };
+  const peer = { peerBotId: "b", peerBotName: "Beta" };
+
+  it.each([
+    ["nothing", {}, false],
+    ["the phone's bot list", { mobileSidebarOpen: true }, true],
+    ["a panel over the column", { panels: { panelCoversColumn: true } }, true],
+    ["the computer", { screen: { computerOpen: true } }, true],
+    ["the computer's boot screen", { control: { booting: true } }, true],
+    ["the Library", { library: { open: true } }, true],
+    ["Your turn", { yourTurn: { open: true, peek: null } }, true],
+    ["Your turn beside the conversation", { yourTurn: { open: true, peek: "bot" } }, false],
+    ["an exchange between bots", { overlays: { ...shown.overlays, peerConversation: peer } }, true],
+    [
+      "an image or a widget on the whole screen",
+      { overlays: { ...shown.overlays, mediaOpen: true } },
+      true,
+    ],
+    ["settings on a phone", { phone: true, overlays: settings }, true],
+    ["settings over a desktop window", { overlays: settings }, false],
+    ["Customize on a phone", { phone: true, overlays: customize }, true],
+    ["Customize over a desktop window", { overlays: customize }, false],
+  ])("with %s open", (_surface, change, hidden) => {
+    expect(conversationHidden({ ...shown, ...change })).toBe(hidden);
   });
 });

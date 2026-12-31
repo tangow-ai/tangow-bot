@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, RotateCw, X } from "lucide-react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ArtifactTarget } from "../../lib/artifact-open";
+import { useCoversConversation } from "./conversation-cover";
 import { useArtifactImageSrc } from "./use-artifact-image-src";
 
 const roundControl =
@@ -236,6 +237,7 @@ export function ImageViewer({
   actions?: ReactNode;
 }) {
   const { t } = useLingui();
+  useCoversConversation(open);
   const image = images[index];
   if (!image) return null;
   const step = (by: -1 | 1) => onIndexChange(Math.min(Math.max(index + by, 0), images.length - 1));
