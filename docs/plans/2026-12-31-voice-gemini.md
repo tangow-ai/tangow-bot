@@ -184,7 +184,7 @@ The relayed messages hold the person's words. Neither the server nor the adapter
 
 `voice.live` accepts audio only. For a provider that relays, it also accepts one data channel. It refuses video for every provider, and it still refuses a data channel for OpenAI.
 
-The app must know this before it makes the offer, so `voice.status` gains `relay` in slice 5.
+The app must know this before it makes the offer, so `voice.status` gains `relay`.
 
 ### Plan for slice 4
 
@@ -206,6 +206,20 @@ The app must know this before it makes the offer, so `voice.status` gains `relay
 **What ends the session.** Too many events end it as `requires_reconnection` does: the adapter ignores what follows, and the request loop finishes the events that it has. The app hears `ended` after that. Too many messages for the app end it as `failure`, at once. A refused call ends nothing. When the app loses its connection to the provider, it leaves the `voice.live` stream, which already ends the session.
 
 **What this slice leaves out.** A limit on the number of messages in a call prevents no failure that the other limits leave open. `voice.status` gains `relay` with the app that reads it, in slice 5. The sentences that the request loop holds are not limited here: see slice 4b.
+
+### Plan for slice 5, the web app
+
+**Knowing before the offer.** `voice.status` gains an optional `relay`. The web client already holds the status when it shows the voice button, so `use-voice.ts` passes the field to `openLiveVoice`. An older server leaves it out, and the app then offers audio only. The provider can change in another window, so the app reads the status again after a lost session. The next "Resume" then makes the right offer.
+
+**The channels.** The app opens one data channel, `events`, in its offer, and sends on it. The provider sends its events on a second channel, which it opens itself: an app that listens only to its own channel receives nothing (measured). The app therefore listens to both. A message can be text or bytes. The app decodes bytes to text, and never parses a message.
+
+**Up.** What arrives waits in a list. One `voice.relay` call is in flight at a time, and takes from the front of the list what fits in 64 KiB. A message that is too large alone goes alone, and the server refuses it. The limit moves to `packages/core`, where the server reads it too.
+
+**Down.** The app sends each `relay` event of the stream on its channel, in order.
+
+**What ends the voice.** All of these end it as a lost session does today, with "Resume": a refused or failed `voice.relay` call, a channel that closes, a message that the channel cannot take, and a `relayId` without a channel or a channel without a `relayId`. When a channel closes, the app first sends what waits in the list. When the person ends the voice or the connection fails, what waits is lost. Ending the voice aborts the `voice.live` request, and the server ends the session at once. No new call tells it.
+
+**Tests.** Unit tests drive the client with a simulated connection. The 64 KiB limit is tested on the mounted route, in the Postgres journey, and its test on a copy of the route goes. The web E2E waits for slice 6: the server refuses the channel until a catalog entry relays. An uncommitted check in Chromium ran the client against a second connection in the same page: one audio line and one data line in the offer, both orders kept, and the last words sent before the end.
 
 ## 4. The catalog, and dictation and read-aloud
 
@@ -257,9 +271,10 @@ Each slice merges into `feature/voice-live` on its own. Estimates include tests.
 | 3 | `up/voice-live-7-default` | A key without synthesis never becomes the default. The voice screens and `findLiveVoice` follow. | 350 | none |
 | 4 | `up/voice-live-7-relay` | `voice.relay`, `relayId`, the data channel in the offer, limits and refusals. | 350 | 2 |
 | 4b | `up/voice-live-7-loop` | The request loop's part: the list below. | 300 | 4 |
-| 5 | `up/voice-live-7-app` | The web client opens the data channel and relays. The catalog entry turns Gemini on. | 300 | 3 and 4b |
+| 5 | `up/voice-live-7-app` | The web client opens the data channel and relays. Nothing uses it yet. | 350 | 4 |
+| 6 | `up/voice-live-7-on` | The catalog and factory entries turn Gemini on, with the web E2E of the relay. | 250 | 3, 4b and 5 |
 
-Slice 5 is the only one that a person can see. A real session with a microphone follows it.
+Slice 6 is the only one that a person can see. A real session with a microphone follows it.
 
 **Slice 4b must settle these, before any app uses Gemini:**
 
@@ -267,7 +282,7 @@ Slice 5 is the only one that a person can see. A real session with a microphone 
 - The request loop refuses the id of a turn that it dropped for a secret.
 - The sentences that the request loop holds have a limit together. Each one is limited, but an app that sends only sentences makes them grow without end. A reply also writes them all as one message, which can pass the 20,000 characters of a typed message.
 
-Slice 5 leaves the `voice.live` stream when the data channel closes without a warning.
+**Slice 6 must also settle this:** the server refuses an offer without a data channel for a provider that relays. A tab loaded before slice 5 would otherwise open a voice that the bot does not hear.
 
 ## 7. Offline tests
 

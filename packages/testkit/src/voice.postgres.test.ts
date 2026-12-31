@@ -7,7 +7,7 @@ import {
   SCRIPTED_TRANSCRIPT,
   SCRIPTED_VOICE_ID,
 } from "@tangow/adapters";
-import { resolveEncryptionKey } from "@tangow/core";
+import { LIVE_VOICE_RELAY_MAX_BYTES, resolveEncryptionKey } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
 import { createLogger, createTestSink } from "@tangow/logging";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -159,6 +159,20 @@ describeVoice("voice credentials and speech HTTP", () => {
     expect((await open()).status).toBe(400);
     expect(provider).not.toHaveBeenCalled();
   });
+
+  it.each(["voice/relay", "voice/relay/"])(
+    "bounds a call to %s before the route reads it",
+    async (path) => {
+      const cookie = await signup(app, `relay-${path.length}-${stamp}@tangow.test`, "Relay");
+      const send = (bytes: number) => {
+        const empty = JSON.stringify({ json: { relayId: "old", messages: [""] } }).length;
+        return raw(app, cookie, path, { relayId: "old", messages: ["a".repeat(bytes - empty)] });
+      };
+      const read = await send(LIVE_VOICE_RELAY_MAX_BYTES);
+      expect(await read.json()).toMatchObject({ json: { code: "NOT_FOUND" } });
+      expect((await send(LIVE_VOICE_RELAY_MAX_BYTES + 1)).status).toBe(413);
+    },
+  );
 
   it("connects a scripted key, speaks, and transcribes without leaking the secret", async () => {
     const cookie = await signup(app, `voice-${stamp}@tangow.test`, "Voice User");
