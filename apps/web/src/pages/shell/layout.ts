@@ -126,7 +126,12 @@ export function conversationHidden(shell: {
   control: { booting: boolean };
   library: { open: boolean };
   yourTurn: { open: boolean; peek: unknown };
-  overlays: { settingsOpen: boolean; customizeOpen: boolean; peerConversation: unknown };
+  overlays: {
+    settingsOpen: boolean;
+    customizeOpen: boolean;
+    peerConversation: unknown;
+    mediaOpen: boolean;
+  };
 }): boolean {
   const { overlays, yourTurn } = shell;
   return (
@@ -137,6 +142,7 @@ export function conversationHidden(shell: {
     shell.library.open ||
     (yourTurn.open && !yourTurn.peek) ||
     Boolean(overlays.peerConversation) ||
+    overlays.mediaOpen ||
     (shell.phone && (overlays.settingsOpen || overlays.customizeOpen))
   );
 }

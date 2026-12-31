@@ -2,6 +2,9 @@ import { captureBothThemes, completeOnboarding, rpc, signup } from "./helpers";
 import { answerScriptedVoice, botConnection, botIsHeard, TEST_MICROPHONE } from "./live-voice-peer";
 import { expect, test } from "./test";
 
+const DOT =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
 test.use({ permissions: ["microphone"], launchOptions: { args: TEST_MICROPHONE } });
 
 test("voice mode starts from the composer and ends from the header", async ({ page }, testInfo) => {
@@ -40,4 +43,20 @@ test("voice mode starts from the composer and ends from the header", async ({ pa
   await expect(pill).toHaveCount(0);
   await expect(disc).toBeFocused();
   await captureBothThemes(page, testInfo, "voice-disc-phone");
+
+  await page.locator('[data-slot="composer"] input[type="file"]').setInputFiles({
+    name: "dot.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(DOT, "base64"),
+  });
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  const image = page.locator('[data-slot="image-stack"]');
+  await expect(image).toBeVisible();
+  await disc.click();
+  await expect.poll(() => botConnection(page)).toBe("connected");
+  await image.click();
+  await expect(page.getByRole("button", { name: "Close image preview" })).toBeVisible();
+  await expect(pill).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(disc).toBeVisible();
 });

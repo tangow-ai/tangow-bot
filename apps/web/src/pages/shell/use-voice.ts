@@ -69,14 +69,18 @@ export function useVoice({
     dictation.stop("cancel");
     speaker.stop();
     setMode({ kind: "live", phase: "opening" });
-    session.current = openLiveVoice({
+    let ended = false;
+    const opened = openLiveVoice({
       botId: active.id,
       onReady: () => setMode({ kind: "live", phase: "on" }),
       onEnd: (end) => {
+        ended = true;
         close();
         if (end.reason === "microphone") onRefused(end.message);
       },
     });
+    // A refused microphone can end the session before it is returned.
+    if (!ended) session.current = opened;
   }
 
   // A call or a voice is bound to one bot; switching bots would otherwise
@@ -153,7 +157,12 @@ export function useVoice({
   return {
     mode,
     canOpenLive: Boolean(
-      voiceStatus?.live && !inGroup && active?.isOwner && !active.isShared && mode.kind === "off",
+      voiceStatus?.live &&
+        !inGroup &&
+        active?.isOwner &&
+        !active.isShared &&
+        !hidden &&
+        mode.kind === "off",
     ),
     openLive,
     openCall: () => setMode({ kind: "call" }),

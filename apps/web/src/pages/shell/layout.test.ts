@@ -108,7 +108,12 @@ describe("conversationHidden", () => {
     control: { booting: false },
     library: { open: false },
     yourTurn: { open: false, peek: null },
-    overlays: { settingsOpen: false, customizeOpen: false, peerConversation: null },
+    overlays: {
+      settingsOpen: false,
+      customizeOpen: false,
+      peerConversation: null,
+      mediaOpen: false,
+    },
   };
   const settings = { ...shown.overlays, settingsOpen: true };
   const customize = { ...shown.overlays, customizeOpen: true };
@@ -124,6 +129,11 @@ describe("conversationHidden", () => {
     ["Your turn", { yourTurn: { open: true, peek: null } }, true],
     ["Your turn beside the conversation", { yourTurn: { open: true, peek: "bot" } }, false],
     ["an exchange between bots", { overlays: { ...shown.overlays, peerConversation: peer } }, true],
+    [
+      "an image or a widget on the whole screen",
+      { overlays: { ...shown.overlays, mediaOpen: true } },
+      true,
+    ],
     ["settings on a phone", { phone: true, overlays: settings }, true],
     ["settings over a desktop window", { overlays: settings }, false],
     ["Customize on a phone", { phone: true, overlays: customize }, true],

@@ -84,6 +84,13 @@ describe("voice mode", () => {
     expect(voice.canOpenLive).toBe(offered);
   });
 
+  it("is not offered while the conversation is hidden", async () => {
+    await show({ hidden: true });
+    expect(voice.canOpenLive).toBe(false);
+    await show({ hidden: false });
+    expect(voice.canOpenLive).toBe(true);
+  });
+
   it("opens on the bot shown and closes when asked", async () => {
     await show();
     const { opened } = await start();
@@ -145,6 +152,18 @@ describe("voice mode", () => {
     const { onRefused } = await start();
     expect(voice.mode).toEqual({ kind: "off" });
     expect(onRefused).toHaveBeenCalledExactlyOnceWith("Permission denied");
+  });
+
+  it("leaves a call alone after a microphone refused at once", async () => {
+    await show();
+    live.open.mockImplementation(({ onEnd }: Opened) => {
+      onEnd({ reason: "microphone", message: "Permission denied" });
+      return { close: live.close };
+    });
+    await start();
+    await act(async () => voice.openCall());
+    await show({ hidden: true });
+    expect(voice.mode).toEqual({ kind: "call" });
   });
 
   it("does not read replies aloud over the voice", async () => {
