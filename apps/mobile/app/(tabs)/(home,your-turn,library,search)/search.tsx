@@ -26,7 +26,7 @@ export default function SearchTab() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const clearance = useTabBarClearance();
-  const { bots, unreachable } = useInbox();
+  const { bots, spaces } = useInbox();
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [loading, setLoading] = useState(false);
@@ -37,10 +37,12 @@ export default function SearchTab() {
 
   useFocusEffect(useCallback(() => () => Keyboard.dismiss(), []));
 
-  // The server answers again: a search it missed runs by itself.
+  // The inbox just loaded, so the server answers: a search it missed runs by itself.
   useEffect(() => {
-    if (!unreachable && failure) setAttempt((count) => count + 1);
-  }, [unreachable]);
+    if (!loading && failure === t("Oh no, can't reach the server")) {
+      setAttempt((count) => count + 1);
+    }
+  }, [spaces]);
 
   useEffect(() => {
     const trimmed = query.trim();

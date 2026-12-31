@@ -15,7 +15,7 @@ import { useInbox } from "../home/inbox-provider";
  */
 export function useLibrary() {
   const { t, locale } = useI18n();
-  const { spaces, unreachable } = useInbox();
+  const { spaces } = useInbox();
   const [saved, setSaved] = useState<string | null>(null);
   const [loads, setLoads] = useState<LibraryLoads>({});
   const [refreshing, setRefreshing] = useState(false);
@@ -61,11 +61,10 @@ export function useLibrary() {
     }, [shownKey, load]),
   );
 
-  // The server answers again: what it could not load comes by itself.
+  // The inbox just loaded, so the server answers: what could not load comes by itself.
   useEffect(() => {
-    if (unreachable) return;
     for (const id of shownIds) if (loads[id]?.status === "error") void load(id);
-  }, [unreachable]);
+  }, [spaces]);
 
   const refresh = useCallback(async () => {
     setRefreshing(true);

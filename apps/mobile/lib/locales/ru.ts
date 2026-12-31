@@ -325,6 +325,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Could not open computer": "Не удалось открыть компьютер",
   "Could not open file": "Не удалось открыть файл",
   "Could not open image": "Не удалось открыть изображение",
+  "Could not open message": "Не удалось открыть сообщение",
   "Could not play a sample": "Не удалось воспроизвести сэмпл",
   "Could not play that clip.": "Не удалось воспроизвести этот клип.",
   "Could not reach that server": "Не удалось связаться с этим сервером",

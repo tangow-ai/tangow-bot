@@ -1426,7 +1426,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     let left = false;
     void applyMessageJump(groupId ? { groupId, messageId } : { botId: botId!, messageId })
       .catch((err) => {
-        setError(serverMessage(err) || t("Oh no, can't reach the server"));
+        setError(serverMessage(err) || t("Could not open message"));
       })
       .finally(() => {
         if (!left) setSettledThread(groupId ?? botId ?? null);

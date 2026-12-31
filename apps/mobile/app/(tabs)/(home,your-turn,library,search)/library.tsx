@@ -365,7 +365,7 @@ export default function LibraryTab() {
         }
         ListEmptyComponent={
           view.status === "loading" ? (
-            unreachable ? null : (
+            unreachable && spaces.length === 0 ? null : (
               <ActivityIndicator color={native.secondaryLabel} style={{ marginTop: 48 }} />
             )
           ) : view.status === "error" ? null : (

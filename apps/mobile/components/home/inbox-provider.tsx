@@ -79,7 +79,7 @@ function useInboxState() {
   const [spaces, setSpaces] = useState<MobileSpace[]>([]);
   const [me, setMe] = useState<MobileMe | null>(null);
   const [error, setError] = useState<string | null>(null);
-  /** The technical text of the last load that got no answer from the server, until one succeeds. */
+  /** The technical text of the last load the server gave no reason for, until one succeeds. */
   const [unreachable, setUnreachable] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [ready, setReady] = useState(false);

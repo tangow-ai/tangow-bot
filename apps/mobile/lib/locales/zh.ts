@@ -318,6 +318,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Could not open computer": "无法打开电脑",
   "Could not open file": "无法打开文件",
   "Could not open image": "无法打开图片",
+  "Could not open message": "无法打开消息",
   "Could not play a sample": "无法播放示例",
   "Could not play that clip.": "无法播放该音频。",
   "Could not reach that server": "无法连接到该服务器",

@@ -19,7 +19,7 @@ How to write an entry:
 
 #### Fixed
 
-- On iPhone and Android, when the server can’t be reached, Home, Your turn, the Library and Search now say so in one clear line with a Try again button instead of a technical error, a list already on screen stays readable, and the line leaves by itself once the server answers.
+- On iPhone and Android, when the server can’t be reached, Home, Your turn, the Library, Search and conversations now say so in one clear line instead of a technical error, the tabs offer Try again, a list already on screen stays readable, and the line leaves by itself once the server answers.
 
 ### 2026-12-30
 
