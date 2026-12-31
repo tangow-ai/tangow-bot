@@ -31,7 +31,8 @@ export function VoiceControls({ voice, onResume }: { voice: LiveVoice; onResume?
             size="roundIcon"
             aria-label={t`Mute microphone`}
             aria-pressed={!open}
-            aria-disabled={voice.microphone === "held"}
+            disabled={voice.microphone === "held"}
+            focusableWhenDisabled
             onClick={voice.toggleMicrophone}
             className={cn(
               PILL_BUTTON,
