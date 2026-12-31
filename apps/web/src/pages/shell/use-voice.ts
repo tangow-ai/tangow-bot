@@ -75,20 +75,24 @@ export function useVoice({
   const pause = useCallback(() => leaveSession({ kind: "live", phase: "paused" }), [leaveSession]);
 
   function openLive(onRefused: (message: string) => void) {
-    if (!active) return;
+    if (!active || hidden) return;
     dictation.stop("cancel");
     speaker.stop();
     setMuted(false);
     setMode({ kind: "live", phase: "opening" });
-    session.current = openLiveVoice({
+    let ended = false;
+    const opened = openLiveVoice({
       botId: active.id,
       onReady: () => setMode({ kind: "live", phase: "on" }),
       onEnd: (end) => {
+        ended = true;
         if (end.reason === "lost") return pause();
         close();
         onRefused(end.message);
       },
     });
+    // A refused microphone can end the session before it is returned.
+    if (!ended) session.current = opened;
   }
 
   useEffect(() => {
@@ -186,7 +190,12 @@ export function useVoice({
           }
         : null,
     canOpenLive: Boolean(
-      voiceStatus?.live && !inGroup && active?.isOwner && !active.isShared && mode.kind === "off",
+      voiceStatus?.live &&
+        !inGroup &&
+        active?.isOwner &&
+        !active.isShared &&
+        !hidden &&
+        mode.kind === "off",
     ),
     openLive,
     openCall: () => setMode({ kind: "call" }),
