@@ -39,6 +39,7 @@ const DEVICE_CONTROL_PORT = 3111;
 const HOST_API_URL = `http://127.0.0.1:${API_PORT}`;
 const DEVICE_CONTROL_URL = `http://127.0.0.1:${DEVICE_CONTROL_PORT}`;
 const EXPAND_NOTIFICATIONS_URL = `${DEVICE_CONTROL_URL}/expand-notifications`;
+const API_URL_CONTROL = `${DEVICE_CONTROL_URL}/api`;
 const WEB_ORIGIN = "https://tangow.example.com";
 
 type App = { request: (input: string, init?: RequestInit) => Response | Promise<Response> };
@@ -78,7 +79,7 @@ async function main() {
     hostname: "0.0.0.0",
     port: API_PORT,
   });
-  const deviceControl = startDeviceControlServer();
+  const deviceControl = startDeviceControlServer(server);
   disableIosPasswordSaving();
 
   try {
@@ -126,6 +127,8 @@ async function main() {
           `TANGOW_NOTIFICATION_VIDEO=${path.join(REPORT_DIR, "notification-demo")}`,
           "-e",
           `TANGOW_EXPAND_NOTIFICATIONS_URL=${EXPAND_NOTIFICATIONS_URL}`,
+          "-e",
+          `TANGOW_API_CONTROL_URL=${API_URL_CONTROL}`,
           path.join(FLOW_DIR, `${flow}.yaml`),
         ],
         process.env,
@@ -162,9 +165,21 @@ function disableIosPasswordSaving() {
   } catch {}
 }
 
-/** Maestro host-side helper: expand the Android shade without flaky status-bar swipes. */
-function startDeviceControlServer(): Server {
+/**
+ * Maestro host-side helpers: expand the Android shade without flaky status-bar swipes, and take
+ * the API down (`/api/down`) and back (`/api/up`) to show an app that cannot reach its server.
+ */
+function startDeviceControlServer(api: Pick<Server, "listen" | "close" | "closeAllConnections">) {
   const server = createServer((req, res) => {
+    if (req.method === "GET" && (req.url === "/api/down" || req.url === "/api/up")) {
+      const done = () => res.end("ok");
+      if (req.url === "/api/up") api.listen(API_PORT, "0.0.0.0", done);
+      else {
+        api.close(done);
+        api.closeAllConnections();
+      }
+      return;
+    }
     if (req.method !== "GET" || req.url !== "/expand-notifications") {
       res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
       res.end("not found");
