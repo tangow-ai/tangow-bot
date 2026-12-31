@@ -36,7 +36,6 @@ size carries the height or the square.
 | `roundIcon` | 34 | `size-composer-icon` |
 | `roundIconSm` | 28 | `size-hover-icon` |
 | `stack` | 44 | `h-mobile-stack` |
-| `call` | 52 | `size-call-button` |
 | `full` | 52, full width | `h-primary-button` (pair with the default variant: an onboarding step's main button) |
 
 `consequential` prefixes a 13 px lock and sets `data-consequential="true"`, so
@@ -50,7 +49,7 @@ Don't: a Quiet variant with the default size, or a capsule whose label is
 written inside the primitive.
 
 Used by: the framed block's actions, quick replies, the composer, the hover
-pill, the call view.
+pill.
 
 ## OnboardingFrame and FloatingField
 

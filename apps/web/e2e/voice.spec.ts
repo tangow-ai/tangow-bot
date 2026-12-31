@@ -1,22 +1,24 @@
-import { captureScreenshot, completeOnboarding, openUserSettings, rpc, signup } from "./helpers";
+import {
+  captureBothThemes,
+  captureScreenshot,
+  completeOnboarding,
+  openUserSettings,
+  rpc,
+  signup,
+} from "./helpers";
 import { expect, test } from "./test";
 
-test("a voice key saved in Connections enables spoken replies and calls", async ({
-  page,
-}, testInfo) => {
+test("a voice key saved in Connections enables spoken replies", async ({ page }, testInfo) => {
   const stamp = Date.now();
   const userName = `Voice ${stamp}`;
   await signup(page, `voice-${stamp}@tangow.test`, "password12", userName);
   await completeOnboarding(page);
 
-  // The call moved to the thread header; the composer's mic is dictation now.
-  await expect(page.getByTestId("open-voice-call")).toHaveCount(1);
-  await captureScreenshot(page, testInfo, "voice-header");
-  // With no voice key yet, the call opens the account Connections section.
-  await page.getByTestId("open-voice-call").click();
-  await expect(page.getByTestId("providers-settings")).toBeVisible();
-  await page.getByRole("button", { name: "Close user settings" }).click();
-  await expect(page.getByTestId("providers-settings")).toHaveCount(0);
+  await expect(page.getByTestId("open-computer-panel")).toBeVisible();
+  await captureBothThemes(page, testInfo, "voice-header");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureBothThemes(page, testInfo, "voice-header-phone");
+  await page.setViewportSize({ width: 1280, height: 720 });
 
   const preparedOff = await rpc<{ ready: boolean }>(page, "voice/prepare", {
     text: "Hello there.",
@@ -85,35 +87,6 @@ test("a voice key saved in Connections enables spoken replies and calls", async 
   await speakReply.click();
   await replySpoken;
 
-  await openUserSettings(page, "voice");
-  await expect(page.getByRole("button", { name: "Hear a sample" })).toBeEnabled();
-  // A call pressed before readiness is read again goes to Settings. Wait for the answer to the
-  // request that closing sends: one of the Voice section's own may still be on its way.
-  const readiness = page.waitForRequest("**/rpc/voice/status");
-  await page.getByRole("button", { name: "Close voice settings" }).click();
-  await (await (await readiness).response())?.finished();
-
-  // The screen panel sits above the call view; starting a call
-  // must close it so it can never hide Mute/End call behind it.
-  await page.getByTestId("open-computer-panel").click();
-  await expect(page.getByTestId("side-panel")).toHaveAttribute("data-panel", "computer");
-
-  await page.getByTestId("open-voice-call").click();
-  await expect(page.getByTestId("call-view")).toBeVisible();
-  await expect(page.getByTestId("side-panel")).toHaveAttribute("data-panel", "closed");
-  await expect(page.getByRole("button", { name: "End call" })).toBeVisible();
-  await captureScreenshot(page, testInfo, "call-view");
-
-  const appearanceSettings = await openUserSettings(page);
-  await appearanceSettings.getByTestId("ui-appearance-dark").click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await appearanceSettings.getByRole("button", { name: "Close user settings" }).click();
-  await expect(appearanceSettings).toBeHidden();
-  await captureScreenshot(page, testInfo, "call-view-dark");
-
-  await page.getByRole("button", { name: "End call" }).click();
-  await expect(page.getByTestId("call-view")).toHaveCount(0);
-
   await openUserSettings(page, "providers");
   await voiceProviders.getByRole("button", { name: /Scripted/ }).click();
   await providers.getByPlaceholder(/Paste a replacement key/).fill("leftover-voice-key");
@@ -124,15 +97,4 @@ test("a voice key saved in Connections enables spoken replies and calls", async 
   await expect(rpc<Array<{ provider: string }>>(page, "voice/credentials", {})).resolves.toEqual(
     [],
   );
-
-  // Settings closes while readiness is still loading, and a call then leads back to it. Only
-  // interception can hold that answer; these are POST requests, so no HTTP cache is lost.
-  await page.route("**/rpc/voice/status", () => new Promise(() => {}), { times: 1 });
-  const held = page.waitForRequest("**/rpc/voice/status");
-  await page.getByRole("button", { name: "Close user settings" }).click();
-  await held;
-  await expect(page.getByTestId("user-settings")).toHaveCount(0);
-  await page.getByTestId("open-voice-call").click();
-  await expect(page.getByTestId("voice-settings")).toBeVisible();
-  await expect(page.getByTestId("call-view")).toHaveCount(0);
 });

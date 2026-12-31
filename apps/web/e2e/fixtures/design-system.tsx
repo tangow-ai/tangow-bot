@@ -20,17 +20,7 @@ import {
   UserBubble,
   WorkingLine,
 } from "@tangow/ui-web";
-import {
-  BookOpen,
-  Copy,
-  Mic,
-  MoreHorizontal,
-  Plus,
-  Reply,
-  Send,
-  Square,
-  Volume2,
-} from "lucide-react";
+import { BookOpen, Copy, Mic, MoreHorizontal, Plus, Reply, Send, Volume2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import "../../src/styles.css";
@@ -91,9 +81,6 @@ function Kitchen() {
           </Button>
           <Button variant="capsule" size="stack">
             Allow once
-          </Button>
-          <Button aria-label="End call" variant="capsule" size="call">
-            <Square />
           </Button>
         </div>
       </Section>

@@ -102,16 +102,14 @@ by chrome inside the capsule.
 
 Do: show Send only when the draft is non-empty, and the voice disc only at rest
 on a bot that can open it; put the attach
-button in `attach`, never in `trailing`; dictation, the call and voice mode never fight
-over the composer — the call moved to the thread header (a phone icon labelled `Voice`, 1:1
-only; the mic always means dictation), either cancels a dictation in progress before it opens,
-and dictate steps aside while voice mode is on. Don't: put a second
+button in `attach`, never in `trailing`; dictation and voice mode never fight
+over the composer: the mic always means dictation, voice mode cancels a dictation in progress
+before it opens, and dictate steps aside while voice mode is on. Don't: put a second
 shadow inside the capsule, reach for `state="working"` (removed), or let
 dictation send anything itself — ✓ only inserts into the draft.
 
 Used by: the thread composer (`apps/web/src/pages/shell/composer.tsx`), also
-as the quick bar's row (`apps/web/src/pages/quick-bar/QuickBarPage.tsx`); the
-call button lives in `apps/web/src/pages/shell/thread-header.tsx` instead.
+as the quick bar's row (`apps/web/src/pages/quick-bar/QuickBarPage.tsx`).
 
 ## ComposerAttachment
 

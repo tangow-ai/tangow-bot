@@ -494,10 +494,6 @@ msgstr ""
 msgid "{bot} can't reply until you reconnect its model's account."
 msgstr ""
 
-#: src/pages/CallView.tsx:365
-msgid "{botName} is speaking"
-msgstr ""
-
 #: src/pages/shell/computer-preview.tsx:98
 msgid "{botName}’s computer"
 msgstr "{botName} का कंप्यूटर"
@@ -840,10 +836,6 @@ msgstr "उत्तर"
 msgid "Answer {answerName}…"
 msgstr ""
 
-#: src/pages/CallView.tsx:396
-msgid "Answer in text"
-msgstr ""
-
 #: src/components/AskCard.tsx:47
 #: src/components/AskCard.tsx:84
 msgid "Answered"
@@ -903,11 +895,6 @@ msgstr "अनुमोदन सीमाएं"
 #: src/pages/shell/message-cards.tsx:295
 msgid "Approve"
 msgstr "अनुमोदित करें"
-
-#: src/pages/CallView.tsx:72
-#: src/pages/CallView.tsx:73
-msgid "Approve it in the chat, or say no to cancel."
-msgstr "इसे चैट में स्वीकृत करें, या रद्द करने के लिए ना कहें।"
 
 #: src/pages/shell/message-cards.tsx:286
 msgid "Approve this server to let your agent use its tools."
@@ -1967,11 +1954,6 @@ msgstr "यह विकल्प सहेजा नहीं जा सका"
 msgid "Could not send reset email"
 msgstr "रीसेट ईमेल नहीं भेजा जा सका"
 
-#: src/pages/CallView.tsx:183
-#: src/pages/CallView.tsx:197
-msgid "Could not send that"
-msgstr "वह भेजा नहीं जा सका"
-
 #: src/components/teach/TeachComputerOverlay.tsx:169
 msgid "Could not start teaching"
 msgstr "सिखाना शुरू नहीं किया जा सका"
@@ -2470,10 +2452,6 @@ msgstr "ईमेल"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/CallView.tsx:418
-msgid "End call"
-msgstr ""
-
 #: src/pages/shell/voice-pill.tsx:63
 msgid "End voice"
 msgstr "आवाज़ बंद करें"
@@ -2726,15 +2704,6 @@ msgstr ""
 #: src/pages/onboarding-integrations.tsx:100
 msgid "Hand it some tools."
 msgstr "इसे कुछ औज़ार दीजिए।"
-
-#: src/pages/CallView.tsx:70
-#: src/pages/CallView.tsx:71
-msgid "Hang up first, then enter the code on screen."
-msgstr "पहले कॉल समाप्त करें, फिर स्क्रीन पर कोड दर्ज करें।"
-
-#: src/pages/CallView.tsx:153
-msgid "Hang up, then enter the code on screen."
-msgstr "कॉल समाप्त करें, फिर स्क्रीन पर कोड दर्ज करें।"
 
 #: src/pages/bot-page/RoutineTriggers.tsx:391
 #: src/pages/bot-page/RoutineTriggers.tsx:394
@@ -3196,10 +3165,6 @@ msgstr ""
 msgid "Messaging"
 msgstr "मैसेजिंग"
 
-#: src/pages/CallView.tsx:139
-msgid "Microphone failed"
-msgstr "माइक्रोफ़ोन विफल"
-
 #: src/pages/bot-page/model-options.ts:23
 #: src/pages/model-settings/model-detail.tsx:177
 msgid "Minimal"
@@ -3284,10 +3249,6 @@ msgstr "उन्हें अपनी साझा मेमोरी मे�
 #: src/pages/BotContextMenu.tsx:184
 msgid "Move to"
 msgstr "यहां ले जाएं"
-
-#: src/pages/CallView.tsx:408
-msgid "Mute"
-msgstr ""
 
 #: src/pages/shell/voice-pill.tsx:41
 msgid "Mute microphone"
@@ -4262,11 +4223,6 @@ msgstr ""
 #: src/pages/shell/dialogs.tsx:268
 msgid "Saving…"
 msgstr "सहेजा जा रहा है…"
-
-#: src/pages/CallView.tsx:68
-#: src/pages/CallView.tsx:69
-msgid "Say yes or no, or answer in a sentence."
-msgstr "हां या ना कहें, या एक वाक्य में उत्तर दें।"
 
 #: src/pages/shell/thread-header.tsx:167
 #: src/pages/shell/thread-header.tsx:168

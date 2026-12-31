@@ -104,7 +104,6 @@ test("voice mode starts from the composer, mutes and ends from the header", asyn
   await page.emulateMedia({ reducedMotion: "no-preference" });
   expect(await avatar.boundingBox()).toEqual(resting);
   await expect(disc).toHaveCount(0);
-  await expect(page.getByTestId("open-voice-call")).toHaveCount(0);
   await hear(page, "silence");
   await expect.poll(tallestBarInASecond).toBe(3);
   const layout = await pillLayout(page);

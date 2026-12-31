@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  liveVoiceReply,
-  narrateTool,
-  speakable,
-  speechFromBlocks,
-  spokenDecision,
-  toUtterances,
-} from "./speech-text.js";
+import { liveVoiceReply, speakable, speechFromBlocks, toUtterances } from "./speech-text.js";
 
 describe("speakable", () => {
   it("names a code block instead of reading it", () => {
@@ -145,48 +138,6 @@ describe("toUtterances", () => {
 
   it("is empty for text that speaks to nothing", () => {
     expect(toUtterances("")).toEqual([]);
-  });
-});
-
-describe("narrateTool", () => {
-  it("turns tool names into something worth hearing", () => {
-    expect(narrateTool("Bash")).toBe("running a command");
-    expect(narrateTool("Read")).toBe("reading a file");
-    expect(narrateTool("Edit")).toBe("editing a file");
-    expect(narrateTool("WebSearch")).toBe("searching the web");
-    expect(narrateTool("screenshot")).toBe("looking at the screen");
-    expect(narrateTool("computer_observe")).toBe("looking at the screen");
-    expect(narrateTool("browser_snapshot")).toBe("using the page");
-    expect(narrateTool("write_file")).toBe("writing a file");
-  });
-
-  it("stays quiet for a helper, which the conversation does not show", () => {
-    expect(narrateTool("run_subagent")).toBeNull();
-  });
-
-  it("sees through an MCP tool prefix", () => {
-    expect(narrateTool("mcp__computer__click")).toBe("using the computer");
-    expect(narrateTool("mcp__agents__ask_bot")).toBe("asking a teammate");
-  });
-
-  it("stays quiet for chips the user is already told about another way", () => {
-    expect(narrateTool("auto-approved Bash:git (always allowed)")).toBeNull();
-    expect(narrateTool("error: claude exited 1")).toBeNull();
-    expect(narrateTool("")).toBeNull();
-  });
-
-  it("falls back to naming an unknown tool, without reading its argv", () => {
-    expect(narrateTool("deploy_thing")).toBe("running deploy_thing");
-    expect(narrateTool('curl -X POST "https://x/y" --data @{}')).toBeNull();
-  });
-});
-
-describe("spokenDecision", () => {
-  it("accepts a clear yes or no and refuses a sentence that merely contains one", () => {
-    expect(spokenDecision("yes")).toBe("yes");
-    expect(spokenDecision("No thanks")).toBe("no");
-    expect(spokenDecision("I'm sure that's fine, go look at the logs")).toBeNull();
-    expect(spokenDecision("")).toBeNull();
   });
 });
 

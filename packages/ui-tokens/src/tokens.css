@@ -324,7 +324,6 @@
   --size-stack: 20px;
   --size-message: 32px;
   --size-row: 28px;
-  --size-call: 120px;
   --size-hover-icon: 28px;
   --size-quick-reply: 32px;
   --size-composer-icon: 34px;
@@ -344,7 +343,6 @@
   --size-mobile-stack: 44px;
   --size-mobile-primary: 56px;
   --size-mobile-action: 48px;
-  --size-call-button: 52px;
   --size-selected-ring: 1.5px;
   --size-composer-attachment-thumb: 64px;
   --size-composer-attachment-tile: 200px;

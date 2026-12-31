@@ -82,7 +82,7 @@ export function SidePanel({
   activeGroup: Group | undefined;
   computer: ComputerStatus | null;
   computerOpen: boolean;
-  /** False while a full-screen overlay or a call owns the Escape key. */
+  /** False while a full-screen overlay owns the Escape key. */
   escapeCloses: boolean;
   booting: boolean;
   embeddedScreenUrl: string | null;

@@ -51,7 +51,6 @@ describe("ui-web theme CSS matches the ui-tokens source", () => {
       ".rk-press-round:active",
       ".rk-bar",
       ".rk-dot",
-      ".rk-halo",
       ".rk-shimmer",
     ]) {
       expect(layer, rule).toContain(rule);
@@ -85,7 +84,6 @@ describe("ui-web theme CSS matches the ui-tokens source", () => {
         ".animate-arrive",
         ".rk-bar",
         ".rk-dot",
-        ".rk-halo",
         ".rk-shimmer",
         ".rk-press:active",
       ]) {
