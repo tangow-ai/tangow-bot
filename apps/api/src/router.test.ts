@@ -18,6 +18,26 @@ vi.mock("../../../packages/db/src/sessions.js", async () =>
   (await import("@tangow/db/sessions.test-support")).stubbedDbSessions(),
 );
 
+it("reports no provider to installed mobile apps opening Knowledge", async () => {
+  const handler = new RPCHandler(createRouter({ env: { sandboxProvider: "fake" } } as RouterDeps));
+  const actor = {
+    spaceId: "space-1",
+    userId: "user-1",
+    email: "user@example.test",
+    isDeploymentOwner: false,
+  };
+  const { response } = await handler.handle(
+    new Request("http://localhost/rpc/memory/providerConfig", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ json: {} }),
+    }),
+    { prefix: "/rpc", context: { actor } },
+  );
+  expect(response.status).toBe(200);
+  await expect(response.json()).resolves.toEqual({ json: null });
+});
+
 describe("account preferences", () => {
   function preferencesDeps(avatarStyle: string) {
     const update = vi.fn().mockResolvedValue({});
@@ -936,15 +956,13 @@ describe("computer screen url", () => {
 });
 
 describe("thread rewind", () => {
-  function rewindDeps(type: string | null, endedGeneration: { historyGeneration?: number } = {}) {
+  function rewindDeps(type: string | null) {
     const rewindThread = vi.fn().mockResolvedValue({
       event: { seq: 20 },
       cancelledRunIds: ["run-1"],
       fromSeq: 4,
-      ...endedGeneration,
     });
     const cancel = vi.fn().mockResolvedValue(undefined);
-    const purgeHistory = vi.fn().mockResolvedValue({ ok: true, value: undefined });
     const prisma = {
       bot: {
         findFirst: vi.fn().mockResolvedValue({
@@ -961,7 +979,6 @@ describe("thread rewind", () => {
       prisma,
       events: { rewindThread },
       jobs: { cancel },
-      memoryProviders: { resolve: vi.fn(async () => ({ provider: { purgeHistory } })) },
       env: {
         defaultProvider: "fake",
         defaultModel: "fake-model",
@@ -980,7 +997,6 @@ describe("thread rewind", () => {
     return {
       rewindThread,
       cancel,
-      purgeHistory,
       actor,
       handler: new RPCHandler(createRouter(deps)),
     };
@@ -1012,19 +1028,6 @@ describe("thread rewind", () => {
       messageId: "message-4",
     });
     expect(cancel).toHaveBeenCalledOnce();
-  });
-
-  it("purges the compacted summaries of a history generation only when the rewind ended it", async () => {
-    const purged = async (endedGeneration: { historyGeneration?: number }) => {
-      const { purgeHistory, actor, handler } = rewindDeps("user.message", endedGeneration);
-      await handler.handle(rewindRequest("message-4"), { prefix: "/rpc", context: { actor } });
-      return purgeHistory.mock.calls.map(([request]) => request);
-    };
-
-    expect([await purged({ historyGeneration: 3 }), await purged({})]).toEqual([
-      [{ botId: "bot-1", generations: [3] }],
-      [],
-    ]);
   });
 
   it("refuses to rewind to a bot message", async () => {

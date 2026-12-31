@@ -1,4 +1,5 @@
 import type { AdapterContext } from "@tangow/adapter-kit";
+import { MemoryConflictError } from "@tangow/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
 import { MarkdownMemoryStore } from "./index.js";
 
@@ -48,13 +49,14 @@ describe("memory store contract shape", () => {
   });
 });
 
-describe("append commits", () => {
+describe("memory commits", () => {
   /** Minimal Prisma stub: one document row, transactions run inline. */
   function stubPrisma(seed?: { content: string; revision: number }) {
     let row = seed ? { id: "memory-1", path: "MEMORY.md", ...seed } : undefined;
     const revisions: Array<{ revision: number; content: string }> = [];
     const tx = {
       memoryDocument: {
+        findMany: async () => (row ? [{ ...row, updatedAt: new Date(0) }] : []),
         findFirst: vi.fn(async () => row),
         update: vi.fn(async ({ data }: { data: { content: string; revision: number } }) => {
           row = { ...row!, ...data };
@@ -76,6 +78,7 @@ describe("append commits", () => {
       revisions,
       tx,
       prisma: {
+        memoryDocument: tx.memoryDocument,
         $transaction: (run: (client: typeof tx) => Promise<unknown>) => run(tx),
       } as never,
     };
@@ -115,6 +118,24 @@ describe("append commits", () => {
       revision: 5,
       content: "# Memory\n- Prefers Rust",
     });
+  });
+
+  it("refuses a stale edit without losing a bot append or recording a revision", async () => {
+    const db = stubPrisma({ content: "- Prefers Rust", revision: 1 });
+    const store = new MarkdownMemoryStore(db.prisma);
+    const target = { scope: "bot", botId: "bot-1", path: "MEMORY.md" } as const;
+    const [loaded] = (await store.read(target, context)).documents;
+    const draft = { ...target, content: "- Prefers Go", expectedRevision: loaded!.revision };
+
+    await store.commit(append("- Ships on Fridays"), context);
+    await expect(store.commit(draft, context)).rejects.toThrow(MemoryConflictError);
+    const [current] = (await store.read(target, context)).documents;
+    expect(current).toMatchObject({ content: "- Prefers Rust\n- Ships on Fridays", revision: 2 });
+    expect(db.revisions).toHaveLength(1);
+
+    await expect(
+      store.commit({ ...draft, expectedRevision: current!.revision }, context),
+    ).resolves.toMatchObject({ content: draft.content, revision: 3 });
   });
 
   it("replaces the whole document by default", async () => {

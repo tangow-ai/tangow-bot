@@ -1,4 +1,5 @@
 import type { AdapterContext, MemoryCommitRequest } from "@tangow/adapter-kit";
+import { ABOUT_YOU, MemoryConflictError } from "@tangow/adapter-kit";
 import type { PrismaClient } from "@tangow/db";
 import { createDb } from "@tangow/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -55,6 +56,7 @@ describePostgres("memory commits (PostgreSQL)", () => {
   afterAll(async () => {
     if (!prisma) return;
     try {
+      await prisma.memoryDocument.deleteMany({ where: { userId: context.userId, spaceId: null } });
       await prisma.organization.deleteMany({ where: { id: context.spaceId } });
     } finally {
       await close();
@@ -78,6 +80,39 @@ describePostgres("memory commits (PostgreSQL)", () => {
     });
   }
 
+  // Force both transactions to read the same snapshot before either can write.
+  function overlappingCommits() {
+    let reads = 0;
+    let release!: () => void;
+    const bothRead = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return storeWithConcurrentWrite(async () => {
+      if (++reads === 2) release();
+      await bothRead;
+    });
+  }
+
+  it("serializes the first About you saves from two spaces into one document", async () => {
+    const other = await prisma.space.create({
+      data: { id: "memory-commit-other", organizationId: context.spaceId, name: "Other" },
+    });
+    const concurrentStore = overlappingCommits();
+    const append = (spaceId: string, content: string) =>
+      concurrentStore.commit({ ...ABOUT_YOU, content, mode: "append" }, { ...context, spaceId });
+    const [first, second] = await Promise.all([
+      append(context.spaceId, "Short replies"),
+      append(other.id, "Metric units"),
+    ]);
+
+    expect(first.id).toBe(second.id);
+    const docs = await prisma.memoryDocument.findMany({
+      where: { userId: context.userId, spaceId: null },
+    });
+    expect(docs).toMatchObject([{ scope: "user", botId: null, path: "About you.md", revision: 2 }]);
+    expect(docs[0]!.content.split("\n").sort()).toEqual(["Metric units", "Short replies"]);
+  });
+
   it.each(["user", "bot"] as const)(
     "retries overlapping %s saves with fresh revisions and matching history",
     async (scope) => {
@@ -88,27 +123,7 @@ describePostgres("memory commits (PostgreSQL)", () => {
         botId: scope === "bot" ? "memory-commit-bot" : undefined,
       });
       const initial = await store.commit(write("initial"), context);
-      let reads = 0;
-      let release!: () => void;
-      const bothRead = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      const concurrentStore = new MarkdownMemoryStore(
-        prisma.$extends({
-          query: {
-            memoryDocument: {
-              async findFirst({ args, query }) {
-                const result = await query(args);
-                reads += 1;
-                // Both first attempts see revision 1 before either can write.
-                if (reads === 2) release();
-                if (reads <= 2) await bothRead;
-                return result;
-              },
-            },
-          },
-        }) as PrismaClient,
-      );
+      const concurrentStore = overlappingCommits();
 
       const results = await Promise.allSettled([
         concurrentStore.commit(write("first"), context),
@@ -116,7 +131,6 @@ describePostgres("memory commits (PostgreSQL)", () => {
       ]);
 
       expect(results.map((result) => result.status)).toEqual(["fulfilled", "fulfilled"]);
-      expect(reads).toBe(3);
       const saved = results.flatMap((result) =>
         result.status === "fulfilled" ? [result.value] : [],
       );
@@ -147,27 +161,7 @@ describePostgres("memory commits (PostgreSQL)", () => {
       mode: "append",
     });
     await store.commit(append("initial"), context);
-    let reads = 0;
-    let release!: () => void;
-    const bothRead = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const concurrentStore = new MarkdownMemoryStore(
-      prisma.$extends({
-        query: {
-          memoryDocument: {
-            async findFirst({ args, query }) {
-              const result = await query(args);
-              reads += 1;
-              // Both first attempts see revision 1 before either can write.
-              if (reads === 2) release();
-              if (reads <= 2) await bothRead;
-              return result;
-            },
-          },
-        },
-      }) as PrismaClient,
-    );
+    const concurrentStore = overlappingCommits();
 
     const results = await Promise.allSettled([
       concurrentStore.commit(append("first"), context),
@@ -175,8 +169,6 @@ describePostgres("memory commits (PostgreSQL)", () => {
     ]);
 
     expect(results.map((result) => result.status)).toEqual(["fulfilled", "fulfilled"]);
-    // The loser re-reads the winner's document instead of overwriting it.
-    expect(reads).toBe(3);
     const current = await document(path);
     expect(current.revision).toBe(3);
     expect(current.content.split("\n").sort()).toEqual(["- first", "- initial", "- second"]);
@@ -243,25 +235,51 @@ describePostgres("memory commits (PostgreSQL)", () => {
     },
   );
 
-  it("bounds conflict retries, preserves only committed saves, and allows a later retry", async () => {
-    const path = "exhausted.md";
-    await store.commit(request(path, "initial"), context);
-    let attempts = 0;
-    const conflictingStore = new MarkdownMemoryStore(
+  function storeWithConcurrentWrite(afterRead: () => Promise<void>) {
+    return new MarkdownMemoryStore(
       prisma.$extends({
         query: {
           memoryDocument: {
             async findFirst({ args, query }) {
               const result = await query(args);
-              attempts += 1;
-              // Invalidate every attempted snapshot with a separate committed save.
-              await store.commit(request(path, `winner-${attempts}`), context);
+              await afterRead();
               return result;
             },
           },
         },
       }) as PrismaClient,
     );
+  }
+
+  it("refuses an edit when a concurrent append forces a retry past its loaded revision", async () => {
+    const path = "stale.md";
+    const initial = await store.commit(request(path, "initial"), context);
+    let attempts = 0;
+    const editor = storeWithConcurrentWrite(async () => {
+      attempts += 1;
+      if (attempts === 1) {
+        await store.commit({ ...request(path, "fact"), mode: "append" }, context);
+      }
+    });
+
+    await expect(
+      editor.commit({ ...request(path, "draft"), expectedRevision: initial.revision }, context),
+    ).rejects.toThrow(MemoryConflictError);
+    expect(attempts).toBe(2);
+    const current = await document(path);
+    expect(current).toMatchObject({ revision: 2, content: "initial\nfact" });
+    expect(current.revisions).toHaveLength(2);
+  });
+
+  it("bounds conflict retries, preserves only committed saves, and allows a later retry", async () => {
+    const path = "exhausted.md";
+    await store.commit(request(path, "initial"), context);
+    let attempts = 0;
+    const conflictingStore = storeWithConcurrentWrite(async () => {
+      // Invalidate every attempted snapshot with a separate committed save.
+      attempts += 1;
+      await store.commit(request(path, `winner-${attempts}`), context);
+    });
 
     await expect(conflictingStore.commit(request(path, "rejected"), context)).rejects.toMatchObject(
       {

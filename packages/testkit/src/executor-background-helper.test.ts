@@ -5,12 +5,12 @@ import { HARNESSES } from "@tangow/agent-run-worker";
 import { createRepos } from "@tangow/db";
 import { afterEach, expect, it, vi } from "vitest";
 import { stopBackgroundTask } from "../../../apps/api/src/runs.js";
-import { threadSnapshot } from "../../../apps/api/src/thread-target.js";
+import { stopThreadRuns, threadSnapshot } from "../../../apps/api/src/thread-target.js";
 import { toolResult } from "./file-task.js";
 import { latestCard } from "./index.js";
 import type { ModelEmulatorRequest, ModelEmulatorStep } from "./model-emulator.js";
 import { prepares } from "./model-emulator.js";
-import { startWorkerRun } from "./worker-run-fixture.js";
+import { emptyMemory, startWorkerRun } from "./worker-run-fixture.js";
 
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => {
@@ -131,6 +131,288 @@ async function fixture(
   };
   return { run, runs, reports, childOf, botStatus, announced };
 }
+
+async function memoryConversation() {
+  const turns = new Map<string, (request: AgentRunRequest) => Promise<void>>();
+  const run = await startWorkerRun({
+    steps: [],
+    computerScope: "none",
+    memory: {
+      ...emptyMemory,
+      read: async ({ scope, acrossSpaces }) => ({
+        documents:
+          scope === "user"
+            ? [
+                {
+                  id: "private",
+                  path: "MEMORY.md",
+                  revision: 1,
+                  content: acrossSpaces ? "Short replies" : "Team in Nantes",
+                },
+              ]
+            : [],
+      }),
+    },
+    runtime: () => ({
+      describe: () => ({
+        id: "fixture",
+        contractVersion: "1",
+        adapterVersion: "0",
+        capabilities: { scripted: false, streaming: false },
+      }),
+      abort: async () => {},
+      async *run(request) {
+        await turns.get(request.runId)?.(request);
+        yield { type: "done", text: request.helper ? REPORT : "Done" };
+      },
+    }),
+  });
+  cleanups.push(() => run.close());
+  const outside = async () => {
+    const prompt = "External update";
+    const sent = await run.events.sendUserMessage({
+      spaceId: run.spaceId,
+      userId: run.userId,
+      botId: run.bot.id,
+      threadId: run.thread.id,
+      trigger: "webhook",
+      requireToolApproval: false,
+      blocks: [{ kind: "text", text: prompt }],
+      prompt,
+    });
+    return sent.runId!;
+  };
+  const followUp = async () =>
+    (
+      await run.prisma.run.findFirstOrThrow({
+        where: { threadId: run.thread.id, trigger: "follow_up", status: "queued" },
+      })
+    ).id;
+  async function turn(
+    id: string,
+    act?: (request: AgentRunRequest) => Promise<void>,
+    status: "completed" | "cancelled" | "failed" = "completed",
+  ) {
+    let seen: AgentRunRequest | undefined;
+    turns.set(id, async (request) => {
+      seen = request;
+      await act?.(request);
+    });
+    await run.continueRun(id).catch((error) => {
+      if (status === "completed") throw error;
+    });
+    expect((await run.prisma.run.findUniqueOrThrow({ where: { id } })).status).toBe(status);
+    expect(seen).toBeDefined();
+    return seen!;
+  }
+  async function launch(
+    id: string,
+    after?: (request: AgentRunRequest, helperId: string) => Promise<void>,
+    status?: "completed" | "cancelled" | "failed",
+  ) {
+    let child = "";
+    await turn(
+      id,
+      async (request) => {
+        const { model } = request;
+        const { helperId } = await request.startHelper!({
+          callId: "spawn",
+          name: "Scout",
+          task: BRIEF,
+          args: { background: true },
+          model,
+          modelDecision: { mode: "fixed", provider: model.provider, modelId: model.id },
+        });
+        child = helperId;
+        await after?.(request, helperId);
+      },
+      status,
+    );
+    expect(child).toBeTruthy();
+    return child;
+  }
+  async function wake() {
+    const request = await turn(await followUp());
+    expect(request.sourceMessageId).toBeFalsy();
+    return request;
+  }
+  return { run, turn, outside, followUp, launch, wake };
+}
+
+it("keeps personal and space memory read-only when a private helper reports", async () => {
+  const { run, launch, wake, turn } = await memoryConversation();
+  const helper = await turn(await launch(await run.send(BRIEF)));
+  expect(helper.prompt).not.toMatch(/Short replies|Team in Nantes/);
+  const { prompt, tools } = await wake();
+  expect(prompt).toContain("Short replies");
+  expect(prompt).toContain("Team in Nantes");
+  expect(tools.find((tool) => tool.name === "remember")!.inputSchema.properties).not.toHaveProperty(
+    "about",
+  );
+});
+
+it.each(["completed", "failed", "cancelled", "intermediate"] as const)(
+  "omits private memory after outside steering (%s)",
+  async (scenario) => {
+    const { run, turn, outside, launch, followUp, wake } = await memoryConversation();
+    let parent = await run.send(BRIEF);
+    if (scenario === "intermediate") {
+      await turn(await launch(parent));
+      parent = await followUp();
+    }
+    let claimed = 0;
+    const child = await launch(
+      parent,
+      async (request, helperId) => {
+        await outside();
+        claimed = (await request.claimSteering!([])).length;
+        if (scenario === "failed") throw new Error("Interrupted after steering");
+        if (scenario === "cancelled") {
+          await turn(helperId, async () => {
+            await stopThreadRuns(
+              run,
+              { spaceId: run.spaceId, userId: run.userId },
+              { kind: "bot", botId: run.bot.id, threadId: run.thread.id, bot: run.bot },
+            );
+          });
+        }
+      },
+      scenario === "intermediate" ? "completed" : scenario,
+    );
+    expect(claimed).toBe(1);
+    if (scenario === "failed") {
+      await turn(await followUp(), async (request) => {
+        await request.claimSteering!([]);
+      });
+    }
+    if (scenario !== "cancelled") await turn(child);
+    expect((await wake()).prompt).not.toMatch(/Short replies|Team in Nantes/);
+  },
+);
+
+it("omits private memory after an unclaimed outside post in the initial history", async () => {
+  const { run, turn, outside, launch, followUp, wake } = await memoryConversation();
+  const parent = await run.send(BRIEF);
+  await outside();
+  const child = await launch(parent, async (request) => {
+    expect(JSON.stringify(request.history)).toContain("External update");
+  });
+  await turn(await followUp(), async (request) => {
+    await request.claimSteering!([]);
+  });
+  await turn(child);
+  expect((await wake()).prompt).not.toMatch(/Short replies|Team in Nantes/);
+});
+
+it("omits private memory when a webhook messages a person's helper", async () => {
+  const { run, turn, launch, outside, wake } = await memoryConversation();
+  const helperId = await launch(await run.send(BRIEF));
+  let result: unknown;
+  await turn(await outside(), async (request) => {
+    result = await request.executeTool!(
+      "helper_message",
+      { helperId, message: "Check flights" },
+      "tell",
+    );
+  });
+  expect(result).toMatchObject({ delivered: "steered" });
+  await turn(helperId);
+  expect((await wake()).prompt).not.toMatch(/Short replies|Team in Nantes/);
+});
+
+it.each([
+  ["untrusted schedule", false],
+  ["schedule edited after steering", false],
+  ["overlapping webhook", false],
+  ["trusted schedule", true],
+  ["earlier finished webhook", true],
+] as const)(
+  "checks private memory when a routine can reach the helper (%s)",
+  async (scenario, personal) => {
+    const { run, turn, launch, wake } = await memoryConversation();
+    const scope = {
+      spaceId: run.spaceId,
+      userId: run.userId,
+      botId: run.bot.id,
+      threadId: run.thread.id,
+    };
+    const webhook = scenario.includes("webhook");
+    const start = async () => launch(await run.send(BRIEF));
+    let helperId = webhook ? "" : await start();
+    const due = new Date(Date.now() - 1000);
+    const routine = await run.prisma.routine.create({
+      data: {
+        ...scope,
+        name: "Travel",
+        prompt: "Check flights",
+        active: true,
+        crons: ["0 8 * * *"],
+        nextRunAt: due,
+        webhookEnabled: webhook,
+        untrustedPrompt: !webhook && scenario !== "trusted schedule",
+      },
+    });
+    if (webhook) {
+      await run.events.startInboundRoutineRuns({
+        ...scope,
+        runs: [{ routineId: routine.id, prompt: routine.prompt, requireToolApproval: false }],
+      });
+    } else {
+      await run.wakeRoutine(routine.id, due);
+    }
+    const task = await run.prisma.run.findFirstOrThrow({ where: { routineId: routine.id } });
+    await turn(task.id, async (request) => {
+      if (scenario === "earlier finished webhook") return;
+      if (scenario === "overlapping webhook") helperId = await start();
+      const result = await request.executeTool!(
+        "helper_message",
+        { helperId, message: "Check flights" },
+        "tell",
+      );
+      expect(result).toMatchObject({ delivered: "steered" });
+      if (scenario === "schedule edited after steering") {
+        await run.prisma.routine.update({
+          where: { id: routine.id },
+          data: { prompt: "Check trains", untrustedPrompt: false },
+        });
+      }
+    });
+    if (scenario === "earlier finished webhook") helperId = await start();
+    await turn(helperId);
+    const { prompt } = await wake();
+    if (personal) {
+      expect(prompt).toContain("Short replies");
+      expect(prompt).toContain("Team in Nantes");
+    } else expect(prompt).not.toMatch(/Short replies|Team in Nantes/);
+  },
+);
+
+it.each(["person", "webhook"])(
+  "omits private memory for combined reports with the %s last",
+  async (last) => {
+    const { run, launch, outside, turn, wake } = await memoryConversation();
+    const webhook = await launch(await outside());
+    const person = await launch(await run.send(BRIEF));
+    await turn(await run.send("How is it going?"), async () => {
+      await turn(last === "person" ? webhook : person);
+      await turn(last === "person" ? person : webhook);
+    });
+    expect((await wake()).prompt).not.toMatch(/Short replies|Team in Nantes/);
+  },
+);
+
+it("omits private memory for a mixed batch ending in a person's message", async () => {
+  const { run, launch, outside, turn, followUp, wake } = await memoryConversation();
+  await turn(await run.send("Check this"), async () => {
+    await outside();
+    await run.send(BRIEF);
+  });
+  const child = await launch(await followUp(), async (request) => {
+    await request.claimSteering!([]);
+  });
+  await turn(child);
+  expect((await wake()).prompt).not.toMatch(/Short replies|Team in Nantes/);
+});
 
 it("answers at once, keeps the helper running past the turn, and wakes the bot with its report", async () => {
   const parentWaits = Promise.withResolvers<void>();

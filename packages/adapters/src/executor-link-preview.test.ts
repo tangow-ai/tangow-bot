@@ -181,6 +181,7 @@ function fixture({
         return row;
       }),
     },
+    steeringMessage: { findMany: async () => [] },
     sessionEntry: log.sessionEntry,
     $queryRaw: log.queryRaw,
     run: {
@@ -298,7 +299,6 @@ function fixture({
       },
     },
     memory: { read: async () => ({ documents: [] }) },
-    memoryProviders: { resolve: async () => null },
     events: {
       append,
       claimSteering: vi.fn(async () => steering.splice(0)),

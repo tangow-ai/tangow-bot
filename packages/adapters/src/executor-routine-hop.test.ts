@@ -111,6 +111,7 @@ function fixture(overrides: RunOverrides = {}, runId = "run-1") {
   const log = recordingSessionLog();
   const prisma = {
     $queryRaw: log.queryRaw,
+    steeringMessage: { findMany: async () => [] },
     sessionEntry: {
       ...log.sessionEntry,
       findUnique: vi.fn(async ({ where }: { where: { id: string } }) =>
@@ -209,7 +210,6 @@ function fixture(overrides: RunOverrides = {}, runId = "run-1") {
       commit: memoryCommit,
       exportMarkdown: async function* () {},
     },
-    memoryProviders: { resolve: async () => null },
     events: { append: vi.fn(async () => undefined), pauseRunForInput, finalizeRun },
     jobs: { enqueue: vi.fn(async () => undefined) },
     secrets: [],

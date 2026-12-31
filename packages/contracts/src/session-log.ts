@@ -302,6 +302,8 @@ const EntryShapes = z.discriminatedUnion("type", [
       routineId: Id,
       name: z.string(),
       trigger: z.enum(["routine", "webhook"]),
+      /** Recorded at start because editing the prompt can change who may read private memory. */
+      readsWakes: z.literal(true).optional(),
       scheduledAt: IsoDate,
       model: RunModel,
       /** The person asked to hear when this routine finishes. */
@@ -432,8 +434,6 @@ const EntryShapes = z.discriminatedUnion("type", [
     type: z.literal("rewind"),
     payload: z.object({
       reason: z.string().optional(),
-      /** It cut a turn a compaction on the chain had summarized, so it starts a history generation. */
-      cutsSummary: z.literal(true).optional(),
     }),
   }),
   z.object({

@@ -123,7 +123,6 @@ export function fixtures(count) {
       "preferences/update": bootstrap.me,
       "threads/markRead": { ok: true },
       "computer/updates": [],
-      "memory/providerConfig": null,
       "messaging/status": { enabled: false, providers: [], openSignup: false, identities: [] },
       "voice/status": {
         configured: false,

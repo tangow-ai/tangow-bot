@@ -92,6 +92,7 @@ async function runWithDecisionProvider(
   };
   const log = recordingSessionLog();
   const prisma = {
+    steeringMessage: { findMany: async () => [] },
     sessionEntry: log.sessionEntry,
     $queryRaw: log.queryRaw,
     $transaction: async (work: (tx: unknown) => unknown) => work(prisma),
@@ -189,7 +190,6 @@ async function runWithDecisionProvider(
     sandbox: { describe: () => ({ capabilities: { graphical: true } }) },
     browser,
     memory: { read: async () => ({ documents: [] }) },
-    memoryProviders: { resolve: async () => null },
     decisionProviders: { resolve },
     events: { append: vi.fn(async () => undefined), finalizeRun },
     jobs: { enqueue: vi.fn(async () => undefined) },
