@@ -61,6 +61,15 @@ test("the quick bar writes to the primary bot and hands over to the app", async 
   await expect(bar.getByRole("button", { name: "Send" })).toBeVisible();
   await captureBothThemes(page, testInfo, "quick-bar-closed");
 
+  // A message that did not leave stays in the bar. The refused call is intercepted, since the API
+  // cannot be set up to refuse it; nothing here depends on HTTP caching.
+  await page.route("**/rpc/threads/send", (route) => route.abort());
+  await field.press("Enter");
+  await expect(bar.getByTestId("composer-error")).toHaveText("Argh, your message didn't send");
+  await expect(field).toHaveValue("Remind me to call the kitchen fitter tomorrow at 9");
+  await captureBothThemes(page, testInfo, "quick-bar-unsent");
+  await page.unroute("**/rpc/threads/send");
+
   // The answer unfolds below the field, which stays on top for the next message.
   await field.press("Enter");
   const messages = bar.getByTestId("quick-bar-messages");

@@ -12,6 +12,7 @@ import { useDebugMode } from "../../lib/debug-mode";
 import { desktopBridge } from "../../lib/desktop";
 import { hasRenderableBlock } from "../../lib/message-blocks";
 import { rpc, setWindowSpace } from "../../lib/rpc";
+import { sendFailureText } from "../../lib/send-failure";
 import type { ThreadState } from "../../lib/thread-events";
 import {
   activeThreadRuns,
@@ -171,10 +172,11 @@ export function useQuickBarThread() {
     };
   }, [commit]);
 
+  /** False when the message did not leave: the composer takes its text back. */
   const send = useCallback(
-    async (text: string) => {
+    async (text: string): Promise<boolean> => {
       const trimmed = text.trim();
-      if (!botId || !trimmed || sending) return;
+      if (!botId || !trimmed || sending) return false;
       setSending(true);
       setSendError(null);
       try {
@@ -186,10 +188,12 @@ export function useQuickBarThread() {
         if (runId && taskId) {
           commit(applyThreadSendReceipt(snapshotRef.current, { botId, runId, taskId }));
         }
-        setSending(false);
-        await refresh();
+        // The message is in the log: a failed refresh is not a failed send, the feed catches up.
+        void refresh().catch(() => undefined);
+        return true;
       } catch (error) {
-        setSendError(error instanceof Error ? error.message : t`Failed to send message`);
+        setSendError(sendFailureText(error, t`Argh, your message didn't send`));
+        return false;
       } finally {
         setSending(false);
       }

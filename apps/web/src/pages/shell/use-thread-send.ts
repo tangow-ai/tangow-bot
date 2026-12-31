@@ -13,6 +13,7 @@ import { requestBrowserNotificationPermission } from "../../lib/browser-notifica
 import { draftEdits } from "../../lib/draft-edits";
 import { revokePendingAttachmentPreviews } from "../../lib/pending-attachments";
 import { rpc } from "../../lib/rpc";
+import { sendFailureText } from "../../lib/send-failure";
 import { applyThreadSendReceipt, clearActiveThreadRuns } from "../../lib/thread-events";
 import type { CardAnswerTarget, MessageItem } from "../../lib/thread-items";
 import type { ComposerDraft } from "./use-composer-draft";
@@ -69,7 +70,7 @@ export function useThreadSend({
   const { viewRef } = thread;
   const { pendingAttachments, setPendingAttachments, setAttachmentNotice } = draft;
   const { activeReplyTarget, activeRewindTarget, rewindArtifacts, cancelRewind } = draft;
-  const { setReplyTarget, setRewindDraft, setSendError } = draft;
+  const { setReplyTarget, setSendError } = draft;
   const [sending, setSending] = useState(false);
 
   const answerCard = useCallback(
@@ -115,15 +116,16 @@ export function useThreadSend({
     },
     [t],
   );
+  /** False when the message did not leave: the composer takes its text back. */
   const sendMessage = useCallback(
     async (
       text: string,
       mentions: ComposerMention[] = [],
       options: { linkPreview?: false } = {},
-    ) => {
+    ): Promise<boolean> => {
       const botTarget = activeBotId.current;
       const groupTarget = activeGroupId.current;
-      if ((!botTarget && !groupTarget) || sending) return;
+      if ((!botTarget && !groupTarget) || sending) return false;
       const originThreadKey = groupTarget ?? botTarget;
       const attachments = attachmentsForThread(pendingAttachments, originThreadKey);
       const rewindMessageId = activeRewindTarget?.id;
@@ -136,7 +138,7 @@ export function useThreadSend({
         mentions,
         hasAttachments: attachments.length > 0 || restoredArtifactIds.length > 0,
       });
-      if (plan.isNoOp) return;
+      if (plan.isNoOp) return true;
       if (
         plan.shouldSend &&
         (groupTarget || botsRef.current.find((bot) => bot.id === botTarget)?.notifyOnFinish)
@@ -148,7 +150,8 @@ export function useThreadSend({
       const jump = store.jumpGeneration.current;
       setSending(true);
       setSendError(null);
-      let replaced: ReturnType<typeof editedWaitingDraft>;
+      // Once the server has the message, a later failure is only the refresh's: the feed catches up.
+      let delivered = false;
       try {
         if (plan.shouldRunRoutines) {
           const sendNonce = newClientNonce();
@@ -162,6 +165,7 @@ export function useThreadSend({
           );
         }
         if (!plan.shouldSend) {
+          delivered = true;
           setReplyTarget(null);
           revokePendingAttachmentPreviews(attachments);
           setPendingAttachments((current) =>
@@ -173,7 +177,7 @@ export function useThreadSend({
           } else if (botTarget && activeBotId.current === botTarget) {
             await refreshThreadRef.current(botTarget);
           }
-          return;
+          return true;
         }
         const artifactIds: string[] = [...restoredArtifactIds];
         for (const pending of attachments) {
@@ -200,7 +204,7 @@ export function useThreadSend({
           if (botTarget) store.recentThread.current?.forget(botTarget);
         }
         const clientNonce = newClientNonce();
-        replaced = editedWaitingDraft(viewRef.current, (itemId) => draftEdits.get(itemId));
+        const replaced = editedWaitingDraft(viewRef.current, (itemId) => draftEdits.get(itemId));
         if (groupTarget) {
           await rpc.threads.send({
             groupId: groupTarget,
@@ -235,9 +239,8 @@ export function useThreadSend({
             );
           }
         }
+        delivered = true;
         if (replaced) draftEdits.delete(replaced.itemId);
-        // The server took the reply: a later failure, such as the refresh, has nothing to hand back.
-        replaced = undefined;
         setReplyTarget(null);
         cancelRewind();
         revokePendingAttachmentPreviews(attachments);
@@ -250,28 +253,20 @@ export function useThreadSend({
         // The message is in the log and on the feed: the next one can go while the thread refreshes.
         setSending(false);
         // A jump asked for after the send wins: a refresh would undo it, and the feed shows the message.
-        if (store.jumpGeneration.current !== jump) return;
+        if (store.jumpGeneration.current !== jump) return true;
         // The message and its reply land at the thread's end.
         showLatest();
         if (!store.pinnedAroundRef.current) store.leaveJumpWindow({ snapToEnd: true });
         if (groupTarget) await refreshGroupThreadRef.current(groupTarget);
         else if (botTarget) await refreshThreadRef.current(botTarget);
+        return true;
       } catch (error) {
-        // The composer already dropped the text on send, so hand it back for another try: after an
-        // edit, or a reply the server refused because no waiting draft took its text.
-        if (rewindMessageId || replaced) {
-          // The person had taken the link preview off this message: the retry keeps it off.
-          setRewindDraft({
-            key: `retry:${newClientNonce()}`,
-            text: trimmed,
-            linkPreviewRemoved: options.linkPreview === false,
-          });
-        }
-        if (groupTarget && activeGroupId.current === groupTarget) {
-          setSendError(error instanceof Error ? error.message : t`Failed to send message`);
-        } else if (botTarget && activeBotId.current === botTarget) {
-          setSendError(error instanceof Error ? error.message : t`Failed to send message`);
-        }
+        if (delivered) return true;
+        const stillHere = groupTarget
+          ? activeGroupId.current === groupTarget
+          : activeBotId.current === botTarget;
+        if (stillHere) setSendError(sendFailureText(error, t`Argh, your message didn't send`));
+        return false;
       } finally {
         setSending(false);
       }

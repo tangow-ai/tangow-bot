@@ -31,6 +31,8 @@ import { DraftMirror } from "./composer-mirror";
 import { ComposerNotices } from "./composer-notices";
 import { MentionPicker, SlashPicker, useComposerPickers } from "./composer-pickers";
 import type { PendingAttachment } from "./layout";
+import type { DraftContent } from "./unsent-draft";
+import { prependDraft, prependMentions } from "./unsent-draft";
 
 export const Composer = memo(function Composer({
   activeName,
@@ -90,11 +92,12 @@ export const Composer = memo(function Composer({
   fileInputRef: RefObject<HTMLInputElement | null>;
   onAttachmentPick: (files: FileList | null) => void | Promise<void>;
   onRemoveAttachment: (attachment: PendingAttachment) => void;
+  /** Resolves to false when the message did not leave: its draft comes back into the field. */
   onSend: (
     text: string,
     mentions?: ComposerMention[],
     options?: { linkPreview?: false },
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   /** Reads what the first complete link of the draft looks like; absent, no preview is shown. */
   previewLink?: PreviewLink;
   onStop: () => Promise<void>;
@@ -106,7 +109,7 @@ export const Composer = memo(function Composer({
   replyTargetName?: string;
   onClearReply?: () => void;
   rewindTarget?: MessageItem | null;
-  rewindDraft?: { key: string; text: string; linkPreviewRemoved?: boolean } | null;
+  rewindDraft?: { key: string; text: string } | null;
   rewindRemovedCount?: number;
   rewindArtifacts?: { id: string; name: string }[];
   onCancelRewind?: () => void;
@@ -144,7 +147,6 @@ export const Composer = memo(function Composer({
 
   const rewindDraftKey = rewindDraft?.key ?? null;
   const rewindDraftText = rewindDraft?.text ?? "";
-  const rewindDraftLinkPreviewRemoved = rewindDraft?.linkPreviewRemoved ?? false;
 
   useEffect(() => {
     if (!rewindDraftKey) return;
@@ -152,9 +154,8 @@ export const Composer = memo(function Composer({
     // Only what the edited message still names stays picked.
     setSelectedMentions((current) => mentionsInDraft(rewindDraftText, current));
     setSelectedSkill((current) => skillInDraft(rewindDraftText, current));
-    if (rewindDraftLinkPreviewRemoved) linkPreview.remove();
     textareaRef.current?.focus();
-  }, [rewindDraftKey, rewindDraftText, rewindDraftLinkPreviewRemoved, linkPreview]);
+  }, [rewindDraftKey, rewindDraftText]);
 
   const {
     isDictating,
@@ -165,6 +166,7 @@ export const Composer = memo(function Composer({
     dictationError,
     setDictationError,
     dictationPreviewRef,
+    prependToDictation,
     startDictation,
     cancelDictation,
     insertDictation,
@@ -312,6 +314,16 @@ export const Composer = memo(function Composer({
     onSlashAction?.(action);
   }
 
+  /** A message that did not leave comes back ahead of whatever was written since. */
+  function takeBack(unsent: DraftContent, withoutPreview: boolean) {
+    if (!unsent.draft.trim()) return;
+    prependToDictation(unsent);
+    setDraft((current) => prependDraft(unsent.draft, current));
+    setSelectedMentions((current) => prependMentions(unsent.mentions, current));
+    setSelectedSkill(unsent.skill);
+    if (withoutPreview) linkPreview.remove();
+  }
+
   function send() {
     if (!canSend || sending || disabled) return;
     const text = serializeComposerPrompt(draft, skillInDraft(draft, selectedSkill));
@@ -322,7 +334,12 @@ export const Composer = memo(function Composer({
     setSelectedMentions([]);
     const withoutPreview = linkPreview.isRemoved();
     linkPreview.reset();
-    void onSend(text, mentions, withoutPreview ? { linkPreview: false } : undefined);
+    const unsent = { draft, mentions, skill: skillInDraft(draft, selectedSkill) };
+    void onSend(text, mentions, withoutPreview ? { linkPreview: false } : undefined).then(
+      (delivered) => {
+        if (!delivered) takeBack(unsent, withoutPreview);
+      },
+    );
     const shell = shellRef.current;
     if (shell && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       shell.animate([{ transform: "scale(0.99)" }, { transform: "scale(1)" }], {

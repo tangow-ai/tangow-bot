@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-31
+
+#### Fixed
+
+- On web, desktop and the macOS quick bar, a message that could not be sent comes back into the field with its mentions, ahead of anything you typed since, and a clear sentence in your language replaces the technical error.
+
 ### 2026-12-30
 
 #### Added
