@@ -28,13 +28,16 @@ export function useVoice({
   snapshot,
   view,
   hidden,
+  covered,
   away,
 }: {
   roster: Roster;
   snapshot: ThreadState | null;
   view: ThreadView;
-  /** Something covers the shell's page, and with it the pill that shows the open microphone. */
+  /** Something the pill that shows the open microphone cannot sit above covers the page. */
   hidden: boolean;
+  /** A dialog or a panel lies over the conversation: the pill moves above it. */
+  covered: boolean;
   /** Another page of the shell stands in the conversation's place. */
   away: boolean;
 }) {
@@ -46,7 +49,7 @@ export function useVoice({
   const voiceBot = [...spaces.flatMap((space) => space.bots), ...bots].find(
     (bot) => bot.id === liveBot?.id,
   );
-  const detached = liveBot !== null && (away || inGroup || active?.id !== liveBot.id);
+  const detached = liveBot !== null && (away || covered || inGroup || active?.id !== liveBot.id);
   const detachedRef = useRef(detached);
   detachedRef.current = detached;
   const voiceThreadShown =

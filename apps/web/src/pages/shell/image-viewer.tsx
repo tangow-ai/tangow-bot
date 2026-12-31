@@ -7,7 +7,6 @@ import { ChevronLeft, ChevronRight, RotateCw, X } from "lucide-react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ArtifactTarget } from "../../lib/artifact-open";
-import { useCoversConversation } from "./conversation-cover";
 import { useArtifactImageSrc } from "./use-artifact-image-src";
 
 const roundControl =
@@ -237,7 +236,6 @@ export function ImageViewer({
   actions?: ReactNode;
 }) {
   const { t } = useLingui();
-  useCoversConversation(open);
   const image = images[index];
   if (!image) return null;
   const step = (by: -1 | 1) => onIndexChange(Math.min(Math.max(index + by, 0), images.length - 1));
@@ -251,11 +249,11 @@ export function ImageViewer({
       <DialogContent
         showCloseButton={false}
         onKeyDown={onKeyDown}
-        // Full screen, edge to edge, as a photo viewer: the picture gets all the room.
-        className="inset-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none bg-media-backdrop p-0 text-media-backdrop-foreground shadow-none sm:max-w-none"
+        variant="screen"
+        data-theme="dark"
+        className="bg-media-backdrop text-media-backdrop-foreground"
       >
         <DialogTitle className="sr-only">{current}</DialogTitle>
-        {/* At phone width the opener's actions take their own row under the author. */}
         <div className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 pt-3 pb-2">
           <div className="min-w-0 flex-1 text-meta">
             <div className="truncate" dir="auto">
@@ -270,6 +268,7 @@ export function ImageViewer({
               })}
             </time>
           </div>
+          <div aria-hidden="true" className="rk-voice-row order-last w-full" />
           {actions ? (
             <div className="order-last flex w-full items-center gap-1 sm:order-none sm:w-auto">
               {actions}
@@ -281,7 +280,7 @@ export function ImageViewer({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                className="text-media-backdrop-foreground hover:bg-media-backdrop-control hover:text-media-backdrop-foreground"
+                className="ms-auto text-media-backdrop-foreground hover:bg-media-backdrop-control hover:text-media-backdrop-foreground"
               />
             }
           >

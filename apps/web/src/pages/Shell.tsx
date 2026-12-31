@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
+import type { SpaceBot } from "@tangow/contracts";
 import { yourTurnItems } from "@tangow/core";
-import { preloadClayBodies } from "@tangow/ui-web";
+import { DialogCompanion, preloadClayBodies } from "@tangow/ui-web";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ComputerUpdateProgress } from "../components/ComputerUpdateProgress";
@@ -16,8 +17,7 @@ import { useAgentSkillCatalog } from "./shell/agent-skill-catalog";
 import type { BotAction, BotCommands } from "./shell/bot-commands";
 import { downloadBotExport, useBotCommands } from "./shell/bot-commands";
 import { commandModifierKey } from "./shell/command-palette-hotkey";
-import { ConversationCover } from "./shell/conversation-cover";
-import { conversationAway, conversationHidden, PHONE_MEDIA } from "./shell/layout";
+import { conversationAway, PHONE_MEDIA } from "./shell/layout";
 import { LibraryPage, useLibraryView } from "./shell/library";
 import { keyboardHeld, railHotkey } from "./shell/rail-hotkeys";
 import type { RailCommand, RailVia, RailView } from "./shell/rail-state";
@@ -36,6 +36,7 @@ import { useComputerControl } from "./shell/use-computer-control";
 import { useComputerScreen } from "./shell/use-computer-screen";
 import { useCreateChat } from "./shell/use-create-chat";
 import { useMobileSidebar } from "./shell/use-mobile-sidebar";
+import { useFullscreenElement, useOpenDialogs } from "./shell/use-open-dialogs";
 import { usePanels } from "./shell/use-panels";
 import { useRoster } from "./shell/use-roster";
 import { useShellOverlays } from "./shell/use-shell-overlays";
@@ -177,16 +178,24 @@ export function ShellPage() {
     screen,
     sync,
   });
-  const covered = conversationHidden({ phone, panels, screen, control, overlays });
+  const dialogs = useOpenDialogs();
+  const fullscreen = useFullscreenElement();
+  // The computer's own controls fill its header, and what lies under it is a screen to act on.
+  const voiceHidden = screen.computerOpen || control.booting || fullscreen;
   const voice = useVoice({
     roster,
     snapshot: store.snapshot,
     view: thread.view,
-    hidden: covered,
+    hidden: voiceHidden,
+    covered: Boolean(dialogs.top) || panels.panelCoversColumn,
     away: conversationAway({ mobileSidebarOpen, library, yourTurn }),
   });
-  const detachedVoice = voice.live?.detached && !covered ? voice.live : null;
-  const voiceBot = detachedVoice?.bot;
+  const detachedVoice = voice.live?.detached && !voiceHidden ? voice.live : null;
+  function returnToVoice({ id, spaceId }: SpaceBot) {
+    if (!dialogs.closeAll()) return;
+    if (panels.panelCoversColumn) setPanel(null);
+    sidebar.openSpaceChat(spaceId, `/app/${id}`);
+  }
   // The transcript is memoized, so its Needs you card calls the latest openComputer through a ref.
   const openComputerRef = useRef(control.openComputer);
   openComputerRef.current = control.openComputer;
@@ -269,7 +278,7 @@ export function ShellPage() {
     const command = railHotkey(event, commandModifierKey() === "⌘");
     if (!command) return;
     // The palette keeps its own ⌘1–9; a dialog or a menu keeps the keyboard.
-    if (overlays.commandPaletteOpen || keyboardHeld(document.activeElement)) return;
+    if (dialogs.top || keyboardHeld(document.activeElement)) return;
     if (phone && command === "toggle-column") return;
     if (command === "primary" && !primaryBot) return;
     event.preventDefault();
@@ -347,7 +356,6 @@ export function ShellPage() {
     <div
       data-testid="shell-root"
       data-ready={shellReady}
-      data-voice-detached={detachedVoice ? "" : undefined}
       className="rk-ambient relative flex h-full min-w-0 overflow-hidden text-foreground/90"
     >
       <ComputerUpdateProgress
@@ -478,11 +486,12 @@ export function ShellPage() {
           onOpenSpaceChat={sidebar.openSpaceChat}
         />
 
-        {detachedVoice && voiceBot ? (
+        {voice.live ? (
           <DetachedVoicePill
-            bot={voiceBot}
             voice={detachedVoice}
-            onReturn={() => sidebar.openSpaceChat(voiceBot.spaceId, `/app/${voiceBot.id}`)}
+            onReturn={returnToVoice}
+            dialog={dialogs.top}
+            pillRef={dialogs.pillRef}
             beside={
               yourTurn.open && yourTurn.peek ? "wide" : panels.panelOpen ? panels.panelSize : null
             }
@@ -585,5 +594,5 @@ export function ShellPage() {
     </div>
   );
 
-  return <ConversationCover value={overlays.setMediaOpen}>{shell}</ConversationCover>;
+  return <DialogCompanion value={dialogs.companion}>{shell}</DialogCompanion>;
 }

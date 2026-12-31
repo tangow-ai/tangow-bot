@@ -35,6 +35,7 @@ type Props = {
   active: typeof OWN;
   inGroup: boolean;
   hidden: boolean;
+  covered: boolean;
   away: boolean;
   replies: string[];
   thread?: ThreadState;
@@ -105,7 +106,16 @@ function roster(status: string, ...pending: ReturnType<typeof pendingCard>[]) {
   return { spaces: [{ bots: [{ id: "A", status }], pending }] as unknown as Space[] };
 }
 
-function Probe({ active, inGroup, hidden, away, replies, thread, bots = ["A", "B"] }: Props) {
+function Probe({
+  active,
+  inGroup,
+  hidden,
+  covered,
+  away,
+  replies,
+  thread,
+  bots = ["A", "B"],
+}: Props) {
   const roster = {
     active,
     activeBotId: { current: active.id },
@@ -124,7 +134,7 @@ function Probe({ active, inGroup, hidden, away, replies, thread, bots = ["A", "B
     [thread, replies, active.id],
   );
   const { view } = useThreadView(snapshot, roster);
-  voice = useVoice({ roster, snapshot, view, hidden, away });
+  voice = useVoice({ roster, snapshot, view, hidden, covered, away });
   return null;
 }
 
@@ -142,7 +152,14 @@ async function start() {
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  props = { active: OWN, inGroup: false, hidden: false, away: false, replies: ["Hello."] };
+  props = {
+    active: OWN,
+    inGroup: false,
+    hidden: false,
+    covered: false,
+    away: false,
+    replies: ["Hello."],
+  };
   status.mockResolvedValue({ live: true });
   listSpaces.mockReset().mockResolvedValue(roster("idle"));
   live.open.mockReset().mockReturnValue(live);
@@ -177,6 +194,11 @@ describe("voice mode", () => {
     expect(voice.canOpenLive).toBe(true);
   });
 
+  it("stays offered under a dialog, so focus can return to its button", async () => {
+    await show({ covered: true });
+    expect(voice.canOpenLive).toBe(true);
+  });
+
   it("opens on the bot shown and closes when asked", async () => {
     await show();
     const { opened } = await start();
@@ -206,6 +228,7 @@ describe("voice mode", () => {
     ["another bot", { active: { ...OWN, id: "B" } }],
     ["a group", { inGroup: true }],
     ["another page", { away: true }],
+    ["a cover over its conversation", { covered: true }],
   ])("goes on, detached, on %s, and joins the header again on return", async (_where, change) => {
     await show();
     const { opened } = await start();
@@ -214,7 +237,7 @@ describe("voice mode", () => {
     await show(change);
     expect(voice.live).toMatchObject({ phase: "on", detached: true, bot: { id: "A" } });
     expect(voice.canOpenLive).toBe(false);
-    await show({ active: OWN, inGroup: false, away: false });
+    await show({ active: OWN, inGroup: false, away: false, covered: false });
     expect(voice.live).toMatchObject({ phase: "on", detached: false });
     expect(live.close).not.toHaveBeenCalled();
     expect(live.open).toHaveBeenCalledOnce();

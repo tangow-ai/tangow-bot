@@ -21,8 +21,8 @@ Built on the server side (`voice.live`, `voice.status.live`, `startLiveVoiceDead
 
 - **Offered** with a live provider, in a one-to-one thread, on a private bot of your own, with an empty composer and no active or waiting run: the composer's trailing slot shows `stopButton ?? disc`.
 - **Off** with the cross, or when the bot is deleted. A refused microphone also goes off, with the browser's message in the composer's error banner. When a voice is resumed, a refusal leaves it paused.
-- **Detached** when its bot's conversation is not the one shown: another bot, a group, another space, Library, Your turn in the conversation's place, the phone's chat list. The voice goes on.
-- **Paused** on every other end, and when something covers the page: a panel or computer screen over the column, an image or widget on the whole screen, an exchange between bots, phone-width Settings, the desktop window hidden or minimized, the computer locked, asleep or switched to another user. Another browser tab does not pause.
+- **Detached** when its bot's conversation is not the one shown: another bot, a group, another space, Library, Your turn in the conversation's place, the phone's chat list. Also when a dialog or a panel lies over that conversation. The voice goes on.
+- **Paused** on every other end, and when something the pill cannot sit above covers the page: the computer's screen or its boot (its header is full of controls, and all that lies under it is a screen to act on), a widget the browser shows in full screen (nothing can be drawn over it), the desktop window hidden or minimized, the computer locked, asleep or switched to another user. Another browser tab does not pause.
 - `paused` means no session exists. "Resume" opens a new one, with the microphone open whatever it was before.
 - **The microphone** is closed when the person mutes it, and while a run waits on a secret or on a card that is not shown. When that wait ends, it returns to how the person left it. This also holds for a voice resumed during the wait.
 - **Away from the thread**, the same rule reads `spaces.list` every three seconds, in a hidden tab too. A bot that waits without a listed card counts as asking for a secret, and a failed read changes nothing. A secret asked while the person is away can therefore be spoken over for up to about three seconds. The server still refuses to write that speech.
@@ -46,6 +46,9 @@ Rejected: the session inside a React effect (its resources would follow renders,
 - Where the column leaves the conversation's title about 160 px beside it: centred in the header's row. A long title stops before it.
 - Everywhere else, and always at phone width: the row under it, and the page starts lower.
 - It is centred on the column, so its horizontal place follows the list and the panel. It does not move there with an animation yet.
+- It stays above every dialog, sheet and panel, the same element, even over its own conversation. While a dialog is open it is centred on the window, as the dialog is, on the row under the header at every width, and its fill is nearly opaque: with the usual glass, the veil made it look disabled. Over the image viewer, black in both themes, it takes the dark theme. Dialogs report themselves through `DialogCompanion` in `packages/ui-web`.
+- A dialog stands in the room left under the pill's lower row. What takes the whole screen (image viewer, exchange between bots, phone-width Settings, Customize and bot page) keeps its header at the top and starts its content under the pill; at phone width the viewer's actions go there too.
+- Tab goes from the dialog's last control to the pill and back. Escape on the pill closes the topmost dialog only. The avatar and name close every dialog, unless one refuses, as Settings does while it saves.
 - 356 px wide at most, about 180 for the name, then the name is cut. At least 16 px from other controls.
 
 ## The desktop window
