@@ -11,6 +11,18 @@ export function connectedFirst<T extends { id: string }>(
     .sort((a, b) => Number(b.connected) - Number(a.connected));
 }
 
+/** Leaves out voice providers that cannot read text aloud, and their keys. */
+export function speakingVoices<
+  E extends { id: string; synthesize?: boolean },
+  C extends { provider: string },
+>(catalog: readonly E[], credentials: readonly C[]) {
+  const mute = new Set(catalog.filter((entry) => entry.synthesize === false).map(({ id }) => id));
+  return {
+    catalog: catalog.filter(({ id }) => !mute.has(id)),
+    credentials: credentials.filter(({ provider }) => !mute.has(provider)),
+  };
+}
+
 /** `missing` with no connection to `provider`; `reconnect` when every one no longer signs in. */
 export function providerConnection(credentials: readonly ModelCredential[], provider: string) {
   const own = credentials.filter((item) => item.provider === provider);

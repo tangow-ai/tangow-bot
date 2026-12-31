@@ -128,8 +128,7 @@ describeVoice("voice credentials and speech HTTP", () => {
 
   it("opens the provider the person has a live key for", async () => {
     const provider = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
-    const { cookie, me, open } = await liveVoicePerson("scripted");
-    await signInToChatGpt(me, "unused-account");
+    const { cookie, open } = await liveVoicePerson("scripted");
     await rpc(app, cookie, "voice/connect", { provider: "scripted", apiKey: "fake-voice-key" });
     const response = await open();
     const reader = response.body!.getReader();
@@ -139,6 +138,17 @@ describeVoice("voice credentials and speech HTTP", () => {
     await reader.cancel();
     expect(received).toContain("scripted-answer");
     expect(provider).not.toHaveBeenCalled();
+  });
+
+  it("stays on the ChatGPT sign-in when the person also saves a live key", async () => {
+    const provider = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
+    const { cookie, me, open } = await liveVoicePerson("both");
+    await signInToChatGpt(me, "both-account");
+    await rpc(app, cookie, "voice/connect", { provider: "scripted", apiKey: "fake-voice-key" });
+    const received = await (await open()).text();
+    expect(received).toContain('"failure"');
+    expect(received).not.toContain("scripted-answer");
+    expect(provider).toHaveBeenCalled();
   });
 
   it("never opens live voice on a deployment key", async () => {

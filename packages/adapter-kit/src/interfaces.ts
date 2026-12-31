@@ -429,8 +429,8 @@ export interface VoiceProvider {
   openLiveSession?(request: LiveVoiceRequest, context: AdapterContext): Promise<LiveVoiceSession>;
   describe(): AdapterDescriptor<VoiceCapabilities>;
   verify(apiKey: string, context: AdapterContext): Promise<VoiceVerifyResult>;
-  listVoices(apiKey: string, context: AdapterContext): Promise<VoiceInfo[]>;
-  synthesize(request: VoiceSynthesizeRequest, context: AdapterContext): Promise<SpeechClip>;
+  listVoices?(apiKey: string, context: AdapterContext): Promise<VoiceInfo[]>;
+  synthesize?(request: VoiceSynthesizeRequest, context: AdapterContext): Promise<SpeechClip>;
   transcribe?(request: VoiceTranscribeRequest, context: AdapterContext): Promise<{ text: string }>;
 }
 

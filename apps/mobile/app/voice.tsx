@@ -1,3 +1,4 @@
+import { speakingVoices } from "@tangow/core";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -13,6 +14,7 @@ type VoiceCatalogEntry = {
   name: string;
   description: string;
   transcribe: boolean;
+  synthesize?: boolean;
 };
 type VoiceCredential = {
   id: string;
@@ -43,11 +45,15 @@ export default function VoiceSettings() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async (nextProvider?: string) => {
-    const [nextCatalog, nextCredentials, nextStatus] = await Promise.all([
+    const [allProviders, allCredentials, nextStatus] = await Promise.all([
       rpc<VoiceCatalogEntry[]>("voice/catalog"),
       rpc<VoiceCredential[]>("voice/credentials"),
       rpc<VoiceStatus>("voice/status"),
     ]);
+    const { catalog: nextCatalog, credentials: nextCredentials } = speakingVoices(
+      allProviders,
+      allCredentials,
+    );
     const selected = nextProvider || nextStatus.provider || nextCredentials[0]?.provider || "";
     setCatalog(nextCatalog);
     setCredentials(nextCredentials);
