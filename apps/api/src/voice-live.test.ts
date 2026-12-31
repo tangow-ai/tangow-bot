@@ -99,7 +99,7 @@ it("refuses a shared bot for both its owner and a second account", async () => {
   expect(open).not.toHaveBeenCalled();
 });
 
-it.each(["other owner", "other space", "archived"])(
+it.each(["other owner", "other space", "archived", "no thread"])(
   "refuses a private bot with %s",
   async (kind) => {
     const other = workerFixture(db.prisma);
@@ -112,6 +112,7 @@ it.each(["other owner", "other space", "archived"])(
     );
     if (kind === "archived")
       await db.prisma.bot.update({ where: { id: bot.id }, data: { archivedAt: new Date() } });
+    if (kind === "no thread") await db.prisma.thread.delete({ where: { id: bot.threadId } });
     const { sessions, controller, open } = fixture();
     await expect(
       sessions.start(actor, { botId: bot.id, sdpOffer }, controller.signal, () => false),

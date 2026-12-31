@@ -30,7 +30,7 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
     if (!media.length || media.some((line) => !line.startsWith("m=audio ")))
       throw new ORPCError("BAD_REQUEST");
     const bot = await createRepos(prisma).getBot(actor, input.botId);
-    if (bot.visibility !== "private") throw new IsolationError();
+    if (bot.visibility !== "private" || !bot.thread) throw new IsolationError();
     signal.throwIfAborted();
     if (shuttingDown) throw new ORPCError("SERVICE_UNAVAILABLE");
 
