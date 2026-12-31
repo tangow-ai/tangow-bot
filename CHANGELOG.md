@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-31
+
+#### Fixed
+
+- On web, desktop and mobile, a question asked by a routine that has since ended no longer stays open.
+
 ### 2026-12-30
 
 #### Added
