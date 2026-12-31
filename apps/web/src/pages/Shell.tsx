@@ -17,7 +17,7 @@ import type { BotAction, BotCommands } from "./shell/bot-commands";
 import { downloadBotExport, useBotCommands } from "./shell/bot-commands";
 import { commandModifierKey } from "./shell/command-palette-hotkey";
 import { ConversationCover } from "./shell/conversation-cover";
-import { conversationHidden, PHONE_MEDIA } from "./shell/layout";
+import { conversationAway, conversationHidden, PHONE_MEDIA } from "./shell/layout";
 import { LibraryPage, useLibraryView } from "./shell/library";
 import { keyboardHeld, railHotkey } from "./shell/rail-hotkeys";
 import type { RailCommand, RailVia, RailView } from "./shell/rail-state";
@@ -46,6 +46,7 @@ import { useThreadSync } from "./shell/use-thread-sync";
 import { useThreadView } from "./shell/use-thread-view";
 import { useTranscriptWindow } from "./shell/use-transcript-window";
 import { useVoice } from "./shell/use-voice";
+import { DetachedVoicePill } from "./shell/voice-pill";
 import { useYourTurnView, YourTurnFeed } from "./shell/your-turn";
 import { usePrimaryShortcut } from "./use-primary-shortcut";
 
@@ -176,21 +177,18 @@ export function ShellPage() {
     screen,
     sync,
   });
+  const covered = conversationHidden({ phone, panels, screen, control, overlays });
   const voice = useVoice({
     roster,
     snapshot: store.snapshot,
     view: thread.view,
-    hidden: conversationHidden({
-      phone,
-      mobileSidebarOpen,
-      panels,
-      screen,
-      control,
-      library,
-      yourTurn,
-      overlays,
-    }),
+    hidden: covered,
+    away: conversationAway({ mobileSidebarOpen, library, yourTurn }),
   });
+  const detachedVoice = voice.live?.detached && !covered ? voice.live : null;
+  const voiceBot = detachedVoice?.bot;
+  const besideVoice =
+    yourTurn.open && yourTurn.peek ? "wide" : panels.panelOpen ? panels.panelSize : null;
   // The transcript is memoized, so its Needs you card calls the latest openComputer through a ref.
   const openComputerRef = useRef(control.openComputer);
   openComputerRef.current = control.openComputer;
@@ -351,6 +349,7 @@ export function ShellPage() {
     <div
       data-testid="shell-root"
       data-ready={shellReady}
+      data-voice-detached={detachedVoice ? (besideVoice ?? "") : undefined}
       className="rk-ambient relative flex h-full min-w-0 overflow-hidden text-foreground/90"
     >
       <ComputerUpdateProgress
@@ -408,73 +407,88 @@ export function ShellPage() {
         openSearch={() => overlays.setCommandPaletteOpen(true)}
       />
 
-      {yourTurn.open ? (
-        <YourTurnFeed
-          items={yourTurnList}
-          viewerUserId={userId}
-          showSpace={roster.spaces.length > 1}
-          onAnswered={() => void refreshBots()}
-          onReconnect={() => overlays.openCustomize("integrations")}
-          openEntryId={yourTurn.peek}
-          onOpen={yourTurn.openItem}
-          className={yourTurn.peek ? "max-lg:hidden" : ""}
-        />
-      ) : null}
-
-      {library.open ? (
-        <LibraryPage spaces={roster.spaces} userId={userId} openSpaceChat={sidebar.openSpaceChat} />
-      ) : null}
-
-      {phone && (mobileSidebarOpen || pageOpen) ? (
-        // At phone width the rail lies along the foot of the list and of its pages.
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-50 flex px-tab-bar-inset pb-safe">
-          <SidebarRail
-            {...rail}
-            orientation="horizontal"
-            primaryBot={primaryBot}
-            primaryReserved={Boolean(bootstrapMe?.primaryBotId) && !primaryBot}
-            openSearch={() => overlays.setCommandPaletteOpen(true)}
-            botMenuAnchor={overlays.botMenuAnchor}
-            setBotMenu={overlays.setBotMenu}
-            className="pointer-events-auto mb-4 flex-1"
+      <div className="relative flex min-w-0 flex-1">
+        {yourTurn.open ? (
+          <YourTurnFeed
+            items={yourTurnList}
+            viewerUserId={userId}
+            showSpace={roster.spaces.length > 1}
+            onAnswered={() => void refreshBots()}
+            onReconnect={() => overlays.openCustomize("integrations")}
+            openEntryId={yourTurn.peek}
+            onOpen={yourTurn.openItem}
+            className={yourTurn.peek ? "max-lg:hidden" : ""}
           />
-        </div>
-      ) : null}
+        ) : null}
 
-      <ShellMain
-        roster={roster}
-        store={store}
-        panels={panels}
-        overlays={overlays}
-        voice={voice}
-        thread={thread}
-        transcriptWindow={transcriptWindow}
-        draft={draft}
-        send={send}
-        sync={sync}
-        navigate={navigate}
-        userId={userId}
-        openedPlainly={
-          active !== undefined && botId === active.id && !groupId && !searchParams.has("m")
-        }
-        mobileSidebarOpen={mobileSidebarOpen}
-        recording={Boolean(recordingSkill)}
-        mentionTargets={mentionTargets}
-        agentSkills={agentSkills}
-        refreshAgentSkills={refreshAgentSkills}
-        onOpenComputer={openComputerFromThread}
-        yourTurn={
-          yourTurn.open
-            ? yourTurn.peek
-              ? "beside"
-              : "hidden"
-            : library.open
-              ? "hidden"
-              : undefined
-        }
-        onCloseBeside={yourTurn.closePeek}
-        onOpenSpaceChat={sidebar.openSpaceChat}
-      />
+        {library.open ? (
+          <LibraryPage
+            spaces={roster.spaces}
+            userId={userId}
+            openSpaceChat={sidebar.openSpaceChat}
+          />
+        ) : null}
+
+        {phone && (mobileSidebarOpen || pageOpen) ? (
+          // At phone width the rail lies along the foot of the list and of its pages.
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-50 flex px-tab-bar-inset pb-safe">
+            <SidebarRail
+              {...rail}
+              orientation="horizontal"
+              primaryBot={primaryBot}
+              primaryReserved={Boolean(bootstrapMe?.primaryBotId) && !primaryBot}
+              openSearch={() => overlays.setCommandPaletteOpen(true)}
+              botMenuAnchor={overlays.botMenuAnchor}
+              setBotMenu={overlays.setBotMenu}
+              className="pointer-events-auto mb-4 flex-1"
+            />
+          </div>
+        ) : null}
+
+        <ShellMain
+          roster={roster}
+          store={store}
+          panels={panels}
+          overlays={overlays}
+          voice={voice}
+          thread={thread}
+          transcriptWindow={transcriptWindow}
+          draft={draft}
+          send={send}
+          sync={sync}
+          navigate={navigate}
+          userId={userId}
+          openedPlainly={
+            active !== undefined && botId === active.id && !groupId && !searchParams.has("m")
+          }
+          mobileSidebarOpen={mobileSidebarOpen}
+          recording={Boolean(recordingSkill)}
+          mentionTargets={mentionTargets}
+          agentSkills={agentSkills}
+          refreshAgentSkills={refreshAgentSkills}
+          onOpenComputer={openComputerFromThread}
+          yourTurn={
+            yourTurn.open
+              ? yourTurn.peek
+                ? "beside"
+                : "hidden"
+              : library.open
+                ? "hidden"
+                : undefined
+          }
+          onCloseBeside={yourTurn.closePeek}
+          onOpenSpaceChat={sidebar.openSpaceChat}
+        />
+
+        {detachedVoice && voiceBot ? (
+          <DetachedVoicePill
+            bot={voiceBot}
+            voice={detachedVoice}
+            onReturn={() => sidebar.openSpaceChat(voiceBot.spaceId, `/app/${voiceBot.id}`)}
+            beside={besideVoice}
+          />
+        ) : null}
+      </div>
 
       <SidePanel
         // Reopen the picker with the latest connections when Settings closes.

@@ -2,6 +2,7 @@ import type { Bot } from "@tangow/contracts";
 import { describe, expect, it } from "vitest";
 import {
   botPageFor,
+  conversationAway,
   conversationHidden,
   pageBotOf,
   panelSizeFor,
@@ -99,15 +100,29 @@ describe("pageBotOf", () => {
   });
 });
 
+describe("conversationAway", () => {
+  const shown = {
+    mobileSidebarOpen: false,
+    library: { open: false },
+    yourTurn: { open: false, peek: null },
+  };
+  it.each([
+    ["nothing", {}, false],
+    ["the phone's bot list", { mobileSidebarOpen: true }, true],
+    ["the Library", { library: { open: true } }, true],
+    ["Your turn", { yourTurn: { open: true, peek: null } }, true],
+    ["Your turn beside the conversation", { yourTurn: { open: true, peek: "bot" } }, false],
+  ])("with %s open", (_page, change, away) => {
+    expect(conversationAway({ ...shown, ...change })).toBe(away);
+  });
+});
+
 describe("conversationHidden", () => {
   const shown: Parameters<typeof conversationHidden>[0] = {
     phone: false,
-    mobileSidebarOpen: false,
     panels: { panelCoversColumn: false },
     screen: { computerOpen: false },
     control: { booting: false },
-    library: { open: false },
-    yourTurn: { open: false, peek: null },
     overlays: {
       settingsOpen: false,
       customizeOpen: false,
@@ -121,13 +136,9 @@ describe("conversationHidden", () => {
 
   it.each([
     ["nothing", {}, false],
-    ["the phone's bot list", { mobileSidebarOpen: true }, true],
     ["a panel over the column", { panels: { panelCoversColumn: true } }, true],
     ["the computer", { screen: { computerOpen: true } }, true],
     ["the computer's boot screen", { control: { booting: true } }, true],
-    ["the Library", { library: { open: true } }, true],
-    ["Your turn", { yourTurn: { open: true, peek: null } }, true],
-    ["Your turn beside the conversation", { yourTurn: { open: true, peek: "bot" } }, false],
     ["an exchange between bots", { overlays: { ...shown.overlays, peerConversation: peer } }, true],
     [
       "an image or a widget on the whole screen",

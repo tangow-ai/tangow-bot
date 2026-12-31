@@ -42,6 +42,7 @@ export function ThreadHeader({
   refreshThread,
   liveVoice,
   onResumeVoice,
+  clearsVoicePill,
   disabled,
   onClose,
 }: {
@@ -58,6 +59,7 @@ export function ThreadHeader({
   refreshThread: (id: string, signal?: AbortSignal) => Promise<ThreadSnapshot>;
   liveVoice?: LiveVoice | null;
   onResumeVoice?: () => void;
+  clearsVoicePill?: boolean;
   /** Same readiness logic as the composer's own buttons (e.g. a skill is being taught). */
   disabled?: boolean;
   /** Set when the conversation is open beside Your turn: closes it. */
@@ -81,7 +83,9 @@ export function ThreadHeader({
         aria-hidden="true"
         className="rk-scroll-edge pointer-events-none absolute inset-x-0 top-0 -z-10 h-16"
       />
-      <div className="flex min-w-0 items-center gap-2">
+      <div
+        className={cn("flex min-w-0 items-center gap-2", clearsVoicePill && "rk-clears-voice-pill")}
+      >
         {/* At phone width the desktop app's window controls come before Back. */}
         {desktopBridge() ? (
           <div className="md:hidden">

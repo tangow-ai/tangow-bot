@@ -60,7 +60,11 @@ const settle = () => vi.advanceTimersByTimeAsync(0);
 function open() {
   const onReady = vi.fn();
   const onEnd = vi.fn();
-  return { onReady, onEnd, session: openLiveVoice({ botId: "bot", onReady, onEnd }) };
+  return {
+    onReady,
+    onEnd,
+    session: openLiveVoice({ botId: "bot", spaceId: "space", onReady, onEnd }),
+  };
 }
 
 async function openAnswered() {

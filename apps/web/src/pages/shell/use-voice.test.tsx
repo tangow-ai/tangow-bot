@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { ProductEvent, ThreadSnapshot } from "@tangow/contracts";
+import type { ProductEvent, Space, ThreadSnapshot } from "@tangow/contracts";
 import { ThreadEntrySchema } from "@tangow/contracts";
 import { threadEntriesOf } from "@tangow/core";
 import { act, createElement, useMemo } from "react";
@@ -21,21 +21,24 @@ const speaker = vi.hoisted(() => ({
 }));
 const dictation = vi.hoisted(() => ({ stop: vi.fn() }));
 const status = vi.hoisted(() => vi.fn());
+const listSpaces = vi.hoisted(() => vi.fn());
 vi.mock("../../lib/live-voice", () => ({ openLiveVoice: live.open }));
 vi.mock("../../lib/dictation", () => ({ dictation }));
 vi.mock("../../lib/tts", () => ({ speaker }));
-vi.mock("../../lib/rpc", () => ({ rpc: { voice: { status } } }));
+vi.mock("../../lib/rpc", () => ({ rpc: { voice: { status }, spaces: { list: listSpaces } } }));
 
 import { useThreadView } from "./use-thread-view";
 import { useVoice } from "./use-voice";
 
-const OWN = { id: "A", isOwner: true, isShared: false, autoSpeak: true };
+const OWN = { id: "A", spaceId: "space", isOwner: true, isShared: false, autoSpeak: true };
 type Props = {
   active: typeof OWN;
   inGroup: boolean;
   hidden: boolean;
+  away: boolean;
   replies: string[];
   thread?: ThreadState;
+  bots?: string[];
 };
 let props: Props;
 let voice: ReturnType<typeof useVoice>;
@@ -93,12 +96,22 @@ const logs = (...entries: ReturnType<typeof entry>[]) => ({
 const askedLive = follow(read([]), starts("run"), logs(ask(1, "run", "secret")));
 const askedBeforeRead = read([ask(1, "run", "secret")], "run");
 
-function Probe({ active, inGroup, hidden, replies, thread }: Props) {
+function roster(status: string, ...inputs: ("secret" | "text")[]) {
+  const pending = inputs.map((input) => ({
+    botId: "A",
+    groupId: null,
+    card: { kind: "ask", text: "Which?", input, status: "pending" },
+  }));
+  return { spaces: [{ bots: [{ id: "A", status }], pending }] as unknown as Space[] };
+}
+
+function Probe({ active, inGroup, hidden, away, replies, thread, bots = ["A", "B"] }: Props) {
   const roster = {
     active,
     activeBotId: { current: active.id },
     inGroup,
     bots: [active],
+    spaces: [{ bots: bots.map((id) => ({ ...OWN, id })), pending: [] }],
   } as unknown as Roster;
   const snapshot = useMemo(
     () =>
@@ -111,7 +124,7 @@ function Probe({ active, inGroup, hidden, replies, thread }: Props) {
     [thread, replies, active.id],
   );
   const { view } = useThreadView(snapshot, roster);
-  voice = useVoice({ roster, snapshot, view, hidden });
+  voice = useVoice({ roster, snapshot, view, hidden, away });
   return null;
 }
 
@@ -129,8 +142,9 @@ async function start() {
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  props = { active: OWN, inGroup: false, hidden: false, replies: ["Hello."] };
+  props = { active: OWN, inGroup: false, hidden: false, away: false, replies: ["Hello."] };
   status.mockResolvedValue({ live: true });
+  listSpaces.mockReset().mockResolvedValue(roster("idle"));
   live.open.mockReset().mockReturnValue(live);
   live.close.mockReset();
   live.setMicrophone.mockReset();
@@ -167,12 +181,12 @@ describe("voice mode", () => {
     await show();
     const { opened } = await start();
     expect(opened.botId).toBe("A");
-    expect(voice.mode).toEqual({ kind: "live", phase: "opening" });
+    expect(voice.live?.phase).toBe("opening");
     await act(async () => opened.onReady());
-    expect(voice.mode).toEqual({ kind: "live", phase: "on" });
-    await act(async () => voice.close());
+    expect(voice.live?.phase).toBe("on");
+    await act(async () => voice.live?.end());
     expect(live.close).toHaveBeenCalled();
-    expect(voice.mode).toEqual({ kind: "off" });
+    expect(voice.live).toBeNull();
   });
 
   it("cancels dictation and stops reading aloud before it opens the microphone", async () => {
@@ -189,15 +203,74 @@ describe("voice mode", () => {
   });
 
   it.each([
-    ["another bot opens", false],
-    ["another bot opens as something covers the conversation", true],
-  ])("goes off when %s", async (_when, hidden) => {
+    ["another bot", { active: { ...OWN, id: "B" } }],
+    ["a group", { inGroup: true }],
+    ["another page", { away: true }],
+  ])("goes on, detached, on %s, and joins the header again on return", async (_where, change) => {
+    await show();
+    const { opened } = await start();
+    await act(async () => opened.onReady());
+    expect(voice.live?.detached).toBe(false);
+    await show(change);
+    expect(voice.live).toMatchObject({ phase: "on", detached: true, bot: { id: "A" } });
+    expect(voice.canOpenLive).toBe(false);
+    await show({ active: OWN, inGroup: false, away: false });
+    expect(voice.live).toMatchObject({ phase: "on", detached: false });
+    expect(live.close).not.toHaveBeenCalled();
+    expect(live.open).toHaveBeenCalledOnce();
+  });
+
+  it("resumes its own bot from another conversation, and stays paused when refused", async () => {
+    await show();
+    const { opened, onRefused } = await start();
+    await act(async () => opened.onEnd({ reason: "lost" }));
+    await show({ active: { ...OWN, id: "B", spaceId: "other" } });
+    await act(async () => voice.live?.resume());
+    const resumed: Opened = live.open.mock.lastCall?.[0];
+    expect(resumed).toMatchObject({ botId: "A", spaceId: "space" });
+    await act(async () => resumed.onEnd({ reason: "microphone", message: "Permission denied" }));
+    expect(voice.live?.phase).toBe("paused");
+    expect(onRefused).not.toHaveBeenCalled();
+  });
+
+  it("ends when its bot is gone", async () => {
     await show();
     await start();
-    expect(live.close).not.toHaveBeenCalled();
-    await show({ active: { ...OWN, id: "B" }, hidden });
+    await show({ active: { ...OWN, id: "B" }, bots: ["B"] });
     expect(live.close).toHaveBeenCalled();
-    expect(voice.mode).toEqual({ kind: "off" });
+    expect(voice.live).toBeNull();
+  });
+
+  it.each([
+    ["a secret", roster("waiting_input", "secret"), "held"],
+    ["a secret beside a plain question", roster("waiting_input", "text", "secret"), "held"],
+    ["a card not listed yet", roster("waiting_input"), "held"],
+    ["a plain question", roster("waiting_input", "text"), "open"],
+    ["nothing", roster("working"), "open"],
+  ])("away from a bot that waits on %s", async (_what, answer, microphone) => {
+    await show();
+    await start();
+    listSpaces.mockResolvedValue(answer);
+    await show({ active: { ...OWN, id: "B" } });
+    expect(voice.live?.microphone).toBe(microphone);
+    expect(live.setMicrophone).toHaveBeenLastCalledWith(microphone === "open");
+  });
+
+  it("keeps the microphone closed after leaving, until a read says the secret is answered", async () => {
+    vi.useFakeTimers();
+    try {
+      await show();
+      await start();
+      await show({ thread: askedLive });
+      listSpaces.mockRejectedValue(new Error("offline"));
+      await show({ active: { ...OWN, id: "B" }, thread: undefined });
+      expect(voice.live?.microphone).toBe("held");
+      listSpaces.mockResolvedValue(roster("working"));
+      await act(async () => vi.advanceTimersByTimeAsync(3_000));
+      expect(voice.live?.microphone).toBe("open");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("pauses while the conversation is hidden, and waits to be resumed", async () => {
@@ -267,11 +340,11 @@ describe("voice mode", () => {
     it("stays off when the window is hidden", async () => {
       await show();
       await hideWindow();
-      expect(voice.mode).toEqual({ kind: "off" });
+      expect(voice.live).toBeNull();
       await start();
-      await act(async () => voice.close());
+      await act(async () => voice.live?.end());
       await hideWindow();
-      expect(voice.mode).toEqual({ kind: "off" });
+      expect(voice.live).toBeNull();
     });
 
     it("opens on a desktop that does not tell when its window is hidden", async () => {
@@ -283,17 +356,18 @@ describe("voice mode", () => {
   });
 
   it.each([
-    ["gives focus back to the composer when it ends", false],
-    ["leaves focus alone when it ends under a cover", true],
-  ])("%s", async (_what, covered) => {
+    ["gives focus back to the composer when it ends", {}, 1],
+    ["leaves focus alone when it ends under a cover", { hidden: true }, 0],
+    ["leaves focus alone when it ends away from its bot", { away: true }, 0],
+  ])("%s", async (_what, change, times) => {
     await show();
     await start();
     const focus = vi.fn();
     voice.composerFocusRef.current = { focus };
-    await show({ hidden: covered });
-    await act(async () => voice.close());
-    expect(voice.mode).toEqual({ kind: "off" });
-    expect(focus).toHaveBeenCalledTimes(covered ? 0 : 1);
+    await show(change);
+    await act(async () => voice.live?.end());
+    expect(voice.live).toBeNull();
+    expect(focus).toHaveBeenCalledTimes(times);
   });
 
   it("reads the bot's reply aloud, not what the voice says from another window", async () => {
@@ -325,9 +399,9 @@ describe("voice mode", () => {
     voice.composerFocusRef.current = composer;
     const field = document.body.appendChild(document.createElement("input"));
     field.focus();
-    await act(async () => voice.close());
+    await act(async () => voice.live?.end());
     field.remove();
-    expect(voice.mode).toEqual({ kind: "off" });
+    expect(voice.live).toBeNull();
     expect(composer.focus).not.toHaveBeenCalled();
   });
 
@@ -353,10 +427,10 @@ describe("voice mode", () => {
       return live;
     });
     const { onRefused } = await start();
-    expect(voice.mode).toEqual({ kind: "off" });
+    expect(voice.live).toBeNull();
     expect(onRefused).toHaveBeenCalledExactlyOnceWith("Permission denied");
     await show({ hidden: true });
-    expect(voice.mode).toEqual({ kind: "off" });
+    expect(voice.live).toBeNull();
   });
 
   it("closes and reopens the microphone, and opens the next voice unmuted", async () => {
@@ -368,7 +442,7 @@ describe("voice mode", () => {
     await act(async () => voice.live?.toggleMicrophone());
     expect(live.setMicrophone).toHaveBeenLastCalledWith(true);
     await act(async () => voice.live?.toggleMicrophone());
-    await act(async () => voice.close());
+    await act(async () => voice.live?.end());
     await start();
     expect(live.setMicrophone).toHaveBeenLastCalledWith(true);
   });
@@ -432,7 +506,7 @@ describe("voice mode", () => {
     await start();
     await show({ replies: ["Hello.", "During."] });
     expect(speaker.speak).not.toHaveBeenCalled();
-    await act(async () => voice.close());
+    await act(async () => voice.live?.end());
     await show({ replies: ["Hello.", "During.", "After."] });
     expect(speaker.speak).toHaveBeenCalledExactlyOnceWith("After.", expect.anything());
   });

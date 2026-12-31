@@ -1,6 +1,13 @@
 import type { Locator, Page } from "@playwright/test";
 import type { Bot } from "@tangow/contracts";
-import { captureBothThemes, completeOnboarding, rpc, signup } from "./helpers";
+import {
+  captureBothThemes,
+  completeOnboarding,
+  createNamedBot,
+  openUserSettings,
+  rpc,
+  signup,
+} from "./helpers";
 import {
   answerScriptedVoice,
   botIsHeard,
@@ -168,9 +175,7 @@ test("voice mode starts from the composer, mutes and ends from the header", asyn
   await expect(pill.getByRole("button", { name: "Resume" })).toBeVisible();
 });
 
-test("voice mode pauses when it ends on its own or is out of sight, and resumes", async ({
-  page,
-}, testInfo) => {
+test("voice mode pauses when it ends on its own, and resumes", async ({ page }, testInfo) => {
   await signUpWithVoice(page);
   const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
   const disc = page.getByTestId("open-voice");
@@ -192,9 +197,7 @@ test("voice mode pauses when it ends on its own or is out of sight, and resumes"
   await expect.poll(() => liveVoice(page)).toEqual(listening);
   await expect(mute).toBeFocused();
 
-  await page.getByRole("tab", { name: "Library" }).click();
-  await expect.poll(async () => (await liveVoice(page)).connection).not.toBe("connected");
-  await page.getByRole("tab", { name: "Home" }).click();
+  await replaceLiveVoice(page, chief!.id);
   await expect(resume).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await expectRoomAround(page);
@@ -204,12 +207,7 @@ test("voice mode pauses when it ends on its own or is out of sight, and resumes"
   await page.reload();
   await disc.click();
   await expect.poll(() => liveVoice(page)).toEqual(listening);
-  await page.getByRole("link", { name: "Back" }).click();
-  await expect.poll(async () => (await liveVoice(page)).connection).not.toBe("connected");
-  await page
-    .getByRole("navigation", { name: "Navigation" })
-    .getByRole("button", { name: "Maximilien" })
-    .click({ timeout: 10_000 });
+  await replaceLiveVoice(page, chief!.id);
   await expect(resume).toBeVisible();
   await expectRoomAround(page);
   expect(await resume.evaluate((button) => button.scrollWidth > button.clientWidth)).toBe(false);
@@ -221,6 +219,161 @@ test("voice mode pauses when it ends on its own or is out of sight, and resumes"
     expect(await button.evaluate((element) => element.clientHeight)).toBe(32);
   }
   await captureBothThemes(page, testInfo, "voice-paused-phone-long-name");
+});
+
+function nearestToPill(page: Page) {
+  return page.getByTestId("voice-pill").evaluate((pill) => {
+    const from = pill.getBoundingClientRect();
+    const seen = [...document.querySelectorAll<HTMLElement>("button, a[href], h1, input, textarea")]
+      .filter((element) => {
+        const box = element.getBoundingClientRect();
+        const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return !pill.contains(element) && box.width > 0 && top !== null && element.contains(top);
+      })
+      .map((element) => {
+        const box = element.getBoundingClientRect();
+        const across = Math.max(box.left - from.right, from.left - box.right);
+        const down = Math.max(box.top - from.bottom, from.top - box.bottom);
+        const name = element.getAttribute("aria-label") ?? element.textContent ?? "";
+        return { name, gap: Math.max(across, down) };
+      });
+    return seen.reduce((nearest, next) => (next.gap < nearest.gap ? next : nearest));
+  });
+}
+
+async function expectPillClear(page: Page, where: string) {
+  const nearest = await nearestToPill(page);
+  expect(nearest.gap, `${where}: ${nearest.name}`).toBeGreaterThanOrEqual(16);
+}
+
+test("the voice follows the person out of its conversation and back", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  await signUpWithVoice(page);
+  const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
+  const name = "Maximilien the Second of Montparnasse";
+  await rpc(page, "bots/update", { botId: chief!.id, name });
+  await rpc(page, "spaces/create", { name: "Family" });
+  const other = "Quarterly accounting assistant for the Lisbon office";
+  const otherId = await createNamedBot(page, other);
+  await page.goto(`/app/${chief!.id}`);
+
+  const pill = page.getByTestId("voice-pill");
+  const disc = page.getByTestId("open-voice");
+  const back = pill.getByRole("button", { name });
+  const detached = page.locator("[data-voice-detached]");
+  const list = page.locator("aside").first();
+  const listening = { connection: "connected", microphone: true };
+  await disc.click();
+  await expect.poll(() => liveVoice(page)).toEqual(listening);
+  await expect(detached).toHaveCount(0);
+
+  await list.getByRole("button", { name: other }).click();
+  await expect(detached).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(otherId));
+  await expect(disc).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Dictate" })).toHaveCount(0);
+  await expectPillClear(page, "another bot");
+  await captureBothThemes(page, testInfo, "detached-other-bot");
+
+  await page.getByTestId("bot-settings-trigger").click();
+  await expect(page.getByTestId("side-panel")).not.toHaveAttribute("data-panel", "closed");
+  await expectPillClear(page, "beside the bot page");
+  await captureBothThemes(page, testInfo, "detached-bot-page");
+  await page.getByTestId("side-panel").getByRole("button", { name: "Close panel" }).click();
+  await expect(page.getByTestId("side-panel")).toHaveAttribute("data-panel", "closed");
+  for (const width of [800, 1024]) {
+    await page.setViewportSize({ width, height: 720 });
+    await expectPillClear(page, `${width} wide`);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  const mute = pill.getByRole("button", { name: "Mute microphone" });
+  await mute.click();
+  expect((await liveVoice(page)).microphone).toBe(false);
+  await mute.click();
+  expect(await liveVoice(page)).toEqual(listening);
+  await page.keyboard.press("Escape");
+  expect(await liveVoice(page)).toEqual(listening);
+
+  for (const tab of ["Library", "Your turn"]) {
+    await page.getByRole("tab", { name: tab }).click();
+    await expect(page.getByRole("heading", { name: tab, level: 1 })).toBeVisible();
+    await expectPillClear(page, tab);
+    await captureBothThemes(page, testInfo, `detached-${tab.toLowerCase().replace(" ", "-")}`);
+  }
+  await page.getByRole("tab", { name: "Home" }).click();
+
+  const switcher = page.getByTestId("space-switcher");
+  await switcher.click();
+  await page.getByRole("menuitemradio", { name: "Family" }).click();
+  await expect(switcher).toHaveAccessibleName("Family, switch space");
+  await expect(detached).toBeVisible();
+  expect(await liveVoice(page)).toEqual(listening);
+  await captureBothThemes(page, testInfo, "detached-other-space");
+
+  await openUserSettings(page);
+  expect(await liveVoice(page)).toEqual(listening);
+  await captureBothThemes(page, testInfo, "detached-settings");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("user-settings")).toHaveCount(0);
+
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(chief!.id));
+  await expect(detached).toHaveCount(0);
+  await expect(pill).toBeVisible();
+  expect(await liveVoice(page)).toEqual(listening);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("link", { name: "Back" }).click();
+  await expect(detached).toBeVisible();
+  await expectPillClear(page, "phone list");
+  await captureBothThemes(page, testInfo, "detached-phone-list");
+  await list.getByRole("button", { name: other }).click();
+  await expect(page.getByPlaceholder(`Message ${other}`)).toBeVisible();
+  await expect(disc).toHaveCount(0);
+  await expectPillClear(page, "phone, another bot");
+  await captureBothThemes(page, testInfo, "detached-phone-other-bot");
+  await page.getByRole("link", { name: "Back" }).click();
+  await page.getByRole("tab", { name: "Your turn" }).click();
+  await expectPillClear(page, "phone, Your turn");
+  await captureBothThemes(page, testInfo, "detached-phone-your-turn");
+
+  await pill.getByRole("button", { name: "End voice" }).click();
+  await expect(pill).toHaveCount(0);
+  await expect.poll(async () => (await liveVoice(page)).connection).not.toBe("connected");
+});
+
+test("the detached pill floats over a scrolled conversation", async ({ page }, testInfo) => {
+  await signUpWithVoice(page);
+  const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
+  const otherId = await createNamedBot(page, "Ana");
+  await showThread(
+    page,
+    Array.from({ length: 30 }, (_, index) => ({
+      id: `line-${index}`,
+      ts: at(index),
+      type: "bot.text" as const,
+      botId: otherId,
+      payload: {
+        blocks: [{ kind: "text", text: `Line ${index}: ${"a long answer ".repeat(12)}` }],
+      },
+    })),
+    { run: null },
+  );
+  const list = page.locator("aside").first();
+  await list.getByRole("button", { name: chief!.name }).first().click();
+  await page.getByTestId("open-voice").click();
+  await expect.poll(async () => (await liveVoice(page)).connection).toBe("connected");
+  await list.getByRole("button", { name: "Ana" }).first().click();
+  await expect(page.locator("[data-voice-detached]")).toBeVisible();
+  await expect(page.getByText("Line 29:")).toBeVisible();
+  await expectPillClear(page, "scrolled thread");
+  await captureBothThemes(page, testInfo, "detached-scrolled");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectPillClear(page, "phone, scrolled thread");
+  await captureBothThemes(page, testInfo, "detached-phone-scrolled");
 });
 
 test("voice mode holds the microphone while a password is asked", async ({ page }, testInfo) => {
