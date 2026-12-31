@@ -113,7 +113,7 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
   if (desktop) await page.setViewportSize(desktop);
 }
 
-test("an MCP client configures a chosen space, reads messages, then is revoked", async ({
+test("an MCP client configures a space, reads messages, talks to the primary bot, then is revoked", async ({
   page,
   browser,
   baseURL,
@@ -247,11 +247,31 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
       arguments: { bot: "Agent Made" },
     });
     expect(messages.structuredContent).toMatchObject({ result: { messages: [] } });
+
+    await settings.getByRole("button", { name: "Close user settings" }).click();
+    await expect(page.getByPlaceholder("Message Chief")).toBeVisible();
+    const text = "Run the project review playbook. This is a safe test.";
+    const sent = await mcp.callTool({
+      name: "send_message",
+      arguments: { text, requestId: "review" },
+    });
+    expect(sent.isError).toBeFalsy();
+    const { result } = sent.structuredContent as { result: { runId: string } };
+    const { runId } = result;
+    const reply = await mcp.callTool({ name: "wait_for_reply", arguments: { runId } });
+    const answer = "Running the taught skill using its saved playbook.";
+    expect(reply.structuredContent).toMatchObject({
+      result: { state: "done", messages: [{ text: expect.stringContaining(answer) }] },
+    });
+    await expect(page.getByTestId("message-user-bubble").getByText(text)).toBeVisible();
+    await expect(page.getByText("via Local MCP client", { exact: true })).toBeVisible();
+    await expect(page.getByText(answer, { exact: false })).toBeVisible();
+    await capture(page, testInfo, "agent-reply");
     await mcp.close();
     expect(await botNames(page, studio)).toContain("Agent Made");
     expect(await botNames(page, other)).not.toContain("Agent Made");
 
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await openUserSettings(page, "external-agents");
     await expect(row).toContainText("Today");
     await row.click();
     await expect(settings.getByText("Connected", { exact: true })).toBeVisible();
