@@ -1,9 +1,15 @@
+import { randomUUID } from "node:crypto";
 import type { ReadableStreamDefaultController } from "node:stream/web";
 import { ReadableStream } from "node:stream/web";
 import { ORPCError } from "@orpc/server";
 import type { AdapterContext, LiveVoiceSession } from "@tangow/adapter-kit";
 import { LiveVoiceError } from "@tangow/adapter-kit";
-import type { Actor, LiveVoiceInput, LiveVoiceStreamEvent } from "@tangow/contracts";
+import type {
+  Actor,
+  LiveVoiceInput,
+  LiveVoiceRelayInput,
+  LiveVoiceStreamEvent,
+} from "@tangow/contracts";
 import {
   LIVE_VOICE_HEARTBEAT_MS,
   LIVE_VOICE_MAX_DURATION_MS,
@@ -18,14 +24,20 @@ import type { voiceLoop } from "./voice-loop.js";
 
 const IDLE_MS = 2 * 60_000;
 const CLOSE_TIMEOUT_MS = 2_000;
+const MAX_UNREAD_MESSAGES = 100;
 type Reason = Extract<LiveVoiceStreamEvent, { type: "ended" }>["reason"];
 type Open = (
   request: { name: string; sdpOffer: string },
   context: AdapterContext,
 ) => Promise<LiveVoiceSession>;
+type Active = {
+  botId: string;
+  stop: (reason: Reason) => Promise<void>;
+  relay?: { id: string; receive: (message: string) => void };
+};
 
 export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
-  const active = new Map<string, { botId: string; stop: (reason: Reason) => Promise<void> }>();
+  const active = new Map<string, Active>();
   const writes = new Set<Promise<unknown>>();
   let shuttingDown = false;
 
@@ -44,10 +56,12 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
     input: LiveVoiceInput,
     signal: AbortSignal,
     bind: ReturnType<typeof voiceLoop>,
+    relays = false,
   ) {
     const media = input.sdpOffer.split(/[\r\n]+/).filter((line) => line.startsWith("m="));
-    if (!media.length || media.some((line) => !line.startsWith("m=audio ")))
-      throw new ORPCError("BAD_REQUEST");
+    const other = media.filter((line) => !line.startsWith("m=audio "));
+    const channel = relays && other[0]?.startsWith("m=application ") ? 1 : 0;
+    if (media.length === other.length || other.length > channel) throw new ORPCError("BAD_REQUEST");
     const bot = await createRepos(prisma).getBot(actor, input.botId);
     if (bot.visibility !== "private" || !bot.thread) throw new IsolationError();
     signal.throwIfAborted();
@@ -61,6 +75,7 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
     let heartbeat: NodeJS.Timeout;
     let limit: NodeJS.Timeout;
     let output: ReadableStreamDefaultController<LiveVoiceStreamEvent>;
+    const entry: Active = { botId: bot.id, stop };
 
     function abort() {
       void stop("abort");
@@ -102,13 +117,25 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
       }
       if (controller.signal.aborted) return await session.close();
       clearTimeout(opening);
-      output.enqueue({ type: "ready", sdpAnswer: session.sdpAnswer });
+      const { relay } = session;
+      if (relay) {
+        entry.relay = { id: randomUUID(), receive: (message) => relay.receive(message) };
+        void copy(relay.toApp).catch(failed);
+      }
+      output.enqueue({ type: "ready", sdpAnswer: session.sdpAnswer, relayId: entry.relay?.id });
       heartbeat = setTimeout(beat, LIVE_VOICE_HEARTBEAT_MS);
       resetIdle();
       for await (const event of session.events) {
         if (controller.signal.aborted || event.type === "ended") break;
         if (event.type === "speech" || event.type === "turn") resetIdle();
         await accept(event, session);
+      }
+    }
+
+    async function copy(messages: AsyncIterable<string>) {
+      for await (const message of messages) {
+        if (output.desiredSize! <= -MAX_UNREAD_MESSAGES) return failed();
+        output.enqueue({ type: "relay", message });
       }
     }
 
@@ -127,7 +154,7 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
       start(stream) {
         output = stream;
         void active.get(actor.userId)?.stop("replaced");
-        active.set(actor.userId, { botId: bot.id, stop });
+        active.set(actor.userId, entry);
         signal.addEventListener("abort", abort);
         limit = setTimeout(() => void stop("limit"), LIVE_VOICE_MAX_DURATION_MS);
         opening = setTimeout(unopened, LIVE_VOICE_SIGNAL_TIMEOUT_MS);
@@ -135,6 +162,12 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
       },
       cancel: () => stop("cancel"),
     });
+  }
+
+  function relay(userId: string, { relayId, messages }: LiveVoiceRelayInput) {
+    const session = active.get(userId)?.relay;
+    if (!session || session.id !== relayId) throw new ORPCError("NOT_FOUND");
+    for (const message of messages) session.receive(message);
   }
 
   function endForBot(botId: string) {
@@ -149,5 +182,5 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
     await Promise.allSettled(writes);
   }
 
-  return { start, tracked, endForBot, shutdown };
+  return { start, relay, tracked, endForBot, shutdown };
 }
