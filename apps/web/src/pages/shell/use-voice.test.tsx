@@ -338,6 +338,35 @@ describe("voice mode", () => {
     expect(live.close).toHaveBeenCalled();
   });
 
+  it("makes the offer the provider needs, even after it changed elsewhere", async () => {
+    await show();
+    const { opened } = await start();
+    expect(opened.relays).toBeFalsy();
+    status.mockResolvedValueOnce({ live: true, relay: true });
+    await act(async () => opened.onEnd({ reason: "lost" }));
+    const resumed = await start();
+    expect(resumed.opened.relays).toBe(true);
+    status.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => resumed.opened.onEnd({ reason: "lost" }));
+    expect((await start()).opened.relays).toBe(true);
+  });
+
+  it("keeps a newer status when the one read after a loss arrives late", async () => {
+    await show();
+    const { opened } = await start();
+    let answer = (_: { live: boolean }) => {};
+    status.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    await act(async () => opened.onEnd({ reason: "lost" }));
+    status.mockResolvedValueOnce({ live: true, relay: true });
+    await act(async () => voice.refreshVoiceStatus());
+    await act(async () => answer({ live: false }));
+    expect(voice.voiceStatus).toEqual({ live: true, relay: true });
+  });
+
   it("pauses when the session is lost, with nothing to explain", async () => {
     await show();
     const { opened, onRefused } = await start();

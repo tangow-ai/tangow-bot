@@ -74,10 +74,15 @@ export function useVoice({
     let ended = false;
     const opened = openLiveVoice({
       botId: active.id,
+      relays: voiceStatus?.relay,
       onReady: () => setMode({ kind: "live", phase: "on" }),
       onEnd: (end) => {
         ended = true;
-        if (end.reason === "lost") return pause();
+        if (end.reason === "lost") {
+          // The provider may have changed elsewhere, and would refuse the same offer on every resume.
+          void refreshVoiceStatus(true);
+          return pause();
+        }
         close();
         onRefused(end.message);
       },
@@ -153,11 +158,11 @@ export function useVoice({
     if (text && id) void speaker.speak(text, { botId: id, messageId: message.id });
   }, []);
 
-  async function refreshVoiceStatus() {
+  async function refreshVoiceStatus(keepOnFailure = false) {
     const refresh = rpc.voice.status();
     voiceStatusRefresh.current = refresh;
     const status = await refresh.catch(() => null);
-    if (voiceStatusRefresh.current !== refresh) return;
+    if (voiceStatusRefresh.current !== refresh || (!status && keepOnFailure)) return;
     setVoiceStatus(status);
   }
 

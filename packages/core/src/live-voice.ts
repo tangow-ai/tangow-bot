@@ -3,6 +3,8 @@ import type { MessageBlock } from "@tangow/contracts";
 export const LIVE_VOICE_HEARTBEAT_MS = 10_000;
 export const LIVE_VOICE_SIGNAL_TIMEOUT_MS = 3 * LIVE_VOICE_HEARTBEAT_MS;
 export const LIVE_VOICE_MAX_DURATION_MS = 30 * 60_000;
+/** The largest body of one `voice.relay` call. */
+export const LIVE_VOICE_RELAY_MAX_BYTES = 64 * 1024;
 
 export function startLiveVoiceDeadline(disconnect: () => void) {
   const startedAt = performance.now();
