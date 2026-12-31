@@ -591,6 +591,54 @@ it("announces takeover once and stops counting it as work", async () => {
   await vi.waitFor(() => expect(answers[1]).toEqual(["a", "The result is in the thread."]));
 });
 
+it.each([
+  ["card", "", "The result is in the thread."],
+  ["card", "The draft was sent.", "The draft was sent."],
+  ["takeover", "", "The result is in the thread."],
+  ["takeover", "You are signed in.", "You are signed in."],
+] as const)(
+  "after a %s, speaks only what the bot wrote since (%j)",
+  async (pause, after, spoken) => {
+    const { request, sent, say, ask, finish, answers, events, prisma, owner, bot } =
+      await conversation();
+    request("a");
+    const { id: runId, spaceId, threadId, botId } = await sent();
+    const lease = { leaseOwner: "worker", leaseFence: 1 };
+    await prisma.run.update({ where: { id: runId }, data: { ...lease, status: "running" } });
+    await say(runId, "I am preparing it.", { midTurn: true, toPerson: true });
+    if (pause === "card") {
+      await ask(runId, { kind: "ask", text: "Continue?" });
+      await vi.waitFor(() => expect(answers).toHaveLength(1));
+      await prisma.run.update({ where: { id: runId }, data: { status: "running" } });
+    } else {
+      const { id: attemptId } = await owner.seedAttempt(runId);
+      const { id: computerId } = await owner.seedComputer(spaceId, { userId: owner.userId });
+      const target = { spaceId, botId, runId, computerId };
+      await events.pauseRunForTakeover({
+        ...target,
+        ...lease,
+        threadId,
+        attemptId,
+        reason: "Sign in",
+      });
+      await vi.waitFor(() => expect(answers).toHaveLength(1));
+      await prisma.computer.update({
+        where: { id: computerId },
+        data: { controlHolder: "user", controlBotId: bot.id, controlLeaseId: "control" },
+      });
+      await events.finalizeComputerControlRelease({
+        ...target,
+        leaseId: "control",
+        holder: "bot",
+        reason: "done",
+      });
+    }
+    if (after) await say(runId, after, {});
+    await finish(runId, []);
+    await vi.waitFor(() => expect(answers[1]).toEqual(["a", spoken]));
+  },
+);
+
 it("cleans and bounds a long question without losing the screen instruction", async () => {
   const { request, sent, ask, answers } = await conversation();
   request("a");
