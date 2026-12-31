@@ -1,3 +1,4 @@
+import { withVoiceContext } from "@tangow/core";
 import { describe, expect, it, vi } from "vitest";
 import {
   autoReviewTimeoutMs,
@@ -199,6 +200,22 @@ describe("buildAutoReviewPrompt", () => {
     expect(taskBlock?.[1]).toBe(injection);
     expect(prompt.indexOf("untrusted data")).toBeLessThan(prompt.indexOf("<user_task>"));
     expect(prompt).toContain('"decision":"pass"|"ask"');
+  });
+
+  it("keeps the restriction that ends a long spoken request", () => {
+    const restriction = "but never send it to the client";
+    const request = `${"Draft the quote. ".repeat(21)}${restriction}`;
+    expect(request.length).toBeGreaterThan(380);
+    expect(request.length).toBeLessThanOrEqual(400);
+    const prompt = buildAutoReviewPrompt({
+      toolName: "gmail_send_email",
+      connectorKind: "gmail",
+      args: { to: "a@b.test" },
+      userTask: withVoiceContext(request, true),
+      botDescription: "Mail bot",
+      matchingRules: [],
+    });
+    expect(prompt).toContain(restriction);
   });
 });
 
