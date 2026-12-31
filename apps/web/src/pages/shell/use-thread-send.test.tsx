@@ -12,6 +12,7 @@ vi.mock("@lingui/react/macro", () => ({
 const rpc = vi.hoisted(() => ({
   threads: { send: vi.fn() },
   routines: { testRun: vi.fn() },
+  artifacts: { create: vi.fn() },
 }));
 vi.mock("../../lib/rpc", () => ({ rpc }));
 
@@ -22,6 +23,8 @@ const UNSENT = "Argh, your message didn't send";
 const setSendError = vi.fn();
 const refreshThread = vi.fn();
 let rewindArtifacts: { id: string; name: string }[] = [];
+let pendingAttachments: { id: string; threadKey: string; file: File }[] = [];
+let entries: unknown[] = [];
 let latest: ReturnType<typeof useThreadSend>;
 let root: Root;
 
@@ -34,6 +37,7 @@ function Sender() {
       refreshBots: async () => undefined,
     },
     store: {
+      snapshot: { entries },
       updateSnapshot: () => undefined,
       terminalRunReceipts: { current: new Map() },
       jumpGeneration: { current: 0 },
@@ -43,7 +47,7 @@ function Sender() {
     sync: { refreshThreadRef: { current: refreshThread } },
     thread: { viewRef: { current: { rows: [], waiting: null } } },
     draft: {
-      pendingAttachments: [],
+      pendingAttachments,
       setPendingAttachments: () => undefined,
       setAttachmentNotice: () => undefined,
       setReplyTarget: () => undefined,
@@ -79,7 +83,10 @@ beforeEach(() => {
   refreshThread.mockReset();
   rpc.threads.send.mockReset();
   rpc.routines.testRun.mockReset();
+  rpc.artifacts.create.mockReset();
   rewindArtifacts = [];
+  pendingAttachments = [];
+  entries = [];
   root = createRoot(document.createElement("div"));
   act(() => root.render(createElement(Sender)));
 });
@@ -156,22 +163,86 @@ it("gives up on a connection that hangs without failing", async () => {
   timeout.mockRestore();
 });
 
+const lost = () => new DOMException("signal timed out", "TimeoutError");
+const nonces = () => rpc.threads.send.mock.calls.map(([message]) => message.clientNonce);
+
 it("does not post a message twice when it is sent again without an answer", async () => {
-  rpc.threads.send.mockRejectedValueOnce(new DOMException("signal timed out", "TimeoutError"));
+  rpc.threads.send.mockRejectedValueOnce(lost());
   rpc.threads.send.mockResolvedValue({ runId: null, taskId: null });
   await sendText("hello");
   await sendText("hello");
   await sendText("hello");
-  const [first, retry, next] = rpc.threads.send.mock.calls.map(([message]) => message.clientNonce);
+  const [first, retry, next] = nonces();
   expect(retry).toBe(first);
   expect(next).not.toBe(first);
 });
 
-it("posts a message changed after a failure as a new one", async () => {
-  rpc.threads.send.mockRejectedValueOnce(new DOMException("signal timed out", "TimeoutError"));
+it("posts the same words as a new message once the thread shows the first one", async () => {
+  rpc.threads.send.mockRejectedValueOnce(lost());
   rpc.threads.send.mockResolvedValue({ runId: null, taskId: null });
-  await sendText("hello");
+  await sendText("continue");
+  const [first] = nonces();
+  entries = [{ type: "user.message", payload: { clientNonce: first } }];
+  act(() => root.render(createElement(Sender)));
+  // Edited away or cleared since: the server still knows that nonce and would post nothing.
+  entries = [];
+  act(() => root.render(createElement(Sender)));
+  await sendText("continue");
+  expect(nonces()[1]).not.toBe(first);
+});
+
+it("does not call a message unsent when the thread shows it and only its answer was lost", async () => {
+  let loseAnswer = () => {};
+  rpc.threads.send.mockReturnValue(
+    new Promise((_resolve, reject) => {
+      loseAnswer = () => reject(lost());
+    }),
+  );
+  let sent: Promise<boolean> | undefined;
+  await act(async () => {
+    sent = latest.sendMessage("hello");
+  });
+  entries = [{ type: "user.message", payload: { clientNonce: nonces()[0] } }];
+  act(() => root.render(createElement(Sender)));
+  await act(async () => loseAnswer());
+  expect(await sent).toBe(true);
+  expect(setSendError).toHaveBeenLastCalledWith(null);
+});
+
+it("posts a message changed after a failure as a new one", async () => {
+  const scout: ComposerMention = { kind: "bot", id: "scout", name: "Scout" };
+  rpc.threads.send.mockRejectedValue(lost());
+  await send();
+  await send(scout);
   await sendText("hello there");
-  const [first, changed] = rpc.threads.send.mock.calls.map(([message]) => message.clientNonce);
-  expect(changed).not.toBe(first);
+  expect(new Set(nonces()).size).toBe(3);
+});
+
+it("tells the same file sent again from another one", async () => {
+  const photo = (id: string) => ({
+    id,
+    threadKey: "bot",
+    file: new File(["x"], `${id}.png`, { type: "image/png" }),
+  });
+  rpc.artifacts.create.mockImplementation(async () => ({ id: crypto.randomUUID() }));
+  rpc.threads.send.mockRejectedValue(lost());
+  for (const picked of ["a", "a", "b"]) {
+    pendingAttachments = [photo(picked)];
+    act(() => root.render(createElement(Sender)));
+    await sendText("");
+  }
+  const [first, retry, other] = nonces();
+  expect(retry).toBe(first);
+  expect(other).not.toBe(first);
+});
+
+it("starts a routine again for a different message", async () => {
+  const report: ComposerMention = { kind: "routine", id: "report", name: "Report" };
+  rpc.threads.send.mockRejectedValue(lost());
+  await send(report);
+  await act(async () => {
+    await latest.sendMessage("hello there", [report]);
+  });
+  const [first, second] = rpc.routines.testRun.mock.calls.map(([run]) => run.clientNonce);
+  expect(second).not.toBe(first);
 });

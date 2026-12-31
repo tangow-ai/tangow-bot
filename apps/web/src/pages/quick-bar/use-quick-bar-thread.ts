@@ -22,7 +22,7 @@ import {
   reconcileRefreshedThread,
   reduceThreadState,
 } from "../../lib/thread-events";
-import { useMessagePost } from "../../lib/use-message-post";
+import { sendDeadline, useSendNonce } from "../../lib/use-send-nonce";
 import { isWorking } from "../shell/use-thread-view";
 import { reopened, rowsSinceOpened } from "./exchange";
 
@@ -52,7 +52,7 @@ export function useQuickBarThread() {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const showSteps = useDebugMode();
-  const postMessage = useMessagePost();
+  const { nonceFor, settle, unlessArrived } = useSendNonce(snapshot?.entries);
 
   const commit = useCallback((next: ThreadState | null) => {
     snapshotRef.current = next;
@@ -182,7 +182,13 @@ export function useQuickBarThread() {
       setSending(true);
       setSendError(null);
       try {
-        const { runId, taskId } = await postMessage({ botId, text: trimmed });
+        const { runId, taskId } = await rpc.threads
+          .send(
+            { botId, clientNonce: nonceFor({ botId, text: trimmed }), text: trimmed },
+            { signal: sendDeadline() },
+          )
+          .catch(unlessArrived);
+        settle();
         if (runId && taskId) {
           commit(applyThreadSendReceipt(snapshotRef.current, { botId, runId, taskId }));
         }
@@ -196,7 +202,7 @@ export function useQuickBarThread() {
         setSending(false);
       }
     },
-    [botId, sending, postMessage, refresh, commit, t],
+    [botId, sending, nonceFor, settle, unlessArrived, refresh, commit, t],
   );
 
   const stop = useCallback(async () => {

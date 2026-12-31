@@ -7,7 +7,7 @@ import {
   inferAttachmentMimeType,
   resolveComposerSendPlan,
 } from "@tangow/core";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import type { CardEdits } from "../../components/AskCard";
 import { requestBrowserNotificationPermission } from "../../lib/browser-notifications";
 import { draftEdits } from "../../lib/draft-edits";
@@ -18,10 +18,10 @@ import { applyThreadSendReceipt, clearActiveThreadRuns } from "../../lib/thread-
 import type { CardAnswerTarget, MessageItem } from "../../lib/thread-items";
 import {
   newClientNonce,
-  SEND_TIMEOUT_MS,
-  UPLOAD_TIMEOUT_MS,
-  useMessagePost,
-} from "../../lib/use-message-post";
+  sendDeadline,
+  uploadDeadline,
+  useSendNonce,
+} from "../../lib/use-send-nonce";
 import type { ComposerDraft } from "./use-composer-draft";
 import type { Roster } from "./use-roster";
 import type { ThreadStore } from "./use-thread-store";
@@ -70,9 +70,7 @@ export function useThreadSend({
   const { activeReplyTarget, activeRewindTarget, rewindArtifacts, cancelRewind } = draft;
   const { setReplyTarget, setSendError } = draft;
   const [sending, setSending] = useState(false);
-  const postMessage = useMessagePost();
-  // Kept until a send goes through, so a retry does not start its routines a second time.
-  const routineNonce = useRef<string | null>(null);
+  const { nonceFor, settle, unlessArrived } = useSendNonce(store.snapshot?.entries);
 
   const answerCard = useCallback(
     async (target: CardAnswerTarget, text: string, edits?: CardEdits) => {
@@ -150,26 +148,34 @@ export function useThreadSend({
       }
       const trimmed = plan.trimmed;
       const jump = store.jumpGeneration.current;
+      // Files go by their pick: uploading them again gives them new artifact ids.
+      const clientNonce = nonceFor({
+        thread: originThreadKey,
+        text: trimmed,
+        mentions,
+        linkPreview: options.linkPreview,
+        replyToMessageId,
+        restoredArtifactIds,
+        files: attachments.map((pending) => pending.id),
+      });
       setSending(true);
       setSendError(null);
       // Once the server has the message, a later failure is only the refresh's: the feed catches up.
       let delivered = false;
       try {
         if (plan.shouldRunRoutines) {
-          routineNonce.current ??= newClientNonce();
-          const sendNonce = routineNonce.current;
           await Promise.all(
             plan.routineIds.map((routineId) =>
               rpc.routines.testRun(
-                { routineId, clientNonce: `routine-mention:${sendNonce}:${routineId}` },
-                { signal: AbortSignal.timeout(SEND_TIMEOUT_MS) },
+                { routineId, clientNonce: `routine-mention:${clientNonce}:${routineId}` },
+                { signal: sendDeadline() },
               ),
             ),
           );
         }
         if (!plan.shouldSend) {
           delivered = true;
-          routineNonce.current = null;
+          settle();
           setReplyTarget(null);
           revokePendingAttachmentPreviews(attachments);
           setPendingAttachments((current) =>
@@ -194,7 +200,7 @@ export function useThreadSend({
             groupTarget
               ? { groupId: groupTarget, name: pending.file.name, mimeType, contentBase64 }
               : { botId: botTarget!, name: pending.file.name, mimeType, contentBase64 },
-            { signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS) },
+            { signal: uploadDeadline(pending.file) },
           );
           artifactIds.push(artifact.id);
         }
@@ -204,39 +210,44 @@ export function useThreadSend({
             groupTarget
               ? { groupId: groupTarget, messageId: rewindMessageId }
               : { botId: botTarget!, messageId: rewindMessageId },
-            { signal: AbortSignal.timeout(SEND_TIMEOUT_MS) },
+            { signal: sendDeadline() },
           );
           // The removed rows stay on screen until the feed says so: leaving now must not keep them.
           if (botTarget) store.recentThread.current?.forget(botTarget);
         }
-        const uploads = attachments.map((pending) => pending.id);
         const replaced = editedWaitingDraft(viewRef.current, (itemId) => draftEdits.get(itemId));
         if (groupTarget) {
-          await postMessage(
-            {
-              groupId: groupTarget,
-              text: trimmed || undefined,
-              mentions: plan.mentionPayload.length ? plan.mentionPayload : undefined,
-              artifactIds: artifactIds.length ? artifactIds : undefined,
-              replyToMessageId,
-              linkPreview: options.linkPreview,
-              draft: replaced?.draft,
-            },
-            uploads,
-          );
+          await rpc.threads
+            .send(
+              {
+                groupId: groupTarget,
+                clientNonce,
+                text: trimmed || undefined,
+                mentions: plan.mentionPayload.length ? plan.mentionPayload : undefined,
+                artifactIds: artifactIds.length ? artifactIds : undefined,
+                replyToMessageId,
+                linkPreview: options.linkPreview,
+                draft: replaced?.draft,
+              },
+              { signal: sendDeadline() },
+            )
+            .catch(unlessArrived);
         } else if (botTarget) {
-          const sent = await postMessage(
-            {
-              botId: botTarget,
-              text: trimmed || undefined,
-              mentions: plan.mentionPayload.length ? plan.mentionPayload : undefined,
-              artifactIds: artifactIds.length ? artifactIds : undefined,
-              replyToMessageId,
-              linkPreview: options.linkPreview,
-              draft: replaced?.draft,
-            },
-            uploads,
-          );
+          const sent = await rpc.threads
+            .send(
+              {
+                botId: botTarget,
+                clientNonce,
+                text: trimmed || undefined,
+                mentions: plan.mentionPayload.length ? plan.mentionPayload : undefined,
+                artifactIds: artifactIds.length ? artifactIds : undefined,
+                replyToMessageId,
+                linkPreview: options.linkPreview,
+                draft: replaced?.draft,
+              },
+              { signal: sendDeadline() },
+            )
+            .catch(unlessArrived);
           const { runId, taskId } = sent;
           // A bot's own thread always answers with a run; only a group message may have none.
           if (activeBotId.current === botTarget && runId && taskId) {
@@ -250,7 +261,7 @@ export function useThreadSend({
           }
         }
         delivered = true;
-        routineNonce.current = null;
+        settle();
         if (replaced) draftEdits.delete(replaced.itemId);
         setReplyTarget(null);
         cancelRewind();
@@ -287,12 +298,14 @@ export function useThreadSend({
       activeRewindTarget?.id,
       cancelRewind,
       flushPendingBrowserNotifications,
-      postMessage,
+      nonceFor,
       pendingAttachments,
       rewindArtifacts,
       sending,
+      settle,
       showLatest,
       t,
+      unlessArrived,
     ],
   );
   const followUpMessage = useCallback(async (text: string) => {
