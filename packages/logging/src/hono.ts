@@ -25,7 +25,8 @@ export function requestLogging(logger?: Logger): MiddlewareHandler {
         const failure = c.error ?? thrown;
         if (failure) log.error("http.request.failed", failure);
         const status = failure && c.res.status < 400 ? 500 : c.res.status;
-        const level = status >= 500 ? "error" : status >= 400 ? "warn" : "info";
+        const quiet = c.req.path === "/health";
+        const level = status >= 500 ? "error" : status >= 400 ? "warn" : quiet ? "debug" : "info";
         log[level]("http.request.completed", {
           "http.method": c.req.method,
           "http.route": matchedRoute(c.req.path, c.req.routePath),

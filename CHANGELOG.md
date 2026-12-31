@@ -15,6 +15,38 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-25
+
+#### Changed
+
+- Model pickers now offer the newest models from each provider and no longer list retired ones such as OpenAI o3, GPT-5 and Claude Sonnet 4.5, so a bot set to a retired model needs a new one.
+- On the web, opening Tangow for the first time downloads about 18% less code before the app appears.
+- On the web and desktop, Settings now closes at once instead of waiting for the server to answer.
+- With many bots, opening the app, switching spaces and, on the iPhone and Android, opening a chat or getting a reply no longer hold up everything else while every bot's routines load for `@`.
+
+#### Fixed
+
+- With Auto on and no model assigned to a category, bots start answering up to five seconds sooner, because they no longer ask the Decision Model a question that could not change the model used.
+- When a message to a linked chat such as Slack or WhatsApp fails to send, another conversation or routine finishing in the app no longer replaces its retry, which could delay the message by up to 30 seconds.
+- A bot can now search inside one of its long past runs, even one with hundreds of tool results, which used to fail after five seconds and held up any message you sent meanwhile.
+- On the web and desktop, an open conversation no longer stutters every few seconds on a slower computer while nothing in the sidebar changes.
+- Opening a long conversation while its bot works is faster, and no longer times out on a server whose database was just restored.
+- The Library opens much faster when your conversations are long and hold many files, and a file always leads to the message that shows it, not to a later one that only mentions its id.
+
+### 2026-12-24
+
+#### Changed
+
+- On the iPhone and Android, opening a conversation now loads its messages before anything else, and the bot's picture is in the header from the start.
+- Bots running on Claude Code or Codex now search the web with Claude's or ChatGPT's own search instead of DuckDuckGo, which had stopped answering many servers.
+
+#### Fixed
+
+- On the iPhone and Android, a conversation no longer freezes partway through its slide when its messages arrive, and a group you open from the inbox shows its pictures in the header from the start.
+- When DuckDuckGo blocks a search, bots on other models go straight to likely websites instead of asking you to solve a puzzle on their computer.
+- The first message or routine after an update no longer waits a minute or more when bots have many browser files on their computer.
+- On the iPhone and Android, the icon of a link in a bot's message no longer blinks just after you open the conversation.
+
 ### 2026-12-23
 
 #### Changed
@@ -28,6 +60,10 @@ How to write an entry:
 - On the web and desktop, following a link or a search result to an older message no longer replays the arrival animation on every message around it.
 - On the web and desktop, leaving a conversation while a link to one of its messages is still loading no longer brings you back to it.
 - On the web and desktop, moving quickly between two chats no longer leaves out what arrived in the first one meanwhile.
+- On the web and desktop, a link or a search result to an old message in another chat no longer falls back to the latest ones a moment after opening, including when the link opens a group directly.
+- On the web and desktop, a message that arrives while you jump to an older one no longer goes missing from the conversation.
+- On the web and desktop, Jump to latest, or sending a message, now takes you from an old message to the real end of the conversation, even while the bot is writing, and wins over a jump still loading.
+- On the web and desktop, jumping to a message while earlier ones are still loading no longer shows distant parts of a conversation as if they followed each other.
 - Conversations now open without waiting for the check for computer updates, so a slow computer provider no longer delays your messages.
 
 ### 2026-12-22

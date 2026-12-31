@@ -164,6 +164,7 @@ export function ShellPage() {
     sync,
     thread,
     draft,
+    showLatest: transcriptWindow.showLatest,
     flushPendingBrowserNotifications: notifications.flushPendingBrowserNotifications,
   });
   const control = useComputerControl({

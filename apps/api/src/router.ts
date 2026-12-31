@@ -3026,7 +3026,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
     },
     routines: {
       list: authed.routines.list.handler(async ({ context, input }) => {
-        await repos.getBot(context.actor, input.botId);
+        if (input.botId !== undefined) await repos.getBot(context.actor, input.botId);
         return listRoutinesDto(deps, context.actor, input.botId);
       }),
       create: authed.routines.create.handler(async ({ context, input }) => {
@@ -5975,10 +5975,19 @@ function mapRoutine(
   };
 }
 
-/** The actor's routines on their bot: those of the people it is shared with stay theirs. */
-async function listRoutinesDto(deps: RouterDeps, actor: Actor, botId: string) {
+/**
+ * The actor's routines on their bot: those of the people it is shared with stay theirs. Without a
+ * bot, on every bot `repos.getBot` would let them read.
+ */
+async function listRoutinesDto(deps: RouterDeps, actor: Actor, botId?: string) {
+  const { spaceId, userId } = actor;
   const rows = await deps.prisma.routine.findMany({
-    where: { botId, spaceId: actor.spaceId, userId: actor.userId, internal: null },
+    where: {
+      ...(botId === undefined ? { bot: { spaceId, userId, archivedAt: null } } : { botId }),
+      spaceId,
+      userId,
+      internal: null,
+    },
   });
   const lastRuns = await lastRunsByRoutine(
     deps.prisma,

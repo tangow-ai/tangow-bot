@@ -64,18 +64,23 @@ export async function deliverMessagingOutbound(
   await drain(deps, context);
 }
 
+/**
+ * Returns whether the run is one that gets mirrored, not whether it created rows: a retry after a
+ * crash between the insert and the drain's enqueue creates none and must still drain.
+ */
 export async function mirrorMessagingOutbound(
   deps: MessagingDeliveryDeps,
   runId: string,
-): Promise<void> {
-  await mirrorRun(deps, runId);
+): Promise<boolean> {
+  const eligible = await mirrorRun(deps, runId);
   await deps.prisma.run.updateMany({
     where: { id: runId, trigger: "messaging" },
     data: { messagingMirroredAt: new Date() },
   });
+  return eligible;
 }
 
-async function mirrorRun(deps: MessagingDeliveryDeps, runId: string): Promise<void> {
+async function mirrorRun(deps: MessagingDeliveryDeps, runId: string): Promise<boolean> {
   const run = await deps.prisma.run.findUnique({
     where: { id: runId },
     include: {
@@ -84,7 +89,7 @@ async function mirrorRun(deps: MessagingDeliveryDeps, runId: string): Promise<vo
     },
   });
   // A member's thread with a shared bot is reached only in the app, never through its channels.
-  if (!run || run.thread.memberBotId) return;
+  if (!run || run.thread.memberBotId) return false;
 
   if (run.trigger === "messaging") {
     const channelBlock = blocksOf(run.sourceMessage).find(
@@ -93,18 +98,18 @@ async function mirrorRun(deps: MessagingDeliveryDeps, runId: string): Promise<vo
     );
     if (channelBlock) {
       await mirrorChannelRun(deps, run, channelBlock);
-      return;
+      return true;
     }
   } else if (run.trigger !== "bot_message") {
     // Mirror inbound messaging runs and delegated bot_message replies only.
     // Do not push in-app user/routine runs out to the linked chat.
-    return;
+    return false;
   }
 
   const identity = await deps.prisma.messagingIdentity.findUnique({
     where: { botId: run.botId },
   });
-  if (!identity) return;
+  if (!identity) return true;
 
   // bot_message runs can carry the bot's user-facing reply after a delegate wake.
   // extractText only keeps kind:"text", so inter-bot chatter blocks never leak out.
@@ -118,10 +123,11 @@ async function mirrorRun(deps: MessagingDeliveryDeps, runId: string): Promise<vo
       sourceMessageId: message.id,
     }))
     .filter((row) => row.body);
-  if (rows.length === 0) return;
+  if (rows.length === 0) return true;
   // Atomic dedupe: a concurrent messaging.deliver for the same run loses on
   // the idempotencyKey unique key instead of throwing P2002.
   await deps.prisma.messagingOutbound.createMany({ data: rows, skipDuplicates: true });
+  return true;
 }
 
 /**

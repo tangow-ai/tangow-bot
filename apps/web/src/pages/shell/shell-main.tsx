@@ -214,7 +214,7 @@ export function ShellMain({
                     // dictation in progress first (the composer restores its
                     // draft once it sees dictation get cut off from under it).
                     dictation.stop("cancel");
-                    if (!voiceStatus?.ready) {
+                    if (!voiceStatus?.ready || voice.voiceStatusRefresh.current) {
                       openSettings(voiceStatus?.configured ? "voice" : "providers");
                       return;
                     }
@@ -272,6 +272,7 @@ export function ShellMain({
                   rewindFromItemId={draft.activeRewindTarget?.id ?? null}
                   onReact={send.reactToMessage}
                   onJumpToMessage={transcriptWindow.jumpToReplyMessage}
+                  onJumpToLatest={transcriptWindow.showLatest}
                   onOpenPeerMessages={(peer) => {
                     setPeerConversation(peer);
                   }}

@@ -1,5 +1,4 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type { TSchema } from "@earendil-works/pi-ai";
 import { normalizeContext } from "@earendil-works/pi-ai";
 import type {
   AdapterContext,
@@ -50,7 +49,7 @@ export class ModelCallRuntime implements AgentRuntime {
         tools: answers.map((answer) => ({
           name: answer.name,
           description: answer.description,
-          parameters: answer.schema as TSchema,
+          parameters: answer.schema,
           constrainedSampling: { type: "json_schema", strict: "prefer" },
         })),
       }),

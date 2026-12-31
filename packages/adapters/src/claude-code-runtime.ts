@@ -37,6 +37,27 @@ const assistantSchema = z.object({
   }),
 });
 
+const WEB_SEARCH = "WebSearch";
+
+const searchSchema = z.object({
+  type: z.literal("tool_use"),
+  id: z.string(),
+  name: z.literal(WEB_SEARCH),
+  input: z.record(z.string(), z.unknown()),
+});
+
+const toolResultsSchema = z.object({
+  type: z.literal("user"),
+  message: z.object({ content: z.array(z.unknown()) }),
+});
+
+const toolResultSchema = z.object({
+  type: z.literal("tool_result"),
+  tool_use_id: z.string(),
+  content: z.unknown(),
+  is_error: z.boolean().nullish(),
+});
+
 /** The provider's own stream: its `message_delta` updates the usage to the response's final count. */
 const counts = z.record(z.string(), z.unknown());
 const streamSchema = z.object({
@@ -68,6 +89,7 @@ function tokens(usage: z.infer<typeof usageSchema>) {
 export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): AgentRuntime {
   return createCliRuntime({
     declaration: CLAUDE_CODE_HARNESS,
+    webSearch: WEB_SEARCH,
     trace,
     failed: "Claude Code could not complete the run. Check your Claude connection in Connections.",
     helperStopped: "Claude Code helper stopped.",
@@ -82,7 +104,7 @@ export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): A
       if (!home && !request.model.apiKey) throw new Error(SIGN_IN_REQUIRED);
       return home;
     },
-    async start(home, { cwd, mcpUrl, instructions, prompt, images, model, maxTurns }) {
+    async start(home, { cwd, mcpUrl, instructions, prompt, images, model, maxTurns, webSearch }) {
       const effort = cliEffort(model, claudeCodeChoices.models.thinkingLevels);
       const content = [
         { type: "text", text: prompt },
@@ -103,10 +125,11 @@ export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): A
           "--strict-mcp-config",
           "--mcp-config",
           JSON.stringify({ mcpServers: { tangow: { type: "http", url: mcpUrl } } }),
+          // Files and commands stay with Tangow's own tools: a search only reads.
           "--tools",
-          "",
+          webSearch ? WEB_SEARCH : "",
           "--allowedTools",
-          "mcp__tangow",
+          webSearch ? `mcp__tangow,${WEB_SEARCH}` : "mcp__tangow",
           "--permission-mode",
           "dontAsk",
           "--model",
@@ -150,6 +173,21 @@ export function createClaudeCodeRuntime(dataDir: string, trace?: WorkerTrace): A
         if (block.success) {
           const { id, model, content, usage } = block.data.message;
           trace.output(id, model, content, usage && tokens(usage));
+          for (const part of content) {
+            const search = searchSchema.safeParse(part);
+            if (search.success) trace.searchStarted(search.data.id, search.data.input);
+          }
+          return null;
+        }
+        const read = toolResultsSchema.safeParse(event);
+        if (read.success) {
+          for (const part of read.data.message.content) {
+            const { data } = toolResultSchema.safeParse(part);
+            if (!data) continue;
+            const { tool_use_id: id, content, is_error: isError } = data;
+            const output = typeof content === "string" ? content : JSON.stringify(content ?? "");
+            trace.resultRead(id, output, isError === true);
+          }
           return null;
         }
         const result = resultSchema.safeParse(event);

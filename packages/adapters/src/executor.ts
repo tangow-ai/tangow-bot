@@ -6923,8 +6923,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
               );
             } else if (event.type === "transcript") {
               await logHarnessTranscript(deps, runLog, { runId, fence }, event, runSecrets);
-              nativeSteps ??= [];
-              nativeSteps.push(...event.entries);
+              // A CLI on the controller reports only its own searches, and its text in `done`.
+              if (transport.kind !== "controller") {
+                nativeSteps ??= [];
+                nativeSteps.push(...event.entries);
+              }
             } else if (event.type === "done") {
               const nativeText =
                 nativeSteps === undefined

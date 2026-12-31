@@ -826,9 +826,9 @@ type ServerGroup = Omit<MobileGroup, "people" | "canManage" | "leadBotId" | "mem
     members: (Omit<MobileGroup["members"][number], "canUse"> & { canUse?: boolean })[];
   };
 
-/** The Space's groups; one from an older server is the viewer's own, with only their bots. */
-export async function listGroups(): Promise<MobileGroup[]> {
-  return (await rpc<ServerGroup[]>("groups/list")).map((group) => ({
+/** A group as this app reads it; one from an older server is the viewer's own, with only their bots. */
+export function groupFromServer(group: ServerGroup): MobileGroup {
+  return {
     ...group,
     members: group.members.map((member) => ({ ...member, canUse: member.canUse ?? true })),
     people: group.people ?? [],
@@ -837,7 +837,12 @@ export async function listGroups(): Promise<MobileGroup[]> {
     muted: group.muted ?? false,
     // A server from before it said who made a group lists them first.
     creatorId: group.creatorId ?? group.people?.[0]?.userId,
-  }));
+  };
+}
+
+/** The Space's groups. */
+export async function listGroups(): Promise<MobileGroup[]> {
+  return (await rpc<ServerGroup[]>("groups/list")).map(groupFromServer);
 }
 
 export type MobileSpace = Space;

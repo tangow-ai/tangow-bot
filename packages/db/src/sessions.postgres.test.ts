@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cancelRunsInTransaction, logCancelledRunsInTransaction } from "./cancel-runs.js";
 import type { PrismaClient } from "./client.js";
 import { createDb } from "./client.js";
-import { clearThread, finalizeComputerControlRelease } from "./events.js";
+import { clearThread, finalizeComputerControlRelease, progressSinceLastEntry } from "./events.js";
 import {
   appendComputerControlInTransaction,
   appendRunFinishedInTransaction,
@@ -564,5 +564,48 @@ describePostgres("appendSessionEntryInTransaction under contention (PostgreSQL)"
       1,
       first.id,
     ]);
+  });
+
+  it("replays silent runs in a long thread by reading each one's own stretch once", async () => {
+    const { threadId, botId } = await queuedRun();
+    const row = { spaceId: id, threadId, botId };
+    const runIds = ["silent-1", "silent-2", "silent-3", "silent-4"].map((run) => `${id}-${run}`);
+    const earlier = 2_000;
+    const progress = 400;
+    await prisma.event.createMany({
+      data: [
+        ...Array.from({ length: earlier }, (_, seq) => ({
+          ...row,
+          seq,
+          type: "session.entry.appended",
+          payload: { entries: [{ runId: "earlier", type: "assistant.text" }] },
+        })),
+        ...Array.from({ length: progress }, (_, index) => ({
+          ...row,
+          seq: earlier + index,
+          type: "thread.progress",
+          runId: runIds[index % runIds.length],
+          payload: { text: "Looking" },
+        })),
+      ],
+    });
+
+    const { replayed, rowsRead } = await prisma.$transaction(async (tx) => {
+      // A restored database has row counts but no column statistics until it is analyzed.
+      await tx.$executeRaw`ANALYZE events`;
+      await tx.$executeRaw`DELETE FROM pg_statistic WHERE starelid = 'events'::regclass`;
+      const eventRowsRead = async () => {
+        const [read] = await tx.$queryRaw<[{ rows: number }]>`
+          SELECT (seq_tup_read + idx_tup_fetch)::int AS rows
+          FROM pg_stat_xact_user_tables WHERE relname = 'events'`;
+        return read.rows;
+      };
+      const start = await eventRowsRead();
+      const replayed = await progressSinceLastEntry(tx, threadId, runIds);
+      return { replayed, rowsRead: (await eventRowsRead()) - start };
+    });
+
+    expect(replayed).toHaveLength(progress);
+    expect(rowsRead).toBeLessThan(earlier + (runIds.length + 1) * progress);
   });
 });

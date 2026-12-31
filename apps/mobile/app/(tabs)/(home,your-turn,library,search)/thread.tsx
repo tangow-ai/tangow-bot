@@ -51,6 +51,7 @@ import {
   latestTakeoverItemId,
   linkMentionsKey,
   linkMentionsOf,
+  loadMentionRoutines,
   mentionChipKey,
   mentionsInDraft,
   opensInReader,
@@ -70,6 +71,8 @@ import {
 import { botAccentOn, motion, radii, sizes } from "@tangow/ui-tokens";
 import * as Clipboard from "expo-clipboard";
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import type { NativeStackNavigationProp } from "expo-router/native-stack";
+import type { ParamListBase } from "expo-router/react-navigation";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import type { ReactNode } from "react";
 import {
@@ -95,6 +98,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { KeyboardAvoidingView, useKeyboardState } from "react-native-keyboard-controller";
@@ -135,6 +139,7 @@ import { ComputerCard } from "../../../components/computer-card";
 import { DictationPreview } from "../../../components/dictation-preview";
 import { useReduceTransparency } from "../../../components/glass";
 import { GroupAvatar } from "../../../components/group-avatar";
+import { useInboxNow } from "../../../components/home/inbox-provider";
 import { useTabBarTop } from "../../../components/home/tab-bar";
 import { ImageStack } from "../../../components/image-stack";
 import { HandoffDivider, Interstitial } from "../../../components/interstitial";
@@ -241,6 +246,7 @@ import {
 } from "../../../lib/message-presentation";
 import { native, useMobileTokens, useResolvedAppearance } from "../../../lib/native";
 import type { MenuAction } from "../../../lib/native-menu";
+import { openingRowCount } from "../../../lib/opening-rows";
 import type { PickedAttachment } from "../../../lib/pick-attachments";
 import { pickDocuments, pickFromLibrary, takePhoto } from "../../../lib/pick-attachments";
 import { pinnedJumpOffset } from "../../../lib/pinned-jump";
@@ -342,6 +348,8 @@ function isActiveStatus(status: string | undefined): boolean {
 type NotificationRouteState = "loading" | "ready" | "failed";
 
 const KEEP_VISIBLE_POSITION = { minIndexForVisible: 0 };
+const NO_MEMBERS: MobileGroup["members"] = [];
+const PAGE_OPENED_FALLBACK_MS = 1000;
 const AnimatedKeyboardAvoidingView = Animated.createAnimatedComponent(KeyboardAvoidingView);
 /** Between the thread and the composer row. The thread draws into it under a fade, so a question card's shadow dies out there instead of ending on the list's edge. */
 const COMPOSER_GAP = 16;
@@ -391,6 +399,7 @@ export default function ThreadRoute() {
   const { spaceId } = useLocalSearchParams<{ spaceId?: string | string[] }>();
   const requestedSpaceId = typeof spaceId === "string" && spaceId ? spaceId : null;
   const invalidSpaceId = spaceId !== undefined && requestedSpaceId === null;
+  const pageOpened = usePageOpened();
   // The space this conversation belongs to: the link's, else the one selected when it opened.
   // Its tab keeps it open while another tab may switch spaces, so it takes its space back on focus.
   const [ownSpaceId] = useState(() => requestedSpaceId ?? selectedSpaceId());
@@ -422,7 +431,7 @@ export default function ThreadRoute() {
   );
 
   if (routeState === "ready" && !invalidSpaceId && routeMatchesSelectedSpace)
-    return <Thread key={spaceEpoch} />;
+    return <Thread key={spaceEpoch} pageOpened={pageOpened} />;
   return (
     <View
       style={{
@@ -443,7 +452,27 @@ export default function ThreadRoute() {
   );
 }
 
-function Thread() {
+/** Whether the page has finished sliding in. */
+function usePageOpened(): boolean {
+  const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
+  const [opened, setOpened] = useState(false);
+  useLayoutEffect(() => {
+    if (opened) return;
+    const open = () => setOpened(true);
+    const unsubscribe = navigation.addListener("transitionEnd", (event) => {
+      if (!event.data.closing) open();
+    });
+    // A slide that is caught and let go again may never report its end.
+    const timer = setTimeout(open, PAGE_OPENED_FALLBACK_MS);
+    return () => {
+      unsubscribe();
+      clearTimeout(timer);
+    };
+  }, [navigation, opened]);
+  return opened;
+}
+
+function Thread({ pageOpened }: { pageOpened: boolean }) {
   const colorScheme = useResolvedAppearance();
   const tokens = mobileTokens();
   const [botActionsOpen, setBotActionsOpen] = useState(false);
@@ -451,6 +480,7 @@ function Thread() {
   const navigation = useNavigation();
   const router = useRouter();
   const headerHeight = useHeaderHeight();
+  const { height: windowHeight } = useWindowDimensions();
   // The composer floats over the thread's end; the thread keeps its last message above it.
   const composerHeightRef = useRef(COMPOSER_ROW_ESTIMATE);
   const barTransparent = !useReduceTransparency();
@@ -529,10 +559,22 @@ function Thread() {
       ? { botId }
       : undefined;
   const [snap, setSnap] = useState<MobileSnapshot | null>(null);
+  // Everything the messages do not need waits until they have loaded, or failed to, and until the
+  // page is in place: drawn during its slide, it would make the slide jump.
+  const [settledThread, setSettledThread] = useState<string | null>(null);
+  const threadSettled = pageOpened && threadKey !== undefined && settledThread === threadKey;
   const activeThreadId = useRef<string | undefined>(undefined);
   const [agentSkills, setAgentSkills] = useState<AgentSkillCatalogEntry[]>([]);
-  const [mentionBots, setMentionBots] = useState<MobileBot[]>([]);
-  const [mentionGroups, setMentionGroups] = useState<MobileGroup[]>([]);
+  // The inbox already knows this chat: its bot's picture and its group's people need not wait.
+  const inboxNow = useInboxNow();
+  const [opening] = useState(() => {
+    const { bots, groups } = inboxNow();
+    // Opening a chat of another space selects it before the inbox reloads.
+    const here = (chat: { spaceId?: string }) => chat.spaceId === selectedSpaceId();
+    return { bots: bots.filter(here), groups: groups.filter(here) };
+  });
+  const [mentionBots, setMentionBots] = useState<MobileBot[]>(opening.bots);
+  const [mentionGroups, setMentionGroups] = useState<MobileGroup[]>(opening.groups);
   const [mentionRoutines, setMentionRoutines] = useState<Array<Routine & { botName?: string }>>([]);
   const [mentionConnectors, setMentionConnectors] = useState<
     Array<{
@@ -748,10 +790,11 @@ function Thread() {
       : undefined;
 
   useEffect(() => {
+    if (!threadSettled) return;
     void rpc<AgentSkillCatalogEntry[]>("agentSkills/list")
       .then(setAgentSkills)
       .catch(() => setAgentSkills([]));
-  }, []);
+  }, [threadSettled]);
 
   useEffect(() => {
     setThreadScrollState(scrollBehavior.current.state());
@@ -802,31 +845,19 @@ function Thread() {
   );
 
   useEffect(() => {
-    void refreshMentionBots();
-  }, [refreshMentionBots]);
-
-  useEffect(() => {
+    // The opening roster is only what the inbox held: the one loaded after the messages follows.
+    if (mentionBots === opening.bots) return;
     if (mentionBots.length === 0) {
       setMentionRoutines([]);
       setMentionConnectors([]);
       return;
     }
     let cancelled = false;
-    const botNameById = new Map(mentionBots.map((bot) => [bot.id, bot.name]));
-    void Promise.all(
-      mentionBots.map((bot) =>
-        rpc<Routine[]>("routines/list", { botId: bot.id })
-          .then((rows) =>
-            rows.map((routine) => ({
-              ...routine,
-              botName: botNameById.get(bot.id) ?? bot.name,
-            })),
-          )
-          .catch(() => [] as Array<Routine & { botName?: string }>),
-      ),
-    ).then((lists) => {
-      if (!cancelled) setMentionRoutines(lists.flat());
-    });
+    void loadMentionRoutines(mentionBots, (input) => rpc<Routine[]>("routines/list", input)).then(
+      (routines) => {
+        if (!cancelled) setMentionRoutines(routines);
+      },
+    );
     void Promise.all([
       rpc<Connection[]>("connections/list").catch(() => [] as Connection[]),
       rpc<ConnectionCatalogItem[]>("connections/catalog", {}).catch(
@@ -868,7 +899,7 @@ function Thread() {
     return () => {
       cancelled = true;
     };
-  }, [mentionBots]);
+  }, [mentionBots, opening]);
 
   function isCurrentTarget(targetBotId: string | undefined, targetGroupId: string | undefined) {
     return activeBotId.current === targetBotId && activeGroupId.current === targetGroupId;
@@ -878,18 +909,19 @@ function Thread() {
     () => new Set(workingGroupBots.flatMap((bot) => (bot.botId ? [bot.botId] : []))),
     [workingGroupBots],
   );
+  const groupMembers = snap?.members ?? currentGroup?.members ?? NO_MEMBERS;
   const groupAvatarItems = useMemo(
     () =>
-      (snap?.members ?? []).map((member) => ({
+      groupMembers.map((member) => ({
         identity: member.botId,
         character: member.avatarCharacter,
         working: workingBotIds.has(member.botId),
       })),
-    [snap?.members, workingBotIds],
+    [groupMembers, workingBotIds],
   );
   const groupMemberNames = useMemo(
-    () => (snap?.members ?? []).map((member) => member.name).join(", "),
-    [snap?.members],
+    () => groupMembers.map((member) => member.name).join(", "),
+    [groupMembers],
   );
 
   const botActions = threadBotActions(shared, {
@@ -1217,13 +1249,19 @@ function Thread() {
           threadId: notificationThreadId,
         }).catch(() => undefined);
       }
-      void refreshMentionBots();
-      void refreshGroups();
-      markReadIfVisible();
       return () => {
         void setOpenNotificationThread(null).catch(() => undefined);
       };
-    }, [botId, markReadIfVisible, notificationThreadId, refreshMentionBots, refreshGroups]),
+    }, [botId, notificationThreadId]),
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!threadSettled) return;
+      void refreshMentionBots();
+      void refreshGroups();
+      markReadIfVisible();
+    }, [threadSettled, markReadIfVisible, refreshMentionBots, refreshGroups]),
   );
 
   useEffect(() => {
@@ -1269,6 +1307,8 @@ function Thread() {
             return null;
           });
       if (abort.signal.aborted) return;
+      // A jump settles with its own page, below.
+      if (!messageId) setSettledThread(groupId ?? botId ?? null);
       let cursor = next?.cursor ?? -1;
       let retryMs = 250;
       while (!abort.signal.aborted) {
@@ -1359,11 +1399,17 @@ function Thread() {
 
   useEffect(() => {
     if ((!botId && !groupId) || !messageId) return;
-    void applyMessageJump(groupId ? { groupId, messageId } : { botId: botId!, messageId }).catch(
-      (err) => {
+    let left = false;
+    void applyMessageJump(groupId ? { groupId, messageId } : { botId: botId!, messageId })
+      .catch((err) => {
         setError(err instanceof Error ? err.message : t("Could not open message"));
-      },
-    );
+      })
+      .finally(() => {
+        if (!left) setSettledThread(groupId ?? botId ?? null);
+      });
+    return () => {
+      left = true;
+    };
   }, [botId, groupId, messageId]);
 
   useEffect(() => {
@@ -1756,6 +1802,11 @@ function Thread() {
       : null;
   const shownError = error ?? runError;
   const liveRows = useMemo(() => [...rows].reverse(), [rows]);
+  // While the page slides in, only what fits the screen; the rest joins above it once it is there.
+  const shownRows = useMemo(
+    () => (pageOpened ? liveRows : liveRows.slice(0, openingRowCount(liveRows, windowHeight))),
+    [liveRows, pageOpened, windowHeight],
+  );
   const pinnedTarget = pinnedAroundRef.current;
   const showPinnedPage = Boolean(
     jumpScrollTarget.current ||
@@ -2970,7 +3021,7 @@ function Thread() {
             <FlatList
               key={threadKey}
               ref={scroll}
-              data={liveRows}
+              data={shownRows}
               // FlatList's own prop, missing from its TypeScript types: it keeps the cells' renderer
               // while `renderItem` is unchanged, so a composer resize does not re-render each row.
               {...{ strictMode: true }}
@@ -3017,7 +3068,7 @@ function Thread() {
                 }
                 contentChanged.current();
               }}
-              ListFooterComponent={loadEarlierControl}
+              ListFooterComponent={pageOpened ? loadEarlierControl : null}
               ListHeaderComponent={workingFooter}
               renderItem={renderItem}
             />

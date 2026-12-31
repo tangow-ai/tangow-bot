@@ -96,7 +96,7 @@ function describe(selection: Selection, impactMap: ImpactMap | undefined) {
     lines.push("No e2e spec is affected.");
   }
   if (selection.ignored.length) lines.push(`Ignored: ${selection.ignored.join(", ")}`);
-  const unmapped = specsOnDisk.filter((spec) => !impactMap?.specs.includes(spec));
+  const unmapped = impactMap ? specsOnDisk.filter((spec) => !impactMap.specs.includes(spec)) : [];
   if (unmapped.length)
     lines.push(
       `The impact map is stale: ${unmapped.length} specs are missing from it and always run. Rerecord it with pnpm test:e2e:impact-map.`,

@@ -70,6 +70,7 @@ describe.each(PROTOCOLS)("Pi SDK session over %s", (protocol) => {
       "call call-later later {}",
       "tool call-safe: safe done",
       "tool call-approval: approval pending",
+      "tool call-later: Operation aborted",
     ]);
   });
 

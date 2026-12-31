@@ -1,6 +1,7 @@
 import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { createServer } from "node:http";
 import path from "node:path";
 import { json } from "node:stream/consumers";
@@ -62,11 +63,55 @@ function advertisedTools(body: ResponsesBody) {
   return names;
 }
 
+type OutputItem = Record<string, unknown>;
+
+/** A provider that answers each model request with the next item, then with a final message. */
+async function startProvider(
+  items: OutputItem[],
+  other?: (req: IncomingMessage, res: ServerResponse) => Promise<boolean>,
+) {
+  const requests: ResponsesBody[] = [];
+  const auth = { ok: true };
+  const server = createServer(async (req, res) => {
+    auth.ok &&=
+      req.headers.authorization === `Bearer ${token}` &&
+      req.headers["chatgpt-account-id"] === "fixture-account";
+    if (await other?.(req, res)) return;
+    if (req.url !== "/responses" || req.method !== "POST") {
+      res.writeHead(404).end();
+      return;
+    }
+    requests.push((await json(req)) as ResponsesBody);
+    const item = items[requests.length - 1] ?? {
+      type: "message",
+      role: "assistant",
+      id: "message",
+      content: [{ type: "output_text", text: "Done." }],
+    };
+    const response = { id: `response-${requests.length}` };
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    for (const event of [
+      { type: "response.created", response },
+      { type: "response.output_item.done", item },
+      { type: "response.completed", response },
+    ])
+      res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+    res.end();
+  });
+  server.listen(0, "127.0.0.1");
+  onTestFinished(() => {
+    server.close();
+    server.closeAllConnections();
+  });
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Missing local server");
+  return { url: `http://127.0.0.1:${address.port}`, requests, auth };
+}
+
 it.skipIf(!existsSync(codexBinary() ?? ""))(
   "limits the pinned Codex tool surface and refuses direct shell calls",
   async () => {
-    const requests: ResponsesBody[] = [];
-    let authenticated = true;
     const { rm: remove } =
       await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
     let snapshotFound: boolean | undefined;
@@ -75,52 +120,21 @@ it.skipIf(!existsSync(codexBinary() ?? ""))(
         snapshotFound = existsSync(path.join(home, "shell_snapshots"));
       await remove(home, options);
     });
-    const server = createServer(async (req, res) => {
-      if (req.url !== "/responses" || req.method !== "POST") {
-        res.writeHead(404).end();
-        return;
-      }
-      authenticated &&=
-        req.headers.authorization === `Bearer ${token}` &&
-        req.headers["chatgpt-account-id"] === "fixture-account";
-      requests.push((await json(req)) as ResponsesBody);
-      const item =
-        requests.length === 1
-          ? {
-              type: "function_call",
-              id: "call",
-              call_id: "direct",
-              name: "exec_command",
-              arguments: '{"cmd":"echo unexpected"}',
-            }
-          : {
-              type: "message",
-              role: "assistant",
-              id: "message",
-              content: [{ type: "output_text", text: "Done." }],
-            };
-      const response = { id: `response-${requests.length}` };
-      res.writeHead(200, { "content-type": "text/event-stream" });
-      for (const event of [
-        { type: "response.created", response },
-        { type: "response.output_item.done", item },
-        { type: "response.completed", response },
-      ])
-        res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
-      res.end();
+    const { url, requests, auth } = await startProvider([
+      {
+        type: "function_call",
+        id: "call",
+        call_id: "direct",
+        name: "exec_command",
+        arguments: '{"cmd":"echo unexpected"}',
+      },
+    ]);
+    const events = codexRuntimeAt(url).run(request, {
+      userId: "member",
+      signal: AbortSignal.timeout(15_000),
     });
-    server.listen(0, "127.0.0.1");
-    onTestFinished(() => {
-      server.close();
-      server.closeAllConnections();
-    });
-    await once(server, "listening");
-    const address = server.address();
-    if (!address || typeof address === "string") throw new Error("Missing local server");
-    const runtime = codexRuntimeAt(`http://127.0.0.1:${address.port}`);
-    const events = runtime.run(request, { userId: "member", signal: AbortSignal.timeout(15_000) });
     for await (const event of events) if (event.type === "done") expect(event.text).toBe("Done.");
-    expect(authenticated).toBe(true);
+    expect(auth.ok).toBe(true);
     expect(snapshotFound).toBe(false);
     expect(advertisedTools(requests[0]!)).toEqual(
       new Set([
@@ -140,5 +154,63 @@ it.skipIf(!existsSync(codexBinary() ?? ""))(
         output: expect.stringContaining("unsupported call"),
       }),
     );
+  },
+);
+
+it.skipIf(!existsSync(codexBinary() ?? "")).each([
+  [
+    "answered",
+    200,
+    {
+      output: "Trains leave hourly.",
+      results: [{ type: "text_result", title: "Trains", url: "https://example.test/" }],
+    },
+    "https://example.test/",
+  ],
+  ["failed", 400, { error: { message: "Search unavailable." } }, "no results"],
+])(
+  "searches the web through the pinned Codex and reports a search that %s",
+  async (_outcome, status, answer, logged) => {
+    const searches: unknown[] = [];
+    const { url, requests, auth } = await startProvider(
+      [
+        {
+          type: "custom_tool_call",
+          id: "call",
+          call_id: "search",
+          name: "exec",
+          input: 'text(await tools.web__run({ search_query: [{ q: "trains" }] }))',
+        },
+      ],
+      async (req, res) => {
+        if (req.url !== "/alpha/search") return false;
+        searches.push(((await json(req)) as { commands: unknown }).commands);
+        res.writeHead(status, { "content-type": "application/json" });
+        res.end(JSON.stringify(answer));
+        return true;
+      },
+    );
+    const events = codexRuntimeAt(url).run(
+      {
+        ...request,
+        instructions: "Search with mcp__tangow__web_search.",
+        tools: builtinAgentTools.filter((tool) => tool.name === "web_search"),
+      },
+      { userId: "member", signal: AbortSignal.timeout(15_000) },
+    );
+    const reported: unknown[] = [];
+    for await (const event of events)
+      if (event.type === "transcript") reported.push(...event.entries);
+    expect(auth.ok).toBe(true);
+    expect(searches).toEqual([expect.objectContaining({ search_query: [{ q: "trains" }] })]);
+    expect(JSON.stringify(requests[0])).toContain("Search with web__run.");
+    if (status === 200) expect(JSON.stringify(requests[1])).toContain("Trains leave hourly.");
+    expect(reported).toEqual([
+      expect.objectContaining({ kind: "call", name: "web_search", args: { query: "trains" } }),
+      expect.objectContaining({
+        kind: "result",
+        output: expect.stringContaining(logged),
+      }),
+    ]);
   },
 );

@@ -279,4 +279,29 @@ describe("a thread list's preview", () => {
       previews.get(told.sessionId),
     ]).toEqual(["The venues are booked.", "Which city?", "I need your calendar to go on."]);
   });
+
+  it("finds the last words behind a long run's tool calls, next to a chat that ends on its own", async () => {
+    const { prisma } = database;
+    const working = await seedThread(prisma);
+    const quiet = await seedThread(prisma);
+    await write(prisma, working.sessionId, [
+      said("w_person", "Compare every venue"),
+      started("w_start", "run_working", working.botId),
+      ...Array.from({ length: 60 }, (_, call) => ({
+        id: `w_call_${call}`,
+        type: "tool.call",
+        payload: { callId: `call_${call}`, name: "read", input: "{}" },
+        runId: "run_working",
+        botId: working.botId,
+      })),
+    ]);
+    await write(prisma, quiet.sessionId, [said("q_old", "Hello"), said("q_new", "Thanks")]);
+
+    const previews = await sessionPreviews(prisma, [working.sessionId, quiet.sessionId]);
+
+    expect([previews.get(working.sessionId), previews.get(quiet.sessionId)]).toEqual([
+      "Compare every venue",
+      "Thanks",
+    ]);
+  });
 });
