@@ -21,7 +21,7 @@ Built on the server side (`voice.live`, `voice.status.live`, `startLiveVoiceDead
 
 - **Offered** with a live provider, in a one-to-one thread, on a private bot of your own, with an empty composer and no active or waiting run: the composer's trailing slot shows `stopButton ?? disc`.
 - **Off** with the cross or another bot. A refused microphone also goes off, with the browser's message in the composer's error banner.
-- **Paused** on every other end, and when the conversation is out of sight: a panel or computer screen over the column, Your turn in its place, Library, the phone's chat list, phone-width Settings, the desktop window hidden or minimized. Your turn beside a visible conversation and another browser tab do not pause.
+- **Paused** on every other end, and when the conversation is out of sight: a panel or computer screen over the column, Your turn in its place, Library, the phone's chat list, phone-width Settings, the desktop window hidden or minimized, the computer locked, asleep or switched to another user. Your turn beside a visible conversation and another browser tab do not pause.
 - `paused` means no session exists. "Resume" opens a new one, with the microphone open whatever it was before.
 - **The microphone** is closed when the person mutes it, and while a run waits on a secret or on a card that is not shown. When that wait ends, it returns to how the person left it. This also holds for a voice resumed during the wait.
 - Opening voice cancels dictation and read-aloud. While it is on or paused, the disc, dictation, read-aloud and the call button are hidden.
@@ -39,7 +39,7 @@ Rejected: the session inside a React effect (its resources would follow renders,
 
 ## The desktop window
 
-The main process sends one message on the window's `hide` and `minimize`; the preload exposes it as the optional `window.onHidden`. Older desktops lack it, and voice works there without this pause. There is no message for the window's return.
+The main process sends one message on the window's `hide` and `minimize`, and when the computer is locked, goes to sleep or switches to another user (`lock-screen`, `suspend`, `user-did-resign-active`); the preload exposes it as the optional `window.onHidden`. Older desktops lack it, and voice works there without this pause. There is no message for the return.
 
 macOS also reports a window covered by another app as hidden. So on `hide`, the main process first checks that the window is really no longer visible.
 
@@ -56,7 +56,7 @@ Accessible names "Voice" (existing), "Mute microphone" and "End voice", since ic
 
 ## Still open
 
-- **On a real Mac**: whether the voice pauses on Hide Tangow, on closing the window and on minimizing it, and stays on when another app covers it or when it is on another Space. No automated test covers the window's own events.
+- **On a real Mac**: whether the voice pauses on Hide Tangow, on closing the window and on minimizing it, and stays on when another app covers it or when it is on another Space. Also whether it pauses on a locked screen, on sleep and on a switch to another user. No automated test covers the window's own events.
 - **Echo**: only a real computer with speakers can judge it.
 - **ICE without trickle**: the API takes one offer, so a VPN or many network interfaces can delay opening, by one second at most.
 - **After the first hand test**: the bot's colour on the bars, tuning on real speech, the working arc around the avatar.

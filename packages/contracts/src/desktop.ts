@@ -69,8 +69,8 @@ export interface TangowDesktop {
     toggleMaximize: () => Promise<void>;
     state: () => Promise<{ minimized: boolean; maximized: boolean; fullScreen: boolean }>;
     /**
-     * The window was hidden or minimized; there is no event for its return. Returns an
-     * unsubscribe function. Optional for older desktops.
+     * The window was hidden or minimized, or the computer was locked or put to sleep; there is
+     * no event for the return. Returns an unsubscribe function. Optional for older desktops.
      */
     onHidden?: (listener: () => void) => () => void;
   };
