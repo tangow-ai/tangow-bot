@@ -20,10 +20,6 @@ const received = vi.hoisted((): string[] => []);
 
 vi.mock("@tangow/adapters", async (original) => {
   const actual = await original<typeof import("@tangow/adapters")>();
-  const { GeminiVoiceProvider } = await import("../../../packages/adapters/src/gemini-voice.js");
-  const base = { name: "", description: "", transcribe: false, synthesize: false };
-  const live = { key: true, relay: true };
-  const entries = ["gemini", "scripted-relay"].map((id) => ({ ...base, id, live }));
   const scripted = new actual.ScriptedVoiceProvider();
   async function* toApp() {
     yield* ["first", "second"];
@@ -38,15 +34,8 @@ vi.mock("@tangow/adapters", async (original) => {
   };
   return {
     ...actual,
-    listVoiceCatalog: () => [...actual.listVoiceCatalog(), ...entries],
-    voiceCatalogEntry: (id: string) =>
-      entries.find((entry) => entry.id === id) ?? actual.voiceCatalogEntry(id),
     createVoiceProvider: (id: string) =>
-      id === "gemini"
-        ? new GeminiVoiceProvider()
-        : id === "scripted-relay"
-          ? scriptedRelay
-          : actual.createVoiceProvider(id),
+      id === "scripted-relay" ? scriptedRelay : actual.createVoiceProvider(id),
   };
 });
 
@@ -213,7 +202,12 @@ it("takes one data channel, and never video, from an app that relays", async () 
   const { person } = await setup();
   const { voice, open } = await person();
   expect(await voice.status()).toMatchObject({ live: true, relay: true });
-  for (const offer of [channel, audio + channel + channel, `${audio}m=video 9 RTP/AVP 96\r\n`])
+  for (const offer of [
+    audio,
+    channel,
+    audio + channel + channel,
+    `${audio}m=video 9 RTP/AVP 96\r\n`,
+  ])
     await expect(open(offer)).rejects.toMatchObject({ code: "BAD_REQUEST" });
   await expect(open()).resolves.toBeDefined();
 });

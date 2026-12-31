@@ -1,3 +1,4 @@
+import { ReadableStream } from "node:stream/web";
 import type {
   AdapterContext,
   AdapterDescriptor,
@@ -27,6 +28,15 @@ export const SCRIPTED_VOICE_CATALOG_ENTRY = {
   description: "Deterministic fixture for tests. No billed speech.",
   transcribe: true,
   live: { key: true },
+} as const;
+
+export const SCRIPTED_RELAY_VOICE_CATALOG_ENTRY = {
+  id: "scripted-relay",
+  name: "Relay fixture",
+  description: "Deterministic live voice whose messages the app carries.",
+  transcribe: false,
+  synthesize: false,
+  live: { key: true, relay: true },
 } as const;
 
 export class ScriptedVoiceProvider implements VoiceProvider {
@@ -121,5 +131,29 @@ export class ScriptedVoiceProvider implements VoiceProvider {
     _context: AdapterContext,
   ): Promise<{ text: string }> {
     return { text: SCRIPTED_TRANSCRIPT };
+  }
+}
+
+/** The app carries this one's messages: up, live voice events as JSON; down, `{ id, text }`. */
+export class ScriptedRelayVoiceProvider extends ScriptedVoiceProvider {
+  override async openLiveSession(
+    request: LiveVoiceRequest,
+    context: AdapterContext,
+  ): Promise<LiveVoiceSession> {
+    let push!: (event: LiveVoiceEvent) => void;
+    let answer!: (id: string, text: string) => void;
+    const toApp = new ReadableStream<string>({
+      start(output) {
+        answer = (id, text) => output.enqueue(JSON.stringify({ id, text }));
+        context.signal.addEventListener("abort", () => output.close(), { once: true });
+      },
+    });
+    const provider = new ScriptedVoiceProvider((emit) => {
+      push = emit;
+    }, answer);
+    return {
+      ...(await provider.openLiveSession(request, context)),
+      relay: { toApp: toApp.values(), receive: (message) => push(JSON.parse(message)) },
+    };
   }
 }
