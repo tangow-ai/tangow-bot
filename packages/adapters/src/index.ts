@@ -98,6 +98,7 @@ export * from "./pi-oauth.js";
 export * from "./pi-openai-compatible-provider.js";
 export * from "./pi-run-trace.js";
 export * from "./primary-wakes.js";
+export * from "./push-registrations.js";
 export * from "./realtime.js";
 export * from "./release-watch.js";
 export * from "./remote-mcp.js";

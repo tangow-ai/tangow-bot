@@ -205,7 +205,8 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["artifacts/list"],
       ["usage/breakdown", { period: "30d" }],
       ["export/bot", { botId: "missing-bot" }],
-      ["notifications/registerPush", { token: "ExponentPushToken[not-real]" }],
+      ["notifications/registerPush", { token: "first-device" }],
+      ["notifications/unregisterPush"],
       ["search/query", { q: "anything" }],
       ["voice/catalog"],
       ["voice/status"],
@@ -498,6 +499,28 @@ describeWithDatabase("API authorization and resource isolation", () => {
       deleteMemories: true,
     });
     expect(await handles.prisma.bot.findUnique({ where: { id: ownerBot.id } })).not.toBeNull();
+  });
+
+  it("scopes the original parameterless push logout to the authenticated session", async () => {
+    const email = `push-${stamp}@example.test`;
+    const phone = await signup(app, email, "Mobile");
+    const login = await app.request("/api/auth/sign-in/email", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "http://127.0.0.1:5173" },
+      body: JSON.stringify({ email, password: "password12" }),
+    });
+    const tablet = sessionCookieHeader(login);
+    await Promise.all([
+      rpc(app, phone, "notifications/registerPush", { token: "first-device" }),
+      rpc(app, tablet, "notifications/registerPush", { token: "other-device" }),
+    ]);
+    await rpc(app, phone, "notifications/unregisterPush");
+    const remaining = await handles.prisma.pushRegistration.findMany({
+      where: { user: { email } },
+      select: { token: true },
+    });
+    expect(remaining).toEqual([{ token: "other-device" }]);
+    await rpc(app, tablet, "notifications/unregisterPush");
   });
 
   it("keeps approval rules private to each user in a shared Space", async () => {

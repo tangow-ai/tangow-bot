@@ -792,7 +792,6 @@ export const FR_MESSAGES: Record<string, string> = {
   "Image, from {author}": "Image, de {author}",
   "Android blocked notifications.": "Android a bloqué les notifications.",
   "Saved for the team": "Enregistré pour l'équipe",
-  "Could not get a push token: {reason}": "Impossible d'obtenir un jeton push : {reason}",
   now: "maintenant",
   "in {count} min": "dans {count} min",
   "{count} min ago": "il y a {count} min",
