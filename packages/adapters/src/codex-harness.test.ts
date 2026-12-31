@@ -25,35 +25,44 @@ async function member() {
   const signups = { signupsEnabled: "true", signupAllowlist: undefined };
   const scope = { userId: id, ...(await bootstrapUserSpace(prisma, { id }, signups)) };
   const secrets: string[] = [];
+  async function save(secret: string, label: string) {
+    const stored = await secretStore.put(secret, {
+      ...scope,
+      operationId: "test",
+      traceId: "test",
+      signal: new AbortController().signal,
+    });
+    secrets.push(stored.id);
+    await prisma.secret.create({
+      data: {
+        id: stored.id,
+        userId: id,
+        spaceId: null,
+        kind: "model",
+        ciphertext: stored.ciphertext,
+      },
+    });
+    return prisma.userModelCredential.create({
+      data: { userId: id, provider: "openai-codex", label, secretId: stored.id },
+    });
+  }
   return {
+    save,
     /** A ChatGPT sign-in, optionally picked for a model in this Space. */
     async connect(
       access: string,
       choice?: { modelId: string; isDefault: boolean },
       expires = hour,
     ) {
-      const stored = await secretStore.put(
+      const credential = await save(
         JSON.stringify({
           type: "oauth",
           refresh: "test-refresh",
           access,
           expires: Date.now() + expires,
         }),
-        { ...scope, operationId: "test", traceId: "test", signal: new AbortController().signal },
+        access,
       );
-      secrets.push(stored.id);
-      await prisma.secret.create({
-        data: {
-          id: stored.id,
-          userId: id,
-          spaceId: null,
-          kind: "model",
-          ciphertext: stored.ciphertext,
-        },
-      });
-      const credential = await prisma.userModelCredential.create({
-        data: { userId: id, provider: "openai-codex", label: access, secretId: stored.id },
-      });
       if (choice)
         await prisma.spaceModelPreference.create({
           data: { spaceId: scope.spaceId, userId: id, credentialId: credential.id, ...choice },
@@ -82,6 +91,12 @@ function refreshWith(refresh: () => Promise<unknown>) {
 it("asks for ChatGPT when the member has no connection, whoever else has one", async () => {
   await (await member()).connect("test-stranger");
   await expect((await member()).access()).resolves.toEqual({ error: CODEX_SIGN_IN_REQUIRED });
+});
+
+it("never uses a plain key saved under ChatGPT as a sign-in", async () => {
+  const chatgpt = await member();
+  await chatgpt.save("test-plain-key", "Key");
+  await expect(chatgpt.access()).resolves.toEqual({ error: CODEX_SIGN_IN_REQUIRED });
 });
 
 it("uses the ChatGPT account the member picked in this Space, as Pi does", async () => {

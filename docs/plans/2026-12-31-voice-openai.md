@@ -92,6 +92,8 @@ A refusal by the voice provider cannot mark the bot's connection as broken, beca
 
 `speech` follows the transcript, not `turn.created`. The server allows one request per `speech`. A person can add a sentence inside the same provider turn, and with one `speech` per turn the server would drop it.
 
+This rule is the barrier against a request that the person did not speak, such as one that a poisoned text makes the voice emit. Its cost: if two sentences are both transcribed before the first request arrives, the second request is dropped. No real session has shown that order. The server logs each dropped request, without its text.
+
 ### Only new words
 
 Each `delegation.created` carries the whole turn so far and the id of the person's turn, `user_bidi_turn_id`. The adapter stores the last full text it received for each turn id. A new turn starts empty, so "Yes" in a new turn is delivered again.

@@ -26,7 +26,7 @@ type Open = (
 ) => Promise<LiveVoiceSession>;
 
 export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
-  const active = new Map<string, (reason: Reason) => Promise<void>>();
+  const active = new Map<string, { botId: string; stop: (reason: Reason) => Promise<void> }>();
   const sends = new Set<ReturnType<typeof sendVoiceMessage>>();
   let shuttingDown = false;
 
@@ -128,8 +128,8 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
     return new ReadableStream<LiveVoiceStreamEvent>({
       start(stream) {
         output = stream;
-        void active.get(actor.userId)?.("replaced");
-        active.set(actor.userId, stop);
+        void active.get(actor.userId)?.stop("replaced");
+        active.set(actor.userId, { botId: bot.id, stop });
         signal.addEventListener("abort", abort);
         limit = setTimeout(() => void stop("limit"), LIVE_VOICE_MAX_DURATION_MS);
         opening = setTimeout(unopened, LIVE_VOICE_SIGNAL_TIMEOUT_MS);
@@ -139,12 +139,17 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
     });
   }
 
+  function endForBot(botId: string) {
+    for (const session of active.values())
+      if (session.botId === botId) void session.stop("failure");
+  }
+
   async function shutdown() {
     shuttingDown = true;
-    const closing = [...active.values()].map((stop) => stop("failure"));
+    const closing = [...active.values()].map(({ stop }) => stop("failure"));
     await settleWithTimeout(Promise.all(closing), CLOSE_TIMEOUT_MS);
     await Promise.allSettled(sends);
   }
 
-  return { start, tracked, shutdown };
+  return { start, tracked, endForBot, shutdown };
 }

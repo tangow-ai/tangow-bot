@@ -1652,6 +1652,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           bot,
           computerContext(context.actor, bot.id, "archive"),
         );
+        deps.liveVoice.endForBot(bot.id);
         return { ok: true as const };
       }),
       setPrimary: authed.bots.setPrimary.handler(async ({ context, input }) => {
@@ -1700,6 +1701,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           }
           throw error;
         });
+        deps.liveVoice.endForBot(bot.id);
         return { ok: true as const };
       }),
       webhookSecret: authed.bots.webhookSecret.handler(async ({ context, input }) => {

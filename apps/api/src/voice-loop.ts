@@ -6,6 +6,7 @@ import {
   draftSentTo,
   isSecretAskBlock,
   liveVoiceReply,
+  routineResultBlocks,
   speakable,
 } from "@tangow/core";
 import {
@@ -13,6 +14,7 @@ import {
   hiddenPeerRunIds,
   latestRunAsk,
   runMessages,
+  sessionEntryFromRow,
   threadEventSeq,
 } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
@@ -56,7 +58,7 @@ function referral(card?: Extract<MessageBlock, { kind: "ask" }>) {
   );
 }
 
-type Request = { seq: number; answer: (text: string) => Promise<void> };
+type Request = { seq: number; settled?: true; answer: (text: string) => Promise<void> };
 type Tracked = { working: boolean; requests: Request[] };
 
 export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
@@ -78,6 +80,7 @@ export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
     function track(runId: string, request: Request) {
       const current = runs.get(runId);
       if (current) {
+        if (current.requests.includes(request)) return;
         current.requests.push(request);
         current.requests.sort((a, b) => a.seq - b.seq);
         return;
@@ -93,6 +96,15 @@ export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
         });
     }
 
+    async function routineResult(runId: string) {
+      const row = await prisma.sessionEntry.findFirst({
+        where: { runId, type: "routine.finished" },
+      });
+      const entry = row && sessionEntryFromRow(row);
+      if (entry?.type !== "routine.finished") return "";
+      return liveVoiceReply(routineResultBlocks(entry.payload));
+    }
+
     async function watch(runId: string, tracked: Tracked) {
       const cursor = await threadEventSeq(prisma, threadId);
       let shown: string | undefined;
@@ -103,12 +115,17 @@ export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
           select: { status: true },
         });
         if (signal.aborted) return true;
+        const oldest = tracked.requests.find((request) => !request.settled);
+        if (!oldest) {
+          runs.delete(runId);
+          return true;
+        }
         if (["completed", "failed", "cancelled"].includes(run.status)) {
           runs.delete(runId);
-          // Steering this run left unread stays without a run while the person has another active
-          // one, which reads it. Look for that run first: if it ends meanwhile, the row names the
-          // continuation.
-          const active = await prisma.run.findFirst({
+          // Steering this run left unread stays without a run while the person has others active.
+          // The first to look reads it, so the request follows them all. Look for them first: if
+          // they end meanwhile, the row names the continuation.
+          const active = await prisma.run.findMany({
             where: {
               threadId,
               botId,
@@ -132,10 +149,13 @@ export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
           if (signal.aborted) return true;
           let original: Request | undefined;
           for (const request of tracked.requests) {
+            if (request.settled) continue;
             const row = moved.find((row) => row.message.seq === request.seq);
-            const next = row && (row.runId ?? active?.id);
-            if (next) track(next, request);
-            else original ??= request;
+            const next = row?.runId ? [{ id: row.runId }] : row ? active : [];
+            for (const { id } of next) track(id, request);
+            if (next.length) continue;
+            request.settled = true;
+            original ??= request;
           }
           if (!original) return true;
           const { answer } = original;
@@ -152,12 +172,12 @@ export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
             text = liveVoiceReply(message.blocks.filter((block) => block.kind !== "meta"));
             if (text) break;
           }
+          if (!text) text = await routineResult(runId);
           await answer(text || "The result is in the thread.");
           return true;
         }
         tracked.working = run.status !== "waiting_input" && run.status !== "waiting_takeover";
-        const oldest = tracked.requests[0];
-        if (!oldest || tracked.working) return false;
+        if (tracked.working) return false;
         beforePause = (await runMessages(prisma, runId)).at(-1)?.id;
         if (run.status === "waiting_takeover") {
           const event = await prisma.event.findFirst({
@@ -203,7 +223,8 @@ export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
 
     async function accept(event: LiveVoiceEvent, session: LiveVoiceSession) {
       if (event.type === "speech") permit = true;
-      if (event.type !== "request" || !permit || signal.aborted) return;
+      if (event.type !== "request" || signal.aborted) return;
+      if (!permit) return getLogger().warn("live voice request without new speech");
       permit = false;
       const answer = async (text: string) => {
         if (!signal.aborted) await session.answer(event.id, text);
