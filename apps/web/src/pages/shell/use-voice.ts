@@ -74,7 +74,7 @@ export function useVoice({
   const pause = useCallback(() => leaveSession({ kind: "live", phase: "paused" }), [leaveSession]);
 
   function openLive(onRefused: (message: string) => void) {
-    if (!active) return;
+    if (!active || hidden) return;
     dictation.stop("cancel");
     speaker.stop();
     setMuted(false);

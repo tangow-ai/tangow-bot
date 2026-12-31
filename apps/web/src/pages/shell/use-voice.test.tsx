@@ -152,6 +152,8 @@ describe("voice mode", () => {
     await start();
     await show({ hidden: true });
     expect(live.close).toHaveBeenCalled();
+    await start();
+    expect(live.open).toHaveBeenCalledOnce();
     await show({ hidden: false });
     expect(voice.live?.phase).toBe("paused");
     expect(live.open).toHaveBeenCalledOnce();
