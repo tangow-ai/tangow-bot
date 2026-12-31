@@ -432,7 +432,7 @@ function Thread() {
   const barTransparent = !useReduceTransparency();
   // Under an opaque bar, iOS left a band painted over the thread after the slide: that case resizes.
   const keyboardSlides = Platform.OS === "ios" && barTransparent;
-  // The composer rests 10 pt above the tab bar; with the keyboard up the bar hides and it follows the keyboard.
+  // The composer rests 10 pt above the tab bar; with the keyboard up it follows the keyboard, which covers the bar.
   const closedBottomInset = useTabBarTop() + 10;
   // The slide keeps the closed inset and stops 10 pt above the keyboard: swapping the inset only
   // once the keyboard had hidden dropped the composer to the bottom, then bumped it back up.

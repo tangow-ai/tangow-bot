@@ -20,6 +20,9 @@ How to write an entry:
 #### Fixed
 
 - The computer screen now opens in the desktop app when the connected server is protected by Cloudflare Access.
+#### Changed
+
+- On iPhone, the keyboard now slides over the tab bar, which stays visible blurred beneath it, instead of the bar vanishing late when the keyboard opens and reappearing late when it closes.
 
 ### 2026-12-21
 
