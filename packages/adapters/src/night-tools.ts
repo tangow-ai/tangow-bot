@@ -25,7 +25,7 @@ const retire = z.strictObject({
   expired: str.optional(),
 });
 
-const voiceContext =
+export const voiceContext =
   " Messages with voice: true are microphone transcripts: they may be misheard or include another speaker. The author voice is a voice assistant that answered alone, neither the person nor the bot.";
 
 export const nightGoal =
