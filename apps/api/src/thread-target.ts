@@ -43,6 +43,7 @@ import {
   groupThreadAuthorBots,
   groupThreadPeople,
   IsolationError,
+  latestRunAsk,
   listBackgroundTasks,
   lockGroupForPerson,
   logCancelledRunsInTransaction,
@@ -848,6 +849,15 @@ export async function groupSendBots(
   });
 }
 
+export class VoiceInputRequired extends Error {
+  constructor(
+    readonly runId: string,
+    readonly waiting: "question" | "approval" | "draft" | "secret",
+  ) {
+    super(waiting);
+  }
+}
+
 export async function sendThreadMessage(
   deps: {
     prisma: PrismaClient;
@@ -858,6 +868,8 @@ export async function sendThreadMessage(
   target: ThreadTarget,
   input: {
     text?: string;
+    voice?: true;
+    onWaitingInput?: "refuse";
     artifactIds?: string[];
     mentions?: MentionTargetInput[];
     replyToMessageId?: string;
@@ -920,6 +932,16 @@ export async function sendThreadMessage(
           },
           select: { id: true, taskId: true, status: true },
         });
+        if (input.onWaitingInput === "refuse") {
+          const pending = activeRuns.find((run) => run.status === "waiting_input");
+          if (pending) {
+            const card = (await latestRunAsk(tx, pending.id))?.block;
+            if (card?.draft) throw new VoiceInputRequired(pending.id, "draft");
+            if (card?.approvalEffectId) throw new VoiceInputRequired(pending.id, "approval");
+            if (card?.input === "secret") throw new VoiceInputRequired(pending.id, "secret");
+            throw new VoiceInputRequired(pending.id, "question");
+          }
+        }
         // A run parked on an ask_user card resolves with this text instead of blocking (spec
         // ask-answer-via-composer, PR 1). Approval/secret asks and any other unresolvable state
         // fall through to the CONFLICT guard below, unchanged. The ask only resolves when it is
@@ -944,6 +966,7 @@ export async function sendThreadMessage(
           blocks,
           replyToMessageId: input.replyToMessageId,
           replyQuote,
+          voice: input.voice,
           clientNonce: input.clientNonce,
         });
 
@@ -972,6 +995,7 @@ export async function sendThreadMessage(
             threadId: target.threadId,
             runId: waitingRun.id,
             text: input.text ?? "",
+            voice: input.voice,
           });
           if (!resolution.resolvable) {
             throw new ORPCError("CONFLICT", {
@@ -1012,7 +1036,7 @@ export async function sendThreadMessage(
             botId: target.botId,
             threadId: target.threadId,
             userId: actor.userId,
-            prompt: buildSendPrompt(input.text, artifacts, connectorNames, groupNames),
+            prompt: buildSendPrompt(input, artifacts, connectorNames, groupNames),
             status: "queued",
           },
         });
@@ -1115,6 +1139,7 @@ export async function sendThreadMessage(
         blocks,
         replyToMessageId: input.replyToMessageId,
         replyQuote,
+        voice: input.voice,
         clientNonce: input.clientNonce,
         feedBotId: eventBotId,
         targets: targetBotIds,
@@ -1149,6 +1174,7 @@ export async function sendThreadMessage(
             threadId: target.threadId,
             runId: soleActiveRun.id,
             text: input.text ?? "",
+            voice: input.voice,
           });
           if (!resolution.resolvable) {
             throw new ORPCError("CONFLICT", {
@@ -1181,7 +1207,7 @@ export async function sendThreadMessage(
             botId,
             threadId: target.threadId,
             userId: actor.userId,
-            prompt: buildSendPrompt(input.text, artifacts, connectorNames, groupNames),
+            prompt: buildSendPrompt(input, artifacts, connectorNames, groupNames),
             status: "queued",
           },
         });

@@ -38,6 +38,7 @@ export interface CreateThreadMessageInput {
   threadId: string;
   role: "user" | "system";
   blocks: MessageBlock[];
+  voice?: true;
   replyToMessageId?: string;
   replyQuote?: string;
   clientNonce?: string;
@@ -99,6 +100,7 @@ function threadMessageEntry(input: CreateThreadMessageInput) {
     type: "user.message",
     payload: {
       blocks: input.blocks,
+      ...(input.voice && { voice: input.voice }),
       ...(input.replyToMessageId
         ? {
             replyTo: {

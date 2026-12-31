@@ -1575,6 +1575,7 @@ describe("sendThreadMessage", () => {
         target,
         {
           text: "Lisbon, flexible dates",
+          voice: true,
           clientNonce: "nonce-ask",
         },
       ),
@@ -1584,6 +1585,9 @@ describe("sendThreadMessage", () => {
       runIds: ["run-waiting"],
     });
 
+    expect(tx.task.updateMany.mock.calls[0]?.[0].data.prompt).toMatch(
+      /microphone.*clear yes settles it.\n\nLisbon, flexible dates/,
+    );
     // The card resolves in place — never a new run, never a steering message (threat model T6).
     expect(tx.run.updateMany).toHaveBeenCalledWith({
       where: {
@@ -1969,7 +1973,7 @@ describe("sendThreadMessage", () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it("persists the quote excerpt alongside the reply target", async () => {
+  it("keeps the transcript and its quote intact and marks the task prompt", async () => {
     const tx = {
       $queryRaw: vi.fn().mockResolvedValue([]),
       thread: { findUniqueOrThrow: vi.fn().mockResolvedValue(THREAD) },
@@ -2006,12 +2010,21 @@ describe("sendThreadMessage", () => {
       target,
       {
         text: "why this?",
+        voice: true,
         replyToMessageId: "parent",
         replyQuote: "just this span",
         clientNonce: "nonce-1",
       },
     );
 
+    expect(sentMessages()[0]?.payload).toMatchObject({
+      source: "app",
+      voice: true,
+      blocks: [{ kind: "text", text: "why this?" }],
+    });
+    expect(tx.task.create.mock.calls[0]?.[0].data.prompt).toMatch(
+      /microphone.*clear yes settles it.\n\nwhy this\?$/,
+    );
     expect(result).toMatchObject({ runId: "run-1", taskId: "task-1" });
     expect(tx.sessionEntry.findFirst).toHaveBeenCalledWith({
       where: { id: "parent", session: { threadId: "thread-1", kind: "thread" } },

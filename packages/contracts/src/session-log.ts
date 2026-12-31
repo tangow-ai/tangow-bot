@@ -204,6 +204,7 @@ const EntryShapes = z.discriminatedUnion("type", [
   entry(
     "user.message",
     UserMessagePayload.extend({
+      voice: z.literal(true).optional(),
       ...risen,
       /** The bots a group send addressed, in order: a replay of the send lists their runs so. */
       targets: z.array(z.string().min(1)).optional(),
@@ -317,7 +318,7 @@ const EntryShapes = z.discriminatedUnion("type", [
     botId: Id,
     runId: z.never().optional(),
     type: z.literal("bot.text"),
-    payload: BlocksPayload,
+    payload: BlocksPayload.extend({ voice: z.literal(true).optional() }),
   }),
   entry(
     "handoff",
