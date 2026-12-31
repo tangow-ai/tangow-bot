@@ -2354,6 +2354,7 @@ async function finalizeRunOnce(
       where: { id: input.runId },
       select: { sourceMessage: { select: { seq: true } } },
     });
+    // A follow-up's source is the last message of its batch, so only newer ones justify another run.
     const newerThanSource = sourceMessage ? { seq: { gt: sourceMessage.seq } } : undefined;
     await tx.steeringMessage.updateMany({
       where: {
