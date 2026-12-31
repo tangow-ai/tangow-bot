@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { setImmediate } from "node:timers/promises";
 import { inspect } from "node:util";
 import type { LiveVoiceEvent, LiveVoiceSession } from "@tangow/adapter-kit";
 import { createLogger, createTestSink, getLogger, installLogger } from "@tangow/logging";
@@ -64,31 +65,33 @@ function captureLogs() {
   return sink;
 }
 
-liveVoiceConformance("Gemini live voice", async (signal) => {
-  const { session, remove } = await open(signal);
-  const answers: [string, string][] = [];
-  void (async () => {
-    for await (const message of session.relay!.toApp) {
-      const { call_id, result } = JSON.parse(message);
-      answers.push([call_id, result.answer]);
+liveVoiceConformance(
+  "Gemini live voice",
+  async (signal) => {
+    const { session, remove } = await open(signal);
+    const answers: [string, string][] = [];
+    void (async () => {
+      for await (const message of session.relay!.toApp) {
+        const { call_id, result } = JSON.parse(message);
+        answers.push([call_id, result.answer]);
+      }
+    })();
+    let turns = 0;
+    function pushEvent(event: LiveVoiceEvent) {
+      if (event.type === "request") push(session, called(event.id));
+      if (event.type === "turn" && event.role === "person")
+        push(session, ...said(event.turnId, event.text));
+      if (event.type === "turn" && event.role === "voice") {
+        const id = `said-${++turns}`;
+        push(session, started("model", id), added(id, event.text), stopped(id));
+      }
+      if (event.type === "ended") push(session, completed);
     }
-  })();
-  let turns = 0;
-  function pushEvent(event: LiveVoiceEvent) {
-    if (event.type === "speech")
-      push(session, started("user", "turn-1"), added("turn-1", "Check my list"));
-    if (event.type === "request") push(session, called(event.id));
-    if (event.type === "turn" && event.role === "person")
-      push(session, added(event.turnId, "."), stopped(event.turnId));
-    if (event.type === "turn" && event.role === "voice") {
-      const id = `said-${++turns}`;
-      push(session, started("model", id), added(id, event.text), stopped(id));
-    }
-    if (event.type === "ended") push(session, completed);
-  }
-  const disconnected = async () => expect(remove).toHaveBeenCalledOnce();
-  return { session, push: pushEvent, answers, disconnected };
-});
+    const disconnected = async () => expect(remove).toHaveBeenCalledOnce();
+    return { session, push: pushEvent, answers, disconnected };
+  },
+  { turnFirst: true },
+);
 
 describe("events", () => {
   it("turns a provider session into requests that hold only the person's new words", async () => {
@@ -111,15 +114,7 @@ describe("events", () => {
   it.each([
     [
       "nothing for a call without new words",
-      [
-        ...said("a", "Water the ferns."),
-        called("1"),
-        called("2"),
-        ...said("b", "…"),
-        started("user", "c"),
-        added("c", "…"),
-        called("3"),
-      ],
+      [...said("a", "Water the ferns."), called("1"), called("2"), ...said("b", "…"), called("3")],
       ["Water the ferns."],
     ],
     [
@@ -128,52 +123,15 @@ describe("events", () => {
       [],
     ],
     [
-      "words added to a sentence after its call",
-      [
-        started("user", "a"),
-        added("a", "Water the ferns"),
-        called("1"),
-        added("a", " and the moss."),
-        called("2"),
-      ],
-      ["Water the ferns", "and the moss."],
-    ],
-    [
-      "words that the person starts to say as the voice finishes",
-      [
-        started("user", "a"),
-        added("a", "Water"),
-        status("idle"),
-        added("a", " the ferns."),
-        called("1"),
-      ],
-      ["Water the ferns."],
-    ],
-    [
-      "none of the words that the voice answered while the person starts to speak",
-      [
-        ...said("a", "Thanks."),
-        started("user", "b"),
-        added("b", "Water"),
-        status("idle"),
-        called("1"),
-      ],
-      ["Water"],
-    ],
-    [
-      "the same word again when it is said again",
-      [...said("a", "Yes."), called("1"), ...said("b", "Yes."), called("2")],
-      ["Yes.", "Yes."],
-    ],
-    [
       "no text that is still a guess",
       [
         started("user", "a"),
         added("a", "Water the fans", "interim"),
-        added("a", "Water the ferns"),
+        added("a", "Water the ferns."),
+        stopped("a"),
         called("1"),
       ],
-      ["Water the ferns"],
+      ["Water the ferns."],
     ],
   ])("requests %s", async (_, frames, texts) => {
     const { session } = await open();
@@ -197,18 +155,20 @@ describe("events", () => {
       ["a: Water the ferns.", "request a: Water the ferns."],
     ],
     [
-      "gives two sentences and their one request the same id",
+      "requests the last of two sentences and keeps the first as a turn",
       [...said("a", "Water the ferns."), ...said("b", "And the moss."), called("1")],
-      [
-        "a: Water the ferns.",
-        "a: Water the ferns. And the moss.",
-        "request a: Water the ferns. And the moss.",
-      ],
+      ["a: Water the ferns.", "b: And the moss.", "request b: And the moss."],
+    ],
+    [
+      "keeps a sentence that was still open at the call",
+      [started("user", "a"), added("a", "Water"), called("1"), added("a", " it."), stopped("a")],
+      ["a: Water it."],
     ],
     [
       "drops an interrupted reply and keeps the person's words",
       [
         ...said("a", "How are ferns green?"),
+        ...replied("w", "Let me think."),
         started("model", "x"),
         added("x", "Their leaves"),
         { event_type: "output.interrupted" },
@@ -217,36 +177,15 @@ describe("events", () => {
         ...replied("y", "Yes, they are."),
         status("idle"),
       ],
-      [
-        "a: How are ferns green?",
-        "a: How are ferns green? In winter too?",
-        "voice: Yes, they are.",
-      ],
+      ["a: How are ferns green?", "b: In winter too?", "voice: Yes, they are."],
     ],
     [
-      "leaves a sentence still being said for the next request",
-      [
-        ...said("a", "Water the ferns."),
-        started("user", "b"),
-        added("b", "And the"),
-        called("1"),
-        added("b", " moss."),
-        stopped("b"),
-        called("2"),
-      ],
-      [
-        "a: Water the ferns.",
-        "request a: Water the ferns.",
-        "b: And the moss.",
-        "request b: And the moss.",
-      ],
-    ],
-    [
-      "joins the phrases of one reply",
+      "joins the phrases of one reply and gives it once",
       [
         ...said("a", "Hello."),
         ...replied("x", "Hello."),
         ...replied("y", "How are you?"),
+        status("idle"),
         status("idle"),
       ],
       ["a: Hello.", "voice: Hello. How are you?"],
@@ -271,8 +210,8 @@ describe("events", () => {
       session,
       started("user", "a"),
       ...Array(5).fill(added("a", chunk)),
-      called("1"),
       stopped("a"),
+      called("1"),
       completed,
     );
     for (const event of await collect(session))
@@ -303,27 +242,37 @@ describe("events", () => {
   });
 });
 
-it("deletes the session once when aborted and then closed, and ignores later messages", async () => {
+it("deletes the session once when aborted, waits for it on close and ignores later messages", async () => {
   const controller = new AbortController();
   const { session, remove } = await open(controller.signal);
+  let deleted!: () => void;
+  remove.mockReturnValue(new Promise((resolve) => (deleted = resolve)));
   controller.abort();
-  await session.close();
+  const closing = session.close();
+  expect(await Promise.race([closing, setImmediate("pending")])).toBe("pending");
+  deleted();
+  await closing;
   push(session, ...said("a", "Too late."), called("1"));
   expect(await collect(session)).toEqual([]);
   expect(remove).toHaveBeenCalledOnce();
 });
 
-it("allows a request for words that were already heard when an earlier call came", async () => {
+it("allows a request for a sentence that was already open at an earlier call", async () => {
   const { session } = await open();
-  push(session, ...said("a", "Water the ferns."), started("user", "b"), added("b", "Thanks."));
+  push(
+    session,
+    ...said("a", "Water the ferns."),
+    started("user", "b"),
+    added("b", "And the moss."),
+  );
   push(session, called("1"), stopped("b"), called("2"), completed);
-  const types = (await collect(session)).map((event) => event.type);
-  expect(types.slice(types.indexOf("request"))).toEqual([
-    "request",
-    "speech",
-    "turn",
-    "request",
-    "ended",
+  const { turnId, text } = { turnId: "b", text: "And the moss." };
+  expect((await collect(session)).slice(2)).toEqual([
+    { type: "request", id: "1", turnId: "a", text: "Water the ferns." },
+    { type: "speech" },
+    { type: "turn", role: "person", turnId, text },
+    { type: "request", id: "2", turnId, text },
+    { type: "ended", reason: "finished" },
   ]);
 });
 
