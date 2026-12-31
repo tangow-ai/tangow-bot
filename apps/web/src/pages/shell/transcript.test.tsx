@@ -1,14 +1,9 @@
 // @vitest-environment jsdom
 
+import { projectChatView } from "@tangow/chat-ui/chat-view";
 import type { BackgroundTask, ProductEvent, Run, SessionEntry } from "@tangow/contracts";
 import { SessionEntrySchema, toThreadEntry } from "@tangow/contracts";
-import {
-  applyEntryEvent,
-  drawsNothing,
-  projectThreadView,
-  threadEntriesOf,
-  withOlderEntries,
-} from "@tangow/core";
+import { applyEntryEvent, drawsNothing, threadEntriesOf, withOlderEntries } from "@tangow/core";
 import type { ComponentProps, ReactNode } from "react";
 import { act, createRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -108,7 +103,7 @@ async function renderThread(
         followingRef={{ current: true }}
         artifactTarget={{ botId: "bot_ada" }}
         inGroup={false}
-        view={projectThreadView(shown, {
+        view={projectChatView(shown, {
           rendersNothing: (item) =>
             drawsNothing(item, (blocks) => hasRenderableBlock(blocks, false)),
         })}
@@ -142,6 +137,38 @@ const text = (selector: string) =>
   [...document.querySelectorAll(selector)].map((element) => element.textContent);
 
 describe("the transcript", () => {
+  it("credits each agent once per group and lets the person reply or copy without editing", async () => {
+    const entries = ["Relay", "Relay", "Desk", undefined].map((name, seq) =>
+      SessionEntrySchema.parse({
+        ...helperSession[0],
+        id: `request-${seq}`,
+        seq,
+        parentId: seq ? `request-${seq - 1}` : null,
+        payload: {
+          source: name ? "channel" : "app",
+          agent: name ? { name } : undefined,
+          blocks: [{ kind: "text", text: `Request ${seq}` }],
+        },
+      }),
+    );
+    const onReply = vi.fn();
+    await renderThread(entries, { onReply });
+    expect(text("[data-message-id]")).toEqual([
+      "Request 0",
+      "Request 1via Relay",
+      "Request 2via Desk",
+      "Request 3",
+    ]);
+    const first = container.querySelector('[data-message-id="request-0"]')!;
+    expect(first.querySelector('[aria-label="Edit and resend"]')).toBeNull();
+    expect(first.querySelector('[aria-label="Copy"]')).toBeTruthy();
+    await act(async () => first.querySelector<HTMLButtonElement>('[aria-label="Reply"]')!.click());
+    expect(onReply).toHaveBeenCalledWith(expect.objectContaining({ id: "request-0" }));
+    expect(
+      container.querySelector('[data-message-id="request-3"] [aria-label="Edit and resend"]'),
+    ).toBeTruthy();
+  });
+
   it("draws a reply as its bubble with nothing for the run or its helper, and a rewind divider", async () => {
     await renderThread(17);
 
@@ -741,7 +768,7 @@ describe("the transcript", () => {
         },
       }),
     );
-    const view = projectThreadView(shots, { imageStacks: true });
+    const view = projectChatView(shots, { imageStacks: true });
     await renderThread(shots, { view, peerBot: () => ({ color: "#000", name: "Pixel" }), onReply });
 
     expect(text('[data-slot="image-stack"]')).toEqual([""]);
@@ -780,7 +807,7 @@ describe("the transcript", () => {
         payload: { blocks },
       }),
     );
-    const view = projectThreadView(entries, { imageStacks: true });
+    const view = projectChatView(entries, { imageStacks: true });
     await renderThread(entries, {
       view,
       peerBot: () => ({ color: "#000", name: "Pixel" }),

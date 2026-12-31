@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-31
+
+#### Added
+
+- **You can let an [external agent](docs/agent-access.md) talk to your primary bot.** Reconnect the agent and turn on “Talk to your primary bot” to let it send messages, wait for replies and stop work it started. On web, desktop and mobile, the agent’s name appears under its messages and you can expand long requests.
+
 ### 2026-12-30
 
 #### Added

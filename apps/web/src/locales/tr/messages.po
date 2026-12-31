@@ -4432,7 +4432,7 @@ msgstr "Tümünü göster ({count})"
 #: src/pages/KnowledgeSection.tsx:893
 #: src/pages/shell/block-views.tsx:54
 msgid "Show less"
-msgstr ""
+msgstr "Daha az göster"
 
 #: src/pages/KnowledgeSection.tsx:893
 #: src/pages/PluginsOverlay.tsx:276
@@ -5142,3 +5142,7 @@ msgstr "Ana botunla konuş"
 #: ../../packages/chat-ui/src/external-agents.ts:52
 msgid "It acts with your apps and bots, in all your spaces. What you always allow happens without asking."
 msgstr "Tüm alanlarında uygulamaların ve botlarınla işlem yapar. Her zaman izin verdiğin işlemler sorulmadan yapılır."
+
+#: src/pages/shell/thread-row.tsx:236
+msgid "via {name}"
+msgstr "{name} aracılığıyla"

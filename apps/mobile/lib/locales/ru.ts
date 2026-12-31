@@ -22,6 +22,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Talk to your primary bot": "Общаться с вашим основным ботом",
   "It acts with your apps and bots, in all your spaces. What you always allow happens without asking.":
     "Он работает с вашими приложениями и ботами во всех ваших пространствах. То, что вы всегда разрешаете, выполняется без запроса.",
+  "via {name}": "через {name}",
   "Unnamed agent": "Агент без имени",
   "View, create and update your bots, channels, routines and skills in this space.":
     "Просматривать, создавать и изменять ваших ботов, каналы, процедуры и навыки в этом пространстве.",

@@ -140,10 +140,12 @@ export function MessageHoverActions({
 export function UserMessageActions({
   message,
   previewMessageId,
+  onReply,
   onEdit,
 }: {
   message: MessageItem;
   previewMessageId?: string;
+  onReply?: (message: MessageItem) => void;
   /** Absent where the history is not only yours to rewrite: a group of several people. */
   onEdit?: (message: MessageItem) => void;
 }) {
@@ -154,6 +156,16 @@ export function UserMessageActions({
       data-testid="message-user-actions"
       className="pointer-events-none absolute end-0 top-full z-10 flex items-center gap-0.5 opacity-0 transition-opacity duration-(--duration-hover) ease-quiet group-hover/message:pointer-events-auto group-hover/message:opacity-100 group-has-[:focus-visible]/message:pointer-events-auto group-has-[:focus-visible]/message:opacity-100"
     >
+      {onReply && message.role === "user" && message.agent ? (
+        <button
+          type="button"
+          aria-label={t`Reply`}
+          onClick={() => onReply(message)}
+          className={iconClass}
+        >
+          <Reply size={14} strokeWidth={1.7} />
+        </button>
+      ) : null}
       {onEdit && canEditAndResendMessage(message) ? (
         <button
           type="button"

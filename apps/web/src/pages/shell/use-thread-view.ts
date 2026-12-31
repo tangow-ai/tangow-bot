@@ -1,3 +1,4 @@
+import { projectChatView } from "@tangow/chat-ui/chat-view";
 import type { GroupPerson, Run } from "@tangow/contracts";
 import type { ThreadRow, ThreadView } from "@tangow/core";
 import {
@@ -7,7 +8,6 @@ import {
   isActive,
   keepUnchangedRows,
   latestTakeoverItemId,
-  projectThreadView,
   waitingAskBlock,
 } from "@tangow/core";
 import type { GroupAvatarMember } from "@tangow/ui-web";
@@ -78,7 +78,7 @@ export function useThreadView(snapshot: ThreadState | null, roster: Roster) {
   );
   const drawnRows = useRef<ReadonlyMap<string, ThreadRow>>(new Map());
   const view = useMemo((): ThreadView => {
-    const projected = projectThreadView(activeEntries ?? [], {
+    const projected = projectChatView(activeEntries ?? [], {
       rendersNothing: (item) =>
         drawsNothing(item, (blocks) => hasRenderableBlock(blocks, showSteps)),
       progress: activeLayer,
@@ -127,7 +127,7 @@ export function useThreadView(snapshot: ThreadState | null, roster: Roster) {
   const recentWriting = useCallback(
     () =>
       messageItems
-        .filter((message) => message.role === "user")
+        .filter((message) => message.role === "user" && !message.agent)
         .slice(-8)
         .map((message) => copyableMessageText(message)),
     [messageItems],

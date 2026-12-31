@@ -1,14 +1,9 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import { projectChatView } from "@tangow/chat-ui/chat-view";
 import { ChatMarkdown, truncateMarkdownForRender } from "@tangow/chat-ui/web";
 import type { SessionEntry } from "@tangow/contracts";
-import {
-  classifyRunFailure,
-  drawsNothing,
-  projectThreadView,
-  runDetails,
-  unshownRunReport,
-} from "@tangow/core";
-import { Button, Dialog, DialogClose, DialogContent, DialogTitle } from "@tangow/ui-web";
+import { classifyRunFailure, drawsNothing, runDetails, unshownRunReport } from "@tangow/core";
+import { Button, cn, Dialog, DialogClose, DialogContent, DialogTitle } from "@tangow/ui-web";
 import { Check, Copy, X } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { RunFacts } from "../../components/RunFacts";
@@ -57,7 +52,7 @@ export function SessionView({
   const view = useMemo(
     () =>
       read.entries
-        ? projectThreadView(read.entries, {
+        ? projectChatView(read.entries, {
             rendersNothing: (item) =>
               drawsNothing(item, (blocks) => hasRenderableBlock(blocks, showSteps)) ||
               (item.kind === "routine" && current.kind === "run" && item.runId === current.runId),
@@ -127,7 +122,14 @@ export function SessionView({
             {view.rows.map((row) => (
               <Fragment key={row.item.id}>
                 {row.marker ? <RowMarker marker={row.marker} /> : null}
-                <div className={row.firstOfGroup ? undefined : "-mt-2.75"}>
+                <div
+                  className={cn(
+                    !row.firstOfGroup && "-mt-2.75",
+                    row.item.kind === "message" &&
+                      row.item.role === "user" &&
+                      "flex flex-col items-end",
+                  )}
+                >
                   <ThreadRowBody
                     row={row}
                     context={rowContext}

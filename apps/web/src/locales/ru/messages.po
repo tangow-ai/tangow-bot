@@ -4432,7 +4432,7 @@ msgstr "Показать все ({count})"
 #: src/pages/KnowledgeSection.tsx:893
 #: src/pages/shell/block-views.tsx:54
 msgid "Show less"
-msgstr ""
+msgstr "Свернуть"
 
 #: src/pages/KnowledgeSection.tsx:893
 #: src/pages/PluginsOverlay.tsx:276
@@ -5142,3 +5142,7 @@ msgstr "Общаться с вашим основным ботом"
 #: ../../packages/chat-ui/src/external-agents.ts:52
 msgid "It acts with your apps and bots, in all your spaces. What you always allow happens without asking."
 msgstr "Он работает с вашими приложениями и ботами во всех ваших пространствах. То, что вы всегда разрешаете, выполняется без запроса."
+
+#: src/pages/shell/thread-row.tsx:236
+msgid "via {name}"
+msgstr "через {name}"

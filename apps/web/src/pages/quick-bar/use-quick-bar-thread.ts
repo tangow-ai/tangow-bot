@@ -1,12 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
+import { projectChatView } from "@tangow/chat-ui/chat-view";
 import type { Bot } from "@tangow/contracts";
-import {
-  drawsNothing,
-  isActive,
-  isRunTerminalEvent,
-  projectThreadView,
-  runThreadSubscription,
-} from "@tangow/core";
+import { drawsNothing, isActive, isRunTerminalEvent, runThreadSubscription } from "@tangow/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDebugMode } from "../../lib/debug-mode";
 import { desktopBridge } from "../../lib/desktop";
@@ -94,7 +89,7 @@ export function useQuickBarThread() {
   const layer = snapshot?.layer;
   const view = useMemo(
     () =>
-      projectThreadView(entries ?? [], {
+      projectChatView(entries ?? [], {
         rendersNothing: (item) =>
           drawsNothing(item, (blocks) => hasRenderableBlock(blocks, showSteps)),
         progress: layer,

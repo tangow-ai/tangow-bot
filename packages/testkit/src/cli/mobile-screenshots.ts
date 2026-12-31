@@ -424,6 +424,23 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     widget: true,
   });
   await seedImageStacks(app, cookie, prisma, botThread, researcher.id);
+  await prisma.$transaction((tx) =>
+    appendSessionEntryInTransaction(tx, {
+      sessionId: botThread.sessionId as SessionId,
+      feedBotId: researcher.id,
+      type: "user.message",
+      payload: {
+        source: "channel",
+        agent: { name: "Claude Code" },
+        blocks: [
+          {
+            kind: "text",
+            text: "Compare the notes from our last two project reviews with the launch checklist. Pull out the decisions we still need to make, starting with the ones that could change the release date. For each one, include the options we discussed and who can make the final call.",
+          },
+        ],
+      },
+    }),
+  );
   const { scoutId } = await seedChannelCards(app, cookie, prisma, {
     primary: researcher.id,
     lead: writer.id,

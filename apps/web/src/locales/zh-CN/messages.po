@@ -4432,7 +4432,7 @@ msgstr "显示全部 {count} 条"
 #: src/pages/KnowledgeSection.tsx:893
 #: src/pages/shell/block-views.tsx:54
 msgid "Show less"
-msgstr ""
+msgstr "收起"
 
 #: src/pages/KnowledgeSection.tsx:893
 #: src/pages/PluginsOverlay.tsx:276
@@ -5142,3 +5142,7 @@ msgstr "与你的主 Bot 对话"
 #: ../../packages/chat-ui/src/external-agents.ts:52
 msgid "It acts with your apps and bots, in all your spaces. What you always allow happens without asking."
 msgstr "它会使用你所有空间中的应用和 Bot 执行操作。你始终允许的操作无需再次询问。"
+
+#: src/pages/shell/thread-row.tsx:236
+msgid "via {name}"
+msgstr "通过 {name}"

@@ -5142,3 +5142,7 @@ msgstr "Parler à votre bot principal"
 #: ../../packages/chat-ui/src/external-agents.ts:52
 msgid "It acts with your apps and bots, in all your spaces. What you always allow happens without asking."
 msgstr "Il agit avec vos apps et vos bots, dans tous vos espaces. Ce que vous autorisez toujours se fait sans demander."
+
+#: src/pages/shell/thread-row.tsx:236
+msgid "via {name}"
+msgstr "via {name}"

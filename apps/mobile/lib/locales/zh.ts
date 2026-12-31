@@ -21,6 +21,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Talk to your primary bot": "与你的主 Bot 对话",
   "It acts with your apps and bots, in all your spaces. What you always allow happens without asking.":
     "它会使用你所有空间中的应用和 Bot 执行操作。你始终允许的操作无需再次询问。",
+  "via {name}": "通过 {name}",
   "Unnamed agent": "未命名智能体",
   "View, create and update your bots, channels, routines and skills in this space.":
     "查看、创建和修改你在此空间中的机器人、频道、例程和技能。",

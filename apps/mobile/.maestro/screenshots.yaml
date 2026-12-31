@@ -438,6 +438,15 @@ tags:
     file: subflows/open-link.yaml
     env:
       LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_BOT_ID}&name=Researcher"
+- extendedWaitUntil:
+    visible: "via Claude Code"
+    timeout: 10000
+- assertVisible: "Show more"
+- takeScreenshot: "15-agent-folded"
+- tapOn: "Show more"
+- assertVisible: "Show less"
+- takeScreenshot: "15-agent-open"
+- tapOn: "Show less"
 # The image stacks seeded after it push the exchange above the fold.
 - scrollUntilVisible:
     element: "The fixture workspace is ready."
@@ -915,6 +924,10 @@ tags:
     file: subflows/open-link.yaml
     env:
       LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_BOT_ID}&name=Researcher"
+- extendedWaitUntil:
+    visible: "via Claude Code"
+    timeout: 10000
+- takeScreenshot: "26-agent-dark"
 - scrollUntilVisible:
     element: "The fixture workspace is ready."
     direction: UP

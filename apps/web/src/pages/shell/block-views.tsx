@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
+import { AGENT_FOLD_LINES } from "@tangow/chat-ui/chat-view";
 import { ChatMarkdown, LinkifiedText } from "@tangow/chat-ui/web";
 import type { LinkPreviewCard as LinkPreviewCardBlock, MessageBlock } from "@tangow/contracts";
 import type { LinkMentionResolver } from "@tangow/core";
@@ -7,7 +8,7 @@ import { previewSiteLabel, sanitizePreviewTitle } from "@tangow/core";
 import { Button, cn, LinkPreviewCard, Surface } from "@tangow/ui-web";
 import { ArrowRight, Check, Monitor } from "lucide-react";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ArtifactTarget } from "../../lib/artifact-open";
 import { LinkPreviewImage } from "./message-cards";
 
@@ -15,44 +16,59 @@ type BlockOf<K extends MessageBlock["kind"]> = Extract<MessageBlock, { kind: K }
 
 const USER_TEXT_FOLD_LINES = 20;
 
-/** A long user message folds after 20 lines behind a fade until "Show more" is clicked. */
+/** Measure the unclipped text so reflow also updates an already folded bubble. */
 export function UserText({
   text,
   mentions,
+  agent = false,
 }: {
   text: string;
   mentions?: LinkMentionResolver<ReactNode>;
+  agent?: boolean;
 }) {
+  const lines = agent ? AGENT_FOLD_LINES : USER_TEXT_FOLD_LINES;
+  const content = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
-  // ponytail: counts newlines, not wrapped lines; a 20-line max-height hides the rest either way.
-  const foldable = text.split("\n").length > USER_TEXT_FOLD_LINES;
-  if (!foldable) return <LinkifiedText text={text} mentions={mentions} />;
+  const [foldable, setFoldable] = useState(false);
+  useLayoutEffect(() => {
+    const node = content.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const measure = () =>
+      setFoldable(node.offsetHeight > lines * Number.parseFloat(getComputedStyle(node).lineHeight));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [lines]);
+  const folded = foldable && !expanded;
   return (
     <>
       <div
         data-testid="message-user-text"
-        data-folded={!expanded}
-        className={
-          expanded
-            ? undefined
-            : "relative max-h-[calc(20*var(--type-body-leading)*var(--type-body-size))] overflow-hidden"
-        }
+        data-folded={folded}
+        className={folded ? "relative overflow-hidden" : undefined}
+        style={folded ? { maxHeight: `${lines}lh` } : undefined}
       >
-        <LinkifiedText text={text} mentions={mentions} />
-        {expanded ? null : (
+        <div ref={content}>
+          <LinkifiedText text={text} mentions={mentions} />
+        </div>
+        {folded ? (
           <div
             aria-hidden
             className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-chat-user to-transparent"
           />
-        )}
+        ) : null}
       </div>
-      <button
-        type="button"
-        onClick={() => setExpanded((open) => !open)}
-        className="mt-1.5 text-meta font-medium text-chat-user-foreground/70 duration-(--duration-hover) ease-quiet hover:text-chat-user-foreground"
-      >
-        {expanded ? <Trans>Show less</Trans> : <Trans>Show more</Trans>}
-      </button>
+      {foldable ? (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((open) => !open)}
+          className="mt-1.5 text-meta font-medium text-chat-user-foreground/70 duration-(--duration-hover) ease-quiet hover:text-chat-user-foreground"
+        >
+          {expanded ? <Trans>Show less</Trans> : <Trans>Show more</Trans>}
+        </button>
+      ) : null}
     </>
   );
 }
