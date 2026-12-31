@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import {
   MAX_AUTH_REQUEST_BYTES,
+  MAX_LIVE_VOICE_RELAY_BYTES,
   MAX_RPC_REQUEST_BYTES,
   mountApiRequestBodyLimits,
   requestBodyLimit,
@@ -45,6 +46,22 @@ describe("API request body limits", () => {
     expect(auth.status).toBe(413);
     expect(rpc.status).toBe(413);
     expect(voice.status).toBe(200);
+    expect(parse).toHaveBeenCalledOnce();
+  });
+
+  it("refuses a relayed live voice call above its own limit, however it is sent", async () => {
+    const parse = vi.fn(async (request: Request) => (await request.text()).length);
+    const app = new Hono();
+    mountApiRequestBodyLimits(app);
+    app.post("/rpc/voice/relay/*", async (c) => c.json(await parse(c.req.raw)));
+    const send = (size: number, headers = {}, path = "/rpc/voice/relay") =>
+      app.request(path, { method: "POST", headers, body: "a".repeat(size) });
+    const limit = MAX_LIVE_VOICE_RELAY_BYTES;
+
+    expect((await send(limit)).status).toBe(200);
+    expect((await send(limit + 1)).status).toBe(413);
+    expect((await send(limit + 1, {}, "/rpc/voice/relay/")).status).toBe(413);
+    expect((await send(limit + 1, { "content-length": String(limit + 1) })).status).toBe(413);
     expect(parse).toHaveBeenCalledOnce();
   });
 

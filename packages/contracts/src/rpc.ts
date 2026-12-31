@@ -242,6 +242,12 @@ export const liveVoiceContract = oc
   .input(LiveVoiceInputSchema)
   .output(eventIterator(LiveVoiceStreamEventSchema));
 
+export const LiveVoiceRelayInputSchema = z.strictObject({
+  relayId: z.string(),
+  messages: z.array(z.string()),
+});
+export type LiveVoiceRelayInput = z.infer<typeof LiveVoiceRelayInputSchema>;
+
 export const appContract = {
   // Mobile 2026.11.0 and earlier ask this before every send and block on a 404. Remove once they are gone.
   aiConsent: {
@@ -1131,6 +1137,7 @@ export const appContract = {
     catalog: oc.output(z.array(VoiceCatalogEntrySchema)),
     status: oc.output(VoiceStatusSchema),
     live: liveVoiceContract,
+    relay: oc.input(LiveVoiceRelayInputSchema).output(z.object({ ok: z.literal(true) })),
     credentials: oc.output(z.array(VoiceCredentialSchema)),
     connect: oc
       .input(

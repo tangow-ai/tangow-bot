@@ -7,6 +7,8 @@ import { connect, TOOL_NAME } from "./gemini-live-connection.js";
 
 const MAX_TEXT_CHARS = 20_000;
 const MAX_ID_CHARS = 1_000;
+const MAX_WAITING_EVENTS = 100;
+const MAX_WARNINGS = 20;
 
 const eventSchema = z.discriminatedUnion("event_type", [
   z.object({
@@ -65,6 +67,7 @@ export async function openLiveSession(
   let finished: { turnId: string; text: string } | undefined;
   let reply = "";
   let ending: Promise<void> | undefined;
+  let warnings = 0;
 
   function end() {
     if (ending) return;
@@ -74,8 +77,19 @@ export async function openLiveSession(
     toApp.output.close();
   }
 
+  function warn(message: string, fields: Record<string, unknown>) {
+    if (++warnings <= MAX_WARNINGS) getLogger().warn(message, fields);
+  }
+
+  function unavailable() {
+    events.output.enqueue({ type: "ended", reason: "unavailable" });
+    end();
+  }
+
   function receive(message: string) {
-    const event = ending ? undefined : parseEvent(message);
+    if (ending) return;
+    if (events.output.desiredSize! <= -MAX_WAITING_EVENTS) return unavailable();
+    const event = parseEvent(message, warn);
     if (!event) return;
     if (event.event_type === "output.transcript.start") {
       speaking[event.source] = { id: event.transcript_id, text: "" };
@@ -117,9 +131,8 @@ export async function openLiveSession(
       events.output.enqueue({ type: "ended", reason: "finished" });
       end();
     } else if (event.event_type === "interaction.requires_reconnection") {
-      events.output.enqueue({ type: "ended", reason: "unavailable" });
-      end();
-    } else getLogger().warn("live voice provider error", { code: event.error.code });
+      unavailable();
+    } else warn("live voice provider error", { code: event.error.code });
   }
 
   function answer(call_id: string, text: string) {
@@ -150,7 +163,10 @@ const KNOWN_EVENTS = new Set<unknown>(
   eventSchema.options.map(({ shape }) => shape.event_type.value),
 );
 
-function parseEvent(message: string) {
+function parseEvent(
+  message: string,
+  warn: (message: string, fields: Record<string, unknown>) => void,
+) {
   let raw: unknown;
   try {
     raw = JSON.parse(message);
@@ -160,6 +176,6 @@ function parseEvent(message: string) {
   const event = eventSchema.safeParse(raw);
   if (event.success) return event.data;
   const type = (raw as { event_type?: unknown } | null)?.event_type;
-  if (KNOWN_EVENTS.has(type)) getLogger().warn("live voice event not understood", { type });
+  if (KNOWN_EVENTS.has(type)) warn("live voice event not understood", { type });
   return undefined;
 }

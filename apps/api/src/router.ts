@@ -96,6 +96,7 @@ import {
   touchRunningComputer,
   updateRoutine,
   validateConnectedModelChoice,
+  voiceCatalogEntry,
 } from "@tangow/adapters";
 import type { Auth, ExternalAgents } from "@tangow/auth";
 import type {
@@ -5162,7 +5163,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         loadVoiceStatus(deps, context.actor),
       ),
       live: authed.voice.live.handler(async ({ context, input }) => {
-        if (!(await findLiveVoice(deps, context.actor))) throw new ORPCError("BAD_REQUEST");
+        const voice = await findLiveVoice(deps, context.actor);
+        if (!voice) throw new ORPCError("BAD_REQUEST");
         const stream = await deps.liveVoice.start(
           context.actor,
           input,
@@ -5172,8 +5174,13 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
             deps.liveVoice.tracked(sendVoiceMessage),
             deps.liveVoice.tracked(writeVoiceExchange),
           ),
+          voiceCatalogEntry(voice.provider)?.live?.relay,
         );
         return stream.values();
+      }),
+      relay: authed.voice.relay.handler(async ({ context, input }) => {
+        deps.liveVoice.relay(context.actor.userId, input);
+        return { ok: true as const };
       }),
       credentials: authed.voice.credentials.handler(async ({ context }) => {
         const rows = await deps.prisma.userVoiceCredential.findMany({

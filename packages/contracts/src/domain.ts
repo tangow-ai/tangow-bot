@@ -1367,7 +1367,13 @@ export const VoiceCredentialSchema = z.object({
 export type VoiceCredential = z.infer<typeof VoiceCredentialSchema>;
 
 export const LiveVoiceStreamEventSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("ready"), sdpAnswer: z.string().min(1) }),
+  z.object({
+    type: z.literal("ready"),
+    sdpAnswer: z.string().min(1),
+    /** Present when the app must carry the provider's messages, with `voice.relay`. */
+    relayId: z.string().optional(),
+  }),
+  z.object({ type: z.literal("relay"), message: z.string() }),
   z.object({ type: z.literal("heartbeat") }),
   z.object({ type: z.literal("ended"), reason: z.enum(["idle", "limit", "replaced", "failure"]) }),
 ]);

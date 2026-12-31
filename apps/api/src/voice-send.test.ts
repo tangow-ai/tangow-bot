@@ -618,6 +618,33 @@ it.each([
   },
 );
 
+it("refuses a card from before the voice, writes no message and never speaks what preceded it", async () => {
+  const data = await conversation();
+  const { owner, bot, request, heard, say, replied, finish, answers, written, prisma } = data;
+  const run = await owner.seedRun(bot, { status: "running" });
+  await say(run.id, "I am preparing it.", { midTurn: true, toPerson: true });
+  await prisma.run.update({ where: { id: run.id }, data: { status: "waiting_input" } });
+  await putCard(prisma, bot, run, "approval");
+  request("list");
+  await vi.waitFor(() => expect(answers).toEqual([["list", approval]]));
+  replied(approval);
+  heard("no", "No.");
+  request("no", "No");
+  await vi.waitFor(() => expect(answers[1]).toEqual(["no", "Continue? You refused it."]));
+  replied("You refused it.");
+  heard("thanks", "Thanks.");
+  replied("Goodbye.");
+  await vi.waitFor(async () => expect((await written()).at(-1)).toEqual(["bot.text", "Goodbye."]));
+  expect(await written()).toEqual([
+    ["user.message", "Thanks."],
+    ["bot.text", "Goodbye."],
+  ]);
+  await finish(run.id, []);
+  await vi.waitFor(() =>
+    expect(answers.slice(2)).toEqual([["no", "The result is in the thread."]]),
+  );
+});
+
 it("speaks the result to the last card taken: a refusal after an answer, an answer after it", async () => {
   const data = await conversation();
   const { request, sent, ask, replied, finish, answers, prisma, bot } = data;
