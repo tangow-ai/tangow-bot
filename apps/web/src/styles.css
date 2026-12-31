@@ -138,6 +138,14 @@ html[data-surface="quick-bar"] #root {
     container: voice-room / inline-size;
   }
 }
+/* Beside Your turn the pill floats over that page; only narrower does it reach this thread. */
+@media (width >= 64rem) {
+  [data-voice-detached] .rk-voice-beside .rk-thread-mask {
+    --thread-fade-top-start: revert-layer;
+    --thread-fade-top-end: revert-layer;
+    padding-top: revert-layer;
+  }
+}
 @container voice-room (width >= 54rem) {
   .rk-voice-room > * {
     --voice-drop: 0px;
@@ -149,4 +157,11 @@ html[data-surface="quick-bar"] #root {
     --thread-fade-top-start: 64px;
     --thread-fade-top-end: 112px;
   }
+}
+/* A dialog stands in the room left under the pill's lower row, wherever the pill is. */
+[data-voice-detached] {
+  --dialog-top: calc(var(--space-header) * 2 + 0.75rem);
+}
+[data-voice-detached] [data-slot="dialog-content"]:not([data-variant="screen"]) {
+  max-height: calc(100dvh - var(--dialog-top) - 2rem);
 }

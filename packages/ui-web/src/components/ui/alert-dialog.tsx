@@ -1,5 +1,6 @@
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
 import { Button } from "@tangow/ui-web/components/ui/button";
+import { DialogCompanionStop } from "@tangow/ui-web/components/ui/dialog-companion";
 
 import { cn } from "@tangow/ui-web/lib/utils";
 import type * as React from "react";
@@ -31,6 +32,7 @@ function AlertDialogOverlay({ className, ...props }: AlertDialogPrimitive.Backdr
 
 function AlertDialogContent({
   className,
+  children,
   size = "default",
   ...props
 }: AlertDialogPrimitive.Popup.Props & {
@@ -47,7 +49,10 @@ function AlertDialogContent({
           className,
         )}
         {...props}
-      />
+      >
+        {children}
+        <DialogCompanionStop />
+      </AlertDialogPrimitive.Popup>
     </AlertDialogPortal>
   );
 }

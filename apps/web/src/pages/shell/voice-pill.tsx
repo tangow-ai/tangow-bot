@@ -1,8 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
 import type { SpaceBot } from "@tangow/contracts";
+import type { OpenDialog } from "@tangow/ui-web";
 import { BotAvatar, Button, cn, usePrefersReducedMotion } from "@tangow/ui-web";
 import { Mic, MicOff, X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import type { KeyboardEvent, Ref } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import type { PanelSize } from "./layout";
 import type { LiveVoice } from "./use-voice";
 
@@ -17,53 +19,100 @@ function focusIfLost(element: HTMLElement | null) {
 }
 
 export function DetachedVoicePill({
-  bot,
   voice,
   onReturn,
   beside,
+  dialog,
+  pillRef,
 }: {
-  bot: SpaceBot;
-  voice: LiveVoice;
-  onReturn: () => void;
+  /** Null while the voice shows in its own conversation's header, or is hidden. */
+  voice: LiveVoice | null;
+  onReturn: (bot: SpaceBot) => void;
   beside: PanelSize | null;
+  /** The topmost open dialog, which the pill sits above. */
+  dialog: OpenDialog | undefined;
+  pillRef: Ref<HTMLDivElement>;
 }) {
+  const bot = voice?.bot;
+  const shown = Boolean(bot);
+  // On the document, so that dialogs, drawn outside the shell, make room too.
+  useLayoutEffect(() => {
+    if (!shown) return;
+    document.documentElement.setAttribute("data-voice-detached", "");
+    return () => document.documentElement.removeAttribute("data-voice-detached");
+  }, [shown]);
+  // Otherwise the panel behind the dialog hears Escape first, and closes with it.
+  function closeDialog(event: KeyboardEvent) {
+    if (event.key !== "Escape" || !dialog) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dialog.focus();
+    dialog.close();
+  }
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: it hears Escape from the pill's own buttons.
     <div
+      // A dialog hides the rest of the page from assistive tech, but never a live region.
+      aria-live="off"
+      onKeyDown={closeDialog}
       className={cn(
-        "rk-voice-room pointer-events-none absolute inset-0 z-45",
+        "rk-voice-room pointer-events-none absolute inset-0",
+        dialog ? "z-60" : "z-45",
         beside && "lg:pe-panel",
         beside === "wide" && "xl:pe-panel-wide",
       )}
     >
-      <div className="rk-voice-place flex h-header items-center justify-center px-4 pt-1.5">
-        <div
-          data-testid="voice-pill"
-          className={cn(
-            VOICE_PILL,
-            "app-no-drag pointer-events-auto flex min-w-0 max-w-voice-pill items-center",
-          )}
-        >
-          <button
-            type="button"
-            onClick={onReturn}
-            className="flex min-w-0 items-center gap-3 rounded-full"
+      {voice && bot ? (
+        <div className="rk-voice-place flex h-header items-center justify-center px-4 pt-1.5">
+          <TabStop onFocus={dialog && (() => dialog.focus("end"))} />
+          <div
+            ref={pillRef}
+            data-testid="voice-pill"
+            className={cn(
+              VOICE_PILL,
+              "app-no-drag pointer-events-auto flex min-w-0 max-w-voice-pill items-center",
+            )}
           >
-            <BotAvatar
-              character={bot.avatarCharacter}
-              status={bot.status}
-              size={32}
-              live
-              className={VOICE_PILL_AVATAR}
+            <button
+              type="button"
+              onClick={() => onReturn(bot)}
+              className="flex min-w-0 items-center gap-3 rounded-full"
+            >
+              <BotAvatar
+                character={bot.avatarCharacter}
+                status={bot.status}
+                size={32}
+                live
+                className={VOICE_PILL_AVATAR}
+              />
+              <span className="block min-w-0 truncate text-title text-foreground" dir="auto">
+                {bot.name}
+              </span>
+            </button>
+            <VoiceControls
+              voice={{
+                ...voice,
+                end: () => {
+                  dialog?.focus();
+                  voice.end();
+                },
+              }}
+              onResume={voice.resume}
             />
-            <span className="block min-w-0 truncate text-title text-foreground" dir="auto">
-              {bot.name}
-            </span>
-          </button>
-          <VoiceControls voice={voice} onResume={voice.resume} />
+          </div>
+          <TabStop onFocus={dialog && (() => dialog.focus())} />
         </div>
-      </div>
+      ) : null}
     </div>
   );
+}
+
+/** Around the pill while a dialog is open: Tab goes back to it, never to the page behind. */
+function TabStop({ onFocus }: { onFocus: (() => void) | undefined }) {
+  return onFocus ? (
+    // biome-ignore lint/a11y/noAriaHiddenOnFocusable: it only hands focus on, as Base UI's guards do.
+    <button type="button" aria-hidden="true" onFocus={onFocus} className="sr-only" />
+  ) : null;
 }
 
 export function VoiceControls({

@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   botPageFor,
   conversationAway,
-  conversationHidden,
   pageBotOf,
   panelSizeFor,
   threadJumpLocation,
@@ -114,42 +113,5 @@ describe("conversationAway", () => {
     ["Your turn beside the conversation", { yourTurn: { open: true, peek: "bot" } }, false],
   ])("with %s open", (_page, change, away) => {
     expect(conversationAway({ ...shown, ...change })).toBe(away);
-  });
-});
-
-describe("conversationHidden", () => {
-  const shown: Parameters<typeof conversationHidden>[0] = {
-    phone: false,
-    panels: { panelCoversColumn: false },
-    screen: { computerOpen: false },
-    control: { booting: false },
-    overlays: {
-      settingsOpen: false,
-      customizeOpen: false,
-      peerConversation: null,
-      mediaOpen: false,
-    },
-  };
-  const settings = { ...shown.overlays, settingsOpen: true };
-  const customize = { ...shown.overlays, customizeOpen: true };
-  const peer = { peerBotId: "b", peerBotName: "Beta" };
-
-  it.each([
-    ["nothing", {}, false],
-    ["a panel over the column", { panels: { panelCoversColumn: true } }, true],
-    ["the computer", { screen: { computerOpen: true } }, true],
-    ["the computer's boot screen", { control: { booting: true } }, true],
-    ["an exchange between bots", { overlays: { ...shown.overlays, peerConversation: peer } }, true],
-    [
-      "an image or a widget on the whole screen",
-      { overlays: { ...shown.overlays, mediaOpen: true } },
-      true,
-    ],
-    ["settings on a phone", { phone: true, overlays: settings }, true],
-    ["settings over a desktop window", { overlays: settings }, false],
-    ["Customize on a phone", { phone: true, overlays: customize }, true],
-    ["Customize over a desktop window", { overlays: customize }, false],
-  ])("with %s open", (_surface, change, hidden) => {
-    expect(conversationHidden({ ...shown, ...change })).toBe(hidden);
   });
 });

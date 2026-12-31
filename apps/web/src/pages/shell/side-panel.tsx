@@ -171,6 +171,10 @@ export function SidePanel({
                   </Button>
                 </div>
               </div>
+              <div
+                aria-hidden="true"
+                className="rk-voice-row shrink-0 lg:in-data-[size=default]:hidden xl:hidden"
+              />
               <div className="rk-scroll min-h-0 w-full flex-1 overflow-y-auto px-5 pb-5">
                 {panel === "computer" && active ? (
                   <ComputerPreview

@@ -170,6 +170,7 @@ export function CustomizeOverlay({
               {closeButton}
             </div>
           ) : null}
+          <div aria-hidden="true" className="rk-voice-row shrink-0 md:hidden" />
           <DialogHeader className="flex-row items-start justify-between px-8 pt-7">
             <DialogTitle className="text-2xl text-foreground">
               {section === null ? (

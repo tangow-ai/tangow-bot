@@ -186,6 +186,10 @@ export function BotPage({
           </Button>
         </div>
       </div>
+      <div
+        aria-hidden="true"
+        className="rk-voice-row shrink-0 lg:in-data-[size=default]:hidden xl:hidden"
+      />
       {detail?.kind === "instructions" || detail?.kind === "description" ? (
         <TextDetail key={detail.kind} page={page} kind={detail.kind} confirm={confirm} />
       ) : detail?.kind === "model" ? (

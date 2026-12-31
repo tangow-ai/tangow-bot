@@ -159,20 +159,6 @@ test("voice mode starts from the composer, mutes and ends from the header", asyn
   expect(await avatar.boundingBox()).toEqual(restingOnPhone);
   await expectRoomAround(page);
   await captureBothThemes(page, testInfo, "voice-pill-phone-long-name");
-
-  await page.locator('[data-slot="composer"] input[type="file"]').setInputFiles({
-    name: "dot.png",
-    mimeType: "image/png",
-    buffer: Buffer.from(DOT, "base64"),
-  });
-  await page.getByRole("button", { name: "Send", exact: true }).click();
-  const image = page.locator('[data-slot="image-stack"]');
-  await expect(image).toBeVisible();
-  await image.click();
-  await expect(page.getByRole("button", { name: "Close image preview" })).toBeVisible();
-  await expect.poll(async () => (await liveVoice(page)).connection).not.toBe("connected");
-  await page.keyboard.press("Escape");
-  await expect(pill.getByRole("button", { name: "Resume" })).toBeVisible();
 });
 
 test("voice mode pauses when it ends on its own, and resumes", async ({ page }, testInfo) => {
@@ -222,7 +208,10 @@ test("voice mode pauses when it ends on its own, and resumes", async ({ page }, 
 });
 
 function nearestToPill(page: Page) {
-  return page.getByTestId("voice-pill").evaluate((pill) => {
+  return page.getByTestId("voice-pill").evaluate(async (pill) => {
+    const dialogs = [...document.querySelectorAll('[role="dialog"]')];
+    const opening = dialogs.flatMap((dialog) => dialog.getAnimations());
+    await Promise.all(opening.map((animation) => animation.finished));
     const from = pill.getBoundingClientRect();
     const seen = [...document.querySelectorAll<HTMLElement>("button, a[href], h1, input, textarea")]
       .filter((element) => {
@@ -326,11 +315,17 @@ test("the voice follows the person out of its conversation and back", async ({
   expect(await liveVoice(page)).toEqual(listening);
   await captureBothThemes(page, testInfo, "detached-other-space");
 
-  await openUserSettings(page);
-  expect(await liveVoice(page)).toEqual(listening);
-  await captureBothThemes(page, testInfo, "detached-settings");
-  await page.keyboard.press("Escape");
-  await expect(page.getByTestId("user-settings")).toHaveCount(0);
+  for (const [section, shot] of [
+    [undefined, "settings"],
+    ["external-agents", "settings-agents"],
+  ] as const) {
+    await openUserSettings(page, section);
+    await expectPillClear(page, shot);
+    expect(await liveVoice(page)).toEqual(listening);
+    await captureBothThemes(page, testInfo, `detached-${shot}`);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("user-settings")).toHaveCount(0);
+  }
 
   await back.click();
   await expect(page).toHaveURL(new RegExp(chief!.id));
@@ -343,6 +338,15 @@ test("the voice follows the person out of its conversation and back", async ({
   await expect(detached).toBeVisible();
   await expectPillClear(page, "phone list");
   await captureBothThemes(page, testInfo, "detached-phone-list");
+  const settings = page.getByTestId("user-settings");
+  for (const section of [undefined, "memory", "usage", "external-agents"] as const) {
+    await openUserSettings(page, section);
+    await expect(settings.getByRole("heading").first()).toBeVisible();
+    await expectPillClear(page, `phone settings, ${section}`);
+    await captureBothThemes(page, testInfo, `detached-phone-settings-${section ?? "list"}`);
+    await page.keyboard.press("Escape");
+    await expect(settings).toHaveCount(0);
+  }
   await list.getByRole("button", { name: other }).click();
   await expect(page.getByPlaceholder(`Message ${other}`)).toBeVisible();
   await expect(disc).toHaveCount(0);
@@ -357,6 +361,185 @@ test("the voice follows the person out of its conversation and back", async ({
   await pill.getByRole("button", { name: "End voice" }).click();
   await expect(pill).toHaveCount(0);
   await expect.poll(async () => (await liveVoice(page)).connection).not.toBe("connected");
+});
+
+test("the pill stays above what covers the conversation, and leads back", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  await signUpWithVoice(page);
+  const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
+  const name = "Maximilien the Second of Montparnasse";
+  await rpc(page, "bots/update", { botId: chief!.id, name });
+  const peerId = await createNamedBot(page, "Ana");
+  await page.getByPlaceholder("Message Ana").fill("which city should I use?");
+  await page.keyboard.press("Enter");
+  await expect(page.getByPlaceholder("Type your answer")).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(() => localStorage.setItem("tangow.display-agent-steps", "1"));
+  await page.goto(`/app/${chief!.id}`);
+  await page.getByPlaceholder(`Message ${name}`).fill("Say hello");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("message-bot-bubble").first()).toBeVisible({ timeout: 30_000 });
+  const files: Record<string, string> = {
+    widget: Buffer.from("<h1>Trains to Lisbon</h1>").toString("base64"),
+    image: DOT,
+    notes: Buffer.from(`# Lisbon\n\n${"A line to read.\n\n".repeat(60)}`).toString("base64"),
+  };
+  await page.route("**/rpc/artifacts/get", (route) => {
+    const id = Object.keys(files).find((file) => route.request().postData()?.includes(file));
+    return route.fulfill({ json: { json: { contentBase64: files[id!] } } });
+  });
+  const blocks = [
+    { kind: "image", artifactId: "image", mimeType: "image/png", name: "dot.png" },
+    { kind: "widget", artifactId: "widget", title: "Trains" },
+    { kind: "file", artifactId: "notes", mimeType: "text/markdown", name: "notes.md", size: 900 },
+  ];
+  const showOwnThread = await showThread(
+    page,
+    [
+      {
+        id: "sent",
+        ts: at(1),
+        type: "bot.message.sent",
+        botId: chief!.id,
+        payload: {
+          to: { kind: "bot", botId: peerId, name: "Ana" },
+          text: "Which train?",
+          intent: "request",
+          hop: 1,
+          exchangeId: "sent",
+        },
+      },
+      { id: "files", ts: at(2), type: "bot.text", botId: chief!.id, payload: { blocks } },
+    ],
+    { run: null },
+  );
+
+  const pill = page.getByTestId("voice-pill");
+  const back = pill.getByRole("button", { name });
+  const detached = page.locator("[data-voice-detached]");
+  const panel = page.getByTestId("side-panel");
+  const listening = { connection: "connected", microphone: true };
+  const covers: [string, () => Promise<unknown>, Locator][] = [
+    [
+      "viewer",
+      () => page.locator('[data-slot="image-stack"]').click(),
+      page.getByRole("button", { name: "Close image preview" }),
+    ],
+    [
+      "widget",
+      () => page.getByRole("button", { name: "Open in full screen" }).click(),
+      page.getByRole("dialog", { name: "Trains" }),
+    ],
+    [
+      "reader",
+      () => page.getByRole("button", { name: "Preview notes.md" }).click(),
+      page.getByRole("dialog", { name: "notes.md" }),
+    ],
+    [
+      "peer",
+      () => page.getByTestId("peer-receipt-chip").getByRole("button").press("Enter"),
+      page.getByTestId("peer-conversation-view"),
+    ],
+  ];
+  await page.getByTestId("open-voice").click();
+  await expect.poll(() => liveVoice(page)).toEqual(listening);
+
+  for (const [size, width, height] of [
+    ["", 1280, 720],
+    ["-row", 1024, 720],
+    ["-phone", 390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    for (const [cover, open, opened] of covers) {
+      await open();
+      await expect(opened).toBeVisible();
+      await expect(back).toBeVisible();
+      await expectPillClear(page, `${cover}, ${width} wide`);
+      await captureBothThemes(page, testInfo, `detached-cover-${cover}${size}`);
+      await page.keyboard.press("Escape");
+      await expect(opened).toHaveCount(0);
+      await expect(detached).toHaveCount(0);
+    }
+    if (width !== 1024) {
+      await page.getByTestId("open-settings-panel").click();
+      await panel.getByRole("tab", { name: "Activity" }).click();
+      if (width === 390) {
+        await expectPillClear(page, "bot page on a phone");
+        await captureBothThemes(page, testInfo, "detached-cover-bot-page-phone");
+      }
+      await panel.getByTestId("activity-run").first().click();
+      const run = page.getByTestId("session-view");
+      await expect(run).toBeVisible();
+      await expectPillClear(page, `run view, ${width} wide`);
+      await captureBothThemes(page, testInfo, `detached-cover-run${size}`);
+      await back.focus();
+      await page.keyboard.press("Escape");
+      await expect(run).toHaveCount(0);
+      await expect(panel).toHaveAttribute("data-panel", "bot");
+      if (width === 390) await back.click();
+      else await panel.getByRole("button", { name: "Close panel" }).click();
+      await expect(panel).toHaveAttribute("data-panel", "closed");
+    }
+    expect(await liveVoice(page)).toEqual(listening);
+  }
+
+  const [, openViewer, close] = covers[0]!;
+  await openViewer();
+  await close.focus();
+  await page.keyboard.press("Tab");
+  await expect(back).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(close).toBeFocused();
+  await pill.getByRole("button", { name: "End voice" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("dialog")).toBeFocused();
+  await back.click();
+  await expect(close).toHaveCount(0);
+  await expect(detached).toHaveCount(0);
+  expect(await liveVoice(page)).toEqual(listening);
+
+  await showOwnThread();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByRole("tab", { name: "Your turn" }).click();
+  await page.getByTestId("your-turn-open").click();
+  await expect(page.getByTestId("close-beside-thread")).toBeVisible();
+  await expectPillClear(page, "beside Your turn");
+  await captureBothThemes(page, testInfo, "detached-beside-your-turn");
+  await page.setViewportSize({ width: 900, height: 720 });
+  await expectPillClear(page, "beside Your turn, narrowed");
+  const thread = page.getByTestId("conversation-column").locator(".rk-thread-mask");
+  await expect(thread).toHaveCSS("padding-top", "140px");
+  await captureBothThemes(page, testInfo, "detached-beside-your-turn-900");
+
+  const version = { id: "image", messageId: "files", size: 90, createdAt: at(2) };
+  const object = {
+    ...version,
+    name: "dot.png",
+    mimeType: "image/png",
+    botId: chief!.id,
+    botName: name,
+    groupId: null,
+    isWidget: false,
+    versions: [version, { ...version, id: "image-1", createdAt: at(1) }],
+  };
+  await page.route("**/rpc/artifacts/list", (route) => route.fulfill({ json: { json: [object] } }));
+  await page.getByRole("tab", { name: "Library" }).click();
+  for (const width of [1280, 900]) {
+    await page.setViewportSize({ width, height: 720 });
+    await page.getByTestId("library-card").click();
+    await expect(close).toBeVisible();
+    await expectPillClear(page, `an image of the Library, ${width} wide`);
+    await captureBothThemes(page, testInfo, `detached-cover-library-image-${width}`);
+    await page.keyboard.press("Escape");
+    await expect(close).toHaveCount(0);
+  }
+
+  expect(await liveVoice(page)).toEqual(listening);
+  await page.evaluate(() => document.documentElement.requestFullscreen());
+  await expect.poll(async () => (await liveVoice(page)).connection).not.toBe("connected");
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(pill.getByRole("button", { name: "Resume" })).toBeVisible();
 });
 
 test("the detached pill floats over a scrolled conversation", async ({ page }, testInfo) => {

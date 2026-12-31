@@ -269,7 +269,7 @@ export function SettingsOverlay({
 
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             {section === "external-agents" ? null : phoneHeader ? (
-              <div className="relative flex h-15 shrink-0 items-center px-4 pt-4">
+              <div className="relative flex h-15 shrink-0 items-center px-4 pt-4 in-data-voice-detached:pt-0">
                 {section ? (
                   <Button
                     ref={nightApps ? appsBack : back}
@@ -311,6 +311,9 @@ export function SettingsOverlay({
                 {closeButton}
               </div>
             ) : null}
+            {section === "external-agents" ? null : (
+              <div aria-hidden="true" className="rk-voice-row shrink-0 md:hidden" />
+            )}
             {phoneHeader || section === "external-agents" ? null : (
               <div className="flex items-start justify-between gap-4 px-6 pt-6 sm:px-8 sm:pt-7">
                 {nightApps ? (

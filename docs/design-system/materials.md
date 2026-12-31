@@ -113,8 +113,9 @@ passing under it.
   actions sit in a 36 px `control` capsule. Chrome icons are full ink.
 - Voice away from its bot: the header's 36 px pill, 356 wide at most, on
   the same `rk-glass-control`, at one place on every page of the shell. It is centred in the
-  header's row, and takes the row under it where that one is too narrow. The shell marks itself
-  `data-voice-detached`, and what lies there starts lower or stops 16 before it.
+  header's row, and takes the row under it where that one is too narrow. The document is marked
+  `data-voice-detached`, and what lies there starts lower or stops 16 before it. It stays above
+  every dialog, which stands in the room under its lower row.
 - Composer: `control`, at least 48 high, radius 24, the column's width,
   floating 20 above the window's bottom edge. iPhone: a 48 pill beside a
   separate 48 × 48 attach button, 34 above the bottom. The mic stays in it.
