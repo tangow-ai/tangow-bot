@@ -151,6 +151,15 @@ it.each(["remove", "archive"] as const)(
   },
 );
 
+it("keeps the session open when another bot is removed", async () => {
+  const { prisma, open, say, close, liveVoice } = await setup();
+  await open();
+  liveVoice.endForBot("another-bot");
+  say("Check my list");
+  await vi.waitFor(async () => expect(await prisma.run.count()).toBe(1));
+  expect(close).not.toHaveBeenCalled();
+});
+
 it("closes the provider when the app disconnects", async () => {
   const { open, controller, close } = await setup();
   const stream = await open();
