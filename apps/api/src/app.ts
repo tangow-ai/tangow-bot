@@ -47,6 +47,7 @@ import {
   InMemoryJobQueue,
   InMemoryRealtimeFanout,
   IntegrationProviderSettings,
+  importPushTokens,
   isComposioEnabled,
   isMessagingSurfaceEnabled,
   LocalAgentHomeStore,
@@ -188,6 +189,9 @@ export async function createApp(
     },
     update: {},
   });
+  if (!deploymentSettings.pushTokensImported) {
+    await importPushTokens(prisma, env.dataDir);
+  }
   if (!deploymentSettings.signupPolicyInitialized) {
     // Older versions created this row with schema defaults even though auth
     // still enforced the environment policy. Copy that effective policy once
@@ -304,7 +308,7 @@ export async function createApp(
   const connector = stack.destination;
   await connector.start();
   integrationSettings.warmDirectories();
-  const notifications = new ExpoPushProvider(env.dataDir);
+  const notifications = new ExpoPushProvider(prisma);
   const auth = createAuth(prisma, {
     secret: env.authSecret,
     baseURL: env.authUrl,
@@ -572,7 +576,7 @@ export async function createApp(
     }
     const { matched, response } = await rpc.handle(c.req.raw, {
       prefix: "/rpc",
-      context: { actor, signal: c.req.raw.signal },
+      context: { actor, authSessionId: session?.session.id, signal: c.req.raw.signal },
     });
     if (matched) return c.newResponse(response.body, response);
     await next();
