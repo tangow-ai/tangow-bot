@@ -229,16 +229,17 @@ export type HarnessAuthState = z.infer<typeof HarnessAuthStateSchema>;
 
 const maxSdpOfferBytes = 64 * 1024;
 
+export const LiveVoiceInputSchema = z.strictObject({
+  botId: Id,
+  sdpOffer: z
+    .string()
+    .min(1)
+    .refine((offer) => new TextEncoder().encode(offer).byteLength <= maxSdpOfferBytes),
+});
+export type LiveVoiceInput = z.infer<typeof LiveVoiceInputSchema>;
+
 export const liveVoiceContract = oc
-  .input(
-    z.strictObject({
-      botId: Id,
-      sdpOffer: z
-        .string()
-        .min(1)
-        .refine((offer) => new TextEncoder().encode(offer).byteLength <= maxSdpOfferBytes),
-    }),
-  )
+  .input(LiveVoiceInputSchema)
   .output(eventIterator(LiveVoiceStreamEventSchema));
 
 export const appContract = {

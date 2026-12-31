@@ -22,6 +22,7 @@ describe("live voice stream", () => {
     for (const event of [
       { type: "ready" },
       { type: "ended" },
+      { type: "ended", reason: "untrusted provider text" },
       { type: "request", text: "private" },
     ]) {
       expect(LiveVoiceStreamEventSchema.safeParse(event).success).toBe(false);

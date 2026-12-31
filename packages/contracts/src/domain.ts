@@ -1367,7 +1367,7 @@ export type VoiceCredential = z.infer<typeof VoiceCredentialSchema>;
 export const LiveVoiceStreamEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ready"), sdpAnswer: z.string().min(1) }),
   z.object({ type: z.literal("heartbeat") }),
-  z.object({ type: z.literal("ended"), reason: z.string().min(1) }),
+  z.object({ type: z.literal("ended"), reason: z.enum(["idle", "limit", "replaced", "failure"]) }),
 ]);
 export type LiveVoiceStreamEvent = z.infer<typeof LiveVoiceStreamEventSchema>;
 
