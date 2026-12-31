@@ -259,13 +259,15 @@ export function ProvidersSettings({
                         <span className="block truncate text-[15px] text-foreground">
                           {entry.name}
                         </span>
-                        <span className="mt-0.5 block text-[12px] text-muted-foreground/80">
-                          {entry.transcribe ? (
-                            <Trans>Speak + transcribe</Trans>
-                          ) : (
-                            <Trans>Speak only</Trans>
-                          )}
-                        </span>
+                        {entry.synthesize === false ? null : (
+                          <span className="mt-0.5 block text-[12px] text-muted-foreground/80">
+                            {entry.transcribe ? (
+                              <Trans>Speak + transcribe</Trans>
+                            ) : (
+                              <Trans>Speak only</Trans>
+                            )}
+                          </span>
+                        )}
                       </span>
                       {entry.connected ? (
                         <span className="text-[12px] text-success">

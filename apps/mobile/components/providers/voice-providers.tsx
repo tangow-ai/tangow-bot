@@ -7,7 +7,7 @@ import { useI18n } from "../../lib/i18n";
 import { native, useThemedStyles } from "../../lib/native";
 import { createProvidersStyles } from "./styles";
 
-type VoiceCatalogEntry = { id: string; name: string; transcribe: boolean };
+type VoiceCatalogEntry = { id: string; name: string; transcribe: boolean; synthesize?: boolean };
 type VoiceCredential = { id: string; provider: string };
 
 /** Voice keys: one list of providers, and the key form of the one picked while `active`. */
@@ -111,9 +111,11 @@ export function VoiceProviders({
             >
               <View style={styles.providerCopy}>
                 <Text style={styles.providerName}>{entry.name}</Text>
-                <Text style={styles.secondary}>
-                  {entry.transcribe ? t("Speak + transcribe") : t("Speak only")}
-                </Text>
+                {entry.synthesize === false ? null : (
+                  <Text style={styles.secondary}>
+                    {entry.transcribe ? t("Speak + transcribe") : t("Speak only")}
+                  </Text>
+                )}
               </View>
               {entry.connected ? <Text style={styles.connected}>{t("Connected")}</Text> : null}
             </Pressable>

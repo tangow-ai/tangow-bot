@@ -17,7 +17,7 @@ A second connection to the same session is refused while the app is attached (me
 
 ## 2. The adapter
 
-`packages/adapters/src/gemini-live-connection.ts` opens and ends a session. `gemini-live.ts` maps the events and carries the answers. Everything specific to the provider stays in these two files. They use `fetch`, and no SDK. The instructions are `liveVoiceInstructions`, unchanged.
+`packages/adapters/src/gemini-live-connection.ts` opens and ends a session. `gemini-live.ts` maps the events and carries the answers. `gemini-voice.ts` is the `VoiceProvider`, and checks a key before it is saved. Everything specific to the provider stays in these three files. They use `fetch`, and no SDK. The instructions are `liveVoiceInstructions`, unchanged.
 
 ### Opening
 
@@ -191,15 +191,15 @@ The app must know this before it makes the offer, so `voice.status` gains `relay
 Today the last key saved becomes the default for dictation and read-aloud. Gemini Live has no separate speech synthesis here, so saving its key would break both.
 
 - `synthesize` and `listVoices` become optional on `VoiceProvider`, as `transcribe` is.
-- The catalog entry gains a public `synthesize`. A key for a provider without it is saved with no preference row, so the default does not change. `voice.setVoice` refuses it, and `voice.voices` returns an empty list.
+- The catalog entry gains a public, optional `synthesize`. An entry without the field can speak, so an app and a server of different ages still agree. A key for a provider without it is saved with no preference row, so the default does not change. `voice.setVoice` refuses it, and `voice.voices` returns an empty list.
 - The web and mobile screens that choose a voice leave out such a provider. Connections stops labelling it "Speak only".
-- `verify` reads the list of models with the key. It proves that the key is valid. Slice 3 also makes it check that the list holds the live model.
-- `findLiveVoice` stops reading the default. It returns the newest key whose provider is live by key, or else the subscription that the catalog names.
+- `verify` reads the list of models with the key. A key is saved only if the list holds the live model. Otherwise the person reads the existing "That key was rejected."
+- `findLiveVoice` stops reading the default. It returns the subscription that the catalog names, or else the newest key whose provider is live by key.
 - The entry is `{ id: "gemini", name: "Gemini", description, transcribe: false, synthesize: false, live: { key: true, relay: true } }`.
 
 A person who has only a Gemini key gets `configured: false, live: true`. This is the state that a person with only ChatGPT already has, so the app keeps dictation on the device.
 
-A person who talks through ChatGPT and saves a Gemini key moves to Gemini. Until Settings offers a choice, only disconnecting the key moves them back.
+A person who talks through ChatGPT and saves a Gemini key stays on ChatGPT until Settings offers a choice. A key that may be billed must not silently replace a paid subscription, with no way back if the key fails.
 
 The server never uses a deployment key for live voice.
 
@@ -249,10 +249,6 @@ Slice 5 is the only one that a person can see. A real session with a microphone 
 - The route has its own limit on the size of a body. Today a body of up to 16 MiB is parsed before a schema refuses it.
 - The app tells the server when its connection to the provider closes without a warning.
 
-**Slice 3 must also settle this:** a key is saved only if it has access to the live model. `verify` already reads the list of models.
-
-**Open question for the maintainer, not decided here:** should saving a Gemini key move live voice from the ChatGPT sign-in to a key that is billed, and what happens when that key fails? Section 4 describes the simplest behavior, not a decision.
-
 ## 7. Offline tests
 
 - **Conformance.** The shared suite runs against `gemini-live.ts`, with the relay in place of a socket and a simulated connection.
@@ -260,7 +256,7 @@ Slice 5 is the only one that a person can see. A real session with a microphone 
 - **The adapter.** The fixture, small talk before a request, a call with no new words and its answer, a waiting phrase before the call, two sentences before one call, a call while a sentence is open, an interruption, a reconnection warning, and every error and log line searched for the key, the token, the session id, the SDP and the words.
 - **The request loop.** A turn, a waiting phrase and then the request write one message.
 - **The relay.** Another person, an old `relayId`, a call that is too large, a call after the end, and order. `voice/relay` joins the anonymous-caller test beside `voice/live`.
-- **The catalog.** Dictation and read-aloud are the same before and after a Gemini key is saved.
+- **The catalog.** Dictation and read-aloud are the same before and after a key without synthesis is saved. The choice of the live provider is tested with a subscription, a key, both and neither.
 
 The fixture is written by hand from measured event shapes. It holds invented phrases and no key, token or session id.
 
@@ -269,5 +265,6 @@ The fixture is written by hand from measured event shapes. It holds invented phr
 - A real microphone, echo, a mobile network and the cost.
 - What the voice says after the fixed answer to a call without new words.
 - Other languages than French.
+- Whether the list of models always names the live model for a key that can use it.
 - Whether an answer is spoken when it arrives more than 40 seconds after the call. At 40 seconds it was, 4 times out of 4.
 - An answer that arrives while the voice fills the wait was spoken 8.2 seconds late once in three trials, and the person's next request got no call.

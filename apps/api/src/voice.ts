@@ -13,7 +13,7 @@ import {
   subscriptionToken,
   voiceCatalogEntry,
 } from "@tangow/adapters";
-import type { Actor, VoiceCredential, VoiceStatus } from "@tangow/contracts";
+import type { Actor, VoiceCatalogEntry, VoiceCredential, VoiceStatus } from "@tangow/contracts";
 import { liveVoiceInstructions, toUtterances } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
 import {
@@ -52,24 +52,33 @@ export function voiceContext(actor: Actor, signal?: AbortSignal): AdapterContext
   };
 }
 
-export function catalogEntry(provider: string) {
+export function catalogEntry(provider: string): VoiceCatalogEntry | undefined {
   return voiceCatalogEntry(provider);
+}
+
+export function canSpeak(provider: string) {
+  return catalogEntry(provider)?.synthesize !== false;
 }
 
 type VoiceScope = Pick<Actor, "userId" | "spaceId">;
 
 /** The live voice a person can open with their own key or sign-in. Reads no secret. */
-export async function findLiveVoice({ prisma }: Pick<VoiceDeps, "prisma">, scope: VoiceScope) {
+export async function findLiveVoice(
+  { prisma }: Pick<VoiceDeps, "prisma">,
+  scope: VoiceScope,
+): Promise<{ provider: string; subscription?: string } | null> {
   const catalog = listVoiceCatalog();
-  const cred = await findDefaultVoiceCredential(prisma, scope);
-  const keyed = catalog.find(({ id, live }) => id === cred?.provider && live?.key);
-  if (keyed) return { provider: keyed.id };
   for (const { id, live } of catalog) {
     const subscription = live?.subscription;
     if (subscription && (await findModelCredential(prisma, scope, subscription)))
       return { provider: id, subscription };
   }
-  return null;
+  const keyed = catalog.filter(({ live }) => live?.key).map(({ id }) => id);
+  return prisma.userVoiceCredential.findFirst({
+    where: { userId: scope.userId, provider: { in: keyed } },
+    orderBy: newestVoiceCredentialOrder,
+    select: { provider: true },
+  });
 }
 
 export async function openLiveVoice(
@@ -193,10 +202,11 @@ export async function persistVoiceCredential(
   if (!verified.ok) {
     throw new ORPCError("BAD_REQUEST", { message: verified.message ?? "That key was rejected." });
   }
+  const speaks = canSpeak(input.provider);
   let voiceId = input.voiceId?.trim() ?? "";
-  if (!voiceId) {
-    const voices = await provider.listVoices(input.plaintext, voiceContext(actor, input.signal));
-    voiceId = voices[0]?.id ?? "";
+  if (speaks && !voiceId) {
+    const voices = await provider.listVoices?.(input.plaintext, voiceContext(actor, input.signal));
+    voiceId = voices?.[0]?.id ?? "";
   }
   const stored = await deps.secrets.put(input.plaintext, voiceContext(actor, input.signal));
   const cred = await withSerializableRetry(() =>
@@ -238,8 +248,8 @@ export async function persistVoiceCredential(
               },
             })
           : null;
-        const selectedVoiceId = voiceId || previousPreference?.voiceId || "";
-        await selectSpaceVoicePreference(tx, actor, credential.id, selectedVoiceId);
+        const selectedVoiceId = speaks ? voiceId || previousPreference?.voiceId || "" : "";
+        if (speaks) await selectSpaceVoicePreference(tx, actor, credential.id, selectedVoiceId);
         if (existing) {
           await deleteUnreferencedCredentialSecret(tx, {
             credentialKind: "voice",
@@ -247,7 +257,7 @@ export async function persistVoiceCredential(
             secretId: existing.secretId,
           });
         }
-        return { ...credential, isDefault: true, voiceId: selectedVoiceId };
+        return { ...credential, isDefault: speaks, voiceId: selectedVoiceId };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     ),
@@ -320,6 +330,7 @@ export async function synthesizeVoice(
     throw new ORPCError("BAD_REQUEST", { message: "That utterance is too long to speak." });
   }
   const provider = createVoiceProvider(target.cred.provider);
+  if (!provider.synthesize) throw new NoVoiceConfigured("key");
   return provider.synthesize(
     {
       text,
