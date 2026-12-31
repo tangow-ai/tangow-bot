@@ -104,9 +104,21 @@ if (args[0] === "auth") {
   const helperTask = ["Check with a helper.", "Check earlier work.", "trains"].some((part) =>
     input.includes(part),
   );
-  assert.equal(option("--model"), helperTask ? "opus" : "haiku");
+  const formTask = input.includes("Fill in the form");
+  if (!formTask) assert.equal(option("--model"), helperTask ? "opus" : "haiku");
   let result = "Done.";
-  if (input.includes("Check earlier work.")) {
+  if (input.includes("Fill in the form by hand.")) {
+    const look = listed.includes("computer_observe") && (await call("computer_observe", {}));
+    result = JSON.stringify({ listed, saw: look ? look.content.map((part) => part.type) : [] });
+  } else if (formTask) {
+    await call("run_subagent", {
+      category: "everyday",
+      name: "Form",
+      helper: "computer-use",
+      task: "Fill in the form by hand.",
+    });
+    await call("message_user", { message: JSON.stringify(listed) });
+  } else if (input.includes("Check earlier work.")) {
     await call("search_runs", { query: "earlier" });
     // A response that reaches no Tangow tool, as when the CLI rejects a call itself: the next
     // request goes out right away.
