@@ -42,7 +42,7 @@ size carries the height or the square.
 `consequential` prefixes a 13 px lock and sets `data-consequential="true"`, so
 an action that cannot be taken back reads as one before it is pressed. The size
 also decides the press: a capsule settles to 0.96, a round control to 0.94.
-Every variant focuses on `ring`. An answer carries a ring (`quickReply`,
+Every variant focuses on `ring` and dims to 50% when disabled, also when `focusableWhenDisabled` keeps it in reach. An answer carries a ring (`quickReply`,
 `OptionTile`); a command is filled (`capsule`, `capsuleSecondary`).
 
 Do: `<Button variant="capsule" size="capsule">{t\`Allow once\`}</Button>`.

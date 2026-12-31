@@ -2474,7 +2474,7 @@ msgstr "Emails to invite"
 msgid "End call"
 msgstr "End call"
 
-#: src/pages/shell/voice-pill.tsx:36
+#: src/pages/shell/voice-pill.tsx:63
 msgid "End voice"
 msgstr "End voice"
 
@@ -3289,7 +3289,7 @@ msgstr "Move to"
 msgid "Mute"
 msgstr "Mute"
 
-#: src/pages/shell/voice-pill.tsx:20
+#: src/pages/shell/voice-pill.tsx:41
 msgid "Mute microphone"
 msgstr "Mute microphone"
 
@@ -4095,6 +4095,10 @@ msgstr "Restoring your workspace"
 #: src/pages/shell/thread-row.tsx:390
 msgid "Result"
 msgstr "Result"
+
+#: src/pages/shell/voice-pill.tsx:32
+msgid "Resume"
+msgstr "Resume"
 
 #: src/pages/BotContextMenu.tsx:168
 msgid "Resume notifications"

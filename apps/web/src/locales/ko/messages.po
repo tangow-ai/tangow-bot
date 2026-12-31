@@ -2474,7 +2474,7 @@ msgstr ""
 msgid "End call"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:36
+#: src/pages/shell/voice-pill.tsx:63
 msgid "End voice"
 msgstr "음성 종료"
 
@@ -3289,7 +3289,7 @@ msgstr "섹션으로 이동"
 msgid "Mute"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:20
+#: src/pages/shell/voice-pill.tsx:41
 msgid "Mute microphone"
 msgstr "마이크 음소거"
 
@@ -4095,6 +4095,10 @@ msgstr ""
 #: src/pages/shell/thread-row.tsx:390
 msgid "Result"
 msgstr ""
+
+#: src/pages/shell/voice-pill.tsx:32
+msgid "Resume"
+msgstr "다시 시작"
 
 #: src/pages/BotContextMenu.tsx:168
 msgid "Resume notifications"

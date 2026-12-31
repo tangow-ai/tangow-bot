@@ -41,6 +41,7 @@ export function ThreadHeader({
   onOpenBotPage,
   refreshThread,
   liveVoice,
+  onResumeVoice,
   onVoice,
   voiceButtonRef,
   disabled,
@@ -58,6 +59,7 @@ export function ThreadHeader({
   onOpenBotPage: (view: BotPageView) => void;
   refreshThread: (id: string, signal?: AbortSignal) => Promise<ThreadSnapshot>;
   liveVoice?: LiveVoice | null;
+  onResumeVoice?: () => void;
   /** 1:1 conversations only — a group has no call, only the composer's dictation. */
   onVoice?: () => void;
   voiceButtonRef?: RefObject<HTMLButtonElement | null>;
@@ -161,7 +163,9 @@ export function ThreadHeader({
               />
             ) : null}
           </button>
-          {liveVoice ? <VoiceControls voice={liveVoice} /> : null}
+          {liveVoice ? (
+            <VoiceControls voice={liveVoice} onResume={onResumeVoice} resumeDisabled={disabled} />
+          ) : null}
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">

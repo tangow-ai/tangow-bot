@@ -5,7 +5,7 @@ import { cva } from "class-variance-authority";
 import { Lock } from "lucide-react";
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 data-disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -21,9 +21,9 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
         // Quiet — see docs/design-system.md. Pair each one with its matching `size`.
         capsule:
-          "rounded-full bg-primary px-3.75 text-capsule font-medium text-primary-foreground duration-(--duration-hover) ease-quiet hover:opacity-85",
+          "rounded-full bg-primary px-3.75 text-capsule font-medium text-primary-foreground duration-(--duration-hover) ease-quiet hover:opacity-85 data-disabled:hover:opacity-50",
         capsuleSecondary:
-          "rounded-full bg-secondary px-3.75 text-capsule font-normal text-foreground duration-(--duration-hover) ease-quiet hover:opacity-85",
+          "rounded-full bg-secondary px-3.75 text-capsule font-normal text-foreground duration-(--duration-hover) ease-quiet hover:opacity-85 data-disabled:hover:opacity-50",
         tertiary:
           "rounded-full bg-transparent px-3 text-capsule font-normal text-muted-foreground duration-(--duration-hover) ease-quiet hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground",
         quickReply:
@@ -31,7 +31,7 @@ const buttonVariants = cva(
         roundIcon:
           "rounded-full bg-transparent p-0 text-muted-foreground duration-(--duration-hover) ease-quiet hover:bg-accent hover:text-foreground",
         roundIconSecondary:
-          "rounded-full bg-secondary p-0 text-foreground duration-(--duration-hover) ease-quiet hover:opacity-85",
+          "rounded-full bg-secondary p-0 text-foreground duration-(--duration-hover) ease-quiet hover:opacity-85 data-disabled:hover:opacity-50",
       },
       size: {
         default:
