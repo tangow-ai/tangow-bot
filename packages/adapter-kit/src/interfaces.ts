@@ -412,6 +412,11 @@ export class LiveVoiceError extends Error {
 export interface LiveVoiceSession {
   sdpAnswer: string;
   events: AsyncIterable<LiveVoiceEvent>;
+  /**
+   * Present when only the app is connected to the provider: the app then carries every message.
+   * A person can modify their app, so what it hands over is untrusted.
+   */
+  relay?: { toApp: AsyncIterable<string>; receive(message: string): void };
   answer(requestId: string, text: string): Promise<void>;
   close(): Promise<void>;
 }
