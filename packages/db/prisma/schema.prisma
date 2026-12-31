@@ -29,6 +29,7 @@ model User {
   nightStartedAt              DateTime?
   nightEndedAt                DateTime?
   nightFailed                 Boolean                      @default(false)
+  nightFailedBotIds           String[]                     @default([])
   tidiedHash                  String?
   memoryModelProvider         String?
   memoryModelId               String?

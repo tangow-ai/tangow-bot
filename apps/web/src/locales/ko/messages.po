@@ -299,7 +299,7 @@ msgstr ""
 msgid "{days, plural, one {Expires in # day} other {Expires in # days}}"
 msgstr ""
 
-#: src/pages/model-settings/memory-model-setting.tsx:114
+#: src/pages/model-settings/memory-model-setting.tsx:116
 msgid "{enabled} of {total}"
 msgstr "{total}개 중 {enabled}개"
 
@@ -374,7 +374,7 @@ msgstr ""
 msgid "{what} · paused"
 msgstr "{what} · 일시 중지됨"
 
-#: src/pages/quick-bar/QuickBarPage.tsx:255
+#: src/pages/quick-bar/QuickBarPage.tsx:257
 #: src/pages/shell/transcript.tsx:469
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} 작업 중"
@@ -439,7 +439,7 @@ msgid "Access token"
 msgstr "액세스 토큰"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/SettingsOverlay.tsx:106
+#: src/pages/SettingsOverlay.tsx:108
 msgid "Account"
 msgstr "계정"
 
@@ -502,7 +502,7 @@ msgstr "실제 크기"
 #: src/pages/PluginsOverlay.tsx:72
 #: src/pages/ScratchpadSection.tsx:196
 #: src/pages/shell/message-cards.tsx:201
-#: src/pages/VaultSettingsPanel.tsx:212
+#: src/pages/VaultSettingsPanel.tsx:215
 msgid "Add"
 msgstr "추가"
 
@@ -522,7 +522,7 @@ msgstr "이 일회성 실행의 시간을 추가하세요."
 msgid "Add a schedule, webhook, GitHub, or message trigger"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:689
+#: src/pages/VaultSettingsPanel.tsx:706
 msgid "Add a website"
 msgstr "웹사이트 추가"
 
@@ -599,13 +599,13 @@ msgid "Agents"
 msgstr "에이전트"
 
 #: src/pages/KnowledgeSection.tsx:477
-#: src/pages/model-settings/memory-model-setting.tsx:114
+#: src/pages/model-settings/memory-model-setting.tsx:116
 #: src/pages/usage-settings.tsx:103
 msgid "All"
 msgstr "전체"
 
 #. placeholder {0}: view.counts.all
-#: src/pages/VaultSettingsPanel.tsx:170
+#: src/pages/VaultSettingsPanel.tsx:173
 msgid "All {0}"
 msgstr "전체 {0}"
 
@@ -613,9 +613,9 @@ msgstr "전체 {0}"
 #: src/pages/VaultBotPicker.tsx:44
 #: src/pages/VaultBotPicker.tsx:47
 #: src/pages/VaultRecordDialog.tsx:213
-#: src/pages/VaultSettingsPanel.tsx:267
-#: src/pages/VaultSettingsPanel.tsx:400
-#: src/pages/VaultSettingsPanel.tsx:405
+#: src/pages/VaultSettingsPanel.tsx:270
+#: src/pages/VaultSettingsPanel.tsx:406
+#: src/pages/VaultSettingsPanel.tsx:411
 msgid "All bots"
 msgstr ""
 
@@ -682,7 +682,7 @@ msgstr "이 도구 항상 허용"
 msgid "Always allowed"
 msgstr "항상 허용됨"
 
-#: src/pages/VaultEnvironmentSecretDialog.tsx:191
+#: src/pages/VaultEnvironmentSecretDialog.tsx:192
 msgid "An environment secret with this name already exists."
 msgstr ""
 
@@ -720,7 +720,7 @@ msgstr "응답: {answer}"
 msgid "Anthropic API key"
 msgstr "Anthropic API 키"
 
-#: src/pages/VaultEnvironmentSecretDialog.tsx:158
+#: src/pages/VaultEnvironmentSecretDialog.tsx:159
 msgid "Anyone in this space who uses the selected bots can use this value."
 msgstr ""
 
@@ -736,13 +736,13 @@ msgstr "API가 다시 작동하지만 업데이트가 완료되지 않았습니�
 #: src/pages/onboarding-integrations.tsx:148
 #: src/pages/Onboarding.tsx:342
 #: src/pages/ProvidersSettings.tsx:296
-#: src/pages/VaultSettingsPanel.tsx:218
-#: src/pages/VaultSettingsPanel.tsx:292
+#: src/pages/VaultSettingsPanel.tsx:221
+#: src/pages/VaultSettingsPanel.tsx:295
 msgid "API key"
 msgstr "API 키"
 
 #. placeholder {0}: view.counts.api
-#: src/pages/VaultSettingsPanel.tsx:171
+#: src/pages/VaultSettingsPanel.tsx:174
 msgid "API keys {0}"
 msgstr "API 키 {0}"
 
@@ -782,11 +782,11 @@ msgstr "채팅에서 승인하거나, 취소하려면 아니요라고 말해 주
 msgid "Approve this server to let your agent use its tools."
 msgstr "이 서버를 승인하면 Bot이 제공되는 도구를 사용할 수 있습니다."
 
-#: src/pages/model-settings/memory-model-setting.tsx:111
+#: src/pages/model-settings/memory-model-setting.tsx:113
 msgid "Apps"
 msgstr "앱"
 
-#: src/pages/SettingsOverlay.tsx:154
+#: src/pages/SettingsOverlay.tsx:156
 msgid "Apps read at night"
 msgstr "밤에 읽는 앱"
 
@@ -945,8 +945,8 @@ msgstr "뒤로"
 msgid "Back to all usage"
 msgstr ""
 
-#: src/pages/SettingsOverlay.tsx:284
-#: src/pages/SettingsOverlay.tsx:327
+#: src/pages/SettingsOverlay.tsx:286
+#: src/pages/SettingsOverlay.tsx:329
 msgid "Back to Memory"
 msgstr "메모리로 돌아가기"
 
@@ -1044,7 +1044,7 @@ msgstr "연결할 Bot"
 #: src/pages/usage-settings.tsx:68
 #: src/pages/VaultBotPicker.tsx:37
 #: src/pages/VaultRecordDialog.tsx:211
-#: src/pages/VaultSettingsPanel.tsx:475
+#: src/pages/VaultSettingsPanel.tsx:483
 msgid "Bots"
 msgstr ""
 
@@ -1058,7 +1058,7 @@ msgstr "봇 작업 중"
 
 #: src/pages/VaultRecordDialog.tsx:381
 #: src/pages/VaultRecordDialog.tsx:468
-#: src/pages/VaultSettingsPanel.tsx:755
+#: src/pages/VaultSettingsPanel.tsx:772
 msgid "Bots read this to know when to use this entry"
 msgstr "봇은 이 내용을 읽고 이 항목을 언제 사용할지 판단합니다"
 
@@ -1110,10 +1110,10 @@ msgstr "서버에 연결할 수 없습니다."
 #: src/pages/shell/dialogs.tsx:539
 #: src/pages/shell/dialogs.tsx:592
 #: src/pages/shell/dialogs.tsx:649
-#: src/pages/VaultEnvironmentSecretDialog.tsx:180
-#: src/pages/VaultEnvironmentSecretDialog.tsx:194
+#: src/pages/VaultEnvironmentSecretDialog.tsx:181
+#: src/pages/VaultEnvironmentSecretDialog.tsx:195
 #: src/pages/VaultRecordDialog.tsx:496
-#: src/pages/VaultSettingsPanel.tsx:793
+#: src/pages/VaultSettingsPanel.tsx:810
 msgid "Cancel"
 msgstr "취소"
 
@@ -1136,8 +1136,8 @@ msgid "Cancelled"
 msgstr "취소됨"
 
 #: src/pages/VaultRecordDialog.tsx:80
-#: src/pages/VaultSettingsPanel.tsx:229
-#: src/pages/VaultSettingsPanel.tsx:277
+#: src/pages/VaultSettingsPanel.tsx:232
+#: src/pages/VaultSettingsPanel.tsx:280
 msgid "Card"
 msgstr "카드"
 
@@ -1147,7 +1147,7 @@ msgid "Card number"
 msgstr "카드 번호"
 
 #. placeholder {0}: view.counts.card
-#: src/pages/VaultSettingsPanel.tsx:176
+#: src/pages/VaultSettingsPanel.tsx:179
 msgid "Cards {0}"
 msgstr "카드 {0}"
 
@@ -1276,7 +1276,7 @@ msgstr ""
 
 #: src/pages/bot-page/page-kit.tsx:182
 #: src/pages/shell/dialogs.tsx:463
-#: src/pages/VaultSettingsPanel.tsx:256
+#: src/pages/VaultSettingsPanel.tsx:259
 msgid "Clear"
 msgstr "비우기"
 
@@ -1334,7 +1334,7 @@ msgstr "이미지 미리보기 닫기"
 msgid "Close integrations"
 msgstr "앱·도구 연동 닫기"
 
-#: src/pages/SettingsOverlay.tsx:165
+#: src/pages/SettingsOverlay.tsx:167
 msgid "Close memory settings"
 msgstr "기억 설정 닫기"
 
@@ -1342,7 +1342,7 @@ msgstr "기억 설정 닫기"
 msgid "Close messaging settings"
 msgstr "메시징 설정 닫기"
 
-#: src/pages/SettingsOverlay.tsx:163
+#: src/pages/SettingsOverlay.tsx:165
 msgid "Close model settings"
 msgstr "AI 모델 설정 닫기"
 
@@ -1359,11 +1359,11 @@ msgstr "미리보기 닫기"
 msgid "Close skills"
 msgstr "스킬 닫기"
 
-#: src/pages/SettingsOverlay.tsx:168
+#: src/pages/SettingsOverlay.tsx:170
 msgid "Close user settings"
 msgstr "계정 설정 닫기"
 
-#: src/pages/SettingsOverlay.tsx:167
+#: src/pages/SettingsOverlay.tsx:169
 #: src/pages/VoiceSettingsOverlay.tsx:141
 msgid "Close voice settings"
 msgstr "음성 설정 닫기"
@@ -1536,13 +1536,13 @@ msgstr "{0} 연결이 아직 진행 중입니다. 이 창을 닫고 나중에 �
 msgid "Connections"
 msgstr "연결"
 
-#: src/pages/VaultSettingsPanel.tsx:233
-#: src/pages/VaultSettingsPanel.tsx:278
+#: src/pages/VaultSettingsPanel.tsx:236
+#: src/pages/VaultSettingsPanel.tsx:281
 msgid "Contact details"
 msgstr "연락처 정보"
 
 #. placeholder {0}: view.counts.contact
-#: src/pages/VaultSettingsPanel.tsx:179
+#: src/pages/VaultSettingsPanel.tsx:182
 msgid "Contacts {0}"
 msgstr "연락처 {0}"
 
@@ -1766,8 +1766,8 @@ msgstr "채널에서 나갈 수 없습니다"
 #: src/pages/MemoryLines.tsx:47
 #: src/pages/MemoryLines.tsx:64
 #: src/pages/MemoryLines.tsx:173
-#: src/pages/VaultEnvironmentSecretDialog.tsx:86
-#: src/pages/VaultEnvironmentSecretDialog.tsx:88
+#: src/pages/VaultEnvironmentSecretDialog.tsx:87
+#: src/pages/VaultEnvironmentSecretDialog.tsx:89
 msgid "Could not load"
 msgstr "불러올 수 없음"
 
@@ -1867,9 +1867,9 @@ msgid "Could not read this file"
 msgstr "이 파일을 읽지 못했습니다"
 
 #: src/pages/ScratchpadSection.tsx:97
-#: src/pages/VaultEnvironmentSecretDialog.tsx:102
+#: src/pages/VaultEnvironmentSecretDialog.tsx:103
 #: src/pages/VaultRecordDialog.tsx:125
-#: src/pages/VaultSettingsPanel.tsx:416
+#: src/pages/VaultSettingsPanel.tsx:424
 msgid "Could not remove"
 msgstr "삭제하지 못했습니다."
 
@@ -1911,8 +1911,8 @@ msgstr "루틴을 실행할 수 없습니다"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
-#: src/pages/VaultEnvironmentSecretDialog.tsx:72
-#: src/pages/VaultSettingsPanel.tsx:572
+#: src/pages/VaultEnvironmentSecretDialog.tsx:73
+#: src/pages/VaultSettingsPanel.tsx:588
 msgid "Could not save"
 msgstr "저장하지 못했습니다."
 
@@ -2063,8 +2063,8 @@ msgstr ""
 #: src/pages/ShareBotDialog.tsx:148
 #: src/pages/ShareBotDialog.tsx:161
 #: src/pages/shell/dialogs.tsx:406
-#: src/pages/VaultSettingsPanel.tsx:590
-#: src/pages/VaultSettingsPanel.tsx:837
+#: src/pages/VaultSettingsPanel.tsx:607
+#: src/pages/VaultSettingsPanel.tsx:854
 msgid "Couldn't save"
 msgstr ""
 
@@ -2166,7 +2166,7 @@ msgid "Cron expression"
 msgstr "Cron 표현식"
 
 #. placeholder {0}: space.name
-#: src/pages/VaultSettingsPanel.tsx:889
+#: src/pages/VaultSettingsPanel.tsx:908
 msgid "Current and future members of {0} can use this key on its site through the selected bots they can access."
 msgstr ""
 
@@ -2407,7 +2407,7 @@ msgstr "계정이 없나요?"
 #: src/pages/bot-page/RoutineTriggers.tsx:313
 #: src/pages/run-status-label.ts:17
 #: src/pages/VaultRecordDialog.tsx:238
-#: src/pages/VaultSettingsPanel.tsx:502
+#: src/pages/VaultSettingsPanel.tsx:510
 msgid "Done"
 msgstr "완료"
 
@@ -2468,7 +2468,7 @@ msgstr ""
 #: src/components/AskCard.tsx:441
 #: src/pages/custom-apps/CustomApps.tsx:315
 #: src/pages/VaultRecordDialog.tsx:237
-#: src/pages/VaultSettingsPanel.tsx:499
+#: src/pages/VaultSettingsPanel.tsx:507
 msgid "Edit"
 msgstr "수정"
 
@@ -2477,11 +2477,11 @@ msgstr "수정"
 msgid "Edit and resend"
 msgstr "편집 후 다시 보내기"
 
-#: src/pages/VaultEnvironmentSecretDialog.tsx:121
+#: src/pages/VaultEnvironmentSecretDialog.tsx:122
 msgid "Edit environment secret"
 msgstr ""
 
-#: src/pages/VaultEnvironmentSecretDialog.tsx:197
+#: src/pages/VaultEnvironmentSecretDialog.tsx:198
 msgid "Edit existing secret"
 msgstr ""
 
@@ -2554,15 +2554,15 @@ msgstr "이미지 한도는 1에서 1000 사이의 정수로 입력하세요."
 msgid "Enter an expiry date in MM / YY format"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:599
+#: src/pages/VaultSettingsPanel.tsx:616
 msgid "Enter an HTTPS site address."
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:558
+#: src/pages/VaultSettingsPanel.tsx:569
 msgid "Enter the key to change where or how it is sent"
 msgstr "키의 전송 대상이나 방식을 변경하려면 키를 입력하세요"
 
-#: src/pages/VaultSettingsPanel.tsx:557
+#: src/pages/VaultSettingsPanel.tsx:568
 msgid "Enter the password to change websites"
 msgstr "웹사이트를 변경하려면 비밀번호를 입력하세요"
 
@@ -2572,13 +2572,13 @@ msgstr "웹사이트를 변경하려면 비밀번호를 입력하세요"
 msgid "Enter this code at <0>{0}</0>"
 msgstr "<0>{0}</0>에서 이 코드를 입력하세요"
 
-#: src/pages/VaultSettingsPanel.tsx:238
-#: src/pages/VaultSettingsPanel.tsx:267
+#: src/pages/VaultSettingsPanel.tsx:241
+#: src/pages/VaultSettingsPanel.tsx:270
 msgid "Environment secret"
 msgstr ""
 
 #. placeholder {0}: view.counts.environment
-#: src/pages/VaultSettingsPanel.tsx:185
+#: src/pages/VaultSettingsPanel.tsx:188
 msgid "Environment secrets {0}"
 msgstr ""
 
@@ -2592,7 +2592,7 @@ msgid "every {intervalAmountSelect} {intervalUnitSelect}"
 msgstr "{intervalAmountSelect} {intervalUnitSelect}마다"
 
 #. placeholder {0}: space.name
-#: src/pages/VaultSettingsPanel.tsx:888
+#: src/pages/VaultSettingsPanel.tsx:907
 msgid "Every current and future member of {0} can use this key on its site, from their bots and yours that you can see, including webhooks and routines."
 msgstr ""
 
@@ -2631,13 +2631,13 @@ msgstr "매주"
 msgid "Everyday"
 msgstr "일상"
 
-#: src/pages/VaultSettingsPanel.tsx:157
+#: src/pages/VaultSettingsPanel.tsx:160
 msgid "Everyone"
 msgstr ""
 
 #. placeholder {0}: space.name
-#: src/pages/VaultSettingsPanel.tsx:847
-#: src/pages/VaultSettingsPanel.tsx:849
+#: src/pages/VaultSettingsPanel.tsx:866
+#: src/pages/VaultSettingsPanel.tsx:868
 msgid "Everyone in {0}"
 msgstr ""
 
@@ -2865,14 +2865,14 @@ msgstr "전화를 끊은 다음 화면에 표시된 코드를 입력하세요."
 msgid "header"
 msgstr "header"
 
-#: src/pages/VaultSettingsPanel.tsx:456
-#: src/pages/VaultSettingsPanel.tsx:712
+#: src/pages/VaultSettingsPanel.tsx:464
+#: src/pages/VaultSettingsPanel.tsx:729
 msgid "Header"
 msgstr ""
 
 #: src/pages/custom-apps/AppEditor.tsx:133
-#: src/pages/VaultSettingsPanel.tsx:460
-#: src/pages/VaultSettingsPanel.tsx:729
+#: src/pages/VaultSettingsPanel.tsx:468
+#: src/pages/VaultSettingsPanel.tsx:746
 msgid "Header name"
 msgstr "헤더 이름"
 
@@ -3017,12 +3017,12 @@ msgstr "실행할 내용"
 #: src/pages/bot-page/SettingsTab.tsx:27
 #: src/pages/VaultRecordDialog.tsx:209
 #: src/pages/VaultRecordDialog.tsx:467
-#: src/pages/VaultSettingsPanel.tsx:471
+#: src/pages/VaultSettingsPanel.tsx:479
 msgid "Instructions"
 msgstr "지침"
 
 #: src/pages/VaultRecordDialog.tsx:380
-#: src/pages/VaultSettingsPanel.tsx:744
+#: src/pages/VaultSettingsPanel.tsx:761
 msgid "Instructions (Optional)"
 msgstr "지침 (선택 사항)"
 
@@ -3076,8 +3076,8 @@ msgstr "기억은 유지"
 msgid "key"
 msgstr "key"
 
-#: src/pages/VaultSettingsPanel.tsx:467
-#: src/pages/VaultSettingsPanel.tsx:736
+#: src/pages/VaultSettingsPanel.tsx:475
+#: src/pages/VaultSettingsPanel.tsx:753
 msgid "Key"
 msgstr ""
 
@@ -3105,13 +3105,18 @@ msgid "Last one"
 msgstr ""
 
 #. placeholder {0}: review.date
-#: src/pages/model-settings/memory-model-setting.tsx:97
+#: src/pages/model-settings/memory-model-setting.tsx:99
 msgid "Last review {0}"
 msgstr "마지막 검토 {0}"
 
-#: src/pages/model-settings/memory-model-setting.tsx:87
+#: src/pages/model-settings/memory-model-setting.tsx:88
 msgid "Last review failed"
 msgstr "마지막 검토 실패"
+
+#. placeholder {0}: review.bots
+#: src/pages/model-settings/memory-model-setting.tsx:88
+msgid "Last review failed for {0}"
+msgstr "{0} 마지막 검토 실패"
 
 #: src/pages/bot-page/RoutinesTab.tsx:109
 msgid "Last run failed"
@@ -3149,7 +3154,7 @@ msgstr ""
 msgid "Leave blank to keep the current number"
 msgstr "현재 번호를 유지하려면 비워 두세요"
 
-#: src/pages/VaultSettingsPanel.tsx:560
+#: src/pages/VaultSettingsPanel.tsx:571
 msgid "Leave blank to keep the current value"
 msgstr "현재 값을 유지하려면 비워 두세요"
 
@@ -3196,7 +3201,7 @@ msgstr ""
 msgid "Listening"
 msgstr ""
 
-#: src/pages/shell/transcript.tsx:515
+#: src/pages/shell/transcript.tsx:520
 msgid "Load earlier messages"
 msgstr "이전 메시지 불러오기"
 
@@ -3229,7 +3234,7 @@ msgstr "음성 서비스를 불러오는 중…"
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:165
 #: src/pages/shell/session-view.tsx:123
-#: src/pages/shell/transcript.tsx:515
+#: src/pages/shell/transcript.tsx:520
 msgid "Loading…"
 msgstr "불러오는 중…"
 
@@ -3237,12 +3242,12 @@ msgstr "불러오는 중…"
 msgid "Log out"
 msgstr "로그아웃"
 
-#: src/pages/VaultSettingsPanel.tsx:219
+#: src/pages/VaultSettingsPanel.tsx:222
 msgid "Login"
 msgstr "로그인"
 
 #. placeholder {0}: view.counts.login
-#: src/pages/VaultSettingsPanel.tsx:173
+#: src/pages/VaultSettingsPanel.tsx:176
 msgid "Logins {0}"
 msgstr "로그인 {0}"
 
@@ -3416,7 +3421,7 @@ msgstr "분"
 #: src/pages/bot-page/SettingDetails.tsx:146
 #: src/pages/bot-page/SettingsTab.tsx:30
 #: src/pages/DecisionModelSettingsPanel.tsx:158
-#: src/pages/model-settings/memory-model-setting.tsx:107
+#: src/pages/model-settings/memory-model-setting.tsx:109
 #: src/pages/model-settings/model-detail.tsx:109
 #: src/pages/model-settings/model-picker.tsx:199
 #: src/pages/Onboarding.tsx:554
@@ -3498,12 +3503,12 @@ msgstr ""
 #: src/pages/shell/dialogs.tsx:190
 #: src/pages/shell/dialogs.tsx:253
 #: src/pages/SpaceGeneralSettings.tsx:118
-#: src/pages/VaultEnvironmentSecretDialog.tsx:132
-#: src/pages/VaultSettingsPanel.tsx:695
+#: src/pages/VaultEnvironmentSecretDialog.tsx:133
+#: src/pages/VaultSettingsPanel.tsx:712
 msgid "Name"
 msgstr "이름"
 
-#: src/pages/VaultSettingsPanel.tsx:584
+#: src/pages/VaultSettingsPanel.tsx:585
 msgid "Name already in use"
 msgstr ""
 
@@ -3547,7 +3552,7 @@ msgstr ""
 msgid "Never used"
 msgstr "사용 기록 없음"
 
-#: src/pages/VaultSettingsPanel.tsx:639
+#: src/pages/VaultSettingsPanel.tsx:656
 msgid "New API key"
 msgstr "새 API 키"
 
@@ -3567,11 +3572,11 @@ msgstr "새 채널 만들기"
 msgid "New contact details"
 msgstr "새 연락처 정보"
 
-#: src/pages/VaultEnvironmentSecretDialog.tsx:121
+#: src/pages/VaultEnvironmentSecretDialog.tsx:122
 msgid "New environment secret"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:639
+#: src/pages/VaultSettingsPanel.tsx:656
 msgid "New login"
 msgstr "새 로그인"
 
@@ -3643,7 +3648,7 @@ msgstr ""
 
 #: src/pages/VaultBotPicker.tsx:27
 #: src/pages/VaultRecordDialog.tsx:214
-#: src/pages/VaultSettingsPanel.tsx:401
+#: src/pages/VaultSettingsPanel.tsx:407
 msgid "No bots"
 msgstr ""
 
@@ -3689,7 +3694,7 @@ msgstr "이미 종료된 요청입니다"
 msgid "No managed app catalog is configured on this deployment."
 msgstr "이 서버에는 관리형 앱 목록이 설정되지 않았습니다."
 
-#: src/pages/VaultSettingsPanel.tsx:255
+#: src/pages/VaultSettingsPanel.tsx:258
 msgid "No match"
 msgstr ""
 
@@ -3768,7 +3773,7 @@ msgstr ""
 msgid "Not sent"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:248
+#: src/pages/VaultSettingsPanel.tsx:251
 msgid "Nothing in your vault yet"
 msgstr ""
 
@@ -3873,7 +3878,7 @@ msgstr "전체 화면으로 열기"
 msgid "Open in full window"
 msgstr "전체 창으로 열기"
 
-#: src/pages/quick-bar/QuickBarPage.tsx:272
+#: src/pages/quick-bar/QuickBarPage.tsx:274
 msgid "Open in Tangow"
 msgstr ""
 
@@ -3957,8 +3962,8 @@ msgstr "보류"
 #: src/pages/AccountProfileSettings.tsx:180
 #: src/pages/Auth.tsx:232
 #: src/pages/Auth.tsx:376
-#: src/pages/VaultSettingsPanel.tsx:467
-#: src/pages/VaultSettingsPanel.tsx:736
+#: src/pages/VaultSettingsPanel.tsx:475
+#: src/pages/VaultSettingsPanel.tsx:753
 msgid "Password"
 msgstr "비밀번호"
 
@@ -4225,12 +4230,12 @@ msgstr ""
 #: src/pages/plugins/connection-detail.tsx:110
 #: src/pages/ScratchpadSection.tsx:165
 #: src/pages/SpaceGeneralSettings.tsx:244
-#: src/pages/VaultEnvironmentSecretDialog.tsx:95
-#: src/pages/VaultEnvironmentSecretDialog.tsx:173
+#: src/pages/VaultEnvironmentSecretDialog.tsx:96
+#: src/pages/VaultEnvironmentSecretDialog.tsx:174
 #: src/pages/VaultRecordDialog.tsx:118
 #: src/pages/VaultRecordDialog.tsx:231
-#: src/pages/VaultSettingsPanel.tsx:409
-#: src/pages/VaultSettingsPanel.tsx:494
+#: src/pages/VaultSettingsPanel.tsx:417
+#: src/pages/VaultSettingsPanel.tsx:502
 msgid "Remove"
 msgstr "삭제"
 
@@ -4242,9 +4247,7 @@ msgid "Remove {0}"
 msgstr "{0} 삭제"
 
 #. placeholder {0}: item.name
-#. placeholder {0}: owned.name
-#: src/pages/VaultEnvironmentSecretDialog.tsx:95
-#: src/pages/VaultSettingsPanel.tsx:409
+#: src/pages/VaultEnvironmentSecretDialog.tsx:96
 msgid "Remove {0}?"
 msgstr ""
 
@@ -4253,6 +4256,7 @@ msgid "Remove {address}"
 msgstr ""
 
 #: src/pages/VaultRecordDialog.tsx:118
+#: src/pages/VaultSettingsPanel.tsx:417
 msgid "Remove {name}?"
 msgstr ""
 
@@ -4285,7 +4289,7 @@ msgstr "미리보기 제거"
 msgid "Remove webhook?"
 msgstr "웹훅을 제거할까요?"
 
-#: src/pages/VaultSettingsPanel.tsx:674
+#: src/pages/VaultSettingsPanel.tsx:691
 msgid "Remove website {number}"
 msgstr "웹사이트 {number} 삭제"
 
@@ -4428,7 +4432,7 @@ msgstr ""
 #: src/pages/bot-page/page-kit.tsx:120
 #: src/pages/ComputerSettingsPanel.tsx:97
 #: src/pages/ExternalAgentsSettings.tsx:178
-#: src/pages/model-settings/memory-model-setting.tsx:92
+#: src/pages/model-settings/memory-model-setting.tsx:94
 #: src/pages/OAuthScreens.tsx:52
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:142
@@ -4461,7 +4465,7 @@ msgstr "리비전 {0}"
 msgid "Review every night"
 msgstr "매일 밤 검토"
 
-#: src/pages/model-settings/memory-model-setting.tsx:95
+#: src/pages/model-settings/memory-model-setting.tsx:97
 msgid "Reviewing now"
 msgstr "검토 중"
 
@@ -4562,9 +4566,9 @@ msgstr ""
 #: src/pages/MemoryLines.tsx:376
 #: src/pages/model-settings/model-detail.tsx:289
 #: src/pages/shell/dialogs.tsx:269
-#: src/pages/VaultEnvironmentSecretDialog.tsx:184
+#: src/pages/VaultEnvironmentSecretDialog.tsx:185
 #: src/pages/VaultRecordDialog.tsx:497
-#: src/pages/VaultSettingsPanel.tsx:796
+#: src/pages/VaultSettingsPanel.tsx:813
 msgid "Save"
 msgstr "저장"
 
@@ -4631,7 +4635,7 @@ msgstr "화면"
 #: src/pages/shell/command-palette.tsx:221
 #: src/pages/shell/sidebar-rail.tsx:265
 #: src/pages/shell/sidebar-rail.tsx:281
-#: src/pages/VaultSettingsPanel.tsx:202
+#: src/pages/VaultSettingsPanel.tsx:205
 msgid "Search"
 msgstr "검색"
 
@@ -4663,7 +4667,7 @@ msgstr "모델 검색"
 msgid "Search skills"
 msgstr "스킬 검색"
 
-#: src/pages/VaultSettingsPanel.tsx:201
+#: src/pages/VaultSettingsPanel.tsx:204
 msgid "Search the vault"
 msgstr ""
 
@@ -4681,8 +4685,8 @@ msgstr ""
 
 #: src/pages/VaultBotPicker.tsx:28
 #: src/pages/VaultRecordDialog.tsx:215
-#: src/pages/VaultSettingsPanel.tsx:402
-#: src/pages/VaultSettingsPanel.tsx:406
+#: src/pages/VaultSettingsPanel.tsx:408
+#: src/pages/VaultSettingsPanel.tsx:412
 msgid "Selected bots"
 msgstr ""
 
@@ -4719,9 +4723,9 @@ msgstr "보내는 중…"
 msgid "Sent"
 msgstr "보냄"
 
-#: src/pages/VaultSettingsPanel.tsx:455
-#: src/pages/VaultSettingsPanel.tsx:702
-#: src/pages/VaultSettingsPanel.tsx:704
+#: src/pages/VaultSettingsPanel.tsx:463
+#: src/pages/VaultSettingsPanel.tsx:719
+#: src/pages/VaultSettingsPanel.tsx:721
 msgid "Sent as"
 msgstr ""
 
@@ -4763,10 +4767,10 @@ msgstr "설정"
 #: src/pages/bot-page/BotPage.tsx:104
 #: src/pages/ExternalAgentsSettings.tsx:135
 #: src/pages/MessagingSettingsOverlay.tsx:374
-#: src/pages/SettingsOverlay.tsx:159
-#: src/pages/SettingsOverlay.tsx:233
-#: src/pages/SettingsOverlay.tsx:284
-#: src/pages/SettingsOverlay.tsx:311
+#: src/pages/SettingsOverlay.tsx:161
+#: src/pages/SettingsOverlay.tsx:235
+#: src/pages/SettingsOverlay.tsx:286
+#: src/pages/SettingsOverlay.tsx:313
 #: src/pages/shell/command-palette.tsx:281
 #: src/pages/shell/user-menu.tsx:63
 #: src/pages/shell/user-menu.tsx:70
@@ -4796,7 +4800,7 @@ msgstr ""
 msgid "Share {0}"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:477
+#: src/pages/VaultSettingsPanel.tsx:485
 msgid "Shared by"
 msgstr ""
 
@@ -4804,12 +4808,12 @@ msgstr ""
 msgid "Shared chat with 2-6 bots. They all reply in the same thread."
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:479
-#: src/pages/VaultSettingsPanel.tsx:845
+#: src/pages/VaultSettingsPanel.tsx:487
+#: src/pages/VaultSettingsPanel.tsx:864
 msgid "Shared with"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:304
+#: src/pages/VaultSettingsPanel.tsx:307
 msgid "Shared with you"
 msgstr ""
 
@@ -4874,7 +4878,7 @@ msgid "Sign up"
 msgstr "가입하기"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:254
-#: src/pages/shell/transcript.tsx:474
+#: src/pages/shell/transcript.tsx:476
 msgid "Signing in"
 msgstr ""
 
@@ -4890,8 +4894,8 @@ msgstr "{date}부터"
 msgid "Since {time}"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:443
-#: src/pages/VaultSettingsPanel.tsx:656
+#: src/pages/VaultSettingsPanel.tsx:451
+#: src/pages/VaultSettingsPanel.tsx:673
 msgid "Site"
 msgstr ""
 
@@ -5065,7 +5069,7 @@ msgstr "이미지 지원"
 msgid "Supports thinking"
 msgstr "사고 모드 지원"
 
-#: src/pages/SettingsOverlay.tsx:613
+#: src/pages/SettingsOverlay.tsx:620
 msgid "Switch space"
 msgstr "스페이스 전환"
 
@@ -5135,11 +5139,11 @@ msgstr ""
 msgid "The API did not come back. Refresh this page."
 msgstr "API가 다시 작동하지 않습니다. 이 페이지를 새로 고침하세요."
 
-#: src/pages/VaultSettingsPanel.tsx:895
+#: src/pages/VaultSettingsPanel.tsx:914
 msgid "These people can use this key on its site through the selected bots they can access."
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:894
+#: src/pages/VaultSettingsPanel.tsx:913
 msgid "These people can use this key on its site, from their bots and yours that you can see, including webhooks and routines."
 msgstr ""
 
@@ -5263,7 +5267,7 @@ msgstr "트리거"
 msgid "Try again"
 msgstr "다시 시도"
 
-#: src/pages/VaultSettingsPanel.tsx:165
+#: src/pages/VaultSettingsPanel.tsx:168
 msgid "Type"
 msgstr "유형"
 
@@ -5325,8 +5329,8 @@ msgstr ""
 
 #: src/components/ComputerMaintenanceActions.tsx:116
 #: src/components/SoftwareUpdateSection.tsx:260
-#: src/pages/SettingsOverlay.tsx:481
-#: src/pages/SettingsOverlay.tsx:481
+#: src/pages/SettingsOverlay.tsx:488
+#: src/pages/SettingsOverlay.tsx:488
 #: src/pages/shell/computer-preview.tsx:104
 msgid "Update available"
 msgstr "업데이트 가능"
@@ -5414,20 +5418,20 @@ msgstr ""
 msgid "Use this model"
 msgstr "이 모델 사용"
 
-#: src/pages/VaultEnvironmentSecretDialog.tsx:137
+#: src/pages/VaultEnvironmentSecretDialog.tsx:138
 msgid "Use uppercase letters, digits or underscores, starting with a letter or underscore (64 characters max)."
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:463
-#: src/pages/VaultSettingsPanel.tsx:722
+#: src/pages/VaultSettingsPanel.tsx:471
+#: src/pages/VaultSettingsPanel.tsx:739
 msgid "Username"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:463
+#: src/pages/VaultSettingsPanel.tsx:471
 msgid "Username or email"
 msgstr "사용자 이름 또는 이메일"
 
-#: src/pages/VaultSettingsPanel.tsx:722
+#: src/pages/VaultSettingsPanel.tsx:739
 msgid "Username or email (Optional)"
 msgstr "사용자 이름 또는 이메일 (선택 사항)"
 
@@ -5438,7 +5442,7 @@ msgstr "사용자 이름 또는 이메일 (선택 사항)"
 msgid "v{0}"
 msgstr "v{0}"
 
-#: src/pages/VaultEnvironmentSecretDialog.tsx:144
+#: src/pages/VaultEnvironmentSecretDialog.tsx:145
 msgid "Value"
 msgstr ""
 
@@ -5509,13 +5513,13 @@ msgstr "기다리는 중…"
 msgid "Webhook"
 msgstr "웹훅"
 
-#: src/pages/VaultSettingsPanel.tsx:443
-#: src/pages/VaultSettingsPanel.tsx:656
+#: src/pages/VaultSettingsPanel.tsx:451
+#: src/pages/VaultSettingsPanel.tsx:673
 msgid "Website"
 msgstr "웹사이트"
 
-#: src/pages/VaultSettingsPanel.tsx:449
-#: src/pages/VaultSettingsPanel.tsx:656
+#: src/pages/VaultSettingsPanel.tsx:457
+#: src/pages/VaultSettingsPanel.tsx:673
 msgid "Website {number}"
 msgstr "웹사이트 {number}"
 
@@ -5625,11 +5629,11 @@ msgstr "접근할 수 있는 스페이스가 없습니다."
 msgid "You have control"
 msgstr "직접 조작 중"
 
-#: src/pages/VaultSettingsPanel.tsx:563
+#: src/pages/VaultSettingsPanel.tsx:574
 msgid "You will not see this key again after saving"
 msgstr "저장하면 이 키를 다시 볼 수 없습니다"
 
-#: src/pages/VaultSettingsPanel.tsx:562
+#: src/pages/VaultSettingsPanel.tsx:573
 msgid "You will not see this password again after saving"
 msgstr "저장하면 이 비밀번호를 다시 볼 수 없습니다"
 
@@ -5641,7 +5645,7 @@ msgstr "위험으로 표시된 작업은 확인을 요청합니다."
 msgid "Your answer: {answer}"
 msgstr ""
 
-#: src/pages/VaultSettingsPanel.tsx:760
+#: src/pages/VaultSettingsPanel.tsx:777
 msgid "Your bots can use this login to sign in for you"
 msgstr "봇이 이 로그인 정보로 대신 로그인할 수 있습니다"
 

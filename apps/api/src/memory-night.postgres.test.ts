@@ -10,6 +10,7 @@ import {
   EncryptedSecretStore,
   harnessRegistry,
   memoryNight,
+  recallForUser,
   ScriptedAgentRuntime,
   scheduleMemoryNights,
   setDreamOn,
@@ -991,14 +992,23 @@ it("reports partial failure, coalesces retries and leaves an interrupted review 
   await f.send("First");
   await other.send("Second");
   const status = () => prisma.user.findUniqueOrThrow({ where: { id: f.userId } });
-  const running = { nightStartedAt: expect.any(Date), nightEndedAt: null, nightFailed: false };
+  const running = {
+    nightStartedAt: expect.any(Date),
+    nightEndedAt: null,
+    nightFailed: false,
+    nightFailedBotIds: [],
+  };
   await f.toggle(true);
   expect(await status()).toMatchObject(running);
   await f.night(async (r) => {
     if (r.botId === f.botId) throw new Error("Offline");
   });
   expect(await other.cursor()).toBe(0);
-  expect(await status()).toMatchObject({ nightEndedAt: expect.any(Date), nightFailed: true });
+  expect(await status()).toMatchObject({
+    nightEndedAt: expect.any(Date),
+    nightFailed: true,
+    nightFailedBotIds: [f.botId],
+  });
   await Promise.all([f.toggle(true), f.toggle(true)]);
   expect(f.jobs.enqueue).toHaveBeenCalledTimes(2);
   expect(await status()).toMatchObject(running);
@@ -1088,6 +1098,67 @@ it("keeps a local bot local and never falls back from an unavailable review mode
   expect(f.runs).toHaveLength(2);
   expect(await f.cursor()).toBe(0);
   expect((await prisma.user.findUniqueOrThrow({ where: { id: userId } })).nightFailed).toBe(true);
+});
+
+/** Codex needs a sign-in, Claude Code works. Returns Claude Code's access check. */
+function signedOutOfCodex(runtime: AgentRuntime) {
+  const { "claude-code": claude, codex } = harnessRegistry;
+  for (const { transport } of [claude, codex]) {
+    if (transport.kind !== "controller") throw new Error("Missing CLI");
+    vi.spyOn(transport, "create").mockReturnValue(runtime);
+  }
+  if (claude.models.kind !== "managed" || codex.models.kind !== "managed")
+    throw new Error("Missing CLI");
+  onTestFinished(() => vi.restoreAllMocks());
+  vi.spyOn(codex.models, "access").mockResolvedValue({ error: "Sign in again" });
+  return vi.spyOn(claude.models, "access").mockResolvedValue({});
+}
+
+it("reviews signed-out hosted bots with the chosen night model, never bots that may be local", async () => {
+  const f = await fixture("signed-out");
+  const { userId } = f.actor;
+  const key = await new EncryptedSecretStore("fixture").put(
+    JSON.stringify({ type: "oauth", access: "old", refresh: "old", expires: 0 }),
+    { ...f.actor, traceId: "test", operationId: "test", signal: new AbortController().signal },
+  );
+  await prisma.secret.create({ data: { ...key, kind: "model", userId } });
+  await prisma.userModelCredential.create({
+    data: { userId, provider: "xai", label: "Expired", secretId: key.id },
+  });
+  const codex = await f.addBot("-codex");
+  const unknown = await f.addBot("-unknown");
+  for (const [id, modelProvider, modelId] of [
+    [f.botId, "xai", "grok-4.6"],
+    [codex.botId, "codex", "gpt-6-sol"],
+    [unknown.botId, "openai-compatible", "disconnected"],
+  ] as const)
+    await prisma.bot.update({ where: { id }, data: { modelProvider, modelId } });
+  const access = signedOutOfCodex(f.runtime).mockResolvedValue({ error: "Unavailable" });
+  vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Offline"));
+  for (const bot of [f, codex, unknown]) await bot.send("Review this");
+  await f.toggle(true);
+  await f.night();
+  expect(f.runs).toEqual([]);
+  await prisma.user.update({
+    where: { id: userId },
+    data: { nightModelProvider: "claude-code", nightModelId: "sonnet" },
+  });
+  await f.night();
+  expect(f.runs).toEqual([]);
+  access.mockResolvedValue({});
+  await f.night();
+  expect(f.runs.map((r) => [r.botId, r.model.id])).toEqual([
+    [f.botId, "sonnet"],
+    [codex.botId, "sonnet"],
+  ]);
+  expect(await unknown.cursor()).toBeNull();
+  // Someone searching from another agent is told to connect a model, not that the search broke.
+  await prisma.user.update({ where: { id: userId }, data: { primaryBotId: f.botId } });
+  const deps = { prisma, secretStore: new EncryptedSecretStore("fixture"), runtime: f.runtime };
+  const { signal } = new AbortController();
+  expect(await recallForUser(deps, userId, f.botId, "What is due?", [], signal)).toEqual({
+    error: expect.stringContaining("no working model"),
+  });
 });
 
 it("only lets the bot owner recover retired note lines, preserving their date and empty source", async () => {
@@ -1679,7 +1750,11 @@ it("retries a failed shared run without messages, retains recent deletions and s
   await f.night(async () => {
     throw new Error("offline");
   });
-  expect(await f.status()).toMatchObject({ nightFailed: true, tidiedHash: null });
+  expect(await f.status()).toMatchObject({
+    nightFailed: true,
+    nightFailedBotIds: [],
+    tidiedHash: null,
+  });
   expect(await hidden()).toBe(4);
   expect(JSON.parse(f.runs[0]!.prompt).deleted.sort()).toEqual(["Expired", "Removed"]);
   await f.toggle(true);
@@ -2709,6 +2784,17 @@ it("leaves other creators’ channels and local-only channels out of remote revi
   await prisma.bot.update({
     where: { id: second.botId },
     data: { modelProvider: "local", modelId: "fixture" },
+  });
+  await f.night();
+  expect(f.runs).toHaveLength(0);
+  signedOutOfCodex(f.runtime);
+  await prisma.bot.update({
+    where: { id: f.botId },
+    data: { modelProvider: "codex", modelId: "gpt-6-sol" },
+  });
+  await prisma.user.update({
+    where: { id: f.userId },
+    data: { nightModelProvider: "claude-code", nightModelId: "sonnet" },
   });
   await f.night();
   expect(f.runs).toHaveLength(0);

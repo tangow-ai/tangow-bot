@@ -865,6 +865,7 @@ async function seedSharedBots(app: App, cookie: string, prisma: PrismaClient, wr
       nightStartedAt: new Date(+endedAt - 60000),
       nightEndedAt: endedAt,
       nightFailed: true,
+      nightFailedBotIds: [writerId],
     },
   });
   const [calendar, slack] = await Promise.all(

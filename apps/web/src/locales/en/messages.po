@@ -299,7 +299,7 @@ msgstr "{count} more"
 msgid "{days, plural, one {Expires in # day} other {Expires in # days}}"
 msgstr "{days, plural, one {Expires in # day} other {Expires in # days}}"
 
-#: src/pages/model-settings/memory-model-setting.tsx:114
+#: src/pages/model-settings/memory-model-setting.tsx:116
 msgid "{enabled} of {total}"
 msgstr "{enabled} of {total}"
 
@@ -374,7 +374,7 @@ msgstr "{toolCount, plural, one {# tool} other {# tools}}"
 msgid "{what} · paused"
 msgstr "{what} · paused"
 
-#: src/pages/quick-bar/QuickBarPage.tsx:255
+#: src/pages/quick-bar/QuickBarPage.tsx:257
 #: src/pages/shell/transcript.tsx:469
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} is working"
@@ -439,7 +439,7 @@ msgid "Access token"
 msgstr "Access token"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/SettingsOverlay.tsx:106
+#: src/pages/SettingsOverlay.tsx:108
 msgid "Account"
 msgstr "Account"
 
@@ -502,7 +502,7 @@ msgstr "Actual size"
 #: src/pages/PluginsOverlay.tsx:72
 #: src/pages/ScratchpadSection.tsx:196
 #: src/pages/shell/message-cards.tsx:201
-#: src/pages/VaultSettingsPanel.tsx:212
+#: src/pages/VaultSettingsPanel.tsx:215
 msgid "Add"
 msgstr "Add"
 
@@ -522,7 +522,7 @@ msgstr "Add a run time for this one-shot."
 msgid "Add a schedule, webhook, GitHub, or message trigger"
 msgstr "Add a schedule, webhook, GitHub, or message trigger"
 
-#: src/pages/VaultSettingsPanel.tsx:689
+#: src/pages/VaultSettingsPanel.tsx:706
 msgid "Add a website"
 msgstr "Add a website"
 
@@ -599,13 +599,13 @@ msgid "Agents"
 msgstr "Agents"
 
 #: src/pages/KnowledgeSection.tsx:477
-#: src/pages/model-settings/memory-model-setting.tsx:114
+#: src/pages/model-settings/memory-model-setting.tsx:116
 #: src/pages/usage-settings.tsx:103
 msgid "All"
 msgstr "All"
 
 #. placeholder {0}: view.counts.all
-#: src/pages/VaultSettingsPanel.tsx:170
+#: src/pages/VaultSettingsPanel.tsx:173
 msgid "All {0}"
 msgstr "All {0}"
 
@@ -613,9 +613,9 @@ msgstr "All {0}"
 #: src/pages/VaultBotPicker.tsx:44
 #: src/pages/VaultBotPicker.tsx:47
 #: src/pages/VaultRecordDialog.tsx:213
-#: src/pages/VaultSettingsPanel.tsx:267
-#: src/pages/VaultSettingsPanel.tsx:400
-#: src/pages/VaultSettingsPanel.tsx:405
+#: src/pages/VaultSettingsPanel.tsx:270
+#: src/pages/VaultSettingsPanel.tsx:406
+#: src/pages/VaultSettingsPanel.tsx:411
 msgid "All bots"
 msgstr "All bots"
 
@@ -682,7 +682,7 @@ msgstr "Always allow this tool"
 msgid "Always allowed"
 msgstr "Always allowed"
 
-#: src/pages/VaultEnvironmentSecretDialog.tsx:191
+#: src/pages/VaultEnvironmentSecretDialog.tsx:192
 msgid "An environment secret with this name already exists."
 msgstr "An environment secret with this name already exists."
 
@@ -720,7 +720,7 @@ msgstr "Answered: {answer}"
 msgid "Anthropic API key"
 msgstr "Anthropic API key"
 
-#: src/pages/VaultEnvironmentSecretDialog.tsx:158
+#: src/pages/VaultEnvironmentSecretDialog.tsx:159
 msgid "Anyone in this space who uses the selected bots can use this value."
 msgstr "Anyone in this space who uses the selected bots can use this value."
 
@@ -736,13 +736,13 @@ msgstr "API is back, but the update did not finish. Check the host logs."
 #: src/pages/onboarding-integrations.tsx:148
 #: src/pages/Onboarding.tsx:342
 #: src/pages/ProvidersSettings.tsx:296
-#: src/pages/VaultSettingsPanel.tsx:218
-#: src/pages/VaultSettingsPanel.tsx:292
+#: src/pages/VaultSettingsPanel.tsx:221
+#: src/pages/VaultSettingsPanel.tsx:295
 msgid "API key"
 msgstr "API key"
 
 #. placeholder {0}: view.counts.api
-#: src/pages/VaultSettingsPanel.tsx:171
+#: src/pages/VaultSettingsPanel.tsx:174
 msgid "API keys {0}"
 msgstr "API keys {0}"
 
@@ -782,11 +782,11 @@ msgstr "Approve it in the chat, or say no to cancel."
 msgid "Approve this server to let your agent use its tools."
 msgstr "Approve this server to let your agent use its tools."
 
-#: src/pages/model-settings/memory-model-setting.tsx:111
+#: src/pages/model-settings/memory-model-setting.tsx:113
 msgid "Apps"
 msgstr "Apps"
 
-#: src/pages/SettingsOverlay.tsx:154
+#: src/pages/SettingsOverlay.tsx:156
 msgid "Apps read at night"
 msgstr "Apps read at night"
 
@@ -945,8 +945,8 @@ msgstr "Back"
 msgid "Back to all usage"
 msgstr "Back to all usage"
 
-#: src/pages/SettingsOverlay.tsx:284
-#: src/pages/SettingsOverlay.tsx:327
+#: src/pages/SettingsOverlay.tsx:286
+#: src/pages/SettingsOverlay.tsx:329
 msgid "Back to Memory"
 msgstr "Back to Memory"
 
@@ -1044,7 +1044,7 @@ msgstr "Bot to link"
 #: src/pages/usage-settings.tsx:68
 #: src/pages/VaultBotPicker.tsx:37
 #: src/pages/VaultRecordDialog.tsx:211
-#: src/pages/VaultSettingsPanel.tsx:475
+#: src/pages/VaultSettingsPanel.tsx:483
 msgid "Bots"
 msgstr "Bots"
 
@@ -1058,7 +1058,7 @@ msgstr "Bots are working"
 
 #: src/pages/VaultRecordDialog.tsx:381
 #: src/pages/VaultRecordDialog.tsx:468
-#: src/pages/VaultSettingsPanel.tsx:755
+#: src/pages/VaultSettingsPanel.tsx:772
 msgid "Bots read this to know when to use this entry"
 msgstr "Bots read this to know when to use this entry"
 
@@ -1110,10 +1110,10 @@ msgstr "Can't reach the server."
 #: src/pages/shell/dialogs.tsx:539
 #: src/pages/shell/dialogs.tsx:592
 #: src/pages/shell/dialogs.tsx:649
-#: src/pages/VaultEnvironmentSecretDialog.tsx:180
-#: src/pages/VaultEnvironmentSecretDialog.tsx:194
+#: src/pages/VaultEnvironmentSecretDialog.tsx:181
+#: src/pages/VaultEnvironmentSecretDialog.tsx:195
 #: src/pages/VaultRecordDialog.tsx:496
-#: src/pages/VaultSettingsPanel.tsx:793
+#: src/pages/VaultSettingsPanel.tsx:810
 msgid "Cancel"
 msgstr "Cancel"
 
@@ -1136,8 +1136,8 @@ msgid "Cancelled"
 msgstr "Cancelled"
 
 #: src/pages/VaultRecordDialog.tsx:80
-#: src/pages/VaultSettingsPanel.tsx:229
-#: src/pages/VaultSettingsPanel.tsx:277
+#: src/pages/VaultSettingsPanel.tsx:232
+#: src/pages/VaultSettingsPanel.tsx:280
 msgid "Card"
 msgstr "Card"
 
@@ -1147,7 +1147,7 @@ msgid "Card number"
 msgstr "Card number"
 
 #. placeholder {0}: view.counts.card
-#: src/pages/VaultSettingsPanel.tsx:176
+#: src/pages/VaultSettingsPanel.tsx:179
 msgid "Cards {0}"
 msgstr "Cards {0}"
 
@@ -1276,7 +1276,7 @@ msgstr "Clay"
 
 #: src/pages/bot-page/page-kit.tsx:182
 #: src/pages/shell/dialogs.tsx:463
-#: src/pages/VaultSettingsPanel.tsx:256
+#: src/pages/VaultSettingsPanel.tsx:259
 msgid "Clear"
 msgstr "Clear"
 
@@ -1334,7 +1334,7 @@ msgstr "Close image preview"
 msgid "Close integrations"
 msgstr "Close integrations"
 
-#: src/pages/SettingsOverlay.tsx:165
+#: src/pages/SettingsOverlay.tsx:167
 msgid "Close memory settings"
 msgstr "Close memory settings"
 
@@ -1342,7 +1342,7 @@ msgstr "Close memory settings"
 msgid "Close messaging settings"
 msgstr "Close messaging settings"
 
-#: src/pages/SettingsOverlay.tsx:163
+#: src/pages/SettingsOverlay.tsx:165
 msgid "Close model settings"
 msgstr "Close model settings"
 
@@ -1359,11 +1359,11 @@ msgstr "Close preview"
 msgid "Close skills"
 msgstr "Close skills"
 
-#: src/pages/SettingsOverlay.tsx:168
+#: src/pages/SettingsOverlay.tsx:170
 msgid "Close user settings"
 msgstr "Close user settings"
 
-#: src/pages/SettingsOverlay.tsx:167
+#: src/pages/SettingsOverlay.tsx:169
 #: src/pages/VoiceSettingsOverlay.tsx:141
 msgid "Close voice settings"
 msgstr "Close voice settings"
@@ -1536,13 +1536,13 @@ msgstr "Connection to {0} is still pending. You can close this and check again."
 msgid "Connections"
 msgstr "Connections"
 
-#: src/pages/VaultSettingsPanel.tsx:233
-#: src/pages/VaultSettingsPanel.tsx:278
+#: src/pages/VaultSettingsPanel.tsx:236
+#: src/pages/VaultSettingsPanel.tsx:281
 msgid "Contact details"
 msgstr "Contact details"
 
 #. placeholder {0}: view.counts.contact
-#: src/pages/VaultSettingsPanel.tsx:179
+#: src/pages/VaultSettingsPanel.tsx:182
 msgid "Contacts {0}"
 msgstr "Contacts {0}"
 
@@ -1766,8 +1766,8 @@ msgstr "Could not leave channel"
 #: src/pages/MemoryLines.tsx:47
 #: src/pages/MemoryLines.tsx:64
 #: src/pages/MemoryLines.tsx:173
-#: src/pages/VaultEnvironmentSecretDialog.tsx:86
-#: src/pages/VaultEnvironmentSecretDialog.tsx:88
+#: src/pages/VaultEnvironmentSecretDialog.tsx:87
+#: src/pages/VaultEnvironmentSecretDialog.tsx:89
 msgid "Could not load"
 msgstr "Could not load"
 
@@ -1867,9 +1867,9 @@ msgid "Could not read this file"
 msgstr "Could not read this file"
 
 #: src/pages/ScratchpadSection.tsx:97
-#: src/pages/VaultEnvironmentSecretDialog.tsx:102
+#: src/pages/VaultEnvironmentSecretDialog.tsx:103
 #: src/pages/VaultRecordDialog.tsx:125
-#: src/pages/VaultSettingsPanel.tsx:416
+#: src/pages/VaultSettingsPanel.tsx:424
 msgid "Could not remove"
 msgstr "Could not remove"
 
@@ -1911,8 +1911,8 @@ msgstr "Could not run routine"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
-#: src/pages/VaultEnvironmentSecretDialog.tsx:72
-#: src/pages/VaultSettingsPanel.tsx:572
+#: src/pages/VaultEnvironmentSecretDialog.tsx:73
+#: src/pages/VaultSettingsPanel.tsx:588
 msgid "Could not save"
 msgstr "Could not save"
 
@@ -2063,8 +2063,8 @@ msgstr "Couldn't revoke the invite link"
 #: src/pages/ShareBotDialog.tsx:148
 #: src/pages/ShareBotDialog.tsx:161
 #: src/pages/shell/dialogs.tsx:406
-#: src/pages/VaultSettingsPanel.tsx:590
-#: src/pages/VaultSettingsPanel.tsx:837
+#: src/pages/VaultSettingsPanel.tsx:607
+#: src/pages/VaultSettingsPanel.tsx:854
 msgid "Couldn't save"
 msgstr "Couldn't save"
 
@@ -2166,7 +2166,7 @@ msgid "Cron expression"
 msgstr "Cron expression"
 
 #. placeholder {0}: space.name
-#: src/pages/VaultSettingsPanel.tsx:889
+#: src/pages/VaultSettingsPanel.tsx:908
 msgid "Current and future members of {0} can use this key on its site through the selected bots they can access."
 msgstr "Current and future members of {0} can use this key on its site through the selected bots they can access."
 
@@ -2407,7 +2407,7 @@ msgstr "Don’t have an account?"
 #: src/pages/bot-page/RoutineTriggers.tsx:313
 #: src/pages/run-status-label.ts:17
 #: src/pages/VaultRecordDialog.tsx:238
-#: src/pages/VaultSettingsPanel.tsx:502
+#: src/pages/VaultSettingsPanel.tsx:510
 msgid "Done"
 msgstr "Done"
 
@@ -2468,7 +2468,7 @@ msgstr "Earlier messages summarized"
 #: src/components/AskCard.tsx:441
 #: src/pages/custom-apps/CustomApps.tsx:315
 #: src/pages/VaultRecordDialog.tsx:237
-#: src/pages/VaultSettingsPanel.tsx:499
+#: src/pages/VaultSettingsPanel.tsx:507
 msgid "Edit"
 msgstr "Edit"
 
@@ -2477,11 +2477,11 @@ msgstr "Edit"
 msgid "Edit and resend"
 msgstr "Edit and resend"
 
-#: src/pages/VaultEnvironmentSecretDialog.tsx:121
+#: src/pages/VaultEnvironmentSecretDialog.tsx:122
 msgid "Edit environment secret"
 msgstr "Edit environment secret"
 
-#: src/pages/VaultEnvironmentSecretDialog.tsx:197
+#: src/pages/VaultEnvironmentSecretDialog.tsx:198
 msgid "Edit existing secret"
 msgstr "Edit existing secret"
 
@@ -2554,15 +2554,15 @@ msgstr "Enter a whole number from 1 to 1000 for the image limit."
 msgid "Enter an expiry date in MM / YY format"
 msgstr "Enter an expiry date in MM / YY format"
 
-#: src/pages/VaultSettingsPanel.tsx:599
+#: src/pages/VaultSettingsPanel.tsx:616
 msgid "Enter an HTTPS site address."
 msgstr "Enter an HTTPS site address."
 
-#: src/pages/VaultSettingsPanel.tsx:558
+#: src/pages/VaultSettingsPanel.tsx:569
 msgid "Enter the key to change where or how it is sent"
 msgstr "Enter the key to change where or how it is sent"
 
-#: src/pages/VaultSettingsPanel.tsx:557
+#: src/pages/VaultSettingsPanel.tsx:568
 msgid "Enter the password to change websites"
 msgstr "Enter the password to change websites"
 
@@ -2572,13 +2572,13 @@ msgstr "Enter the password to change websites"
 msgid "Enter this code at <0>{0}</0>"
 msgstr "Enter this code at <0>{0}</0>"
 
-#: src/pages/VaultSettingsPanel.tsx:238
-#: src/pages/VaultSettingsPanel.tsx:267
+#: src/pages/VaultSettingsPanel.tsx:241
+#: src/pages/VaultSettingsPanel.tsx:270
 msgid "Environment secret"
 msgstr "Environment secret"
 
 #. placeholder {0}: view.counts.environment
-#: src/pages/VaultSettingsPanel.tsx:185
+#: src/pages/VaultSettingsPanel.tsx:188
 msgid "Environment secrets {0}"
 msgstr "Environment secrets {0}"
 
@@ -2592,7 +2592,7 @@ msgid "every {intervalAmountSelect} {intervalUnitSelect}"
 msgstr "every {intervalAmountSelect} {intervalUnitSelect}"
 
 #. placeholder {0}: space.name
-#: src/pages/VaultSettingsPanel.tsx:888
+#: src/pages/VaultSettingsPanel.tsx:907
 msgid "Every current and future member of {0} can use this key on its site, from their bots and yours that you can see, including webhooks and routines."
 msgstr "Every current and future member of {0} can use this key on its site, from their bots and yours that you can see, including webhooks and routines."
 
@@ -2631,13 +2631,13 @@ msgstr "Every week"
 msgid "Everyday"
 msgstr "Everyday"
 
-#: src/pages/VaultSettingsPanel.tsx:157
+#: src/pages/VaultSettingsPanel.tsx:160
 msgid "Everyone"
 msgstr "Everyone"
 
 #. placeholder {0}: space.name
-#: src/pages/VaultSettingsPanel.tsx:847
-#: src/pages/VaultSettingsPanel.tsx:849
+#: src/pages/VaultSettingsPanel.tsx:866
+#: src/pages/VaultSettingsPanel.tsx:868
 msgid "Everyone in {0}"
 msgstr "Everyone in {0}"
 
@@ -2865,14 +2865,14 @@ msgstr "Hang up, then enter the code on screen."
 msgid "header"
 msgstr "header"
 
-#: src/pages/VaultSettingsPanel.tsx:456
-#: src/pages/VaultSettingsPanel.tsx:712
+#: src/pages/VaultSettingsPanel.tsx:464
+#: src/pages/VaultSettingsPanel.tsx:729
 msgid "Header"
 msgstr "Header"
 
 #: src/pages/custom-apps/AppEditor.tsx:133
-#: src/pages/VaultSettingsPanel.tsx:460
-#: src/pages/VaultSettingsPanel.tsx:729
+#: src/pages/VaultSettingsPanel.tsx:468
+#: src/pages/VaultSettingsPanel.tsx:746
 msgid "Header name"
 msgstr "Header name"
 
@@ -3017,12 +3017,12 @@ msgstr "Instruction"
 #: src/pages/bot-page/SettingsTab.tsx:27
 #: src/pages/VaultRecordDialog.tsx:209
 #: src/pages/VaultRecordDialog.tsx:467
-#: src/pages/VaultSettingsPanel.tsx:471
+#: src/pages/VaultSettingsPanel.tsx:479
 msgid "Instructions"
 msgstr "Instructions"
 
 #: src/pages/VaultRecordDialog.tsx:380
-#: src/pages/VaultSettingsPanel.tsx:744
+#: src/pages/VaultSettingsPanel.tsx:761
 msgid "Instructions (Optional)"
 msgstr "Instructions (Optional)"
 
@@ -3076,8 +3076,8 @@ msgstr "Keep memories"
 msgid "key"
 msgstr "key"
 
-#: src/pages/VaultSettingsPanel.tsx:467
-#: src/pages/VaultSettingsPanel.tsx:736
+#: src/pages/VaultSettingsPanel.tsx:475
+#: src/pages/VaultSettingsPanel.tsx:753
 msgid "Key"
 msgstr "Key"
 
@@ -3105,13 +3105,18 @@ msgid "Last one"
 msgstr "Last one"
 
 #. placeholder {0}: review.date
-#: src/pages/model-settings/memory-model-setting.tsx:97
+#: src/pages/model-settings/memory-model-setting.tsx:99
 msgid "Last review {0}"
 msgstr "Last review {0}"
 
-#: src/pages/model-settings/memory-model-setting.tsx:87
+#: src/pages/model-settings/memory-model-setting.tsx:88
 msgid "Last review failed"
 msgstr "Last review failed"
+
+#. placeholder {0}: review.bots
+#: src/pages/model-settings/memory-model-setting.tsx:88
+msgid "Last review failed for {0}"
+msgstr "Last review failed for {0}"
 
 #: src/pages/bot-page/RoutinesTab.tsx:109
 msgid "Last run failed"
@@ -3149,7 +3154,7 @@ msgstr "Leave {0}?"
 msgid "Leave blank to keep the current number"
 msgstr "Leave blank to keep the current number"
 
-#: src/pages/VaultSettingsPanel.tsx:560
+#: src/pages/VaultSettingsPanel.tsx:571
 msgid "Leave blank to keep the current value"
 msgstr "Leave blank to keep the current value"
 
@@ -3196,7 +3201,7 @@ msgstr "Listen"
 msgid "Listening"
 msgstr "Listening"
 
-#: src/pages/shell/transcript.tsx:515
+#: src/pages/shell/transcript.tsx:520
 msgid "Load earlier messages"
 msgstr "Load earlier messages"
 
@@ -3229,7 +3234,7 @@ msgstr "Loading voice providers…"
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:165
 #: src/pages/shell/session-view.tsx:123
-#: src/pages/shell/transcript.tsx:515
+#: src/pages/shell/transcript.tsx:520
 msgid "Loading…"
 msgstr "Loading…"
 
@@ -3237,12 +3242,12 @@ msgstr "Loading…"
 msgid "Log out"
 msgstr "Log out"
 
-#: src/pages/VaultSettingsPanel.tsx:219
+#: src/pages/VaultSettingsPanel.tsx:222
 msgid "Login"
 msgstr "Login"
 
 #. placeholder {0}: view.counts.login
-#: src/pages/VaultSettingsPanel.tsx:173
+#: src/pages/VaultSettingsPanel.tsx:176
 msgid "Logins {0}"
 msgstr "Logins {0}"
 
@@ -3416,7 +3421,7 @@ msgstr "minutes"
 #: src/pages/bot-page/SettingDetails.tsx:146
 #: src/pages/bot-page/SettingsTab.tsx:30
 #: src/pages/DecisionModelSettingsPanel.tsx:158
-#: src/pages/model-settings/memory-model-setting.tsx:107
+#: src/pages/model-settings/memory-model-setting.tsx:109
 #: src/pages/model-settings/model-detail.tsx:109
 #: src/pages/model-settings/model-picker.tsx:199
 #: src/pages/Onboarding.tsx:554
@@ -3498,12 +3503,12 @@ msgstr "Mute"
 #: src/pages/shell/dialogs.tsx:190
 #: src/pages/shell/dialogs.tsx:253
 #: src/pages/SpaceGeneralSettings.tsx:118
-#: src/pages/VaultEnvironmentSecretDialog.tsx:132
-#: src/pages/VaultSettingsPanel.tsx:695
+#: src/pages/VaultEnvironmentSecretDialog.tsx:133
+#: src/pages/VaultSettingsPanel.tsx:712
 msgid "Name"
 msgstr "Name"
 
-#: src/pages/VaultSettingsPanel.tsx:584
+#: src/pages/VaultSettingsPanel.tsx:585
 msgid "Name already in use"
 msgstr "Name already in use"
 
@@ -3547,7 +3552,7 @@ msgstr "Needs your call"
 msgid "Never used"
 msgstr "Never used"
 
-#: src/pages/VaultSettingsPanel.tsx:639
+#: src/pages/VaultSettingsPanel.tsx:656
 msgid "New API key"
 msgstr "New API key"
 
@@ -3567,11 +3572,11 @@ msgstr "New channel"
 msgid "New contact details"
 msgstr "New contact details"
 
-#: src/pages/VaultEnvironmentSecretDialog.tsx:121
+#: src/pages/VaultEnvironmentSecretDialog.tsx:122
 msgid "New environment secret"
 msgstr "New environment secret"
 
-#: src/pages/VaultSettingsPanel.tsx:639
+#: src/pages/VaultSettingsPanel.tsx:656
 msgid "New login"
 msgstr "New login"
 
@@ -3643,7 +3648,7 @@ msgstr "No billing address"
 
 #: src/pages/VaultBotPicker.tsx:27
 #: src/pages/VaultRecordDialog.tsx:214
-#: src/pages/VaultSettingsPanel.tsx:401
+#: src/pages/VaultSettingsPanel.tsx:407
 msgid "No bots"
 msgstr "No bots"
 
@@ -3689,7 +3694,7 @@ msgstr "No longer active"
 msgid "No managed app catalog is configured on this deployment."
 msgstr "No managed app catalog is configured on this deployment."
 
-#: src/pages/VaultSettingsPanel.tsx:255
+#: src/pages/VaultSettingsPanel.tsx:258
 msgid "No match"
 msgstr "No match"
 
@@ -3768,7 +3773,7 @@ msgstr "Not recorded"
 msgid "Not sent"
 msgstr "Not sent"
 
-#: src/pages/VaultSettingsPanel.tsx:248
+#: src/pages/VaultSettingsPanel.tsx:251
 msgid "Nothing in your vault yet"
 msgstr "Nothing in your vault yet"
 
@@ -3873,7 +3878,7 @@ msgstr "Open in full screen"
 msgid "Open in full window"
 msgstr "Open in full window"
 
-#: src/pages/quick-bar/QuickBarPage.tsx:272
+#: src/pages/quick-bar/QuickBarPage.tsx:274
 msgid "Open in Tangow"
 msgstr "Open in Tangow"
 
@@ -3957,8 +3962,8 @@ msgstr "Park"
 #: src/pages/AccountProfileSettings.tsx:180
 #: src/pages/Auth.tsx:232
 #: src/pages/Auth.tsx:376
-#: src/pages/VaultSettingsPanel.tsx:467
-#: src/pages/VaultSettingsPanel.tsx:736
+#: src/pages/VaultSettingsPanel.tsx:475
+#: src/pages/VaultSettingsPanel.tsx:753
 msgid "Password"
 msgstr "Password"
 
@@ -4225,12 +4230,12 @@ msgstr "Release interrupted computer?"
 #: src/pages/plugins/connection-detail.tsx:110
 #: src/pages/ScratchpadSection.tsx:165
 #: src/pages/SpaceGeneralSettings.tsx:244
-#: src/pages/VaultEnvironmentSecretDialog.tsx:95
-#: src/pages/VaultEnvironmentSecretDialog.tsx:173
+#: src/pages/VaultEnvironmentSecretDialog.tsx:96
+#: src/pages/VaultEnvironmentSecretDialog.tsx:174
 #: src/pages/VaultRecordDialog.tsx:118
 #: src/pages/VaultRecordDialog.tsx:231
-#: src/pages/VaultSettingsPanel.tsx:409
-#: src/pages/VaultSettingsPanel.tsx:494
+#: src/pages/VaultSettingsPanel.tsx:417
+#: src/pages/VaultSettingsPanel.tsx:502
 msgid "Remove"
 msgstr "Remove"
 
@@ -4242,9 +4247,7 @@ msgid "Remove {0}"
 msgstr "Remove {0}"
 
 #. placeholder {0}: item.name
-#. placeholder {0}: owned.name
-#: src/pages/VaultEnvironmentSecretDialog.tsx:95
-#: src/pages/VaultSettingsPanel.tsx:409
+#: src/pages/VaultEnvironmentSecretDialog.tsx:96
 msgid "Remove {0}?"
 msgstr "Remove {0}?"
 
@@ -4253,6 +4256,7 @@ msgid "Remove {address}"
 msgstr "Remove {address}"
 
 #: src/pages/VaultRecordDialog.tsx:118
+#: src/pages/VaultSettingsPanel.tsx:417
 msgid "Remove {name}?"
 msgstr "Remove {name}?"
 
@@ -4285,7 +4289,7 @@ msgstr "Remove preview"
 msgid "Remove webhook?"
 msgstr "Remove webhook?"
 
-#: src/pages/VaultSettingsPanel.tsx:674
+#: src/pages/VaultSettingsPanel.tsx:691
 msgid "Remove website {number}"
 msgstr "Remove website {number}"
 
@@ -4428,7 +4432,7 @@ msgstr "Resume notifications"
 #: src/pages/bot-page/page-kit.tsx:120
 #: src/pages/ComputerSettingsPanel.tsx:97
 #: src/pages/ExternalAgentsSettings.tsx:178
-#: src/pages/model-settings/memory-model-setting.tsx:92
+#: src/pages/model-settings/memory-model-setting.tsx:94
 #: src/pages/OAuthScreens.tsx:52
 #: src/pages/shell/image-stack.tsx:156
 #: src/pages/shell/image-viewer.tsx:142
@@ -4461,7 +4465,7 @@ msgstr "rev {0}"
 msgid "Review every night"
 msgstr "Review every night"
 
-#: src/pages/model-settings/memory-model-setting.tsx:95
+#: src/pages/model-settings/memory-model-setting.tsx:97
 msgid "Reviewing now"
 msgstr "Reviewing now"
 
@@ -4562,9 +4566,9 @@ msgstr "Safe"
 #: src/pages/MemoryLines.tsx:376
 #: src/pages/model-settings/model-detail.tsx:289
 #: src/pages/shell/dialogs.tsx:269
-#: src/pages/VaultEnvironmentSecretDialog.tsx:184
+#: src/pages/VaultEnvironmentSecretDialog.tsx:185
 #: src/pages/VaultRecordDialog.tsx:497
-#: src/pages/VaultSettingsPanel.tsx:796
+#: src/pages/VaultSettingsPanel.tsx:813
 msgid "Save"
 msgstr "Save"
 
@@ -4631,7 +4635,7 @@ msgstr "Screen"
 #: src/pages/shell/command-palette.tsx:221
 #: src/pages/shell/sidebar-rail.tsx:265
 #: src/pages/shell/sidebar-rail.tsx:281
-#: src/pages/VaultSettingsPanel.tsx:202
+#: src/pages/VaultSettingsPanel.tsx:205
 msgid "Search"
 msgstr "Search"
 
@@ -4663,7 +4667,7 @@ msgstr "Search models"
 msgid "Search skills"
 msgstr "Search skills"
 
-#: src/pages/VaultSettingsPanel.tsx:201
+#: src/pages/VaultSettingsPanel.tsx:204
 msgid "Search the vault"
 msgstr "Search the vault"
 
@@ -4681,8 +4685,8 @@ msgstr "Security code"
 
 #: src/pages/VaultBotPicker.tsx:28
 #: src/pages/VaultRecordDialog.tsx:215
-#: src/pages/VaultSettingsPanel.tsx:402
-#: src/pages/VaultSettingsPanel.tsx:406
+#: src/pages/VaultSettingsPanel.tsx:408
+#: src/pages/VaultSettingsPanel.tsx:412
 msgid "Selected bots"
 msgstr "Selected bots"
 
@@ -4719,9 +4723,9 @@ msgstr "Sending…"
 msgid "Sent"
 msgstr "Sent"
 
-#: src/pages/VaultSettingsPanel.tsx:455
-#: src/pages/VaultSettingsPanel.tsx:702
-#: src/pages/VaultSettingsPanel.tsx:704
+#: src/pages/VaultSettingsPanel.tsx:463
+#: src/pages/VaultSettingsPanel.tsx:719
+#: src/pages/VaultSettingsPanel.tsx:721
 msgid "Sent as"
 msgstr "Sent as"
 
@@ -4763,10 +4767,10 @@ msgstr "Set up"
 #: src/pages/bot-page/BotPage.tsx:104
 #: src/pages/ExternalAgentsSettings.tsx:135
 #: src/pages/MessagingSettingsOverlay.tsx:374
-#: src/pages/SettingsOverlay.tsx:159
-#: src/pages/SettingsOverlay.tsx:233
-#: src/pages/SettingsOverlay.tsx:284
-#: src/pages/SettingsOverlay.tsx:311
+#: src/pages/SettingsOverlay.tsx:161
+#: src/pages/SettingsOverlay.tsx:235
+#: src/pages/SettingsOverlay.tsx:286
+#: src/pages/SettingsOverlay.tsx:313
 #: src/pages/shell/command-palette.tsx:281
 #: src/pages/shell/user-menu.tsx:63
 #: src/pages/shell/user-menu.tsx:70
@@ -4796,7 +4800,7 @@ msgstr "Share"
 msgid "Share {0}"
 msgstr "Share {0}"
 
-#: src/pages/VaultSettingsPanel.tsx:477
+#: src/pages/VaultSettingsPanel.tsx:485
 msgid "Shared by"
 msgstr "Shared by"
 
@@ -4804,12 +4808,12 @@ msgstr "Shared by"
 msgid "Shared chat with 2-6 bots. They all reply in the same thread."
 msgstr "Shared chat with 2-6 bots. They all reply in the same thread."
 
-#: src/pages/VaultSettingsPanel.tsx:479
-#: src/pages/VaultSettingsPanel.tsx:845
+#: src/pages/VaultSettingsPanel.tsx:487
+#: src/pages/VaultSettingsPanel.tsx:864
 msgid "Shared with"
 msgstr "Shared with"
 
-#: src/pages/VaultSettingsPanel.tsx:304
+#: src/pages/VaultSettingsPanel.tsx:307
 msgid "Shared with you"
 msgstr "Shared with you"
 
@@ -4874,7 +4878,7 @@ msgid "Sign up"
 msgstr "Sign up"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:254
-#: src/pages/shell/transcript.tsx:474
+#: src/pages/shell/transcript.tsx:476
 msgid "Signing in"
 msgstr "Signing in"
 
@@ -4890,8 +4894,8 @@ msgstr "since {date}"
 msgid "Since {time}"
 msgstr "Since {time}"
 
-#: src/pages/VaultSettingsPanel.tsx:443
-#: src/pages/VaultSettingsPanel.tsx:656
+#: src/pages/VaultSettingsPanel.tsx:451
+#: src/pages/VaultSettingsPanel.tsx:673
 msgid "Site"
 msgstr "Site"
 
@@ -5065,7 +5069,7 @@ msgstr "Supports images"
 msgid "Supports thinking"
 msgstr "Supports thinking"
 
-#: src/pages/SettingsOverlay.tsx:613
+#: src/pages/SettingsOverlay.tsx:620
 msgid "Switch space"
 msgstr "Switch space"
 
@@ -5135,11 +5139,11 @@ msgstr "That image is too detailed to store, try a simpler one"
 msgid "The API did not come back. Refresh this page."
 msgstr "The API did not come back. Refresh this page."
 
-#: src/pages/VaultSettingsPanel.tsx:895
+#: src/pages/VaultSettingsPanel.tsx:914
 msgid "These people can use this key on its site through the selected bots they can access."
 msgstr "These people can use this key on its site through the selected bots they can access."
 
-#: src/pages/VaultSettingsPanel.tsx:894
+#: src/pages/VaultSettingsPanel.tsx:913
 msgid "These people can use this key on its site, from their bots and yours that you can see, including webhooks and routines."
 msgstr "These people can use this key on its site, from their bots and yours that you can see, including webhooks and routines."
 
@@ -5263,7 +5267,7 @@ msgstr "Trigger"
 msgid "Try again"
 msgstr "Try again"
 
-#: src/pages/VaultSettingsPanel.tsx:165
+#: src/pages/VaultSettingsPanel.tsx:168
 msgid "Type"
 msgstr "Type"
 
@@ -5325,8 +5329,8 @@ msgstr "Update all computers"
 
 #: src/components/ComputerMaintenanceActions.tsx:116
 #: src/components/SoftwareUpdateSection.tsx:260
-#: src/pages/SettingsOverlay.tsx:481
-#: src/pages/SettingsOverlay.tsx:481
+#: src/pages/SettingsOverlay.tsx:488
+#: src/pages/SettingsOverlay.tsx:488
 #: src/pages/shell/computer-preview.tsx:104
 msgid "Update available"
 msgstr "Update available"
@@ -5414,20 +5418,20 @@ msgstr "Use socks5://, http:// or https:// with a host and port, without a usern
 msgid "Use this model"
 msgstr "Use this model"
 
-#: src/pages/VaultEnvironmentSecretDialog.tsx:137
+#: src/pages/VaultEnvironmentSecretDialog.tsx:138
 msgid "Use uppercase letters, digits or underscores, starting with a letter or underscore (64 characters max)."
 msgstr "Use uppercase letters, digits or underscores, starting with a letter or underscore (64 characters max)."
 
-#: src/pages/VaultSettingsPanel.tsx:463
-#: src/pages/VaultSettingsPanel.tsx:722
+#: src/pages/VaultSettingsPanel.tsx:471
+#: src/pages/VaultSettingsPanel.tsx:739
 msgid "Username"
 msgstr "Username"
 
-#: src/pages/VaultSettingsPanel.tsx:463
+#: src/pages/VaultSettingsPanel.tsx:471
 msgid "Username or email"
 msgstr "Username or email"
 
-#: src/pages/VaultSettingsPanel.tsx:722
+#: src/pages/VaultSettingsPanel.tsx:739
 msgid "Username or email (Optional)"
 msgstr "Username or email (Optional)"
 
@@ -5438,7 +5442,7 @@ msgstr "Username or email (Optional)"
 msgid "v{0}"
 msgstr "v{0}"
 
-#: src/pages/VaultEnvironmentSecretDialog.tsx:144
+#: src/pages/VaultEnvironmentSecretDialog.tsx:145
 msgid "Value"
 msgstr "Value"
 
@@ -5509,13 +5513,13 @@ msgstr "Waiting…"
 msgid "Webhook"
 msgstr "Webhook"
 
-#: src/pages/VaultSettingsPanel.tsx:443
-#: src/pages/VaultSettingsPanel.tsx:656
+#: src/pages/VaultSettingsPanel.tsx:451
+#: src/pages/VaultSettingsPanel.tsx:673
 msgid "Website"
 msgstr "Website"
 
-#: src/pages/VaultSettingsPanel.tsx:449
-#: src/pages/VaultSettingsPanel.tsx:656
+#: src/pages/VaultSettingsPanel.tsx:457
+#: src/pages/VaultSettingsPanel.tsx:673
 msgid "Website {number}"
 msgstr "Website {number}"
 
@@ -5625,11 +5629,11 @@ msgstr "You don't have access to a space."
 msgid "You have control"
 msgstr "You have control"
 
-#: src/pages/VaultSettingsPanel.tsx:563
+#: src/pages/VaultSettingsPanel.tsx:574
 msgid "You will not see this key again after saving"
 msgstr "You will not see this key again after saving"
 
-#: src/pages/VaultSettingsPanel.tsx:562
+#: src/pages/VaultSettingsPanel.tsx:573
 msgid "You will not see this password again after saving"
 msgstr "You will not see this password again after saving"
 
@@ -5641,7 +5645,7 @@ msgstr "You'll be asked to confirm actions flagged as dangerous."
 msgid "Your answer: {answer}"
 msgstr "Your answer: {answer}"
 
-#: src/pages/VaultSettingsPanel.tsx:760
+#: src/pages/VaultSettingsPanel.tsx:777
 msgid "Your bots can use this login to sign in for you"
 msgstr "Your bots can use this login to sign in for you"
 
