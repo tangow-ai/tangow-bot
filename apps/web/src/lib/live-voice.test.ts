@@ -107,7 +107,10 @@ beforeEach(() => {
     "AudioContext",
     class {
       close = vi.fn();
-      createAnalyser = () => ({});
+      createAnalyser = () => ({
+        frequencyBinCount: 32,
+        getByteFrequencyData: (bins: Uint8Array) => bins.fill(255),
+      });
       createMediaStreamSource = () => ({ connect: () => {} });
       constructor() {
         meter = this;
@@ -194,6 +197,33 @@ describe("live voice session", () => {
     await settle();
     expect(onEnd).not.toHaveBeenCalled();
     expect(peer.close).not.toHaveBeenCalled();
+  });
+
+  it("measures the microphone only while the bot can hear it", async () => {
+    const { session } = await openReady();
+    const loud = [1, 1, 1, 1, 1];
+    expect(session.levels()).toEqual(loud);
+    peer.becomes("disconnected");
+    expect(session.levels()).toEqual([]);
+    peer.becomes("connected");
+    expect(session.levels()).toEqual(loud);
+  });
+
+  it("goes on without a meter when the browser refuses one", async () => {
+    vi.stubGlobal(
+      "AudioContext",
+      class {
+        constructor() {
+          throw new DOMException("Too many audio contexts");
+        }
+      },
+    );
+    const { session, onReady, onEnd } = await openReady();
+    expect(onReady).toHaveBeenCalledOnce();
+    expect(session.levels()).toEqual([]);
+    session.close();
+    expect(track.stop).toHaveBeenCalled();
+    expect(onEnd).not.toHaveBeenCalled();
   });
 
   it("closes without reporting an end", async () => {
