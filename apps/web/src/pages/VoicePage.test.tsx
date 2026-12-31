@@ -67,13 +67,19 @@ async function show(
     { id: `${provider}-2`, label: "Ben", description: "Warm" },
   ]);
   const onOpenConnection = vi.fn();
+  const onBusyChange = vi.fn();
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
   const open = (next: VoiceUse | null) =>
     act(async () =>
       root.render(
-        <VoicePage use={next} onOpenUse={() => {}} onOpenConnection={onOpenConnection} />,
+        <VoicePage
+          use={next}
+          onOpenUse={() => {}}
+          onOpenConnection={onOpenConnection}
+          onBusyChange={onBusyChange}
+        />,
       ),
     );
   await open(use);
@@ -83,7 +89,7 @@ async function show(
     )!;
   const chosen = () =>
     [...container.querySelectorAll('[aria-pressed="true"]')].map((button) => button.textContent);
-  return { container, open, row, chosen, onOpenConnection };
+  return { container, open, row, chosen, onOpenConnection, onBusyChange };
 }
 
 afterEach(() => {
@@ -163,6 +169,22 @@ it("keeps a choice made while the page was still reading the one before", async 
   await act(async () => row("Google Gemini").click());
   await act(async () => answer(before));
   expect(chosen()).toEqual(["Google Gemini"]);
+});
+
+it("saves one choice at a time, and is busy until the server answers", async () => {
+  const { row, chosen, onBusyChange } = await show("voice-live", {
+    keys: [key("gemini")],
+    signIns: [chatgpt],
+  });
+  let answer = (_: object) => {};
+  rpc.voice.setLive.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  await act(async () => row("Google Gemini").click());
+  await act(async () => row("ChatGPT").click());
+  expect(rpc.voice.setLive).toHaveBeenCalledTimes(1);
+  expect(onBusyChange.mock.calls).toEqual([[true]]);
+  await act(async () => answer({ liveProvider: "gemini" }));
+  expect(chosen()).toEqual(["Google Gemini"]);
+  expect(onBusyChange.mock.calls).toEqual([[true], [false]]);
 });
 
 it("says why the server refused a choice, and shows what is still connected", async () => {
