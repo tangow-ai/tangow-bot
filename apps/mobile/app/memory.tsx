@@ -1,13 +1,14 @@
 import { useHarnessSignedIn } from "@tangow/chat-ui/harness-auth";
-import { useNightReview } from "@tangow/chat-ui/memory";
+import { nightAppSwitchLabel, useNightApps, useNightReview } from "@tangow/chat-ui/memory";
 import { memoryModelChoices, parseModelOptionKey } from "@tangow/core";
-import { Stack, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { Stack, useIsFocused, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ChoiceSections, Group, GroupAction, InkSwitch, Row } from "../components/bot-page/kit";
-import { MemoryGroups } from "../components/bot-page/memory-groups";
+import { MemoryGroups, Observations } from "../components/bot-page/memory-groups";
 import { useModelProviders } from "../components/providers/use-model-providers";
+import { nightApps, setNightRead } from "../lib/account-memory";
 import type { MobileMe } from "../lib/api";
 import { harnessAuth, rpc } from "../lib/api";
 import { useI18n } from "../lib/i18n";
@@ -24,6 +25,19 @@ export default function MemoryScreen() {
   const settings = useModelProviders();
   const { me, setMe, error, setError } = settings;
   const review = useNightReview(view || recordId ? null : me, locale, readMe, setMe);
+  const focused = useIsFocused();
+  const {
+    groups,
+    enabled,
+    total,
+    saving: savingApp,
+    toggle: toggleApp,
+    error: appError,
+  } = useNightApps(
+    focused && (view === "apps" || (!view && !recordId && !!me?.dreamOn)),
+    nightApps,
+    setNightRead,
+  );
   const signedIn = useHarnessSignedIn(me?.userId ?? "", harnessAuth);
   const [saving, setSaving] = useState(false);
   const labels = { own: t("Each bot's own"), unavailable: t("Unavailable") };
@@ -63,6 +77,29 @@ export default function MemoryScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         {recordId ? (
           <MemoryGroups recordId={recordId} />
+        ) : view === "apps" ? (
+          <>
+            <Stack.Screen options={{ title: t("Apps read at night") }} />
+            {groups.map(({ spaceId, label, apps }) => (
+              <Group key={spaceId} label={label}>
+                {apps.map((app) => (
+                  <Row
+                    key={app.id}
+                    label={app.name}
+                    subline={app.accountName}
+                    control={
+                      <InkSwitch
+                        accessibilityLabel={nightAppSwitchLabel(app, label)}
+                        value={app.nightRead}
+                        disabled={savingApp}
+                        onValueChange={(checked) => void toggleApp(app, checked)}
+                      />
+                    }
+                  />
+                ))}
+              </Group>
+            ))}
+          </>
         ) : view === "model" || view === "night" ? (
           <>
             <Stack.Screen options={{ title: view === "night" ? t("Model") : t("Search model") }} />
@@ -123,6 +160,16 @@ export default function MemoryScreen() {
                     onPress={() => router.push({ pathname: "/memory", params: { view: "night" } })}
                   />
                 ) : null}
+                {me.dreamOn && total ? (
+                  <Row
+                    label={t("Apps")}
+                    value={
+                      enabled === total ? t("All") : t("{enabled} of {total}", { enabled, total })
+                    }
+                    chevron
+                    onPress={() => router.push({ pathname: "/memory", params: { view: "apps" } })}
+                  />
+                ) : null}
               </Group>
             ) : null}
             {search ? (
@@ -136,11 +183,14 @@ export default function MemoryScreen() {
               </Group>
             ) : null}
             <MemoryGroups />
+            {me?.dreamOn ? <Observations /> : null}
           </>
         )}
-        {error ? (
+        {error || appError ? (
           <Group>
-            <Row label={error} />
+            <Row
+              label={error ?? (appError === "save" ? t("Could not save") : t("Could not load"))}
+            />
           </Group>
         ) : null}
       </ScrollView>

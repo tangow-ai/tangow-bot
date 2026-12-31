@@ -1,4 +1,11 @@
 export const ZH_MESSAGES: Record<string, string> = {
+  Apps: "应用",
+  "Apps read at night": "夜间读取的应用",
+  "Noticed in your apps {count}": "在你的应用中发现 {count} 条",
+  "Noticed in your apps {count}, collapsed": "在你的应用中发现 {count} 条，已折叠",
+  "Save to memory": "存入记忆",
+  "since {date}": "自 {date} 起",
+  "{enabled} of {total}": "共 {total} 个，已开启 {enabled} 个",
   "Show all {count}": "显示全部 {count} 条",
   "About you": "关于你",
   "About {spaceName}": "关于{spaceName}",

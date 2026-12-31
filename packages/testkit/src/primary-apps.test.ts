@@ -281,10 +281,8 @@ it("drafts a team space's mail under its space's name in a wake with many tools"
   const { acme, run } = await primaryWithTeamApp([
     // Four spaces of Acme are too many tools to offer at once: the model looks this one up.
     tool("tool_search", { query: SEND }),
-    {
-      expect() {},
-      response: { type: "tool", id: SEND, text: "Bo needs the date.", name: SEND, arguments: mail },
-    },
+    tool("message_user", { message: "Bo needs the date." }),
+    tool(SEND, mail),
     prepares({
       card: "mail",
       recipients: [{ role: "to", path: ["to"], shape: "one", addresses: [mail.to] }],

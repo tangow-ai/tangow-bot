@@ -19,6 +19,7 @@ export * from "./memories.js";
 export * from "./messages.js";
 export * from "./messaging.js";
 export * from "./model-credentials.js";
+export * from "./observations.js";
 export * from "./peer-runs.js";
 export * from "./pending.js";
 export * from "./primary-bot.js";

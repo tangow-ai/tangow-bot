@@ -1,3 +1,4 @@
+import type { InferContractRouterOutputs } from "@orpc/contract";
 import { eventIterator, oc } from "@orpc/contract";
 import * as z from "zod";
 import { ATTACHMENT_MAX_BASE64_LENGTH, ATTACHMENT_MAX_COUNT } from "./attachments.js";
@@ -619,6 +620,35 @@ export const appContract = {
     heartbeat: oc.input(botId).output(z.object({ ok: z.literal(true) })),
   },
   memory: {
+    nightApps: oc.output(
+      z.array(
+        z.object({
+          id: Id,
+          kind: z.enum(["connection", "mcp"]),
+          spaceId: Id,
+          space: z.string(),
+          name: z.string(),
+          accountName: z.string().optional(),
+          nightRead: z.boolean(),
+        }),
+      ),
+    ),
+    setNightRead: oc
+      .input(z.object({ id: Id, kind: z.enum(["connection", "mcp"]), nightRead: z.boolean() }))
+      .output(z.object({ ok: z.literal(true) })),
+    observations: oc.output(
+      z.array(
+        z.object({
+          id: Id,
+          text: z.string(),
+          apps: z.array(z.string()),
+          firstSeenAt: IsoDate,
+          lastSeenAt: IsoDate,
+        }),
+      ),
+    ),
+    dismissObservation: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
+    promoteObservation: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
     account: oc.output(z.array(AccountMemoryGroupSchema)),
     listRecords: oc
       .input(
@@ -1098,3 +1128,7 @@ export const appContract = {
 };
 
 export type AppContract = typeof appContract;
+
+type MemoryOutputs = InferContractRouterOutputs<AppContract["memory"]>;
+export type NightApp = MemoryOutputs["nightApps"][number];
+export type MemoryObservation = MemoryOutputs["observations"][number];

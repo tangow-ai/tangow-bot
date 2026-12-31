@@ -431,6 +431,7 @@ export async function createApp(
   });
 
   const jobHandlers = createBackgroundJobHandlers({
+    connector: stack.connector,
     executor,
     prisma,
     sessionLog,

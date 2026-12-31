@@ -1,7 +1,8 @@
-import type { AgentRuntime, NotificationMessage } from "@tangow/adapter-kit";
-import { WAKE_SKIPPED_NOTE } from "@tangow/adapters";
+import type { AgentRuntime } from "@tangow/adapter-kit";
+import { CapturingNotificationProvider, WAKE_SKIPPED_NOTE } from "@tangow/adapters";
 import { ONCE_ROUTINE_CRON } from "@tangow/core";
 import {
+  createGroupInTransaction,
   createThreadMessageInTransaction,
   dismissProposalWithTextInTransaction,
   syncWakeRoutines,
@@ -11,7 +12,7 @@ import { acmeApp } from "./draft-app.test-support.js";
 import { latestCard } from "./index.js";
 import type { ModelEmulatorRequest, ModelEmulatorStep } from "./model-emulator.js";
 import { prepares } from "./model-emulator.js";
-import { startWorkerRun } from "./worker-run-fixture.js";
+import { afterPrivateText, startWorkerRun } from "./worker-run-fixture.js";
 
 // The guest shows the model `mcp__acme--personal__…` with its dashes as underscores.
 const SEND = "mcp__acme__personal__acme_send_mail";
@@ -29,9 +30,23 @@ afterEach(async () => {
   await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()));
 });
 
-/** The send that opens the wake's draft card, introduced by `text`, and its draft. */
-const sendsDraft = (text = MESSAGE): ModelEmulatorStep[] => [
-  { expect() {}, response: { type: "tool", id: "send", text, name: SEND, arguments: draft } },
+const introduction: ModelEmulatorStep = {
+  expect() {},
+  response: { type: "tool", id: "intro", name: "message_user", arguments: { message: MESSAGE } },
+};
+
+const sendsDraft = (second?: typeof draft): ModelEmulatorStep[] => [
+  introduction,
+  {
+    expect() {},
+    response: {
+      type: "tool",
+      id: "send",
+      name: SEND,
+      arguments: draft,
+      siblings: second && [{ id: "second", name: SEND, arguments: second }],
+    },
+  },
   prepares({
     card: "mail",
     recipients: [{ role: "to", path: ["to"], shape: "one", addresses: [draft.to] }],
@@ -44,25 +59,23 @@ const sendsDraft = (text = MESSAGE): ModelEmulatorStep[] => [
 /** The fixture's bot as its person's primary bot, with its wakes set up in Paris time. */
 async function primaryBot(
   steps: Parameters<typeof startWorkerRun>[0]["steps"],
-  options: { tools?: object; computer?: boolean; runtime?: AgentRuntime } = {},
+  options: {
+    tools?: object;
+    computer?: boolean;
+    runtime?: AgentRuntime;
+    protocol?: "anthropic";
+    databaseUrl?: string;
+  } = {},
 ) {
-  const pushes: NotificationMessage[] = [];
+  const notifications = new CapturingNotificationProvider();
   const run = await startWorkerRun({
     steps,
+    protocol: options.protocol,
+    databaseUrl: options.databaseUrl,
     computerScope: options.computer ? "dedicated" : "none",
     ...(options.tools ? { tools: options.tools as never } : {}),
     ...(options.runtime ? { runtime: () => options.runtime! } : {}),
-    notifications: {
-      describe: () => ({
-        id: "pushes",
-        contractVersion: "1",
-        adapterVersion: "0",
-        capabilities: { push: true, email: false },
-      }),
-      send: async (message) => {
-        pushes.push(message);
-      },
-    },
+    notifications,
   });
   cleanups.push(() => run.close());
   await run.prisma.bot.update({ where: { id: run.bot.id }, data: { notifyOnFinish: true } });
@@ -101,8 +114,142 @@ async function primaryBot(
         orderBy: { seq: "asc" },
       })
     ).map((entry) => JSON.stringify(entry.payload));
-  return { run, wake, pushes, answer, shown };
+  return { run, wake, pushes: notifications.sent, answer, shown };
 }
+
+it("gives only the morning model the other private bot’s memories in a single space", async () => {
+  const fact = "Keep the previews private.";
+  const prior = "Should the editing schedule change?";
+  const { run, wake } = await primaryBot(
+    [
+      { expect() {}, response: { type: "text", text: prior } },
+      {
+        expect(request) {
+          expect(seen(request)).toContain(fact);
+          expect(seen(request)).not.toContain("Local diary");
+          expect(seen(request)).toMatch(
+            /<previous_wakes>.*Should the editing schedule change.*<\/previous_wakes>/,
+          );
+          expect(seen(request)).toContain("Never raise it twice.");
+        },
+        response: { type: "text", text: "" },
+      },
+      {
+        expect(request) {
+          expect(seen(request)).not.toContain(fact);
+          expect(seen(request)).not.toContain(prior);
+          expect(seen(request)).not.toContain("Never raise it twice.");
+        },
+        response: { type: "text", text: "" },
+      },
+    ],
+    {
+      protocol: "anthropic",
+      databaseUrl: process.env.VERIFY_DATABASE === "1" ? process.env.DATABASE_URL : undefined,
+    },
+  );
+  const { prisma, userId, spaceId } = run;
+  const earlier = await wake(`wake-evening-${userId}`);
+  await run.continueRun(earlier!.id);
+  const createdAt = new Date(Date.now() - 3 * 86400000);
+  await prisma.run.update({ where: { id: earlier!.id }, data: { createdAt } });
+  await prisma.sessionEntry.updateMany({ where: { runId: earlier!.id }, data: { createdAt } });
+  for (const [name, text] of [
+    ["Archive", fact],
+    ["Diary", "Local diary"],
+  ] as const) {
+    const bot = await prisma.bot.create({
+      data: {
+        name,
+        spaceId,
+        userId,
+        color: "blue",
+        ...(name === "Diary" ? { modelProvider: "local", modelId: "local" } : {}),
+      },
+    });
+    await prisma.memory.create({ data: { id: name, userId, spaceId, botId: bot.id, text } });
+  }
+  const morning = await wake();
+  const task = await prisma.task.findUniqueOrThrow({ where: { id: morning!.taskId } });
+  expect(task.prompt).not.toContain(fact);
+  await run.continueRun(morning!.id);
+  const midday = await wake(`wake-midday-${userId}`);
+  await run.continueRun(midday!.id);
+  run.model.assertComplete();
+}, 60_000);
+
+it("keeps a cleared check-in out of the next morning's stored prompt", async () => {
+  const { run, wake, shown } = await primaryBot([
+    { expect() {}, response: { type: "text", text: MESSAGE } },
+  ]);
+  const { userId, spaceId, bot, thread } = run;
+  const evening = await wake(`wake-evening-${userId}`);
+  await run.continueRun(evening!.id);
+  expect((await shown(evening!.id)).join("")).toContain(MESSAGE);
+  await run.events.clearThread({ userId, spaceId, botId: bot.id, threadId: thread.id });
+  const morning = await wake();
+  const task = await run.prisma.task.findUniqueOrThrow({ where: { id: morning!.taskId } });
+  expect(task.prompt).not.toContain(MESSAGE);
+}, 60_000);
+
+it("keeps other spaces' memories out of a local-only primary model's morning", async () => {
+  const fact = "Keep the previews private.";
+  // The default worker model uses a loopback OpenAI-compatible endpoint.
+  const { run, wake } = await primaryBot([
+    {
+      expect(request) {
+        expect(seen(request)).toContain("It is the start of Worker's day.");
+        expect(seen(request)).not.toContain(fact);
+      },
+      response: { type: "text", text: "" },
+    },
+  ]);
+  const { prisma, userId } = run;
+  const { organizationId } = await prisma.space.findUniqueOrThrow({ where: { id: run.spaceId } });
+  const spaceId = "archive";
+  await prisma.space.create({ data: { id: spaceId, organizationId, name: "Archive" } });
+  await prisma.spaceMember.create({
+    data: { id: "member", organizationId, spaceId, userId, createdAt: new Date() },
+  });
+  await prisma.memory.create({ data: { id: "preview", userId, spaceId, text: fact } });
+  const morning = await wake();
+  await run.continueRun(morning!.id);
+  run.model.assertComplete();
+}, 60_000);
+
+it("shows the kept check-in once when the bot skips the draft and ends with NO_REPLY", async () => {
+  const { run, wake, shown, pushes } = await primaryBot([
+    introduction,
+    { expect() {}, response: { type: "text", text: "NO_REPLY" } },
+  ]);
+  const woken = await wake();
+  await run.continueRun(woken!.id);
+  run.model.assertComplete();
+  expect(await shown(woken!.id)).toEqual([expect.stringContaining(MESSAGE)]);
+  expect(pushes.map((push) => push.body)).toEqual([MESSAGE]);
+});
+
+it("shows one message and one draft when a wake calls two sends in parallel", async () => {
+  const acme = acmeApp();
+  const { run, wake, shown, pushes } = await primaryBot(
+    sendsDraft({ ...draft, to: "team@example.test" }),
+    { tools: acme.connector },
+  );
+  await acme.install(run.prisma, run, []);
+  const { id: runId } = (await wake())!;
+  await run.continueRun(runId);
+
+  expect(await shown(runId)).toEqual([expect.stringContaining(MESSAGE)]);
+  expect(
+    (await run.runEntries(runId)).filter((entry) => entry.type === "effect.requested"),
+  ).toHaveLength(1);
+  expect(pushes.map((push) => push.body)).toEqual([MESSAGE]);
+  expect(await run.prisma.externalEffect.findMany({ where: { runId } })).toMatchObject([
+    { status: "intended", draft: expect.any(Object) },
+  ]);
+  expect(acme.delivered).toEqual([]);
+  run.model.assertComplete();
+}, 60_000);
 
 it("shows a wake's message, then its one draft card, and refuses every other write", async () => {
   const acme = acmeApp();
@@ -165,15 +312,29 @@ it("shows a wake's message, then its one draft card, and refuses every other wri
       },
       {
         expect() {},
-        // No text of its own: the narration before the read must not become its message.
-        response: { type: "tool", id: "bare-send", name: SEND, arguments: draft },
+        // Narration cannot introduce a draft, even right before the send.
+        response: {
+          type: "tool",
+          id: "bare-send",
+          text: "Checking.",
+          name: SEND,
+          arguments: draft,
+        },
       },
       {
-        expect: (request) => said(request, "Write your message to the user first"),
+        expect: (request) => said(request, "Call message_user"),
+        response: {
+          type: "tool",
+          id: "first-intro",
+          name: "message_user",
+          arguments: { message: "Bo needs the deck." },
+        },
+      },
+      {
+        expect() {},
         response: {
           type: "tool",
           id: "unshowable",
-          text: "Bo needs the deck.",
           name: SEND,
           arguments: { ...draft, subject: "Deck, again" },
         },
@@ -432,3 +593,52 @@ it("queues a Pi Auto wake with only a category assignment", async () => {
 
   expect(await wake()).toMatchObject({ status: "queued", modelId: null });
 });
+
+it("shows observations only to the primary in a private turn or morning, outside the stored task", async () => {
+  const marker = "Tentative lab conflict";
+  const step = (visible: boolean, text = ""): ModelEmulatorStep => ({
+    expect(request) {
+      expect(seen(request).includes(marker)).toBe(visible);
+    },
+    response: { type: "text", text },
+  });
+  const { run, wake } = await primaryBot(
+    [
+      step(true),
+      step(false),
+      step(true, "OK"),
+      afterPrivateText,
+      step(false),
+      step(false, "OK"),
+      afterPrivateText,
+    ],
+    { protocol: "anthropic" },
+  );
+  const { prisma, userId, spaceId } = run;
+  const app = await prisma.mcpServer.create({
+    data: { spaceId, userId, name: "Labs", slug: "labs", transport: "streamable_http" },
+  });
+  await prisma.user.update({ where: { id: userId }, data: { dreamOn: true } });
+  await prisma.observation.create({ data: { id: "lab", userId, text: marker, seenIn: [app.id] } });
+  const morning = await wake();
+  await run.continueRun(morning!.id);
+  await run.continueRun((await wake(`wake-midday-${userId}`))!.id);
+  await run.continueRun(await run.send("Anything I should revisit?"));
+  const group = await prisma.$transaction((tx) =>
+    createGroupInTransaction(tx, { userId, spaceId }, { name: "Workshop", botIds: [run.bot.id] }),
+  );
+  const groupTurn = await run.events.sendUserMessage({
+    spaceId,
+    userId,
+    threadId: group.thread!.id,
+    botId: run.bot.id,
+    blocks: [{ kind: "text", text: "Any news?" }],
+    prompt: "Any news?",
+    trigger: "user",
+  });
+  await run.continueRun(groupTurn.runId!);
+  await prisma.user.update({ where: { id: userId }, data: { primaryBotId: null } });
+  await run.continueRun(await run.send("Check again"));
+  run.model.assertComplete();
+  expect(await prisma.task.count({ where: { prompt: { contains: marker } } })).toBe(0);
+}, 60000);

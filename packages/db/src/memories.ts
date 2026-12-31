@@ -61,6 +61,9 @@ export function activeMemories(
   };
 }
 
-export function memoryLine({ text, createdAt }: Pick<Memory, "text" | "createdAt">, id?: string) {
-  return `- ${id ? `[${id}] ` : ""}${createdAt.toISOString().slice(0, 10)} ${text}`;
+export function memoryLine(
+  { text, createdAt, seenIn }: Pick<Memory, "text" | "createdAt"> & { seenIn?: string[] },
+  id?: string,
+) {
+  return `- ${id ? `[${id}] ` : ""}${createdAt.toISOString().slice(0, 10)} ${seenIn?.length ? "(from app) " : ""}${text}`;
 }
