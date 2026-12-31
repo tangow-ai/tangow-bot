@@ -19,6 +19,7 @@ import {
 } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import type { RouterDeps, sendVoiceMessage } from "./router.js";
+import type { writeVoiceExchange } from "./voice-exchange.js";
 
 const failure = "The bot could not finish. Details are in the thread.";
 const waiting = "The bot is waiting for you on the screen.";
@@ -61,7 +62,11 @@ function referral(card?: Extract<MessageBlock, { kind: "ask" }>) {
 type Request = { seq: number; settled?: true; answer: (text: string) => Promise<void> };
 type Tracked = { working: boolean; requests: Request[] };
 
-export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
+export function voiceLoop(
+  deps: RouterDeps,
+  send: typeof sendVoiceMessage,
+  write: typeof writeVoiceExchange,
+) {
   const { prisma, events } = deps;
   return (
     actor: Actor,
@@ -76,6 +81,9 @@ export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
     // An ended run takes no more requests but counts as work until its last answer is given.
     const watched = new Set<Tracked>();
     let sending = false;
+    const requested = new Set<string>();
+    const held = new Map<string, string>();
+    signal.addEventListener("abort", () => void writeHeld(), { once: true });
 
     function track(runId: string, request: Request) {
       const current = runs.get(runId);
@@ -221,16 +229,35 @@ export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
       }
     }
 
+    async function writeHeld(reply?: string) {
+      if (!held.size) return;
+      const heard = [...held.values()].join("\n");
+      held.clear();
+      try {
+        await write(deps, { botId, threadId, heard, reply });
+      } catch (error) {
+        getLogger().error("live voice exchange", error);
+      }
+    }
+
     async function accept(event: LiveVoiceEvent, session: LiveVoiceSession) {
       if (event.type === "speech") permit = true;
-      if (event.type !== "request" || signal.aborted) return;
+      if (signal.aborted) return;
+      if (event.type === "turn") {
+        if (event.role === "voice") await writeHeld(event.text);
+        else if (!requested.has(event.turnId)) held.set(event.turnId, event.text);
+      }
+      if (event.type !== "request") return;
       if (!permit) return getLogger().warn("live voice request without new speech");
       permit = false;
       const answer = async (text: string) => {
         if (!signal.aborted) await session.answer(event.id, text);
       };
+      const heard = held.get(event.turnId);
+      held.delete(event.turnId);
+      await writeHeld();
       sending = true;
-      let sent: Awaited<ReturnType<typeof send>>;
+      let sent: Awaited<ReturnType<typeof send>> | undefined;
       try {
         sent = await send(deps, actor, {
           botId,
@@ -242,6 +269,9 @@ export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
         return answer("The message was not sent.");
       } finally {
         sending = false;
+        if (sent && (!("waiting" in sent) || sent.waiting === "secret"))
+          requested.add(event.turnId);
+        else if (heard) held.set(event.turnId, heard);
       }
       if (signal.aborted) return;
       const { runId } = sent;

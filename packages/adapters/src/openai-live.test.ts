@@ -35,7 +35,7 @@ const asked = (id: string, turn: string, text: string) => ({
 });
 const spoke = (role: "user" | "assistant", transcript: string) => ({
   type: "turn.done",
-  turn: { role, transcript },
+  turn: { id: "turn-1", role, transcript },
 });
 
 afterEach(() => {
@@ -247,8 +247,8 @@ describe("events", () => {
     expect(await collect(session)).toEqual([
       { type: "speech" },
       { type: "speech" },
-      { type: "request", id: "request-1", text: "Water the ferns" },
-      { type: "turn", role: "person", text: "Water the ferns." },
+      { type: "request", id: "request-1", turnId: "turn-1", text: "Water the ferns" },
+      { type: "turn", role: "person", turnId: "turn-1", text: "Water the ferns." },
       { type: "turn", role: "voice", text: "Looking into it." },
       { type: "ended", reason: "finished" },
     ]);

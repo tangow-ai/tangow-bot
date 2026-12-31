@@ -113,9 +113,26 @@ async function setup({
   }
   function say(text: string) {
     push({ type: "speech" });
-    push({ type: "request", id: "request", text });
+    push({ type: "request", id: "request", turnId: "turn", text });
   }
-  return { prisma, bot, client, open, opened, say, answer, close, controller, liveVoice, jobs };
+  function heard(text: string) {
+    push({ type: "speech" });
+    push({ type: "turn", role: "person", turnId: "turn", text });
+  }
+  return {
+    prisma,
+    bot,
+    client,
+    open,
+    opened,
+    say,
+    heard,
+    answer,
+    close,
+    controller,
+    liveVoice,
+    jobs,
+  };
 }
 
 async function reply(prisma: PrismaClient, botId: string) {
@@ -250,4 +267,15 @@ it("waits for a send in flight before shutdown completes", async () => {
   expect(stopped).toBe(false);
   release();
   await shutdown;
+});
+
+it("writes what the person said last before shutdown completes", async () => {
+  const { open, heard, liveVoice, prisma } = await setup();
+  await open();
+  heard("Goodbye.");
+  await new Promise((resolve) => setImmediate(resolve));
+  await liveVoice.shutdown();
+  expect(await prisma.sessionEntry.findMany({ where: { type: "user.message" } })).toMatchObject([
+    { payload: { voice: true, blocks: [{ kind: "text", text: "Goodbye." }] } },
+  ]);
 });
