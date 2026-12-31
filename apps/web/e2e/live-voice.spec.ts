@@ -3,6 +3,7 @@ import type { Bot } from "@tangow/contracts";
 import { captureBothThemes, completeOnboarding, rpc, signup } from "./helpers";
 import {
   answerScriptedVoice,
+  botIsHeard,
   hear,
   liveVoice,
   replaceLiveVoice,
@@ -88,6 +89,7 @@ test("voice mode starts from the composer, mutes and ends from the header", asyn
   await expect(bars).toBeHidden();
   answer();
   await expect.poll(() => liveVoice(page)).toEqual({ connection: "connected", microphone: true });
+  await expect.poll(() => botIsHeard(page)).toBe(true);
   await expect(bars).toBeVisible();
   expect(await tallestBarInASecond()).toBeGreaterThan(4);
   await hear(page, "voice");
