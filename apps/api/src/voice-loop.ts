@@ -23,47 +23,53 @@ import type { RouterDeps, sendVoiceMessage } from "./router.js";
 import type { writeVoiceExchange } from "./voice-exchange.js";
 import { secretWaits } from "./voice-exchange.js";
 
+type AskBlock = Extract<MessageBlock, { kind: "ask" }>;
+
 const failure = "The bot could not finish. Details are in the thread.";
 const waiting = "The bot is waiting for you on the screen.";
 
-function screen(text: string, action: string) {
-  return bounded(speakable(text), action);
-}
-
-function bounded(text: string, action: string) {
-  const end = `${action} on the screen.`;
+function bounded(text: string, end: string) {
   const detail = text.slice(0, 1500 - end.length - 2).trim();
   if (!detail) return end;
   return detail + (/[.!?]$/.test(detail) ? " " : ". ") + end;
 }
 
-function referral(card?: Extract<MessageBlock, { kind: "ask" }>) {
-  if (!card) return waiting;
-  if (isSecretAskBlock(card)) {
-    const fields = { password: "password", otp: "verification code", api_key: "API key" };
-    const field = card.purpose ? fields[card.purpose] : "secret";
-    return screen(
-      card.credential ? "" : card.text,
-      `Enter the ${field}${card.credential ? ` for ${card.credential.name}` : ""}`,
-    );
-  }
+function subject(card: AskBlock) {
   if (card.draft) {
     const { subject, app } = card.draft;
     const what = speakable(subject ?? "") || `the ${app.name} message`;
     // Cleaning an address would drop its underscores.
-    return bounded(`Send ${what} to ${draftSentTo(card.draft)}`, "Review");
+    return `Send ${what} to ${draftSentTo(card.draft)}`;
   }
   const target = card.routine?.name ?? card.channel?.name ?? card.spawnBot?.name;
-  if (target) return screen(`${card.text} ${target}`, "Review");
-  return screen(
-    card.questions?.map((q) => q.question).join(" ") || card.text,
-    card.approvalEffectId ? "Review" : "Answer",
-  );
+  if (target) return speakable(`${card.text} ${target}`);
+  return speakable(card.questions?.map((q) => q.question).join(" ") || card.text);
 }
 
-type Announced = { id: string; beforePause?: string; said?: true; heard?: string };
+function referral(card?: AskBlock) {
+  if (!card) return waiting;
+  if (isSecretAskBlock(card)) {
+    const fields = { password: "password", otp: "verification code", api_key: "API key" };
+    const field = card.purpose ? fields[card.purpose] : "secret";
+    return bounded(
+      speakable(card.credential ? "" : card.text),
+      `Enter the ${field}${card.credential ? ` for ${card.credential.name}` : ""} on the screen.`,
+    );
+  }
+  const action = card.draft || card.approvalEffectId ? "Approve" : "Answer";
+  return bounded(subject(card), `${action} on the screen.`);
+}
+
+type Announced = {
+  entryId: string;
+  block: AskBlock;
+  beforePause?: string;
+  said?: true;
+  heard?: string;
+};
 type Request = {
-  seq: number;
+  arrival: number;
+  messageSeq?: number;
   settled?: true;
   tookCard: boolean;
   answer: (text: string, card?: Announced) => Promise<void>;
@@ -98,6 +104,7 @@ export function voiceLoop(
     const requested = new Set<string>();
     const saved = new Set<string>();
     let announced: Announced | undefined;
+    let arrivals = 0;
     const held = new Map<string, string>();
     signal.addEventListener("abort", () => void writeHeld(), { once: true });
 
@@ -106,7 +113,7 @@ export function voiceLoop(
       if (current) {
         if (current.requests.includes(request)) return;
         current.requests.push(request);
-        current.requests.sort((a, b) => a.seq - b.seq);
+        current.requests.sort((a, b) => a.arrival - b.arrival);
         return;
       }
       const tracked = { working: true, requests: [request] };
@@ -168,7 +175,7 @@ export function voiceLoop(
               OR: [{ runId: null }, { runId: { not: runId } }],
               message: {
                 session: { threadId, kind: "thread" },
-                seq: { in: tracked.requests.map((r) => r.seq) },
+                seq: { in: tracked.requests.flatMap((r) => r.messageSeq ?? []) },
               },
             },
             select: { runId: true, message: { select: { seq: true } } },
@@ -177,7 +184,7 @@ export function voiceLoop(
           const staying: Request[] = [];
           for (const request of tracked.requests) {
             if (request.settled) continue;
-            const row = moved.find((row) => row.message.seq === request.seq);
+            const row = moved.find((row) => row.message.seq === request.messageSeq);
             const next = row?.runId ? [{ id: row.runId }] : row ? active : [];
             for (const { id } of next) track(id, request);
             if (!next.length) staying.push(request);
@@ -221,7 +228,7 @@ export function voiceLoop(
               typeof payload.reason === "string"
                 ? payload.reason
                 : "";
-            await told.answer(screen(reason, "Take over"));
+            await told.answer(bounded(speakable(reason), "Take over on the screen."));
           }
         } else {
           const card = await latestRunAsk(prisma, runId);
@@ -229,7 +236,7 @@ export function voiceLoop(
           if (shown !== key) {
             shown = key;
             const question = card && takesVoiceAnswer(card.block) && liveVoiceReply([card.block]);
-            await told.answer(question || referral(card?.block), card && { id: card.entryId });
+            await told.answer(question || referral(card?.block), card);
           }
         }
         return false;
@@ -285,6 +292,7 @@ export function voiceLoop(
       if (event.type !== "request") return;
       if (!permit) return getLogger().warn("live voice request without new speech");
       permit = false;
+      const arrival = arrivals++;
       const first = !requested.has(event.turnId) && (announced?.heard ?? event.turnId);
       const card = announced?.said && first === event.turnId ? announced : undefined;
       announced = undefined;
@@ -304,7 +312,7 @@ export function voiceLoop(
           botId,
           text: event.text,
           clientNonce: `voice:${id}:${event.id}`,
-          answering: card?.id,
+          answering: card?.entryId,
         });
       } catch (error) {
         getLogger().error("live voice send", error);
@@ -317,12 +325,20 @@ export function voiceLoop(
       }
       if (signal.aborted) return;
       const { runId } = sent;
+      if ("refused" in sent) {
+        track(sent.runId, { arrival, tookCard: true, answer }, card?.beforePause);
+        return answer(bounded(card ? subject(card.block) : "", "You refused it."));
+      }
       if ("waiting" in sent) {
         const waits = await latestRunAsk(prisma, sent.runId);
         const beforePause = await lastMessage(sent.runId);
-        await answer(referral(waits?.block), waits && { id: waits.entryId, beforePause });
+        await answer(referral(waits?.block), waits && { ...waits, beforePause });
       } else if (runId) {
-        track(runId, { seq: sent.seq, tookCard: !!card, answer }, card?.beforePause);
+        track(
+          runId,
+          { arrival, messageSeq: sent.seq, tookCard: !!card, answer },
+          card?.beforePause,
+        );
       }
     }
     return {

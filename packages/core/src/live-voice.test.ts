@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  isSpokenRefusal,
   LIVE_VOICE_HEARTBEAT_MS,
   liveVoiceInstructions,
   startLiveVoiceDeadline,
@@ -21,6 +22,18 @@ describe("liveVoiceInstructions", () => {
   it("assumes no language when the app has none", () => {
     expect(liveVoiceInstructions({ name: "Juniper" })).not.toContain("Until they speak");
   });
+});
+
+describe("isSpokenRefusal", () => {
+  it.each(["Non.", "NON MERCI", "refuse", "Annule !", "N o", "No, thanks.", "cancel"])(
+    "takes %j as a no",
+    (text) => expect(isSpokenRefusal(text)).toBe(true),
+  );
+
+  it.each(["", "Stop", "Non, change la date", "Cancel the meeting", "No 2", "Oui", "Nein"])(
+    "does not take %j as a no",
+    (text) => expect(isSpokenRefusal(text)).toBe(false),
+  );
 });
 
 describe("live voice microphone deadline", () => {
