@@ -435,7 +435,7 @@ msgid "Access token"
 msgstr "액세스 토큰"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/SettingsOverlay.tsx:101
+#: src/pages/SettingsOverlay.tsx:102
 msgid "Account"
 msgstr "계정"
 
@@ -682,6 +682,7 @@ msgstr "API가 다시 작동하지만 업데이트가 완료되지 않았습니�
 #: src/pages/onboarding-integrations.tsx:148
 #: src/pages/Onboarding.tsx:342
 #: src/pages/ProvidersSettings.tsx:304
+#: src/pages/VoicePage.tsx:185
 msgid "API key"
 msgstr "API 키"
 
@@ -720,7 +721,7 @@ msgstr "이 서버를 승인하면 Bot이 제공되는 도구를 사용할 수 �
 msgid "Apps"
 msgstr "앱"
 
-#: src/pages/SettingsOverlay.tsx:149
+#: src/pages/SettingsOverlay.tsx:153
 msgid "Apps read at night"
 msgstr "밤에 읽는 앱"
 
@@ -876,6 +877,7 @@ msgstr "{0}이(가) 쉬고 있을 때 사용 가능"
 
 #: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
+#: src/pages/SettingsOverlay.tsx:337
 #: src/pages/shell/thread-header.tsx:96
 msgid "Back"
 msgstr "뒤로"
@@ -884,8 +886,8 @@ msgstr "뒤로"
 msgid "Back to all usage"
 msgstr ""
 
-#: src/pages/SettingsOverlay.tsx:279
-#: src/pages/SettingsOverlay.tsx:322
+#: src/pages/SettingsOverlay.tsx:287
+#: src/pages/SettingsOverlay.tsx:337
 msgid "Back to Memory"
 msgstr "메모리로 돌아가기"
 
@@ -1142,6 +1144,11 @@ msgstr "확인 중…"
 msgid "Checkout has local changes. Clean it before updating."
 msgstr "체크아웃에 로컬 변경 사항이 있습니다. 업데이트하기 전에 정리하세요."
 
+#: src/pages/VoicePage.tsx:139
+#: src/pages/VoicePage.tsx:148
+msgid "Choose"
+msgstr "선택"
+
 #: src/pages/MessagingSettingsOverlay.tsx:169
 msgid "Choose a bot…"
 msgstr "Bot 선택…"
@@ -1226,7 +1233,7 @@ msgstr "이미지 미리보기 닫기"
 msgid "Close integrations"
 msgstr "앱·도구 연동 닫기"
 
-#: src/pages/SettingsOverlay.tsx:160
+#: src/pages/SettingsOverlay.tsx:168
 msgid "Close memory settings"
 msgstr "기억 설정 닫기"
 
@@ -1234,7 +1241,7 @@ msgstr "기억 설정 닫기"
 msgid "Close messaging settings"
 msgstr "메시징 설정 닫기"
 
-#: src/pages/SettingsOverlay.tsx:158
+#: src/pages/SettingsOverlay.tsx:166
 msgid "Close model settings"
 msgstr "AI 모델 설정 닫기"
 
@@ -1251,11 +1258,11 @@ msgstr "미리보기 닫기"
 msgid "Close skills"
 msgstr "스킬 닫기"
 
-#: src/pages/SettingsOverlay.tsx:163
+#: src/pages/SettingsOverlay.tsx:171
 msgid "Close user settings"
 msgstr "계정 설정 닫기"
 
-#: src/pages/SettingsOverlay.tsx:162
+#: src/pages/SettingsOverlay.tsx:170
 #: src/pages/VoiceSettingsOverlay.tsx:147
 msgid "Close voice settings"
 msgstr "음성 설정 닫기"
@@ -1788,6 +1795,7 @@ msgstr "루틴을 실행할 수 없습니다"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
+#: src/pages/VoicePage.tsx:80
 msgid "Could not save"
 msgstr "저장하지 못했습니다."
 
@@ -2200,6 +2208,8 @@ msgid "Dictating"
 msgstr ""
 
 #: src/components/VoiceProviderUses.tsx:7
+#: src/pages/SettingsOverlay.tsx:157
+#: src/pages/VoicePage.tsx:146
 msgid "Dictation and read aloud"
 msgstr "받아쓰기 및 소리 내어 읽기"
 
@@ -2970,6 +2980,10 @@ msgstr "낮음"
 #: src/components/ComputerUpdateProgress.tsx:254
 msgid "Make sure nothing is still running on this computer."
 msgstr "이 컴퓨터에서 실행 중인 작업이 없는지 확인하세요."
+
+#: src/pages/VoicePage.tsx:212
+msgid "Manage {name}"
+msgstr "{name} 관리"
 
 #: src/pages/SpaceGeneralSettings.tsx:43
 msgid "Manage messaging settings"
@@ -3753,6 +3767,7 @@ msgid "Reasoning effort"
 msgstr "추론 강도"
 
 #: src/components/ask/QuestionCard.tsx:164
+#: src/pages/VoicePage.tsx:189
 msgid "Recommended"
 msgstr ""
 
@@ -4344,10 +4359,10 @@ msgstr "설정"
 #: src/pages/bot-page/BotPage.tsx:104
 #: src/pages/ExternalAgentsSettings.tsx:135
 #: src/pages/MessagingSettingsOverlay.tsx:374
-#: src/pages/SettingsOverlay.tsx:154
-#: src/pages/SettingsOverlay.tsx:228
-#: src/pages/SettingsOverlay.tsx:279
-#: src/pages/SettingsOverlay.tsx:306
+#: src/pages/SettingsOverlay.tsx:162
+#: src/pages/SettingsOverlay.tsx:236
+#: src/pages/SettingsOverlay.tsx:287
+#: src/pages/SettingsOverlay.tsx:321
 #: src/pages/shell/command-palette.tsx:281
 #: src/pages/shell/user-menu.tsx:63
 #: src/pages/shell/user-menu.tsx:70
@@ -4591,6 +4606,10 @@ msgstr ""
 msgid "Submit"
 msgstr "확인"
 
+#: src/pages/VoicePage.tsx:185
+msgid "Subscription"
+msgstr "구독"
+
 #: src/components/section-icon.tsx:52
 msgid "Suitcase"
 msgstr ""
@@ -4604,7 +4623,7 @@ msgstr "이미지 지원"
 msgid "Supports thinking"
 msgstr "사고 모드 지원"
 
-#: src/pages/SettingsOverlay.tsx:605
+#: src/pages/SettingsOverlay.tsx:624
 msgid "Switch space"
 msgstr "스페이스 전환"
 
@@ -4848,8 +4867,8 @@ msgstr ""
 
 #: src/components/ComputerMaintenanceActions.tsx:116
 #: src/components/SoftwareUpdateSection.tsx:260
-#: src/pages/SettingsOverlay.tsx:473
-#: src/pages/SettingsOverlay.tsx:473
+#: src/pages/SettingsOverlay.tsx:492
+#: src/pages/SettingsOverlay.tsx:492
 #: src/pages/shell/computer-preview.tsx:104
 msgid "Update available"
 msgstr "업데이트 가능"
@@ -4975,6 +4994,8 @@ msgid "Voice and replies"
 msgstr "음성 및 답장"
 
 #: src/components/VoiceProviderUses.tsx:5
+#: src/pages/SettingsOverlay.tsx:156
+#: src/pages/VoicePage.tsx:138
 msgid "Voice mode"
 msgstr "음성 모드"
 

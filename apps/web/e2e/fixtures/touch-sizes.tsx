@@ -132,6 +132,16 @@ function Case() {
           </DialogContent>
         </Dialog>
       );
+    case "tall-dialog":
+      return (
+        <Dialog defaultOpen>
+          <DialogContent>
+            <DialogTitle>Tall</DialogTitle>
+            <div className="h-[640px]" />
+            <Button data-testid="end">End</Button>
+          </DialogContent>
+        </Dialog>
+      );
     default:
       return null;
   }

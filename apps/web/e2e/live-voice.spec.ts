@@ -487,6 +487,12 @@ test("the pill stays above what covers the conversation, and leads back", async 
   await page.keyboard.press("Enter");
   await expect(page.getByPlaceholder("Type your answer")).toBeVisible({ timeout: 30_000 });
   await page.evaluate(() => localStorage.setItem("tangow.display-agent-steps", "1"));
+  // No messaging provider is configured here, so its settings are only offered by a fixture.
+  await page.route("**/rpc/messaging/status", (route) =>
+    route.fulfill({
+      json: { json: { enabled: true, providers: ["slack"], openSignup: false, identities: [] } },
+    }),
+  );
   await page.goto(`/app/${chief!.id}`);
   await page.getByPlaceholder(`Message ${name}`).fill("Say hello");
   await page.keyboard.press("Enter");
@@ -618,6 +624,11 @@ test("the pill stays above what covers the conversation, and leads back", async 
   await last.focus();
   await page.keyboard.press("Tab");
   await expect(back).toBeFocused();
+  // The page it would open renders later than the key; the history entry is there at once.
+  const entry = () => page.evaluate(() => history.state);
+  const before = await entry();
+  await page.keyboard.press("ControlOrMeta+2");
+  expect(await entry()).toEqual(before);
   await page.keyboard.press("Shift+Tab");
   await expect(last).toBeFocused();
   await pill.getByRole("button", { name: "End voice" }).focus();
@@ -665,11 +676,55 @@ test("the pill stays above what covers the conversation, and leads back", async 
     await expect(close).toHaveCount(0);
   }
 
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openUserSettings(page, "space");
+  await page.getByRole("button", { name: "Manage messaging settings" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const messaging = page.getByTestId("messaging-settings");
+  await expectPillClear(page, "messaging settings on a phone");
+  const row = (await pill.boundingBox())!;
+  const content = (await messaging.locator("section").first().boundingBox())!;
+  expect(content.y).toBeGreaterThanOrEqual(row.y + row.height + 16);
+  await captureBothThemes(page, testInfo, "detached-phone-messaging");
+  await page.keyboard.press("Escape");
+  await expect(messaging).toHaveCount(0);
+
   expect(await liveVoice(page)).toEqual(listening);
   await page.evaluate(() => document.documentElement.requestFullscreen());
   await expect.poll(async () => (await liveVoice(page)).connection).not.toBe("connected");
   await page.evaluate(() => document.exitFullscreen());
   await expect(pill.getByRole("button", { name: "Resume" })).toBeVisible();
+});
+
+test("the voice pauses while the bot's computer boots, and on its screen", async ({ page }) => {
+  await signUpWithVoice(page);
+  const pill = page.getByTestId("voice-pill");
+  const resume = pill.getByRole("button", { name: "Resume" });
+  const connection = async () => (await liveVoice(page)).connection;
+  let boot = () => {};
+  const booted = new Promise<void>((resolve) => {
+    boot = resolve;
+  });
+  // Held, so that the boot screen stays; the fake computer has no screen to show.
+  await page.route("**/rpc/computer/boot", (route) => booted.then(() => route.continue()));
+  await page.route("**/rpc/computer/screenUrl", (route) =>
+    route.fulfill({ json: { json: { url: "about:blank" } } }),
+  );
+  await page.getByTestId("open-voice").click();
+  await expect.poll(connection).toBe("connected");
+  await page.getByTestId("open-computer-panel").click();
+  await expect(page.getByText(/Booting up/)).toBeVisible();
+  await expect.poll(connection).not.toBe("connected");
+  boot();
+  await expect(page.getByText(/Booting up/)).toHaveCount(0);
+  await resume.click();
+  await expect.poll(connection).toBe("connected");
+  await page.getByTestId("computer-preview").hover();
+  await page.getByTestId("computer-preview-open").click();
+  await expect(page.getByTestId("computer-viewport")).toBeVisible();
+  await expect.poll(connection).not.toBe("connected");
+  await page.getByRole("button", { name: "Close computer" }).click();
+  await expect(resume).toBeVisible();
 });
 
 test("the detached pill floats over a scrolled conversation", async ({ page }, testInfo) => {
@@ -826,6 +881,9 @@ test("a key saved in Connections opens a voice that the app carries to the bot a
 
   await disc.click();
   await expect.poll(() => liveVoice(page)).toEqual({ connection: "connected", microphone: true });
+  // Another service chosen meanwhile, from another window, is for the next voice.
+  await rpc(page, "voice/connect", { provider: "scripted", apiKey: "fake-scripted-voice-key" });
+  await rpc(page, "voice/setLive", { provider: "scripted" });
   const words = { turnId: "turn", text: "Water the ferns" };
   await providerSends(page, [
     { type: "speech" },

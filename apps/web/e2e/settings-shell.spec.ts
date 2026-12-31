@@ -108,6 +108,7 @@ test("settings shell is two-pane and deep-links Connections Models Memory Voice 
   await settings.getByTestId("settings-nav-voice").click();
   await expect(settings).toHaveAttribute("data-settings-section", "voice");
   await expect(settings.getByRole("heading", { name: "Voice", exact: true })).toBeVisible();
+  await settings.getByRole("button", { name: "Dictation and read aloud Choose" }).click();
   await expect(settings.getByTestId("voice-settings")).toBeVisible();
   await expect(settings.getByLabel("API key", { exact: true })).toHaveCount(0);
   await captureScreenshot(page, testInfo, "settings-shell-voice");

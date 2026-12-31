@@ -115,6 +115,7 @@ export function MessagingSettingsOverlay({
             <XIcon />
           </DialogClose>
         </div>
+        <div aria-hidden="true" className="rk-voice-row md:hidden" />
 
         {error ? <p className="mt-4 text-[13px] text-destructive">{error}</p> : null}
 

@@ -113,7 +113,7 @@ it.each([
   await render(null);
   expect(pill()).toBeNull();
   await render(open);
-  expect(pill()!.closest('[aria-hidden="true"]')).toBeNull();
+  expect(pill()!.closest('[aria-hidden="true"], [inert]')).toBeNull();
   const popup = find('[role="dialog"], [role="alertdialog"]')!;
   const stop = [...popup.querySelectorAll<HTMLElement>("button")].at(-1)!;
   act(() => stop.focus());

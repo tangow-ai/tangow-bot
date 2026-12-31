@@ -40,7 +40,11 @@ function CommandDialog({
   return (
     <Dialog {...props}>
       <DialogContent
-        className={cn("top-1/3 translate-y-0 gap-0 bg-transparent p-0 shadow-none", className)}
+        // The list scrolls on its own; clipping here would cut the palette's shadow.
+        className={cn(
+          "top-1/3 translate-y-0 gap-0 overflow-visible! bg-transparent p-0 shadow-none",
+          className,
+        )}
         showCloseButton={showCloseButton}
       >
         <DialogHeader className="sr-only">
