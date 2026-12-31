@@ -36,6 +36,8 @@ export class GeminiVoiceProvider implements VoiceProvider {
       });
       const body = await readVoiceJson(res, { requireValid: res.ok });
       if (res.ok) return { ok: hasLiveModel(body) };
+      // The provider answers 400 to a key that it does not know (measured).
+      if ([400, 401, 403].includes(res.status)) return { ok: false };
       return {
         ok: false,
         message: voiceHttpError(res.status, "Gemini", "checking that key", body),

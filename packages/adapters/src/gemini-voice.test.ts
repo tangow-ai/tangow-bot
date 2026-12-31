@@ -31,11 +31,20 @@ it.each([
   );
 });
 
-it("says that the provider rejected the key", async () => {
-  vi.stubGlobal("fetch", async () => new Response("{}", { status: 403 }));
+it.each([400, 401, 403])(
+  "refuses a key that the provider answers with %i, without its words",
+  async (status) => {
+    const theirs = JSON.stringify({ error: { message: "API key not valid." } });
+    vi.stubGlobal("fetch", async () => new Response(theirs, { status }));
+    expect(await new GeminiVoiceProvider().verify("fixture-key", context)).toEqual({ ok: false });
+  },
+);
+
+it("says why the check failed when the key is not the cause", async () => {
+  vi.stubGlobal("fetch", async () => new Response("{}", { status: 429 }));
   expect(await new GeminiVoiceProvider().verify("fixture-key", context)).toEqual({
     ok: false,
-    message: expect.stringContaining("Gemini rejected that key."),
+    message: expect.stringContaining("rate-limiting"),
   });
 });
 
