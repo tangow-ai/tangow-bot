@@ -20,6 +20,21 @@ interface Asked {
   clientName: string | null;
   space: { id: string; name: string };
   scopes: string[];
+  destination: Destination;
+}
+
+type Destination =
+  | { kind: "loopback" }
+  | { kind: "https"; host: string }
+  | { kind: "scheme"; scheme: string; host: string };
+
+/** The address that receives the access, or null for an app listening on this computer. */
+function addressOf(destination: Destination): string | null {
+  if (destination.kind === "loopback") return null;
+  if (destination.kind === "https") return destination.host;
+  // A custom scheme can open an app or a website, so show it instead of guessing.
+  const { scheme, host } = destination;
+  return host ? `${scheme}://${host}` : `${scheme}:`;
 }
 
 type State =
@@ -54,6 +69,8 @@ export function OAuthConsentPage() {
   const clientName = ready?.clientName?.trim() || t`Unnamed agent`;
   const spaceName = ready?.space.name ?? "";
   const asks = (scope: string) => ready?.scopes.includes(scope) ?? false;
+  // The client picks its own name, so only the address it returns to says where access really goes.
+  const host = ready ? addressOf(ready.destination) : null;
   const title = ready ? t`What can ${clientName} do?` : undefined;
   const allowed = [
     ...(memory ? ["tangow:memory"] : []),
@@ -108,6 +125,13 @@ export function OAuthConsentPage() {
         </>
       }
     >
+      <p className="wrap-anywhere">
+        {host ? (
+          <Trans>Access goes to {host}</Trans>
+        ) : (
+          <Trans>Access goes to an app on this computer</Trans>
+        )}
+      </p>
       {asks("tangow:memory") ? (
         <SettingRow
           label={

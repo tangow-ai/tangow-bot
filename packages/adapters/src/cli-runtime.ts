@@ -20,7 +20,7 @@ import { TANGOW_TOOL_PREFIX } from "@tangow/adapter-kit";
 import type { ThinkingLevel } from "@tangow/contracts";
 import type { HelperProfile } from "@tangow/core";
 import { redactSecrets, secretRedactor } from "@tangow/core";
-import { redactSensitiveText } from "@tangow/logging";
+import { getLogger, redactSensitiveText } from "@tangow/logging";
 import { stripModelControlTokens } from "./agent-text-policy.js";
 import { isFailedToolResult, isToolPauseResult } from "./approval-effect.js";
 import {
@@ -50,9 +50,12 @@ import { tangowMcpHandler } from "./tangow-mcp.js";
 /** Tangow's name for a web search, which its log and steps use whoever ran it. */
 const WEB_SEARCH = "web_search";
 
-type CliUsage = Omit<Extract<AgentRuntimeEvent, { type: "usage" }>, "type" | "provider" | "model">;
+export type CliUsage = Omit<
+  Extract<AgentRuntimeEvent, { type: "usage" }>,
+  "type" | "provider" | "model"
+>;
 
-type CliResult = { text: string; usage?: CliUsage };
+type CliResult = { text: string; last?: string; usage?: CliUsage };
 
 type ToolCall = (
   agent: string,
@@ -89,6 +92,12 @@ type CliTurn = {
   signal: AbortSignal;
 };
 
+type CliProcess = {
+  child: ChildProcessByStdio<Writable, Readable, null>;
+  read(event: unknown): CliResult | null;
+  send(text: string, images: AgentInputImage[] | undefined): Promise<void>;
+};
+
 type Cli<Auth> = {
   declaration: HarnessDeclaration;
   /** What the CLI calls its own web search, which stands in for Tangow's `web_search`. */
@@ -96,8 +105,7 @@ type Cli<Auth> = {
   failed: string;
   helperStopped: string;
   authorize(request: AgentRunRequest, userId?: string): Promise<Auth>;
-  start(auth: Auth, turn: CliTurn): Promise<ChildProcessByStdio<Writable, Readable, null>>;
-  createReader(trace: CliTrace): (event: unknown) => CliResult | null;
+  start(auth: Auth, turn: CliTurn, trace: CliTrace): Promise<CliProcess>;
   /** With an exporter, each run is exported as a trace. */
   trace?: WorkerTrace;
 };
@@ -271,15 +279,22 @@ function modelSpans(
   };
 }
 
-async function runCli<Auth>(cli: Cli<Auth>, auth: Auth, turn: CliTurn, trace: CliTrace) {
+async function runCli<Auth>(
+  cli: Cli<Auth>,
+  auth: Auth,
+  turn: CliTurn,
+  trace: CliTrace,
+  started: (cli: CliProcess) => void,
+) {
   const { signal } = turn;
   signal.throwIfAborted();
-  const child = await cli.start(auth, turn);
+  const running = await cli.start(auth, turn, trace);
+  started(running);
+  const { child, read } = running;
   const cancel = () => child.kill("SIGKILL");
   signal.addEventListener("abort", cancel, { once: true });
   if (signal.aborted) cancel();
   try {
-    const read = cli.createReader(trace);
     let result = null as CliResult | null;
     let stdout = "";
     // Progress or log lines after the result must not erase it.
@@ -390,6 +405,21 @@ async function execute<Auth>(
         reports.push(report);
       },
     );
+    let running: CliProcess | undefined;
+    let deliveries = Promise.resolve();
+    function deliverMessages() {
+      deliveries = deliveries
+        .then(async () => {
+          if (helper || paused || !running?.child.stdin.writable) return;
+          const messages = (await request.claimSteering?.(seen)) ?? [];
+          seen.push(...messages.map((message) => message.id));
+          for (const { text, images } of messages) await running.send(clean(text), images);
+        })
+        .catch((error) => {
+          getLogger().error("steering delivery", error);
+        });
+      return deliveries;
+    }
     const rule = agent.profile ?? rootRule;
     const offered = agentTools(request.tools, cli.declaration, rule, helper).filter(
       (tool) => !helper || (request.helper ? isBackgroundHelperTool : isHelperTool)(tool.name),
@@ -406,6 +436,26 @@ async function execute<Auth>(
             ? withHelperChoice(tool.inputSchema, profiles)
             : tool.inputSchema,
       }));
+    const callTool = spans.tool(async (_, name, args, id) => {
+      signal.throwIfAborted();
+      if (name === "run_subagent") return delegate(id, args);
+      const run = agent.log?.executeTool ?? request.executeTool;
+      if (!run) throw new Error("Tool unavailable");
+      const started = Date.now();
+      const result = await run(name, args, id);
+      if (isToolPauseResult(result)) {
+        paused = true;
+        stop.abort();
+      }
+      await request.onToolCompleted?.({
+        name,
+        executionId: id,
+        durationMs: Date.now() - started,
+        paused: isToolPauseResult(result),
+        ...(isFailedToolResult(result) ? { error: result.error } : { result }),
+      });
+      return result;
+    });
     const handle = tangowMcpHandler(
       tools,
       {
@@ -421,31 +471,11 @@ async function execute<Auth>(
             throw new Error("Tool unavailable");
           await events.push(event);
         },
-        callTool: spans.tool(async (_, name, args, id) => {
-          signal.throwIfAborted();
-          if (name === "run_subagent") return delegate(id, args);
-          const run = agent.log?.executeTool ?? request.executeTool;
-          if (!run) throw new Error("Tool unavailable");
-          const started = Date.now();
-          const result = await run(name, args, id);
-          if (isToolPauseResult(result)) {
-            paused = true;
-            stop.abort();
-          }
-          await request.onToolCompleted?.({
-            name,
-            executionId: id,
-            durationMs: Date.now() - started,
-            paused: isToolPauseResult(result),
-            ...(isFailedToolResult(result) ? { error: result.error } : { result }),
-          });
-          const steering = helper || paused ? [] : ((await request.claimSteering?.(seen)) ?? []);
-          if (steering.length) {
-            seen.push(...steering.map((m) => m.id));
-            return { result, userMessages: steering.map((m) => m.text) };
-          }
+        async callTool(...call) {
+          const result = await callTool(...call);
+          await deliverMessages();
           return result;
-        }),
+        },
       },
       undefined,
       { nativeToolSearch: false },
@@ -523,14 +553,17 @@ async function execute<Auth>(
           signal,
         },
         spans.trace,
+        (started) => {
+          running = started;
+        },
       )
         .catch(() => null)
         .finally(spans.close);
       await Promise.all(reports);
-      if (paused) return { text: "", usage: { inputTokens: 0, outputTokens: 0 } };
+      if (paused) return { text: "", last: "", usage: { inputTokens: 0, outputTokens: 0 } };
       signal.throwIfAborted();
       if (!result) throw new Error(cli.failed);
-      const { text, usage } = result;
+      const { text, last = text, usage } = result;
       if (usage)
         await events.push({
           type: "usage",
@@ -540,6 +573,7 @@ async function execute<Auth>(
         });
       return {
         text: clean(stripModelControlTokens(text)),
+        last: clean(stripModelControlTokens(last)),
         usage: { inputTokens: usage?.inputTokens ?? 0, outputTokens: usage?.outputTokens ?? 0 },
       };
     } finally {
@@ -563,6 +597,6 @@ async function execute<Auth>(
     await events.push({
       type: "done",
       text: result.text,
-      privateFinalText: request.runRecap ? result.text : undefined,
+      privateFinalText: request.runRecap ? result.last : undefined,
     });
 }

@@ -52,7 +52,7 @@ export function createBackgroundJobHandlers(deps: {
   /** Where link preview images are kept; without it `link.preview` jobs do nothing. */
   artifacts?: ArtifactStore;
   /** Creates a home's missing volumes before `computer.update` boots its new machine. */
-  workers: Pick<WorkerLifecycle, "provisionHomeVolumes">;
+  volumeProvisioner: Pick<WorkerLifecycle, "provisionHomeVolumes">;
   /** Moves Docker homes onto volumes as their computers suspend. */
   homeMove?: { prisma: PrismaClient; workers: WorkerLifecycle; dataDir: string };
 }): BackgroundJobHandlers {
@@ -95,7 +95,7 @@ export function createBackgroundJobHandlers(deps: {
       await deps.executor.wakeRoutine(payload.routineId, payload.scheduledFor);
     },
     "computer.update": async ({ updateId }) => {
-      await performComputerUpdate(deps, updateId);
+      await performComputerUpdate({ ...deps, workers: deps.volumeProvisioner }, updateId);
     },
     "computer.sleep": async (payload) => {
       await sleepComputerIfIdle(deps, payload.computerId);

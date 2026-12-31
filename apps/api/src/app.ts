@@ -452,7 +452,7 @@ export async function createApp(
     connector: stack.connector,
     executor,
     prisma,
-    workers: workers.lifecycle,
+    volumeProvisioner: workers.lifecycle,
     sessionLog,
     sandbox,
     home,
@@ -491,6 +491,7 @@ export async function createApp(
   reconciler?.start();
 
   const grants = mcpGrants ?? createMcpGrants(prisma, env);
+  const mcpUrls = mcpOAuthUrls(env.authUrl);
   const oauthEnabled = mcpOAuthEnabled(env);
   const oauthHandler = createMcpOAuthHandler(auth, prisma, env.authSecret, oauthEnabled);
   const externalAgents = createExternalAgents(prisma, env);
@@ -503,6 +504,7 @@ export async function createApp(
     sessionLog,
     auth,
     externalAgents,
+    mcpEndpoint: oauthEnabled ? mcpUrls.resource : null,
     jobs,
     sandbox,
     memory,
@@ -583,7 +585,6 @@ export async function createApp(
   }
   mountApiRequestBodyLimits(app);
   mountScreenTarget(app, prisma, env.screenProxySecret);
-  const mcpUrls = mcpOAuthUrls(env.authUrl);
   const discovery = (body: unknown) => () =>
     new Response(JSON.stringify(body), {
       headers: { "cache-control": "no-store", "content-type": "application/json" },

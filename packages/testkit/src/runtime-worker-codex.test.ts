@@ -1,7 +1,9 @@
+import type { ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { createServer } from "node:http";
-import type { AgentRuntimeEvent } from "@tangow/adapter-kit";
+import { setTimeout } from "node:timers/promises";
+import type { AgentRuntimeEvent, ConnectorProvider } from "@tangow/adapter-kit";
 import { CODEX_CONNECTION_PROVIDER } from "@tangow/contracts";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { codexRuntimeAt, createCodexRuntime } from "../../adapters/src/codex-runtime.js";
@@ -9,6 +11,10 @@ import { WORKER_LIMITS } from "../../adapters/src/runtime-worker/limits.js";
 import { startWorkerRun } from "./worker-run-fixture.js";
 
 const launched = vi.hoisted(() => vi.fn());
+const codex = vi.hoisted(() => ({
+  child: undefined as ChildProcess | undefined,
+  sent: [] as { method?: string; params?: unknown }[],
+}));
 vi.mock("node:child_process", async (importOriginal) => {
   const real = await importOriginal<typeof import("node:child_process")>();
   const { fileURLToPath } = await import("node:url");
@@ -18,10 +24,18 @@ vi.mock("node:child_process", async (importOriginal) => {
     spawn(file: string, args: string[], options: import("node:child_process").SpawnOptions) {
       if (!file.endsWith("/codex")) return real.spawn(file, args, options);
       launched(args, options);
-      return real.spawn(process.execPath, [stub, ...args], {
+      const child = real.spawn(process.execPath, [stub, ...args], {
         ...options,
         stdio: ["pipe", "pipe", "inherit"],
       });
+      codex.child = child;
+      codex.sent = [];
+      const write = child.stdin.write.bind(child.stdin);
+      child.stdin.write = ((line: string, written: () => void) => {
+        codex.sent.push(JSON.parse(line));
+        return write(line, written);
+      }) as typeof child.stdin.write;
+      return child;
     },
   };
 });
@@ -53,6 +67,128 @@ it.each(["max", null, "minimal"] as const)(
     expect(flags).toEqual(thinkingLevel === "max" ? ["-c", "model_reasoning_effort=max"] : []);
   },
 );
+
+const steers = () => codex.sent.filter(({ method }) => method === "turn/steer");
+
+const lookUp = {
+  runId: "sent",
+  threadId: "thread",
+  botId: "bot",
+  model,
+  prompt: "Look up the itinerary.",
+  instructions: "",
+  history: [],
+  tools: [{ name: "look_up", description: "", inputSchema: { type: "object" } }],
+  executeTool: async (): Promise<unknown> => ({ found: true }),
+};
+
+it("gives Codex a message sent during two parallel calls once, as user input with its photo", async () => {
+  const secret = "fixture-secret-value";
+  const data = new Uint8Array(WORKER_LIMITS.modelRequestBytes);
+  const message = {
+    id: "steering",
+    messageId: "message",
+    text: `Include the train. The code is ${secret}.`,
+    images: [{ name: "wall.png", data, mimeType: "image/png" as const }],
+  };
+  const events = codexRuntimeAt("http://127.0.0.1:1").run({
+    ...lookUp,
+    secrets: [secret],
+    claimSteering: async (seen) => {
+      const claimed = seen.includes(message.id) ? [] : [message];
+      await setTimeout(50);
+      return claimed;
+    },
+  });
+  const { text } = (await Array.fromAsync(events)).at(-1) as { text: string };
+  expect(JSON.parse(text)).toEqual({
+    results: ['{"found":true}', '{"found":true}'],
+    photos: [data.byteLength],
+  });
+  const [steer, ...more] = steers();
+  expect(more).toEqual([]);
+  expect(JSON.stringify(steer)).toContain("Include the train. The code is");
+  expect(JSON.stringify(steer)).not.toContain(secret);
+});
+
+it("leaves a message sent after Codex's turn ended to a follow-up run", async () => {
+  const route = { connectorId: "notes", resourceId: "notes-server", toolName: "look_up" };
+  const tools: ConnectorProvider = {
+    describe: () => ({
+      id: "notes",
+      contractVersion: "1",
+      adapterVersion: "1",
+      capabilities: { discover: true, oauth: false, secretsBrokered: true },
+    }),
+    discoverTools: async () => [
+      { name: "look_up", description: "Look up", inputSchema: { type: "object" }, route },
+    ],
+    async *execute() {
+      const input = codex.child!.stdin!;
+      if (!input.writableFinished) await once(input, "finish");
+      await run.send("Include the train.");
+      yield { type: "result", data: { found: true } };
+    },
+  };
+  const run = await startWorkerRun({
+    steps: [],
+    catalogModel: model,
+    runtime: () => createCodexRuntime(),
+    tools,
+  });
+  onTestFinished(() => run.close());
+  await run.continueRun(await run.send("Give up on the lookup."));
+  expect(steers()).toEqual([]);
+  expect(await run.prisma.run.count({ where: { trigger: "follow_up", status: "queued" } })).toBe(1);
+});
+
+it.each([
+  ["a turn that fails", { prompt: "Fail the turn." }],
+  ["a refused handshake", { instructions: "Refuse initialize." }],
+  ["a refused thread", { instructions: "Refuse thread/start." }],
+  ["a refused turn", { instructions: "Refuse turn/start." }],
+])("fails the run on %s, which Codex exits normally after", async (_, asked) => {
+  const events = codexRuntimeAt("http://127.0.0.1:1").run({ ...lookUp, ...asked });
+  await expect(Array.fromAsync(events)).rejects.toThrow("Codex could not complete the run");
+  expect(codex.child!.exitCode).toBe(0);
+});
+
+it.each(["before", "during", "after"])(
+  "ends the run when Codex dies %s the claim of a message",
+  async (moment) => {
+    let closed: Promise<unknown> | undefined;
+    const die = () => {
+      closed ??= once(codex.child!, "close");
+      codex.child!.kill("SIGKILL");
+      return closed;
+    };
+    const claimSteering = vi.fn(async (seen: readonly string[]) => {
+      if (moment === "during") await die();
+      return seen.length ? [] : [{ id: "steering", messageId: "message", text: "Crash." }];
+    });
+    const events = codexRuntimeAt("http://127.0.0.1:1").run({
+      ...lookUp,
+      executeTool: async () => {
+        if (moment === "before") await die();
+        return { found: true };
+      },
+      claimSteering,
+    });
+    await expect(Array.fromAsync(events)).rejects.toThrow("Codex could not complete the run");
+    if (moment === "before") expect(claimSteering).not.toHaveBeenCalled();
+    else expect(steers()).toHaveLength(1);
+  },
+);
+
+it("logs a web search whose query Codex does not report", async () => {
+  const events = await Array.fromAsync(
+    codexRuntimeAt("http://127.0.0.1:1").run({ ...lookUp, prompt: "Search the web." }),
+  );
+  expect(events.flatMap((e) => (e.type === "transcript" ? e.entries : []))).toEqual([
+    expect.objectContaining({ kind: "call", name: "web_search", args: {} }),
+    expect.objectContaining({ kind: "result", output: expect.stringContaining("no results") }),
+  ]);
+});
 
 it("isolates ChatGPT credentials and delivers Codex messages and usage through the bot", async () => {
   launched.mockClear();
@@ -94,11 +230,13 @@ it("isolates ChatGPT credentials and delivers Codex messages and usage through t
   expect(env.TANGOW_CODEX_ACCOUNT).toBe(account);
   expect(args.join(" ")).not.toContain(token);
   expect(args.join(" ")).not.toContain(account);
-  expect(args[args.indexOf("-m") + 1]).toBe(model.id);
-  expect(args).toContain("--ephemeral");
-  expect(args).toContain("--ignore-user-config");
-  expect(args[args.indexOf("--sandbox") + 1]).toBe("read-only");
-  expect(args).toContain('approval_policy="never"');
+  expect(args).toContain(`model="${model.id}"`);
+  expect(codex.sent).toContainEqual(
+    expect.objectContaining({
+      method: "thread/start",
+      params: { cwd, ephemeral: true, sandbox: "read-only", approvalPolicy: "never" },
+    }),
+  );
   expect(existsSync(cwd)).toBe(false);
   expect(events).toContainEqual({
     type: "usage",

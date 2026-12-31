@@ -217,7 +217,7 @@ async function main() {
     decisionProviders,
     shutdownSignal: shutdown.signal,
     prisma,
-    workers: workers.lifecycle,
+    volumeProvisioner: workers.lifecycle,
     sessionLog,
     sandbox,
     home,

@@ -794,14 +794,7 @@ function isUniqueConstraintError(error: unknown) {
 export type ComputerReplaceMode = "recover" | "reset" | "update";
 
 export async function replaceComputer(
-  deps: {
-    prisma: PrismaClient;
-    sandbox: SandboxProvider;
-    home: AgentHomeStore;
-    jobs: JobPublisher;
-    events: ThreadEvents;
-    dataDir?: string;
-  },
+  deps: Parameters<typeof provisionComputer>[0],
   computerId: string,
   mode: ComputerReplaceMode,
   context: AdapterContext,

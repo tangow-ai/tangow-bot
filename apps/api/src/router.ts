@@ -207,6 +207,7 @@ import {
   setModelRouting,
   setPrimaryBot,
   sharedBotThread,
+  sharedWithFilter,
   syncWakeRoutines,
   threadEventSeq,
   touchGroupUpdatedAt,
@@ -466,6 +467,7 @@ export interface RouterDeps {
   auth: Auth;
   /** External agents authorized over OAuth. */
   externalAgents: ExternalAgents;
+  mcpEndpoint: string | null;
   jobs: JobPublisher;
   sandbox: SandboxProvider;
   workerLifecycle?: Pick<WorkerLifecycle, "releaseOwnerWorkers" | "sweepVolumes">;
@@ -1052,6 +1054,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       ),
     },
     oauthGrants: {
+      endpoint: authed.oauthGrants.endpoint.handler(() => deps.mcpEndpoint),
       list: authed.oauthGrants.list.handler(({ context }) =>
         deps.externalAgents.list(context.actor.userId),
       ),
@@ -5522,6 +5525,18 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     deps.prisma.user.findUniqueOrThrow({ where: { id: actor.userId } }),
     modelSetup(deps, actor),
   ]);
+  const unreviewed = user.nightFailedBotIds.length
+    ? await deps.prisma.bot.findMany({
+        where: {
+          id: { in: user.nightFailedBotIds },
+          archivedAt: null,
+          space: { memberships: { some: { userId: user.id } } },
+          OR: [{ userId: user.id }, sharedWithFilter(user.id)],
+        },
+        select: { name: true },
+        orderBy: { name: "asc" },
+      })
+    : [];
   return {
     ...(await onboardingState(deps, actor, user.primaryBotId, setup.needsModel)),
     userId: actor.userId,
@@ -5546,6 +5561,7 @@ async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     nightStartedAt: user.nightStartedAt?.toISOString() ?? null,
     nightEndedAt: user.nightEndedAt?.toISOString() ?? null,
     nightFailed: user.nightFailed,
+    nightFailedBots: unreviewed.map((bot) => bot.name),
     nightModel:
       user.nightModelProvider && user.nightModelId
         ? { provider: user.nightModelProvider, modelId: user.nightModelId }

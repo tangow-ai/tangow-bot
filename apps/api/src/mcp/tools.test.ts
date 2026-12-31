@@ -28,7 +28,7 @@ import { createRouter } from "../router.js";
 import { mountMcp } from "./http.js";
 
 const env = { signupsEnabled: "true", signupAllowlist: undefined };
-const GUIDE = new URL("./skills/team-design/SKILL.md", import.meta.url);
+const GUIDE = new URL("./skills/create-bot/SKILL.md", import.meta.url);
 const OWNER_INSTRUCTIONS = "seed-owner-private-instructions";
 const BOT_PREVIEW = "seed-bot-preview-text";
 const GROUP_PREVIEW = "seed-group-preview-text";
@@ -391,6 +391,11 @@ describe("MCP configuration tools", () => {
       [
         "create_channel",
         { name: "Duplicate", botIds: [ownBotId, ownBotId] },
+        "botIds must be distinct",
+      ],
+      [
+        "update_channel",
+        { channelId: channel.id, botIds: [ownBotId, ownBotId] },
         "botIds must be distinct",
       ],
       ["update_channel", { channelId: channel.id, name: "New" }, "creator"],

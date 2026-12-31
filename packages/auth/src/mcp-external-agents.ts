@@ -9,6 +9,7 @@ export interface ExternalAgent {
   clientName: string | null;
   spaceId: string;
   spaceName: string;
+  createdAt: string;
   lastUsedAt: string | null;
   scopes: McpAccessScope[];
 }
@@ -82,6 +83,7 @@ export function createExternalAgents(
           clientName: grant.oauthclient.name,
           spaceId: grant.referenceId,
           spaceName: grant.spaceMember.space.name,
+          createdAt: grant.createdAt.toISOString(),
           lastUsedAt: grant.lastUsedAt?.toISOString() ?? null,
           scopes: accessScopesOf(grant.scopes),
         }))

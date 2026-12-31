@@ -26,7 +26,7 @@ vi.mock("./messaging-delivery.js", () => ({
 }));
 
 // None of these jobs boots a computer, so no home ever needs volumes.
-const workers = { provisionHomeVolumes: async () => undefined };
+const volumeProvisioner = { provisionHomeVolumes: async () => undefined };
 
 describe("createBackgroundJobHandlers", () => {
   it("delivers directly when shutdown rejects a completed run's mirror job", async () => {
@@ -52,7 +52,7 @@ describe("createBackgroundJobHandlers", () => {
       runtime: {} as unknown as AgentRuntime,
       secretStore: {} as unknown as EncryptedSecretStore,
       memory: {} as unknown as MemoryStore,
-      workers,
+      volumeProvisioner,
       messaging: {} as unknown as MessagingSurface,
     });
 
@@ -93,7 +93,7 @@ describe("createBackgroundJobHandlers", () => {
       runtime,
       secretStore,
       memory,
-      workers,
+      volumeProvisioner,
       deploymentModelKey: "openrouter-key",
     });
 
@@ -188,7 +188,7 @@ describe("createBackgroundJobHandlers", () => {
         runtime: {} as unknown as AgentRuntime,
         secretStore: {} as unknown as EncryptedSecretStore,
         memory: {} as unknown as MemoryStore,
-        workers,
+        volumeProvisioner,
         ...(withArtifacts ? { artifacts } : {}),
       });
 

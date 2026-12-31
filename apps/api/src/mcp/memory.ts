@@ -159,16 +159,18 @@ function messagesOf(entries: readonly ThreadEntry[], clean: (value: string) => s
   });
 }
 
+const OLD_ROUTINE_DELIVERY =
+  /^Run routine "[\s\S]*\nInbound (webhook payload|GitHub event metadata|messaging event):\n/;
+
 function writtenBlocks(entry: ThreadEntry): MessageBlock[] {
   switch (entry.type) {
     case "user.message": {
       const { source, blocks } = entry.payload;
       if (source === "parent") return [];
-      // Direct chat and automated deliveries share a source in the session log.
-      if (source === "channel") {
-        const first = blocks.find((block) => block.kind === "text");
-        if (first && webhookEventTitle(first.text)) return [];
-      }
+      const first = blocks.find((block) => block.kind === "text");
+      // Older deliveries kept an app source, or followed their routine's prompt.
+      if (first && (webhookEventTitle(first.text) || OLD_ROUTINE_DELIVERY.test(first.text)))
+        return [];
       return blocks;
     }
     case "effect.requested":

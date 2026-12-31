@@ -15,11 +15,33 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-31
+
+#### Fixed
+
+- A new bot's computer can now be started from its screen before its first message on Docker instead of failing with a server error, and on E2B the files it creates there now stay in its workspace.
+
+### 2026-12-30
+
+#### Added
+
+- **External agents can now find Tangow’s bot design guide automatically.** With [configuration access](docs/agent-access.md#configure-a-space), agents that support MCP Skills can load `create-bot` when you ask for a bot or a team. Older agents can still read the same guide through a tool.
+- **Connect and manage external agents in Settings on web, desktop and mobile.** Copy the setup command or share it from your phone, check what each agent can access and when it last used Tangow, or revoke its access.
+- **Ask about your Tangow memories and set up bots from another agent.** On web or desktop, choose whether an [MCP client](docs/agent-access.md) can read memories and direct conversations across your spaces, configure bots, channels, routines and skills in one space, or both. Agents create a bot you clearly ask for right away, and propose a plan first for a team. The page shows where the access goes before you allow it. Revoke access in External agents.
+
+#### Fixed
+
+- Bots on Claude Code or ChatGPT now act on what you send while they are working, photos included, instead of setting it aside, and a message sent right after you answer the draft of a morning check-in gets a reply instead of being lost.
+- Bots can still see the photos from your last few messages when you ask another question about them, instead of asking you to send them again.
+- On web, desktop and mobile, the nightly memory review now uses the night model you chose even when a bot’s own Claude, ChatGPT or Grok account is signed out, instead of failing for that bot.
+- On iPhone, long conversations with a bot whose notifications are silenced no longer turn blurry.
+- On web, desktop and mobile, a bot woken by a routine or another bot no longer offers again what a card already waiting for your answer covers.
+- On web, desktop and mobile, a failed nightly memory review now names the bots it could not review.
+
 ### 2026-12-29
 
 #### Added
 
-- **Ask about your Tangow memories and set up bots from another agent.** On web or desktop, choose whether an [MCP client](docs/agent-access.md) can read memories and direct conversations across your spaces, configure bots, channels, routines and skills in one space, or both. Revoke access in External agents.
 - **Nightly review now saves decisions in channels you created.** On web, desktop and mobile, everyone in the channel can find and correct them in Channel settings → Memory.
 - **Ask privately what your channels decided on web, desktop and mobile.** Your primary bot can look up saved decisions in any channel you belong to across spaces. Other bots can look them up in channels you share with them.
 - **Share photos and text with Tangow from the iPhone share sheet.** Send up to four photos, selected text or a link to a bot or group with an optional message. Photos are sent without their location.
@@ -390,12 +412,6 @@ How to write an entry:
 #### Added
 
 - **Reply to your bot in one tap with iPhone's suggested replies.** On iPhones with Apple Intelligence and iOS 18.4 or later, the keyboard can now suggest short replies to your bot's last message above the keys, as it does in Messages, when iOS finds one that fits.
-
-### 2026-12-07
-
-#### Fixed
-
-- A new bot's computer can now be started from its screen before its first message on Docker instead of failing with a server error, and on E2B the files it creates there now stay in its workspace.
 
 ### 2026-12-06
 

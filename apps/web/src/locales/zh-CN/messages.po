@@ -13,6 +13,56 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:31
+msgid "In Claude, add a custom connector with this address."
+msgstr "在 Claude 中使用此地址添加自定义连接器。"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:33
+msgid "Add this address as a remote MCP server in your app."
+msgstr "在你的应用中将此地址添加为远程 MCP 服务器。"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:36
+msgid "Paste this in a terminal on your computer. Your browser will open so you can choose what to allow."
+msgstr "将命令粘贴到电脑的终端中，然后在打开的浏览器中选择要授予的权限。"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:37
+msgid "Paste this in a terminal. Your browser will open so you can choose what to allow."
+msgstr "将命令粘贴到终端中，然后在打开的浏览器中选择要授予的权限。"
+
+#: src/pages/ExternalAgentsSettings.tsx:279
+msgid "Claude can't reach this server over the internet."
+msgstr "Claude 无法通过互联网访问此服务器。"
+
+#: src/pages/ExternalAgentsSettings.tsx:116
+#: src/pages/ExternalAgentsSettings.tsx:155
+#: src/pages/ExternalAgentsSettings.tsx:219
+msgid "Connect an agent"
+msgstr "连接智能体"
+
+#: src/pages/ExternalAgentsSettings.tsx:259
+msgid "Couldn't copy."
+msgstr "无法复制。"
+
+#: src/pages/ExternalAgentsSettings.tsx:320
+msgid "Last used"
+msgstr "上次使用"
+
+#: src/pages/ExternalAgentsSettings.tsx:271
+msgid "Open Claude"
+msgstr "打开 Claude"
+
+#: src/pages/ExternalAgentsSettings.tsx:330
+msgid "Revoke access"
+msgstr "撤销访问权限"
+
+#: src/pages/ExternalAgentsSettings.tsx:321
+msgid "Today at {time}"
+msgstr "今天 {time}"
+
 #: src/pages/OAuthConsent.tsx:98
 msgid "Allow"
 msgstr "允许"
@@ -21,16 +71,17 @@ msgstr "允许"
 msgid "Choose a space"
 msgstr "选择空间"
 
-#: src/pages/ExternalAgentsSettings.tsx:47
 #: src/pages/OAuthConsent.tsx:137
 msgid "Configure {spaceName}"
 msgstr "配置 {spaceName}"
 
+#: src/pages/ExternalAgentsSettings.tsx:117
+#: src/pages/ExternalAgentsSettings.tsx:128
 #: src/pages/settings-sections.ts:39
 msgid "External agents"
 msgstr "外部智能体"
 
-#: src/pages/ExternalAgentsSettings.tsx:116
+#: src/pages/ExternalAgentsSettings.tsx:171
 msgid "Couldn't load external agents."
 msgstr "无法加载外部智能体。"
 
@@ -38,36 +89,19 @@ msgstr "无法加载外部智能体。"
 msgid "Couldn't reach Tangow."
 msgstr "无法连接到 Tangow。"
 
-#: src/pages/ExternalAgentsSettings.tsx:204
+#: src/pages/ExternalAgentsSettings.tsx:350
 msgid "Couldn't revoke access."
 msgstr "无法撤销访问权限。"
 
-#: src/pages/ExternalAgentsSettings.tsx:154
+#: src/pages/ExternalAgentsSettings.tsx:42
 msgid "Never used"
 msgstr "从未使用"
 
-#: src/pages/ExternalAgentsSettings.tsx:140
-msgid "No external agents."
-msgstr "暂无外部智能体。"
-
-#: src/pages/ExternalAgentsSettings.tsx:46
 #: src/pages/OAuthConsent.tsx:115
 msgid "Read your memory"
 msgstr "读取你的记忆"
 
-#: src/pages/ExternalAgentsSettings.tsx:165
-msgid "Revoke access for {clientName}"
-msgstr "撤销 {clientName} 的访问权限"
-
-#: src/pages/ExternalAgentsSettings.tsx:164
-msgid "Revoke access for {clientName} in {spaceName}"
-msgstr "撤销 {clientName} 在 {spaceName} 中的访问权限"
-
-#: src/pages/ExternalAgentsSettings.tsx:192
-msgid "Revoke access for {revokingName} in {revokingSpace}?"
-msgstr "撤销 {revokingName} 在 {revokingSpace} 中的访问权限吗？"
-
-#: src/pages/ExternalAgentsSettings.tsx:193
+#: src/pages/ExternalAgentsSettings.tsx:342
 msgid "Revoke access for {revokingName}?"
 msgstr "撤销 {revokingName} 的访问权限吗？"
 
@@ -75,7 +109,8 @@ msgstr "撤销 {revokingName} 的访问权限吗？"
 msgid "Start again from your external agent."
 msgstr "请从外部智能体重新开始。"
 
-#: src/pages/ExternalAgentsSettings.tsx:40
+#: src/pages/ExternalAgentsSettings.tsx:38
+#: src/pages/ExternalAgentsSettings.tsx:114
 #: src/pages/OAuthConsent.tsx:54
 msgid "Unnamed agent"
 msgstr "未命名智能体"
@@ -83,6 +118,14 @@ msgstr "未命名智能体"
 #: src/pages/OAuthConsent.tsx:140
 msgid "View, create and update your bots, channels, routines and skills in this space."
 msgstr "查看、创建和修改你在此空间中的机器人、频道、例程和技能。"
+
+#: src/pages/OAuthConsent.tsx:132
+msgid "Access goes to an app on this computer"
+msgstr "访问权限将发送至此电脑上的应用"
+
+#: src/pages/OAuthConsent.tsx:130
+msgid "Access goes to {host}"
+msgstr "访问权限将发送至 {host}"
 
 #: src/pages/OAuthConsent.tsx:57
 msgid "What can {clientName} do?"
@@ -162,6 +205,11 @@ msgstr "上次回顾 {0}"
 #: src/pages/model-settings/memory-model-setting.tsx:71
 msgid "Last review failed"
 msgstr "上次回顾失败"
+
+#. placeholder {0}: review.bots
+#: src/pages/model-settings/memory-model-setting.tsx:89
+msgid "Last review failed for {0}"
+msgstr "{0} 上次回顾失败"
 
 #: src/pages/MemoryLines.tsx:83
 msgid "Removed {count}"
@@ -1136,6 +1184,7 @@ msgstr ""
 msgid "Can't reach the server."
 msgstr "无法连接服务器。"
 
+#: src/pages/ExternalAgentsSettings.tsx:353
 #: src/components/ComputerMaintenanceActions.tsx:100
 #: src/components/ComputerUpdateProgress.tsx:259
 #: src/components/teach/TeachComputerOverlay.tsx:265
@@ -1485,6 +1534,7 @@ msgstr "连接 API 密钥"
 msgid "Connect MCP server “{name}”"
 msgstr "连接 MCP 服务器“{name}”"
 
+#: src/pages/ExternalAgentsSettings.tsx:318
 #: src/components/integrations/IntegrationSetup.tsx:118
 #: src/pages/DecisionModelSettingsPanel.tsx:100
 #: src/pages/McpOAuthCallback.tsx:54
@@ -1558,10 +1608,12 @@ msgstr ""
 msgid "Conversation cleared"
 msgstr ""
 
+#: src/pages/ExternalAgentsSettings.tsx:254
 #: src/pages/SpaceGeneralSettings.tsx:265
 msgid "Copied"
-msgstr ""
+msgstr "已复制"
 
+#: src/pages/ExternalAgentsSettings.tsx:254
 #: src/components/DraftCard.tsx:302
 #: src/pages/shell/message-actions-sheet.tsx:76
 #: src/pages/shell/message-hover-actions.tsx:98
@@ -3595,6 +3647,7 @@ msgstr "或连接 API 密钥"
 msgid "Or paste an API key"
 msgstr "或粘贴 API 密钥"
 
+#: src/pages/ExternalAgentsSettings.tsx:222
 #: src/pages/shell/library.tsx:418
 msgid "Other"
 msgstr "其他"
@@ -4039,6 +4092,7 @@ msgstr "结果"
 msgid "Resume notifications"
 msgstr ""
 
+#: src/pages/ExternalAgentsSettings.tsx:178
 #: src/pages/bot-page/page-kit.tsx:54
 #: src/pages/bot-page/page-kit.tsx:90
 #: src/pages/ComputerSettingsPanel.tsx:97
@@ -4068,6 +4122,7 @@ msgstr "返回 Tangow"
 msgid "rev {0}"
 msgstr "版本 {0}"
 
+#: src/pages/ExternalAgentsSettings.tsx:359
 #: src/pages/MessagingSettingsOverlay.tsx:337
 #: src/pages/SpaceGeneralSettings.tsx:281
 msgid "Revoke"
@@ -4307,6 +4362,7 @@ msgstr "设为主 Bot"
 msgid "Set up"
 msgstr "设置"
 
+#: src/pages/ExternalAgentsSettings.tsx:135
 #: src/pages/bot-page/BotPage.tsx:106
 #: src/pages/MessagingSettingsOverlay.tsx:374
 #: src/pages/SettingsOverlay.tsx:152
@@ -4710,6 +4766,7 @@ msgstr ""
 msgid "To:"
 msgstr "至:"
 
+#: src/pages/ExternalAgentsSettings.tsx:42
 #: src/pages/bot-page/BotActivity.tsx:278
 #: src/pages/PeerMessagesOverlay.tsx:205
 #: src/pages/shell/image-viewer.tsx:265
@@ -4755,6 +4812,7 @@ msgstr "输入你的回答"
 msgid "Unassigned"
 msgstr "未分配"
 
+#: src/pages/ExternalAgentsSettings.tsx:280
 #: src/components/SoftwareUpdateSection.tsx:272
 #: src/pages/bot-page/SettingDetails.tsx:134
 msgid "Unavailable"

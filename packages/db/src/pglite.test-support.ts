@@ -94,10 +94,7 @@ async function readSnapshot(): Promise<Blob> {
 
 let snapshot: Promise<Blob> | undefined;
 
-/** Migrated to the latest schema, unless `migrate` stops it somewhere else. */
-export async function openPgliteDatabase(
-  migrate?: (pglite: PGlite) => Promise<void>,
-): Promise<PgliteDatabase> {
+async function servePglite(migrate?: (pglite: PGlite) => Promise<void>) {
   snapshot ??= migrate ? undefined : readSnapshot();
   const pglite = await PGlite.create(migrate ? {} : { loadDataDir: await snapshot });
   await migrate?.(pglite);
@@ -107,7 +104,21 @@ export async function openPgliteDatabase(
     maxConnections: CONNECTIONS,
   });
   await server.start();
-  const { prisma, pool } = createDb(`postgresql://postgres@${server.getServerConn()}/postgres`, {
+  return {
+    address: server.getServerConn(),
+    async stop() {
+      await server.stop();
+      await pglite.close();
+    },
+  };
+}
+
+/** Migrated to the latest schema, unless `migrate` stops it somewhere else. */
+export async function openPgliteDatabase(
+  migrate?: (pglite: PGlite) => Promise<void>,
+): Promise<PgliteDatabase> {
+  let served: Awaited<ReturnType<typeof servePglite>> | undefined = await servePglite(migrate);
+  const { prisma, pool } = createDb(`postgresql://postgres@${served.address}/postgres`, {
     poolMax: CONNECTIONS,
   });
   return {
@@ -115,8 +126,10 @@ export async function openPgliteDatabase(
     async close() {
       await prisma.$disconnect();
       await pool.end();
-      await server.stop();
-      await pglite.close();
+      await served?.stop();
+      // Vitest keeps every mock until the file ends, and a mock can hold the test's database. Its
+      // 130 MB of memory must not stay with it.
+      served = undefined;
     },
   };
 }
