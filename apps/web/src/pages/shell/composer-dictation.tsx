@@ -7,6 +7,8 @@ import type { Dispatch, RefObject, SetStateAction } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { desktopBridge } from "../../lib/desktop.js";
 import { dictation, webSpeechAvailable } from "../../lib/dictation.js";
+import type { DraftContent } from "./unsent-draft.js";
+import { prependDraft, prependMentions } from "./unsent-draft.js";
 
 /** The composer's mic: speech turns into text in the field, nothing is ever sent on its own. */
 export function useComposerDictation({
@@ -46,11 +48,7 @@ export function useComposerDictation({
   // Why the last dictation session ended on its own (mic denied, engine or
   // transcription failure), shown in the composer's error banner.
   const [dictationError, setDictationError] = useState<string | null>(null);
-  const dictateSnapshotRef = useRef<{
-    draft: string;
-    mentions: ComposerMention[];
-    skill: AgentSkillCatalogEntry | null;
-  } | null>(null);
+  const dictateSnapshotRef = useRef<DraftContent | null>(null);
   const dictateInsertingRef = useRef(false);
   const dictateActivityRef = useRef(0);
   const dictateStartedRef = useRef(0);
@@ -158,6 +156,17 @@ export function useComposerDictation({
     };
   }, [isDictating]);
 
+  /** The frozen draft wins when dictation ends, so a message that did not leave joins it there. */
+  function prependToDictation(unsent: DraftContent) {
+    const snapshot = dictateSnapshotRef.current;
+    if (!snapshot) return;
+    dictateSnapshotRef.current = {
+      draft: prependDraft(unsent.draft, snapshot.draft),
+      mentions: prependMentions(unsent.mentions, snapshot.mentions),
+      skill: unsent.skill,
+    };
+  }
+
   function startDictation() {
     if (disabled || isDictating || !dictationAvailable) return;
     onStart();
@@ -199,7 +208,6 @@ export function useComposerDictation({
 
   async function insertDictation() {
     if (!isDictating || dictateInsertingRef.current) return;
-    const snapshot = dictateSnapshotRef.current;
     setDictateFinishing(true);
     dictateInsertingRef.current = true;
     dictateFinishCancelledRef.current = false;
@@ -222,6 +230,8 @@ export function useComposerDictation({
     // Partial text (a chunk failed or timed out) is kept, with the error shown.
     if (dictation.state.error) setDictationError(dictation.state.error);
     setIsDictating(false);
+    // Read after the wait: a message that did not leave may have joined it meanwhile.
+    const snapshot = dictateSnapshotRef.current;
     dictateSnapshotRef.current = null;
     setDictateSpeech({ committed: "", interim: "" });
     const merged = snapshot?.draft
@@ -258,6 +268,7 @@ export function useComposerDictation({
     dictationError,
     setDictationError,
     dictationPreviewRef,
+    prependToDictation,
     startDictation,
     cancelDictation,
     insertDictation,

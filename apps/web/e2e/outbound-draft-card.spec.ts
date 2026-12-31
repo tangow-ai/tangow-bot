@@ -379,8 +379,8 @@ for (const width of [1440, 390]) {
     failNextRefresh = true;
     await composer.press("Enter");
     await expect.poll(() => failNextRefresh).toBe(false);
-    await expect(page.getByText("Offline", { exact: true })).toBeVisible();
     await expect(composer).toHaveValue("");
+    await expect(page.getByTestId("composer-error")).toHaveCount(0);
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(draftCard).toHaveText("Replaced");
     expect(sent.body).toMatchObject({
