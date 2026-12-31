@@ -1,7 +1,13 @@
 import type { Page } from "@playwright/test";
 import type { Bot } from "@tangow/contracts";
 import { captureBothThemes, completeOnboarding, rpc, signup } from "./helpers";
-import { answerScriptedVoice, hear, liveVoice, TEST_MICROPHONE } from "./live-voice-peer";
+import {
+  answerScriptedVoice,
+  botIsHeard,
+  hear,
+  liveVoice,
+  TEST_MICROPHONE,
+} from "./live-voice-peer";
 import { expect, test } from "./test";
 
 test.use({ permissions: ["microphone"], launchOptions: { args: TEST_MICROPHONE } });
@@ -82,6 +88,7 @@ test("voice mode starts from the composer, mutes and ends from the header", asyn
   await expect(bars).toBeHidden();
   answer();
   await expect.poll(() => liveVoice(page)).toEqual({ connection: "connected", microphone: true });
+  await expect.poll(() => botIsHeard(page)).toBe(true);
   await expect(bars).toBeVisible();
   expect(await tallestBarInASecond()).toBeGreaterThan(4);
   await hear(page, "voice");
