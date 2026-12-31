@@ -41,9 +41,11 @@ import {
   estimateToolSchemaTokens,
 } from "./history-compaction.js";
 import { MODEL_ROUTE_TIMEOUT_MS } from "./model-route-classification.js";
+import { createMemoryStore } from "./recall-scope.js";
 import { manualLauncher, rawGuest, stillClock } from "./runtime-worker/raw-guest.test-support.js";
 import { createWorkerAgentRuntime } from "./runtime-worker/runtime.js";
 import { transcriptIngest } from "./runtime-worker/transcript.js";
+import { EncryptedSecretStore } from "./secrets.js";
 import { PostgresSessionLog } from "./session-log/postgres.js";
 import { recordingSessionLog } from "./session-log/recording.test-support.js";
 import { createInMemorySkillLock } from "./skill-lock.js";
@@ -127,6 +129,7 @@ const started = {
 function fixture(
   options: {
     withMemory?: boolean;
+    memory?: ReturnType<typeof createMemoryStore>;
     auto?: boolean;
     decision?: DecisionProvider;
     categories?: Array<{
@@ -317,6 +320,10 @@ function fixture(
     const db = options.database;
     Object.assign(prisma, {
       run: db.run,
+      chatGroup: db.chatGroup,
+      memory: db.memory,
+      chatGroupPerson: db.chatGroupPerson,
+      user: { ...prisma.user, findMany: db.user.findMany },
       spaceMember: db.spaceMember,
       spaceModelCategory: db.spaceModelCategory,
       spaceModelPreference: db.spaceModelPreference,
@@ -377,7 +384,7 @@ function fixture(
       run: runtimeRun,
     },
     sandbox: { describe: () => ({ capabilities: { graphical: false } }), ...options.sandbox },
-    memory: {
+    memory: options.memory ?? {
       read: async ({ scope, acrossSpaces }: MemoryReadRequest) => ({
         documents: options.withMemory
           ? [
@@ -2687,17 +2694,16 @@ describe("interactive executor sessions with durable history", () => {
     ).toEqual({ status: "completed", error: null });
   });
 
-  it("builds the same bot's group history for the person who woke it", async () => {
+  async function channel() {
     const { prisma } = database;
     const spaceId = "space-1";
     const userId = "user-1";
-    await prisma.user.create({ data: { id: "other", name: "Other", email: "other@tangow.test" } });
     const group = await prisma.chatGroup.create({
       data: {
         spaceId,
         userId,
         name: "Team",
-        people: { create: [{ userId }, { userId: "other" }] },
+        people: { create: { userId } },
         members: { create: { botId: BOT } },
       },
     });
@@ -2724,64 +2730,138 @@ describe("interactive executor sessions with durable history", () => {
         },
       });
     };
-    const first = await wake(userId);
-    await fixture({
-      database: prisma,
-      run: first,
-      runtime: async function* (request) {
-        await request.executeTool!("message_user", { message: "Shared answer" }, "say");
-        yield {
-          type: "done",
-          text: "Done",
-          privateFinalText: JSON.stringify({ version: 1, results: ["First fact"], references: [] }),
-        };
-      },
-    }).request();
-    const sessionId = SessionIdSchema.parse(thread.sessionId);
-    const legacy = await prisma.$transaction(async (tx) => {
-      const prior = { sessionId, botId: BOT, runId: first.id };
-      await appendSessionEntryInTransaction(tx, {
-        ...prior,
-        type: "tool.call",
-        payload: { callId: "old", name: "lookup", input: "{}" },
-      });
-      await appendSessionEntryInTransaction(tx, {
-        ...prior,
-        type: "tool.result",
-        payload: { callId: "old", output: "Earlier output", isError: false, artifactIds: [] },
-      });
-      await appendSessionEntryInTransaction(tx, {
-        sessionId,
-        botId: BOT,
-        type: "helper.report",
-        payload: { helperId: first.id, status: "completed", profile: null, report: "First report" },
-      });
-      await appendSessionEntryInTransaction(tx, {
-        sessionId,
-        botId: BOT,
-        type: "helper.question",
-        payload: { helperId: first.id, question: "First question" },
-      });
-      return appendSessionEntryInTransaction(tx, {
-        ...prior,
-        type: "assistant.text",
-        payload: {
-          blocks: [
-            { kind: "text", text: "Earlier answer" },
-            {
-              kind: "steps",
-              steps: [
-                {
-                  label: "Lookup",
-                  count: 1,
-                  calls: [{ name: "lookup", input: "{}", output: "Earlier output" }],
-                },
-              ],
-            },
-          ],
-        },
-      });
+    return { prisma, userId, group, thread, wake };
+  }
+
+  it("keeps solo corrections on the original bot and shares only channel decisions on the next run", async () => {
+    const { prisma, userId, group, wake } = await channel();
+    const { spaceId } = group;
+    const membership = { userId, organizationId: "org-1", createdAt: new Date(0) };
+    await prisma.member.createMany({
+      data: [{ ...membership, id: "owner", role: "owner" }],
+      skipDuplicates: true,
     });
+    await prisma.spaceMember.createMany({
+      data: [{ ...membership, id: "owner", spaceId }],
+      skipDuplicates: true,
+    });
+    await prisma.user.update({ where: { id: userId }, data: { primaryBotId: BOT } });
+    onTestFinished(async () => {
+      await prisma.user.update({ where: { id: userId }, data: { primaryBotId: null } });
+    });
+    const memory = createMemoryStore(prisma, new EncryptedSecretStore("fixture"));
+    const remember = async (content: string, replaces?: string) =>
+      fixture({
+        database: prisma,
+        memory,
+        primary: true,
+        run: await wake(userId),
+        call: { name: "remember", args: { content, ...(replaces && { replaces }) } },
+      }).request();
+    for (const botId of [BOT, "parent-1"]) {
+      const row = await prisma.memory.create({
+        data: { id: botId, botId, userId, spaceId, text: "Draft" },
+      });
+      await remember("Private draft", row.id);
+      expect(
+        await prisma.memory.findUniqueOrThrow({
+          where: { id: row.id },
+          select: { replacedBy: true },
+        }),
+      ).toMatchObject({
+        replacedBy: { botId, userId, text: "Private draft" },
+      });
+    }
+    await remember("Use blue paper");
+    const line = await prisma.memory.findFirstOrThrow({ where: { groupId: group.id } });
+    await remember("Use cream paper", line.id);
+    await prisma.user.create({ data: { id: "guest", name: "Guest", email: "guest@example.test" } });
+    await prisma.chatGroupPerson.create({ data: { groupId: group.id, userId: "guest" } });
+    const own = await prisma.memory.findFirstOrThrow({
+      where: { botId: BOT, text: "Private draft" },
+    });
+    const { prompt } = await remember("Shared by mistake", own.id);
+    expect(prompt).toContain("## This channel");
+    expect(prompt).toContain("Use cream paper");
+    expect(prompt).not.toContain("Private draft");
+    expect(await prisma.memory.findUniqueOrThrow({ where: { id: own.id } })).toMatchObject({
+      replacedById: null,
+    });
+    expect(await prisma.memory.findFirst({ where: { text: "Shared by mistake" } })).toBeNull();
+  });
+
+  it("keeps earlier messages but hides solo run details while the group is shared", async () => {
+    const { prisma, userId, group, thread, wake } = await channel();
+    await prisma.user.create({ data: { id: "other", name: "Other", email: "other@tangow.test" } });
+    const answer = async (label: string) => {
+      const run = await wake(userId);
+      await fixture({
+        database: prisma,
+        run,
+        runtime: async function* (request) {
+          await request.executeTool!("message_user", { message: `${label} message` }, "say");
+          yield {
+            type: "done",
+            text: "Done",
+            privateFinalText: JSON.stringify({
+              version: 1,
+              results: [`${label} fact`],
+              references: [],
+            }),
+          };
+        },
+      }).request();
+      const sessionId = SessionIdSchema.parse(thread.sessionId);
+      return prisma.$transaction(async (tx) => {
+        const prior = { sessionId, botId: BOT, runId: run.id };
+        await appendSessionEntryInTransaction(tx, {
+          ...prior,
+          type: "tool.call",
+          payload: { callId: "old", name: "lookup", input: "{}" },
+        });
+        await appendSessionEntryInTransaction(tx, {
+          ...prior,
+          type: "tool.result",
+          payload: { callId: "old", output: `${label} output`, isError: false, artifactIds: [] },
+        });
+        await appendSessionEntryInTransaction(tx, {
+          sessionId,
+          botId: BOT,
+          type: "helper.report",
+          payload: {
+            helperId: run.id,
+            status: "completed",
+            profile: null,
+            report: `${label} report`,
+          },
+        });
+        await appendSessionEntryInTransaction(tx, {
+          sessionId,
+          botId: BOT,
+          type: "helper.question",
+          payload: { helperId: run.id, question: `${label} question` },
+        });
+        return appendSessionEntryInTransaction(tx, {
+          ...prior,
+          type: "assistant.text",
+          payload: {
+            blocks: [
+              { kind: "text", text: `${label} answer` },
+              {
+                kind: "steps",
+                steps: [
+                  {
+                    label: "Lookup",
+                    count: 1,
+                    calls: [{ name: "lookup", input: "{}", output: `${label} output` }],
+                  },
+                ],
+              },
+            ],
+          },
+        });
+      });
+    };
     const read = async (person: string, replyTo?: string) => {
       const request = await fixture({
         database: prisma,
@@ -2789,14 +2869,25 @@ describe("interactive executor sessions with durable history", () => {
       }).request();
       return JSON.stringify([request.history, request.prompt]);
     };
-    const other = await read("other", legacy.id);
-    const own = await read(userId);
-    for (const history of [own, other]) expect(history).toContain("Shared answer");
-    expect(other).toContain("Earlier answer");
-    expect(other).not.toContain("Earlier output");
-    for (const detail of ["First fact", "First report", "First question"]) {
-      expect(own).toContain(detail);
-      expect(other).not.toContain(detail);
+    const solo = await answer("Earlier");
+    const joined = await prisma.chatGroupPerson.create({
+      data: { groupId: group.id, userId: "other" },
+    });
+    const later = await answer("Later");
+    const other = await read("other", later.id);
+    const own = await read(userId, solo.id);
+    const recent = await read(userId, later.id);
+    await prisma.chatGroupPerson.delete({ where: { id: joined.id } });
+    const alone = await read(userId, solo.id);
+    for (const history of [own, other, alone]) {
+      expect(history).toContain("Earlier message");
+      expect(history).toContain("Earlier answer");
+    }
+    for (const detail of ["fact", "report", "question", "output"]) {
+      expect(alone).toContain(`Earlier ${detail}`);
+      expect(own).not.toContain(`Earlier ${detail}`);
+      expect(recent).toContain(`Later ${detail}`);
+      expect(other).not.toContain(`Later ${detail}`);
     }
   });
 

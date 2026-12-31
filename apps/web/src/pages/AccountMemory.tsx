@@ -8,7 +8,7 @@ import {
   useObservations,
 } from "@tangow/chat-ui/memory";
 import type { AccountMemoryGroup, MemoryDocument } from "@tangow/contracts";
-import { legacyMemoryGroups, memoryGroupLines } from "@tangow/core";
+import { channelMemoryGroup, legacyMemoryGroups, memoryGroupLines } from "@tangow/core";
 import { Button, SettingRow, Switch } from "@tangow/ui-web";
 import { useEffect, useState } from "react";
 import { downloadArtifactBytes } from "../lib/artifact-open";
@@ -16,11 +16,12 @@ import { rpc } from "../lib/rpc";
 import { SettingsGroup, useConfirm } from "./bot-page/page-kit";
 import { MemoryDocumentEditor } from "./KnowledgeSection";
 import type { MemorySource } from "./MemoryLines";
-import { MemoryDisclosure, MemoryLine } from "./MemoryLines";
+import { MemoryDisclosure, MemoryEditor, MemoryLine, useMemoryEditor } from "./MemoryLines";
 import { MemoryModelSetting } from "./model-settings/memory-model-setting";
 import { useModelSettings } from "./model-settings/use-model-settings";
 
-async function loadGroups() {
+async function loadGroups(groupId?: string) {
+  if (groupId) return [channelMemoryGroup(await rpc.memory.listRecords({ groupId }))];
   try {
     return await rpc.memory.account();
   } catch (error) {
@@ -98,22 +99,24 @@ export function AccountMemory({
   );
 }
 
-function MemoryGroups({
+export function MemoryGroups({
+  groupId,
   onSource,
   showObservations,
 }: {
-  onSource: (source: MemorySource) => void;
-  showObservations: boolean;
+  groupId?: string;
+  onSource?: (source: MemorySource) => void;
+  showObservations?: boolean;
 }) {
   const { t } = useLingui();
   const [groups, setGroups] = useState<AccountMemoryGroup[]>([]);
   const [expanded, setExpanded] = useState(new Set<string | null>());
-  const [openId, setOpenId] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  const editor = useMemoryEditor(async () => setGroups(await loadGroups(groupId)));
+  const { openId, open, locked, setDirty, busy, setBusy } = editor;
   const [error, setError] = useState<string>();
   useEffect(() => {
     let active = true;
-    loadGroups().then(
+    loadGroups(groupId).then(
       (groups) => {
         if (active) setGroups(groups);
       },
@@ -124,9 +127,10 @@ function MemoryGroups({
     return () => {
       active = false;
     };
-  }, [t]);
+  }, [groupId, t]);
 
   function heading({ spaceName }: AccountMemoryGroup) {
+    if (groupId) return t`Memory`;
     return spaceName === null ? t`About you` : t`About ${spaceName}`;
   }
 
@@ -152,7 +156,7 @@ function MemoryGroups({
   }
 
   async function remove(id: string) {
-    await rpc.memory.delete({ id, account: true });
+    await rpc.memory.delete(groupId ? { id, groupId } : { id, account: true });
     setGroups((groups) =>
       groups
         .map((group) => ({
@@ -192,17 +196,34 @@ function MemoryGroups({
 
   return (
     <>
-      {error ? (
+      {error || editor.error ? (
         <p role="alert" className="text-meta text-destructive">
-          {error}
+          {error ?? editor.error}
         </p>
       ) : null}
       {groups.map((group) => {
         const { spaceId } = group;
+        const addId = `add:${spaceId ?? ""}`;
+        const adding = openId === addId;
         const { visible, count } = memoryGroupLines(group, expanded.has(spaceId));
         return (
-          <SettingsGroup phoneRows key={spaceId ?? "user"} label={heading(group)}>
-            {!count ? (
+          <SettingsGroup
+            phoneRows
+            key={spaceId ?? "user"}
+            label={heading(group)}
+            trailing={
+              <button
+                type="button"
+                className="rk-press relative hover:text-foreground after:absolute after:-inset-y-3 after:-inset-x-2"
+                disabled={locked || adding}
+                onClick={() => open(addId)}
+              >{t`Add`}</button>
+            }
+          >
+            {adding ? (
+              <MemoryEditor key={addId} groupId={groupId} spaceId={spaceId} editor={editor} />
+            ) : null}
+            {!count && !adding ? (
               <SettingRow
                 phoneRows
                 label={<span className="text-muted-foreground">{t`Nothing yet`}</span>}
@@ -212,8 +233,9 @@ function MemoryGroups({
               "text" in line ? (
                 <MemoryLine
                   key={line.id}
+                  groupId={groupId}
                   record={line}
-                  disabled={busy}
+                  editor={editor}
                   onSource={onSource}
                   remove={remove}
                 />
@@ -222,15 +244,16 @@ function MemoryGroups({
                   <SettingRow
                     phoneRows
                     label={line.path}
-                    disabled={busy}
+                    disabled={locked}
                     aria-expanded={openId === line.id}
                     chevron={openId !== line.id}
-                    onClick={() => setOpenId(openId === line.id ? undefined : line.id)}
+                    onClick={() => open(openId === line.id ? undefined : line.id)}
                   />
                   {openId === line.id ? (
                     <MemoryDocumentEditor
                       account
                       doc={line}
+                      onDirty={setDirty}
                       onSaving={setBusy}
                       onConflict={() => refreshDraft(line)}
                       onSaved={async (updated) => {
@@ -241,9 +264,9 @@ function MemoryGroups({
                           replaceDocument(updated);
                           setError(t`Could not load`);
                         }
-                        setOpenId(undefined);
+                        open();
                       }}
-                      onCancel={() => setOpenId(undefined)}
+                      onCancel={() => open()}
                     />
                   ) : null}
                 </div>
@@ -260,7 +283,7 @@ function MemoryGroups({
         );
       })}
       {showObservations ? <Observations /> : null}
-      {groups.some((group) => group.records.length || group.documents.length) ? (
+      {!groupId && groups.some((group) => group.records.length || group.documents.length) ? (
         <button
           type="button"
           className="rk-press mx-3.5 self-start text-meta text-muted-foreground hover:text-foreground"

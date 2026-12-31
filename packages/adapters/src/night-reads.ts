@@ -30,7 +30,7 @@ import {
   parseConnectorToolArgs,
   schemaFitsCatalog,
 } from "./lazy-tool-catalog.js";
-import { memoryLabels } from "./memory-tools.js";
+import { nightAppLabels } from "./memory-tools.js";
 import { connectedAccount, loadRunConnections } from "./run-connections.js";
 import { classifyToolEffect } from "./tool-approval-classification.js";
 
@@ -46,16 +46,7 @@ export async function nightReads(
 ) {
   const { prisma } = deps;
   const { userId, spaceId, signal } = context;
-  const labels = memoryLabels(
-    apps.map((app) => {
-      const name =
-        app.kind === "connection" && app.accountName
-          ? `${app.accountName} · ${app.name}`
-          : app.name;
-      return { id: app.id, name: `${name} (${app.space})` };
-    }),
-  );
-  const byId = new Map([...labels].map(([label, id]) => [id, label]));
+  const { labels, byId } = nightAppLabels(apps);
   const connections = (await loadRunConnections(prisma, context, true)).filter(
     (r) => r.status === "connected" && byId.has(r.id),
   );
@@ -135,6 +126,20 @@ export async function nightReads(
     const entries = catalogs.get(t.route!.connectorId)?.searchable;
     return entries?.length ? [t.catalog ? { ...t, catalog: entries } : t] : [];
   });
+  const readable = new Set<string>();
+  for (const offered of tools) {
+    for (const tool of offered.catalog?.map((entry) => entry.tool) ?? [offered]) {
+      const route = tool.route;
+      if (!route?.resourceId) continue;
+      if (route.connectorId === "mcp") {
+        readable.add(route.resourceId);
+      } else {
+        for (const { connectionId } of toolkitAccounts(route.resourceId, context)) {
+          if (allowed(tool, connectionId, initial)) readable.add(connectionId);
+        }
+      }
+    }
+  }
   const read = new Set<string>();
   let remaining = contentLimit;
   const redact = secretRedactor(secrets);
@@ -174,7 +179,8 @@ export async function nightReads(
     }
     if (!remaining && !isCatalogLookup(offered?.route))
       return fail("budget_reached", {
-        error: "Reading limit reached. Save what you have learned, then finish.",
+        error:
+          "Reading limit reached. Save partial journals and derive insights from the journals.",
       });
     function unavailable() {
       // A caller can still try a write filtered out of the tools or catalog it was shown.
@@ -287,5 +293,5 @@ export async function nightReads(
     }
     return fail("connector_error");
   }
-  return { tools, labels, byId, read, execute };
+  return { tools, labels, byId, readable, read, execute };
 }

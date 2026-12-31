@@ -4,7 +4,6 @@ import {
   dayMarkers,
   foldActivity,
   isActive,
-  isWorkingStatus,
   reduceActivity,
   runTitle,
   threadTimeMarkerLabel,
@@ -196,7 +195,7 @@ type ActivityTabProps = {
 
 /**
  * The bot's runs, the routines it was given and its own creation, grouped by day; with
- * `routineId`, only that routine's runs. A finished run opens its result in a sheet; a routine's creation opens the routine. With `onWriteInstructions` (a bot with no instructions
+ * `routineId`, only that routine's runs. A run opens its result and details in a sheet; a routine's creation opens the routine. With `onWriteInstructions` (a bot with no instructions
  * yet) its creation offers to write them.
  */
 export function ActivityTab({
@@ -419,12 +418,30 @@ function RunLine({
       : state.tone === "destructive"
         ? tokens.destructive
         : tokens.mutedForeground;
-  // A run the bot is still working on has nothing to read yet: its line is not a button. One
-  // waiting on the person opens like a finished one, with the way into its chat.
-  const running = isWorkingStatus(row.status);
   const label = [title, reason, word, oneRoutine ? null : time].filter(Boolean).join(", ");
-  const content = (
-    <>
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={() =>
+        router.push({
+          pathname: "/run-report",
+          params: {
+            runId: row.runId,
+            title: name,
+            meta: [time, word, reason].filter(Boolean).join(" · "),
+            status: row.status,
+            botId: row.botId,
+            botName: row.botName,
+            groupId: row.groupId ?? "",
+            groupName: row.groupName ?? "",
+            sourceMessageId: row.sourceMessageId ?? "",
+            chat: canOpenChat && !isBackgroundTask(row) ? "1" : "",
+          },
+        })
+      }
+      style={({ pressed }) => [styles.line, pressed && styles.pressed]}
+    >
       <NativeSymbol ios={state.symbol.ios} android={state.symbol.android} size={19} color={tone} />
       <View style={styles.text}>
         <Text style={styles.name} numberOfLines={1}>
@@ -442,40 +459,7 @@ function RunLine({
       ) : (
         <Text style={[styles.word, state.word === "failed" && styles.failed]}>{word}</Text>
       )}
-      <Disclosure visible={!running} />
-    </>
-  );
-  if (running) {
-    return (
-      <View accessible accessibilityLabel={label} style={styles.line}>
-        {content}
-      </View>
-    );
-  }
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={() =>
-        router.push({
-          pathname: "/run-report",
-          params: {
-            runId: row.runId,
-            title: name,
-            meta: [time, word, reason].filter(Boolean).join(" · "),
-            failed: row.status === "failed" ? "1" : "",
-            botId: row.botId,
-            botName: row.botName,
-            groupId: row.groupId ?? "",
-            groupName: row.groupName ?? "",
-            sourceMessageId: row.sourceMessageId ?? "",
-            chat: canOpenChat && !isBackgroundTask(row) ? "1" : "",
-          },
-        })
-      }
-      style={({ pressed }) => [styles.line, pressed && styles.pressed]}
-    >
-      {content}
+      <Disclosure visible />
     </Pressable>
   );
 }

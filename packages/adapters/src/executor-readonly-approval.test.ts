@@ -9,7 +9,7 @@ import type {
   DecisionResponse,
 } from "@tangow/adapter-kit";
 import type { AskDraftEdits, MessageBlock } from "@tangow/contracts";
-import { askDraftState } from "@tangow/contracts";
+import { ASK_DRAFT_ADDRESS_MAX_LENGTH, askDraftState } from "@tangow/contracts";
 import type { ActionApprovalRule, DraftRecord } from "@tangow/core";
 import { DRAFT_CARDS, draftWithState, editDraftRequest, valueAt, withValueAt } from "@tangow/core";
 import { approvalEffectKey, toolEffectIdempotencyKey } from "@tangow/core/node/approval-effect-key";
@@ -106,6 +106,8 @@ function fixture({
     required: ["id"],
   } as Record<string, unknown>,
   routeToolName = undefined as string | undefined,
+  connectorId = "demo",
+  lookup = undefined as { tool: ConnectorTool; result: unknown } | undefined,
   /** The tool is a catalog's own control, reached on no resource. */
   catalogControl = false,
   secrets = [] as string[],
@@ -124,11 +126,12 @@ function fixture({
     ...(readOnly === null ? {} : { readOnly }),
     inputSchema,
     route: {
-      connectorId: "demo",
+      connectorId,
       ...(catalogControl ? {} : { resourceId: "resource-1" }),
       toolName: routeToolName ?? name,
     },
   };
+  const tools = lookup ? [lookup.tool, tool] : [tool];
   const effects: Effect[] = [];
   const results: unknown[] = [];
   let claimTakenElsewhere = false;
@@ -359,9 +362,10 @@ function fixture({
       yield connectorFailure;
       return;
     }
-    yield { type: "result" as const, data: { item: call.args.id } };
+    const data = lookup && call.tool === lookup.tool.name ? lookup.result : { item: call.args.id };
+    yield { type: "result" as const, data };
   });
-  let calls: Array<{ args: Record<string, unknown>; executionId: string }> = [
+  let calls: Array<{ tool?: ConnectorTool; args: Record<string, unknown>; executionId: string }> = [
     { args: { id: "item-1" }, executionId: "call-1" },
   ];
   const preparations: Array<Record<string, unknown>> = [];
@@ -381,9 +385,10 @@ function fixture({
       return;
     }
     for (const call of calls) {
+      const target = call.tool ?? tool;
       const result = await request.executeTool!(
-        catalog ? "demo_execute_tool" : name,
-        catalog ? { id: `resource-1:${routeToolName ?? name}`, arguments: call.args } : call.args,
+        catalog ? `${connectorId}_execute_tool` : target.name,
+        catalog ? { id: `resource-1:${target.route!.toolName}`, arguments: call.args } : call.args,
         call.executionId,
       );
       results.push(result);
@@ -413,15 +418,15 @@ function fixture({
           : catalog
             ? [
                 {
-                  name: "demo_execute_tool",
+                  name: `${connectorId}_execute_tool`,
                   description: "Execute a catalog tool",
                   inputSchema: { type: "object" },
-                  route: { connectorId: "demo", toolName: "__catalog_execute" },
+                  route: { connectorId, toolName: "__catalog_execute" },
                 },
               ]
-            : [tool],
+            : tools,
       resolveCall: async (call: ConnectorCall) =>
-        catalog ? resolveCatalogCall(call, catalogEntries([tool])) : undefined,
+        catalog ? resolveCatalogCall(call, catalogEntries(tools)) : undefined,
       execute,
     },
     sandbox: { describe: () => ({ capabilities: { graphical: false } }) },
@@ -824,6 +829,47 @@ describe("connector read-only metadata and approval enforcement", () => {
   });
 
   describe("a chat draft", () => {
+    it.each([
+      { catalog: false, name: "Ada Example", shown: "Ada Example" },
+      { catalog: true, name: "Ada Example", shown: "Ada Example" },
+      { catalog: true, name: "A".repeat(ASK_DRAFT_ADDRESS_MAX_LENGTH + 1), shown: "U0123ABCD" },
+    ])(
+      "labels a Claude Code Slack draft with $shown and keeps the requested user id (catalog $catalog)",
+      async ({ catalog, name, shown }) => {
+        const tool: ConnectorTool = {
+          name: "mcp__slack--example__slack_search_users",
+          description: "Search users",
+          inputSchema: { type: "object" },
+          readOnly: true,
+          route: { connectorId: "mcp", resourceId: "resource-1", toolName: "slack_search_users" },
+        };
+        const results = `## Users (1 results)\n### Result 1 of 1\nName: ${name}\nUser ID: U0123ABCD\nTitle: \n---\n`;
+        const posted = fixture({
+          onClaudeCode: true,
+          catalog,
+          connectorId: "mcp",
+          name: "mcp__slack--example__slack_send_message",
+          routeToolName: "slack_send_message",
+          inputSchema: { type: "object" },
+          readOnly: false,
+          lookup: {
+            tool,
+            result: { content: [{ type: "text", text: JSON.stringify({ results }) }] },
+          },
+        });
+        posted.setCalls([
+          { tool, args: { query: "Ada" }, executionId: "search" },
+          { args: { channel: "U0123ABCD", text: "Hello" }, executionId: "send" },
+        ]);
+        await posted.run();
+        expect(posted.pauseRunForInput.mock.calls.at(-1)![0].blocks[0]).toMatchObject({
+          draft: { recipients: [{ role: "to", address: shown }] },
+        });
+        const effect = posted.effects.at(-1)!;
+        expect(valueAt(effect.request, (effect.draft as DraftRecord).chat!.path)).toBe("U0123ABCD");
+      },
+    );
+
     const post = { room: "R0TEAM", text: "Thursday instead?" };
     const f = () => {
       const posted = fixture({

@@ -59,7 +59,8 @@ type Scenario = {
   journal?: (typeof journals)[number];
   noteDate?: string;
   delete?: string;
-  memories?: [string, string, string, string, string?][];
+  memories?: [string, string, string, string, (string | null)?][];
+  expected?: { onlyActive?: string[] };
   messages: {
     id: string;
     text: string;
@@ -357,7 +358,7 @@ describe.skipIf(!codex && process.env.VERIFY_NIGHT_EVAL !== "1")(
               },
             });
           const prior = (s.memories ?? []).flatMap(([id, _, date, text, source]) =>
-            source ? [] : [{ id: `s-${id}`, author: "person", date, text }],
+            source !== undefined ? [] : [{ id: `s-${id}`, author: "person", date, text }],
           );
           const history: Scenario["messages"] = [...prior, ...s.messages];
           const entries = history.map((m, i) => ({
@@ -431,16 +432,17 @@ describe.skipIf(!codex && process.env.VERIFY_NIGHT_EVAL !== "1")(
             );
             if (batch.length) await prisma.sessionEntry.createMany({ data: batch });
             if (!offset)
-              for (const [id, , , text, msg] of s.memories ?? []) {
-                const source = entries.find((e) => e.id === (msg ?? `s-${id}`))!;
+              for (const [id, , timestamp, text, msg] of s.memories ?? []) {
+                const source =
+                  msg === null ? null : entries.find((e) => e.id === (msg ?? `s-${id}`))!;
                 await prisma.memory.create({
                   data: {
                     ...target,
                     id,
                     text,
-                    sourceThreadId: threadId,
-                    sourceMessageId: source.id,
-                    createdAt: source.createdAt,
+                    sourceThreadId: source ? threadId : null,
+                    sourceMessageId: source?.id,
+                    createdAt: source?.createdAt ?? new Date(timestamp),
                     hiddenAt: s.delete === id ? date : null,
                   },
                 });
@@ -459,6 +461,8 @@ describe.skipIf(!codex && process.env.VERIFY_NIGHT_EVAL !== "1")(
             snapshots.push(state);
             expect(await cursor()).toBe(batch.at(-1)?.seq ?? -1);
             const active = await prisma.memory.findMany({ where: activeMemory });
+            if (s.expected?.onlyActive)
+              expect(active.map((row) => row.id).sort()).toEqual(s.expected.onlyActive);
             if (s.journal) failures = gradeJournal(s.journal, active, state.note ?? "");
             expect(new Set(active.map((m) => m.text)).size).toBe(active.length);
             for (const row of active)

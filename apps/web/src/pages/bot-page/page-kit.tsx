@@ -59,11 +59,13 @@ export function useSaveLabels(): SaveMetaLabels & { restore: string } {
 /** A labelled group of rows on one surface, with hairlines inset from the leading edge. */
 export function SettingsGroup({
   label,
+  trailing,
   children,
   phoneRows,
   allowOverflow,
 }: {
   label?: ReactNode;
+  trailing?: ReactNode;
   allowOverflow?: boolean;
   children: ReactNode;
   phoneRows?: boolean;
@@ -72,15 +74,16 @@ export function SettingsGroup({
   return (
     <section className={phoneRows ? "flex flex-col gap-2 md:gap-1.5" : "flex flex-col gap-1.5"}>
       {label ? (
-        <h2
+        <div
           className={
             phoneRows
-              ? "mx-4 text-meta font-medium text-muted-foreground md:mx-3.5 md:text-label"
-              : "mx-3.5 text-label text-muted-foreground"
+              ? "mx-4 flex items-center justify-between text-meta font-medium text-muted-foreground md:mx-3.5 md:text-label"
+              : "mx-3.5 flex items-center justify-between text-label text-muted-foreground"
           }
         >
-          {label}
-        </h2>
+          <h2>{label}</h2>
+          {trailing}
+        </div>
       ) : null}
       <div
         className={`${allowOverflow ? "" : "overflow-hidden"} rounded-card bg-group shadow-group ${phoneRows ? "max-md:rounded-mobile-group" : ""}`}

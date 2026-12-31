@@ -174,7 +174,7 @@ async function assertUsableBots(
   const unique = [...new Set(botIds)];
   if (unique.length < GROUP_MEMBER_MIN || unique.length > GROUP_MEMBER_MAX) {
     throw new IsolationError(
-      `Groups require ${GROUP_MEMBER_MIN} to ${GROUP_MEMBER_MAX} distinct bots`,
+      `Channels require ${GROUP_MEMBER_MIN} to ${GROUP_MEMBER_MAX} distinct bots`,
     );
   }
   const added = unique.filter((botId) => !kept.includes(botId));
@@ -214,14 +214,19 @@ async function removeGroupPeople(
     where: { threadId: group.threadId, userId: { in: userIds } },
     data: { active: false, nextRunAt: null },
   });
+  return cancelGroupRuns(tx, group.threadId, { userId: { in: userIds } });
+}
+
+async function cancelGroupRuns(
+  tx: Prisma.TransactionClient,
+  threadId: string,
+  filter: Pick<Prisma.RunWhereInput, "userId" | "botId">,
+): Promise<string[]> {
   const runs = await tx.run.findMany({
-    where: {
-      threadId: group.threadId,
-      userId: { in: userIds },
-      status: { in: activeRunStatuses },
-    },
+    where: { threadId, ...filter, status: { in: activeRunStatuses } },
     select: { id: true, taskId: true },
   });
+  if (!runs.length) return [];
   await cancelRunsInTransaction(tx, runs, new Date());
   // A cancelled run waiting on the screen gives the computer back at once.
   await expireComputerExecutionLeases(tx, { runId: { in: runs.map((run) => run.id) } });
@@ -231,7 +236,7 @@ async function removeGroupPeople(
 /** The creator stays in their group: they archive or delete it instead of leaving. */
 export class GroupCreatorCannotLeaveError extends Error {
   constructor() {
-    super("The group's creator cannot leave it");
+    super("The channel's creator cannot leave it");
     this.name = "GroupCreatorCannotLeaveError";
   }
 }
@@ -482,21 +487,15 @@ export function createGroupRepos(prisma: PrismaClient) {
         const removedBotIds = current.members
           .map((member) => member.botId)
           .filter((botId) => !nextBotIds.has(botId));
-        const activeRuns = removedBotIds.length
-          ? await tx.run.findMany({
-              where: {
-                threadId: current.thread.id,
-                botId: { in: removedBotIds },
-                status: {
-                  in: ["queued", "leased", "running", "waiting_input", "waiting_takeover"],
-                },
-              },
-              select: { id: true, taskId: true },
-            })
-          : [];
-        if (activeRuns.length) {
-          const now = new Date();
-          await cancelRunsInTransaction(tx, activeRuns, now);
+        const threadId = current.thread.id;
+        let cancelledRunIds: string[] = [];
+        if (current.people.length === 1 && people?.length) {
+          // A live run can already hold private memory.
+          // Take the thread lock before selecting runs, as launching a background helper does.
+          await tx.$queryRaw`SELECT id FROM threads WHERE id = ${threadId} FOR UPDATE`;
+          cancelledRunIds = await cancelGroupRuns(tx, threadId, {});
+        } else if (removedBotIds.length) {
+          cancelledRunIds = await cancelGroupRuns(tx, threadId, { botId: { in: removedBotIds } });
         }
         if (input.leadBotId && !nextBotIds.has(input.leadBotId)) throw new IsolationError();
         const leadBotId =
@@ -508,7 +507,7 @@ export function createGroupRepos(prisma: PrismaClient) {
         const removedPeopleRunIds = people
           ? await removeGroupPeople(
               tx,
-              { groupId: input.groupId, threadId: current.thread.id },
+              { groupId: input.groupId, threadId },
               current.people
                 .map((person) => person.userId)
                 .filter((userId) => userId !== current.userId && !people.includes(userId)),
@@ -551,7 +550,7 @@ export function createGroupRepos(prisma: PrismaClient) {
           })
           .then((group) => ({
             group,
-            cancelledRunIds: [...activeRuns.map((run) => run.id), ...removedPeopleRunIds],
+            cancelledRunIds: [...cancelledRunIds, ...removedPeopleRunIds],
           }));
       });
       if (!updated.group.thread) throw new IsolationError();

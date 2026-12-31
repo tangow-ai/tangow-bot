@@ -18,6 +18,7 @@ import { blockText } from "./api";
 import { useI18n } from "./i18n";
 import { useComposerDictation } from "./use-composer-dictation";
 import { useComposerLinkPreview } from "./use-composer-link-preview";
+import { useImagePaste } from "./use-image-paste";
 import { useSmartReply } from "./use-smart-reply";
 
 /** What `send` takes from the composer at the tap, to send and to bring back if sending fails. */
@@ -36,6 +37,7 @@ export type ThreadComposerOptions = {
   mentionTargets: ComposerMention[];
   agentSkills: AgentSkillCatalogEntry[];
   shared: boolean;
+  onImagePaste: Parameters<typeof useImagePaste>[2];
   smartReply: Omit<Parameters<typeof useSmartReply>[1], "dictating">;
 };
 
@@ -51,6 +53,7 @@ export function useThreadComposer({
   agentSkills,
   shared,
   smartReply,
+  onImagePaste,
 }: ThreadComposerOptions) {
   const { t } = useI18n();
   const [draft, setDraft] = useState("");
@@ -200,6 +203,11 @@ export function useThreadComposer({
     if (dictation.dictating) AccessibilityInfo.announceForAccessibility(t("Dictating"));
   }, [dictation.dictating, t]);
 
+  const onInputLayout = useImagePaste(
+    textInputRef,
+    Boolean(threadKey) && !dictation.dictating,
+    onImagePaste,
+  );
   const releaseSmartReply = useSmartReply(textInputRef, {
     ...smartReply,
     dictating: dictation.dictating,
@@ -224,6 +232,7 @@ export function useThreadComposer({
     focused,
     setFocused,
     textInputRef,
+    onInputLayout,
     linkPreview,
     dictation,
     releaseSmartReply,

@@ -2,7 +2,9 @@ import { ATTACHMENT_MAX_BYTES } from "@tangow/contracts";
 import { inferAttachmentMimeType } from "@tangow/core";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
+import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
+import { PHOTO_JPEG_QUALITY, PHOTO_MAX_SIDE } from "./photo-format.js";
 import type { PickedAttachment, PickSkip } from "./pick-attachments-filter.js";
 import { filterPickedAttachments } from "./pick-attachments-filter.js";
 
@@ -19,6 +21,55 @@ async function readUriAsBase64(uri: string): Promise<{ contentBase64: string; si
   return { contentBase64, size };
 }
 
+export type PastedImage = { uri?: string };
+
+type Photo = PastedImage & { fileName?: string | null; assetId?: string | null };
+
+/**
+ * The camera hands back a full-size JPEG at maximum quality, often over the attachment limit, and
+ * the library hands back iPhone photos as HEIC, which no model reads: every photo leaves as a
+ * JPEG within `PHOTO_MAX_SIDE`. A photo that cannot be decoded comes back without a type, so the
+ * filter skips it alone.
+ */
+async function photoCandidate(asset: Photo, fallbackName: string) {
+  const name = `${(asset.fileName ?? fallbackName).replace(/\.[^.]*$/, "")}.jpg`;
+  const unsupported = { name, mimeType: null, size: 0, contentBase64: "" };
+  if (!asset.uri) return unsupported;
+  const context = ImageManipulator.manipulate(asset.uri);
+  try {
+    // Clipboard items lack dimensions. Measure the decoded image after orientation correction.
+    let image = await context.renderAsync();
+    try {
+      const { width, height } = image;
+      if (Math.max(width, height) > PHOTO_MAX_SIDE) {
+        context.resize(width >= height ? { width: PHOTO_MAX_SIDE } : { height: PHOTO_MAX_SIDE });
+        const resized = await context.renderAsync();
+        image.release();
+        image = resized;
+      }
+      const saved = await image.saveAsync({
+        format: SaveFormat.JPEG,
+        compress: PHOTO_JPEG_QUALITY,
+        base64: true,
+      });
+      const contentBase64 = saved.base64 ?? "";
+      return {
+        name,
+        mimeType: contentBase64 ? "image/jpeg" : null,
+        size: Math.floor((contentBase64.length * 3) / 4),
+        contentBase64,
+        previewUri: saved.uri,
+      };
+    } finally {
+      image.release();
+    }
+  } catch {
+    return unsupported;
+  } finally {
+    context.release();
+  }
+}
+
 export async function pickFromLibrary(existingCount = 0): Promise<{
   attachments: PickedAttachment[];
   skipped: PickSkip[];
@@ -29,14 +80,16 @@ export async function pickFromLibrary(existingCount = 0): Promise<{
     quality: 1,
   });
   if (result.canceled) return { attachments: [], skipped: [] };
-  const candidates = await Promise.all(
-    result.assets.map(async (asset) => {
-      const name = asset.fileName ?? `photo-${asset.assetId ?? Date.now()}.jpg`;
-      const mimeType = inferAttachmentMimeType(name, asset.mimeType ?? undefined);
-      const { contentBase64, size } = await readUriAsBase64(asset.uri);
-      return { name, mimeType, size, contentBase64, previewUri: asset.uri };
-    }),
-  );
+  return pickImages(existingCount, result.assets);
+}
+
+export async function pickImages(existingCount: number, images: Photo[]) {
+  // One at a time: decoding several full-size photos at once can exhaust the phone's memory.
+  const candidates = [];
+  for (const [index, asset] of images.entries()) {
+    const name = `photo-${asset.assetId ?? `${Date.now()}-${index}`}`;
+    candidates.push(await photoCandidate(asset, name));
+  }
   return filterPickedAttachments(existingCount, candidates);
 }
 
@@ -52,11 +105,8 @@ export async function takePhoto(existingCount = 0): Promise<{
   if (result.canceled) return { attachments: [], skipped: [] };
   const asset = result.assets[0];
   if (!asset) return { attachments: [], skipped: [] };
-  const name = asset.fileName ?? `photo-${Date.now()}.jpg`;
-  const mimeType = inferAttachmentMimeType(name, asset.mimeType ?? undefined);
-  const { contentBase64, size } = await readUriAsBase64(asset.uri);
   return filterPickedAttachments(existingCount, [
-    { name, mimeType, size, contentBase64, previewUri: asset.uri },
+    await photoCandidate(asset, `photo-${Date.now()}`),
   ]);
 }
 

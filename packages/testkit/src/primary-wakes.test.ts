@@ -64,6 +64,7 @@ async function primaryBot(
     computer?: boolean;
     runtime?: AgentRuntime;
     protocol?: "anthropic";
+    secrets?: string[];
     databaseUrl?: string;
   } = {},
 ) {
@@ -71,6 +72,7 @@ async function primaryBot(
   const run = await startWorkerRun({
     steps,
     protocol: options.protocol,
+    secrets: options.secrets,
     databaseUrl: options.databaseUrl,
     computerScope: options.computer ? "dedicated" : "none",
     ...(options.tools ? { tools: options.tools as never } : {}),
@@ -90,7 +92,7 @@ async function primaryBot(
   const wake = async (routineId = `wake-morning-${run.userId}`) => {
     await run.prisma.routine.update({ where: { id: routineId }, data: { nextRunAt: dueAt } });
     await run.wakeRoutine(routineId, dueAt);
-    return run.prisma.run.findFirst({ where: { routineId } });
+    return run.prisma.run.findFirst({ where: { routineId, status: "queued" } });
   };
   /** Answers the wake's pending draft card the way the person taps it. */
   const answer = async (runId: string, choice: "allow" | "deny") => {
@@ -594,25 +596,31 @@ it("queues a Pi Auto wake with only a category assignment", async () => {
   expect(await wake()).toMatchObject({ status: "queued", modelId: null });
 });
 
-it("shows observations only to the primary in a private turn or morning, outside the stored task", async () => {
+it("shows the private primary bot journals only in the morning and observations also in chat and alone in a channel", async () => {
   const marker = "Tentative lab conflict";
-  const step = (visible: boolean, text = ""): ModelEmulatorStep => ({
+  const note = "Reserve the hall";
+  const secret = "fixture-canary<credential>";
+  const step = (show: "both" | "observations" | "neither", text = ""): ModelEmulatorStep => ({
     expect(request) {
-      expect(seen(request).includes(marker)).toBe(visible);
+      expect(seen(request).includes(marker)).toBe(show !== "neither");
+      expect(seen(request).includes(note)).toBe(show === "both");
+      expect(seen(request)).not.toContain("fixture-canary");
     },
     response: { type: "text", text },
   });
   const { run, wake } = await primaryBot(
     [
-      step(true),
-      step(false),
-      step(true, "OK"),
+      step("both"),
+      step("neither"),
+      step("neither"),
+      step("observations", "OK"),
       afterPrivateText,
-      step(false),
-      step(false, "OK"),
+      step("observations"),
+      step("neither"),
+      step("neither", "OK"),
       afterPrivateText,
     ],
-    { protocol: "anthropic" },
+    { protocol: "anthropic", secrets: [secret] },
   );
   const { prisma, userId, spaceId } = run;
   const app = await prisma.mcpServer.create({
@@ -620,8 +628,19 @@ it("shows observations only to the primary in a private turn or morning, outside
   });
   await prisma.user.update({ where: { id: userId }, data: { dreamOn: true } });
   await prisma.observation.create({ data: { id: "lab", userId, text: marker, seenIn: [app.id] } });
+  await prisma.appJournal.create({
+    data: {
+      userId,
+      appId: app.id,
+      from: new Date(Date.now() - 86400000),
+      to: new Date(),
+      text: `${note} ${secret}`,
+    },
+  });
   const morning = await wake();
   await run.continueRun(morning!.id);
+  expect(JSON.stringify(await run.runEntries(morning!.id))).not.toContain(note);
+  await run.continueRun((await wake(`wake-evening-${userId}`))!.id);
   await run.continueRun((await wake(`wake-midday-${userId}`))!.id);
   await run.continueRun(await run.send("Anything I should revisit?"));
   const group = await prisma.$transaction((tx) =>
@@ -637,8 +656,12 @@ it("shows observations only to the primary in a private turn or morning, outside
     trigger: "user",
   });
   await run.continueRun(groupTurn.runId!);
+  const pending = await wake();
   await prisma.user.update({ where: { id: userId }, data: { primaryBotId: null } });
+  await run.continueRun(pending!.id);
   await run.continueRun(await run.send("Check again"));
   run.model.assertComplete();
-  expect(await prisma.task.count({ where: { prompt: { contains: marker } } })).toBe(0);
+  for (const text of [marker, note]) {
+    expect(await prisma.task.count({ where: { prompt: { contains: text } } })).toBe(0);
+  }
 }, 60000);
