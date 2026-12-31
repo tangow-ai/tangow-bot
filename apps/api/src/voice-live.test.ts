@@ -28,6 +28,10 @@ beforeAll(async () => {
 afterAll(() => db.close());
 afterEach(() => vi.useRealTimers());
 
+function fakeClock() {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+}
+
 function fixture() {
   let push: (event: LiveVoiceEvent) => void;
   const provider = new ScriptedVoiceProvider((emit) => {
@@ -47,21 +51,19 @@ function fixture() {
   });
   const sessions = createLiveVoiceSessions(db.prisma, open);
   const controller = new AbortController();
-  const start = async (isWorking?: () => boolean) =>
+  const start = async (isWorking = () => false) =>
     (await sessions.start(actor, { botId, sdpOffer }, controller.signal, isWorking)).getReader();
   return { sessions, start, controller, open, push: (event: LiveVoiceEvent) => push(event) };
 }
 
-it("refuses groups, oversized offers, non-audio and mixed media before opening", async () => {
+it("refuses missing, non-audio and mixed media before opening", async () => {
   const { sessions, controller, open } = fixture();
   for (const input of [
-    { groupId: "group", sdpOffer },
-    { botId, sdpOffer: `${sdpOffer}${"x".repeat(65_536)}` },
     { botId, sdpOffer: "v=0" },
     { botId, sdpOffer: "m=video 9 RTP/AVP 96" },
     { botId, sdpOffer: `${sdpOffer}m=application 9 UDP/DTLS/SCTP webrtc-datachannel` },
   ])
-    await expect(sessions.start(actor, input, controller.signal)).rejects.toThrow();
+    await expect(sessions.start(actor, input, controller.signal, () => false)).rejects.toThrow();
   expect(open).not.toHaveBeenCalled();
 });
 
@@ -86,41 +88,84 @@ it("refuses a shared bot for both its owner and a second account", async () => {
   ).not.toBeNull();
   for (const userId of [actor.userId, member.userId]) {
     await expect(
-      sessions.start({ ...actor, userId }, { botId: shared.id, sdpOffer }, controller.signal),
+      sessions.start(
+        { ...actor, userId },
+        { botId: shared.id, sdpOffer },
+        controller.signal,
+        () => false,
+      ),
     ).rejects.toThrow(IsolationError);
   }
   expect(open).not.toHaveBeenCalled();
 });
 
-it("sends heartbeats and resets silence on speech but not a voice transcript", async () => {
-  const { start, push, open } = fixture();
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+it.each(["other owner", "other space", "archived"])(
+  "refuses a private bot with %s",
+  async (kind) => {
+    const other = workerFixture(db.prisma);
+    await other.seedOwner();
+    const space = kind === "other space" ? await other.seedSpace() : actor.spaceId;
+    const bot = await other.seedBot(
+      space,
+      null,
+      kind === "other owner" ? other.userId : actor.userId,
+    );
+    if (kind === "archived")
+      await db.prisma.bot.update({ where: { id: bot.id }, data: { archivedAt: new Date() } });
+    const { sessions, controller, open } = fixture();
+    await expect(
+      sessions.start(actor, { botId: bot.id, sdpOffer }, controller.signal, () => false),
+    ).rejects.toThrow(IsolationError);
+    expect(open).not.toHaveBeenCalled();
+  },
+);
+
+it("checks for work starting between the last heartbeat and idle expiry", async () => {
+  const { start, open } = fixture();
+  fakeClock();
+  let working = false;
+  const reader = await start(() => working);
+  await reader.read();
+  await vi.advanceTimersByTimeAsync(111_000);
+  working = true;
+  await vi.advanceTimersByTimeAsync(9_000);
+  expect((await open.mock.results[0].value).close).not.toHaveBeenCalled();
+  await reader.cancel();
+});
+
+it("aborts an unanswered open after the signal timeout", async () => {
+  const { start, open } = fixture();
+  fakeClock();
+  open.mockImplementationOnce(() => new Promise(() => {}));
   const reader = await start();
-  expect((await reader.read()).value).toEqual({ type: "ready", sdpAnswer: "scripted-answer" });
-  await vi.advanceTimersByTimeAsync(LIVE_VOICE_HEARTBEAT_MS);
-  expect((await reader.read()).value).toEqual(heartbeat);
-  push({ type: "speech" });
-  await vi.advanceTimersByTimeAsync(60_000);
-  push({ type: "turn", role: "voice", text: "Hello" });
-  await vi.advanceTimersByTimeAsync(60_000);
-  for (let i = 0; i < 11; i++) expect((await reader.read()).value).toEqual(heartbeat);
-  expect((await reader.read()).value).toEqual({ type: "ended", reason: "idle" });
-  expect((await reader.read()).done).toBe(true);
-  expect((await open.mock.results[0].value).close).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(29_999);
+  expect(open.mock.calls[0][1].signal.aborted).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(open.mock.calls[0][1].signal.aborted).toBe(true);
+  expect((await reader.read()).value).toEqual({ type: "ended", reason: "failure" });
+});
+
+it("rejects new sessions during shutdown", async () => {
+  const { sessions, start, open } = fixture();
+  const shutdown = sessions.shutdown();
+  await expect(start()).rejects.toMatchObject({ code: "SERVICE_UNAVAILABLE" });
+  expect(open).not.toHaveBeenCalled();
+  await shutdown;
 });
 
 it.each([
-  { run: false, speech: false, endMinute: 2 },
-  { run: true, speech: false, endMinute: 8 },
-  { run: true, speech: true, endMinute: 9 },
+  { run: false, event: null, endMinute: 2 },
+  { run: true, event: null, endMinute: 8 },
+  { run: true, event: "speech", endMinute: 9 },
+  { run: false, event: "turn", endMinute: 3 },
 ])(
-  "ends at minute $endMinute after two idle minutes (run=$run, speech=$speech)",
-  async ({ run, speech, endMinute }) => {
+  "ends at minute $endMinute after two idle minutes (run=$run, event=$event)",
+  async ({ run, event, endMinute }) => {
     const { start, push, open } = fixture();
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fakeClock();
     let working = false;
     const reader = await start(() => working);
-    await reader.read();
+    expect((await reader.read()).value).toEqual({ type: "ready", sdpAnswer: "scripted-answer" });
     const { close } = await open.mock.results[0].value;
     const minute = 60_000;
     if (run) {
@@ -129,9 +174,9 @@ it.each([
       await vi.advanceTimersByTimeAsync(5 * minute);
       working = false;
     }
-    if (speech) {
+    if (event) {
       await vi.advanceTimersByTimeAsync(minute);
-      push({ type: "speech" });
+      push(event === "speech" ? { type: "speech" } : { type: "turn", role: "voice", text: "Done" });
     }
     await vi.advanceTimersByTimeAsync(2 * minute - 1);
     expect(close).not.toHaveBeenCalled();
@@ -145,7 +190,7 @@ it.each([
 
 it("keeps a working run alive only until the hard cap", async () => {
   const { start } = fixture();
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  fakeClock();
   const reader = await start(() => true);
   await reader.read();
   await vi.advanceTimersByTimeAsync(LIVE_VOICE_MAX_DURATION_MS);
@@ -185,6 +230,7 @@ it("reserves the slot before open and closes a late result without displacing it
 it.each(["abort", "cancel", "shutdown", "provider", "replace"])(
   "closes a waiting provider on %s",
   async (action) => {
+    fakeClock();
     const { start, controller, sessions, open, push } = fixture();
     const reader = await start();
     await reader.read();
@@ -201,6 +247,7 @@ it.each(["abort", "cancel", "shutdown", "provider", "replace"])(
     }
     expect((await reader.read()).done).toBe(true);
     expect((await open.mock.results[0].value).close).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
   },
 );
 

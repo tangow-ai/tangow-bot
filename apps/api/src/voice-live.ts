@@ -3,8 +3,11 @@ import { ReadableStream } from "node:stream/web";
 import { ORPCError } from "@orpc/server";
 import type { AdapterContext, LiveVoiceSession } from "@tangow/adapter-kit";
 import type { Actor, LiveVoiceInput, LiveVoiceStreamEvent } from "@tangow/contracts";
-import { LiveVoiceInputSchema } from "@tangow/contracts";
-import { LIVE_VOICE_HEARTBEAT_MS, LIVE_VOICE_MAX_DURATION_MS } from "@tangow/core";
+import {
+  LIVE_VOICE_HEARTBEAT_MS,
+  LIVE_VOICE_MAX_DURATION_MS,
+  LIVE_VOICE_SIGNAL_TIMEOUT_MS,
+} from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
 import { createRepos, IsolationError } from "@tangow/db";
 import { voiceContext } from "./voice.js";
@@ -17,10 +20,12 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
   const active = new Map<string, (reason: Reason) => Promise<void>>();
   let shuttingDown = false;
 
-  async function start(actor: Actor, raw: unknown, signal: AbortSignal, isWorking = () => false) {
-    const parsed = LiveVoiceInputSchema.safeParse(raw);
-    if (!parsed.success) throw new ORPCError("BAD_REQUEST");
-    const input = parsed.data;
+  async function start(
+    actor: Actor,
+    input: LiveVoiceInput,
+    signal: AbortSignal,
+    isWorking: () => boolean,
+  ) {
     const media = input.sdpOffer.split(/[\r\n]+/).filter((line) => line.startsWith("m="));
     if (!media.length || media.some((line) => !line.startsWith("m=audio ")))
       throw new ORPCError("BAD_REQUEST");
@@ -31,6 +36,7 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
 
     const controller = new AbortController();
     let session: LiveVoiceSession | undefined;
+    let opening: NodeJS.Timeout;
     let idle: NodeJS.Timeout;
     let heartbeat: NodeJS.Timeout;
     let limit: NodeJS.Timeout;
@@ -47,6 +53,7 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
       clearTimeout(idle);
       clearTimeout(heartbeat);
       clearTimeout(limit);
+      clearTimeout(opening);
       controller.abort();
       if (reason !== "cancel") {
         if (reason !== "abort") output.enqueue({ type: "ended", reason });
@@ -57,7 +64,7 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
 
     function resetIdle() {
       clearTimeout(idle);
-      idle = setTimeout(() => void stop("idle"), IDLE_MS);
+      idle = setTimeout(() => (isWorking() ? resetIdle() : void stop("idle")), IDLE_MS);
     }
 
     function beat() {
@@ -69,12 +76,13 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
     async function run() {
       session = await open(input, voiceContext(actor, controller.signal));
       if (controller.signal.aborted) return await session.close();
+      clearTimeout(opening);
       output.enqueue({ type: "ready", sdpAnswer: session.sdpAnswer });
       heartbeat = setTimeout(beat, LIVE_VOICE_HEARTBEAT_MS);
       resetIdle();
       for await (const event of session.events) {
         if (controller.signal.aborted || event.type === "ended") break;
-        if (event.type === "speech") resetIdle();
+        if (event.type === "speech" || event.type === "turn") resetIdle();
       }
     }
 
@@ -89,6 +97,7 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
         active.set(actor.userId, stop);
         signal.addEventListener("abort", abort);
         limit = setTimeout(() => void stop("limit"), LIVE_VOICE_MAX_DURATION_MS);
+        opening = setTimeout(failed, LIVE_VOICE_SIGNAL_TIMEOUT_MS);
         void run().then(failed, failed);
       },
       cancel: () => stop("cancel"),
