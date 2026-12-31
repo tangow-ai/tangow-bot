@@ -23,45 +23,45 @@ import type { RouterDeps, sendVoiceMessage } from "./router.js";
 import type { writeVoiceExchange } from "./voice-exchange.js";
 import { secretWaits } from "./voice-exchange.js";
 
+type AskBlock = Extract<MessageBlock, { kind: "ask" }>;
+
+const BEFORE_ANY_MESSAGE = -1;
 const failure = "The bot could not finish. Details are in the thread.";
 const waiting = "The bot is waiting for you on the screen.";
 
-function screen(text: string, action: string) {
-  return bounded(speakable(text), action);
-}
-
-function bounded(text: string, action: string) {
-  const end = `${action} on the screen.`;
+function bounded(text: string, end: string) {
   const detail = text.slice(0, 1500 - end.length - 2).trim();
   if (!detail) return end;
   return detail + (/[.!?]$/.test(detail) ? " " : ". ") + end;
 }
 
-function referral(card?: Extract<MessageBlock, { kind: "ask" }>) {
-  if (!card) return waiting;
-  if (isSecretAskBlock(card)) {
-    const fields = { password: "password", otp: "verification code", api_key: "API key" };
-    const field = card.purpose ? fields[card.purpose] : "secret";
-    return screen(
-      card.credential ? "" : card.text,
-      `Enter the ${field}${card.credential ? ` for ${card.credential.name}` : ""}`,
-    );
-  }
+function subject(card: AskBlock) {
   if (card.draft) {
     const { subject, app } = card.draft;
     const what = speakable(subject ?? "") || `the ${app.name} message`;
     // Cleaning an address would drop its underscores.
-    return bounded(`Send ${what} to ${draftSentTo(card.draft)}`, "Review");
+    return `Send ${what} to ${draftSentTo(card.draft)}`;
   }
   const target = card.routine?.name ?? card.channel?.name ?? card.spawnBot?.name;
-  if (target) return screen(`${card.text} ${target}`, "Review");
-  return screen(
-    card.questions?.map((q) => q.question).join(" ") || card.text,
-    card.approvalEffectId ? "Review" : "Answer",
-  );
+  if (target) return speakable(`${card.text} ${target}`);
+  return speakable(card.questions?.map((q) => q.question).join(" ") || card.text);
 }
 
-type Announced = { id: string; beforePause?: string; said?: true };
+function referral(card?: AskBlock) {
+  if (!card) return waiting;
+  if (isSecretAskBlock(card)) {
+    const fields = { password: "password", otp: "verification code", api_key: "API key" };
+    const field = card.purpose ? fields[card.purpose] : "secret";
+    return bounded(
+      speakable(card.credential ? "" : card.text),
+      `Enter the ${field}${card.credential ? ` for ${card.credential.name}` : ""} on the screen.`,
+    );
+  }
+  const action = card.draft || card.approvalEffectId ? "Approve" : "Answer";
+  return bounded(subject(card), `${action} on the screen.`);
+}
+
+type Announced = { entryId: string; block: AskBlock; beforePause?: string; said?: true };
 type Request = {
   seq: number;
   settled?: true;
@@ -218,7 +218,7 @@ export function voiceLoop(
               typeof payload.reason === "string"
                 ? payload.reason
                 : "";
-            await oldest.answer(screen(reason, "Take over"));
+            await oldest.answer(bounded(speakable(reason), "Take over on the screen."));
           }
         } else {
           const card = await latestRunAsk(prisma, runId);
@@ -228,7 +228,7 @@ export function voiceLoop(
             const question = card && takesVoiceAnswer(card.block) && liveVoiceReply([card.block]);
             await oldest.answer(
               question || referral(card?.block),
-              card && { id: card.entryId, beforePause },
+              card && { ...card, beforePause },
             );
           }
         }
@@ -303,7 +303,7 @@ export function voiceLoop(
           botId,
           text: event.text,
           clientNonce: `voice:${id}:${event.id}`,
-          answering: card?.id,
+          answering: card?.entryId,
         });
       } catch (error) {
         getLogger().error("live voice send", error);
@@ -316,10 +316,14 @@ export function voiceLoop(
       }
       if (signal.aborted) return;
       const { runId } = sent;
+      if ("refused" in sent) {
+        track(sent.runId, { seq: BEFORE_ANY_MESSAGE, answer }, card?.beforePause);
+        return answer(bounded(card ? subject(card.block) : "", "You refused it."));
+      }
       if ("waiting" in sent) {
         const waits = await latestRunAsk(prisma, sent.runId);
         const beforePause = await lastMessage(sent.runId);
-        await answer(referral(waits?.block), waits && { id: waits.entryId, beforePause });
+        await answer(referral(waits?.block), waits && { ...waits, beforePause });
       } else if (runId) {
         if (card) settle(runId);
         track(runId, { seq: sent.seq, answer }, card?.beforePause);

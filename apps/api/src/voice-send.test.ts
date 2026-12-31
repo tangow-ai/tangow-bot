@@ -1,4 +1,5 @@
 import type { LiveVoiceEvent } from "@tangow/adapter-kit";
+import { runContinueJob } from "@tangow/adapter-kit";
 import { InMemoryJobQueue, ScriptedVoiceProvider } from "@tangow/adapters";
 import type { MessageBlock } from "@tangow/contracts";
 import { EntryId, SessionId } from "@tangow/contracts";
@@ -85,6 +86,25 @@ it.each([
 ] as const)("leaves a waiting %s untouched (another run working: %s)", async (waiting, working) => {
   const { prisma, owner, bot, send } = await setup();
   const run = await owner.seedRun(bot, { status: "waiting_input" });
+  const asked = await putCard(prisma, bot, run, waiting);
+  if (working) await owner.seedRun(bot, { status: "running" });
+  const runs = await prisma.run.findMany({ orderBy: { id: "asc" } });
+  const effects = await prisma.externalEffect.findMany();
+  const before = await prisma.sessionEntry.findMany();
+  const announced = waiting === "question" && !working ? undefined : asked.id;
+  expect(await send(announced)).toEqual({ waiting, runId: run.id });
+  expect(await prisma.sessionEntry.findMany()).toEqual(before);
+  expect(await prisma.externalEffect.findMany()).toEqual(effects);
+  expect(await prisma.run.findMany({ orderBy: { id: "asc" } })).toEqual(runs);
+  expect(await prisma.steeringMessage.count()).toBe(0);
+});
+
+async function putCard(
+  prisma: RouterDeps["prisma"],
+  bot: { id: string; spaceId: string },
+  run: { id: string; sessionId: string },
+  waiting: "question" | "secret" | "approval" | "draft",
+) {
   const step = { sessionId: SessionId.parse(run.sessionId), botId: bot.id, runId: run.id };
   const card: Extract<MessageBlock, { kind: "ask" }> = {
     kind: "ask",
@@ -96,6 +116,7 @@ it.each([
     card.draft = {
       app: { name: "Mail", logo: null },
       recipients: [{ role: "to", address: "reader@example.test" }],
+      subject: "Agenda",
       body: "Hello",
     };
   if (waiting === "approval" || waiting === "draft") {
@@ -117,7 +138,7 @@ it.each([
       },
     });
   }
-  const asked = await prisma.$transaction((tx) =>
+  return prisma.$transaction((tx) =>
     appendSessionEntryInTransaction(
       tx,
       card.approvalEffectId
@@ -129,17 +150,7 @@ it.each([
         : { ...step, type: "assistant.ask", payload: { block: card } },
     ),
   );
-  if (working) await owner.seedRun(bot, { status: "running" });
-  const runs = await prisma.run.findMany({ orderBy: { id: "asc" } });
-  const effects = await prisma.externalEffect.findMany();
-  const before = await prisma.sessionEntry.findMany();
-  const announced = waiting === "question" && !working ? undefined : asked.id;
-  expect(await send(announced)).toEqual({ waiting, runId: run.id });
-  expect(await prisma.sessionEntry.findMany()).toEqual(before);
-  expect(await prisma.externalEffect.findMany()).toEqual(effects);
-  expect(await prisma.run.findMany({ orderBy: { id: "asc" } })).toEqual(runs);
-  expect(await prisma.steeringMessage.count()).toBe(0);
-});
+}
 
 async function conversation(
   data?: Omit<Awaited<ReturnType<typeof setup>>, "send">,
@@ -285,6 +296,7 @@ async function conversation(
     working,
     follows: () => follows,
     events: deps.events,
+    jobs: deps.jobs,
     request,
     heard,
     replied,
@@ -343,7 +355,7 @@ it("refers a draft to the screen without the body and answers again after comple
   });
   await vi.waitFor(() =>
     expect(answers).toEqual([
-      ["mail", "Send Agenda to the_first_reader@example.test. Review on the screen."],
+      ["mail", "Send Agenda to the_first_reader@example.test. Approve on the screen."],
     ]),
   );
   await finish(run.id, [{ kind: "text", text: "Sent." }]);
@@ -413,7 +425,7 @@ it.each([
       request("day", "and tomorrow", "list");
     },
   ],
-] as [string, (data: Awaited<ReturnType<typeof conversation>>) => void][])(
+] as [string, (data: Conversation) => void][])(
   "sends nothing for a sentence %s",
   async (_, speak) => {
     const data = await conversation();
@@ -449,6 +461,83 @@ it("points a card with several questions to the screen and answers none", async 
   await vi.waitFor(() => expect(answers[1]).toEqual(["day", referral]));
   expect(await prisma.run.findMany()).toMatchObject([{ id: run.id, status: "waiting_input" }]);
 });
+
+type Conversation = Awaited<ReturnType<typeof conversation>>;
+const approve = "Send Agenda to reader@example.test. Approve on the screen.";
+
+async function draftWaiting() {
+  const data = await conversation();
+  const { request, sent, answers, prisma, bot, jobs } = data;
+  request("mail");
+  const run = await sent();
+  await prisma.run.update({ where: { id: run.id }, data: { status: "waiting_input" } });
+  await putCard(prisma, bot, run, "draft");
+  await vi.waitFor(() => expect(answers).toEqual([["mail", approve]]));
+  return { ...data, run, enqueue: vi.spyOn(jobs, "enqueue") };
+}
+
+function announcedThen(text: string) {
+  return ({ replied, request }: Conversation) => {
+    replied(approve);
+    request("last", text);
+  };
+}
+
+it("discards a draft on a no, says so, then speaks the result", async () => {
+  const data = await draftWaiting();
+  const { run, enqueue, replied, request, finish, answers, written, prisma } = data;
+  replied("The mail to the reader is ready. Approve it on the screen.");
+  request("no", "Non.");
+  await vi.waitFor(() =>
+    expect(answers[1]).toEqual(["no", "Send Agenda to reader@example.test. You refused it."]),
+  );
+  expect(await prisma.externalEffect.findMany()).toMatchObject([
+    { status: "denied", draft: { state: "discarded" } },
+  ]);
+  expect(enqueue).toHaveBeenCalledWith(runContinueJob(run.id));
+  await finish(run.id, [{ kind: "text", text: "I kept it unsent." }]);
+  await vi.waitFor(() => expect(answers.slice(2)).toEqual([["no", "I kept it unsent."]]));
+  expect(await written()).toEqual([["user.message", "Check my list"]]);
+});
+
+it.each([
+  ["stop", announcedThen("Stop.")],
+  ["more words", announcedThen("Non, change la date")],
+  ["a yes", announcedThen("Oui")],
+  ["a no before the voice spoke of it", ({ request }) => request("last", "No")],
+  [
+    "a no as second sentence",
+    ({ replied, request }) => {
+      replied(approve);
+      request("first", "Hmm");
+      request("last", "No");
+    },
+  ],
+  [
+    "a no while another card waits",
+    async ({ replied, request, owner, bot, prisma }) => {
+      const other = await owner.seedRun(bot, { status: "waiting_input" });
+      await putCard(prisma, bot, other, "question");
+      replied(approve);
+      request("last", "No");
+    },
+  ],
+] as [string, (data: Conversation) => void | Promise<void>][])(
+  "leaves a draft intact after %s",
+  async (_, speak) => {
+    const data = await draftWaiting();
+    const { run, enqueue, answers, prisma } = data;
+    const effects = await prisma.externalEffect.findMany();
+    await speak(data);
+    await vi.waitFor(() => expect(answers.at(-1)).toEqual(["last", approve]));
+    expect(await prisma.externalEffect.findMany()).toEqual(effects);
+    expect(await prisma.run.findUnique({ where: { id: run.id } })).toMatchObject({
+      status: "waiting_input",
+    });
+    expect(await prisma.sessionEntry.count({ where: { type: "user.message" } })).toBe(1);
+    expect(enqueue).not.toHaveBeenCalled();
+  },
+);
 
 it("never writes or repeats a spoken secret while a card waits", async () => {
   const data = await conversation();
