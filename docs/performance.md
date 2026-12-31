@@ -1,4 +1,46 @@
-# Desktop performance benchmarks
+# Performance benchmarks
+
+## Measure conversation switches on the web
+
+Build the web app and run the benchmark from the repository root with Playwright Chromium installed.
+All requests stay inside the browser test. The runner serves the production files and supplies
+synthetic conversations. It needs no database, account or running app.
+
+```sh
+pnpm --filter @tangow/web build
+pnpm perf:navigation --validate
+pnpm perf:navigation
+```
+
+Validation delays a reply by 600 ms and checks that confirmation takes longer. It then returns the
+wrong conversation and checks that the measurement rejects it.
+
+Each sample starts in Alpha, opens Bravo for the first time, then returns to Alpha after a new
+message arrives. Each click starts two clocks. Both require the correct conversation at the end
+of the scroll area and readable message text on two consecutive animation frames.
+
+- `firstMs` measures when the previously known last message becomes readable.
+- `confirmedMs` also requires the thread response and the latest message. On return, this includes
+  the new message. The runner checks that the client subscribes at the expected cursor.
+
+The runner observes another 350 ms to catch late changes. The JSON report in
+`artifacts/navigation/` includes request timings, retries, empty frames, tasks over 50 ms and
+the largest vertical movement of the known message. A new message can legitimately move it.
+Failed transitions appear separately, set a failing exit status and do not enter the timing summaries.
+
+For comparison, keep the same runner and pass two production build directories. The runner alternates
+builds for each combination of 20 or 200 messages, normal or fourfold CPU slowdown, and 0 or 150 ms
+of added delay on thread reads. The default five samples per build and profile are for exploration.
+Use more samples before interpreting the 95th percentile.
+
+```sh
+pnpm perf:navigation --samples=100 artifacts/base-dist apps/web/dist
+```
+
+Compare runs on the same idle machine. Check the scenario hash, browser version, build identifiers
+and failure counts. The simulated delay isolates renderer behavior from real server latency.
+
+## Measure the packaged desktop app
 
 Tangow measures the production Vite renderer inside a packaged Electron directory build against a
 disposable Postgres database, the scripted agent runtime, and the fake sandbox. No provider account
@@ -39,7 +81,7 @@ pnpm perf:desktop -- --label=after
 pnpm perf:compare .context/performance/before.json .context/performance/after.json
 ```
 
-## Definitions
+### Desktop definitions
 
 - **Cache-cold launch** uses a fresh copy of an authenticated profile and clears Chromium's HTTP and
   code caches before navigation. It is not an OS-filesystem cold start.

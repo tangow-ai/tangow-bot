@@ -38,14 +38,12 @@ import {
   backgroundTasksByMessage,
   botWordsOf,
   buildComposerMentionOptions,
-  caretAfterEdit,
   composerSegments,
   drawsNothing,
   editedWaitingDraft,
   failureSinceLabel,
   groupLeadBotId,
   imagesOf,
-  insertMentionToken,
   isAsideOnlyMessage,
   isRunTerminalEvent,
   isSecretAskBlock,
@@ -54,17 +52,14 @@ import {
   linkMentionsKey,
   linkMentionsOf,
   mentionChipKey,
-  mentionQueryAt,
   mentionsInDraft,
   opensInReader,
   projectThreadView,
   resolveComposerSendPlan,
   routineResultMessage,
-  SLASH_ACTIONS,
   serializeComposerPrompt,
   skillInDraft,
   skillSourcesOf,
-  slashSkillOptions as slashSkills,
   textWithoutPreviewedLinkLine,
   threadEntriesOf,
   threadTimeMarkerLabel,
@@ -87,9 +82,8 @@ import {
   useRef,
   useState,
 } from "react";
-import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
+import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import {
-  AccessibilityInfo,
   ActivityIndicator,
   Alert,
   AppState,
@@ -261,9 +255,8 @@ import { shadowsForAppearance } from "../../../lib/theme";
 import type { ThreadScrollAction, ThreadScrollState } from "../../../lib/thread-scroll";
 import { ThreadScrollBehavior } from "../../../lib/thread-scroll";
 import { nativeTextStyle } from "../../../lib/typography";
-import { useComposerDictation } from "../../../lib/use-composer-dictation";
-import { useComposerLinkPreview } from "../../../lib/use-composer-link-preview";
-import { useSmartReply } from "../../../lib/use-smart-reply";
+import type { ComposerContent, ThreadComposerOptions } from "../../../lib/use-thread-composer";
+import { useThreadComposer } from "../../../lib/use-thread-composer";
 import { speakText } from "../../../lib/voice";
 
 type PendingAttachment = PickedAttachment & { threadKey: string };
@@ -359,6 +352,38 @@ const BLEED_STYLE = { marginHorizontal: -THREAD_GUTTER };
 /** The composer row's height before its first layout: one line, the home indicator below. */
 const COMPOSER_ROW_ESTIMATE = 100;
 
+/**
+ * Holds the composer row's measured height. The thread and the composer render inside it, so a
+ * composer that grows (a new line, a picker) re-renders them and not the rest of `Thread`; the
+ * list's rows keep their renderer and skip.
+ */
+function ComposerInset({
+  onResize,
+  children,
+}: {
+  onResize: (height: number) => void;
+  children: (height: number, onComposerLayout: (event: LayoutChangeEvent) => void) => ReactNode;
+}) {
+  const [height, setHeight] = useState(COMPOSER_ROW_ESTIMATE);
+  // After the commit that pads the list, so a scroll lands on its new edge.
+  useEffect(() => onResize(height), [height]);
+  return children(height, (event) => setHeight(Math.round(event.nativeEvent.layout.height)));
+}
+
+/**
+ * Owns what the person is writing: the draft, its picked mentions and skill, the pickers, focus,
+ * dictation and the link preview. Typing re-renders the composer only: in `Thread` every keystroke
+ * re-rendered each visible row. `Thread` loads a message to edit through `ref`.
+ */
+function ThreadComposer({
+  children,
+  ...options
+}: ThreadComposerOptions & {
+  children: (composer: ReturnType<typeof useThreadComposer>) => ReactNode;
+}) {
+  return children(useThreadComposer(options));
+}
+
 export default function ThreadRoute() {
   const tokens = useMobileTokens();
   const { t } = useI18n();
@@ -427,16 +452,22 @@ function Thread() {
   const router = useRouter();
   const headerHeight = useHeaderHeight();
   // The composer floats over the thread's end; the thread keeps its last message above it.
-  const [composerHeight, setComposerHeight] = useState(COMPOSER_ROW_ESTIMATE);
-  const keyboardVisible = useKeyboardState((state) => state.isVisible);
+  const composerHeightRef = useRef(COMPOSER_ROW_ESTIMATE);
   const barTransparent = !useReduceTransparency();
   // Under an opaque bar, iOS left a band painted over the thread after the slide: that case resizes.
   const keyboardSlides = Platform.OS === "ios" && barTransparent;
+  const keyboardSlidesRef = useRef(keyboardSlides);
+  keyboardSlidesRef.current = keyboardSlides;
+  // Only the resize reads the keyboard's visibility: the slide runs on the UI thread, and a render
+  // of the whole thread as the keyboard starts made the composer trail it.
+  const keyboardResizes = useKeyboardState(
+    (state) => state.isVisible && !keyboardSlidesRef.current,
+  );
   // The composer rests 10 pt above the tab bar; with the keyboard up it follows the keyboard, which covers the bar.
   const closedBottomInset = useTabBarTop() + 10;
   // The slide keeps the closed inset and stops 10 pt above the keyboard: swapping the inset only
   // once the keyboard had hidden dropped the composer to the bottom, then bumped it back up.
-  const composerBottomInset = keyboardVisible && !keyboardSlides ? 8 : closedBottomInset;
+  const composerBottomInset = keyboardResizes ? 8 : closedBottomInset;
   const keyboardSlide = useKeyboardSlide(keyboardSlides, closedBottomInset - 10);
   // What of the thread's top sits under the bar.
   const underBar = barTransparent ? headerHeight : 0;
@@ -499,15 +530,6 @@ function Thread() {
       : undefined;
   const [snap, setSnap] = useState<MobileSnapshot | null>(null);
   const activeThreadId = useRef<string | undefined>(undefined);
-  const [draft, setDraft] = useState("");
-  /** The draft as the field holds it, which a selection event may report before a re-render. */
-  const latestDraft = useRef(draft);
-  latestDraft.current = draft;
-  const [composerFocused, setComposerFocused] = useState(false);
-  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
-  /** The `@query` being typed: where its `@` sits, and the caret after it. */
-  const [mentionRange, setMentionRange] = useState<{ start: number; caret: number } | null>(null);
-  const [slashQuery, setSlashQuery] = useState<string | null>(null);
   const [agentSkills, setAgentSkills] = useState<AgentSkillCatalogEntry[]>([]);
   const [mentionBots, setMentionBots] = useState<MobileBot[]>([]);
   const [mentionGroups, setMentionGroups] = useState<MobileGroup[]>([]);
@@ -520,13 +542,11 @@ function Thread() {
       connectionId?: string;
     }>
   >([]);
-  const [selectedMentions, setSelectedMentions] = useState<ComposerMention[]>([]);
-  const [selectedSkill, setSelectedSkill] = useState<AgentSkillCatalogEntry | null>(null);
   const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([]);
   // Android only: the attach dialog's open state, closed by `presentAttachSheet` on every path
   // out, and as a safety net below when the app returns to the foreground.
   const [attachSheetOpen, setAttachSheetOpen] = useState(false);
-  const textInputRef = useRef<TextInput>(null);
+  const composer = useRef<{ load: (text: string) => void }>(null);
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
   const [rewindTarget, setRewindTarget] = useState<MobileMessage | null>(null);
   // ponytail: artifact ids ride along invisibly — mobile has no attachment chips to restore into.
@@ -652,36 +672,12 @@ function Thread() {
       }),
     [botId, groupId, inGroup, mentionBots, mentionConnectors, mentionGroups, mentionRoutines],
   );
-  const mentionOptions = useMemo(() => {
-    if (mentionQuery === null || composerMentionTargets.length === 0) return [];
-    const query = mentionQuery.trim().toLowerCase();
-    return composerMentionTargets
-      .filter((target) => !query || target.name.toLowerCase().startsWith(query))
-      .slice(0, 10);
-  }, [composerMentionTargets, mentionQuery]);
-  const slashQueryNormalized = slashQuery?.trim().toLowerCase() ?? null;
-  const slashSkillOptions =
-    slashQuery !== null && mentionQuery === null ? slashSkills(agentSkills, slashQuery) : [];
   const currentBot = botId ? mentionBots.find((bot) => bot.id === botId) : undefined;
   // Your own thread with a bot shared with you: nothing here leads to its owner's screens.
   const shared = !inGroup && sharedWithMe(currentBot);
-  const slashActionOptions =
-    slashQuery !== null && mentionQuery === null
-      ? SLASH_ACTIONS.filter((action) => {
-          // A shared bot's settings are its owner's.
-          if (shared && action.id === "chat-settings") return false;
-          if (!slashQueryNormalized) return true;
-          const label = t(action.label);
-          return (
-            action.label.toLowerCase().includes(slashQueryNormalized) ||
-            label.toLowerCase().includes(slashQueryNormalized)
-          );
-        })
-      : [];
   const displayName = currentBot?.name ?? name;
   const notificationThreadId = snap?.threadId ?? currentBot?.threadId;
   activeThreadId.current = notificationThreadId;
-  const linkPreview = useComposerLinkPreview(draft, notificationThreadId);
   const [attachmentsRowWidth, setAttachmentsRowWidth] = useState<number | undefined>();
   const currentBotStatus = snap ? snap.run?.status : currentBot?.status;
   const liveItems = useMemo(
@@ -1372,11 +1368,6 @@ function Thread() {
 
   useEffect(() => {
     setPendingAttachments((current) => attachmentsForThread(current, threadKey));
-    clearDraft();
-    setMentionQuery(null);
-    setSlashQuery(null);
-    setSelectedSkill(null);
-    setSelectedMentions([]);
     setReplyTarget(null);
     setRewindTarget(null);
     if (messageSheetOwner.current) closeSheet(messageSheetOwner.current);
@@ -1402,129 +1393,10 @@ function Thread() {
     const text = message.blocks
       .flatMap((block) => (block.kind === "text" && block.text ? [block.text] : []))
       .join("\n");
-    setDraft(text);
-    // Only what the edited message still names stays picked.
-    setSelectedMentions(mentionsInDraft(text, selectedMentions));
-    setSelectedSkill(skillInDraft(text, selectedSkill));
-    setMentionQuery(null);
-    setMentionRange(null);
-    setSlashQuery(null);
-  }
-
-  // An iOS multiline field set to "" from JS keeps the height of its last text, so a
-  // long message left the composer tall after sending; clearing it natively shrinks it.
-  function clearDraft() {
-    setDraft("");
-    textInputRef.current?.clear();
-  }
-
-  /**
-   * A picked skill or mention lives as long as its token text: editing it away drops it. The
-   * caret is read off the edit itself, since iOS reports the selection after the text.
-   */
-  function updateDraft(value: string) {
-    const caret = caretAfterEdit(draft, value);
-    setDraft(value);
-    latestDraft.current = value;
-    const mentions = mentionsInDraft(value, selectedMentions);
-    if (mentions.length !== selectedMentions.length) setSelectedMentions(mentions);
-    const skill = skillInDraft(value, selectedSkill);
-    if (skill !== selectedSkill) setSelectedSkill(skill);
-    const mention = mentionQueryAt(value, caret, mentions);
-    setMentionQuery(mention?.query ?? null);
-    setMentionRange(mention ? { start: mention.start, caret } : null);
-    const slashMatch = skill === null ? /^\/([^\n]*)$/.exec(value) : null;
-    setSlashQuery(slashMatch ? (slashMatch[1] ?? "") : null);
-  }
-
-  /** Moving the caret moves the `@` picker with it: it shows for a query right before the caret. */
-  function trackSelection({ start, end }: { start: number; end: number }) {
-    const mention =
-      start === end ? mentionQueryAt(latestDraft.current, start, selectedMentions) : null;
-    setMentionQuery(mention?.query ?? null);
-    setMentionRange(mention ? { start: mention.start, caret: start } : null);
-  }
-
-  function placeCaret(caret: number) {
-    requestAnimationFrame(() => textInputRef.current?.setSelection(caret, caret));
-  }
-
-  function insertMention(mention: ComposerMention) {
-    const range = mentionRange ?? { start: draft.length, caret: draft.length };
-    const next = insertMentionToken(draft, range.start, range.caret, mention.name);
-    setDraft(next.draft);
-    setMentionQuery(null);
-    setMentionRange(null);
-    setSelectedMentions((current) =>
-      current.some((selected) => mentionChipKey(selected) === mentionChipKey(mention))
-        ? current
-        : [...current, mention],
-    );
-    placeCaret(next.caret);
-  }
-
-  function insertSkill(skill: AgentSkillCatalogEntry) {
-    const next = `/${skill.name} `;
-    setSelectedSkill(skill);
-    setDraft(next);
-    setSlashQuery(null);
-    placeCaret(next.length);
-  }
-
-  // Entering dictation closes and disables both pickers — a draft starting
-  // with "@" or "/" must not stay tappable while the field is read-only.
-  const closePickers = useCallback(() => {
-    setMentionQuery(null);
-    setSlashQuery(null);
-  }, []);
-  const recentWriting = useCallback(
-    () =>
-      rows
-        .flatMap((row) =>
-          row.item.kind === "message" && row.item.role === "user" ? [row.item] : [],
-        )
-        .slice(-8)
-        .map((message) => blockText(message)),
-    [rows],
-  );
-  const dictation = useComposerDictation({
-    draft,
-    setDraft,
-    threadKey,
-    closePickers,
-    recentWriting,
-  });
-
-  useEffect(() => {
-    if (dictation.dictating) AccessibilityInfo.announceForAccessibility(t("Dictating"));
-  }, [dictation.dictating, t]);
-
-  const refreshSmartReply = useSmartReply(textInputRef, {
-    rows,
-    snapshot: snap,
-    viewer,
-    creatorId,
-    botId,
-    displayName,
-    dictating: dictation.dictating,
-  });
-
-  function insertDictation() {
-    const caret = draft.length;
-    dictation.insert();
-    requestAnimationFrame(() => {
-      textInputRef.current?.focus();
-      textInputRef.current?.setSelection(caret, caret);
-    });
-  }
-
-  function serializeComposerPromptText(): string {
-    return serializeComposerPrompt(draft, skillInDraft(draft, selectedSkill));
+    composer.current?.load(text);
   }
 
   function runSlashAction(action: SlashActionId) {
-    clearDraft();
-    setSlashQuery(null);
     if (action === "chat-settings") {
       if (inGroup && groupId) {
         router.push({ pathname: "/group-settings", params: { groupId } });
@@ -1536,8 +1408,6 @@ function Thread() {
     router.push(action === "settings-usage" ? "/usage" : "/account");
   }
 
-  const canSend = Boolean(draft.trim()) || activePendingAttachments.length > 0;
-
   // Stop contour colour: the answering bot's own identity colour in a 1:1
   // thread. A group (several bots may be working), an unknown colour, or one
   // that would vanish into the page (near-black on dark, white on light) dims
@@ -1546,15 +1416,23 @@ function Thread() {
     (!inGroup && botAccentOn(currentBot?.color, resolveMobileAppearance())) ||
     hexWithAlpha(tokens.foreground, 0.45);
 
-  async function send() {
+  async function send(input: {
+    content: () => ComposerContent;
+    clear: () => void;
+    restore: (content: ComposerContent) => void;
+  }) {
     const botTarget = botId;
     const groupTarget = groupId;
     if ((!botTarget && !groupTarget) || sending) return;
     const originThreadKey = groupTarget ?? botTarget;
     const attachments = attachmentsForThread(pendingAttachments, originThreadKey);
+    const content = input.content();
     const plan = resolveComposerSendPlan({
-      text: serializeComposerPromptText(),
-      mentions: mentionsInDraft(draft, selectedMentions),
+      text: serializeComposerPrompt(
+        content.draft,
+        skillInDraft(content.draft, content.selectedSkill),
+      ),
+      mentions: mentionsInDraft(content.draft, content.selectedMentions),
       hasAttachments: attachments.length > 0 || rewindArtifactIds.length > 0,
     });
     if (plan.isNoOp) return;
@@ -1565,12 +1443,8 @@ function Thread() {
     // server already applied (`rewindApplied`), which stays applied, and
     // attachments already uploaded (unchanged behaviour: they upload again on
     // a retry, same as before this feature).
-    const withoutLinkPreview = linkPreview.controller.isRemoved();
-    linkPreview.controller.reset();
+    const withoutLinkPreview = content.withoutLinkPreview;
     const composerSnapshot = {
-      draft,
-      selectedMentions,
-      selectedSkill,
       pendingAttachments: attachments,
       replyTarget,
       rewindTarget,
@@ -1580,11 +1454,7 @@ function Thread() {
       setPendingAttachments((current) =>
         current.filter((attachment) => attachment.threadKey !== originThreadKey),
       );
-      clearDraft();
-      setMentionQuery(null);
-      setSlashQuery(null);
-      setSelectedSkill(null);
-      setSelectedMentions([]);
+      input.clear();
       setReplyTarget(null);
       setRewindTarget(null);
       setRewindArtifactIds([]);
@@ -1682,11 +1552,7 @@ function Thread() {
           setPendingAttachments((current) => [...current, ...composerSnapshot.pendingAttachments]);
         }
         if (isCurrentTarget(botTarget, groupTarget)) {
-          setDraft(composerSnapshot.draft);
-          // The person had taken the link preview off: the draft comes back without it.
-          if (withoutLinkPreview) linkPreview.controller.remove();
-          setSelectedMentions(composerSnapshot.selectedMentions);
-          setSelectedSkill(composerSnapshot.selectedSkill);
+          input.restore(content);
           setReplyTarget(composerSnapshot.replyTarget);
           if (!rewindApplied) {
             setRewindTarget(composerSnapshot.rewindTarget);
@@ -1954,9 +1820,10 @@ function Thread() {
 
   // The composer floats over the thread's end: when it grows, keep the latest message above it,
   // as the typing bubble does (the list otherwise holds its visible position).
-  useEffect(() => {
+  function resizeComposer(height: number) {
+    composerHeightRef.current = height;
     performScroll(scrollBehavior.current.onTailChanged());
-  }, [composerHeight]);
+  }
 
   contentChanged.current = () => {
     const blocked = Boolean(
@@ -2215,7 +2082,7 @@ function Thread() {
   // Scrolls to the held row once `pinnedJumpOffset` has all it needs.
   function scrollToPinnedTarget() {
     if (!pinnedJump.current.rowId) return;
-    const y = pinnedJumpOffset(pinnedJump.current, composerHeight, underBar + 8);
+    const y = pinnedJumpOffset(pinnedJump.current, composerHeightRef.current, underBar + 8);
     if (y === null) return;
     // Only the first move animates; later ones keep the row still while what is above it grows.
     const animated = Boolean(jumpScrollTarget.current) && !reducedMotion;
@@ -2673,19 +2540,400 @@ function Thread() {
       </Pressable>
     ) : null;
 
-  return (
-    <ThreadProviders
-      tableActions={tableActions}
-      mentions={composerMentionTargets}
-      skills={agentSkills}
-    >
-      <AmbientBackground />
-      <AnimatedKeyboardAvoidingView
-        behavior="height"
-        enabled={!keyboardSlides}
-        keyboardVerticalOffset={headerHeight - underBar}
-        style={[{ flex: 1, paddingHorizontal: THREAD_GUTTER }, keyboardSlide]}
-      >
+  // Built here, not in `ComposerInset`'s children, so a composer resize reuses them: the pinned
+  // page's rows as they are, and the list's renderer, which `strictMode` keeps for its cells.
+  const pinnedRows = showPinnedPage
+    ? rows.map((row, index) => renderRow(row, { enableJump: true, previous: rows[index - 1] }))
+    : null;
+  const renderItem = ({ item, index }: { item: ThreadRow; index: number }) =>
+    renderRow(item, { previous: liveRows[index + 1] });
+
+  function renderThreadBody(
+    composerHeight: number,
+    onComposerLayout: (event: LayoutChangeEvent) => void,
+  ) {
+    function renderComposer(composerState: ReturnType<typeof useThreadComposer>) {
+      const {
+        draft,
+        selectedMentions,
+        selectedSkill,
+        mentionOptions,
+        slashSkillOptions,
+        slashActionOptions,
+        focused,
+        setFocused,
+        textInputRef,
+        linkPreview,
+        dictation,
+        releaseSmartReply,
+        updateDraft,
+        trackSelection,
+        insertMention,
+        insertSkill,
+        insertDictation,
+        clear,
+      } = composerState;
+      const canSend = Boolean(draft.trim()) || activePendingAttachments.length > 0;
+      return (
+        <>
+          {mentionOptions.length ? (
+            <View
+              testID="mention-picker"
+              style={{
+                marginTop: 12,
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: tokens.border,
+                backgroundColor: tokens.card,
+                overflow: "hidden",
+              }}
+            >
+              {mentionOptions.map((mention) => (
+                <Pressable
+                  key={mentionChipKey(mention)}
+                  accessibilityLabel={t("@{name}", { name: mention.name })}
+                  onPress={() => insertMention(mention)}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "flex-start",
+                    gap: 10,
+                    paddingHorizontal: 14,
+                    paddingVertical: 10,
+                  }}
+                >
+                  <MentionOptionIcon mention={mention} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ color: tokens.foreground, fontSize: 14 }}>@{mention.name}</Text>
+                    {mention.subtitle ? (
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          color: tokens.mutedForeground,
+                          fontSize: 12.5,
+                          marginTop: 2,
+                        }}
+                      >
+                        {mention.subtitle}
+                      </Text>
+                    ) : null}
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          {slashSkillOptions.length || slashActionOptions.length ? (
+            <View
+              testID="slash-picker"
+              style={{
+                marginTop: 12,
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: tokens.border,
+                backgroundColor: tokens.card,
+                overflow: "hidden",
+              }}
+            >
+              {slashSkillOptions.map((skill) => (
+                <Pressable
+                  key={skill.id}
+                  accessibilityLabel={t("Skill {name}", { name: skill.name })}
+                  onPress={() => insertSkill(skill)}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "flex-start",
+                    gap: 10,
+                    paddingHorizontal: 14,
+                    paddingVertical: 10,
+                  }}
+                >
+                  <NativeSymbol
+                    ios="cube"
+                    android="cube-outline"
+                    size={16}
+                    color={tokens.mutedForeground}
+                  />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ color: tokens.foreground, fontSize: 14 }}>{skill.name}</Text>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        color: tokens.mutedForeground,
+                        fontSize: 12.5,
+                        marginTop: 2,
+                      }}
+                    >
+                      {truncateSlashDescription(skill.description)}
+                    </Text>
+                  </View>
+                </Pressable>
+              ))}
+              {slashActionOptions.map((action) => (
+                <Pressable
+                  key={action.id}
+                  accessibilityLabel={t(action.label)}
+                  onPress={() => {
+                    clear();
+                    runSlashAction(action.id);
+                  }}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 10,
+                    paddingHorizontal: 14,
+                    paddingVertical: 10,
+                  }}
+                >
+                  <NativeSymbol
+                    ios="gearshape"
+                    android="settings-outline"
+                    size={16}
+                    color={tokens.mutedForeground}
+                  />
+                  <Text style={{ color: tokens.foreground, fontSize: 14 }}>{t(action.label)}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          <View
+            style={{
+              marginTop: COMPOSER_GAP,
+              // On the tab bar's 14 pt edges: the composer and the bar under it read as one column.
+              flexDirection: "row",
+              alignItems: "flex-end",
+              gap: 8,
+            }}
+          >
+            <ComposerShell
+              style={{ flex: 1 }}
+              leading={
+                dictation.dictating ? undefined : (
+                  <ComposerAttachButton
+                    open={attachSheetOpen}
+                    actions={attachActions}
+                    onAndroidOpen={showAttachMenu}
+                  />
+                )
+              }
+              state={canSend ? "typing" : "idle"}
+              focused={focused}
+              dictating={dictation.dictating}
+              dictationVolume={dictation.volume}
+              attachments={
+                activePendingAttachments.length || linkPreview.view.status !== "idle" ? (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    // The link preview takes the row's width, which a horizontal scroll view
+                    // never imposes on its children: measure it once and pass it down.
+                    onLayout={(event) => setAttachmentsRowWidth(event.nativeEvent.layout.width)}
+                  >
+                    <View style={{ flexDirection: "row", gap: 8 }}>
+                      {activePendingAttachments.map((attachment) => (
+                        <ComposerAttachment
+                          key={attachment.id}
+                          name={attachment.name}
+                          previewUri={attachment.previewUri}
+                          disabled={dictation.dictating}
+                          onRemove={() =>
+                            setPendingAttachments((current) =>
+                              current.filter((item) => item.id !== attachment.id),
+                            )
+                          }
+                        />
+                      ))}
+                      {linkPreview.view.status === "idle" ? null : (
+                        <ComposerLinkPreview
+                          width={attachmentsRowWidth}
+                          view={linkPreview.view}
+                          disabled={dictation.dictating}
+                          onRemove={() => linkPreview.controller.remove()}
+                        />
+                      )}
+                    </View>
+                  </ScrollView>
+                ) : undefined
+              }
+              trailing={
+                dictation.dictating ? undefined : (
+                  <>
+                    {dictation.available ? (
+                      <ComposerButton
+                        label={t("Dictate")}
+                        haptic="none"
+                        variant="bare"
+                        disabled={sending}
+                        onPress={dictation.start}
+                      >
+                        <NativeSymbol
+                          ios="mic"
+                          android="mic-outline"
+                          size={20}
+                          color={tokens.foreground}
+                        />
+                      </ComposerButton>
+                    ) : null}
+                    {canSend ? (
+                      <ComposerButton
+                        label={t("Send")}
+                        haptic="send"
+                        arrive
+                        disabled={sending}
+                        onPress={() => void send(composerState)}
+                      >
+                        <NativeSymbol
+                          ios="arrow.up"
+                          android="arrow-up"
+                          size={16}
+                          color={tokens.primaryForeground}
+                        />
+                      </ComposerButton>
+                    ) : null}
+                    {stoppable && !canSend ? (
+                      <ComposerButton
+                        label={t("Stop")}
+                        haptic="commit"
+                        disabled={sending}
+                        contour={
+                          <StopContour size={sizes.composerAction + 4} color={stopContourColor} />
+                        }
+                        onPress={() => void stop()}
+                      >
+                        <NativeSymbol
+                          ios="stop.fill"
+                          android="stop"
+                          size={13}
+                          color={tokens.primaryForeground}
+                        />
+                      </ComposerButton>
+                    ) : null}
+                  </>
+                )
+              }
+              dictationCancel={
+                dictation.dictating ? (
+                  <ComposerButton
+                    label={t("Cancel dictation")}
+                    haptic="none"
+                    variant="bare"
+                    onPress={dictation.cancel}
+                  >
+                    <NativeSymbol ios="xmark" android="close" size={16} color={tokens.foreground} />
+                  </ComposerButton>
+                ) : undefined
+              }
+              dictationConfirm={
+                dictation.dictating ? (
+                  <>
+                    {stoppable ? (
+                      <ComposerButton
+                        label={t("Stop")}
+                        haptic="commit"
+                        disabled={sending}
+                        contour={
+                          <StopContour size={sizes.composerAction + 4} color={stopContourColor} />
+                        }
+                        onPress={() => void stop()}
+                      >
+                        <NativeSymbol
+                          ios="stop.fill"
+                          android="stop"
+                          size={13}
+                          color={tokens.primaryForeground}
+                        />
+                      </ComposerButton>
+                    ) : null}
+                    <ComposerButton
+                      label={t("Insert dictation")}
+                      haptic="none"
+                      onPress={insertDictation}
+                    >
+                      <NativeSymbol
+                        ios="checkmark"
+                        android="checkmark"
+                        size={16}
+                        color={tokens.primaryForeground}
+                      />
+                    </ComposerButton>
+                  </>
+                ) : undefined
+              }
+            >
+              {dictation.dictating ? (
+                <DictationPreview
+                  prefix={dictation.previewPrefix}
+                  finalText={dictation.finalText}
+                  interimText={dictation.interimText}
+                />
+              ) : (
+                <TextInput
+                  ref={textInputRef}
+                  onChangeText={updateDraft}
+                  onSelectionChange={(event) => trackSelection(event.nativeEvent.selection)}
+                  accessibilityLabel={composerName(t, displayName, answerName)}
+                  placeholder={
+                    displayName || answerName
+                      ? composerName(t, displayName, answerName)
+                      : t("Message…")
+                  }
+                  placeholderTextColor={tokens.mutedForeground}
+                  selectionColor={tokens.foreground}
+                  cursorColor={tokens.foreground}
+                  keyboardAppearance={colorScheme}
+                  multiline
+                  textAlignVertical="center"
+                  blurOnSubmit={false}
+                  onFocus={() => setFocused(true)}
+                  onBlur={() => {
+                    setFocused(false);
+                    releaseSmartReply();
+                  }}
+                  style={{
+                    color: tokens.foreground,
+                    // 5 lines max, then the field scrolls internally. iOS's
+                    // multiline box is border-box (Yoga), so its 11 pt of
+                    // vertical padding below counts against this height too —
+                    // without adding it back, only about 4 lines actually fit.
+                    maxHeight: Platform.OS === "ios" ? 5 * 22 + 2 * 11 : 110,
+                    writingDirection: "auto",
+                    ...nativeTextStyle("composer"),
+                    // A multiline iOS field puts all of a line height's extra
+                    // leading above the glyphs, so the text sat low in the
+                    // capsule; the font's own line box centres it. The row is
+                    // `sizes.composerTarget` (44) tall, and one composer line is
+                    // 22, so 11 on each side centres it there.
+                    ...(Platform.OS === "ios"
+                      ? { lineHeight: undefined, paddingVertical: 11 }
+                      : { paddingVertical: 4 }),
+                  }}
+                >
+                  {/* A field cannot hold a view: a picked token is its own styled text. */}
+                  {composerSegments(draft, selectedMentions, selectedSkill).map((segment) =>
+                    segment.kind === "text" ? (
+                      <Text key={segment.start}>{segment.text}</Text>
+                    ) : (
+                      <Text key={segment.start} style={{ fontWeight: "600" }}>
+                        <Text
+                          style={{
+                            color: tokens.mutedForeground,
+                            fontWeight: "500",
+                          }}
+                        >
+                          {segment.text.slice(0, 1)}
+                        </Text>
+                        {segment.text.slice(1)}
+                      </Text>
+                    ),
+                  )}
+                </TextInput>
+              )}
+            </ComposerShell>
+          </View>
+        </>
+      );
+    }
+
+    return (
+      <>
         <View style={{ flex: 1, position: "relative" }}>
           {showPinnedPage ? (
             <ScrollView
@@ -2715,9 +2963,7 @@ function Thread() {
               keyboardShouldPersistTaps="handled"
             >
               {loadEarlierControl}
-              {rows.map((row, index) =>
-                renderRow(row, { enableJump: true, previous: rows[index - 1] }),
-              )}
+              {pinnedRows}
               {workingFooter}
             </ScrollView>
           ) : (
@@ -2725,6 +2971,9 @@ function Thread() {
               key={threadKey}
               ref={scroll}
               data={liveRows}
+              // FlatList's own prop, missing from its TypeScript types: it keeps the cells' renderer
+              // while `renderItem` is unchanged, so a composer resize does not re-render each row.
+              {...{ strictMode: true }}
               inverted
               keyExtractor={(row) => row.item.id}
               extraData={listExtraData}
@@ -2770,7 +3019,7 @@ function Thread() {
               }}
               ListFooterComponent={loadEarlierControl}
               ListHeaderComponent={workingFooter}
-              renderItem={({ item, index }) => renderRow(item, { previous: liveRows[index + 1] })}
+              renderItem={renderItem}
             />
           )}
           {!showPinnedPage && threadScrollState.detached ? (
@@ -2822,7 +3071,7 @@ function Thread() {
           ) : null}
         </View>
         <View
-          onLayout={(event) => setComposerHeight(Math.round(event.nativeEvent.layout.height))}
+          onLayout={onComposerLayout}
           style={{
             // Floats over the thread's end, so the bubbles pass under the composer's glass.
             position: "absolute",
@@ -2938,351 +3187,35 @@ function Thread() {
               {attachmentNotice}
             </Text>
           ) : null}
-          {mentionOptions.length ? (
-            <View
-              testID="mention-picker"
-              style={{
-                marginTop: 12,
-                borderRadius: 14,
-                borderWidth: 1,
-                borderColor: tokens.border,
-                backgroundColor: tokens.card,
-                overflow: "hidden",
-              }}
-            >
-              {mentionOptions.map((mention) => (
-                <Pressable
-                  key={mentionChipKey(mention)}
-                  accessibilityLabel={t("@{name}", { name: mention.name })}
-                  onPress={() => insertMention(mention)}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "flex-start",
-                    gap: 10,
-                    paddingHorizontal: 14,
-                    paddingVertical: 10,
-                  }}
-                >
-                  <MentionOptionIcon mention={mention} />
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ color: tokens.foreground, fontSize: 14 }}>@{mention.name}</Text>
-                    {mention.subtitle ? (
-                      <Text
-                        numberOfLines={1}
-                        style={{
-                          color: tokens.mutedForeground,
-                          fontSize: 12.5,
-                          marginTop: 2,
-                        }}
-                      >
-                        {mention.subtitle}
-                      </Text>
-                    ) : null}
-                  </View>
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
-          {slashSkillOptions.length || slashActionOptions.length ? (
-            <View
-              testID="slash-picker"
-              style={{
-                marginTop: 12,
-                borderRadius: 14,
-                borderWidth: 1,
-                borderColor: tokens.border,
-                backgroundColor: tokens.card,
-                overflow: "hidden",
-              }}
-            >
-              {slashSkillOptions.map((skill) => (
-                <Pressable
-                  key={skill.id}
-                  accessibilityLabel={t("Skill {name}", { name: skill.name })}
-                  onPress={() => insertSkill(skill)}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "flex-start",
-                    gap: 10,
-                    paddingHorizontal: 14,
-                    paddingVertical: 10,
-                  }}
-                >
-                  <NativeSymbol
-                    ios="cube"
-                    android="cube-outline"
-                    size={16}
-                    color={tokens.mutedForeground}
-                  />
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ color: tokens.foreground, fontSize: 14 }}>{skill.name}</Text>
-                    <Text
-                      numberOfLines={1}
-                      style={{
-                        color: tokens.mutedForeground,
-                        fontSize: 12.5,
-                        marginTop: 2,
-                      }}
-                    >
-                      {truncateSlashDescription(skill.description)}
-                    </Text>
-                  </View>
-                </Pressable>
-              ))}
-              {slashActionOptions.map((action) => (
-                <Pressable
-                  key={action.id}
-                  accessibilityLabel={t(action.label)}
-                  onPress={() => runSlashAction(action.id)}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 10,
-                    paddingHorizontal: 14,
-                    paddingVertical: 10,
-                  }}
-                >
-                  <NativeSymbol
-                    ios="gearshape"
-                    android="settings-outline"
-                    size={16}
-                    color={tokens.mutedForeground}
-                  />
-                  <Text style={{ color: tokens.foreground, fontSize: 14 }}>{t(action.label)}</Text>
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
-          <View
-            style={{
-              marginTop: COMPOSER_GAP,
-              // On the tab bar's 14 pt edges: the composer and the bar under it read as one column.
-              flexDirection: "row",
-              alignItems: "flex-end",
-              gap: 8,
-            }}
+          <ThreadComposer
+            ref={composer}
+            threadKey={threadKey}
+            threadId={notificationThreadId}
+            mentionTargets={composerMentionTargets}
+            agentSkills={agentSkills}
+            shared={shared}
+            smartReply={{ rows, snapshot: snap, viewer, creatorId, botId, displayName }}
           >
-            <ComposerShell
-              style={{ flex: 1 }}
-              leading={
-                dictation.dictating ? undefined : (
-                  <ComposerAttachButton
-                    open={attachSheetOpen}
-                    actions={attachActions}
-                    onAndroidOpen={showAttachMenu}
-                  />
-                )
-              }
-              state={canSend ? "typing" : "idle"}
-              focused={composerFocused}
-              dictating={dictation.dictating}
-              dictationVolume={dictation.volume}
-              attachments={
-                activePendingAttachments.length || linkPreview.view.status !== "idle" ? (
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    // The link preview takes the row's width, which a horizontal scroll view
-                    // never imposes on its children: measure it once and pass it down.
-                    onLayout={(event) => setAttachmentsRowWidth(event.nativeEvent.layout.width)}
-                  >
-                    <View style={{ flexDirection: "row", gap: 8 }}>
-                      {activePendingAttachments.map((attachment) => (
-                        <ComposerAttachment
-                          key={attachment.id}
-                          name={attachment.name}
-                          previewUri={attachment.previewUri}
-                          disabled={dictation.dictating}
-                          onRemove={() =>
-                            setPendingAttachments((current) =>
-                              current.filter((item) => item.id !== attachment.id),
-                            )
-                          }
-                        />
-                      ))}
-                      {linkPreview.view.status === "idle" ? null : (
-                        <ComposerLinkPreview
-                          width={attachmentsRowWidth}
-                          view={linkPreview.view}
-                          disabled={dictation.dictating}
-                          onRemove={() => linkPreview.controller.remove()}
-                        />
-                      )}
-                    </View>
-                  </ScrollView>
-                ) : undefined
-              }
-              trailing={
-                dictation.dictating ? undefined : (
-                  <>
-                    {dictation.available ? (
-                      <ComposerButton
-                        label={t("Dictate")}
-                        haptic="none"
-                        variant="bare"
-                        disabled={sending}
-                        onPress={dictation.start}
-                      >
-                        <NativeSymbol
-                          ios="mic"
-                          android="mic-outline"
-                          size={20}
-                          color={tokens.foreground}
-                        />
-                      </ComposerButton>
-                    ) : null}
-                    {canSend ? (
-                      <ComposerButton
-                        label={t("Send")}
-                        haptic="send"
-                        arrive
-                        disabled={sending}
-                        onPress={() => void send()}
-                      >
-                        <NativeSymbol
-                          ios="arrow.up"
-                          android="arrow-up"
-                          size={16}
-                          color={tokens.primaryForeground}
-                        />
-                      </ComposerButton>
-                    ) : null}
-                    {stoppable && !canSend ? (
-                      <ComposerButton
-                        label={t("Stop")}
-                        haptic="commit"
-                        disabled={sending}
-                        contour={
-                          <StopContour size={sizes.composerAction + 4} color={stopContourColor} />
-                        }
-                        onPress={() => void stop()}
-                      >
-                        <NativeSymbol
-                          ios="stop.fill"
-                          android="stop"
-                          size={13}
-                          color={tokens.primaryForeground}
-                        />
-                      </ComposerButton>
-                    ) : null}
-                  </>
-                )
-              }
-              dictationCancel={
-                dictation.dictating ? (
-                  <ComposerButton
-                    label={t("Cancel dictation")}
-                    haptic="none"
-                    variant="bare"
-                    onPress={dictation.cancel}
-                  >
-                    <NativeSymbol ios="xmark" android="close" size={16} color={tokens.foreground} />
-                  </ComposerButton>
-                ) : undefined
-              }
-              dictationConfirm={
-                dictation.dictating ? (
-                  <>
-                    {stoppable ? (
-                      <ComposerButton
-                        label={t("Stop")}
-                        haptic="commit"
-                        disabled={sending}
-                        contour={
-                          <StopContour size={sizes.composerAction + 4} color={stopContourColor} />
-                        }
-                        onPress={() => void stop()}
-                      >
-                        <NativeSymbol
-                          ios="stop.fill"
-                          android="stop"
-                          size={13}
-                          color={tokens.primaryForeground}
-                        />
-                      </ComposerButton>
-                    ) : null}
-                    <ComposerButton
-                      label={t("Insert dictation")}
-                      haptic="none"
-                      onPress={insertDictation}
-                    >
-                      <NativeSymbol
-                        ios="checkmark"
-                        android="checkmark"
-                        size={16}
-                        color={tokens.primaryForeground}
-                      />
-                    </ComposerButton>
-                  </>
-                ) : undefined
-              }
-            >
-              {dictation.dictating ? (
-                <DictationPreview
-                  prefix={dictation.previewPrefix}
-                  finalText={dictation.finalText}
-                  interimText={dictation.interimText}
-                />
-              ) : (
-                <TextInput
-                  ref={textInputRef}
-                  onChangeText={updateDraft}
-                  onSelectionChange={(event) => trackSelection(event.nativeEvent.selection)}
-                  accessibilityLabel={composerName(t, displayName, answerName)}
-                  placeholder={
-                    displayName || answerName
-                      ? composerName(t, displayName, answerName)
-                      : t("Message…")
-                  }
-                  placeholderTextColor={tokens.mutedForeground}
-                  selectionColor={tokens.foreground}
-                  cursorColor={tokens.foreground}
-                  keyboardAppearance={colorScheme}
-                  multiline
-                  textAlignVertical="center"
-                  blurOnSubmit={false}
-                  onFocus={() => setComposerFocused(true)}
-                  onBlur={() => {
-                    setComposerFocused(false);
-                    refreshSmartReply();
-                  }}
-                  style={{
-                    color: tokens.foreground,
-                    // 5 lines max, then the field scrolls internally. iOS's
-                    // multiline box is border-box (Yoga), so its 11 pt of
-                    // vertical padding below counts against this height too —
-                    // without adding it back, only about 4 lines actually fit.
-                    maxHeight: Platform.OS === "ios" ? 5 * 22 + 2 * 11 : 110,
-                    writingDirection: "auto",
-                    ...nativeTextStyle("composer"),
-                    // A multiline iOS field puts all of a line height's extra
-                    // leading above the glyphs, so the text sat low in the
-                    // capsule; the font's own line box centres it. The row is
-                    // `sizes.composerTarget` (44) tall, and one composer line is
-                    // 22, so 11 on each side centres it there.
-                    ...(Platform.OS === "ios"
-                      ? { lineHeight: undefined, paddingVertical: 11 }
-                      : { paddingVertical: 4 }),
-                  }}
-                >
-                  {/* A field cannot hold a view: a picked token is its own styled text. */}
-                  {composerSegments(draft, selectedMentions, selectedSkill).map((segment) =>
-                    segment.kind === "text" ? (
-                      <Text key={segment.start}>{segment.text}</Text>
-                    ) : (
-                      <Text key={segment.start} style={{ fontWeight: "600" }}>
-                        <Text style={{ color: tokens.mutedForeground, fontWeight: "500" }}>
-                          {segment.text.slice(0, 1)}
-                        </Text>
-                        {segment.text.slice(1)}
-                      </Text>
-                    ),
-                  )}
-                </TextInput>
-              )}
-            </ComposerShell>
-          </View>
+            {renderComposer}
+          </ThreadComposer>
         </View>
+      </>
+    );
+  }
+  return (
+    <ThreadProviders
+      tableActions={tableActions}
+      mentions={composerMentionTargets}
+      skills={agentSkills}
+    >
+      <AmbientBackground />
+      <AnimatedKeyboardAvoidingView
+        behavior="height"
+        enabled={!keyboardSlides}
+        keyboardVerticalOffset={headerHeight - underBar}
+        style={[{ flex: 1, paddingHorizontal: THREAD_GUTTER }, keyboardSlide]}
+      >
+        <ComposerInset onResize={resizeComposer}>{renderThreadBody}</ComposerInset>
         <Modal
           visible={botActionsOpen}
           transparent

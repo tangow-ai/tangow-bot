@@ -3,8 +3,36 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { Bot, ComputerStatus } from "@tangow/contracts";
 import { Maximize2 } from "lucide-react";
 import type { ReactNode } from "react";
+import { useEffect, useState } from "react";
+import { rpc } from "../../lib/rpc";
 import type { ScreenLinkHandlers } from "./screen-frame";
 import { ScreenFrame } from "./screen-frame";
+
+/**
+ * A thread read leaves the computer's release unchecked, so messages never wait for it: while the
+ * preview is open it asks after each one. The last answer stays until the next.
+ */
+function useUpdateAvailable(botId: string, computer: ComputerStatus | null): boolean {
+  const [answer, setAnswer] = useState<{ botId: string; available: boolean } | null>(null);
+  const shown = computer?.botId === botId ? computer : null;
+  useEffect(() => {
+    if (!shown) return;
+    if (shown.updateAvailable !== undefined) {
+      setAnswer({ botId, available: shown.updateAvailable });
+      return;
+    }
+    const abort = new AbortController();
+    void rpc.computer
+      .status({ botId }, { signal: abort.signal })
+      .then((status) => {
+        if (abort.signal.aborted) return;
+        setAnswer({ botId, available: status.updateAvailable ?? false });
+      })
+      .catch(() => undefined);
+    return () => abort.abort();
+  }, [botId, shown]);
+  return shown?.updateAvailable ?? (answer?.botId === botId && answer.available);
+}
 
 /** The side panel's view of the bot's screen: a still preview that opens the full window. */
 export function ComputerPreview({
@@ -27,6 +55,7 @@ export function ComputerPreview({
   openComputer: () => Promise<void>;
 }) {
   const { t } = useLingui();
+  const updateAvailable = useUpdateAvailable(bot.id, computer);
   return (
     <div>
       <div
@@ -70,7 +99,7 @@ export function ComputerPreview({
           </button>
         ) : null}
       </div>
-      {computer?.updateAvailable ? (
+      {updateAvailable ? (
         <p role="status" className="mt-2 text-meta text-muted-foreground">
           <Trans>Update available</Trans>
         </p>

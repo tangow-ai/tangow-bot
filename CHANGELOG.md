@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2026-12-23
+
+#### Fixed
+
+- Conversations now open without waiting for the check for computer updates, so a slow computer provider no longer delays your messages.
+
 ### 2026-12-22
 
 #### Fixed
@@ -23,6 +29,11 @@ How to write an entry:
 #### Changed
 
 - On iPhone, the keyboard now slides over the tab bar, which stays visible blurred beneath it, instead of the bar vanishing late when the keyboard opens and reappearing late when it closes.
+
+#### Fixed
+
+- On iPhone, the keyboard now opens without a pause the first time you tap the message field in a chat, and the chat keeps up while you type long messages.
+- A bot that hands a request to the teammate who owns it now leaves the work to that teammate, instead of also searching the web itself and sending you a second "checking" message.
 
 ### 2026-12-21
 
