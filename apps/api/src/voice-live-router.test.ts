@@ -2,6 +2,7 @@ import { createRouterClient } from "@orpc/server";
 import type { LiveVoiceEvent } from "@tangow/adapter-kit";
 import { InMemoryJobQueue, ScriptedVoiceProvider } from "@tangow/adapters";
 import { SessionId } from "@tangow/contracts";
+import type { PrismaClient } from "@tangow/db";
 import {
   appendRunFinishedInTransaction,
   appendSessionEntryInTransaction,
@@ -117,16 +118,12 @@ async function setup({
   return { prisma, bot, client, open, opened, say, answer, close, controller, liveVoice, jobs };
 }
 
-it("sends a spoken request to the bot and speaks its reply", async () => {
-  const { prisma, client, open, say, answer, bot } = await setup();
-  expect(await client.voice.status()).toMatchObject({ live: true });
-  await open();
-  say("Check my list");
-  const run = await vi.waitFor(() => prisma.run.findFirstOrThrow({ where: { botId: bot.id } }));
+async function reply(prisma: PrismaClient, botId: string) {
+  const run = await vi.waitFor(() => prisma.run.findFirstOrThrow({ where: { botId } }));
   await prisma.$transaction(async (tx) => {
     await appendSessionEntryInTransaction(tx, {
       type: "assistant.text",
-      botId: bot.id,
+      botId,
       runId: run.id,
       sessionId: SessionId.parse(run.sessionId),
       payload: { blocks: [{ kind: "text", text: "All done." }] },
@@ -134,6 +131,14 @@ it("sends a spoken request to the bot and speaks its reply", async () => {
     await tx.run.update({ where: { id: run.id }, data: { status: "completed" } });
     await appendRunFinishedInTransaction(tx, run.id, { status: "completed" });
   });
+}
+
+it("sends a spoken request to the bot and speaks its reply", async () => {
+  const { prisma, client, open, say, answer, bot } = await setup();
+  expect(await client.voice.status()).toMatchObject({ live: true });
+  await open();
+  say("Check my list");
+  await reply(prisma, bot.id);
   await vi.waitFor(() => expect(answer).toHaveBeenCalledWith("request", "All done."));
 });
 
@@ -152,12 +157,12 @@ it.each(["remove", "archive"] as const)(
 );
 
 it("keeps the session open when another bot is removed", async () => {
-  const { prisma, open, say, close, liveVoice } = await setup();
+  const { prisma, open, say, answer, bot, liveVoice } = await setup();
   await open();
   liveVoice.endForBot("another-bot");
   say("Check my list");
-  await vi.waitFor(async () => expect(await prisma.run.count()).toBe(1));
-  expect(close).not.toHaveBeenCalled();
+  await reply(prisma, bot.id);
+  await vi.waitFor(() => expect(answer).toHaveBeenCalledWith("request", "All done."));
 });
 
 it("closes the provider when the app disconnects", async () => {
