@@ -154,7 +154,7 @@ const BOT_DIRECTORY_LIMIT = 40;
 export async function loadBotDirectory(
   prisma: Db,
   run: { botId: string; userId: string; spaceId: string; sourceMessageId?: string | null },
-): Promise<string | undefined> {
+) {
   const { where, spaces } = await addressableBots(prisma, run);
   const peers = await prisma.bot.findMany({
     where: { AND: [where, { id: { not: run.botId }, thread: { isNot: null } }] },
@@ -162,6 +162,7 @@ export async function loadBotDirectory(
       id: true,
       name: true,
       title: true,
+      visibility: true,
       description: true,
       spaceId: true,
       userId: true,
@@ -170,7 +171,7 @@ export async function loadBotDirectory(
     take: BOT_DIRECTORY_LIMIT,
   });
   const labels = new Map(spaces?.map((space) => [space.id, spaceLabel(space)]));
-  return renderBotDirectory(
+  const directory = renderBotDirectory(
     peers.map((peer) => ({
       id: peer.id,
       name: peer.name,
@@ -179,6 +180,12 @@ export async function loadBotDirectory(
       space: labels.get(peer.spaceId),
     })),
   );
+  return {
+    directory,
+    hasPrivateBot: peers.some(
+      (peer) => peer.userId === run.userId && peer.visibility === "private",
+    ),
+  };
 }
 
 export async function appendBotMessageInTransaction(

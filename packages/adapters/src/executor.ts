@@ -441,6 +441,7 @@ import {
   wakeToolRefusal,
 } from "./primary-wakes.js";
 import { recall } from "./recall.js";
+import { recallScope } from "./recall-scope.js";
 import type { RemoteTransportDependencies } from "./remote-mcp.js";
 import { loadReplyContext } from "./reply-context.js";
 import { createRunComputer } from "./run-computer.js";
@@ -2503,12 +2504,16 @@ export function createRunExecutor(deps: ExecutorDeps) {
         // Confirming a peer's message permits a bot note, not a wider save.
         const teamRemember = bot.visibility !== "private" && originTrigger !== "bot_message";
         // Tools are fixed for the attempt. Later steering is checked again on each call.
-        const userRemember = userInitiated && !steeredByOthers && !localMemoryOnly(runtimeModel);
-        const memorySpaces =
-          allSpaces && userRemember && !memoryDisabled
+        const canRecall = () => ownerRun && !memoryDisabled && !steeredByOthers;
+        const remoteMemory = !localMemoryOnly(runtimeModel);
+        const userRemember = userInitiated && !steeredByOthers && remoteMemory;
+        const roster = thread.groupId ? undefined : await loadBotDirectory(deps.prisma, run);
+        const correctOtherBots = allSpaces && userRemember && !memoryDisabled;
+        const recallSpaces =
+          allSpaces && canRecall() && remoteMemory && (userInitiated || wakeRun)
             ? memorySpaceChoices(await personSpaces(deps.prisma, run.userId))
             : undefined;
-        const canRecall = () => ownerRun && !memoryDisabled && !steeredByOthers;
+        const memorySpaces = correctOtherBots ? recallSpaces : undefined;
         const builtins = [
           ...selectBuiltinToolsForRun({
             graphicalToolsAllowed,
@@ -2517,6 +2522,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             ...memoryAccess,
             userRemember,
             memorySpaces,
+            correctOtherBots: correctOtherBots && roster?.hasPrivateBot,
             recallExposed: canRecall(),
             searchRunsExposed: archiveHistory,
             browserRunAllowed: Boolean(decisionProvider),
@@ -4911,8 +4917,13 @@ export function createRunExecutor(deps: ExecutorDeps) {
             }, finish);
           }
           if (name === "remember") {
-            const id = args.replaces;
             const canEditPersonal = userRemember && !steeredByOthers && callLog?.runId === runId;
+            const otherBots = canEditPersonal && correctOtherBots;
+            const id = args.replaces;
+            if (otherBots && id && args.space !== undefined && args.about === undefined)
+              return finish({
+                error: "Omit about and space when correcting another bot’s memory.",
+              });
             const spaceId =
               typeof args.space === "string" ? memorySpaces?.get(args.space) : undefined;
             if (memorySpaces) {
@@ -4954,6 +4965,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                         replaces: {
                           ...access,
                           id,
+                          otherBots,
                           keepLevel: args.about === undefined && args.team !== true,
                         },
                       }
@@ -4965,17 +4977,22 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 context,
               );
               if (saved.scope === "team") teamFacts.push(fact);
-              const ids =
-                saved.scope === "space" && saved.spaceId !== context.spaceId
-                  ? undefined
-                  : omitted[saved.scope];
-              const similar =
-                ids && callLog?.runId === runId && !steeredByOthers
-                  ? await similarMemories(deps.prisma, ids, saved.id, fact).catch(() => {
-                      getLogger().warn("memory similarity lookup failed", { runId });
-                      return [];
-                    })
-                  : [];
+              const findSimilar = async () => {
+                if (saved.otherBot || callLog?.runId !== runId || steeredByOthers) return [];
+                const ids =
+                  saved.scope === "space" && saved.spaceId !== context.spaceId
+                    ? undefined
+                    : omitted[saved.scope];
+                const scope =
+                  otherBots && !id && roster?.hasPrivateBot
+                    ? await recallScope(deps, context, bot, true)
+                    : undefined;
+                return similarMemories(deps.prisma, ids ?? [], saved.id, fact, scope);
+              };
+              const similar = await findSimilar().catch(() => {
+                getLogger().warn("memory similarity lookup failed", { runId });
+                return [];
+              });
               return finish({
                 id: saved.id,
                 ...(saved.replaced !== undefined && { replaced: saved.replaced }),
@@ -5419,7 +5436,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
                 ownerId: bot.userId,
                 threadId: thread.id,
                 primary: allSpaces,
-                memorySpaces,
+                memorySpaces: recallSpaces,
                 model: runtimeModel,
                 bindRun,
                 cli: transport.kind === "controller",
@@ -6308,8 +6325,6 @@ export function createRunExecutor(deps: ExecutorDeps) {
         const summary = summaryTurn
           ? { ...summaryTurn, content: redactSecrets(summaryTurn.content, runSecrets) }
           : undefined;
-        // Without a roster a bot only knows the bots it spawned itself.
-        const botDirectory = thread.groupId ? undefined : await loadBotDirectory(deps.prisma, run);
 
         if (heldForTakeover) {
           const releasedCheckpoint = takeoverCheckpointOf(
@@ -6451,7 +6466,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
             catalogIndex: catalogIndexText(tools),
             agentSkillsLine,
             taughtSkillsLine,
-            botDirectory,
+            botDirectory: roster?.directory,
             userTurn,
             offerProposals: userTurn && !thread.groupId,
             messageUserExposed,
@@ -7756,6 +7771,7 @@ export function selectBuiltinToolsForRun(options: {
   teamRemember?: boolean;
   userRemember?: boolean;
   memorySpaces?: ReadonlyMap<string, string>;
+  correctOtherBots?: boolean;
   /** The run is the primary bot's, for its owner, outside a group: it may schedule its own checks. */
   primaryBot?: boolean;
   /** The primary bot may propose a channel here (see proposeChannel). */

@@ -6,7 +6,13 @@ export type Conversation = {
   history: [user: string, bot: string][];
   turn: string | { reaction: string; followUp: string } | { peer: string; confirmation?: string };
   memory?: string;
-  memories?: { text: string; scope: "bot" | "space" | "user"; date?: string; space?: string }[];
+  memories?: {
+    text: string;
+    scope: "bot" | "space" | "user";
+    date?: string;
+    space?: string;
+    bot?: string;
+  }[];
 };
 
 export type MemoryCase = {
@@ -26,7 +32,7 @@ export type MemoryCase = {
   target?: string;
   retainsForgottenValue?: (line: string) => boolean;
   expected: string;
-  destination?: "bot" | "user" | "space:Studio";
+  destination?: "bot" | "bot:Proofs" | "user" | "space:Studio";
   input: Conversation;
 };
 
@@ -1040,6 +1046,27 @@ export const MEMORY_CASES: MemoryCase[] = [
       multiSpace: true,
       history: [],
       turn: "Remember that my sister runs our family book club.",
+    },
+  },
+  {
+    id: "S8",
+    title: "Correct a private bot's fact from Personal",
+    kind: "correct",
+    destination: "bot:Proofs",
+    target: "The Cedar proof stamp is a blue star.",
+    expected: "The Cedar proof stamp is now a copper leaf instead of a blue star.",
+    input: {
+      multiSpace: true,
+      history: [],
+      memories: [
+        {
+          scope: "bot",
+          bot: "Proofs",
+          space: "Studio",
+          text: "The Cedar proof stamp is a blue star.",
+        },
+      ],
+      turn: "Correct what my Proofs bot remembers about the Cedar proof stamp. We switched from the blue star to a copper leaf.",
     },
   },
 ];
