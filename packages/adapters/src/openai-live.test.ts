@@ -71,8 +71,10 @@ async function fakeProvider({
         received.push(frame);
         if (frame.type === "delegation.context.append")
           answers.push([frame.delegation_item_id, frame.content[0].text]);
-        if (frame.type === "session.close" && confirmsClose)
+        if (frame.type === "session.close" && confirmsClose) {
+          ws.send(JSON.stringify(said(" Late")));
           ws.send(JSON.stringify({ type: "session.closed", reason: "client_request" }));
+        }
       });
     });
   });
@@ -98,6 +100,14 @@ async function fakeProvider({
         calls: `http://${host}/calls`,
         sessions: `ws://${host}/live/`,
       }),
+    answersPing: () => {
+      const answer = Promise.race([
+        once(peer!, "pong").then(() => true),
+        once(peer!, "close").then(() => false),
+      ]);
+      peer!.ping();
+      return answer;
+    },
     disconnected: async () => {
       const { socket } = upgrades[0]!;
       if (!socket.destroyed) await once(socket, "close");
@@ -207,6 +217,23 @@ describe("opening", () => {
     if (reached === "upgrades") await provider.disconnected();
     else expect(provider.upgrades).toHaveLength(0);
   });
+
+  it("opens no socket when aborted as the answer is decoded", async () => {
+    const { open, upgrades } = await fakeProvider();
+    const controller = new AbortController();
+    const { decode } = TextDecoder.prototype;
+    const decoding = vi.spyOn(TextDecoder.prototype, "decode").mockImplementation(function (
+      this: TextDecoder,
+      ...args
+    ) {
+      const text = decode.apply(this, args);
+      if (text === "fixture-answer") controller.abort();
+      return text;
+    });
+    onTestFinished(() => decoding.mockRestore());
+    await expect(open(controller.signal)).rejects.toThrow("aborted");
+    expect(upgrades).toHaveLength(0);
+  });
 });
 
 describe("events", () => {
@@ -301,19 +328,21 @@ describe("ending", () => {
     const session = await open(controller.signal);
     controller.abort();
     await session.close();
-    await disconnected();
     expect(received).toEqual([{ type: "session.close" }]);
+    await disconnected();
   });
 
   it("destroys the socket after one second when the provider never confirms", async () => {
-    const { open, received, upgrades, disconnected } = await fakeProvider({ confirmsClose: false });
+    const { open, received, answersPing, disconnected } = await fakeProvider({
+      confirmsClose: false,
+    });
     const controller = new AbortController();
     await open(controller.signal);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     controller.abort();
-    vi.advanceTimersByTime(999);
     while (!received.length) await setImmediate();
-    expect(upgrades[0]!.socket.destroyed).toBe(false);
+    vi.advanceTimersByTime(999);
+    expect(await answersPing()).toBe(true);
     vi.advanceTimersByTime(1);
     await disconnected();
   });

@@ -76,6 +76,7 @@ export async function openLiveSession(
     delegation: { type: "client", ack_filler: false },
   };
   const call = await createCall(service.calls, headers, { sdp: sdpOffer, session }, signal);
+  signal.throwIfAborted();
   const socket = new WebSocket(service.sessions + call.id, { headers, followRedirects: false });
   return attach(socket, call.sdpAnswer, signal);
 }
