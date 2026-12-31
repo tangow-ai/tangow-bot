@@ -9,7 +9,12 @@ import {
   SCRIPTED_VOICE_ID,
   ScriptedVoiceProvider,
 } from "./scripted-voice.js";
-import { createVoiceProvider, isVoiceProviderId, listVoiceCatalog } from "./voice-factory.js";
+import {
+  createVoiceProvider,
+  isVoiceProviderId,
+  listVoiceCatalog,
+  voiceCatalogEntry,
+} from "./voice-factory.js";
 import { MAX_SYNTHESIZED_AUDIO_BYTES } from "./voice-http.js";
 
 const ctx = {
@@ -37,24 +42,31 @@ describe("createVoiceProvider", () => {
       "openai",
       "cartesia",
       "fish-audio",
+      "gemini",
     ]);
+    expect(createVoiceProvider("gemini").describe().id).toBe("gemini");
     expect(createVoiceProvider("elevenlabs").describe().id).toBe("elevenlabs");
     expect(createVoiceProvider("openai").describe().capabilities.transcribe).toBe(true);
     expect(createVoiceProvider("cartesia").describe().capabilities.transcribe).toBe(false);
     expect(createVoiceProvider("fish-audio").describe().capabilities.transcribe).toBe(true);
     expect(isVoiceProviderId("elevenlabs")).toBe(true);
-    expect(isVoiceProviderId("scripted")).toBe(false);
     expect(isVoiceProviderId("piper")).toBe(false);
     expect(() => createVoiceProvider("piper")).toThrow(/unknown voice provider/i);
-    expect(() => createVoiceProvider("scripted")).toThrow(/unknown voice provider/i);
   });
 
-  it("adds the scripted fixture only when the agent runtime is scripted", () => {
-    process.env.AGENT_RUNTIME = "scripted";
-    expect(listVoiceCatalog().some((entry) => entry.id === "scripted")).toBe(true);
-    expect(isVoiceProviderId("scripted")).toBe(true);
-    expect(createVoiceProvider("scripted").describe().id).toBe("scripted");
-  });
+  it.each(["scripted", "scripted-relay"])(
+    "adds the %s fixture only when the agent runtime is scripted",
+    (id) => {
+      process.env.AGENT_RUNTIME = "worker";
+      expect(isVoiceProviderId(id)).toBe(false);
+      expect(voiceCatalogEntry(id)).toBeUndefined();
+      expect(() => createVoiceProvider(id)).toThrow(/unknown voice provider/i);
+      process.env.AGENT_RUNTIME = "scripted";
+      expect(isVoiceProviderId(id)).toBe(true);
+      expect(voiceCatalogEntry(id)).toMatchObject({ id });
+      expect(createVoiceProvider(id).describe().id).toBe("scripted");
+    },
+  );
 });
 
 describe("ElevenLabsVoiceProvider", () => {

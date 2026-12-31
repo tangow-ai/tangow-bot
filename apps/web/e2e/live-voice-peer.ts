@@ -30,7 +30,11 @@ export async function answerScriptedVoice(page: Page) {
     RTCPeerConnection.prototype.setRemoteDescription = async function (description) {
       if (description.sdp !== "scripted-answer") return accept.call(this, description);
       const bot = new RTCPeerConnection();
-      Object.assign(window, { liveVoice: { app: this, bot } });
+      const toApp: string[] = [];
+      Object.assign(window, { liveVoice: { app: this, bot, toApp } });
+      bot.addEventListener("datachannel", ({ channel }) => {
+        channel.addEventListener("message", ({ data }) => toApp.push(data));
+      });
       await accept.call(bot, this.localDescription!);
       bot.addTrack(this.getSenders()[0]!.track!.clone());
       await bot.setLocalDescription();
@@ -43,7 +47,7 @@ export async function answerScriptedVoice(page: Page) {
 }
 
 type Peers = {
-  liveVoice?: { app: RTCPeerConnection; bot: RTCPeerConnection };
+  liveVoice?: { app: RTCPeerConnection; bot: RTCPeerConnection; toApp: string[] };
   liveVoiceSpeakers: HTMLAudioElement[];
 };
 
@@ -71,6 +75,23 @@ export function liveVoice(page: Page) {
       microphone: peers?.app.getSenders()[0]?.track?.enabled,
     };
   });
+}
+
+/** Sends provider events as bytes, on a channel that the provider opens itself. */
+export function providerSends(page: Page, events: object[]) {
+  return page.evaluate(
+    async (messages) => {
+      const channel = (window as unknown as Peers).liveVoice!.bot.createDataChannel("provider");
+      await new Promise((resolve) => channel.addEventListener("open", resolve));
+      for (const message of messages) channel.send(new TextEncoder().encode(message));
+    },
+    events.map((event) => JSON.stringify(event)),
+  );
+}
+
+export async function providerReceived(page: Page): Promise<unknown[]> {
+  const messages = await page.evaluate(() => (window as unknown as Peers).liveVoice?.toApp ?? []);
+  return messages.map((message) => JSON.parse(message));
 }
 
 /** Opens a second session for the same person, which makes the server end the one on screen. */

@@ -13,6 +13,8 @@ import {
   botIsHeard,
   hear,
   liveVoice,
+  providerReceived,
+  providerSends,
   replaceLiveVoice,
   TEST_MICROPHONE,
 } from "./live-voice-peer";
@@ -670,4 +672,45 @@ test("the thread marks what the voice answered alone, and only that", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(marks).toHaveCount(2);
   await captureBothThemes(page, testInfo, "voice-replies-phone");
+});
+
+test("a key saved in Connections opens a voice that the app carries to the bot and back", async ({
+  page,
+}, testInfo) => {
+  await answerScriptedVoice(page);
+  await signup(page, `live-relay-${Date.now()}@tangow.test`, "password12", "Live Relay");
+  await completeOnboarding(page);
+  const disc = page.getByTestId("open-voice");
+  await expect(page.getByTestId("open-computer-panel")).toBeVisible();
+  await expect(disc).toHaveCount(0);
+
+  const settings = await openUserSettings(page, "providers");
+  const providers = settings.getByRole("region", { name: "Voice", exact: true });
+  await providers.getByRole("button", { name: "Relay fixture" }).click();
+  await settings.getByPlaceholder("Paste your API key").fill("fake-relay-voice-key");
+  await settings.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(providers.getByText("Connected", { exact: true })).toBeVisible();
+  const gemini = providers.getByRole("button", { name: "Gemini", exact: true });
+  await gemini.scrollIntoViewIfNeeded();
+  await captureBothThemes(page, testInfo, "providers-gemini");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await settings.getByRole("button", { name: "Connections", exact: true }).click();
+  await gemini.scrollIntoViewIfNeeded();
+  await captureBothThemes(page, testInfo, "providers-gemini-phone");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.keyboard.press("Escape");
+
+  await disc.click();
+  await expect.poll(() => liveVoice(page)).toEqual({ connection: "connected", microphone: true });
+  const words = { turnId: "turn", text: "Water the ferns" };
+  await providerSends(page, [
+    { type: "speech" },
+    { type: "turn", role: "person", ...words },
+    { type: "request", id: "call", ...words },
+  ]);
+  await expect(page.getByTestId("message-user-bubble")).toHaveText(words.text);
+  await expect
+    .poll(() => providerReceived(page), { timeout: 30_000 })
+    .toEqual([{ id: "call", text: expect.stringMatching(/done/i) }]);
+  expect((await liveVoice(page)).connection).toBe("connected");
 });
