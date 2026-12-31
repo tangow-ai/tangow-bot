@@ -10,7 +10,7 @@ type Open = (signal: AbortSignal) => Promise<{
 }>;
 
 const speech = { type: "speech" } as const;
-const request = { type: "request", id: "a", text: "Check my list" } as const;
+const request = { type: "request", id: "a", turnId: "turn-1", text: "Check my list" } as const;
 const ended = { type: "ended", reason: "finished" } as const;
 
 export function liveVoiceConformance(name: string, open: Open) {
@@ -25,7 +25,12 @@ export function liveVoiceConformance(name: string, open: Open) {
       await session.answer("a", "See the screen");
       await vi.waitFor(() => expect(answers).toEqual([["a", "See the screen"]]));
 
-      const turn = { type: "turn", role: "person", text: "Check my list." } as const;
+      const turn = {
+        type: "turn",
+        role: "person",
+        turnId: "turn-1",
+        text: "Check my list.",
+      } as const;
       push(turn);
       expect((await events.next()).value).toEqual(turn);
       const waiting = events.next();

@@ -14,6 +14,7 @@ import {
   ipcMain,
   Menu,
   net,
+  powerMonitor,
   screen,
   session,
   shell,
@@ -50,7 +51,7 @@ import {
 } from "./setup-config.js";
 import { clearSetup, readSetup, writeSetup } from "./setup-store.js";
 import { DesktopShortcut, isShortcut, readShortcut, writeShortcut } from "./shortcut.js";
-import { tellPageWhenHidden } from "./window-hidden.js";
+import { tellPageWhenHidden, tellPageWhenMachineLeaves } from "./window-hidden.js";
 import { shouldOpenInAppPopup } from "./window-open.js";
 import {
   browserWindowOptions,
@@ -1065,6 +1066,9 @@ app.whenReady().then(async () => {
   const icon = developmentIcon();
   if (process.platform === "darwin" && icon) app.dock?.setIcon(icon);
   installApplicationMenu();
+  tellPageWhenMachineLeaves(powerMonitor, () =>
+    mainWindow !== null && !mainWindow.isDestroyed() ? mainWindow : null,
+  );
   const browserAuthAttempts = new Map<string, AbortController>();
   const cancelBrowserAuth = () => {
     for (const attempt of browserAuthAttempts.values()) attempt.abort();
