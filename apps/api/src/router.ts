@@ -311,6 +311,7 @@ import {
   toVoiceCredential,
   voiceContext,
 } from "./voice.js";
+import { writeVoiceExchange } from "./voice-exchange.js";
 import type { createLiveVoiceSessions } from "./voice-live.js";
 import { voiceLoop } from "./voice-loop.js";
 import { loadWebhookSecret, WEBHOOK_SECRET_KIND } from "./webhook-inbound.js";
@@ -5167,7 +5168,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           context.actor,
           input,
           context.signal ?? new AbortController().signal,
-          voiceLoop(deps, deps.liveVoice.tracked(sendVoiceMessage)),
+          voiceLoop(
+            deps,
+            deps.liveVoice.tracked(sendVoiceMessage),
+            deps.liveVoice.tracked(writeVoiceExchange),
+          ),
         );
         return stream.values();
       }),

@@ -390,8 +390,9 @@ export interface LiveVoiceRequest {
 
 export type LiveVoiceEvent =
   | { type: "speech" }
-  | { type: "request"; id: string; text: string }
-  | { type: "turn"; role: "person" | "voice"; text: string }
+  | { type: "request"; id: string; turnId: string; text: string }
+  | { type: "turn"; role: "person"; turnId: string; text: string }
+  | { type: "turn"; role: "voice"; text: string }
   | { type: "ended"; reason: "finished" | "unavailable" };
 
 /** A session that could not open. It never quotes the provider, whose words may be private. */
@@ -407,7 +408,7 @@ export class LiveVoiceError extends Error {
  * The context signal covers opening and the whole session. Abort and close finish pending
  * reads without emitting ended. After any end, answers are ignored. A request may be
  * answered more than once, and a later answer must not reject. Each request carries only
- * the person's newly transcribed words.
+ * the person's newly transcribed words, and names the turn they come from.
  */
 export interface LiveVoiceSession {
   sdpAnswer: string;

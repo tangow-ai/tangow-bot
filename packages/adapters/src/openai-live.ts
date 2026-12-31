@@ -37,7 +37,11 @@ const eventSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("turn.done"),
-    turn: z.object({ role: z.enum(["user", "assistant"]), transcript: z.string() }),
+    turn: z.object({
+      id: z.string(),
+      role: z.enum(["user", "assistant"]),
+      transcript: z.string(),
+    }),
   }),
   z.object({ type: z.literal("session.closed") }),
   z.object({
@@ -148,15 +152,17 @@ async function attach(
     if (event.type === "input_transcript.added") {
       if (/[\p{L}\p{N}]/u.test(event.item.text)) output.enqueue({ type: "speech" });
     } else if (event.type === "delegation.created") {
-      const { id, content, user_bidi_turn_id: turn } = event.item;
+      const { id, content, user_bidi_turn_id: turnId } = event.item;
       const heard = content.map((part) => part.text).join(" ");
-      const text = newWords(transcriptByTurn.get(turn) ?? "", heard);
-      transcriptByTurn.set(turn, heard);
-      if (text) output.enqueue({ type: "request", id, text });
+      const text = newWords(transcriptByTurn.get(turnId) ?? "", heard);
+      transcriptByTurn.set(turnId, heard);
+      if (text) output.enqueue({ type: "request", id, turnId, text });
     } else if (event.type === "turn.done") {
-      const text = event.turn.transcript.trim();
-      const role = event.turn.role === "user" ? "person" : "voice";
-      if (text) output.enqueue({ type: "turn", role, text });
+      const { id: turnId, role, transcript } = event.turn;
+      const text = transcript.trim();
+      if (!text) return;
+      if (role === "user") output.enqueue({ type: "turn", role: "person", turnId, text });
+      else output.enqueue({ type: "turn", role: "voice", text });
     } else getLogger().warn("live voice provider error", { code: event.error.code });
   }
 
