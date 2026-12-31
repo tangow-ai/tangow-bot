@@ -170,7 +170,7 @@ describe("MCP endpoint admission", () => {
     [
       { status: 403 },
       403,
-      `${BASE}, error="insufficient_scope", scope="tangow:configure tangow:memory"`,
+      `${BASE}, error="insufficient_scope", scope="tangow:memory tangow:chat tangow:configure"`,
     ],
     [{ status: 503 }, 503, null],
     [{ ...OK, grantId: "" }, 503, null],
