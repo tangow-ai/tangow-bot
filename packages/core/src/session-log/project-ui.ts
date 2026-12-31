@@ -58,7 +58,11 @@ export function projectThread(
 ): ProjectedThread {
   const finishedAt = new Map(
     entries.flatMap((entry) =>
-      entry.type === "run.finished" || entry.type === "run.recap" ? [[entry.runId, entry.seq]] : [],
+      entry.type === "run.finished" ||
+      entry.type === "run.recap" ||
+      entry.type === "routine.finished"
+        ? [[entry.runId, entry.seq]]
+        : [],
     ),
   );
   const visible = entries.filter(isUiEntry);

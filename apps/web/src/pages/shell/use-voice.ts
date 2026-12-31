@@ -1,6 +1,6 @@
 import type { VoiceStatus } from "@tangow/contracts";
 import type { ThreadView } from "@tangow/core";
-import { isSecretAskBlock, speechFromBlocks, waitingAskBlock } from "@tangow/core";
+import { isSecretAskBlock, speechFromBlocks } from "@tangow/core";
 import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dictation } from "../../lib/dictation";
@@ -210,12 +210,31 @@ export type Voice = ReturnType<typeof useVoice>;
 
 export type LiveVoice = NonNullable<Voice["live"]>;
 
-/** A run waits on a secret, or on a card this device cannot show yet: what is said must not be heard. */
+/** Once one of these is loaded for a run, its cards say what it waits on: its status may be stale. */
+const CARD_OR_END: ReadonlySet<string> = new Set([
+  "assistant.ask",
+  "assistant.choice",
+  "effect.requested",
+  "run.finished",
+  "routine.finished",
+]);
+
+/** A secret is asked, or a card that cannot be read here waits: what is said must not be heard. */
 function waitsOnSecret(snapshot: ThreadState | null, view: ThreadView) {
-  const ask = waitingAskBlock(view);
-  return activeThreadRuns(snapshot).some(
-    (run) =>
-      run.status === "waiting_input" &&
-      (run.id !== view.waiting?.runId || !ask || isSecretAskBlock(ask)),
+  const asksSecret = view.open.some(({ itemId }) => {
+    const item = view.rows.find((row) => row.item.id === itemId)?.item;
+    if (item?.kind === "effect" && item.card) return isSecretAskBlock(item.card);
+    if (item?.kind !== "message") return true;
+    return item.blocks.some(
+      (block) => block.kind === "ask" && block.status !== "answered" && isSecretAskBlock(block),
+    );
+  });
+  return (
+    asksSecret ||
+    activeThreadRuns(snapshot).some(
+      (run) =>
+        run.status === "waiting_input" &&
+        !snapshot?.entries.some((entry) => entry.runId === run.id && CARD_OR_END.has(entry.type)),
+    )
   );
 }
