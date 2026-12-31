@@ -83,7 +83,7 @@ A request takes the last sentence whose transcript has ended since the previous 
 
 An earlier sentence keeps its own turn. The request loop writes it in the thread just before the request, as it does for OpenAI. The cost: the bot reads the earlier sentence as history and not in its prompt, and a run that is already working does not see it.
 
-A call made while the person's only new sentence is still open gets the fixed answer. The words are written in the thread when the sentence ends, but the bot does not act on them.
+A call made while the person's only new sentence is still open gets the fixed answer. The words are written in the thread when the sentence ends, but the bot does not act on them. If an earlier sentence has finished, the call takes that one, even when it was meant for the open one.
 
 The recorded trials were replayed offline through the adapter, the request loop and a database: 14 sessions, 107 sentences, 62 calls, 9 interruptions.
 
@@ -108,6 +108,7 @@ In 9 recorded interruptions, `idle` never came between the person's next sentenc
 - **A request that is still open.** The provider sends no `idle` until it has its answer. What the voice answers alone meanwhile is written late, and can carry the bot's answer as its reply. If the voice then makes a call by itself, that small talk can be sent as a request. It holds only the person's own words.
 - **A transcript that starts before the previous one stops.** The adapter keeps one open transcript per speaker, so the first sentence is lost. No trial showed it.
 - **A session that ends during a sentence.** The words of a sentence that is still open are lost.
+- **A session that the app or the server ends during a slow send.** The request loop stops reading, so sentences that finished meanwhile are lost. This is true of OpenAI too.
 - **A session that ends before `idle`.** The held reply is lost. The person's words are written without it.
 - **A secret said aloud.** The person says a secret, and its card closes before the voice makes a call for that sentence. The request loop dropped the turn, but the call still sends the words as a request. The loop must remember the id of a turn that it dropped for a secret, and refuse a request with that id. Slice 4 does this before any app uses Gemini.
 
@@ -243,6 +244,7 @@ Slice 5 is the only one that a person can see. A real session with a microphone 
 - Every call gets an answer. Three requests get none today: one refused for lack of new speech, the later ones of several that join one run, and one whose message was sent without a run. Try first to close such calls inside the Gemini adapter, so that OpenAI's voice does not speak extra sentences.
 - The request loop refuses the id of a turn that it dropped for a secret.
 - The events that wait for a slow send have a limit. Beyond it, the session ends. The messages in `toApp` have one too: each call without a new sentence adds an answer to them.
+- The sentences that the request loop holds have a limit together. Each one is limited, but a reply writes them all as one message, which can pass the 20,000 characters of a typed message.
 - The error codes that a modified app sends are logged at a limited rate.
 - The route has its own limit on the size of a body. Today a body of up to 16 MiB is parsed before a schema refuses it.
 - The app tells the server when its connection to the provider closes without a warning.

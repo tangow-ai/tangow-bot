@@ -171,9 +171,11 @@ describe("events", () => {
         ...replied("w", "Let me think."),
         started("model", "x"),
         added("x", "Their leaves"),
+        started("user", "b"),
+        added("b", "In winter too?"),
         { event_type: "output.interrupted" },
         stopped("x"),
-        ...said("b", "In winter too?"),
+        stopped("b"),
         ...replied("y", "Yes, they are."),
         status("idle"),
       ],
@@ -212,6 +214,10 @@ describe("events", () => {
       ...Array(5).fill(added("a", chunk)),
       stopped("a"),
       called("1"),
+      ...said("b", "Thanks."),
+      ...replied("x", chunk),
+      ...replied("y", chunk),
+      status("idle"),
       completed,
     );
     for (const event of await collect(session))
@@ -223,7 +229,7 @@ describe("events", () => {
     const { session } = await open();
     session.relay!.receive("not json: the ferns");
     const long = "a".repeat(1_001);
-    push(session, started("user", long), added(long, "the ferns"));
+    push(session, ...said(long, "the ferns"));
     push(session, added("unknown", "the ferns"), {
       event_type: "function_call",
       call_id: "a".repeat(129),
