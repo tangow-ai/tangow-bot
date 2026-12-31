@@ -20,8 +20,8 @@ Rejected: a separate `chatgpt` voice provider. It would put one vendor in the ca
 ### Opening
 
 1. Send the app's SDP offer and the session settings in one HTTPS POST, with the token. Refuse redirects, so the token cannot follow one.
-2. Read the SDP answer from the body and the session id from the `Location` header. Accept the id only if it contains letters, digits, `_` and `-`.
-3. Open the server's WebSocket on that id with the same headers. The id is what ties the two connections together.
+2. Read the SDP answer from the body and the session id from the `Location` header. Take nothing else from that header. Accept the id only if it contains letters, digits, `_` and `-`.
+3. Open the server's WebSocket on that id with the same headers. The socket's host is a constant, never the host in `Location`. The socket refuses redirects too. The id is what ties the two connections together.
 4. Return `sdpAnswer` when the socket opens. Do not wait for `session.started`. It was measured one millisecond later, so waiting would add a step and gain nothing.
 
 The provider also copies the session's audio to the server's socket, at about 120 KB/s when measured. That is about 217 MB for a 30-minute session. The adapter drops those frames unread and never logs a frame. No setting is known to turn the copy off.
@@ -71,7 +71,7 @@ An exhausted allowance was measured once: the POST returns 429 with the error ty
 
 - One helper, `subscriptionToken(deps, scope, provider, modelId?)` in `packages/adapters`, replaces the inline lookup. The harness and voice both call it.
 - Server catalog entries gain a small `live` field. Scripted has `{ key: true }`. OpenAI has `{ subscription: "openai-codex" }`. The public `VoiceCatalogEntry` does not change until a screen needs it.
-- `findLiveVoice(deps, actor)` replaces `liveVoiceAvailable(cred)`. It returns the credential from `findDefaultVoiceCredential` if its provider is live by key. Otherwise it looks for the subscription that the catalog names. Otherwise it returns `null`. It does not decrypt or refresh, so `voice.status` stays cheap.
+- `findLiveVoice(deps, actor)` replaces `liveVoiceAvailable(cred)`. It returns the credential from `findDefaultVoiceCredential` if its provider is live by key. Otherwise it looks for the subscription that the catalog names. Otherwise it returns `null`. The scripted provider still counts only where it is enabled, as in `liveVoiceAvailable` today. It does not decrypt or refresh, so `voice.status` stays cheap.
 - `voice.status`, `voice.setVoice` and `voice.live` all use it. The token is resolved only when a session opens.
 - Choosing the newest live key waits for the delivery that adds a real provider by key.
 
@@ -88,7 +88,7 @@ A refusal by the voice provider cannot mark the bot's connection as broken, beca
 | `turn.done`, user or assistant | `turn`, person or voice. Blank turns are ignored. |
 | `session.closed` that we did not ask for | `ended`, `finished` |
 | Socket lost | `ended`, `unavailable` |
-| Everything else, `error` included | nothing. An error code is logged. |
+| Everything else, `error` included | nothing. An error code is logged only if it is short and holds only letters, digits, `_`, `.` and `-`. |
 
 `speech` follows the transcript, not `turn.created`. The server allows one request per `speech`. A person can add a sentence inside the same provider turn, and with one `speech` per turn the server would drop it.
 
@@ -101,7 +101,7 @@ Do not clear a turn's text at `turn.done`. Delegations were measured after it, b
 `newWords(delivered, next)` has three rules:
 
 1. Ignore case, spaces and trailing punctuation. If the texts are then equal, send nothing.
-2. If the new text starts with the delivered text and the cut falls at a word boundary, send the rest.
+2. If the new text starts with the delivered text and the cut falls at a space or after full-width punctuation, send the rest.
 3. Otherwise, send the whole text.
 
 | Delivered, then received | Request |
@@ -146,7 +146,7 @@ The voice is one fixed voice, the one used in the trials. `Bot.voiceId` belongs 
 ## 5. Offline tests
 
 - **Conformance.** The shared suite runs against `openai-live.ts` over a local HTTP and WebSocket server. A real socket is not synchronous. The suite waits for each answer to arrive. To check that late answers are ignored, it waits until the test server sees the socket close, then checks that nothing arrived.
-- **The adapter.** The six cases in section 3, "Yes" in a new turn, a sentence added in the same turn, a request after `turn.done`, a blank voice turn, abort destroys the socket, abort at each step of opening, a peer that never confirms, a refused POST, a refused socket and a redirect.
+- **The adapter.** The six cases in section 3, "Yes" in a new turn, a sentence added in the same turn, a request after `turn.done`, a blank voice turn, abort destroys the socket, abort at each step of opening, a peer that never confirms, a socket lost during a session (`ended`, `unavailable`), a refused POST, a refused socket and a redirect.
 - **Privacy.** Every error and log line is searched for the token, account id, session id, SDP and transcript.
 - **Selection.** Own sign-in, someone else's sign-in, no sign-in, a deployment key alone, and a voice refusal that leaves `authFailedAt` empty.
 - **Wiring.** `voice/live` joins the anonymous-caller test in `packages/testkit/src/authorization.postgres.test.ts`.
@@ -182,7 +182,7 @@ That is four sessions and about 12 minutes, A included. Allow two more sessions 
 - A is done. The provider accepted all three points, and the person's turn id was on the delegation. An earlier opening with the allowance exhausted got the 429 described in section 1.
 - B and C need only the adapter and the instructions.
 - In B and C a script plays recorded speech and gives fixed answers, so no bot uses the allowance.
-- D needs slices 2 and 3 and the web client. Use a bot that runs on another provider's model.
+- D needs slices 3 and 4 and the web client. Use a bot that runs on another provider's model.
 - One session shows that something can happen, not how often.
 
 ## 7. Slices
@@ -191,11 +191,12 @@ Each slice merges into `feature/voice-live` on its own. Estimates include tests.
 
 | # | Slice | Lines | Needs |
 | --- | --- | ---: | --- |
-| 1 | The adapter, `newWords`, end codes, `ws`, the hand-written fixture and conformance over a local server | 480 | none |
-| 2 | Request loop: an interim line is no longer spoken as the result. Another developer owns it. | not estimated here | none |
-| 3 | `subscriptionToken`, catalog `live`, `findLiveVoice`, instructions, wiring in `createApp`, the failure log, OpenAI announced | 480 | 1 and 2 |
+| 1 | The contract: `newWords`, end codes, `LiveVoiceError`, the account lookup, the conformance hook and this note | about 90, without this note | none |
+| 2 | The adapter, `ws`, the hand-written fixture and conformance over a local server | to be measured | 1 |
+| 3 | Request loop: an interim line is no longer spoken as the result. Another developer owns it. | not estimated here | none |
+| 4 | `subscriptionToken`, catalog `live`, `findLiveVoice`, instructions, wiring in `createApp`, the failure log, OpenAI announced | 480 | 2 and 3 |
 
-If slice 1 passes 500 lines, `newWords` and its cases become their own slice before it. If slice 3 passes 500 lines, the instructions do.
+If slice 4 passes 500 lines, the instructions become their own slice before it.
 
 ## 8. Conflicts and unknowns
 
@@ -205,7 +206,7 @@ If slice 1 passes 500 lines, `newWords` and its cases become their own slice bef
 2. **Resetting the count on a new turn is not enough.** The count is kept per turn id instead. The result is the same for a repeated "Yes", and late repeats stay silent.
 3. **The trials used other instructions.** They told the voice to hand over every request and to read each text word for word. "Say the gist" and "answer general questions yourself" are therefore unmeasured with this model. Sessions B and D test them.
 4. **The server receives the audio too.** Audio travels directly between the app and the provider, but the server's socket also gets a copy. Section 1 gives its size.
-5. **Announcing OpenAI exposes known gaps in the request loop.** Only the interim line spoken as the result blocks a real person's test, so slice 2 fixes it first. The others are fixed before `main`.
+5. **Announcing OpenAI exposes known gaps in the request loop.** Only the interim line spoken as the result blocks a real person's test, so slice 3 fixes it first. The others are fixed before `main`.
 
 ### Unknown
 
