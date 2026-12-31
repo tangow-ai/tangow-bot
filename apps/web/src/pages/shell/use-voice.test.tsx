@@ -212,13 +212,16 @@ describe("voice mode", () => {
   });
 
   it.each([
-    [undefined, true],
-    ["secret", false],
-  ] as const)("resumes unmuted, but closed on a wait (%s)", async (waitingOn, microphoneOpen) => {
-    await show({ waitingOn });
+    ["unmuted", undefined, true],
+    ["closed while a secret asked during the pause is open", askedLive, false],
+    ["closed while a secret read with the thread is open", askedBeforeRead, false],
+    ["unmuted once the secret is answered", follow(askedLive, logs(answered(2, "entry-1"))), true],
+  ])("resumes with the microphone %s", async (_how, thread, microphoneOpen) => {
+    await show();
     const { opened } = await start();
     await act(async () => voice.live?.toggleMicrophone());
     await act(async () => opened.onEnd({ reason: "lost" }));
+    await show({ thread });
     live.setMicrophone.mockClear();
     await start();
     expect(live.setMicrophone).toHaveBeenLastCalledWith(microphoneOpen);
@@ -300,6 +303,16 @@ describe("voice mode", () => {
     [
       "a secret under a newer plain question",
       read([ask(1, "run", "secret"), ask(2, "other", "text")], "other"),
+      "held",
+    ],
+    [
+      "a plain question after an answered secret in the same message",
+      read([ask(1, "run", "secret"), answered(2, "entry-1"), ask(3, "run", "text")], "run"),
+      "open",
+    ],
+    [
+      "a secret after an unanswered plain question in the same message",
+      read([ask(1, "run", "text"), ask(2, "run", "secret")], "run"),
       "held",
     ],
     ["a card not shown yet", read([], "run"), "held"],

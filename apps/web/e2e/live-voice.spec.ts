@@ -10,6 +10,7 @@ import {
   TEST_MICROPHONE,
 } from "./live-voice-peer";
 import { expect, test } from "./test";
+import { at, showThread } from "./thread-log";
 
 const DOT =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -221,4 +222,33 @@ test("voice mode pauses when it ends on its own or is out of sight, and resumes"
     expect(await button.evaluate((element) => element.clientHeight)).toBe(32);
   }
   await captureBothThemes(page, testInfo, "voice-paused-phone-long-name");
+});
+
+test("voice mode holds the microphone while a password is asked", async ({ page }, testInfo) => {
+  await signUpWithVoice(page);
+  const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
+  const block = { kind: "ask", text: "What is the password?", input: "secret", status: "pending" };
+  await showThread(
+    page,
+    [
+      {
+        id: "secret",
+        ts: at(1),
+        type: "assistant.ask",
+        botId: chief!.id,
+        runId: "run",
+        payload: { block },
+      },
+    ],
+    { run: null },
+  );
+  await page.getByTestId("open-voice").click();
+  await expect.poll(() => liveVoice(page)).toEqual({ connection: "connected", microphone: false });
+  const mute = page.getByRole("button", { name: "Mute microphone" });
+  await expect(mute).toBeDisabled();
+  await mute.hover();
+  await expect(mute).toHaveCSS("opacity", "0.5");
+  await captureBothThemes(page, testInfo, "voice-held");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureBothThemes(page, testInfo, "voice-held-phone");
 });

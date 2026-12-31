@@ -32,7 +32,7 @@ Rejected: the session inside a React effect (its resources would follow renders,
 
 `thread-header.tsx` turns the title into it, and `voice-pill.tsx` holds its controls. The avatar keeps its place and size.
 
-- On: avatar, name, five bars, microphone, cross. The bars are hidden until the bot is connected, and rest as dots in silence, when muted and with reduced motion.
+- On: avatar, name, five bars, microphone, cross. The bars are hidden until the bot is connected, and rest as dots in silence, when muted, when the connection drops, without a sound meter and with reduced motion. While a card holds the microphone, its button is disabled but stays in reach.
 - Paused: avatar, name, "Resume", cross.
 - 12 px between elements, 32 px discs with a 44 px target, 36 px high, 8 px at least from the header's other controls. The name keeps its size and is cut when room lacks.
 - It uses the glass of the header's other controls. On a wide dark window the ambient light behind it is brighter, so its edge shows less there.
