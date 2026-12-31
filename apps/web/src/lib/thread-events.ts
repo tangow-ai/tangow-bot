@@ -116,16 +116,6 @@ export function applyThreadSendReceipt(
   return { ...thread, run, activeRuns: [run] };
 }
 
-/** Reason the newest run stopped, until the reader dismisses that run's failure. */
-export function threadRunError(
-  thread: Pick<ThreadState, "run"> | null,
-  dismissedRunIds?: ReadonlySet<string>,
-): string | null {
-  const run = thread?.run;
-  if (run?.status !== "failed" || dismissedRunIds?.has(run.id)) return null;
-  return run.error ?? null;
-}
-
 export function clearActiveThreadRuns(thread: ThreadState): ThreadState {
   const runIds = new Set(activeThreadRuns(thread).map((run) => run.id));
   const computer = thread.computer?.busyBotName

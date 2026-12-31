@@ -3449,6 +3449,46 @@ msgstr "कोई मॉडल कैटलॉग उपलब्ध नही�
 msgid "No model connected"
 msgstr "कोई मॉडल कनेक्ट नहीं"
 
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Connect a model"
+msgstr "मॉडल कनेक्ट करें"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Sign in again"
+msgstr "फिर से साइन इन करें"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Change model"
+msgstr "मॉडल बदलें"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Argh, your sign-in to this model expired"
+msgstr "ओह, मॉडल का लॉगिन एक्सपायर हो गया"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Argh, this model has no usage left"
+msgstr "अरे, मॉडल की लिमिट खत्म हो गई"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, this model isn't available"
+msgstr "अरे, यह मॉडल उपलब्ध नहीं है"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, your bot's computer isn't responding"
+msgstr "अरे, बॉट का कंप्यूटर जवाब नहीं दे रहा"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, the model isn't responding"
+msgstr "अरे, मॉडल जवाब नहीं दे रहा"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, your bot stopped partway through"
+msgstr "अरे, बॉट बीच में ही रुक गया"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Details"
+msgstr "विवरण"
+
 #: src/pages/bot-page/routine-copy.ts
 msgid "Sign-in expired"
 msgstr "लॉगिन एक्सपायर हो गया"

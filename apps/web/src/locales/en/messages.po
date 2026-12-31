@@ -3449,6 +3449,46 @@ msgstr "No model catalog is available."
 msgid "No model connected"
 msgstr "No model connected"
 
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Connect a model"
+msgstr "Connect a model"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Sign in again"
+msgstr "Sign in again"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Change model"
+msgstr "Change model"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Argh, your sign-in to this model expired"
+msgstr "Argh, your sign-in to this model expired"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Argh, this model has no usage left"
+msgstr "Argh, this model has no usage left"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, this model isn't available"
+msgstr "Huh, this model isn't available"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, your bot's computer isn't responding"
+msgstr "Huh, your bot's computer isn't responding"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, the model isn't responding"
+msgstr "Huh, the model isn't responding"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Huh, your bot stopped partway through"
+msgstr "Huh, your bot stopped partway through"
+
+#: src/pages/shell/run-failure-line.tsx:18
+msgid "Details"
+msgstr "Details"
+
 #: src/pages/bot-page/routine-copy.ts
 msgid "Sign-in expired"
 msgstr "Sign-in expired"

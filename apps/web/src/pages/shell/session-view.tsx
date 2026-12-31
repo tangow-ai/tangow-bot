@@ -74,6 +74,8 @@ export function SessionView({
     return {
       ...context,
       waiting: null,
+      // What it opens would sit behind this dialog.
+      failureFix: undefined,
       onOpenSession: setCurrent,
       messageOfEntry: (entryId) => {
         const itemId = view?.rowOf.get(entryId);

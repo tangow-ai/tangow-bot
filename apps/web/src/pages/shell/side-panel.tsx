@@ -91,7 +91,7 @@ export function SidePanel({
   openComputer: () => Promise<void>;
   refreshGroupThread: (id: string, signal?: AbortSignal) => Promise<ThreadSnapshot>;
   refreshBots: (includeArchived?: boolean, replaceBotOrder?: boolean) => Promise<void>;
-  /** `null` until the open bot's routines are read. */
+  /** The page bot's, `null` until they are read. */
   activeRoutines: Routine[] | null;
   messagingProviders: string[];
   bots: Bot[];
@@ -150,7 +150,7 @@ export function SidePanel({
               bot={pageBot}
               userId={userId}
               primary={pageBot.id === primaryBotId}
-              routines={pageBot.id === active?.id ? activeRoutines : null}
+              routines={activeRoutines}
               view={botPage}
               onView={onBotPage}
               onClose={() => setPanel(null)}

@@ -17,7 +17,6 @@ import {
   reconcileRefreshedThread,
   reduceComputerStatus,
   reduceThreadState,
-  threadRunError,
   userHoldsComputerControl,
 } from "./thread-events.js";
 
@@ -384,11 +383,6 @@ describe("thread event reduction", () => {
       status: "failed",
       error: "Provider is not configured: openrouter",
     });
-    expect(threadRunError(next)).toBe("Provider is not configured: openrouter");
-    expect(threadRunError(next, new Set([failing.id]))).toBeNull();
-    expect(threadRunError(next, new Set(["other-run"]))).toBe(
-      "Provider is not configured: openrouter",
-    );
   });
 
   it("keeps the error when a member run fails while another member is still running", () => {
@@ -408,7 +402,6 @@ describe("thread event reduction", () => {
 
     expect(next?.activeRuns).toEqual([runA]);
     expect(next?.run).toMatchObject({ id: runB.id, status: "failed", error: "member exploded" });
-    expect(threadRunError(next)).toBe("member exploded");
   });
 
   it("keeps a group failure visible when another member starts before dismiss", () => {
@@ -432,7 +425,7 @@ describe("thread event reduction", () => {
     expect(activeThreadRuns({ run: runA, activeRuns: undefined })).toEqual([runA]);
   });
 
-  it("clears the run and reports no error when it completes or fails without a message", () => {
+  it("clears the run when it completes or fails without a message", () => {
     const finishing = threadRun("run-a");
     const initial: ThreadState = { ...state(), run: finishing };
 
@@ -446,9 +439,7 @@ describe("thread event reduction", () => {
     );
 
     expect(completed?.run).toBeNull();
-    expect(threadRunError(completed)).toBeNull();
     expect(blank?.run).toBeNull();
-    expect(threadRunError(blank)).toBeNull();
   });
 });
 
