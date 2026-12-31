@@ -157,6 +157,8 @@ const UserMessagePayload = z.object({
   source: z.enum(["app", "steering", "channel", "routine", "card", "parent"]),
   /** The person who wrote it in a group; absent, the thread's own person. */
   authorId: z.string().min(1).optional(),
+  /** The external agent that sent it over MCP. Absent, a person wrote it. The agent picks its own name. */
+  agent: z.object({ name: z.string().min(1) }).optional(),
 });
 
 const SubagentPayload = z.object({
