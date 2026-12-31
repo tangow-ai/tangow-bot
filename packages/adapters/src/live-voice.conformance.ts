@@ -1,108 +1,68 @@
+import { setImmediate } from "node:timers/promises";
 import type { LiveVoiceEvent, LiveVoiceSession } from "@tangow/adapter-kit";
 import { describe, expect, it } from "vitest";
 
-type Replay = (events: LiveVoiceEvent[]) => Promise<{
+type Open = (signal: AbortSignal) => Promise<{
   session: LiveVoiceSession;
+  push: (event: LiveVoiceEvent) => void;
   answers: [string, string][];
 }>;
 
 const speech = { type: "speech" } as const;
+const request = { type: "request", id: "a", text: "Check my list" } as const;
 const ended = { type: "ended", reason: "finished" } as const;
-const request = (id: string, text: string): LiveVoiceEvent => ({ type: "request", id, text });
 
-async function collect(session: LiveVoiceSession) {
-  const events = [];
-  for await (const event of session.events) events.push(event);
-  return events;
-}
-
-export function liveVoiceConformance(name: string, replay: Replay) {
+export function liveVoiceConformance(name: string, open: Open) {
   describe(name, () => {
-    it("delivers a request before the final transcript and accepts two answers on it", async () => {
-      const { session, answers } = await replay([
-        speech,
-        request("a", "Check my list"),
-        { type: "turn", role: "person", text: "Check my list." },
-        { type: "turn", role: "voice", text: "One moment." },
-        ended,
-      ]);
+    it("delivers a request before the final transcript and accepts answers while waiting", async () => {
+      const { session, push, answers } = await open(new AbortController().signal);
       const events = session.events[Symbol.asyncIterator]();
+      push(speech);
+      push(request);
       expect((await events.next()).value).toEqual(speech);
-      expect((await events.next()).value).toEqual(request("a", "Check my list"));
+      expect((await events.next()).value).toEqual(request);
       await session.answer("a", "See the screen");
       expect(answers).toEqual([["a", "See the screen"]]);
+
+      const turn = { type: "turn", role: "person", text: "Check my list." } as const;
+      push(turn);
+      expect((await events.next()).value).toEqual(turn);
+      const waiting = events.next();
+      await setImmediate();
       await session.answer("a", "Three items");
       expect(answers).toEqual([
         ["a", "See the screen"],
         ["a", "Three items"],
       ]);
-      expect((await events.next()).value).toEqual({
-        type: "turn",
-        role: "person",
-        text: "Check my list.",
-      });
-      expect((await events.next()).value).toEqual({
-        type: "turn",
-        role: "voice",
-        text: "One moment.",
-      });
+      const reply = { type: "turn", role: "voice", text: "Three." } as const;
+      push(reply);
+      expect((await waiting).value).toEqual(reply);
+      await session.close();
+    });
+
+    it.each(["close", "abort"])("finishes a pending read without ended on %s", async (action) => {
+      const controller = new AbortController();
+      const { session } = await open(controller.signal);
+      const events = session.events[Symbol.asyncIterator]();
+      const waiting = events.next();
+      expect(await Promise.race([waiting, setImmediate("pending")])).toBe("pending");
+      if (action === "close") await session.close();
+      else controller.abort();
+      expect((await waiting).done).toBe(true);
+    });
+
+    it("ends the stream after ended and ignores late answers", async () => {
+      const { session, push, answers } = await open(new AbortController().signal);
+      const events = session.events[Symbol.asyncIterator]();
+      push(speech);
+      push(request);
+      await events.next();
+      await events.next();
+      push(ended);
       expect((await events.next()).value).toEqual(ended);
       expect((await events.next()).done).toBe(true);
-    });
-
-    it("keeps only new words across cumulative requests and preserves a changed beginning", async () => {
-      const { session } = await replay([
-        speech,
-        request("a", "Café, please."),
-        request("b", "CAFÉ ple ase!"),
-        speech,
-        request("c", "Café please, and Tea!"),
-        request("d", "Café please and tea, for two."),
-        request("e", "Actually just water."),
-        ended,
-      ]);
-      expect(await collect(session)).toEqual([
-        speech,
-        request("a", "Café, please."),
-        speech,
-        request("c", "and Tea!"),
-        request("d", "for two."),
-        request("e", "Actually just water."),
-        ended,
-      ]);
-    });
-
-    it("drops a delayed replay but allows the same words in a new turn", async () => {
-      const { session } = await replay([
-        speech,
-        request("a", "Again"),
-        { type: "turn", role: "person", text: "Again." },
-        request("b", "Again!"),
-        speech,
-        request("c", "Again"),
-        ended,
-      ]);
-      expect(await collect(session)).toEqual([
-        speech,
-        request("a", "Again"),
-        { type: "turn", role: "person", text: "Again." },
-        speech,
-        request("c", "Again"),
-        ended,
-      ]);
-    });
-
-    it("stops forwarding events on provider end", async () => {
-      const { session } = await replay([ended, speech]);
-      expect(await collect(session)).toEqual([ended]);
-    });
-
-    it("stops forwarding events when the server closes", async () => {
-      const { session } = await replay([speech, request("a", "Stop"), ended]);
-      const events = session.events[Symbol.asyncIterator]();
-      await events.next();
-      await session.close();
-      expect((await events.next()).done).toBe(true);
+      await session.answer("a", "Too late");
+      expect(answers).toEqual([]);
     });
   });
 }

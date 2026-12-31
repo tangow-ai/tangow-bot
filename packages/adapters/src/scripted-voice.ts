@@ -30,53 +30,60 @@ export const SCRIPTED_VOICE_CATALOG_ENTRY = {
 
 export class ScriptedVoiceProvider implements VoiceProvider {
   constructor(
-    private readonly script: readonly LiveVoiceEvent[] = [],
+    private readonly onOpen?: (push: (event: LiveVoiceEvent) => void) => void,
     private readonly onAnswer?: (id: string, text: string) => void,
   ) {}
 
   async openLiveSession(
     _request: LiveVoiceRequest,
-    context: AdapterContext,
+    { signal }: AdapterContext,
   ): Promise<LiveVoiceSession> {
-    const { script, onAnswer } = this;
+    const { onAnswer } = this;
     let closed = false;
+    const queue: LiveVoiceEvent[] = [];
+    let wake: (() => void) | undefined;
+
+    function close() {
+      closed = true;
+      signal.removeEventListener("abort", close);
+      wake?.();
+    }
+
+    function push(event: LiveVoiceEvent) {
+      if (closed) return;
+      queue.push(event);
+      wake?.();
+    }
+
     async function* play() {
-      let previous: string[] = [];
-      let personTurnEnded = false;
-      for (const event of script) {
-        if (closed || context.signal.aborted) return;
-        if (event.type === "ended") {
-          closed = true;
-          yield event;
-          return;
+      while (!closed) {
+        const event = queue.shift();
+        if (!event) {
+          await new Promise<void>((resolve) => {
+            wake = resolve;
+          });
+          wake = undefined;
+          continue;
         }
-        if (event.type === "turn" && event.role === "person") personTurnEnded = true;
-        if (event.type === "speech" && personTurnEnded) {
-          previous = [];
-          personTurnEnded = false;
-        }
-        if (event.type === "request") {
-          const characters = [...event.text.matchAll(/[^\p{P}\s]/gu)];
-          const words = characters.map(([char]) => char.toLowerCase());
-          if (!words.length) continue;
-          const cumulative = previous.every((char, index) => words[index] === char);
-          if (cumulative && words.length === previous.length) continue;
-          const start = cumulative && previous.length ? characters[previous.length]?.index : 0;
-          previous = words;
-          yield { ...event, text: event.text.slice(start) };
-        } else {
-          yield event;
-        }
+        if (event.type === "ended") close();
+        yield event;
       }
     }
+
+    if (signal.aborted) close();
+    else {
+      signal.addEventListener("abort", close);
+      this.onOpen?.(push);
+    }
+
     return {
       sdpAnswer: "scripted-answer",
       events: play(),
       async answer(id, text) {
-        if (!closed && !context.signal.aborted) onAnswer?.(id, text);
+        if (!closed) onAnswer?.(id, text);
       },
       async close() {
-        closed = true;
+        close();
       },
     };
   }

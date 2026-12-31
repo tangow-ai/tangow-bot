@@ -394,6 +394,11 @@ export type LiveVoiceEvent =
   | { type: "turn"; role: "person" | "voice"; text: string }
   | { type: "ended"; reason: string };
 
+/**
+ * The context signal covers opening and the whole session. Abort and close finish pending
+ * reads without emitting ended. After any end, answers are ignored. Each request carries
+ * only the person's newly transcribed words.
+ */
 export interface LiveVoiceSession {
   sdpAnswer: string;
   events: AsyncIterable<LiveVoiceEvent>;
