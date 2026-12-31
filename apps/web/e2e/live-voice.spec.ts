@@ -235,11 +235,12 @@ async function expectPillClear(page: Page, where: string) {
   expect(nearest.gap, `${where}: ${nearest.name}`).toBeGreaterThanOrEqual(16);
   const title = page.getByTestId("bot-settings-trigger").locator("span");
   if (!(await title.isVisible())) return;
+  const room = page.viewportSize()!.width < 768 ? 160 : 240;
   const { full, shown } = await title.evaluate((name) => ({
     full: name.scrollWidth,
     shown: name.clientWidth,
   }));
-  expect(shown, `${where}: the title`).toBeGreaterThanOrEqual(Math.min(full, 160));
+  expect(shown, `${where}: the title`).toBeGreaterThanOrEqual(Math.min(full, room));
 }
 
 test("the voice follows the person out of its conversation and back", async ({
@@ -351,6 +352,9 @@ test("the voice follows the person out of its conversation and back", async ({
   await expect(page.getByPlaceholder(`Message ${other}`)).toBeVisible();
   await expect(disc).toHaveCount(0);
   await expectPillClear(page, "phone, another bot");
+  const composer = (await page.locator('[data-slot="composer-shell"]').boundingBox())!;
+  const wide = (await pill.boundingBox())!;
+  expect([wide.x, wide.width]).toEqual([composer.x, composer.width]);
   await captureBothThemes(page, testInfo, "detached-phone-other-bot");
   await page.getByRole("link", { name: "Back" }).click();
   await page.getByRole("tab", { name: "Your turn" }).click();
@@ -566,8 +570,14 @@ test("the detached pill floats over a scrolled conversation", async ({ page }, t
   await list.getByRole("button", { name: "Ana" }).first().click();
   await expect(page.locator("[data-voice-detached]")).toBeVisible();
   await expect(page.getByText("Line 29:")).toBeVisible();
-  await expectPillClear(page, "scrolled thread");
-  await captureBothThemes(page, testInfo, "detached-scrolled");
+  for (const [width, shot] of [
+    [1440, "detached-scrolled"],
+    [1280, "detached-scrolled-row"],
+  ] as const) {
+    await page.setViewportSize({ width, height: 720 });
+    await expectPillClear(page, `scrolled thread, ${width} wide`);
+    await captureBothThemes(page, testInfo, shot);
+  }
   await page.setViewportSize({ width: 390, height: 844 });
   await expectPillClear(page, "phone, scrolled thread");
   await captureBothThemes(page, testInfo, "detached-phone-scrolled");
