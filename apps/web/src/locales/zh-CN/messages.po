@@ -1718,8 +1718,8 @@ msgid "Could not load update status"
 msgstr "无法加载更新状态"
 
 #: src/pages/ProvidersSettings.tsx:100
-#: src/pages/SpeechServices.tsx:41
-#: src/pages/SpeechServices.tsx:50
+#: src/pages/SpeechServices.tsx:40
+#: src/pages/SpeechServices.tsx:49
 msgid "Could not load voice settings"
 msgstr "无法加载语音设置"
 
@@ -1728,7 +1728,7 @@ msgstr "无法加载语音设置"
 msgid "Could not open your bot"
 msgstr "无法打开你的 Bot"
 
-#: src/pages/SpeechServices.tsx:64
+#: src/pages/SpeechServices.tsx:63
 msgid "Could not play a test clip"
 msgstr "无法播放测试片段"
 
@@ -2629,11 +2629,11 @@ msgstr "请求头"
 msgid "Header name"
 msgstr "请求头名称"
 
-#: src/pages/SpeechServices.tsx:111
+#: src/pages/SpeechServices.tsx:121
 msgid "Hear a sample"
 msgstr "试听"
 
-#: src/pages/SpeechServices.tsx:61
+#: src/pages/SpeechServices.tsx:60
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "你好，这是我朗读回复时的声音。"
 
@@ -2962,7 +2962,7 @@ msgstr "低"
 msgid "Make sure nothing is still running on this computer."
 msgstr "请确认这台电脑上没有仍在运行的任务。"
 
-#: src/components/VoiceServiceRow.tsx:55
+#: src/components/VoiceServiceRow.tsx:53
 msgid "Manage {name}"
 msgstr "管理 {name}"
 
@@ -3649,7 +3649,7 @@ msgstr ""
 msgid "Pin"
 msgstr "置顶"
 
-#: src/pages/SpeechServices.tsx:111
+#: src/pages/SpeechServices.tsx:121
 msgid "Playing…"
 msgstr "播放中…"
 
@@ -4964,8 +4964,8 @@ msgstr "查看、创建和修改你在此空间中的机器人、频道、例程
 #: src/pages/settings-sections.ts:43
 #: src/pages/shell/composer.tsx:424
 #: src/pages/shell/message-view.tsx:380
-#: src/pages/SpeechServices.tsx:92
-#: src/pages/SpeechServices.tsx:94
+#: src/pages/SpeechServices.tsx:95
+#: src/pages/SpeechServices.tsx:105
 msgid "Voice"
 msgstr "语音"
 

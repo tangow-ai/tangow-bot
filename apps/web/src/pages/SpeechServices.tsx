@@ -10,7 +10,6 @@ import { SettingsGroup } from "./bot-page/page-kit";
 import type { ProviderDetail } from "./ProvidersSettings";
 import type { VoiceSetup } from "./VoicePage";
 
-/** The space's service for dictation and reading aloud, and the voice it reads with. */
 export function SpeechServices({
   setup,
   onSave,

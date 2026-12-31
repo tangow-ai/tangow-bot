@@ -3,10 +3,8 @@ import { Button, SettingRow } from "@tangow/ui-web";
 import { Check, Info } from "lucide-react";
 import type { ReactNode } from "react";
 
-/** As tall with one line as with two, so connecting a service does not move the list. */
-const rowHeight = "min-h-15 max-md:min-h-15.5";
+const twoLineHeight = "min-h-15 max-md:min-h-15.5";
 
-/** A service a person can use: one press chooses it, or opens its connection when it has none. */
 export function VoiceServiceRow({
   name,
   detail,
@@ -33,7 +31,7 @@ export function VoiceServiceRow({
         subline={detail}
         value={badge}
         chevron
-        className={rowHeight}
+        className={twoLineHeight}
         onClick={onOpenConnection}
       />
     );
@@ -45,13 +43,13 @@ export function VoiceServiceRow({
         subline={detail}
         aria-pressed={chosen}
         value={chosen ? <Check aria-hidden className="size-4 text-foreground" /> : undefined}
-        className={`${rowHeight} min-w-0 flex-1 active:bg-accent`}
+        className={`${twoLineHeight} min-w-0 flex-1 active:bg-accent`}
         onClick={onChoose}
       />
       <Button
         variant="roundIcon"
         size="roundIcon"
-        className="me-1 max-md:me-0.5 max-md:size-11"
+        className="me-0.75 max-md:me-0.5 max-md:size-11"
         aria-label={t`Manage ${name}`}
         onClick={onOpenConnection}
       >

@@ -1718,8 +1718,8 @@ msgid "Could not load update status"
 msgstr "अपडेट स्थिति लोड नहीं हो सकी"
 
 #: src/pages/ProvidersSettings.tsx:100
-#: src/pages/SpeechServices.tsx:41
-#: src/pages/SpeechServices.tsx:50
+#: src/pages/SpeechServices.tsx:40
+#: src/pages/SpeechServices.tsx:49
 msgid "Could not load voice settings"
 msgstr "आवाज़ सेटिंग्स लोड नहीं हो सकीं"
 
@@ -1728,7 +1728,7 @@ msgstr "आवाज़ सेटिंग्स लोड नहीं हो �
 msgid "Could not open your bot"
 msgstr "आपका बॉट नहीं खुल सका"
 
-#: src/pages/SpeechServices.tsx:64
+#: src/pages/SpeechServices.tsx:63
 msgid "Could not play a test clip"
 msgstr "टेस्ट क्लिप नहीं चलाई जा सकी"
 
@@ -2629,11 +2629,11 @@ msgstr "हेडर"
 msgid "Header name"
 msgstr "हेडर नाम"
 
-#: src/pages/SpeechServices.tsx:111
+#: src/pages/SpeechServices.tsx:121
 msgid "Hear a sample"
 msgstr "एक नमूना सुनें"
 
-#: src/pages/SpeechServices.tsx:61
+#: src/pages/SpeechServices.tsx:60
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "नमस्ते, उत्तर पढ़कर सुनाते समय मेरी आवाज़ ऐसी होगी।"
 
@@ -2962,7 +2962,7 @@ msgstr "निम्न"
 msgid "Make sure nothing is still running on this computer."
 msgstr "सुनिश्चित करें कि इस कंप्यूटर पर कुछ भी चल नहीं रहा है।"
 
-#: src/components/VoiceServiceRow.tsx:55
+#: src/components/VoiceServiceRow.tsx:53
 msgid "Manage {name}"
 msgstr "{name} प्रबंधित करें"
 
@@ -3649,7 +3649,7 @@ msgstr ""
 msgid "Pin"
 msgstr "पिन करें"
 
-#: src/pages/SpeechServices.tsx:111
+#: src/pages/SpeechServices.tsx:121
 msgid "Playing…"
 msgstr "प्ले हो रहा है…"
 
@@ -4964,8 +4964,8 @@ msgstr "इस स्पेस में आपके बॉट, चैनल, �
 #: src/pages/settings-sections.ts:43
 #: src/pages/shell/composer.tsx:424
 #: src/pages/shell/message-view.tsx:380
-#: src/pages/SpeechServices.tsx:92
-#: src/pages/SpeechServices.tsx:94
+#: src/pages/SpeechServices.tsx:95
+#: src/pages/SpeechServices.tsx:105
 msgid "Voice"
 msgstr "आवाज़"
 

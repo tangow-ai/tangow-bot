@@ -1718,8 +1718,8 @@ msgid "Could not load update status"
 msgstr "No se pudo cargar el estado de actualización"
 
 #: src/pages/ProvidersSettings.tsx:100
-#: src/pages/SpeechServices.tsx:41
-#: src/pages/SpeechServices.tsx:50
+#: src/pages/SpeechServices.tsx:40
+#: src/pages/SpeechServices.tsx:49
 msgid "Could not load voice settings"
 msgstr "No se pudo cargar la configuración de voz"
 
@@ -1728,7 +1728,7 @@ msgstr "No se pudo cargar la configuración de voz"
 msgid "Could not open your bot"
 msgstr "No se pudo abrir tu bot"
 
-#: src/pages/SpeechServices.tsx:64
+#: src/pages/SpeechServices.tsx:63
 msgid "Could not play a test clip"
 msgstr "No se pudo reproducir un clip de prueba"
 
@@ -2629,11 +2629,11 @@ msgstr "Encabezado"
 msgid "Header name"
 msgstr "Nombre del encabezado"
 
-#: src/pages/SpeechServices.tsx:111
+#: src/pages/SpeechServices.tsx:121
 msgid "Hear a sample"
 msgstr "Escuchar una muestra"
 
-#: src/pages/SpeechServices.tsx:61
+#: src/pages/SpeechServices.tsx:60
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "Hola, así sonaré cuando lea las respuestas en voz alta."
 
@@ -2962,7 +2962,7 @@ msgstr "Bajo"
 msgid "Make sure nothing is still running on this computer."
 msgstr "Asegúrate de que no quede nada en ejecución en este ordenador."
 
-#: src/components/VoiceServiceRow.tsx:55
+#: src/components/VoiceServiceRow.tsx:53
 msgid "Manage {name}"
 msgstr "Gestionar {name}"
 
@@ -3649,7 +3649,7 @@ msgstr ""
 msgid "Pin"
 msgstr "Fijar"
 
-#: src/pages/SpeechServices.tsx:111
+#: src/pages/SpeechServices.tsx:121
 msgid "Playing…"
 msgstr "Reproduciendo…"
 
@@ -4964,8 +4964,8 @@ msgstr "Ver, crear y editar tus bots, canales, rutinas y habilidades en este esp
 #: src/pages/settings-sections.ts:43
 #: src/pages/shell/composer.tsx:424
 #: src/pages/shell/message-view.tsx:380
-#: src/pages/SpeechServices.tsx:92
-#: src/pages/SpeechServices.tsx:94
+#: src/pages/SpeechServices.tsx:95
+#: src/pages/SpeechServices.tsx:105
 msgid "Voice"
 msgstr "Voz"
 
