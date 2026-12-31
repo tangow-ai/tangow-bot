@@ -25,7 +25,7 @@ export const VOICE_CATALOG = [
     name: "OpenAI",
     description: "Simple TTS plus Whisper-class transcription. Reuse an OpenAI key.",
     transcribe: true,
-    live: { subscription: CODEX_CONNECTION_PROVIDER },
+    live: { name: "ChatGPT", recommended: true, subscription: CODEX_CONNECTION_PROVIDER },
   },
   {
     id: "cartesia",
@@ -41,11 +41,11 @@ export const VOICE_CATALOG = [
   },
   {
     id: "gemini",
-    name: "Gemini",
+    name: "Google Gemini",
     description: "Live voice only.",
     transcribe: false,
     synthesize: false,
-    live: { key: true, relay: true },
+    live: { name: "Google Gemini", relay: true },
   },
 ] as const;
 
@@ -60,8 +60,7 @@ export function scriptedVoiceEnabled() {
 
 type ServerVoiceCatalogEntry = VoiceCatalogEntry & {
   id: VoiceProviderId;
-  /** What opens a live session: the person's voice key, or their sign-in with a model provider. */
-  live?: ({ key: true; subscription?: never } | { key?: never; subscription: string }) & {
+  live?: {
     /** The app carries the provider's messages, on a data channel. */
     relay?: true;
   };

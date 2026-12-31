@@ -230,7 +230,7 @@ Today the last key saved becomes the default for dictation and read-aloud. Gemin
 - The web and mobile screens that choose a voice leave out such a provider. Connections stops labelling it "Speak only".
 - `verify` reads the list of models with the key. A key is saved only if the list holds the live model. Otherwise the person reads the existing "That key was rejected."
 - `findLiveVoice` stops reading the default. It returns the subscription that the catalog names, or else the newest key whose provider is live by key.
-- The entry is `{ id: "gemini", name: "Gemini", description, transcribe: false, synthesize: false, live: { key: true, relay: true } }`.
+- The entry is `{ id: "gemini", name: "Google Gemini", description, transcribe: false, synthesize: false, live: { name: "Google Gemini", relay: true } }`.
 
 A person who has only a Gemini key gets `configured: false, live: true`. This is the state that a person with only ChatGPT already has, so the app keeps dictation on the device.
 
@@ -295,7 +295,7 @@ All of it is in `voice-loop.ts`. No contract, copy or route changes. A request s
 
 ### Plan for slice 6
 
-**The entry.** `voice-factory.ts` gains the entry of section 4 and builds `GeminiVoiceProvider`. The server already keeps `live` out of what the app reads. The Connections screen lists the entry from the catalog, with its name, "Gemini", and no other new text. The contract requires a description, but no screen shows it.
+**The entry.** `voice-factory.ts` gains the entry of section 4 and builds `GeminiVoiceProvider`. The app reads `live`, without `relay`. The Connections screen lists the entry from the catalog, with its name, "Google Gemini", and "Voice mode" under it. The contract requires a description, but no screen shows it.
 
 **The offer.** An offer has audio, plus exactly one data channel if the provider relays, and nothing else. A tab loaded before slice 5 would otherwise open a voice that the bot does not hear. It now gets a refusal and shows "Resume", as for any lost session. Reloading the page fixes it.
 

@@ -6,12 +6,15 @@ import type { MissingModelAccount } from "@tangow/core";
 import { connectedFirst } from "@tangow/core";
 import { Button, Field, FieldLabel, Input } from "@tangow/ui-web";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { VoiceProviderUses } from "../components/VoiceProviderUses";
 import { harnessAuth, rpc } from "../lib/rpc";
 import { ModelDetail } from "./model-settings/model-detail";
 import { useModelSettings } from "./model-settings/use-model-settings";
 
+type ProviderRow = "claude" | `model:${string}` | `voice:${string}`;
+
 /** A provider pushed over the list at phone width: `key` names the row that opened it. */
-export type ProviderDetail = { key: string; title: string };
+export type ProviderDetail = { key: ProviderRow; title: string };
 
 /** The row a model's missing account opens: the Claude sign-in, else its provider. */
 export function providerDetailOf(
@@ -24,6 +27,12 @@ export function providerDetailOf(
   };
 }
 
+function splitRow(row?: ProviderRow): ["claude" | "model" | "voice", string?] {
+  if (!row) return ["model"];
+  if (row === "claude") return ["claude"];
+  return row.startsWith("voice:") ? ["voice", row.slice(6)] : ["model", row.slice(6)];
+}
+
 /**
  * Model and voice keys belong to the account: the same keys serve every space.
  * When `stacked` (phone width) the list and the chosen provider are separate pages,
@@ -31,31 +40,32 @@ export function providerDetailOf(
  */
 export function ProvidersSettings({
   onBusyChange,
-  initialProvider,
+  initialRow,
   stacked = false,
   detailOpen = false,
   onOpenDetail,
 }: {
   onBusyChange?: (busy: boolean) => void;
-  /** Opens on this provider's row, `claude-code` being the Claude sign-in. */
-  initialProvider?: string;
+  initialRow?: ProviderRow;
   stacked?: boolean;
   detailOpen?: boolean;
   onOpenDetail?: (detail: ProviderDetail) => void;
 }) {
   const { t } = useLingui();
   const rootRef = useRef<HTMLDivElement>(null);
-  const claudeFirst = initialProvider === CLAUDE_CODE_PROVIDER;
-  const settings = useModelSettings(claudeFirst ? undefined : initialProvider);
+  const [initialKind, initialId] = splitRow(initialRow);
+  const settings = useModelSettings(initialKind === "model" ? initialId : undefined);
   const { providerQuery, setProviderQuery, filteredGroups, provider, chooseProvider } = settings;
   const auth = useHarnessAuth(settings.me?.userId, harnessAuth, (url) =>
     window.open(url, "_blank", "noopener,noreferrer"),
   );
   const apiKeyId = useId();
-  const [kind, setKind] = useState<"model" | "voice" | "claude">(claudeFirst ? "claude" : "model");
+  const [kind, setKind] = useState(initialKind);
   const [voiceCatalog, setVoiceCatalog] = useState<VoiceCatalogEntry[]>([]);
   const [voiceCredentials, setVoiceCredentials] = useState<VoiceCredential[]>([]);
-  const [voiceProvider, setVoiceProvider] = useState("");
+  const [voiceProvider, setVoiceProvider] = useState(
+    initialKind === "voice" ? initialId : undefined,
+  );
   const [apiKey, setApiKey] = useState("");
   const [pending, setPending] = useState<"connect" | "disconnect" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -206,9 +216,11 @@ export function ProvidersSettings({
                   className={rowClass(kind === "model" && group.id === provider)}
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] text-foreground">{group.name}</span>
+                    <span className="block truncate text-row-name text-foreground">
+                      {group.name}
+                    </span>
                     {group.id !== "anthropic" ? (
-                      <span className="mt-0.5 block text-[12px] text-muted-foreground/80">
+                      <span className="block text-row-status text-muted-foreground">
                         <Plural value={group.entries.length} one="# model" other="# models" />
                       </span>
                     ) : null}
@@ -256,21 +268,15 @@ export function ProvidersSettings({
                       className={rowClass(kind === "voice" && entry.id === voiceProvider)}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px] text-foreground">
+                        <span className="block truncate text-row-name text-foreground">
                           {entry.name}
                         </span>
-                        {entry.synthesize === false ? null : (
-                          <span className="mt-0.5 block text-[12px] text-muted-foreground/80">
-                            {entry.transcribe ? (
-                              <Trans>Speak + transcribe</Trans>
-                            ) : (
-                              <Trans>Speak only</Trans>
-                            )}
-                          </span>
-                        )}
+                        <span className="block text-row-status text-muted-foreground">
+                          <VoiceProviderUses entry={entry} />
+                        </span>
                       </span>
                       {entry.connected ? (
-                        <span className="text-[12px] text-success">
+                        <span className="text-meta text-success">
                           <Trans>Connected</Trans>
                         </span>
                       ) : null}

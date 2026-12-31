@@ -144,3 +144,15 @@ it.each([
   await connect("openai");
   await expect(voice.setLive({ provider })).rejects.toMatchObject({ code: "BAD_REQUEST" });
 });
+
+it("tells the app what opens each live service, and keeps the relay to the server", async () => {
+  const { voice } = await setup();
+  const live = new Map((await voice.catalog()).map((entry) => [entry.id, entry.live]));
+  expect(live.get("openai")).toEqual({
+    name: "ChatGPT",
+    recommended: true,
+    subscription: "openai-codex",
+  });
+  expect(live.get("gemini")).toEqual({ name: "Google Gemini" });
+  expect(live.get("cartesia")).toBeUndefined();
+});

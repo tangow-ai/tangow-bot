@@ -497,7 +497,7 @@ test("a key saved in Connections opens a voice that the app carries to the bot a
   await settings.getByPlaceholder("Paste your API key").fill("fake-relay-voice-key");
   await settings.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(providers.getByText("Connected", { exact: true })).toBeVisible();
-  const gemini = providers.getByRole("button", { name: "Gemini", exact: true });
+  const gemini = providers.getByRole("button", { name: "Google Gemini Voice mode", exact: true });
   await gemini.scrollIntoViewIfNeeded();
   await captureBothThemes(page, testInfo, "providers-gemini");
   await page.setViewportSize({ width: 390, height: 844 });
