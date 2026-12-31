@@ -147,6 +147,7 @@ async function conversation(
   const { deps, prisma, bot, actor, owner } = data ?? (await setup());
   const answers: [string, string][] = [];
   const handled: unknown[] = [];
+  const taken: LiveVoiceEvent[] = [];
   let follows = 0;
   const follow = deps.events.follow;
   deps.events.follow = async function* (...args) {
@@ -172,6 +173,13 @@ async function conversation(
     );
     return {
       ...session,
+      events: (async function* () {
+        for await (const event of session.events) {
+          yield event;
+          // The loop asks for the next event only once it is done with this one.
+          taken.push(event);
+        }
+      })(),
       async answer(id, text) {
         answers.push([id, text]);
         await spoken;
@@ -285,6 +293,7 @@ async function conversation(
     finish,
     ask,
     answers,
+    taken,
     push,
     controller,
     prisma,
@@ -371,6 +380,25 @@ it("never writes or repeats a spoken secret while a card waits", async () => {
   expect(await written()).toEqual([["user.message", "Check my list"]]);
 });
 
+it("forgets a secret said aloud even when its card closes before the voice replies", async () => {
+  const data = await conversation();
+  const { owner, bot, ask, heard, replied, written, taken, prisma } = data;
+  const run = await owner.seedRun(bot, { status: "running" });
+  await ask(run.id, { kind: "ask", input: "secret", purpose: "password", text: "Password" });
+  heard("aloud", "private input");
+  await vi.waitFor(() => expect(taken).toContainEqual(expect.objectContaining({ type: "turn" })));
+  await prisma.run.update({ where: { id: run.id }, data: { status: "running" } });
+  replied("You said private input.");
+  heard("thanks", "Thanks.");
+  replied("Goodbye.");
+  await vi.waitFor(async () =>
+    expect(await written()).toEqual([
+      ["user.message", "Thanks."],
+      ["bot.text", "Goodbye."],
+    ]),
+  );
+});
+
 it("writes an exchange without a request once, without a run or an unread mark", async () => {
   const { heard, replied, written, prisma, bot } = await conversation();
   heard("rome", "What is the capital of Italy?");
@@ -430,21 +458,42 @@ it("writes the first half of a sentence before the request that holds the second
   ]);
 });
 
-it("keeps the words of a request that a waiting card refused, and leaves the card alone", async () => {
-  const { owner, bot, ask, request, heard, replied, written, prisma } = await conversation();
-  const run = await owner.seedRun(bot, { status: "running" });
-  await ask(run.id, { kind: "ask", text: "Which day?", status: "pending" });
-  request("day", "Tuesday");
-  heard("day", "Tuesday.");
-  replied("Please answer on the screen.");
-  await vi.waitFor(async () =>
-    expect(await written()).toEqual([
-      ["user.message", "Tuesday."],
-      ["bot.text", "Please answer on the screen."],
-    ]),
-  );
-  expect((await latestRunAsk(prisma, run.id))?.block.status).toBe("pending");
-  expect(await prisma.run.findMany()).toMatchObject([{ id: run.id, status: "waiting_input" }]);
+it.each(["before", "after"])(
+  "keeps the words of a request refused by a card %s its turn ends, and leaves the card alone",
+  async (order) => {
+    const { owner, bot, ask, request, heard, replied, written, prisma } = await conversation();
+    const run = await owner.seedRun(bot, { status: "running" });
+    await ask(run.id, { kind: "ask", text: "Which day?", status: "pending" });
+    if (order === "after") heard("day", "Tuesday.");
+    request("day", "Tuesday");
+    if (order === "before") heard("day", "Tuesday.");
+    replied("Please answer on the screen.");
+    await vi.waitFor(async () =>
+      expect(await written()).toEqual([
+        ["user.message", "Tuesday."],
+        ["bot.text", "Please answer on the screen."],
+      ]),
+    );
+    expect((await latestRunAsk(prisma, run.id))?.block.status).toBe("pending");
+    expect(await prisma.run.findMany()).toMatchObject([{ id: run.id, status: "waiting_input" }]);
+  },
+);
+
+it("keeps the words of a request whose send fails after the session closed", async () => {
+  let refuse!: () => void;
+  const send = vi.fn(async () => {
+    await new Promise<void>((resolve) => {
+      refuse = resolve;
+    });
+    throw new Error("Refused");
+  });
+  const { heard, request, written, controller } = await conversation(undefined, send);
+  heard("call", "Call Ana.");
+  request("call", "Call Ana");
+  await vi.waitFor(() => expect(send).toHaveBeenCalled());
+  controller.abort();
+  refuse();
+  await vi.waitFor(async () => expect(await written()).toEqual([["user.message", "Call Ana."]]));
 });
 
 it("gives a hostile spoken reply to the bot as escaped data, never as its own words", async () => {
