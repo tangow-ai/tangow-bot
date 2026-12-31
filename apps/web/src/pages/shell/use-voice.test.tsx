@@ -96,12 +96,12 @@ const logs = (...entries: ReturnType<typeof entry>[]) => ({
 const askedLive = follow(read([]), starts("run"), logs(ask(1, "run", "secret")));
 const askedBeforeRead = read([ask(1, "run", "secret")], "run");
 
-function roster(status: string, ...inputs: ("secret" | "text")[]) {
-  const pending = inputs.map((input) => ({
-    botId: "A",
-    groupId: null,
-    card: { kind: "ask", text: "Which?", input, status: "pending" },
-  }));
+function pendingCard(input: "secret" | "text", from: { botId?: string; groupId?: string } = {}) {
+  const card = { kind: "ask", text: "Which?", input, status: "pending" };
+  return { botId: "A", groupId: null, card, ...from };
+}
+
+function roster(status: string, ...pending: ReturnType<typeof pendingCard>[]) {
   return { spaces: [{ bots: [{ id: "A", status }], pending }] as unknown as Space[] };
 }
 
@@ -233,6 +233,22 @@ describe("voice mode", () => {
     expect(onRefused).not.toHaveBeenCalled();
   });
 
+  it("pauses, and says nothing elsewhere, when refused after the person left", async () => {
+    await show();
+    const { opened, onRefused } = await start();
+    await show({ active: { ...OWN, id: "B" } });
+    await act(async () => opened.onEnd({ reason: "microphone", message: "Permission denied" }));
+    expect(voice.live?.phase).toBe("paused");
+    expect(onRefused).not.toHaveBeenCalled();
+  });
+
+  it("goes on with a bot just created, that no space lists yet", async () => {
+    await show({ bots: ["B"] });
+    await start();
+    expect(voice.live?.bot).toMatchObject({ id: "A" });
+    expect(live.close).not.toHaveBeenCalled();
+  });
+
   it("ends when its bot is gone", async () => {
     await show();
     await start();
@@ -242,10 +258,24 @@ describe("voice mode", () => {
   });
 
   it.each([
-    ["a secret", roster("waiting_input", "secret"), "held"],
-    ["a secret beside a plain question", roster("waiting_input", "text", "secret"), "held"],
+    ["a secret", roster("waiting_input", pendingCard("secret")), "held"],
+    [
+      "a secret beside a plain question",
+      roster("waiting_input", pendingCard("text"), pendingCard("secret")),
+      "held",
+    ],
     ["a card not listed yet", roster("waiting_input"), "held"],
-    ["a plain question", roster("waiting_input", "text"), "open"],
+    [
+      "a card not listed yet, beside a question in a group",
+      roster("waiting_input", pendingCard("text", { groupId: "G" })),
+      "held",
+    ],
+    ["a plain question", roster("waiting_input", pendingCard("text")), "open"],
+    [
+      "nothing while another bot asks",
+      roster("idle", pendingCard("secret", { botId: "B" })),
+      "open",
+    ],
     ["nothing", roster("working"), "open"],
   ])("away from a bot that waits on %s", async (_what, answer, microphone) => {
     await show();
@@ -254,6 +284,26 @@ describe("voice mode", () => {
     await show({ active: { ...OWN, id: "B" } });
     expect(voice.live?.microphone).toBe(microphone);
     expect(live.setMicrophone).toHaveBeenLastCalledWith(microphone === "open");
+  });
+
+  it.each([
+    ["ends", () => act(async () => voice.live?.end())],
+    ["is back in its conversation", () => show({ active: OWN })],
+  ])("reads what the bot waits on every three seconds, until the voice %s", async (_when, stop) => {
+    vi.useFakeTimers();
+    try {
+      await show();
+      await start();
+      expect(listSpaces).not.toHaveBeenCalled();
+      await show({ active: { ...OWN, id: "B" } });
+      await act(async () => vi.advanceTimersByTimeAsync(3_000));
+      expect(listSpaces).toHaveBeenCalledTimes(2);
+      await stop();
+      await act(async () => vi.advanceTimersByTimeAsync(9_000));
+      expect(listSpaces).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps the microphone closed after leaving, until a read says the secret is answered", async () => {

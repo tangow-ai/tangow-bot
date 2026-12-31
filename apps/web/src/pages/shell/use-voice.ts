@@ -38,12 +38,14 @@ export function useVoice({
   /** Another page of the shell stands in the conversation's place. */
   away: boolean;
 }) {
-  const { active, activeBotId, inGroup, spaces } = roster;
+  const { active, activeBotId, bots, inGroup, spaces } = roster;
   const [mode, setMode] = useState<VoiceMode>({ kind: "off" });
   const session = useRef<ReturnType<typeof openLiveVoice> | null>(null);
   const [muted, setMuted] = useState(false);
   const liveBot = mode.kind === "live" ? mode.bot : null;
-  const voiceBot = spaces.flatMap((space) => space.bots).find((bot) => bot.id === liveBot?.id);
+  const voiceBot = [...spaces.flatMap((space) => space.bots), ...bots].find(
+    (bot) => bot.id === liveBot?.id,
+  );
   const detached = liveBot !== null && (away || inGroup || active?.id !== liveBot.id);
   const detachedRef = useRef(detached);
   detachedRef.current = detached;

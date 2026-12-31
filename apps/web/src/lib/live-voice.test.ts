@@ -185,7 +185,10 @@ describe("live voice session", () => {
     const { onReady, onEnd } = await openReady();
 
     expect(peer.addTrack).toHaveBeenCalledWith(track, expect.anything());
-    expect(live.mock.calls[0]?.[0]).toEqual({ botId: "bot", sdpOffer: "offer with candidates" });
+    expect(live).toHaveBeenCalledExactlyOnceWith(
+      { botId: "bot", sdpOffer: "offer with candidates" },
+      expect.objectContaining({ context: { spaceId: "space" } }),
+    );
     expect(peer.setRemoteDescription).toHaveBeenCalledWith({ type: "answer", sdp: "answer" });
     expect(onReady).toHaveBeenCalledOnce();
 
