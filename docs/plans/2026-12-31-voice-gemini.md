@@ -291,7 +291,7 @@ All of it is in `voice-loop.ts`. No contract, copy or route changes. A request s
 - One weakness grows a little. The loop takes any turn of the voice after a card appears as the announcement of that card. If the voice is still saying this sentence when the card appears, a quick "no" could refuse a card that the person has not heard. Waiting phrases already allow this. Check it with a microphone.
 - A message sent without a run does not happen here. Only a group message can wake no bot, and a voice session is with one bot.
 
-**A turn dropped for a secret is refused.** The loop keeps the id of the last turn that it dropped. A request takes the last finished sentence, so one id is enough and takes no growing memory. A request with that id sends and writes nothing, and gets "The message was not sent, because it may contain a secret." This holds for every provider. OpenAI's request comes before its turn, so it does not meet this case.
+**A turn dropped for a secret is refused.** The loop keeps the id of the last turn that it dropped. A request takes the last finished sentence, so one id is enough and takes no growing memory. A request with that id sends and writes nothing, and gets "The message was not sent, because it may contain a secret." Like any request, it takes the announced card, so a later "no" cannot refuse a card from before it. This holds for every provider. OpenAI's request comes before its turn, so it does not meet this case.
 
 **The held sentences have a limit together.** They hold at most 20,000 characters, ids included, or one sentence alone. When a new sentence would pass it, the loop first writes the ones that it holds, without a reply. As with every such write, the words are lost if a secret card waits or the database fails.
 
