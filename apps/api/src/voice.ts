@@ -8,6 +8,7 @@ import {
   MAX_SPEAK_CHARS,
   MAX_TRANSCRIBE_BYTES,
   NoVoiceConfigured,
+  scriptedVoiceEnabled,
   voiceCatalogEntry,
 } from "@tangow/adapters";
 import type { Actor, VoiceCredential, VoiceStatus } from "@tangow/contracts";
@@ -52,12 +53,18 @@ export function catalogEntry(provider: string) {
   return voiceCatalogEntry(provider);
 }
 
+/** Scripted is the only live provider so far, and only for a person who selected it. */
+export function liveVoiceAvailable(cred: { provider: string } | null): boolean {
+  return cred?.provider === "scripted" && scriptedVoiceEnabled();
+}
+
 export function toVoiceStatus(cred: { provider: string; voiceId: string } | null): VoiceStatus {
   const entry = cred ? catalogEntry(cred.provider) : undefined;
   return {
     configured: Boolean(cred),
     ready: Boolean(cred?.voiceId),
     transcribe: Boolean(entry?.transcribe && cred),
+    live: liveVoiceAvailable(cred),
     provider: cred?.provider ?? null,
     voiceId: cred?.voiceId ?? "",
   };

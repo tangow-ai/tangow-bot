@@ -17,6 +17,7 @@ describe("toVoiceStatus", () => {
       configured: true,
       ready: false,
       transcribe: true,
+      live: false,
       provider: "elevenlabs",
       voiceId: "",
     });
@@ -32,6 +33,7 @@ describe("toVoiceStatus", () => {
       configured: false,
       ready: false,
       transcribe: false,
+      live: false,
       provider: null,
       voiceId: "",
     });
