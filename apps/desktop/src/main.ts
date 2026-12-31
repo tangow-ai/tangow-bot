@@ -1066,7 +1066,9 @@ app.whenReady().then(async () => {
   const icon = developmentIcon();
   if (process.platform === "darwin" && icon) app.dock?.setIcon(icon);
   installApplicationMenu();
-  tellPageWhenMachineLeaves(powerMonitor, () => mainWindow);
+  tellPageWhenMachineLeaves(powerMonitor, () =>
+    mainWindow !== null && !mainWindow.isDestroyed() ? mainWindow : null,
+  );
   const browserAuthAttempts = new Map<string, AbortController>();
   const cancelBrowserAuth = () => {
     for (const attempt of browserAuthAttempts.values()) attempt.abort();
