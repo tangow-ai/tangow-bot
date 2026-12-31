@@ -25,5 +25,5 @@ liveVoiceConformance("ScriptedVoiceProvider", async (signal) => {
       signal,
     },
   );
-  return { session, answers, push: (event) => push(event) };
+  return { session, answers, push: (event) => push(event), disconnected: async () => {} };
 });

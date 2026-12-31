@@ -244,7 +244,7 @@ it.each(["abort", "cancel", "shutdown", "provider", "replace"])(
     if (action === "abort") controller.abort();
     if (action === "cancel") await reader.cancel();
     if (action === "shutdown") await sessions.shutdown();
-    if (action === "provider") push({ type: "ended", reason: "untrusted provider text" });
+    if (action === "provider") push({ type: "ended", reason: "unavailable" });
     if (action === "replace") await (await start()).cancel();
     if (action !== "cancel" && action !== "abort") {
       expect((await reader.read()).value).toEqual({

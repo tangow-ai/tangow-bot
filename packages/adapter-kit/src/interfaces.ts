@@ -392,7 +392,16 @@ export type LiveVoiceEvent =
   | { type: "speech" }
   | { type: "request"; id: string; text: string }
   | { type: "turn"; role: "person" | "voice"; text: string }
-  | { type: "ended"; reason: string };
+  | { type: "ended"; reason: "finished" | "unavailable" };
+
+/** A session that could not open. It never quotes the provider, whose words may be private. */
+export class LiveVoiceError extends Error {
+  /** Without a status, the provider gave no HTTP answer. */
+  constructor(readonly status?: number) {
+    super("Live voice could not open.");
+    this.name = "LiveVoiceError";
+  }
+}
 
 /**
  * The context signal covers opening and the whole session. Abort and close finish pending
