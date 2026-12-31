@@ -211,7 +211,8 @@ it("ends the session of an app that never reads its answers", async () => {
 
 it("takes one data channel, and never video, from an app that relays", async () => {
   const { person } = await setup();
-  const { open } = await person();
+  const { voice, open } = await person();
+  expect(await voice.status()).toMatchObject({ live: true, relay: true });
   for (const offer of [channel, audio + channel + channel, `${audio}m=video 9 RTP/AVP 96\r\n`])
     await expect(open(offer)).rejects.toMatchObject({ code: "BAD_REQUEST" });
   await expect(open()).resolves.toBeDefined();
@@ -219,7 +220,8 @@ it("takes one data channel, and never video, from an app that relays", async () 
 
 it("refuses a data channel for a provider that does not relay", async () => {
   const { person } = await setup("scripted");
-  const { open } = await person();
+  const { voice, open } = await person();
+  expect((await voice.status()).relay).toBeUndefined();
   await expect(open()).rejects.toMatchObject({ code: "BAD_REQUEST" });
   expect((await open(audio)).relayId).toBeUndefined();
 });

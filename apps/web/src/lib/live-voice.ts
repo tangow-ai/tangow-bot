@@ -1,4 +1,5 @@
 import { startLiveVoiceDeadline } from "@tangow/core";
+import { relayLiveVoice } from "./live-voice-relay";
 import { rpc } from "./rpc";
 
 const ICE_GATHERING_LIMIT_MS = 1_000;
@@ -9,18 +10,21 @@ type LiveVoiceEnd = { reason: "lost" } | { reason: "microphone"; message: string
 export function openLiveVoice({
   botId,
   spaceId,
+  relays,
   onReady,
   onEnd,
 }: {
   botId: string;
   /** The bot's own space, whichever space the app shows. */
   spaceId: string;
+  relays?: boolean;
   onReady: () => void;
   onEnd: (end: LiveVoiceEnd) => void;
 }) {
   const abort = new AbortController();
   const { signal } = abort;
   const peer = new RTCPeerConnection();
+  const relay = relays ? relayLiveVoice(peer, lost) : undefined;
   const speaker = new Audio();
   speaker.autoplay = true;
   let microphone: MediaStream | undefined;
@@ -98,7 +102,10 @@ export function openLiveVoice({
     )) {
       if (event.type === "ended") return;
       deadline.heartbeat();
+      if (event.type === "relay") relay?.send(event.message);
       if (event.type !== "ready") continue;
+      if (Boolean(event.relayId) !== Boolean(relay)) return;
+      if (event.relayId) relay?.start(event.relayId);
       await peer.setRemoteDescription({ type: "answer", sdp: event.sdpAnswer });
     }
   }

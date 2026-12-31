@@ -1,9 +1,11 @@
 import type { LiveVoiceStreamEvent } from "@tangow/contracts";
+import { LIVE_VOICE_RELAY_MAX_BYTES } from "@tangow/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openLiveVoice } from "./live-voice";
 
 const live = vi.hoisted(() => vi.fn());
-vi.mock("./rpc", () => ({ rpc: { voice: { live } } }));
+const relay = vi.hoisted(() => vi.fn());
+vi.mock("./rpc", () => ({ rpc: { voice: { live, relay } } }));
 
 class FakeTrack extends EventTarget {
   enabled = true;
@@ -17,7 +19,24 @@ class FakeStream {
   }
 }
 
+class FakeChannel extends EventTarget {
+  binaryType = "blob";
+  send = vi.fn();
+  constructor(readonly label = "") {
+    super();
+  }
+
+  says(...messages: (string | Uint8Array)[]) {
+    for (const message of messages) {
+      const text = typeof message === "string";
+      const data = text || this.binaryType === "arraybuffer" ? message : new Blob([]);
+      this.dispatchEvent(Object.assign(new Event("message"), { data }));
+    }
+  }
+}
+
 class FakePeer extends EventTarget {
+  channels: FakeChannel[] = [];
   connectionState = "new";
   iceGatheringState = "new";
   localDescription: { type: string; sdp: string } | null = null;
@@ -30,8 +49,14 @@ class FakePeer extends EventTarget {
     peer = this;
   }
 
+  createDataChannel(label: string) {
+    const channel = new FakeChannel(label);
+    this.channels.push(channel);
+    return channel;
+  }
+
   async setLocalDescription() {
-    this.localDescription = { type: "offer", sdp: "offer" };
+    this.localDescription = { type: "offer", sdp: `offer${this.channels.length || ""}` };
     this.iceGatheringState = "gathering";
   }
 
@@ -57,13 +82,13 @@ let server: ReadableStreamDefaultController<LiveVoiceStreamEvent>;
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
-function open() {
+function open(relays?: boolean) {
   const onReady = vi.fn();
   const onEnd = vi.fn();
   return {
     onReady,
     onEnd,
-    session: openLiveVoice({ botId: "bot", spaceId: "space", onReady, onEnd }),
+    session: openLiveVoice({ botId: "bot", spaceId: "space", relays, onReady, onEnd }),
   };
 }
 
@@ -92,8 +117,25 @@ function expectReleased() {
   expect(live.mock.lastCall?.[1].signal.aborted).toBe(true);
 }
 
+async function openRelayed() {
+  const opened = open(true);
+  await settle();
+  expect(peer.localDescription?.sdp).toBe("offer1");
+  peer.gathered();
+  await settle();
+  server.enqueue({ type: "ready", sdpAnswer: "answer", relayId: "relay" });
+  await settle();
+  const provider = new FakeChannel();
+  peer.dispatchEvent(Object.assign(new Event("datachannel"), { channel: provider }));
+  peer.becomes("connected");
+  return { ...opened, app: peer.channels[0]!, provider };
+}
+
+const relayed = () => relay.mock.calls.map(([input]) => input);
+
 beforeEach(() => {
   vi.useFakeTimers();
+  relay.mockReset().mockResolvedValue({ ok: true });
   track = new FakeTrack();
   sound = new FakeTrack();
   getUserMedia = vi.fn(async () => new FakeStream([track]));
@@ -350,5 +392,127 @@ describe("live voice session", () => {
     expect(track.enabled).toBe(true);
     session.setMicrophone(false);
     expect(track.enabled).toBe(false);
+  });
+});
+
+describe("live voice relay", () => {
+  it("offers no channel to a provider that reaches the server itself", async () => {
+    await openReady();
+    expect(peer.channels).toEqual([]);
+  });
+
+  it("sends the server what the provider says, on either channel, in order and unread", async () => {
+    const { app, provider, onEnd } = await openRelayed();
+    provider.says("not json", new TextEncoder().encode("né"));
+    app.says("");
+    await settle();
+    expect(relayed().flatMap(({ messages }) => messages)).toEqual(["not json", "né", ""]);
+    expect(relayed()[0].relayId).toBe("relay");
+    expect(onEnd).not.toHaveBeenCalled();
+  });
+
+  it("has one call in flight, and sends what arrived meanwhile in the next", async () => {
+    const { provider } = await openRelayed();
+    let answer = (_: { ok: true }) => {};
+    relay.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    provider.says("a");
+    await settle();
+    provider.says("b", "c");
+    await settle();
+    expect(relayed()).toEqual([{ relayId: "relay", messages: ["a"] }]);
+    answer({ ok: true });
+    await settle();
+    expect(relayed().slice(1)).toEqual([{ relayId: "relay", messages: ["b", "c"] }]);
+  });
+
+  it("keeps each call within the server's limit, unless one message is larger alone", async () => {
+    const { provider } = await openRelayed();
+    const said = Array.from({ length: 4_000 }, (_, i) => `${i}${'"é'.repeat(10)}`);
+    const huge = "a".repeat(LIVE_VOICE_RELAY_MAX_BYTES);
+    provider.says(...said, huge, "last");
+    await settle();
+    expect(relayed().flatMap(({ messages }) => messages)).toEqual([...said, huge, "last"]);
+    const calls = relayed().filter(({ messages }) => messages[0] !== huge);
+    expect(calls.length).toBeLessThan(8);
+    for (const input of calls)
+      expect(new TextEncoder().encode(JSON.stringify({ json: input })).byteLength).toBeLessThan(
+        LIVE_VOICE_RELAY_MAX_BYTES,
+      );
+  });
+
+  it("gives the provider what the server says, in order", async () => {
+    const { app, provider } = await openRelayed();
+    for (const message of ["one", "two"]) server.enqueue({ type: "relay", message });
+    await settle();
+    expect(app.send.mock.calls).toEqual([["one"], ["two"]]);
+    expect(provider.send).not.toHaveBeenCalled();
+  });
+
+  it("sends the provider's last words before it ends with the channel", async () => {
+    const { provider, onEnd } = await openRelayed();
+    let answer = (_: { ok: true }) => {};
+    relay.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    provider.says("a");
+    await settle();
+    provider.says("bye");
+    provider.dispatchEvent(new Event("close"));
+    await settle();
+    expect(onEnd).not.toHaveBeenCalled();
+    answer({ ok: true });
+    await settle();
+    expect(relayed().at(-1)).toEqual({ relayId: "relay", messages: ["bye"] });
+    expectReleased();
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ reason: "lost" });
+  });
+
+  type Relayed = Awaited<ReturnType<typeof openRelayed>>;
+  it.each([
+    [
+      "the server refuses a message",
+      ({ provider }: Relayed) => {
+        relay.mockRejectedValueOnce(new Error("refused"));
+        provider.says("a", "b");
+      },
+    ],
+    ["its own channel closes", ({ app }: Relayed) => app.dispatchEvent(new Event("close"))],
+    [
+      "the channel takes no message",
+      ({ app }: Relayed) => {
+        app.send.mockImplementationOnce(() => {
+          throw new DOMException("Not open");
+        });
+        server.enqueue({ type: "relay", message: "one" });
+      },
+    ],
+  ])("releases everything and says so once when %s", async (_cause, cause) => {
+    const opened = await openRelayed();
+    cause(opened);
+    await settle();
+    expectReleased();
+    expect(relay.mock.calls.length).toBeLessThan(2);
+    expect(opened.onEnd).toHaveBeenCalledExactlyOnceWith({ reason: "lost" });
+  });
+
+  it.each([
+    ["the server relays without a channel", false, "relay"],
+    ["the server does not relay", true, undefined],
+  ])("ends rather than stay deaf when %s", async (_, relays, relayId) => {
+    const { onEnd } = open(relays);
+    await settle();
+    peer.gathered();
+    await settle();
+    server.enqueue({ type: "ready", sdpAnswer: "answer", relayId });
+    await settle();
+    expectReleased();
+    expect(peer.setRemoteDescription).not.toHaveBeenCalled();
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ reason: "lost" });
   });
 });

@@ -60,6 +60,10 @@ export function canSpeak(provider: string) {
   return catalogEntry(provider)?.synthesize !== false;
 }
 
+export function relaysLiveVoice(provider: string) {
+  return voiceCatalogEntry(provider)?.live?.relay;
+}
+
 type VoiceScope = Pick<Actor, "userId" | "spaceId">;
 
 /** The live voice a person can open with their own key or sign-in. Reads no secret. */
@@ -108,7 +112,10 @@ export async function loadVoiceStatus(deps: Pick<VoiceDeps, "prisma">, scope: Vo
     findDefaultVoiceCredential(deps.prisma, scope),
     findLiveVoice(deps, scope),
   ]);
-  return toVoiceStatus(cred, live !== null);
+  return {
+    ...toVoiceStatus(cred, live !== null),
+    relay: live ? relaysLiveVoice(live.provider) : undefined,
+  };
 }
 
 export function toVoiceStatus(
