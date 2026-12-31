@@ -111,43 +111,42 @@ html[data-surface="quick-bar"] #root {
   }
 }
 
-/* The voice's pill away from its bot sits in the header's row. Where the title, the pill and the
-   actions do not fit there, it drops to a row of its own. */
+/* The voice's pill away from its bot takes the row under the header. From 54rem of column, the
+   title keeps 160 px beside a full `--space-voice-pill`, and the pill sits in the header's row. */
 [data-voice-detached] {
-  --voice-drop: 0px;
-  --voice-title-width: calc(50% - var(--space-voice-pill) / 2 - 2rem);
-}
-[data-voice-detached="wide"] {
   --voice-drop: var(--space-header);
-  --voice-title-width: none;
-}
-@media (max-width: 1279px) {
-  [data-voice-detached="default"] {
-    --voice-drop: var(--space-header);
-    --voice-title-width: none;
-  }
-}
-@media (max-width: 1023px) {
-  [data-voice-detached] {
-    --voice-drop: var(--space-header);
-    --voice-title-width: none;
-  }
 }
 .rk-voice-place {
-  top: var(--voice-drop);
+  margin-top: var(--voice-drop);
 }
-.rk-clears-voice-pill {
-  max-width: var(--voice-title-width);
+@layer components {
+  .rk-voice-row {
+    display: none;
+  }
+  [data-voice-detached] .rk-voice-row {
+    display: block;
+    height: calc(var(--voice-drop) + 1.25rem);
+  }
 }
-.rk-voice-row {
-  display: none;
+[data-voice-detached] .rk-voice-room .rk-thread-mask {
+  --thread-fade-top-start: calc(60px + var(--space-header));
+  --thread-fade-top-end: calc(84px + var(--space-header));
+  padding-top: var(--thread-fade-top-end);
 }
-[data-voice-detached] .rk-voice-row {
-  display: block;
-  height: calc(var(--voice-drop) + 1.25rem);
+@media (width >= 48rem) {
+  [data-voice-detached] .rk-voice-room {
+    container: voice-room / inline-size;
+  }
 }
-[data-voice-detached] .rk-thread-mask {
-  --thread-fade-top-start: calc(60px + var(--voice-drop));
-  --thread-fade-top-end: calc(84px + var(--voice-drop));
-  padding-top: calc(5.25rem + var(--voice-drop));
+@container voice-room (width >= 54rem) {
+  .rk-voice-room > * {
+    --voice-drop: 0px;
+  }
+  .rk-voice-title {
+    max-width: calc(50% - var(--space-voice-pill) / 2 - 2rem);
+  }
+  [data-voice-detached] .rk-voice-room .rk-thread-mask {
+    --thread-fade-top-start: 64px;
+    --thread-fade-top-end: 112px;
+  }
 }

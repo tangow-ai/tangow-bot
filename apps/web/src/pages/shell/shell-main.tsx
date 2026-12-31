@@ -154,7 +154,7 @@ export function ShellMain({
             ? "hidden"
             : yourTurn === "beside"
               ? "flex-1 lg:m-2 lg:w-panel lg:flex-none xl:w-panel-wide lg:overflow-hidden lg:rounded-pane lg:bg-sheet lg:shadow-sheet"
-              : `flex-1 ${panelOpen ? (panelSize === "wide" ? "lg:pe-panel xl:pe-panel-wide" : "lg:pe-panel") : ""}`
+              : `rk-voice-room flex-1 ${panelOpen ? (panelSize === "wide" ? "lg:pe-panel xl:pe-panel-wide" : "lg:pe-panel") : ""}`
         }`}
       >
         {/* Stays mounted behind a panel that covers it below `lg`, so the composer's
@@ -193,7 +193,6 @@ export function ShellMain({
             disabled={recording}
             onClose={yourTurn === "beside" ? onCloseBeside : undefined}
             liveVoice={voice.live?.detached ? null : voice.live}
-            clearsVoicePill={yourTurn === undefined && Boolean(voice.live?.detached)}
             onResumeVoice={openLiveVoice}
           />
           <div className="mx-auto flex min-h-0 w-full max-w-thread flex-1 flex-col px-3.5">

@@ -43,9 +43,10 @@ Rejected: the session inside a React effect (its resources would follow renders,
 
 `DetachedVoicePill` is drawn once by the shell, over every page: the same avatar, name, bars, microphone and cross. The avatar and name lead back to the conversation, in its own space.
 
-- Wide window: centred in the header's row, without the side panel. A long title stops before it.
-- Phone width, a window under 1024 px, or a panel that leaves too little room: the pill takes the row under it, and the page starts lower.
-- 280 px wide at most, then the name is cut. At least 16 px from other controls.
+- Where the column leaves the conversation's title about 160 px beside it: centred in the header's row. A long title stops before it.
+- Everywhere else, and always at phone width: the row under it, and the page starts lower.
+- It is centred on the column, so its horizontal place follows the list and the panel. It does not move there with an animation yet.
+- 356 px wide at most, about 180 for the name, then the name is cut. At least 16 px from other controls.
 
 ## The desktop window
 
@@ -63,6 +64,11 @@ macOS also reports a window covered by another app as hidden. So on `hide`, the 
 ## Copy
 
 Accessible names "Voice" (existing), "Mute microphone" and "End voice", since icon buttons have no text, and one visible word, "Resume". Without it, a person would think the voice still listens.
+
+## Known limits
+
+- A secret asked while the person is away: the three seconds above. The bot has already told the person to type it on the screen.
+- The macOS quick bar is another window: it still offers dictation during a voice.
 
 ## Still open
 

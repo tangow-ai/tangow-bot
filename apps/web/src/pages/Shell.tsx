@@ -187,8 +187,6 @@ export function ShellPage() {
   });
   const detachedVoice = voice.live?.detached && !covered ? voice.live : null;
   const voiceBot = detachedVoice?.bot;
-  const besideVoice =
-    yourTurn.open && yourTurn.peek ? "wide" : panels.panelOpen ? panels.panelSize : null;
   // The transcript is memoized, so its Needs you card calls the latest openComputer through a ref.
   const openComputerRef = useRef(control.openComputer);
   openComputerRef.current = control.openComputer;
@@ -349,7 +347,7 @@ export function ShellPage() {
     <div
       data-testid="shell-root"
       data-ready={shellReady}
-      data-voice-detached={detachedVoice ? (besideVoice ?? "") : undefined}
+      data-voice-detached={detachedVoice ? "" : undefined}
       className="rk-ambient relative flex h-full min-w-0 overflow-hidden text-foreground/90"
     >
       <ComputerUpdateProgress
@@ -485,7 +483,9 @@ export function ShellPage() {
             bot={voiceBot}
             voice={detachedVoice}
             onReturn={() => sidebar.openSpaceChat(voiceBot.spaceId, `/app/${voiceBot.id}`)}
-            beside={besideVoice}
+            beside={
+              yourTurn.open && yourTurn.peek ? "wide" : panels.panelOpen ? panels.panelSize : null
+            }
           />
         ) : null}
       </div>

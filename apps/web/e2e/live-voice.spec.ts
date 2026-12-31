@@ -244,6 +244,13 @@ function nearestToPill(page: Page) {
 async function expectPillClear(page: Page, where: string) {
   const nearest = await nearestToPill(page);
   expect(nearest.gap, `${where}: ${nearest.name}`).toBeGreaterThanOrEqual(16);
+  const title = page.getByTestId("bot-settings-trigger").locator("span");
+  if (!(await title.isVisible())) return;
+  const { full, shown } = await title.evaluate((name) => ({
+    full: name.scrollWidth,
+    shown: name.clientWidth,
+  }));
+  expect(shown, `${where}: the title`).toBeGreaterThanOrEqual(Math.min(full, 160));
 }
 
 test("the voice follows the person out of its conversation and back", async ({
@@ -255,7 +262,7 @@ test("the voice follows the person out of its conversation and back", async ({
   const name = "Maximilien the Second of Montparnasse";
   await rpc(page, "bots/update", { botId: chief!.id, name });
   await rpc(page, "spaces/create", { name: "Family" });
-  const other = "Quarterly accounting assistant for the Lisbon office";
+  const other = "Quarterly accounting, Lisbon office";
   const otherId = await createNamedBot(page, other);
   await page.goto(`/app/${chief!.id}`);
 
@@ -269,12 +276,16 @@ test("the voice follows the person out of its conversation and back", async ({
   await expect.poll(() => liveVoice(page)).toEqual(listening);
   await expect(detached).toHaveCount(0);
 
-  await list.getByRole("button", { name: other }).click();
+  const row = list.getByRole("button", { name: other });
+  const resting = (await row.boundingBox())!.y;
+  await row.click();
   await expect(detached).toBeVisible();
+  expect((await row.boundingBox())!.y).toBe(resting);
   await expect(page).toHaveURL(new RegExp(otherId));
   await expect(disc).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Dictate" })).toHaveCount(0);
   await expectPillClear(page, "another bot");
+  expect(await pillLayout(page)).toMatchObject({ gaps: [12, 12, 12], sameGlass: true });
   await captureBothThemes(page, testInfo, "detached-other-bot");
 
   await page.getByTestId("bot-settings-trigger").click();
@@ -283,15 +294,17 @@ test("the voice follows the person out of its conversation and back", async ({
   await captureBothThemes(page, testInfo, "detached-bot-page");
   await page.getByTestId("side-panel").getByRole("button", { name: "Close panel" }).click();
   await expect(page.getByTestId("side-panel")).toHaveAttribute("data-panel", "closed");
-  for (const width of [800, 1024]) {
+  for (const width of [600, 800, 1024]) {
     await page.setViewportSize({ width, height: 720 });
     await expectPillClear(page, `${width} wide`);
+    await captureBothThemes(page, testInfo, `detached-${width}`);
   }
   await page.setViewportSize({ width: 1280, height: 720 });
 
   const mute = pill.getByRole("button", { name: "Mute microphone" });
   await mute.click();
   expect((await liveVoice(page)).microphone).toBe(false);
+  await captureBothThemes(page, testInfo, "detached-muted");
   await mute.click();
   expect(await liveVoice(page)).toEqual(listening);
   await page.keyboard.press("Escape");
@@ -337,6 +350,7 @@ test("the voice follows the person out of its conversation and back", async ({
   await captureBothThemes(page, testInfo, "detached-phone-other-bot");
   await page.getByRole("link", { name: "Back" }).click();
   await page.getByRole("tab", { name: "Your turn" }).click();
+  await expect(page.getByRole("heading", { name: "Your turn", level: 1 })).toBeVisible();
   await expectPillClear(page, "phone, Your turn");
   await captureBothThemes(page, testInfo, "detached-phone-your-turn");
 

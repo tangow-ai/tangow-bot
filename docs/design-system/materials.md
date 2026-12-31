@@ -111,8 +111,8 @@ passing under it.
   are `rounded-row`.
 - Header: no band. The avatar and the name sit on the ambient light; the
   actions sit in a 36 px `control` capsule. Chrome icons are full ink.
-- Voice away from its bot: the header's 36 px pill, 280 wide at most, on
-  `rk-glass-menu`, at one place on every page of the shell. It is centred in the
+- Voice away from its bot: the header's 36 px pill, 356 wide at most, on
+  the same `rk-glass-control`, at one place on every page of the shell. It is centred in the
   header's row, and takes the row under it where that one is too narrow. The shell marks itself
   `data-voice-detached`, and what lies there starts lower or stops 16 before it.
 - Composer: `control`, at least 48 high, radius 24, the column's width,

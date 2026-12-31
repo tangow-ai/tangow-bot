@@ -12,7 +12,7 @@ import { WindowChrome } from "../WindowChrome";
 import type { BotPageView, Panel } from "./layout";
 import { botPageFor } from "./layout";
 import type { LiveVoice } from "./use-voice";
-import { VoiceControls } from "./voice-pill";
+import { VOICE_PILL, VOICE_PILL_AVATAR, VoiceControls } from "./voice-pill";
 
 // 32 px buttons in the 36 px glass capsule; chrome icons are full ink.
 const CAPSULE_BUTTON = "app-no-drag size-8 text-foreground aria-pressed:bg-accent";
@@ -42,7 +42,6 @@ export function ThreadHeader({
   refreshThread,
   liveVoice,
   onResumeVoice,
-  clearsVoicePill,
   disabled,
   onClose,
 }: {
@@ -59,7 +58,6 @@ export function ThreadHeader({
   refreshThread: (id: string, signal?: AbortSignal) => Promise<ThreadSnapshot>;
   liveVoice?: LiveVoice | null;
   onResumeVoice?: () => void;
-  clearsVoicePill?: boolean;
   /** Same readiness logic as the composer's own buttons (e.g. a skill is being taught). */
   disabled?: boolean;
   /** Set when the conversation is open beside Your turn: closes it. */
@@ -83,9 +81,7 @@ export function ThreadHeader({
         aria-hidden="true"
         className="rk-scroll-edge pointer-events-none absolute inset-x-0 top-0 -z-10 h-16"
       />
-      <div
-        className={cn("flex min-w-0 items-center gap-2", clearsVoicePill && "rk-clears-voice-pill")}
-      >
+      <div className="rk-voice-title flex min-w-0 items-center gap-2">
         {/* At phone width the desktop app's window controls come before Back. */}
         {desktopBridge() ? (
           <div className="md:hidden">
@@ -112,9 +108,7 @@ export function ThreadHeader({
           data-testid={liveVoice ? "voice-pill" : undefined}
           className={cn(
             "flex min-w-0 items-center",
-            liveVoice
-              ? "rk-glass-control h-capsule gap-3 rounded-full p-0.5 md:-ms-0.5"
-              : "max-md:ms-0.5",
+            liveVoice ? cn(VOICE_PILL, "md:-ms-0.5") : "max-md:ms-0.5",
           )}
         >
           <button
@@ -139,7 +133,13 @@ export function ThreadHeader({
             {/* D2-a: a mono (single-bot) thread carries the bot's identity here
               instead of on every message — no per-message avatar or name. */}
             {!inGroup && active ? (
-              <BotAvatar character={active.avatarCharacter} status={active.status} size={32} live />
+              <BotAvatar
+                character={active.avatarCharacter}
+                status={active.status}
+                size={32}
+                live
+                className={liveVoice ? VOICE_PILL_AVATAR : undefined}
+              />
             ) : null}
             <span className="block min-w-0 truncate text-title text-foreground" dir="auto">
               {inGroup
