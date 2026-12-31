@@ -40,7 +40,16 @@ const eventSchema = z.discriminatedUnion("type", [
     turn: z.object({ role: z.enum(["user", "assistant"]), transcript: z.string() }),
   }),
   z.object({ type: z.literal("session.closed") }),
-  z.object({ type: z.literal("error"), error: z.object({ code: z.string().nullish() }) }),
+  z.object({
+    type: z.literal("error"),
+    error: z.object({
+      code: z
+        .string()
+        .regex(/^[\w.-]{1,64}$/)
+        .optional()
+        .catch(undefined),
+    }),
+  }),
 ]);
 
 export async function openLiveSession(
@@ -67,7 +76,8 @@ export async function openLiveSession(
     delegation: { type: "client", ack_filler: false },
   };
   const call = await createCall(service.calls, headers, { sdp: sdpOffer, session }, signal);
-  return attach(new WebSocket(service.sessions + call.id, { headers }), call.sdpAnswer, signal);
+  const socket = new WebSocket(service.sessions + call.id, { headers, followRedirects: false });
+  return attach(socket, call.sdpAnswer, signal);
 }
 
 async function createCall(

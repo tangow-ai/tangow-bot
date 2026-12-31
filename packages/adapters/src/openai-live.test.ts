@@ -46,7 +46,7 @@ async function fakeProvider({
   status = 201,
   headers = { location: "/v1/calls/fixture-session" } as Record<string, string>,
   answer = "fixture-answer",
-  upgrade = "accept" as "accept" | "refuse" | "ignore",
+  upgrade = "accept" as "accept" | "refuse" | "redirect" | "ignore",
   confirmsClose = true,
 } = {}) {
   const calls: { headers: IncomingHttpHeaders; body: unknown }[] = [];
@@ -62,6 +62,7 @@ async function fakeProvider({
   http.on("upgrade", (req, socket, head) => {
     upgrades.push({ path: req.url, headers: req.headers, socket });
     if (upgrade === "refuse") socket.end("HTTP/1.1 403 Forbidden\r\ncontent-length: 0\r\n\r\n");
+    if (upgrade === "redirect") socket.end("HTTP/1.1 302 Found\r\nlocation: /elsewhere\r\n\r\n");
     if (upgrade !== "accept") return void socket.resume().once("end", () => socket.end());
     sockets.handleUpgrade(req, socket, head, (ws) => {
       peer = ws;
@@ -171,6 +172,7 @@ describe("opening", () => {
     ["an unusable session id", { headers: { location: "/calls/fixture-session?key=1" } }, 201],
     ["an empty answer", { answer: "" }, 201],
     ["a refused socket", { upgrade: "refuse" as const }, 403],
+    ["a redirected socket", { upgrade: "redirect" as const }, 302],
   ])("reports only the status of %s", async (_, options, status) => {
     const logs = captureLogs();
     const provider = await fakeProvider(options);
@@ -267,19 +269,21 @@ describe("events", () => {
     expect(parse.mock.calls.join()).not.toContain("fixture-audio");
   });
 
-  it("logs the code of a provider error and nothing it quotes", async () => {
+  it("logs only a short, plain provider error code and nothing it quotes", async () => {
     const logs = captureLogs();
     const { open, push } = await fakeProvider();
     const session = await open();
-    push({
-      type: "error",
-      error: { code: "invalid_value", message: `${secrets} Water the ferns` },
-    });
+    const long = "a".repeat(65);
+    const message = `${secrets} Water the ferns`;
+    push({ type: "error", error: { code: "invalid_value", message } });
+    push({ type: "error", error: { code: long } });
+    push({ type: "error", error: { code: "Water the ferns" } });
     push({ type: "session.closed" });
     expect(await collect(session)).toEqual([{ type: "ended", reason: "finished" }]);
+    expect(logs.events).toHaveLength(3);
     const written = inspect(logs.events, { depth: null });
     expect(written).toContain("invalid_value");
-    for (const secret of [...secrets, "ferns"]) expect(written).not.toContain(secret);
+    for (const secret of [...secrets, "ferns", long]) expect(written).not.toContain(secret);
   });
 
   it("ends as unavailable when the provider's socket drops", async () => {
