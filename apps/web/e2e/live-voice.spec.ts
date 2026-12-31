@@ -1,5 +1,5 @@
 import { captureBothThemes, completeOnboarding, rpc, signup } from "./helpers";
-import { answerScriptedVoice, botConnection, TEST_MICROPHONE } from "./live-voice-peer";
+import { answerScriptedVoice, botConnection, botIsHeard, TEST_MICROPHONE } from "./live-voice-peer";
 import { expect, test } from "./test";
 
 test.use({ permissions: ["microphone"], launchOptions: { args: TEST_MICROPHONE } });
@@ -22,6 +22,7 @@ test("voice mode starts from the composer and ends from the header", async ({ pa
   await disc.click();
   await expect(end).toBeVisible();
   await expect.poll(() => botConnection(page)).toBe("connected");
+  await expect.poll(() => botIsHeard(page)).toBe(true);
   expect(await avatar.boundingBox()).toEqual(resting);
   await expect(disc).toHaveCount(0);
   await expect(page.getByTestId("open-voice-call")).toHaveCount(0);

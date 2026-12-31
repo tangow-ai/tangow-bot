@@ -17,12 +17,22 @@ export const TEST_MICROPHONE = [
  */
 export async function answerScriptedVoice(page: Page) {
   await page.addInitScript(() => {
+    const speakers: HTMLAudioElement[] = [];
+    const recorded = new Proxy(Audio, {
+      construct(target, args: [string?]) {
+        const speaker = new target(...args);
+        speakers.push(speaker);
+        return speaker;
+      },
+    });
+    Object.assign(window, { liveVoiceSpeakers: speakers, Audio: recorded });
     const accept = RTCPeerConnection.prototype.setRemoteDescription;
     RTCPeerConnection.prototype.setRemoteDescription = async function (description) {
       if (description.sdp !== "scripted-answer") return accept.call(this, description);
       const bot = new RTCPeerConnection();
-      Object.assign(window, { liveVoiceBot: bot });
+      Object.assign(window, { liveVoice: { app: this, bot } });
       await accept.call(bot, this.localDescription!);
+      bot.addTrack(this.getSenders()[0]!.track!.clone());
       await bot.setLocalDescription();
       while (bot.iceGatheringState !== "complete") {
         await new Promise((resolve) => setTimeout(resolve, 20));
@@ -32,9 +42,27 @@ export async function answerScriptedVoice(page: Page) {
   });
 }
 
+type Peers = {
+  liveVoice?: { app: RTCPeerConnection; bot: RTCPeerConnection };
+  liveVoiceSpeakers: HTMLAudioElement[];
+};
+
+/** Whether the app plays what the bot sends. */
+export function botIsHeard(page: Page) {
+  return page.evaluate(() => {
+    const { liveVoice, liveVoiceSpeakers } = window as unknown as Peers;
+    const sound = liveVoice?.app.getReceivers()[0]?.track;
+    return liveVoiceSpeakers.some(
+      ({ srcObject, paused, currentTime }) =>
+        srcObject instanceof MediaStream &&
+        srcObject.getAudioTracks().some((track) => track === sound) &&
+        !paused &&
+        currentTime > 0,
+    );
+  });
+}
+
 /** What the bot's side of the connection says of it. */
 export function botConnection(page: Page) {
-  return page.evaluate(
-    () => (window as unknown as { liveVoiceBot?: RTCPeerConnection }).liveVoiceBot?.connectionState,
-  );
+  return page.evaluate(() => (window as unknown as Peers).liveVoice?.bot.connectionState);
 }
