@@ -1144,8 +1144,7 @@ msgstr "Verificando…"
 msgid "Checkout has local changes. Clean it before updating."
 msgstr "O checkout tem alterações locais. Limpe-o antes de atualizar."
 
-#: src/pages/VoicePage.tsx:139
-#: src/pages/VoicePage.tsx:148
+#: src/pages/VoicePage.tsx:140
 msgid "Choose"
 msgstr "Escolher"
 
@@ -1263,7 +1262,6 @@ msgid "Close user settings"
 msgstr "Fechar configurações do usuário"
 
 #: src/pages/SettingsOverlay.tsx:170
-#: src/pages/VoiceSettingsOverlay.tsx:147
 msgid "Close voice settings"
 msgstr "Fechar configurações de voz"
 
@@ -1364,10 +1362,6 @@ msgstr "Conectar"
 msgid "Connect {name}"
 msgstr "Conectar {name}"
 
-#: src/pages/VoiceSettingsOverlay.tsx:209
-msgid "Connect a voice provider"
-msgstr ""
-
 #: src/pages/bot-page/SettingDetails.tsx:100
 msgid "Connect account"
 msgstr ""
@@ -1431,7 +1425,6 @@ msgid "Connection to {0} is still pending. You can close this and check again."
 msgstr "A conexão com o {0} ainda está pendente. Você pode fechar isso e verificar novamente."
 
 #: src/pages/settings-sections.ts:38
-#: src/pages/VoiceSettingsOverlay.tsx:160
 msgid "Connections"
 msgstr "Conexões"
 
@@ -1725,8 +1718,8 @@ msgid "Could not load update status"
 msgstr "Não foi possível carregar o status da atualização"
 
 #: src/pages/ProvidersSettings.tsx:100
-#: src/pages/VoiceSettingsOverlay.tsx:88
-#: src/pages/VoiceSettingsOverlay.tsx:176
+#: src/pages/SpeechServices.tsx:41
+#: src/pages/SpeechServices.tsx:50
 msgid "Could not load voice settings"
 msgstr "Não foi possível carregar as configurações de voz"
 
@@ -1735,7 +1728,7 @@ msgstr "Não foi possível carregar as configurações de voz"
 msgid "Could not open your bot"
 msgstr "Não foi possível abrir seu bot"
 
-#: src/pages/VoiceSettingsOverlay.tsx:131
+#: src/pages/SpeechServices.tsx:64
 msgid "Could not play a test clip"
 msgstr "Não foi possível reproduzir um clipe de teste"
 
@@ -1795,7 +1788,7 @@ msgstr "Não foi possível executar a rotina"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
-#: src/pages/VoicePage.tsx:80
+#: src/pages/VoicePage.tsx:90
 msgid "Could not save"
 msgstr "Não foi possível salvar"
 
@@ -1826,10 +1819,6 @@ msgstr "Não foi possível salvar"
 #: src/pages/KnowledgeSection.tsx:655
 msgid "Could not save skill"
 msgstr "Não foi possível salvar a habilidade"
-
-#: src/pages/VoiceSettingsOverlay.tsx:112
-msgid "Could not save that voice"
-msgstr "Não foi possível salvar essa voz"
 
 #: src/pages/shell/message-cards.tsx:42
 msgid "Could not save this choice"
@@ -2209,7 +2198,7 @@ msgstr ""
 
 #: src/components/VoiceProviderUses.tsx:7
 #: src/pages/SettingsOverlay.tsx:157
-#: src/pages/VoicePage.tsx:146
+#: src/pages/VoicePage.tsx:158
 msgid "Dictation and read aloud"
 msgstr "Ditado e leitura em voz alta"
 
@@ -2640,11 +2629,11 @@ msgstr "cabeçalho"
 msgid "Header name"
 msgstr "Nome do Cabeçalho"
 
-#: src/pages/VoiceSettingsOverlay.tsx:240
+#: src/pages/SpeechServices.tsx:111
 msgid "Hear a sample"
 msgstr "Ouvir uma amostra"
 
-#: src/pages/VoiceSettingsOverlay.tsx:124
+#: src/pages/SpeechServices.tsx:61
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "Olá, é assim que vou soar quando ler as respostas em voz alta."
 
@@ -2717,10 +2706,6 @@ msgstr ""
 #: src/pages/Auth.tsx:275
 msgid "If {sentTo} has an account, the link is in its inbox."
 msgstr "Se {sentTo} tiver uma conta, o link está na caixa de entrada."
-
-#: src/pages/VoiceSettingsOverlay.tsx:129
-msgid "If you heard that, voice is ready."
-msgstr "Se você ouviu isso, a voz está pronta."
 
 #: src/pages/ExternalConversationSettings.tsx:58
 msgid "Ignore"
@@ -2952,10 +2937,6 @@ msgstr "Carregando regras…"
 msgid "Loading tools…"
 msgstr ""
 
-#: src/pages/VoiceSettingsOverlay.tsx:202
-msgid "Loading voice providers…"
-msgstr "Carregando provedores de voz..."
-
 #: src/App.tsx:89
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:165
@@ -2981,7 +2962,7 @@ msgstr "Baixo"
 msgid "Make sure nothing is still running on this computer."
 msgstr "Confirme que nada ainda está em execução neste computador."
 
-#: src/pages/VoicePage.tsx:212
+#: src/components/VoiceServiceRow.tsx:55
 msgid "Manage {name}"
 msgstr "Gerenciar {name}"
 
@@ -3668,7 +3649,7 @@ msgstr ""
 msgid "Pin"
 msgstr "Fixar"
 
-#: src/pages/VoiceSettingsOverlay.tsx:240
+#: src/pages/SpeechServices.tsx:111
 msgid "Playing…"
 msgstr "Reproduzindo"
 
@@ -3767,7 +3748,7 @@ msgid "Reasoning effort"
 msgstr "Esforço de raciocínio"
 
 #: src/components/ask/QuestionCard.tsx:164
-#: src/pages/VoicePage.tsx:189
+#: src/pages/VoicePage.tsx:194
 msgid "Recommended"
 msgstr ""
 
@@ -4983,8 +4964,8 @@ msgstr "Ver, criar e editar seus bots, canais, rotinas e habilidades neste espa�
 #: src/pages/settings-sections.ts:43
 #: src/pages/shell/composer.tsx:424
 #: src/pages/shell/message-view.tsx:380
-#: src/pages/VoiceSettingsOverlay.tsx:143
-#: src/pages/VoiceSettingsOverlay.tsx:216
+#: src/pages/SpeechServices.tsx:92
+#: src/pages/SpeechServices.tsx:94
 msgid "Voice"
 msgstr "Voz"
 
@@ -4995,7 +4976,7 @@ msgstr "Voz e respostas"
 
 #: src/components/VoiceProviderUses.tsx:5
 #: src/pages/SettingsOverlay.tsx:156
-#: src/pages/VoicePage.tsx:138
+#: src/pages/VoicePage.tsx:150
 msgid "Voice mode"
 msgstr "Modo de voz"
 

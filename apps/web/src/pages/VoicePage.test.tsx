@@ -5,7 +5,14 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 
 const rpc = vi.hoisted(() => ({
-  voice: { catalog: vi.fn(), credentials: vi.fn(), status: vi.fn(), setLive: vi.fn() },
+  voice: {
+    catalog: vi.fn(),
+    credentials: vi.fn(),
+    status: vi.fn(),
+    setLive: vi.fn(),
+    setVoice: vi.fn(),
+    voices: vi.fn(),
+  },
   models: { credentials: vi.fn() },
 }));
 vi.mock("../lib/rpc", () => ({ rpc }));
@@ -15,7 +22,6 @@ vi.mock("@lingui/react/macro", () => ({
   }),
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("./VoiceSettingsOverlay", () => ({ VoiceSettingsOverlay: () => null }));
 
 import type { VoiceUse } from "./VoicePage";
 import { VoicePage } from "./VoicePage";
@@ -41,14 +47,14 @@ const catalog = [
 ];
 
 const chatgpt = { provider: "openai-codex" };
-const key = (provider: string) => ({ provider });
+const key = (provider: string, voiceId = "") => ({ provider, voiceId });
 
 async function show(
   use: VoiceUse | null,
   {
     keys = [] as object[],
     signIns = [] as object[],
-    status = {} as { provider?: string; liveProvider?: string },
+    status = {} as { provider?: string; voiceId?: string; liveProvider?: string },
   } = {},
 ) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -56,6 +62,10 @@ async function show(
   rpc.voice.credentials.mockResolvedValue(keys);
   rpc.voice.status.mockResolvedValue(status);
   rpc.models.credentials.mockResolvedValue(signIns);
+  rpc.voice.voices.mockImplementation(async ({ provider }: { provider: string }) => [
+    { id: `${provider}-1`, label: "Ada", description: "Calm" },
+    { id: `${provider}-2`, label: "Ben", description: "Warm" },
+  ]);
   const onOpenConnection = vi.fn();
   const container = document.createElement("div");
   document.body.append(container);
@@ -169,4 +179,55 @@ it("says why the server refused a choice, and shows what is still connected", as
   );
   expect(chosen()).toEqual(["ChatGPT"]);
   expect(row("Google Gemini").textContent).toBe("Google GeminiAPI key");
+});
+
+it("lists only the services that read aloud, and opens the connection one needs", async () => {
+  const { container, row, chosen, onOpenConnection } = await show("voice-speech", {
+    keys: [key("gemini")],
+  });
+  expect([...container.querySelectorAll("button")].map((button) => button.textContent)).toEqual([
+    "CartesiaRead aloud only",
+    "ElevenLabs",
+    "OpenAI",
+  ]);
+  expect(chosen()).toEqual([]);
+  expect(container.querySelector("select")).toBeNull();
+  await act(async () => row("ElevenLabs").click());
+  expect(onOpenConnection).toHaveBeenCalledWith({ key: "voice:elevenlabs", title: "ElevenLabs" });
+});
+
+it("saves a service for dictation and reading with its last voice, else its first", async () => {
+  const { container, row, chosen } = await show("voice-speech", {
+    keys: [key("openai", "openai-1"), key("cartesia"), key("elevenlabs", "elevenlabs-2")],
+    status: { provider: "openai", voiceId: "openai-1" },
+  });
+  rpc.voice.setVoice.mockImplementation(async (saved) => saved);
+  await act(async () => row("ElevenLabs").click());
+  expect(chosen()).toEqual(["ElevenLabs"]);
+  const select = container.querySelector("select")!;
+  expect(select.value).toBe("elevenlabs-2");
+  await act(async () => row("Cartesia").click());
+  expect(rpc.voice.setVoice).toHaveBeenLastCalledWith({
+    provider: "cartesia",
+    voiceId: "cartesia-1",
+  });
+});
+
+it("comes back to a service with the voice just picked for it", async () => {
+  const { container, row } = await show("voice-speech", {
+    keys: [key("openai", "openai-1"), key("elevenlabs", "elevenlabs-1")],
+    status: { provider: "openai", voiceId: "openai-1" },
+  });
+  rpc.voice.setVoice.mockImplementation(async (saved) => saved);
+  const select = container.querySelector("select")!;
+  await act(async () => {
+    select.value = "openai-2";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await act(async () => row("ElevenLabs").click());
+  await act(async () => row("OpenAI").click());
+  expect(rpc.voice.setVoice).toHaveBeenLastCalledWith({
+    provider: "openai",
+    voiceId: "openai-2",
+  });
 });

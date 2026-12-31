@@ -45,7 +45,7 @@ test("a voice key saved in Connections enables spoken replies", async ({ page },
   await settings.getByRole("button", { name: "Settings", exact: true }).click();
   await settings.getByTestId("settings-list-voice").click();
   await settings.getByRole("button", { name: "Dictation and read aloud Scripted" }).click();
-  const voiceSettings = settings.getByTestId("voice-settings");
+  const voiceSettings = settings.getByTestId("voice-page");
   await expect(voiceSettings.getByLabel("Voice", { exact: true })).toBeVisible();
   await captureScreenshot(page, testInfo, "voice-settings-phone");
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -164,6 +164,10 @@ async function answerVoiceSetup(page: Page) {
     ...credentials,
     ...(setup.signedIn ? [fake("openai-codex")] : []),
   ]);
+  await answer("voice/voices", () => [
+    { id: "sarah", label: "Sarah - Mature, Reassuring, Confident", description: "american" },
+    { id: "laura", label: "Laura", description: "american, sassy" },
+  ]);
   await answer("voice/status", (status: object) => ({ ...status, ...setup.status }));
   return setup;
 }
@@ -193,16 +197,33 @@ test("the Voice page shows which service runs each use", async ({ page }, testIn
     await captureBothThemes(page, testInfo, `voice-mode-${name}`);
   }
 
+  async function captureSpeech(name: string) {
+    await settings.getByTestId("settings-nav-profile").click();
+    await settings.getByTestId("settings-nav-voice").click();
+    await settings.locator('[data-opens="voice-speech"]').click();
+    await expect(settings.getByRole("button", { name: /^Cartesia/ })).toBeVisible();
+    await captureBothThemes(page, testInfo, `voice-speech-${name}`);
+    await page.setViewportSize(phone);
+    await captureBothThemes(page, testInfo, `voice-speech-${name}-phone`);
+    await page.setViewportSize(desktop);
+  }
+
   await capture("none", {});
+  await captureSpeech("none");
   await capture("chatgpt", { signedIn: true, status: { liveProvider: "openai" } });
   await capture("gemini-chosen", {
     signedIn: true,
     keys: ["gemini", "elevenlabs"],
-    status: { liveProvider: "gemini", provider: "elevenlabs" },
+    status: { liveProvider: "gemini", provider: "elevenlabs", voiceId: "sarah" },
   });
+  await captureSpeech("elevenlabs");
   await capture("chatgpt-disconnected", { keys: ["gemini"], status: { liveProvider: "gemini" } });
   await settings.getByTestId("settings-nav-profile").click();
   await settings.getByTestId("ui-locale-select").click();
   await settings.getByRole("option", { name: "Français", exact: true }).click();
-  await capture("french", { keys: ["cartesia"], status: { provider: "cartesia" } });
+  await capture("french", {
+    keys: ["cartesia"],
+    status: { provider: "cartesia", voiceId: "laura" },
+  });
+  await captureSpeech("french");
 });

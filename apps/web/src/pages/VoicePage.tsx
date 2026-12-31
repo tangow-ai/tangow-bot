@@ -5,18 +5,18 @@ import type {
   VoiceCredential,
   VoiceStatus,
 } from "@tangow/contracts";
-import { Badge, Button, SettingRow } from "@tangow/ui-web";
-import { Check, Info } from "lucide-react";
+import { Badge, SettingRow } from "@tangow/ui-web";
 import { useEffect, useRef, useState } from "react";
 import { VoiceProviderUses } from "../components/VoiceProviderUses";
+import { VoiceServiceRow } from "../components/VoiceServiceRow";
 import { rpc } from "../lib/rpc";
 import { PendingRead, SettingsGroup } from "./bot-page/page-kit";
 import type { ProviderDetail } from "./ProvidersSettings";
-import { VoiceSettingsOverlay } from "./VoiceSettingsOverlay";
+import { SpeechServices } from "./SpeechServices";
 
 export type VoiceUse = "voice-live" | "voice-speech";
 
-type VoiceSetup = {
+export type VoiceSetup = {
   catalog: VoiceCatalogEntry[];
   keys: VoiceCredential[];
   signIns: ModelCredential[];
@@ -41,13 +41,13 @@ export function VoicePage({
 }: {
   use: VoiceUse | null;
   onOpenUse: (use: VoiceUse) => void;
-  onOpenConnection: (connection?: ProviderDetail) => void;
+  onOpenConnection: (connection: ProviderDetail) => void;
   onBusyChange?: (busy: boolean) => void;
 }) {
   const { t } = useLingui();
   const [setup, setSetup] = useState<VoiceSetup | null>(null);
   const [failed, setFailed] = useState(false);
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const saving = useRef(false);
   const latestRead = useRef(0);
 
@@ -63,21 +63,31 @@ export function VoicePage({
   }
 
   useEffect(() => {
-    setRefusal(null);
+    setError(null);
     void load();
   }, [use]);
 
-  async function chooseLive(provider: string) {
+  async function save(request: () => Promise<VoiceStatus>) {
     if (saving.current) return;
     saving.current = true;
     onBusyChange?.(true);
-    setRefusal(null);
+    setError(null);
     try {
-      const status = await rpc.voice.setLive({ provider });
+      const status = await request();
       latestRead.current++;
-      setSetup((current) => current && { ...current, status });
+      const { provider, voiceId } = status;
+      setSetup(
+        (current) =>
+          current && {
+            ...current,
+            status,
+            keys: current.keys.map((key) =>
+              key.provider === provider ? { ...key, voiceId } : key,
+            ),
+          },
+      );
     } catch (err) {
-      setRefusal(err instanceof Error ? err.message : t`Could not save`);
+      setError(err instanceof Error ? err.message : t`Could not save`);
       await load();
     } finally {
       saving.current = false;
@@ -85,24 +95,14 @@ export function VoicePage({
     }
   }
 
-  if (use === "voice-speech")
-    return (
-      <VoiceSettingsOverlay
-        embedded
-        onClose={() => {}}
-        onBusyChange={onBusyChange}
-        onOpenProviders={() => onOpenConnection()}
-      />
-    );
-
   return (
     <div
       data-testid="voice-page"
       className="rk-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-6 pt-5 pb-6 sm:px-8 sm:pb-8"
     >
-      {refusal ? (
+      {error ? (
         <p role="alert" className="text-meta text-destructive">
-          {refusal}
+          {error}
         </p>
       ) : null}
       {!setup ? (
@@ -110,8 +110,16 @@ export function VoicePage({
       ) : use === "voice-live" ? (
         <LiveServices
           setup={setup}
-          onChoose={(provider) => void chooseLive(provider)}
+          onChoose={(provider) => void save(() => rpc.voice.setLive({ provider }))}
           onOpenConnection={onOpenConnection}
+        />
+      ) : use === "voice-speech" ? (
+        <SpeechServices
+          setup={setup}
+          onSave={(request) => void save(request)}
+          onOpenConnection={onOpenConnection}
+          onError={setError}
+          onBusyChange={onBusyChange}
         />
       ) : (
         <VoiceUses setup={setup} onOpenUse={onOpenUse} />
@@ -127,7 +135,11 @@ function VoiceUses({
   setup: VoiceSetup;
   onOpenUse: (use: VoiceUse) => void;
 }) {
-  const { t } = useLingui();
+  const unset = (
+    <span className="text-foreground">
+      <Trans>Choose</Trans>
+    </span>
+  );
   const live = catalog.find((entry) => entry.id === status.liveProvider)?.live;
   const speech = catalog.find((entry) => entry.id === status.provider);
   return (
@@ -136,7 +148,7 @@ function VoiceUses({
         data-opens={"voice-live" satisfies VoiceUse}
         phoneRows
         label={<Trans>Voice mode</Trans>}
-        value={live?.name ?? t`Choose`}
+        value={live?.name ?? unset}
         chevron
         onClick={() => onOpenUse("voice-live")}
       />
@@ -145,7 +157,7 @@ function VoiceUses({
         phoneRows
         label={<Trans>Dictation and read aloud</Trans>}
         subline={speech && !speech.transcribe ? <VoiceProviderUses entry={speech} /> : undefined}
-        value={speech?.name ?? t`Choose`}
+        value={speech?.name ?? unset}
         chevron
         onClick={() => onOpenUse("voice-speech")}
       />
@@ -162,7 +174,6 @@ function LiveServices({
   onChoose: (provider: string) => void;
   onOpenConnection: (connection: ProviderDetail) => void;
 }) {
-  const { t } = useLingui();
   return (
     <SettingsGroup phoneRows>
       {catalog.flatMap(({ id, live }) => {
@@ -171,50 +182,29 @@ function LiveServices({
         const connected = subscription
           ? signIns.some(({ provider }) => provider === subscription)
           : keys.some(({ provider }) => provider === id);
-        const openConnection = () =>
-          onOpenConnection({
-            key: subscription ? `model:${subscription}` : `voice:${id}`,
-            title: name,
-          });
-        if (!connected)
-          return (
-            <SettingRow
-              key={id}
-              phoneRows
-              label={name}
-              subline={subscription ? <Trans>Subscription</Trans> : <Trans>API key</Trans>}
-              value={
-                live.recommended && !status.liveProvider ? (
-                  <Badge variant="secondary">
-                    <Trans>Recommended</Trans>
-                  </Badge>
-                ) : undefined
-              }
-              chevron
-              onClick={openConnection}
-            />
-          );
-        const chosen = id === status.liveProvider;
+        const connection = subscription ? <Trans>Subscription</Trans> : <Trans>API key</Trans>;
         return (
-          <div key={id} className="flex items-center">
-            <SettingRow
-              phoneRows
-              label={name}
-              aria-pressed={chosen}
-              value={chosen ? <Check aria-hidden className="size-4 text-foreground" /> : undefined}
-              className="min-w-0 flex-1"
-              onClick={() => onChoose(id)}
-            />
-            <Button
-              variant="ghost"
-              size="icon"
-              className="me-1 text-muted-foreground max-md:me-0.5 max-md:size-11"
-              aria-label={t`Manage ${name}`}
-              onClick={openConnection}
-            >
-              <Info aria-hidden />
-            </Button>
-          </div>
+          <VoiceServiceRow
+            key={id}
+            name={name}
+            detail={connected ? undefined : connection}
+            badge={
+              live.recommended && !status.liveProvider ? (
+                <Badge variant="secondary">
+                  <Trans>Recommended</Trans>
+                </Badge>
+              ) : undefined
+            }
+            connected={connected}
+            chosen={id === status.liveProvider}
+            onChoose={() => onChoose(id)}
+            onOpenConnection={() =>
+              onOpenConnection({
+                key: subscription ? `model:${subscription}` : `voice:${id}`,
+                title: name,
+              })
+            }
+          />
         );
       })}
     </SettingsGroup>
