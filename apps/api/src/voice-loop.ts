@@ -51,8 +51,9 @@ function subject(card: AskBlock) {
 function choices(card: AskBlock) {
   const questions = askFormOf(card)?.questions ?? [];
   const [{ options } = { options: [] }] = questions;
-  if (questions.length > 1 || !options.length) return "";
-  const said = speakable(`${options.map((option) => option.label).join(" or ")}.`);
+  const labels = options.map((option) => speakable(option.label).replace(/[.!?]+$/, ""));
+  if (questions.length > 1 || !labels.length || labels.includes("")) return "";
+  const said = `${labels.join(" or ")}.`;
   return said.length > MAX_SPOKEN_CHOICES ? "" : said;
 }
 
