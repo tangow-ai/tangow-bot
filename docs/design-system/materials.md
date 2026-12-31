@@ -42,7 +42,7 @@ The values live in `packages/ui-tokens/src/materials.ts` and reach CSS as
 spend them through `rk-glass-chrome`, `rk-glass-control`, `rk-glass-menu`,
 `rk-glass-list`, `rk-scroll-edge`, `rk-thread-mask`, `rk-thread-overlap` (which sets
 `--thread-overlap` for the other two), `rk-thread-jump`, `rk-veil` and
-`rk-ambient` (the shell, the call and the sign-in pages)
+`rk-ambient` (the shell and the sign-in pages)
 from `packages/ui-web/src/materials.css`.
 
 Panels and overlay windows are content a person reads and edits, so they are

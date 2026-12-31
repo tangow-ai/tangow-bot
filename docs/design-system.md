@@ -41,8 +41,8 @@ arrangement belongs in a primitive.
   person's words in the dark `chatUser` bubble; the thread elevates exactly one
   thing: a decision only a person can make.
 - Ink everywhere. A bot's colour is its character's clay colour
-  (`botDisplayColor`), used only where a surface borrows it, such as the call
-  background and the Stop contour. Red is for failures only.
+  (`botDisplayColor`), used only where a surface borrows it, such as the Stop
+  contour. Red is for failures only.
 - Glass on navigation and controls, never on content: bubbles, cards and
   panels stay opaque.
 - One elevation in the thread: the decision card. Glass is not an elevation.

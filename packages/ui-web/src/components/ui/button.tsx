@@ -53,7 +53,6 @@ const buttonVariants = cva(
         roundIcon: "rk-press-round size-composer-icon",
         roundIconSm: "rk-press-round size-hover-icon",
         stack: "rk-press h-mobile-stack gap-2",
-        call: "rk-press-round size-call-button",
         full: "rk-press h-primary-button w-full gap-2 rounded-full text-question",
       },
     },

@@ -494,10 +494,6 @@ msgstr ""
 msgid "{bot} can't reply until you reconnect its model's account."
 msgstr ""
 
-#: src/pages/CallView.tsx:365
-msgid "{botName} is speaking"
-msgstr ""
-
 #: src/pages/shell/computer-preview.tsx:98
 msgid "{botName}’s computer"
 msgstr "{botName} 的电脑"
@@ -840,10 +836,6 @@ msgstr "回答"
 msgid "Answer {answerName}…"
 msgstr ""
 
-#: src/pages/CallView.tsx:396
-msgid "Answer in text"
-msgstr ""
-
 #: src/components/AskCard.tsx:47
 #: src/components/AskCard.tsx:84
 msgid "Answered"
@@ -903,11 +895,6 @@ msgstr "审批边界"
 #: src/pages/shell/message-cards.tsx:295
 msgid "Approve"
 msgstr "批准"
-
-#: src/pages/CallView.tsx:72
-#: src/pages/CallView.tsx:73
-msgid "Approve it in the chat, or say no to cancel."
-msgstr "请在聊天中批准，或说“不”以取消。"
 
 #: src/pages/shell/message-cards.tsx:286
 msgid "Approve this server to let your agent use its tools."
@@ -1967,11 +1954,6 @@ msgstr "无法保存此选择"
 msgid "Could not send reset email"
 msgstr "无法发送重置邮件"
 
-#: src/pages/CallView.tsx:183
-#: src/pages/CallView.tsx:197
-msgid "Could not send that"
-msgstr "无法发送"
-
 #: src/components/teach/TeachComputerOverlay.tsx:169
 msgid "Could not start teaching"
 msgstr "无法开始教学"
@@ -2470,10 +2452,6 @@ msgstr "邮箱"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/CallView.tsx:418
-msgid "End call"
-msgstr ""
-
 #: src/pages/shell/voice-pill.tsx:63
 msgid "End voice"
 msgstr "结束语音"
@@ -2726,15 +2704,6 @@ msgstr ""
 #: src/pages/onboarding-integrations.tsx:100
 msgid "Hand it some tools."
 msgstr "给它几件工具。"
-
-#: src/pages/CallView.tsx:70
-#: src/pages/CallView.tsx:71
-msgid "Hang up first, then enter the code on screen."
-msgstr "请先挂断，然后输入屏幕上的代码。"
-
-#: src/pages/CallView.tsx:153
-msgid "Hang up, then enter the code on screen."
-msgstr "请挂断，然后输入屏幕上的代码。"
 
 #: src/pages/bot-page/RoutineTriggers.tsx:391
 #: src/pages/bot-page/RoutineTriggers.tsx:394
@@ -3196,10 +3165,6 @@ msgstr ""
 msgid "Messaging"
 msgstr "消息"
 
-#: src/pages/CallView.tsx:139
-msgid "Microphone failed"
-msgstr "麦克风失败"
-
 #: src/pages/bot-page/model-options.ts:23
 #: src/pages/model-settings/model-detail.tsx:177
 msgid "Minimal"
@@ -3284,10 +3249,6 @@ msgstr "把它们移到共享记忆。"
 #: src/pages/BotContextMenu.tsx:184
 msgid "Move to"
 msgstr "移动到"
-
-#: src/pages/CallView.tsx:408
-msgid "Mute"
-msgstr ""
 
 #: src/pages/shell/voice-pill.tsx:41
 msgid "Mute microphone"
@@ -4262,11 +4223,6 @@ msgstr ""
 #: src/pages/shell/dialogs.tsx:268
 msgid "Saving…"
 msgstr "正在保存…"
-
-#: src/pages/CallView.tsx:68
-#: src/pages/CallView.tsx:69
-msgid "Say yes or no, or answer in a sentence."
-msgstr "回答是或否，或一句话说明。"
 
 #: src/pages/shell/thread-header.tsx:167
 #: src/pages/shell/thread-header.tsx:168

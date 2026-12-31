@@ -494,10 +494,6 @@ msgstr "{bot} can't reply until you reconnect {name}."
 msgid "{bot} can't reply until you reconnect its model's account."
 msgstr "{bot} can't reply until you reconnect its model's account."
 
-#: src/pages/CallView.tsx:365
-msgid "{botName} is speaking"
-msgstr "{botName} is speaking"
-
 #: src/pages/shell/computer-preview.tsx:98
 msgid "{botName}’s computer"
 msgstr "{botName}’s computer"
@@ -840,10 +836,6 @@ msgstr "Answer"
 msgid "Answer {answerName}…"
 msgstr "Answer {answerName}…"
 
-#: src/pages/CallView.tsx:396
-msgid "Answer in text"
-msgstr "Answer in text"
-
 #: src/components/AskCard.tsx:47
 #: src/components/AskCard.tsx:84
 msgid "Answered"
@@ -903,11 +895,6 @@ msgstr "Approval boundaries"
 #: src/pages/shell/message-cards.tsx:295
 msgid "Approve"
 msgstr "Approve"
-
-#: src/pages/CallView.tsx:72
-#: src/pages/CallView.tsx:73
-msgid "Approve it in the chat, or say no to cancel."
-msgstr "Approve it in the chat, or say no to cancel."
 
 #: src/pages/shell/message-cards.tsx:286
 msgid "Approve this server to let your agent use its tools."
@@ -1967,11 +1954,6 @@ msgstr "Could not save this choice"
 msgid "Could not send reset email"
 msgstr "Could not send reset email"
 
-#: src/pages/CallView.tsx:183
-#: src/pages/CallView.tsx:197
-msgid "Could not send that"
-msgstr "Could not send that"
-
 #: src/components/teach/TeachComputerOverlay.tsx:169
 msgid "Could not start teaching"
 msgstr "Could not start teaching"
@@ -2470,10 +2452,6 @@ msgstr "Email"
 msgid "Emails to invite"
 msgstr "Emails to invite"
 
-#: src/pages/CallView.tsx:418
-msgid "End call"
-msgstr "End call"
-
 #: src/pages/shell/voice-pill.tsx:63
 msgid "End voice"
 msgstr "End voice"
@@ -2726,15 +2704,6 @@ msgstr "Group updates"
 #: src/pages/onboarding-integrations.tsx:100
 msgid "Hand it some tools."
 msgstr "Hand it some tools."
-
-#: src/pages/CallView.tsx:70
-#: src/pages/CallView.tsx:71
-msgid "Hang up first, then enter the code on screen."
-msgstr "Hang up first, then enter the code on screen."
-
-#: src/pages/CallView.tsx:153
-msgid "Hang up, then enter the code on screen."
-msgstr "Hang up, then enter the code on screen."
 
 #: src/pages/bot-page/RoutineTriggers.tsx:391
 #: src/pages/bot-page/RoutineTriggers.tsx:394
@@ -3196,10 +3165,6 @@ msgstr "Messages"
 msgid "Messaging"
 msgstr "Messaging"
 
-#: src/pages/CallView.tsx:139
-msgid "Microphone failed"
-msgstr "Microphone failed"
-
 #: src/pages/bot-page/model-options.ts:23
 #: src/pages/model-settings/model-detail.tsx:177
 msgid "Minimal"
@@ -3284,10 +3249,6 @@ msgstr "Move them to your shared memory."
 #: src/pages/BotContextMenu.tsx:184
 msgid "Move to"
 msgstr "Move to"
-
-#: src/pages/CallView.tsx:408
-msgid "Mute"
-msgstr "Mute"
 
 #: src/pages/shell/voice-pill.tsx:41
 msgid "Mute microphone"
@@ -4262,11 +4223,6 @@ msgstr "Saving..."
 #: src/pages/shell/dialogs.tsx:268
 msgid "Saving…"
 msgstr "Saving…"
-
-#: src/pages/CallView.tsx:68
-#: src/pages/CallView.tsx:69
-msgid "Say yes or no, or answer in a sentence."
-msgstr "Say yes or no, or answer in a sentence."
 
 #: src/pages/shell/thread-header.tsx:167
 #: src/pages/shell/thread-header.tsx:168

@@ -26,7 +26,6 @@ export const MAPPED_SIZE_KEYS = [
   "composerIcon",
   "capsule",
   "mobileStack",
-  "callButton",
   "message",
   "composerAttachmentThumb",
   "composerAttachmentTile",

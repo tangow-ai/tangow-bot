@@ -180,7 +180,6 @@ export function ShellPage() {
     roster,
     snapshot: store.snapshot,
     view: thread.view,
-    setPanel,
     hidden: conversationHidden({
       phone,
       mobileSidebarOpen,
@@ -273,13 +272,8 @@ export function ShellPage() {
   railKeyRef.current = (event) => {
     const command = railHotkey(event, commandModifierKey() === "⌘");
     if (!command) return;
-    // The palette keeps its own ⌘1–9; a call, a dialog or a menu keeps the keyboard.
-    if (
-      overlays.commandPaletteOpen ||
-      voice.mode.kind === "call" ||
-      keyboardHeld(document.activeElement)
-    )
-      return;
+    // The palette keeps its own ⌘1–9; a dialog or a menu keeps the keyboard.
+    if (overlays.commandPaletteOpen || keyboardHeld(document.activeElement)) return;
     if (phone && command === "toggle-column") return;
     if (command === "primary" && !primaryBot) return;
     event.preventDefault();
@@ -502,7 +496,7 @@ export function ShellPage() {
         activeGroup={activeGroup}
         computer={store.computer}
         computerOpen={screen.computerOpen}
-        escapeCloses={!screen.computerOpen && voice.mode.kind !== "call"}
+        escapeCloses={!screen.computerOpen}
         booting={control.booting}
         embeddedScreenUrl={screen.embeddedScreenUrl}
         computerScreenError={screen.computerScreenError}

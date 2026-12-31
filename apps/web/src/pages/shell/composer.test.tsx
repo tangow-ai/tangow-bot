@@ -431,7 +431,7 @@ describe("Composer dictation forced-cancel paths", () => {
     container.remove();
   });
 
-  it("starting the call cuts dictation off and the composer keeps its draft", () => {
+  it("starting voice mode cuts dictation off and the composer keeps its draft", () => {
     const { container, root } = mount();
     act(() => {
       typeInto(draftTextarea(container), "keep me");
@@ -440,8 +440,8 @@ describe("Composer dictation forced-cancel paths", () => {
       button(container, "Dictate").click();
     });
 
-    // The thread header's call button cancels the shared `dictation` instance
-    // before opening the call; simulate that external stop reaching it.
+    // Opening voice mode cancels the shared `dictation` instance; simulate that
+    // external stop reaching it.
     act(() => {
       dictationMock.stop("cancel");
     });

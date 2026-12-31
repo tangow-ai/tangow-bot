@@ -288,12 +288,6 @@ export function useThreadSend({
       t,
     ],
   );
-  const followUpMessage = useCallback(async (text: string) => {
-    const id = activeBotId.current;
-    if (!id) return;
-    await rpc.threads.followUp({ botId: id, text });
-    await refreshThreadRef.current(id);
-  }, []);
   const stopRun = useCallback(async () => {
     if (sending) return;
     setSending(true);
@@ -370,7 +364,6 @@ export function useThreadSend({
   return {
     sending,
     sendMessage,
-    followUpMessage,
     stopRun,
     answerCard,
     reactToMessage,

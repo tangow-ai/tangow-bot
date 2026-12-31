@@ -832,31 +832,25 @@ it("drops the earlier messages it had loaded when the thread was cleared while d
   expect(count("threads.get")).toBe(2);
 });
 
-it("closes Settings before voice readiness is back, and sends a call to Settings until it is", async () => {
+it("ignores a voice readiness answer that a newer request replaced", async () => {
   act(() => root.unmount());
   server.voiceStatus.mockResolvedValue({ ready: true, configured: true });
   await load("/app/A");
-  const settings = () => document.querySelector("[data-testid=user-settings]");
-  const press = async (selector: string) => {
-    await act(async () => document.querySelector<HTMLButtonElement>(selector)?.click());
-    await settle();
-  };
+  const disc = () => document.querySelector("[data-testid=open-voice]");
   const refreshes: ((status: unknown) => void)[] = [];
   server.voiceStatus.mockImplementation(() => new Promise((resolve) => refreshes.push(resolve)));
+  for (const visit of [1, 2]) {
+    await act(async () => ui.overlays.openSettings("usage"));
+    await settle();
+    await act(async () =>
+      document.querySelector<HTMLButtonElement>('[aria-label="Close user settings"]')?.click(),
+    );
+    await settle();
+    expect(refreshes).toHaveLength(visit);
+  }
 
-  await act(async () => ui.overlays.openSettings("usage"));
-  await settle();
-  expect(settings()).not.toBeNull();
-  await press('[aria-label="Close user settings"]');
-  expect(settings()).toBeNull();
-
-  await press("[data-testid=open-voice-call]");
-  expect(settings()).not.toBeNull();
-  await press('[aria-label="Close voice settings"]');
-
-  // The first answer predates whatever the second visit changed.
-  await act(async () => refreshes[0]?.({ ready: true, configured: true }));
-  await press("[data-testid=open-voice-call]");
-  expect(settings()).not.toBeNull();
-  expect(document.querySelector("[data-testid=call-view]")).toBeNull();
+  await act(async () => refreshes[0]?.({ ready: true, configured: true, live: true }));
+  expect(disc()).toBeNull();
+  await act(async () => refreshes[1]?.({ ready: true, configured: true, live: true }));
+  expect(disc()).not.toBeNull();
 });

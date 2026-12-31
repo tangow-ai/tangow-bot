@@ -101,7 +101,7 @@ export function useComposerDictation({
 
   // The single place dictation actually exits: subscribing (not calling
   // stop() reactively) means × (below), a forced cancel, and the shared
-  // `dictation` instance being cut off from elsewhere (starting the call)
+  // `dictation` instance being cut off from elsewhere (starting voice mode)
   // all funnel through here: × restores the pre-dictation draft, anything
   // else keeps the dictated text and surfaces the engine's error, if any.
   // `insertDictation` is the one path
