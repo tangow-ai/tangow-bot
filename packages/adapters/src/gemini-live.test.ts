@@ -75,10 +75,10 @@ liveVoiceConformance("Gemini live voice", async (signal) => {
   let turns = 0;
   function pushEvent(event: LiveVoiceEvent) {
     if (event.type === "speech")
-      push(session, started("user", "heard"), added("heard", "Check my list"));
+      push(session, started("user", "turn-1"), added("turn-1", "Check my list"));
     if (event.type === "request") push(session, called(event.id));
     if (event.type === "turn" && event.role === "person")
-      push(session, added("heard", "."), stopped("heard"));
+      push(session, added(event.turnId, "."), stopped(event.turnId));
     if (event.type === "turn" && event.role === "voice") {
       const id = `said-${++turns}`;
       push(session, started("model", id), added(id, event.text), stopped(id));
@@ -98,11 +98,11 @@ describe("events", () => {
     push(session, ...events);
     expect(await collect(session)).toEqual([
       { type: "speech" },
-      { type: "turn", role: "person", text: "How are ferns green?" },
+      { type: "turn", role: "person", turnId: "heard-1", text: "How are ferns green?" },
       { type: "turn", role: "voice", text: "Their leaves hold chlorophyll." },
       { type: "speech" },
-      { type: "turn", role: "person", text: "Water the ferns." },
-      { type: "request", id: "call-1", text: "Water the ferns." },
+      { type: "turn", role: "person", turnId: "heard-2", text: "Water the ferns." },
+      { type: "request", id: "call-1", turnId: "heard-2", text: "Water the ferns." },
       { type: "turn", role: "voice", text: "Looking into it." },
       { type: "ended", reason: "finished" },
     ]);
@@ -189,6 +189,8 @@ describe("events", () => {
     const logs = captureLogs();
     const { session } = await open();
     session.relay!.receive("not json: the ferns");
+    const long = "a".repeat(1_001);
+    push(session, started("user", long), added(long, "the ferns"));
     push(session, added("unknown", "the ferns"), {
       event_type: "function_call",
       call_id: "a".repeat(129),

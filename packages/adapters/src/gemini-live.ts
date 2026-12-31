@@ -6,11 +6,12 @@ import { z } from "zod";
 import { connect, TOOL_NAME } from "./gemini-live-connection.js";
 
 const MAX_TEXT_CHARS = 20_000;
+const MAX_ID_CHARS = 1_000;
 
 const eventSchema = z.discriminatedUnion("event_type", [
   z.object({
     event_type: z.literal("output.transcript.start"),
-    transcript_id: z.string(),
+    transcript_id: z.string().max(MAX_ID_CHARS),
     source: z.enum(["user", "model"]),
   }),
   z.object({
@@ -60,6 +61,7 @@ export async function openLiveSession(
   const toApp = queue<string>();
   const speaking: Partial<Record<Source, { id: string; text: string }>> = {};
   let unsent = "";
+  let turnId = "";
   let ending: Promise<void> | undefined;
 
   function end() {
@@ -83,18 +85,28 @@ export async function openLiveSession(
       transcript.text = joined(transcript.text, event.text);
       if (source === "model") return;
       unsent = joined(unsent, event.text);
-      if (hasWords(event.text)) events.output.enqueue({ type: "speech" });
+      if (!hasWords(event.text)) return;
+      turnId = event.transcript_id;
+      events.output.enqueue({ type: "speech" });
     } else if (event.event_type === "output.transcript.stop") {
       const source = speakerOf(event.transcript_id);
       const text = source && speaking[source]?.text.trim();
       if (!source) return;
       delete speaking[source];
-      const role = source === "user" ? "person" : "voice";
-      if (text) events.output.enqueue({ type: "turn", role, text });
+      if (!text) return;
+      if (source === "model") events.output.enqueue({ type: "turn", role: "voice", text });
+      else
+        events.output.enqueue({
+          type: "turn",
+          role: "person",
+          turnId: event.transcript_id,
+          text,
+        });
     } else if (event.event_type === "function_call") {
       const text = unsent.trim();
       unsent = "";
-      if (hasWords(text)) events.output.enqueue({ type: "request", id: event.call_id, text });
+      if (hasWords(text))
+        events.output.enqueue({ type: "request", id: event.call_id, turnId, text });
       // An unanswered call stops the voice from making any other.
       else answer(event.call_id, "There was no new request.");
     } else if (event.event_type === "interaction.status_update") {
