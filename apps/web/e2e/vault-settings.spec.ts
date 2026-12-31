@@ -661,6 +661,7 @@ test("the space owner manages an environment secret with shared bots and no valu
   await page.getByRole("menuitem", { name: "Environment secret", exact: true }).click();
   await expect(dialog.getByText("No bots")).toBeVisible();
   await expect(value).toHaveAttribute("type", "password");
+  await capture("vault-environment-form");
   await dialog.getByRole("button", { name: /Bots.*No bots/ }).click();
   const sharedBot = dialog.getByRole("checkbox", { name: "Shared runner" });
   await expect(sharedBot).not.toBeChecked();
@@ -733,6 +734,7 @@ test("the space owner manages an environment secret with shared bots and no valu
   await capture("vault-environment-list");
   await row.click();
   await expect(value).toHaveValue("");
+  await capture("vault-environment-detail");
   await value.fill(second);
   await save.click();
   await expect(dialog).toBeHidden();
