@@ -356,6 +356,8 @@ export async function messageBot(
           botId: run.botId,
           userId: run.userId,
           status: options?.allowTerminalSource ? { in: ["completed", "failed"] } : "running",
+          // A stop can settle the return while delivery waits for the thread locks.
+          ...(options?.allowTerminalSource ? { botOutcomeReturnedAt: null } : {}),
         },
         select: {
           id: true,

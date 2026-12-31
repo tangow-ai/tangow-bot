@@ -4,6 +4,7 @@ import type { AgentRunRequest, AgentRuntime } from "@tangow/adapter-kit";
 import {
   EncryptedSecretStore,
   messageBot,
+  messageConnectedAgent,
   PostgresSessionLog,
   returnBotMessageOutcome,
   ScriptedAgentRuntime,
@@ -169,7 +170,14 @@ const result = async (name: string, args?: Record<string, unknown>) => {
 type Tx = Parameters<Parameters<PgliteDatabase["prisma"]["$transaction"]>[0]>[0];
 
 const commit = (write: (tx: Tx) => Promise<unknown>) => database.prisma.$transaction(write);
-async function startRun(data: { trigger?: string; sourceMessageId?: string } = {}) {
+async function startRun(
+  data: {
+    trigger?: string;
+    sourceMessageId?: string;
+    parentRunId?: string;
+    externalAgentRunId?: string;
+  } = {},
+) {
   const at = {
     spaceId: person.home,
     botId: person.botId,
@@ -629,6 +637,7 @@ it("isolates agent retries, ownership and cancellation from a simultaneous perso
   });
   expect(run).toMatchObject({
     trigger: "external_agent",
+    externalAgentRunId: runId,
     botId: person.botId,
     spaceId: person.home,
     task: {
@@ -821,6 +830,103 @@ async function delegation() {
   return { agent, runId, delegate, prisma, peer };
 }
 
+it.each([
+  ["subagent", "failed"],
+  ["helper", "cancelled"],
+])("reports the recovered answer when a %s ended with status %s", async (trigger, status) => {
+  const agent = await chat();
+  const { runId } = await agent.send("Research");
+  const child = await startRun({ trigger, parentRunId: runId, externalAgentRunId: runId });
+  await database.prisma.run.update({ where: { id: child.id }, data: { status } });
+  await database.prisma.run.update({ where: { id: runId }, data: { status: "running" } });
+  await commit((tx) =>
+    createBotMessageInTransaction(tx, {
+      threadId: person.threadId,
+      botId: person.botId,
+      runId,
+      toPerson: true,
+      blocks: TEXT("Recovered"),
+    }),
+  );
+  await finish(runId);
+  expect(await agent.wait(runId)).toMatchObject({
+    state: "done",
+    messages: [{ text: "Recovered" }],
+  });
+});
+
+it("restores the request only on the connected bot's return to the original owner", async () => {
+  const { agent, runId, delegate, prisma, peer } = await delegation();
+  const other = await newPerson();
+  const remote = await createRepos(prisma).createBot(
+    { ...other.actor, spaceId: other.home },
+    { name: "Remote", title: "", description: "", instructions: "", notifyOnFinish: false },
+  );
+  for (const [owner, bot] of [
+    [person, peer],
+    [other, remote],
+  ] as const) {
+    await prisma.messagingIdentity.create({
+      data: {
+        provider: "test",
+        address: bot.id,
+        botId: bot.id,
+        userId: owner.actor.userId,
+        spaceId: owner.home,
+      },
+    });
+  }
+  await prisma.agentConnection.create({
+    data: { requesterBotId: peer.id, targetBotId: remote.id, status: "approved" },
+  });
+  expect(
+    await messageConnectedAgent(chatDeps(), delegate, peer, {
+      address: remote.id,
+      message: "Check",
+    }),
+  ).toMatchObject({ ok: true });
+  const incoming = await prisma.run.findFirstOrThrow({ where: { botId: remote.id } });
+  expect(incoming.externalAgentRunId).toBeNull();
+  await prisma.run.update({ where: { id: incoming.id }, data: { status: "running" } });
+  await commit((tx) =>
+    createBotMessageInTransaction(tx, {
+      threadId: incoming.threadId,
+      botId: remote.id,
+      runId: incoming.id,
+      toPerson: true,
+      blocks: TEXT("Private"),
+    }),
+  );
+  expect(
+    await messageConnectedAgent(chatDeps(), incoming, remote, {
+      address: peer.id,
+      message: "Checked",
+    }),
+  ).toMatchObject({ ok: true });
+  const reply = await prisma.run.findFirstOrThrow({
+    where: { botId: peer.id, id: { not: delegate.id } },
+  });
+  expect(reply.externalAgentRunId).toBe(runId);
+  expect(await agent.stop(runId)).toMatchObject({ messages: [] });
+  expect((await prisma.run.findUniqueOrThrow({ where: { id: reply.id } })).status).toBe(
+    "cancelled",
+  );
+  expect((await prisma.run.findUniqueOrThrow({ where: { id: incoming.id } })).status).toBe(
+    "running",
+  );
+});
+
+it("stops a pending return even when delivery retries after stop", async () => {
+  const { agent, runId, delegate, prisma, peer } = await delegation();
+  await finish(delegate.id);
+  const stopped = await agent.stop(runId);
+  await returnBotMessageOutcome(chatDeps(), delegate, peer, "Late result");
+  expect(await prisma.run.count({ where: { externalAgentRunId: runId, status: "queued" } })).toBe(
+    0,
+  );
+  expect(stopped.state).not.toBe("working");
+});
+
 it("returns only person-facing replies of the exchange and stops its delegate alone", async () => {
   const { agent, runId, delegate, prisma, peer } = await delegation();
   await commit((tx) =>
@@ -854,10 +960,10 @@ it("returns only person-facing replies of the exchange and stops its delegate al
   expect((await prisma.run.findUniqueOrThrow({ where: { id: own.id } })).status).toBe("running");
 });
 
-it("waits for the automatic return to the primary bot and returns its visible final reply", async () => {
+it("reports the primary bot's final reply after a delegate failed and returned its status", async () => {
   const { agent, runId, delegate, prisma, peer } = await delegation();
-  await finish(delegate.id);
-  await returnBotMessageOutcome(chatDeps(), delegate, peer, "Private result");
+  await finish(delegate.id, undefined, "Timed out");
+  await returnBotMessageOutcome(chatDeps(), delegate, peer, "Timed out", "status");
   const relay = await prisma.run.findFirstOrThrow({
     where: { botId: person.botId, trigger: "bot_message" },
   });

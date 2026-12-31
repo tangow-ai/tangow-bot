@@ -145,6 +145,7 @@ async function family(db: Prisma.TransactionClient, ctx: Chat, runId: string) {
     select: {
       id: true,
       taskId: true,
+      parentRunId: true,
       botId: true,
       spaceId: true,
       checkpoint: true,
@@ -203,14 +204,11 @@ function turnStatus(runs: Awaited<ReturnType<typeof family>>): {
     const intent = (run.sourceMessage?.payload as { intent?: string })?.intent;
     return intent === "request" || intent === "question";
   });
-  const state = working
-    ? "working"
-    : runs.some((run) => run.status === "cancelled")
-      ? "stopped"
-      : runs.some((run) => run.status === "failed")
-        ? "failed"
-        : "done";
-  return { state };
+  if (working) return { state: "working" };
+  const last = runs.findLast((run) => !run.parentRunId);
+  if (last?.status === "cancelled") return { state: "stopped" };
+  if (last?.status === "failed") return { state: "failed" };
+  return { state: "done" };
 }
 
 async function readTurn(ctx: Chat, runId: string, deadline?: number): Promise<Turn> {
@@ -250,9 +248,23 @@ export async function waitForReply(ctx: Chat, runId: string) {
 export async function stopWork(ctx: Chat, runId: string) {
   const { prisma } = ctx.memory;
   const stopped = await prisma.$transaction(async (tx) => {
+    // Verify ownership before taking locks. A turn can queue its successor while we wait.
+    const threads = (await family(tx, ctx, runId)).map((run) => run.threadId);
+    await tx.$queryRaw`SELECT id FROM threads WHERE id = ANY(${threads}::text[]) ORDER BY id FOR UPDATE`;
     const runs = await family(tx, ctx, runId);
     const active = runs.filter(activeRun);
-    await cancelRunsInTransaction(tx, active, new Date());
+    const now = new Date();
+    await cancelRunsInTransaction(tx, active, now);
+    await tx.run.updateMany({
+      where: {
+        externalAgentRunId: runId,
+        userId: ctx.actor.userId,
+        trigger: "bot_message",
+        status: { in: ["completed", "failed"] },
+        botOutcomeReturnedAt: null,
+      },
+      data: { botOutcomeReturnedAt: now },
+    });
     const work = [];
     for (const spaceId of new Set(active.map((run) => run.spaceId))) {
       const group = active.filter((run) => run.spaceId === spaceId);

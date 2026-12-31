@@ -46,7 +46,8 @@ export async function loadBotMessageContexts(
     FROM session_entries r
     LEFT JOIN session_entries first_sent ON first_sent.id = r.payload ->> 'exchangeId'
       AND first_sent.type = 'bot.message.sent'
-    LEFT JOIN runs opener ON opener.id = first_sent."runId"
+    LEFT JOIN threads recipient ON recipient."sessionId" = r."sessionId"
+    LEFT JOIN runs opener ON opener.id = first_sent."runId" AND opener."userId" = recipient."userId"
     LEFT JOIN LATERAL (
       SELECT s.id, s."runId" FROM session_entries s
       WHERE s."sessionId" = r."sessionId" AND s.type = 'bot.message.sent' AND s.seq < r.seq
