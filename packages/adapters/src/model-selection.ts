@@ -52,7 +52,10 @@ export async function validateConnectedModelChoice(
 
 export type ModelRouteClassification =
   | { category: ModelCategory; fallback?: never }
-  | { category?: never; fallback: "no_decision_provider" | "decision_failed" };
+  | {
+      category?: never;
+      fallback: "no_decision_provider" | "decision_failed" | "category_unassigned";
+    };
 
 export type ModelScope = Pick<Actor, "userId" | "spaceId">;
 type StoredModel = {

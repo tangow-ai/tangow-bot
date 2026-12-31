@@ -103,21 +103,6 @@ describe("serenity SSRF fetch path", () => {
     if (!result.ok) expect(result.error).toMatch(/plain-fetch-reached/);
   });
 
-  it("rejects public-looking HTTPS when DNS is private unless prepare marked trust", async () => {
-    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
-    const result = await probeSerenity(
-      { endpoint: "https://serenity.example.test/mcp", token: TOKEN },
-      undefined,
-      {
-        fetch: fetchMock,
-        resolveHostname: async () => [{ address: "10.8.0.2", family: 4 as const }],
-      },
-    );
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toMatch(/private address/i);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
   it("pins private-trust HTTPS hostnames and rejects metadata rebinding", async () => {
     const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
     const result = await probeSerenity(

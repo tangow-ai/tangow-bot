@@ -12,9 +12,9 @@ test("agent-attached files appear as downloadable cards", async ({ page }, testI
   await composer.fill("write notes/result.txt and attach it to the thread");
   await page.keyboard.press("Enter");
 
-  // Scope to ArtifactFileCard text (name + mime); sidebar bot status can also
+  // Scope to ArtifactFileCard text (name + type); sidebar bot status can also
   // include the prompt path notes/result.txt once status syncs immediately.
-  const fileCard = page.getByRole("button", { name: /result\.txt text\/plain/ });
+  const fileCard = page.getByRole("button", { name: /result\.txt TXT/ });
   await expect(fileCard).toBeVisible({ timeout: 30_000 });
   await captureScreenshot(page, testInfo, "current-file-card");
 
@@ -47,10 +47,10 @@ test("agent-attached Markdown opens a rendered preview and can be downloaded", a
   await expect(dialog.getByRole("heading", { name: "Project preview" })).toBeVisible();
   const closeButton = dialog.getByRole("button", { name: "Close preview" });
   const downloadButton = dialog.getByRole("button", { name: "Download preview.md" });
-  await expect(closeButton).toBeFocused();
+  await expect(dialog).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(downloadButton).toBeFocused();
-  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
   await expect(closeButton).toBeFocused();
   await captureScreenshot(page, testInfo, "markdown-preview-open");
 

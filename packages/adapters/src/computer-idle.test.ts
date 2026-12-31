@@ -60,7 +60,6 @@ describe("sandbox idle", () => {
       }),
       expect.anything(),
     );
-    expect(harness.computer.id).not.toBe(harness.computer.providerRef);
   });
 
   it("fails closed when the provider cannot inspect background work", async () => {

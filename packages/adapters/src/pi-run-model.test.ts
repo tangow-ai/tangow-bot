@@ -1,7 +1,15 @@
+import { normalizeContext } from "@earendil-works/pi-ai";
+import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import type { AgentRunRequest } from "@tangow/adapter-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveModelKey } from "./model-auth.js";
-import { modelsForRequest, resolveRuntimeModel, thinkingLevelFor } from "./pi-run-model.js";
+import { catalogModel } from "./model-catalog.js";
+import {
+  modelsForRequest,
+  resolveRuntimeModel,
+  streamRunModel,
+  thinkingLevelFor,
+} from "./pi-run-model.js";
 
 const HOUR = 60 * 60_000;
 
@@ -19,6 +27,25 @@ function configuredOpenRouterModel() {
 }
 
 describe("the model a run calls", () => {
+  it("rejects a missing gateway model before sending its key to OpenRouter", async () => {
+    const provider = "vercel-ai-gateway";
+    const models = builtinModels();
+    const { id } = models
+      .getModels("openrouter")
+      .find((model) => !models.getModel(provider, model.id))!;
+    const fetch = vi.fn(async () => new Response(null, { status: 400 }));
+    vi.stubGlobal("fetch", fetch);
+    const run = async () =>
+      streamRunModel(
+        { provider, id, apiKey: "fake-gateway-key" },
+        normalizeContext({ messages: [] }),
+      ).stream.result();
+
+    await expect.soft(run()).rejects.toThrow(`Unknown model ${provider}/${id}`);
+    expect.soft(fetch).not.toHaveBeenCalled();
+    expect(catalogModel(provider, id)).toBeUndefined();
+  });
+
   it("runs a configured OpenRouter model missing from the catalog, with reasoning on", () => {
     const model = configuredOpenRouterModel();
 

@@ -50,7 +50,6 @@ describe("network address classification", () => {
 
   it.each([
     "8.8.8.8",
-    "8.8.8.8",
     "2606:4700:4700::1111",
     "64:ff9b::808:808",
     "64:ff9b::8.8.8.8",

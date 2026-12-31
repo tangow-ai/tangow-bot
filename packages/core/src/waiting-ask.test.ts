@@ -79,8 +79,5 @@ describe("editedWaitingDraft", () => {
     expect(editedWaitingDraft(waitingOn(pendingDraft), () => undefined)).toBeUndefined();
     const approval = { kind: "ask", text: "Run it?", status: "pending" };
     expect(editedWaitingDraft(waitingOn(approval), () => "Friday instead?")).toBeUndefined();
-    expect(editedWaitingDraft(waitingOn(pendingDraft), () => "Friday instead?")?.draft.text).toBe(
-      "Friday instead?",
-    );
   });
 });

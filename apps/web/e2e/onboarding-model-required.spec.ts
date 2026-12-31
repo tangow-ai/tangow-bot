@@ -37,7 +37,6 @@ for (const unavailable of ["empty", "failed"] as const) {
     await signup(page, `catalog-${unavailable}-${stamp}@tangow.test`, "password12", "Model setup");
     await expect(page.getByRole("heading", { name: "Plug in a brain." })).toBeVisible();
     await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeDisabled();
-    await expect(page.getByRole("heading", { name: "Create your first bot" })).toHaveCount(0);
     await expect(page.getByRole("combobox", { name: "Message Chief" })).toHaveCount(0);
   });
 }

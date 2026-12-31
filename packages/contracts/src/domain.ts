@@ -799,17 +799,18 @@ const McpServerBaseInput = z.object({
    * OAuth state survives so a connected server stays connected. */
   clearCredential: z.boolean().optional(),
 });
+// Omitted credential maps preserve existing values on update; {} replaces them.
 export const McpServerConfigInput = z.discriminatedUnion("transport", [
   McpServerBaseInput.extend({
     transport: z.literal("streamable_http"),
     endpoint: McpRemoteEndpointSchema,
-    headers: McpHeadersSchema.default({}),
+    headers: McpHeadersSchema.optional(),
     secret: z.string().max(16384).optional(),
   }),
   McpServerBaseInput.extend({
     transport: z.literal("sse"),
     endpoint: McpRemoteEndpointSchema,
-    headers: McpHeadersSchema.default({}),
+    headers: McpHeadersSchema.optional(),
     secret: z.string().max(16384).optional(),
   }),
   McpServerBaseInput.extend({
@@ -823,7 +824,7 @@ export const McpServerConfigInput = z.discriminatedUnion("transport", [
           ctx.addIssue({ code: "custom", message: "At most 32 environment variables are allowed" });
         }
       })
-      .default({}),
+      .optional(),
     secret: z.string().max(16384).optional(),
   }),
 ]);

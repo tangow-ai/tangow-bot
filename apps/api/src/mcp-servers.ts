@@ -99,10 +99,10 @@ export async function createMcpServer(
         command: "command" in input ? input.command : null,
         args: ("args" in input ? input.args : []) as Prisma.InputJsonValue,
         env: ("env" in input
-          ? Object.fromEntries(Object.keys(input.env).map((key) => [key, true]))
+          ? Object.fromEntries(Object.keys(input.env ?? {}).map((key) => [key, true]))
           : {}) as Prisma.InputJsonValue,
         headers: ("headers" in input
-          ? Object.fromEntries(Object.keys(input.headers).map((key) => [key, true]))
+          ? Object.fromEntries(Object.keys(input.headers ?? {}).map((key) => [key, true]))
           : {}) as Prisma.InputJsonValue,
         secretId: stored?.id,
         enabled: input.enabled,

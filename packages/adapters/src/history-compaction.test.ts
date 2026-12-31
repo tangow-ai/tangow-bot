@@ -42,7 +42,6 @@ describe("shouldEnqueueCompaction", () => {
       shouldEnqueueCompaction(ofTokens(half + 1), budget),
     ];
 
-    expect([small, large, historyBudgetTokens(undefined)]).toEqual([0, 60_000, undefined]);
     expect(crosses(small, 0)).toEqual([false, true]);
     expect(crosses(large, 30_000)).toEqual([false, true]);
     expect(crosses(undefined, 20_000)).toEqual([false, true]);

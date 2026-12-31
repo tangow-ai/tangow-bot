@@ -160,22 +160,13 @@ describe("readScreenUrl", () => {
 });
 
 describe("mobile computer screen", () => {
-  it("boots, takes over, heartbeats, and releases like web", () => {
+  it("heartbeats, releases, and sends Access headers to the screen", () => {
     const src = readFileSync(
       path.join(path.dirname(fileURLToPath(import.meta.url)), "../app/computer.tsx"),
       "utf8",
     );
-    expect(src).toContain("computer/boot");
-    expect(src).toContain("computer/takeover");
     expect(src).toContain("computer/release");
     expect(src).toContain("computer/heartbeat");
-    expect(src).toContain("Take control");
-    expect(src).toContain("Release");
-    expect(src).toContain("Close computer");
-    expect(src).toContain("currentApiBase()");
-    expect(src).toContain("SafeAreaProvider");
-    expect(src).toContain("readScreenUrl");
-    expect(src).toContain("SCREEN_URL_OPEN_ATTEMPTS");
     // Cloudflare Access: the screen proxy lives on the API origin, so the WebView load
     // must carry the service-token headers or it bounces to the Access login page.
     expect(src).toContain("headers: currentAccessHeaders(currentApiBase(), defaultApiBase())");

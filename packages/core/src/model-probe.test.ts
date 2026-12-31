@@ -41,7 +41,7 @@ describe("model probe lifecycle", () => {
     expect(onSuccess).toHaveBeenCalledWith([]);
   });
 
-  it.each(["provider", "key", "URL"])("ignores a result after the %s changes", async () => {
+  it("ignores a result after the connection changes", async () => {
     const { controller, input, onChange, onSuccess, onError } = setup();
     const pending = deferred<{ models: string[] }>();
     const probe = controller.probe({ ...input, request: () => pending.promise });

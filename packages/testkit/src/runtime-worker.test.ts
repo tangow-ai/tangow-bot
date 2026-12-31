@@ -1,12 +1,9 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import type { FrameSummary } from "@tangow/adapters/runtime-worker";
-import { bundleGuest } from "@tangow/agent-run-worker/bundle";
 import type { ThreadEntries } from "@tangow/core";
 import { applyEntryEvent, projectThreadView, threadEntriesOf } from "@tangow/core";
 import { progressSinceLastEntry } from "@tangow/db";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { bundledGuest } from "./guest-bundle.test-support.js";
 import { latestCard } from "./index.js";
 import type { ModelEmulatorRequest, ModelEmulatorStep } from "./model-emulator.js";
 import { prepares } from "./model-emulator.js";
@@ -53,18 +50,6 @@ async function attempts(run: WorkerRun, runId: string) {
     orderBy: { fence: "asc" },
   });
 }
-
-let bundled: Promise<string> | undefined;
-/** The guest bundle, in a directory with no node_modules above it. */
-function guestBundle() {
-  bundled ??= mkdtemp(path.join(tmpdir(), "tangow-guest-bundle-")).then((dir) =>
-    bundleGuest(path.join(dir, "agent-run-worker.mjs")),
-  );
-  return bundled;
-}
-afterAll(async () => {
-  if (bundled) await rm(path.dirname(await bundled), { recursive: true, force: true });
-});
 
 const recap = JSON.stringify({ version: 1, results: ["Wrote notes.txt"], references: [] });
 
@@ -252,7 +237,7 @@ describe("a run whose bot runs in a guest", () => {
 
   it.each([
     ["in memory", async () => ({})],
-    ["from its bundle", async () => ({ mode: "child" as const, guestEntry: await guestBundle() })],
+    ["from its bundle", bundledGuest],
   ])(
     "runs text, a guest tool, a controller tool and the recap, and logs them once, %s",
     async (_guest, guest) => {

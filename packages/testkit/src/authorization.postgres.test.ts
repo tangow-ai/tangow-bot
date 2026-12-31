@@ -158,6 +158,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["memory/update", { documentId: "missing-memory", content: "Nope" }],
       ["memory/exportMarkdown", {}],
       ["routines/list", { botId: "missing-bot" }],
+      ["routines/list", {}],
       ["routines/create", routineInput("missing-bot")],
       ["routines/update", { routineId: "missing-routine", name: "Nope" }],
       ["routines/remove", { routineId: "missing-routine" }],
@@ -1853,6 +1854,41 @@ describeWithDatabase("API authorization and resource isolation", () => {
     );
     expect(exported.routines.map((routine) => routine.name)).toEqual(["Owner's"]);
     expect(JSON.stringify(exported)).not.toContain("Dana's");
+  });
+
+  it("lists without a bot only the person's routines on their own active bots of the space", async () => {
+    const { owner, space, dana, bot } = await sharedBotSpace("routines-all");
+    await rpc(app, owner, "bots/share", { botId: bot.id, visibility: "space", userIds: [] }, space);
+    const ownerId = (await rpc<Actor>(app, owner, "me", {}, space)).userId;
+    const second = await rpc<SharedBot>(app, owner, "bots/create", botInput("Second"), space);
+    const archived = await rpc<SharedBot>(app, owner, "bots/create", botInput("Archived"), space);
+    const danas = await rpc<SharedBot>(app, dana.cookie, "bots/create", botInput("Dana's"), space);
+    const elsewhere = await rpc<SharedBot>(app, owner, "bots/create", botInput("Elsewhere"));
+    expect(elsewhere.spaceId).not.toBe(space);
+    const routine = (botId: string, userId: string, name: string, more = {}) =>
+      handles.prisma.routine.create({
+        data: { spaceId: space, botId, userId, name, prompt: "Secret", crons: [], ...more },
+      });
+    await routine(bot.id, ownerId, "First");
+    await routine(second.id, ownerId, "Second");
+    await routine(bot.id, ownerId, "Internal", { internal: "morning" });
+    await routine(archived.id, ownerId, "On an archived bot");
+    await routine(elsewhere.id, ownerId, "In another space", { spaceId: elsewhere.spaceId });
+    await routine(bot.id, dana.userId, "Dana's on the shared bot");
+    await routine(danas.id, dana.userId, "Dana's on their own bot");
+    // Not written by the app; the bot alone must be enough to refuse it, as it is with a bot id.
+    await routine(danas.id, ownerId, "Owner's on Dana's bot");
+    await rpc(app, owner, "bots/archive", { botId: archived.id }, space);
+
+    const names = async (cookie: string, spaceId?: string) =>
+      (await rpc<Array<{ name: string }>>(app, cookie, "routines/list", {}, spaceId))
+        .map((row) => row.name)
+        .sort();
+    expect(await names(owner, space)).toEqual(["First", "Second"]);
+    expect(await names(owner, elsewhere.spaceId)).toEqual(["In another space"]);
+    expect(await names(dana.cookie, space)).toEqual(["Dana's on their own bot"]);
+    // Naming a space they are not in falls back to one of their own.
+    expect(await names(dana.cookie, elsewhere.spaceId)).not.toContain("In another space");
   });
 
   it("keeps each person's memory of a shared bot their own, and exports the owner's and the team's", async () => {

@@ -95,13 +95,17 @@ export async function journey(
       baseUrl: model.baseUrl,
       apiKey: fixtureKey,
     });
-    const bot = await rpc<{ id: string }>(handles.app, cookie, "bots/create", {
-      name: "File fixture",
-      title: "",
-      description: "",
-      instructions: "Complete the task.",
-      notifyOnFinish: false,
-    });
+    const createBot = (name: string) =>
+      rpc<{ id: string }>(handles.app, cookie, "bots/create", {
+        name,
+        title: "",
+        description: "",
+        instructions: "Complete the task.",
+        notifyOnFinish: false,
+      });
+    // The first bot becomes the user's primary one, which has rules of its own.
+    await createBot("Primary fixture");
+    const bot = await createBot("File fixture");
     await rpc(handles.app, cookie, "bots/update", {
       botId: bot.id,
       modelProvider: model.model.provider,

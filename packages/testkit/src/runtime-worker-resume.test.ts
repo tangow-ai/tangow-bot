@@ -1,6 +1,7 @@
 import type { ConnectorProvider } from "@tangow/adapter-kit";
 import { afterEach, expect, it } from "vitest";
 import { catalogEntries, lazyCatalogTools } from "../../adapters/src/lazy-tool-catalog.js";
+import { bundledGuest } from "./guest-bundle.test-support.js";
 import { latestCard } from "./index.js";
 import type { ModelEmulatorRequest } from "./model-emulator.js";
 import { prepares } from "./model-emulator.js";
@@ -14,7 +15,7 @@ afterEach(async () => {
 it("restores a native call and the user's answer in a new child process without repeating the original prompt", async () => {
   let resumed: ModelEmulatorRequest | undefined;
   const run = await startWorkerRun({
-    mode: "child",
+    ...(await bundledGuest()),
     steps: [
       {
         expect() {},
@@ -89,7 +90,7 @@ it("restores a native call and the user's answer in a new child process without 
 it("keeps repeated provider call ids distinct across turns and resumes the right pending call", async () => {
   let resumed: ModelEmulatorRequest | undefined;
   const run = await startWorkerRun({
-    mode: "child",
+    ...(await bundledGuest()),
     steps: [
       ...["First note", "Second note"].map((title) => ({
         expect() {},
@@ -197,7 +198,7 @@ it("keeps an uncalled loaded tool and a full parallel result receipt across a ch
   };
   let resumed: ModelEmulatorRequest | undefined;
   const run = await startWorkerRun({
-    mode: "child",
+    ...(await bundledGuest()),
     tools,
     steps: [
       {
@@ -310,7 +311,7 @@ it.each(["valid", "corrupt", "incompatible", "missing"])(
     const notes = publisher();
     let resumed: ModelEmulatorRequest | undefined;
     const run = await startWorkerRun({
-      mode: "child",
+      ...(await bundledGuest()),
       tools: notes.tools,
       steps: [
         {
@@ -401,7 +402,7 @@ it.each(["valid", "corrupt", "incompatible", "missing"])(
 it("resumes a native takeover at its original call after the user releases the computer", async () => {
   let resumed: ModelEmulatorRequest | undefined;
   const run = await startWorkerRun({
-    mode: "child",
+    ...(await bundledGuest()),
     steps: [
       {
         expect() {},
@@ -506,7 +507,7 @@ it.each(["allow", "deny", "corrupt", "retry", "helper"] as const)(
     };
     let resumed: ModelEmulatorRequest | undefined;
     const run = await startWorkerRun({
-      mode: "child",
+      ...(await bundledGuest()),
       tools,
       steps: [
         ...(answer === "helper"

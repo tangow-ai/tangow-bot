@@ -103,4 +103,50 @@ describe("computer update presentation", () => {
     expect(store.getSnapshot()).toEqual({ updates: [completed], openId: null });
     stop();
   });
+
+  it.each([
+    ["queued", 1500],
+    ["running", 1500],
+    ["failed", 15000],
+    ["interrupted", 15000],
+  ] as const)("polls a %s update every %i ms", async (status, interval) => {
+    vi.useFakeTimers();
+    const list = vi.fn(async (): Promise<ComputerUpdate[]> => [{ ...update, status }]);
+    const store = createComputerUpdates({
+      list,
+      start: async () => update,
+      dismiss: async () => {},
+      releaseInterrupted: async () => {},
+    });
+    const stop = store.watch();
+    await vi.advanceTimersByTimeAsync(interval - 1);
+    expect(list).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(list).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
+  it("shows a recovery started from a failed update at once and follows it every 1500 ms", async () => {
+    vi.useFakeTimers();
+    let updates: ComputerUpdate[] = [{ ...update, status: "failed" }];
+    const recovery: ComputerUpdate = { ...update, id: "recovery-1", action: "recover" };
+    const list = vi.fn(async () => updates);
+    const store = createComputerUpdates({
+      list,
+      start: async () => {
+        updates = [recovery];
+        return recovery;
+      },
+      dismiss: async () => {},
+      releaseInterrupted: async () => {},
+    });
+    const stop = store.watch();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(list).toHaveBeenCalledTimes(1);
+    await store.start("bot-1", "recover");
+    expect(store.getSnapshot().updates[0]).toEqual(recovery);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(list).toHaveBeenCalledTimes(3);
+    stop();
+  });
 });
