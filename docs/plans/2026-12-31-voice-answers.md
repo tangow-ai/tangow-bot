@@ -38,7 +38,9 @@ The text then takes the path of a typed answer. Otherwise the request is refused
 
 The run's next card or result goes to the request that answered, and only to it. If the card was answered on the screen meanwhile, the sentence joins the run like any other message. If the run ends without reading it, the result goes to the oldest request, and the sentence is followed to the run that reads it. If the session was not following that run, it starts after the last message before the card, so it never reads an old message as the result.
 
-When a single question opens, the voice says only the question. It no longer says to answer on the screen. A card with several questions still points to the screen.
+When a single question opens, the voice says the question, then its options in order, joined by "or". It no longer says to answer on the screen. If the text is too long, the question is shortened and the options stay. The descriptions of the options and the recommended one stay on the screen.
+
+The answer is not compared to the options. The bot reads the sentence next to its own question and options, so "the second one" is an answer. A card with several questions still points to the screen.
 
 ## 3. Refuse a card
 
@@ -60,12 +62,15 @@ If the card was already answered on the screen, nothing is refused and the "no" 
 | --- | --- | --- |
 | 1 | `up/voice-live-5-answer` | Sections 1 and 2, this note |
 | 2 | `up/voice-live-5-refuse` | Section 3 |
+| 3 | `up/voice-live-5-options` | The options of a single question, in section 2 |
 
 ## 5. Limits
 
 - **A pause after "no".** If the provider sends "no" as a request before the person adds "change the date", the card is refused. Waiting for the end of the turn would take seconds or never finish.
 - **A turn that is not about the card.** If the voice finishes "I'm looking into it" just after the server gave it the card, the card counts as said too early. The gap lasts as long as what the voice was saying: a few seconds for a waiting phrase, longer for a result it was reading. The person's next sentence, even about that result, then answers the card, and a "no" refuses it.
 - **A first sentence that makes no request and whose turn ends late.** The server cannot see it, so the next sentence counts as the first.
+- **Options that the voice leaves out.** Its instructions say not to read out lists, and it rewords what the server gives it. Whether it says every option is unknown. Measure it in the microphone trial.
+- **A question that takes several options.** The voice joins them with "or" and does not say that several can be chosen.
 
 ## 6. Independent review
 

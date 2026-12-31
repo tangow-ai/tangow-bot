@@ -481,6 +481,66 @@ it.each([
   },
 );
 
+it.each([
+  [
+    "a question with options",
+    {
+      text: "Which day?",
+      questions: [
+        {
+          id: "q1",
+          question: "**Which** day?",
+          options: [
+            { id: "q1o1", label: "Monday, early", description: "Before nine" },
+            { id: "q1o2", label: "Tuesday" },
+          ],
+        },
+      ],
+    },
+    "Which day? Monday, early or Tuesday.",
+  ],
+  [
+    "a choice",
+    {
+      text: "Which day",
+      actions: [
+        { id: "choice-1", label: "A. Monday" },
+        { id: "choice-2", label: "Tuesday" },
+        { id: "choice-3", label: "Friday." },
+      ],
+    },
+    "Which day. A. Monday or Tuesday or Friday.",
+  ],
+])("says the options of %s, and takes any words as the answer", async (_, card, spoken) => {
+  const { request, sent, ask, replied, answers, prisma } = await conversation();
+  request("list");
+  const run = await sent();
+  await ask(run.id, { kind: "ask", ...card });
+  await vi.waitFor(() => expect(answers).toEqual([["list", spoken]]));
+  request("early", "Tuesday");
+  await vi.waitFor(() => expect(answers[1]).toEqual(["early", `${spoken} Answer on the screen.`]));
+  replied(spoken);
+  request("day", "The second one");
+  await sent(2);
+  expect(await prisma.run.findMany({ include: { task: true } })).toMatchObject([
+    { status: "queued", task: { prompt: expect.stringContaining("The second one") } },
+  ]);
+});
+
+it("shortens a long question before its options", async () => {
+  const { request, sent, ask, answers } = await conversation();
+  request("day");
+  const run = await sent();
+  const actions = [
+    { id: "choice-1", label: "Monday" },
+    { id: "choice-2", label: "Tuesday" },
+  ];
+  await ask(run.id, { kind: "ask", text: "Which day? ".repeat(500), actions });
+  await vi.waitFor(() => expect(answers).toHaveLength(1));
+  expect(answers[0][1].length).toBeLessThanOrEqual(1500);
+  expect(answers[0][1]).toMatch(/^Which day\?.* Monday or Tuesday\.$/);
+});
+
 it("points a card with several questions to the screen and answers none", async () => {
   const { request, sent, ask, replied, answers, prisma } = await conversation();
   request("list");
@@ -490,7 +550,7 @@ it("points a card with several questions to the screen and answers none", async 
     text: "Which day?\nWhich hour?",
     status: "pending",
     questions: [
-      { id: "q1", question: "Which day?" },
+      { id: "q1", question: "Which day?", options: [{ id: "q1o1", label: "Monday" }] },
       { id: "q2", question: "Which hour?" },
     ],
   });

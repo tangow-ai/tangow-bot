@@ -3,6 +3,7 @@ import type { LiveVoiceEvent, LiveVoiceSession } from "@tangow/adapter-kit";
 import type { Actor, MessageBlock } from "@tangow/contracts";
 import {
   ACTIVE_RUN_STATUSES,
+  askFormOf,
   draftSentTo,
   isSecretAskBlock,
   liveVoiceReply,
@@ -46,6 +47,18 @@ function subject(card: AskBlock) {
   return speakable(card.questions?.map((q) => q.question).join(" ") || card.text);
 }
 
+function choices(card: AskBlock) {
+  const questions = askFormOf(card)?.questions ?? [];
+  const [{ options } = { options: [] }] = questions;
+  if (questions.length > 1 || !options.length) return "";
+  return speakable(`${options.map((option) => option.label).join(" or ")}.`);
+}
+
+function asked(card: AskBlock) {
+  const options = choices(card);
+  return options ? bounded(subject(card), options) : liveVoiceReply([card]);
+}
+
 function referral(card?: AskBlock) {
   if (!card) return waiting;
   if (isSecretAskBlock(card)) {
@@ -57,7 +70,7 @@ function referral(card?: AskBlock) {
     );
   }
   const action = card.draft || card.approvalEffectId ? "Approve" : "Answer";
-  return bounded(subject(card), `${action} on the screen.`);
+  return bounded(subject(card), `${choices(card)} ${action} on the screen.`.trim());
 }
 
 type Announced = {
@@ -235,7 +248,7 @@ export function voiceLoop(
           const key = card?.entryId ?? "waiting";
           if (shown !== key) {
             shown = key;
-            const question = card && takesVoiceAnswer(card.block) && liveVoiceReply([card.block]);
+            const question = card && takesVoiceAnswer(card.block) && asked(card.block);
             await told.answer(question || referral(card?.block), card);
           }
         }
