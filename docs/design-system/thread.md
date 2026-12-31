@@ -147,8 +147,13 @@ Used by: bot narration (text and progress).
 What the person said: `bg-chat-user` (ink in light, tone on tone in dark),
 `text-chat-user-foreground`, `rounded-bubble`, 12 × 16 padding (11 × 16 on
 iPhone), `whitespace-pre-wrap`, at most 78% of the column, aligned to the end edge. The
-dark fill is the person's alone: a bot never gets it, not even in a
-conversation between bots.
+dark fill belongs to the person or an agent they connected. A bot never gets it.
+
+An agent’s messages carry one “via {name}” under the last bubble in a group,
+aligned to the end with a 12 px inset, in muted `meta`. There’s no avatar.
+On web, desktop and mobile, agent text folds after five displayed lines with a
+fade and “Show more” inside the bubble. “Show less” folds it again. The person’s
+own messages fold after 20 line breaks on web and desktop.
 
 Used by: user messages.
 

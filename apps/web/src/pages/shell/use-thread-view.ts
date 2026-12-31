@@ -127,7 +127,7 @@ export function useThreadView(snapshot: ThreadState | null, roster: Roster) {
   const recentWriting = useCallback(
     () =>
       messageItems
-        .filter((message) => message.role === "user")
+        .filter((message) => message.role === "user" && !message.agent)
         .slice(-8)
         .map((message) => copyableMessageText(message)),
     [messageItems],

@@ -71,7 +71,8 @@ msgstr "Allow"
 msgid "Choose a space"
 msgstr "Choose a space"
 
-#: src/pages/OAuthConsent.tsx:137
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:56
 msgid "Configure {spaceName}"
 msgstr "Configure {spaceName}"
 
@@ -97,7 +98,8 @@ msgstr "Couldn't revoke access."
 msgid "Never used"
 msgstr "Never used"
 
-#: src/pages/OAuthConsent.tsx:115
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:45
 msgid "Read your memory"
 msgstr "Read your memory"
 
@@ -115,7 +117,8 @@ msgstr "Start again from your external agent."
 msgid "Unnamed agent"
 msgstr "Unnamed agent"
 
-#: src/pages/OAuthConsent.tsx:140
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:58
 msgid "View, create and update your bots, channels, routines and skills in this space."
 msgstr "View, create and update your bots, channels, routines and skills in this space."
 
@@ -135,7 +138,8 @@ msgstr "What can {clientName} do?"
 msgid "You don't have access to a space."
 msgstr "You don't have access to a space."
 
-#: src/pages/OAuthConsent.tsx:120
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:46
 msgid "Your memories and your conversations with your bots, in all your spaces."
 msgstr "Your memories and your conversations with your bots, in all your spaces."
 
@@ -5128,3 +5132,17 @@ msgstr "Your turn"
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:50
+msgid "Talk to your primary bot"
+msgstr "Talk to your primary bot"
+
+#. js-lingui-explicit-id
+#: ../../packages/chat-ui/src/external-agents.ts:52
+msgid "It acts with your apps and bots, in all your spaces. What you always allow happens without asking."
+msgstr "It acts with your apps and bots, in all your spaces. What you always allow happens without asking."
+
+#: src/pages/shell/thread-row.tsx:236
+msgid "via {name}"
+msgstr "via {name}"

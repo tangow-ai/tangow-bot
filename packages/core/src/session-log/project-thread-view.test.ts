@@ -736,6 +736,27 @@ describe("projectThreadView rows", () => {
     );
   });
 
+  it("opens a group where the connected agent changes", () => {
+    const sent = (value: string, name?: string) => ({
+      type: "user.message" as const,
+      payload: name
+        ? { blocks: text(value), source: "channel" as const, agent: { name } }
+        : { blocks: text(value), source: "app" as const },
+    });
+    const chain = linkEntries("agt", [
+      sent("One", "Relay"),
+      sent("Two", "Relay"),
+      sent("Three", "Desk"),
+      sent("Four"),
+    ]);
+    expect(projectThreadView(chain).rows.map((row) => row.lastOfGroup)).toEqual([
+      false,
+      true,
+      true,
+      true,
+    ]);
+  });
+
   it("gives a row the message its preview entry targets, the row's own for an inline card", () => {
     const preview = {
       kind: "link_preview",

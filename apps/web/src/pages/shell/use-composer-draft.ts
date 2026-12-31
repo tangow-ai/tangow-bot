@@ -49,7 +49,7 @@ export function useComposerDraft({ roster, thread }: { roster: Roster; thread: T
   }, []);
   const replyTargetName = activeReplyTarget
     ? activeReplyTarget.role === "user"
-      ? (personOf(activeReplyTarget)?.name ?? t`You`)
+      ? (activeReplyTarget.agent?.name ?? personOf(activeReplyTarget)?.name ?? t`You`)
       : (resolveTranscriptMemberName(activeReplyTarget.botId) ?? active?.name ?? t`Bot`)
     : undefined;
   const rewindIndex = activeRewindTarget ? (rowIndexOf.get(activeRewindTarget.id) ?? -1) : -1;

@@ -14,10 +14,11 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { Page, TestInfo } from "@playwright/test";
 import { captureScreenshot, completeOnboarding, openUserSettings, rpc, signup } from "./helpers";
 import { expect, test } from "./test";
+import { at, showThread } from "./thread-log";
 
 const PASSWORD = "password12";
 const CONFIGURE = "offline_access tangow:configure";
-const EVERYTHING = `${CONFIGURE} tangow:memory`;
+const EVERYTHING = `${CONFIGURE} tangow:chat tangow:memory`;
 const PHONE = { width: 390, height: 844 };
 
 /** A loopback callback, the way a desktop MCP client listens for the browser's return. */
@@ -159,7 +160,11 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
     ).toBeVisible();
     await expect(system.getByText("Access goes to an app on this computer")).toBeVisible();
     await expect(system.getByRole("button", { name: "Allow" })).toBeDisabled();
+    const chat = system.getByRole("switch", { name: "Talk to your primary bot" });
+    await expect(chat).not.toBeChecked();
     await capture(system, testInfo, "02-choose-access");
+    await chat.click();
+    await expect(system.getByRole("button", { name: "Allow" })).toBeEnabled();
     await system.getByRole("switch", { name: "Read your memory" }).click();
     await system.getByRole("switch", { name: "Configure Studio" }).click();
     await capture(system, testInfo, "03-access-chosen");
@@ -179,7 +184,9 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     const row = settings.getByRole("button", { name: /Local MCP client/ });
     await expect(row).toBeVisible();
-    await expect(settings.getByText("Read your memory · Configure Studio")).toBeVisible();
+    await expect(
+      settings.getByText("Read your memory · Talk to your primary bot · Configure Studio"),
+    ).toBeVisible();
     await expect(settings.getByText("Never used")).toBeVisible();
     await capture(page, testInfo, "04-external-agents");
     const connect = settings.getByRole("button", { name: "Connect an agent" });
@@ -248,6 +255,7 @@ test("an MCP client configures a chosen space, reads messages, then is revoked",
     await expect(row).toContainText("Today");
     await row.click();
     await expect(settings.getByText("Connected", { exact: true })).toBeVisible();
+    await expect(settings.getByText("Talk to your primary bot", { exact: true })).toBeVisible();
     await capture(page, testInfo, "06-detail");
     const revoke = settings.getByRole("button", { name: "Revoke access" });
     await revoke.click();
@@ -391,4 +399,82 @@ test("the picker retries after a failed request and says when no space is availa
     page.getByRole("heading", { name: "You don't have access to a space." }),
   ).toBeVisible();
   await expect(page.getByRole("button")).toHaveCount(0);
+});
+
+test("agent requests fold at five displayed lines as the thread changes width", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `thread-${Date.now()}@tangow.test`, PASSWORD, "Project Owner");
+  await completeOnboarding(page);
+  // Fixed messages let us exercise the line boundary on resize. This only tests layout, not caching.
+  const agent = (id: string, text: string, name = "Claude Code") => ({
+    id,
+    ts: at(14),
+    type: "user.message" as const,
+    payload: { source: "channel", agent: { name }, blocks: [{ kind: "text", text }] },
+  });
+  const restore = await showThread(page, [
+    agent(
+      "short",
+      "Find a time for the project review on Friday. Check the design calendar and keep the morning free for the team to finish the prototype. Include a second option for anyone in another time zone and make sure the room is free.",
+    ),
+    agent(
+      "brief",
+      "Compare the notes from our last two project reviews with the launch checklist. Pull out the decisions we still need to make, starting with the ones that could change the release date. For each one, include the options we discussed and who can make the final call. Keep the summary short enough to read before the meeting and leave out anything we already agreed on. End with the most important question for the group and link to the original notes so everyone can check the details.",
+    ),
+  ]);
+  const bubble = (id: string) =>
+    page.locator(`[data-message-id="${id}"]`).getByTestId("message-user-bubble");
+  const brief = bubble("brief");
+  const more = (id: string) => bubble(id).getByRole("button", { name: "Show more" });
+  await expect(more("brief")).toBeVisible();
+  const desktop = page.viewportSize()!;
+  for (const [label, size] of [
+    ["desktop", desktop],
+    ["390x844", PHONE],
+  ] as const) {
+    await page.setViewportSize(size);
+    await expect(more("short")).toHaveCount(label === "desktop" ? 0 : 1);
+    const text = brief.getByTestId("message-user-text");
+    await expect
+      .poll(() =>
+        text.evaluate(
+          (node) => node.clientHeight / Number.parseFloat(getComputedStyle(node).lineHeight),
+        ),
+      )
+      .toBe(5);
+    await page.mouse.move(0, 0);
+    await captureScreenshot(page, testInfo, `agent-folded-${label}`);
+    await more("brief").click();
+    await expect
+      .poll(() => text.evaluate((node) => node.clientHeight === node.scrollHeight))
+      .toBe(true);
+    await page.mouse.move(0, 0);
+    await captureScreenshot(page, testInfo, `agent-open-${label}`);
+    await brief.getByRole("button", { name: "Show less" }).click();
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await page.mouse.move(0, 0);
+    await captureScreenshot(page, testInfo, `agent-dark-${label}`);
+    await page.emulateMedia({ colorScheme: "light" });
+  }
+  await page.setViewportSize(desktop);
+  await expect(more("short")).toHaveCount(0);
+  await page.locator('[data-message-id="brief"]').hover();
+  await page.locator('[data-message-id="brief"]').getByRole("button", { name: "Reply" }).click();
+  await expect(page.getByTestId("reply-chip")).toContainText("Replying to Claude Code");
+  await restore();
+  await page.setViewportSize(PHONE);
+  await showThread(page, [
+    agent(
+      "rtl",
+      "راجع ملاحظات الاجتماع وحدد القرارات التي يجب اتخاذها قبل يوم الجمعة. ".repeat(5),
+      "Relay".repeat(50),
+    ),
+  ]);
+  await expect(more("rtl")).toBeVisible();
+  await expect(bubble("rtl")).toHaveCSS("direction", "rtl");
+  const frame = page.getByTestId("message-bubble-frame");
+  expect(await frame.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await captureScreenshot(page, testInfo, "agent-rtl-390x844");
 });
