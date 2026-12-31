@@ -20,11 +20,12 @@ import type { createDb } from "@tangow/db";
 import { runMessages } from "@tangow/db";
 import { sessionCookieHeader } from "../index.js";
 import type { EvalCase, Evidence } from "./cases.js";
+import { replayConversation } from "./memory/conversation.js";
 import type { FailureCategory, TrialResult } from "./report.js";
 import { emptyTrial, redact } from "./report.js";
 import { EvalServices } from "./services.js";
 
-type App = { request: (input: string, init?: RequestInit) => Promise<Response> };
+type App = { request: (input: string, init?: RequestInit) => Response | Promise<Response> };
 export type EvalApp = {
   app: App;
   prisma: ReturnType<typeof createDb>["prisma"];
@@ -66,6 +67,7 @@ export async function runTrial(
   options: TrialOptions,
 ): Promise<TrialResult> {
   const result = emptyTrial(scenario.id, trial);
+  if (scenario.steps.some((step) => "replay" in step)) result.rememberInputs = [];
   const started = Date.now();
   const deadline = started + options.timeoutMs;
   const services = new EvalServices();
@@ -111,12 +113,14 @@ export async function runTrial(
         ...(seenTools.size ? { id: { notIn: [...seenTools.keys()] } } : {}),
       },
       select: { id: true, payload: true, botId: true },
+      orderBy: { seq: "asc" },
     });
-    for (const call of calls)
-      seenTools.set(call.id, {
-        name: redact(String((call.payload as { name?: string }).name ?? "unknown"), secrets),
-        botId: call.botId,
-      });
+    for (const call of calls) {
+      const { name, input } = call.payload as { name?: string; input?: string };
+      seenTools.set(call.id, { name: redact(name ?? "unknown", secrets), botId: call.botId });
+      if (call.botId === botId && name === "remember")
+        result.rememberInputs?.push(redact(input ?? "", secrets));
+    }
     return seenTools.size;
   };
   const captureUsage = async () => {
@@ -240,10 +244,16 @@ export async function runTrial(
         continue;
       }
       let runId: string;
-      if ("ask" in step) {
-        runId = (
-          await rpc<{ runId: string }>(app, cookie, "threads/send", { botId, text: step.ask })
-        ).runId;
+      if ("ask" in step || "replay" in step) {
+        const message =
+          "replay" in step
+            ? await replayConversation(handles, actors.at(-1)!, step.replay)
+            : { text: step.ask };
+        runId =
+          "runId" in message && message.runId
+            ? message.runId
+            : (await rpc<{ runId: string }>(app, cookie, "threads/send", { botId, ...message }))
+                .runId;
       } else if ("answerCard" in step) {
         if (step.ifWaiting && !approvalPending) continue;
         const waiting = runIds.at(-1);
@@ -549,8 +559,17 @@ export async function runTrial(
         result.inputTokens = [...seenUsage.values()].reduce((n, u) => n + u.inputTokens, 0);
         result.outputTokens = [...seenUsage.values()].reduce((n, u) => n + u.outputTokens, 0);
       }
-      // Include interrupted and cleared-run calls without retaining raw arguments or ids in reports.
+      // A model can fail after a successful write. Keep that evidence on interrupted turns.
       await captureTools().catch(() => undefined);
+      if (result.rememberInputs?.length && result.artifacts["memory-snapshot"] === undefined) {
+        const docs = await rpc<Array<{ content: string }>>(handles.app, cookie, "memory/list", {
+          botId,
+        }).catch(() => []);
+        result.artifacts["memory-snapshot"] = redact(
+          docs.map((doc) => doc.content).join("\n"),
+          secrets,
+        );
+      }
       const events = [...seenTools.values()];
       result.toolCalls = events.length;
       if (events.length > options.maxToolCalls) {

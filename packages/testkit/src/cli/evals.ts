@@ -8,13 +8,16 @@ import { DEFAULT_SKILL_LEARNING } from "@tangow/core";
 import { loadRootEnv } from "@tangow/core/node/load-root-env";
 import type { StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 import { PostgreSqlContainer } from "@testcontainers/postgresql";
+import type { EvalCase } from "../evals/cases.js";
 import { EVAL_CASES } from "../evals/cases.js";
+import { MEMORY_CASES } from "../evals/memory/cases.js";
 import { MODEL_ROUTE_CASES } from "../evals/model-route.js";
 import { emptyTrial, redact, summarize, validateControls } from "../evals/report.js";
 
 async function main() {
   const { values } = parseArgs({
     options: {
+      memory: { type: "boolean", default: false },
       "model-route": { type: "boolean", default: false },
       live: { type: "boolean", default: false },
       list: { type: "boolean", default: false },
@@ -30,6 +33,11 @@ async function main() {
       output: { type: "string", default: "test-report/evals/report.json" },
     },
   });
+  if (values.memory && values["model-route"]) throw new Error("Choose one eval mode");
+  if (values.memory && values.list) {
+    for (const item of MEMORY_CASES) console.log(`${item.id}: ${item.title}`);
+    return;
+  }
   if (values["model-route"]) {
     if (values.list) {
       for (const item of MODEL_ROUTE_CASES) console.log(item.id + ": " + item.expected);
@@ -91,11 +99,13 @@ async function main() {
     maxToolCalls: Number(values["max-tool-calls"]),
   };
   validateControls(controls);
-  const selected = values.case?.length
-    ? EVAL_CASES.filter((c) => values.case!.includes(c.id))
-    : EVAL_CASES;
-  if (!selected.length || values.case?.some((id) => !EVAL_CASES.some((c) => c.id === id)))
-    throw new Error("Unknown eval case; use --list");
+  function select<T extends { id: string }>(cases: readonly T[]) {
+    if (values.case?.some((id) => !cases.some((item) => item.id === id)))
+      throw new Error("Unknown eval case; use --list");
+    return cases.filter((item) => !values.case?.length || values.case.includes(item.id));
+  }
+  const memoryCases = values.memory ? select(MEMORY_CASES) : [];
+  const selected = values.memory ? [] : select(EVAL_CASES);
   const trials = selected.flatMap((c) =>
     Array.from({ length: controls.trials }, (_, i) => emptyTrial(c.id, i + 1)),
   );
@@ -119,15 +129,17 @@ async function main() {
     trials,
     summary: summarize(trials),
   };
-  const save = () => {
-    report.summary = summarize(report.trials);
+  const writeReport = (data: unknown) => {
     mkdirSync(path.dirname(output), { recursive: true });
-    writeFileSync(`${output}.tmp`, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
+    writeFileSync(`${output}.tmp`, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 });
     renameSync(`${output}.tmp`, output);
   };
-  save();
-  if (!values.live)
-    throw new Error("Live model execution requires --live; report marks all trials not-run");
+  const save = () => {
+    report.summary = summarize(report.trials);
+    writeReport(report);
+  };
+  if (!values.memory) save();
+  if (!values.live) throw new Error("Live model execution requires --live");
   loadRootEnv();
   const rawConnection: unknown = values.connection
     ? readConnection(values.connection)
@@ -146,7 +158,7 @@ async function main() {
   const connection = parsedConnection.data;
   report.model = connection.modelId!;
   report.provider = connection.provider;
-  save();
+  if (!values.memory) save();
   // This CLI owns a disposable database. Never migrate or evaluate against an inherited database.
   const dataDir = mkdtempSync(path.join(tmpdir(), "tangow-evals-"));
   let postgres: StartedPostgreSqlContainer | undefined;
@@ -192,14 +204,12 @@ async function main() {
     const { runTrial } = await import("../evals/runner.js");
     const { EvalSandboxProvider } = await import("../evals/sandbox.js");
     const { computerOnVolumes, LocalWorkerProvider } = await import("../local-worker-provider.js");
-    for (let i = 0; i < trials.length; i++) {
-      const planned = trials[i]!;
-      const scenario = selected.find((c) => c.id === planned.caseId)!;
-      trials[i] = await runTrial(scenario, planned.trial, {
+    const run = (scenario: EvalCase, trial: number) =>
+      runTrial(scenario, trial, {
         ...controls,
         connection,
         createApp: async (composio, messaging) => {
-          const trialDataDir = path.join(dataDir, `${scenario.id}-${planned.trial}`);
+          const trialDataDir = mkdtempSync(path.join(dataDir, "trial-"));
           // Each guest is a child process with none of this process's keys.
           const workers = new LocalWorkerProvider({
             mode: "child",
@@ -254,6 +264,16 @@ async function main() {
           };
         },
       });
+    if (values.memory) {
+      const { runMemoryEval } = await import("../evals/memory/run.js");
+      if (!(await runMemoryEval(memoryCases, controls, connection, run, writeReport)))
+        process.exitCode = 1;
+      return;
+    }
+    for (let i = 0; i < trials.length; i++) {
+      const planned = trials[i]!;
+      const scenario = selected.find((c) => c.id === planned.caseId)!;
+      trials[i] = await run(scenario, planned.trial);
       save();
       const result = trials[i]!;
       console.log(
