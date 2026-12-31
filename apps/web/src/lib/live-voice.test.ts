@@ -63,7 +63,7 @@ function open() {
   return { onReady, onEnd, session: openLiveVoice({ botId: "bot", onReady, onEnd }) };
 }
 
-async function openReady() {
+async function openAnswered() {
   const opened = open();
   await settle();
   peer.gathered();
@@ -71,6 +71,12 @@ async function openReady() {
   server.enqueue({ type: "ready", sdpAnswer: "answer" });
   await settle();
   peer.dispatchEvent(Object.assign(new Event("track"), { track: sound }));
+  return opened;
+}
+
+async function openReady() {
+  const opened = await openAnswered();
+  peer.becomes("connected");
   return opened;
 }
 
@@ -214,22 +220,24 @@ describe("live voice session", () => {
     expect(live).not.toHaveBeenCalled();
   });
 
-  it("stays silent when closed while the answer is being applied", async () => {
-    let applied = () => {};
-    const { session, onReady } = open();
-    await settle();
-    peer.setRemoteDescription.mockReturnValueOnce(
-      new Promise<void>((resolve) => {
-        applied = resolve;
-      }),
-    );
-    peer.gathered();
-    await settle();
-    server.enqueue({ type: "ready", sdpAnswer: "answer" });
-    await settle();
-    session.close();
-    applied();
-    await settle();
+  it("is ready once the bot is connected, not when the server answers", async () => {
+    const { onReady } = await openAnswered();
+    expect(onReady).not.toHaveBeenCalled();
+    for (const state of ["connecting", "connected", "disconnected", "connected"] as const) {
+      peer.becomes(state);
+    }
+    expect(onReady).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["fails", () => peer.becomes("failed"), 1],
+    ["goes 30 seconds without a signal", () => vi.advanceTimersByTimeAsync(30_000), 1],
+    ["is closed by the person", (close: () => void) => close(), 0],
+  ])("releases a connection that never forms when it %s", async (_how, finish, ends) => {
+    const { session, onReady, onEnd } = await openAnswered();
+    await finish(session.close);
+    expectReleased();
+    expect(onEnd).toHaveBeenCalledTimes(ends);
     expect(onReady).not.toHaveBeenCalled();
   });
 
