@@ -500,6 +500,25 @@ describe("Composer while a bot runs", () => {
     expect(queryButton(container, "Stop")).toBeTruthy();
     unmount(root, container);
   });
+
+  it("offers voice only in an empty composer at rest, and drops dictation while it is on", () => {
+    const onVoice = vi.fn();
+    const { container, root } = mount({ onVoice });
+    act(() => button(container, "Voice").click());
+    expect(onVoice).toHaveBeenCalledOnce();
+    act(() => typeInto(draftTextarea(container), "a draft"));
+    expect(queryButton(container, "Voice")).toBeNull();
+    unmount(root, container);
+
+    const working = mount({ onVoice, running: true });
+    expect(queryButton(working.container, "Stop")).not.toBeNull();
+    expect(queryButton(working.container, "Voice")).toBeNull();
+    unmount(working.root, working.container);
+
+    const on = mount({ voiceOn: true });
+    expect(queryButton(on.container, "Dictate")).toBeNull();
+    unmount(on.root, on.container);
+  });
 });
 
 describe("Composer while a question waits", () => {

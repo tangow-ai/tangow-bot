@@ -147,7 +147,19 @@ export function ShellPage() {
     refreshRoutines,
     showBotPage: panels.showBotPage,
   });
-  const voice = useVoice({ roster, snapshot: store.snapshot, view: thread.view, setPanel });
+  const voice = useVoice({
+    roster,
+    snapshot: store.snapshot,
+    view: thread.view,
+    setPanel,
+    hidden:
+      mobileSidebarOpen ||
+      panels.panelCoversColumn ||
+      screen.computerOpen ||
+      library.open ||
+      (yourTurn.open && !yourTurn.peek) ||
+      (phone && (overlays.settingsOpen || overlays.customizeOpen)),
+  });
   const mentionTargets = useComposerMentions(roster);
   const activeTaughtSkills = store.taughtSkillsBotId === active?.id ? store.taughtSkills : [];
   const recordingSkill = activeTaughtSkills.find((skill) => skill.status === "recording") ?? null;
@@ -258,7 +270,11 @@ export function ShellPage() {
     const command = railHotkey(event, commandModifierKey() === "⌘");
     if (!command) return;
     // The palette keeps its own ⌘1–9; a call, a dialog or a menu keeps the keyboard.
-    if (overlays.commandPaletteOpen || voice.callOpen || keyboardHeld(document.activeElement))
+    if (
+      overlays.commandPaletteOpen ||
+      voice.mode.kind === "call" ||
+      keyboardHeld(document.activeElement)
+    )
       return;
     if (phone && command === "toggle-column") return;
     if (command === "primary" && !primaryBot) return;
@@ -482,7 +498,7 @@ export function ShellPage() {
         activeGroup={activeGroup}
         computer={store.computer}
         computerOpen={screen.computerOpen}
-        escapeCloses={!screen.computerOpen && !voice.callOpen}
+        escapeCloses={!screen.computerOpen && voice.mode.kind !== "call"}
         booting={control.booting}
         embeddedScreenUrl={screen.embeddedScreenUrl}
         computerScreenError={screen.computerScreenError}

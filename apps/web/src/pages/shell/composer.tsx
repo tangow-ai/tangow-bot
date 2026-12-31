@@ -13,7 +13,7 @@ import {
 } from "@tangow/core";
 import type { ComposerShellProps, ComposerState } from "@tangow/ui-web";
 import { Button, ComposerShell, cn, StopContour } from "@tangow/ui-web";
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, AudioLines } from "lucide-react";
 import type { ClipboardEvent, KeyboardEvent, ReactNode, RefObject } from "react";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isFilePaste } from "../../lib/pending-attachments";
@@ -53,6 +53,9 @@ export const Composer = memo(function Composer({
   previewLink,
   onStop,
   dictationTranscribe,
+  onVoice,
+  voiceOn,
+  voiceDiscRef,
   replyTarget,
   replyTargetName,
   onClearReply,
@@ -102,6 +105,9 @@ export const Composer = memo(function Composer({
    * engine used when Web Speech isn't available (Electron, most non-Chrome
    * browsers). */
   dictationTranscribe?: boolean;
+  onVoice?: () => void;
+  voiceOn?: boolean;
+  voiceDiscRef?: RefObject<HTMLButtonElement | null>;
   replyTarget?: MessageItem | null;
   replyTargetName?: string;
   onClearReply?: () => void;
@@ -384,6 +390,21 @@ export const Composer = memo(function Composer({
     </Button>
   ) : null;
 
+  const voiceDisc = onVoice ? (
+    <Button
+      ref={voiceDiscRef}
+      variant="roundIcon"
+      size="roundIcon"
+      data-testid="open-voice"
+      aria-label={t`Voice`}
+      disabled={disabled}
+      onClick={onVoice}
+      className="bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground hover:opacity-85"
+    >
+      <AudioLines size={16} strokeWidth={2} aria-hidden="true" />
+    </Button>
+  ) : null;
+
   return (
     <fieldset
       data-slot="composer"
@@ -462,7 +483,7 @@ export const Composer = memo(function Composer({
         trailing={
           isDictating ? undefined : (
             <>
-              {dictationAvailable ? (
+              {dictationAvailable && !voiceOn ? (
                 <DictateButton disabled={disabled} onStart={startDictation} />
               ) : null}
               {canSend ? (
@@ -481,7 +502,7 @@ export const Composer = memo(function Composer({
                   />
                 </Button>
               ) : null}
-              {!canSend ? stopButton : null}
+              {!canSend ? (stopButton ?? voiceDisc) : null}
             </>
           )
         }

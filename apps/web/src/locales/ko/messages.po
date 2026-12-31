@@ -2474,6 +2474,10 @@ msgstr ""
 msgid "End call"
 msgstr ""
 
+#: src/pages/shell/thread-header.tsx:165
+msgid "End voice"
+msgstr "음성 종료"
+
 #: src/pages/ExternalConversationSettings.tsx:152
 msgid "Engage when... Ignore..."
 msgstr ""
