@@ -96,7 +96,7 @@ export function ShellMain({
   const { panelCoversColumn } = panels;
   const { voiceStatus } = voice;
   const callOpen = voice.mode.kind === "call";
-  const voiceOn = voice.mode.kind === "live";
+  const voiceOn = voice.live !== null;
   const { activeSnapshot, view } = thread;
   const { openCustomize, openSettings, setPeerConversation, runView, setRunView } = overlays;
   const { setReplyTarget, setRewindArtifacts } = draft;
@@ -212,7 +212,7 @@ export function ShellMain({
             refreshThread={sync.refreshThread}
             disabled={recording}
             onClose={yourTurn === "beside" ? onCloseBeside : undefined}
-            onEndVoice={voiceOn ? voice.close : undefined}
+            liveVoice={voice.live}
             onVoice={
               !inGroup && active && !voiceOn
                 ? () => {

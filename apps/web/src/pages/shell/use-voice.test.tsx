@@ -8,7 +8,7 @@ import type { openLiveVoice } from "../../lib/live-voice";
 import type { Roster } from "./use-roster";
 
 type Opened = Parameters<typeof openLiveVoice>[0];
-const live = vi.hoisted(() => ({ open: vi.fn(), close: vi.fn() }));
+const live = vi.hoisted(() => ({ open: vi.fn(), close: vi.fn(), setMicrophone: vi.fn() }));
 const speaker = vi.hoisted(() => ({
   subscribe: () => () => undefined,
   speak: vi.fn(async () => undefined),
@@ -24,19 +24,40 @@ vi.mock("../../lib/rpc", () => ({ rpc: { voice: { status } } }));
 import { useVoice } from "./use-voice";
 
 const OWN = { id: "A", isOwner: true, isShared: false, autoSpeak: true };
-type Props = { active: typeof OWN; inGroup: boolean; hidden: boolean; replies: string[] };
+type Props = {
+  active: typeof OWN;
+  inGroup: boolean;
+  hidden: boolean;
+  replies: string[];
+  waitingOn?: "secret" | "text" | "missing" | "another run" | "nothing";
+};
 let props: Props;
 let voice: ReturnType<typeof useVoice>;
 let root: Root;
 
-function Probe({ active, inGroup, hidden, replies }: Props) {
+function Probe({ active, inGroup, hidden, replies, waitingOn }: Props) {
+  const card = { kind: "ask", input: waitingOn, status: "pending" };
   voice = useVoice({
     roster: { active, activeBotId: { current: active.id }, inGroup } as unknown as Roster,
-    snapshot: { botId: active.id, run: null } as never,
+    snapshot: {
+      botId: active.id,
+      run: waitingOn
+        ? {
+            id: waitingOn === "another run" ? "other" : "run",
+            status: waitingOn === "nothing" ? "running" : "waiting_input",
+          }
+        : null,
+    } as never,
     view: {
-      rows: replies.map((text) => ({
-        item: { kind: "message", role: "bot", id: text, blocks: [{ kind: "text", text }] },
-      })),
+      rows: [
+        ...replies.map((text) => ({
+          item: { kind: "message", role: "bot", id: text, blocks: [{ kind: "text", text }] },
+        })),
+        ...(waitingOn && !["missing", "nothing"].includes(waitingOn)
+          ? [{ item: { kind: "effect", id: "card", card } }]
+          : []),
+      ],
+      waiting: waitingOn && waitingOn !== "nothing" ? { runId: "run", itemId: "card" } : null,
     } as unknown as ThreadView,
     setPanel: () => undefined,
     hidden,
@@ -60,8 +81,9 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   props = { active: OWN, inGroup: false, hidden: false, replies: ["Hello."] };
   status.mockResolvedValue({ live: true });
-  live.open.mockReset().mockReturnValue({ close: live.close, setMicrophone: vi.fn() });
+  live.open.mockReset().mockReturnValue(live);
   live.close.mockReset();
+  live.setMicrophone.mockReset();
   speaker.speak.mockClear();
   root = createRoot(document.createElement("div"));
 });
@@ -103,7 +125,7 @@ describe("voice mode", () => {
     live.open.mockImplementation(() => {
       expect(dictation.stop).toHaveBeenCalledWith("cancel");
       expect(speaker.stop).toHaveBeenCalled();
-      return { close: live.close };
+      return live;
     });
     await start();
     expect(live.open).toHaveBeenCalledOnce();
@@ -145,6 +167,49 @@ describe("voice mode", () => {
     const { onRefused } = await start();
     expect(voice.mode).toEqual({ kind: "off" });
     expect(onRefused).toHaveBeenCalledExactlyOnceWith("Permission denied");
+  });
+
+  it("closes and reopens the microphone, and opens the next voice unmuted", async () => {
+    await show();
+    await start();
+    await act(async () => voice.live?.toggleMicrophone());
+    expect(live.setMicrophone).toHaveBeenLastCalledWith(false);
+    expect(voice.live?.microphone).toBe("muted");
+    await act(async () => voice.live?.toggleMicrophone());
+    expect(live.setMicrophone).toHaveBeenLastCalledWith(true);
+    await act(async () => voice.live?.toggleMicrophone());
+    await act(async () => voice.close());
+    await start();
+    expect(live.setMicrophone).toHaveBeenLastCalledWith(true);
+  });
+
+  it.each([
+    ["a secret", "secret", "held"],
+    ["a card not shown yet", "missing", "held"],
+    ["something other than the card shown", "another run", "held"],
+    ["a plain answer", "text", "open"],
+    ["nothing", "nothing", "open"],
+  ] as const)("while a run waits on %s", async (_what, waitingOn, microphone) => {
+    await show();
+    await start();
+    await show({ waitingOn });
+    expect(voice.live?.microphone).toBe(microphone);
+    expect(live.setMicrophone).toHaveBeenLastCalledWith(microphone === "open");
+  });
+
+  it.each([
+    [false, "open"],
+    [true, "muted"],
+  ])("gives the microphone back as it was left (muted: %s)", async (muted, microphone) => {
+    await show();
+    await start();
+    if (muted) await act(async () => voice.live?.toggleMicrophone());
+    await show({ waitingOn: "secret" });
+    await act(async () => voice.live?.toggleMicrophone());
+    expect(live.setMicrophone).toHaveBeenLastCalledWith(false);
+    await show({ waitingOn: undefined });
+    expect(voice.live?.microphone).toBe(microphone);
+    expect(live.setMicrophone).toHaveBeenLastCalledWith(!muted);
   });
 
   it("does not read replies aloud over the voice", async () => {

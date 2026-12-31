@@ -21,7 +21,7 @@ export async function answerScriptedVoice(page: Page) {
     RTCPeerConnection.prototype.setRemoteDescription = async function (description) {
       if (description.sdp !== "scripted-answer") return accept.call(this, description);
       const bot = new RTCPeerConnection();
-      Object.assign(window, { liveVoiceBot: bot });
+      Object.assign(window, { liveVoice: { app: this, bot } });
       await accept.call(bot, this.localDescription!);
       await bot.setLocalDescription();
       while (bot.iceGatheringState !== "complete") {
@@ -32,9 +32,25 @@ export async function answerScriptedVoice(page: Page) {
   });
 }
 
-/** What the bot's side of the connection says of it. */
-export function botConnection(page: Page) {
+type Peers = { liveVoice?: { app: RTCPeerConnection; bot: RTCPeerConnection } };
+
+/** The state of the bot's side of the connection, and whether the app lets the microphone through. */
+export function liveVoice(page: Page) {
+  return page.evaluate(() => {
+    const peers = (window as unknown as Peers).liveVoice;
+    return {
+      connection: peers?.bot.connectionState,
+      microphone: peers?.app.getSenders()[0]?.track?.enabled,
+    };
+  });
+}
+
+/** Stands in for what the microphone hears, on a page whose bars already followed the real one. */
+export function hear(page: Page, sound: "voice" | "silence") {
   return page.evaluate(
-    () => (window as unknown as { liveVoiceBot?: RTCPeerConnection }).liveVoiceBot?.connectionState,
+    (bands) => {
+      AnalyserNode.prototype.getByteFrequencyData = (bins) => bins.set(bands);
+    },
+    sound === "voice" ? [0, 255, 190, 170, 110, 90] : [0, 0, 0, 0, 0, 0],
   );
 }

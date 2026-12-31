@@ -48,6 +48,7 @@ class FakePeer extends EventTarget {
 }
 
 let peer: FakePeer;
+let meter: { close: ReturnType<typeof vi.fn> };
 let speaker: { srcObject: FakeStream | null };
 let track: FakeTrack;
 let sound: FakeTrack;
@@ -76,6 +77,7 @@ async function openReady() {
 function expectReleased() {
   expect(track.stop).toHaveBeenCalled();
   expect(peer.close).toHaveBeenCalled();
+  expect(meter.close).toHaveBeenCalledOnce();
   expect(speaker.srcObject).toBeNull();
   expect(live.mock.lastCall?.[1].signal.aborted).toBe(true);
 }
@@ -95,6 +97,17 @@ beforeEach(() => {
   vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
   vi.stubGlobal("RTCPeerConnection", FakePeer);
   vi.stubGlobal("MediaStream", FakeStream);
+  vi.stubGlobal(
+    "AudioContext",
+    class {
+      close = vi.fn();
+      createAnalyser = () => ({});
+      createMediaStreamSource = () => ({ connect: () => {} });
+      constructor() {
+        meter = this;
+      }
+    },
+  );
   vi.stubGlobal(
     "Audio",
     class {
@@ -167,6 +180,7 @@ describe("live voice session", () => {
 
   it("closes without reporting an end", async () => {
     const { session, onEnd } = await openReady();
+    session.close();
     session.close();
     await vi.advanceTimersByTimeAsync(60_000);
     expectReleased();

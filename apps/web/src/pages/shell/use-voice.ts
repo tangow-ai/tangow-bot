@@ -1,12 +1,13 @@
 import type { VoiceStatus } from "@tangow/contracts";
 import type { ThreadView } from "@tangow/core";
-import { speechFromBlocks } from "@tangow/core";
+import { isSecretAskBlock, speechFromBlocks, waitingAskBlock } from "@tangow/core";
 import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dictation } from "../../lib/dictation";
 import { openLiveVoice } from "../../lib/live-voice";
 import { rpc } from "../../lib/rpc";
 import type { ThreadState } from "../../lib/thread-events";
+import { activeThreadRuns } from "../../lib/thread-events";
 import type { MessageItem } from "../../lib/thread-items";
 import { botIdOf } from "../../lib/thread-items";
 import { speaker } from "../../lib/tts";
@@ -34,7 +35,10 @@ export function useVoice({
   const { active, activeBotId, inGroup } = roster;
   const [mode, setMode] = useState<VoiceMode>({ kind: "off" });
   const callOpen = mode.kind === "call";
-  const session = useRef<Pick<ReturnType<typeof openLiveVoice>, "close"> | null>(null);
+  const session = useRef<ReturnType<typeof openLiveVoice> | null>(null);
+  const [muted, setMuted] = useState(false);
+  const held = waitsOnSecret(snapshot, view);
+  const microphoneOpen = !muted && !held;
   const voiceDiscRef = useRef<HTMLButtonElement>(null);
   const voiceButtonRef = useRef<HTMLButtonElement>(null);
   const lastKind = useRef(mode.kind);
@@ -68,6 +72,7 @@ export function useVoice({
     if (!active) return;
     dictation.stop("cancel");
     speaker.stop();
+    setMuted(false);
     setMode({ kind: "live", phase: "opening" });
     session.current = openLiveVoice({
       botId: active.id,
@@ -78,6 +83,12 @@ export function useVoice({
       },
     });
   }
+
+  useEffect(() => {
+    if (mode.kind === "live") session.current?.setMicrophone(microphoneOpen);
+  }, [mode.kind, microphoneOpen]);
+
+  const levels = useCallback(() => session.current?.levels() ?? [], []);
 
   // A call or a voice is bound to one bot; switching bots would otherwise
   // silently re-target the mic and speaker at the new one instead of ending it.
@@ -152,6 +163,18 @@ export function useVoice({
 
   return {
     mode,
+    live:
+      mode.kind === "live"
+        ? {
+            phase: mode.phase,
+            microphone: held ? ("held" as const) : muted ? ("muted" as const) : ("open" as const),
+            toggleMicrophone: () => {
+              if (!held) setMuted(!muted);
+            },
+            levels,
+            end: close,
+          }
+        : null,
     canOpenLive: Boolean(
       voiceStatus?.live && !inGroup && active?.isOwner && !active.isShared && mode.kind === "off",
     ),
@@ -169,3 +192,15 @@ export function useVoice({
 }
 
 export type Voice = ReturnType<typeof useVoice>;
+
+export type LiveVoice = NonNullable<Voice["live"]>;
+
+/** A run waits on a secret, or on a card this device cannot show yet: what is said must not be heard. */
+function waitsOnSecret(snapshot: ThreadState | null, view: ThreadView) {
+  const ask = waitingAskBlock(view);
+  return activeThreadRuns(snapshot).some(
+    (run) =>
+      run.status === "waiting_input" &&
+      (run.id !== view.waiting?.runId || !ask || isSecretAskBlock(ask)),
+  );
+}
