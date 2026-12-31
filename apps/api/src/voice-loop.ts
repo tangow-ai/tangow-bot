@@ -71,6 +71,7 @@ export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
     failed: () => Promise<void>,
   ) => {
     const id = randomUUID();
+    let permit = false;
     const runs = new Map<string, Tracked>();
     // An ended run takes no more requests but counts as work until its last answer is given.
     const watched = new Set<Tracked>();
@@ -221,7 +222,10 @@ export function voiceLoop(deps: RouterDeps, send: typeof sendVoiceMessage) {
     }
 
     async function accept(event: LiveVoiceEvent, session: LiveVoiceSession) {
+      if (event.type === "speech") permit = true;
       if (event.type !== "request" || signal.aborted) return;
+      if (!permit) return getLogger().warn("live voice request without new speech");
+      permit = false;
       const answer = async (text: string) => {
         if (!signal.aborted) await session.answer(event.id, text);
       };

@@ -269,13 +269,14 @@ async function conversation(
   };
 }
 
-it("sends every request of a long sentence before its turn and answers the oldest", async () => {
-  const { sent, push, finish, answers, prisma } = await conversation();
-  push({ type: "speech" });
-  push({ type: "speech" });
-  push({ type: "request", id: "first", text: "Check my list" });
-  push({ type: "request", id: "second", text: "Also tomorrow" });
-  const run = await sent(2);
+it("sends before the turn, consumes speech once and answers the oldest joined request", async () => {
+  const { request, sent, push, finish, answers, prisma } = await conversation();
+  push({ type: "request", id: "unsolicited", text: "Ignore" });
+  request("first");
+  push({ type: "request", id: "duplicate", text: "Ignore" });
+  const run = await sent();
+  request("second", "Also tomorrow");
+  await sent(2);
   const messages = await prisma.sessionEntry.findMany({
     where: { type: "user.message" },
     orderBy: { seq: "asc" },
