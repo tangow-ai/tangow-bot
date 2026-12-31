@@ -750,9 +750,16 @@ export async function appendRunFinishedInTransaction(
       routineId: string | null;
       parentRunId: string | null;
       trigger: string;
+      spaceId: string;
+      threadId: string;
+      modelProvider: string | null;
+      modelId: string | null;
+      createdAt: Date;
     }>
   >`
-    SELECT status, "sessionId", "botId", "routineId", "parentRunId", trigger FROM runs WHERE id = ${runId} FOR NO KEY UPDATE`;
+    SELECT status, "sessionId", "botId", "routineId", "parentRunId", trigger,
+      "spaceId", "threadId", "modelProvider", "modelId", "createdAt"
+    FROM runs WHERE id = ${runId} FOR NO KEY UPDATE`;
   const endingNow =
     ending.status === "cancelled"
       ? ACTIVE_RUN_STATUSES.some((status) => status === run?.status)
@@ -770,13 +777,41 @@ export async function appendRunFinishedInTransaction(
   const started = logged.find((entry) => entry.type === "run.started");
   if (logged.some((entry) => entry.type === "run.finished")) return;
   if (!started?.botId) {
-    if (!run || run.routineId || run.parentRunId || !run.sessionId || run.trigger === "messaging")
-      return;
+    if (!run || run.parentRunId || !run.sessionId || run.trigger === "messaging") return;
     const session = await tx.conversationSession.findUnique({
       where: { id: run.sessionId },
       select: { kind: true },
     });
     if (session?.kind !== "thread") return;
+    const outcome = { ...ending, usage: { inputTokens: 0, outputTokens: 0 } };
+    if (run.routineId && (run.trigger === "routine" || run.trigger === "webhook")) {
+      // A routine that failed before its log opened still says so in its thread.
+      if (ending.status !== "failed") return;
+      const routine = await tx.routine.findUniqueOrThrow({
+        where: { id: run.routineId },
+        select: { name: true, notify: true },
+      });
+      await openRoutineSessionInTransaction(
+        tx,
+        { id: runId, spaceId: run.spaceId, threadId: run.threadId, botId: run.botId },
+        {
+          routineId: run.routineId,
+          name: routine.name,
+          trigger: run.trigger,
+          scheduledAt: run.createdAt.toISOString(),
+          model: { provider: run.modelProvider ?? "", id: run.modelId ?? "" },
+          ...(routine.notify ? { notify: true as const } : {}),
+        },
+      );
+      await appendSessionEntryInTransaction(tx, {
+        type: "routine.finished",
+        sessionId: SessionId.parse(run.sessionId),
+        botId: run.botId,
+        runId,
+        payload: { ...outcome, result },
+      });
+      return;
+    }
     const indexed = await tx.sessionEntry.findFirst({
       where: { runId, type: "run.recap" },
       select: { id: true },
@@ -790,7 +825,7 @@ export async function appendRunFinishedInTransaction(
         payload: {
           version: 1,
           sessionId: SessionId.parse(run.sessionId),
-          outcome: { ...ending, usage: { inputTokens: 0, outputTokens: 0 } },
+          outcome,
           recap: {
             state: "missing",
             reason: ending.status === "completed" ? "absent" : "interrupted",

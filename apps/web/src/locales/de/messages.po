@@ -3449,6 +3449,18 @@ msgstr "Kein Modellkatalog verfügbar."
 msgid "No model connected"
 msgstr "Kein Modell verbunden"
 
+#: src/pages/bot-page/routine-copy.ts
+msgid "Sign-in expired"
+msgstr "Anmeldung abgelaufen"
+
+#: src/pages/bot-page/routine-copy.ts
+msgid "No usage left"
+msgstr "Kontingent aufgebraucht"
+
+#: src/pages/bot-page/routine-copy.ts
+msgid "Model unavailable"
+msgstr "Modell nicht verfügbar"
+
 #: src/pages/bot-page/BotActivity.tsx:614
 msgid "No report"
 msgstr "Kein Bericht"

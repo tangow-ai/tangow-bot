@@ -15,6 +15,12 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2027-01-01
+
+#### Fixed
+
+- On web, desktop and mobile, a failed routine now says when its model has no usage left, isn’t available or needs you to sign in again, and a routine that fails before it starts shows in the conversation instead of leaving no trace.
+
 ### 2026-12-31
 
 #### Fixed

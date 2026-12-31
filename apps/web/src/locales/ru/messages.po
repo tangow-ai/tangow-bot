@@ -3449,6 +3449,18 @@ msgstr "Каталога моделей нет."
 msgid "No model connected"
 msgstr "Модель не подключена"
 
+#: src/pages/bot-page/routine-copy.ts
+msgid "Sign-in expired"
+msgstr "Сеанс истёк"
+
+#: src/pages/bot-page/routine-copy.ts
+msgid "No usage left"
+msgstr "Лимит исчерпан"
+
+#: src/pages/bot-page/routine-copy.ts
+msgid "Model unavailable"
+msgstr "Модель недоступна"
+
 #: src/pages/bot-page/BotActivity.tsx:614
 msgid "No report"
 msgstr "Без отчёта"

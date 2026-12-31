@@ -1128,6 +1128,44 @@ describe("session log writers", () => {
     expect(projectThreadItems(main)).toEqual([]);
   });
 
+  it("shows a routine that failed before its log opened as a failed line in its thread, once", async () => {
+    const { prisma } = database;
+    const owner = await seedBot(prisma, "Failed before start");
+    const routine = await prisma.routine.create({
+      data: {
+        spaceId: SPACE,
+        userId: USER,
+        botId: owner.bot.id,
+        name: "Digest",
+        prompt: "Sum up the day.",
+        crons: ["0 9 * * *"],
+        timezone: "UTC",
+      },
+    });
+    const run = await seedRun(prisma, owner.bot.id, owner.threadId, {
+      trigger: "routine",
+      routineId: routine.id,
+    });
+    await prisma.run.update({ where: { id: run.id }, data: { status: "failed" } });
+    const fail = () =>
+      prisma.$transaction((tx) =>
+        appendRunFinishedInTransaction(tx, run.id, {
+          status: "failed",
+          error: "Connect a model in Settings before running bots.",
+        }),
+      );
+    await fail();
+    await fail();
+    expect(projectThreadItems(await log.readTail(owner.sessionId))).toMatchObject([
+      {
+        kind: "routine",
+        name: "Digest",
+        runId: run.id,
+        finished: { status: "failed", failure: "missing_model" },
+      },
+    ]);
+  });
+
   it.each([true, false])(
     "claims steering once across interactive finalization, claimed before finish %s",
     async (claimBeforeFinish) => {

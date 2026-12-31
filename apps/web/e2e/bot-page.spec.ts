@@ -171,7 +171,7 @@ test("Activity lists chat replies, background tasks, routine runs and creations,
   await expect(page.getByTestId("run-report")).toContainText("anthropic/claude-sonnet · 1 step");
   await page.keyboard.press("Escape");
   await expect(
-    activity.getByRole("button", { name: /^Weekly digest, Model error, Failed/ }),
+    activity.getByRole("button", { name: /^Weekly digest, No usage left, Failed/ }),
   ).toBeVisible();
 
   const run = activity.getByRole("button", { name: /^Invoice watch, Done/ }).first();
@@ -184,11 +184,11 @@ test("Activity lists chat replies, background tasks, routine runs and creations,
   await expect(result).toHaveCount(0);
   expect(opened).toContain("open run from message-run-01");
 
-  const failed = activity.getByRole("button", { name: /^Weekly digest, Model error, Failed/ });
+  const failed = activity.getByRole("button", { name: /^Weekly digest, No usage left, Failed/ });
   await failed.click();
   const failedResult = page.getByTestId("run-report");
   await expect(failedResult.getByRole("button", { name: "Open in chat" })).toBeVisible();
-  await expect(failedResult).toContainText("Failed · Model error");
+  await expect(failedResult).toContainText("Failed · No usage left");
   await page.keyboard.press("Escape");
   await expect(failedResult).toHaveCount(0);
 
@@ -377,7 +377,7 @@ test("a routine row says how its last run went, and its switch saves on its own"
   const routines = page.getByTestId("bot-routines");
   await expect(routines).toContainText("3 routines · next in 14 hr.");
   await expect(routines.getByRole("button", { name: /Weekly digest/ })).toContainText(
-    "Failed yesterday · Model error",
+    "Failed yesterday · No usage left",
   );
   await expect(routines.getByRole("button", { name: /Invoice watch/ })).toContainText(
     "When a webhook fires · paused",

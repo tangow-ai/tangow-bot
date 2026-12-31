@@ -25,6 +25,9 @@ export function useRoutineCopy() {
 
   function failureReason(kind: RunFailureKind | null): string | null {
     if (kind === "missing_model") return t`No model connected`;
+    if (kind === "model_sign_in") return t`Sign-in expired`;
+    if (kind === "model_limit") return t`No usage left`;
+    if (kind === "model_unavailable") return t`Model unavailable`;
     if (kind === "computer") return t`Computer unavailable`;
     if (kind === "provider") return t`Model error`;
     return null;
