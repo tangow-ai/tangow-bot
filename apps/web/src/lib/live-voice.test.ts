@@ -226,6 +226,19 @@ describe("live voice session", () => {
     expect(onEnd).not.toHaveBeenCalled();
   });
 
+  it("closes a meter that cannot hear the microphone", async () => {
+    vi.stubGlobal(
+      "AudioContext",
+      class extends AudioContext {
+        override createMediaStreamSource = () => {
+          throw new DOMException("Different sample rates");
+        };
+      },
+    );
+    await openReady();
+    expect(meter.close).toHaveBeenCalledOnce();
+  });
+
   it("closes without reporting an end", async () => {
     const { session, onEnd } = await openReady();
     session.close();

@@ -105,12 +105,18 @@ export function useVoice({
   // silently re-target the mic and speaker at the new one instead of ending it.
   useEffect(() => close, [active?.id, close]);
 
-  const sessionOpen = mode.kind === "live" && mode.phase !== "paused";
+  // `mode` runs it again for a voice opened just as the cover arrives.
   useEffect(() => {
-    if (!sessionOpen) return;
-    if (hidden) return pause();
-    return desktopBridge()?.window.onHidden?.(pause);
-  }, [hidden, sessionOpen, pause]);
+    if (hidden && session.current) pause();
+  }, [hidden, mode, pause]);
+
+  useEffect(
+    () =>
+      desktopBridge()?.window.onHidden?.(() => {
+        if (session.current) pause();
+      }),
+    [pause],
+  );
 
   // The call view paints over an open side panel, which would otherwise stay
   // focusable under it without being inert. Closing it here also makes the

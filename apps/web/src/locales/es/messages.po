@@ -2474,7 +2474,7 @@ msgstr ""
 msgid "End call"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:53
+#: src/pages/shell/voice-pill.tsx:63
 msgid "End voice"
 msgstr "Terminar la voz"
 
@@ -3289,7 +3289,7 @@ msgstr "Mover a"
 msgid "Mute"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:32
+#: src/pages/shell/voice-pill.tsx:41
 msgid "Mute microphone"
 msgstr "Silenciar el micrófono"
 
@@ -4096,7 +4096,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:23
+#: src/pages/shell/voice-pill.tsx:32
 msgid "Resume"
 msgstr "Reanudar"
 

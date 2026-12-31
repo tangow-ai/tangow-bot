@@ -2474,7 +2474,7 @@ msgstr "E-mails à inviter"
 msgid "End call"
 msgstr "Raccrocher"
 
-#: src/pages/shell/voice-pill.tsx:53
+#: src/pages/shell/voice-pill.tsx:63
 msgid "End voice"
 msgstr "Terminer la voix"
 
@@ -3289,7 +3289,7 @@ msgstr "Déplacer vers"
 msgid "Mute"
 msgstr "Couper le micro"
 
-#: src/pages/shell/voice-pill.tsx:32
+#: src/pages/shell/voice-pill.tsx:41
 msgid "Mute microphone"
 msgstr "Couper le micro"
 
@@ -4096,7 +4096,7 @@ msgstr "Restauration de votre espace de travail"
 msgid "Result"
 msgstr "Résultat"
 
-#: src/pages/shell/voice-pill.tsx:23
+#: src/pages/shell/voice-pill.tsx:32
 msgid "Resume"
 msgstr "Reprendre"
 
