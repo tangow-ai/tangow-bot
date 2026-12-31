@@ -22,9 +22,9 @@ Rejected: a separate `chatgpt` voice provider. It would put one vendor in the ca
 1. Send the app's SDP offer and the session settings in one HTTPS POST, with the token. Refuse redirects, so the token cannot follow one.
 2. Read the SDP answer from the body and the session id from the `Location` header. Accept the id only if it contains letters, digits, `_` and `-`.
 3. Open the server's WebSocket on that id with the same headers. The id is what ties the two connections together.
-4. Return `sdpAnswer` when the socket opens. Do not wait for `session.started`: the app has no answer yet, so waiting could block both sides.
+4. Return `sdpAnswer` when the socket opens. Do not wait for `session.started`. It was measured one millisecond later, so waiting would add a step and gain nothing.
 
-The provider also copies the session's audio to the server's socket. The adapter drops those frames unread and never logs a frame.
+The provider also copies the session's audio to the server's socket, at about 120 KB/s when measured. That is about 217 MB for a 30-minute session. The adapter drops those frames unread and never logs a frame. No setting is known to turn the copy off.
 
 ### Closing
 
@@ -37,7 +37,7 @@ Abort and `close()` therefore share one ending, which runs once:
 3. If the socket is open, send `session.close`.
 4. Destroy the socket on `session.closed`, or after one second.
 
-Confirmation took about half a second when measured. The one-second limit fits inside the server's two-second shutdown limit.
+Confirmation took between 451 and 601 ms when measured. The one-second limit fits inside the server's two-second shutdown limit.
 
 ### The WebSocket client
 
@@ -153,7 +153,20 @@ The voice is one fixed voice, the one used in the trials. `Bot.voiceId` belongs 
 
 ### The fixture
 
-One small fixture is written by hand from the event shapes that the door script prints. Its phrases are invented, and it says that it is hand-written. It holds no token, account id, session id, quota header or audio. A person reads it before it is committed.
+One small fixture is written by hand from the event shapes below, measured in session A. Its phrases are invented, and it says that it is hand-written. It holds no token, account id, session id, quota header or audio. A person reads it before it is committed.
+
+Every event also has `type`.
+
+| Event | Fields |
+| --- | --- |
+| `session.started` | `session.{id, status, expires_at}` |
+| `input_transcript.added`, `output_transcript.added` | `item.{id, type, text}`, `start_ms`, `end_ms` |
+| `turn.created`, `turn.done` | `turn.{id, role, transcript, start_ms, end_ms}` |
+| `turn.delta` | `turn_id`, `delta`, `start_ms`, `end_ms` |
+| `delegation.created` | `item.{id, type, content[].{type, text}, handoff_id, target, user_bidi_turn_id}`, `offset_ms` |
+| `delegation.context.appended` | `delegation_item_id`, `start_ms`, `end_ms` |
+| `session.closed` | `reason`, `usage.{audio_duration_ms, backend_model_usage}` |
+| `session.input_audio.append`, `session.output_audio.delta` | audio, left out of the fixture |
 
 ## 6. Real trials
 
@@ -164,10 +177,9 @@ One small fixture is written by hand from the event shapes that the door script 
 | C. English, then French | The voice follows the language. A result arrives while the person speaks, twice. A card opens while the voice speaks, twice. | 3 min |
 | D. Real microphone and speakers, in the app | Echo, a hesitant sentence, a trapped text, a long reply with a list and a link, work longer than 60 seconds. | 5 min |
 
-That is four sessions and about 12 minutes. Allow two more sessions for a failed run, so six at most. An earlier rough measurement was 2% of the five-hour allowance for four minutes, which gives about 6% for the four sessions.
+That is four sessions and about 12 minutes, A included. Allow two more sessions for a failed run, so six at most. An earlier rough measurement was 2% of the five-hour allowance for four minutes, which gives about 6% for the four sessions.
 
-- Run A before any product code, from a throwaway script outside the repository. If the provider refuses it for any reason other than the allowance, stop and report.
-- A was tried once with the allowance exhausted and got the 429 described in section 1. It proves none of its three points yet.
+- A is done. The provider accepted all three points, and the person's turn id was on the delegation. An earlier opening with the allowance exhausted got the 429 described in section 1.
 - B and C need only the adapter and the instructions.
 - In B and C a script plays recorded speech and gives fixed answers, so no bot uses the allowance.
 - D needs slices 2 and 3 and the web client. Use a bot that runs on another provider's model.
@@ -175,11 +187,11 @@ That is four sessions and about 12 minutes. Allow two more sessions for a failed
 
 ## 7. Slices
 
-Session A comes first. Each slice then merges into `feature/voice-live` on its own. Estimates include tests.
+Each slice merges into `feature/voice-live` on its own. Estimates include tests.
 
 | # | Slice | Lines | Needs |
 | --- | --- | ---: | --- |
-| 1 | The adapter, `newWords`, end codes, `ws`, the hand-written fixture and conformance over a local server | 480 | session A |
+| 1 | The adapter, `newWords`, end codes, `ws`, the hand-written fixture and conformance over a local server | 480 | none |
 | 2 | Request loop: an interim line is no longer spoken as the result. Another developer owns it. | not estimated here | none |
 | 3 | `subscriptionToken`, catalog `live`, `findLiveVoice`, instructions, wiring in `createApp`, the failure log, OpenAI announced | 480 | 1 and 2 |
 
@@ -192,13 +204,13 @@ If slice 1 passes 500 lines, `newWords` and its cases become their own slice bef
 1. **Abort cannot destroy the connection at once.** Section 1 explains why. This note allows one second.
 2. **Resetting the count on a new turn is not enough.** The count is kept per turn id instead. The result is the same for a repeated "Yes", and late repeats stay silent.
 3. **The trials used other instructions.** They told the voice to hand over every request and to read each text word for word. "Say the gist" and "answer general questions yourself" are therefore unmeasured with this model. Sessions B and D test them.
-4. **The trials sent another product's attribution headers.** Tangow will not. Whether the provider accepts its own is unknown, and the whole delivery depends on it.
-5. **The server receives the audio too.** Audio travels directly between the app and the provider, but the server's socket also gets a copy. The size is unknown. A later session measures it.
-6. **Announcing OpenAI exposes known gaps in the request loop.** Only the interim line spoken as the result blocks a real person's test, so slice 2 fixes it first. The others are fixed before `main`.
+4. **The server receives the audio too.** Audio travels directly between the app and the provider, but the server's socket also gets a copy. Section 1 gives its size.
+5. **Announcing OpenAI exposes known gaps in the request loop.** Only the interim line spoken as the result blocks a real person's test, so slice 2 fixes it first. The others are fixed before `main`.
 
 ### Unknown
 
-- Whether Tangow's own headers are accepted once the allowance is back. The provider may check the allowance before the headers.
+- Whether a session setting turns off the audio copy sent to the server's socket.
+- Which of the headers that Tangow sends the provider requires.
 - What the server's socket receives if the allowance runs out during a session.
 - Whether the provider ends a session when its token expires. The token is valid for at least five minutes at opening, and a session can last 30.
 - What happens to a session whose opening is aborted between the POST and the socket.
