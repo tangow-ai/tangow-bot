@@ -201,19 +201,17 @@ it("limits memory-only clients to two read tools and refuses direct calls across
   const { tools } = await memory.listTools();
   expect(tools.map((t) => t.name).sort()).toEqual(["ask_memory", "read_messages"]);
   expect(tools.every((t) => t.annotations?.readOnlyHint)).toBe(true);
-  expect(
-    (
-      await memory.callTool({
-        name: "create_bot",
-        arguments: { name: "Unwanted", instructions: "You help." },
-      })
-    ).isError,
-  ).toBe(true);
+  await expect(
+    memory.callTool({
+      name: "create_bot",
+      arguments: { name: "Unwanted", instructions: "You help." },
+    }),
+  ).rejects.toThrow("Tool create_bot not found");
   await memory.close();
   const config = await connect(["tangow:configure"]);
-  expect(
-    (await config.callTool({ name: "read_messages", arguments: { bot: person.botId } })).isError,
-  ).toBe(true);
+  await expect(
+    config.callTool({ name: "read_messages", arguments: { bot: person.botId } }),
+  ).rejects.toThrow("Tool read_messages not found");
   await config.close();
 });
 
@@ -469,7 +467,10 @@ describe("reading messages", () => {
       for (const [source, text] of [
         ["card", "Yes"],
         ["channel", formatWebhookPrompt({ event: "build", payload: "Delivery data" })],
+        ["app", formatWebhookPrompt({ event: "build", payload: "Older delivery" })],
+        ["app", 'Run routine "Triage":\nCheck it\n\nInbound webhook payload:\nOlder payload'],
         ["channel", "Got it"],
+        ["app", 'Run routine "Triage" for me'],
         ["parent", "Internal request"],
       ] as const) {
         await appendSessionEntryInTransaction(tx, {
@@ -485,6 +486,7 @@ describe("reading messages", () => {
       { from: "bot", text: "Send the report?" },
       { from: "user", text: "Yes" },
       { from: "user", text: "Got it" },
+      { from: "user", text: 'Run routine "Triage" for me' },
     ]);
   });
 

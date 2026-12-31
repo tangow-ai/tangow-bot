@@ -1,5 +1,7 @@
 # Serve Tangow configuration tools over MCP
 
+> Superseded. See [Agent access](../agent-access.md) for the current permissions, tools and setup.
+
 ## 1. Resource server boundary
 
 Add stateless [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) at exactly the pathname `/mcp`. Before SPA fallback reuse the existing API upstream. In `infra/compose/Caddyfile.{prod,cloudflare.example}` use `handle /mcp` with the same `api:3100` block as RPC. In both dev and preview maps of `apps/web/vite.config.ts` use `"^/mcp(?:\\?|$)": apiProxy` since Vite matches the URL including its query. Preserve query, authorization and body. Leave `/mcp/oauth/callback` on web for connections where Tangow is the client.

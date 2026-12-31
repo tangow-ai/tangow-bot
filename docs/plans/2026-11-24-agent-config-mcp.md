@@ -1,5 +1,7 @@
 # Let external agents configure a Tangow space over MCP
 
+> Superseded. See [Agent access](../agent-access.md) for the current permissions, tools and setup.
+
 A person authorizes an external agent to read, create and update bots, groups, routines and skills in one space on a self-hosted instance without a hosted dependency.
 
 1. [OAuth and External agents](2026-11-24-agent-config-mcp-1-oauth.md) covers approval, revocation and the grant contract.

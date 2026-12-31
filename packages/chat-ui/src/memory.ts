@@ -1,7 +1,10 @@
 import type { Me, MemoryObservation, MemoryRecord, NightApp } from "@tangow/contracts";
 import { useEffect, useState } from "react";
 
-type Review = Pick<Me, "dreamOn" | "nightStartedAt" | "nightEndedAt" | "nightFailed" | "timezone">;
+type Review = Pick<
+  Me,
+  "dreamOn" | "nightStartedAt" | "nightEndedAt" | "nightFailed" | "nightFailedBots" | "timezone"
+>;
 
 export function memoryDate(iso: string, locale: string, timeZone?: string | null) {
   return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : locale, {
@@ -39,7 +42,11 @@ export function useNightReview<T extends Review>(
   }, [running, read, setMe, me]);
   if (!me?.dreamOn) return;
   if (running) return { state: "running" } as const;
-  if (me.nightFailed) return { state: "failed" } as const;
+  if (me.nightFailed) {
+    const bots = [...new Set(me.nightFailedBots)];
+    // Past a few bots the review itself is at fault, not one of them.
+    return { state: "failed", bots: bots.length <= 3 ? bots.join(", ") : "" } as const;
+  }
   if (me.nightEndedAt)
     return {
       state: "done",

@@ -96,9 +96,10 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
     const user = await h.signUp("destination");
     const external = "https://other.example.test:8443/callback?state=ignored";
     const native = "test.example.agent:/callback";
+    const alias = "x-safari-https://other.example.test/callback";
     const registration = await new Agent(h.handler).post("/api/auth/oauth2/register", {
       client_name: "Claude Code",
-      redirect_uris: [CALLBACK, external, native],
+      redirect_uris: [CALLBACK, external, native, alias],
       token_endpoint_auth_method: "none",
       application_type: "native",
     });
@@ -107,7 +108,8 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
     for (const [redirect_uri, destination] of [
       [external, { kind: "https", host: "other.example.test:8443" }],
       [CALLBACK, { kind: "loopback" }],
-      [native, { kind: "scheme", scheme: "test.example.agent" }],
+      [native, { kind: "scheme", scheme: "test.example.agent", host: "" }],
+      [alias, { kind: "scheme", scheme: "x-safari-https", host: "other.example.test" }],
     ] as const) {
       const location = await h.startAndSignIn(user.agent, client, user.email, pkce().challenge, {
         redirect_uri,
@@ -180,6 +182,22 @@ withDatabase("MCP OAuth authorization flow against PostgreSQL", () => {
         })
       ).status,
     ).toBe(200);
+  });
+
+  it("withdraws an earlier token when the person approves less access", async () => {
+    const user = await h.signUp("narrower");
+    const client = await h.register();
+    const wide = await h.connect(user, client, undefined, false, { scope: EVERY_SCOPE });
+    expect(await grants().resolveMcpGrant(wide.tokens.access_token)).toMatchObject({ status: 200 });
+    const narrow = await h.connect(user, client, undefined, false, {
+      scope: EVERY_SCOPE,
+      allow: ["tangow:memory"],
+    });
+    expect(await grants().resolveMcpGrant(wide.tokens.access_token)).toEqual({ status: 401 });
+    expect(await grants().resolveMcpGrant(narrow.tokens.access_token)).toMatchObject({
+      status: 200,
+      scopes: ["tangow:memory"],
+    });
   });
 
   it("refuses a foreign resource, unusable scopes and prompts other than consent", async () => {
