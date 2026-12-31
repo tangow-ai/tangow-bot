@@ -122,7 +122,7 @@ it("lets the person choose between their sign-in and their key, in every space",
   expect(await live()).toEqual(chatgpt);
 });
 
-it("keeps the chosen key when a newer one is saved, and returns to the automatic rule without it", async () => {
+it("keeps the chosen key when a newer one is saved, and leaves it only while it is disconnected", async () => {
   const { voice, connect, signIn, live } = await setup();
   await connect("gemini");
   await voice.setLive({ provider: "gemini" });
@@ -131,6 +131,8 @@ it("keeps the chosen key when a newer one is saved, and returns to the automatic
   await signIn();
   await voice.disconnect({ provider: "gemini" });
   expect(await live()).toEqual(chatgpt);
+  await connect("gemini");
+  expect(await live()).toEqual({ provider: "gemini" });
 });
 
 it.each([
