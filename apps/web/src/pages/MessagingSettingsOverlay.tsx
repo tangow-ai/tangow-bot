@@ -117,7 +117,11 @@ export function MessagingSettingsOverlay({
         </div>
         <div aria-hidden="true" className="rk-voice-row -mb-9 md:hidden" />
 
-        {error ? <p className="mt-4 text-[13px] text-destructive">{error}</p> : null}
+        {error ? (
+          <p className="mt-4 text-[13px] text-destructive max-md:in-data-voice-detached:mt-8">
+            {error}
+          </p>
+        ) : null}
 
         <section className="mt-8 rounded-card bg-group shadow-group px-4 py-4">
           <h3 className="text-[15px] font-medium text-foreground">

@@ -261,12 +261,20 @@ async function expectContentUnderPill(cover: Locator, where: string) {
         const filled = !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(backgroundColor);
         const text = [...element.childNodes].some((node) => node.nodeType === 3 && node.nodeValue);
         const box = element.getBoundingClientRect();
-        if (box.width < 2 || box.height < 2 || box.top < pill.bottom) return false;
-        return text || filled || boxShadow !== "none" || /^(img|svg)$/i.test(element.tagName);
+        if (box.width < 2 || box.height < 2) return false;
+        // What runs behind the pill counts too; only a surface may start above it.
+        if (text || /^(img|svg)$/i.test(element.tagName)) return box.bottom > pill.top;
+        return box.top >= pill.bottom && (filled || boxShadow !== "none");
       });
       return Math.min(...drawn.map((element) => element.getBoundingClientRect().top)) - pill.bottom;
     });
-  await expect.poll(async () => Math.abs((await gap()) - 24), where).toBeLessThanOrEqual(2);
+  // Two readings apart, so a layout that only passes through 24 does not count.
+  const off = async () => {
+    const first = await gap();
+    await cover.page().waitForTimeout(150);
+    return Math.max(Math.abs(first - 24), Math.abs((await gap()) - 24));
+  };
+  await expect.poll(off, where).toBeLessThanOrEqual(2);
 }
 
 async function expectPillRaised(page: Page, where: string) {
@@ -664,10 +672,13 @@ test("the pill stays above what covers the conversation, and leads back", async 
   };
   await page.route("**/rpc/artifacts/list", (route) => route.fulfill({ json: { json: [object] } }));
   await page.getByRole("tab", { name: "Library" }).click();
-  for (const width of [1280, 900]) {
+  for (const width of [1280, 900, 390]) {
     await page.setViewportSize({ width, height: 720 });
     await page.getByTestId("library-card").click();
     await expect(close).toBeVisible();
+    if (width === 390) {
+      await expectContentUnderPill(page.getByRole("dialog"), "an image of the Library, phone");
+    }
     await expectPillClear(page, `an image of the Library, ${width} wide`);
     await expectPillRaised(page, `an image of the Library, ${width} wide`);
     await captureBothThemes(page, testInfo, `detached-cover-library-image-${width}`);
@@ -695,6 +706,12 @@ test("the pill stays above what covers the conversation, and leads back", async 
     )
     .toBeLessThanOrEqual(1);
   await captureBothThemes(page, testInfo, "detached-phone-messaging");
+  await page.route("**/rpc/messaging/link/start", (route) => route.fulfill({ status: 500 }));
+  await messaging.getByLabel("Bot to link").selectOption({ index: 1 });
+  await messaging.getByRole("button", { name: "Link a chat app" }).click();
+  await expect(messaging.getByText("Couldn't update messaging settings")).toBeVisible();
+  await expectContentUnderPill(messaging, "messaging error on a phone");
+  await captureBothThemes(page, testInfo, "detached-phone-messaging-error");
   await page.keyboard.press("Escape");
   await expect(messaging).toHaveCount(0);
 
