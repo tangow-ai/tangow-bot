@@ -20,8 +20,8 @@ vi.mock("./AccountSettingsOverlay", () => ({
   UpdatesSettingsPanel: () => <p>updates body</p>,
 }));
 vi.mock("./usage-settings", () => ({ UsageSettingsPanel: () => <p>usage body</p> }));
-vi.mock("./VoiceSettingsOverlay", () => ({
-  VoiceSettingsOverlay: ({ onBusyChange }: { onBusyChange: (busy: boolean) => void }) => {
+vi.mock("./VoicePage", () => ({
+  VoicePage: ({ onBusyChange }: { onBusyChange: (busy: boolean) => void }) => {
     useEffect(() => onBusyChange(true), [onBusyChange]);
     return <p>voice body</p>;
   },

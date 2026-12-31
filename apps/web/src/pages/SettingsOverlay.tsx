@@ -39,7 +39,8 @@ import {
 import { PHONE_MEDIA, threadJumpLocation } from "./shell/layout";
 import { UsageSettingsPanel } from "./usage-settings";
 import { usePushedFocus } from "./use-pushed-focus";
-import { VoiceSettingsOverlay } from "./VoiceSettingsOverlay";
+import type { VoiceUse } from "./VoicePage";
+import { VoicePage } from "./VoicePage";
 
 type NavItem = {
   updateAvailable?: boolean;
@@ -104,8 +105,11 @@ export function SettingsOverlay({
   const providerDetail = phone && section === "providers" ? chosenProvider : null;
   const [nightApps, setNightApps] = useState(false);
   const appsBack = usePushedFocus(nightApps ? "night-apps" : null, panelRef);
+  const [voiceUse, setVoiceUse] = useState<VoiceUse | null>(null);
+  const voiceBack = usePushedFocus(voiceUse, panelRef);
   function setSection(next: SettingsSection | null) {
     setNightApps(false);
+    setVoiceUse(null);
     setProviderDetail(null);
     setChosen(next);
   }
@@ -147,11 +151,15 @@ export function SettingsOverlay({
 
   const sectionTitle = nightApps
     ? t`Apps read at night`
-    : providerDetail
-      ? providerDetail.title
-      : section
-        ? navItem(section).label
-        : t`Settings`;
+    : voiceUse
+      ? voiceUse === "voice-live"
+        ? t`Voice mode`
+        : t`Dictation and read aloud`
+      : providerDetail
+        ? providerDetail.title
+        : section
+          ? navItem(section).label
+          : t`Settings`;
 
   const closeLabel =
     section === "models"
@@ -300,6 +308,13 @@ export function SettingsOverlay({
                     disabled={panelBusy}
                     onClick={() => setProviderDetail(null)}
                   />
+                ) : voiceUse ? (
+                  <BackCapsule
+                    ref={voiceBack}
+                    label={navItem("voice").label}
+                    disabled={panelBusy}
+                    onClick={() => setVoiceUse(null)}
+                  />
                 ) : section ? (
                   <BackCapsule
                     ref={back}
@@ -313,14 +328,15 @@ export function SettingsOverlay({
             ) : null}
             {phoneHeader || section === "external-agents" ? null : (
               <div className="flex items-start justify-between gap-4 px-6 pt-6 sm:px-8 sm:pt-7">
-                {nightApps ? (
+                {nightApps || (voiceUse && !phone) ? (
                   <Button
-                    ref={appsBack}
+                    ref={nightApps ? appsBack : voiceBack}
                     variant="ghost"
                     size="icon-sm"
                     className="-ms-2 -me-2"
-                    aria-label={t`Back to Memory`}
-                    onClick={() => setNightApps(false)}
+                    aria-label={nightApps ? t`Back to Memory` : t`Back`}
+                    disabled={panelBusy}
+                    onClick={() => (nightApps ? setNightApps(false) : setVoiceUse(null))}
                   >
                     <ChevronLeft className="size-5 rtl:-scale-x-100" />
                   </Button>
@@ -418,11 +434,14 @@ export function SettingsOverlay({
                 />
               ) : null}
               {section === "voice" ? (
-                <VoiceSettingsOverlay
-                  embedded
-                  onClose={requestClose}
+                <VoicePage
+                  use={voiceUse}
+                  onOpenUse={setVoiceUse}
                   onBusyChange={setVoiceBusy}
-                  onOpenProviders={() => setSection("providers")}
+                  onOpenConnection={(connection) => {
+                    setSection("providers");
+                    setProviderDetail(connection ?? null);
+                  }}
                 />
               ) : null}
             </div>
