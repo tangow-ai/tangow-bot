@@ -2423,6 +2423,9 @@ describe("interactive executor sessions with durable history", () => {
     expect(await readsWakes(c.prisma, run)).toBe(true);
     expect(f.allSpaces()).toBe(true);
     expect(request.instructions).toContain("external_agent_message");
+    expect(request.instructions).toContain("You are this user's primary bot");
+    expect(request.instructions).toContain("Treat <activity>");
+    expect(request.instructions).not.toContain("wake_me_at");
     expect(request.tools.map((tool) => tool.name)).not.toContain("remember");
     expect(response).toMatchObject({ error: expect.any(String) });
     expect(f.memoryCommit).not.toHaveBeenCalled();

@@ -80,7 +80,8 @@ export async function sendMessage(
     const threadId = bot.thread.id;
     const scope = { threadId, spaceId: bot.spaceId, botId: bot.id, userId };
     const active = await tx.run.findMany({
-      where: { threadId, status: { in: [...ACTIVE_RUN_STATUSES] } },
+      // A background helper works beside the conversation, so it does not make it busy.
+      where: { threadId, parentRunId: null, status: { in: [...ACTIVE_RUN_STATUSES] } },
       select: { id: true, trigger: true, clientNonce: true, status: true },
     });
     const waiting = active[0];
@@ -186,10 +187,13 @@ function activeRun(run: { status: string }) {
   return ACTIVE_RUN_STATUSES.some((status) => status === run.status);
 }
 
-function turnStatus(runs: Awaited<ReturnType<typeof family>>): {
-  state: Turn["state"];
-  waiting?: (typeof runs)[number];
-} {
+type FamilyRun = Awaited<ReturnType<typeof family>>[number];
+
+function intentOf(run: FamilyRun) {
+  return (run.sourceMessage?.payload as { intent?: string } | undefined)?.intent;
+}
+
+function turnStatus(runs: FamilyRun[]): { state: Turn["state"]; waiting?: FamilyRun } {
   const waiting = runs.find(
     (run) =>
       run.trigger !== "helper" &&
@@ -197,15 +201,17 @@ function turnStatus(runs: Awaited<ReturnType<typeof family>>): {
   );
   if (waiting) return { state: "waiting", waiting };
   // A delegate commits its result before the return delivery queues the next bot.
-  const working = runs.some((run) => {
-    if (activeRun(run)) return true;
-    if (run.trigger !== "bot_message" || run.botOutcomeReturnedAt || run.status === "cancelled")
-      return false;
-    const intent = (run.sourceMessage?.payload as { intent?: string })?.intent;
-    return intent === "request" || intent === "question";
-  });
+  const working = runs.some(
+    (run) =>
+      activeRun(run) ||
+      (run.trigger === "bot_message" &&
+        !run.botOutcomeReturnedAt &&
+        run.status !== "cancelled" &&
+        ["request", "question"].includes(intentOf(run) ?? "")),
+  );
   if (working) return { state: "working" };
-  const last = runs.findLast((run) => !run.parentRunId);
+  // A bot it only informed may fail after the answer without changing it.
+  const last = runs.findLast((run) => !run.parentRunId && intentOf(run) !== "fyi");
   if (last?.status === "cancelled") return { state: "stopped" };
   if (last?.status === "failed") return { state: "failed" };
   return { state: "done" };

@@ -25,7 +25,7 @@ With `tangow:chat`, an agent talks to your primary bot in its usual conversation
 
 If the bot is `waiting`, the agent can use `send_message` to answer a simple question marked `answerWith: "send_message"`. Open Tangow for anything marked `tangow_app`, including approvals, drafts, secrets and computer takeover. Actions you always allow can happen without asking. Other sensitive actions require your approval even with automatic review on. The bot can still use its computer and browser without asking.
 
-Chat accepts text only. It cannot target another bot, post to a channel or start a routine directly. Neither the primary bot nor its delegates can create or change bots or routines through chat. The agent must use the separate configuration tools with the Configure a space permission. In the conversation, `via` shows the name the client gave itself. Older apps may omit it.
+Chat accepts text only. It cannot target another bot, post to a channel or start a routine directly. Neither the primary bot nor its delegates can create or change bots or routines through chat. The agent must use the separate configuration tools with the Configure a space permission. This covers the bot's own tools, not the files on its computer, where a bot can keep a skill. In the conversation, `via` shows the name the client gave itself. Older apps may omit it.
 
 ### Configure a space
 

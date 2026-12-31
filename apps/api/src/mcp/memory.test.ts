@@ -729,6 +729,7 @@ async function pause(runId: string, block: MessageBlock) {
 it("records the answer to its own question as external in the task, search source and memory transcript", async () => {
   const agent = await chat();
   const { runId } = await agent.send("Book a slot");
+  await startRun({ trigger: "helper", parentRunId: runId, externalAgentRunId: runId });
   await pause(runId, { kind: "ask", text: "When?" });
   expect(await agent.wait(runId)).toMatchObject({
     state: "waiting",
@@ -853,6 +854,23 @@ it.each([
     state: "done",
     messages: [{ text: "Recovered" }],
   });
+});
+
+it("reports the primary bot's answer as done when a bot it only informed fails", async () => {
+  const agent = await chat();
+  const { runId } = await agent.send("Tell the writer");
+  const { prisma } = database;
+  const run = await prisma.run.update({ where: { id: runId }, data: { status: "running" } });
+  const peer = await addBot("Writer", person.home);
+  await messageBot(
+    chatDeps(),
+    run,
+    { id: person.botId, name: "Primary" },
+    { bot_id: peer.id, message: "For your information", intent: "fyi" },
+  );
+  await finish(runId);
+  await prisma.run.updateMany({ where: { botId: peer.id }, data: { status: "failed" } });
+  expect(await agent.wait(runId)).toMatchObject({ state: "done" });
 });
 
 it("restores the request only on the connected bot's return to the original owner", async () => {

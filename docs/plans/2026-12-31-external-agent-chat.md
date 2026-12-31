@@ -75,7 +75,7 @@ assistant  Friday at 10.
 
 ## Display (approved design)
 
-- On the person's side, in the person's bubble (`UserBubble`), with `via {name}` under it in `text-meta text-muted-foreground`, aligned to the end with the bubble's inner edge. No avatar, no initials.
+- On the person's side, in the person's bubble (`UserBubble`), with `via {name}` under it in `text-meta text-muted-foreground`, aligned to the end with a 12 px inset. No avatar, no initials.
 - Consecutive messages from the same agent show `via` once, under the last.
 - A message longer than 5 displayed lines folds behind the existing fade with `Show more` / `Show less` (`UserText` in `block-views.tsx`, 20 lines for the person). Measure the rendered height: a long paragraph without line breaks folds too. The person's own threshold does not change.
 - Expo renders the same thing. It has no such fold yet: add it for agent messages.
@@ -86,7 +86,7 @@ assistant  Friday at 10.
 
 - The bot can repeat to the agent anything it reads, even without the memory scope.
 - The agent picks its own name: `via Claude Code` does not prove identity.
-- The bot's computer and browser never ask, as today.
+- The bot's computer and browser never ask, as today. A bot can therefore still write a skill file from its computer during such a run, as it can in webhook runs: the refusal covers its tools, not its files.
 - Older apps show the message without `via`.
 
 ## Tests
