@@ -327,7 +327,11 @@ describe("events", () => {
     expect(written).not.toContain("ferns");
   });
 
-  const turn = (role: "user" | "assistant", start_ms?: number, end_ms?: number) => {
+  const turn = (
+    role: "user" | "assistant",
+    start_ms?: number | string,
+    end_ms?: number | string,
+  ) => {
     const { type, turn } = spoke(role, "Water the ferns");
     return { type, turn: { ...turn, start_ms, end_ms } };
   };
@@ -346,8 +350,8 @@ describe("events", () => {
     push(turn("assistant", 14000, 15000));
     push(turn("user", 16000, 17000));
     push(turn("assistant"));
-    push(turn("user", 18000, 19000));
-    push(turn("assistant", 19300, 20000));
+    push(turn("user", "18000", "19000"));
+    push(turn("assistant", "19300", "20000"));
     push({ type: "session.closed" });
     await collect(session);
     expect(logs.events).toEqual(

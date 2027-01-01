@@ -33,6 +33,7 @@ type AskBlock = Extract<MessageBlock, { kind: "ask" }>;
 const failure = "The bot could not finish. Details are in the thread.";
 const waiting = "The bot is waiting for you on the screen.";
 const inProgress = "That is in progress. The result will follow.";
+const notPassedOn = "The request was not passed on.";
 const withheld = "The message was not sent, because it may contain a secret.";
 const EARLY_ANSWER_MS = 5_000;
 const NEW_WORK_CHECK_MS = 500;
@@ -63,7 +64,8 @@ function choices(card: AskBlock) {
 
 function asked(card: AskBlock) {
   const options = choices(card);
-  return options ? bounded(subject(card), options) : liveVoiceReply([card]);
+  const text = subject(card);
+  return options ? bounded(text, options) : liveVoiceReply([{ kind: "text", text }]);
 }
 
 function referral(card?: AskBlock) {
@@ -412,15 +414,18 @@ export function voiceLoop(
       dropped = turnId;
     }
 
-    /** Passes to the card the only sentence said since, when the voice replied without a request. */
+    /** Passes to the card the only sentence held, when the voice replied without a request. */
     async function settle(card?: Announced) {
-      const turnId = card?.heard;
-      const words = turnId && held.size === 1 && held.get(turnId);
-      if (!permit || !card?.spokenTo || !words || requested.has(turnId)) return;
+      const [kept, another] = held;
+      if (!permit || !card || !kept || another) return;
+      const [turnId, words] = kept;
       const { text } = words;
       const { block, entryId, runId, beforePause, via } = card;
-      const refusable = block.draft || block.approvalEffectId;
-      if (!(refusable ? isSpokenRefusal(text) : isSpokenChoice(block, text))) return;
+      const settles =
+        block.draft || block.approvalEffectId
+          ? card.spokenTo && card.heard === turnId && isSpokenRefusal(text)
+          : isSpokenChoice(block, text);
+      if (!settles || requested.has(turnId)) return;
       let sent: Awaited<ReturnType<typeof send>> | undefined;
       try {
         const run = await prisma.run.findUnique({ where: { id: runId }, select: { status: true } });
@@ -541,15 +546,15 @@ export function voiceLoop(
           afterAnotherSentence: !!known?.heard && known.heard !== event.turnId,
         });
         await answer(
-          referral(waits?.block),
+          `${notPassedOn} ${referral(waits?.block)}`,
           waits && { ...known, ...waits, runId: sent.runId, beforePause },
         );
       } else if (runId) {
-        track(
-          runId,
-          { arrival, messageSeq: sent.seq, tookCard: !!card, answer, acknowledge, tell },
-          card?.beforePause,
-        );
+        const { seq: messageSeq, tookCard } = sent;
+        const beforePause = tookCard
+          ? (await runMessages(prisma, runId)).findLast(({ seq }) => seq < messageSeq)?.id
+          : card?.beforePause;
+        track(runId, { arrival, messageSeq, tookCard, answer, acknowledge, tell }, beforePause);
         if (!unanswered) return;
         const early = setTimeout(() => acknowledge().catch(failed), EARLY_ANSWER_MS);
         signal.addEventListener("abort", () => clearTimeout(early), { once: true });

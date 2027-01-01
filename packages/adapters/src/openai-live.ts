@@ -22,7 +22,10 @@ const CLOSE_CONFIRMATION_MS = 1_000;
 /** The provider copies the whole conversation's sound to this socket, already carried by WebRTC. */
 const AUDIO_FRAME = /^\{"type":"session\.(input|output)_audio\./;
 
-const milliseconds = z.number().optional().catch(undefined);
+const milliseconds = z
+  .union([z.number(), z.string().min(1).pipe(z.coerce.number())])
+  .optional()
+  .catch(undefined);
 
 const eventSchema = z.discriminatedUnion("type", [
   z.object({
