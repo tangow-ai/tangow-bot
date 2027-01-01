@@ -6,7 +6,7 @@ type Router = ReturnType<typeof useRouter>;
 /** The part of a navigation state these helpers read: route names, params and nested states. */
 export interface NavState {
   index?: number;
-  routes: readonly { name: string; params?: object; state?: NavState }[];
+  routes: readonly { name: string; key?: string; params?: object; state?: NavState }[];
 }
 
 const TABS = "(tabs)";
@@ -32,8 +32,10 @@ type Chat = {
   params: Record<string, string | undefined>;
 };
 
+type ChatAction = "push" | "dismissTo" | "navigate";
+
 /** The inbox owns the identity of the primary bot. Keep the latest link until it can route it. */
-let pending: { to: Chat; via: "push" | "dismissTo" } | null = null;
+let pending: { to: Chat; via: ChatAction } | null = null;
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {
@@ -49,7 +51,7 @@ export function usePendingChat() {
   return useSyncExternalStore(subscribe, pendingChat);
 }
 
-export function openChat(to: Chat, via: "push" | "dismissTo" = "push") {
+export function openChat(to: Chat, via: ChatAction = "push") {
   pending = { to, via };
   for (const listener of listeners) listener();
 }
@@ -59,12 +61,19 @@ export function clearPendingChat() {
   for (const listener of listeners) listener();
 }
 
+// A second tap on the same result is a new jump, even though its message ID hasn't changed.
+let nextJump = 0;
+
 /** Switching tabs targets the existing tabs navigator. Within a list, keep its stack. */
 export function chatRoute(root: NavState | undefined, to: Chat, primaryId?: string) {
   if (primaryId && to.pathname === "/thread" && to.params.botId === primaryId) {
+    const { messageId } = to.params;
     return {
       screen: "(primary)",
-      params: { screen: "index", params: { messageId: to.params.messageId } },
+      params: {
+        screen: "index",
+        params: messageId ? { messageId, jumpId: String(++nextJump) } : {},
+      },
     };
   }
   const tab = selectedTab(root)?.name;

@@ -14,14 +14,17 @@ export function redirectSystemPath({ path, initial }: { path: string; initial: b
   const key = pathname === "/thread" ? "botId" : "groupId";
   const id = params.get(key);
   if (!id) return path;
-  openChat({
-    pathname,
-    params: {
-      [key]: id,
-      name: params.get("name") ?? undefined,
-      spaceId: params.get("spaceId") ?? undefined,
-      messageId: params.get("messageId") ?? undefined,
+  openChat(
+    {
+      pathname,
+      params: {
+        [key]: id,
+        name: params.get("name") ?? undefined,
+        spaceId: params.get("spaceId") ?? undefined,
+        messageId: params.get("messageId") ?? undefined,
+      },
     },
-  });
+    "navigate",
+  );
   return initial ? "/" : null;
 }

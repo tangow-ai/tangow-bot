@@ -468,16 +468,6 @@ tags:
     file: subflows/open-link.yaml
     env:
       LINK: "tangow:///thread?botId=${TANGOW_SCREENSHOT_BOT_ID}&name=Researcher"
-# A primary link selects its tab. A copy pushed over Home would have a Back button.
-- extendedWaitUntil:
-    visible: "Message Researcher.*"
-    timeout: 10000
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - assertNotVisible:
-          id: "BackButton"
 # The image stacks seeded after it push the exchange above the fold.
 - scrollUntilVisible:
     element: "The fixture workspace is ready."
@@ -485,6 +475,13 @@ tags:
     timeout: 20000
     # Off center it can stop under the header, where a long press opens the bot's menu.
     centerElement: true
+# A primary link selects its tab. A copy pushed over Home would have a Back button.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertNotVisible:
+          id: "BackButton"
 - assertNotVisible: "(.*, )?Reply"
 - assertNotVisible: "(.*, )?Select text"
 - takeScreenshot: "15-thread"

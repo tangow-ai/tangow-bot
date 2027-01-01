@@ -63,10 +63,13 @@ describe("tab navigation state", () => {
       routes: [tabs(1, [["index"], ["your-turn", "thread"]]), { name: "run-report" }],
     };
     const to = { pathname: "/thread", params: { botId: "chief", messageId: "source" } } as const;
-    expect(chatRoute(root, to, "chief")).toEqual({
+    const first = chatRoute(root, to, "chief");
+    expect(first).toMatchObject({
       screen: "(primary)",
       params: { screen: "index", params: { messageId: "source" } },
     });
+    // Opening the same result after scrolling away must trigger another jump.
+    expect(chatRoute(root, to, "chief")).not.toEqual(first);
   });
 
   it.each([

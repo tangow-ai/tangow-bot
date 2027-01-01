@@ -513,11 +513,12 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   const keyboardSlide = useKeyboardSlide(keyboardSlides, closedBottomInset - 10);
   // What of the thread's top sits under the bar.
   const underBar = barTransparent ? headerHeight : 0;
-  const { botId, groupId, name, messageId } = useLocalSearchParams<{
+  const { botId, groupId, name, messageId, jumpId } = useLocalSearchParams<{
     botId?: string;
     groupId?: string;
     name?: string;
     messageId?: string;
+    jumpId?: string;
   }>();
   const inGroup = Boolean(groupId);
   const scroll = useRef<FlatList<ThreadRow>>(null);
@@ -540,7 +541,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   const pinnedAroundRef = useRef<{
     botId?: string;
     groupId?: string;
-    messageId: string;
+    generation: number;
   } | null>(null);
   const jumpScrollTarget = useRef<string | null>(null);
   const activeBotId = useRef(botId);
@@ -1181,7 +1182,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     const threadTarget = target.groupId ? { groupId: target.groupId } : { botId: target.botId! };
     const epoch = historyEpoch.current;
     jumpGeneration.current += 1;
-    const jumpId = jumpGeneration.current;
+    const generation = jumpGeneration.current;
     const [response, page] = await Promise.all([
       rpc<MobileThreadResponse>("threads/get", threadTarget),
       rpc<ThreadMessagePage>("threads/messages", {
@@ -1193,14 +1194,12 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     const snap = threadEntriesOf(response);
     // The epoch check drops a jump that raced a conversation clear (or a bot switch); the
     // generation check drops an older same-thread jump that finished after a newer one.
-    if (epoch !== historyEpoch.current || jumpId !== jumpGeneration.current) return;
+    if (epoch !== historyEpoch.current || generation !== jumpGeneration.current) return;
     if (target.groupId && activeGroupId.current !== target.groupId) return;
     if (target.botId && activeBotId.current !== target.botId) return;
     const targetInPage = page.entries.some((entry) => entry.id === target.messageId);
     expandedHistoryThread.current = targetInPage ? page.threadId : null;
-    pinnedAroundRef.current = targetInPage
-      ? { ...threadTarget, messageId: target.messageId }
-      : null;
+    pinnedAroundRef.current = targetInPage ? { ...threadTarget, generation } : null;
     jumpScrollTarget.current = targetInPage ? target.messageId : null;
     // The page remounts around the target: wait for its own content size, not the previous page's.
     pinnedJump.current.rowId = null;
@@ -1396,7 +1395,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     return () => {
       abort.abort();
     };
-  }, [botId, groupId, markReadIfVisible, refreshMentionBots, refreshGroups]);
+  }, [botId, groupId, messageId, markReadIfVisible, refreshMentionBots, refreshGroups]);
 
   useEffect(() => {
     if (!botId && !groupId) return;
@@ -1435,7 +1434,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     return () => {
       left = true;
     };
-  }, [botId, groupId, messageId]);
+  }, [botId, groupId, messageId, jumpId]);
 
   useEffect(() => {
     setPendingAttachments((current) => attachmentsForThread(current, threadKey));
@@ -1839,10 +1838,11 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   );
   const pinnedTarget = pinnedAroundRef.current;
   const showPinnedPage = Boolean(
-    jumpScrollTarget.current ||
-      (pinnedTarget &&
-        ((pinnedTarget.botId && pinnedTarget.botId === botId) ||
-          (pinnedTarget.groupId && pinnedTarget.groupId === groupId))),
+    messageId &&
+      (jumpScrollTarget.current ||
+        (pinnedTarget &&
+          ((pinnedTarget.botId && pinnedTarget.botId === botId) ||
+            (pinnedTarget.groupId && pinnedTarget.groupId === groupId)))),
   );
   pinnedPageShowing.current = showPinnedPage;
 
@@ -3020,7 +3020,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
         <View style={{ flex: 1, position: "relative" }}>
           {showPinnedPage ? (
             <ScrollView
-              key={jumpScrollTarget.current ?? pinnedTarget?.messageId ?? threadKey}
+              key={pinnedTarget?.generation}
               ref={pinnedScroll}
               style={[{ flex: 1 }, BLEED_STYLE]}
               contentContainerStyle={{
@@ -3105,13 +3105,15 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
               renderItem={renderItem}
             />
           )}
-          {!showPinnedPage && threadScrollState.detached ? (
+          {(showPinnedPage ? jumpId : threadScrollState.detached) ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={
                 threadScrollState.unread ? t("Jump to latest, new messages") : t("Jump to latest")
               }
               onPress={() => {
+                // The primary tab has no Back button to leave a message's bounded history page.
+                if (showPinnedPage) router.setParams({ messageId: undefined, jumpId: undefined });
                 performScroll(scrollBehavior.current.jumpToLatest());
                 setThreadScrollState(scrollBehavior.current.state());
               }}

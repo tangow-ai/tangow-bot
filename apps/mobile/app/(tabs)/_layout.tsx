@@ -47,7 +47,7 @@ function TabsGate() {
 
   // Mount a cold link directly in its tab. If offline, show the inbox's retry screen
   // and resolve the link when the inbox recovers.
-  const coldLink = pending && !selectedTab(navigation.getState());
+  const coldLink = pending && !selectedTab(navigation.getState())?.key;
   if (!ready || (hasSession && coldLink && !error && !unreachable)) {
     return (
       <View style={[styles.screen, styles.centered]}>
