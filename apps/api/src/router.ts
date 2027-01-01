@@ -2292,7 +2292,6 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         }
         // A shared bot's computer starts for its runs or its owner.
         if (memberId) throw new ORPCError("FORBIDDEN");
-        const ctx = computerContext(context.actor, bot.id, "boot");
         const manualRunId = `boot:${randomUUID()}`;
         let lease: ComputerExecutionLease | null;
         try {
@@ -2308,11 +2307,8 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           throw error;
         }
         try {
-          await provisionComputer(deps, bot.computer.id, {
-            ...ctx,
-            screenLeaseId: screenLeaseIdForRun(lease, manualRunId),
-          });
-          scheduleComputerSleep(deps.jobs, bot.computer.id);
+          const screenLeaseId = screenLeaseIdForRun(lease, manualRunId);
+          await bootComputer(deps, context.actor, bot.id, bot.computer.id, screenLeaseId);
         } catch (error) {
           if (error instanceof ComputerBusyError) {
             throw new ORPCError("CONFLICT", { message: "Computer is busy" });
@@ -5303,6 +5299,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           ),
           voice,
         );
+        void wakeComputer(deps, context.actor, input.botId);
         return stream.values();
       }),
       relay: authed.voice.relay.handler(async ({ context, input }) => {
@@ -5909,6 +5906,32 @@ async function computerBot(deps: RouterDeps, actor: Actor, botId: string) {
   const shared = await sharedBotThread(deps.prisma, actor, botId);
   if (!shared) throw new IsolationError();
   return { bot: { ...shared.bot, thread: shared.thread }, memberId: actor.userId };
+}
+
+async function bootComputer(
+  deps: RouterDeps,
+  actor: Actor,
+  botId: string,
+  computerId: string,
+  screenLeaseId?: string,
+) {
+  const context = { ...computerContext(actor, botId, "boot"), screenLeaseId };
+  await provisionComputer(deps, computerId, context);
+  scheduleComputerSleep(deps.jobs, computerId);
+}
+
+/**
+ * Wakes the bot's computer while the person talks, so their first request finds it running. It
+ * takes no execution lease: a run of the bot would be refused its own instead of waiting.
+ */
+async function wakeComputer(deps: RouterDeps, actor: Actor, botId: string) {
+  try {
+    const { computer } = await createRepos(deps.prisma).getBot(actor, botId);
+    if (!computer || (computer.state === "running" && computer.providerRef)) return;
+    await bootComputer(deps, actor, botId, computer.id);
+  } catch (error) {
+    getLogger().warn("computer could not wake for live voice", { error, botId });
+  }
 }
 
 /**

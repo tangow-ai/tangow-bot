@@ -2695,7 +2695,7 @@ export function createRunExecutor(deps: ExecutorDeps) {
           : routedTools;
         // A worker does file work and commands itself, so its computer starts on first use.
         if (!refusal && !plansWorker && storedComputer) {
-          await runComputer?.start(context);
+          await runComputer?.use(context);
         }
         let currentTurnFiles: Awaited<ReturnType<typeof materializeCurrentTurnFiles>>;
         try {
