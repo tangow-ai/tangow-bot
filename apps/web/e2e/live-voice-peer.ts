@@ -46,6 +46,38 @@ export async function answerScriptedVoice(page: Page) {
   });
 }
 
+/** Lets `endLiveVoice` end the voice as the server does, without waiting minutes for its timers. */
+export async function holdVoiceStream(page: Page) {
+  await page.addInitScript(() => {
+    const request = window.fetch;
+    window.fetch = async (...args) => {
+      const response = await request(...args);
+      if (!response.url.endsWith("/rpc/voice/live") || !response.body) return response;
+      const held = new TransformStream<Uint8Array, Uint8Array>({
+        start: (stream) => {
+          Object.assign(window, { liveVoiceStream: stream });
+        },
+      });
+      void response.body.pipeTo(held.writable).catch(() => undefined);
+      return new Response(held.readable, response);
+    };
+  });
+}
+
+export function endLiveVoice(page: Page, reason: "idle" | "limit") {
+  return page.evaluate(
+    (event) => {
+      const { liveVoiceStream } = window as unknown as {
+        liveVoiceStream: TransformStreamDefaultController<Uint8Array>;
+      };
+      liveVoiceStream.enqueue(
+        new TextEncoder().encode(`event: message\ndata: ${JSON.stringify({ json: event })}\n\n`),
+      );
+    },
+    { type: "ended", reason },
+  );
+}
+
 type Peers = {
   liveVoice?: { app: RTCPeerConnection; bot: RTCPeerConnection; toApp: string[] };
   liveVoiceSpeakers: HTMLAudioElement[];

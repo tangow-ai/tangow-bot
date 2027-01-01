@@ -94,6 +94,17 @@ reply closes its group, so the normal gap between groups follows the glyph. Its
 accessible name is "Voice" and no word is visible. The person's spoken messages
 have no mark. The reply loads no remote image, and automatic read-aloud skips it.
 
+## Why the voice stopped
+
+When the voice stops by itself, after 2 minutes without speech or at its
+30-minute limit, a `SystemLine` ends that bot's conversation: `text-meta`,
+`mutedForeground`, centred, no icon and no button, since the pill already offers
+"Resume". It leaves when the voice opens again or when a message is sent to that
+bot, and it does not survive a reload. Any other cut stays a silent pause.
+`useVoice` owns it as `line`, and `voice-line.ts` chooses the sentence. One
+visually hidden `role="status"` in `Shell` announces it, including from another
+page or under a dialog, so the line itself has no role.
+
 ## A background task in the conversation
 
 While a background task the bot started runs, the conversation header shows

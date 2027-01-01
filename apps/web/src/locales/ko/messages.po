@@ -375,7 +375,7 @@ msgid "{what} · paused"
 msgstr "{what} · 일시 중지됨"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:249
-#: src/pages/shell/transcript.tsx:487
+#: src/pages/shell/transcript.tsx:490
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} 작업 중"
 
@@ -759,7 +759,7 @@ msgid "Argh, this model has no usage left"
 msgstr "앗, 모델 사용 한도를 다 썼어요"
 
 #: src/pages/quick-bar/use-quick-bar-thread.ts:197
-#: src/pages/shell/use-thread-send.ts:294
+#: src/pages/shell/use-thread-send.ts:297
 msgid "Argh, your message didn't send"
 msgstr "앗, 메시지가 안 갔어요"
 
@@ -995,7 +995,7 @@ msgstr ""
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "Bot은 기본적으로 묻지 않고 작업합니다. 먼저 확인하고 싶은 작업만 예외로 추가하세요."
 
-#: src/pages/shell/transcript.tsx:488
+#: src/pages/shell/transcript.tsx:491
 msgid "Bots are working"
 msgstr "봇 작업 중"
 
@@ -1883,7 +1883,7 @@ msgstr "컴퓨터를 업데이트할 수 없습니다"
 msgid "Could not update computers"
 msgstr ""
 
-#: src/pages/shell/use-thread-send.ts:114
+#: src/pages/shell/use-thread-send.ts:116
 msgid "Could not update reaction"
 msgstr "반응을 업데이트할 수 없습니다"
 
@@ -2330,7 +2330,7 @@ msgstr ""
 msgid "Draft skill"
 msgstr "작업 기술 초안"
 
-#: src/pages/shell/shell-main.tsx:208
+#: src/pages/shell/shell-main.tsx:210
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2513,8 +2513,8 @@ msgstr "{when} 실패"
 
 #: src/pages/bot-page/BotActivity.tsx:462
 #: src/pages/quick-bar/use-quick-bar-thread.ts:212
-#: src/pages/shell/use-thread-send.ts:326
-#: src/pages/shell/use-thread-send.ts:345
+#: src/pages/shell/use-thread-send.ts:330
+#: src/pages/shell/use-thread-send.ts:349
 msgid "Failed to stop"
 msgstr "작업을 중지하지 못했습니다."
 
@@ -2764,7 +2764,7 @@ msgstr ""
 msgid "Image, from {sender}"
 msgstr "{sender}의 이미지"
 
-#: src/pages/shell/shell-main.tsx:211
+#: src/pages/shell/shell-main.tsx:213
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -2956,7 +2956,7 @@ msgstr ""
 msgid "Listening"
 msgstr ""
 
-#: src/pages/shell/transcript.tsx:533
+#: src/pages/shell/transcript.tsx:536
 msgid "Load earlier messages"
 msgstr "이전 메시지 불러오기"
 
@@ -2985,7 +2985,7 @@ msgstr ""
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:167
 #: src/pages/shell/session-view.tsx:125
-#: src/pages/shell/transcript.tsx:533
+#: src/pages/shell/transcript.tsx:536
 msgid "Loading…"
 msgstr "불러오는 중…"
 
@@ -3441,7 +3441,7 @@ msgstr ""
 msgid "No usage left"
 msgstr "사용 한도 소진"
 
-#: src/pages/shell/shell-main.tsx:233
+#: src/pages/shell/shell-main.tsx:235
 msgid "Nobody works here. Yet."
 msgstr ""
 
@@ -4688,7 +4688,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "작업 가르치기"
 
-#: src/pages/shell/shell-main.tsx:328
+#: src/pages/shell/shell-main.tsx:331
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "작업을 가르치는 중입니다. 새 메시지를 보내려면 먼저 가르치기를 종료하세요."
 
@@ -4891,7 +4891,7 @@ msgid "Unpin"
 msgstr "고정 해제"
 
 #. placeholder {0}: pending.file.name
-#: src/pages/shell/use-thread-send.ts:198
+#: src/pages/shell/use-thread-send.ts:200
 msgid "Unsupported file type: {0}"
 msgstr "지원하지 않는 파일 형식: {0}"
 
@@ -5042,6 +5042,14 @@ msgstr "음성 및 답장"
 msgid "Voice mode"
 msgstr "음성 모드"
 
+#: src/pages/shell/voice-line.ts:8
+msgid "Voice stopped after 2 minutes without speech."
+msgstr "2분 동안 말이 없어 음성이 종료되었습니다."
+
+#: src/pages/shell/voice-line.ts:10
+msgid "Voice stopped after 30 minutes."
+msgstr "30분이 지나 음성이 종료되었습니다."
+
 #: src/pages/bot-page/BotActivity.tsx:402
 msgid "Waiting"
 msgstr "대기 중"
@@ -5158,7 +5166,7 @@ msgid "Yesterday"
 msgstr "어제"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:296
+#: src/pages/Shell.tsx:299
 #: src/pages/shell/message-view.tsx:509
 #: src/pages/shell/use-composer-draft.ts:37
 msgid "You"
@@ -5207,6 +5215,6 @@ msgstr ""
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:299
+#: src/pages/shell/shell-main.tsx:301
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "내 음성과 {name}의 답변은 {company}을(를) 거쳐 전달돼요."

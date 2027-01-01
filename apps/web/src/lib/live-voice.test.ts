@@ -206,7 +206,8 @@ describe("live voice session", () => {
   });
 
   it.each([
-    ["the server ends it", () => server.enqueue({ type: "ended", reason: "idle" })],
+    ["the server fails", () => server.enqueue({ type: "ended", reason: "failure" })],
+    ["another session replaces it", () => server.enqueue({ type: "ended", reason: "replaced" })],
     ["the stream closes", () => server.close()],
     ["the stream breaks", () => server.error(new Error("network"))],
     ["the connection fails", () => peer.becomes("failed")],
@@ -247,6 +248,14 @@ describe("live voice session", () => {
     await settle();
     expectReleased();
     expect(onEnd).toHaveBeenCalledExactlyOnceWith({ reason: "lost", cause: "quota" });
+  });
+
+  it.each(["idle", "limit"] as const)("says that the server ended it (%s)", async (reason) => {
+    const { onEnd } = await openReady();
+    server.enqueue({ type: "ended", reason });
+    await settle();
+    expectReleased();
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ reason });
   });
 
   it("survives a short network drop", async () => {
@@ -381,7 +390,7 @@ describe("live voice session", () => {
     expect(onEnd).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expectReleased();
-    expect(onEnd).toHaveBeenCalledOnce();
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ reason: "lost" });
   });
 
   it("stays open on heartbeats, up to 30 minutes", async () => {
@@ -394,7 +403,7 @@ describe("live voice session", () => {
     expect(onEnd).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expectReleased();
-    expect(onEnd).toHaveBeenCalledOnce();
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ reason: "limit" });
   });
 
   it("silences the microphone, even when asked before it is granted", async () => {

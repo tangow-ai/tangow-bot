@@ -869,6 +869,24 @@ it("ignores a voice readiness answer that a newer request replaced", async () =>
   expect(server.openVoice).toHaveBeenCalledOnce();
 });
 
+it("leaves why the voice stopped out of the preview, since it may be open again by then", async () => {
+  server.voiceStatus.mockResolvedValue({ live: true });
+  server.openVoice.mockReturnValue({ close: vi.fn(), setMicrophone: vi.fn() });
+  act(() => root.unmount());
+  await load("/app/A");
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>("[data-testid=open-voice]")!.click(),
+  );
+  await act(async () => server.openVoice.mock.lastCall![0].onEnd({ reason: "idle" }));
+  expect(live()!.textContent).toContain("Voice stopped");
+
+  await go("/app/B");
+  hold("A");
+  await go("/app/A");
+  expect(texts(preview())).toEqual(["A 0", "A 1", "A 2"]);
+  expect(preview()!.textContent).not.toContain("Voice stopped");
+});
+
 describe("the voice button with no voice service connected", () => {
   const button = (name: string | RegExp) =>
     [...document.querySelectorAll<HTMLButtonElement>("button")].find((item) => {

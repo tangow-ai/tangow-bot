@@ -52,7 +52,7 @@ describe("live voice microphone deadline", () => {
     vi.advanceTimersByTime(29_999);
     expect(disconnect).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
-    expect(disconnect).toHaveBeenCalledOnce();
+    expect(disconnect).toHaveBeenCalledExactlyOnceWith("noSignal");
     deadline.heartbeat();
     vi.advanceTimersByTime(30_000);
     expect(disconnect).toHaveBeenCalledOnce();
@@ -79,15 +79,15 @@ describe("live voice microphone deadline", () => {
     vi.advanceTimersByTime(9_999);
     expect(disconnect).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
-    expect(disconnect).toHaveBeenCalledOnce();
+    expect(disconnect).toHaveBeenCalledExactlyOnceWith("limit");
   });
 
   it("rejects a heartbeat delivered after expiry before the timer can run", () => {
     const disconnect = vi.fn();
     const deadline = startLiveVoiceDeadline(disconnect);
-    vi.spyOn(performance, "now").mockReturnValueOnce(30_001);
+    vi.spyOn(performance, "now").mockReturnValueOnce(31 * 60_000);
     deadline.heartbeat();
-    expect(disconnect).toHaveBeenCalledOnce();
+    expect(disconnect).toHaveBeenCalledExactlyOnceWith("noSignal");
   });
 
   it("cancels the timer on local teardown even if another heartbeat arrives", () => {

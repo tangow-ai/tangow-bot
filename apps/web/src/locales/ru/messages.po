@@ -375,7 +375,7 @@ msgid "{what} · paused"
 msgstr "{what} · приостановлено"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:249
-#: src/pages/shell/transcript.tsx:487
+#: src/pages/shell/transcript.tsx:490
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} работает"
 
@@ -759,7 +759,7 @@ msgid "Argh, this model has no usage left"
 msgstr "Ну вот, лимит модели закончился"
 
 #: src/pages/quick-bar/use-quick-bar-thread.ts:197
-#: src/pages/shell/use-thread-send.ts:294
+#: src/pages/shell/use-thread-send.ts:297
 msgid "Argh, your message didn't send"
 msgstr "Ну вот, сообщение не отправилось"
 
@@ -995,7 +995,7 @@ msgstr ""
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "По умолчанию боты действуют, не спрашивая. Добавляйте исключение только в том случае, если вы хотите сначала просмотреть тип действия."
 
-#: src/pages/shell/transcript.tsx:488
+#: src/pages/shell/transcript.tsx:491
 msgid "Bots are working"
 msgstr "Боты работают"
 
@@ -1883,7 +1883,7 @@ msgstr "Не удалось обновить компьютер"
 msgid "Could not update computers"
 msgstr ""
 
-#: src/pages/shell/use-thread-send.ts:114
+#: src/pages/shell/use-thread-send.ts:116
 msgid "Could not update reaction"
 msgstr "Не удалось обновить реакцию"
 
@@ -2330,7 +2330,7 @@ msgstr "Скачивание…"
 msgid "Draft skill"
 msgstr "Черновик навыка"
 
-#: src/pages/shell/shell-main.tsx:208
+#: src/pages/shell/shell-main.tsx:210
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2513,8 +2513,8 @@ msgstr "Ошибка {when}"
 
 #: src/pages/bot-page/BotActivity.tsx:462
 #: src/pages/quick-bar/use-quick-bar-thread.ts:212
-#: src/pages/shell/use-thread-send.ts:326
-#: src/pages/shell/use-thread-send.ts:345
+#: src/pages/shell/use-thread-send.ts:330
+#: src/pages/shell/use-thread-send.ts:349
 msgid "Failed to stop"
 msgstr "Не удалось остановить"
 
@@ -2764,7 +2764,7 @@ msgstr "Изображение {n} из {total}, от {sender}"
 msgid "Image, from {sender}"
 msgstr "Изображение, от {sender}"
 
-#: src/pages/shell/shell-main.tsx:211
+#: src/pages/shell/shell-main.tsx:213
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -2956,7 +2956,7 @@ msgstr "Слушать"
 msgid "Listening"
 msgstr "Прослушивание"
 
-#: src/pages/shell/transcript.tsx:533
+#: src/pages/shell/transcript.tsx:536
 msgid "Load earlier messages"
 msgstr "Загрузить более ранние сообщения"
 
@@ -2985,7 +2985,7 @@ msgstr "Загрузка инструментов…"
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:167
 #: src/pages/shell/session-view.tsx:125
-#: src/pages/shell/transcript.tsx:533
+#: src/pages/shell/transcript.tsx:536
 msgid "Loading…"
 msgstr "Загрузка…"
 
@@ -3441,7 +3441,7 @@ msgstr ""
 msgid "No usage left"
 msgstr "Лимит исчерпан"
 
-#: src/pages/shell/shell-main.tsx:233
+#: src/pages/shell/shell-main.tsx:235
 msgid "Nobody works here. Yet."
 msgstr ""
 
@@ -4688,7 +4688,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "Научить задачу"
 
-#: src/pages/shell/shell-main.tsx:328
+#: src/pages/shell/shell-main.tsx:331
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Обучение в процессе. Прекратите обучение, прежде чем отправлять новое сообщение."
 
@@ -4891,7 +4891,7 @@ msgid "Unpin"
 msgstr "Открепить"
 
 #. placeholder {0}: pending.file.name
-#: src/pages/shell/use-thread-send.ts:198
+#: src/pages/shell/use-thread-send.ts:200
 msgid "Unsupported file type: {0}"
 msgstr "Неподдерживаемый тип файла: {0}."
 
@@ -5042,6 +5042,14 @@ msgstr "Голос и ответы"
 msgid "Voice mode"
 msgstr "Голосовой режим"
 
+#: src/pages/shell/voice-line.ts:8
+msgid "Voice stopped after 2 minutes without speech."
+msgstr "Голосовой режим остановлен после 2 минут тишины."
+
+#: src/pages/shell/voice-line.ts:10
+msgid "Voice stopped after 30 minutes."
+msgstr "Голосовой режим остановлен через 30 минут."
+
 #: src/pages/bot-page/BotActivity.tsx:402
 msgid "Waiting"
 msgstr "Ожидает"
@@ -5158,7 +5166,7 @@ msgid "Yesterday"
 msgstr ""
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:296
+#: src/pages/Shell.tsx:299
 #: src/pages/shell/message-view.tsx:509
 #: src/pages/shell/use-composer-draft.ts:37
 msgid "You"
@@ -5207,6 +5215,6 @@ msgstr ""
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:299
+#: src/pages/shell/shell-main.tsx:301
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "Ваш голос и ответы {name} проходят через {company}."

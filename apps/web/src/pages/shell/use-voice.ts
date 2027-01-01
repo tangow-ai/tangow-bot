@@ -4,6 +4,7 @@ import { isSecretAskBlock, speechFromBlocks } from "@tangow/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { desktopBridge } from "../../lib/desktop";
 import { dictation } from "../../lib/dictation";
+import type { LiveVoiceStop } from "../../lib/live-voice";
 import { openLiveVoice } from "../../lib/live-voice";
 import { rpc } from "../../lib/rpc";
 import type { ThreadState } from "../../lib/thread-events";
@@ -19,6 +20,8 @@ type VoiceBot = { id: string; spaceId: string };
 type VoiceMode =
   | { kind: "off" }
   | { kind: "live"; phase: "opening" | "on" | "paused"; bot: VoiceBot };
+
+type VoiceLine = { botId: string; end: LiveVoiceStop };
 
 const AWAY_READ_MS = 3_000;
 
@@ -43,6 +46,7 @@ export function useVoice({
 }) {
   const { active, activeBotId, bots, inGroup, spaces, manuallyUnread, markBotRead } = roster;
   const [mode, setMode] = useState<VoiceMode>({ kind: "off" });
+  const [line, setLine] = useState<VoiceLine | null>(null);
   const session = useRef<ReturnType<typeof openLiveVoice> | null>(null);
   const [muted, setMuted] = useState(false);
   const liveBot = mode.kind === "live" ? mode.bot : null;
@@ -110,6 +114,7 @@ export function useVoice({
     dictation.stop("cancel");
     speaker.stop();
     setMuted(false);
+    setLine(null);
     setMode({ kind: "live", phase: "opening", bot });
     let ended = false;
     const opened = openLiveVoice({
@@ -120,9 +125,11 @@ export function useVoice({
       onEnd: (end) => {
         ended = true;
         // The provider may have changed elsewhere, and would refuse the same offer on every resume.
-        if (end.reason === "lost") void refreshVoiceStatus(true);
+        if (end.reason !== "microphone") void refreshVoiceStatus(true);
+        if (end.reason === "idle" || end.reason === "limit")
+          setLine({ botId: bot.id, end: end.reason });
         // Away from the bot, the composer that would say why belongs to another conversation.
-        if (end.reason === "lost" || !onRefused || detachedRef.current) return pause(bot);
+        if (end.reason !== "microphone" || !onRefused || detachedRef.current) return pause(bot);
         close();
         onRefused(end.message);
       },
@@ -134,6 +141,10 @@ export function useVoice({
   useEffect(() => {
     if (mode.kind === "live") session.current?.setMicrophone(microphoneOpen);
   }, [mode, microphoneOpen]);
+
+  const messageSent = useCallback((botId: string) => {
+    setLine((shown) => (shown?.botId === botId ? null : shown));
+  }, []);
 
   const levels = useCallback(() => session.current?.levels() ?? [], []);
 
@@ -271,6 +282,8 @@ export function useVoice({
             end: close,
           }
         : null,
+    line: line && { ...line, here: !inGroup && active?.id === line.botId },
+    messageSent,
     canOpenLive: canOffer && Boolean(voiceStatus?.live),
     needsService: canOffer && !voiceStatus?.live,
     openLive,
