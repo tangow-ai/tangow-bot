@@ -140,7 +140,7 @@ test("the service chosen for voice mode is saved at once, for every space", asyn
 
 /** Real services cannot connect offline, so this answers the reads that report them connected. */
 async function answerVoiceSetup(page: Page) {
-  const setup = { signedIn: false, keys: [] as string[], status: {} };
+  const setup = { keys: [] as string[], status: {} };
   const fake = (provider: string) => ({
     id: `fake-${provider}`,
     provider,
@@ -160,10 +160,6 @@ async function answerVoiceSetup(page: Page) {
     entries.filter(({ id }) => !id.startsWith("scripted")),
   );
   await answer("voice/credentials", () => setup.keys.map(fake));
-  await answer("models/credentials", (credentials: object[]) => [
-    ...credentials,
-    ...(setup.signedIn ? [fake("openai-codex")] : []),
-  ]);
   await answer("voice/voices", () => [
     { id: "sarah", label: "Sarah - Mature, Reassuring, Confident", description: "american" },
     { id: "wrapping", label: "Sarah - Mature, Reassuring, Confident Storyteller for Long Books" },
@@ -183,8 +179,8 @@ test("the Voice page shows which service runs each use", async ({ page }, testIn
   const phone = { width: 390, height: 844 };
   const desktop = { width: 1280, height: 720 };
 
-  async function capture(name: string, { signedIn = false, keys = [] as string[], status = {} }) {
-    Object.assign(setup, { signedIn, keys, status });
+  async function capture(name: string, { keys = [] as string[], status = {} }) {
+    Object.assign(setup, { keys, status });
     await settings.getByTestId("settings-nav-profile").click();
     await settings.getByTestId("settings-nav-voice").click();
     await expect(liveRow).toBeVisible();
@@ -211,16 +207,30 @@ test("the Voice page shows which service runs each use", async ({ page }, testIn
 
   await capture("none", {});
   await captureSpeech("none");
-  await capture("chatgpt", { signedIn: true, status: { liveProvider: "openai" } });
+  const connected = { openai: "connected", gemini: "connected" };
+  await capture("chatgpt", {
+    status: { liveProvider: "openai", liveConnections: { openai: "connected" } },
+  });
+  await capture("chatgpt-expired", {
+    keys: ["gemini"],
+    status: { liveProvider: "openai", liveConnections: { ...connected, openai: "reconnect" } },
+  });
   await capture("gemini-chosen", {
-    signedIn: true,
     keys: ["gemini", "elevenlabs"],
-    status: { liveProvider: "gemini", provider: "elevenlabs", voiceId: "sarah" },
+    status: {
+      liveProvider: "gemini",
+      liveConnections: connected,
+      provider: "elevenlabs",
+      voiceId: "sarah",
+    },
   });
   await captureSpeech("elevenlabs");
   setup.status = { ...setup.status, voiceId: "wrapping" };
   await captureSpeech("wrapping-voice");
-  await capture("chatgpt-disconnected", { keys: ["gemini"], status: { liveProvider: "gemini" } });
+  await capture("chatgpt-disconnected", {
+    keys: ["gemini"],
+    status: { liveProvider: "gemini", liveConnections: { gemini: "connected" } },
+  });
   await settings.getByTestId("settings-nav-profile").click();
   await settings.getByTestId("ui-locale-select").click();
   await settings.getByRole("option", { name: "Français", exact: true }).click();

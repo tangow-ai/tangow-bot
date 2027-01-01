@@ -202,7 +202,9 @@ it.each([
 ])("offers and opens nothing when %s", async (_, options, runtime) => {
   const { client, bot, opened } = await setup(options);
   vi.stubEnv("AGENT_RUNTIME", runtime);
-  expect(await client.voice.status()).toMatchObject({ live: false });
+  const status = await client.voice.status();
+  expect(status).toMatchObject({ live: false });
+  expect(status.liveConnections).toEqual({});
   await expect(client.voice.live({ botId: bot.id, sdpOffer })).rejects.toMatchObject({
     code: "BAD_REQUEST",
   });
