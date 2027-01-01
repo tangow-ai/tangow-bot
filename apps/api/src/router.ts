@@ -179,6 +179,7 @@ import {
   IsolationError,
   issueMessagingLinkCode,
   listPendingForSpaces,
+  listReplyRequests,
   listSpaceMembers,
   lockGroupForPerson,
   markHomeWidgetShown,
@@ -199,6 +200,7 @@ import {
   removeHomeWidget,
   removeSpaceMember,
   renewSpaceDeletionClaim,
+  resolveReplyRequest,
   revokeSpaceInvitation,
   SharedGroupHistoryError,
   SPACE_DELETION_CLAIM_TIMEOUT_MS,
@@ -299,6 +301,7 @@ import {
   enqueueLinkPreview,
   groupSendBots,
   OUTLIVES_STOP,
+  questionReply,
   reactToThreadMessage,
   readSessionEntries,
   resolveThreadTarget,
@@ -1976,10 +1979,21 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
       }),
       send: authed.threads.send.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
+        const send = input.replyRequestId
+          ? {
+              ...input,
+              answering: await questionReply(
+                deps.prisma,
+                context.actor,
+                target,
+                input.replyRequestId,
+              ),
+            }
+          : input;
         const bots =
           target.kind === "bot"
             ? [target.bot]
-            : await groupSendBots(deps.prisma, context.actor, target, input);
+            : await groupSendBots(deps.prisma, context.actor, target, send);
         const setups = await Promise.all(bots.map((bot) => modelSetup(deps, context.actor, bot)));
         const issue = await agentModelIssue(
           { ...deps, secretStore: deps.secrets },
@@ -1989,7 +2003,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         if (issue) throw new ORPCError("BAD_REQUEST", { message: issue });
         if (target.kind === "bot")
           await assertTeachingSendAllowed(deps.prisma, context.actor.spaceId, target.botId);
-        const sent = await sendThreadMessage(deps, context.actor, target, input).catch(
+        const sent = await sendThreadMessage(deps, context.actor, target, send).catch(
           (error: unknown) => {
             // A replaced draft's recipients the server refused: the reply goes back to the composer.
             if (error instanceof InvalidAnswerError) {
@@ -2245,6 +2259,18 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
           // The answer and queued run are durable; the reconciler repairs a missed immediate wake.
           getLogger().error("thread answer enqueue", error);
         });
+        return { ok: true as const };
+      }),
+      dismissQuestion: authed.threads.dismissQuestion.handler(async ({ context, input }) => {
+        const target = await resolveThreadTarget(deps.prisma, context.actor, input);
+        await deps.prisma.$transaction((tx) =>
+          resolveReplyRequest(
+            tx,
+            input.entryId,
+            { threadId: target.threadId, userId: context.actor.userId },
+            "dismissed",
+          ),
+        );
         return { ok: true as const };
       }),
       markRead: authed.threads.markRead.handler(async ({ context, input }) => {
@@ -5505,6 +5531,7 @@ async function spaceNavigationDto(
     contentBots,
     contentGroups,
     pending,
+    replyRequests,
   ] = await Promise.all([
     repos.listBots(actor),
     groupRepos.listGroups(actor),
@@ -5526,6 +5553,7 @@ async function spaceNavigationDto(
       distinct: ["spaceId"],
     }),
     listPendingForSpaces(deps.prisma, actor.userId, spaceIds),
+    listReplyRequests(deps.prisma, actor.userId, spaceIds),
   ]);
   const spacesWithContent = new Set([
     ...contentBots.map((row) => row.spaceId),
@@ -5604,6 +5632,7 @@ async function spaceNavigationDto(
           hidden: membership.directMessagesHidden,
         },
         pending: pending.get(membership.spaceId) ?? [],
+        replyRequests: replyRequests.get(membership.spaceId),
       };
     }),
   };

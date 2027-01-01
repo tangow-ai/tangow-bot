@@ -104,6 +104,15 @@ tags:
 - extendedWaitUntil:
     notVisible: "Bold and graphic.*"
     timeout: 10000
+- scrollUntilVisible:
+    element: "Thursday at 2"
+    direction: DOWN
+# Bring the second reply field above the floating tab bar.
+- swipe:
+    start: "50%,70%"
+    end: "50%,40%"
+- assertVisible: "Where should they go.*"
+- takeScreenshot: "04b-your-turn-questions"
 - tapOn: "Home(, unread)?"
 
 # With the server gone, what is loaded stays under one line, which leaves once it answers again.

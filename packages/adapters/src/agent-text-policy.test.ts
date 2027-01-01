@@ -124,6 +124,16 @@ describe("createAgentTextPolicy private-text reminder", () => {
     hasToolResults: toolCallNames.length > 0,
     paused: false,
   });
+  it.each([
+    [turn("The report.", ["message_user"])],
+    [turn("", ["search"]), turn("", ["message_user"])],
+  ])("still asks for a routine report after a question (%#)", (...turns) => {
+    const policy = createAgentTextPolicy({ allowSilentEmpty: true, freeTextIsPrivate: false });
+    for (const step of turns) policy.turn(step);
+    expect(policy.turn(turn("")).followUp).toHaveLength(1);
+    expect(policy.turn(turn("")).followUp).toHaveLength(0);
+  });
+
   const reminders = (turns: ReturnType<typeof turn>[]) => {
     const policy = createAgentTextPolicy({ freeTextIsPrivate: true });
     return turns.map((input) => policy.turn(input).followUp.length);
@@ -134,6 +144,16 @@ describe("createAgentTextPolicy private-text reminder", () => {
       "reminds once, then accepts a deliberate silence",
       [turn("Nothing new."), turn("Nothing new.")],
       [1, 0],
+    ],
+    [
+      "allows silent cleanup after a delivered reply",
+      [
+        turn("", ["message_user"]),
+        turn("", ["resolve_question"]),
+        turn(""),
+        turn("Private recap."),
+      ],
+      [0, 0, 0, 0],
     ],
     [
       "reminds again when an update is followed by more tool work",

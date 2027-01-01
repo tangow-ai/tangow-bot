@@ -120,7 +120,10 @@ export async function threadEntriesForViewer(
 
 /** Earlier clients reject an event, or fail to project a page, if any entry has an unknown type. */
 export function clientEntries<T extends ThreadEntry>(entries: T[], widgetLines?: boolean): T[] {
-  return widgetLines ? entries : entries.filter((entry) => entry.type !== "home_widget.deleted");
+  return entries.filter(
+    (entry) =>
+      entry.type !== "question.resolved" && (widgetLines || entry.type !== "home_widget.deleted"),
+  );
 }
 
 export async function loadEntryPage(
