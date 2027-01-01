@@ -106,6 +106,7 @@ async function setup({
       {
         credential: { kind: "api-key", token: "fixture" },
         instructions: "",
+        voiceId: input.voice.voiceId,
         sdpOffer: input.sdpOffer,
       },
       context,

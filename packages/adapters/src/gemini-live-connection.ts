@@ -7,7 +7,6 @@ import { readBodyCapped } from "./web-ssrf.js";
 
 const SERVICE = "https://generativelanguage.googleapis.com/v1beta/interactions";
 export const MODEL = "gemini-live-1";
-const VOICE = "Fola";
 export const TOOL_NAME = "ask_backend";
 const TOOL = {
   type: "function",
@@ -26,7 +25,7 @@ const MAX_ANSWER_BYTES = 256 * 1024;
 const UNKNOWN_KEY = /"reason":\s*"API_KEY_INVALID"/;
 
 export async function connect(
-  { credential, sdpOffer, instructions }: LiveVoiceRequest,
+  { credential, sdpOffer, instructions, voiceId }: LiveVoiceRequest,
   signal: AbortSignal,
   service = SERVICE,
 ) {
@@ -36,7 +35,7 @@ export async function connect(
     model: MODEL,
     store: false,
     system_instruction: instructions,
-    generation_config: { thinking_level: "low", speech_config: [{ voice: VOICE }] },
+    generation_config: { thinking_level: "low", speech_config: [{ voice: voiceId }] },
     tools: [TOOL],
   };
   const { id } = await post(service, key, config, z.object({ id: z.string().min(1) }), signal);

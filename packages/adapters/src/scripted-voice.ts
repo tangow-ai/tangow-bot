@@ -22,12 +22,16 @@ export const SCRIPTED_MPEG = Uint8Array.from([
   0xff, 0xfb, 0x90, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 ]);
 
+const ADA: VoiceInfo = { id: "ada", label: "Ada" };
+const LIVE_VOICES: [VoiceInfo, VoiceInfo] = [ADA, { id: "ben", label: "Ben" }];
+const RELAY_VOICES: [VoiceInfo] = [ADA];
+
 export const SCRIPTED_VOICE_CATALOG_ENTRY = {
   id: "scripted",
   name: "Scripted",
   description: "Deterministic fixture for tests. No billed speech.",
   transcribe: true,
-  live: { name: "Scripted" },
+  live: { name: "Scripted", voices: LIVE_VOICES },
 } as const;
 
 export const SCRIPTED_RELAY_VOICE_CATALOG_ENTRY = {
@@ -36,7 +40,7 @@ export const SCRIPTED_RELAY_VOICE_CATALOG_ENTRY = {
   description: "Deterministic live voice whose messages the app carries.",
   transcribe: false,
   synthesize: false,
-  live: { name: "Relay fixture", company: "Relay Labs", relay: true },
+  live: { name: "Relay fixture", company: "Relay Labs", relay: true, voices: RELAY_VOICES },
 } as const;
 
 export class ScriptedVoiceProvider implements VoiceProvider {

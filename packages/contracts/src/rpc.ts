@@ -1266,8 +1266,10 @@ export const appContract = {
     setVoice: oc
       .input(z.object({ voiceId: z.string().min(1).max(120), provider: z.string().optional() }))
       .output(VoiceStatusSchema),
-    /** The person's service for voice mode, in every space. */
-    setLive: oc.input(z.object({ provider: z.string() })).output(VoiceStatusSchema),
+    /** The person's service for voice mode, in every space. Without a voice, theirs is kept. */
+    setLive: oc
+      .input(z.object({ provider: z.string(), voiceId: z.string().optional() }))
+      .output(VoiceStatusSchema),
     voices: oc
       .input(z.object({ provider: z.string().optional() }))
       .output(z.array(VoiceInfoSchema)),

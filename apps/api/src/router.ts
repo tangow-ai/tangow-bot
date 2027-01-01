@@ -5383,7 +5383,7 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         return loadVoiceStatus(deps, context.actor);
       }),
       setLive: authed.voice.setLive.handler(async ({ context, input }) => {
-        await chooseLiveVoice(deps, context.actor, input.provider);
+        await chooseLiveVoice(deps, context.actor, input);
         return loadVoiceStatus(deps, context.actor);
       }),
       voices: authed.voice.voices.handler(async ({ context, input }) => {
