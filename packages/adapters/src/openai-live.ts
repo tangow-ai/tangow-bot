@@ -1,4 +1,3 @@
-import { AsyncLocalStorage } from "node:async_hooks";
 import type { ReadableStreamDefaultController } from "node:stream/web";
 import { ReadableStream } from "node:stream/web";
 import type { LiveVoiceEvent, LiveVoiceRequest, LiveVoiceSession } from "@tangow/adapter-kit";
@@ -22,8 +21,6 @@ const CLOSE_CONFIRMATION_MS = 1_000;
 
 /** The provider copies the whole conversation's sound to this socket, already carried by WebRTC. */
 const AUDIO_FRAME = /^\{"type":"session\.(input|output)_audio\./;
-
-const outsideRequest = AsyncLocalStorage.snapshot();
 
 const milliseconds = z.number().optional().catch(undefined);
 
@@ -159,8 +156,7 @@ async function attach(
     personTurn = undefined;
     firstReply = false;
     if (startMs === undefined || endMs === undefined || startMs < endMs) return;
-    const timing = { afterMs: startMs - endMs, ...reply };
-    outsideRequest(() => getLogger().info("live voice reply", timing));
+    getLogger().info("live voice reply", { afterMs: startMs - endMs, ...reply });
   }
 
   function receive(event: z.infer<typeof eventSchema>) {

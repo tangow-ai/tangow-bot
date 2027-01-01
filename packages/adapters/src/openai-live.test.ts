@@ -9,13 +9,7 @@ import { setImmediate } from "node:timers/promises";
 import { inspect } from "node:util";
 import type { LiveVoiceEvent, LiveVoiceSession } from "@tangow/adapter-kit";
 import { LiveVoiceError } from "@tangow/adapter-kit";
-import {
-  createLogger,
-  createTestSink,
-  getLogger,
-  installLogger,
-  runWithLogContext,
-} from "@tangow/logging";
+import { createLogger, createTestSink, getLogger, installLogger } from "@tangow/logging";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { WebSocket } from "ws";
 import { WebSocketServer } from "ws";
@@ -336,7 +330,7 @@ describe("events", () => {
   it("logs only how long each reply to the person took", async () => {
     const logs = captureLogs();
     const { open, push } = await fakeProvider();
-    const session = await runWithLogContext({ "user.id": "fixture-user" }, () => open());
+    const session = await open();
     const turn = (role: "user" | "assistant", start_ms?: number, end_ms?: number) => {
       const { type, turn } = spoke(role, "Water the ferns");
       return { type, turn: { ...turn, start_ms, end_ms } };
