@@ -22,6 +22,7 @@ import { harnessAuth, rpc, selectedSpaceId } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
 import { modelCatalogRead } from "../lib/bot-page-state";
 import { decisionModelValue } from "../lib/decision-model";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { native, useThemedStyles } from "../lib/native";
 import { thinkingLevelLabel } from "../lib/thinking-level";
@@ -58,9 +59,7 @@ function useModels() {
   useFocusEffect(
     useCallback(() => {
       void load()
-        .catch((err: unknown) =>
-          setError(err instanceof Error ? err.message : t("Could not load model settings")),
-        )
+        .catch((err: unknown) => setError(failureText(err, t("Could not load model settings"))))
         .finally(() => setLoading(false));
     }, [load]),
   );
@@ -74,7 +73,7 @@ function useModels() {
       if (refresh) await load();
       return true;
     } catch (error) {
-      setError(error instanceof Error ? error.message : t("Could not change the default model"));
+      setError(failureText(error, t("Could not change the default model")));
       return false;
     } finally {
       setRoutingBusy(false);

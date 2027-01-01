@@ -16,9 +16,10 @@ import { NativeMenu } from "../components/native-menu";
 import { NativeSymbol } from "../components/native-symbol";
 import type { MobileBot, MobileGroup } from "../lib/api";
 import { listGroups, rpc } from "../lib/api";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { native, useMobileTokens } from "../lib/native";
-import { serverMessage } from "../lib/server-error";
+import { explainedError } from "../lib/server-error";
 import { backToTabList } from "../lib/tab-navigation";
 
 /**
@@ -72,7 +73,7 @@ export default function GroupSettingsScreen() {
       rpc<MobileBot[]>("bots/list"),
     ])
       .then(([nextGroup, nextBots]) => {
-        if (!nextGroup) throw new Error(t("Channel not found"));
+        if (!nextGroup) throw explainedError(t("Channel not found"));
         setGroup(nextGroup);
         setName(nextGroup.name);
         setDescription(nextGroup.description ?? "");
@@ -81,7 +82,7 @@ export default function GroupSettingsScreen() {
         setLeadBotId(nextGroup.leadBotId);
         setBots(nextBots);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : t("Could not load channel")));
+      .catch((err) => setError(failureText(err, t("Could not load channel"))));
   }, [groupId]);
 
   // Someone the Space no longer lists stays pickable, so the creator can still take them out.
@@ -137,7 +138,7 @@ export default function GroupSettingsScreen() {
       if (Object.keys(input).length > 1) await rpc("groups/update", input);
       router.back();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not save channel"));
+      setError(failureText(err, t("Could not save channel")));
     } finally {
       setPending(null);
     }
@@ -149,7 +150,7 @@ export default function GroupSettingsScreen() {
     setError(null);
     rpc("groups/archive", { groupId })
       .then(() => backToTabList(router, navigation.getState()))
-      .catch((err) => setError(serverMessage(err) || t("Could not archive channel")))
+      .catch((err) => setError(failureText(err, t("Could not archive channel"))))
       .finally(() => setPending(null));
   }
 
@@ -164,10 +165,7 @@ export default function GroupSettingsScreen() {
           void rpc("groups/remove", { groupId })
             .then(() => backToTabList(router, navigation.getState()))
             .catch((err) =>
-              Alert.alert(
-                t("Could not delete channel"),
-                err instanceof Error ? err.message : t("Try again."),
-              ),
+              Alert.alert(t("Could not delete channel"), failureText(err, t("Try again."))),
             ),
       },
     ]);
@@ -183,7 +181,7 @@ export default function GroupSettingsScreen() {
         onPress: () =>
           void rpc("groups/leave", { groupId })
             .then(() => backToTabList(router, navigation.getState()))
-            .catch((err) => setError(serverMessage(err) || t("Try again."))),
+            .catch((err) => setError(failureText(err, t("Try again.")))),
       },
     ]);
   }

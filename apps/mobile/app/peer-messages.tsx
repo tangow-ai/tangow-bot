@@ -18,6 +18,7 @@ import { MessageRow } from "../components/message-row";
 import { StackedAvatars } from "../components/stacked-avatars";
 import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
+import { failureText } from "../lib/failure-text";
 import { dateLocaleForUi, useI18n } from "../lib/i18n";
 import { useResolvedAppearance } from "../lib/native";
 import { nativeTextStyle } from "../lib/typography";
@@ -79,7 +80,7 @@ export default function PeerMessages() {
       })
       .catch((loadError) => {
         if (cancelled) return;
-        setError(loadError instanceof Error ? loadError.message : t("Could not load this chat"));
+        setError(failureText(loadError, t("Could not load this chat")));
         setLoading(false);
       });
     return () => {

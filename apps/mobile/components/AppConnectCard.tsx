@@ -6,6 +6,7 @@ import type { ViewProps } from "react-native";
 import { ActivityIndicator, Linking, Pressable, Text, View } from "react-native";
 import { rpc } from "../lib/api";
 import { appConnectPresentation } from "../lib/app-connect";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { native, useMobileTokens } from "../lib/native";
 import { nativeTextStyle } from "../lib/typography";
@@ -74,7 +75,7 @@ export function AppConnectCard({
       if (!controller.signal.aborted) setError(t("Authorization timed out. Please try again."));
     } catch (reason) {
       if (!controller.signal.aborted) {
-        setError(reason instanceof Error ? reason.message : t("Could not authorize this app"));
+        setError(failureText(reason, t("Could not authorize this app")));
       }
     } finally {
       if (connectionAttempt.current === controller) {

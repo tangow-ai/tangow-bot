@@ -17,6 +17,7 @@ import {
 import { NativeMenu } from "../components/native-menu";
 import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { native, useThemedStyles } from "../lib/native";
 
@@ -53,7 +54,7 @@ export default function CustomApps() {
     setReady(true);
   }
   function report(reason: unknown) {
-    setError(reason instanceof Error ? reason.message : t("Could not connect"));
+    setError(failureText(reason, t("Could not connect")));
   }
   useFocusEffect(
     useCallback(() => {

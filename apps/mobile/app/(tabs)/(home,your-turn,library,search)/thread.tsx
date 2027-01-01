@@ -221,6 +221,7 @@ import { CHAT_MOTION } from "../../../lib/chat-motion";
 import { useDebugMode } from "../../../lib/debug-mode";
 import type { CardEdits } from "../../../lib/draft-edit";
 import { draftEdit, dropDraftEdit, syncDraftEdit } from "../../../lib/draft-edit";
+import { failureText } from "../../../lib/failure-text";
 import { commitHaptic, selectionHaptic, sendHaptic, successHaptic } from "../../../lib/haptics";
 import { dateLocaleForUi, t, useI18n } from "../../../lib/i18n";
 import type { ImageViewerPayload } from "../../../lib/image-viewer";
@@ -264,7 +265,7 @@ import {
 import { pinnedJumpOffset } from "../../../lib/pinned-jump";
 import { reactionPopKey, useReactionPops } from "../../../lib/reaction-pop";
 import { threadRefreshDelayMs } from "../../../lib/refresh";
-import { serverMessage } from "../../../lib/server-error";
+import { explainedError } from "../../../lib/server-error";
 import { isViewedRunLine, originSession } from "../../../lib/session-sheet";
 import { rosterMuted, sharedWithMe, threadBotActions } from "../../../lib/shared-bot";
 import { closeSheet, openSheet } from "../../../lib/sheet";
@@ -1234,7 +1235,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       setSnap((prev) => withOlderPage(prev, page));
     } catch (err) {
       loadingOlderContent.current = false;
-      setError(err instanceof Error ? err.message : t("Could not load earlier messages"));
+      setError(failureText(err, t("Could not load earlier messages")));
     } finally {
       setLoadingOlder(false);
     }
@@ -1333,7 +1334,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
             groupId ? { groupId } : { botId: botId! },
           ).catch(() => null)
         : await refresh().catch((err: Error) => {
-            setError(serverMessage(err) || t("Oh no, can't reach the server"));
+            setError(failureText(err, t("Oh no, can't reach the server")));
             return null;
           });
       if (abort.signal.aborted) return;
@@ -1454,7 +1455,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     let left = false;
     void applyMessageJump(groupId ? { groupId, messageId } : { botId: botId!, messageId })
       .catch((err) => {
-        setError(serverMessage(err) || t("Could not open message"));
+        setError(failureText(err, t("Could not open message")));
       })
       .finally(() => {
         if (!left) setSettledThread(groupId ?? botId ?? null);
@@ -1695,7 +1696,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
         }
       }
       if (isCurrentTarget(botTarget, groupTarget)) {
-        setError(err instanceof Error ? err.message : t("Failed to send message"));
+        setError(failureText(err, t("Argh, your message didn't send")));
       }
     } finally {
       setSending(false);
@@ -1715,7 +1716,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       );
     } catch (err) {
       if (isCurrentTarget(targetBotId, targetGroupId)) {
-        setError(err instanceof Error ? err.message : t("Failed to stop work"));
+        setError(failureText(err, t("Failed to stop work")));
       }
       setSending(false);
       return;
@@ -1724,7 +1725,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       await refresh();
     } catch (err) {
       if (isCurrentTarget(targetBotId, targetGroupId)) {
-        const detail = err instanceof Error ? err.message : t("Failed to refresh");
+        const detail = failureText(err, t("Failed to refresh"));
         setError(t("Work stopped, but the thread could not refresh: {detail}", { detail }));
       }
     } finally {
@@ -1795,9 +1796,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       void speakMessage(
         (message.role === "bot" ? message.botId : botId) ?? snap?.members?.[0]?.botId ?? "",
         message,
-      ).catch((err) =>
-        Alert.alert(t("Could not speak"), err instanceof Error ? err.message : t("Try again.")),
-      ),
+      ).catch((err) => Alert.alert(t("Could not speak"), failureText(err, t("Try again.")))),
     [botId, snap?.members],
   );
 
@@ -2006,7 +2005,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       successHaptic();
     } catch (err) {
       if (!isCurrentTarget(targetBotId, targetGroupId)) return;
-      setError(err instanceof Error ? err.message : t("Could not update reaction"));
+      setError(failureText(err, t("Could not update reaction")));
     }
   }
 
@@ -2019,7 +2018,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
       await rpc("messages/removeLinkPreview", { messageId });
     } catch (err) {
       if (!isCurrentTarget(targetBotId, targetGroupId)) return;
-      setError(err instanceof Error ? err.message : t("Try again."));
+      setError(failureText(err, t("Try again.")));
     }
   }
 
@@ -3668,7 +3667,7 @@ async function speakMessage(botId: string, message: MobileMessage) {
   const text = blockText(message);
   if (!text.trim()) return;
   if (!(await speakText(text, { botId }))) {
-    throw new Error(t("Add a voice provider in Voice settings."));
+    throw explainedError(t("Add a voice provider in Voice settings."));
   }
 }
 
@@ -4081,10 +4080,7 @@ const MessageBubble = memo(function MessageBubble({
                           attachment.name ?? t("File"),
                           attachment.mimeType ?? "text/plain",
                         ).catch((err) =>
-                          Alert.alert(
-                            t("Could not open file"),
-                            err instanceof Error ? err.message : t("Try again."),
-                          ),
+                          Alert.alert(t("Could not open file"), failureText(err, t("Try again."))),
                         )
                     : undefined
                 }

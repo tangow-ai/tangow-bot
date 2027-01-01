@@ -487,6 +487,7 @@ export const FR_MESSAGES: Record<string, string> = {
   "Could not load earlier messages": "Impossible de charger les messages précédents",
   "Could not open message": "Impossible d'ouvrir le message",
   Dictating: "Dictée en cours",
+  "Argh, your message didn't send": "Mince, votre message n'est pas parti",
   "Failed to send message": "Impossible d'envoyer le message",
   "Failed to stop work": "Impossible d'arrêter le travail",
   "Failed to refresh": "Impossible d'actualiser",

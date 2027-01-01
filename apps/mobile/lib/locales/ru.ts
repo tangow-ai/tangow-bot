@@ -427,6 +427,7 @@ export const RU_MESSAGES: Record<string, string> = {
   "Enter this code in your browser:": "Введите этот код в браузере:",
   Failed: "Ошибка",
   "Failed to refresh": "Не удалось обновить",
+  "Argh, your message didn't send": "Ну вот, сообщение не отправилось",
   "Failed to send message": "Не удалось отправить сообщение",
   "Failed to stop work": "Не удалось остановить работу",
   File: "Файл",

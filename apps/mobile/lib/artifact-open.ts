@@ -3,6 +3,7 @@ import * as Sharing from "expo-sharing";
 import { captureApiRequestContext, rpc } from "./api";
 import { artifactCacheFileName, artifactShareFileName, safeArtifactId } from "./artifact-file";
 import { t } from "./i18n";
+import { explainedError } from "./server-error";
 
 /**
  * The thread an artifact lives in. `spaceId` names the space to read it from when that is not the
@@ -118,5 +119,5 @@ export async function openMobileArtifact(
     await Sharing.shareAsync(file.uri, { mimeType });
     return;
   }
-  throw new Error(t("Saved {name} locally", { name }));
+  throw explainedError(t("Saved {name} locally", { name }));
 }

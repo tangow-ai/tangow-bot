@@ -422,6 +422,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Enter this code in your browser:": "请在浏览器中输入此代码：",
   Failed: "失败",
   "Failed to refresh": "刷新失败",
+  "Argh, your message didn't send": "哎呀，这条消息没发出去",
   "Failed to send message": "发送消息失败",
   "Failed to stop work": "停止工作失败",
   File: "文件",

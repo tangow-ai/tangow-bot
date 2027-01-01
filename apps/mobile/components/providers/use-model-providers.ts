@@ -25,6 +25,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { Linking } from "react-native";
 import type { MobileMe, MobileModel, MobileModelCredential } from "../../lib/api";
 import { rpc } from "../../lib/api";
+import { failureText } from "../../lib/failure-text";
 import { useI18n } from "../../lib/i18n";
 import {
   cancelModelOAuthAttempt,
@@ -127,9 +128,7 @@ export function useModelProviders(initialProvider?: string) {
   const reload = useCallback(() => {
     setLoading(true);
     void load(initialProvider)
-      .catch((err: unknown) =>
-        setError(err instanceof Error ? err.message : t("Could not load model settings")),
-      )
+      .catch((err: unknown) => setError(failureText(err, t("Could not load model settings"))))
       .finally(() => setLoading(false));
   }, [load, initialProvider]);
 
@@ -227,8 +226,7 @@ export function useModelProviders(initialProvider?: string) {
               : t("Found {count} models.", { count: models.length }),
         );
       },
-      onError: (err) =>
-        setError(err instanceof Error ? err.message : t("Could not reach this model server")),
+      onError: (err) => setError(failureText(err, t("Could not reach this model server"))),
     });
   }
 
@@ -242,7 +240,7 @@ export function useModelProviders(initialProvider?: string) {
       await load(provider);
       setNotice(t("Model updated."));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not change the default model"));
+      setError(failureText(err, t("Could not change the default model")));
     } finally {
       setPending(null);
     }
@@ -321,7 +319,7 @@ export function useModelProviders(initialProvider?: string) {
           : t("Connected and using {label}.", { label: selected.label }),
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not connect this provider"));
+      setError(failureText(err, t("Could not connect this provider")));
     } finally {
       setPending(null);
     }
@@ -377,7 +375,9 @@ export function useModelProviders(initialProvider?: string) {
       const loginId = oauthLoginIdRef.current;
       oauthLoginIdRef.current = null;
       if (loginId) void rpc("models/cancelOAuth", { loginId }).catch(() => undefined);
-      setError(err instanceof Error ? err.message : t("Could not start sign-in"));
+      setError(
+        failureText(err, loginId ? t("Could not finish sign-in") : t("Could not start sign-in")),
+      );
       setOauth(null);
     } finally {
       if (!waitingForCode) {
@@ -416,7 +416,7 @@ export function useModelProviders(initialProvider?: string) {
         retryable = true;
         setPasteCode(code);
       }
-      setError(err instanceof Error ? err.message : t("Could not finish sign-in"));
+      setError(failureText(err, t("Could not finish sign-in")));
     } finally {
       oauthCodeSubmittingRef.current = false;
       if (!retryable) {
