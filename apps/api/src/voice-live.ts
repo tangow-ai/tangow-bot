@@ -72,6 +72,14 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
     signal.throwIfAborted();
     if (shuttingDown) throw new ORPCError("SERVICE_UNAVAILABLE");
 
+    const threadId = bot.thread.id;
+    const markLive = tracked((liveVoiceUntil: Date | null) =>
+      prisma.thread
+        .updateMany({ where: { id: threadId }, data: { liveVoiceUntil } })
+        .catch((error) => getLogger().warn("live voice state could not be saved", { error })),
+    );
+    const renewLive = () => markLive(new Date(Date.now() + LIVE_VOICE_SIGNAL_TIMEOUT_MS));
+
     const controller = new AbortController();
     const { accept, isWorking } = bind(actor, bot.id, bot.thread.id, controller.signal, failed);
     let session: LiveVoiceSession | undefined;
@@ -95,6 +103,7 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
       clearTimeout(limit);
       clearTimeout(opening);
       controller.abort();
+      void markLive(null);
       if (reason !== "cancel") {
         if (reason !== "abort") output.enqueue({ type: "ended", reason, cause });
         output.close();
@@ -110,6 +119,7 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
     function beat() {
       if (isWorking()) resetIdle();
       output.enqueue({ type: "heartbeat" });
+      void renewLive();
       heartbeat = setTimeout(beat, LIVE_VOICE_HEARTBEAT_MS);
     }
 
@@ -129,6 +139,7 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
       }
       output.enqueue({ type: "ready", sdpAnswer: session.sdpAnswer, relayId: entry.relay?.id });
       heartbeat = setTimeout(beat, LIVE_VOICE_HEARTBEAT_MS);
+      void renewLive();
       resetIdle();
       for await (const event of session.events) {
         if (controller.signal.aborted || event.type === "ended") break;
