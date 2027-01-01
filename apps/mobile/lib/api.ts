@@ -1009,6 +1009,7 @@ export function mergeMobileSnapshot(
         olderCursor: prev.olderCursor,
         cursor: prev.cursor,
         layer: prev.layer,
+        ...(prev.endedRuns ? { endedRuns: prev.endedRuns } : {}),
         backgroundTasks: prev.backgroundTasks,
       }
     : withRefreshedEntries(prev, next, preserveLoadedHistory);

@@ -186,7 +186,8 @@ function createStyles() {
     },
     fixPressed: { backgroundColor: tokens.pressed, transform: [{ scale: 0.985 }] },
     fixLabel: { color: tokens.foreground, ...nativeTextStyle("meta", { weight: 500 }) },
-    details: { alignSelf: "stretch" },
+    // The toggle is 44 tall around a 20 tall label: taking back 10 keeps it near its sentence.
+    details: { alignSelf: "stretch", marginTop: -10 },
     detailsHeader: {
       flexDirection: "row",
       alignItems: "center",

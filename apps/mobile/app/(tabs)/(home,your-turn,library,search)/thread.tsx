@@ -47,7 +47,6 @@ import {
   composerSegments,
   drawsNothing,
   editedWaitingDraft,
-  endedRunsOf,
   failureRepair,
   failureSinceLabel,
   groupLeadBotId,
@@ -76,6 +75,7 @@ import {
   truncateSlashDescription,
   unshownRunReport,
   waitingAnswerTarget,
+  withEntriesAround,
 } from "@tangow/core";
 import { botAccentOn, motion, radii, sizes } from "@tangow/ui-tokens";
 import * as Clipboard from "expo-clipboard";
@@ -1219,16 +1219,7 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
     // The page remounts around the target: wait for its own content size, not the previous page's.
     pinnedJump.current.rowId = null;
     pinnedJump.current.content = 0;
-    setSnap(
-      targetInPage
-        ? {
-            ...snap,
-            entries: page.entries,
-            olderCursor: page.olderCursor,
-            endedRuns: endedRunsOf(snap),
-          }
-        : snap,
-    );
+    setSnap(targetInPage ? withEntriesAround(snap, page, snap.entries.at(-1)) : snap);
   }
 
   async function loadOlderMessages() {
@@ -1947,18 +1938,20 @@ function Thread({ pageOpened }: { pageOpened: boolean }) {
   const newMessageIds = useMessageArrivals(snap?.threadId, arrivals, {
     seed: loadingOlderContent.current || showPinnedPage,
   });
-  // Read out once, when it happens: the line itself is silent.
-  const announcedFailures = useRef(new Set<string>());
+  // Read out once, when it happens: the line itself is silent. Leaving a page of history brings back
+  // the end of the thread as new rows, so an older failure among them is not news.
+  const announcedFailure = useRef<string | null>(null);
   useEffect(() => {
-    for (const { item } of rows) {
-      if (item.kind !== "failure" || !newMessageIds.has(item.id)) continue;
-      if (announcedFailures.current.has(item.id)) continue;
-      announcedFailures.current.add(item.id);
-      const sentence = runFailureSentence(item.failure);
-      const author = groupId ? memberName(snap?.members, item.botId) : undefined;
-      AccessibilityInfo.announceForAccessibility(author ? `${author}: ${sentence}` : sentence);
-    }
-  }, [rows, newMessageIds, groupId, snap?.members]);
+    const item = rows.findLast((row) => row.item.kind === "failure" && !row.settled)?.item;
+    if (item?.kind !== "failure" || !newMessageIds.has(item.id)) return;
+    if (announcedFailure.current === item.id) return;
+    announcedFailure.current = item.id;
+    if (Date.now() - Date.parse(item.ts) > 60_000) return;
+    if (AppState.currentState !== "active" || !navigation.isFocused()) return;
+    const sentence = runFailureSentence(item.failure);
+    const author = groupId ? memberName(snap?.members, item.botId) : undefined;
+    AccessibilityInfo.announceForAccessibility(author ? `${author}: ${sentence}` : sentence);
+  }, [rows, newMessageIds, groupId, snap?.members, navigation]);
   const arrivalStaggerMs = useMemo(
     () => messageArrivalStaggerMs(arrivals.filter((arrival) => newMessageIds.has(arrival.id))),
     [arrivals, newMessageIds],
@@ -4277,11 +4270,14 @@ const ItemRow = memo(function ItemRow({
             mono={!inGroup}
             style={{ alignItems: "flex-start" }}
           >
-            <RunFailureLine
-              item={item}
-              settled={row.settled}
-              onFix={failureFix(item.botId, item.failure)}
-            />
+            {/* Under the bot's name, as its bubbles' text is. */}
+            <View style={inGroup ? { paddingStart: 12 } : undefined}>
+              <RunFailureLine
+                item={item}
+                settled={row.settled}
+                onFix={failureFix(item.botId, item.failure)}
+              />
+            </View>
           </MessageRow>
         );
       }
@@ -4597,7 +4593,6 @@ function SessionSheet({
         ? projectThreadView(entries, {
             rendersNothing: (item) =>
               drawsNothing(item, (blocks) => hasVisibleMessagePresentation(blocks, showSteps)) ||
-              item.kind === "failure" ||
               isViewedRunLine(item, session.runId),
           }).rows
         : [],
