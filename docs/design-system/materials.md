@@ -112,7 +112,8 @@ passing under it.
 - Header: no band. The avatar and the name sit on the ambient light; the
   actions sit in a 36 px `control` capsule. Chrome icons are full ink.
 - Voice away from its bot: the header's 36 px pill, 400 wide at most (356 in a window under 768, or where the
-  header's row has just room for it; 16 from each edge on a phone), on
+  header's row has just room for it; 16 from each edge on a phone, and the row's width where
+  that is under 448), on
   the same `rk-glass-control`, at one place on every page of the shell. It is centred in the
   header's row, and takes the row under it where that one is too narrow. The document is marked
   `data-voice-detached`, and what lies there starts lower or stops 16 before it. It stays above

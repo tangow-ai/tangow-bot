@@ -18,6 +18,20 @@ function focusIfLost(element: HTMLElement | null) {
   if (document.activeElement === document.body) element?.focus();
 }
 
+let focusWasInPill = false;
+function notePillFocus({ target }: Event) {
+  focusWasInPill = target instanceof Element && target.closest(".rk-voice-pill") !== null;
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("focusin", notePillFocus);
+  document.addEventListener("pointerdown", notePillFocus, true);
+}
+
+/** Space on "Resume" opens the microphone: it only takes a focus the pill already had. */
+function focusIfLeftPill(element: HTMLElement | null) {
+  if (focusWasInPill) focusIfLost(element);
+}
+
 export function DetachedVoicePill({
   voice,
   onReturn,
@@ -147,7 +161,7 @@ export function VoiceControls({
       >
         <Button
           key={paused ? "resume" : "room"}
-          ref={paused ? focusIfLost : undefined}
+          ref={paused ? focusIfLeftPill : undefined}
           variant="capsule"
           size="quickReply"
           aria-hidden={!paused}

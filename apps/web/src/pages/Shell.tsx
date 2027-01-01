@@ -498,6 +498,7 @@ export function ShellPage() {
             beside={besidePill}
           />
         ) : null}
+        {/* After both pills: their layout effects mark the room they take before it measures. */}
         <VoicePillTravel
           place={
             detachedVoice

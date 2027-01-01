@@ -5,11 +5,11 @@ import { canSpring } from "../../lib/spring-motion";
 type Seen = { pill: Element; box: DOMRect };
 
 const shownPill = () => document.querySelector(".rk-voice-pill");
+const [FACE, CENTRE] = [0, 0.5];
 
 /**
  * Carries the voice's pill from where it is drawn, even mid-flight, to its next place. A class, since
- * only `getSnapshotBeforeUpdate` reads the page before the change. Rendered after the
- * pills, whose effects mark the document with the room they take.
+ * only `getSnapshotBeforeUpdate` reads the page before the change.
  */
 export class VoicePillTravel extends Component<{ place: string | null }> {
   private flight: Animation | undefined;
@@ -25,8 +25,7 @@ export class VoicePillTravel extends Component<{ place: string | null }> {
     const pill = shownPill();
     if (!pill || !canSpring()) return;
     const to = pill.getBoundingClientRect();
-    // From one pill to the other, the face leads; a pill that stays is centred in both places.
-    const anchor = pill === from.pill ? 0.5 : 0;
+    const anchor = pill === from.pill ? CENTRE : FACE;
     const x = from.box.x - to.x + anchor * (from.box.width - to.width);
     const y = from.box.y - to.y;
     if (Math.hypot(x, y) < 1) return;

@@ -974,7 +974,7 @@ function expectTravel(frames: Frame[], where: string) {
   expect(Math.max(...gone), `${where}: past its place`).toBeLessThan(1.02);
 }
 
-test("the pill travels between its places, and only jumps with reduced motion", async ({
+test("the pill travels between its places, only jumps with reduced motion, and a pause moves nothing", async ({
   page,
 }) => {
   await signUpWithVoice(page);

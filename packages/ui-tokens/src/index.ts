@@ -393,7 +393,7 @@ export type MotionTokens = {
   flow: number;
   /** A chosen answer filling with the user's bubble colour before it settles. */
   fill: number;
-  /** The answer flying into its bubble while the card folds, on `spring`, until it rests. */
+  /** A movement on `spring` until it rests: the answer flying into its bubble while the card folds, the voice's pill changing place. */
   flight: number;
   /** One spring for that movement: `response` in ms, `bounce` 0 (none) to 1. */
   spring: { response: number; bounce: number };
