@@ -3921,7 +3921,7 @@ msgstr ""
 #: src/pages/ProvidersSettings.tsx:188
 #: src/pages/ProvidersSettings.tsx:218
 #: src/pages/shell/use-voice-line.ts:43
-#: src/pages/shell/voice-pill.tsx:80
+#: src/pages/shell/voice-pill.tsx:70
 #: src/pages/VoicePage.tsx:142
 msgid "Reconnect"
 msgstr "Erneut verbinden"
@@ -5160,6 +5160,8 @@ msgstr "In der Unterhaltung anzeigen"
 #: src/pages/settings-sections.ts:43
 #: src/pages/shell/composer.tsx:433
 #: src/pages/shell/message-view.tsx:390
+#: src/pages/shell/thread-header.tsx:108
+#: src/pages/shell/voice-pill.tsx:106
 msgid "Voice"
 msgstr "Stimme"
 
