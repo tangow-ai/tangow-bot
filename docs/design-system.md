@@ -63,8 +63,9 @@ Bot widgets use the shared [widget kit](../packages/core/src/widget/kit.ts) and 
 
 ## Motion rules
 
-- One easing curve, `ease-quiet`, for every transition. A question card's movement
-  is the one exception: it runs on `motion.spring` over `flight`, and everything
+- One easing curve, `ease-quiet`, for every transition, with two exceptions. The voice's
+  pill changes place on `motion.spring` over `flight`, by transform alone; with reduced
+  motion it is there at once. A question card's movement is the other: it runs on `motion.spring` over `flight`, and everything
   in it (the answer, the card's height, the rows above, the list's scroll) starts
   and ends on the same frame. Where `linear()` easing is unknown it takes the
   reduced-motion fade.

@@ -112,9 +112,10 @@ html[data-surface="quick-bar"] #root {
 }
 
 /* The voice's pill away from its bot takes the row under the header. From 66rem of column, the
-   title keeps about 250 px beside a full `--space-voice-pill`, and the pill sits in the header's row. */
+   title keeps about 250 px beside a full pill, and the pill sits in the header's row. */
 [data-voice-detached] {
   --voice-drop: var(--space-header);
+  --voice-pill: var(--space-voice-pill);
 }
 .rk-voice-place {
   margin-top: var(--voice-drop);
@@ -152,6 +153,9 @@ html[data-surface="quick-bar"] #root {
   padding-top: var(--thread-fade-top-end);
 }
 @media (width >= 48rem) {
+  [data-voice-detached] {
+    --voice-pill: var(--space-voice-pill-wide);
+  }
   [data-voice-detached] .rk-voice-room {
     container: voice-room / inline-size;
   }
@@ -169,11 +173,17 @@ html[data-surface="quick-bar"] #root {
     --voice-drop: 0px;
   }
   .rk-voice-title {
-    max-width: calc(50% - var(--space-voice-pill) / 2 - 2rem);
+    max-width: calc(50% - var(--voice-pill) / 2 - 2rem);
   }
   [data-voice-detached] .rk-voice-room .rk-thread-mask {
     --thread-fade-top-start: 80px;
     --thread-fade-top-end: 112px;
+  }
+}
+/* Just wide enough for the header's row, the pill leaves the title the room it needs. */
+@container voice-room (66rem <= width < 68rem) {
+  .rk-voice-room > * {
+    --voice-pill: var(--space-voice-pill);
   }
 }
 /* A dialog stands in the room left under the pill's lower row, wherever the pill is. */

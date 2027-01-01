@@ -59,6 +59,36 @@ it("keeps a held microphone in reach, disabled", async () => {
   expect(voice.toggleMicrophone).not.toHaveBeenCalled();
 });
 
+it("gives Resume the focus only when the pill had it before the pause", async () => {
+  const resume = () =>
+    [...container.querySelectorAll("button")].find((button) => button.textContent === "Resume");
+  await render(
+    <div className="rk-voice-pill">
+      <VoiceControls voice={voice} />
+    </div>,
+  );
+  act(() => document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+  await render(
+    <div className="rk-voice-pill">
+      <VoiceControls voice={{ ...voice, phase: "paused" }} />
+    </div>,
+  );
+  expect(document.activeElement).toBe(document.body);
+
+  await render(
+    <div className="rk-voice-pill">
+      <VoiceControls voice={voice} />
+    </div>,
+  );
+  act(() => container.querySelector<HTMLElement>('[aria-label="Mute microphone"]')!.focus());
+  await render(
+    <div className="rk-voice-pill">
+      <VoiceControls voice={{ ...voice, phase: "paused" }} />
+    </div>,
+  );
+  expect(document.activeElement).toBe(resume());
+});
+
 it("ends a paused voice, but does not resume it, while a skill is taught", async () => {
   await render(
     <MemoryRouter>
