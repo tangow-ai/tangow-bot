@@ -114,9 +114,9 @@ When the voice stops by itself, after 2 minutes without speech or at its
 The line never shows in a group or another bot's conversation. A newer end
 replaces it, and it leaves when the voice opens again, when a message is sent to
 that bot, when its button is pressed or on a reload. `useVoice` owns it as
-`line`, and `voice-line.tsx` chooses the words and draws it. One visually hidden
-`role="status"` in `Shell` announces it, including from another page or under a
-dialog, so the line itself has no role.
+`line`, `use-voice-line.ts` chooses the words and `voice-line.tsx` draws it. One
+visually hidden `role="status"` in `Shell` announces it, including from another
+page or under a dialog, so the line itself has no role.
 
 ## A background task in the conversation
 
