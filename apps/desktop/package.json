@@ -49,6 +49,11 @@
     "mac": {
       "icon": "../../packages/ui-tokens/assets/Tangow.icon",
       "category": "public.app-category.productivity",
+      "entitlements": "assets/entitlements.mac.plist",
+      "entitlementsInherit": "assets/entitlements.mac.plist",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Tangow uses the microphone to turn your voice into text in the message field."
+      },
       "target": [
         "dmg",
         "zip"

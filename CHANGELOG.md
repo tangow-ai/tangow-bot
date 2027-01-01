@@ -32,6 +32,7 @@ How to write an entry:
 
 #### Fixed
 
+- In the Mac app, macOS now asks to let Tangow use the microphone, so dictation works in the downloaded app.
 - On web, desktop and mobile, bots can correct a missing question before sending the message so it appears in both the conversation and Your turn.
 - Named iPhone widgets keep their design when a bot updates the contents, even after they expire or are cleared, unless you ask for a new look.
 - On web, desktop, iPhone and Android, when a screen crashes, a clear line in your language and a Reload button take its place instead of a blank page or an app that closes.
