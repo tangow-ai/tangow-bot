@@ -104,6 +104,9 @@
   --voice-light-capsule: rgba(121, 127, 214, 0.53);
   --voice-light-block: rgba(53, 160, 103, 0.53);
   --voice-light-blend: screen;
+  --voice-clay-ball: #c9757a;
+  --voice-clay-capsule: #9297be;
+  --voice-clay-block: #96bca3;
 }
 
 [data-theme="light"] {
@@ -209,6 +212,9 @@
   --voice-light-capsule: rgba(186, 195, 255, 0.88);
   --voice-light-block: rgba(146, 221, 174, 0.88);
   --voice-light-blend: multiply;
+  --voice-clay-ball: #a34b50;
+  --voice-clay-capsule: #8287ad;
+  --voice-clay-block: #67937a;
 }
 
 :root {

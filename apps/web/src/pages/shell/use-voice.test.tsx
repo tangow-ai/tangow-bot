@@ -662,8 +662,10 @@ describe("voice mode", () => {
   it("pauses when the session is lost, with nothing to explain", async () => {
     await show();
     const { opened } = await start();
+    await act(async () => opened.onTurn({ speaking: false, arc: true }));
+    expect(voice.live?.arc).toBe(true);
     await act(async () => opened.onEnd("lost"));
-    expect(voice.live?.phase).toBe("paused");
+    expect(voice.live).toMatchObject({ phase: "paused", arc: false });
     expect(voice.line).toBeNull();
   });
 

@@ -22,6 +22,8 @@ const CLOSE_CONFIRMATION_MS = 1_000;
 /** The provider copies the whole conversation's sound to this socket, already carried by WebRTC. */
 const AUDIO_FRAME = /^\{"type":"session\.(input|output)_audio\./;
 
+const milliseconds = z.number().optional().catch(undefined);
+
 const eventSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("input_transcript.added"),
@@ -41,6 +43,8 @@ const eventSchema = z.discriminatedUnion("type", [
       id: z.string(),
       role: z.enum(["user", "assistant"]),
       transcript: z.string(),
+      start_ms: milliseconds,
+      end_ms: milliseconds,
     }),
   }),
   z.object({ type: z.literal("session.closed") }),
@@ -126,6 +130,8 @@ async function attach(
   let ended = false;
   let confirmation: NodeJS.Timeout | undefined;
   let refusal: number | undefined;
+  let personTurn: { endMs: number | undefined } | undefined;
+  let firstReply = true;
 
   function finish(reason?: "finished" | "unavailable") {
     if (ended) return;
@@ -143,6 +149,16 @@ async function attach(
     confirmation = setTimeout(() => socket.terminate(), CLOSE_CONFIRMATION_MS);
   }
 
+  function timeReply(startMs: number | undefined) {
+    if (!personTurn) return;
+    const { endMs } = personTurn;
+    const reply = { first: firstReply };
+    personTurn = undefined;
+    firstReply = false;
+    if (startMs === undefined || endMs === undefined || startMs < endMs) return;
+    getLogger().info("live voice reply", { afterMs: startMs - endMs, ...reply });
+  }
+
   function receive(event: z.infer<typeof eventSchema>) {
     if (event.type === "session.closed") {
       finish("finished");
@@ -158,11 +174,16 @@ async function attach(
       transcriptByTurn.set(turnId, heard);
       if (text) output.enqueue({ type: "request", id, turnId, text });
     } else if (event.type === "turn.done") {
-      const { id: turnId, role, transcript } = event.turn;
+      const { id: turnId, role, transcript, start_ms, end_ms } = event.turn;
       const text = transcript.trim();
       if (!text) return;
-      if (role === "user") output.enqueue({ type: "turn", role: "person", turnId, text });
-      else output.enqueue({ type: "turn", role: "voice", text });
+      if (role === "user") {
+        personTurn = { endMs: end_ms };
+        output.enqueue({ type: "turn", role: "person", turnId, text });
+      } else {
+        timeReply(start_ms);
+        output.enqueue({ type: "turn", role: "voice", text });
+      }
     } else getLogger().warn("live voice provider error", { code: event.error.code });
   }
 
@@ -197,6 +218,7 @@ async function attach(
     events: events.values({ preventCancel: true }),
     async answer(requestId, text) {
       if (ended) return;
+      timeReply(undefined);
       const content = [{ type: "input_text", text }];
       socket.send(
         JSON.stringify({

@@ -1,5 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { SpaceBot } from "@tangow/contracts";
+import { characterById } from "@tangow/contracts";
+import type { voiceClay } from "@tangow/ui-tokens";
 import type { OpenDialog } from "@tangow/ui-web";
 import { BotAvatar, Button, cn, usePrefersReducedMotion } from "@tangow/ui-web";
 import { Mic, MicOff, X } from "lucide-react";
@@ -10,7 +12,7 @@ import type { PanelSize } from "./layout";
 import type { LiveVoice } from "./use-voice";
 
 const BARS = ["a", "b", "c", "d", "e"];
-export const VOICE_PILL = "rk-voice-pill h-capsule gap-3 rounded-full p-0.5";
+export const VOICE_PILL = "rk-voice-pill relative h-capsule gap-3 rounded-full p-0.5";
 export const VOICE_PILL_AVATAR = "*:bg-avatar-disc";
 const PILL_BUTTON =
   "app-no-drag relative size-8 animate-arrive border-0 after:absolute after:-inset-1.5";
@@ -170,6 +172,7 @@ export function VoiceControls({
   const closed = voice.phase === "opening" && !voice.resumed;
   return (
     <>
+      <VoiceArc shown={voice.arc} />
       {/* Once open, one width for every state, so that pausing or failing moves nothing. Listening
           gives back what only "Resume" needs before the name is cut. */}
       {closed ? null : (
@@ -209,7 +212,12 @@ export function VoiceControls({
           ) : null}
           {paused ? null : (
             <span className="flex items-center gap-3 justify-self-end">
-              <VoiceBars ready={voice.phase === "on"} open={open} levels={voice.levels} />
+              <VoiceBars
+                ready={voice.phase === "on"}
+                open={open}
+                clay={voice.speaking ? characterById(voice.bot?.avatarCharacter).shape : null}
+                levels={voice.levels}
+              />
               <Button
                 ref={focusIfLost}
                 variant="roundIconSecondary"
@@ -249,18 +257,48 @@ export function VoiceControls({
   );
 }
 
+/** Every pill is drawn anew where it travels: one clock keeps their arcs at the same angle. */
+function keepAngle(arc: Element | null) {
+  for (const lap of arc?.getAnimations?.() ?? []) lap.startTime = 0;
+}
+
+const ARC = { pathLength: 100, strokeDasharray: "28 72", strokeDashoffset: 14 };
+
+function VoiceArc({ shown }: { shown: boolean }) {
+  return (
+    <svg
+      ref={keepAngle}
+      viewBox="0 0 34 34"
+      data-testid="voice-arc"
+      aria-hidden="true"
+      className={cn(
+        "rk-voice-arc pointer-events-none absolute start-px top-px size-8.5 fill-none stroke-2 motion-safe:transition-[opacity,visibility] motion-safe:duration-(--duration-arrive) motion-safe:ease-quiet",
+        !shown && "invisible opacity-0",
+      )}
+    >
+      <circle cx="17" cy="17" r="16" className="stroke-foreground/14" />
+      {/* A line of the glass's tone parts the arc from a head as dark, or as pale, as it is. */}
+      <circle cx="17" cy="17" r="15" className="stroke-card" {...ARC} />
+      <circle cx="17" cy="17" r="16" strokeLinecap="round" className="stroke-foreground" {...ARC} />
+    </svg>
+  );
+}
+
 function VoiceBars({
   ready,
   open,
+  clay,
   levels,
 }: {
   ready: boolean;
   open: boolean;
+  /** The bot's clay while its voice speaks: the bars are then its own. */
+  clay: keyof typeof voiceClay | null;
   levels: LiveVoice["levels"];
 }) {
   const barsRef = useRef<HTMLSpanElement>(null);
   const reducedMotion = usePrefersReducedMotion();
-  const moving = ready && open && !reducedMotion;
+  const moving = ready && (open || clay !== null) && !reducedMotion;
   useEffect(() => {
     if (!moving) return;
     const bars = [...(barsRef.current?.children ?? [])] as HTMLElement[];
@@ -282,10 +320,11 @@ function VoiceBars({
       data-testid="voice-bars"
       aria-hidden="true"
       className={cn(
-        "flex h-5 shrink-0 items-center gap-0.75",
+        "flex h-5 shrink-0 items-center gap-0.75 motion-safe:transition-colors motion-safe:duration-(--duration-arrive) motion-safe:ease-quiet",
         open ? "text-foreground" : "text-muted-foreground",
         !ready && "invisible",
       )}
+      style={clay ? { color: `var(--voice-clay-${clay})` } : undefined}
     >
       {BARS.map((bar) => (
         <span key={bar} className="min-h-0.75 w-0.75 rounded-full bg-current" />

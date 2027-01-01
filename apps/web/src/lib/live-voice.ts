@@ -1,6 +1,8 @@
 import type { LiveVoiceCause } from "@tangow/contracts";
 import { startLiveVoiceDeadline } from "@tangow/core";
 import { relayLiveVoice } from "./live-voice-relay";
+import type { VoiceTurn } from "./live-voice-turn";
+import { followVoiceTurn } from "./live-voice-turn";
 import { rpc } from "./rpc";
 
 const ICE_GATHERING_LIMIT_MS = 1_000;
@@ -27,6 +29,7 @@ export function openLiveVoice({
   spaceId,
   relays,
   onReady,
+  onTurn,
   onEnd,
 }: {
   botId: string;
@@ -34,6 +37,7 @@ export function openLiveVoice({
   spaceId: string;
   relays?: boolean;
   onReady: () => void;
+  onTurn: (turn: VoiceTurn) => void;
   onEnd: (end: LiveVoiceEnd) => void;
 }) {
   const abort = new AbortController();
@@ -46,12 +50,15 @@ export function openLiveVoice({
   let microphoneOpen = true;
   let connected = false;
   let meter: ReturnType<typeof listen> | undefined;
+  let voice: ReturnType<typeof measure> | undefined;
+  let turn: ReturnType<typeof followVoiceTurn> | undefined;
   let deadline: ReturnType<typeof startLiveVoiceDeadline> | undefined;
 
   function close() {
     if (signal.aborted) return;
     abort.abort();
     deadline?.cancel();
+    turn?.stop();
     if (microphone) stopTracks(microphone);
     void meter?.context.close();
     peer.close();
@@ -78,14 +85,12 @@ export function openLiveVoice({
   }
 
   /**
-   * How loud the bot hears the microphone now, from 0 to 1, in five bands of the voice, the lowest
-   * in the middle: none while the connection is down.
+   * How loud the bot's voice is now while it speaks, else the microphone as the bot hears it, from
+   * 0 to 1, in five bands of the voice, the lowest in the middle: none while the connection is down.
    */
   function levels() {
     if (!meter || peer.connectionState !== "connected") return [];
-    const bins = new Uint8Array(meter.analyser.frequencyBinCount);
-    meter.analyser.getByteFrequencyData(bins);
-    return BAR_BINS.map((bin) => (bins[bin] ?? 0) / 255);
+    return (voice && turn?.speaking() ? voice : meter.microphone).bars();
   }
 
   async function run() {
@@ -125,6 +130,8 @@ export function openLiveVoice({
       }
       deadline.heartbeat();
       if (event.type === "relay") relay?.send(event.message);
+      if (event.type === "heard") turn?.heard();
+      if (event.type === "working") turn?.setWorking(event.working);
       if (event.type !== "ready") continue;
       if (Boolean(event.relayId) !== Boolean(relay)) return;
       if (event.relayId) relay?.start(event.relayId);
@@ -133,12 +140,23 @@ export function openLiveVoice({
   }
 
   peer.addEventListener("track", ({ track }) => {
-    speaker.srcObject = new MediaStream([track]);
+    const stream = new MediaStream([track]);
+    speaker.srcObject = stream;
+    try {
+      voice = meter && measure(meter.context, stream);
+    } catch {
+      // The voice is still played, but the pill no longer shows it: an arc can then stay over it.
+    }
   });
   peer.addEventListener("connectionstatechange", () => {
     if (peer.connectionState === "failed") lost();
     if (peer.connectionState !== "connected" || connected) return;
     connected = true;
+    turn = followVoiceTurn({
+      voice: () => voice?.loudness() ?? 0,
+      microphone: () => meter?.microphone.loudness() ?? 1,
+      onTurn,
+    });
     if (meter && microphoneOpen) playCue(meter.context);
     onReady();
   });
@@ -156,16 +174,31 @@ function microphoneEnd(error: unknown): LiveVoiceEnd {
 function listen(stream: MediaStream) {
   const context = new AudioContext();
   try {
-    const analyser = context.createAnalyser();
-    analyser.fftSize = 64;
-    analyser.minDecibels = -70;
-    analyser.maxDecibels = -20;
-    context.createMediaStreamSource(stream).connect(analyser);
-    return { context, analyser };
+    return { context, microphone: measure(context, stream) };
   } catch (error) {
     void context.close();
     throw error;
   }
+}
+
+function measure(context: AudioContext, stream: MediaStream) {
+  const source = context.createMediaStreamSource(stream);
+  const bands = (smoothing: number) => {
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 64;
+    analyser.minDecibels = -70;
+    analyser.maxDecibels = -20;
+    analyser.smoothingTimeConstant = smoothing;
+    source.connect(analyser);
+    return () => {
+      const bins = new Uint8Array(analyser.frequencyBinCount);
+      analyser.getByteFrequencyData(bins);
+      return BAR_BINS.map((bin) => (bins[bin] ?? 0) / 255);
+    };
+  };
+  const now = bands(0);
+  // The bars glide, so they stay up for up to a second after the sound: only `loudness` dates it.
+  return { bars: bands(0.8), loudness: () => Math.max(...now()) };
 }
 
 function playCue(context: AudioContext) {

@@ -131,6 +131,13 @@ export const voiceLight = {
   [key: string]: unknown;
 };
 
+/** A bot's clay for thin marks on glass, its voice in the pill's bars: its hue, at 3:1 or more. */
+export const voiceClay = {
+  ball: { light: "#a34b50", dark: "#c9757a" },
+  capsule: { light: "#8287ad", dark: "#9297be" },
+  block: { light: "#67937a", dark: "#96bca3" },
+} as const satisfies Record<string, PerAppearance>;
+
 /** The scroll edge's backdrop blur under the header, in px. */
 export const scrollEdgeBlur = 20;
 

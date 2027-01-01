@@ -6,6 +6,7 @@ import { desktopBridge } from "../../lib/desktop";
 import { dictation } from "../../lib/dictation";
 import type { LiveVoiceEnd } from "../../lib/live-voice";
 import { openLiveVoice } from "../../lib/live-voice";
+import { QUIET_TURN } from "../../lib/live-voice-turn";
 import { rpc } from "../../lib/rpc";
 import type { ThreadState } from "../../lib/thread-events";
 import { activeThreadRuns } from "../../lib/thread-events";
@@ -59,6 +60,7 @@ export function useVoice({
 }) {
   const { active, activeBotId, bots, inGroup, spaces, manuallyUnread, markBotRead } = roster;
   const [mode, setMode] = useState<VoiceMode>({ kind: "off" });
+  const [turn, setTurn] = useState(QUIET_TURN);
   const [line, setLine] = useState<VoiceLine | null>(null);
   const session = useRef<ReturnType<typeof openLiveVoice> | null>(null);
   const [muted, setMuted] = useState(false);
@@ -115,6 +117,7 @@ export function useVoice({
   const leaveSession = useCallback((next: VoiceMode) => {
     session.current?.close();
     session.current = null;
+    setTurn(QUIET_TURN);
     setMode(next);
   }, []);
   const close = useCallback(() => leaveSession({ kind: "off" }), [leaveSession]);
@@ -141,6 +144,7 @@ export function useVoice({
       spaceId: bot.spaceId,
       relays: voiceStatus?.relay,
       onReady: () => setMode({ kind: "live", phase: "on", bot }),
+      onTurn: setTurn,
       onEnd: (end) => {
         ended = true;
         // The provider may have changed elsewhere, and would refuse the same offer on every resume.
@@ -299,6 +303,7 @@ export function useVoice({
             toggleMicrophone: () => {
               if (!held) setMuted(!muted);
             },
+            ...turn,
             levels,
             end: close,
           }
