@@ -7,7 +7,8 @@ const QUIET_MS = 300;
 const TALKING_SAMPLES = 3;
 /** People breathe more often than this: a microphone that stays loud hears the room. */
 const NOISY_ROOM_MS = 5_000;
-const WORDS_END_MS = 500;
+/** Longer than the gaps between words as they are understood. */
+const WORDS_END_MS = 1_000;
 const AWAITED_MS = 8_000;
 
 /** What the pill shows: the bot's voice is heard, or the bot is busy with what it understood. */
@@ -34,6 +35,7 @@ export function followVoiceTurn({
   let waiting = false;
   let loudSamples = 0;
   let voiceAt = Number.NEGATIVE_INFINITY;
+  let voiceSince = Number.NEGATIVE_INFINITY;
   let loudAt = Number.NEGATIVE_INFINITY;
   let quietAt = performance.now();
   let wordAt = Number.NEGATIVE_INFINITY;
@@ -43,6 +45,7 @@ export function followVoiceTurn({
   function sample() {
     const now = performance.now();
     if (voice() > SOUND_FLOOR) {
+      if (now - voiceAt >= WORD_GAP_MS) voiceSince = now;
       voiceAt = now;
       awaitedAt = Number.NEGATIVE_INFINITY;
     }
@@ -63,6 +66,8 @@ export function followVoiceTurn({
   return {
     speaking: () => shown.speaking,
     heard() {
+      // The voice already answers these words, understood late.
+      if (voiceSince > loudAt) return;
       wordAt = performance.now();
       awaitedAt = wordAt;
     },

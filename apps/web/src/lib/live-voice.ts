@@ -145,7 +145,7 @@ export function openLiveVoice({
     try {
       voice = meter && measure(meter.context, stream);
     } catch {
-      // The voice is still played: only the pill no longer shows that it speaks.
+      // The voice is still played, but the pill no longer shows it: an arc can then stay over it.
     }
   });
   peer.addEventListener("connectionstatechange", () => {

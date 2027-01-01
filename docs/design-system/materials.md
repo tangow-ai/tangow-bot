@@ -110,8 +110,9 @@ detached. None of it changes the pill's width or the head's size.
 | bars in the bot's clay | the bot's voice is heard, and for 600 ms after it so that they hold between two words |
 
 Words are understood about a second after they are said, so the microphone tells when the person
-stops, not the words. Late words never remove the arc; the person talking again does. In a room
-that has not been quiet for 5 s, the arc shows half a second after the last word instead.
+stops, not the words. Late words never remove the arc; the person talking again does. Nor do they
+bring it back once the voice answers. In a room that has not been quiet for 5 s, the arc shows a
+second after the last word instead.
 
 The arc is a 2 px stroke with round ends on a faint full ring, 34 across, which leaves 1 px of
 glass outside it. A 1 px line of `card` inside it parts it from the head, whatever the character
