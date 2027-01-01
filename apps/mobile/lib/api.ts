@@ -1129,7 +1129,13 @@ function runsAfter(prev: MobileSnapshot, event: ProductEvent): MobileRuns | null
   const held = prev.activeRuns ?? (prev.run ? [prev.run] : []);
   if (event.type === "run.started" && event.runId) {
     const known = held.find((candidate) => candidate.id === event.runId);
-    const run: MobileRun = { ...known, id: event.runId, botId: event.botId, status: "running" };
+    const run: MobileRun = {
+      ...known,
+      id: event.runId,
+      botId: event.botId,
+      status: "running",
+      ...(event.payload?.externalAgent === true && { externalAgent: true }),
+    };
     const others = held.filter((candidate) => candidate.id !== run.id);
     return {
       run: prev.groupId && prev.run?.status === "failed" && prev.run.id !== run.id ? prev.run : run,

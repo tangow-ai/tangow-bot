@@ -2056,7 +2056,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
             botId: bot.id,
             type: "run.started",
             runId,
-            payload: { trigger: run.trigger, routineId: run.routineId },
+            payload: {
+              trigger: run.trigger,
+              routineId: run.routineId,
+              ...(run.externalAgentRunId && { externalAgent: true }),
+            },
           });
         }
 

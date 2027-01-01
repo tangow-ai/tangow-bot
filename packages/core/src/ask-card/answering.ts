@@ -12,11 +12,9 @@ export function answersPendingQuestion(
   runs: readonly { id: string; botId?: string; status: string; externalAgent?: boolean }[],
 ): boolean {
   const { waiting } = view;
-  // A personal send cannot resume an agent's run. Wait for the snapshot that owns this card.
-  if (!waiting) return false;
-  const owner = runs.find((run) => run.id === waiting.runId);
-  if (owner?.status !== "waiting_input" || owner.externalAgent) return false;
-  const item = view.rows.find((row) => row.item.id === waiting.itemId)?.item;
+  // A personal send cannot resume an external agent's run.
+  if (runs.some((run) => run.id === waiting?.runId && run.externalAgent)) return false;
+  const item = waiting && view.rows.find((row) => row.item.id === waiting.itemId)?.item;
   if (item?.kind !== "message" || item.role !== "bot" || item.botId !== sendsTo) return false;
   const ask = item.blocks.find((block) => block.kind === "ask" && block.status !== "answered");
   return (

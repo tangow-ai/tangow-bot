@@ -1704,15 +1704,25 @@ describe("mobile thread event reduction", () => {
         run: { id: "run-a", botId: "bot-a", status: "running" },
         activeRuns: [{ id: "run-a", botId: "bot-a", status: "running" }],
       },
-      event("run.started", { runId: "run-b", botId: "bot-b", seq: 6 }),
+      event("run.started", {
+        runId: "run-b",
+        botId: "bot-b",
+        seq: 6,
+        payload: { externalAgent: true },
+      }),
     );
 
     expect(bot?.run).toEqual({ id: "run-1", botId: "bot-1", status: "running" });
     expect(bot?.activeRuns).toEqual([{ id: "run-1", botId: "bot-1", status: "running" }]);
-    expect(group?.run).toEqual({ id: "run-b", botId: "bot-b", status: "running" });
+    expect(group?.run).toEqual({
+      id: "run-b",
+      botId: "bot-b",
+      status: "running",
+      externalAgent: true,
+    });
     expect(group?.activeRuns).toEqual([
       { id: "run-a", botId: "bot-a", status: "running" },
-      { id: "run-b", botId: "bot-b", status: "running" },
+      { id: "run-b", botId: "bot-b", status: "running", externalAgent: true },
     ]);
   });
 

@@ -21,7 +21,7 @@ With `tangow:chat`, an agent talks to your primary bot in its usual conversation
 
 - `send_message` takes `text` and a new `requestId`. Retry with the same ID and text to get the same run. While the conversation is busy, a new request returns `busy` and leaves no message.
 - `wait_for_reply` takes the returned `runId` and waits up to 45 seconds. Call again while the state is `working`. Replies include visible messages from the work the bot delegated. The agent can only follow its own requests. Once work finishes, the primary bot’s last run determines whether the request succeeded or failed.
-- `stop_work` takes the same `runId` and stops that request and its delegated work. A late reply can still appear in the conversation, but it cannot restart stopped work. Your own conversation and another owner’s bot can continue separately.
+- `stop_work` takes the same `runId` and stops that request and its delegated work. A late reply can still appear in the conversation, but it cannot restart stopped work. If the request is already `done` and only another owner’s bot still has to reply, there is nothing to stop: call `stop_work` again if that reply starts new work. Your own conversation and another owner’s bot can continue separately.
 
 If the bot is `waiting`, the agent can use `send_message` to answer a simple question marked `answerWith: "send_message"`. Open Tangow for anything marked `tangow_app`, including questions from a former primary bot, approvals, drafts, secrets and computer takeover. To answer a question yourself, use its card. Typing in the conversation sends a separate message.
 
