@@ -32,9 +32,9 @@ How to write an entry:
 - On iOS 26, messages stay readable in light and dark mode even when the thread scrolls under the transparent header.
 - On iPhone and Android, replying to a message after you start **Edit and resend** no longer removes the messages that follow the one you were editing.
 - On mobile, links and notifications open your primary bot in its own tab, and other conversations opened from there take you to Home, without losing a message you were writing there.
+- On web, desktop and mobile, a question asked by a routine that has since ended no longer stays open.
 - On web, desktop and mobile, a failed routine now says when its model has no usage left, isn’t available or needs you to sign in again, and a routine that fails before it starts shows in the conversation instead of leaving no trace.
 - On web, desktop and mobile, messages between bots no longer mark your conversations as unread unless a bot also writes to you.
-- On web, desktop and mobile, a question asked by a routine that has since ended no longer stays open.
 
 ### 2026-12-31
 
