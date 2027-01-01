@@ -1,8 +1,6 @@
-import type { LiveVoiceCause } from "@tangow/contracts";
-import { startLiveVoiceDeadline } from "@tangow/core";
+import type { LiveVoiceEnd, VoiceTurn } from "@tangow/core";
+import { followLiveVoice, followVoiceTurn, startLiveVoiceDeadline } from "@tangow/core";
 import { relayLiveVoice } from "./live-voice-relay";
-import type { VoiceTurn } from "./live-voice-turn";
-import { followVoiceTurn } from "./live-voice-turn";
 import { rpc } from "./rpc";
 
 const ICE_GATHERING_LIMIT_MS = 1_000;
@@ -17,12 +15,6 @@ const CUE_PARTIALS = [
   { ratio: 2, gain: 0.18 },
   { ratio: 3.01, gain: 0.05 },
 ];
-
-/**
- * Why the voice ended. A cause, `blocked` and `noMicrophone` mean that it never opened; `lost` covers
- * a cut once it was open, and another session taking its place at any time.
- */
-export type LiveVoiceEnd = LiveVoiceCause | "blocked" | "noMicrophone" | "idle" | "limit" | "lost";
 
 export function openLiveVoice({
   botId,
@@ -71,12 +63,8 @@ export function openLiveVoice({
     onEnd(why);
   }
 
-  function fail(cause: LiveVoiceCause = "unavailable") {
-    end(connected ? "lost" : cause);
-  }
-
   function lost() {
-    fail();
+    end(connected ? "lost" : "unavailable");
   }
 
   function setMicrophone(open: boolean) {
@@ -119,24 +107,18 @@ export function openLiveVoice({
     await iceGathered(peer);
     const sdpOffer = peer.localDescription?.sdp;
     if (!sdpOffer) return;
-    for await (const event of await rpc.voice.live(
-      { botId, sdpOffer },
-      { signal, context: { spaceId } },
-    )) {
-      if (event.type === "ended") {
-        const { reason, cause } = event;
-        if (reason === "replaced") return end("lost");
-        return reason === "failure" ? fail(cause) : end(reason);
-      }
-      deadline.heartbeat();
-      if (event.type === "relay") relay?.send(event.message);
-      if (event.type === "heard") turn?.heard();
-      if (event.type === "working") turn?.setWorking(event.working);
-      if (event.type !== "ready") continue;
-      if (Boolean(event.relayId) !== Boolean(relay)) return;
-      if (event.relayId) relay?.start(event.relayId);
-      await peer.setRemoteDescription({ type: "answer", sdp: event.sdpAnswer });
-    }
+    const events = await rpc.voice.live({ botId, sdpOffer }, { signal, context: { spaceId } });
+    end(
+      await followLiveVoice({
+        events,
+        connected: () => connected,
+        relay,
+        heartbeat: deadline.heartbeat,
+        heard: () => turn?.heard(),
+        working: (working) => turn?.setWorking(working),
+        answer: (sdp) => peer.setRemoteDescription({ type: "answer", sdp }),
+      }),
+    );
   }
 
   peer.addEventListener("track", ({ track }) => {
