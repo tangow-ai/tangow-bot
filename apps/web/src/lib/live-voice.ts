@@ -6,16 +6,11 @@ import { rpc } from "./rpc";
 const ICE_GATHERING_LIMIT_MS = 1_000;
 const BAR_BINS = [4, 2, 1, 3, 5];
 
-export type LiveVoiceStop = "idle" | "limit";
-
-type LiveVoiceEnd =
-  | { reason: LiveVoiceStop }
-  | {
-      reason: "lost";
-      /** Why the server could not open the voice. Missing when it opened, or when nobody knows. */
-      cause?: LiveVoiceCause;
-    }
-  | { reason: "microphone"; message: string };
+/**
+ * Why the voice ended. A cause, `blocked` and `noMicrophone` mean that it never opened; `lost` covers
+ * a cut once it was open, and another session taking its place at any time.
+ */
+export type LiveVoiceEnd = LiveVoiceCause | "blocked" | "noMicrophone" | "idle" | "limit" | "lost";
 
 export function openLiveVoice({
   botId,
@@ -53,14 +48,18 @@ export function openLiveVoice({
     speaker.srcObject = null;
   }
 
-  function end(reason: LiveVoiceEnd) {
+  function end(why: LiveVoiceEnd) {
     if (signal.aborted) return;
     close();
-    onEnd(reason);
+    onEnd(why);
+  }
+
+  function fail(cause: LiveVoiceCause = "unavailable") {
+    end(connected ? "lost" : cause);
   }
 
   function lost() {
-    end({ reason: "lost" });
+    fail();
   }
 
   function setMicrophone(open: boolean) {
@@ -84,8 +83,7 @@ export function openLiveVoice({
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true } });
     } catch (error) {
-      const message = error instanceof DOMException ? error.message : "Microphone failed";
-      return end({ reason: "microphone", message });
+      return end(microphoneEnd(error));
     }
     if (signal.aborted) return stopTracks(stream);
 
@@ -96,9 +94,7 @@ export function openLiveVoice({
       // Only the bars need it: the voice goes on with them at rest.
     }
     setMicrophone(microphoneOpen);
-    deadline = startLiveVoiceDeadline((cause) =>
-      end({ reason: cause === "limit" ? "limit" : "lost" }),
-    );
+    deadline = startLiveVoiceDeadline((cause) => (cause === "limit" ? end("limit") : lost()));
     for (const track of stream.getTracks()) {
       track.addEventListener("ended", lost);
       peer.addTrack(track, stream);
@@ -114,9 +110,8 @@ export function openLiveVoice({
     )) {
       if (event.type === "ended") {
         const { reason, cause } = event;
-        return end(
-          reason === "idle" || reason === "limit" ? { reason } : { reason: "lost", cause },
-        );
+        if (reason === "replaced") return end("lost");
+        return reason === "failure" ? fail(cause) : end(reason);
       }
       deadline.heartbeat();
       if (event.type === "relay") relay?.send(event.message);
@@ -139,6 +134,12 @@ export function openLiveVoice({
   void run().then(lost, lost);
 
   return { setMicrophone, levels, close };
+}
+
+function microphoneEnd(error: unknown): LiveVoiceEnd {
+  const name = error instanceof DOMException ? error.name : undefined;
+  if (name === "NotAllowedError") return "blocked";
+  return name === "NotFoundError" ? "noMicrophone" : "unavailable";
 }
 
 function listen(stream: MediaStream) {

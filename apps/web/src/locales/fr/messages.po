@@ -375,7 +375,7 @@ msgid "{what} · paused"
 msgstr "{what} · en pause"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:249
-#: src/pages/shell/transcript.tsx:491
+#: src/pages/shell/transcript.tsx:496
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} travaille"
 
@@ -754,9 +754,33 @@ msgstr "Archivé. Discussion, mémoire et fichiers conservés."
 msgid "Archiving…"
 msgstr "Archivage…"
 
+#: src/pages/shell/use-voice-line.ts:42
+msgid "Argh, {name} is no longer connected"
+msgstr "Mince, {name} n'est plus connecté"
+
+#: src/pages/shell/use-voice-line.ts:31
+msgid "Argh, allow the microphone in your browser"
+msgstr "Mince, il faut autoriser le micro dans votre navigateur"
+
+#: src/pages/shell/use-voice-line.ts:34
+msgid "Argh, no microphone found"
+msgstr "Mince, aucun micro détecté"
+
+#: src/pages/shell/use-voice-line.ts:30
+msgid "Argh, the microphone is blocked for Tangow"
+msgstr "Mince, le micro est bloqué pour Tangow"
+
 #: src/pages/shell/run-failure-line.tsx:21
 msgid "Argh, this model has no usage left"
 msgstr "Aïe, votre modèle a atteint sa limite"
+
+#: src/pages/shell/use-voice-line.ts:51
+msgid "Argh, voice couldn't start"
+msgstr "Mince, impossible de lancer la voix"
+
+#: src/pages/shell/use-voice-line.ts:47
+msgid "Argh, you've hit your {name} voice limit"
+msgstr "Aïe, vous avez atteint votre limite de voix sur {name}"
 
 #: src/pages/quick-bar/use-quick-bar-thread.ts:197
 #: src/pages/shell/use-thread-send.ts:297
@@ -995,7 +1019,7 @@ msgstr "Bots"
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "Par défaut, les bots agissent sans demander. Ajoutez une exception seulement si vous voulez valider un type d'action au préalable."
 
-#: src/pages/shell/transcript.tsx:492
+#: src/pages/shell/transcript.tsx:497
 msgid "Bots are working"
 msgstr "Les bots travaillent"
 
@@ -1096,6 +1120,10 @@ msgstr "Changer le mot de passe"
 #: src/pages/AccountProfileSettings.tsx:115
 msgid "Change photo"
 msgstr "Changer la photo"
+
+#: src/pages/shell/use-voice-line.ts:48
+msgid "Change service"
+msgstr "Changer de service"
 
 #: src/pages/AccountProfileSettings.tsx:223
 msgid "Changing…"
@@ -2330,7 +2358,7 @@ msgstr "Téléchargement…"
 msgid "Draft skill"
 msgstr "Brouillon de compétence"
 
-#: src/pages/shell/shell-main.tsx:221
+#: src/pages/shell/shell-main.tsx:238
 msgid "Drop files to attach"
 msgstr "Déposez des fichiers pour les joindre"
 
@@ -2764,7 +2792,7 @@ msgstr "Image {n} sur {total}, de {sender}"
 msgid "Image, from {sender}"
 msgstr "Image, de {sender}"
 
-#: src/pages/shell/shell-main.tsx:224
+#: src/pages/shell/shell-main.tsx:241
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr "Images, PDF, texte, CSV ou JSON, jusqu'à {ATTACHMENT_MAX_MB} Mo chacun"
 
@@ -2956,7 +2984,7 @@ msgstr "Écouter"
 msgid "Listening"
 msgstr "Écoute"
 
-#: src/pages/shell/transcript.tsx:537
+#: src/pages/shell/transcript.tsx:542
 msgid "Load earlier messages"
 msgstr "Charger les messages précédents"
 
@@ -2985,7 +3013,7 @@ msgstr "Chargement des outils…"
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:167
 #: src/pages/shell/session-view.tsx:125
-#: src/pages/shell/transcript.tsx:537
+#: src/pages/shell/transcript.tsx:542
 msgid "Loading…"
 msgstr "Chargement…"
 
@@ -3441,7 +3469,7 @@ msgstr "Aucune utilisation sur cette période."
 msgid "No usage left"
 msgstr "Limite atteinte"
 
-#: src/pages/shell/shell-main.tsx:246
+#: src/pages/shell/shell-main.tsx:263
 msgid "Nobody works here. Yet."
 msgstr "Personne ne bosse ici. Pour l'instant."
 
@@ -3812,6 +3840,7 @@ msgstr "Recommandé · {description}"
 #: src/pages/custom-apps/CustomApps.tsx:365
 #: src/pages/ProvidersSettings.tsx:187
 #: src/pages/ProvidersSettings.tsx:217
+#: src/pages/shell/use-voice-line.ts:43
 #: src/pages/VoicePage.tsx:134
 msgid "Reconnect"
 msgstr "Reconnecter"
@@ -4688,7 +4717,7 @@ msgstr "Prendre la main"
 msgid "Teach a task"
 msgstr "Apprendre une tâche"
 
-#: src/pages/shell/shell-main.tsx:342
+#: src/pages/shell/shell-main.tsx:360
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Apprentissage en cours. Arrêtez l'apprentissage avant d'envoyer un nouveau message."
 
@@ -5042,11 +5071,11 @@ msgstr "Voix et réponses"
 msgid "Voice mode"
 msgstr "Mode voix"
 
-#: src/pages/shell/voice-line.ts:8
+#: src/pages/shell/use-voice-line.ts:23
 msgid "Voice stopped after 2 minutes without speech."
 msgstr "La voix s'est arrêtée après 2 minutes sans parole."
 
-#: src/pages/shell/voice-line.ts:10
+#: src/pages/shell/use-voice-line.ts:25
 msgid "Voice stopped after 30 minutes."
 msgstr "La voix s'est arrêtée après 30 minutes."
 
@@ -5215,6 +5244,6 @@ msgstr "À toi"
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr "À toi, {yourTurnCount, plural, one {# en attente} other {# en attente}}"
 
-#: src/pages/shell/shell-main.tsx:312
+#: src/pages/shell/shell-main.tsx:329
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "Votre voix et les réponses de {name} passent par {company}."

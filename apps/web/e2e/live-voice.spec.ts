@@ -1,5 +1,5 @@
 import type { Locator, Page, TestInfo } from "@playwright/test";
-import type { Bot } from "@tangow/contracts";
+import type { Bot, LiveVoiceCause, VoiceCatalogEntry } from "@tangow/contracts";
 import {
   captureScreenshot,
   captureBothThemes as captureThemes,
@@ -22,6 +22,7 @@ import {
   TEST_MICROPHONE,
 } from "./live-voice-peer";
 import { expect, test } from "./test";
+import type { EntryDraft } from "./thread-log";
 import { at, finishedRuns, showThread, threadEntries } from "./thread-log";
 
 function picture(width: number, height: number) {
@@ -1448,9 +1449,10 @@ async function expectNoticePlaced(page: Page, notice: Locator, where: string) {
       return composer.y - (line.y + line.height);
     }, where)
     .toBeGreaterThanOrEqual(8);
+  const header = page.getByTestId("voice-pill").or(page.getByTestId("bot-settings-trigger"));
   const [line, pill, composer] = await Promise.all([
     boxOf(notice),
-    boxOf(page.getByTestId("voice-pill")),
+    boxOf(header.first()),
     boxOf(page.getByTestId("composer-bar")),
   ]);
   expect(line.y - (pill.y + pill.height), where).toBeGreaterThanOrEqual(8);
@@ -1640,4 +1642,228 @@ test("the conversation says why the voice stopped by itself, until the next mess
   await expect(announced).toHaveCount(0);
   await expect(resume).toBeVisible();
   await captureSettled(page, testInfo, "voice-stopped-message-sent");
+});
+
+/** Names the scripted service as a real one, wherever the app reads the catalog. */
+async function nameService(page: Page, name: string) {
+  await page.unroute("**/rpc/voice/catalog");
+  await page.route("**/rpc/voice/catalog", async (route) => {
+    const response = await route.fetch();
+    const { json } = (await response.json()) as { json: VoiceCatalogEntry[] };
+    const named = json.map((entry) =>
+      entry.id === "scripted" ? { ...entry, live: { ...entry.live, name } } : entry,
+    );
+    await route.fulfill({ response, json: { json: named } });
+  });
+}
+
+async function failNextVoice(
+  page: Page,
+  how: LiveVoiceCause | "NotAllowedError" | "NotFoundError",
+) {
+  if (how === "NotAllowedError" || how === "NotFoundError") {
+    await page.evaluate((name) => {
+      navigator.mediaDevices.getUserMedia = () =>
+        Promise.reject(new DOMException("Raw browser words", name));
+    }, how);
+    return;
+  }
+  const ended = { json: { type: "ended", reason: "failure", cause: how } };
+  await page.route(
+    "**/rpc/voice/live",
+    (route) =>
+      route.fulfill({
+        contentType: "text/event-stream",
+        body: `event: message\ndata: ${JSON.stringify(ended)}\n\n`,
+      }),
+    { times: 1 },
+  );
+}
+
+const SPOKEN = {
+  fr: [
+    "Tu as reçu la facture d'électricité de décembre\u00a0?",
+    "Oui, 142,30\u00a0€, prélevée le 28 décembre. Elle est rangée dans Factures 2026.",
+    "Et celle de l'eau\u00a0?",
+    "Pas encore. La dernière date du 14 octobre, 61,80\u00a0€.",
+    "Il reste quoi à payer pour la terrasse\u00a0?",
+    "Le solde du devis de Marc\u00a0: 4\u00a0850\u00a0€, à régler à la fin des travaux. L'acompte est parti le 3 décembre.",
+  ],
+  en: [
+    "Did you get the December electricity bill?",
+    "Yes, €142.30, taken on December 28. It is filed under Bills 2026.",
+    "And the water one?",
+    "Not yet. The last one is from October 14, €61.80.",
+    "What is left to pay for the terrace?",
+    "The balance of Marc's quote: €4,850, due when the work is done. The deposit left on December 3.",
+  ],
+};
+
+const spokenThread = (botId: string, locale: keyof typeof SPOKEN): EntryDraft[] =>
+  SPOKEN[locale].map((text, index) => {
+    const blocks = [{ kind: "text", text }];
+    const shared = { id: `said-${index}`, ts: at(index) };
+    return index % 2
+      ? { ...shared, type: "assistant.text", botId, runId: `run-${index}`, payload: { blocks } }
+      : { ...shared, type: "user.message", payload: { blocks, source: "app" } };
+  });
+
+test("the conversation says why the voice did not open, and leads to what repairs it", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(420_000);
+  await signUpWithVoice(page);
+  const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
+  const botId = chief!.id;
+  await createNamedBot(page, "Ana");
+  const disc = page.getByTestId("open-voice");
+  const pill = page.getByTestId("voice-pill");
+  const line = page.getByTestId("voice-line");
+  const settings = page.getByTestId("user-settings");
+  const announced = page.getByRole("status").filter({ hasText: /^(Argh|Mince|Aïe),/ });
+  const desktop = { width: 1280, height: 800 };
+  const phone = { width: 390, height: 844 };
+  const long = "Maximilien de la Tour";
+  await page.goto(`/app/${botId}`);
+
+  for (const [shot, how, name, service, fr, en, frFix, enFix] of [
+    [
+      "refused",
+      "refused",
+      "Dan",
+      "ChatGPT",
+      "Mince, ChatGPT n'est plus connecté",
+      "Argh, ChatGPT is no longer connected",
+      "Reconnecter",
+      "Reconnect",
+    ],
+    [
+      "refused-long-names",
+      "refused",
+      long,
+      "Google Gemini",
+      "Mince, Google Gemini n'est plus connecté",
+      "Argh, Google Gemini is no longer connected",
+      "Reconnecter",
+      "Reconnect",
+    ],
+    [
+      "quota",
+      "quota",
+      "Dan",
+      "ChatGPT",
+      "Aïe, vous avez atteint votre limite de voix sur ChatGPT",
+      "Argh, you've hit your ChatGPT voice limit",
+      "Changer de service",
+      "Change service",
+    ],
+    [
+      "quota-long-names",
+      "quota",
+      long,
+      "Google Gemini",
+      "Aïe, vous avez atteint votre limite de voix sur Google Gemini",
+      "Argh, you've hit your Google Gemini voice limit",
+      "Changer de service",
+      "Change service",
+    ],
+    [
+      "unavailable",
+      "unavailable",
+      "Dan",
+      "ChatGPT",
+      "Mince, impossible de lancer la voix",
+      "Argh, voice couldn't start",
+    ],
+    [
+      "blocked-browser",
+      "NotAllowedError",
+      "Dan",
+      "ChatGPT",
+      "Mince, il faut autoriser le micro dans votre navigateur",
+      "Argh, allow the microphone in your browser",
+    ],
+    [
+      "blocked-mac",
+      "NotAllowedError",
+      "Dan",
+      "ChatGPT",
+      "Mince, le micro est bloqué pour Tangow",
+      "Argh, the microphone is blocked for Tangow",
+    ],
+    [
+      "no-microphone",
+      "NotFoundError",
+      "Dan",
+      "ChatGPT",
+      "Mince, aucun micro détecté",
+      "Argh, no microphone found",
+    ],
+  ] as const) {
+    await rpc(page, "bots/update", { botId, name });
+    await nameService(page, service);
+    for (const [locale, text, fix] of [
+      ["fr", fr, frFix],
+      ["en", en, enFix],
+    ] as const) {
+      await page.evaluate((value) => localStorage.setItem("tangow.uiLocale", value), locale);
+      await page.setViewportSize(desktop);
+      const restore = await showThread(page, spokenThread(botId, locale));
+      await expect(disc).toBeVisible();
+      await expect(line).toHaveCount(0);
+      if (shot === "blocked-mac")
+        await page.evaluate(() => Object.assign(window, { tangowDesktop: { window: {} } }));
+      await failNextVoice(page, how);
+      await disc.click();
+      await expect(line.locator("p")).toHaveText(text);
+      await expect(announced).toHaveText(text);
+      await expect(line.getByRole("button")).toHaveText(fix ? [fix] : []);
+      await expect(pill).toHaveCount(0);
+      await expect(disc).toBeVisible();
+      await expect(page.getByText("Raw browser words")).toHaveCount(0);
+      await expectNoticePlaced(page, line, `${shot}, ${locale}`);
+      await captureSettled(page, testInfo, `voice-failed-${shot}-${locale}`);
+      await page.setViewportSize(phone);
+      await expectNoticePlaced(page, line, `${shot}, ${locale}, phone`);
+      await captureSettled(page, testInfo, `voice-failed-${shot}-${locale}-phone`);
+      await restore();
+    }
+  }
+
+  await nameService(page, "ChatGPT");
+  for (const size of [desktop, phone]) {
+    await page.setViewportSize(size);
+    await page.goto(`/app/${botId}`);
+    await failNextVoice(page, "refused");
+    await disc.click();
+    await line.getByRole("button", { name: "Reconnect" }).click();
+    await expect(settings.getByPlaceholder("Paste a replacement key")).toBeVisible();
+    if (size === phone)
+      await expect(settings.getByRole("heading", { name: "ChatGPT", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(settings).toHaveCount(0);
+    await expect(line).toHaveCount(0);
+    await expect(announced).toHaveCount(0);
+
+    await failNextVoice(page, "quota");
+    await disc.click();
+    await line.getByRole("button", { name: "Change service" }).click();
+    await expect(settings.getByRole("heading", { name: "Voice mode", exact: true })).toBeVisible();
+    await expect(settings.getByRole("button", { pressed: true })).toHaveAccessibleName("ChatGPT");
+    if (size === phone) break;
+    await page.keyboard.press("Escape");
+  }
+
+  await settings.getByRole("button", { name: "Relay fixture API key", exact: true }).click();
+  await settings.getByPlaceholder("Paste your API key").fill("fake-other-voice-key");
+  await settings.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(settings.getByRole("button", { pressed: true })).toHaveAccessibleName(
+    "Relay fixture",
+  );
+  await page.keyboard.press("Escape");
+  await expect(settings).toHaveCount(0);
+  await expect(disc).toBeVisible();
+  await expect(pill).toHaveCount(0);
+  await expect(line).toHaveCount(0);
+  expect(await liveVoice(page)).toEqual({});
 });

@@ -153,10 +153,9 @@ async function show(change: Partial<Props> = {}) {
 }
 
 async function start() {
-  const onRefused = vi.fn();
-  await act(async () => voice.openLive(onRefused));
+  await act(async () => voice.openLive());
   const opened: Opened = live.open.mock.lastCall?.[0];
-  return { opened, onRefused };
+  return { opened };
 }
 
 beforeEach(() => {
@@ -276,24 +275,14 @@ describe("voice mode", () => {
 
   it("resumes its own bot from another conversation, and stays paused when refused", async () => {
     await show();
-    const { opened, onRefused } = await start();
-    await act(async () => opened.onEnd({ reason: "lost" }));
+    const { opened } = await start();
+    await act(async () => opened.onEnd("lost"));
     await show({ active: { ...OWN, id: "B", spaceId: "other" } });
     await act(async () => voice.live?.resume());
     const resumed: Opened = live.open.mock.lastCall?.[0];
     expect(resumed).toMatchObject({ botId: "A", spaceId: "space" });
-    await act(async () => resumed.onEnd({ reason: "microphone", message: "Permission denied" }));
+    await act(async () => resumed.onEnd("blocked"));
     expect(voice.live?.phase).toBe("paused");
-    expect(onRefused).not.toHaveBeenCalled();
-  });
-
-  it("pauses, and says nothing elsewhere, when refused after the person left", async () => {
-    await show();
-    const { opened, onRefused } = await start();
-    await show({ active: { ...OWN, id: "B" } });
-    await act(async () => opened.onEnd({ reason: "microphone", message: "Permission denied" }));
-    expect(voice.live?.phase).toBe("paused");
-    expect(onRefused).not.toHaveBeenCalled();
   });
 
   it("goes on with a bot just created, that no space lists yet", async () => {
@@ -382,14 +371,14 @@ describe("voice mode", () => {
 
     it("but not once the voice is paused, when nothing is heard", async () => {
       const opened = await leave();
-      await act(async () => opened.onEnd({ reason: "lost" }));
+      await act(async () => opened.onEnd("lost"));
       await show({ unread: true });
       expect(markBotRead).not.toHaveBeenCalled();
     });
 
     it("but not a reply that came during the pause, which the resumed voice never says", async () => {
       const opened = await leave();
-      await act(async () => opened.onEnd({ reason: "lost" }));
+      await act(async () => opened.onEnd("lost"));
       await show({ unread: true });
       await act(async () => voice.live?.resume());
       const resumed: Opened = live.open.mock.lastCall?.[0];
@@ -469,7 +458,7 @@ describe("voice mode", () => {
     await show();
     const { opened } = await start();
     await act(async () => voice.live?.toggleMicrophone());
-    await act(async () => opened.onEnd({ reason: "lost" }));
+    await act(async () => opened.onEnd("lost"));
     await show({ thread });
     live.setMicrophone.mockClear();
     await start();
@@ -591,11 +580,11 @@ describe("voice mode", () => {
       const { opened } = await start();
       expect(opened.relays).toBeFalsy();
       status.mockResolvedValueOnce({ live: true, relay: true });
-      await act(async () => opened.onEnd({ reason }));
+      await act(async () => opened.onEnd(reason));
       const resumed = await start();
       expect(resumed.opened.relays).toBe(true);
       status.mockRejectedValueOnce(new Error("offline"));
-      await act(async () => resumed.opened.onEnd({ reason: "lost" }));
+      await act(async () => resumed.opened.onEnd("lost"));
       expect((await start()).opened.relays).toBe(true);
     },
   );
@@ -609,7 +598,7 @@ describe("voice mode", () => {
         answer = resolve;
       }),
     );
-    await act(async () => opened.onEnd({ reason: "lost" }));
+    await act(async () => opened.onEnd("lost"));
     status.mockResolvedValueOnce({ live: true, relay: true });
     await act(async () => voice.refreshVoiceStatus());
     await act(async () => answer({ live: false }));
@@ -622,7 +611,7 @@ describe("voice mode", () => {
       await show();
       const { opened } = await start();
       await act(async () => opened.onReady());
-      await act(async () => opened.onEnd({ reason: "idle" }));
+      await act(async () => opened.onEnd("idle"));
       expect(voice.live?.phase).toBe("paused");
       expect(voice.line).toEqual(line);
     }
@@ -642,7 +631,7 @@ describe("voice mode", () => {
       await show();
       const { opened } = await start();
       await show({ active: { ...OWN, id: "B" } });
-      await act(async () => opened.onEnd({ reason: "limit" }));
+      await act(async () => opened.onEnd("limit"));
       expect(voice.line).toEqual({ botId: "A", end: "limit", here: false });
     });
 
@@ -650,7 +639,7 @@ describe("voice mode", () => {
       await stopByItself();
       await act(async () => voice.live?.resume());
       expect(voice.line).toBeNull();
-      await act(async () => live.open.mock.lastCall?.[0].onEnd({ reason: "lost" }));
+      await act(async () => live.open.mock.lastCall?.[0].onEnd("lost"));
       expect(voice.line).toBeNull();
     });
 
@@ -672,23 +661,59 @@ describe("voice mode", () => {
 
   it("pauses when the session is lost, with nothing to explain", async () => {
     await show();
-    const { opened, onRefused } = await start();
-    await act(async () => opened.onEnd({ reason: "lost" }));
+    const { opened } = await start();
+    await act(async () => opened.onEnd("lost"));
     expect(voice.live?.phase).toBe("paused");
-    expect(onRefused).not.toHaveBeenCalled();
+    expect(voice.line).toBeNull();
   });
 
-  it("goes off with the browser's message when the microphone is refused at once", async () => {
-    await show();
-    live.open.mockImplementation(({ onEnd }: Opened) => {
-      onEnd({ reason: "microphone", message: "Permission denied" });
-      return live;
+  describe("when it could not open", () => {
+    const line = { botId: "A", end: "refused", provider: "openai", here: true };
+    beforeEach(() => status.mockResolvedValue({ live: true, liveProvider: "openai" }));
+
+    it("closes in its conversation, and says why with the service it opened with", async () => {
+      await show();
+      const { opened } = await start();
+      status.mockResolvedValue({ live: true, liveProvider: "gemini" });
+      await act(async () => voice.refreshVoiceStatus());
+      await act(async () => opened.onEnd("refused"));
+      expect(voice.live).toBeNull();
+      expect(voice.canOpenLive).toBe(true);
+      expect(voice.line).toEqual(line);
     });
-    const { onRefused } = await start();
-    expect(voice.live).toBeNull();
-    expect(onRefused).toHaveBeenCalledExactlyOnceWith("Permission denied");
-    await show({ hidden: true });
-    expect(voice.live).toBeNull();
+
+    it("closes too when it ends before the opening returns", async () => {
+      await show();
+      live.open.mockImplementation(({ onEnd }: Opened) => {
+        onEnd("blocked");
+        return live;
+      });
+      await start();
+      expect(voice.live).toBeNull();
+      expect(voice.line).toEqual({ ...line, end: "blocked" });
+      await show({ hidden: true });
+      expect(voice.live).toBeNull();
+    });
+
+    it("stays paused elsewhere, and keeps its line for its own conversation", async () => {
+      await show();
+      const { opened } = await start();
+      await show({ active: { ...OWN, id: "B" } });
+      await act(async () => opened.onEnd("quota"));
+      expect(voice.live?.phase).toBe("paused");
+      expect(voice.line).toEqual({ ...line, end: "quota", here: false });
+    });
+
+    it("gives its place to a newer end, and goes when dismissed", async () => {
+      await show();
+      await act(async () => (await start()).opened.onEnd("refused"));
+      const { opened } = await start();
+      expect(voice.line).toBeNull();
+      await act(async () => opened.onEnd("unavailable"));
+      expect(voice.line).toEqual({ ...line, end: "unavailable" });
+      await act(async () => voice.dismissLine());
+      expect(voice.line).toBeNull();
+    });
   });
 
   it("closes and reopens the microphone, and opens the next voice unmuted", async () => {

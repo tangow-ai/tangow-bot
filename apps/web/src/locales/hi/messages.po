@@ -375,7 +375,7 @@ msgid "{what} · paused"
 msgstr "{what} · रोका गया"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:249
-#: src/pages/shell/transcript.tsx:491
+#: src/pages/shell/transcript.tsx:496
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} काम कर रहा है"
 
@@ -754,9 +754,33 @@ msgstr "आर्काइव किया गया। चैट, मेमो�
 msgid "Archiving…"
 msgstr ""
 
+#: src/pages/shell/use-voice-line.ts:42
+msgid "Argh, {name} is no longer connected"
+msgstr ""
+
+#: src/pages/shell/use-voice-line.ts:31
+msgid "Argh, allow the microphone in your browser"
+msgstr ""
+
+#: src/pages/shell/use-voice-line.ts:34
+msgid "Argh, no microphone found"
+msgstr ""
+
+#: src/pages/shell/use-voice-line.ts:30
+msgid "Argh, the microphone is blocked for Tangow"
+msgstr ""
+
 #: src/pages/shell/run-failure-line.tsx:21
 msgid "Argh, this model has no usage left"
 msgstr "अरे, मॉडल की लिमिट खत्म हो गई"
+
+#: src/pages/shell/use-voice-line.ts:51
+msgid "Argh, voice couldn't start"
+msgstr ""
+
+#: src/pages/shell/use-voice-line.ts:47
+msgid "Argh, you've hit your {name} voice limit"
+msgstr ""
 
 #: src/pages/quick-bar/use-quick-bar-thread.ts:197
 #: src/pages/shell/use-thread-send.ts:297
@@ -995,7 +1019,7 @@ msgstr ""
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "बॉट डिफ़ॉल्ट रूप से बिना पूछे कार्रवाई करते हैं। अपवाद तभी जोड़ें जब आप किसी प्रकार की कार्रवाई की पहले समीक्षा करना चाहते हों।"
 
-#: src/pages/shell/transcript.tsx:492
+#: src/pages/shell/transcript.tsx:497
 msgid "Bots are working"
 msgstr "बॉट काम कर रहे हैं"
 
@@ -1095,6 +1119,10 @@ msgstr "पासवर्ड बदलें"
 
 #: src/pages/AccountProfileSettings.tsx:115
 msgid "Change photo"
+msgstr ""
+
+#: src/pages/shell/use-voice-line.ts:48
+msgid "Change service"
 msgstr ""
 
 #: src/pages/AccountProfileSettings.tsx:223
@@ -2330,7 +2358,7 @@ msgstr ""
 msgid "Draft skill"
 msgstr "ड्राफ़्ट स्किल"
 
-#: src/pages/shell/shell-main.tsx:221
+#: src/pages/shell/shell-main.tsx:238
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2764,7 +2792,7 @@ msgstr ""
 msgid "Image, from {sender}"
 msgstr "{sender} की इमेज"
 
-#: src/pages/shell/shell-main.tsx:224
+#: src/pages/shell/shell-main.tsx:241
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -2956,7 +2984,7 @@ msgstr ""
 msgid "Listening"
 msgstr ""
 
-#: src/pages/shell/transcript.tsx:537
+#: src/pages/shell/transcript.tsx:542
 msgid "Load earlier messages"
 msgstr "पुराने संदेश लोड करें"
 
@@ -2985,7 +3013,7 @@ msgstr ""
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:167
 #: src/pages/shell/session-view.tsx:125
-#: src/pages/shell/transcript.tsx:537
+#: src/pages/shell/transcript.tsx:542
 msgid "Loading…"
 msgstr "लोड हो रहा है…"
 
@@ -3441,7 +3469,7 @@ msgstr ""
 msgid "No usage left"
 msgstr "लिमिट खत्म"
 
-#: src/pages/shell/shell-main.tsx:246
+#: src/pages/shell/shell-main.tsx:263
 msgid "Nobody works here. Yet."
 msgstr ""
 
@@ -3812,6 +3840,7 @@ msgstr ""
 #: src/pages/custom-apps/CustomApps.tsx:365
 #: src/pages/ProvidersSettings.tsx:187
 #: src/pages/ProvidersSettings.tsx:217
+#: src/pages/shell/use-voice-line.ts:43
 #: src/pages/VoicePage.tsx:134
 msgid "Reconnect"
 msgstr "फिर से कनेक्ट करें"
@@ -4688,7 +4717,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "कोई कार्य सिखाएं"
 
-#: src/pages/shell/shell-main.tsx:342
+#: src/pages/shell/shell-main.tsx:360
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "सिखाना जारी है। नया संदेश भेजने से पहले सिखाना रोकें।"
 
@@ -5042,11 +5071,11 @@ msgstr "आवाज़ और जवाब"
 msgid "Voice mode"
 msgstr "वॉइस मोड"
 
-#: src/pages/shell/voice-line.ts:8
+#: src/pages/shell/use-voice-line.ts:23
 msgid "Voice stopped after 2 minutes without speech."
 msgstr "2 मिनट तक कोई बातचीत न होने पर आवाज़ बंद हो गई।"
 
-#: src/pages/shell/voice-line.ts:10
+#: src/pages/shell/use-voice-line.ts:25
 msgid "Voice stopped after 30 minutes."
 msgstr "30 मिनट बाद आवाज़ बंद हो गई।"
 
@@ -5215,6 +5244,6 @@ msgstr ""
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:312
+#: src/pages/shell/shell-main.tsx:329
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "आपकी आवाज़ और {name} के जवाब {company} से होकर जाते हैं।"

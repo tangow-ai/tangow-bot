@@ -48,7 +48,7 @@ import { useThreadSync } from "./shell/use-thread-sync";
 import { useThreadView } from "./shell/use-thread-view";
 import { useTranscriptWindow } from "./shell/use-transcript-window";
 import { useVoice } from "./shell/use-voice";
-import { useVoiceLineText } from "./shell/voice-line";
+import { useVoiceLine } from "./shell/use-voice-line";
 import { DetachedVoicePill } from "./shell/voice-pill";
 import { VoicePillTravel } from "./shell/voice-pill-travel";
 import { useYourTurnView, YourTurnFeed } from "./shell/your-turn";
@@ -186,7 +186,7 @@ export function ShellPage() {
     away: conversationAway({ mobileSidebarOpen, library, yourTurn }),
   });
   voiceOnBotRef.current = voiceOnBot(voice.live);
-  const voiceLineText = useVoiceLineText(voice.line);
+  const voiceLine = useVoiceLine(voice.line);
   const send = useThreadSend({
     roster,
     store,
@@ -372,7 +372,7 @@ export function ShellPage() {
     >
       {/* Radix hides what lies under an open dialog, except `aria-live`. */}
       <span role="status" aria-live="polite" className="sr-only">
-        {voiceLineText}
+        {voiceLine?.sentence}
       </span>
       <ComputerUpdateProgress
         onCompleted={() => {
@@ -473,6 +473,7 @@ export function ShellPage() {
           panels={panels}
           overlays={overlays}
           voice={voice}
+          voiceLine={voiceLine}
           thread={thread}
           transcriptWindow={transcriptWindow}
           draft={draft}
