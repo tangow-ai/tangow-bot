@@ -294,16 +294,18 @@ it("wakes a sleeping computer behind an open voice, leaving its lease to the bot
 });
 
 it.each([
-  ["already runs", "running", 0],
-  ["fails to wake", "suspended", 1],
-])("keeps the voice going when the computer %s", async (_, computerState, wakes) => {
-  const { prisma, open, say, answer, bot, provision } = await setup({ computerState });
+  ["already runs, and puts off its sleep", "running", 0, 1],
+  ["fails to wake", "suspended", 1, 0],
+])("keeps the voice going when the computer %s", async (_, computerState, wakes, sleeps) => {
+  const { prisma, open, say, answer, bot, jobs, provision } = await setup({ computerState });
+  const enqueue = vi.spyOn(jobs, "enqueue");
   provision.mockRejectedValue(new Error("The provider is down"));
   await open();
   say("Check my list");
   await reply(prisma, bot.id);
   await vi.waitFor(() => expect(answer).toHaveBeenCalledWith("request", "All done."));
   expect(provision).toHaveBeenCalledTimes(wakes);
+  expect(enqueue.mock.calls.filter(([job]) => job.name === "computer.sleep")).toHaveLength(sleeps);
 });
 
 it("ends sessions on shutdown even when the provider never closes", async () => {

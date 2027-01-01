@@ -9,6 +9,7 @@ import type {
 import { computerSleepJob } from "@tangow/adapter-kit";
 import { ACTIVE_RUN_STATUSES } from "@tangow/core";
 import type { PrismaClient, ThreadEvents } from "@tangow/db";
+import { getLogger } from "@tangow/logging";
 import { recoverBrowserApprovalScreens } from "./browser-approval.js";
 import { expireComputerControl, hasActiveComputerControl } from "./computer-control.js";
 import { releaseBotScreen, toComputerRef } from "./computer-lifecycle.js";
@@ -142,7 +143,10 @@ export const BACKGROUND_WORK_PROBE = [
 
 export function scheduleComputerSleep(jobs: JobPublisher, computerId: string): void {
   if (!computerId) return;
-  void jobs.enqueue(computerSleepJob(computerId, new Date(Date.now() + sandboxIdleMs())));
+  const job = computerSleepJob(computerId, new Date(Date.now() + sandboxIdleMs()));
+  void jobs.enqueue(job).catch((error) => {
+    getLogger().warn("computer sleep not scheduled", { error, computerId });
+  });
 }
 
 export async function touchRunningComputer(

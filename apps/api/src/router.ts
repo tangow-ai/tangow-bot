@@ -5927,7 +5927,9 @@ async function bootComputer(
 async function wakeComputer(deps: RouterDeps, actor: Actor, botId: string) {
   try {
     const { computer } = await createRepos(deps.prisma).getBot(actor, botId);
-    if (!computer || (computer.state === "running" && computer.providerRef)) return;
+    if (!computer) return;
+    if (computer.state === "running" && computer.providerRef)
+      return scheduleComputerSleep(deps.jobs, computer.id);
     await bootComputer(deps, actor, botId, computer.id);
   } catch (error) {
     getLogger().warn("computer could not wake for live voice", { error, botId });
