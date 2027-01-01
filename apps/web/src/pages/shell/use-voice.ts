@@ -19,7 +19,13 @@ type VoiceBot = { id: string; spaceId: string };
 
 type VoiceMode =
   | { kind: "off" }
-  | { kind: "live"; phase: "opening" | "on" | "paused"; bot: VoiceBot };
+  | {
+      kind: "live";
+      phase: "opening" | "on" | "paused";
+      bot: VoiceBot;
+      /** It opens again after a pause. */
+      resumed?: boolean;
+    };
 
 type VoiceLine = {
   botId: string;
@@ -128,7 +134,7 @@ export function useVoice({
     speaker.stop();
     setMuted(false);
     setLine(null);
-    setMode({ kind: "live", phase: "opening", bot });
+    setMode({ kind: "live", phase: "opening", bot, resumed: mode.kind === "live" });
     let ended = false;
     const opened = openLiveVoice({
       botId: bot.id,
@@ -283,6 +289,7 @@ export function useVoice({
       mode.kind === "live"
         ? {
             phase: mode.phase,
+            resumed: mode.resumed,
             bot: voiceBot,
             detached,
             waiting,

@@ -74,6 +74,8 @@ class FakePeer extends EventTarget {
 
 let peer: FakePeer;
 let meter: { close: ReturnType<typeof vi.fn> };
+/** Each tone the app played. */
+let tones: ReturnType<typeof vi.fn>;
 let speaker: { autoplay: boolean; srcObject: FakeStream | null };
 let track: FakeTrack;
 let sound: FakeTrack;
@@ -136,6 +138,7 @@ const relayed = () => relay.mock.calls.map(([input]) => input);
 beforeEach(() => {
   vi.useFakeTimers();
   relay.mockReset().mockResolvedValue({ ok: true });
+  tones = vi.fn();
   track = new FakeTrack();
   sound = new FakeTrack();
   getUserMedia = vi.fn(async () => new FakeStream([track]));
@@ -158,6 +161,21 @@ beforeEach(() => {
         getByteFrequencyData: (bins: Uint8Array) => bins.fill(255),
       });
       createMediaStreamSource = () => ({ connect: () => {} });
+      createGain = () => ({
+        gain: {
+          setValueAtTime() {},
+          linearRampToValueAtTime() {},
+          exponentialRampToValueAtTime() {},
+        },
+        connect() {},
+      });
+      createOscillator = () => ({
+        frequency: {},
+        connect: <T>(node: T) => node,
+        start: tones,
+        stop() {},
+      });
+      currentTime = 0;
       constructor() {
         meter = this;
       }
@@ -333,13 +351,27 @@ describe("live voice session", () => {
     expect(live).not.toHaveBeenCalled();
   });
 
-  it("is ready once the bot is connected, not when the server answers", async () => {
+  it("is ready, and says so with a sound, once the bot is connected, not when the server answers", async () => {
     const { onReady } = await openAnswered();
+    peer.becomes("connecting");
     expect(onReady).not.toHaveBeenCalled();
-    for (const state of ["connecting", "connected", "disconnected", "connected"] as const) {
-      peer.becomes(state);
-    }
+    expect(tones).not.toHaveBeenCalled();
+    peer.becomes("connected");
+    expect(tones).toHaveBeenCalled();
+    const played = tones.mock.calls.length;
+    peer.becomes("disconnected");
+    peer.becomes("connected");
     expect(onReady).toHaveBeenCalledOnce();
+    expect(tones).toHaveBeenCalledTimes(played);
+  });
+
+  it("is ready without a sound while the microphone is closed", async () => {
+    const { session, onReady } = await openAnswered();
+    session.setMicrophone(false);
+    peer.becomes("connected");
+    session.setMicrophone(true);
+    expect(onReady).toHaveBeenCalledOnce();
+    expect(tones).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -356,6 +388,7 @@ describe("live voice session", () => {
     expectReleased();
     expect(onEnd.mock.calls).toEqual(ends);
     expect(onReady).not.toHaveBeenCalled();
+    expect(tones).not.toHaveBeenCalled();
   });
 
   it.each([
