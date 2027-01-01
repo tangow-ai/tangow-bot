@@ -964,6 +964,38 @@ it("settles nothing with a choice kept before the voice has said the card", asyn
   expect(answers).toHaveLength(1);
 });
 
+it("settles nothing with a no said before the voice spoke of the draft, whose turn ends after", async () => {
+  const { push, replied, taken, enqueue, run, prisma } = await cardWaiting("draft");
+  push({ type: "speech" });
+  replied(approve);
+  push({ type: "turn", role: "person", turnId: "no", text: "No" });
+  replied("Understood.");
+  await vi.waitFor(() =>
+    expect(taken).toContainEqual({ type: "turn", role: "voice", text: "Understood." }),
+  );
+  expect((await latestRunAsk(prisma, run.id))?.block.status).toBe("pending");
+  expect(enqueue).not.toHaveBeenCalled();
+});
+
+it("settles nothing with a no that follows a failed request from a turn that had already asked", async () => {
+  const data = await cardWaiting("draft", async (deps, actor, input) => {
+    if (input.text === "And the date") throw new Error("Refused");
+    return sendVoiceMessage(deps, actor, input);
+  });
+  const { replied, request, heard, answers, taken, enqueue, run, prisma } = data;
+  replied(approve);
+  request("more", "And the date", "mail");
+  await vi.waitFor(() => expect(answers.at(-1)).toEqual(["more", "The message was not sent."]));
+  replied("It was not sent. Try again?");
+  heard("no", "No");
+  replied("Understood.");
+  await vi.waitFor(() =>
+    expect(taken).toContainEqual({ type: "turn", role: "voice", text: "Understood." }),
+  );
+  expect((await latestRunAsk(prisma, run.id))?.block.status).toBe("pending");
+  expect(enqueue).not.toHaveBeenCalled();
+});
+
 it("never writes or repeats a spoken secret while a card waits", async () => {
   const data = await conversation();
   const { owner, bot, ask, request, heard, replied, written, sent, answers, prisma } = data;

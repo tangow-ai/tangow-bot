@@ -33,7 +33,7 @@ The person may start to speak before the voice's turn ends, as long as the turn 
 The voice model sometimes replies to an answer or a "no" by itself. When its turn ends, `settle` passes the person's sentence to the card if all of this is true:
 
 - the sentence is the first one since the card was said, the only one held, and its turn made no request;
-- the person has spoken since the last request;
+- the person has spoken since the last request, and started speaking after the voice said the card: a sentence said before the card, whose turn ends after it, settles nothing;
 - the card still waits;
 - for a question, the whole sentence is one of its choices; for an approval or a draft, it is a refusal of the closed list.
 
@@ -94,6 +94,7 @@ If the card was already answered on the screen, nothing is refused and the "no" 
 - **A "no" or a choice meant for something else.** If it is the first sentence after the card, or after the unrelated turn above, it settles the card even if the voice kept it. The adapters report the end of a voice's turn, not its start, so the loop cannot tell which turn says the card. The person hears "You refused it." after a refusal, and the bot's next words after an answer.
 - **A result of another run between the card and the next sentence.** The loop then forgets the card and what was said about it. If the card later refuses a request, the next sentence can answer it. This needs two runs followed at once. The answer to a sentence withheld because it may contain a secret forgets the card in the same way.
 - **The voice's own words heard by the microphone.** If echo cancellation fails and the transcript of the echo is exactly one choice, it answers the question as a kept sentence would. An approval or a draft can only be refused this way. Measure it in the microphone trial.
+- **An answer spoken over the end of the voice's turn.** Its speech came before the card counted as said, so a kept sentence does not settle the card. A request still can, and so can the screen.
 - **A new sentence that starts before the voice's reply ends.** If the kept sentence settles the card then, it uses up the speech of both. A request for the new sentence is dropped if no more speech comes before it. Its words still go to the thread.
 - **A first sentence that makes no request and whose turn ends late.** The server cannot see it, so the next sentence counts as the first.
 - **Options that the voice leaves out.** Its instructions say not to read out lists, and it rewords what the server gives it. Whether it says every option is unknown. Measure it in the microphone trial.

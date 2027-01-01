@@ -84,6 +84,7 @@ type Card = {
   block: AskBlock;
   beforePause?: string;
   said?: true;
+  spokenTo?: true;
   heard?: string;
 };
 /** `via` is the request that announced the card. */
@@ -318,7 +319,7 @@ export function voiceLoop(
     async function settle(card?: Announced) {
       const turnId = card?.heard;
       const words = turnId && held.size === 1 && held.get(turnId);
-      if (!permit || !words || requested.has(turnId)) return;
+      if (!permit || !card?.spokenTo || !words || requested.has(turnId)) return;
       const { text } = words;
       const { block, entryId, runId, beforePause, via } = card;
       const refusable = block.draft || block.approvalEffectId;
@@ -346,7 +347,10 @@ export function voiceLoop(
     }
 
     async function accept(event: LiveVoiceEvent, session: LiveVoiceSession) {
-      if (event.type === "speech") permit = true;
+      if (event.type === "speech") {
+        permit = true;
+        if (announced?.said) announced.spokenTo = true;
+      }
       if (signal.aborted) return;
       if (event.type === "turn") {
         if (event.role === "voice") {
@@ -401,7 +405,9 @@ export function voiceLoop(
         });
       } catch (error) {
         getLogger().error("live voice send", error);
-        return answer("The message was not sent.", !card && previous?.said ? previous : undefined);
+        const kept = !card && previous?.said ? previous : undefined;
+        if (kept) kept.heard ??= event.turnId;
+        return answer("The message was not sent.", kept);
       } finally {
         sending = false;
         if (sent && (!("waiting" in sent) || sent.waiting === "secret")) saved.add(event.turnId);
