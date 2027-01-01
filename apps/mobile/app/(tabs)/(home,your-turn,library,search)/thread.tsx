@@ -4423,6 +4423,7 @@ function SessionSheet({
         ? projectThreadView(entries, {
             rendersNothing: (item) =>
               drawsNothing(item, (blocks) => hasVisibleMessagePresentation(blocks, showSteps)) ||
+              item.kind === "failure" ||
               isViewedRunLine(item, session.runId),
           }).rows
         : [],
