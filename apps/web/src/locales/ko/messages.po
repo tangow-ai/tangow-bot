@@ -2703,12 +2703,6 @@ msgstr "실패"
 msgid "Failed {when}"
 msgstr "{when} 실패"
 
-#: src/pages/quick-bar/use-quick-bar-thread.ts:192
-#: src/pages/shell/use-thread-send.ts:271
-#: src/pages/shell/use-thread-send.ts:273
-#~ msgid "Failed to send message"
-#~ msgstr "메시지를 보내지 못했습니다."
-
 #: src/pages/bot-page/BotActivity.tsx:462
 #: src/pages/quick-bar/use-quick-bar-thread.ts:212
 #: src/pages/shell/use-thread-send.ts:332

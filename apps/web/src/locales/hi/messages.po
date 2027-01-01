@@ -2703,12 +2703,6 @@ msgstr "विफल"
 msgid "Failed {when}"
 msgstr "{when} विफल"
 
-#: src/pages/quick-bar/use-quick-bar-thread.ts:192
-#: src/pages/shell/use-thread-send.ts:271
-#: src/pages/shell/use-thread-send.ts:273
-#~ msgid "Failed to send message"
-#~ msgstr "संदेश भेजने में विफल"
-
 #: src/pages/bot-page/BotActivity.tsx:462
 #: src/pages/quick-bar/use-quick-bar-thread.ts:212
 #: src/pages/shell/use-thread-send.ts:332
