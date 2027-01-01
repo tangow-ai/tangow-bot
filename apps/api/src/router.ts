@@ -306,7 +306,6 @@ import {
   disconnectVoiceCredential,
   findLiveVoice,
   listVoiceCatalog,
-  loadDefaultVoiceCredential,
   loadVoiceCredential,
   loadVoiceStatus,
   persistVoiceCredential,
@@ -5248,17 +5247,11 @@ export function createRouter(deps: RouterDeps): Router<typeof appContract, Route
         return loadVoiceStatus(deps, context.actor);
       }),
       voices: authed.voice.voices.handler(async ({ context, input }) => {
-        const loaded = await loadDefaultVoiceCredential(deps, context.actor);
+        const loaded = await loadVoiceCredential(deps, context.actor, input.provider);
         if (!loaded) return [];
-        const providerId = input.provider ?? loaded.cred.provider;
-        const row =
-          providerId === loaded.cred.provider
-            ? loaded
-            : await loadVoiceCredential(deps, context.actor, providerId);
-        if (!row) return [];
-        const provider = createVoiceProvider(row.cred.provider);
+        const provider = createVoiceProvider(loaded.cred.provider);
         const listed = provider.listVoices?.(
-          row.apiKey,
+          loaded.apiKey,
           voiceContext(context.actor, context.signal),
         );
         return listed ?? [];
