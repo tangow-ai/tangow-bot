@@ -66,7 +66,7 @@ export function relaysLiveVoice(provider: string) {
 
 type VoiceScope = Pick<Actor, "userId" | "spaceId">;
 
-type LiveVoiceConnection = { provider: string; subscription?: string };
+export type LiveVoiceConnection = { provider: string; subscription?: string };
 
 /** The live voices a person can open with their own sign-ins, then their own keys, newest first. */
 async function connectedLiveVoices(
@@ -119,11 +119,9 @@ export async function chooseLiveVoice(
 
 export async function openLiveVoice(
   deps: VoiceDeps,
-  { name, sdpOffer }: { name: string; sdpOffer: string },
+  { voice, name, sdpOffer }: { voice: LiveVoiceConnection; name: string; sdpOffer: string },
   context: AdapterContext,
 ) {
-  const voice = await findLiveVoice(deps, context);
-  if (!voice) throw new LiveVoiceError();
   const { provider, subscription } = voice;
   const kind = subscription ? "subscription" : "api-key";
   const [token, user] = await Promise.all([
@@ -133,7 +131,8 @@ export async function openLiveVoice(
     deps.prisma.user.findUnique({ where: { id: context.userId }, select: { locale: true } }),
   ]);
   const adapter = createVoiceProvider(provider);
-  if (!token || !adapter.openLiveSession) throw new LiveVoiceError();
+  if (!token) throw new LiveVoiceError(undefined, "refused");
+  if (!adapter.openLiveSession) throw new LiveVoiceError();
   const language = user?.locale ? languageName(user.locale) : undefined;
   const instructions = liveVoiceInstructions({ name, language });
   return adapter.openLiveSession({ credential: { kind, token }, sdpOffer, instructions }, context);

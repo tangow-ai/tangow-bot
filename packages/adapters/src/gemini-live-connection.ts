@@ -1,5 +1,6 @@
 import type { LiveVoiceRequest } from "@tangow/adapter-kit";
 import { LiveVoiceError } from "@tangow/adapter-kit";
+import type { LiveVoiceCause } from "@tangow/contracts";
 import { getLogger } from "@tangow/logging";
 import { z } from "zod";
 import { readBodyCapped } from "./web-ssrf.js";
@@ -21,6 +22,8 @@ const TOOL = {
 const TOKEN_LIFETIME_MS = 60_000;
 const DELETE_TIMEOUT_MS = 1_500;
 const MAX_ANSWER_BYTES = 256 * 1024;
+/** The provider answers 400 to a key that it does not know, as to a bad request (measured). */
+const UNKNOWN_KEY = /"reason":\s*"API_KEY_INVALID"/;
 
 export async function connect(
   { credential, sdpOffer, instructions }: LiveVoiceRequest,
@@ -84,6 +87,7 @@ async function post<T>(
   signal: AbortSignal,
 ) {
   let status: number | undefined;
+  let kind: LiveVoiceCause | undefined;
   try {
     const response = await fetch(url, {
       method: "POST",
@@ -93,10 +97,13 @@ async function post<T>(
       signal,
     });
     status = response.status;
-    const answer = await readBodyCapped(response, MAX_ANSWER_BYTES, signal);
-    if (response.ok) return schema.parse(JSON.parse(new TextDecoder().decode(answer)));
+    const answer = new TextDecoder().decode(
+      await readBodyCapped(response, MAX_ANSWER_BYTES, signal),
+    );
+    if (response.ok) return schema.parse(JSON.parse(answer));
+    if (status === 400 && UNKNOWN_KEY.test(answer)) kind = "refused";
   } catch {
     signal.throwIfAborted();
   }
-  throw new LiveVoiceError(status);
+  throw new LiveVoiceError(status, kind);
 }
