@@ -15,11 +15,33 @@ How to write an entry:
 
 ## [Unreleased]
 
+### 2027-01-01
+
+#### Added
+
+- **Put a bot’s updates on your iPhone Home Screen.** Let your primary bot choose what to show, or ask for a widget that follows your commute, spending or another topic. Once you’ve used Tangow on iPhone, the Library on mobile, web and desktop lets you try ideas, revisit earlier drawings, request changes and delete widgets.
+- **You can let an [external agent](docs/agent-access.md) talk to your primary bot.** Reconnect the agent and turn on “Talk to your primary bot” to let it send messages, wait for replies and stop work it started. On web, desktop and mobile, the agent’s name appears under its messages and you can expand long requests.
+- **On iPhone and Android, the tab bar shows where you have unread messages.** A dot on your primary bot marks its direct chat, and a dot on Home covers other chats across all spaces. Muted chats stay quiet, and conversations already in Your turn get just that one dot.
+
+#### Changed
+
+- On web and desktop, when a bot can’t finish, the conversation now keeps one clear line in your language at the place it stopped, with a button to change the model, sign in again or connect one when that repairs it, instead of a technical error above the message field that vanished after you saw it; debug mode adds the original error under Details.
+
+#### Fixed
+
+- On iOS 26, messages stay readable in light and dark mode even when the thread scrolls under the transparent header.
+- On iPhone and Android, replying to a message after you start **Edit and resend** no longer removes the messages that follow the one you were editing.
+- On mobile, links and notifications open your primary bot in its own tab, and other conversations opened from there take you to Home, without losing a message you were writing there.
+- On web, desktop and mobile, a failed routine now says when its model has no usage left, isn’t available or needs you to sign in again, and a routine that fails before it starts shows in the conversation instead of leaving no trace.
+- On web, desktop and mobile, messages between bots no longer mark your conversations as unread unless a bot also writes to you.
+- On web, desktop and mobile, a question asked by a routine that has since ended no longer stays open.
+
 ### 2026-12-31
 
 #### Fixed
 
-- On web, desktop and mobile, a question asked by a routine that has since ended no longer stays open.
+- On iPhone and Android, when the server can’t be reached, Home, Your turn, the Library, Search and a conversation you open now say so in one clear line instead of a technical error, the tabs offer Try again, a list already on screen stays readable, and the line leaves by itself once the server answers.
+- On web, desktop and the macOS quick bar, a message that could not be sent comes back into the field with its mentions, ahead of anything you typed since, and a clear sentence in your language replaces the technical error (a plain line under the field in the quick bar), even when the connection hangs.
 
 ### 2026-12-30
 
