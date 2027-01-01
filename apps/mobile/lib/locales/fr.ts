@@ -911,7 +911,6 @@ export const FR_MESSAGES: Record<string, string> = {
   "Microphone access is off": "L'accès au micro est désactivé",
   "Open Settings": "Ouvrir les réglages",
   "Could not save the default space": "Impossible d'enregistrer l'espace par défaut",
-  "Could not load bots": "Impossible de charger les bots",
   Personal: "Personnel",
   "Could not delete space": "Impossible de supprimer l'espace",
   "Could not play that clip.": "Impossible de lire cet extrait.",

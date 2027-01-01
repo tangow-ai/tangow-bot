@@ -5128,9 +5128,3 @@ msgstr ""
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
-
-#: src/pages/quick-bar/use-quick-bar-thread.ts:198
-#: src/pages/shell/use-thread-send.ts:262
-#: src/pages/shell/use-thread-send.ts:264
-#~ msgid "Failed to send message"
-#~ msgstr "메시지를 보내지 못했습니다."

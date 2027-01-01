@@ -305,7 +305,6 @@ export const ZH_MESSAGES: Record<string, string> = {
   "Could not delete space": "无法删除空间",
   "Could not rename space": "无法重命名空间",
   "Could not finish sign-in": "无法完成登录",
-  "Could not load bots": "无法加载 Bot 列表",
   "Could not load earlier messages": "无法加载更早的消息",
   "Could not load channel": "无法加载频道",
   "Could not load integrations": "无法加载集成",
