@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  isSpokenChoice,
   isSpokenRefusal,
   LIVE_VOICE_HEARTBEAT_MS,
   liveVoiceInstructions,
@@ -30,10 +31,50 @@ describe("isSpokenRefusal", () => {
     (text) => expect(isSpokenRefusal(text)).toBe(true),
   );
 
-  it.each(["", "Stop", "Non, change la date", "Cancel the meeting", "No 2", "Oui", "Nein"])(
-    "does not take %j as a no",
-    (text) => expect(isSpokenRefusal(text)).toBe(false),
+  it.each([
+    "",
+    "Stop",
+    "Non, change la date",
+    "Cancel the meeting",
+    "No 2",
+    "Oui",
+    "Nein",
+    "Annulé",
+  ])("does not take %j as a no", (text) => expect(isSpokenRefusal(text)).toBe(false));
+});
+
+describe("isSpokenChoice", () => {
+  const card = (
+    labels: string[],
+    multiSelect?: true,
+    more: { id: string; question: string }[] = [],
+  ) => {
+    const options = labels.map((label, index) => ({ id: `o${index}`, label }));
+    const questions = [{ id: "q1", question: "Which?", options, multiSelect }, ...more];
+    return { kind: "ask", text: "Which?", questions } as const;
+  };
+
+  it.each([
+    ["lisbonne !", ["Lisbonne", "Porto"], true],
+    ["Évora", ["**Evora**", "Porto"], true],
+    ["Monday", ["1. Monday", "2. Tuesday"], true],
+    ["Lisbonne please", ["Lisbonne", "Porto"], false],
+    ["Lis", ["Lisbonne", "Porto"], false],
+    ["The second one", ["Lisbonne", "Porto"], false],
+    ["C", ["C", "C++"], false],
+    ["か", ["が", "き"], false],
+    ["👍", ["👍", "👎"], false],
+    ["Porto", ["Porto", "👎"], false],
+    ["Porto", ["Porto", "Lisbonne ".repeat(60)], false],
+  ])("compares %j with the options %j", (sentence, labels, matches) =>
+    expect(isSpokenChoice(card(labels), sentence)).toBe(matches),
   );
+
+  it("matches nothing when several options or several questions can be answered", () => {
+    expect(isSpokenChoice(card(["Porto"], true), "Porto")).toBe(false);
+    const hour = { id: "q2", question: "Which hour?" };
+    expect(isSpokenChoice(card(["Porto"], undefined, [hour]), "Porto")).toBe(false);
+  });
 });
 
 describe("live voice microphone deadline", () => {
