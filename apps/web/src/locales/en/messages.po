@@ -2358,7 +2358,7 @@ msgstr "Downloading…"
 msgid "Draft skill"
 msgstr "Draft skill"
 
-#: src/pages/shell/shell-main.tsx:227
+#: src/pages/shell/shell-main.tsx:238
 msgid "Drop files to attach"
 msgstr "Drop files to attach"
 
@@ -2792,7 +2792,7 @@ msgstr "Image {n} of {total}, from {sender}"
 msgid "Image, from {sender}"
 msgstr "Image, from {sender}"
 
-#: src/pages/shell/shell-main.tsx:230
+#: src/pages/shell/shell-main.tsx:241
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 
@@ -3469,7 +3469,7 @@ msgstr "No usage in this period."
 msgid "No usage left"
 msgstr "No usage left"
 
-#: src/pages/shell/shell-main.tsx:252
+#: src/pages/shell/shell-main.tsx:263
 msgid "Nobody works here. Yet."
 msgstr "Nobody works here. Yet."
 
@@ -4717,7 +4717,7 @@ msgstr "Take control"
 msgid "Teach a task"
 msgstr "Teach a task"
 
-#: src/pages/shell/shell-main.tsx:349
+#: src/pages/shell/shell-main.tsx:360
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Teaching in progress. Stop teaching before sending a new message."
 
@@ -5244,6 +5244,6 @@ msgstr "Your turn"
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 
-#: src/pages/shell/shell-main.tsx:318
+#: src/pages/shell/shell-main.tsx:329
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "Your voice and {name}’s replies go through {company}."

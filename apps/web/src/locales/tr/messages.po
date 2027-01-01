@@ -2358,7 +2358,7 @@ msgstr ""
 msgid "Draft skill"
 msgstr "Taslak beceri"
 
-#: src/pages/shell/shell-main.tsx:227
+#: src/pages/shell/shell-main.tsx:238
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2792,7 +2792,7 @@ msgstr ""
 msgid "Image, from {sender}"
 msgstr "{sender} tarafından gönderilen görsel"
 
-#: src/pages/shell/shell-main.tsx:230
+#: src/pages/shell/shell-main.tsx:241
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -3469,7 +3469,7 @@ msgstr ""
 msgid "No usage left"
 msgstr "Kullanım hakkı bitti"
 
-#: src/pages/shell/shell-main.tsx:252
+#: src/pages/shell/shell-main.tsx:263
 msgid "Nobody works here. Yet."
 msgstr ""
 
@@ -4717,7 +4717,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "Görev öğret"
 
-#: src/pages/shell/shell-main.tsx:349
+#: src/pages/shell/shell-main.tsx:360
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Öğretme sürüyor. Yeni mesaj göndermeden önce öğretmeyi durdur."
 
@@ -5244,6 +5244,6 @@ msgstr ""
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:318
+#: src/pages/shell/shell-main.tsx:329
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "Sesiniz ve {name} yanıtları {company} üzerinden geçer."

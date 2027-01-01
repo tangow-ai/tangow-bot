@@ -82,6 +82,7 @@ export function useVoice({
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus | null>(null);
   /** The latest refresh: an older answer that arrives after it is dropped. */
   const voiceStatusRefresh = useRef<Promise<VoiceStatus> | null>(null);
+  const [readingStatus, setReadingStatus] = useState(false);
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
   const autoSpoken = useRef<string | null>(null);
   const autoSpokenBotId = useRef<string | null>(null);
@@ -257,9 +258,11 @@ export function useVoice({
   async function refreshVoiceStatus(keepOnFailure = false) {
     const refresh = rpc.voice.status();
     voiceStatusRefresh.current = refresh;
+    setReadingStatus(true);
     const status = await refresh.catch(() => null);
-    if (voiceStatusRefresh.current !== refresh || (!status && keepOnFailure)) return;
-    setVoiceStatus(status);
+    if (voiceStatusRefresh.current !== refresh) return;
+    setReadingStatus(false);
+    if (status || !keepOnFailure) setVoiceStatus(status);
   }
 
   const canOffer = Boolean(
@@ -297,6 +300,8 @@ export function useVoice({
     openLive,
     composerFocusRef,
     voiceStatus,
+    readingStatus,
+    covered,
     refreshVoiceStatus,
     speakingMessageId,
     speakMessage,

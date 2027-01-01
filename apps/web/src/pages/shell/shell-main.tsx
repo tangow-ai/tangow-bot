@@ -32,6 +32,7 @@ import type { ThreadViewState } from "./use-thread-view";
 import type { TranscriptWindow } from "./use-transcript-window";
 import type { Voice } from "./use-voice";
 import { useVoiceNotice } from "./use-voice-notice";
+import { useVoicePress } from "./use-voice-press";
 import type { VoiceLineCopy } from "./voice-line";
 
 const ATTACHMENT_MAX_MB = ATTACHMENT_MAX_BYTES / (1024 * 1024);
@@ -132,6 +133,16 @@ export function ShellMain({
       openLiveVoice();
     },
     onDrop: () => overlays.setVoiceRequest(null),
+  });
+  const pressVoice = useVoicePress({
+    botId: active?.id,
+    reading: voice.readingStatus,
+    covered: voice.covered,
+    press: voice.canOpenLive
+      ? openLiveVoice
+      : voice.needsService && active
+        ? () => openVoiceSettings(active)
+        : undefined,
   });
   const [composerDictating, setComposerDictating] = useState(false);
   const { draggingFiles, dropHandlers } = useComposerFileDrop({
@@ -371,13 +382,7 @@ export function ShellMain({
                 previewLink={send.previewLink}
                 onStop={send.stopRun}
                 dictationTranscribe={Boolean(voiceStatus?.transcribe)}
-                onVoice={
-                  voice.canOpenLive
-                    ? openLiveVoice
-                    : voice.needsService && active
-                      ? () => openVoiceSettings(active)
-                      : undefined
-                }
+                onVoice={pressVoice}
                 voiceOn={voiceOn}
                 composerFocusRef={voice.composerFocusRef}
                 replyTarget={draft.activeReplyTarget}
