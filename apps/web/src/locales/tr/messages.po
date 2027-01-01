@@ -329,7 +329,7 @@ msgstr "{name} çalışmasını tamamladı"
 
 #: src/pages/shell/voice-pill.tsx:97
 msgid "{name} is waiting for you"
-msgstr ""
+msgstr "{name} sizi bekliyor"
 
 #. js-lingui-explicit-id
 #: src/lib/browser-notifications.ts:87

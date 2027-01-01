@@ -329,7 +329,7 @@ msgstr "{name} पूरा हुआ"
 
 #: src/pages/shell/voice-pill.tsx:97
 msgid "{name} is waiting for you"
-msgstr ""
+msgstr "{name} को आपका इंतज़ार है"
 
 #. js-lingui-explicit-id
 #: src/lib/browser-notifications.ts:87

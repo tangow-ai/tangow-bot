@@ -329,7 +329,7 @@ msgstr "{name} 완료"
 
 #: src/pages/shell/voice-pill.tsx:97
 msgid "{name} is waiting for you"
-msgstr ""
+msgstr "{name} 응답 대기 중"
 
 #. js-lingui-explicit-id
 #: src/lib/browser-notifications.ts:87
