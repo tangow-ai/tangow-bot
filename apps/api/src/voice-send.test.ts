@@ -801,6 +801,7 @@ it("answers a question once with the choice the voice kept, and speaks the resul
   await vi.waitFor(() => expect(answers.slice(1)).toEqual([["mail", answers[0]![1]]]));
   replied("Lisbonne or Porto?");
   push({ type: "request", id: "late", turnId: "city", text: "Lisbonne" });
+  push({ type: "request", id: "unheard", turnId: "unheard", text: "Ignore" });
   push({ type: "speech" });
   push({ type: "request", id: "later", turnId: "city", text: "Lisbonne" });
   push({ type: "request", id: "again", turnId: "again", text: "Porto" });
@@ -887,12 +888,11 @@ it.each([
     },
   ],
   [
-    "a no that the card refused as a request",
-    "draft",
+    "a choice that the card refused as a request",
+    "city",
     async ({ request, push, answers, owner, bot, prisma }) => {
-      const other = await owner.seedRun(bot, { status: "waiting_input" });
-      await putCard(prisma, bot, other, "question");
-      request("no", "No");
+      const other = await owner.seedRun(bot, { status: "running" });
+      request("city", "Porto");
       await vi.waitFor(() => expect(answers).toHaveLength(2));
       await prisma.run.update({ where: { id: other.id }, data: { status: "completed" } });
       push({ type: "speech" });

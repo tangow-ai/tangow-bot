@@ -3,12 +3,15 @@ import type { LiveVoiceEvent, LiveVoiceSession } from "@tangow/adapter-kit";
 import type { Actor, MessageBlock } from "@tangow/contracts";
 import {
   ACTIVE_RUN_STATUSES,
-  askFormOf,
+  bareWords,
   draftSentTo,
   isSecretAskBlock,
+  isSpokenChoice,
+  isSpokenRefusal,
   liveVoiceReply,
   routineResultBlocks,
   speakable,
+  spokenChoices,
   takesVoiceAnswer,
 } from "@tangow/core";
 import {
@@ -31,7 +34,6 @@ const waiting = "The bot is waiting for you on the screen.";
 const joined = "Added to the work in progress. The result will follow.";
 const withheld = "The message was not sent, because it may contain a secret.";
 const MAX_HELD_CHARS = 20_000;
-const MAX_SPOKEN_CHOICES = 500;
 
 function bounded(text: string, end: string) {
   const detail = text.slice(0, 1500 - end.length - 2).trim();
@@ -52,12 +54,8 @@ function subject(card: AskBlock) {
 }
 
 function choices(card: AskBlock) {
-  const questions = askFormOf(card)?.questions ?? [];
-  const [{ options } = { options: [] }] = questions;
-  const labels = options.map((option) => speakable(option.label).replace(/[.!?]+$/, ""));
-  if (questions.length > 1 || !labels.length || labels.includes("")) return "";
-  const said = `${labels.join(" or ")}.`;
-  return said.length > MAX_SPOKEN_CHOICES ? "" : said;
+  const labels = spokenChoices(card);
+  return labels.length ? `${labels.join(" or ")}.` : "";
 }
 
 function asked(card: AskBlock) {
@@ -79,19 +77,22 @@ function referral(card?: AskBlock) {
   return bounded(subject(card), `${choices(card)} ${action} on the screen.`.trim());
 }
 
-type Announced = {
+type Card = {
   entryId: string;
+  runId: string;
   block: AskBlock;
   beforePause?: string;
   said?: true;
   heard?: string;
 };
+/** `via` is the request that announced the card. */
+type Announced = Card & { via: Pick<Request, "answer" | "acknowledge"> };
 type Request = {
   arrival: number;
   messageSeq?: number;
   settled?: true;
   tookCard: boolean;
-  answer: (text: string, card?: Announced) => Promise<void>;
+  answer: (text: string, card?: Card) => Promise<void>;
   acknowledge: () => Promise<void>;
 };
 type Tracked = { working: boolean; requests: Request[] };
@@ -124,6 +125,7 @@ export function voiceLoop(
     const requested = new Set<string>();
     const saved = new Set<string>();
     let announced: Announced | undefined;
+    let settled: { turnId: string; text: string } | undefined;
     let arrivals = 0;
     const awaitingFinal = new Set<number>();
     const held = new Map<string, { text: string; carries: boolean }>();
@@ -263,7 +265,7 @@ export function voiceLoop(
           if (shown !== key) {
             shown = key;
             const question = card && takesVoiceAnswer(card.block) && asked(card.block);
-            await told.answer(question || referral(card?.block), card);
+            await told.answer(question || referral(card?.block), card && { ...card, runId });
           }
         }
         return false;
@@ -311,12 +313,48 @@ export function voiceLoop(
       dropped = turnId;
     }
 
+    /** Passes to the card the only sentence said since, when the voice replied without a request. */
+    async function settle(card?: Announced) {
+      const turnId = card?.heard;
+      const words = turnId && held.size === 1 && held.get(turnId);
+      if (!permit || !words || requested.has(turnId)) return;
+      const { text } = words;
+      const { block, entryId, runId, beforePause, via } = card;
+      const refusable = block.draft || block.approvalEffectId;
+      if (!(refusable ? isSpokenRefusal(text) : isSpokenChoice(block, text))) return;
+      let sent: Awaited<ReturnType<typeof send>> | undefined;
+      try {
+        const run = await prisma.run.findUnique({ where: { id: runId }, select: { status: true } });
+        const waits = run?.status === "waiting_input" && (await latestRunAsk(prisma, runId));
+        // Without this check, the sentence would become a new message after an answer on the screen.
+        if (!waits || waits.entryId !== entryId || signal.aborted) return;
+        permit = false;
+        held.clear();
+        const clientNonce = `voice:${id}:turn:${turnId}`;
+        sent = await send(deps, actor, { botId, text, clientNonce, answering: entryId });
+      } catch (error) {
+        getLogger().error("live voice card", error);
+      }
+      if (!sent || "waiting" in sent) {
+        held.set(turnId, words);
+        return;
+      }
+      requested.add(turnId);
+      settled = { turnId, text };
+      if (signal.aborted || !sent.runId) return;
+      const messageSeq = "seq" in sent ? sent.seq : undefined;
+      track(sent.runId, { ...via, arrival: arrivals++, messageSeq, tookCard: true }, beforePause);
+      if ("refused" in sent) await via.answer(bounded(subject(block), "You refused it."));
+    }
+
     async function accept(event: LiveVoiceEvent, session: LiveVoiceSession) {
       if (event.type === "speech") permit = true;
       if (signal.aborted) return;
       if (event.type === "turn") {
         if (event.role === "voice") {
-          if (announced) announced.said = true;
+          const card = announced;
+          await settle(card);
+          if (card) card.said = true;
           await writeHeld(event.text);
         } else {
           if (announced?.said && !requested.has(event.turnId)) announced.heard ??= event.turnId;
@@ -324,6 +362,8 @@ export function voiceLoop(
         }
       }
       if (event.type !== "request") return;
+      const { turnId, text } = event;
+      if (turnId === settled?.turnId && bareWords(text) === bareWords(settled.text)) return;
       if (!permit) return getLogger().warn("live voice request without new speech");
       permit = false;
       const arrival = arrivals++;
@@ -336,11 +376,11 @@ export function voiceLoop(
       // A relayed provider may stop calling until answered. Others would needlessly speak this.
       let unanswered = !!session.relay;
       if (session.relay) awaitingFinal.add(arrival);
-      const answer = async (text: string, about?: Announced) => {
+      const answer = async (text: string, about?: Card) => {
         if (signal.aborted) return;
         unanswered = false;
         awaitingFinal.delete(arrival);
-        announced = about;
+        announced = about && { ...about, via: { answer, acknowledge } };
         await session.answer(event.id, text);
       };
       const acknowledge = async () => {
@@ -363,7 +403,7 @@ export function voiceLoop(
         });
       } catch (error) {
         getLogger().error("live voice send", error);
-        return answer("The message was not sent.");
+        return answer("The message was not sent.", !card && previous?.said ? previous : undefined);
       } finally {
         sending = false;
         if (sent && (!("waiting" in sent) || sent.waiting === "secret")) saved.add(event.turnId);
@@ -386,7 +426,10 @@ export function voiceLoop(
           said: !!known?.said,
           afterAnotherSentence: !!known?.heard && known.heard !== event.turnId,
         });
-        await answer(referral(waits?.block), waits && { ...known, ...waits, beforePause });
+        await answer(
+          referral(waits?.block),
+          waits && { ...known, ...waits, runId: sent.runId, beforePause },
+        );
       } else if (runId) {
         track(
           runId,

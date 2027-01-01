@@ -1,4 +1,8 @@
 import type { MessageBlock } from "@tangow/contracts";
+import { askFormOf } from "./ask-card/form.js";
+import { speakable } from "./speech-text.js";
+
+type AskBlock = Extract<MessageBlock, { kind: "ask" }>;
 
 export const LIVE_VOICE_HEARTBEAT_MS = 10_000;
 export const LIVE_VOICE_SIGNAL_TIMEOUT_MS = 3 * LIVE_VOICE_HEARTBEAT_MS;
@@ -39,11 +43,35 @@ export function startLiveVoiceDeadline(disconnect: (cause: "limit" | "noSignal")
 
 const REFUSALS = new Set(["non", "nonmerci", "refuse", "annule", "no", "nothanks", "cancel"]);
 
-export function isSpokenRefusal(sentence: string) {
-  return REFUSALS.has(sentence.toLowerCase().replace(/[\p{P}\p{S}\s]/gu, ""));
+const MAX_SPOKEN_CHOICES = 500;
+
+export function bareWords(text: string) {
+  return text.toLowerCase().replace(/[\p{P}\p{S}\s]/gu, "");
 }
 
-export function takesVoiceAnswer(card: Extract<MessageBlock, { kind: "ask" }>) {
+export function isSpokenRefusal(sentence: string) {
+  return REFUSALS.has(bareWords(sentence));
+}
+
+/** The options of a card's single question, as the voice says them. None if one cannot be said. */
+export function spokenChoices(card: AskBlock) {
+  const [question, another] = askFormOf(card)?.questions ?? [];
+  if (!question || another) return [];
+  const labels = question.options.map(({ label }) => speakable(label).replace(/[.!?]+$/, ""));
+  const sayable = !labels.includes("") && labels.join(" or ").length < MAX_SPOKEN_CHOICES;
+  return sayable ? labels : [];
+}
+
+/** Whether the whole sentence is one of the choices, whatever its case, Latin accents and punctuation. */
+export function isSpokenChoice(card: AskBlock, sentence: string) {
+  if (card.questions?.[0]?.multiSelect) return false;
+  const plain = (text: string) =>
+    bareWords(text.normalize("NFD").replace(/(\p{Script=Latin})\p{M}+/gu, "$1"));
+  const said = plain(sentence);
+  return spokenChoices(card).filter((label) => plain(label) === said).length === 1;
+}
+
+export function takesVoiceAnswer(card: AskBlock) {
   const several = (card.questions?.length ?? 0) > 1;
   return !several && !card.draft && !card.approvalEffectId && card.input !== "secret";
 }
