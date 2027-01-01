@@ -9,7 +9,7 @@ import { VoiceServiceRow } from "../components/VoiceServiceRow";
 import { rpc } from "../lib/rpc";
 import { speaker } from "../lib/tts";
 import { SettingsGroup } from "./bot-page/page-kit";
-import type { ProviderDetail } from "./ProvidersSettings";
+import type { ProviderDetail } from "./provider-detail";
 import type { VoiceSetup } from "./VoicePage";
 
 export function SpeechServices({

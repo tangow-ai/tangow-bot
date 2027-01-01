@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { RunFailureKind } from "@tangow/contracts";
 import { Button, cn } from "@tangow/ui-web";
 import { ChevronRight, CircleX } from "lucide-react";
+import type { ComponentProps } from "react";
 import { useEffect, useId, useState } from "react";
 import { useDebugMode } from "../../lib/debug-mode";
 import type { ItemOf } from "../../lib/thread-items";
@@ -57,15 +58,40 @@ export function FailureCross({ settled, className }: { settled?: boolean; classN
 export function FailureFix({ failure, onFix }: { failure: RunFailureKind; onFix: () => void }) {
   const copy = useRunFailureCopy();
   return (
-    <Button
-      type="button"
-      variant="quickReply"
-      size="quickReply"
-      data-testid="run-failure-fix"
-      onClick={onFix}
-    >
+    <FailureButton data-testid="run-failure-fix" onClick={onFix}>
       {copy.fixLabel(failure)}
-    </Button>
+    </FailureButton>
+  );
+}
+
+export function FailureButton(props: ComponentProps<typeof Button>) {
+  return <Button type="button" variant="quickReply" size="quickReply" {...props} />;
+}
+
+/** A failure in one line: its cross, its sentence, then what repairs or details it under them. */
+export function FailureRow({
+  sentence,
+  settled,
+  cross = true,
+  className,
+  children,
+  ...props
+}: ComponentProps<"div"> & { sentence: string; settled?: boolean; cross?: boolean }) {
+  return (
+    <div className={cn("flex gap-2.5 py-2", className)} {...props}>
+      {cross ? <FailureCross settled={settled} className="mt-0.5" /> : null}
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-2.5">
+        <p
+          className={cn(
+            "text-row-name",
+            settled ? "text-muted-foreground" : "font-medium text-foreground",
+          )}
+        >
+          {sentence}
+        </p>
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -83,28 +109,17 @@ export function RunFailureLine({
   const debug = useDebugMode();
   const error = item.error.trim();
   return (
-    <div
+    <FailureRow
       data-testid="run-failure-line"
       data-settled={settled || undefined}
-      className="flex gap-2.5 py-2"
+      sentence={copy.sentence(item.failure)}
+      settled={settled}
+      // Connecting a first model is a step to take, not a breakdown.
+      cross={item.failure !== "missing_model"}
     >
-      {/* Connecting a first model is a step to take, not a breakdown. */}
-      {item.failure === "missing_model" ? null : (
-        <FailureCross settled={settled} className="mt-0.5" />
-      )}
-      <div className="flex min-w-0 flex-1 flex-col items-start gap-2.5">
-        <p
-          className={cn(
-            "text-row-name",
-            settled ? "text-muted-foreground" : "font-medium text-foreground",
-          )}
-        >
-          {copy.sentence(item.failure)}
-        </p>
-        {onFix && !settled ? <FailureFix failure={item.failure} onFix={onFix} /> : null}
-        {debug && error ? <FailureDetails error={error} /> : null}
-      </div>
-    </div>
+      {onFix && !settled ? <FailureFix failure={item.failure} onFix={onFix} /> : null}
+      {debug && error ? <FailureDetails error={error} /> : null}
+    </FailureRow>
   );
 }
 

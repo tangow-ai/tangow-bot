@@ -1079,4 +1079,20 @@ describe("the voice button with no voice service connected", () => {
     expect(button("Google Gemini")?.getAttribute("aria-pressed")).toBe("true");
     expect(server.openVoice).not.toHaveBeenCalled();
   });
+
+  it("opens Settings straight on a connection, or on Voice mode asking for no bot", async () => {
+    const connection = { key: "model:openai-codex", title: "ChatGPT" } as const;
+    await act(async () => ui.overlays.openSettings("providers", { connection }));
+    await settle();
+    expect(button(/^Sign in/)).toBeDefined();
+    await press("Close user settings");
+
+    await act(async () => ui.overlays.openVoiceSettings());
+    await settle();
+    expect(title()).toBe("Voice mode");
+    expect(caption()).toBeUndefined();
+    await press(/^Google Gemini/);
+    await pasteKey();
+    expect(server.openVoice).not.toHaveBeenCalled();
+  });
 });
