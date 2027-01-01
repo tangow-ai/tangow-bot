@@ -219,6 +219,7 @@ export function VoiceControls({
                 disabled={voice.microphone === "held"}
                 focusableWhenDisabled
                 onClick={voice.toggleMicrophone}
+                onKeyDown={ignoreHeldKey}
                 className={cn(
                   PILL_BUTTON,
                   "aria-pressed:bg-primary aria-pressed:text-primary-foreground",
