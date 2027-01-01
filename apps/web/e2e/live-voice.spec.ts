@@ -120,12 +120,18 @@ test("voice mode starts from the composer, mutes and ends from the header", asyn
   await expect(bars).toHaveCount(0);
   await expect(mute).toHaveCount(0);
   await expect(end).not.toBeFocused();
+  const light = page.getByTestId("voice-light");
+  await expect(light).toBeVisible();
   await captureBothThemes(page, testInfo, "voice-opening");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureBothThemes(page, testInfo, "voice-opening-phone");
+  await page.setViewportSize({ width: 1280, height: 720 });
   answer();
   await expect.poll(() => liveVoice(page)).toEqual({ connection: "connected", microphone: true });
   await expect.poll(() => botIsHeard(page)).toBe(true);
   await expect(bars).toBeVisible();
   await expect(mute).toBeFocused();
+  await expect(light).toHaveCount(0);
   expect(await tallestBarInASecond()).toBeGreaterThan(4);
   await hear(page, "voice");
   await expect.poll(tallestBarInASecond).toBe(20);
@@ -1213,7 +1219,13 @@ test("the pill travels between its places, closes as the voice ends, only jumps 
     await expect(resume).toBeVisible();
     expect([await pill.boundingBox(), await end.boundingBox()]).toEqual(listening);
     if (width === 390) break;
+    const light = page.getByTestId("voice-light");
+    await expect(light).toHaveCount(0);
+    const answer = await holdOpening(page);
     await resume.click();
+    await expect(pill.getByRole("button", { name: "Mute microphone" })).toBeVisible();
+    expect(await light.count(), "resumed from another page").toBe(0);
+    answer();
     await expect(page.getByTestId("voice-bars")).toBeVisible();
   }
   await home();

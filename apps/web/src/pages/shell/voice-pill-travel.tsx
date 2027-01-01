@@ -13,7 +13,7 @@ type Seen = {
   opening: CSSNumberish | null;
 };
 
-const shownPill = () => document.querySelector<HTMLElement>(".rk-voice-pill:not([inert])");
+export const shownPill = () => document.querySelector<HTMLElement>(".rk-voice-pill:not([inert])");
 const [FACE, CENTRE] = [0, 0.5];
 const OPENING = "rk-room-in";
 const ENTRANCES = ["rk-arrive", "rk-ring-in", OPENING];
@@ -50,12 +50,11 @@ export class VoicePillTravel extends Component<Props> {
     const pill = place === this.props.place || place === "hidden" ? null : shownPill();
     if (!pill) return null;
     const copy = this.props.place === null ? (pill.cloneNode(true) as HTMLElement) : null;
-    const opening = arrivals(pill).find((arrival) => arrival.animationName === OPENING);
     return {
       pill,
       box: pill.getBoundingClientRect(),
       copy,
-      opening: opening?.currentTime ?? null,
+      opening: openingOf(pill)?.currentTime ?? null,
     };
   }
 
@@ -101,6 +100,19 @@ function arrivals(pill: HTMLElement) {
     .getAnimations({ subtree: true })
     .filter((animation) => animation instanceof CSSAnimation)
     .filter(({ animationName }) => ENTRANCES.includes(animationName));
+}
+
+const openingOf = (pill: HTMLElement) =>
+  arrivals(pill).find(({ animationName }) => animationName === OPENING);
+
+/** Where the pill stands once open, read while it still opens, without moving it on screen. */
+export function openPillBox(pill: HTMLElement) {
+  const opening = openingOf(pill);
+  const at = opening?.currentTime ?? null;
+  if (opening) opening.currentTime = opening.effect!.getComputedTiming().endTime!;
+  const box = pill.getBoundingClientRect();
+  if (opening) opening.currentTime = at;
+  return box;
 }
 
 /** A pill drawn anew plays its entrances again: an opening goes on from where it was, the rest end. */
