@@ -320,8 +320,20 @@ async function conversation(
   };
 }
 
+/** Lets the time of an early answer pass, once the loop follows the run. */
+async function waitLong(follows: () => number) {
+  await vi.waitFor(() => expect(follows()).toBe(1));
+  await vi.advanceTimersByTimeAsync(5_000);
+}
+
+function fakeTimers() {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => void vi.useRealTimers());
+}
+
 it("sends before the turn, consumes speech once and answers the oldest joined request", async () => {
-  const { request, sent, push, finish, answers, prisma } = await conversation();
+  fakeTimers();
+  const { request, sent, push, finish, answers, prisma, follows } = await conversation();
   push({ type: "request", id: "unsolicited", turnId: "unsolicited", text: "Ignore" });
   request("first");
   push({ type: "request", id: "duplicate", turnId: "duplicate", text: "Ignore" });
@@ -336,6 +348,7 @@ it("sends before the turn, consumes speech once and answers the oldest joined re
     { clientNonce: expect.stringMatching(/^voice:[^:]+:first$/) },
     { clientNonce: expect.stringMatching(/:second$/) },
   ]);
+  await waitLong(follows);
   await finish(run.id, [
     { kind: "meta", text: "Not spoken" },
     { kind: "text", text: "All done." },
@@ -905,7 +918,7 @@ it("answers a Gemini call that joins a run before it ends, and keeps the questio
   const question = ["first", "Which day?"];
   await vi.waitFor(() => expect(answers).toEqual([question]));
   accepted.resolve();
-  const joined = ["second", "Added to the work in progress. The result will follow."];
+  const joined = ["second", "That is in progress. The result will follow."];
   await vi.waitFor(() => expect(answers).toEqual([question, joined]));
   says("model", "c", "Which day?");
   idles();
@@ -968,11 +981,16 @@ it("carries what follows a sentence that still waits for its call when the resul
   expect(next.task.prompt).toContain(all);
 });
 
-it("steers a run with both sentences when Gemini makes one call for them", async () => {
-  const { written, sent, says, calls, prisma } = await geminiConversation();
+it("answers a long request early, steers its run with the next two sentences, then gives the result", async () => {
+  fakeTimers();
+  const { written, answers, sent, finish, follows, says, calls, prisma } =
+    await geminiConversation();
   says("user", "a", "Water the ferns.");
   calls("first");
   const run = await sent();
+  await waitLong(follows);
+  const early = "That is in progress. The result will follow.";
+  expect(answers).toEqual([["first", early]]);
   says("user", "b", "Buy some milk.");
   says("user", "c", "Call the garage.");
   calls("second");
@@ -985,7 +1003,30 @@ it("steers a run with both sentences when Gemini makes one call for them", async
   expect(await prisma.steeringMessage.findMany({ include: { message: true } })).toMatchObject([
     { runId: run.id, message: { payload: { blocks: [{ kind: "text", text: both }] } } },
   ]);
+  await vi.waitFor(() => expect(answers.slice(1)).toEqual([["second", early]]));
+  await finish(run.id, [{ kind: "text", text: "Done." }]);
+  await vi.waitFor(() => expect(answers.slice(2)).toEqual([["first", "Done."]]));
 });
+
+it.each(["result", "card", "end of the session"])(
+  "gives no early answer after a quick %s",
+  async (quick) => {
+    fakeTimers();
+    const { answers, sent, ask, finish, follows, controller, says, calls } =
+      await geminiConversation();
+    says("user", "a", "Water the ferns.");
+    calls("call");
+    const run = await sent();
+    await vi.waitFor(() => expect(follows()).toBe(1));
+    if (quick === "result") await finish(run.id, [{ kind: "text", text: "Done." }]);
+    else if (quick === "card") await ask(run.id, { kind: "ask", text: "Which day?" });
+    else controller.abort();
+    const expected = { result: [["call", "Done."]], card: [["call", "Which day?"]] }[quick] ?? [];
+    await vi.waitFor(() => expect(answers).toEqual(expected));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(answers).toEqual(expected);
+  },
+);
 
 it("carries a sentence after a request was only acknowledged, until the run gives its result", async () => {
   const { written, answers, sent, ask, finish, says, calls, prisma } = await geminiConversation();
@@ -994,7 +1035,7 @@ it("carries a sentence after a request was only acknowledged, until the run give
   const run = await sent();
   says("user", "b", "And the roses.");
   calls("second");
-  const acknowledged = ["second", "Added to the work in progress. The result will follow."];
+  const acknowledged = ["second", "That is in progress. The result will follow."];
   await vi.waitFor(() => expect(answers).toEqual([acknowledged]));
   await ask(run.id, { kind: "ask", text: "Which day?" });
   await vi.waitFor(() => expect(answers[1]).toEqual(["first", "Which day?"]));
