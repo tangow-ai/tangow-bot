@@ -1066,13 +1066,17 @@ that merely narrate internal operations.`,
   },
   {
     name: "spawn_bot",
-    description: `Create a full, regular bot — the same kind the user creates from the + button. It gets its own thread, computer, and memory, and appears as a peer in the bot list. Do not also call run_subagent. Creating the bot is the whole action. Only set prompt if the user asked that new bot to start work immediately. Always shows the user an approval card with every field; nothing is created until they accept. Instructions are at most ${SPAWN_BOT_INSTRUCTIONS_MAX_LENGTH} characters and prompt at most ${SPAWN_BOT_PROMPT_MAX_LENGTH}.`,
+    description: `Read the create-bot skill first, before asking questions or drafting any proposal. If unavailable, proceed. Adds a bot with its own chat, computer and memory to the bot list. Do not also call run_subagent. Only set prompt for explicitly requested immediate work. The approval card shows all fields. Nothing is created until accepted. Instructions are at most ${SPAWN_BOT_INSTRUCTIONS_MAX_LENGTH} characters and prompt at most ${SPAWN_BOT_PROMPT_MAX_LENGTH}.`,
     inputSchema: {
       type: "object",
       properties: {
         name: { type: "string" },
         title: { type: "string" },
-        instructions: { type: "string" },
+        instructions: {
+          type: "string",
+          description:
+            "Lasting job, output, method, limits and when to ask. Keep explicit bot rules. Never copy facts or preferences from memory.",
+        },
         prompt: {
           type: "string",
           description: "Optional first task to run in the new bot's thread.",

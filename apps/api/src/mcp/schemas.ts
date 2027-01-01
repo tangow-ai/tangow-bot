@@ -35,6 +35,9 @@ const crons = z
   .max(20);
 const timezone = z.string().min(1);
 
+const routineNotify =
+  "True forces a notification for runs with something to report. False leaves normal delivery in place. Routine cards stay silent and other runs follow the bot's settings.";
+
 const botName = z.string().trim().min(1).max(BOT_NAME_MAX_LENGTH);
 const botTitle = z.string().trim().max(BOT_TITLE_MAX_LENGTH);
 const botDescription = z.string().trim().max(BOT_DESCRIPTION_MAX_LENGTH);
@@ -198,7 +201,7 @@ export const TOOLS = {
   },
   list_routines: {
     description:
-      "List the routines of this space, or of one bot: scheduled or event-triggered work, with id, full prompt, schedules, timezone, whether active, and next and last run. If a routine already covers the request, leave it unchanged. notify=false inherits bot settings and does not tell you whether notifications are off. Call it before update_routine.",
+      "List the routines of this space, or of one bot: scheduled or event-triggered work, with id, full prompt, schedules, timezone, whether active, and next and last run. If a routine already covers the request, leave it unchanged. notify=false means no override. The bot may still notify. Call it before update_routine.",
     annotations: read,
     input: z.strictObject({
       botId: z.string().min(1).optional().describe("Only this bot's routines. Omit for all."),
@@ -233,12 +236,7 @@ export const TOOLS = {
         .describe(
           "true: it runs from its next time. false: it is saved switched off, for the person to turn on. Use true when they asked for the work to happen.",
         ),
-      notify: z
-        .boolean()
-        .default(false)
-        .describe(
-          "true: notify the person at each run that has something to say, even when the bot's notifications are off.",
-        ),
+      notify: z.boolean().default(false).describe(routineNotify),
       webhookEnabled: z
         .boolean()
         .default(false)
@@ -271,9 +269,7 @@ export const TOOLS = {
       notify: z
         .boolean()
         .optional()
-        .describe(
-          "Override the bot's notification settings for runs with something to report. Only change when explicitly requested.",
-        ),
+        .describe(`${routineNotify} Only change when explicitly requested.`),
       webhookEnabled: z.boolean().optional().describe("Run on a webhook call."),
       githubEnabled: z.boolean().optional().describe("Run on GitHub events."),
     }),

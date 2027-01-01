@@ -4,12 +4,7 @@ import path from "node:path";
 import { setImmediate } from "node:timers/promises";
 import type { MessageBlock } from "@tangow/contracts";
 import { CODEX_SIGN_IN_REQUIRED } from "@tangow/contracts";
-import {
-  BOT_CREATION_GUIDANCE,
-  BOT_DELEGATION_GUIDANCE,
-  BOT_OFFER_DEDICATED_BOT,
-  ONCE_ROUTINE_CRON,
-} from "@tangow/core";
+import { BOT_DELEGATION_GUIDANCE, BOT_OFFER_DEDICATED_BOT, ONCE_ROUTINE_CRON } from "@tangow/core";
 import type { PrismaClient } from "@tangow/db";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -1872,15 +1867,10 @@ describe("buildSystemInstructions", () => {
       workspaceInstruction: parts.workspaceInstruction,
     };
 
-    it("gives both harnesses the creation guide except in external chat", () => {
+    it("omits bot creation guidance in external chat on both harness paths", () => {
       for (const build of [buildSystemInstructions, buildHarnessAddendum]) {
-        const direct = build(bare);
-        const external = build({ ...bare, externalAgent: true });
-        expect(direct).toContain(BOT_CREATION_GUIDANCE);
-        expect(direct).toContain("schedule_list");
-        expect(external).not.toContain(BOT_CREATION_GUIDANCE);
-        expect(external).not.toContain("spawn_bot");
-        expect(external).not.toContain("schedule_list");
+        expect(build(bare)).toContain("spawn_bot");
+        expect(build({ ...bare, externalAgent: true })).not.toContain("spawn_bot");
       }
     });
 

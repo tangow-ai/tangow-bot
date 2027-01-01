@@ -25,7 +25,7 @@ How to write an entry:
 
 #### Changed
 
-- When you ask Tangow or a connected agent to create a bot, it now checks for visible matches, clarifies important choices and leaves general preferences out of the instructions unless you set a rule for that bot.
+- When you ask Tangow or a connected agent for a new bot, the create-bot skill helps it spot duplicates, clarify the job and keep general preferences out of the instructions while preserving rules you set for that bot.
 - On web, desktop and mobile, when a bot can’t finish, the conversation now keeps one clear line in your language at the place it stopped, with a button to change the model, sign in again or connect one when that repairs it, instead of a technical error above the message field that vanished after you saw it; debug mode adds the original error under Details.
 
 #### Fixed

@@ -1,6 +1,6 @@
 import { memorySkillFiles, SkillsExtension } from "@modelcontextprotocol/server/ext/skills";
+import { loadManagedSkills } from "@tangow/adapters";
 import type { McpGrantResult, McpGrants } from "@tangow/auth";
-import { BOT_CREATION_GUIDANCE } from "@tangow/core";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import { MAX_RPC_REQUEST_BYTES } from "../request-body-limit.js";
@@ -97,7 +97,9 @@ describe("MCP skills", () => {
       const resource = await rpc("resources/read", { uri }, uri);
       expect(resource).toMatchObject({ result: { contents: [{ uri, text: expect.any(String) }] } });
       const guide = resource.result.contents[0].text;
-      expect(guide).toContain(BOT_CREATION_GUIDANCE);
+      const managed = (await loadManagedSkills()).find((skill) => skill.name === "create-bot");
+      expect(guide).toContain(managed?.content.trim());
+      expect(guide).toContain("create_bot");
       const name = "get_team_design_guide";
       expect(await rpc("tools/call", { name }, name)).toMatchObject({
         result: { content: [{ type: "text", text: guide }] },

@@ -97,7 +97,6 @@ import {
   assertTransition,
   attemptOwnsFence,
   avatarIdentitySeed,
-  BOT_CREATION_GUIDANCE,
   BOT_DELEGATION_GUIDANCE,
   BOT_OFFER_DEDICATED_BOT,
   BOT_OFFER_PROPOSALS,
@@ -1252,11 +1251,7 @@ export function buildSystemInstructions(parts: SystemInstructionParts): string {
       `${tool("create_space")} proposes a new privacy boundary inside the current organization. Use it when the user asks to create a space or separate data between teams or projects. It always pauses for explicit user approval; never claim the space exists before the tool succeeds.`,
     ),
     setup(
-      `Before proposing a bot, check visible teammates and skills. Only for a schedule or event trigger, check your routines with ${tool("schedule_list")}. Point out an existing match instead of duplicating it. For a team, agree on distinct jobs first.`,
-    ),
-    setup(BOT_CREATION_GUIDANCE),
-    setup(
-      `${tool("spawn_bot")} creates a lasting bot with its own chat and memory. Once the requested job is clear, call ${tool("spawn_bot")} once and stop.${parts.subagentsExposed === false ? "" : ` Do not ${tool("run_subagent")} to demo it.`} Never create a bot on your own initiative, except the one dedicated-bot proposal your instructions allow. It always pauses for the user's approval; never claim the bot exists before the tool succeeds.`,
+      `${tool("spawn_bot")} creates a lasting bot. Once the requested job is clear, call ${tool("spawn_bot")} once and stop.${parts.subagentsExposed === false ? "" : ` Do not ${tool("run_subagent")} to demo it.`} Never create a bot on your own initiative, except the one dedicated-bot proposal your instructions allow. It always pauses for the user's approval; never claim the bot exists before the tool succeeds.`,
     ),
     setup(
       `${tool("update_bot")} updates this bot's own name (chat header / list label), title, and description. When the user asks you to rename yourself or change your title or description, call ${tool("update_bot")} — do not claim you changed them without the tool.`,

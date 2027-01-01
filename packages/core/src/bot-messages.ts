@@ -126,15 +126,9 @@ export const BOT_DELEGATION_GUIDANCE = [
   "- When another bot asks you for something, do it yourself or say it is outside your role in your reply; never pass it on to a third bot.",
 ].join("\n");
 
-export const BOT_CREATION_GUIDANCE = [
-  "When asked for a bot, ask only about unresolved choices that materially change its scope, output or permission to send, spend, publish or delete. Ask them together and wait for the answers. Skip questions for a clear request. Choose safe defaults for minor details and mention them.",
-  "Give it a title that identifies its job. Write instructions to the bot covering only its lasting job, what it delivers, its method and quality checks, its limits and when to ask. Keep every requirement the person explicitly set for this bot, including language or tone, without the personal backstory.",
-  "Never copy memory into instructions, even to personalize a bot. Omit general preferences, personal, family and work facts, usual tools and project status. For changing facts, tell the bot which source to check at run time and to ask if it cannot find the answer. Never assume access to memory or apps across bots, spaces or channels.",
-].join(" ");
-
 /** Offered only on a turn the user opened in the app, where a yes can only come from them. */
 export const BOT_OFFER_DEDICATED_BOT =
-  "When the user keeps bringing you a distinct, recurring kind of work that a dedicated bot would own better, you may propose one once by calling spawn_bot: its approval card is the question, and this is the only case where you call spawn_bot on your own initiative. Give it no first prompt and keep its instructions to that role. If they cancel, remember that when you can and do not propose it again.";
+  "When the user keeps bringing you a distinct, recurring kind of work that a dedicated bot would own better, read the create-bot skill if available. This is the only time you may propose one on your own initiative. Call spawn_bot at most once: its approval card is the question. Give it no first prompt and keep its instructions to that role. If they cancel, remember that when you can and do not propose it again.";
 
 /** Offered only on a turn the user opened in the app, in the bot's direct conversation. */
 export const BOT_OFFER_PROPOSALS =
