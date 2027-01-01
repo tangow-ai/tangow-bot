@@ -141,7 +141,7 @@ msgid "{0, plural, one {# compaction} other {# compactions}} · {1} in · {2} ou
 msgstr "{0, plural, one {# compaction} other {# compactions}} · {1} in · {2} out / compaction"
 
 #. placeholder {0}: group.entries.length
-#: src/pages/ProvidersSettings.tsx:224
+#: src/pages/ProvidersSettings.tsx:228
 msgid "{0, plural, one {# model} other {# models}}"
 msgstr "{0, plural, one {# model} other {# models}}"
 
@@ -287,7 +287,7 @@ msgstr "{botName}’s computer"
 msgid "{count} · next {next}"
 msgstr "{count} · next {next}"
 
-#: src/components/ask/QuestionCard.tsx:248
+#: src/components/ask/QuestionCard.tsx:244
 msgid "{count} more"
 msgstr "{count} more"
 
@@ -327,7 +327,7 @@ msgstr "{name} failed"
 msgid "{name} finished"
 msgstr "{name} finished"
 
-#: src/pages/shell/voice-pill.tsx:97
+#: src/pages/shell/voice-pill.tsx:111
 msgid "{name} is waiting for you"
 msgstr "{name} is waiting for you"
 
@@ -439,7 +439,7 @@ msgid "Access token"
 msgstr "Access token"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/SettingsOverlay.tsx:102
+#: src/pages/SettingsOverlay.tsx:109
 msgid "Account"
 msgstr "Account"
 
@@ -466,7 +466,7 @@ msgstr "Action confirmations"
 #: src/pages/bot-page/BotPage.tsx:354
 #: src/pages/BotContextMenu.tsx:152
 #: src/pages/custom-apps/CustomApps.tsx:307
-#: src/pages/shell/shell-overlays.tsx:470
+#: src/pages/shell/shell-overlays.tsx:471
 msgid "Actions for {0}"
 msgstr "Actions for {0}"
 
@@ -648,7 +648,7 @@ msgstr "Always allowed"
 msgid "Another app uses {combo}"
 msgstr "Another app uses {combo}"
 
-#: src/components/ask/QuestionCard.tsx:313
+#: src/components/ask/QuestionCard.tsx:309
 msgid "Answer"
 msgstr "Answer"
 
@@ -670,7 +670,7 @@ msgstr "Answered: {0}"
 msgid "Answered: {answer}"
 msgstr "Answered: {answer}"
 
-#: src/pages/model-settings/use-model-settings.ts:142
+#: src/pages/model-settings/use-model-settings.ts:143
 msgid "Anthropic API key"
 msgstr "Anthropic API key"
 
@@ -685,8 +685,8 @@ msgstr "API is back, but the update did not finish. Check the host logs."
 #: src/pages/model-settings/model-detail.tsx:263
 #: src/pages/onboarding-integrations.tsx:148
 #: src/pages/Onboarding.tsx:342
-#: src/pages/ProvidersSettings.tsx:304
-#: src/pages/VoicePage.tsx:189
+#: src/pages/ProvidersSettings.tsx:308
+#: src/pages/VoicePage.tsx:203
 msgid "API key"
 msgstr "API key"
 
@@ -725,7 +725,7 @@ msgstr "Approve this server to let your agent use its tools."
 msgid "Apps"
 msgstr "Apps"
 
-#: src/pages/SettingsOverlay.tsx:153
+#: src/pages/SettingsOverlay.tsx:175
 msgid "Apps read at night"
 msgstr "Apps read at night"
 
@@ -834,8 +834,8 @@ msgid "Attachment"
 msgstr "Attachment"
 
 #: src/pages/Onboarding.tsx:473
-#: src/pages/ProvidersSettings.tsx:377
-#: src/pages/ProvidersSettings.tsx:378
+#: src/pages/ProvidersSettings.tsx:381
+#: src/pages/ProvidersSettings.tsx:382
 msgid "Authorization code"
 msgstr "Authorization code"
 
@@ -881,7 +881,7 @@ msgstr "Available when {0} is idle"
 
 #: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
-#: src/pages/SettingsOverlay.tsx:343
+#: src/pages/SettingsOverlay.tsx:365
 #: src/pages/shell/thread-header.tsx:96
 msgid "Back"
 msgstr "Back"
@@ -890,8 +890,8 @@ msgstr "Back"
 msgid "Back to all usage"
 msgstr "Back to all usage"
 
-#: src/pages/SettingsOverlay.tsx:287
-#: src/pages/SettingsOverlay.tsx:343
+#: src/pages/SettingsOverlay.tsx:309
+#: src/pages/SettingsOverlay.tsx:365
 msgid "Back to Memory"
 msgstr "Back to Memory"
 
@@ -913,7 +913,7 @@ msgstr "Bcc"
 msgid "Beanies"
 msgstr "Beanies"
 
-#: src/pages/model-settings/use-model-settings.ts:143
+#: src/pages/model-settings/use-model-settings.ts:144
 msgid "Billed to your Anthropic account."
 msgstr "Billed to your Anthropic account."
 
@@ -965,7 +965,7 @@ msgid "Bot screen preview"
 msgstr "Bot screen preview"
 
 #: src/pages/shell/composer-pickers.tsx:247
-#: src/pages/shell/shell-overlays.tsx:220
+#: src/pages/shell/shell-overlays.tsx:221
 #: src/pages/shell/thread-header.tsx:202
 #: src/pages/shell/thread-header.tsx:203
 msgid "Bot settings"
@@ -1029,7 +1029,7 @@ msgstr "Can't reach the server."
 #: src/pages/MemoryLines.tsx:368
 #: src/pages/Onboarding.tsx:401
 #: src/pages/Onboarding.tsx:434
-#: src/pages/ProvidersSettings.tsx:386
+#: src/pages/ProvidersSettings.tsx:390
 #: src/pages/shell/dialogs.tsx:91
 #: src/pages/shell/dialogs.tsx:202
 #: src/pages/shell/dialogs.tsx:266
@@ -1072,7 +1072,7 @@ msgid "Cc"
 msgstr "Cc"
 
 #: src/pages/shell/dialogs.tsx:326
-#: src/pages/shell/shell-overlays.tsx:499
+#: src/pages/shell/shell-overlays.tsx:500
 msgid "Change icon"
 msgstr "Change icon"
 
@@ -1148,13 +1148,17 @@ msgstr "Checking…"
 msgid "Checkout has local changes. Clean it before updating."
 msgstr "Checkout has local changes. Clean it before updating."
 
-#: src/pages/VoicePage.tsx:144
+#: src/pages/VoicePage.tsx:147
 msgid "Choose"
 msgstr "Choose"
 
 #: src/pages/MessagingSettingsOverlay.tsx:174
 msgid "Choose a bot…"
 msgstr "Choose a bot…"
+
+#: src/pages/VoicePage.tsx:194
+msgid "Choose a service to talk to {botName}"
+msgstr "Choose a service to talk to {botName}"
 
 #: src/pages/OAuthSpace.tsx:58
 msgid "Choose a space"
@@ -1169,7 +1173,7 @@ msgid "Claude can't reach this server over the internet."
 msgstr "Claude can't reach this server over the internet."
 
 #: src/pages/Onboarding.tsx:451
-#: src/pages/ProvidersSettings.tsx:105
+#: src/pages/ProvidersSettings.tsx:108
 msgid "Claude subscription"
 msgstr "Claude subscription"
 
@@ -1236,7 +1240,7 @@ msgstr "Close image preview"
 msgid "Close integrations"
 msgstr "Close integrations"
 
-#: src/pages/SettingsOverlay.tsx:168
+#: src/pages/SettingsOverlay.tsx:190
 msgid "Close memory settings"
 msgstr "Close memory settings"
 
@@ -1244,7 +1248,7 @@ msgstr "Close memory settings"
 msgid "Close messaging settings"
 msgstr "Close messaging settings"
 
-#: src/pages/SettingsOverlay.tsx:166
+#: src/pages/SettingsOverlay.tsx:188
 msgid "Close model settings"
 msgstr "Close model settings"
 
@@ -1261,11 +1265,11 @@ msgstr "Close preview"
 msgid "Close skills"
 msgstr "Close skills"
 
-#: src/pages/SettingsOverlay.tsx:171
+#: src/pages/SettingsOverlay.tsx:193
 msgid "Close user settings"
 msgstr "Close user settings"
 
-#: src/pages/SettingsOverlay.tsx:170
+#: src/pages/SettingsOverlay.tsx:192
 msgid "Close voice settings"
 msgstr "Close voice settings"
 
@@ -1357,7 +1361,7 @@ msgstr "Confirm password"
 #: src/pages/DecisionModelSettingsPanel.tsx:178
 #: src/pages/onboarding-integrations.tsx:118
 #: src/pages/onboarding-integrations.tsx:139
-#: src/pages/ProvidersSettings.tsx:326
+#: src/pages/ProvidersSettings.tsx:330
 msgid "Connect"
 msgstr "Connect"
 
@@ -1389,22 +1393,22 @@ msgstr "Connect MCP server “{name}”"
 #: src/pages/ExternalAgentsSettings.tsx:319
 #: src/pages/McpOAuthCallback.tsx:54
 #: src/pages/onboarding-integrations.tsx:135
-#: src/pages/ProvidersSettings.tsx:196
-#: src/pages/ProvidersSettings.tsx:234
-#: src/pages/ProvidersSettings.tsx:280
+#: src/pages/ProvidersSettings.tsx:200
+#: src/pages/ProvidersSettings.tsx:238
+#: src/pages/ProvidersSettings.tsx:284
 #: src/pages/shell/message-cards.tsx:193
 msgid "Connected"
 msgstr "Connected"
 
 #. placeholder {0}: selectedVoice.name
-#: src/pages/ProvidersSettings.tsx:124
+#: src/pages/ProvidersSettings.tsx:127
 msgid "Connected {0}."
 msgstr "Connected {0}."
 
 #. placeholder {0}: selected.label
 #. placeholder {0}: selectedLabelRef.current ?? "this model"
 #: src/pages/model-settings/use-model-settings.ts:80
-#: src/pages/model-settings/use-model-settings.ts:311
+#: src/pages/model-settings/use-model-settings.ts:312
 msgid "Connected and using {0}."
 msgstr "Connected and using {0}."
 
@@ -1417,7 +1421,7 @@ msgstr "Connected. Its tools are available from your next message."
 #: src/pages/DecisionModelSettingsPanel.tsx:178
 #: src/pages/onboarding-integrations.tsx:106
 #: src/pages/Onboarding.tsx:375
-#: src/pages/ProvidersSettings.tsx:322
+#: src/pages/ProvidersSettings.tsx:326
 #: src/pages/shell/message-cards.tsx:295
 #: src/pages/shell/screen-frame.tsx:34
 msgid "Connecting…"
@@ -1508,7 +1512,7 @@ msgid "Could not change password"
 msgstr "Could not change password"
 
 #: src/pages/model-settings/routing-settings.tsx:31
-#: src/pages/model-settings/use-model-settings.ts:237
+#: src/pages/model-settings/use-model-settings.ts:238
 msgid "Could not change the default model"
 msgstr "Could not change the default model"
 
@@ -1545,11 +1549,11 @@ msgstr "Could not connect"
 msgid "Could not connect OpenRouter"
 msgstr "Could not connect OpenRouter"
 
-#: src/pages/model-settings/use-model-settings.ts:314
+#: src/pages/model-settings/use-model-settings.ts:315
 msgid "Could not connect this provider"
 msgstr "Could not connect this provider"
 
-#: src/pages/ProvidersSettings.tsx:126
+#: src/pages/ProvidersSettings.tsx:130
 msgid "Could not connect this voice provider"
 msgstr "Could not connect this voice provider"
 
@@ -1608,7 +1612,7 @@ msgstr "Could not delete space"
 msgid "Could not disconnect OpenRouter"
 msgstr "Could not disconnect OpenRouter"
 
-#: src/pages/ProvidersSettings.tsx:142
+#: src/pages/ProvidersSettings.tsx:146
 msgid "Could not disconnect this voice provider"
 msgstr "Could not disconnect this voice provider"
 
@@ -1689,7 +1693,7 @@ msgstr "Could not load decision model settings"
 msgid "Could not load integrations"
 msgstr "Could not load integrations"
 
-#: src/pages/model-settings/use-model-settings.ts:133
+#: src/pages/model-settings/use-model-settings.ts:134
 #: src/pages/ModelSettingsPanel.tsx:22
 msgid "Could not load model settings"
 msgstr "Could not load model settings"
@@ -1721,7 +1725,7 @@ msgstr "Could not load this file."
 msgid "Could not load update status"
 msgstr "Could not load update status"
 
-#: src/pages/ProvidersSettings.tsx:100
+#: src/pages/ProvidersSettings.tsx:103
 #: src/pages/SpeechServices.tsx:42
 #: src/pages/SpeechServices.tsx:58
 msgid "Could not load voice settings"
@@ -1737,7 +1741,7 @@ msgstr "Could not open your bot"
 msgid "Could not reach the server"
 msgstr "Could not reach the server"
 
-#: src/pages/model-settings/use-model-settings.ts:223
+#: src/pages/model-settings/use-model-settings.ts:224
 #: src/pages/Onboarding.tsx:223
 msgid "Could not reach this model server"
 msgstr "Could not reach this model server"
@@ -1788,7 +1792,7 @@ msgstr "Could not run routine"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
-#: src/pages/VoicePage.tsx:83
+#: src/pages/VoicePage.tsx:85
 msgid "Could not save"
 msgstr "Could not save"
 
@@ -2197,8 +2201,8 @@ msgid "Dictating"
 msgstr "Dictating"
 
 #: src/components/VoiceProviderUses.tsx:7
-#: src/pages/SettingsOverlay.tsx:157
-#: src/pages/VoicePage.tsx:164
+#: src/pages/SettingsOverlay.tsx:179
+#: src/pages/VoicePage.tsx:167
 msgid "Dictation and read aloud"
 msgstr "Dictation and read aloud"
 
@@ -2208,7 +2212,7 @@ msgid "Direct MCP"
 msgstr "Direct MCP"
 
 #: src/pages/BotContextMenu.tsx:115
-#: src/pages/shell/shell-overlays.tsx:470
+#: src/pages/shell/shell-overlays.tsx:471
 #: src/pages/shell/use-sidebar-state.ts:136
 msgid "Direct messages"
 msgstr "Direct messages"
@@ -2229,13 +2233,13 @@ msgstr "Discarded"
 
 #: src/pages/custom-apps/CustomApps.tsx:327
 #: src/pages/DecisionModelSettingsPanel.tsx:113
-#: src/pages/ProvidersSettings.tsx:339
-#: src/pages/ProvidersSettings.tsx:398
+#: src/pages/ProvidersSettings.tsx:343
+#: src/pages/ProvidersSettings.tsx:402
 msgid "Disconnect"
 msgstr "Disconnect"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:113
-#: src/pages/ProvidersSettings.tsx:337
+#: src/pages/ProvidersSettings.tsx:341
 msgid "Disconnecting…"
 msgstr "Disconnecting…"
 
@@ -2302,7 +2306,7 @@ msgstr "Downloading…"
 msgid "Draft skill"
 msgstr "Draft skill"
 
-#: src/pages/shell/shell-main.tsx:185
+#: src/pages/shell/shell-main.tsx:196
 msgid "Drop files to attach"
 msgstr "Drop files to attach"
 
@@ -2337,7 +2341,7 @@ msgstr "Edit and resend"
 msgid "Edit message"
 msgstr "Edit message"
 
-#: src/pages/shell/shell-overlays.tsx:220
+#: src/pages/shell/shell-overlays.tsx:221
 msgid "Edit Profile"
 msgstr "Edit Profile"
 
@@ -2368,7 +2372,7 @@ msgstr "Email"
 msgid "Emails to invite"
 msgstr "Emails to invite"
 
-#: src/pages/shell/voice-pill.tsx:178
+#: src/pages/shell/voice-pill.tsx:207
 msgid "End voice"
 msgstr "End voice"
 
@@ -2376,15 +2380,15 @@ msgstr "End voice"
 msgid "Engage when... Ignore..."
 msgstr "Engage when... Ignore..."
 
-#: src/pages/model-settings/use-model-settings.ts:271
+#: src/pages/model-settings/use-model-settings.ts:272
 msgid "Enter a whole number from 1 to {MAX_MODEL_CONTEXT_WINDOW} for the context limit."
 msgstr "Enter a whole number from 1 to {MAX_MODEL_CONTEXT_WINDOW} for the context limit."
 
-#: src/pages/model-settings/use-model-settings.ts:264
+#: src/pages/model-settings/use-model-settings.ts:265
 msgid "Enter a whole number from 1 to {MAX_MODEL_MAX_TOKENS} for maximum output tokens."
 msgstr "Enter a whole number from 1 to {MAX_MODEL_MAX_TOKENS} for maximum output tokens."
 
-#: src/pages/model-settings/use-model-settings.ts:255
+#: src/pages/model-settings/use-model-settings.ts:256
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "Enter a whole number from 1 to 1000 for the image limit."
 
@@ -2637,7 +2641,7 @@ msgstr "Hear a sample"
 msgid "Hi, this is how I'll sound when I read replies out loud."
 msgstr "Hi, this is how I'll sound when I read replies out loud."
 
-#: src/pages/shell/shell-overlays.tsx:522
+#: src/pages/shell/shell-overlays.tsx:523
 msgid "Hide direct messages"
 msgstr "Hide direct messages"
 
@@ -2720,7 +2724,7 @@ msgstr "Image {n} of {total}, from {sender}"
 msgid "Image, from {sender}"
 msgstr "Image, from {sender}"
 
-#: src/pages/shell/shell-main.tsx:188
+#: src/pages/shell/shell-main.tsx:199
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 
@@ -2823,7 +2827,7 @@ msgstr "Knowledge"
 msgid "Language"
 msgstr "Language"
 
-#: src/components/ask/QuestionCard.tsx:249
+#: src/components/ask/QuestionCard.tsx:245
 msgid "Last one"
 msgstr "Last one"
 
@@ -3144,12 +3148,12 @@ msgstr "Model options"
 msgid "Model spend uses your provider keys."
 msgstr "Model spend uses your provider keys."
 
-#: src/pages/model-settings/use-model-settings.ts:235
+#: src/pages/model-settings/use-model-settings.ts:236
 msgid "Model updated."
 msgstr "Model updated."
 
-#: src/pages/ProvidersSettings.tsx:174
-#: src/pages/ProvidersSettings.tsx:176
+#: src/pages/ProvidersSettings.tsx:178
+#: src/pages/ProvidersSettings.tsx:180
 #: src/pages/settings-sections.ts:42
 #: src/pages/usage-settings.tsx:69
 msgid "Models"
@@ -3184,7 +3188,7 @@ msgstr "Move them to your shared memory."
 msgid "Move to"
 msgstr "Move to"
 
-#: src/pages/shell/voice-pill.tsx:156
+#: src/pages/shell/voice-pill.tsx:184
 msgid "Mute microphone"
 msgstr "Mute microphone"
 
@@ -3273,8 +3277,8 @@ msgstr "New skill"
 msgid "New space"
 msgstr "New space"
 
-#: src/components/ask/QuestionCard.tsx:209
-#: src/components/ask/QuestionCard.tsx:310
+#: src/components/ask/QuestionCard.tsx:205
+#: src/components/ask/QuestionCard.tsx:306
 msgid "Next"
 msgstr "Next"
 
@@ -3310,7 +3314,7 @@ msgstr "No chat apps linked yet."
 msgid "No computers"
 msgstr "No computers"
 
-#: src/pages/ProvidersSettings.tsx:241
+#: src/pages/ProvidersSettings.tsx:245
 msgid "No connections found."
 msgstr "No connections found."
 
@@ -3388,7 +3392,7 @@ msgstr "No trigger"
 msgid "No usage in this period."
 msgstr "No usage in this period."
 
-#: src/pages/shell/shell-main.tsx:210
+#: src/pages/shell/shell-main.tsx:221
 msgid "Nobody works here. Yet."
 msgstr "Nobody works here. Yet."
 
@@ -3475,7 +3479,7 @@ msgstr "on the 1st at {0}"
 msgid "One-time"
 msgstr "One-time"
 
-#: src/pages/shell/shell-overlays.tsx:381
+#: src/pages/shell/shell-overlays.tsx:382
 msgid "Only empty spaces can be deleted. Delete its bots and channels first."
 msgstr "Only empty spaces can be deleted. Delete its bots and channels first."
 
@@ -3569,7 +3573,7 @@ msgstr "Or paste an API key"
 msgid "Other"
 msgstr "Other"
 
-#: src/components/ask/QuestionCard.tsx:313
+#: src/components/ask/QuestionCard.tsx:309
 msgid "Other answer"
 msgstr "Other answer"
 
@@ -3578,8 +3582,8 @@ msgstr "Other answer"
 msgid "Other model…"
 msgstr "Other model…"
 
-#: src/components/ask/QuestionCard.tsx:314
-#: src/components/ask/QuestionCard.tsx:326
+#: src/components/ask/QuestionCard.tsx:310
+#: src/components/ask/QuestionCard.tsx:322
 msgid "Other…"
 msgstr "Other…"
 
@@ -3617,7 +3621,7 @@ msgstr "Password updated"
 msgid "Passwords do not match"
 msgstr "Passwords do not match"
 
-#: src/pages/ProvidersSettings.tsx:312
+#: src/pages/ProvidersSettings.tsx:316
 msgid "Paste a replacement key"
 msgstr "Paste a replacement key"
 
@@ -3629,7 +3633,7 @@ msgstr "Paste an app's MCP URL to give it to your agents."
 msgid "Paste the OpenAI-compatible address from your server. Tangow adds /v1 if needed."
 msgstr "Paste the OpenAI-compatible address from your server. Tangow adds /v1 if needed."
 
-#: src/pages/ProvidersSettings.tsx:312
+#: src/pages/ProvidersSettings.tsx:316
 msgid "Paste your API key"
 msgstr "Paste your API key"
 
@@ -3747,19 +3751,19 @@ msgstr "read-only"
 msgid "Reasoning effort"
 msgstr "Reasoning effort"
 
-#: src/components/ask/QuestionCard.tsx:164
-#: src/pages/VoicePage.tsx:200
+#: src/components/ask/QuestionCard.tsx:160
+#: src/pages/VoicePage.tsx:214
 msgid "Recommended"
 msgstr "Recommended"
 
-#: src/components/ask/QuestionCard.tsx:164
+#: src/components/ask/QuestionCard.tsx:160
 msgid "Recommended · {description}"
 msgstr "Recommended · {description}"
 
 #: src/pages/custom-apps/CustomApps.tsx:365
-#: src/pages/ProvidersSettings.tsx:200
-#: src/pages/ProvidersSettings.tsx:230
-#: src/pages/VoicePage.tsx:130
+#: src/pages/ProvidersSettings.tsx:204
+#: src/pages/ProvidersSettings.tsx:234
+#: src/pages/VoicePage.tsx:133
 msgid "Reconnect"
 msgstr "Reconnect"
 
@@ -3920,7 +3924,7 @@ msgstr "Removing…"
 
 #: src/pages/BotContextMenu.tsx:126
 #: src/pages/shell/dialogs.tsx:249
-#: src/pages/shell/shell-overlays.tsx:487
+#: src/pages/shell/shell-overlays.tsx:488
 msgid "Rename section"
 msgstr "Rename section"
 
@@ -3934,7 +3938,7 @@ msgstr "Reopen"
 msgid "Replace API key"
 msgstr "Replace API key"
 
-#: src/pages/ProvidersSettings.tsx:324
+#: src/pages/ProvidersSettings.tsx:328
 msgid "Replace key"
 msgstr "Replace key"
 
@@ -4028,7 +4032,7 @@ msgstr "Restoring your workspace"
 msgid "Result"
 msgstr "Result"
 
-#: src/pages/shell/voice-pill.tsx:147
+#: src/pages/shell/voice-pill.tsx:175
 msgid "Resume"
 msgstr "Resume"
 
@@ -4199,7 +4203,7 @@ msgid "Saved, but list refresh failed"
 msgstr "Saved, but list refresh failed"
 
 #: src/pages/model-settings/use-model-settings.ts:79
-#: src/pages/model-settings/use-model-settings.ts:310
+#: src/pages/model-settings/use-model-settings.ts:311
 msgid "Saved."
 msgstr "Saved."
 
@@ -4244,8 +4248,8 @@ msgstr "Search apps"
 msgid "Search bots, chats, settings"
 msgstr "Search bots, chats, settings"
 
-#: src/pages/ProvidersSettings.tsx:164
-#: src/pages/ProvidersSettings.tsx:170
+#: src/pages/ProvidersSettings.tsx:168
+#: src/pages/ProvidersSettings.tsx:174
 msgid "Search connections"
 msgstr "Search connections"
 
@@ -4270,8 +4274,8 @@ msgstr "Searching…"
 msgid "Section"
 msgstr "Section"
 
-#: src/components/ask/QuestionCard.tsx:209
-#: src/components/ask/QuestionCard.tsx:310
+#: src/components/ask/QuestionCard.tsx:205
+#: src/components/ask/QuestionCard.tsx:306
 #: src/components/DraftCard.tsx:329
 #: src/pages/shell/composer.tsx:527
 msgid "Send"
@@ -4341,10 +4345,10 @@ msgstr "Set up"
 #: src/pages/bot-page/BotPage.tsx:104
 #: src/pages/ExternalAgentsSettings.tsx:135
 #: src/pages/MessagingSettingsOverlay.tsx:379
-#: src/pages/SettingsOverlay.tsx:162
-#: src/pages/SettingsOverlay.tsx:236
-#: src/pages/SettingsOverlay.tsx:287
-#: src/pages/SettingsOverlay.tsx:321
+#: src/pages/SettingsOverlay.tsx:184
+#: src/pages/SettingsOverlay.tsx:258
+#: src/pages/SettingsOverlay.tsx:309
+#: src/pages/SettingsOverlay.tsx:343
 #: src/pages/shell/command-palette.tsx:281
 #: src/pages/shell/user-menu.tsx:63
 #: src/pages/shell/user-menu.tsx:70
@@ -4390,7 +4394,7 @@ msgstr "Show agent steps and run logs."
 msgid "Show all {count}"
 msgstr "Show all {count}"
 
-#: src/pages/shell/shell-overlays.tsx:523
+#: src/pages/shell/shell-overlays.tsx:524
 msgid "Show direct messages"
 msgstr "Show direct messages"
 
@@ -4424,7 +4428,7 @@ msgstr "Show password"
 #: src/pages/model-settings/subscription-sign-in.tsx:101
 #: src/pages/Onboarding.tsx:150
 #: src/pages/Onboarding.tsx:398
-#: src/pages/ProvidersSettings.tsx:398
+#: src/pages/ProvidersSettings.tsx:402
 #: src/pages/Welcome.tsx:33
 msgid "Sign in"
 msgstr "Sign in"
@@ -4473,14 +4477,14 @@ msgstr "Skills"
 msgid "Skills this bot can use"
 msgstr "Skills this bot can use"
 
-#: src/components/ask/QuestionCard.tsx:198
+#: src/components/ask/QuestionCard.tsx:194
 #: src/components/integrations/IntegrationSetup.tsx:244
 #: src/pages/shell/side-panel.tsx:504
 msgid "Skip"
 msgstr "Skip"
 
 #: src/components/ask/AskSettled.tsx:20
-#: src/components/ask/QuestionCard.tsx:221
+#: src/components/ask/QuestionCard.tsx:217
 msgid "Skipped"
 msgstr "Skipped"
 
@@ -4584,11 +4588,11 @@ msgstr "Subject"
 #: src/pages/model-settings/subscription-sign-in.tsx:62
 #: src/pages/Onboarding.tsx:394
 #: src/pages/Onboarding.tsx:418
-#: src/pages/ProvidersSettings.tsx:383
+#: src/pages/ProvidersSettings.tsx:387
 msgid "Submit"
 msgstr "Submit"
 
-#: src/pages/VoicePage.tsx:189
+#: src/pages/VoicePage.tsx:203
 msgid "Subscription"
 msgstr "Subscription"
 
@@ -4605,7 +4609,7 @@ msgstr "Supports images"
 msgid "Supports thinking"
 msgstr "Supports thinking"
 
-#: src/pages/SettingsOverlay.tsx:630
+#: src/pages/SettingsOverlay.tsx:658
 msgid "Switch space"
 msgstr "Switch space"
 
@@ -4627,7 +4631,7 @@ msgstr "Take control"
 msgid "Teach a task"
 msgstr "Teach a task"
 
-#: src/pages/shell/shell-main.tsx:304
+#: src/pages/shell/shell-main.tsx:315
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Teaching in progress. Stop teaching before sending a new message."
 
@@ -4787,11 +4791,11 @@ msgstr "Trigger"
 #: src/pages/onboarding-picker.tsx:253
 #: src/pages/Onboarding.tsx:370
 #: src/pages/Onboarding.tsx:643
-#: src/pages/ProvidersSettings.tsx:403
+#: src/pages/ProvidersSettings.tsx:407
 msgid "Try again"
 msgstr "Try again"
 
-#: src/components/ask/QuestionCard.tsx:314
+#: src/components/ask/QuestionCard.tsx:310
 msgid "Type your answer"
 msgstr "Type your answer"
 
@@ -4849,8 +4853,8 @@ msgstr "Update all computers"
 
 #: src/components/ComputerMaintenanceActions.tsx:116
 #: src/components/SoftwareUpdateSection.tsx:260
-#: src/pages/SettingsOverlay.tsx:498
-#: src/pages/SettingsOverlay.tsx:498
+#: src/pages/SettingsOverlay.tsx:526
+#: src/pages/SettingsOverlay.tsx:526
 #: src/pages/shell/computer-preview.tsx:104
 msgid "Update available"
 msgstr "Update available"
@@ -4960,8 +4964,8 @@ msgstr "View, create and update your bots, channels, routines and skills in this
 
 #: src/pages/bot-page/SettingDetails.tsx:235
 #: src/pages/bot-page/SettingDetails.tsx:239
-#: src/pages/ProvidersSettings.tsx:247
-#: src/pages/ProvidersSettings.tsx:249
+#: src/pages/ProvidersSettings.tsx:251
+#: src/pages/ProvidersSettings.tsx:253
 #: src/pages/settings-sections.ts:43
 #: src/pages/shell/composer.tsx:424
 #: src/pages/shell/message-view.tsx:380
@@ -4976,8 +4980,8 @@ msgid "Voice and replies"
 msgstr "Voice and replies"
 
 #: src/components/VoiceProviderUses.tsx:5
-#: src/pages/SettingsOverlay.tsx:156
-#: src/pages/VoicePage.tsx:155
+#: src/pages/SettingsOverlay.tsx:178
+#: src/pages/VoicePage.tsx:158
 msgid "Voice mode"
 msgstr "Voice mode"
 
@@ -5097,7 +5101,7 @@ msgid "Yesterday"
 msgstr "Yesterday"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:293
+#: src/pages/Shell.tsx:296
 #: src/pages/shell/message-view.tsx:509
 #: src/pages/shell/use-composer-draft.ts:47
 msgid "You"
@@ -5146,6 +5150,6 @@ msgstr "Your turn"
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 
-#: src/pages/shell/shell-main.tsx:275
+#: src/pages/shell/shell-main.tsx:286
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "Your voice and {name}’s replies go through {company}."

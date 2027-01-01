@@ -198,6 +198,26 @@ describe("voice mode", () => {
     expect(voice.canOpenLive).toBe(offered);
   });
 
+  it.each([
+    ["your own private bot", {}, true],
+    ["a group", { inGroup: true }, false],
+    ["a bot shared with you", { active: { ...OWN, isOwner: false } }, false],
+    ["a bot you share", { active: { ...OWN, isShared: true } }, false],
+  ])("asks for a missing service or not on %s", async (_where, change, asked) => {
+    await show({ ...change, hidden: true });
+    expect(voice.needsService).toBe(false);
+    status.mockResolvedValue({ live: false });
+    await act(async () => voice.refreshVoiceStatus());
+    await show({ ...change, hidden: false });
+    expect(voice.needsService).toBe(asked);
+  });
+
+  it("asks for no service while the server has not answered", async () => {
+    status.mockReturnValue(new Promise(() => undefined));
+    await show();
+    expect(voice.needsService).toBe(false);
+  });
+
   it("is not offered while the conversation is hidden", async () => {
     await show({ hidden: true });
     expect(voice.canOpenLive).toBe(false);

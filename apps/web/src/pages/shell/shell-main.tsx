@@ -20,6 +20,7 @@ import { ThreadHeader } from "./thread-header";
 import { Transcript } from "./transcript";
 import type { ComposerDraft } from "./use-composer-draft";
 import type { Panels } from "./use-panels";
+import { useRequestedVoice } from "./use-requested-voice";
 import type { Roster } from "./use-roster";
 import type { ShellOverlayState } from "./use-shell-overlays";
 import type { ThreadSend } from "./use-thread-send";
@@ -110,6 +111,17 @@ export function ShellMain({
     transcriptWindow.showLatest();
     voice.openLive(draft.setSendError);
   };
+  useRequestedVoice({
+    request: overlays.voiceRequest,
+    botId: active?.id,
+    canOpen: voice.canOpenLive,
+    onStart: () => {
+      overlays.setVoiceRequest(null);
+      overlays.setSettingsOpen(false);
+      openLiveVoice();
+    },
+    onDrop: () => overlays.setVoiceRequest(null),
+  });
   const [composerDictating, setComposerDictating] = useState(false);
   const { draggingFiles, dropHandlers } = useComposerFileDrop({
     disabled: recording || composerDictating || !(active || activeGroup),
@@ -329,7 +341,13 @@ export function ShellMain({
                 previewLink={send.previewLink}
                 onStop={send.stopRun}
                 dictationTranscribe={Boolean(voiceStatus?.transcribe)}
-                onVoice={voice.canOpenLive ? openLiveVoice : undefined}
+                onVoice={
+                  voice.canOpenLive
+                    ? openLiveVoice
+                    : voice.needsService && active
+                      ? () => overlays.openVoiceSettings(active)
+                      : undefined
+                }
                 voiceOn={voiceOn}
                 composerFocusRef={voice.composerFocusRef}
                 replyTarget={draft.activeReplyTarget}

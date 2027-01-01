@@ -121,6 +121,7 @@ export function ShellOverlays({
   const { renameSectionTarget, setRenameSectionTarget } = overlays;
   const { changeIconSectionTarget, setChangeIconSectionTarget } = overlays;
   const { peerConversation, setPeerConversation } = overlays;
+  const { voiceRequest, setVoiceRequest } = overlays;
   const contextBot =
     botMenu?.kind === "bot" ? bots.find((bot) => bot.id === botMenu.id) : undefined;
   const contextGroup =
@@ -631,6 +632,14 @@ export function ShellOverlays({
             onSwitchSpace={(spaceId, path = "/app") => openSpaceChat(spaceId, path)}
             onSpaceRenamed={() => refreshBots()}
             onVoiceStatusMaybeChanged={voice.refreshVoiceStatus}
+            voiceFor={voiceRequest?.bot.name}
+            onVoiceConnected={async () => {
+              await voice.refreshVoiceStatus(true);
+              setVoiceRequest((current) =>
+                current && current === voiceRequest ? { ...current, connected: true } : current,
+              );
+            }}
+            onVoiceAbandoned={() => setVoiceRequest(null)}
             onClose={() => {
               overlays.setSettingsOpen(false);
               overlays.setSettingsSection(null);
