@@ -215,6 +215,7 @@ async function conversation(
       working = loop.isWorking;
       return loop;
     },
+    { provider: "scripted" },
   );
   await stream.getReader().read();
   function request(id: string, text = "Check my list", turnId = id) {

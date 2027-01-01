@@ -6,6 +6,7 @@ import type { AdapterContext, LiveVoiceSession } from "@tangow/adapter-kit";
 import { LiveVoiceError } from "@tangow/adapter-kit";
 import type {
   Actor,
+  LiveVoiceCause,
   LiveVoiceInput,
   LiveVoiceRelayInput,
   LiveVoiceStreamEvent,
@@ -19,7 +20,8 @@ import type { PrismaClient } from "@tangow/db";
 import { createRepos, IsolationError } from "@tangow/db";
 import { getLogger } from "@tangow/logging";
 import { settleWithTimeout } from "./team-chat-startup.js";
-import { voiceContext } from "./voice.js";
+import type { LiveVoiceConnection } from "./voice.js";
+import { relaysLiveVoice, voiceContext } from "./voice.js";
 import type { voiceLoop } from "./voice-loop.js";
 
 const IDLE_MS = 2 * 60_000;
@@ -27,7 +29,7 @@ const CLOSE_TIMEOUT_MS = 2_000;
 const MAX_UNREAD_MESSAGES = 100;
 type Reason = Extract<LiveVoiceStreamEvent, { type: "ended" }>["reason"];
 type Open = (
-  request: { name: string; sdpOffer: string },
+  request: { voice: LiveVoiceConnection; name: string; sdpOffer: string },
   context: AdapterContext,
 ) => Promise<LiveVoiceSession>;
 type Active = {
@@ -56,11 +58,14 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
     input: LiveVoiceInput,
     signal: AbortSignal,
     bind: ReturnType<typeof voiceLoop>,
-    relays = false,
+    voice: LiveVoiceConnection,
   ) {
     const media = input.sdpOffer.split(/[\r\n]+/).filter((line) => line.startsWith("m="));
     const other = media.map((line) => line.split(" ")[0]).filter((kind) => kind !== "m=audio");
-    if (media.length === other.length || other.join() !== (relays ? "m=application" : ""))
+    if (
+      media.length === other.length ||
+      other.join() !== (relaysLiveVoice(voice.provider) ? "m=application" : "")
+    )
       throw new ORPCError("BAD_REQUEST");
     const bot = await createRepos(prisma).getBot(actor, input.botId);
     if (bot.visibility !== "private" || !bot.thread) throw new IsolationError();
@@ -81,7 +86,7 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
       void stop("abort");
     }
 
-    async function stop(reason: Reason | "cancel" | "abort") {
+    async function stop(reason: Reason | "cancel" | "abort", cause?: LiveVoiceCause) {
       if (controller.signal.aborted) return;
       active.delete(actor.userId);
       signal.removeEventListener("abort", abort);
@@ -91,7 +96,7 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
       clearTimeout(opening);
       controller.abort();
       if (reason !== "cancel") {
-        if (reason !== "abort") output.enqueue({ type: "ended", reason });
+        if (reason !== "abort") output.enqueue({ type: "ended", reason, cause });
         output.close();
       }
       await session?.close().catch(() => undefined);
@@ -110,7 +115,7 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
 
     async function run() {
       try {
-        const request = { name: bot.name, sdpOffer: input.sdpOffer };
+        const request = { voice, name: bot.name, sdpOffer: input.sdpOffer };
         session = await open(request, voiceContext(actor, controller.signal));
       } catch (error) {
         return unopened(error);
@@ -145,9 +150,9 @@ export function createLiveVoiceSessions(prisma: PrismaClient, open: Open) {
 
     function unopened(error?: unknown) {
       if (controller.signal.aborted) return;
-      const status = error instanceof LiveVoiceError ? error.status : undefined;
-      getLogger().warn("live voice could not open", { status });
-      return failed();
+      const { status, kind } = error instanceof LiveVoiceError ? error : new LiveVoiceError();
+      getLogger().warn("live voice could not open", { status, cause: kind });
+      return stop("failure", kind);
     }
 
     return new ReadableStream<LiveVoiceStreamEvent>({

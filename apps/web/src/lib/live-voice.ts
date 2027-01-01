@@ -1,3 +1,4 @@
+import type { LiveVoiceCause } from "@tangow/contracts";
 import { startLiveVoiceDeadline } from "@tangow/core";
 import { relayLiveVoice } from "./live-voice-relay";
 import { rpc } from "./rpc";
@@ -5,7 +6,13 @@ import { rpc } from "./rpc";
 const ICE_GATHERING_LIMIT_MS = 1_000;
 const BAR_BINS = [4, 2, 1, 3, 5];
 
-type LiveVoiceEnd = { reason: "lost" } | { reason: "microphone"; message: string };
+type LiveVoiceEnd =
+  | {
+      reason: "lost";
+      /** Why the server could not open the voice. Missing when it opened, or when nobody knows. */
+      cause?: LiveVoiceCause;
+    }
+  | { reason: "microphone"; message: string };
 
 export function openLiveVoice({
   botId,
@@ -100,7 +107,7 @@ export function openLiveVoice({
       { botId, sdpOffer },
       { signal, context: { spaceId } },
     )) {
-      if (event.type === "ended") return;
+      if (event.type === "ended") return end({ reason: "lost", cause: event.cause });
       deadline.heartbeat();
       if (event.type === "relay") relay?.send(event.message);
       if (event.type !== "ready") continue;

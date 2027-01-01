@@ -238,6 +238,17 @@ describe("live voice session", () => {
     expect(onEnd).toHaveBeenCalledExactlyOnceWith({ reason: "lost" });
   });
 
+  it("says why the server could not open the voice", async () => {
+    const { onEnd } = open();
+    await settle();
+    peer.gathered();
+    await settle();
+    server.enqueue({ type: "ended", reason: "failure", cause: "quota" });
+    await settle();
+    expectReleased();
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ reason: "lost", cause: "quota" });
+  });
+
   it("survives a short network drop", async () => {
     const { onEnd } = await openReady();
     peer.becomes("disconnected");
