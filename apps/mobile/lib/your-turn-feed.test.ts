@@ -1,8 +1,8 @@
 import type { YourTurnItem } from "@tangow/core";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rpc } from "./api.js";
-import type { Answered, Phase } from "./your-turn-feed.js";
-import { answerYourTurn, visibleItems } from "./your-turn-feed.js";
+import type { Answered, CardItem, Phase } from "./your-turn-feed.js";
+import { answerYourTurn, dismissYourTurn, replyYourTurn, visibleItems } from "./your-turn-feed.js";
 
 const card = (entryId: string, createdAt: string) =>
   ({ entryId, createdAt, card: { status: "pending" } }) as unknown as YourTurnItem;
@@ -44,29 +44,55 @@ vi.mock("./api.js", () => ({
   rpc: vi.fn(),
 }));
 
-it("reads the card’s own channel before the answer can trigger a new unread reply", async () => {
-  let finishRead!: () => void;
-  vi.mocked(rpc).mockReturnValueOnce(
-    new Promise<void>((resolve) => {
-      finishRead = resolve;
-    }),
-  );
-  const item = {
-    ...card("ask", "2026-01-01"),
-    runId: "run",
-    botId: "bot",
-    groupId: "channel",
-    spaceId: "away",
-  };
-  const answering = answerYourTurn(item, "yes");
-  await vi.waitFor(() => expect(rpc).toHaveBeenCalledOnce());
-  const options = { requestContext: { spaceId: "away" } };
-  expect(rpc).toHaveBeenCalledWith("threads/markRead", { groupId: "channel" }, options);
-  finishRead();
-  await answering;
-  expect(rpc).toHaveBeenLastCalledWith(
+beforeEach(() => vi.mocked(rpc).mockReset());
+
+const inChannel = {
+  ...(card("ask", "2026-01-01") as CardItem),
+  runId: "run",
+  botId: "bot",
+  groupId: "channel",
+  spaceId: "away",
+};
+
+it.each([
+  [
+    "a card's answer",
+    () => answerYourTurn(inChannel, "yes"),
     "threads/answer",
-    expect.objectContaining({ groupId: "channel" }),
-    options,
-  );
+    { runId: "run", messageId: "ask", answer: "yes" },
+  ],
+  [
+    "a question's reply",
+    () => replyYourTurn(inChannel, "yes"),
+    "threads/send",
+    { replyRequestId: "ask", text: "yes" },
+  ],
+])(
+  "reads the item’s own channel before %s can trigger a new unread reply",
+  async (_name, send, procedure, sent) => {
+    let finishRead!: () => void;
+    vi.mocked(rpc).mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishRead = resolve;
+      }),
+    );
+    const answering = send();
+    await vi.waitFor(() => expect(rpc).toHaveBeenCalledOnce());
+    const options = { requestContext: { spaceId: "away" } };
+    expect(rpc).toHaveBeenCalledWith("threads/markRead", { groupId: "channel" }, options);
+    finishRead();
+    await answering;
+    expect(rpc).toHaveBeenLastCalledWith(procedure, { groupId: "channel", ...sent }, options);
+  },
+);
+
+it("takes a question off in its own channel without marking the channel read", async () => {
+  await dismissYourTurn(inChannel);
+  expect(vi.mocked(rpc).mock.calls).toEqual([
+    [
+      "threads/dismissQuestion",
+      { groupId: "channel", entryId: "ask" },
+      { requestContext: { spaceId: "away" } },
+    ],
+  ]);
 });

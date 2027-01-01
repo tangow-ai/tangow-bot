@@ -5,14 +5,12 @@ import { SessionId } from "@tangow/contracts";
 import { appendedEntries, projectThreadItems } from "@tangow/core";
 import { appendSessionEntryInTransaction, createGroupRepos, createThreadEvents } from "@tangow/db";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { workerFixture } from "../../../packages/adapters/src/worker-fixture.test-support.js";
 import type { RouterDeps } from "./router.js";
 import { createRouter } from "./router.js";
 
-it("projects group history and updates for each person, including a later member", async ({
-  onTestFinished,
-}) => {
+async function setup(onTestFinished: (close: () => Promise<void>) => void) {
   const database = await openPgliteDatabase();
   onTestFinished(() => database.close());
   const { prisma } = database;
@@ -46,9 +44,10 @@ it("projects group history and updates for each person, including a later member
   const router = createRouter({
     prisma,
     events,
+    jobs: { enqueue: vi.fn(async () => undefined), cancel: vi.fn(async () => undefined) },
     sessionLog: new PostgresSessionLog(prisma),
     env: {
-      agentRuntime: "worker",
+      agentRuntime: "scripted",
       sandboxProvider: "fake",
       defaultProvider: "fake",
       defaultModel: "fake-model",
@@ -59,6 +58,138 @@ it("projects group history and updates for each person, including a later member
   const run = await owner.seedRun({ ...bot, threadId }, { status: "completed" });
   const sessionId = SessionId.parse(run.sessionId);
   const step = { sessionId, runId: run.id, botId: bot.id };
+  return {
+    prisma,
+    owner,
+    member,
+    spaceId,
+    bot,
+    groupId,
+    threadId,
+    events,
+    client,
+    run,
+    sessionId,
+    step,
+  };
+}
+
+it("lets each person put away a channel question and a single quoted answer settle it for everyone", async ({
+  onTestFinished,
+}) => {
+  const { prisma, owner, member, groupId, client, step, bot } = await setup(onTestFinished);
+  const question = "Where should the posters go?";
+  const source = await prisma.$transaction((tx) =>
+    appendSessionEntryInTransaction(tx, {
+      ...step,
+      type: "assistant.text",
+      payload: {
+        blocks: [{ kind: "text", text: `They arrive Friday. ${question}` }],
+        yourTurn: { question, context: "They arrive Friday." },
+        toPerson: true,
+        midTurn: true,
+      },
+    }),
+  );
+  const requests = async (userId: string) =>
+    (await client(userId).spaces.list()).spaces
+      .flatMap((space) => space.replyRequests ?? [])
+      .map((r) => r.entryId);
+  expect(await requests(member.userId)).toEqual([]);
+  await prisma.chatGroupPerson.create({ data: { groupId, userId: member.userId } });
+  expect(await requests(owner.userId)).toEqual([source.id]);
+  await client(owner.userId).threads.dismissQuestion({ groupId, entryId: source.id });
+  expect(await requests(owner.userId)).toEqual([]);
+  expect(await requests(member.userId)).toEqual([source.id]);
+  const api = client(member.userId);
+  const reply = { groupId, text: "Reception", replyRequestId: source.id };
+  await api.threads.send(reply);
+  await expect(api.threads.send(reply)).rejects.toMatchObject({ code: "CONFLICT" });
+  expect(await requests(member.userId)).toEqual([]);
+  const { entries } = await api.threads.get({ groupId });
+  expect(entries.filter((entry) => entry.type === "user.message")).toMatchObject([
+    {
+      payload: {
+        replyTo: { entryId: source.id, quote: question },
+        authorId: member.userId,
+        targets: [],
+      },
+    },
+  ]);
+  expect(entries.some((entry) => entry.type === "question.resolved")).toBe(false);
+  expect(await prisma.run.count({ where: { userId: member.userId, botId: bot.id } })).toBe(0);
+}, 60000);
+
+it("keeps a question open across failed replies, and reopens it when its answer is rewound", async ({
+  onTestFinished,
+}) => {
+  const { prisma, owner, client, bot } = await setup(onTestFinished);
+  const api = client(owner.userId);
+  const run = await owner.seedRun(bot, { status: "completed" });
+  const details = { sessionId: SessionId.parse(run.sessionId), botId: bot.id, runId: run.id };
+  const question = "Tuesday or Thursday?";
+  const source = await prisma.$transaction((tx) =>
+    appendSessionEntryInTransaction(tx, {
+      ...details,
+      type: "assistant.text",
+      payload: {
+        blocks: [{ kind: "text", text: question }],
+        yourTurn: { question, options: ["Tuesday", "Thursday"] },
+        toPerson: true,
+        midTurn: true,
+      },
+    }),
+  );
+  const requests = async () =>
+    (await api.spaces.list()).spaces
+      .flatMap((space) => space.replyRequests ?? [])
+      .map((r) => r.entryId);
+  const other = await owner.seedRun(bot, { status: "waiting_input" });
+  await prisma.$transaction((tx) =>
+    appendSessionEntryInTransaction(tx, {
+      ...details,
+      runId: other.id,
+      type: "assistant.ask",
+      payload: { block: { kind: "ask", text: "A different question?" } },
+    }),
+  );
+  const target = { botId: bot.id };
+  const reply = { ...target, replyRequestId: source.id, text: "Tuesday" };
+  await expect(api.threads.send(reply)).rejects.toMatchObject({ code: "CONFLICT" });
+  expect(await requests()).toEqual([source.id]);
+  expect(
+    (await api.threads.get(target)).entries.filter((entry) => entry.type === "user.message"),
+  ).toEqual([]);
+  await prisma.run.update({ where: { id: other.id }, data: { status: "completed" } });
+  await api.threads.send(reply);
+  expect(await requests()).toEqual([]);
+  const answer = (await api.threads.get(target)).entries.find(
+    (entry) => entry.type === "user.message",
+  )!;
+  expect(answer.payload.replyTo).toEqual({ entryId: source.id, quote: question });
+  await api.threads.rewind({ ...target, messageId: answer.id });
+  expect(await requests()).toEqual([source.id]);
+  await api.threads.clear(target);
+  expect(await requests()).toEqual([]);
+}, 60000);
+
+it("projects group history and updates for each person, including a later member", async ({
+  onTestFinished,
+}) => {
+  const {
+    prisma,
+    owner,
+    member,
+    spaceId,
+    bot,
+    groupId,
+    threadId,
+    events,
+    client,
+    run,
+    sessionId,
+    step,
+  } = await setup(onTestFinished);
   const event = { spaceId, threadId, runId: run.id, botId: bot.id };
   const effectId = "approval";
   const proposed = { argument: "initial" };

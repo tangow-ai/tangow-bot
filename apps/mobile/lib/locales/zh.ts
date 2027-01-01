@@ -149,6 +149,7 @@ export const ZH_MESSAGES: Record<string, string> = {
   Dismiss: "关闭",
   "Could not save this choice": "无法保存此选择",
   "Could not dismiss": "无法关闭",
+  "Could not remove": "无法移除",
   "Getting ready": "正在准备",
   "Connecting…": "正在连接…",
   Reconnecting: "正在重新连接",

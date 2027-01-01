@@ -59,7 +59,8 @@ export function createAgentTextPolicy(options: TextPolicyOptions) {
       if (options.runRecap) privateFinalText = hasToolCalls ? undefined : messageText;
 
       // An update sent before more tool work did not deliver what that work found.
-      if (hasToolCalls) messagedUser = toolCallNames.includes("message_user");
+      if (toolCallNames.some((name) => name !== "resolve_question"))
+        messagedUser = toolCallNames.includes("message_user");
       if (options.freeTextIsPrivate) {
         toolCallsSinceContact = toolCallNames.some((name) => USER_CONTACT_TOOLS.has(name))
           ? 0
@@ -83,8 +84,12 @@ export function createAgentTextPolicy(options: TextPolicyOptions) {
 
       // Text in a turn that also contains a tool call is narration, not a final
       // response. Keep the run alive until a later text-only turn answers the user,
-      // or a turn that only messages the user, which already delivered the answer.
-      if (toolCallNames.length > 0 && toolCallNames.every((name) => name === "message_user")) {
+      // or a chat turn that delivered its answer. A routine still owes its report.
+      if (
+        options.freeTextIsPrivate &&
+        hasToolCalls &&
+        toolCallNames.every((name) => name === "message_user" || name === "resolve_question")
+      ) {
         toolWorkPendingFinal = false;
         silentToolContinuations = 0;
       } else if (hasToolCalls && hasToolResults && !paused) {

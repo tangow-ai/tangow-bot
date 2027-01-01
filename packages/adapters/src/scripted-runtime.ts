@@ -64,8 +64,9 @@ export class ScriptedAgentRuntime implements AgentRuntime {
       // executionIds — delivery keys and effect replays key off this value.
       let toolCallSeq = 0;
       // Text after the run's last tool call, ask or takeover is its reply, which a model sends
-      // with message_user when the run offers it; earlier text is private narration.
-      const sendsReply = request.tools.some((tool) => tool.name === "message_user");
+      // with message_user in chat. Routines keep their report in the final reply.
+      const sendsReply =
+        request.freeTextIsPrivate ?? request.tools.some((tool) => tool.name === "message_user");
       const lastInterrupt = script.findLastIndex((turn) =>
         Boolean(turn.toolCalls?.length || turn.ask || turn.takeover),
       );
