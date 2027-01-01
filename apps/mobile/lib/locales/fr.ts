@@ -733,6 +733,7 @@ export const FR_MESSAGES: Record<string, string> = {
   Dismiss: "Ignorer",
   "Could not save this choice": "Impossible d'enregistrer ce choix",
   "Could not dismiss": "Impossible d'ignorer",
+  "Could not remove": "Impossible de retirer",
   "Continue in Background": "Continuer en arrière-plan",
   Discarded: "Abandonné",
   Undo: "Annuler",

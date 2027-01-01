@@ -744,6 +744,33 @@ describe("session log writers", () => {
     },
   );
 
+  it("keeps a routine’s question in the main conversation where a reply can quote it", async () => {
+    const { prisma } = database;
+    const owner = await seedBot(prisma, "Delivery");
+    const { run, routineSessionId } = await routineRun(prisma, owner, "Delivery check");
+    const id = randomUUID();
+    const question = "Where should I send the package?";
+    await prisma.$transaction((tx) =>
+      appendRunBlocksInTransaction(
+        tx,
+        {
+          id,
+          runId: run.id,
+          botId: owner.bot.id,
+          toPerson: true,
+          midTurn: true,
+          yourTurn: { question },
+        },
+        [{ kind: "text", text: question }],
+      ),
+    );
+    expect((await log.readTail(owner.sessionId)).at(-1)).toMatchObject({
+      id,
+      type: "assistant.text",
+      payload: { yourTurn: { question }, originSessionId: routineSessionId },
+    });
+  });
+
   it("shows the card of a peer run the thread hides", async () => {
     const { prisma } = database;
     const ida = await seedBot(prisma, "Ida");

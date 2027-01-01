@@ -117,7 +117,7 @@ function listener(requests: Request[]) {
 /**
  * The messages a run sent once it had read a lookup. One turn can both say "I am checking" and look
  * up, in any order, so the lookup's result must come before the call that sent the message. Finding
- * a tool looks nothing up. A helper's answer is logged as `subagent`.
+ * a tool or closing a question looks nothing up. A helper's answer is logged as `subagent`.
  */
 async function informedMessages(prisma: RouterDeps["prisma"], runId: string) {
   const rows = await prisma.$queryRaw<Array<{ id: string }>>`
@@ -131,7 +131,7 @@ async function informedMessages(prisma: RouterDeps["prisma"], runId: string) {
     ) > (
       SELECT min(result.at) FROM entries result JOIN entries lookup USING (call)
       WHERE result.type IN ('tool.result', 'subagent') AND lookup.type = 'tool.call'
-        AND lookup.name NOT IN ('message_user', 'tool_search'))`;
+        AND lookup.name NOT IN ('message_user', 'tool_search', 'resolve_question'))`;
   return new Set(rows.map((row) => row.id));
 }
 
@@ -143,7 +143,8 @@ async function worksAfter(prisma: RouterDeps["prisma"], runId: string, messageId
       FROM session_entries WHERE "runId" = ${runId})
     SELECT EXISTS (
       SELECT 1 FROM entries lookup
-      WHERE lookup.type = 'tool.call' AND lookup.name <> 'message_user' AND NOT EXISTS (
+      WHERE lookup.type = 'tool.call' AND lookup.name NOT IN ('message_user', 'resolve_question')
+        AND NOT EXISTS (
         SELECT 1 FROM entries result
         WHERE result.type IN ('tool.result', 'subagent') AND result.call = lookup.call
           AND result.at <= (SELECT at FROM entries WHERE id = ${messageId}))) AS works`;

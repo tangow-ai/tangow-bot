@@ -6,6 +6,7 @@ import type {
   EntryId,
   FactualRunRecap,
   MessageBlock,
+  ReplyQuestion,
   RunOutcome,
   SessionEntry,
   SessionEntryOf,
@@ -579,7 +580,14 @@ export function runBlockBodies(
 /** The first entry takes the message's id, so whatever points at the message points at the entry. */
 export async function appendRunBlocksInTransaction(
   tx: Prisma.TransactionClient,
-  message: { id: string; runId: string; botId: string; toPerson?: true; midTurn?: true },
+  message: {
+    id: string;
+    runId: string;
+    botId: string;
+    toPerson?: true;
+    midTurn?: true;
+    yourTurn?: ReplyQuestion;
+  },
   blocks: readonly MessageBlock[],
   append: typeof appendSessionEntryInTransaction = appendSessionEntryInTransaction,
 ): Promise<boolean> {
@@ -593,6 +601,9 @@ export async function appendRunBlocksInTransaction(
     await append(tx, {
       ...body,
       ...(index === 0 ? { id: message.id as EntryId } : {}),
+      ...(index === 0 && body.type === "assistant.text" && message.yourTurn
+        ? { payload: { ...body.payload, yourTurn: message.yourTurn } }
+        : {}),
       sessionId: run.sessionId as SessionId,
       botId: message.botId,
       runId: message.runId,

@@ -19,6 +19,8 @@ How to write an entry:
 
 #### Added
 
+- **Answer questions from ordinary bot messages in Your turn.** On mobile, web and desktop, edit a suggestion or write your own reply. Your answer quotes the question in the conversation, and you can remove a question without replying.
+
 - **Put a bot’s updates on your iPhone Home Screen.** Let your primary bot choose what to show, or ask for a widget that follows your commute, spending or another topic. Once you’ve used Tangow on iPhone, the Library on mobile, web and desktop lets you try ideas, revisit earlier drawings, request changes and delete widgets.
 - **You can let an [external agent](docs/agent-access.md) talk to your primary bot.** Reconnect the agent and turn on “Talk to your primary bot” to let it send messages, wait for replies and stop work it started. On web, desktop and mobile, the agent’s name appears under its messages and you can expand long requests.
 - **On iPhone and Android, the tab bar shows where you have unread messages.** A dot on your primary bot marks its direct chat, and a dot on Home covers other chats across all spaces. Muted chats stay quiet, and conversations already in Your turn get just that one dot.
@@ -30,6 +32,7 @@ How to write an entry:
 
 #### Fixed
 
+- On web, desktop and mobile, bots can correct a missing question before sending the message so it appears in both the conversation and Your turn.
 - Named iPhone widgets keep their design when a bot updates the contents, even after they expire or are cleared, unless you ask for a new look.
 - On web, desktop, iPhone and Android, when a screen crashes, a clear line in your language and a Reload button take its place instead of a blank page or an app that closes.
 - On your phone, a notification about a run that failed now says what went wrong in one clear sentence instead of a technical error, and a bot whose helper bot fails gets the cause in plain words, so it no longer repeats the technical text to you.
