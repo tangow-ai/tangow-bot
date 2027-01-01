@@ -1,10 +1,10 @@
 import type { Bot, BotSection, Group, Space } from "@tangow/contracts";
-import type { MissingModelAccount } from "@tangow/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { rpc } from "../../lib/rpc";
 import type { ContextMenuPosition } from "../BotContextMenu";
 import type { CustomizeSection } from "../CustomizeOverlay";
+import type { SettingsPage } from "../SettingsOverlay";
 import type { SettingsSection } from "../settings-sections";
 import type { RunView } from "./bot-commands";
 import { isCommandPaletteHotkey } from "./command-palette";
@@ -48,7 +48,7 @@ export function useShellOverlays(sessionUser: unknown) {
   }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
-  const [settingsAccount, setSettingsAccount] = useState<MissingModelAccount | null>(null);
+  const [settingsPage, setSettingsPage] = useState<SettingsPage>();
   const [voiceRequest, setVoiceRequest] = useState<VoiceRequest | null>(null);
   const [messagingSettingsOpen, setMessagingSettingsOpen] = useState(false);
   const [messagingSurfaceEnabled, setMessagingSurfaceEnabled] = useState(false);
@@ -126,21 +126,24 @@ export function useShellOverlays(sessionUser: unknown) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  /** `account` opens Connections straight on the account a model needs. */
   const openSettings = useCallback(
-    (section: SettingsSection | null = null, account: MissingModelAccount | null = null) => {
+    (section: SettingsSection | null = null, page?: SettingsPage) => {
       setSettingsSection(section);
-      setSettingsAccount(account);
+      setSettingsPage(page);
       setVoiceRequest(null);
       setSettingsOpen(true);
     },
     [],
   );
 
-  function openVoiceSettings({ id, name }: VoiceRequest["bot"]) {
-    openSettings("voice");
-    setVoiceRequest({ bot: { id, name }, connected: false });
-  }
+  /** With a bot, a service connected there starts that bot's voice. */
+  const openVoiceSettings = useCallback(
+    (bot?: VoiceRequest["bot"]) => {
+      openSettings("voice", { voiceUse: "voice-live" });
+      if (bot) setVoiceRequest({ bot: { id: bot.id, name: bot.name }, connected: false });
+    },
+    [openSettings],
+  );
 
   return {
     customizeOpen,
@@ -151,7 +154,7 @@ export function useShellOverlays(sessionUser: unknown) {
     setSettingsOpen,
     settingsSection,
     setSettingsSection,
-    settingsAccount,
+    settingsPage,
     openSettings,
     openVoiceSettings,
     /** Closing Settings, however it happens, ends the request. */
