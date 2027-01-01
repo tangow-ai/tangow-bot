@@ -336,10 +336,7 @@ export function voiceLoop(
       } catch (error) {
         getLogger().error("live voice card", error);
       }
-      if (!sent || "waiting" in sent) {
-        held.set(turnId, words);
-        return;
-      }
+      if (!sent || "waiting" in sent) return void held.set(turnId, words);
       requested.add(turnId);
       settled = { turnId, text };
       if (signal.aborted || !sent.runId) return;

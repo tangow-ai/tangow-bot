@@ -902,12 +902,12 @@ it.each([
   [
     "a choice that the card refused as a request",
     "city",
-    async ({ request, push, answers, owner, bot, prisma }) => {
+    async ({ request, heard, answers, owner, bot, prisma }) => {
       const other = await owner.seedRun(bot, { status: "running" });
       request("city", "Porto");
       await vi.waitFor(() => expect(answers).toHaveLength(2));
       await prisma.run.update({ where: { id: other.id }, data: { status: "completed" } });
-      push({ type: "speech" });
+      heard("city", "Porto");
     },
   ],
   [
