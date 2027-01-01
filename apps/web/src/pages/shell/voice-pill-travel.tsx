@@ -161,14 +161,14 @@ function close(copy: HTMLElement, box: DOMRect, layer: HTMLElement, title: HTMLE
     fill: "forwards",
   }).onfinish = () => {
     copy.remove();
-    shield.lift();
+    shield.remove();
   };
   const room = copy.animate([], FACE_LEAVES);
   room.onfinish = () => keepRoom(false);
   return () => {
     room.cancel();
     copy.remove();
-    shield.element.remove();
+    shield.remove();
   };
 }
 
@@ -203,10 +203,7 @@ function drawEnds(
   }
 }
 
-/**
- * Takes the presses over a closing pill, then the hover of a pointer left at rest there, until it
- * moves. A press without a move still reaches what is under it.
- */
+/** Takes the presses over a closing pill, whose cross would otherwise give way to what lies under it. */
 function coverFromPointer(box: DOMRect, layer: HTMLElement) {
   const element = document.createElement("div");
   element.className = "app-no-drag pointer-events-auto absolute";
@@ -217,15 +214,5 @@ function coverFromPointer(box: DOMRect, layer: HTMLElement) {
     height: `${box.height}px`,
   });
   layer.append(element);
-  const remove = () => element.remove();
-  const lift = () => {
-    if (!element.matches(":hover")) return remove();
-    window.addEventListener("pointermove", remove, { once: true, capture: true });
-    element.onclick = ({ clientX, clientY }) => {
-      remove();
-      const under = document.elementFromPoint(clientX, clientY);
-      if (under instanceof HTMLElement) under.click();
-    };
-  };
-  return { element, lift };
+  return element;
 }
