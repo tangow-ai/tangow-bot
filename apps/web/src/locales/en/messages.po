@@ -357,7 +357,7 @@ msgstr "{name} failed"
 msgid "{name} finished"
 msgstr "{name} finished"
 
-#: src/pages/shell/voice-pill.tsx:124
+#: src/pages/shell/voice-pill.tsx:137
 msgid "{name} is waiting for you"
 msgstr "{name} is waiting for you"
 
@@ -2483,7 +2483,7 @@ msgstr "Email"
 msgid "Emails to invite"
 msgstr "Emails to invite"
 
-#: src/pages/shell/voice-pill.tsx:250
+#: src/pages/shell/voice-pill.tsx:267
 msgid "End voice"
 msgstr "End voice"
 
@@ -3332,7 +3332,7 @@ msgstr "Move them to your shared memory."
 msgid "Move to"
 msgstr "Move to"
 
-#: src/pages/shell/voice-pill.tsx:225
+#: src/pages/shell/voice-pill.tsx:242
 msgid "Mute microphone"
 msgstr "Mute microphone"
 
@@ -3689,7 +3689,7 @@ msgstr "Open in Tangow"
 msgid "Open Mac settings"
 msgstr "Open Mac settings"
 
-#: src/pages/shell/your-turn.tsx:276
+#: src/pages/shell/your-turn.tsx:333
 msgid "Open the conversation with {where}"
 msgstr "Open the conversation with {where}"
 
@@ -3925,7 +3925,7 @@ msgstr "Recommended · {description}"
 #: src/pages/ProvidersSettings.tsx:188
 #: src/pages/ProvidersSettings.tsx:218
 #: src/pages/shell/use-voice-line.ts:47
-#: src/pages/shell/voice-pill.tsx:67
+#: src/pages/shell/voice-pill.tsx:80
 #: src/pages/VoicePage.tsx:135
 msgid "Reconnect"
 msgstr "Reconnect"
@@ -4203,7 +4203,7 @@ msgstr "Restoring your workspace"
 msgid "Result"
 msgstr "Result"
 
-#: src/pages/shell/voice-pill.tsx:199
+#: src/pages/shell/voice-pill.tsx:211
 msgid "Resume"
 msgstr "Resume"
 
@@ -4446,7 +4446,7 @@ msgstr "Searching…"
 msgid "Section"
 msgstr "Section"
 
-#: src/pages/shell/voice-pill.tsx:73
+#: src/pages/shell/voice-pill.tsx:86
 msgid "See why"
 msgstr "See why"
 
@@ -4982,7 +4982,7 @@ msgstr "Trigger"
 #: src/pages/Onboarding.tsx:371
 #: src/pages/Onboarding.tsx:644
 #: src/pages/ProvidersSettings.tsx:391
-#: src/pages/shell/voice-pill.tsx:69
+#: src/pages/shell/voice-pill.tsx:82
 msgid "Try again"
 msgstr "Try again"
 

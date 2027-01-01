@@ -357,7 +357,7 @@ msgstr "{name} başarısız oldu"
 msgid "{name} finished"
 msgstr "{name} çalışmasını tamamladı"
 
-#: src/pages/shell/voice-pill.tsx:124
+#: src/pages/shell/voice-pill.tsx:137
 msgid "{name} is waiting for you"
 msgstr "{name} sizi bekliyor"
 
@@ -2483,7 +2483,7 @@ msgstr "E-posta"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:250
+#: src/pages/shell/voice-pill.tsx:267
 msgid "End voice"
 msgstr "Sesi sonlandır"
 
@@ -3332,7 +3332,7 @@ msgstr "Bunları ortak hafızana taşı."
 msgid "Move to"
 msgstr "Taşı"
 
-#: src/pages/shell/voice-pill.tsx:225
+#: src/pages/shell/voice-pill.tsx:242
 msgid "Mute microphone"
 msgstr "Mikrofonu sessize al"
 
@@ -3689,7 +3689,7 @@ msgstr ""
 msgid "Open Mac settings"
 msgstr ""
 
-#: src/pages/shell/your-turn.tsx:276
+#: src/pages/shell/your-turn.tsx:333
 msgid "Open the conversation with {where}"
 msgstr ""
 
@@ -3925,7 +3925,7 @@ msgstr ""
 #: src/pages/ProvidersSettings.tsx:188
 #: src/pages/ProvidersSettings.tsx:218
 #: src/pages/shell/use-voice-line.ts:47
-#: src/pages/shell/voice-pill.tsx:67
+#: src/pages/shell/voice-pill.tsx:80
 #: src/pages/VoicePage.tsx:135
 msgid "Reconnect"
 msgstr "Yeniden bağlan"
@@ -4203,7 +4203,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:199
+#: src/pages/shell/voice-pill.tsx:211
 msgid "Resume"
 msgstr "Devam et"
 
@@ -4446,7 +4446,7 @@ msgstr "Aranıyor…"
 msgid "Section"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:73
+#: src/pages/shell/voice-pill.tsx:86
 msgid "See why"
 msgstr ""
 
@@ -4982,7 +4982,7 @@ msgstr "Tetikleyici"
 #: src/pages/Onboarding.tsx:371
 #: src/pages/Onboarding.tsx:644
 #: src/pages/ProvidersSettings.tsx:391
-#: src/pages/shell/voice-pill.tsx:69
+#: src/pages/shell/voice-pill.tsx:82
 msgid "Try again"
 msgstr "Tekrar dene"
 
