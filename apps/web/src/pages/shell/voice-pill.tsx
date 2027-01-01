@@ -11,6 +11,7 @@ import { SOUND_FLOOR } from "../../lib/live-voice-turn";
 import { ignoreHeldKey } from "./ignore-held-key";
 import type { PanelSize } from "./layout";
 import type { LiveVoice } from "./use-voice";
+import { focusIfLeftPill, focusIfLost, focusPillIfLost } from "./voice-pill-focus";
 
 /** Each bar's height in the arch that stands in for the movement under reduced motion. */
 const ARCH = { a: "h-1.5", b: "h-2.25", c: "h-3", d: "h-2.25", e: "h-1.5" };
@@ -27,26 +28,15 @@ const HOLD_MS = 700;
 const HOLD_FADE_MS = 500;
 export const VOICE_PILL = "rk-voice-pill relative h-capsule gap-3 rounded-full p-0.5";
 export const VOICE_PILL_AVATAR = "*:bg-avatar-disc";
+export const pillProps = (label: string) => ({
+  role: "group",
+  "aria-label": label,
+  "data-testid": "voice-pill",
+});
+/** 44 px high for a finger, on what is drawn 32 high. */
+export const TALL_TARGET = "relative after:absolute after:inset-x-0 after:-inset-y-1.5";
 const PILL_BUTTON =
   "app-no-drag relative size-8 animate-arrive border-0 after:absolute after:-inset-1.5";
-
-function focusIfLost(element: HTMLElement | null) {
-  if (document.activeElement === document.body) element?.focus();
-}
-
-let focusWasInPill = false;
-function notePillFocus({ target }: Event) {
-  focusWasInPill = target instanceof Element && target.closest(".rk-voice-pill") !== null;
-}
-if (typeof document !== "undefined") {
-  document.addEventListener("focusin", notePillFocus);
-  document.addEventListener("pointerdown", notePillFocus, true);
-}
-
-/** Space on "Resume" opens the microphone: it only takes a focus the pill already had. */
-function focusIfLeftPill(element: HTMLElement | null) {
-  if (focusWasInPill) focusIfLost(element);
-}
 
 export function DetachedVoicePill({
   voice,
@@ -113,7 +103,7 @@ export function DetachedVoicePill({
           <TabStop onFocus={dialog && (() => dialog.focus("end"))} />
           <div
             ref={pillRef}
-            data-testid="voice-pill"
+            {...pillProps(t`Voice`)}
             data-theme={dialog?.theme}
             className={cn(
               VOICE_PILL,
@@ -124,7 +114,7 @@ export function DetachedVoicePill({
             <button
               type="button"
               onClick={() => onReturn(bot)}
-              className="flex min-w-0 items-center gap-3 rounded-full"
+              className={cn(TALL_TARGET, "flex min-w-0 items-center gap-3 rounded-full")}
             >
               <BotAvatar
                 character={bot.avatarCharacter}
@@ -204,7 +194,8 @@ export function VoiceControls({
             onClick={onResume}
             onKeyDown={ignoreHeldKey}
             className={cn(
-              "app-no-drag relative border-0 after:absolute after:inset-x-0 after:-inset-y-1.5",
+              TALL_TARGET,
+              "app-no-drag border-0",
               resumes ? "animate-arrive" : "invisible",
             )}
           >
@@ -217,7 +208,10 @@ export function VoiceControls({
               size="quickReply"
               onClick={repair.onClick}
               onKeyDown={ignoreHeldKey}
-              className="app-no-drag relative animate-arrive border-0 px-0 text-capsule text-foreground underline decoration-foreground/35 decoration-1 duration-(--duration-hover) ease-quiet after:absolute after:inset-x-0 after:-inset-y-1.5 hover:decoration-foreground"
+              className={cn(
+                TALL_TARGET,
+                "app-no-drag animate-arrive border-0 px-0 text-capsule text-foreground underline decoration-foreground/35 decoration-1 duration-(--duration-hover) ease-quiet hover:decoration-foreground",
+              )}
             >
               {repair.label}
             </Button>
@@ -261,7 +255,7 @@ export function VoiceControls({
         </span>
       )}
       <Button
-        ref={closed ? undefined : focusIfLost}
+        ref={closed ? focusPillIfLost : focusIfLost}
         variant="roundIconSecondary"
         size="roundIcon"
         aria-label={t`End voice`}

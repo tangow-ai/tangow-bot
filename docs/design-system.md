@@ -122,6 +122,11 @@ Bot widgets use the shared [widget kit](../packages/core/src/widget/kit.ts) and 
   never alone when the information matters.
 - Every icon button has a translated accessible name. Primitives expose
   `aria-label` through props and never hold copy of their own.
+- The voice's pill is a group named "Voice". Its changes of state (on, paused, stopped, failed) are
+  said once from the shell's status region, never who speaks or thinks. For someone on
+  a keyboard, focus waits on the pill while the voice opens, goes to what replaces a control, and
+  returns to the composer, or to what the person left for a detached pill, when the voice ends. A
+  tap on a detached pill moves no focus.
 - Logical properties everywhere (`ps-`, `pe-`, `start-`, `end-`, `border-s-`):
   the product is RTL-ready. The hover pill and the side panel sit at `end`.
 - Touch targets are ≥ 44 pt on iPhone, and stacked actions 48 pt; 32 pt in

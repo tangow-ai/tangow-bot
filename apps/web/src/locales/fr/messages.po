@@ -357,7 +357,7 @@ msgstr "{name} a échoué"
 msgid "{name} finished"
 msgstr "{name} a terminé"
 
-#: src/pages/shell/voice-pill.tsx:137
+#: src/pages/shell/voice-pill.tsx:127
 msgid "{name} is waiting for you"
 msgstr "{name} vous attend"
 
@@ -469,7 +469,7 @@ msgid "Access token"
 msgstr "Jeton d'accès"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/Shell.tsx:381
+#: src/pages/Shell.tsx:382
 msgid "Account"
 msgstr "Compte"
 
@@ -2483,7 +2483,7 @@ msgstr "E-mail"
 msgid "Emails to invite"
 msgstr "E-mails à inviter"
 
-#: src/pages/shell/voice-pill.tsx:267
+#: src/pages/shell/voice-pill.tsx:261
 msgid "End voice"
 msgstr "Terminer la voix"
 
@@ -3332,7 +3332,7 @@ msgstr "Déplacez-les vers votre mémoire partagée."
 msgid "Move to"
 msgstr "Déplacer vers"
 
-#: src/pages/shell/voice-pill.tsx:242
+#: src/pages/shell/voice-pill.tsx:236
 msgid "Mute microphone"
 msgstr "Couper le micro"
 
@@ -3921,7 +3921,7 @@ msgstr "Recommandé · {description}"
 #: src/pages/ProvidersSettings.tsx:188
 #: src/pages/ProvidersSettings.tsx:218
 #: src/pages/shell/use-voice-line.ts:43
-#: src/pages/shell/voice-pill.tsx:80
+#: src/pages/shell/voice-pill.tsx:70
 #: src/pages/VoicePage.tsx:135
 msgid "Reconnect"
 msgstr "Reconnecter"
@@ -4199,7 +4199,7 @@ msgstr "Restauration de votre espace de travail"
 msgid "Result"
 msgstr "Résultat"
 
-#: src/pages/shell/voice-pill.tsx:211
+#: src/pages/shell/voice-pill.tsx:202
 msgid "Resume"
 msgstr "Reprendre"
 
@@ -4442,7 +4442,7 @@ msgstr "Recherche…"
 msgid "Section"
 msgstr "Section"
 
-#: src/pages/shell/voice-pill.tsx:86
+#: src/pages/shell/voice-pill.tsx:76
 msgid "See why"
 msgstr "Voir pourquoi"
 
@@ -4978,7 +4978,7 @@ msgstr "Déclencheur"
 #: src/pages/Onboarding.tsx:371
 #: src/pages/Onboarding.tsx:644
 #: src/pages/ProvidersSettings.tsx:391
-#: src/pages/shell/voice-pill.tsx:82
+#: src/pages/shell/voice-pill.tsx:72
 msgid "Try again"
 msgstr "Réessayer"
 
@@ -5158,6 +5158,8 @@ msgstr "Voir dans la conversation"
 #: src/pages/settings-sections.ts:43
 #: src/pages/shell/composer.tsx:433
 #: src/pages/shell/message-view.tsx:390
+#: src/pages/shell/thread-header.tsx:108
+#: src/pages/shell/voice-pill.tsx:106
 #: src/pages/SpeechServices.tsx:99
 #: src/pages/SpeechServices.tsx:111
 msgid "Voice"
@@ -5173,6 +5175,14 @@ msgstr "Voix et réponses"
 #: src/pages/VoicePage.tsx:160
 msgid "Voice mode"
 msgstr "Mode voix"
+
+#: src/pages/shell/use-voice-line.ts:61
+msgid "Voice on"
+msgstr "Voix activée"
+
+#: src/pages/shell/use-voice-line.ts:62
+msgid "Voice paused"
+msgstr "Voix en pause"
 
 #: src/pages/shell/use-voice-line.ts:23
 msgid "Voice stopped after 2 minutes without speech."
@@ -5306,7 +5316,7 @@ msgid "Yikes, this screen just crashed"
 msgstr "Oh la boulette, l'affichage a planté"
 
 #: src/components/DraftCard.tsx:54
-#: src/pages/Shell.tsx:324
+#: src/pages/Shell.tsx:325
 #: src/pages/shell/message-view.tsx:520
 #: src/pages/shell/use-composer-draft.ts:49
 msgid "You"

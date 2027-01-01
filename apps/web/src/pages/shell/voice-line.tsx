@@ -27,7 +27,12 @@ export function VoiceLine({
   return (
     <FailureRow {...shared} sentence={sentence}>
       {fix ? (
-        <FailureButton onClick={() => onFix?.(fix.connection)}>{fix.label}</FailureButton>
+        <FailureButton
+          className="relative after:absolute after:-inset-x-px after:-inset-y-1.75"
+          onClick={() => onFix?.(fix.connection)}
+        >
+          {fix.label}
+        </FailureButton>
       ) : null}
     </FailureRow>
   );
