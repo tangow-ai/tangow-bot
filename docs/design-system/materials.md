@@ -124,8 +124,9 @@ passing under it.
   fades out over the last 16, so one word space follows it. A name that fits is not faded.
   The pill travels from one place to the next, and a change midway starts from where it is
   drawn (`VoicePillTravel`). Between two pages it flies on the `list` fill, as the title or the
-  thread it crosses is already in place. When the voice ends, an inert copy of it closes on the
-  face, behind the title in the header. Pausing moves neither its edges nor its cross: the bars and the
+  thread it crosses is already in place. When the voice ends, an inert copy of it, on that
+  same fill, closes on the face, behind the title in the header. What it covers takes no press
+  until it is gone, and no hover until the pointer moves. Pausing moves neither its edges nor its cross: the bars and the
   microphone share the width of "Resume".
 - Composer: `control`, at least 48 high, radius 24, the column's width,
   floating 20 above the window's bottom edge. iPhone: a 48 pill beside a

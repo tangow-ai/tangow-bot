@@ -11,16 +11,32 @@ const shownPill = () => document.querySelector<HTMLElement>(".rk-voice-pill:not(
 const [FACE, CENTRE] = [0, 0.5];
 const DENSE_FILL = "var(--material-list-fill)";
 const AT_REST_EDGE = "var(--material-control-edge)";
+const FACE_LEAVES = motion.stepOut + motion.flight - motion.arrive;
+
+const isDetached = (place: PillPlace) => place === "dialog" || Boolean(place?.startsWith("page"));
+/** On the document, so that dialogs, drawn outside the shell, make room too. */
+function keepRoom(kept: boolean) {
+  document.documentElement.toggleAttribute("data-voice-detached", kept);
+}
 
 /**
- * Carries the voice's pill from where it is drawn, even mid-flight, to its next place, and closes it
- * on the bot's face when the voice ends. A class, since only `getSnapshotBeforeUpdate` reads the
- * page before the change.
+ * Carries the voice's pill from where it is drawn, even mid-flight, to its next place, closes it on
+ * the bot's face when the voice ends, and keeps the page's room for it until that face leaves.
+ * A class, since only `getSnapshotBeforeUpdate` reads the page before the change.
  */
 export class VoicePillTravel extends Component<Props> {
   private flight: Animation | undefined;
-  private closing: HTMLElement | undefined;
+  private stopClosing: (() => void) | undefined;
   private layer = createRef<HTMLDivElement>();
+
+  override componentDidMount() {
+    keepRoom(isDetached(this.props.place));
+  }
+
+  override componentWillUnmount() {
+    this.stopClosing?.();
+    keepRoom(false);
+  }
 
   override getSnapshotBeforeUpdate({ place }: Props): Seen | null {
     const pill = place === this.props.place || place === "hidden" ? null : shownPill();
@@ -30,18 +46,20 @@ export class VoicePillTravel extends Component<Props> {
   }
 
   override componentDidUpdate({ place }: Props, _state: unknown, from: Seen | null) {
-    if (place !== this.props.place) this.closing?.remove();
-    if (!from) return;
-    this.flight?.cancel();
-    if (!canSpring()) return;
-    if (from.copy) {
-      const becameTitle = from.pill.isConnected;
-      const host = becameTitle ? from.pill.parentElement : this.layer.current;
-      const title = becameTitle ? from.pill.firstElementChild : null;
-      if (host) close(from.copy, from.box, host, title?.getBoundingClientRect());
-      this.closing = from.copy;
+    if (place === this.props.place) return;
+    this.stopClosing?.();
+    this.stopClosing = undefined;
+    const layer = this.layer.current;
+    if (from?.copy && layer && canSpring()) {
+      this.flight?.cancel();
+      const title = from.pill.isConnected ? from.pill : null;
+      this.stopClosing = close(from.copy, from.box, layer, title);
       return;
     }
+    keepRoom(isDetached(this.props.place));
+    if (!from) return;
+    this.flight?.cancel();
+    if (from.copy || !canSpring()) return;
     const pill = shownPill();
     if (!pill) return;
     const to = pill.getBoundingClientRect();
@@ -82,8 +100,11 @@ function hideWhatItCrosses(pill: HTMLElement) {
   });
 }
 
-/** The pill's words and controls fade, its edges close on the face, then the face leaves. */
-function close(copy: HTMLElement, box: DOMRect, host: HTMLElement, title?: DOMRect) {
+/**
+ * The pill's words and controls fade, its edges close on the face, then the face leaves and the
+ * page takes its room back. In the header all of it happens behind the title. Returns what stops it.
+ */
+function close(copy: HTMLElement, box: DOMRect, layer: HTMLElement, title: HTMLElement | null) {
   copy.inert = true;
   for (const element of [copy, ...copy.querySelectorAll("[data-testid]")]) {
     element.removeAttribute("data-testid");
@@ -97,38 +118,114 @@ function close(copy: HTMLElement, box: DOMRect, host: HTMLElement, title?: DOMRe
     top: "0",
     width: `${box.width}px`,
     maxWidth: "none",
-    backgroundColor: title ? "" : DENSE_FILL,
+    transition: "none",
   });
-  host.append(copy);
+  (title ?? layer).append(copy);
   settleArrivals(copy);
   const origin = copy.getBoundingClientRect();
   copy.style.left = `${box.x - origin.x}px`;
   copy.style.top = `${box.y - origin.y}px`;
+  const shield = coverFromPointer(box, layer);
 
-  const [trigger, ...controls] = copy.children;
-  const [face, ...words] = trigger?.children ?? [];
-  if (!face) return copy.remove();
   const gone = { duration: motion.stepOut, easing: motion.ease, fill: "forwards" } as const;
-  copy.animate({ boxShadow: AT_REST_EDGE }, gone);
-  for (const part of [...words, ...controls]) {
-    const { left, right } = part.getBoundingClientRect();
-    const underTitle = title && left < title.right && right > title.left;
-    part.animate({ opacity: 0 }, underTitle ? { ...gone, duration: 0 } : gone);
-  }
+  const swapped = { ...gone, delay: motion.stepOut, duration: 0 };
+  const [trigger, ...controls] = copy.children;
+  const [face = copy, ...words] = trigger?.children ?? [];
+  for (const control of controls) control.animate({ opacity: 0 }, gone);
+  for (const word of words) word.animate({ opacity: 0 }, title ? swapped : gone);
+  const [, ...titleWords] = title?.firstElementChild?.children ?? [];
+  for (const word of titleWords) word.animate({ opacity: [0, 0] }, motion.stepOut);
+  copy.animate({ backgroundColor: DENSE_FILL }, gone);
 
   const disc = face.getBoundingClientRect();
   const edge = disc.y - box.y - 1;
   const [left, right] = [disc.x - box.x - edge, box.right - disc.right - edge];
+  const shut = {
+    delay: motion.stepOut,
+    duration: motion.flight,
+    easing: springEasing,
+    fill: "forwards",
+  } as const;
   const round = `round ${box.height / 2 + 1}px`;
   copy.animate(
     { clipPath: [`inset(-1px ${round})`, `inset(-1px ${right}px -1px ${left}px ${round})`] },
-    { delay: motion.stepOut, duration: motion.flight, easing: springEasing, fill: "forwards" },
+    shut,
   );
+  drawEnds(copy, box.height / 2, left, right, shut);
+
   copy.style.transformOrigin = `${disc.x - box.x + disc.width / 2}px 50%`;
   copy.animate(title ? { opacity: 0 } : { opacity: 0, transform: "scale(0.6)" }, {
-    delay: motion.stepOut + motion.flight - motion.arrive,
+    delay: FACE_LEAVES,
     duration: motion.arrive,
     easing: motion.ease,
     fill: "forwards",
-  }).onfinish = () => copy.remove();
+  }).onfinish = () => {
+    copy.remove();
+    shield.lift();
+  };
+  const room = copy.animate([], FACE_LEAVES);
+  room.onfinish = () => keepRoom(false);
+  return () => {
+    room.cancel();
+    copy.remove();
+    shield.element.remove();
+  };
+}
+
+/** A clip cuts the pill's hairline, so each round end draws its own and follows the clip. */
+function drawEnds(
+  copy: HTMLElement,
+  cap: number,
+  left: number,
+  right: number,
+  shut: KeyframeAnimationOptions,
+) {
+  const { boxShadow } = getComputedStyle(copy);
+  copy.style.boxShadow = "none";
+  const ends = [
+    [left, `inset(-5rem calc(100% - ${cap}px) -5rem -5rem)`, ""],
+    [
+      -right,
+      `inset(-5rem -5rem -5rem ${cap}px)`,
+      `inset(-5rem -5rem -5rem ${cap + left + right}px)`,
+    ],
+  ] as const;
+  for (const [shift, clip, shutClip] of ends) {
+    const end = document.createElement("span");
+    end.className = "absolute inset-0 rounded-full";
+    end.style.boxShadow = boxShadow;
+    copy.append(end);
+    end.animate({ boxShadow: AT_REST_EDGE }, { ...shut, delay: 0, duration: motion.stepOut });
+    end.animate(
+      { transform: ["none", `translateX(${shift}px)`], clipPath: [clip, shutClip || clip] },
+      { ...shut, fill: "both" },
+    );
+  }
+}
+
+/**
+ * Takes the presses over a closing pill, then the hover of a pointer left at rest there, until it
+ * moves. A press without a move still reaches what is under it.
+ */
+function coverFromPointer(box: DOMRect, layer: HTMLElement) {
+  const element = document.createElement("div");
+  element.className = "app-no-drag pointer-events-auto absolute";
+  Object.assign(element.style, {
+    left: `${box.x}px`,
+    top: `${box.y}px`,
+    width: `${box.width}px`,
+    height: `${box.height}px`,
+  });
+  layer.append(element);
+  const remove = () => element.remove();
+  const lift = () => {
+    if (!element.matches(":hover")) return remove();
+    window.addEventListener("pointermove", remove, { once: true, capture: true });
+    element.onclick = ({ clientX, clientY }) => {
+      remove();
+      const under = document.elementFromPoint(clientX, clientY);
+      if (under instanceof HTMLElement) under.click();
+    };
+  };
+  return { element, lift };
 }

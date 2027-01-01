@@ -4,7 +4,7 @@ import type { OpenDialog } from "@tangow/ui-web";
 import { BotAvatar, Button, cn, usePrefersReducedMotion } from "@tangow/ui-web";
 import { Mic, MicOff, X } from "lucide-react";
 import type { KeyboardEvent, Ref } from "react";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { PanelSize } from "./layout";
 import type { LiveVoice } from "./use-voice";
 
@@ -53,13 +53,6 @@ export function DetachedVoicePill({
       {bot?.name}
     </span>
   );
-  const shown = Boolean(bot);
-  // On the document, so that dialogs, drawn outside the shell, make room too.
-  useLayoutEffect(() => {
-    if (!shown) return;
-    document.documentElement.setAttribute("data-voice-detached", "");
-    return () => document.documentElement.removeAttribute("data-voice-detached");
-  }, [shown]);
   // Otherwise the panel behind the dialog hears Escape first, and closes with it.
   function closeDialog(event: KeyboardEvent) {
     if (event.key !== "Escape" || !dialog) return;
