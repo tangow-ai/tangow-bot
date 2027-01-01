@@ -129,6 +129,7 @@ export function ShellMain({
   const pressVoice = useVoicePress({
     botId: active?.id,
     reading: voice.readingStatus,
+    covered: voice.covered,
     press: voice.canOpenLive
       ? openLiveVoice
       : voice.needsService && active

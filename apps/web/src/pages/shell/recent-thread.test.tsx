@@ -848,6 +848,7 @@ describe("the voice button pressed while the change made in Settings is still be
 
   beforeEach(async () => {
     act(() => root.unmount());
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
     server.voiceStatus.mockResolvedValue({ ready: true, configured: true });
     server.openVoice.mockReturnValue({ close: vi.fn(), setMicrophone: vi.fn() });
     await load("/app/A");
@@ -880,6 +881,20 @@ describe("the voice button pressed while the change made in Settings is still be
     await answer(1, false);
     await settle();
     expect(settings()).not.toBeNull();
+    expect(server.openVoice).not.toHaveBeenCalled();
+  });
+
+  it("opens nothing once Settings cover the conversation again", async () => {
+    await act(async () => ui.overlays.openSettings("usage"));
+    await settle();
+    await answer(1, true);
+    await settle();
+    expect(server.openVoice).not.toHaveBeenCalled();
+  });
+
+  it("opens nothing while the person is in another window", async () => {
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    await answer(1, true);
     expect(server.openVoice).not.toHaveBeenCalled();
   });
 

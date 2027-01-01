@@ -293,6 +293,7 @@ export function useVoice({
     composerFocusRef,
     voiceStatus,
     readingStatus,
+    covered,
     refreshVoiceStatus,
     speakingMessageId,
     speakMessage,
