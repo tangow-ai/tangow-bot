@@ -14,12 +14,15 @@ import { ChevronLeft } from "lucide-react";
 import type { RefObject } from "react";
 import { useEffect, useState } from "react";
 import { rpc } from "../lib/rpc";
+import { CouldNotLoad } from "./bot-page/page-kit";
 
 /** Settings › Usage: spend by bot, model and category, input and output always apart. */
 export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivElement | null> }) {
   const { t, i18n } = useLingui();
   const [period, setPeriod] = useState<UsagePeriod>("30d");
   const [cells, setCells] = useState<UsageCell[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [focus, setFocus] = useState<(UsageFocus & { row: UsageRow }) | null>(null);
   const [dimension, setDimension] = useState<UsageDimension>("bots");
 
@@ -27,16 +30,19 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
     let current = true;
     // A failed fetch must not leave another period's figures under this one.
     setCells(null);
+    setFailed(false);
     void rpc.usage
       .breakdown({ period, memoryCategories: true })
       .then((next) => {
         if (current) setCells(next);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (current) setFailed(true);
+      });
     return () => {
       current = false;
     };
-  }, [period]);
+  }, [period, attempt]);
 
   const tokens = (value: number) => formatTokenCount(value, i18n.locale);
   const categoryLabel = (category: UsageCategoryKey) =>
@@ -104,6 +110,13 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
           ]}
         />
       </div>
+
+      {failed ? (
+        <CouldNotLoad
+          onRetry={() => setAttempt((count) => count + 1)}
+          className="rounded-card bg-group px-4 py-4 text-meta shadow-group"
+        />
+      ) : null}
 
       {cells && rows.length === 0 ? (
         <p className="rounded-card bg-group px-4 py-4 text-meta text-muted-foreground shadow-group">

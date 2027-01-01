@@ -272,6 +272,18 @@ describe("skill tools", () => {
     expect(catalog).toContain("skill_read");
   });
 
+  it("lets a bot discover and read the managed guide named by spawn_bot", async () => {
+    const name = "create-bot";
+    const spawn = builtinAgentTools.find((tool) => tool.name === "spawn_bot");
+    expect(spawn?.description).toContain(name);
+    const records = await listAgentSkillRecords(deps, owner);
+    const catalog = formatSkillsCatalogInstruction(records, "off");
+    expect(catalog).toContain(`- ${name}:`);
+    const guide = await skillReadFromTool(deps, owner, { name });
+    expect(guide).toMatchObject({ name, source: "builtin", readOnly: true });
+    expect(catalog).not.toContain(guide.content);
+  });
+
   it("reports a conflict when two creators race on the same name", async () => {
     await seed("Alpha", "First");
     const result = await skillCreateFromTool(deps, owner, [], {

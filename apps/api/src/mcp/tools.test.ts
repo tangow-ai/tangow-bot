@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -28,7 +28,6 @@ import { createRouter } from "../router.js";
 import { mountMcp } from "./http.js";
 
 const env = { signupsEnabled: "true", signupAllowlist: undefined };
-const GUIDE = new URL("./skills/create-bot/SKILL.md", import.meta.url);
 const OWNER_INSTRUCTIONS = "seed-owner-private-instructions";
 const BOT_PREVIEW = "seed-bot-preview-text";
 const GROUP_PREVIEW = "seed-group-preview-text";
@@ -203,12 +202,6 @@ describe("MCP configuration tools", () => {
     for (const tool of all)
       for (const field of Object.values(tool.inputSchema.properties ?? {}))
         expect(field).toHaveProperty("description", expect.any(String));
-  });
-
-  it("serves the guide file byte for byte", async () => {
-    const guide = await tool("get_team_design_guide");
-    expect(guide.structuredContent).toBeUndefined();
-    expect(guide.content).toEqual([{ type: "text", text: await readFile(GUIDE, "utf8") }]);
   });
 
   it("configures bots, channels, routines and skills through the router", async () => {

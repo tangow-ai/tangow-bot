@@ -22,6 +22,7 @@ import {
   providerModelId,
 } from "@tangow/core";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { failureText } from "../../lib/failure-text";
 import type { ModelCatalogEntry, ModelCredential } from "../../lib/model-auth";
 import { rpc } from "../../lib/rpc";
 import { useModelOAuthSignIn } from "../../lib/use-model-oauth-signin";
@@ -130,9 +131,7 @@ export function useModelSettings(initialProvider?: string, onSignedIn?: () => vo
 
   useEffect(() => {
     void refresh()
-      .catch((err: unknown) =>
-        setError(err instanceof Error ? err.message : t`Could not load model settings`),
-      )
+      .catch((err: unknown) => setError(failureText(err, t`Could not load model settings`)))
       .finally(() => setLoading(false));
     return () => {
       refreshRevisionRef.current += 1;
@@ -220,8 +219,7 @@ export function useModelSettings(initialProvider?: string, onSignedIn?: () => vo
         setModelId((current) => current.trim() || models[0] || "");
         setNotice(openAiCompatibleProbeSuccessMessage(models.length));
       },
-      onError: (err) =>
-        setError(err instanceof Error ? err.message : t`Could not reach this model server`),
+      onError: (err) => setError(failureText(err, t`Could not reach this model server`)),
     });
   }
 
@@ -235,7 +233,7 @@ export function useModelSettings(initialProvider?: string, onSignedIn?: () => vo
       await refresh();
       setNotice(t`Model updated.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not change the default model`);
+      setError(failureText(err, t`Could not change the default model`));
     } finally {
       setPending(null);
     }
@@ -312,7 +310,7 @@ export function useModelSettings(initialProvider?: string, onSignedIn?: () => vo
           : t`Connected and using ${selected.label}.`,
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not connect this provider`);
+      setError(failureText(err, t`Could not connect this provider`));
     } finally {
       setPending(null);
     }

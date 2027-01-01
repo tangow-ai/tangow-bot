@@ -219,7 +219,7 @@ export function projectThreadView(
 }
 
 /** Each bot's newest run that completed or failed. A cancelled run settles nothing. */
-type EndedRuns = ReadonlyMap<string, { runId: string; seq: number }>;
+export type EndedRuns = ReadonlyMap<string, { runId: string; seq: number }>;
 
 function lastEndedRuns(entries: readonly ThreadEntry[], known: EndedRuns = new Map()): EndedRuns {
   const last = new Map(known);

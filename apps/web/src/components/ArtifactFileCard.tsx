@@ -15,6 +15,7 @@ import type { ReactNode, RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import type { ArtifactTarget } from "../lib/artifact-open";
 import { downloadArtifact, downloadArtifactBytes, fetchArtifactBytes } from "../lib/artifact-open";
+import { failureText } from "../lib/failure-text";
 import { openPdfInTab, pdfBlobUrl, pdfOpening } from "../lib/pdf-open";
 
 type ArtifactFileCardProps = {
@@ -199,7 +200,7 @@ function MarkdownPreview({
         if (cancelled) return;
         setState({
           status: "error",
-          message: error instanceof Error ? error.message : t`Could not load this file.`,
+          message: failureText(error, t`Could not load this file.`),
         });
       });
     return () => {

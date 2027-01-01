@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { ORPCError } from "@orpc/client";
 import { routineConfirmationBlock, settleRoutineAsk } from "@tangow/core";
 import { act, useLayoutEffect } from "react";
 import type { Root } from "react-dom/client";
@@ -370,7 +371,9 @@ describe("AskCard editable Create bot card", () => {
   });
 
   it("CA10: a server error is announced and the fields keep what was typed", async () => {
-    onAnswer.mockRejectedValueOnce(new Error("A bot named Comms already exists."));
+    onAnswer.mockRejectedValueOnce(
+      new ORPCError("CONFLICT", { message: "A bot named Comms already exists." }),
+    );
     show(pendingCard());
     act(() => button("Edit").click());
     type(nameInput(), "Comms");

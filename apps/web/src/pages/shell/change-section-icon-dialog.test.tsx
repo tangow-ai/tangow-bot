@@ -116,12 +116,12 @@ it("closes without saving when the current object is picked again", async () => 
 
 it("keeps the grid open with the error under it and the earlier object checked", async () => {
   await open(async () => {
-    throw new Error("Could not reach the server");
+    throw new Error("Failed to fetch");
   });
 
   await act(async () => radios()[1]?.click());
 
-  expect(container.textContent).toContain("Could not reach the server");
+  expect(container.textContent).toContain("Could not change icon");
   expect(radios()[5]?.getAttribute("aria-checked")).toBe("true");
   expect(radios()[1]?.getAttribute("aria-checked")).toBe("false");
   expect(radios()[0]?.getAttribute("aria-disabled")).toBe("false");

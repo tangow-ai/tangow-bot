@@ -22,7 +22,7 @@ import type {
   ThreadMessagePage,
 } from "@tangow/contracts";
 import { HOME_WIDGET_FORMAT, WIDGET_LINES_HEADER } from "@tangow/contracts";
-import type { ProgressLayer } from "@tangow/core";
+import type { EndedRuns, ProgressLayer } from "@tangow/core";
 import {
   applyEntryEvent,
   authErrorText,
@@ -42,7 +42,7 @@ import { defaultApiBase, normalizeApiBase } from "./endpoint";
 import { homeWidgetLibrary, readHomeWidgets } from "./home-widgets";
 import { t } from "./i18n";
 import { resumeLiveNotifications } from "./live-notifications";
-import { serverError } from "./server-error";
+import { explainedError } from "./server-error";
 import {
   clearSessionToken,
   loadSessionToken,
@@ -77,12 +77,12 @@ function responseError(body: unknown, fallback: string): Error & { code?: string
     typeof body === "object" && body ? (body as { message?: unknown; code?: unknown }) : {};
   const known = typeof code === "string" ? authErrorText(code) : undefined;
   const text = known ? t(known) : typeof message === "string" ? message : fallback;
-  return Object.assign(new Error(text), typeof code === "string" ? { code } : {});
+  return Object.assign(explainedError(text), typeof code === "string" ? { code } : {});
 }
 
 export function currentApiBase() {
   const parsed = normalizeApiBase(cachedApiBase ?? defaultApiBase());
-  if (!parsed.ok) throw new Error(parsed.error);
+  if (!parsed.ok) throw explainedError(parsed.error);
   return parsed.url;
 }
 
@@ -407,7 +407,7 @@ export async function captureApiRequestContext(
   const apiBase = currentApiBase();
   const headers = await authHeaders(spaceId);
   if (apiBase !== currentApiBase()) {
-    throw new Error(t("The server changed while starting the request"));
+    throw explainedError(t("The server changed while starting the request"));
   }
   return { apiBase, headers };
 }
@@ -430,20 +430,20 @@ async function authenticateWithEmail(
     {},
   );
   if (!response.ok) {
-    throw responseError(body, `Could not ${action.replace("-", " ")}`);
+    throw responseError(body, t(action === "sign-in" ? "Could not sign in" : "Could not sign up"));
   }
   const token = tokenFromAuthResponse(response, body);
   if (action === "sign-up" && signupRequiresEmailVerification(body))
     return { verificationRequired: true };
   if (!token)
-    throw new Error(
+    throw explainedError(
       t(
         action === "sign-in"
           ? "Sign-in did not return a session"
           : "Sign-up did not return a session",
       ),
     );
-  if (!(await clearSpace())) throw new Error(t("Could not clear the previous space"));
+  if (!(await clearSpace())) throw explainedError(t("Could not clear the previous space"));
   await saveSessionToken(token);
   void registerHomeWidget();
   return { verificationRequired: false };
@@ -567,7 +567,7 @@ export async function fetchProfileImage(): Promise<string | null> {
   const response = await fetch(`${currentApiBase()}/api/auth/get-session`, {
     headers: { origin: "tangow://", ...(await authHeaders()) },
   });
-  if (!response.ok) throw new Error(t("Could not load your profile photo"));
+  if (!response.ok) throw explainedError(t("Could not load your profile photo"));
   const body = (await response.json()) as { user?: { image?: string | null } } | null;
   return body?.user?.image ?? null;
 }
@@ -594,7 +594,7 @@ async function fetchMobileJson<T>(
       fetch(input, { ...init, signal: controller.signal }),
       controller.signal,
     ).catch(() => {
-      throw new Error(t("Couldn't reach the server."));
+      throw explainedError(t("Couldn't reach the server."));
     });
     try {
       const body = await readBoundedJsonResponse<T>(
@@ -633,7 +633,8 @@ export async function signOut() {
   }
   const sessionCleared = await clearSessionToken();
   const spaceCleared = await clearSpace();
-  if (!sessionCleared || !spaceCleared) throw new Error(t("Could not clear the local session"));
+  if (!sessionCleared || !spaceCleared)
+    throw explainedError(t("Could not clear the local session"));
 }
 
 function withAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
@@ -728,7 +729,7 @@ export async function rpc<T>(
       const message = written ?? `rpc ${proc} failed`;
       // A 5xx message is the server's own "Internal server error", not a reason for the person.
       const failure = () =>
-        written && res.status < 500 ? serverError(written) : new Error(message);
+        written && res.status < 500 ? explainedError(written) : new Error(message);
       const unauthorized = res.status === 401 || /unauthorized/i.test(message);
       // After a delete where SecureStore could not clear the stale id, restart
       // reloads it and the first RPCs 401. Probe once without a Space header:
@@ -956,6 +957,8 @@ export type MobileSnapshot = {
   entries: ThreadEntry[];
   olderCursor: EntryId | null;
   layer: ProgressLayer;
+  /** Once a page of history took the place of the thread's end: the runs that ended after it. */
+  endedRuns?: EndedRuns;
   run: MobileRun | null;
   activeRuns?: MobileRun[];
   members?: MobileGroup["members"];
@@ -1007,6 +1010,7 @@ export function mergeMobileSnapshot(
         olderCursor: prev.olderCursor,
         cursor: prev.cursor,
         layer: prev.layer,
+        ...(prev.endedRuns ? { endedRuns: prev.endedRuns } : {}),
         backgroundTasks: prev.backgroundTasks,
       }
     : withRefreshedEntries(prev, next, preserveLoadedHistory);

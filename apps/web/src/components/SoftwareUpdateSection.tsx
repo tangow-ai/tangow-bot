@@ -2,10 +2,12 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { ServerUpdateCheck, ServerUpdateStatus } from "@tangow/contracts";
 import { Button } from "@tangow/ui-web";
 import { useEffect, useState } from "react";
+import { failureText } from "../lib/failure-text";
 import { rpc } from "../lib/rpc";
 import {
   confirmUpdaterRecreate,
   isLikelyUpdaterRecreateDisconnect,
+  RecreateWaitTimeout,
   recreateWaitTimeoutError,
 } from "../lib/updater-recreate";
 import { SuccessPop } from "./ai/primitives";
@@ -114,7 +116,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : t`Could not load update status`);
+          setError(failureText(err, t`Could not load update status`));
         }
       })
       .finally(() => {
@@ -154,7 +156,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
     try {
       setCheck(await rpc.updater.check({}));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Check failed`);
+      setError(failureText(err, t`Check failed`));
     } finally {
       setBusy(null);
     }
@@ -182,7 +184,7 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
       }
     } catch (err) {
       if (!isLikelyUpdaterRecreateDisconnect(err)) {
-        setError(err instanceof Error ? err.message : t`Update failed`);
+        setError(failureText(err, t`Update failed`));
         return;
       }
       setDone(t`Waiting for the API to come back…`);
@@ -206,10 +208,14 @@ export function SoftwareUpdateSection({ isDeploymentOwner }: { isDeploymentOwner
         }
       } catch (waitError) {
         setDone(null);
+        const apiBack = waitError instanceof RecreateWaitTimeout && waitError.apiBack;
         setError(
-          waitError instanceof Error
-            ? waitError.message
-            : t`The API did not come back. Refresh this page.`,
+          failureText(
+            waitError,
+            apiBack
+              ? t`API is back, but the update did not finish. Check the host logs.`
+              : t`The API did not come back. Refresh this page.`,
+          ),
         );
       }
     }

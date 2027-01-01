@@ -9,10 +9,10 @@ import { WhenToRun } from "../components/bot-page/when-to-run";
 import { mobileTokens } from "../lib/appearance";
 import type { BotPageContext } from "../lib/bot-page";
 import { createRoutine, useBotPageContext } from "../lib/bot-page";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { useMobileTokens, useThemedStyles } from "../lib/native";
 import { draftError } from "../lib/routine-copy";
-import { serverMessage } from "../lib/server-error";
 import { nativeTextStyle } from "../lib/typography";
 import { readWebhookKey } from "../lib/webhook-key";
 
@@ -59,7 +59,7 @@ function NewRoutineForm({ page }: { page: BotPageContext }) {
       const created = await createRoutine(bot.id, checked.payload);
       open(created.id);
     } catch (failure) {
-      setError(serverMessage(failure) || t("Could not save routine"));
+      setError(failureText(failure, t("Could not save routine")));
       setCreating(false);
     }
   };

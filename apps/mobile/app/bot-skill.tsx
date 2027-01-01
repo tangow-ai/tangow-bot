@@ -7,9 +7,9 @@ import { LoadFailed, useFocusedRead } from "../components/bot-page/kit";
 import { useHeaderMenu } from "../components/native-menu";
 import { rpc } from "../lib/api";
 import { mobileTokens } from "../lib/appearance";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { native, useMobileTokens, useThemedStyles } from "../lib/native";
-import { serverMessage } from "../lib/server-error";
 import { skillDirty, skillText } from "../lib/skill-draft";
 import { nativeTextStyle } from "../lib/typography";
 
@@ -66,7 +66,7 @@ export default function BotSkillScreen() {
       settle(() => ({ kind: "ready", value: saved }));
       stopEditing();
     } catch (error) {
-      setFailed(serverMessage(error) || t("Could not save skill"));
+      setFailed(failureText(error, t("Could not save skill")));
     } finally {
       setBusy(false);
     }
@@ -81,7 +81,7 @@ export default function BotSkillScreen() {
         onPress: () => {
           rpc("agentSkills/remove", { skillId }).then(
             () => router.back(),
-            (error: unknown) => Alert.alert(serverMessage(error) || t("Could not delete skill")),
+            (error: unknown) => Alert.alert(failureText(error, t("Could not delete skill"))),
           );
         },
       },
