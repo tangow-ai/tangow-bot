@@ -1663,6 +1663,7 @@ async function answeredEarly() {
   data.request("weather");
   const run = await data.sent();
   await (await data.callTool(run.id, "tool_search"))();
+  await (await data.callTool(run.id, "resolve_question"))();
   const found = await data.callTool(run.id, "search_runs");
   await data.messageUser(run.id, "I am checking.");
   await found();
@@ -1715,6 +1716,15 @@ it("takes a helper's answer for a lookup that is over", async () => {
   await messageUser(run.id, "It is sunny.");
   await vi.waitFor(() => expect(answers).toEqual([sunny]));
   await vi.waitFor(() => expect(told).toEqual([true, false]));
+  // The loop looks for new work twice a second.
+  await delay(700);
+  expect(told).toEqual([true, false]);
+});
+
+it("takes a question closed after the answer for no new work", async () => {
+  const { run, callTool, told } = await answeredEarly();
+  await vi.waitFor(() => expect(told).toEqual([true, false]));
+  await (await callTool(run.id, "resolve_question"))();
   // The loop looks for new work twice a second.
   await delay(700);
   expect(told).toEqual([true, false]);
