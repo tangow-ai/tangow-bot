@@ -931,13 +931,49 @@ it("sends both sentences said during a run when Gemini makes their calls togethe
   await vi.waitFor(() => expect(answers.slice(1)).toEqual([["second", "Both done."]]));
 });
 
+it.each([
+  ["a failed send", "The message was not sent."],
+  ["a card that refuses them", "Which day? Answer on the screen."],
+])("keeps both sentences once, in order, after %s, and sends neither again", async (_, answer) => {
+  const fails = answer === "The message was not sent.";
+  const data = await geminiConversation(async (deps, actor, input) => {
+    if (fails && input.clientNonce.endsWith(":second")) throw new Error("Refused");
+    return sendVoiceMessage(deps, actor, input);
+  });
+  const { owner, bot, ask, written, answers, sent, says, calls, prisma } = data;
+  says("user", "a", "Water the ferns.");
+  calls("first");
+  await sent();
+  const other = await owner.seedRun(bot, { status: "running" });
+  if (!fails) await ask(other.id, { kind: "ask", text: "Which day?" });
+  says("user", "b", "Buy some milk.");
+  says("user", "c", "Call the garage.");
+  calls("second");
+  await vi.waitFor(() => expect(answers).toEqual([["second", answer]]));
+  await prisma.run.update({ where: { id: other.id }, data: { status: "completed" } });
+  says("user", "d", "Check my list.");
+  calls("third");
+  await sent(3);
+  expect(await written()).toEqual([
+    ["user.message", "Water the ferns."],
+    ["user.message", "Buy some milk.\nCall the garage."],
+    ["user.message", "Check my list."],
+  ]);
+});
+
 it("refuses a Gemini call for a secret said aloud, even when its card closed before the call", async () => {
   const data = await geminiConversation();
   const { owner, bot, ask, answers, sent, written, taken, says, calls, prisma } = data;
+  says("user", "ferns", "Water the ferns.");
+  calls("ferns");
+  await sent();
   const run = await owner.seedRun(bot, { status: "running" });
   await ask(run.id, { kind: "ask", input: "secret", purpose: "password", text: "Password" });
-  says("user", "aloud", "private input");
-  await vi.waitFor(() => expect(taken).toContainEqual(expect.objectContaining({ type: "turn" })));
+  says("user", "start", "private");
+  says("user", "aloud", "input");
+  await vi.waitFor(() =>
+    expect(taken).toContainEqual(expect.objectContaining({ type: "turn", turnId: "aloud" })),
+  );
   await prisma.run.update({ where: { id: run.id }, data: { status: "running" } });
   calls("secret");
   await vi.waitFor(() =>
@@ -947,8 +983,11 @@ it("refuses a Gemini call for a secret said aloud, even when its card closed bef
   );
   says("user", "next", "Check my list.");
   calls("list");
-  await sent();
-  expect(await written()).toEqual([["user.message", "Check my list."]]);
+  await sent(2);
+  expect(await written()).toEqual([
+    ["user.message", "Water the ferns."],
+    ["user.message", "Check my list."],
+  ]);
 });
 
 it("drops the announced card with a dropped turn, whose request uses up its speech", async () => {
@@ -988,12 +1027,15 @@ it.each([
   ]);
 });
 
-it("writes the first half of a sentence before the request that holds the second", async () => {
+it("writes the first half of a sentence before the request that holds the second, even during a run", async () => {
   const { heard, request, written, sent } = await conversation();
+  request("list");
+  await sent();
   heard("first", "Look at my last");
   request("second", "electricity bill");
-  await sent(2);
+  await sent(3);
   expect(await written()).toEqual([
+    ["user.message", "Check my list"],
     ["user.message", "Look at my last"],
     ["user.message", "electricity bill"],
   ]);
