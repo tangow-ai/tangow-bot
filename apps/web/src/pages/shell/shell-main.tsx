@@ -171,9 +171,11 @@ export function ShellMain({
     },
     [ownBotIds, openSettings, showBotModel],
   );
-  const { dismissLine } = voice;
+  const { dismissLine, composerFocusRef } = voice;
   const fixVoice = useCallback(
     (opens: VoiceFix) => {
+      // The line's button goes with it: closing Settings returns to what had the focus before.
+      composerFocusRef.current?.focus();
       dismissLine();
       if (opens === "microphoneSettings")
         void desktopBridge()
@@ -182,7 +184,7 @@ export function ShellMain({
       else if (opens === "voiceSettings") openVoiceSettings();
       else openSettings("providers", { connection: opens });
     },
-    [dismissLine, openSettings, openVoiceSettings],
+    [composerFocusRef, dismissLine, openSettings, openVoiceSettings],
   );
   const openSkill = useCallback(
     async (skill: SkillSourceBlock) => {

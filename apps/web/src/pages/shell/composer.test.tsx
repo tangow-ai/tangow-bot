@@ -519,6 +519,11 @@ describe("Composer while a bot runs", () => {
     const { container, root } = mount({ onVoice });
     act(() => button(container, "Voice").click());
     expect(onVoice).toHaveBeenCalledOnce();
+    const enter = (repeat: boolean) =>
+      button(container, "Voice").dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", repeat, bubbles: true, cancelable: true }),
+      );
+    act(() => expect([enter(false), enter(true)]).toEqual([true, false]));
     act(() => typeInto(draftTextarea(container), "a draft"));
     expect(queryButton(container, "Voice")).toBeNull();
     unmount(root, container);

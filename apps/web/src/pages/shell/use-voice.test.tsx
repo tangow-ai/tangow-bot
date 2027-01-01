@@ -7,7 +7,7 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TangowDesktop } from "../../lib/desktop";
-import type { openLiveVoice } from "../../lib/live-voice";
+import type { LiveVoiceEnd, openLiveVoice } from "../../lib/live-voice";
 import type { ThreadState } from "../../lib/thread-events";
 import { reduceThreadState } from "../../lib/thread-events";
 import type { Roster } from "./use-roster";
@@ -669,6 +669,7 @@ describe("voice mode", () => {
 
   describe("when it could not open", () => {
     const line = { botId: "A", end: "refused", provider: "openai", here: true };
+    const elsewhere = { active: { ...OWN, id: "B" } };
     beforeEach(() => status.mockResolvedValue({ live: true, liveProvider: "openai" }));
 
     it("closes in its conversation, and says why with the service it opened with", async () => {
@@ -695,13 +696,51 @@ describe("voice mode", () => {
       expect(voice.live).toBeNull();
     });
 
-    it("stays paused elsewhere, and keeps its line for its own conversation", async () => {
+    async function failElsewhere(end: LiveVoiceEnd, where: Partial<Props> = elsewhere) {
       await show();
       const { opened } = await start();
-      await show({ active: { ...OWN, id: "B" } });
-      await act(async () => opened.onEnd("quota"));
+      await show(where);
+      await act(async () => opened.onEnd(end));
       expect(voice.live?.phase).toBe("paused");
-      expect(voice.line).toEqual({ ...line, end: "quota", here: false });
+    }
+
+    it.each([
+      ["another bot", elsewhere],
+      ["under a cover", { covered: true }],
+    ])("stays paused, %s, until the return leaves its line alone", async (_where, change) => {
+      await failElsewhere("quota", change);
+      expect(voice.live?.failure).toBe("quota");
+      const focus = vi.fn();
+      voice.composerFocusRef.current = { focus };
+      await show({ active: OWN, covered: false });
+      expect(voice.live).toBeNull();
+      expect(voice.canOpenLive).toBe(true);
+      expect(voice.line).toEqual({ ...line, end: "quota" });
+      expect(focus).toHaveBeenCalledOnce();
+      expect(live.open).toHaveBeenCalledOnce();
+    });
+
+    it.each(["lost", "idle", "limit"] as const)(
+      "stays paused on return when it had only stopped (%s)",
+      async (end) => {
+        await failElsewhere(end);
+        expect(voice.live?.failure).toBeUndefined();
+        await show({ active: OWN });
+        expect(voice.live?.phase).toBe("paused");
+      },
+    );
+
+    it("offers to resume again once its failure is dismissed, and opens only when asked", async () => {
+      await failElsewhere("refused");
+      await act(async () => voice.dismissLine());
+      expect(voice.live).toMatchObject({ phase: "paused", failure: undefined });
+      await show({ active: OWN });
+      expect(voice.live?.phase).toBe("paused");
+      expect(live.open).toHaveBeenCalledOnce();
+      await show(elsewhere);
+      await act(async () => voice.live?.resume());
+      await act(async () => live.open.mock.lastCall?.[0].onEnd("refused"));
+      expect(voice.live?.failure).toBe("refused");
     });
 
     it("gives its place to a newer end, and goes when dismissed", async () => {
