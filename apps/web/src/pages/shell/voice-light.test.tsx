@@ -21,6 +21,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   running = [];
+  Element.prototype.getAnimations = () => [];
   Element.prototype.animate = function () {
     const animation: Running = { target: this };
     running.push(animation);
@@ -35,6 +36,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   Reflect.deleteProperty(Element.prototype, "animate");
+  Reflect.deleteProperty(Element.prototype, "getAnimations");
   vi.unstubAllGlobals();
 });
 

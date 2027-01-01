@@ -154,7 +154,10 @@ passing under it.
   drawn (`VoicePillTravel`). Between two pages it flies on the `list` fill, as the title or the
   thread it crosses is already in place. When the voice ends, an inert copy of it, on that
   same fill, closes on the face, behind the title in the header. What it covers takes no press
-  until it is gone, and no hover until the pointer moves. Pausing moves neither its edges nor its cross: the bars and the
+  until it is gone, and no hover until the pointer moves. While a first voice opens the pill is
+  closed, without bars, microphone or room for them. They come when the person can speak. A resumed
+  voice keeps the open pill, so that its cross never comes under the finger that pressed "Resume".
+  A pill that travels or ends while it opens starts from the width it had. Pausing moves neither its edges nor its cross: the bars and the
   microphone share the width of "Resume". When "Resume" fails, one link stands centred in its place,
   in ink with a 35% underline, solid on hover: "Reconnect" opens the service's connection, "See why"
   leads back to the bot's conversation for a spent limit or a microphone, "Try again" resumes in

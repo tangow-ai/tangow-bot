@@ -4,7 +4,7 @@ import { motion, voiceLight } from "@tangow/ui-tokens";
 import type { CSSProperties } from "react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { LiveVoice } from "./use-voice";
-import { shownPill } from "./voice-pill-travel";
+import { openPillBox, shownPill } from "./voice-pill-travel";
 
 const HIDDEN = { opacity: 0 };
 const CROWN_OPEN = { transform: "scaleX(3)" };
@@ -80,7 +80,7 @@ function gather(light: HTMLElement, pill: HTMLElement, out: () => void) {
     rise,
   );
 
-  const { left, width } = pill.getBoundingClientRect();
+  const { left, width } = openPillBox(pill);
   const centre = left + width / 2;
   const reach = Math.max(centre, window.innerWidth - centre);
   crown.style.left = `${centre - reach}px`;

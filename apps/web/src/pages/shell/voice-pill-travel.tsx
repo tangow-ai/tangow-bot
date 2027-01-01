@@ -5,11 +5,18 @@ import { canSpring } from "../../lib/spring-motion";
 /** Null without a voice, "hidden" while it is on and no pill shows. */
 type PillPlace = null | "hidden" | "header" | "dialog" | `page ${string}`;
 type Props = { place: PillPlace };
-type Seen = { pill: HTMLElement; box: DOMRect; copy: HTMLElement | null };
+type Seen = {
+  pill: HTMLElement;
+  box: DOMRect;
+  copy: HTMLElement | null;
+  /** How far the pill's opening had got, null once it is open. */
+  opening: CSSNumberish | null;
+};
 
 export const shownPill = () => document.querySelector<HTMLElement>(".rk-voice-pill:not([inert])");
 const [FACE, CENTRE] = [0, 0.5];
-const ENTRANCES = ["rk-arrive", "rk-ring-in"];
+const OPENING = "rk-room-in";
+const ENTRANCES = ["rk-arrive", "rk-ring-in", OPENING];
 const DENSE_FILL = "var(--material-list-fill)";
 const AT_REST_EDGE = "var(--material-control-edge)";
 const FACE_LEAVES = motion.stepOut + motion.flight - motion.arrive;
@@ -43,7 +50,12 @@ export class VoicePillTravel extends Component<Props> {
     const pill = place === this.props.place || place === "hidden" ? null : shownPill();
     if (!pill) return null;
     const copy = this.props.place === null ? (pill.cloneNode(true) as HTMLElement) : null;
-    return { pill, box: pill.getBoundingClientRect(), copy };
+    return {
+      pill,
+      box: pill.getBoundingClientRect(),
+      copy,
+      opening: openingOf(pill)?.currentTime ?? null,
+    };
   }
 
   override componentDidUpdate({ place }: Props, _state: unknown, from: Seen | null) {
@@ -54,15 +66,17 @@ export class VoicePillTravel extends Component<Props> {
     if (from?.copy && layer && canSpring()) {
       this.flight?.cancel();
       const title = from.pill.isConnected ? from.pill : null;
-      this.stopClosing = close(from.copy, from.box, layer, title);
+      this.stopClosing = close(from.copy, from, layer, title);
       return;
     }
     keepRoom(isDetached(this.props.place));
+    const pill = shownPill();
+    if (place !== null && pill && pill !== from?.pill) {
+      settleArrivals(pill, from?.opening ?? null);
+    }
     if (!from) return;
     this.flight?.cancel();
-    if (from.copy || !canSpring()) return;
-    const pill = shownPill();
-    if (!pill) return;
+    if (!pill || !canSpring()) return;
     const to = pill.getBoundingClientRect();
     const anchor = pill === from.pill ? CENTRE : FACE;
     const x = from.box.x - to.x + anchor * (from.box.width - to.width);
@@ -72,7 +86,6 @@ export class VoicePillTravel extends Component<Props> {
       [{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }],
       { duration: motion.flight, easing: springEasing },
     );
-    settleArrivals(pill);
     unclipPane(pill);
     if (place !== "dialog" && this.props.place !== "dialog") hideWhatItCrosses(pill);
   }
@@ -82,10 +95,31 @@ export class VoicePillTravel extends Component<Props> {
   }
 }
 
-function settleArrivals(pill: HTMLElement) {
-  for (const arrival of pill.getAnimations({ subtree: true })) {
-    if (arrival instanceof CSSAnimation && ENTRANCES.includes(arrival.animationName))
-      arrival.finish();
+function arrivals(pill: HTMLElement) {
+  return pill
+    .getAnimations({ subtree: true })
+    .filter((animation) => animation instanceof CSSAnimation)
+    .filter(({ animationName }) => ENTRANCES.includes(animationName));
+}
+
+const openingOf = (pill: HTMLElement) =>
+  arrivals(pill).find(({ animationName }) => animationName === OPENING);
+
+/** Where the pill stands once open, read while it still opens, without moving it on screen. */
+export function openPillBox(pill: HTMLElement) {
+  const opening = openingOf(pill);
+  const at = opening?.currentTime ?? null;
+  if (opening) opening.currentTime = opening.effect!.getComputedTiming().endTime!;
+  const box = pill.getBoundingClientRect();
+  if (opening) opening.currentTime = at;
+  return box;
+}
+
+/** A pill drawn anew plays its entrances again: an opening goes on from where it was, the rest end. */
+function settleArrivals(pill: HTMLElement, opening: Seen["opening"]) {
+  for (const arrival of arrivals(pill)) {
+    if (opening !== null && arrival.animationName === OPENING) arrival.currentTime = opening;
+    else arrival.finish();
   }
 }
 
@@ -103,7 +137,12 @@ function hideWhatItCrosses(pill: HTMLElement) {
 }
 
 /** In the header the copy closes behind the title. Returns what stops it. */
-function close(copy: HTMLElement, box: DOMRect, layer: HTMLElement, title: HTMLElement | null) {
+function close(
+  copy: HTMLElement,
+  { box, opening }: Seen,
+  layer: HTMLElement,
+  title: HTMLElement | null,
+) {
   copy.inert = true;
   for (const element of [copy, ...copy.querySelectorAll("[data-testid]")]) {
     element.removeAttribute("data-testid");
@@ -120,7 +159,8 @@ function close(copy: HTMLElement, box: DOMRect, layer: HTMLElement, title: HTMLE
     transition: "none",
   });
   (title ?? layer).append(copy);
-  settleArrivals(copy);
+  settleArrivals(copy, opening);
+  for (const arrival of arrivals(copy)) arrival.pause();
   const origin = copy.getBoundingClientRect();
   copy.style.left = `${box.x - origin.x}px`;
   copy.style.top = `${box.y - origin.y}px`;

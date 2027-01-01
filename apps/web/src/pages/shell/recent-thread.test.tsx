@@ -221,6 +221,8 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   // jsdom animates nothing.
+  Element.prototype.getAnimations = () => [];
+  Element.prototype.animate = () => ({}) as Animation;
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: query.includes("reduced-motion"),
     addEventListener: () => undefined,
@@ -241,7 +243,6 @@ beforeEach(async () => {
   });
   Element.prototype.scrollTo = () => undefined;
   Element.prototype.scrollIntoView = () => undefined;
-  Element.prototype.animate = () => ({}) as Animation;
   // jsdom has no layout: a 500 px list of 100 px rows.
   vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(500);
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {

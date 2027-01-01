@@ -5,6 +5,16 @@ import { rpc } from "./rpc";
 
 const ICE_GATHERING_LIMIT_MS = 1_000;
 const BAR_BINS = [4, 2, 1, 3, 5];
+/** Two soft rising notes, 0.3 s in all. */
+const CUE_NOTES = [
+  { hertz: 587.3, start: 0, gain: 0.1 },
+  { hertz: 784, start: 0.085, gain: 0.13 },
+];
+const CUE_PARTIALS = [
+  { ratio: 1, gain: 1 },
+  { ratio: 2, gain: 0.18 },
+  { ratio: 3.01, gain: 0.05 },
+];
 
 /**
  * Why the voice ended. A cause, `blocked` and `noMicrophone` mean that it never opened; `lost` covers
@@ -129,6 +139,7 @@ export function openLiveVoice({
     if (peer.connectionState === "failed") lost();
     if (peer.connectionState !== "connected" || connected) return;
     connected = true;
+    if (meter && microphoneOpen) playCue(meter.context);
     onReady();
   });
   void run().then(lost, lost);
@@ -154,6 +165,23 @@ function listen(stream: MediaStream) {
   } catch (error) {
     void context.close();
     throw error;
+  }
+}
+
+function playCue(context: AudioContext) {
+  for (const note of CUE_NOTES) {
+    for (const partial of CUE_PARTIALS) {
+      const start = context.currentTime + note.start;
+      const volume = context.createGain();
+      volume.gain.setValueAtTime(0, start);
+      volume.gain.linearRampToValueAtTime(note.gain * partial.gain, start + 0.008);
+      volume.gain.exponentialRampToValueAtTime(0.0001, start + 0.22 / Math.sqrt(partial.ratio));
+      const tone = context.createOscillator();
+      tone.frequency.value = note.hertz * partial.ratio;
+      tone.connect(volume).connect(context.destination);
+      tone.start(start);
+      tone.stop(start + 0.25);
+    }
   }
 }
 
