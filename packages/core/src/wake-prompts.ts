@@ -26,7 +26,9 @@ Never mention these changes in the conversation.`;
 /** Shared by every wake, after the moment's own prompt. */
 export const WAKE_RULES = `Rules for this wake:
 - Nobody asked you anything, and nobody is waiting for a reply. The rule to reply
-  right away does not apply. Without a draft, your final reply is what {name} sees.
+  right away does not apply. Put your report in your final reply. When only {name}
+  can answer a question you need, use message_user with your_turn for that question.
+  Do not repeat it in the report. If that was all, end with no reply.
 - Include an item only if you can name what {name} should do and why waiting would
   cost them something. Group the facts and any draft for the same decision into one
   item. With no item, end with no reply.
@@ -36,7 +38,7 @@ export const WAKE_RULES = `Rules for this wake:
   a new fact changes what they should do or by when, and then say only what changed.
 - During this wake, read connected apps freely. You may prepare at most one message
   draft, for the item that most needs a reply. To include a draft, call message_user
-  with your whole check-in for {name}, then call the app's send tool as your last
+  without your_turn, with your check-in for {name}, then call the app's send tool as your last
   step. Tangow shows your check-in above the draft card. Nothing leaves until {name}
   sends it. Once the card is answered, end with no reply. Do not create, edit,
   accept, post or delete anything else. Your only scheduling action is wake_me_at,

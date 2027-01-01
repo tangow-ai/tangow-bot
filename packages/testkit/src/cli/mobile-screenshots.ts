@@ -19,6 +19,7 @@ import type {
   EntryId,
   HomeWidgetFrame,
   MessageBlock,
+  ReplyQuestion,
   SessionEntry,
   SessionId,
 } from "@tangow/contracts";
@@ -711,6 +712,24 @@ async function seedWaitingCards(prisma: PrismaClient, scoutId: string) {
       },
     },
   });
+  await seedExchange(prisma, thread, {
+    botId: scoutId,
+    question: "Check the poster delivery.",
+    reply: "The printer delivers the posters on Friday morning. Where should they go?",
+    yourTurn: {
+      context: "The printer delivers the posters on Friday morning.",
+      question: "Where should they go?",
+    },
+  });
+  await seedExchange(prisma, thread, {
+    botId: scoutId,
+    question: "Find a date for the visit.",
+    reply: "When do you want to visit the museum? Tuesday at 10 or Thursday at 2?",
+    yourTurn: {
+      question: "When do you want to visit the museum?",
+      options: ["Tuesday at 10", "Thursday at 2"],
+    },
+  });
 }
 
 /** A reply cut short because its model has no usage left, the newest outcome of the thread. */
@@ -1131,6 +1150,7 @@ async function seedExchange(
     question: string;
     ask?: { text: string; answer: string };
     reply: string;
+    yourTurn?: ReplyQuestion;
     widget?: { name: string; title: string } & (
       | { html: string }
       | { homeWidgetId: string; frame: HomeWidgetFrame }
@@ -1202,13 +1222,14 @@ async function seedExchange(
       effort: null,
     },
   });
-  const publish = (blocks: MessageBlock[], toPerson?: true) =>
+  const publish = (blocks: MessageBlock[], toPerson?: true, yourTurn?: ReplyQuestion) =>
     prisma.$transaction((tx) =>
       createBotMessageInTransaction(tx, {
         threadId: thread.id,
         botId: exchange.botId,
         runId: run.id,
         toPerson,
+        yourTurn,
         blocks,
       }),
     );
@@ -1276,7 +1297,11 @@ async function seedExchange(
     } else await publish([block]);
   }
   for (const card of exchange.cards ?? []) await publish([card]);
-  await publish([{ kind: "text", text: exchange.reply }]);
+  await publish(
+    [{ kind: "text", text: exchange.reply }],
+    exchange.yourTurn ? true : undefined,
+    exchange.yourTurn,
+  );
   if (homePreview) await publish([homePreview], true);
   if (exchange.teamFacts) {
     await append({ type: "memory.revised", payload: { facts: exchange.teamFacts, team: true } });

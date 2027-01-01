@@ -1,14 +1,35 @@
-import type { AskDraftEdits, PendingItem, Space } from "@tangow/contracts";
+import type {
+  AskDraftEdits,
+  PendingItem,
+  ReplyQuestion,
+  ReplyRequest,
+  Space,
+} from "@tangow/contracts";
+import { ReplyQuestionSchema } from "@tangow/contracts";
 
-export type YourTurnItem = PendingItem & { spaceId: string; spaceName: string };
+/** A bad annotation must never prevent an ordinary message from reaching its reader. */
+export function replyQuestionOf(text: string, annotation: unknown): ReplyQuestion | undefined {
+  const parsed = ReplyQuestionSchema.safeParse(annotation);
+  if (!parsed.success || !text.includes(parsed.data.question)) return;
+  const { question, context, options } = parsed.data;
+  return {
+    question,
+    ...(context && text.includes(context) ? { context } : {}),
+    ...(options && new Set(options).size === options.length ? { options } : {}),
+  };
+}
 
-/** Every space's cards in one queue: the bot that has waited longest leads. */
+export type YourTurnItem = (PendingItem | ReplyRequest) & { spaceId: string; spaceName: string };
+
+/** Every space’s cards and questions in one queue, oldest first. */
 export function yourTurnItems(
-  spaces: readonly (Pick<Space, "id" | "name"> & { pending?: Space["pending"] })[],
+  spaces: readonly (Pick<Space, "id" | "name" | "replyRequests"> & {
+    pending?: Space["pending"];
+  })[],
 ): YourTurnItem[] {
   return spaces
-    .flatMap(({ id, name, pending = [] }) =>
-      pending.map((item) => ({ ...item, spaceId: id, spaceName: name })),
+    .flatMap(({ id, name, pending = [], replyRequests = [] }) =>
+      [...pending, ...replyRequests].map((item) => ({ ...item, spaceId: id, spaceName: name })),
     )
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }

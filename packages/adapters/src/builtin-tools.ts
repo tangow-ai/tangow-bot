@@ -3,6 +3,7 @@ import {
   BotSecretDestination,
   BotSecretName,
   ModelCategorySchema,
+  ReplyQuestionSchema,
   SecretAskPurpose,
   SecretHttpRequest,
   SPAWN_BOT_INSTRUCTIONS_MAX_LENGTH,
@@ -114,7 +115,7 @@ export function describeWidgetTool(tool: ConnectorTool, primary: boolean) {
 /** A helper reports to the bot that ran it, never to the user, and delegates nothing further. */
 export const isHelperTool = (name: string) =>
   !DELEGATION_TOOL_NAMES.has(name) &&
-  !["message_user", "recall"].includes(name) &&
+  !["message_user", "resolve_question", "recall"].includes(name) &&
   !HOME_WIDGET_TOOLS.has(name);
 
 /** A background helper runs with nobody watching it: no tool may wait on the person. */
@@ -176,6 +177,25 @@ export function helperInstructions(name: string, ...extra: Array<string | undefi
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+export function withYourTurn(tool: ConnectorTool, required = false): ConnectorTool {
+  const { properties } = tool.inputSchema as { properties: object };
+  return {
+    ...tool,
+    inputSchema: {
+      ...tool.inputSchema,
+      ...(required ? { required: ["message", "your_turn"] } : {}),
+      properties: {
+        ...properties,
+        your_turn: {
+          ...z.toJSONSchema(ReplyQuestionSchema, { io: "input" }),
+          description:
+            "For a non-blocking question whose answer a person needs to give to fulfill their request. Copy question exactly from message. Include a short verbatim context excerpt if needed and 2–3 short options only for genuine choices. Everyone in the channel sees it. Skip optional offers, rhetorical, repeated or already answered questions. Never use for secrets, approvals or a blocking ask_user card.",
+        },
+      },
+    },
+  };
 }
 
 export const builtinAgentTools: ConnectorTool[] = [
@@ -506,6 +526,12 @@ that merely narrate internal operations.`,
       },
       required: ["message"],
     },
+  },
+  {
+    name: "resolve_question",
+    description:
+      "Silently remove one of your open questions here when the person has answered in chat, you found the answer, or it no longer matters. Leave it open for partial or unrelated replies. This grants no consent.",
+    inputSchema: z.toJSONSchema(z.object({ id: z.string().min(1) })),
   },
   {
     name: "request_secret",
