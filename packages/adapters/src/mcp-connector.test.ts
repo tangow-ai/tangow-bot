@@ -1,3 +1,4 @@
+import type { ConnectorCall } from "@tangow/adapter-kit";
 import { openPgliteDatabase } from "@tangow/db/pglite.test-support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { allowlistDrift, McpConnector } from "./mcp-connector.js";
@@ -822,7 +823,7 @@ describe("MCP connector session cache", () => {
       await connector.close();
     });
 
-    it("skips refused servers across catalog lookups until reconnect or a minute passes", async () => {
+    it("leaves refused servers out of lookups, not calls, until reconnect, success or a minute passes", async () => {
       const { servers, connector } = fiveServers({
         providerFor: vi.fn().mockRejectedValueOnce(new McpReauthorizationRequiredError("s0")),
       } as unknown as McpOAuthBroker);
@@ -836,9 +837,29 @@ describe("MCP connector session cache", () => {
       expect(await groups()).toEqual(["s3", "s4"]);
       vi.advanceTimersByTime(10_000);
       expect(await connector.discoverTools(context)).toHaveLength(12);
+
+      const run = async (call: ConnectorCall) => {
+        for await (const event of connector.execute(call, context)) {
+          expect(event).toMatchObject({ type: "result" });
+        }
+      };
+      const execute = { connectorId: "mcp", toolName: "__catalog_execute" };
+      const args = { id: "s1:s1_tool_0", arguments: {} };
+      const resolved = await connector.resolveCall(
+        { tool: "mcp_execute_tool", args, executionId: "catalog", route: execute },
+        context,
+      );
+      await run(resolved!.call);
+      const direct = { connectorId: "mcp", resourceId: "s2", toolName: "s2_tool_0" };
+      await run({ tool: "mcp__s2__s2_tool_0", args: {}, executionId: "direct", route: direct });
+      expect(unauthorized.state.calls).toEqual(["s2_tool_0"]);
+      expect(await groups()).toEqual(["s1", "s3", "s4"]);
+
       expired.assignment.server.revision++;
-      expect(await groups()).toEqual(["s0", "s3", "s4"]);
-      vi.advanceTimersByTime(50_000);
+      expect(await groups()).toEqual(["s0", "s1", "s3", "s4"]);
+      vi.advanceTimersByTime(49_999);
+      expect(await groups()).toEqual(["s0", "s1", "s3", "s4"]);
+      vi.advanceTimersByTime(1);
       expect(await groups()).toEqual(["s0", "s1", "s2", "s3", "s4"]);
       await connector.close();
     });

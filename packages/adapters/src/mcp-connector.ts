@@ -124,7 +124,8 @@ export class McpConnector implements ConnectorProvider {
   ): Promise<{ call: ConnectorCall; tool: ConnectorTool } | undefined> {
     // Wrappers have no resourceId; real tools always do.
     if (call.route?.resourceId || call.route?.toolName !== CATALOG_EXECUTE) return undefined;
-    return resolveCatalogCall(call, catalogEntries(await this.authorizedTools(context, true)));
+    const tools = await this.authorizedTools(context, true, String(call.args.id));
+    return resolveCatalogCall(call, catalogEntries(tools));
   }
 
   /**
@@ -217,9 +218,11 @@ export class McpConnector implements ConnectorProvider {
     });
   }
 
+  /** The server of the catalog tool being run is asked even if it has just refused. */
   private async authorizedTools(
     context: AdapterContext,
     reuseLists = false,
+    calledId?: string,
   ): Promise<ConnectorTool[]> {
     if (!context.botId) return [];
     const assignments = await this.assignments({ ...context, botId: context.botId });
@@ -231,7 +234,8 @@ export class McpConnector implements ConnectorProvider {
       assignments.map(async (assignment): Promise<ConnectorTool[]> => {
         const sessionKey = this.sessionKey(assignment.server, context);
         const key = `${sessionKey} ${assignment.server.revision}`;
-        if (this.retryDiscoveryAt.has(key)) return [];
+        const called = calledId?.startsWith(`${assignment.serverId}:`);
+        if (this.retryDiscoveryAt.has(key) && !called) return [];
         try {
           const entry = await this.sessionFor(assignment.server, context);
           let listed = reuseLists ? entry.listed : undefined;
@@ -242,6 +246,7 @@ export class McpConnector implements ConnectorProvider {
             entry.listed = listed;
             reportAllowlistDrift(assignment, tools, context);
           }
+          this.retryDiscoveryAt.delete(key);
           const { server, space } = assignment;
           const group = space ? `${server.slug}--${space.suffix}` : server.slug;
           return listed.tools
