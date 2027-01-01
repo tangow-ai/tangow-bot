@@ -531,6 +531,45 @@ describe("voice mode", () => {
     expect(focus).toHaveBeenCalledTimes(times);
   });
 
+  describe("when it ends away from its conversation", () => {
+    const add = (html: string) => {
+      const host = document.body.appendChild(document.createElement("div"));
+      host.innerHTML = html;
+      return host.querySelector("button")!;
+    };
+    afterEach(() => document.body.replaceChildren());
+
+    async function endFromPill(change: Partial<Props>, dialog?: HTMLElement) {
+      await show();
+      await start();
+      await show(change);
+      const end = add('<div class="rk-voice-pill"><button></button></div>');
+      end.focus();
+      if (dialog) dialog.focus();
+      end.remove();
+      await act(async () => voice.live?.end());
+    }
+
+    it("gives focus back to what the person left for the pill", async () => {
+      const left = add("<button></button>");
+      left.focus();
+      await endFromPill({ away: true });
+      expect(document.activeElement).toBe(left);
+    });
+
+    it("waits for the dialog that holds the focus to close", async () => {
+      const left = add("<button></button>");
+      const dialog = add('<div role="dialog"><button></button></div>');
+      left.focus();
+      dialog.focus();
+      await endFromPill({ away: true, covered: true }, dialog);
+      expect(document.activeElement).toBe(dialog);
+      dialog.remove();
+      await show({ covered: false });
+      expect(document.activeElement).toBe(left);
+    });
+  });
+
   it("reads the bot's reply aloud, not what the voice says from another window", async () => {
     const words = (seq: number, text: string, spoken?: true) =>
       entry(seq, "bot.text", { voice: spoken, blocks: [{ kind: "text", text }] });
@@ -612,7 +651,7 @@ describe("voice mode", () => {
       const { opened } = await start();
       await act(async () => opened.onReady());
       await act(async () => opened.onEnd("idle"));
-      expect(voice.live?.phase).toBe("paused");
+      expect(voice.live).toMatchObject({ phase: "paused", unexplained: false });
       expect(voice.line).toEqual(line);
     }
 
@@ -665,7 +704,7 @@ describe("voice mode", () => {
     await act(async () => opened.onTurn({ speaking: false, thinking: true }));
     expect(voice.live?.thinking).toBe(true);
     await act(async () => opened.onEnd("lost"));
-    expect(voice.live).toMatchObject({ phase: "paused", thinking: false });
+    expect(voice.live).toMatchObject({ phase: "paused", thinking: false, unexplained: true });
     expect(voice.line).toBeNull();
   });
 

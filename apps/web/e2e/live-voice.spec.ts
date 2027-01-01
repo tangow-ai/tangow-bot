@@ -97,6 +97,7 @@ test("voice mode starts from the composer, mutes and ends from the header", asyn
   const pill = page.getByTestId("voice-pill");
   const mute = pill.getByRole("button", { name: "Mute microphone" });
   const end = pill.getByRole("button", { name: "End voice" });
+  const announced = page.getByRole("status").filter({ hasText: /^Voice / });
   const title = page.getByTestId("bot-settings-trigger");
   const avatar = title.locator("> *").first();
   const bars = page.getByTestId("voice-bars");
@@ -120,7 +121,7 @@ test("voice mode starts from the composer, mutes and ends from the header", asyn
   await expect(end).toBeVisible();
   await expect(bars).toHaveCount(0);
   await expect(mute).toHaveCount(0);
-  await expect(end).not.toBeFocused();
+  await expect(page.getByRole("group", { name: "Voice" })).toBeFocused();
   const light = page.getByTestId("voice-light");
   await expect(light).toBeVisible();
   await captureBothThemes(page, testInfo, "voice-opening");
@@ -132,6 +133,7 @@ test("voice mode starts from the composer, mutes and ends from the header", asyn
   await expect.poll(() => botIsHeard(page)).toBe(true);
   await expect(bars).toBeVisible();
   await expect(mute).toBeFocused();
+  await expect(announced).toHaveText("Voice on");
   await expect(light).toHaveCount(0);
   expect(await tallestBarInASecond()).toBeGreaterThan(4);
   await hear(page, "voice");
@@ -207,6 +209,7 @@ test("voice mode pauses when it ends on its own, and resumes", async ({ page }, 
 
   await replaceLiveVoice(page, chief!.id);
   await expect(resume).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Voice paused" })).toHaveCount(1);
   await expect(mute).toHaveCount(0);
   await expect(page.getByTestId("voice-bars")).toHaveCount(0);
   await expect(disc).toHaveCount(0);
@@ -2049,6 +2052,7 @@ test("away from its bot, the pill offers what to do about a voice that did not r
   const line = page.getByTestId("voice-line");
   const listening = page.getByTestId("voice-bars");
   const settings = page.getByTestId("user-settings");
+  const ana = page.locator("aside").first().getByRole("button", { name: "Ana" });
   const desktop = { width: 1280, height: 800 };
   const phone = { width: 390, height: 844 };
   const long = "Maximilien de la Tour";
@@ -2056,7 +2060,7 @@ test("away from its bot, the pill offers what to do about a voice that did not r
   async function pauseElsewhere() {
     await disc.click();
     await expect(listening).toBeVisible();
-    await page.locator("aside").first().getByRole("button", { name: "Ana" }).click();
+    await ana.click();
     await expect(page.locator("[data-voice-detached]")).toBeVisible();
     await endLiveVoice(page, "idle");
   }
@@ -2155,6 +2159,13 @@ test("away from its bot, the pill offers what to do about a voice that did not r
           await failNextVoice(page, how);
           await page.keyboard.press("Enter");
           await expect(button(label)).toBeFocused();
+          await page.keyboard.press("Enter");
+          await expect(settings.getByPlaceholder(/.+/).last()).toBeVisible();
+          await pill.getByRole("button").last().press("Enter");
+          await expect(pill).toHaveCount(0);
+          await page.keyboard.press("Escape");
+          await expect(settings).toHaveCount(0);
+          await expect(ana).toBeFocused();
         } else if (how === "unavailable") {
           await button(label).click();
           await expect(listening).toBeVisible();

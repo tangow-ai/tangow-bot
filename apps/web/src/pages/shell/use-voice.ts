@@ -15,6 +15,7 @@ import { botIdOf } from "../../lib/thread-items";
 import { speaker } from "../../lib/tts";
 import type { Roster } from "./use-roster";
 import { isWorking } from "./use-thread-view";
+import { focusWhatPillTook } from "./voice-pill-focus";
 
 type VoiceBot = { id: string; spaceId: string };
 
@@ -26,6 +27,8 @@ type VoiceMode =
       bot: VoiceBot;
       /** It opens again after a pause. */
       resumed?: boolean;
+      /** Paused with no line to say why. */
+      unexplained?: boolean;
     };
 
 type VoiceLine = {
@@ -69,6 +72,7 @@ export function useVoice({
   const detached = liveBot !== null && (away || covered || inGroup || active?.id !== liveBot.id);
   const failure = line ? failureOf(line.end) : undefined;
   const conversationShown = useRef(false);
+  const focusOwed = useRef(false);
   // While rendering, so that the pill never travels to a header it would leave at once.
   if (failure && mode.kind === "live" && mode.phase === "paused" && !detached) {
     conversationShown.current = true;
@@ -122,7 +126,8 @@ export function useVoice({
   }, []);
   const close = useCallback(() => leaveSession({ kind: "off" }), [leaveSession]);
   const pause = useCallback(
-    (bot: VoiceBot) => leaveSession({ kind: "live", phase: "paused", bot }),
+    (bot: VoiceBot, unexplained = true) =>
+      leaveSession({ kind: "live", phase: "paused", bot, unexplained }),
     [leaveSession],
   );
 
@@ -150,7 +155,7 @@ export function useVoice({
         // The provider may have changed elsewhere, and would refuse the same offer on every resume.
         if (end !== "blocked" && end !== "noMicrophone") void refreshVoiceStatus(true);
         if (end !== "lost") setLine({ botId: bot.id, end, provider });
-        pause(bot);
+        pause(bot, end === "lost");
       },
     });
     // A refused microphone can end the session before it is returned.
@@ -217,18 +222,20 @@ export function useVoice({
     [liveBot, pause],
   );
 
-  // Returns focus to the composer after a voice, unless the person already moved it, by opening
-  // another bot for instance, or something covers it.
+  // Once a voice is over, a focus it took goes to the composer, or back to what the person left
+  // for a pill away from the conversation. A dialog holds it until it closes.
   useEffect(() => {
-    if (
-      mode.kind === "off" &&
-      conversationShown.current &&
-      !hidden &&
-      document.activeElement === document.body
-    ) {
-      composerFocusRef.current?.focus();
+    if (mode.kind === "live") {
+      focusOwed.current = true;
+      return;
     }
-  }, [mode.kind]);
+    const lost = document.activeElement === document.body;
+    if (!focusOwed.current || (covered && !lost)) return;
+    focusOwed.current = false;
+    if (!lost || hidden) return;
+    if (!conversationShown.current && (focusWhatPillTook() || away)) return;
+    composerFocusRef.current?.focus();
+  }, [mode.kind, covered]);
   useEffect(() => {
     conversationShown.current = mode.kind === "live" && !detached;
   }, [mode.kind, detached]);
@@ -294,6 +301,7 @@ export function useVoice({
         ? {
             phase: mode.phase,
             resumed: mode.resumed,
+            unexplained: mode.unexplained,
             bot: voiceBot,
             detached,
             waiting,
