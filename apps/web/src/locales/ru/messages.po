@@ -141,7 +141,7 @@ msgid "{0, plural, one {# compaction} other {# compactions}} · {1} in · {2} ou
 msgstr ""
 
 #. placeholder {0}: group.entries.length
-#: src/pages/ProvidersSettings.tsx:230
+#: src/pages/ProvidersSettings.tsx:228
 msgid "{0, plural, one {# model} other {# models}}"
 msgstr "{0, plural, one {# модель} few {# модели} many {# моделей} other {# модели}}"
 
@@ -375,7 +375,7 @@ msgid "{what} · paused"
 msgstr "{what} · приостановлено"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:252
-#: src/pages/shell/transcript.tsx:469
+#: src/pages/shell/transcript.tsx:473
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} работает"
 
@@ -670,7 +670,7 @@ msgstr "Ответ: {0}"
 msgid "Answered: {answer}"
 msgstr "Ответ: {answer}"
 
-#: src/pages/model-settings/use-model-settings.ts:146
+#: src/pages/model-settings/use-model-settings.ts:143
 msgid "Anthropic API key"
 msgstr "API-ключ Anthropic"
 
@@ -685,7 +685,7 @@ msgstr "API вернулся, но обновление не завершило�
 #: src/pages/model-settings/model-detail.tsx:263
 #: src/pages/onboarding-integrations.tsx:148
 #: src/pages/Onboarding.tsx:342
-#: src/pages/ProvidersSettings.tsx:310
+#: src/pages/ProvidersSettings.tsx:308
 #: src/pages/VoicePage.tsx:203
 msgid "API key"
 msgstr "API-ключ"
@@ -834,8 +834,8 @@ msgid "Attachment"
 msgstr "Вложение"
 
 #: src/pages/Onboarding.tsx:473
-#: src/pages/ProvidersSettings.tsx:383
-#: src/pages/ProvidersSettings.tsx:384
+#: src/pages/ProvidersSettings.tsx:381
+#: src/pages/ProvidersSettings.tsx:382
 msgid "Authorization code"
 msgstr "Код авторизации"
 
@@ -913,7 +913,7 @@ msgstr ""
 msgid "Beanies"
 msgstr ""
 
-#: src/pages/model-settings/use-model-settings.ts:147
+#: src/pages/model-settings/use-model-settings.ts:144
 msgid "Billed to your Anthropic account."
 msgstr "Оплата списывается с вашего аккаунта Anthropic."
 
@@ -986,7 +986,7 @@ msgstr ""
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "По умолчанию боты действуют, не спрашивая. Добавляйте исключение только в том случае, если вы хотите сначала просмотреть тип действия."
 
-#: src/pages/shell/transcript.tsx:470
+#: src/pages/shell/transcript.tsx:474
 msgid "Bots are working"
 msgstr "Боты работают"
 
@@ -1029,7 +1029,7 @@ msgstr "Не удаётся связаться с сервером."
 #: src/pages/MemoryLines.tsx:368
 #: src/pages/Onboarding.tsx:401
 #: src/pages/Onboarding.tsx:434
-#: src/pages/ProvidersSettings.tsx:392
+#: src/pages/ProvidersSettings.tsx:390
 #: src/pages/shell/dialogs.tsx:91
 #: src/pages/shell/dialogs.tsx:202
 #: src/pages/shell/dialogs.tsx:266
@@ -1173,7 +1173,7 @@ msgid "Claude can't reach this server over the internet."
 msgstr "Этот сервер недоступен для Claude через интернет."
 
 #: src/pages/Onboarding.tsx:451
-#: src/pages/ProvidersSettings.tsx:110
+#: src/pages/ProvidersSettings.tsx:108
 msgid "Claude subscription"
 msgstr "Подписка Claude"
 
@@ -1361,7 +1361,7 @@ msgstr "Подтвердите пароль"
 #: src/pages/DecisionModelSettingsPanel.tsx:178
 #: src/pages/onboarding-integrations.tsx:118
 #: src/pages/onboarding-integrations.tsx:139
-#: src/pages/ProvidersSettings.tsx:332
+#: src/pages/ProvidersSettings.tsx:330
 msgid "Connect"
 msgstr "Подключить"
 
@@ -1393,22 +1393,22 @@ msgstr "Подключите MCP-сервер «{name}»"
 #: src/pages/ExternalAgentsSettings.tsx:319
 #: src/pages/McpOAuthCallback.tsx:54
 #: src/pages/onboarding-integrations.tsx:135
-#: src/pages/ProvidersSettings.tsx:202
-#: src/pages/ProvidersSettings.tsx:240
-#: src/pages/ProvidersSettings.tsx:286
+#: src/pages/ProvidersSettings.tsx:200
+#: src/pages/ProvidersSettings.tsx:238
+#: src/pages/ProvidersSettings.tsx:284
 #: src/pages/shell/message-cards.tsx:193
 msgid "Connected"
 msgstr "Подключено"
 
 #. placeholder {0}: selectedVoice.name
-#: src/pages/ProvidersSettings.tsx:129
+#: src/pages/ProvidersSettings.tsx:127
 msgid "Connected {0}."
 msgstr "Подключено: {0}."
 
 #. placeholder {0}: selected.label
 #. placeholder {0}: selectedLabelRef.current ?? "this model"
-#: src/pages/model-settings/use-model-settings.ts:83
-#: src/pages/model-settings/use-model-settings.ts:315
+#: src/pages/model-settings/use-model-settings.ts:80
+#: src/pages/model-settings/use-model-settings.ts:312
 msgid "Connected and using {0}."
 msgstr "Подключено и используется {0}."
 
@@ -1421,7 +1421,7 @@ msgstr "Подключено. Его инструменты доступны и�
 #: src/pages/DecisionModelSettingsPanel.tsx:178
 #: src/pages/onboarding-integrations.tsx:106
 #: src/pages/Onboarding.tsx:375
-#: src/pages/ProvidersSettings.tsx:328
+#: src/pages/ProvidersSettings.tsx:326
 #: src/pages/shell/message-cards.tsx:295
 #: src/pages/shell/screen-frame.tsx:34
 msgid "Connecting…"
@@ -1512,7 +1512,7 @@ msgid "Could not change password"
 msgstr "Не удалось изменить пароль"
 
 #: src/pages/model-settings/routing-settings.tsx:31
-#: src/pages/model-settings/use-model-settings.ts:241
+#: src/pages/model-settings/use-model-settings.ts:238
 msgid "Could not change the default model"
 msgstr "Не удалось изменить модель по умолчанию."
 
@@ -1549,11 +1549,11 @@ msgstr "Не удалось подключиться"
 msgid "Could not connect OpenRouter"
 msgstr ""
 
-#: src/pages/model-settings/use-model-settings.ts:318
+#: src/pages/model-settings/use-model-settings.ts:315
 msgid "Could not connect this provider"
 msgstr "Не удалось подключить этого провайдера"
 
-#: src/pages/ProvidersSettings.tsx:132
+#: src/pages/ProvidersSettings.tsx:130
 msgid "Could not connect this voice provider"
 msgstr "Не удалось подключить этого голосового провайдера."
 
@@ -1612,7 +1612,7 @@ msgstr "Не удалось удалить пространство"
 msgid "Could not disconnect OpenRouter"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:148
+#: src/pages/ProvidersSettings.tsx:146
 msgid "Could not disconnect this voice provider"
 msgstr ""
 
@@ -1693,7 +1693,7 @@ msgstr ""
 msgid "Could not load integrations"
 msgstr "Не удалось загрузить интеграции"
 
-#: src/pages/model-settings/use-model-settings.ts:137
+#: src/pages/model-settings/use-model-settings.ts:134
 #: src/pages/ModelSettingsPanel.tsx:22
 msgid "Could not load model settings"
 msgstr "Не удалось загрузить настройки модели."
@@ -1725,7 +1725,7 @@ msgstr "Не удалось загрузить этот файл."
 msgid "Could not load update status"
 msgstr "Не удалось загрузить статус обновления"
 
-#: src/pages/ProvidersSettings.tsx:105
+#: src/pages/ProvidersSettings.tsx:103
 #: src/pages/SpeechServices.tsx:42
 #: src/pages/SpeechServices.tsx:58
 msgid "Could not load voice settings"
@@ -1741,7 +1741,7 @@ msgstr "Не удалось открыть вашего бота"
 msgid "Could not reach the server"
 msgstr "Не удалось связаться с сервером"
 
-#: src/pages/model-settings/use-model-settings.ts:227
+#: src/pages/model-settings/use-model-settings.ts:224
 #: src/pages/Onboarding.tsx:223
 msgid "Could not reach this model server"
 msgstr "Не удалось связаться с сервером этой модели."
@@ -2233,13 +2233,13 @@ msgstr ""
 
 #: src/pages/custom-apps/CustomApps.tsx:327
 #: src/pages/DecisionModelSettingsPanel.tsx:113
-#: src/pages/ProvidersSettings.tsx:345
-#: src/pages/ProvidersSettings.tsx:404
+#: src/pages/ProvidersSettings.tsx:343
+#: src/pages/ProvidersSettings.tsx:402
 msgid "Disconnect"
 msgstr "Отключить"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:113
-#: src/pages/ProvidersSettings.tsx:343
+#: src/pages/ProvidersSettings.tsx:341
 msgid "Disconnecting…"
 msgstr "Отключение…"
 
@@ -2306,7 +2306,7 @@ msgstr "Скачивание…"
 msgid "Draft skill"
 msgstr "Черновик навыка"
 
-#: src/pages/shell/shell-main.tsx:187
+#: src/pages/shell/shell-main.tsx:196
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2380,15 +2380,15 @@ msgstr "Завершить голосовой режим"
 msgid "Engage when... Ignore..."
 msgstr "Включайтесь, когда... Игнорируйте..."
 
-#: src/pages/model-settings/use-model-settings.ts:275
+#: src/pages/model-settings/use-model-settings.ts:272
 msgid "Enter a whole number from 1 to {MAX_MODEL_CONTEXT_WINDOW} for the context limit."
 msgstr ""
 
-#: src/pages/model-settings/use-model-settings.ts:268
+#: src/pages/model-settings/use-model-settings.ts:265
 msgid "Enter a whole number from 1 to {MAX_MODEL_MAX_TOKENS} for maximum output tokens."
 msgstr ""
 
-#: src/pages/model-settings/use-model-settings.ts:259
+#: src/pages/model-settings/use-model-settings.ts:256
 msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr ""
 
@@ -2724,7 +2724,7 @@ msgstr "Изображение {n} из {total}, от {sender}"
 msgid "Image, from {sender}"
 msgstr "Изображение, от {sender}"
 
-#: src/pages/shell/shell-main.tsx:190
+#: src/pages/shell/shell-main.tsx:199
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -2916,7 +2916,7 @@ msgstr "Слушать"
 msgid "Listening"
 msgstr "Прослушивание"
 
-#: src/pages/shell/transcript.tsx:515
+#: src/pages/shell/transcript.tsx:519
 msgid "Load earlier messages"
 msgstr "Загрузить более ранние сообщения"
 
@@ -2945,7 +2945,7 @@ msgstr "Загрузка инструментов…"
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:167
 #: src/pages/shell/session-view.tsx:123
-#: src/pages/shell/transcript.tsx:515
+#: src/pages/shell/transcript.tsx:519
 msgid "Loading…"
 msgstr "Загрузка…"
 
@@ -3148,12 +3148,12 @@ msgstr "Варианты модели"
 msgid "Model spend uses your provider keys."
 msgstr "Расходы на модель оплачиваются ключами вашего провайдера."
 
-#: src/pages/model-settings/use-model-settings.ts:239
+#: src/pages/model-settings/use-model-settings.ts:236
 msgid "Model updated."
 msgstr "Модель обновлена."
 
+#: src/pages/ProvidersSettings.tsx:178
 #: src/pages/ProvidersSettings.tsx:180
-#: src/pages/ProvidersSettings.tsx:182
 #: src/pages/settings-sections.ts:42
 #: src/pages/usage-settings.tsx:69
 msgid "Models"
@@ -3314,7 +3314,7 @@ msgstr "Приложения для чата пока не связаны."
 msgid "No computers"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:247
+#: src/pages/ProvidersSettings.tsx:245
 msgid "No connections found."
 msgstr "Подключения не найдены."
 
@@ -3392,7 +3392,7 @@ msgstr "Нет триггера"
 msgid "No usage in this period."
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:212
+#: src/pages/shell/shell-main.tsx:221
 msgid "Nobody works here. Yet."
 msgstr ""
 
@@ -3621,7 +3621,7 @@ msgstr "Пароль обновлён"
 msgid "Passwords do not match"
 msgstr "Пароли не совпадают"
 
-#: src/pages/ProvidersSettings.tsx:318
+#: src/pages/ProvidersSettings.tsx:316
 msgid "Paste a replacement key"
 msgstr "Вставьте запасной ключ"
 
@@ -3633,7 +3633,7 @@ msgstr "Вставьте MCP URL приложения, чтобы предост
 msgid "Paste the OpenAI-compatible address from your server. Tangow adds /v1 if needed."
 msgstr "Вставьте OpenAI-совместимый адрес со своего сервера. При необходимости Tangow добавляет /v1."
 
-#: src/pages/ProvidersSettings.tsx:318
+#: src/pages/ProvidersSettings.tsx:316
 msgid "Paste your API key"
 msgstr "Вставьте свой ключ API"
 
@@ -3761,8 +3761,8 @@ msgid "Recommended · {description}"
 msgstr ""
 
 #: src/pages/custom-apps/CustomApps.tsx:365
-#: src/pages/ProvidersSettings.tsx:206
-#: src/pages/ProvidersSettings.tsx:236
+#: src/pages/ProvidersSettings.tsx:204
+#: src/pages/ProvidersSettings.tsx:234
 #: src/pages/VoicePage.tsx:133
 msgid "Reconnect"
 msgstr "Подключить заново"
@@ -3938,7 +3938,7 @@ msgstr "Открыть заново"
 msgid "Replace API key"
 msgstr "Заменить ключ API"
 
-#: src/pages/ProvidersSettings.tsx:330
+#: src/pages/ProvidersSettings.tsx:328
 msgid "Replace key"
 msgstr "Заменить ключ"
 
@@ -4202,8 +4202,8 @@ msgstr ""
 msgid "Saved, but list refresh failed"
 msgstr "Сохранено, но обновить список не удалось."
 
-#: src/pages/model-settings/use-model-settings.ts:82
-#: src/pages/model-settings/use-model-settings.ts:314
+#: src/pages/model-settings/use-model-settings.ts:79
+#: src/pages/model-settings/use-model-settings.ts:311
 msgid "Saved."
 msgstr "Сохранено."
 
@@ -4248,8 +4248,8 @@ msgstr "Поиск приложений"
 msgid "Search bots, chats, settings"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:170
-#: src/pages/ProvidersSettings.tsx:176
+#: src/pages/ProvidersSettings.tsx:168
+#: src/pages/ProvidersSettings.tsx:174
 msgid "Search connections"
 msgstr "Поиск подключений"
 
@@ -4428,7 +4428,7 @@ msgstr "Показать пароль"
 #: src/pages/model-settings/subscription-sign-in.tsx:101
 #: src/pages/Onboarding.tsx:150
 #: src/pages/Onboarding.tsx:398
-#: src/pages/ProvidersSettings.tsx:404
+#: src/pages/ProvidersSettings.tsx:402
 #: src/pages/Welcome.tsx:33
 msgid "Sign in"
 msgstr "Войти"
@@ -4588,7 +4588,7 @@ msgstr ""
 #: src/pages/model-settings/subscription-sign-in.tsx:62
 #: src/pages/Onboarding.tsx:394
 #: src/pages/Onboarding.tsx:418
-#: src/pages/ProvidersSettings.tsx:389
+#: src/pages/ProvidersSettings.tsx:387
 msgid "Submit"
 msgstr "Отправить"
 
@@ -4631,7 +4631,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "Научить задачу"
 
-#: src/pages/shell/shell-main.tsx:301
+#: src/pages/shell/shell-main.tsx:315
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "Обучение в процессе. Прекратите обучение, прежде чем отправлять новое сообщение."
 
@@ -4791,7 +4791,7 @@ msgstr "Триггер"
 #: src/pages/onboarding-picker.tsx:253
 #: src/pages/Onboarding.tsx:370
 #: src/pages/Onboarding.tsx:643
-#: src/pages/ProvidersSettings.tsx:409
+#: src/pages/ProvidersSettings.tsx:407
 msgid "Try again"
 msgstr "Повторить"
 
@@ -4964,8 +4964,8 @@ msgstr "Просматривать, создавать и изменять ва�
 
 #: src/pages/bot-page/SettingDetails.tsx:235
 #: src/pages/bot-page/SettingDetails.tsx:239
+#: src/pages/ProvidersSettings.tsx:251
 #: src/pages/ProvidersSettings.tsx:253
-#: src/pages/ProvidersSettings.tsx:255
 #: src/pages/settings-sections.ts:43
 #: src/pages/shell/composer.tsx:424
 #: src/pages/shell/message-view.tsx:380
@@ -5149,3 +5149,7 @@ msgstr ""
 #: src/pages/shell/sidebar-rail.tsx:110
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
+
+#: src/pages/shell/shell-main.tsx:286
+msgid "Your voice and {name}’s replies go through {company}."
+msgstr "Ваш голос и ответы {name} проходят через {company}."

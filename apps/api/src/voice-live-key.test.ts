@@ -248,9 +248,10 @@ it("tells the app what opens each live service, and keeps the relay to the serve
   const live = new Map((await voice.catalog()).map((entry) => [entry.id, entry.live]));
   expect(live.get("openai")).toEqual({
     name: "ChatGPT",
+    company: "OpenAI",
     recommended: true,
     subscription: "openai-codex",
   });
-  expect(live.get("gemini")).toEqual({ name: "Google Gemini" });
+  expect(live.get("gemini")).toEqual({ name: "Google Gemini", company: "Google" });
   expect(live.get("cartesia")).toBeUndefined();
 });

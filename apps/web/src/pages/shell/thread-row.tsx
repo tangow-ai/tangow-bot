@@ -21,7 +21,7 @@ import {
   Separator,
   StackedAvatars,
 } from "@tangow/ui-web";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import type { CardEdits } from "../../components/AskCard";
 import { AskCard } from "../../components/AskCard";
 import { CollaborationMarker } from "../../components/ai/CollaborationMarker";
@@ -507,13 +507,21 @@ function NoteLine({
     return <MessageMeta lines={{ label: t`Saved for the team` }} className="px-4" />;
   }
   if (item.type === "system.note") {
-    return (
-      <p className="py-1 text-center text-meta text-muted-foreground" dir="auto">
-        {item.payload.text}
-      </p>
-    );
+    return <SystemLine>{item.payload.text}</SystemLine>;
   }
   return null;
+}
+
+export function SystemLine({ children, className, ...props }: Omit<ComponentProps<"p">, "dir">) {
+  return (
+    <p
+      className={cn("py-1 text-center text-meta text-muted-foreground", className)}
+      dir="auto"
+      {...props}
+    >
+      {children}
+    </p>
+  );
 }
 
 function OriginLabel({

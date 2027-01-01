@@ -1351,6 +1351,8 @@ export const VoiceCatalogEntrySchema = z.object({
     .object({
       /** What the person chooses, which can differ from the brand of the voice key. */
       name: z.string(),
+      /** Who receives what is said, when `name` is its product and not the company. */
+      company: z.string().optional(),
       recommended: z.boolean().optional(),
       /** The model provider whose sign-in opens it. Missing means the person's voice key. */
       subscription: z.string().optional(),
