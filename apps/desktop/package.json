@@ -49,6 +49,8 @@
     "mac": {
       "icon": "../../packages/ui-tokens/assets/Tangow.icon",
       "category": "public.app-category.productivity",
+      "entitlements": "assets/entitlements.mac.plist",
+      "entitlementsInherit": "assets/entitlements.mac.plist",
       "target": [
         "dmg",
         "zip"
