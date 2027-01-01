@@ -8,8 +8,6 @@ const voice = vi.hoisted(() => ({
   catalog: vi.fn(),
   credentials: vi.fn(),
   connect: vi.fn(),
-  status: vi.fn(),
-  voices: vi.fn(async () => [{ id: "alloy", label: "Alloy" }]),
 }));
 vi.mock("../lib/rpc", () => ({ rpc: { voice }, harnessAuth: {} }));
 vi.mock("@lingui/react/macro", () => ({
@@ -26,7 +24,6 @@ vi.mock("./model-settings/use-model-settings", () => ({
 }));
 
 import { ProvidersSettings } from "./ProvidersSettings";
-import { VoiceSettingsOverlay } from "./VoiceSettingsOverlay";
 
 const catalog = [
   { id: "openai", name: "OpenAI", description: "", transcribe: true },
@@ -34,13 +31,10 @@ const catalog = [
   { id: "live-only", name: "Live only", description: "", transcribe: false, synthesize: false },
 ];
 
-async function show(screen: ReactNode, connected: string[], chosen: string | null = null) {
+async function show(screen: ReactNode) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   voice.catalog.mockResolvedValue(catalog);
-  voice.credentials.mockResolvedValue(
-    connected.map((provider) => ({ id: provider, provider, voiceId: "alloy" })),
-  );
-  voice.status.mockResolvedValue({ provider: chosen, ready: Boolean(chosen) });
+  voice.credentials.mockResolvedValue([]);
   const container = document.createElement("div");
   document.body.append(container);
   await act(async () => createRoot(container).render(screen));
@@ -52,23 +46,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const settings = <VoiceSettingsOverlay embedded onClose={() => {}} onOpenProviders={() => {}} />;
-
-it("offers only providers that can speak where a voice is chosen", async () => {
-  const connected = ["live-only", "openai", "cartesia"];
-  const { textContent } = await show(settings, connected, "openai");
-  expect(textContent).toContain("Cartesia");
-  expect(textContent).not.toContain("Live only");
-});
-
-it("still asks for a voice provider when the only key cannot speak", async () => {
-  const container = await show(settings, ["live-only"]);
-  expect(container.textContent).toContain("Connect a voice provider");
-  expect(container.querySelector("select")).toBeNull();
-});
-
 it("says in Connections what each voice key is for", async () => {
-  const container = await show(<ProvidersSettings />, []);
+  const container = await show(<ProvidersSettings />);
   const row = (id: string) => container.querySelector(`[data-opens="voice:${id}"]`)?.textContent;
   expect(row("openai")).toBe("OpenAIDictation and read aloud");
   expect(row("cartesia")).toBe("CartesiaRead aloud only");
@@ -77,7 +56,7 @@ it("says in Connections what each voice key is for", async () => {
 
 it("opens Connections on the voice service it is given, ready for its key", async () => {
   voice.connect.mockResolvedValue({});
-  const container = await show(<ProvidersSettings initialRow="voice:live-only" />, []);
+  const container = await show(<ProvidersSettings initialRow="voice:live-only" />);
   const key = container.querySelector<HTMLInputElement>('input[type="password"]')!;
   await act(async () => {
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;

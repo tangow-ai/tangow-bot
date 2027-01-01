@@ -244,11 +244,37 @@ async function expectPillClear(page: Page, where: string) {
   expect(nearest.gap, `${where}: ${nearest.name}`).toBeGreaterThanOrEqual(16);
   const title = page.getByTestId("bot-settings-trigger").locator("span");
   if (!(await title.isVisible())) return;
+  const room = page.viewportSize()!.width < 768 ? 160 : 240;
   const { full, shown } = await title.evaluate((name) => ({
     full: name.scrollWidth,
     shown: name.clientWidth,
   }));
-  expect(shown, `${where}: the title`).toBeGreaterThanOrEqual(Math.min(full, 160));
+  expect(shown, `${where}: the title`).toBeGreaterThanOrEqual(Math.min(full, room));
+}
+
+async function expectContentUnderPill(cover: Locator, where: string) {
+  const gap = () =>
+    cover.evaluate((root) => {
+      const pill = document.querySelector('[data-testid="voice-pill"]')!.getBoundingClientRect();
+      const drawn = [...root.querySelectorAll<HTMLElement>("*")].filter((element) => {
+        const { backgroundColor, boxShadow } = getComputedStyle(element);
+        const filled = !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(backgroundColor);
+        const text = [...element.childNodes].some((node) => node.nodeType === 3 && node.nodeValue);
+        const box = element.getBoundingClientRect();
+        if (box.width < 2 || box.height < 2) return false;
+        // What runs behind the pill counts too; only a surface may start above it.
+        if (text || /^(img|svg)$/i.test(element.tagName)) return box.bottom > pill.top;
+        return box.top >= pill.bottom && (filled || boxShadow !== "none");
+      });
+      return Math.min(...drawn.map((element) => element.getBoundingClientRect().top)) - pill.bottom;
+    });
+  // Two readings apart, so a layout that only passes through 24 does not count.
+  const off = async () => {
+    const first = await gap();
+    await cover.page().waitForTimeout(150);
+    return Math.max(Math.abs(first - 24), Math.abs((await gap()) - 24));
+  };
+  await expect.poll(off, where).toBeLessThanOrEqual(2);
 }
 
 async function expectPillRaised(page: Page, where: string) {
@@ -286,6 +312,28 @@ async function expectPillRaised(page: Page, where: string) {
   expect(seen.above, `${where}: the picture`).toBe(true);
   expect(seen.opacity, where).toBeGreaterThan(0.9);
   expect(seen.contrast, where).toBeGreaterThan(7);
+}
+
+async function expectStackedCloseTargets(cross: Locator) {
+  const end = cross.page().getByTestId("voice-pill").getByRole("button", { name: "End voice" });
+  const [above, below] = await Promise.all(
+    [cross, end].map((button) =>
+      button.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const spread = Number.parseFloat(getComputedStyle(element, "::after").top) || 0;
+        return {
+          axis: box.x + box.width / 2,
+          top: box.top + spread,
+          bottom: box.bottom - spread,
+        };
+      }),
+    ),
+  );
+  expect(above!.axis).toBeCloseTo(below!.axis, 0);
+  for (const target of [above!, below!]) {
+    expect(target.bottom - target.top).toBeGreaterThanOrEqual(44);
+  }
+  expect(above!.bottom).toBeLessThanOrEqual(below!.top);
 }
 
 test("the voice follows the person out of its conversation and back", async ({
@@ -385,18 +433,42 @@ test("the voice follows the person out of its conversation and back", async ({
   await expectPillClear(page, "phone list");
   await captureBothThemes(page, testInfo, "detached-phone-list");
   const settings = page.getByTestId("user-settings");
-  for (const section of [undefined, "memory", "usage", "external-agents"] as const) {
+  for (const section of [
+    undefined,
+    "memory",
+    "usage",
+    "providers",
+    "models",
+    "external-agents",
+  ] as const) {
     await openUserSettings(page, section);
     await expect(settings.getByRole("heading").first()).toBeVisible();
     await expectPillClear(page, `phone settings, ${section}`);
+    await expectContentUnderPill(settings, `phone settings, ${section}`);
+    await expectStackedCloseTargets(settings.getByRole("button", { name: /^Close/ }));
     await captureBothThemes(page, testInfo, `detached-phone-settings-${section ?? "list"}`);
     await page.keyboard.press("Escape");
     await expect(settings).toHaveCount(0);
   }
+  await page.getByTestId("user-menu-trigger").click();
+  await page.getByRole("button", { name: "Customize", exact: true }).click();
+  const customize = page.getByRole("dialog", { name: /Customize|Integrations/ });
+  for (const section of ["Customize", "Integrations"]) {
+    if (section !== "Customize") await customize.getByRole("button", { name: section }).click();
+    await expect(customize.getByRole("heading", { name: section, exact: true })).toBeVisible();
+    await expectPillClear(page, `phone ${section}`);
+    await expectContentUnderPill(customize, `phone ${section}`);
+    await expectStackedCloseTargets(customize.getByRole("button", { name: /^Close/ }));
+    await captureBothThemes(page, testInfo, `detached-phone-customize-${section.toLowerCase()}`);
+  }
+  await page.keyboard.press("Escape");
+  await expect(customize).toHaveCount(0);
   await list.getByRole("button", { name: other }).click();
   await expect(page.getByPlaceholder(`Message ${other}`)).toBeVisible();
   await expect(disc).toHaveCount(0);
   await expectPillClear(page, "phone, another bot");
+  const wide = (await pill.boundingBox())!;
+  expect([wide.x, wide.width]).toEqual([16, 358]);
   await captureBothThemes(page, testInfo, "detached-phone-other-bot");
   await page.getByRole("link", { name: "Back" }).click();
   await page.getByRole("tab", { name: "Your turn" }).click();
@@ -513,6 +585,11 @@ test("the pill stays above what covers the conversation, and leads back", async 
       await expect(back).toBeVisible();
       await expectPillClear(page, `${cover}, ${width} wide`);
       await expectPillRaised(page, `${cover}, ${width} wide`);
+      if (width === 390) {
+        const box = (await page.getByRole("dialog").boundingBox())!;
+        if (box.x === 0) await expectContentUnderPill(page.getByRole("dialog"), cover);
+        else expect([box.x, box.y, box.width], cover).toEqual([16, 128, 358]);
+      }
       await captureBothThemes(page, testInfo, `detached-cover-${cover}${size}`);
       if (cover === "viewer") {
         await page.keyboard.press("ArrowRight");
@@ -528,6 +605,7 @@ test("the pill stays above what covers the conversation, and leads back", async 
       await panel.getByRole("tab", { name: "Activity" }).click();
       if (width === 390) {
         await expectPillClear(page, "bot page on a phone");
+        await expectContentUnderPill(panel, "bot page on a phone");
         await captureBothThemes(page, testInfo, "detached-cover-bot-page-phone");
       }
       await panel.getByTestId("activity-run").first().click();
@@ -594,10 +672,13 @@ test("the pill stays above what covers the conversation, and leads back", async 
   };
   await page.route("**/rpc/artifacts/list", (route) => route.fulfill({ json: { json: [object] } }));
   await page.getByRole("tab", { name: "Library" }).click();
-  for (const width of [1280, 900]) {
+  for (const width of [1280, 900, 390]) {
     await page.setViewportSize({ width, height: 720 });
     await page.getByTestId("library-card").click();
     await expect(close).toBeVisible();
+    if (width === 390) {
+      await expectContentUnderPill(page.getByRole("dialog"), "an image of the Library, phone");
+    }
     await expectPillClear(page, `an image of the Library, ${width} wide`);
     await expectPillRaised(page, `an image of the Library, ${width} wide`);
     await captureBothThemes(page, testInfo, `detached-cover-library-image-${width}`);
@@ -611,10 +692,26 @@ test("the pill stays above what covers the conversation, and leads back", async 
   await page.setViewportSize({ width: 390, height: 844 });
   const messaging = page.getByTestId("messaging-settings");
   await expectPillClear(page, "messaging settings on a phone");
-  const row = (await pill.boundingBox())!;
-  const content = (await messaging.locator("section").first().boundingBox())!;
-  expect(content.y).toBeGreaterThanOrEqual(row.y + row.height + 16);
+  await expectContentUnderPill(messaging, "messaging settings on a phone");
+  const axis = async (button: Locator) => {
+    const box = (await button.boundingBox())!;
+    return box.x + box.width / 2;
+  };
+  await expect
+    .poll(async () =>
+      Math.abs(
+        (await axis(messaging.getByRole("button", { name: "Close messaging settings" }))) -
+          (await axis(pill.getByRole("button", { name: "End voice" }))),
+      ),
+    )
+    .toBeLessThanOrEqual(1);
   await captureBothThemes(page, testInfo, "detached-phone-messaging");
+  await page.route("**/rpc/messaging/link/start", (route) => route.fulfill({ status: 500 }));
+  await messaging.getByLabel("Bot to link").selectOption({ index: 1 });
+  await messaging.getByRole("button", { name: "Link a chat app" }).click();
+  await expect(messaging.getByText("Couldn't update messaging settings")).toBeVisible();
+  await expectContentUnderPill(messaging, "messaging error on a phone");
+  await captureBothThemes(page, testInfo, "detached-phone-messaging-error");
   await page.keyboard.press("Escape");
   await expect(messaging).toHaveCount(0);
 
@@ -680,8 +777,14 @@ test("the detached pill floats over a scrolled conversation", async ({ page }, t
   await list.getByRole("button", { name: "Ana" }).first().click();
   await expect(page.locator("[data-voice-detached]")).toBeVisible();
   await expect(page.getByText("Line 29:")).toBeVisible();
-  await expectPillClear(page, "scrolled thread");
-  await captureBothThemes(page, testInfo, "detached-scrolled");
+  for (const [width, shot] of [
+    [1440, "detached-scrolled"],
+    [1280, "detached-scrolled-row"],
+  ] as const) {
+    await page.setViewportSize({ width, height: 720 });
+    await expectPillClear(page, `scrolled thread, ${width} wide`);
+    await captureBothThemes(page, testInfo, shot);
+  }
   await page.setViewportSize({ width: 390, height: 844 });
   await expectPillClear(page, "phone, scrolled thread");
   await captureBothThemes(page, testInfo, "detached-phone-scrolled");
