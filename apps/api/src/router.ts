@@ -5819,17 +5819,25 @@ async function wakeAnsweredRun(deps: RouterDeps, runId: string) {
 async function sendMessage(
   deps: RouterDeps,
   actor: Actor,
-  input: Parameters<typeof sendThreadMessage>[3] & { botId?: string; groupId?: string },
+  input: Omit<Parameters<typeof sendThreadMessage>[3], "answering"> & {
+    botId?: string;
+    groupId?: string;
+    replyRequestId?: string;
+  },
 ) {
   const target = await resolveThreadTarget(deps.prisma, actor, input);
+  const { replyRequestId } = input;
+  const send = replyRequestId
+    ? { ...input, answering: await questionReply(deps.prisma, actor, target, replyRequestId) }
+    : input;
   const bots =
-    target.kind === "bot" ? [target.bot] : await groupSendBots(deps.prisma, actor, target, input);
+    target.kind === "bot" ? [target.bot] : await groupSendBots(deps.prisma, actor, target, send);
   const setups = await Promise.all(bots.map((bot) => modelSetup(deps, actor, bot)));
   const issue = await agentModelIssue({ ...deps, secretStore: deps.secrets }, actor, setups);
   if (issue) throw new ORPCError("BAD_REQUEST", { message: issue });
   if (target.kind === "bot")
     await assertTeachingSendAllowed(deps.prisma, actor.spaceId, target.botId);
-  const sent = await sendThreadMessage(deps, actor, target, input).catch((error: unknown) => {
+  const sent = await sendThreadMessage(deps, actor, target, send).catch((error: unknown) => {
     // A replaced draft's recipients the server refused: the reply goes back to the composer.
     if (error instanceof InvalidAnswerError) {
       throw new ORPCError("BAD_REQUEST", { message: error.message });

@@ -357,7 +357,7 @@ msgstr "{name} failed"
 msgid "{name} finished"
 msgstr "{name} finished"
 
-#: src/pages/shell/voice-pill.tsx:122
+#: src/pages/shell/voice-pill.tsx:137
 msgid "{name} is waiting for you"
 msgstr "{name} is waiting for you"
 
@@ -816,6 +816,7 @@ msgstr "Argh, you've hit your {name} voice limit"
 #: src/pages/quick-bar/use-quick-bar-thread.ts:197
 #: src/pages/shell/library.tsx:515
 #: src/pages/shell/use-thread-send.ts:297
+#: src/pages/shell/your-turn-reply.tsx:53
 msgid "Argh, your message didn't send"
 msgstr "Argh, your message didn't send"
 
@@ -1843,6 +1844,7 @@ msgid "Could not read this file"
 msgstr "Could not read this file"
 
 #: src/pages/ScratchpadSection.tsx:103
+#: src/pages/shell/your-turn-reply.tsx:53
 msgid "Could not remove"
 msgstr "Could not remove"
 
@@ -2481,7 +2483,7 @@ msgstr "Email"
 msgid "Emails to invite"
 msgstr "Emails to invite"
 
-#: src/pages/shell/voice-pill.tsx:242
+#: src/pages/shell/voice-pill.tsx:267
 msgid "End voice"
 msgstr "End voice"
 
@@ -3330,7 +3332,7 @@ msgstr "Move them to your shared memory."
 msgid "Move to"
 msgstr "Move to"
 
-#: src/pages/shell/voice-pill.tsx:217
+#: src/pages/shell/voice-pill.tsx:242
 msgid "Mute microphone"
 msgstr "Mute microphone"
 
@@ -3574,7 +3576,7 @@ msgstr "Not sent"
 msgid "Nothing is still running"
 msgstr "Nothing is still running"
 
-#: src/pages/shell/your-turn.tsx:209
+#: src/pages/shell/your-turn.tsx:247
 msgid "Nothing on your plate."
 msgstr "Nothing on your plate."
 
@@ -3683,7 +3685,7 @@ msgstr "Open in full window"
 msgid "Open in Tangow"
 msgstr "Open in Tangow"
 
-#: src/pages/shell/your-turn.tsx:276
+#: src/pages/shell/your-turn.tsx:333
 msgid "Open the conversation with {where}"
 msgstr "Open the conversation with {where}"
 
@@ -3919,7 +3921,7 @@ msgstr "Recommended · {description}"
 #: src/pages/ProvidersSettings.tsx:188
 #: src/pages/ProvidersSettings.tsx:218
 #: src/pages/shell/use-voice-line.ts:43
-#: src/pages/shell/voice-pill.tsx:65
+#: src/pages/shell/voice-pill.tsx:80
 #: src/pages/VoicePage.tsx:135
 msgid "Reconnect"
 msgstr "Reconnect"
@@ -4026,6 +4028,7 @@ msgstr "Reload"
 #: src/pages/bot-page/RoutineTriggers.tsx:301
 #: src/pages/plugins/connection-detail.tsx:110
 #: src/pages/ScratchpadSection.tsx:173
+#: src/pages/shell/your-turn-reply.tsx:166
 #: src/pages/SpaceGeneralSettings.tsx:244
 msgid "Remove"
 msgstr "Remove"
@@ -4110,6 +4113,8 @@ msgstr "Replaced"
 #: src/pages/shell/message-actions-sheet.tsx:70
 #: src/pages/shell/message-hover-actions.tsx:63
 #: src/pages/shell/message-hover-actions.tsx:162
+#: src/pages/shell/your-turn-reply.tsx:114
+#: src/pages/shell/your-turn-reply.tsx:116
 msgid "Reply"
 msgstr "Reply"
 
@@ -4194,7 +4199,7 @@ msgstr "Restoring your workspace"
 msgid "Result"
 msgstr "Result"
 
-#: src/pages/shell/voice-pill.tsx:196
+#: src/pages/shell/voice-pill.tsx:211
 msgid "Resume"
 msgstr "Resume"
 
@@ -4213,6 +4218,7 @@ msgstr "Resume notifications"
 #: src/pages/shell/library.tsx:366
 #: src/pages/shell/library.tsx:400
 #: src/pages/shell/widget-block.tsx:61
+#: src/pages/shell/your-turn-reply.tsx:141
 msgid "Retry"
 msgstr "Retry"
 
@@ -4436,7 +4442,7 @@ msgstr "Searching…"
 msgid "Section"
 msgstr "Section"
 
-#: src/pages/shell/voice-pill.tsx:71
+#: src/pages/shell/voice-pill.tsx:86
 msgid "See why"
 msgstr "See why"
 
@@ -4444,6 +4450,7 @@ msgstr "See why"
 #: src/components/ask/QuestionCard.tsx:306
 #: src/components/DraftCard.tsx:330
 #: src/pages/shell/composer.tsx:534
+#: src/pages/shell/your-turn-reply.tsx:111
 msgid "Send"
 msgstr "Send"
 
@@ -4465,6 +4472,7 @@ msgstr "Send reset link"
 
 #: src/components/AskCard.tsx:403
 #: src/components/DraftCard.tsx:330
+#: src/pages/shell/your-turn-reply.tsx:127
 msgid "Sending…"
 msgstr "Sending…"
 
@@ -4970,7 +4978,7 @@ msgstr "Trigger"
 #: src/pages/Onboarding.tsx:371
 #: src/pages/Onboarding.tsx:644
 #: src/pages/ProvidersSettings.tsx:391
-#: src/pages/shell/voice-pill.tsx:67
+#: src/pages/shell/voice-pill.tsx:82
 msgid "Try again"
 msgstr "Try again"
 
@@ -5335,7 +5343,7 @@ msgid "Your default"
 msgstr "Your default"
 
 #: src/pages/shell/sidebar-rail.tsx:98
-#: src/pages/shell/your-turn.tsx:192
+#: src/pages/shell/your-turn.tsx:230
 msgid "Your turn"
 msgstr "Your turn"
 

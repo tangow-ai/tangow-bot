@@ -357,7 +357,7 @@ msgstr "{name} 실패"
 msgid "{name} finished"
 msgstr "{name} 완료"
 
-#: src/pages/shell/voice-pill.tsx:122
+#: src/pages/shell/voice-pill.tsx:137
 msgid "{name} is waiting for you"
 msgstr "{name} 응답 대기 중"
 
@@ -816,6 +816,7 @@ msgstr ""
 #: src/pages/quick-bar/use-quick-bar-thread.ts:197
 #: src/pages/shell/library.tsx:515
 #: src/pages/shell/use-thread-send.ts:297
+#: src/pages/shell/your-turn-reply.tsx:53
 msgid "Argh, your message didn't send"
 msgstr "앗, 메시지가 안 갔어요"
 
@@ -1843,6 +1844,7 @@ msgid "Could not read this file"
 msgstr "이 파일을 읽지 못했습니다"
 
 #: src/pages/ScratchpadSection.tsx:103
+#: src/pages/shell/your-turn-reply.tsx:53
 msgid "Could not remove"
 msgstr "삭제하지 못했습니다."
 
@@ -2481,7 +2483,7 @@ msgstr "이메일"
 msgid "Emails to invite"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:242
+#: src/pages/shell/voice-pill.tsx:267
 msgid "End voice"
 msgstr "음성 종료"
 
@@ -3330,7 +3332,7 @@ msgstr "공용 기억으로 옮깁니다."
 msgid "Move to"
 msgstr "섹션으로 이동"
 
-#: src/pages/shell/voice-pill.tsx:217
+#: src/pages/shell/voice-pill.tsx:242
 msgid "Mute microphone"
 msgstr "마이크 음소거"
 
@@ -3574,7 +3576,7 @@ msgstr ""
 msgid "Nothing is still running"
 msgstr "실행 중인 작업 없음"
 
-#: src/pages/shell/your-turn.tsx:209
+#: src/pages/shell/your-turn.tsx:247
 msgid "Nothing on your plate."
 msgstr "급한 일 없어요."
 
@@ -3683,7 +3685,7 @@ msgstr "전체 창으로 열기"
 msgid "Open in Tangow"
 msgstr ""
 
-#: src/pages/shell/your-turn.tsx:276
+#: src/pages/shell/your-turn.tsx:333
 msgid "Open the conversation with {where}"
 msgstr ""
 
@@ -3919,7 +3921,7 @@ msgstr ""
 #: src/pages/ProvidersSettings.tsx:188
 #: src/pages/ProvidersSettings.tsx:218
 #: src/pages/shell/use-voice-line.ts:43
-#: src/pages/shell/voice-pill.tsx:65
+#: src/pages/shell/voice-pill.tsx:80
 #: src/pages/VoicePage.tsx:135
 msgid "Reconnect"
 msgstr "다시 연결"
@@ -4026,6 +4028,7 @@ msgstr "새로고침"
 #: src/pages/bot-page/RoutineTriggers.tsx:301
 #: src/pages/plugins/connection-detail.tsx:110
 #: src/pages/ScratchpadSection.tsx:173
+#: src/pages/shell/your-turn-reply.tsx:166
 #: src/pages/SpaceGeneralSettings.tsx:244
 msgid "Remove"
 msgstr "삭제"
@@ -4110,6 +4113,8 @@ msgstr ""
 #: src/pages/shell/message-actions-sheet.tsx:70
 #: src/pages/shell/message-hover-actions.tsx:63
 #: src/pages/shell/message-hover-actions.tsx:162
+#: src/pages/shell/your-turn-reply.tsx:114
+#: src/pages/shell/your-turn-reply.tsx:116
 msgid "Reply"
 msgstr "답장"
 
@@ -4194,7 +4199,7 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:196
+#: src/pages/shell/voice-pill.tsx:211
 msgid "Resume"
 msgstr "다시 시작"
 
@@ -4213,6 +4218,7 @@ msgstr ""
 #: src/pages/shell/library.tsx:366
 #: src/pages/shell/library.tsx:400
 #: src/pages/shell/widget-block.tsx:61
+#: src/pages/shell/your-turn-reply.tsx:141
 msgid "Retry"
 msgstr "다시 시도"
 
@@ -4436,7 +4442,7 @@ msgstr "검색 중…"
 msgid "Section"
 msgstr ""
 
-#: src/pages/shell/voice-pill.tsx:71
+#: src/pages/shell/voice-pill.tsx:86
 msgid "See why"
 msgstr ""
 
@@ -4444,6 +4450,7 @@ msgstr ""
 #: src/components/ask/QuestionCard.tsx:306
 #: src/components/DraftCard.tsx:330
 #: src/pages/shell/composer.tsx:534
+#: src/pages/shell/your-turn-reply.tsx:111
 msgid "Send"
 msgstr "보내기"
 
@@ -4465,6 +4472,7 @@ msgstr "재설정 링크 보내기"
 
 #: src/components/AskCard.tsx:403
 #: src/components/DraftCard.tsx:330
+#: src/pages/shell/your-turn-reply.tsx:127
 msgid "Sending…"
 msgstr "보내는 중…"
 
@@ -4970,7 +4978,7 @@ msgstr "트리거"
 #: src/pages/Onboarding.tsx:371
 #: src/pages/Onboarding.tsx:644
 #: src/pages/ProvidersSettings.tsx:391
-#: src/pages/shell/voice-pill.tsx:67
+#: src/pages/shell/voice-pill.tsx:82
 msgid "Try again"
 msgstr "다시 시도"
 
@@ -5335,7 +5343,7 @@ msgid "Your default"
 msgstr "내 기본 모델"
 
 #: src/pages/shell/sidebar-rail.tsx:98
-#: src/pages/shell/your-turn.tsx:192
+#: src/pages/shell/your-turn.tsx:230
 msgid "Your turn"
 msgstr ""
 
