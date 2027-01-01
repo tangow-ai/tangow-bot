@@ -1421,7 +1421,9 @@ test("a key saved in Connections opens a voice that the app carries to the bot a
   await expect.poll(tallestBar).toBe(20);
   expect(await barColor()).toBe(ink);
   await providerSends(page, [{ type: "speech" }]);
+  const heardOut = lowestInASecond();
   await hear(page, "silence");
+  expect(await heardOut, "the bars wait for the wave").toBeGreaterThan(5);
   await expect.poll(barColor, "it heard the person").not.toBe(ink);
   await expect.poll(tallestBar).toBeGreaterThanOrEqual(6);
   expect(await lowestInASecond()).toBeGreaterThanOrEqual(6);
@@ -1431,6 +1433,12 @@ test("a key saved in Connections opens a voice that the app carries to the bot a
   await expect.poll(tallestBar).toBe(12);
   await captureBothThemes(page, testInfo, "voice-thinking-reduced-motion");
   await page.emulateMedia({ reducedMotion: "no-preference" });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await providerSends(page, [{ type: "speech" }]);
+  await expect.poll(tallestBar).toBeGreaterThanOrEqual(6);
+  await captureBothThemes(page, testInfo, "voice-thinking-phone");
+  await page.setViewportSize({ width: 1280, height: 720 });
 
   await providerSends(page, [{ type: "speech" }]);
   await expect.poll(tallestBar).toBeGreaterThanOrEqual(6);

@@ -21,6 +21,11 @@ const WAVE_MS_PER_BAR = 200;
 const WAVE_LENGTH = 8;
 const WAVE_RISE_MS = 50;
 const WAVE_FALL_MS = 170;
+/** Over the faint noise of a silent line. */
+const SOUND_FLOOR = 0.2;
+/** Long enough to learn whether an answer is coming: the bars wait for it at the wave's height. */
+const HOLD_MS = 700;
+const HOLD_FADE_MS = 500;
 export const VOICE_PILL = "rk-voice-pill relative h-capsule gap-3 rounded-full p-0.5";
 export const VOICE_PILL_AVATAR = "*:bg-avatar-disc";
 const PILL_BUTTON =
@@ -302,6 +307,7 @@ function VoiceBars({
     // A pill drawn anew where it travels goes on with the wave, on the document's clock.
     let wave = thinkingRef.current ? 1 : 0;
     let drawnAt = performance.now();
+    let soundAt = Number.NEGATIVE_INFINITY;
     let frame = 0;
     function draw(now: number) {
       const heard = levels();
@@ -309,8 +315,12 @@ function VoiceBars({
       const pace = target > wave ? WAVE_RISE_MS : WAVE_FALL_MS;
       wave += (target - wave) * (1 - Math.exp(-Math.max(0, now - drawnAt) / pace));
       drawnAt = now;
+      if (heard.some((level) => level > SOUND_FLOOR)) soundAt = now;
+      const holdLeft = (soundAt + HOLD_MS + HOLD_FADE_MS - now) / HOLD_FADE_MS;
+      const held = heard.length > 0 ? WAVE_BASE * Math.min(1, Math.max(0, holdLeft)) : 0;
       bars.forEach((bar, index) => {
-        bar.style.height = `${Math.max(heard[index] ?? 0, wave * waveHeight(index, now)) * 100}%`;
+        const height = Math.max(heard[index] ?? 0, held, wave * waveHeight(index, now));
+        bar.style.height = `${height * 100}%`;
       });
       frame = requestAnimationFrame(draw);
     }
