@@ -1,4 +1,4 @@
-import { Trans } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import type { EntityMentions } from "@tangow/chat-ui/web";
 import { EntityMentionsProvider } from "@tangow/chat-ui/web";
 import type { AgentSkillCatalogEntry, Bot } from "@tangow/contracts";
@@ -28,6 +28,7 @@ import type { ThreadSync } from "./use-thread-sync";
 import type { ThreadViewState } from "./use-thread-view";
 import type { TranscriptWindow } from "./use-transcript-window";
 import type { Voice } from "./use-voice";
+import { useVoiceNotice } from "./use-voice-notice";
 
 const ATTACHMENT_MAX_MB = ATTACHMENT_MAX_BYTES / (1024 * 1024);
 
@@ -93,7 +94,15 @@ export function ShellMain({
   const { panelCoversColumn } = panels;
   const { voiceStatus } = voice;
   const voiceOn = voice.live !== null;
+  const { t } = useLingui();
   const { activeSnapshot, view } = thread;
+  const company = useVoiceNotice({
+    userId,
+    voice,
+    snapshot: activeSnapshot,
+    historyPage: transcriptWindow.historyPage,
+  });
+  const name = voice.live?.bot?.name;
   const { openCustomize, openSettings, setPeerConversation, runView, setRunView } = overlays;
   const { setReplyTarget, setRewindArtifacts } = draft;
   const openLiveVoice = () => {
@@ -261,6 +270,11 @@ export function ShellMain({
                   voiceReady={Boolean(voiceStatus?.ready) && !voiceOn}
                   speakingMessageId={voice.speakingMessageId}
                   onSpeak={voice.speakMessage}
+                  voiceNotice={
+                    company && name
+                      ? t`Your voice and ${name}’s replies go through ${company}.`
+                      : undefined
+                  }
                 />
               </RecentThread>
             )}

@@ -25,7 +25,12 @@ export const VOICE_CATALOG = [
     name: "OpenAI",
     description: "Simple TTS plus Whisper-class transcription. Reuse an OpenAI key.",
     transcribe: true,
-    live: { name: "ChatGPT", recommended: true, subscription: CODEX_CONNECTION_PROVIDER },
+    live: {
+      name: "ChatGPT",
+      company: "OpenAI",
+      recommended: true,
+      subscription: CODEX_CONNECTION_PROVIDER,
+    },
   },
   {
     id: "cartesia",
@@ -45,7 +50,7 @@ export const VOICE_CATALOG = [
     description: "Live voice only.",
     transcribe: false,
     synthesize: false,
-    live: { name: "Google Gemini", relay: true },
+    live: { name: "Google Gemini", company: "Google", relay: true },
   },
 ] as const;
 
