@@ -68,7 +68,7 @@ The answer in a request is not compared to the options. The bot reads the senten
 While a draft waits, a request also takes the path of typed text. The draft is put away unsent, the bot reads the sentence and writes the draft again or does what was asked. The request that put it away hears the next card or the result. Two sentences do not take this path:
 
 - **A plain "no"** refuses the card, as section 3 says.
-- **A yes, or an order to send** ("ok", "yes, send it") leaves the draft waiting. The voice says that the request was not passed on and that approval is given on the screen. `isSpokenAgreement` in `packages/core` knows a closed list in French and English. A yes followed by anything else, as in "ok, make it ten minutes", is a correction.
+- **A yes, or an order to send** ("ok", "yes, send it") leaves the draft waiting. The voice says that the request was not passed on and that approval is given on the screen. `isSpokenAgreement` in `packages/core` knows closed lists in French and English, and the whole sentence must come from them. A yes or an order to send followed by anything else, as in "ok, make it ten minutes" or "send it to Marie instead", is a correction.
 
 The draft also stays if the bot has another active run. Security approvals and proposals, such as a routine or a channel, always stay on the screen. Putting a proposal away with a text would let a spoken yes reach the bot as an answer to it.
 

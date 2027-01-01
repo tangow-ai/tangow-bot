@@ -49,11 +49,15 @@ describe("isSpokenAgreement", () => {
     "Oui.",
     "Oui, merci",
     "D’accord, envoie",
-    "Ok, envoie-le à Paul",
+    "Ok, envoie-le maintenant",
+    "Envoie le mail, merci",
     "Vas-y !",
     "C'est bon pour moi",
     "Go ahead, send it",
     "Yes please",
+    "Alright, send the e-mail now",
+    "Yes, that's fine",
+    "Oui, tu peux y aller",
   ])("takes %j as a yes", (text) => expect(isSpokenAgreement(text)).toBe(true));
 
   it.each([
@@ -66,6 +70,14 @@ describe("isSpokenAgreement", () => {
     "Non",
     "Yesterday I wrote to Paul",
     "Send another one to Paul",
+    "Ok, envoie-le à Paul",
+    "Envoie-le plutôt à Marie",
+    "Ok, envoie-le mais mets dix minutes",
+    "Envoie-moi mon agenda de demain",
+    "Fais-le plus court",
+    "Send it, but make it ten minutes",
+    "Send it to Marie instead",
+    "Send me my calendar for tomorrow",
   ])("does not take %j as a yes", (text) => expect(isSpokenAgreement(text)).toBe(false));
 });
 

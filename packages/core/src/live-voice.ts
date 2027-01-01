@@ -42,19 +42,21 @@ export function startLiveVoiceDeadline(disconnect: (cause: "limit" | "noSignal")
 }
 
 const REFUSALS = new Set(["non", "nonmerci", "refuse", "annule", "no", "nothanks", "cancel"]);
-/** Both lists: without accents, and with a space for each apostrophe or hyphen. */
+/** These lists are without accents, and with a space for each apostrophe or hyphen. */
 const YES = [
-  "oui|ouais|ok|okay|d accord|vas y|allez y|c est bon|c est ok|c est parfait|ca marche|ca me va",
-  "parfait|super|tres bien|bien sur|pour moi|merci|yes|yeah|yep|sure|of course|go ahead|go for it",
-  "do it|looks good|sounds good|perfect|great|for me|please|thanks|thank you",
+  "oui|ouais|ok|okay|d accord|je suis d accord|vas y|allez y|tu peux y aller|fais le|c est parti",
+  "c est bon|c est ok|c est parfait|ca marche|ca me va|parfait|super|tres bien|bien sur|pour moi",
+  "merci|yes|yeah|yep|sure|alright|of course|go ahead|go for it|do it|please do|that works",
+  "that s fine|looks good|sounds good|perfect|great|for me|please|thanks|thank you",
 ].join("|");
 const SEND = [
   "envoie|envoyez|tu peux envoyer|tu peux l envoyer|valide|validez|je valide|confirme|confirmez",
   "je confirme|approuve|j approuve|send|you can send|approve|i approve|approved|confirm|i confirm",
 ].join("|");
-const AGREES = new RegExp(
-  `^(?:(?:${YES})(?: |$))*(?:$|(?:${SEND})(?! (?:une?|an?|another) )(?: |$))`,
-);
+const DRAFT =
+  "le|la|(?:le|ce) (?:mail|message|brouillon)|l e ?mail|it|(?:the|this) (?:e ?)?mail|(?:the|this) (?:message|draft)";
+const NOW = "maintenant|tout de suite|comme ca|tel quel|now|right now|right away|as is|like that";
+const AGREES = new RegExp(`^(?:(?:${YES}|(?:${SEND})(?: (?:${DRAFT}))?(?: (?:${NOW}))?)(?: |$))+$`);
 const MAX_SPOKEN_CHOICES = 500;
 
 function withoutAccents(text: string) {
