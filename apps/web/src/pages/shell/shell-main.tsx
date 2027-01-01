@@ -11,6 +11,7 @@ import type { NavigateFunction } from "react-router-dom";
 import { failureRepair } from "../../lib/failure-repair";
 import { rpc } from "../../lib/rpc";
 import { useUnchanged } from "../../lib/use-unchanged";
+import type { ProviderDetail } from "../provider-detail";
 import { Composer } from "./composer";
 import { useComposerFileDrop } from "./composer-attachments";
 import { botPageFor, threadJumpLocation } from "./layout";
@@ -31,7 +32,7 @@ import type { ThreadViewState } from "./use-thread-view";
 import type { TranscriptWindow } from "./use-transcript-window";
 import type { Voice } from "./use-voice";
 import { useVoiceNotice } from "./use-voice-notice";
-import { useVoiceLineText } from "./voice-line";
+import type { VoiceLineCopy } from "./voice-line";
 
 const ATTACHMENT_MAX_MB = ATTACHMENT_MAX_BYTES / (1024 * 1024);
 
@@ -42,6 +43,7 @@ export function ShellMain({
   panels,
   overlays,
   voice,
+  voiceLine,
   thread,
   transcriptWindow,
   draft,
@@ -65,6 +67,7 @@ export function ShellMain({
   panels: Panels;
   overlays: ShellOverlayState;
   voice: Voice;
+  voiceLine: VoiceLineCopy | undefined;
   thread: ThreadViewState;
   transcriptWindow: TranscriptWindow;
   draft: ComposerDraft;
@@ -105,14 +108,19 @@ export function ShellMain({
     snapshot: activeSnapshot,
     historyPage: transcriptWindow.historyPage,
   });
-  const voiceLineText = useVoiceLineText(voice.line);
   const name = voice.live?.bot?.name;
-  const { openCustomize, openSettings, setPeerConversation, runView, setRunView } = overlays;
+  const {
+    openCustomize,
+    openSettings,
+    openVoiceSettings,
+    setPeerConversation,
+    runView,
+    setRunView,
+  } = overlays;
   const { setReplyTarget, setRewindArtifacts } = draft;
   const openLiveVoice = () => {
-    draft.setSendError(null);
     transcriptWindow.showLatest();
-    voice.openLive(draft.setSendError);
+    voice.openLive();
   };
   useRequestedVoice({
     request: overlays.voiceRequest,
@@ -151,6 +159,15 @@ export function ShellMain({
       return undefined;
     },
     [ownBotIds, openSettings, showBotModel],
+  );
+  const { dismissLine } = voice;
+  const fixVoice = useCallback(
+    (connection?: ProviderDetail) => {
+      dismissLine();
+      if (connection) openSettings("providers", { connection });
+      else openVoiceSettings();
+    },
+    [dismissLine, openSettings, openVoiceSettings],
   );
   const openSkill = useCallback(
     async (skill: SkillSourceBlock) => {
@@ -301,7 +318,8 @@ export function ShellMain({
                       ? t`Your voice and ${name}’s replies go through ${company}.`
                       : undefined
                   }
-                  voiceLine={voice.line?.here ? voiceLineText : undefined}
+                  voiceLine={voice.line?.here ? voiceLine : undefined}
+                  onFixVoice={fixVoice}
                 />
               </RecentThread>
             )}
@@ -357,7 +375,7 @@ export function ShellMain({
                   voice.canOpenLive
                     ? openLiveVoice
                     : voice.needsService && active
-                      ? () => overlays.openVoiceSettings(active)
+                      ? () => openVoiceSettings(active)
                       : undefined
                 }
                 voiceOn={voiceOn}

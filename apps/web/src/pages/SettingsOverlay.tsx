@@ -1,6 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
 import type { ComputerListItem } from "@tangow/contracts";
-import type { MissingModelAccount } from "@tangow/core";
 import {
   Button,
   Dialog,
@@ -27,8 +26,8 @@ import { SettingsGroup } from "./bot-page/page-kit";
 import { ComputerSettingsPanel } from "./ComputerSettingsPanel";
 import { ExternalAgentsSettings } from "./ExternalAgentsSettings";
 import { ModelSettingsPanel } from "./ModelSettingsPanel";
-import type { ProviderDetail } from "./ProvidersSettings";
-import { ProvidersSettings, providerDetailOf } from "./ProvidersSettings";
+import { ProvidersSettings } from "./ProvidersSettings";
+import type { ProviderDetail } from "./provider-detail";
 import { SpaceGeneralSettings } from "./SpaceGeneralSettings";
 import type { SettingsSection } from "./settings-sections";
 import {
@@ -48,6 +47,9 @@ type NavItem = {
   icon: ComponentType<{ className?: string; strokeWidth?: number }>;
 };
 
+/** A page inside the section that Settings opens on. */
+export type SettingsPage = { connection?: ProviderDetail; voiceUse?: VoiceUse };
+
 type SettingsSpace = { id: string; name: string; canRename?: boolean };
 
 export function SettingsOverlay({
@@ -56,7 +58,7 @@ export function SettingsOverlay({
   initials,
   image,
   initialSection = null,
-  initialAccount = null,
+  initialPage = {},
   isDeploymentOwner = false,
   primaryBotName,
   messagingEnabled = false,
@@ -76,8 +78,7 @@ export function SettingsOverlay({
   initials: string;
   image: string | null;
   initialSection?: SettingsSection | null;
-  /** Opens Connections on the account a model needs. */
-  initialAccount?: MissingModelAccount | null;
+  initialPage?: SettingsPage;
   isDeploymentOwner?: boolean;
   primaryBotName?: string;
   messagingEnabled?: boolean;
@@ -105,14 +106,12 @@ export function SettingsOverlay({
   // A phone also pushes a chosen provider over the Connections list. The choice is kept at
   // any width, so a window narrowed to a phone keeps the provider it was showing.
   const [chosenProvider, setProviderDetail] = useState<ProviderDetail | null>(
-    initialAccount && initialSection === "providers"
-      ? providerDetailOf(initialAccount, t`Account`)
-      : null,
+    initialPage.connection ?? null,
   );
   const providerDetail = phone && section === "providers" ? chosenProvider : null;
   const [nightApps, setNightApps] = useState(false);
   const appsBack = usePushedFocus(nightApps ? "night-apps" : null, panelRef);
-  const [voiceUse, setVoiceUse] = useState<VoiceUse | null>(voiceFor ? "voice-live" : null);
+  const [voiceUse, setVoiceUse] = useState<VoiceUse | null>(initialPage.voiceUse ?? null);
   const voiceBack = usePushedFocus(voiceUse, panelRef);
   const [voiceConnection, setVoiceConnection] = useState<{
     key: ProviderDetail["key"];

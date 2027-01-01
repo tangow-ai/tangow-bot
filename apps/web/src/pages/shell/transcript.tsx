@@ -17,6 +17,7 @@ import type { CardAnswerTarget, MessageItem, SessionViewTarget } from "../../lib
 import { isLiveItem } from "../../lib/thread-items";
 import { arrivedAfterMount } from "../../lib/transcript-scroll";
 import { useUnchanged } from "../../lib/use-unchanged";
+import type { ProviderDetail } from "../provider-detail";
 import { placeHoverPill } from "./hover-pill-placement";
 import { JumpToLatest } from "./jump-to-latest";
 import { MessageActionsSheet } from "./message-actions-sheet";
@@ -29,6 +30,8 @@ import { useBubbleLongPress } from "./use-bubble-long-press";
 import type { PrepareJump } from "./use-mounted-rows";
 import { KeepPlace, useMountedRows } from "./use-mounted-rows";
 import { useTranscriptFollow } from "./use-transcript-follow";
+import type { VoiceLineCopy } from "./voice-line";
+import { VoiceLine } from "./voice-line";
 
 /** An approval card takes the actions of the bot message it was on main, keyed by its own entry. */
 function actionTarget(item: ThreadItem): MessageItem | null {
@@ -126,7 +129,8 @@ type TranscriptProps = {
   /** Where the voice goes, said at the end of the thread. It is never part of the conversation. */
   voiceNotice?: string;
   /** Why the voice ended. The shell announces it, so the line itself stays silent. */
-  voiceLine?: string;
+  voiceLine?: VoiceLineCopy;
+  onFixVoice?: (connection?: ProviderDetail) => void;
 };
 
 /** Your own message sits at the end; a bot's, or someone else's in a group, at the start. */
@@ -332,6 +336,7 @@ export const Transcript = memo(function Transcript({
   onSpeak,
   voiceNotice,
   voiceLine,
+  onFixVoice,
 }: TranscriptProps) {
   const { t } = useLingui();
   const showSteps = useDebugMode();
@@ -350,7 +355,7 @@ export const Transcript = memo(function Transcript({
       rows,
       running,
       voiceNotice,
-      voiceLine,
+      voiceLine: voiceLine?.sentence,
       start,
       placedAt,
       pendingJump,
@@ -580,11 +585,7 @@ export const Transcript = memo(function Transcript({
             {voiceNotice}
           </SystemLine>
         ) : null}
-        {voiceLine ? (
-          <SystemLine data-voice-state data-testid="voice-line" className="text-balance">
-            {voiceLine}
-          </SystemLine>
-        ) : null}
+        {voiceLine ? <VoiceLine line={voiceLine} onFix={onFixVoice} /> : null}
       </div>
       <span role="status" className="sr-only">
         {newFailure?.kind === "failure" ? (

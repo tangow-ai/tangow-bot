@@ -877,7 +877,7 @@ it("leaves why the voice stopped out of the preview, since it may be open again 
   await act(async () =>
     container.querySelector<HTMLButtonElement>("[data-testid=open-voice]")!.click(),
   );
-  await act(async () => server.openVoice.mock.lastCall![0].onEnd({ reason: "idle" }));
+  await act(async () => server.openVoice.mock.lastCall![0].onEnd("idle"));
   expect(live()!.textContent).toContain("Voice stopped");
 
   await go("/app/B");
@@ -1028,6 +1028,31 @@ describe("the voice button with no voice service connected", () => {
     await rosterChanges();
     await press("Close voice settings");
     expect(server.openVoice).not.toHaveBeenCalled();
+  });
+
+  it("leads from a voice that could not open to what repairs it, starting nothing", async () => {
+    connected = ["openai"];
+    act(() => root.unmount());
+    await load("/app/A");
+    async function failWith(end: "refused" | "quota") {
+      await press("Voice");
+      await act(async () => server.openVoice.mock.lastCall![0].onEnd(end));
+      await settle();
+    }
+    await failWith("refused");
+    await press("Reconnect");
+    expect(live()!.textContent).not.toContain("ChatGPT");
+    expect(button(/^Sign in/)).toBeDefined();
+    await press("Close user settings");
+
+    await failWith("quota");
+    await press("Change service");
+    expect(title()).toBe("Voice mode");
+    expect(caption()).toBeUndefined();
+    await press(/^Google Gemini/);
+    await pasteKey();
+    expect(title()).toBe("Voice mode");
+    expect(server.openVoice).toHaveBeenCalledTimes(2);
   });
 
   it("comes back to Voice mode from a connection opened in Settings, starting nothing", async () => {

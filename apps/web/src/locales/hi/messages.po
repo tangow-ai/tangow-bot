@@ -141,7 +141,7 @@ msgid "{0, plural, one {# compaction} other {# compactions}} · {1} in · {2} ou
 msgstr ""
 
 #. placeholder {0}: group.entries.length
-#: src/pages/ProvidersSettings.tsx:228
+#: src/pages/ProvidersSettings.tsx:211
 msgid "{0, plural, one {# model} other {# models}}"
 msgstr "{0, plural, one {# मॉडल} other {# मॉडल}}"
 
@@ -375,7 +375,7 @@ msgid "{what} · paused"
 msgstr "{what} · रोका गया"
 
 #: src/pages/quick-bar/QuickBarPage.tsx:249
-#: src/pages/shell/transcript.tsx:490
+#: src/pages/shell/transcript.tsx:496
 msgid "{workingBotName} is working"
 msgstr "{workingBotName} काम कर रहा है"
 
@@ -439,7 +439,7 @@ msgid "Access token"
 msgstr "ऐक्सेस टोकन"
 
 #: src/pages/AccountSettingsOverlay.tsx:58
-#: src/pages/SettingsOverlay.tsx:109
+#: src/pages/Shell.tsx:357
 msgid "Account"
 msgstr "खाता"
 
@@ -685,8 +685,8 @@ msgstr "API वापस आ गया है, लेकिन अपडेट �
 #: src/pages/model-settings/model-detail.tsx:263
 #: src/pages/onboarding-integrations.tsx:148
 #: src/pages/Onboarding.tsx:342
-#: src/pages/ProvidersSettings.tsx:308
-#: src/pages/VoicePage.tsx:203
+#: src/pages/ProvidersSettings.tsx:291
+#: src/pages/VoicePage.tsx:204
 msgid "API key"
 msgstr "API कुंजी"
 
@@ -725,7 +725,7 @@ msgstr "अपने एजेंट को इसके टूल उपयो�
 msgid "Apps"
 msgstr "ऐप्स"
 
-#: src/pages/SettingsOverlay.tsx:175
+#: src/pages/SettingsOverlay.tsx:174
 msgid "Apps read at night"
 msgstr "रात में पढ़े जाने वाले ऐप्स"
 
@@ -754,16 +754,40 @@ msgstr "आर्काइव किया गया। चैट, मेमो�
 msgid "Archiving…"
 msgstr ""
 
-#: src/pages/shell/run-failure-line.tsx:20
+#: src/pages/shell/voice-line.tsx:51
+msgid "Argh, {name} is no longer connected"
+msgstr ""
+
+#: src/pages/shell/voice-line.tsx:40
+msgid "Argh, allow the microphone in your browser"
+msgstr ""
+
+#: src/pages/shell/voice-line.tsx:43
+msgid "Argh, no microphone found"
+msgstr ""
+
+#: src/pages/shell/voice-line.tsx:39
+msgid "Argh, the microphone is blocked for Tangow"
+msgstr ""
+
+#: src/pages/shell/run-failure-line.tsx:21
 msgid "Argh, this model has no usage left"
 msgstr "अरे, मॉडल की लिमिट खत्म हो गई"
+
+#: src/pages/shell/voice-line.tsx:60
+msgid "Argh, voice couldn't start"
+msgstr ""
+
+#: src/pages/shell/voice-line.tsx:56
+msgid "Argh, you've hit your {name} voice limit"
+msgstr ""
 
 #: src/pages/quick-bar/use-quick-bar-thread.ts:197
 #: src/pages/shell/use-thread-send.ts:297
 msgid "Argh, your message didn't send"
 msgstr "अरे, आपका मैसेज नहीं गया"
 
-#: src/pages/shell/run-failure-line.tsx:18
+#: src/pages/shell/run-failure-line.tsx:19
 msgid "Argh, your sign-in to this model expired"
 msgstr "ओह, मॉडल का लॉगिन एक्सपायर हो गया"
 
@@ -842,8 +866,8 @@ msgid "Attachment"
 msgstr "अटैचमेंट"
 
 #: src/pages/Onboarding.tsx:473
-#: src/pages/ProvidersSettings.tsx:381
-#: src/pages/ProvidersSettings.tsx:382
+#: src/pages/ProvidersSettings.tsx:364
+#: src/pages/ProvidersSettings.tsx:365
 msgid "Authorization code"
 msgstr "प्राधिकरण कोड"
 
@@ -889,7 +913,7 @@ msgstr "{0} के खाली होने पर उपलब्ध"
 
 #: src/pages/onboarding-integrations.tsx:121
 #: src/pages/plugins/connection-detail.tsx:47
-#: src/pages/SettingsOverlay.tsx:365
+#: src/pages/SettingsOverlay.tsx:364
 #: src/pages/shell/thread-header.tsx:96
 msgid "Back"
 msgstr "वापस"
@@ -898,8 +922,8 @@ msgstr "वापस"
 msgid "Back to all usage"
 msgstr ""
 
-#: src/pages/SettingsOverlay.tsx:309
-#: src/pages/SettingsOverlay.tsx:365
+#: src/pages/SettingsOverlay.tsx:308
+#: src/pages/SettingsOverlay.tsx:364
 msgid "Back to Memory"
 msgstr "मेमोरी पर वापस जाएँ"
 
@@ -995,7 +1019,7 @@ msgstr ""
 msgid "Bots act without asking by default. Add an exception only when you want to review a type of action first."
 msgstr "बॉट डिफ़ॉल्ट रूप से बिना पूछे कार्रवाई करते हैं। अपवाद तभी जोड़ें जब आप किसी प्रकार की कार्रवाई की पहले समीक्षा करना चाहते हों।"
 
-#: src/pages/shell/transcript.tsx:491
+#: src/pages/shell/transcript.tsx:497
 msgid "Bots are working"
 msgstr "बॉट काम कर रहे हैं"
 
@@ -1038,7 +1062,7 @@ msgstr "सर्वर तक नहीं पहुंचा जा सका�
 #: src/pages/MemoryLines.tsx:368
 #: src/pages/Onboarding.tsx:401
 #: src/pages/Onboarding.tsx:434
-#: src/pages/ProvidersSettings.tsx:390
+#: src/pages/ProvidersSettings.tsx:373
 #: src/pages/shell/dialogs.tsx:91
 #: src/pages/shell/dialogs.tsx:202
 #: src/pages/shell/dialogs.tsx:266
@@ -1085,7 +1109,7 @@ msgstr ""
 msgid "Change icon"
 msgstr ""
 
-#: src/pages/shell/run-failure-line.tsx:35
+#: src/pages/shell/run-failure-line.tsx:36
 msgid "Change model"
 msgstr "मॉडल बदलें"
 
@@ -1095,6 +1119,10 @@ msgstr "पासवर्ड बदलें"
 
 #: src/pages/AccountProfileSettings.tsx:115
 msgid "Change photo"
+msgstr ""
+
+#: src/pages/shell/voice-line.tsx:57
+msgid "Change service"
 msgstr ""
 
 #: src/pages/AccountProfileSettings.tsx:223
@@ -1162,7 +1190,7 @@ msgstr "जाँच हो रही है…"
 msgid "Checkout has local changes. Clean it before updating."
 msgstr "चेकआउट में स्थानीय बदलाव हैं। अपडेट से पहले उन्हें साफ़ करें।"
 
-#: src/pages/VoicePage.tsx:147
+#: src/pages/VoicePage.tsx:148
 msgid "Choose"
 msgstr "चुनें"
 
@@ -1170,7 +1198,7 @@ msgstr "चुनें"
 msgid "Choose a bot…"
 msgstr "एक बॉट चुनें…"
 
-#: src/pages/VoicePage.tsx:194
+#: src/pages/VoicePage.tsx:195
 msgid "Choose a service to talk to {botName}"
 msgstr "{botName} से बात करने के लिए कोई सेवा चुनें"
 
@@ -1187,7 +1215,7 @@ msgid "Claude can't reach this server over the internet."
 msgstr "Claude इंटरनेट से इस सर्वर तक नहीं पहुँच सकता।"
 
 #: src/pages/Onboarding.tsx:451
-#: src/pages/ProvidersSettings.tsx:108
+#: src/pages/ProvidersSettings.tsx:91
 msgid "Claude subscription"
 msgstr "Claude सदस्यता"
 
@@ -1254,7 +1282,7 @@ msgstr "छवि प्रीव्यू बंद करें"
 msgid "Close integrations"
 msgstr "इंटीग्रेशन बंद करें"
 
-#: src/pages/SettingsOverlay.tsx:190
+#: src/pages/SettingsOverlay.tsx:189
 msgid "Close memory settings"
 msgstr "मेमोरी सेटिंग्स बंद करें"
 
@@ -1262,7 +1290,7 @@ msgstr "मेमोरी सेटिंग्स बंद करें"
 msgid "Close messaging settings"
 msgstr "मैसेजिंग सेटिंग्स बंद करें"
 
-#: src/pages/SettingsOverlay.tsx:188
+#: src/pages/SettingsOverlay.tsx:187
 msgid "Close model settings"
 msgstr "मॉडल सेटिंग्स बंद करें"
 
@@ -1279,11 +1307,11 @@ msgstr "प्रीव्यू बंद करें"
 msgid "Close skills"
 msgstr "स्किल्स बंद करें"
 
-#: src/pages/SettingsOverlay.tsx:193
+#: src/pages/SettingsOverlay.tsx:192
 msgid "Close user settings"
 msgstr "उपयोगकर्ता सेटिंग्स बंद करें"
 
-#: src/pages/SettingsOverlay.tsx:192
+#: src/pages/SettingsOverlay.tsx:191
 msgid "Close voice settings"
 msgstr "आवाज़ सेटिंग्स बंद करें"
 
@@ -1375,7 +1403,7 @@ msgstr "पासवर्ड की पुष्टि करें"
 #: src/pages/DecisionModelSettingsPanel.tsx:178
 #: src/pages/onboarding-integrations.tsx:118
 #: src/pages/onboarding-integrations.tsx:139
-#: src/pages/ProvidersSettings.tsx:330
+#: src/pages/ProvidersSettings.tsx:313
 msgid "Connect"
 msgstr "कनेक्ट करें"
 
@@ -1384,7 +1412,7 @@ msgstr "कनेक्ट करें"
 msgid "Connect {name}"
 msgstr "{name} कनेक्ट करें"
 
-#: src/pages/shell/run-failure-line.tsx:33
+#: src/pages/shell/run-failure-line.tsx:34
 msgid "Connect a model"
 msgstr "मॉडल कनेक्ट करें"
 
@@ -1411,15 +1439,15 @@ msgstr "MCP सर्वर “{name}” कनेक्ट करें"
 #: src/pages/ExternalAgentsSettings.tsx:319
 #: src/pages/McpOAuthCallback.tsx:54
 #: src/pages/onboarding-integrations.tsx:135
-#: src/pages/ProvidersSettings.tsx:200
-#: src/pages/ProvidersSettings.tsx:238
-#: src/pages/ProvidersSettings.tsx:284
+#: src/pages/ProvidersSettings.tsx:183
+#: src/pages/ProvidersSettings.tsx:221
+#: src/pages/ProvidersSettings.tsx:267
 #: src/pages/shell/message-cards.tsx:193
 msgid "Connected"
 msgstr "कनेक्टेड"
 
 #. placeholder {0}: selectedVoice.name
-#: src/pages/ProvidersSettings.tsx:127
+#: src/pages/ProvidersSettings.tsx:110
 msgid "Connected {0}."
 msgstr "{0} कनेक्ट किया गया।"
 
@@ -1439,7 +1467,7 @@ msgstr "कनेक्टेड। इसके टूल आपके अग�
 #: src/pages/DecisionModelSettingsPanel.tsx:178
 #: src/pages/onboarding-integrations.tsx:106
 #: src/pages/Onboarding.tsx:375
-#: src/pages/ProvidersSettings.tsx:326
+#: src/pages/ProvidersSettings.tsx:309
 #: src/pages/shell/message-cards.tsx:295
 #: src/pages/shell/screen-frame.tsx:34
 msgid "Connecting…"
@@ -1481,7 +1509,7 @@ msgid "Conversation cleared"
 msgstr ""
 
 #: src/pages/ExternalAgentsSettings.tsx:255
-#: src/pages/shell/run-failure-line.tsx:152
+#: src/pages/shell/run-failure-line.tsx:167
 #: src/pages/SpaceGeneralSettings.tsx:265
 msgid "Copied"
 msgstr "कॉपी हो गया"
@@ -1491,7 +1519,7 @@ msgstr "कॉपी हो गया"
 #: src/pages/shell/message-actions-sheet.tsx:76
 #: src/pages/shell/message-hover-actions.tsx:98
 #: src/pages/shell/message-hover-actions.tsx:170
-#: src/pages/shell/run-failure-line.tsx:152
+#: src/pages/shell/run-failure-line.tsx:167
 msgid "Copy"
 msgstr "कॉपी करें"
 
@@ -1573,7 +1601,7 @@ msgstr ""
 msgid "Could not connect this provider"
 msgstr "यह प्रोवाइडर कनेक्ट नहीं हो सका"
 
-#: src/pages/ProvidersSettings.tsx:130
+#: src/pages/ProvidersSettings.tsx:113
 msgid "Could not connect this voice provider"
 msgstr "यह आवाज़ प्रोवाइडर कनेक्ट नहीं हो सका"
 
@@ -1632,7 +1660,7 @@ msgstr ""
 msgid "Could not disconnect OpenRouter"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:146
+#: src/pages/ProvidersSettings.tsx:129
 msgid "Could not disconnect this voice provider"
 msgstr ""
 
@@ -1745,7 +1773,7 @@ msgstr "यह फ़ाइल लोड नहीं हो सकी।"
 msgid "Could not load update status"
 msgstr "अपडेट स्थिति लोड नहीं हो सकी"
 
-#: src/pages/ProvidersSettings.tsx:103
+#: src/pages/ProvidersSettings.tsx:86
 #: src/pages/SpeechServices.tsx:42
 #: src/pages/SpeechServices.tsx:58
 msgid "Could not load voice settings"
@@ -1812,7 +1840,7 @@ msgstr "रूटीन चलाया नहीं जा सका"
 #: src/pages/MemoryLines.tsx:62
 #: src/pages/MemoryLines.tsx:253
 #: src/pages/model-settings/memory-model-setting.tsx:37
-#: src/pages/VoicePage.tsx:85
+#: src/pages/VoicePage.tsx:86
 msgid "Could not save"
 msgstr "सहेजा नहीं जा सका"
 
@@ -2212,7 +2240,7 @@ msgstr ""
 msgid "Desktop update"
 msgstr ""
 
-#: src/pages/shell/run-failure-line.tsx:144
+#: src/pages/shell/run-failure-line.tsx:159
 msgid "Details"
 msgstr "विवरण"
 
@@ -2225,8 +2253,8 @@ msgid "Dictating"
 msgstr ""
 
 #: src/components/VoiceProviderUses.tsx:7
-#: src/pages/SettingsOverlay.tsx:179
-#: src/pages/VoicePage.tsx:167
+#: src/pages/SettingsOverlay.tsx:178
+#: src/pages/VoicePage.tsx:168
 msgid "Dictation and read aloud"
 msgstr "डिक्टेशन और पढ़कर सुनाना"
 
@@ -2257,13 +2285,13 @@ msgstr ""
 
 #: src/pages/custom-apps/CustomApps.tsx:327
 #: src/pages/DecisionModelSettingsPanel.tsx:113
-#: src/pages/ProvidersSettings.tsx:343
-#: src/pages/ProvidersSettings.tsx:402
+#: src/pages/ProvidersSettings.tsx:326
+#: src/pages/ProvidersSettings.tsx:385
 msgid "Disconnect"
 msgstr "डिस्कनेक्ट करें"
 
 #: src/pages/DecisionModelSettingsPanel.tsx:113
-#: src/pages/ProvidersSettings.tsx:341
+#: src/pages/ProvidersSettings.tsx:324
 msgid "Disconnecting…"
 msgstr "डिस्कनेक्ट हो रहा है…"
 
@@ -2330,7 +2358,7 @@ msgstr ""
 msgid "Draft skill"
 msgstr "ड्राफ़्ट स्किल"
 
-#: src/pages/shell/shell-main.tsx:210
+#: src/pages/shell/shell-main.tsx:227
 msgid "Drop files to attach"
 msgstr ""
 
@@ -2723,19 +2751,19 @@ msgstr "यह बॉट कैसा व्यवहार करे"
 msgid "How to check"
 msgstr "जांच कैसे करें"
 
-#: src/pages/shell/run-failure-line.tsx:26
+#: src/pages/shell/run-failure-line.tsx:27
 msgid "Huh, the model isn't responding"
 msgstr "अरे, मॉडल जवाब नहीं दे रहा"
 
-#: src/pages/shell/run-failure-line.tsx:22
+#: src/pages/shell/run-failure-line.tsx:23
 msgid "Huh, this model isn't available"
 msgstr "अरे, यह मॉडल उपलब्ध नहीं है"
 
-#: src/pages/shell/run-failure-line.tsx:28
+#: src/pages/shell/run-failure-line.tsx:29
 msgid "Huh, your bot stopped partway through"
 msgstr "अरे, बॉट बीच में ही रुक गया"
 
-#: src/pages/shell/run-failure-line.tsx:24
+#: src/pages/shell/run-failure-line.tsx:25
 msgid "Huh, your bot's computer isn't responding"
 msgstr "अरे, बॉट का कंप्यूटर जवाब नहीं दे रहा"
 
@@ -2764,7 +2792,7 @@ msgstr ""
 msgid "Image, from {sender}"
 msgstr "{sender} की इमेज"
 
-#: src/pages/shell/shell-main.tsx:213
+#: src/pages/shell/shell-main.tsx:230
 msgid "Images, PDFs, text, CSV or JSON, up to {ATTACHMENT_MAX_MB} MB each"
 msgstr ""
 
@@ -2956,7 +2984,7 @@ msgstr ""
 msgid "Listening"
 msgstr ""
 
-#: src/pages/shell/transcript.tsx:536
+#: src/pages/shell/transcript.tsx:542
 msgid "Load earlier messages"
 msgstr "पुराने संदेश लोड करें"
 
@@ -2985,7 +3013,7 @@ msgstr ""
 #: src/pages/IntegrationSetup.tsx:74
 #: src/pages/PeerMessagesOverlay.tsx:167
 #: src/pages/shell/session-view.tsx:125
-#: src/pages/shell/transcript.tsx:536
+#: src/pages/shell/transcript.tsx:542
 msgid "Loading…"
 msgstr "लोड हो रहा है…"
 
@@ -3196,8 +3224,8 @@ msgstr "मॉडल उपलब्ध नहीं"
 msgid "Model updated."
 msgstr "मॉडल अपडेट किया गया।"
 
-#: src/pages/ProvidersSettings.tsx:178
-#: src/pages/ProvidersSettings.tsx:180
+#: src/pages/ProvidersSettings.tsx:161
+#: src/pages/ProvidersSettings.tsx:163
 #: src/pages/settings-sections.ts:42
 #: src/pages/usage-settings.tsx:69
 msgid "Models"
@@ -3358,7 +3386,7 @@ msgstr "अभी कोई चैट ऐप नहीं जुड़ा।"
 msgid "No computers"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:245
+#: src/pages/ProvidersSettings.tsx:228
 msgid "No connections found."
 msgstr "कोई कनेक्शन नहीं मिला।"
 
@@ -3401,7 +3429,7 @@ msgid "No model catalog is available."
 msgstr "कोई मॉडल कैटलॉग उपलब्ध नहीं है।"
 
 #: src/pages/bot-page/routine-copy.ts:27
-#: src/pages/shell/run-failure-line.tsx:16
+#: src/pages/shell/run-failure-line.tsx:17
 msgid "No model connected"
 msgstr "कोई मॉडल कनेक्ट नहीं"
 
@@ -3441,7 +3469,7 @@ msgstr ""
 msgid "No usage left"
 msgstr "लिमिट खत्म"
 
-#: src/pages/shell/shell-main.tsx:235
+#: src/pages/shell/shell-main.tsx:252
 msgid "Nobody works here. Yet."
 msgstr ""
 
@@ -3670,7 +3698,7 @@ msgstr "पासवर्ड अपडेट हो गया"
 msgid "Passwords do not match"
 msgstr "पासवर्ड मेल नहीं खाते"
 
-#: src/pages/ProvidersSettings.tsx:316
+#: src/pages/ProvidersSettings.tsx:299
 msgid "Paste a replacement key"
 msgstr "बदलने के लिए नई कुंजी पेस्ट करें"
 
@@ -3682,7 +3710,7 @@ msgstr "अपने एजेंटों को ऐप देने के ल
 msgid "Paste the OpenAI-compatible address from your server. Tangow adds /v1 if needed."
 msgstr "अपने सर्वर से OpenAI-संगत पता पेस्ट करें। ज़रूरत होने पर Tangow /v1 जोड़ देता है।"
 
-#: src/pages/ProvidersSettings.tsx:316
+#: src/pages/ProvidersSettings.tsx:299
 msgid "Paste your API key"
 msgstr "अपनी API कुंजी पेस्ट करें"
 
@@ -3801,7 +3829,7 @@ msgid "Reasoning effort"
 msgstr "रीज़निंग प्रयास"
 
 #: src/components/ask/QuestionCard.tsx:160
-#: src/pages/VoicePage.tsx:214
+#: src/pages/VoicePage.tsx:215
 msgid "Recommended"
 msgstr ""
 
@@ -3810,9 +3838,10 @@ msgid "Recommended · {description}"
 msgstr ""
 
 #: src/pages/custom-apps/CustomApps.tsx:365
-#: src/pages/ProvidersSettings.tsx:204
-#: src/pages/ProvidersSettings.tsx:234
-#: src/pages/VoicePage.tsx:133
+#: src/pages/ProvidersSettings.tsx:187
+#: src/pages/ProvidersSettings.tsx:217
+#: src/pages/shell/voice-line.tsx:52
+#: src/pages/VoicePage.tsx:134
 msgid "Reconnect"
 msgstr "फिर से कनेक्ट करें"
 
@@ -3987,7 +4016,7 @@ msgstr "पुनः खोलें"
 msgid "Replace API key"
 msgstr "API कुंजी बदलें"
 
-#: src/pages/ProvidersSettings.tsx:328
+#: src/pages/ProvidersSettings.tsx:311
 msgid "Replace key"
 msgstr "कुंजी बदलें"
 
@@ -4297,8 +4326,8 @@ msgstr "ऐप खोजें"
 msgid "Search bots, chats, settings"
 msgstr ""
 
-#: src/pages/ProvidersSettings.tsx:168
-#: src/pages/ProvidersSettings.tsx:174
+#: src/pages/ProvidersSettings.tsx:151
+#: src/pages/ProvidersSettings.tsx:157
 msgid "Search connections"
 msgstr "कनेक्शन खोजें"
 
@@ -4394,10 +4423,10 @@ msgstr "सेट करें"
 #: src/pages/bot-page/BotPage.tsx:107
 #: src/pages/ExternalAgentsSettings.tsx:135
 #: src/pages/MessagingSettingsOverlay.tsx:379
-#: src/pages/SettingsOverlay.tsx:184
-#: src/pages/SettingsOverlay.tsx:258
-#: src/pages/SettingsOverlay.tsx:309
-#: src/pages/SettingsOverlay.tsx:343
+#: src/pages/SettingsOverlay.tsx:183
+#: src/pages/SettingsOverlay.tsx:257
+#: src/pages/SettingsOverlay.tsx:308
+#: src/pages/SettingsOverlay.tsx:342
 #: src/pages/shell/command-palette.tsx:281
 #: src/pages/shell/user-menu.tsx:63
 #: src/pages/shell/user-menu.tsx:70
@@ -4477,12 +4506,12 @@ msgstr "पासवर्ड दिखाएँ"
 #: src/pages/model-settings/subscription-sign-in.tsx:101
 #: src/pages/Onboarding.tsx:150
 #: src/pages/Onboarding.tsx:398
-#: src/pages/ProvidersSettings.tsx:402
+#: src/pages/ProvidersSettings.tsx:385
 #: src/pages/Welcome.tsx:33
 msgid "Sign in"
 msgstr "साइन इन करें"
 
-#: src/pages/shell/run-failure-line.tsx:34
+#: src/pages/shell/run-failure-line.tsx:35
 msgid "Sign in again"
 msgstr "फिर से साइन इन करें"
 
@@ -4645,11 +4674,11 @@ msgstr ""
 #: src/pages/model-settings/subscription-sign-in.tsx:62
 #: src/pages/Onboarding.tsx:394
 #: src/pages/Onboarding.tsx:418
-#: src/pages/ProvidersSettings.tsx:387
+#: src/pages/ProvidersSettings.tsx:370
 msgid "Submit"
 msgstr "सबमिट करें"
 
-#: src/pages/VoicePage.tsx:203
+#: src/pages/VoicePage.tsx:204
 msgid "Subscription"
 msgstr "सब्सक्रिप्शन"
 
@@ -4666,7 +4695,7 @@ msgstr "छवियों का समर्थन"
 msgid "Supports thinking"
 msgstr "सोचने की क्षमता का समर्थन करता है"
 
-#: src/pages/SettingsOverlay.tsx:658
+#: src/pages/SettingsOverlay.tsx:657
 msgid "Switch space"
 msgstr "स्पेस बदलें"
 
@@ -4688,7 +4717,7 @@ msgstr ""
 msgid "Teach a task"
 msgstr "कोई कार्य सिखाएं"
 
-#: src/pages/shell/shell-main.tsx:331
+#: src/pages/shell/shell-main.tsx:349
 msgid "Teaching in progress. Stop teaching before sending a new message."
 msgstr "सिखाना जारी है। नया संदेश भेजने से पहले सिखाना रोकें।"
 
@@ -4848,7 +4877,7 @@ msgstr "ट्रिगर"
 #: src/pages/onboarding-picker.tsx:253
 #: src/pages/Onboarding.tsx:370
 #: src/pages/Onboarding.tsx:643
-#: src/pages/ProvidersSettings.tsx:407
+#: src/pages/ProvidersSettings.tsx:390
 msgid "Try again"
 msgstr "फिर से कोशिश करें"
 
@@ -4910,8 +4939,8 @@ msgstr ""
 
 #: src/components/ComputerMaintenanceActions.tsx:116
 #: src/components/SoftwareUpdateSection.tsx:260
-#: src/pages/SettingsOverlay.tsx:526
-#: src/pages/SettingsOverlay.tsx:526
+#: src/pages/SettingsOverlay.tsx:525
+#: src/pages/SettingsOverlay.tsx:525
 #: src/pages/shell/computer-preview.tsx:104
 msgid "Update available"
 msgstr "अपडेट उपलब्ध"
@@ -5021,8 +5050,8 @@ msgstr "इस स्पेस में आपके बॉट, चैनल, �
 
 #: src/pages/bot-page/SettingDetails.tsx:235
 #: src/pages/bot-page/SettingDetails.tsx:239
-#: src/pages/ProvidersSettings.tsx:251
-#: src/pages/ProvidersSettings.tsx:253
+#: src/pages/ProvidersSettings.tsx:234
+#: src/pages/ProvidersSettings.tsx:236
 #: src/pages/settings-sections.ts:43
 #: src/pages/shell/composer.tsx:418
 #: src/pages/shell/message-view.tsx:380
@@ -5037,16 +5066,16 @@ msgid "Voice and replies"
 msgstr "आवाज़ और जवाब"
 
 #: src/components/VoiceProviderUses.tsx:5
-#: src/pages/SettingsOverlay.tsx:178
-#: src/pages/VoicePage.tsx:158
+#: src/pages/SettingsOverlay.tsx:177
+#: src/pages/VoicePage.tsx:159
 msgid "Voice mode"
 msgstr "वॉइस मोड"
 
-#: src/pages/shell/voice-line.ts:8
+#: src/pages/shell/voice-line.tsx:32
 msgid "Voice stopped after 2 minutes without speech."
 msgstr "2 मिनट तक कोई बातचीत न होने पर आवाज़ बंद हो गई।"
 
-#: src/pages/shell/voice-line.ts:10
+#: src/pages/shell/voice-line.tsx:34
 msgid "Voice stopped after 30 minutes."
 msgstr "30 मिनट बाद आवाज़ बंद हो गई।"
 
@@ -5166,7 +5195,7 @@ msgid "Yesterday"
 msgstr "कल"
 
 #: src/components/DraftCard.tsx:53
-#: src/pages/Shell.tsx:299
+#: src/pages/Shell.tsx:300
 #: src/pages/shell/message-view.tsx:509
 #: src/pages/shell/use-composer-draft.ts:37
 msgid "You"
@@ -5215,6 +5244,6 @@ msgstr ""
 msgid "Your turn, {yourTurnCount, plural, one {# waiting} other {# waiting}}"
 msgstr ""
 
-#: src/pages/shell/shell-main.tsx:301
+#: src/pages/shell/shell-main.tsx:318
 msgid "Your voice and {name}’s replies go through {company}."
 msgstr "आपकी आवाज़ और {name} के जवाब {company} से होकर जाते हैं।"

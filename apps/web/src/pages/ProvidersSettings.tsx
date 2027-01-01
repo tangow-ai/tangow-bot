@@ -1,8 +1,6 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useHarnessAuth } from "@tangow/chat-ui/harness-auth";
 import type { VoiceCatalogEntry, VoiceCredential } from "@tangow/contracts";
-import { CLAUDE_CODE_PROVIDER } from "@tangow/contracts";
-import type { MissingModelAccount } from "@tangow/core";
 import { connectedFirst } from "@tangow/core";
 import { Button, Field, FieldLabel, Input } from "@tangow/ui-web";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -10,22 +8,7 @@ import { VoiceProviderUses } from "../components/VoiceProviderUses";
 import { harnessAuth, rpc } from "../lib/rpc";
 import { ModelDetail } from "./model-settings/model-detail";
 import { useModelSettings } from "./model-settings/use-model-settings";
-
-type ProviderRow = "claude" | `model:${string}` | `voice:${string}`;
-
-/** A provider pushed over the list at phone width: `key` names the row that opened it. */
-export type ProviderDetail = { key: ProviderRow; title: string };
-
-/** The row a model's missing account opens: the Claude sign-in, else its provider. */
-export function providerDetailOf(
-  { provider, name }: MissingModelAccount,
-  unnamed: string,
-): ProviderDetail {
-  return {
-    key: provider === CLAUDE_CODE_PROVIDER ? "claude" : `model:${provider}`,
-    title: name ?? unnamed,
-  };
-}
+import type { ProviderDetail, ProviderRow } from "./provider-detail";
 
 function splitRow(row?: ProviderRow): ["claude" | "model" | "voice", string?] {
   if (!row) return ["model"];

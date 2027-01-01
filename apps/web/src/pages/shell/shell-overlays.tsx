@@ -619,7 +619,7 @@ export function ShellOverlays({
             image={userImage}
             email={email}
             initialSection={overlays.settingsSection}
-            initialAccount={overlays.settingsAccount}
+            initialPage={overlays.settingsPage}
             isDeploymentOwner={bootstrapMe?.isDeploymentOwner === true}
             primaryBotName={primaryBotName}
             messagingEnabled={overlays.messagingSurfaceEnabled}

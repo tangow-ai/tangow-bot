@@ -226,28 +226,29 @@ describe("live voice session", () => {
     expectReleased();
     peer.becomes("failed");
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ reason: "lost" });
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith("lost");
   });
 
-  it("releases everything when the server refuses to open", async () => {
+  it("could not open when the request itself fails", async () => {
     live.mockRejectedValueOnce(new Error("refused"));
     const { onEnd } = open();
     await settle();
     peer.gathered();
     await settle();
     expectReleased();
-    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ reason: "lost" });
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith("unavailable");
   });
 
-  it("says why the server could not open the voice", async () => {
-    const { onEnd } = open();
-    await settle();
-    peer.gathered();
-    await settle();
-    server.enqueue({ type: "ended", reason: "failure", cause: "quota" });
+  it.each([
+    ["the server's cause", { reason: "failure", cause: "refused" }, "refused"],
+    ["a failure without a cause", { reason: "failure" }, "unavailable"],
+    ["another session that replaces it", { reason: "replaced" }, "lost"],
+  ] as const)("tells what ended it before it connected: %s", async (_what, ended, end) => {
+    const { onEnd } = await openAnswered();
+    server.enqueue({ type: "ended", ...ended });
     await settle();
     expectReleased();
-    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ reason: "lost", cause: "quota" });
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(end);
   });
 
   it.each(["idle", "limit"] as const)("says that the server ended it (%s)", async (reason) => {
@@ -255,7 +256,7 @@ describe("live voice session", () => {
     server.enqueue({ type: "ended", reason });
     await settle();
     expectReleased();
-    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ reason });
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(reason);
   });
 
   it("survives a short network drop", async () => {
@@ -342,36 +343,38 @@ describe("live voice session", () => {
   });
 
   it.each([
-    ["fails", () => peer.becomes("failed"), 1],
-    ["goes 30 seconds without a signal", () => vi.advanceTimersByTimeAsync(30_000), 1],
-    ["is closed by the person", (close: () => void) => close(), 0],
+    ["fails", () => peer.becomes("failed"), [["unavailable"]]],
+    [
+      "goes 30 seconds without a signal",
+      () => vi.advanceTimersByTimeAsync(30_000),
+      [["unavailable"]],
+    ],
+    ["is closed by the person", (close: () => void) => close(), []],
   ])("releases a connection that never forms when it %s", async (_how, finish, ends) => {
     const { session, onReady, onEnd } = await openAnswered();
     await finish(session.close);
     expectReleased();
-    expect(onEnd).toHaveBeenCalledTimes(ends);
+    expect(onEnd.mock.calls).toEqual(ends);
     expect(onReady).not.toHaveBeenCalled();
   });
 
-  it("reports a refused microphone apart from a lost session", async () => {
-    getUserMedia.mockRejectedValueOnce(new DOMException("Permission denied"));
+  it.each([
+    ["NotAllowedError", "blocked"],
+    ["NotFoundError", "noMicrophone"],
+    ["NotReadableError", "unavailable"],
+  ])("tells a microphone that fails with %s as %s", async (name, end) => {
+    getUserMedia.mockRejectedValueOnce(new DOMException("Permission denied", name));
     const { onEnd } = open();
     await settle();
-    expect(onEnd).toHaveBeenCalledExactlyOnceWith({
-      reason: "microphone",
-      message: "Permission denied",
-    });
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith(end);
     expect(peer.close).toHaveBeenCalled();
     expect(live).not.toHaveBeenCalled();
   });
 
-  it("reports at once, in plain words, a browser that hides its microphone on plain HTTP", () => {
+  it("reports at once a browser that hides its microphone on plain HTTP", () => {
     vi.stubGlobal("navigator", {});
     const { onEnd } = open();
-    expect(onEnd).toHaveBeenCalledExactlyOnceWith({
-      reason: "microphone",
-      message: "Microphone failed",
-    });
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith("unavailable");
     expect(peer.close).toHaveBeenCalled();
   });
 
@@ -390,7 +393,7 @@ describe("live voice session", () => {
     expect(onEnd).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expectReleased();
-    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ reason: "lost" });
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith("unavailable");
   });
 
   it("stays open on heartbeats, up to 30 minutes", async () => {
@@ -403,7 +406,7 @@ describe("live voice session", () => {
     expect(onEnd).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expectReleased();
-    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ reason: "limit" });
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith("limit");
   });
 
   it("silences the microphone, even when asked before it is granted", async () => {
@@ -493,7 +496,7 @@ describe("live voice relay", () => {
     await settle();
     expect(relayed().at(-1)).toEqual({ relayId: "relay", messages: ["bye"] });
     expectReleased();
-    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ reason: "lost" });
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith("lost");
   });
 
   type Relayed = Awaited<ReturnType<typeof openRelayed>>;
@@ -521,7 +524,7 @@ describe("live voice relay", () => {
     await settle();
     expectReleased();
     expect(relay.mock.calls.length).toBeLessThan(2);
-    expect(opened.onEnd).toHaveBeenCalledExactlyOnceWith({ reason: "lost" });
+    expect(opened.onEnd).toHaveBeenCalledExactlyOnceWith("lost");
   });
 
   it.each([
@@ -536,6 +539,6 @@ describe("live voice relay", () => {
     await settle();
     expectReleased();
     expect(peer.setRemoteDescription).not.toHaveBeenCalled();
-    expect(onEnd).toHaveBeenCalledExactlyOnceWith({ reason: "lost" });
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith("unavailable");
   });
 });

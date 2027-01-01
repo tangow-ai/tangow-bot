@@ -200,13 +200,13 @@ describe("the transcript", () => {
     Element.prototype.scrollTo = snaps;
     await renderThread(9, { followingRef: following });
     snaps.mockClear();
-    await renderThread(9, { followingRef: following, voiceLine: "Voice stopped." });
+    await renderThread(9, { followingRef: following, voiceLine: { sentence: "Voice stopped." } });
     expect(snaps).toHaveBeenCalledTimes(1);
 
     following.current = false;
     await renderThread(9, { followingRef: following });
     snaps.mockClear();
-    await renderThread(9, { followingRef: following, voiceLine: "Voice stopped." });
+    await renderThread(9, { followingRef: following, voiceLine: { sentence: "Voice stopped." } });
     expect(snaps).not.toHaveBeenCalled();
   });
 
