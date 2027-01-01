@@ -314,7 +314,6 @@ export const RU_MESSAGES: Record<string, string> = {
   "Could not delete space": "Не удалось удалить пространство",
   "Could not rename space": "Не удалось переименовать пространство",
   "Could not finish sign-in": "Не удалось завершить вход",
-  "Could not load bots": "Не удалось загрузить ботов",
   "Could not load earlier messages": "Не удалось загрузить предыдущие сообщения",
   "Could not load channel": "Не удалось загрузить канал",
   "Could not load integrations": "Не удалось загрузить интеграции",
