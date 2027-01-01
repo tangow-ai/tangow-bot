@@ -501,13 +501,15 @@ export function ShellPage() {
         {/* After both pills: their layout effects mark the room they take before it measures. */}
         <VoicePillTravel
           place={
-            detachedVoice
-              ? dialogs.top
-                ? "dialog"
-                : `page ${besidePill}`
-              : voice.live && !voice.live.detached
+            !voice.live
+              ? null
+              : !voice.live.detached
                 ? "header"
-                : null
+                : !detachedVoice
+                  ? "hidden"
+                  : dialogs.top
+                    ? "dialog"
+                    : `page ${besidePill}`
           }
         />
       </div>
