@@ -3330,12 +3330,11 @@ export function createRunExecutor(deps: ExecutorDeps) {
           const text = redactSecrets(String(args.message ?? ""), runSecrets).trim();
           if (!text || containsSecret(text, runSecrets))
             return { error: "A message without secrets is required." };
-          const requested = canAsk && args.your_turn && !containsSecret(args.your_turn, runSecrets);
-          const question = requested ? replyQuestionOf(text, args.your_turn) : undefined;
-          if (requested && !question)
-            return {
-              error: "Message not sent. Include your_turn.question verbatim in message and retry.",
-            };
+          const question =
+            canAsk && args.your_turn && !containsSecret(args.your_turn, runSecrets)
+              ? replyQuestionOf(text, args.your_turn)
+              : undefined;
+          if (question && "error" in question) return question;
           if (routineRun && !question)
             return {
               error:

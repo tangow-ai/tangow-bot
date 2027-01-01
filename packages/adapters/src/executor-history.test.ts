@@ -3351,17 +3351,24 @@ describe("interactive executor sessions with durable history", () => {
     const question = "Which address?";
     const ask = { message: "Delivery is Friday.", your_turn: { question } };
     const message = `${ask.message} ${question}`;
+    let invalidContext: unknown;
     let rejected: unknown;
     let accepted: unknown;
     await fixture({
       database: c.prisma,
       run: c.run,
       runtime: async function* (request) {
+        invalidContext = await request.executeTool!(
+          "message_user",
+          { message, your_turn: { question, context: " " } },
+          "blank-context",
+        );
         rejected = await request.executeTool!("message_user", ask, "missing");
         accepted = await request.executeTool!("message_user", { ...ask, message }, "corrected");
         yield { type: "done", text: "" };
       },
     }).execute();
+    expect(invalidContext).toMatchObject({ error: expect.stringContaining("your_turn.context") });
     expect(rejected).toMatchObject({ error: expect.stringContaining("your_turn.question") });
     const requests = async () =>
       (await listReplyRequests(c.prisma, c.run.userId, [c.run.spaceId])).get(c.run.spaceId) ?? [];
