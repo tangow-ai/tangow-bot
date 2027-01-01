@@ -487,11 +487,13 @@ export const FR_MESSAGES: Record<string, string> = {
   "Could not load earlier messages": "Impossible de charger les messages précédents",
   "Could not open message": "Impossible d'ouvrir le message",
   Dictating: "Dictée en cours",
-  "Failed to send message": "Impossible d'envoyer le message",
+  "Argh, your message didn't send": "Mince, votre message n'est pas parti",
   "Failed to stop work": "Impossible d'arrêter le travail",
-  "Failed to refresh": "Impossible d'actualiser",
-  "Work stopped, but the thread could not refresh: {detail}":
-    "Travail arrêté, mais impossible d'actualiser le fil : {detail}",
+  "Work stopped, but the thread could not refresh":
+    "Travail arrêté, mais impossible d'actualiser le fil",
+  "Could not sign in": "Impossible de se connecter",
+  "Could not delete app": "Impossible de supprimer l'app",
+  "Could not sign up": "Impossible de créer le compte",
   "Could not speak": "Impossible de lire à voix haute",
   "Photo library": "Photothèque",
   File: "Fichier",

@@ -154,10 +154,10 @@ describe("Android mobile platform contract", () => {
       "targetGroupId ? { groupId: targetGroupId } : { botId: targetBotId! },",
     );
     expect(stopSource).toMatch(
-      /if \(isCurrentTarget\(targetBotId, targetGroupId\)\) \{\s*setError\(err instanceof Error \? err\.message : t\("Failed to stop work"\)\);/,
+      /if \(isCurrentTarget\(targetBotId, targetGroupId\)\) \{\s*setError\(failureText\(err, t\("Failed to stop work"\)\)\);/,
     );
     expect(stopSource).toMatch(
-      /if \(isCurrentTarget\(targetBotId, targetGroupId\)\) \{\s*(?:const detail = [^\n]+;\s*)?setError\(t\("Work stopped, but the thread could not refresh: \{detail\}", \{ detail \}\)\);/,
+      /if \(isCurrentTarget\(targetBotId, targetGroupId\)\) \{\s*setError\(failureText\(err, t\("Work stopped, but the thread could not refresh"\)\)\);/,
     );
   });
 

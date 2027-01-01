@@ -20,6 +20,7 @@ import { currentApiBase, loadSessionToken, rpc, selectedSpaceId } from "../lib/a
 import { formatUpdateLabel, getAppVersionInfo } from "../lib/app-version";
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance";
 import { confirmDeleteBot } from "../lib/bot-lifecycle";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { userInitials } from "../lib/inbox";
 import { selectInboxSpace } from "../lib/inbox-spaces";
@@ -35,6 +36,7 @@ import {
 import { native, useMobileTokens, useThemedStyles } from "../lib/native";
 import { useProfilePhoto } from "../lib/profile-photo";
 import { registerPushToken } from "../lib/push";
+import { explainedError } from "../lib/server-error";
 import { shadowsForAppearance } from "../lib/theme";
 
 /** Settings: the account first, then what belongs to the current space. */
@@ -122,12 +124,10 @@ export default function Account() {
     if (nextId === spaceId || switching) return;
     setSwitching(true);
     try {
-      if (!(await selectInboxSpace(nextId, load))) throw new Error(t("Could not switch spaces"));
+      if (!(await selectInboxSpace(nextId, load)))
+        throw explainedError(t("Could not switch spaces"));
     } catch (err) {
-      Alert.alert(
-        err instanceof Error ? err.message : t("Could not switch spaces"),
-        t("Try again."),
-      );
+      Alert.alert(failureText(err, t("Could not switch spaces")), t("Try again."));
     } finally {
       setSwitching(false);
     }
@@ -158,10 +158,7 @@ export default function Account() {
       await rpc("spaces/rename", { spaceId: space.id, name });
       await load();
     } catch (renameError) {
-      Alert.alert(
-        t("Could not rename space"),
-        renameError instanceof Error ? renameError.message : t("Try again."),
-      );
+      Alert.alert(t("Could not rename space"), failureText(renameError, t("Try again.")));
     }
   }
 
@@ -170,10 +167,7 @@ export default function Account() {
       await rpc("bots/restore", { botId });
       setArchivedBots((bots) => bots.filter((bot) => bot.id !== botId));
     } catch (restoreError) {
-      Alert.alert(
-        t("Could not restore bot"),
-        restoreError instanceof Error ? restoreError.message : t("Try again."),
-      );
+      Alert.alert(t("Could not restore bot"), failureText(restoreError, t("Try again.")));
     }
   }
 
@@ -182,10 +176,7 @@ export default function Account() {
       await rpc("groups/restore", { groupId });
       setArchivedGroups((groups) => groups.filter((group) => group.id !== groupId));
     } catch (restoreError) {
-      Alert.alert(
-        t("Could not restore channel"),
-        restoreError instanceof Error ? restoreError.message : t("Try again."),
-      );
+      Alert.alert(t("Could not restore channel"), failureText(restoreError, t("Try again.")));
     }
   }
 
@@ -208,7 +199,7 @@ export default function Account() {
               .catch((err) =>
                 Alert.alert(
                   remove ? t("Could not delete channel") : t("Could not leave channel"),
-                  err instanceof Error ? err.message : t("Try again."),
+                  failureText(err, t("Try again.")),
                 ),
               ),
         },
@@ -221,10 +212,7 @@ export default function Account() {
     try {
       setAutoReview(await rpc<ActionAutoReviewSettings>("autoReview/set", { enabled }));
     } catch (cause) {
-      Alert.alert(
-        t("Could not save Auto Review"),
-        cause instanceof Error ? cause.message : t("Try again."),
-      );
+      Alert.alert(t("Could not save Auto Review"), failureText(cause, t("Try again.")));
     } finally {
       setAutoReviewPending(false);
     }
@@ -250,15 +238,11 @@ export default function Account() {
       } catch (cause) {
         // The live settings saved; only the push token failed. Report it without
         // reverting the toggle the user just moved.
-        setNotificationError(
-          cause instanceof Error ? cause.message : t("Could not update notifications"),
-        );
+        setNotificationError(failureText(cause, t("Could not update notifications")));
       }
     } catch (cause) {
       setNotifications(previous);
-      setNotificationError(
-        cause instanceof Error ? cause.message : t("Could not update notifications"),
-      );
+      setNotificationError(failureText(cause, t("Could not update notifications")));
     } finally {
       setNotificationPending(false);
     }

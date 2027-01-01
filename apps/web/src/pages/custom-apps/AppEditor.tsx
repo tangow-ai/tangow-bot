@@ -3,6 +3,7 @@ import type { McpServer, McpServerConfigInput, McpTransport } from "@tangow/cont
 import { deriveMcpSlug } from "@tangow/core";
 import { Button, Card, CardContent, Input, NativeSelect, NativeSelectOption } from "@tangow/ui-web";
 import { useId, useState } from "react";
+import { failureText } from "../../lib/failure-text";
 import { rpc } from "../../lib/rpc";
 
 export function AppEditor({
@@ -66,7 +67,7 @@ export function AppEditor({
       else await rpc.mcp.servers.create({ ...config, botIds });
       await onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t`Could not connect`);
+      setError(failureText(err, t`Could not connect`));
     } finally {
       setBusy(false);
     }

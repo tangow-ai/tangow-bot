@@ -18,6 +18,18 @@ msgstr ""
 msgid "Black belt in to-do lists."
 msgstr "할 일 목록의 검은 띠예요."
 
+#: src/lib/use-model-oauth-signin.ts
+msgid "Connected, but could not refresh"
+msgstr "연결했지만 새로 고치지 못했습니다"
+
+#: src/lib/use-model-oauth-signin.ts
+msgid "Could not finish sign-in"
+msgstr "로그인을 완료하지 못했습니다"
+
+#: src/lib/use-model-oauth-signin.ts
+msgid "Could not start sign-in"
+msgstr "로그인을 시작하지 못했습니다"
+
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10
 msgid "Ties up loose ends."

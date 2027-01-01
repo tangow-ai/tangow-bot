@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import type { MobileBot, MobileBotSection } from "../lib/api";
+import { failureText } from "../lib/failure-text";
 import { useI18n } from "../lib/i18n";
 import { native, useThemedStyles } from "../lib/native";
 import { NativeSymbol } from "./native-symbol";
@@ -54,7 +55,7 @@ export function BotOrganizeSheet({
       await request();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not update chat"));
+      setError(failureText(err, t("Could not update chat")));
       setSaving(false);
     }
   }

@@ -1,14 +1,14 @@
-const FROM_SERVER = Symbol("fromServer");
+const FOR_THE_PERSON = Symbol("forThePerson");
 
-/** A refused call carrying the message the server wrote for the person. */
-export function serverError(message: string): Error {
-  return Object.assign(new Error(message), { [FROM_SERVER]: true });
+/** A failure whose message was written for the person, by the server or by the app. */
+export function explainedError(message: string): Error {
+  return Object.assign(new Error(message), { [FOR_THE_PERSON]: true });
 }
 
 /**
- * The server's own words for a failure, or `""` when the call never got an
- * answer (offline, timed out), so a save shows its reason only when there is one.
+ * The words written for the person about a failure, or `""` when there are none (the call never
+ * got an answer, or the error is technical), so a save shows its reason only when there is one.
  */
 export function serverMessage(error: unknown): string {
-  return error instanceof Error && FROM_SERVER in error ? error.message : "";
+  return error instanceof Error && FOR_THE_PERSON in error ? error.message : "";
 }

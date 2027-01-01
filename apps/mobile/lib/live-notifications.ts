@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 import { accessFor } from "./access-store";
 import { apiBaseWarning, defaultApiBase, normalizeApiBase } from "./endpoint";
 import { t } from "./i18n";
+import { explainedError } from "./server-error";
 
 export interface LiveNotificationSettings {
   liveConnection: boolean;
@@ -125,13 +126,13 @@ export async function setLiveNotificationSettings(
 ): Promise<void> {
   if (!nativeNotifications) return;
   const parsed = normalizeApiBase(endpoint);
-  if (!parsed.ok) throw new Error(parsed.error);
+  if (!parsed.ok) throw explainedError(parsed.error);
   const endpointWarning = apiBaseWarning(parsed.url);
-  if (endpointWarning) throw new Error(endpointWarning);
+  if (endpointWarning) throw explainedError(endpointWarning);
   if (settings.liveConnection) {
     const existing = await Notifications.getPermissionsAsync();
     const granted = existing.granted || (await Notifications.requestPermissionsAsync()).granted;
-    if (!granted) throw new Error(t("Android blocked notifications."));
+    if (!granted) throw explainedError(t("Android blocked notifications."));
   }
   const access = accessFor(parsed.url, defaultApiBase());
   await nativeNotifications.setSettings(

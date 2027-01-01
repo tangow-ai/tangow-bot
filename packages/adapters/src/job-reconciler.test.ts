@@ -556,6 +556,45 @@ describe("createJobReconciler", () => {
     );
   });
 
+  it("tells the ordering bot why a delegated run failed without the technical error", async () => {
+    const terminalRun = {
+      id: "run-failed",
+      spaceId: "workspace-1",
+      threadId: "thread-1",
+      botId: "bot-1",
+      userId: "user-1",
+      sourceMessageId: "message-1",
+      status: "failed",
+      error: "402 insufficient_quota (request req_123)",
+      bot: { name: "Researcher" },
+    };
+    const runFindMany = vi.fn(async (args: { where?: Record<string, unknown> } = {}) => {
+      if (args.where?.messagingMirroredAt === null) return [];
+      if (args.where?.trigger === "bot_message") return [terminalRun];
+      return [];
+    });
+    const prisma = {
+      run: { findMany: runFindMany, updateMany: vi.fn(async () => ({ count: 1 })) },
+      routine: { findMany: vi.fn(async () => []) },
+      computer: { findMany: vi.fn(async () => []) },
+      messagingOutbound: { findFirst: vi.fn(async () => null) },
+    } as unknown as PrismaClient;
+    const { jobs } = publisher();
+    const events = { notify: vi.fn() } as unknown as ThreadEvents;
+    vi.mocked(returnBotMessageOutcome).mockResolvedValue(true);
+
+    const reconciler = createJobReconciler({ prisma, jobs, events }, { batchSize: 1 });
+    await reconciler.reconcileOnce();
+
+    expect(returnBotMessageOutcome).toHaveBeenCalledWith(
+      { prisma, jobs, events },
+      terminalRun,
+      { id: "bot-1", name: "Researcher" },
+      "Could not complete the delegated request: its model has no usage left.",
+      "status",
+    );
+  });
+
   it("returns progress-only transcripts as status", async () => {
     const terminalRun = {
       id: "run-progress",
