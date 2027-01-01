@@ -1,4 +1,4 @@
-import { useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import type { SpaceBot } from "@tangow/contracts";
 import type { OpenDialog } from "@tangow/ui-web";
 import { BotAvatar, Button, cn, usePrefersReducedMotion } from "@tangow/ui-web";
@@ -34,6 +34,11 @@ export function DetachedVoicePill({
   pillRef: Ref<HTMLDivElement>;
 }) {
   const bot = voice?.bot;
+  const name = (
+    <span className="min-w-0 truncate" dir="auto">
+      {bot?.name}
+    </span>
+  );
   const shown = Boolean(bot);
   // On the document, so that dialogs, drawn outside the shell, make room too.
   useLayoutEffect(() => {
@@ -64,7 +69,7 @@ export function DetachedVoicePill({
       )}
     >
       {voice && bot ? (
-        <div className="rk-voice-place flex h-header items-center justify-center px-4 pt-1.5">
+        <div className="rk-voice-place @container flex h-header items-center justify-center px-4 pt-1.5">
           <TabStop onFocus={dialog && (() => dialog.focus("end"))} />
           <div
             ref={pillRef}
@@ -73,7 +78,7 @@ export function DetachedVoicePill({
             className={cn(
               VOICE_PILL,
               dialog ? "rk-glass-list" : "rk-glass-control",
-              "app-no-drag pointer-events-auto flex min-w-0 items-center md:max-w-voice-pill",
+              "app-no-drag pointer-events-auto flex min-w-0 items-center @md:max-w-voice-pill",
             )}
           >
             <button
@@ -88,8 +93,8 @@ export function DetachedVoicePill({
                 live
                 className={VOICE_PILL_AVATAR}
               />
-              <span className="block min-w-0 truncate text-title text-foreground" dir="auto">
-                {bot.name}
+              <span className="flex min-w-0 whitespace-pre text-title text-foreground">
+                {voice.waiting ? <Trans>{name} is waiting for you</Trans> : name}
               </span>
             </button>
             <VoiceControls

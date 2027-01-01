@@ -17,6 +17,7 @@ import { VoiceControls } from "./voice-pill";
 const voice = {
   bot: undefined,
   detached: false,
+  waiting: false,
   resume: vi.fn(),
   phase: "on" as const,
   microphone: "held" as const,

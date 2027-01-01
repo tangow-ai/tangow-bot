@@ -606,6 +606,14 @@ test("the pill stays above what covers the conversation, and leads back", async 
       if (width === 390) {
         await expectPillClear(page, "bot page on a phone");
         await expectContentUnderPill(panel, "bot page on a phone");
+        await panel.getByRole("tab", { name: "Settings" }).click();
+        for (const detail of ["instructions", "model"]) {
+          await panel.locator(`[data-opens="${detail}"]`).click();
+          await expectContentUnderPill(panel, `the bot's ${detail} on a phone`);
+          await captureBothThemes(page, testInfo, `detached-cover-bot-${detail}-phone`);
+          await panel.getByRole("button", { name: "Settings" }).click();
+        }
+        await panel.getByRole("tab", { name: "Activity" }).click();
         await captureBothThemes(page, testInfo, "detached-cover-bot-page-phone");
       }
       await panel.getByTestId("activity-run").first().click();
@@ -751,6 +759,81 @@ test("the voice pauses while the bot's computer boots, and on its screen", async
   await expect.poll(connection).not.toBe("connected");
   await page.getByRole("button", { name: "Close computer" }).click();
   await expect(resume).toBeVisible();
+});
+
+test("away from its bot, the pill says the bot waits, and counts what it said as read", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(180_000);
+  await signUpWithVoice(page);
+  const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
+  const name = "Maximilien the Second of Montparnasse";
+  await rpc(page, "bots/update", { botId: chief!.id, name });
+  await createNamedBot(page, "Ana");
+  await page.goto(`/app/${chief!.id}`);
+  const pill = page.getByTestId("voice-pill");
+  const list = page.locator("aside").first();
+  const says = pill.getByText("is waiting for you");
+  const unread = async () =>
+    (await rpc<Bot[]>(page, "bots/list", undefined)).find((bot) => bot.id === chief!.id)!.unread;
+  await page.getByTestId("open-voice").click();
+  await expect.poll(async () => (await liveVoice(page)).connection).toBe("connected");
+
+  await list.getByRole("button", { name: "Ana" }).first().click();
+  await rpc(page, "threads/markUnread", { botId: chief!.id });
+  await expect.poll(unread).toBe(false);
+  await pill.getByRole("button", { name }).click();
+
+  await page.getByPlaceholder(`Message ${name}`).fill("which city should I use?");
+  await page.keyboard.press("Enter");
+  const answer = page.getByPlaceholder("Type your answer");
+  await expect(answer).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("tab", { name: /^Your turn, 1/ })).toBeVisible();
+  await expect(says).toHaveCount(0);
+
+  await list.getByRole("button", { name: "Ana" }).first().click();
+  for (const [shot, shown] of [
+    ["long", name],
+    ["short", "Dan"],
+  ] as const) {
+    await rpc(page, "bots/update", { botId: chief!.id, name: shown });
+    await page.setViewportSize({ width: 1440, height: 720 });
+    await expect(pill.getByRole("button", { name: `${shown} is waiting for you` })).toBeVisible();
+    for (const [size, width, height] of [
+      ["-row", 1440, 720],
+      ["", 1280, 720],
+      ["-600", 600, 720],
+      ["-phone", 390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expectPillClear(page, `${shown} waits, ${width} wide`);
+      const box = (await pill.boundingBox())!;
+      expect(box.width).toBeLessThanOrEqual(width < 480 ? width - 32 : 356);
+      await captureBothThemes(page, testInfo, `detached-waiting-${shot}${size}`);
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await openUserSettings(page);
+    await expectPillRaised(page, `${shown} waits, over Settings`);
+    await captureBothThemes(page, testInfo, `detached-waiting-${shot}-cover`);
+    await page.keyboard.press("Escape");
+  }
+  await replaceLiveVoice(page, chief!.id);
+  await expect(pill.getByRole("button", { name: "Resume" })).toBeVisible();
+  await expect(says).toBeVisible();
+  await captureBothThemes(page, testInfo, "detached-waiting-paused");
+
+  await pill.getByRole("button", { name: "Dan is waiting for you" }).click();
+  await expect(page.locator("[data-voice-detached]")).toHaveCount(0);
+  await expect(answer).toBeVisible();
+  await expect(says).toHaveCount(0);
+  // Until the thread is read, a still copy of it is shown, which takes no click.
+  await answer.click();
+  await answer.fill("Lisbon");
+  await answer.press("Enter");
+  await expect(answer).toHaveCount(0);
+  await list.getByRole("button", { name: "Ana" }).first().click();
+  await expect(says).toHaveCount(0);
+  await expect(pill.getByRole("button", { name: "Dan", exact: true })).toBeVisible();
 });
 
 test("the detached pill floats over a scrolled conversation", async ({ page }, testInfo) => {

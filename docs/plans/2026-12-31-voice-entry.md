@@ -49,7 +49,9 @@ Rejected: the session inside a React effect (its resources would follow renders,
 - It stays above every dialog, sheet and panel, the same element, even over its own conversation. While a dialog is open it is centred on the window, as the dialog is, on the row under the header at every width, and its fill is nearly opaque: with the usual glass, the veil made it look disabled. Over the image viewer, black in both themes, it takes the dark theme. Dialogs report themselves through `DialogCompanion` in `packages/ui-web`.
 - A dialog stands in the room left under the pill's lower row. What takes the whole screen (image viewer, exchange between bots, phone-width Settings, Customize and bot page) keeps its header at the top and starts its content under the pill; at phone width the viewer's actions go there too.
 - Tab goes from the dialog's last control to the pill and back. Escape on the pill closes the topmost dialog only. The avatar and name close every dialog, unless one refuses, as Settings does while it saves.
-- 356 px wide at most, about 180 for the name, then the name is cut. At phone width it stops 16 px from the window's edges, like the dialogs under it, and what a cover shows starts about 24 px under it. The cross of Settings, Messaging settings and Customize stands on the axis of the pill's cross when the name is long enough for the pill to fill that width. At least 16 px from other controls.
+- While a card waits in the bot's own conversation, the name becomes "{name} is waiting for you", paused or not. It reads the cards of Your turn, so a new one shows within about three seconds. Only the name is cut, never the rest. Touching it leads to the conversation. In that conversation the card is enough, and the pill keeps the name alone.
+- While the voice is on, its bot's conversation is marked read as replies arrive, with the same call as opening it. Its cards stay in Your turn. Nothing is marked while the voice opens or is paused, nor a conversation the person marked unread by hand in this window.
+- 356 px wide at most, about 180 for the name, then the name is cut. In a window narrower than 480 px it stops 16 px from the window's edges, like the dialogs under it, and what a cover shows starts about 24 px under it. The cross of Settings, Messaging settings and Customize stands on the axis of the pill's cross when the name is long enough for the pill to fill that width. At least 16 px from other controls.
 
 ## The desktop window
 
@@ -66,7 +68,7 @@ macOS also reports a window covered by another app as hidden. So on `hide`, the 
 
 ## Copy
 
-Accessible names "Voice" (existing), "Mute microphone" and "End voice", since icon buttons have no text, and one visible word, "Resume". Without it, a person would think the voice still listens.
+Accessible names "Voice" (existing), "Mute microphone" and "End voice", since icon buttons have no text, and two visible texts. Without "Resume", a person would think the voice still listens. Without "{name} is waiting for you", nothing near the pill says why the bot stopped: its card is on another screen.
 
 ## Known limits
 
