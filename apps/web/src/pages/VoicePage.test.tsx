@@ -254,6 +254,26 @@ it("saves a service for dictation and reading with its last voice, else its firs
   });
 });
 
+it("never shows one service's voices under another, however late they arrive", async () => {
+  const pending: ((voices: object[]) => void)[] = [];
+  const later = () => new Promise((resolve) => pending.push(resolve));
+  const { container, row } = await show("voice-speech", {
+    keys: [key("openai", "openai-1"), key("elevenlabs", "elevenlabs-1")],
+    status: { provider: "openai", voiceId: "openai-1" },
+  });
+  rpc.voice.setVoice.mockImplementation(async (saved) => saved);
+  rpc.voice.voices.mockImplementation(later);
+  expect(container.querySelector("select")).not.toBeNull();
+  await act(async () => row("ElevenLabs").click());
+  expect(container.querySelector("select")).toBeNull();
+
+  await act(async () => row("OpenAI").click());
+  const [elevenlabs, openai] = pending;
+  await act(async () => openai!([{ id: "openai-1", label: "Ada" }]));
+  await act(async () => elevenlabs!([{ id: "elevenlabs-1", label: "Late" }]));
+  expect(container.querySelector("select")!.textContent).toBe("Ada");
+});
+
 it("comes back to a service with the voice just picked for it", async () => {
   const { container, row } = await show("voice-speech", {
     keys: [key("openai", "openai-1"), key("elevenlabs", "elevenlabs-1")],
