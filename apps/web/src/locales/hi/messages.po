@@ -18,6 +18,10 @@ msgstr ""
 msgid "Black belt in to-do lists."
 msgstr "टू-डू लिस्ट में ब्लैक बेल्ट।"
 
+#: src/components/CrashScreen.tsx:33
+msgid "Reload"
+msgstr "रीलोड करें"
+
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10
 msgid "Ties up loose ends."
@@ -117,6 +121,10 @@ msgstr "इसे टर्मिनल में पेस्ट करें�
 #: ../../packages/chat-ui/src/external-agents.ts:45
 msgid "Read your memory"
 msgstr "आपकी मेमोरी पढ़ना"
+
+#: src/components/CrashScreen.tsx:25
+msgid "Yikes, this screen just crashed"
+msgstr "गई भैंस पानी में, स्क्रीन क्रैश हो गई"
 
 #. js-lingui-explicit-id
 #: ../../packages/chat-ui/src/external-agents.ts:46

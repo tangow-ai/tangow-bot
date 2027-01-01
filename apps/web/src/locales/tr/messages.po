@@ -18,6 +18,10 @@ msgstr ""
 msgid "Black belt in to-do lists."
 msgstr "Yapılacaklarda siyah kuşak."
 
+#: src/components/CrashScreen.tsx:33
+msgid "Reload"
+msgstr "Yenile"
+
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10
 msgid "Ties up loose ends."
@@ -117,6 +121,10 @@ msgstr "Komutu terminale yapıştırın. Açılan tarayıcıda hangi izinleri ve
 #: ../../packages/chat-ui/src/external-agents.ts:45
 msgid "Read your memory"
 msgstr "Belleğini oku"
+
+#: src/components/CrashScreen.tsx:25
+msgid "Yikes, this screen just crashed"
+msgstr "Yok artık, ekran çöktü"
 
 #. js-lingui-explicit-id
 #: ../../packages/chat-ui/src/external-agents.ts:46

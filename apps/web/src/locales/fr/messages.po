@@ -18,6 +18,10 @@ msgstr ""
 msgid "Black belt in to-do lists."
 msgstr "Ceinture noire de to-do list."
 
+#: src/components/CrashScreen.tsx:33
+msgid "Reload"
+msgstr "Recharger"
+
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10
 msgid "Ties up loose ends."
@@ -117,6 +121,10 @@ msgstr "À coller dans un terminal. Votre navigateur s’ouvre ensuite pour choi
 #: ../../packages/chat-ui/src/external-agents.ts:45
 msgid "Read your memory"
 msgstr "Consulter votre mémoire"
+
+#: src/components/CrashScreen.tsx:25
+msgid "Yikes, this screen just crashed"
+msgstr "Oh la boulette, l'affichage a planté"
 
 #. js-lingui-explicit-id
 #: ../../packages/chat-ui/src/external-agents.ts:46

@@ -18,6 +18,10 @@ msgstr ""
 msgid "Black belt in to-do lists."
 msgstr "할 일 목록의 검은 띠예요."
 
+#: src/components/CrashScreen.tsx:33
+msgid "Reload"
+msgstr "새로고침"
+
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10
 msgid "Ties up loose ends."
@@ -117,6 +121,10 @@ msgstr "터미널에 붙여넣으세요. 브라우저가 열리면 허용할 권
 #: ../../packages/chat-ui/src/external-agents.ts:45
 msgid "Read your memory"
 msgstr "내 메모리 읽기"
+
+#: src/components/CrashScreen.tsx:25
+msgid "Yikes, this screen just crashed"
+msgstr "망했다, 화면이 멈췄어요"
 
 #. js-lingui-explicit-id
 #: ../../packages/chat-ui/src/external-agents.ts:46

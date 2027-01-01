@@ -34,9 +34,12 @@ export function LoadFailure({
   sentence,
   busy,
   onRetry,
+  action,
   detail,
   bottomInset,
 }: Failure & {
+  /** What the button says when it does something else than try again. */
+  action?: string;
   /** The technical text, shown in debug mode only. */
   detail?: string | null;
   bottomInset: number;
@@ -50,6 +53,7 @@ export function LoadFailure({
       <Retry
         busy={busy}
         onPress={onRetry}
+        action={action}
         label={styles.buttonLabel}
         style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
       />
@@ -84,12 +88,14 @@ export function LoadFailureLine({ sentence, busy, onRetry }: Failure) {
 function Retry({
   busy,
   onPress,
+  action,
   label,
   style,
   alignItems = "center",
 }: {
   busy: boolean;
   onPress: () => void;
+  action?: string;
   label: TextStyle;
   style: Parameters<typeof Pressable>[0]["style"];
   /** Where the wheel stands in the word's place. */
@@ -104,10 +110,11 @@ function Retry({
     return () => clearTimeout(timer);
   }, [held]);
   const waiting = busy || held;
+  const word = action ?? t("Try again");
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t("Try again")}
+      accessibilityLabel={word}
       accessibilityState={{ busy: waiting, disabled: waiting }}
       disabled={waiting}
       onPress={() => {
@@ -117,7 +124,7 @@ function Retry({
       style={style}
     >
       {/* The word keeps its place under the wheel, so nothing changes size. */}
-      <Text style={[label, waiting && { opacity: 0 }]}>{t("Try again")}</Text>
+      <Text style={[label, waiting && { opacity: 0 }]}>{word}</Text>
       {waiting ? (
         <View style={[StyleSheet.absoluteFill, styles.wheel, { alignItems }]}>
           <ActivityIndicator color={native.secondaryLabel} />

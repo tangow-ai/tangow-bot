@@ -1004,6 +1004,8 @@ export const RU_MESSAGES: Record<string, string> = {
   Subject: "Тема",
   To: "Кому",
   "Try again": "Повторить",
+  "Yikes, this screen just crashed": "Вот это поворот, приложение сломалось",
+  Reload: "Перезагрузить",
   Undo: "Вернуть",
   "{app} is disconnected.": "{app} отключено.",
   "Remove {address}": "Удалить {address}",

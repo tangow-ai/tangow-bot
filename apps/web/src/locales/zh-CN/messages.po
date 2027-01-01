@@ -18,6 +18,10 @@ msgstr ""
 msgid "Black belt in to-do lists."
 msgstr "待办清单黑带选手。"
 
+#: src/components/CrashScreen.tsx:33
+msgid "Reload"
+msgstr "重新加载"
+
 #. js-lingui-explicit-id
 #: ../../packages/contracts/src/onboarding-bots.ts:10
 msgid "Ties up loose ends."
@@ -117,6 +121,10 @@ msgstr "将命令粘贴到终端中，然后在打开的浏览器中选择要授
 #: ../../packages/chat-ui/src/external-agents.ts:45
 msgid "Read your memory"
 msgstr "读取你的记忆"
+
+#: src/components/CrashScreen.tsx:25
+msgid "Yikes, this screen just crashed"
+msgstr "翻车了，页面崩了"
 
 #. js-lingui-explicit-id
 #: ../../packages/chat-ui/src/external-agents.ts:46
