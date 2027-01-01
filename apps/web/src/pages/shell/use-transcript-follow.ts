@@ -16,6 +16,7 @@ export function useTranscriptFollow({
   followingRef,
   rows,
   running,
+  voiceNotice,
   start,
   placedAt,
   pendingJump,
@@ -28,6 +29,7 @@ export function useTranscriptFollow({
   followingRef: RefObject<boolean>;
   rows: ThreadView["rows"];
   running: boolean;
+  voiceNotice?: string;
   /** The topmost mounted row, the scroll last set to hold the view in place, and how to mount a row. */
   start: number;
   placedAt: RefObject<number | null>;
@@ -123,6 +125,11 @@ export function useTranscriptFollow({
   useLayoutEffect(() => {
     if (following.current) snapToEnd();
   }, [rows, running, start, snapToEnd]);
+
+  // The person must see it, even if they started the voice from further up.
+  useLayoutEffect(() => {
+    if (voiceNotice) snapToEnd();
+  }, [voiceNotice, snapToEnd]);
 
   /** Rows mounted above moved the scroll, not the person: their gesture carries on from there. */
   const onMoved = useCallback(
