@@ -116,6 +116,7 @@ export function ShellMain({
     botId: active?.id,
     canOpen: voice.canOpenLive,
     onStart: () => {
+      overlays.setVoiceRequest(null);
       overlays.setSettingsOpen(false);
       openLiveVoice();
     },
