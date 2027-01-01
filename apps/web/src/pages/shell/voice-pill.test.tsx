@@ -23,6 +23,7 @@ const voice = {
   failure: undefined,
   resume: vi.fn(),
   phase: "on" as const,
+  resumed: false,
   microphone: "held" as const,
   toggleMicrophone: vi.fn(),
   levels: () => [],
@@ -60,6 +61,19 @@ it("keeps a held microphone in reach, disabled", async () => {
   expect(button.hasAttribute("data-disabled")).toBe(true);
   act(() => button.click());
   expect(voice.toggleMicrophone).not.toHaveBeenCalled();
+});
+
+it("stays closed, its cross out of a held key's reach, until a first voice is on", async () => {
+  const mute = () => container.querySelector('[aria-label="Mute microphone"]');
+  await render(<VoiceControls voice={{ ...voice, phase: "opening" }} />);
+  expect(container.querySelector('[aria-label="End voice"]')).not.toBeNull();
+  expect(mute()).toBeNull();
+  expect(document.activeElement).toBe(document.body);
+  await render(<VoiceControls voice={voice} />);
+  expect(document.activeElement).toBe(mute());
+
+  await render(<VoiceControls voice={{ ...voice, phase: "opening", resumed: true }} />);
+  expect(mute()).not.toBeNull();
 });
 
 it("gives Resume the focus only when the pill had it before the pause", async () => {

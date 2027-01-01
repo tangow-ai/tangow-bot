@@ -146,6 +146,8 @@
   --animate-swap: rk-swap var(--duration-pivot) var(--motion-ease);
   /* The background-task ring appearing in the header. */
   --animate-ring-in: rk-ring-in var(--duration-arrive) var(--motion-ease) backwards;
+  /* The voice's pill opening on its bars and its microphone. */
+  --animate-room-in: rk-room-in var(--duration-arrive) var(--motion-ease) backwards;
 
   --text-body: var(--type-body-size);
   --text-body--line-height: var(--type-body-leading);
@@ -350,6 +352,21 @@
   }
 }
 
+/* The voice's pill opening: once there is room clear of the name, what it holds fades in.
+   The margin takes back the pill's gap. The columns keep the form of `grid-cols-1`, or they
+   would jump instead of growing. */
+@keyframes rk-room-in {
+  from {
+    grid-template-columns: repeat(1, minmax(0, 0fr));
+    min-width: 0;
+    margin-inline-start: calc(var(--spacing) * -3);
+    opacity: 0;
+  }
+  40% {
+    opacity: 0;
+  }
+}
+
 /* A dictated word arriving in the composer's dictation preview. */
 @keyframes rk-word-in {
   from {
@@ -539,6 +556,7 @@
   .animate-pivot,
   .animate-swap,
   .animate-ring-in,
+  .animate-room-in,
   .rk-task-ring {
     animation: none;
   }

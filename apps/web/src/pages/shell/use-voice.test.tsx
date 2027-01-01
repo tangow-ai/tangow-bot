@@ -233,7 +233,7 @@ describe("voice mode", () => {
     await show();
     const { opened } = await start();
     expect(opened.botId).toBe("A");
-    expect(voice.live?.phase).toBe("opening");
+    expect(voice.live).toMatchObject({ phase: "opening", resumed: false });
     await act(async () => opened.onReady());
     expect(voice.live?.phase).toBe("on");
     await act(async () => voice.live?.end());
@@ -445,7 +445,7 @@ describe("voice mode", () => {
     expect(voice.live?.phase).toBe("paused");
     expect(live.open).toHaveBeenCalledOnce();
     await start();
-    expect(voice.live?.phase).toBe("opening");
+    expect(voice.live).toMatchObject({ phase: "opening", resumed: true });
     expect(live.open).toHaveBeenCalledTimes(2);
   });
 

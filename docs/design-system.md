@@ -67,6 +67,10 @@ Bot widgets use the shared [widget kit](../packages/core/src/widget/kit.ts) and 
 
 ## Motion rules
 
+- The voice's pill says when to speak. It stays closed on the face, the name and the cross while
+  the voice opens, then opens once over `arrive` (`animate-room-in`) as two soft notes play. With
+  reduced motion it is open at once, and the notes still play. They do not play while the microphone
+  is closed.
 - One easing curve, `ease-quiet`, for every transition, with two exceptions. The voice's
   pill changes place on `motion.spring` over `flight`, by transform alone; with reduced
   motion it is there at once. When the voice ends, a `clip-path` closes that pill on the bot's
@@ -98,7 +102,7 @@ Bot widgets use the shared [widget kit](../packages/core/src/widget/kit.ts) and 
   bars in the conversation header follow the microphone, and rest as dots
   whenever the bot cannot hear it.
 - `prefers-reduced-motion: reduce` stops `animate-arrive`, `rk-press`,
-  `rk-press-round`, `rk-press-tile`, `rk-bar`, `rk-dot`, `rk-shimmer`, `animate-ring-in`, the task ring's arc (`.rk-task-ring`) and its line's spinner, the first-bot dots, the voice bars and Dan's blink, freezes every `useElapsed`
+  `rk-press-round`, `rk-press-tile`, `rk-bar`, `rk-dot`, `rk-shimmer`, `animate-ring-in`, `animate-room-in`, the task ring's arc (`.rk-task-ring`) and its line's spinner, the first-bot dots, the voice bars and Dan's blink, freezes every `useElapsed`
   duration and holds every live face still: no blink or glance, and an
   expression changes without a fade.
 - `prefers-reduced-transparency: reduce` (Reduce Transparency on macOS and
