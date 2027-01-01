@@ -1,0 +1,179 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Ce matin, rien à rattraper : commence doucement. Un soleil se lève sur des collines.",
+    "layout": {
+      "background": {
+        "linear": ["#2B3A67", "#B9788F", "#F6C59B"],
+        "from": [0, 0],
+        "to": [0, 1]
+      },
+      "tree": {
+        "type": "zstack",
+        "align": "topLeading",
+        "width": "fill",
+        "height": "fill",
+        "children": [
+          {
+            "type": "zstack",
+            "align": "bottomTrailing",
+            "width": "fill",
+            "height": "fill",
+            "children": [
+              {
+                "type": "circle",
+                "width": 64,
+                "height": 64,
+                "fill": {
+                  "radial": ["#FFF4D6", "#FFD59A"],
+                  "center": [0.5, 0.5],
+                  "radius": 36
+                },
+                "offset": [-44, -34],
+                "accent": true
+              },
+              {
+                "type": "path",
+                "d": "M0 40 C20 22 38 20 58 32 C74 42 88 18 100 14 L100 60 L0 60 Z",
+                "viewBox": [100, 60],
+                "fill": "#6B4A6E",
+                "width": "fill",
+                "height": 78
+              },
+              {
+                "type": "path",
+                "d": "M0 30 C18 20 34 34 52 40 C70 46 84 34 100 30 L100 60 L0 60 Z",
+                "viewBox": [100, 60],
+                "fill": "#2E2A4A",
+                "width": "fill",
+                "height": 52
+              }
+            ]
+          },
+          {
+            "type": "vstack",
+            "align": "leading",
+            "spacing": 2,
+            "padding": 18,
+            "children": [
+              {
+                "type": "text",
+                "value": "Rien à rattraper.",
+                "size": 22,
+                "weight": "medium",
+                "design": "serif",
+                "color": "#FFFFFF"
+              },
+              {
+                "type": "text",
+                "value": "Commence doucement.",
+                "size": 22,
+                "weight": "light",
+                "design": "serif",
+                "color": "#FFFFFFE6"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Ce matin, rien à rattraper : commence doucement. Un soleil se lève sur des collines.",
+        "background": {
+          "from": [0, 0],
+          "to": [0, 1],
+          "linear": ["#2B3A67", "#B9788F", "#F6C59B"]
+        },
+        "tree": {
+          "type": "zstack",
+          "align": "topLeading",
+          "width": "fill",
+          "height": "fill",
+          "children": [
+            {
+              "type": "zstack",
+              "align": "bottomTrailing",
+              "width": "fill",
+              "height": "fill",
+              "children": [
+                {
+                  "type": "circle",
+                  "width": 64,
+                  "height": 64,
+                  "fill": {
+                    "center": [0.5, 0.5],
+                    "radius": 36,
+                    "radial": ["#FFF4D6", "#FFD59A"]
+                  },
+                  "offset": [-44, -34],
+                  "accent": true,
+                  "trim": [0, 1],
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "path",
+                  "d": "M0 40 C20 22 38 20 58 32 C74 42 88 18 100 14 L100 60 L0 60 Z",
+                  "viewBox": [100, 60],
+                  "fill": "#6B4A6E",
+                  "width": "fill",
+                  "height": 78,
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "path",
+                  "d": "M0 30 C18 20 34 34 52 40 C70 46 84 34 100 30 L100 60 L0 60 Z",
+                  "viewBox": [100, 60],
+                  "fill": "#2E2A4A",
+                  "width": "fill",
+                  "height": 52,
+                  "frameAlign": "center"
+                }
+              ],
+              "frameAlign": "bottomTrailing"
+            },
+            {
+              "type": "vstack",
+              "align": "leading",
+              "spacing": 2,
+              "padding": 18,
+              "children": [
+                {
+                  "size": 22,
+                  "weight": "medium",
+                  "color": "#FFFFFF",
+                  "design": "serif",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Rien à rattraper.",
+                  "frameAlign": "leading"
+                },
+                {
+                  "size": 22,
+                  "weight": "light",
+                  "color": "#FFFFFFE6",
+                  "design": "serif",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Commence doucement.",
+                  "frameAlign": "leading"
+                }
+              ],
+              "frameAlign": "leading"
+            }
+          ],
+          "frameAlign": "topLeading"
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}

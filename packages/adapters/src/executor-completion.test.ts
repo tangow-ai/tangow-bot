@@ -101,6 +101,11 @@ describe("notifiesUserOnRunEnd", () => {
     expect(notifiesUserOnRunEnd("routine", { isSubBot: false })).toBe(true);
   });
 
+  it("marks external agent replies unread without paging the person", () => {
+    expect(completionMarksUnread("external_agent", "Ready")).toBe(true);
+    expect(notifiesUserOnRunEnd("external_agent")).toBe(false);
+  });
+
   it("silences a routine card run by default but keeps direct conversation with the user", () => {
     // A routine card run (a sub-bot's routine, or any inbound wake) reports through its run
     // card; any closing text it emits must not page the user unless the routine's own notify
@@ -136,14 +141,12 @@ describe("showsRoutineRunCard", () => {
 });
 
 describe("completionMarksUnread", () => {
-  it("ignores silent routine activity but keeps routine comments and manual replies unread", () => {
+  it("ignores silent turns but keeps routine comments and manual replies unread", () => {
     expect(completionMarksUnread("routine", "")).toBe(false);
     expect(completionMarksUnread("routine", "Daily report ready")).toBe(true);
-    expect(completionMarksUnread("user", "")).toBe(true);
-    // An inbound routine wake reports through its card like any background routine.
-    expect(completionMarksUnread("webhook", "", true)).toBe(false);
-    expect(completionMarksUnread("webhook", "Deploy is green", true)).toBe(true);
-    expect(completionMarksUnread("webhook", "")).toBe(true);
+    expect(completionMarksUnread("user", "")).toBe(false);
+    expect(completionMarksUnread("webhook", "")).toBe(false);
+    expect(completionMarksUnread("webhook", "Deploy is green")).toBe(true);
   });
 
   it("keeps empty-run done. fallback unread and notifying", () => {
@@ -163,6 +166,6 @@ describe("completionMarksUnread", () => {
     expect(segments).toEqual([]);
     expect(text).toBe("");
     expect(completionMarksUnread("routine", text)).toBe(false);
-    expect(completionMarksUnread("user", text)).toBe(true);
+    expect(completionMarksUnread("user", text)).toBe(false);
   });
 });

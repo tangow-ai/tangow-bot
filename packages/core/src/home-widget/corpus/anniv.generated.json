@@ -1,0 +1,284 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Trois anniversaires à venir en mars et avril.",
+    "layout": {
+      "background": "card",
+      "tree": {
+        "type": "vstack",
+        "align": "leading",
+        "spacing": 12,
+        "padding": 16,
+        "width": "fill",
+        "height": "fill",
+        "frameAlign": "topLeading",
+        "children": [
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "icon",
+                "name": "gift",
+                "size": 14,
+                "color": "warning",
+                "accent": true
+              },
+              {
+                "type": "text",
+                "value": "Anniversaires",
+                "size": 13,
+                "weight": "semibold",
+                "color": "muted"
+              }
+            ]
+          },
+          {
+            "type": "hstack",
+            "children": [
+              {
+                "type": "text",
+                "value": "Léa",
+                "size": 17,
+                "weight": "semibold",
+                "color": "foreground",
+                "private": true
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "text",
+                "value": "sam. 14 mars",
+                "size": 15,
+                "color": "muted"
+              }
+            ]
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "hstack",
+            "children": [
+              {
+                "type": "text",
+                "value": "Tom",
+                "size": 17,
+                "weight": "semibold",
+                "color": "foreground",
+                "private": true
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "text",
+                "value": "mer. 18 mars",
+                "size": 15,
+                "color": "muted"
+              }
+            ]
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "hstack",
+            "children": [
+              {
+                "type": "text",
+                "value": "Mamie Jeanne",
+                "size": 17,
+                "weight": "semibold",
+                "color": "foreground",
+                "private": true
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "text",
+                "value": "jeu. 2 avril",
+                "size": 15,
+                "color": "muted"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Trois anniversaires à venir en mars et avril.",
+        "background": "card",
+        "tree": {
+          "type": "vstack",
+          "align": "leading",
+          "spacing": 12,
+          "padding": 16,
+          "width": "fill",
+          "height": "fill",
+          "frameAlign": "topLeading",
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "path",
+                  "accent": true,
+                  "width": 14,
+                  "height": 14,
+                  "viewBox": [24, 24],
+                  "d": "M12 7V21 M20 11V19C20 20.105 19.105 21 18 21H6C4.895 21 4 20.105 4 19V11 M7.5 7C6.119 7 5 5.881 5 4.5 5 3.119 6.119 2 7.5 2 9.474 1.966 11.26 3.949 12 7 12.74 3.949 14.526 1.966 16.5 2 17.881 2 19 3.119 19 4.5 19 5.881 17.881 7 16.5 7 M4 7H20C20.552 7 21 7.448 21 8V10C21 10.552 20.552 11 20 11H4C3.448 11 3 10.552 3 10V8C3 7.448 3.448 7 4 7Z",
+                  "stroke": "warning",
+                  "strokeWidth": 1.1666666666666667,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 13,
+                  "weight": "semibold",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Anniversaires",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "children": [
+                {
+                  "size": 17,
+                  "weight": "semibold",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Léa",
+                  "private": true,
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 15,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "sam. 14 mars",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "spacing": 0,
+              "frameAlign": "center"
+            },
+            {
+              "type": "divider",
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "children": [
+                {
+                  "size": 17,
+                  "weight": "semibold",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Tom",
+                  "private": true,
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 15,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "mer. 18 mars",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "spacing": 0,
+              "frameAlign": "center"
+            },
+            {
+              "type": "divider",
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "children": [
+                {
+                  "size": 17,
+                  "weight": "semibold",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Mamie Jeanne",
+                  "private": true,
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 15,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "jeu. 2 avril",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "spacing": 0,
+              "frameAlign": "center"
+            }
+          ]
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}

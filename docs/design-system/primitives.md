@@ -43,7 +43,9 @@ size carries the height or the square.
 an action that cannot be taken back reads as one before it is pressed. The size
 also decides the press: a capsule settles to 0.96, a round control to 0.94.
 Every variant focuses on `ring`. An answer carries a ring (`quickReply`,
-`OptionTile`); a command is filled (`capsule`, `capsuleSecondary`).
+`OptionTile`); a command is filled (`capsule`, `capsuleSecondary`). In the thread,
+outside a card, a command takes the ring too: filled, it would read as the
+person's own bubble.
 
 Do: `<Button variant="capsule" size="capsule">{t\`Allow once\`}</Button>`.
 Don't: a Quiet variant with the default size, or a capsule whose label is

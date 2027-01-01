@@ -2,11 +2,13 @@ import { threadTimeMarkerLabel } from "@tangow/core";
 import type { ReactNode } from "react";
 import type { t as translate } from "../../lib/i18n";
 import { dateLocaleForUi, useI18n } from "../../lib/i18n";
-import type { LibraryEntry } from "../../lib/library";
+
 import { NativeMenu } from "../native-menu";
 
+type Pile = { name: string; versions: { id: string; createdAt: string }[] };
+
 /** A pile's versions as pickable rows, numbered and dated, newest first. */
-export function libraryVersionOptions(entry: LibraryEntry, t: typeof translate) {
+export function libraryVersionOptions(entry: Pile, t: typeof translate) {
   const total = entry.versions.length;
   // Numbered as on web: two versions saved the same minute would otherwise read the same.
   return entry.versions.map((version, index) => ({
@@ -28,7 +30,7 @@ export function LibraryVersionMenu({
   onSelect,
   children,
 }: {
-  entry: LibraryEntry;
+  entry: Pile;
   shown: string;
   /** For a round trigger: the iOS menu settles back into a circle. */
   round?: boolean;

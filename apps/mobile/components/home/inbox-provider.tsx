@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Alert, AppState } from "react-native";
+import { AccessibilityInfo, Alert, AppState } from "react-native";
 import type {
   MobileBot,
   MobileBotSection,
@@ -20,6 +20,7 @@ import type {
   MobileSpaceNavigation,
 } from "../../lib/api";
 import {
+  captureApiRequestContext,
   fetchProfileImage,
   groupFromServer,
   loadSessionToken,
@@ -33,15 +34,18 @@ import { startInboxPoll } from "../../lib/inbox-poll";
 import type { InboxSpace } from "../../lib/inbox-spaces";
 import {
   canDeleteInboxSpace,
+  primaryInboxBot,
   removeInboxSpace,
   retryInboxSpaceFallback,
   selectInboxSpace,
   unreadConversationCount,
+  unreadTabDots,
 } from "../../lib/inbox-spaces";
 import { syncAppBadge } from "../../lib/live-notifications";
 import { followOnboarding } from "../../lib/primary-onboarding";
 import { refreshProfilePhoto } from "../../lib/profile-photo";
 import { registerPushToken } from "../../lib/push";
+import { serverMessage } from "../../lib/server-error";
 
 /** What Organize shows for a space: its sections, the section of each chat, Direct messages' place. */
 export type OrganizedSpace = {
@@ -69,15 +73,25 @@ function placeIn<T extends { id: string; sectionId?: string | null }>(
   );
 }
 
+function withBotOwners(known: ReadonlyMap<string, boolean>, bots: MobileBot[]) {
+  const next = new Map(known);
+  for (const bot of bots) next.set(bot.id, bot.isOwner);
+  return next;
+}
+
 function useInboxState() {
   const { t } = useI18n();
   const router = useRouter();
+  const [owners, setOwners] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [bots, setBots] = useState<MobileBot[]>([]);
   const [groups, setGroups] = useState<MobileGroup[]>([]);
   const [botSections, setBotSections] = useState<MobileBotSection[]>([]);
   const [spaces, setSpaces] = useState<MobileSpace[]>([]);
   const [me, setMe] = useState<MobileMe | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The technical text of the last load the server gave no reason for, until one succeeds. */
+  const [unreachable, setUnreachable] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const [ready, setReady] = useState(false);
   const [hasSession, setHasSession] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -93,19 +107,24 @@ function useInboxState() {
   const loadBots = useCallback(async () => {
     if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
     const requestId = ++inboxRequestId.current;
-    setError(null);
     try {
       const [navigation, nextMe] = await Promise.all([
         rpc<MobileSpaceNavigation>("spaces/list"),
         rpc<MobileMe>("me"),
       ]);
       if (requestId !== inboxRequestId.current) return;
-      if (!(await selectInitialSpace(nextMe.spaceId))) {
-        throw new Error(t("Could not save the default space"));
-      }
+      const saved = await selectInitialSpace(nextMe.spaceId);
       if (requestId !== inboxRequestId.current) return;
+      if (!saved) {
+        setError(t("Could not save the default space"));
+        setUnreachable(null);
+        return;
+      }
+      setError(null);
+      setUnreachable(null);
       currentSpaceId.current = navigation.current.id;
       setBots(navigation.current.bots);
+      setOwners((known) => withBotOwners(known, navigation.current.bots));
       setBotSections(navigation.current.botSections);
       setGroups(navigation.current.groups.map(groupFromServer));
       setSpaces(navigation.spaces);
@@ -117,7 +136,12 @@ function useInboxState() {
       void refreshProfilePhoto(nextMe.userId, fetchProfileImage).catch(() => undefined);
     } catch (err) {
       if (requestId !== inboxRequestId.current) return;
-      setError(err instanceof Error ? err.message : t("Could not load bots"));
+      // Out of the app, iOS cuts the requests short: the reload on return says how things are.
+      if (AppState.currentState !== "active") return;
+      // Kept until a load succeeds, so the retries every few seconds never make it blink.
+      const reason = serverMessage(err);
+      setError(reason || null);
+      setUnreachable(reason ? null : String(err));
     }
   }, []);
 
@@ -129,6 +153,22 @@ function useInboxState() {
       setRefreshing(false);
     }
   }, [loadBots]);
+
+  const retryInbox = useCallback(async () => {
+    setRetrying(true);
+    try {
+      await loadBots();
+    } finally {
+      setRetrying(false);
+    }
+  }, [loadBots]);
+
+  const isUnreachable = unreachable !== null;
+  useEffect(() => {
+    if (isUnreachable) {
+      AccessibilityInfo.announceForAccessibility(t("Oh no, can't reach the server"));
+    }
+  }, [isUnreachable]);
 
   useEffect(
     () => subscribeBotSaved((saved) => setBots((list) => withSavedAvatar(list, saved))),
@@ -206,7 +246,7 @@ function useInboxState() {
       if (!selected) throw new Error(t("Could not switch spaces"));
       return true;
     } catch (err) {
-      const message = err instanceof Error ? err.message : t("Could not switch spaces");
+      const message = serverMessage(err) || t("Could not switch spaces");
       setError(message);
       Alert.alert(message, t("Try again."));
       return false;
@@ -235,6 +275,8 @@ function useInboxState() {
         spaceActionRef.current.recoveryId = recoveryId;
         setSpaceRecoveryId(recoveryId);
         setError(t("Could not switch spaces"));
+        // Loads stop until the space is recovered, so nothing else would take the line away.
+        setUnreachable(null);
       }
     } catch (err) {
       Alert.alert(
@@ -249,15 +291,33 @@ function useInboxState() {
 
   const pending = useMemo(() => yourTurnItems(spaces), [spaces]);
 
+  // Compact rosters omit ownership. Only fetch a full roster when an unread bot could be
+  // either silenced or shared with us. Remember ownership across space switches.
+  useEffect(() => {
+    for (const space of spaces) {
+      if (!space.bots.some((bot) => bot.unread && !bot.notifyOnFinish && !owners.has(bot.id)))
+        continue;
+      void captureApiRequestContext(space.id)
+        .then((requestContext) => rpc<MobileBot[]>("bots/list", {}, { requestContext }))
+        .then((roster) => setOwners((known) => withBotOwners(known, roster)))
+        .catch(() => undefined);
+    }
+  }, [spaces]);
+
   return {
     bots,
     groups,
     botSections,
     spaces,
     pending,
+    unread: unreadTabDots(spaces, pending, me?.primaryBotId, owners),
+    primaryBot: primaryInboxBot(spaces, me?.primaryBotId),
     me,
     error,
     setError,
+    unreachable,
+    retrying,
+    retryInbox,
     ready,
     hasSession,
     refreshing,

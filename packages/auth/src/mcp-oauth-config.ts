@@ -7,9 +7,10 @@ export const MCP_REFRESH_TOKEN_EXPIRES_IN = 2_592_000;
 export const MCP_REFRESH_REUSE_INTERVAL = 5;
 export const MCP_REFRESH_SCOPE = "offline_access";
 export const MCP_CONFIGURE_SCOPE = "tangow:configure";
+export const MCP_CHAT_SCOPE = "tangow:chat";
 export const MCP_MEMORY_SCOPE = "tangow:memory";
 /** What a person can let an app do. */
-export const MCP_ACCESS_SCOPES = [MCP_CONFIGURE_SCOPE, MCP_MEMORY_SCOPE] as const;
+export const MCP_ACCESS_SCOPES = [MCP_MEMORY_SCOPE, MCP_CHAT_SCOPE, MCP_CONFIGURE_SCOPE] as const;
 export const MCP_SCOPES = [MCP_REFRESH_SCOPE, ...MCP_ACCESS_SCOPES] as const;
 export type McpAccessScope = (typeof MCP_ACCESS_SCOPES)[number];
 export const MCP_GRANT_TYPES = ["authorization_code", "refresh_token"] as const;

@@ -21,7 +21,8 @@ function waitingOn(botId: string, block: AskBlock) {
   );
 }
 
-const waitingRun = (botId: string): Pick<Run, "botId" | "status"> => ({
+const waitingRun = (botId: string): Pick<Run, "id" | "botId" | "status"> => ({
+  id: `run_${botId}`,
   botId,
   status: "waiting_input",
 });
@@ -91,7 +92,7 @@ describe("answersPendingQuestion", () => {
       answersPendingQuestion(boWaits, "bo", [
         waitingRun("bo"),
         waitingRun("ada"),
-        { botId: "cy", status: "running" },
+        { id: "run_cy", botId: "cy", status: "running" },
       ]),
     ).toBe(false);
   });

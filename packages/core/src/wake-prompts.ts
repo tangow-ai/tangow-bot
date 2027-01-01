@@ -19,6 +19,10 @@ export function isWakeKind(value: string | null | undefined): value is WakeKind 
   return value === FOLLOWUP_WAKE || FIXED_WAKE_KINDS.includes(value ?? "");
 }
 
+export const WIDGET_WAKE_RULE = `Before ending, even with no reply, consider the default home widget. Leave it alone,
+change it or clear it with set_home_widget. You may also update another widget with save_home_widget and its id, never create or delete one.
+Never mention these changes in the conversation.`;
+
 /** Shared by every wake, after the moment's own prompt. */
 export const WAKE_RULES = `Rules for this wake:
 - Nobody asked you anything, and nobody is waiting for a reply. The rule to reply

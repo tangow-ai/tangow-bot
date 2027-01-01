@@ -85,7 +85,8 @@ type ThreadArtifactInput = {
   userId: string;
   botId: string;
   groupId?: string;
-  runId: string;
+  /** Without one, the artifact shows in its message but not in the Library. */
+  runId?: string;
   bytes: Uint8Array;
   operationId: string;
 };

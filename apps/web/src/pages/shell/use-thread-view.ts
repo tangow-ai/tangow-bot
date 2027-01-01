@@ -63,6 +63,7 @@ export function useThreadView(snapshot: ThreadState | null, roster: Roster) {
       : null;
   const showSteps = useDebugMode();
   const activeEntries = activeSnapshot?.entries;
+  const endedRuns = activeSnapshot?.endedRuns;
   const activeLayer = activeSnapshot?.layer;
   const currentRuns = useMemo(() => activeThreadRuns(activeSnapshot), [activeSnapshot]);
   const viewerId = bootstrapMe?.userId;
@@ -84,11 +85,12 @@ export function useThreadView(snapshot: ThreadState | null, roster: Roster) {
       progress: activeLayer,
       imageStacks: true,
       othersRun: (runId) => othersRuns.has(runId),
+      endedRuns,
     });
     const rows = keepUnchangedRows(drawnRows.current, projected.rows);
     drawnRows.current = new Map(rows.map((row) => [row.item.id, row]));
     return { ...projected, rows };
-  }, [activeEntries, activeLayer, showSteps, othersRuns]);
+  }, [activeEntries, endedRuns, activeLayer, showSteps, othersRuns]);
   const viewRef = useRef(view);
   viewRef.current = view;
   // A message that joins a stack of images draws no row: it stands at its host's.
@@ -127,7 +129,7 @@ export function useThreadView(snapshot: ThreadState | null, roster: Roster) {
   const recentWriting = useCallback(
     () =>
       messageItems
-        .filter((message) => message.role === "user")
+        .filter((message) => message.role === "user" && !message.agent)
         .slice(-8)
         .map((message) => copyableMessageText(message)),
     [messageItems],

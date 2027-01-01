@@ -24,6 +24,10 @@ import { GlassBackdrop } from "../../../components/glass";
 import { AllSpacesList } from "../../../components/home/all-spaces-list";
 import { useInbox } from "../../../components/home/inbox-provider";
 import { BotRow, GroupRow, SectionHeader } from "../../../components/home/rows";
+import {
+  ServerUnreachable,
+  ServerUnreachableLine,
+} from "../../../components/home/server-unreachable";
 import { SpaceSwitcher } from "../../../components/home/space-switcher";
 import { createHomeStyles, HEADER_BUTTON, SECTION_SPACING } from "../../../components/home/styles";
 import { useTabBarClearance } from "../../../components/home/tab-bar";
@@ -49,9 +53,11 @@ import { native, useThemedStyles } from "../../../lib/native";
 import type { MenuAction } from "../../../lib/native-menu";
 import { openMobileSpace } from "../../../lib/open-space";
 import { useProfilePhoto } from "../../../lib/profile-photo";
+import { serverMessage } from "../../../lib/server-error";
 import { sharedWithMe } from "../../../lib/shared-bot";
 import { openSheet } from "../../../lib/sheet";
 import { ringIndex, spaceToCommit } from "../../../lib/space-pager";
+import { openChat } from "../../../lib/tab-navigation";
 
 export default function Home() {
   const tokens = mobileTokens();
@@ -65,6 +71,7 @@ export default function Home() {
     me,
     error,
     setError,
+    unreachable,
     refreshing,
     spaceActionRef,
     spaceBusy,
@@ -103,7 +110,8 @@ export default function Home() {
   const requestedRef = useRef(currentId);
   const clearance = useTabBarClearance();
   const creatingBotRef = useRef(false);
-  const initials = userInitials(me?.name ?? "");
+  // Nothing has loaded and nothing can: there is nowhere to create a bot.
+  const stranded = !!unreachable && pages.length === 0;
   const userImage = useProfilePhoto();
   const insets = useSafeAreaInsets();
   // The header's height, measured: the list starts below it and runs under it.
@@ -204,16 +212,16 @@ export default function Home() {
         computerMode: "team",
       });
       void refreshBots().catch(() => undefined);
-      router.push({ pathname: "/thread", params: { botId: bot.id, name: bot.name } });
+      openChat({ pathname: "/thread", params: { botId: bot.id, name: bot.name } });
       void rpc("onboarding/start", { botId: bot.id })
         .then(() => rpc("onboarding/promptFocus", { botId: bot.id }))
         .catch(() => undefined);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Could not create bot"));
+      setError(serverMessage(err) || t("Could not create bot"));
     } finally {
       creatingBotRef.current = false;
     }
-  }, [refreshBots, router, t]);
+  }, [refreshBots, t]);
 
   const crossPage = useCallback(
     (index: number) => {
@@ -372,7 +380,7 @@ export default function Home() {
                   onPress={() => {
                     if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
                     void openMobileSpace(row.group.spaceId, () =>
-                      router.push({
+                      openChat({
                         pathname: "/group-thread",
                         params: { groupId: row.group.id, name: row.group.name },
                       }),
@@ -392,7 +400,7 @@ export default function Home() {
                   onPress={() => {
                     if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
                     void openMobileSpace(row.bot.spaceId, () =>
-                      router.push({
+                      openChat({
                         pathname: "/thread",
                         params: { botId: row.bot.id, name: row.bot.name },
                       }),
@@ -516,7 +524,7 @@ export default function Home() {
             <View style={styles.accountButton}>
               <GlassBackdrop radius={HEADER_BUTTON / 2} />
               <UserAvatar
-                initials={initials}
+                initials={me ? userInitials(me.name) : null}
                 image={userImage}
                 size={HEADER_BUTTON}
                 fontSize={16}
@@ -540,23 +548,26 @@ export default function Home() {
               onDelete={confirmDeleteSpace}
             />
           ) : null}
-          <View style={styles.headerActions}>
-            <GlassBackdrop radius={HEADER_BUTTON / 2} />
-            <NativeMenu
-              compact
-              title={t("Create")}
-              accessibilityLabel={t("Create")}
-              disabled={spaceBusy || !!spaceRecoveryId}
-              actions={createActions}
-              onAndroidOpen={showCreateMenu}
-              hitSlop={4}
-              style={({ pressed }) => [styles.circleButton, pressed && styles.circlePressed]}
-            >
-              <NativeSymbol ios="plus" android="add" size={18} />
-            </NativeMenu>
-          </View>
+          {stranded ? null : (
+            <View style={styles.headerActions}>
+              <GlassBackdrop radius={HEADER_BUTTON / 2} />
+              <NativeMenu
+                compact
+                title={t("Create")}
+                accessibilityLabel={t("Create")}
+                disabled={spaceBusy || !!spaceRecoveryId}
+                actions={createActions}
+                onAndroidOpen={showCreateMenu}
+                hitSlop={4}
+                style={({ pressed }) => [styles.circleButton, pressed && styles.circlePressed]}
+              >
+                <NativeSymbol ios="plus" android="add" size={18} />
+              </NativeMenu>
+            </View>
+          )}
         </View>
 
+        <ServerUnreachableLine />
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {spaceRecoveryId ? (
           <Pressable
@@ -569,6 +580,7 @@ export default function Home() {
           </Pressable>
         ) : null}
       </View>
+      <ServerUnreachable />
     </View>
   );
 }

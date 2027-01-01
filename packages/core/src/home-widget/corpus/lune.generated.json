@@ -1,0 +1,215 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Lune du 12 mars : gibbeuse croissante, éclairée à 78 %, lever à 16:32, pleine lune dans 4 jours.",
+    "layout": {
+      "background": {
+        "linear": ["#0B1026", "#1B2350"],
+        "from": [0, 0],
+        "to": [1, 1]
+      },
+      "tree": {
+        "type": "hstack",
+        "spacing": 18,
+        "align": "center",
+        "padding": 18,
+        "width": "fill",
+        "height": "fill",
+        "children": [
+          {
+            "type": "zstack",
+            "width": 108,
+            "height": 108,
+            "children": [
+              {
+                "type": "circle",
+                "width": 108,
+                "height": 108,
+                "fill": "#2A3158"
+              },
+              {
+                "type": "path",
+                "width": 108,
+                "height": 108,
+                "viewBox": [100, 100],
+                "d": "M50 2 C76.5 2 98 23.5 98 50 C98 76.5 76.5 98 50 98 C35.1 98 23.1 76.5 23.1 50 C23.1 23.5 35.1 2 50 2 Z",
+                "fill": "#F4EFD8",
+                "accent": true
+              }
+            ]
+          },
+          {
+            "type": "vstack",
+            "align": "leading",
+            "spacing": 3,
+            "children": [
+              {
+                "type": "text",
+                "value": "CE SOIR · 12 MARS",
+                "size": 11,
+                "weight": "semibold",
+                "color": "#9AA3C7",
+                "tracking": 0.8
+              },
+              {
+                "type": "text",
+                "value": "Gibbeuse croissante",
+                "size": 16,
+                "weight": "semibold",
+                "color": "#FFFFFF"
+              },
+              {
+                "type": "text",
+                "value": "78 %",
+                "size": 34,
+                "weight": "bold",
+                "design": "rounded",
+                "color": "#F4EFD8"
+              },
+              {
+                "type": "text",
+                "value": "Lever 16:32",
+                "size": 13,
+                "color": "#C9CFEA"
+              },
+              {
+                "type": "text",
+                "value": "Pleine lune dans 4 jours",
+                "size": 13,
+                "color": "#C9CFEA"
+              }
+            ]
+          },
+          {
+            "type": "spacer"
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Lune du 12 mars : gibbeuse croissante, éclairée à 78 %, lever à 16:32, pleine lune dans 4 jours.",
+        "background": {
+          "from": [0, 0],
+          "to": [1, 1],
+          "linear": ["#0B1026", "#1B2350"]
+        },
+        "tree": {
+          "type": "hstack",
+          "spacing": 18,
+          "align": "center",
+          "padding": 18,
+          "width": "fill",
+          "height": "fill",
+          "children": [
+            {
+              "type": "zstack",
+              "width": 108,
+              "height": 108,
+              "children": [
+                {
+                  "type": "circle",
+                  "width": 108,
+                  "height": 108,
+                  "fill": "#2A3158",
+                  "trim": [0, 1],
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "path",
+                  "width": 108,
+                  "height": 108,
+                  "viewBox": [100, 100],
+                  "d": "M50 2 C76.5 2 98 23.5 98 50 C98 76.5 76.5 98 50 98 C35.1 98 23.1 76.5 23.1 50 C23.1 23.5 35.1 2 50 2 Z",
+                  "fill": "#F4EFD8",
+                  "accent": true,
+                  "frameAlign": "center"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            },
+            {
+              "type": "vstack",
+              "align": "leading",
+              "spacing": 3,
+              "children": [
+                {
+                  "size": 11,
+                  "weight": "semibold",
+                  "color": "#9AA3C7",
+                  "design": "default",
+                  "tracking": 0.8,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "CE SOIR · 12 MARS",
+                  "frameAlign": "leading"
+                },
+                {
+                  "size": 16,
+                  "weight": "semibold",
+                  "color": "#FFFFFF",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Gibbeuse croissante",
+                  "frameAlign": "leading"
+                },
+                {
+                  "size": 34,
+                  "weight": "bold",
+                  "color": "#F4EFD8",
+                  "design": "rounded",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "78 %",
+                  "frameAlign": "leading"
+                },
+                {
+                  "size": 13,
+                  "weight": "regular",
+                  "color": "#C9CFEA",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Lever 16:32",
+                  "frameAlign": "leading"
+                },
+                {
+                  "size": 13,
+                  "weight": "regular",
+                  "color": "#C9CFEA",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Pleine lune dans 4 jours",
+                  "frameAlign": "leading"
+                }
+              ],
+              "frameAlign": "leading"
+            },
+            {
+              "type": "spacer",
+              "frameAlign": "center"
+            }
+          ],
+          "frameAlign": "center"
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}

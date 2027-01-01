@@ -1,0 +1,16 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Départ",
+    "layout": {
+      "tree": {
+        "type": "circle",
+        "trim": [0.6, 0.4]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "errors": ["layout.tree.trim: Use [start, end] in increasing order from 0 to 1."]
+  }
+}

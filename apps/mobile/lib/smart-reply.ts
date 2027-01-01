@@ -71,6 +71,9 @@ export function smartReplyConversation(
     if (item.role === "bot") {
       senderId = `bot:${item.botId}`;
       name = options.botName(item.botId);
+    } else if (item.agent) {
+      name = item.agent.name;
+      senderId = `agent:${name}`;
     } else {
       const authorId = item.authorId ?? options.creatorId;
       if (authorId && options.viewerUserId && authorId !== options.viewerUserId) {

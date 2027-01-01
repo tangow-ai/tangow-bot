@@ -1,0 +1,253 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Révisions du code : 12 séries faites sur 40, dernier score 38 sur 40, examen le 20 janvier.",
+    "layout": {
+      "background": "card",
+      "tree": {
+        "type": "vstack",
+        "align": "leading",
+        "spacing": 8,
+        "padding": 16,
+        "width": "fill",
+        "height": "fill",
+        "children": [
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "icon",
+                "name": "car",
+                "size": 14,
+                "color": "muted"
+              },
+              {
+                "type": "text",
+                "value": "Code de la route",
+                "size": 14,
+                "weight": "semibold",
+                "color": "muted"
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "text",
+                "value": "Examen 20 janv.",
+                "size": 14,
+                "weight": "semibold",
+                "color": "foreground"
+              }
+            ]
+          },
+          {
+            "type": "spacer"
+          },
+          {
+            "type": "hstack",
+            "align": "bottom",
+            "children": [
+              {
+                "type": "stat",
+                "label": "Séries faites",
+                "value": "12 / 40",
+                "detail": "28 restantes"
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "stat",
+                "label": "Dernière série",
+                "value": "38/40",
+                "detail": "Seuil : 35"
+              }
+            ]
+          },
+          {
+            "type": "progress",
+            "value": 0.3
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Révisions du code : 12 séries faites sur 40, dernier score 38 sur 40, examen le 20 janvier.",
+        "background": "card",
+        "tree": {
+          "type": "vstack",
+          "align": "leading",
+          "spacing": 8,
+          "padding": 16,
+          "width": "fill",
+          "height": "fill",
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "path",
+                  "width": 14,
+                  "height": 14,
+                  "viewBox": [24, 24],
+                  "d": "M19 17H21C21.6 17 22 16.6 22 16V13C22 12.1 21.3 11.3 20.5 11.1 18.7 10.6 16 10 16 10 16 10 14.7 8.6 13.8 7.7 13.3 7.3 12.7 7 12 7H5C4.4 7 3.9 7.4 3.6 7.9L2.2 10.8C2.068 11.186 2 11.592 2 12V16C2 16.6 2.4 17 3 17H5 M5 17C5 18.105 5.895 19 7 19 8.105 19 9 18.105 9 17 9 15.895 8.105 15 7 15 5.895 15 5 15.895 5 17Z M9 17H15 M15 17C15 18.105 15.895 19 17 19 18.105 19 19 18.105 19 17 19 15.895 18.105 15 17 15 15.895 15 15 15.895 15 17Z",
+                  "stroke": "muted",
+                  "strokeWidth": 1.1666666666666667,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 14,
+                  "weight": "semibold",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Code de la route",
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 14,
+                  "weight": "semibold",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Examen 20 janv.",
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            },
+            {
+              "type": "spacer",
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "align": "bottom",
+              "children": [
+                {
+                  "type": "vstack",
+                  "align": "leading",
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "size": 13,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Séries faites",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 34,
+                      "weight": "semibold",
+                      "color": "foreground",
+                      "design": "default",
+                      "tracking": -0.8,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "12 / 40",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 13,
+                      "weight": "medium",
+                      "color": "foreground",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "28 restantes",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "vstack",
+                  "align": "leading",
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "size": 13,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Dernière série",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 34,
+                      "weight": "semibold",
+                      "color": "foreground",
+                      "design": "default",
+                      "tracking": -0.8,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "38/40",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 13,
+                      "weight": "medium",
+                      "color": "foreground",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Seuil : 35",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "frameAlign": "leading"
+                }
+              ],
+              "spacing": 0,
+              "frameAlign": "center"
+            },
+            {
+              "type": "progress",
+              "value": 0.3,
+              "frameAlign": "center"
+            }
+          ],
+          "frameAlign": "leading"
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}

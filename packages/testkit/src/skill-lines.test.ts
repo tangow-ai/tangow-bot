@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ThreadDb } from "./thread-db.js";
 import { openThreadDb } from "./thread-db.js";
 
-type SkillWrite = "skill_create" | "skill_update" | "skill_delete";
+type LineTool = "skill_create" | "skill_update" | "skill_delete" | "delete_home_widget";
 
 let db: ThreadDb;
 beforeAll(async () => {
@@ -35,11 +35,11 @@ async function setup(
     ...options,
   };
   let effects = 0;
-  /** A skill call of the run, as the executor records it once the call returned. */
+  /** A completed call, as the executor records it once the call returned. */
   const wrote = (
-    kind: SkillWrite,
+    kind: LineTool,
     name: string,
-    { runId = "run-1", result = { ok: true, name } as object } = {},
+    { runId = "run-1", result }: { runId?: string; result?: object } = {},
   ) =>
     db.prisma.externalEffect.create({
       data: {
@@ -49,7 +49,11 @@ async function setup(
         idempotencyKey: `effect-${++effects}`,
         status: "completed",
         request: {},
-        result,
+        result:
+          result ??
+          (kind === "delete_home_widget"
+            ? { ok: true, id: "widget", title: name }
+            : { ok: true, name }),
         createdAt: new Date(Date.UTC(2026, 9, 10, 9, 0, effects)),
       },
     });
@@ -137,12 +141,22 @@ describe("the skill line of a finished run", () => {
     });
     await wrote("skill_create", "Coffee");
     await wrote("skill_create", "Tea", { runId: "run-2" });
+    await db.seedRun({
+      id: "run-3",
+      threadId: "thread-1",
+      updatedAt: new Date(now.getTime() - 10 * 60_000),
+      messages: [said("third", "Removed.")],
+    });
+    await wrote("delete_home_widget", "Trip", { runId: "run-3" });
     const sweep = createSkillLineSweep(deps, { now: () => now });
 
     await sweep();
     await sweep();
 
     expect(await linesIn("thread-1")).toEqual(["learned Coffee"]);
+    expect(
+      await db.prisma.sessionEntry.findMany({ where: { type: "home_widget.deleted" } }),
+    ).toMatchObject([{ runId: "run-3", payload: { title: "Trip" } }]);
   });
 
   it("folds each skill's successful writes into one line, and skips a refused call", async () => {

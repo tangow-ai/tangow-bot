@@ -45,6 +45,24 @@ test("widgets omit bubble hover actions", async ({ page }, testInfo) => {
       },
     },
     runFinished(botId, "widget-hover-run", 22, "completed"),
+    runStarted(botId, "delete-run", 23, "delete-trigger"),
+    {
+      id: "delete-reply",
+      ts: at(24),
+      type: "assistant.text",
+      botId,
+      runId: "delete-run",
+      payload: { blocks: [{ kind: "text", text: "I removed the countdown." }] },
+    },
+    runFinished(botId, "delete-run", 25, "completed"),
+    {
+      id: "deleted",
+      ts: at(26),
+      type: "home_widget.deleted",
+      botId,
+      runId: "delete-run",
+      payload: { title: "Countdown" },
+    },
   ]);
   const textRow = page.locator('[data-message-id="widget-hover-text"]');
   await revealHoverPill(textRow);
@@ -55,6 +73,13 @@ test("widgets omit bubble hover actions", async ({ page }, testInfo) => {
   ).toBeVisible();
   await widgetRow.hover();
   await expect(widgetRow.getByTestId("message-hover-rail")).toHaveCount(0);
+  const deletion = page
+    .locator('[data-slot="message-row-meta"]')
+    .filter({ hasText: "Widget deleted · Countdown" });
+  await expect(deletion).toBeVisible();
+  await expect(deletion.locator("svg")).toHaveCount(1);
+  await textRow.getByRole("button", { name: "Reply", exact: true }).blur();
+  await page.mouse.move(0, 0);
   await captureScreenshot(page, testInfo, "widget-without-hover-actions-desktop");
   await page.setViewportSize({ width: 390, height: 844 });
   await captureScreenshot(page, testInfo, "widget-without-hover-actions-phone");

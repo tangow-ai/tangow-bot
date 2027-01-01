@@ -12,6 +12,7 @@ import {
   spaceHasUnread,
   spaceInboxItems,
   unreadConversationCount,
+  unreadTabDots,
 } from "./inbox-spaces";
 
 vi.mock("./api", () => ({
@@ -258,6 +259,57 @@ describe("inboxBlocks", () => {
   it("gives rows without a header a card of their own", () => {
     const loose = space({ groups: [group, { ...group, id: "group-2" }] });
     expect(ids(inboxBlocks(spaceInboxItems(loose)))).toEqual([[null, "group-1", "group-2"]]);
+  });
+});
+
+describe("unreadTabDots", () => {
+  const primary = { ...bot, unread: true };
+  const other = { ...primary, id: "other" };
+  const channel = { ...group, unread: true };
+
+  it("keeps the primary conversation off Home and counts other bots in any space", () => {
+    const here = space({ bots: [primary] });
+    const away = space({ id: "away", bots: [other] });
+    expect(unreadTabDots([here], [], primary.id)).toEqual({ primary: true, home: false });
+    expect(unreadTabDots([here, away], [], primary.id)).toEqual({ primary: true, home: true });
+    expect(unreadTabDots([space({ bots: [bot] }), away], [], primary.id)).toEqual({
+      primary: false,
+      home: true,
+    });
+  });
+
+  it("excludes only the conversation that owns each card, even when the primary bot asks in a channel", () => {
+    const spaces = [space({ bots: [primary, other], groups: [channel] })];
+    const direct = { botId: primary.id, groupId: null };
+    const inChannel = { botId: primary.id, groupId: channel.id };
+    const another = { botId: other.id, groupId: null };
+    expect(unreadTabDots(spaces, [direct, another], primary.id)).toEqual({
+      primary: false,
+      home: true,
+    });
+    expect(unreadTabDots(spaces, [inChannel, another], primary.id)).toEqual({
+      primary: true,
+      home: false,
+    });
+    expect(unreadTabDots(spaces, [direct, inChannel, another], primary.id)).toEqual({
+      primary: false,
+      home: false,
+    });
+  });
+
+  it("counts a shared bot even though the compact roster hides its notification setting", () => {
+    const { isOwner, ...compact } = other;
+    const away = space({ bots: [{ ...compact, spaceId: "away", notifyOnFinish: false }] });
+    const ownership = new Map([[other.id, false]]);
+    expect(unreadTabDots([space(), away], [], primary.id, ownership).home).toBe(true);
+  });
+
+  it("ignores silenced bots and muted channels on both tabs", () => {
+    const quiet = space({
+      bots: [primary, other].map((item) => ({ ...item, notifyOnFinish: false })),
+      groups: [{ ...channel, muted: true }],
+    });
+    expect(unreadTabDots([quiet], [], primary.id)).toEqual({ primary: false, home: false });
   });
 });
 

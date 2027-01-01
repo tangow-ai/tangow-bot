@@ -151,15 +151,12 @@ function baseProps(overrides: Record<string, unknown> = {}) {
     pendingAttachments: [],
     attachmentNotice: null,
     sendError: null,
-    runError: null,
-    runErrorId: null,
-    onRunErrorPresented: () => {},
     onDismissError: () => {},
     sending: false,
     fileInputRef: { current: null },
     onAttachmentPick: () => {},
     onRemoveAttachment: () => {},
-    onSend: async () => {},
+    onSend: async () => true,
     onStop: async () => {},
     dictationTranscribe: true,
     mentionTargets: [],
@@ -394,6 +391,22 @@ describe("Composer dictation forced-cancel paths", () => {
     unmount(root, container);
   });
 
+  it("the quick bar, which has no ×, drops a dictation error once the message is sent", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const { container, root } = mount({ variant: "bar" });
+    act(() => typeInto(draftTextarea(container), "keep me"));
+    act(() => button(container, "Dictate").click());
+    act(() => {
+      dictationMock.emit({ status: "idle", transcript: "", error: "Dictation failed: network" });
+    });
+    expect(container.querySelector('[data-testid="composer-error"]')).not.toBeNull();
+
+    await act(async () => button(container, "Send").click());
+    expect(container.querySelector('[data-testid="composer-error"]')).toBeNull();
+
+    unmount(root, container);
+  });
+
   it("× restores the pre-dictation draft", () => {
     const { container, root } = mount();
     act(() => {
@@ -477,7 +490,7 @@ describe("Composer dictation forced-cancel paths", () => {
 describe("Composer while a bot runs", () => {
   it("replaces Stop with Send while drafting and sends without stopping the run", async () => {
     vi.stubGlobal("matchMedia", () => ({ matches: true }));
-    const onSend = vi.fn(async () => {});
+    const onSend = vi.fn(async () => true);
     const onStop = vi.fn(async () => {});
     const { container, root } = mount({ running: true, onSend, onStop });
     const field = draftTextarea(container);
@@ -546,7 +559,7 @@ describe("Composer tokens", () => {
 
   it("sends only the tokens a rewound draft still holds", async () => {
     vi.stubGlobal("matchMedia", () => ({ matches: true }));
-    const onSend = vi.fn(async () => {});
+    const onSend = vi.fn(async () => true);
     const props = baseProps({ onSend, mentionTargets: [ivy], agentSkills: [review] });
     const { container, root } = mount(props);
     const field = draftTextarea(container);
@@ -566,6 +579,67 @@ describe("Composer tokens", () => {
     });
     await act(async () => button(container, "Send").click());
     expect(onSend).toHaveBeenCalledWith("earlier message", [], undefined);
+    unmount(root, container);
+  });
+
+  it("hands back a message that did not leave, with its mentions and skill", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const onSend = vi.fn(async () => false);
+    const { container, root } = mount({ onSend, mentionTargets: [ivy], agentSkills: [review] });
+    const field = draftTextarea(container);
+    act(() => typeInto(field, "/"));
+    act(() => button(container, "Skill review").click());
+    act(() => typeInto(field, "/review @iv"));
+    act(() => button(container, "@Ivy").click());
+
+    await act(async () => button(container, "Send").click());
+    expect(field.value).toBe("/review @Ivy ");
+    await act(async () => button(container, "Send").click());
+    expect(onSend).toHaveBeenCalledTimes(2);
+    expect(onSend.mock.calls[1]).toEqual(onSend.mock.calls[0]);
+    expect(onSend).toHaveBeenLastCalledWith("/review\n@Ivy", [ivy], undefined);
+    unmount(root, container);
+  });
+
+  it("keeps what was typed while the message was failing", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    let settle: (delivered: boolean) => void = () => {};
+    const sent = new Promise<boolean>((resolve) => {
+      settle = resolve;
+    });
+    const { container, root } = mount({ onSend: () => sent });
+    const field = draftTextarea(container);
+    act(() => typeInto(field, "first message"));
+    act(() => button(container, "Send").click());
+    act(() => typeInto(field, "next thought"));
+
+    await act(async () => settle(false));
+    expect(field.value).toBe("first message\n\nnext thought");
+    unmount(root, container);
+  });
+
+  it("keeps a message that did not leave while dictation was finishing", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    let settle: (delivered: boolean) => void = () => {};
+    const sent = new Promise<boolean>((resolve) => {
+      settle = resolve;
+    });
+    const { container, root } = mount({ onSend: () => sent });
+    act(() => typeInto(draftTextarea(container), "first message"));
+    act(() => button(container, "Send").click());
+    act(() => button(container, "Dictate").click());
+    let finish: (dictated: string) => void = () => {};
+    dictationMock.finishDictate.mockReturnValueOnce(
+      new Promise<string>((resolve) => {
+        finish = resolve;
+      }),
+    );
+
+    // The recorder is still transcribing the last words when the send fails.
+    act(() => button(container, "Insert dictation").click());
+    await act(async () => settle(false));
+    await act(async () => finish("spoken words"));
+    expect(draftTextarea(container).value).toBe("first message spoken words");
     unmount(root, container);
   });
 

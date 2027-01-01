@@ -1,3 +1,4 @@
+import type { HomeWidgetLibrary } from "@tangow/contracts";
 import type { StackImage } from "@tangow/core";
 import { sizes } from "@tangow/ui-tokens";
 import { useRouter } from "expo-router";
@@ -16,32 +17,41 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmbientBackground, ThreadScrollEdge } from "../../../components/ambient-background";
 import { useInbox } from "../../../components/home/inbox-provider";
+import { ServerUnreachable } from "../../../components/home/server-unreachable";
 import { createHomeStyles } from "../../../components/home/styles";
 import { useTabBarClearance } from "../../../components/home/tab-bar";
-import { CARD_WIDTH, LibraryCard } from "../../../components/library/library-card";
+import { HomeWidgetViewer, useWidgetConversation } from "../../../components/home-widget-viewer";
+import {
+  CARD_WIDTH,
+  HOME_CARD_WIDTH,
+  LibraryCard,
+  SHELF_GAP,
+} from "../../../components/library/library-card";
 import { useLibrary } from "../../../components/library/use-library";
 import {
   LibraryVersionMenu,
   libraryVersionOptions,
 } from "../../../components/library/version-menu";
+import { WidgetIdeas } from "../../../components/library/widget-ideas";
+import { LoadFailure } from "../../../components/load-failure";
 import { MarkdownArtifactPreview } from "../../../components/markdown-artifact-preview";
 import { NativeMenu } from "../../../components/native-menu";
 import { NativeSymbol } from "../../../components/native-symbol";
 import { SectionIcon } from "../../../components/section-icon";
 import { ViewerHeaderIcon } from "../../../components/viewer-header";
-import { WidgetViewer } from "../../../components/widget-card";
+import { WidgetArtifactViewer } from "../../../components/widget-card";
+import { requestHomeWidget } from "../../../lib/api";
 import { mobileTokens } from "../../../lib/appearance";
 import { openMobileArtifact } from "../../../lib/artifact-open";
+import type { HomeCard } from "../../../lib/home-widgets";
 import { useI18n } from "../../../lib/i18n";
 import type { ImageViewerPayload } from "../../../lib/image-viewer";
 import { IMAGE_VIEWER_HREF, setImageViewerPayload } from "../../../lib/image-viewer";
 import type { LibraryEntry, LibraryItem } from "../../../lib/library";
 import { ALL_SPACES, libraryTarget, libraryVersion, libraryViewer } from "../../../lib/library";
 import { native, useThemedStyles } from "../../../lib/native";
-import { openMobileSpace } from "../../../lib/open-space";
 import { nativeTextStyle } from "../../../lib/typography";
 
-const SHELF_GAP = 14;
 const VIEWABLE = { itemVisiblePercentThreshold: 1 };
 /** How far past the cards on screen a card still counts as near: one card on each side. */
 const NEAR_CARDS = 1;
@@ -74,9 +84,9 @@ function Shelf({
   onOpen,
   onShow,
 }: {
-  entries: LibraryEntry[];
+  entries: (LibraryEntry | HomeCard)[];
   near: boolean;
-  onOpen: (entry: LibraryEntry) => void;
+  onOpen: (entry: LibraryEntry | HomeCard) => void;
   onShow: (entry: LibraryEntry) => void;
 }) {
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
@@ -89,26 +99,28 @@ function Shelf({
     setRange((before) => sameRange(before, viewableRange(viewableItems)));
   }).current;
   const render = useCallback(
-    ({ item, index }: { item: LibraryEntry; index: number }) => (
+    ({ item, index }: { item: LibraryEntry | HomeCard; index: number }) => (
       <LibraryCard
         entry={item}
         visible={seen.has(item.id)}
         live={near && isNear(range, index, NEAR_CARDS)}
         onOpen={() => onOpen(item)}
-        onShowInConversation={() => onShow(item)}
+        onShowInConversation={"isDefault" in item ? undefined : () => onShow(item)}
       />
     ),
     [seen, range, near, onOpen, onShow],
   );
   return (
-    <FlatList<LibraryEntry>
+    <FlatList<LibraryEntry | HomeCard>
       horizontal
       data={entries}
       extraData={render}
       keyExtractor={(entry) => entry.id}
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={{ paddingHorizontal: 16, gap: SHELF_GAP, paddingTop: 12 }}
-      snapToInterval={CARD_WIDTH + SHELF_GAP}
+      snapToInterval={
+        (entries[0] && "isDefault" in entries[0] ? HOME_CARD_WIDTH : CARD_WIDTH) + SHELF_GAP
+      }
       decelerationRate="fast"
       viewabilityConfig={VIEWABLE}
       onViewableItemsChanged={onViewable}
@@ -125,7 +137,7 @@ export default function LibraryTab() {
   const insets = useSafeAreaInsets();
   const clearance = useTabBarClearance();
   const top = Math.max(insets.top, 20);
-  const { spaces, spaceActionRef } = useInbox();
+  const { spaces, spaceActionRef, unreachable } = useInbox();
   const { filter, choose, view, refreshing, refresh, retry } = useLibrary();
 
   // The pile opened, and which of its versions is on screen.
@@ -171,7 +183,12 @@ export default function LibraryTab() {
     };
   };
 
-  const open = (entry: LibraryEntry) => {
+  const [widgetId, setWidgetId] = useState<string | null>(null);
+  const open = (entry: LibraryEntry | HomeCard) => {
+    if ("isDefault" in entry) {
+      setWidgetId(entry.id);
+      return;
+    }
     const target = libraryTarget(entry);
     if (!target) return;
     const viewer = libraryViewer(entry);
@@ -228,33 +245,29 @@ export default function LibraryTab() {
       </LibraryVersionMenu>
     ) : null;
 
+  const openConversation = useWidgetConversation();
   const showInConversation = (entry: LibraryEntry) => {
-    if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
-    void openMobileSpace(entry.spaceId, () =>
-      router.push(
-        entry.groupId
-          ? {
-              pathname: "/group-thread",
-              params: {
-                groupId: entry.groupId,
-                name:
-                  spaces
-                    .find((space) => space.id === entry.spaceId)
-                    ?.groups.find((group) => group.id === entry.groupId)?.name ?? "",
-                messageId: entry.messageId,
-              },
-            }
-          : {
-              pathname: "/thread",
-              params: {
-                botId: entry.botId ?? "",
-                name: entry.botName ?? "",
-                messageId: entry.messageId,
-              },
-            },
-      ),
-    );
+    const target = libraryTarget(entry);
+    if (target)
+      openConversation({
+        target: { ...target, spaceId: entry.spaceId },
+        messageId: entry.messageId,
+      });
   };
+
+  const [sending, setSending] = useState(false);
+  async function createWidget(primary: NonNullable<HomeWidgetLibrary["primaryBot"]>) {
+    if (sending || spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
+    setSending(true);
+    try {
+      await requestHomeWidget(primary);
+      openConversation({ target: primary });
+    } catch {
+      Alert.alert(t("Failed to send message"), t("Try again."));
+    } finally {
+      setSending(false);
+    }
+  }
 
   const title = (
     <Text accessibilityRole="header" style={styles.largeTitle}>
@@ -300,15 +313,49 @@ export default function LibraryTab() {
   const renderItem = ({ item, index }: { item: LibraryItem; index: number }) => {
     if (item.type === "space") return <Text style={spaceHeading(styles)}>{item.name}</Text>;
     if (item.type === "title") {
+      const primary = item.primary;
       return (
         <View style={shelfHeader}>
           {item.icon ? <SectionIcon id={item.icon} size={sizes.libraryShelfIcon} /> : null}
           <Text accessibilityRole="header" style={[shelfTitle, { color: native.label }]}>
             {item.title}
           </Text>
-          <Text style={[shelfCount, { color: native.secondaryLabel }]}>{item.count}</Text>
+          {item.count > 0 ? (
+            <Text style={[shelfCount, { color: native.secondaryLabel }]}>{item.count}</Text>
+          ) : null}
+          {primary ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("New widget")}
+              disabled={sending}
+              onPress={() => void createWidget(primary)}
+              style={{
+                marginStart: "auto",
+                width: sizes.mobileStack,
+                height: sizes.mobileStack,
+                marginVertical: -sizes.linkIconInset,
+                marginEnd: -sizes.linkIconInset,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {sending ? (
+                <ActivityIndicator />
+              ) : (
+                <NativeSymbol
+                  ios="plus"
+                  android="add"
+                  size={sizes.stack}
+                  color={tokens.foreground}
+                />
+              )}
+            </Pressable>
+          ) : null}
         </View>
       );
+    }
+    if (item.type === "ideas") {
+      return <WidgetIdeas primary={item.primary} near={isNear(rows, index, NEAR_ROWS)} />;
     }
     if (item.type === "retry") {
       return (
@@ -352,7 +399,8 @@ export default function LibraryTab() {
         contentContainerStyle={[styles.list, { paddingBottom: clearance }]}
         refreshControl={
           <RefreshControl
-            refreshing={refreshing}
+            // On a failed library the button shows the wait instead.
+            refreshing={refreshing && view.status !== "error"}
             onRefresh={() => void refresh()}
             progressViewOffset={top}
             tintColor={native.secondaryLabel}
@@ -362,17 +410,10 @@ export default function LibraryTab() {
         }
         ListEmptyComponent={
           view.status === "loading" ? (
-            <ActivityIndicator color={native.secondaryLabel} style={{ marginTop: 48 }} />
-          ) : view.status === "error" ? (
-            <View style={[styles.emptyCentered, styles.emptyRaised]}>
-              <Text style={[styles.empty, { paddingTop: 0 }]}>
-                {t("Could not load the library")}
-              </Text>
-              <Pressable accessibilityRole="button" onPress={() => void refresh()}>
-                <Text style={{ color: native.label, fontWeight: "600" }}>{t("Retry")}</Text>
-              </Pressable>
-            </View>
-          ) : (
+            unreachable && spaces.length === 0 ? null : (
+              <ActivityIndicator color={native.secondaryLabel} style={{ marginTop: 48 }} />
+            )
+          ) : view.status === "error" ? null : (
             <View style={emptyState}>
               <View style={[emptyIcon, { backgroundColor: tokens.muted }]}>
                 <NativeSymbol
@@ -391,9 +432,19 @@ export default function LibraryTab() {
       />
       {/* The list runs under the status bar and fades out beneath it, as on Home. */}
       <ThreadScrollEdge height={top + 24} />
+      <ServerUnreachable />
+      {view.status === "error" ? (
+        <LoadFailure
+          sentence={t(unreachable ? "Oh no, can't reach the server" : "Could not load the library")}
+          busy={refreshing}
+          onRetry={() => void refresh()}
+          bottomInset={clearance}
+        />
+      ) : null}
+      {widgetId ? <HomeWidgetViewer id={widgetId} onClose={() => setWidgetId(null)} /> : null}
       {shown && libraryTarget(shown) ? (
         shown.isWidget ? (
-          <WidgetViewer
+          <WidgetArtifactViewer
             target={libraryTarget(shown)!}
             artifactId={shown.id}
             title={shown.name}

@@ -1,7 +1,8 @@
-import type { SpaceBot, SpaceGroup } from "@tangow/contracts";
+import type { PendingItem, SpaceBot, SpaceGroup } from "@tangow/contracts";
 import { groupBotsForSidebar } from "@tangow/core";
 import type { MobileBot, MobileGroup, MobileSpace } from "./api";
 import { adoptDeletedSpaceFallback, rpc, selectedSpaceId, selectSpace } from "./api";
+import { rosterMuted } from "./shared-bot";
 
 export type InboxSpace = Pick<
   MobileSpace,
@@ -68,6 +69,28 @@ export function primaryInboxBot<Bot extends { id: string }>(
   return primaryBotId
     ? spaces.flatMap((space) => space.bots).find((bot) => bot.id === primaryBotId)
     : undefined;
+}
+
+/** Your turn already signals the whole conversation while any of its cards waits. */
+export function unreadTabDots(
+  spaces: readonly Pick<InboxSpace, "bots" | "groups">[],
+  pending: readonly Pick<PendingItem, "botId" | "groupId">[],
+  primaryBotId?: string | null,
+  owners?: ReadonlyMap<string, boolean>,
+) {
+  const waiting = new Set(pending.map((item) => item.groupId ?? item.botId));
+  let primary = false;
+  let home = false;
+  for (const { bots, groups } of spaces) {
+    for (const bot of bots) {
+      if (!bot.unread || waiting.has(bot.id)) continue;
+      if (rosterMuted(bot) && owners?.get(bot.id) !== false) continue;
+      if (bot.id === primaryBotId) primary = true;
+      else home = true;
+    }
+    home ||= groups.some((group) => group.unread && !group.muted && !waiting.has(group.id));
+  }
+  return { primary, home };
 }
 
 /** Whether a space holds an unread chat, the primary bot aside: it has its own tab. */

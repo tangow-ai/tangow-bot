@@ -94,6 +94,7 @@ type RunStarter = "user" | "source_message" | "nobody";
  */
 const RUN_STARTERS: Record<RunTrigger, RunStarter> = {
   user: "user",
+  external_agent: "nobody",
   reaction: "user",
   skill: "user",
   follow_up: "source_message",

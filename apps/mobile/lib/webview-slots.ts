@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-/** How many Library cards may draw their widget page at once: each is a live web view. */
+/** How many Library files may draw their widget page at once: each is a live web view. */
 export const WEBVIEW_SLOTS = 8;
 
 const holders = new Set<symbol>();
