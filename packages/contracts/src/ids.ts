@@ -64,7 +64,7 @@ export const RunTrigger = z.enum([
 ]);
 export type RunTrigger = z.infer<typeof RunTrigger>;
 
-/** Why a run failed, as a code the client translates; the raw error text never leaves the server. */
+/** Why a run failed, as a code the client translates. */
 export const RunFailureKind = z.enum([
   "missing_model",
   "model_sign_in",

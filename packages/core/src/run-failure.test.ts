@@ -24,9 +24,11 @@ describe("classifyRunFailure", () => {
       "model_sign_in",
     ],
     ["refused key", "401 Unauthorized: invalid api key", "model_sign_in"],
+    ["key refused by the provider's API", "xai API error (401): Unauthorized", "model_sign_in"],
+    ["mistyped key", "Incorrect API key provided: fake-key.", "model_sign_in"],
     [
       "plan limit",
-      "You have hit your ChatGPT usage limit (go plan). Try again in ~42977 min.",
+      "You have hit your ChatGPT usage limit (go plan). Try again in ~43000 min.",
       "model_limit",
     ],
     [
@@ -36,7 +38,7 @@ describe("classifyRunFailure", () => {
     ],
     [
       "limit that lasts for hours",
-      'Server requested 1861140s retry delay (max: 60s). 429 {"type":"error","error":{"type":"rate_limit_error"}}',
+      'Server requested 1800000s retry delay (max: 60s). 429 {"type":"error","error":{"type":"rate_limit_error"}}',
       "model_limit",
     ],
     [
@@ -50,7 +52,18 @@ describe("classifyRunFailure", () => {
       "model_limit",
     ],
     ["balance spent", "400 Your credit balance is too low", "model_limit"],
+    [
+      "quota spent",
+      "429 You exceeded your current quota, please check your plan and billing details.",
+      "model_limit",
+    ],
     ["unknown model", "Unknown model for that provider", "model_unavailable"],
+    ["model gone from the catalog", "Unknown model openai/gpt-example", "model_unavailable"],
+    [
+      "model the provider does not have",
+      '404 {"error":{"message":"No such model","code":"model_not_found"}}',
+      "model_unavailable",
+    ],
     [
       "model outside the plan",
       "The 'gpt-6-sol' model is not supported when using Codex with a ChatGPT account.",
@@ -79,6 +92,11 @@ describe("classifyRunFailure", () => {
     [
       "provider rate limit for a minute",
       "Server requested 75s retry delay (max: 60s). 429 Too Many Requests",
+      "provider",
+    ],
+    [
+      "quota for a minute",
+      "You exceeded your current quota, please check your plan and billing details.\nPlease retry in 30s.",
       "provider",
     ],
     ["provider overloaded", "Overloaded", "provider"],
