@@ -42,6 +42,7 @@ import { defaultApiBase, normalizeApiBase } from "./endpoint";
 import { homeWidgetLibrary, readHomeWidgets } from "./home-widgets";
 import { t } from "./i18n";
 import { resumeLiveNotifications } from "./live-notifications";
+import { explainedError } from "./server-error";
 import {
   clearSessionToken,
   loadSessionToken,
@@ -1242,7 +1243,4 @@ export {
   probeApiBase,
   usesCustomApiBase,
 } from "./endpoint";
-
-import { explainedError } from "./server-error";
-
 export { loadSessionToken };
