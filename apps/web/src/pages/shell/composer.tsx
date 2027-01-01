@@ -33,6 +33,7 @@ import { MentionPicker, SlashPicker, useComposerPickers } from "./composer-picke
 import type { PendingAttachment } from "./layout";
 import type { DraftContent } from "./unsent-draft";
 import { prependDraft, prependMentions } from "./unsent-draft";
+import type { ComposerHandle, ReplyTarget } from "./use-composer-draft";
 
 export const Composer = memo(function Composer({
   activeName,
@@ -45,6 +46,7 @@ export const Composer = memo(function Composer({
   sendError,
   onDismissError,
   sending,
+  ref,
   fileInputRef,
   onAttachmentPick,
   onRemoveAttachment,
@@ -86,6 +88,7 @@ export const Composer = memo(function Composer({
   sendError: string | null;
   onDismissError: () => void;
   sending: boolean;
+  ref?: RefObject<ComposerHandle | null>;
   fileInputRef: RefObject<HTMLInputElement | null>;
   onAttachmentPick: (files: FileList | null) => void | Promise<void>;
   onRemoveAttachment: (attachment: PendingAttachment) => void;
@@ -106,7 +109,7 @@ export const Composer = memo(function Composer({
   voiceOn?: boolean;
   /** Takes focus back once the voice ends: on the disc, or on the message field when it is not there. */
   composerFocusRef?: Ref<Pick<HTMLElement, "focus">>;
-  replyTarget?: MessageItem | null;
+  replyTarget?: ReplyTarget | null;
   replyTargetName?: string;
   onClearReply?: () => void;
   rewindTarget?: MessageItem | null;
@@ -142,6 +145,17 @@ export const Composer = memo(function Composer({
   useImperativeHandle(composerFocusRef, () => ({
     focus: () => (voiceDiscRef.current ?? textareaRef.current)?.focus(),
   }));
+  useImperativeHandle(
+    ref,
+    () => ({
+      text: () => textareaRef.current?.value ?? "",
+      prefill(text: string) {
+        if (text) setDraft((current) => (current ? `${current}\n${text}` : text));
+        textareaRef.current?.focus();
+      },
+    }),
+    [],
+  );
   const mirrorRef = useRef<HTMLDivElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const segments = composerSegments(draft, selectedMentions, selectedSkill);

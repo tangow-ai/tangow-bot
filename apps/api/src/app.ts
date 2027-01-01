@@ -78,6 +78,7 @@ import {
   mcpOAuthUrls,
   mcpProtectedResourceMetadata,
 } from "@tangow/auth";
+import { WIDGET_LINES_HEADER } from "@tangow/contracts";
 import { signupPolicyFromEnv } from "@tangow/core";
 import type { Pool, PrismaClient } from "@tangow/db";
 import {
@@ -557,6 +558,7 @@ export async function createApp(
   // It shares the web origin with OAuth discovery, so neither is served when that origin is split.
   if (oauthEnabled) {
     await mountMcp(app, {
+      chat: { jobs, events, sandbox, sessionLog },
       memory: harness,
       grants,
       router,
@@ -632,7 +634,12 @@ export async function createApp(
     }
     const { matched, response } = await rpc.handle(c.req.raw, {
       prefix: "/rpc",
-      context: { actor, authSessionId: session?.session.id, signal: c.req.raw.signal },
+      context: {
+        actor,
+        authSessionId: session?.session.id,
+        signal: c.req.raw.signal,
+        widgetLines: c.req.header(WIDGET_LINES_HEADER) === "1",
+      },
     });
     if (matched) return c.newResponse(response.body, response);
     await next();

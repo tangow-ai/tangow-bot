@@ -103,6 +103,7 @@ export {
   type StackedAvatarsProps,
 } from "./stacked-avatars.js";
 export { StopContour, type StopContourProps } from "./stop-contour.js";
+export { SuggestionCard } from "./suggestion-card.js";
 export { Surface, type SurfaceProps } from "./surface.js";
 export { TextSettingField, type TextSettingFieldProps } from "./text-setting-field.js";
 export { useElapsed } from "./use-elapsed.js";

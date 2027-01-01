@@ -530,6 +530,7 @@ export function projectThread(
       case "computer.control":
       case "memory.revised":
       case "skill.learnt":
+      case "home_widget.deleted":
       case "attachment.added":
       case "session.title":
       case "system.note": {

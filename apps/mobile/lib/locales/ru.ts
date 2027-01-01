@@ -1,4 +1,30 @@
 export const RU_MESSAGES: Record<string, string> = {
+  "iOS widgets": "Виджеты iOS",
+  "New widget": "Новый виджет",
+  Shown: "На экране",
+  "Chosen by {bot}": "Выбор бота {bot}",
+  "I’d like a new iOS widget.": "Хочу новый виджет iOS.",
+  "In the widget “{title}”: ": "В виджете «{title}»: ",
+  "On the Home Screen, content chosen by {bot} will replace it.":
+    "На экране «Домой» его заменит содержимое, которое выберет {bot}.",
+  "Widget deleted · {title}": "Виджет удалён · {title}",
+  "Nothing to report": "Всё спокойно",
+  "Show on Home Screen": "Показать на экране «Домой»",
+  "On Home Screen": "На экране «Домой»",
+  "Show {title}": "Показать «{title}»",
+  "Touch and hold an empty area.": "Нажмите и удерживайте пустую область.",
+  "Tap Edit, then Add Widget.": "Нажмите «Править», затем «Добавить виджет».",
+  "Choose Tangow.": "Выберите Tangow.",
+  "Touch and hold the Tangow widget.": "Нажмите и удерживайте виджет Tangow.",
+  "Tap Edit Widget.": "Нажмите «Изменить виджет».",
+  "Choose {title}.": "Выберите «{title}».",
+  "To also keep the content chosen by {bot}, add a second Tangow widget first.":
+    "Чтобы сохранить и то, что выбрал {bot}, сначала добавьте второй виджет Tangow.",
+  "Tap Edit, then Add Widget, and choose Tangow.":
+    "Нажмите «Править», затем «Добавить виджет» и выберите Tangow.",
+  "Touch and hold this widget, then tap Edit Widget.":
+    "Нажмите и удерживайте этот виджет, затем нажмите «Изменить виджет».",
+  "Got it": "Понятно",
   "Add this address as a remote MCP server in your app.":
     "Добавьте этот адрес в приложение как удалённый MCP-сервер.",
   "Claude can't reach this server over the internet.":
@@ -19,6 +45,10 @@ export const RU_MESSAGES: Record<string, string> = {
   Revoke: "Отозвать",
   "Revoke access": "Отозвать доступ",
   "Revoke access for {revokingName}?": "Отозвать доступ для {revokingName}?",
+  "Talk to your primary bot": "Общаться с вашим основным ботом",
+  "It acts with your apps and bots, in all your spaces. What you always allow happens without asking.":
+    "Он работает с вашими приложениями и ботами во всех ваших пространствах. То, что вы всегда разрешаете, выполняется без запроса.",
+  "via {name}": "через {name}",
   "Unnamed agent": "Агент без имени",
   "View, create and update your bots, channels, routines and skills in this space.":
     "Просматривать, создавать и изменять ваших ботов, каналы, процедуры и навыки в этом пространстве.",

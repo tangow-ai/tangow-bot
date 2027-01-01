@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { ComputerStatus, ProductEvent, ThreadEntry, ThreadSnapshot } from "@tangow/contracts";
 import { ThreadEntrySchema } from "@tangow/contracts";
-import { projectThreadView, threadEntriesOf } from "@tangow/core";
+import { answersPendingQuestion, projectThreadView, threadEntriesOf } from "@tangow/core";
 import { describe, expect, it } from "vitest";
 import type { ThreadState } from "./thread-events.js";
 import {
@@ -89,6 +89,39 @@ describe("thread event reduction", () => {
     expect(peer?.run?.trigger).toBe("bot_message");
     expect(webhook?.run?.trigger).toBe("webhook");
   });
+
+  it.each([
+    ["the person", {}, true],
+    ["an external agent", { externalAgent: true }, false],
+  ])(
+    "offers the composer for a live question only when %s started the run",
+    (_, origin, offered) => {
+      const ask = ThreadEntrySchema.parse({
+        id: "ask-1",
+        seq: 0,
+        parentId: null,
+        ts: "2026-08-16T00:00:00.000Z",
+        type: "assistant.ask",
+        botId: "bot-1",
+        runId: "run-1",
+        payload: { block: { kind: "ask", text: "Which city?" } },
+      });
+      const events = [
+        event({ type: "run.started", payload: origin }),
+        event({
+          type: "session.entry.appended",
+          id: "event-2",
+          seq: 5,
+          payload: { entries: [ask] },
+        }),
+      ];
+      const live = events.reduce<ThreadState | null>(reduceThreadState, state())!;
+
+      expect(
+        answersPendingQuestion(projectThreadView(live.entries), "bot-1", activeThreadRuns(live)),
+      ).toBe(offered);
+    },
+  );
 
   it("marks the run as waiting when computer takeover is requested", () => {
     const run = threadRun("run-1");

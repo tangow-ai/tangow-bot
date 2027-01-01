@@ -1,4 +1,3 @@
-import { generateMessageId } from "@lingui/message-utils/generateMessageId";
 import { useLingui } from "@lingui/react/macro";
 import type { AgentClient } from "@tangow/chat-ui/external-agents";
 import {
@@ -36,9 +35,7 @@ function useAgent(agent: ExternalAgent) {
   const { t, i18n } = useLingui();
   return {
     name: agent.clientName?.trim() || t`Unnamed agent`,
-    access: agentAccess(agent, (message, values) =>
-      i18n._(generateMessageId(message), values, { message }),
-    ),
+    access: agentAccess(agent, (message, values) => i18n._(message, values)),
     dates: agentDates(agent, i18n.locale, t`Today`, t`Never used`),
   };
 }

@@ -88,8 +88,8 @@ async function mirrorRun(deps: MessagingDeliveryDeps, runId: string): Promise<bo
       thread: { select: { memberBotId: true } },
     },
   });
-  // A member's thread with a shared bot is reached only in the app, never through its channels.
-  if (!run || run.thread.memberBotId) return false;
+  // Neither a member's thread nor a connected agent's delegation belongs in a linked chat.
+  if (!run || run.thread.memberBotId || run.externalAgentRunId) return false;
 
   if (run.trigger === "messaging") {
     const channelBlock = blocksOf(run.sourceMessage).find(

@@ -131,14 +131,20 @@ export async function isPrimaryBot(db: Db, botId: string): Promise<boolean> {
 /**
  * Whether a run answers its person alone, and so may read what the primary bot's wakes found:
  * their own message, reaction or skill, a follow-up of a message they typed in the app, a wake,
- * or a routine they wrote. A run started from outside (a channel, a webhook, another agent) may
+ * a routine they wrote or a connected agent with chat permission. A channel or webhook may
  * answer someone else, and so may anything it starts.
  */
 export async function readsWakes(
   db: Db,
   run: { id: string; trigger: string; sourceMessageId: string | null; routineId: string | null },
 ): Promise<boolean> {
-  if (run.trigger === "user" || run.trigger === "reaction" || run.trigger === "skill") return true;
+  if (
+    run.trigger === "user" ||
+    run.trigger === "external_agent" ||
+    run.trigger === "reaction" ||
+    run.trigger === "skill"
+  )
+    return true;
   if (run.trigger === "follow_up") return (await followUpSourceRole(db, run)) === "user";
   if (run.trigger === "routine" && run.routineId) {
     const routine = await db.routine.findUnique({

@@ -32,6 +32,7 @@ const runTriggers = new Set<Run["trigger"]>([
   "bot_message",
   "webhook",
   "messaging",
+  "external_agent",
 ]);
 
 function runFromStartedEvent(event: ProductEvent, previous: Run | undefined): Run {
@@ -47,6 +48,9 @@ function runFromStartedEvent(event: ProductEvent, previous: Run | undefined): Ru
       typeof trigger === "string" && runTriggers.has(trigger as Run["trigger"])
         ? (trigger as Run["trigger"])
         : (previous?.trigger ?? "user"),
+    ...((event.payload.externalAgent === true || previous?.externalAgent) && {
+      externalAgent: true as const,
+    }),
     routineId:
       typeof event.payload.routineId === "string"
         ? event.payload.routineId

@@ -31,7 +31,7 @@ export async function primaryBot({ memory, actor }: ToolContext) {
   return primaryBotId;
 }
 
-async function knownSecrets({ memory, actor }: ToolContext) {
+export async function knownSecrets({ memory, actor }: ToolContext) {
   const rows = await memory.prisma.agentSecret.findMany({
     where: { space: { deletingAt: null, memberships: { some: { userId: actor.userId } } } },
     select: { secret: { select: { id: true, ciphertext: true } } },
@@ -151,7 +151,9 @@ function messagesOf(entries: readonly ThreadEntry[], clean: (value: string) => s
     if (!full && attachments.length === 0) return [];
     return {
       id: entry.id,
-      from: authorOf(entry),
+      ...(entry.type === "user.message" && entry.payload.agent
+        ? { from: "agent", name: clean(entry.payload.agent.name) }
+        : { from: authorOf(entry) }),
       text: full,
       ...(attachments.length > 0 ? { attachments } : {}),
       at: entry.ts,
@@ -171,6 +173,7 @@ function writtenBlocks(entry: ThreadEntry): MessageBlock[] {
   switch (entry.type) {
     case "user.message": {
       const { source, blocks } = entry.payload;
+      if (entry.payload.agent) return blocks;
       if (source === "parent") return [];
       const first = blocks.find((block) => block.kind === "text");
       // Older deliveries kept an app source, or followed their routine's prompt.

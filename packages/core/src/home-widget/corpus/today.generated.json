@@ -1,0 +1,255 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Today: design review 9:00, dentist 11:30, lunch with Sam 13:00, school pickup 16:00.",
+    "layout": {
+      "background": "card",
+      "tree": {
+        "type": "vstack",
+        "align": "leading",
+        "spacing": 8,
+        "padding": 16,
+        "width": "fill",
+        "height": "fill",
+        "frameAlign": "topLeading",
+        "children": [
+          {
+            "type": "text",
+            "value": "Thursday 12 March",
+            "size": 13,
+            "weight": "semibold",
+            "color": "muted"
+          },
+          {
+            "type": "steps",
+            "items": [
+              {
+                "time": "9:00",
+                "title": "Design review"
+              },
+              {
+                "time": "11:30",
+                "title": "Dentist"
+              },
+              {
+                "time": "13:00",
+                "title": "Lunch with Sam"
+              },
+              {
+                "time": "16:00",
+                "title": "School pickup"
+              }
+            ],
+            "current": 0
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Today: design review 9:00, dentist 11:30, lunch with Sam 13:00, school pickup 16:00.",
+        "background": "card",
+        "tree": {
+          "type": "vstack",
+          "align": "leading",
+          "spacing": 8,
+          "padding": 16,
+          "width": "fill",
+          "height": "fill",
+          "frameAlign": "topLeading",
+          "children": [
+            {
+              "size": 13,
+              "weight": "semibold",
+              "color": "muted",
+              "design": "default",
+              "tracking": 0,
+              "lines": 1,
+              "align": "leading",
+              "type": "text",
+              "value": "Thursday 12 March",
+              "frameAlign": "leading"
+            },
+            {
+              "type": "vstack",
+              "align": "leading",
+              "spacing": 9,
+              "children": [
+                {
+                  "type": "hstack",
+                  "spacing": 8,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "fill": "foreground",
+                      "width": 8,
+                      "height": 8,
+                      "accent": true,
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    },
+                    {
+                      "size": 13,
+                      "weight": "semibold",
+                      "color": "foreground",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "9:00",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 13,
+                      "weight": "semibold",
+                      "color": "foreground",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Design review",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "hstack",
+                  "spacing": 8,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "stroke": "muted",
+                      "strokeWidth": 1.5,
+                      "width": 7,
+                      "height": 7,
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    },
+                    {
+                      "size": 13,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "11:30",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 13,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Dentist",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "hstack",
+                  "spacing": 8,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "stroke": "muted",
+                      "strokeWidth": 1.5,
+                      "width": 7,
+                      "height": 7,
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    },
+                    {
+                      "size": 13,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "13:00",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 13,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Lunch with Sam",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                },
+                {
+                  "type": "hstack",
+                  "spacing": 8,
+                  "children": [
+                    {
+                      "type": "circle",
+                      "stroke": "muted",
+                      "strokeWidth": 1.5,
+                      "width": 7,
+                      "height": 7,
+                      "trim": [0, 1],
+                      "frameAlign": "center"
+                    },
+                    {
+                      "size": 13,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "16:00",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 13,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "School pickup",
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "align": "center",
+                  "frameAlign": "center"
+                }
+              ],
+              "frameAlign": "leading"
+            }
+          ]
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}

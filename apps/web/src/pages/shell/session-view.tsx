@@ -8,7 +8,7 @@ import {
   runDetails,
   unshownRunReport,
 } from "@tangow/core";
-import { Button, Dialog, DialogClose, DialogContent, DialogTitle } from "@tangow/ui-web";
+import { Button, cn, Dialog, DialogClose, DialogContent, DialogTitle } from "@tangow/ui-web";
 import { Check, Copy, X } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { RunFacts } from "../../components/RunFacts";
@@ -129,7 +129,14 @@ export function SessionView({
             {view.rows.map((row) => (
               <Fragment key={row.item.id}>
                 {row.marker ? <RowMarker marker={row.marker} /> : null}
-                <div className={row.firstOfGroup ? undefined : "-mt-2.75"}>
+                <div
+                  className={cn(
+                    !row.firstOfGroup && "-mt-2.75",
+                    row.item.kind === "message" &&
+                      row.item.role === "user" &&
+                      "flex flex-col items-end",
+                  )}
+                >
                   <ThreadRowBody
                     row={row}
                     context={rowContext}

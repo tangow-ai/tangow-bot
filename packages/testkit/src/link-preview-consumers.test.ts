@@ -100,6 +100,7 @@ describe("no consumer of a message's blocks repeats a preview's title (CA 12, CA
           },
           deploymentSettings: { findUnique: vi.fn(async () => null) },
           usageRecord: { create: vi.fn() },
+          run: { findMany: vi.fn(async () => []) },
         } as unknown as PrismaClient,
         sessionLog: {
           readTail: vi.fn(async () => conversation),

@@ -12,6 +12,8 @@ export type GroupableMessage = Pick<ThreadMessage, "role" | "blocks" | "replyToM
   /** The person who wrote a user message in a group; absent, the thread's own person. */
   authorId?: string;
   voice?: boolean;
+  /** The external agent that sent it for the person. */
+  agentName?: string;
 };
 
 /**
@@ -113,11 +115,15 @@ function continuesGroup(
   const bothUserNarration =
     isUserNarrationMessage(previous) &&
     isUserNarrationMessage(message) &&
-    previous.authorId === message.authorId;
+    previous.authorId === message.authorId &&
+    previous.agentName === message.agentName;
   if (!bothBotNarration && !bothUserNarration) return false;
 
   return withinGroupWindow(previous.createdAt, message.createdAt, windowMs);
 }
+
+/** A connected agent's message folds after this many displayed lines. */
+export const AGENT_FOLD_LINES = 5;
 
 /** What a message that hosts an image stack may hold: any other block draws a card of its own. */
 const STACK_HOST_BLOCK_KINDS: ReadonlySet<string> = new Set(["image", "text", "file"]);
@@ -147,7 +153,9 @@ export function continuesImageStack(
   const sameAuthor =
     message.role === "bot"
       ? previous.role === "bot" && message.botId != null && message.botId === previous.botId
-      : previous.role === "user" && previous.authorId === message.authorId;
+      : previous.role === "user" &&
+        previous.authorId === message.authorId &&
+        previous.agentName === message.agentName;
   return sameAuthor && withinGroupWindow(previous.createdAt, message.createdAt, windowMs);
 }
 
@@ -173,6 +181,7 @@ export function groupableItem(item: ThreadItem): GroupableMessage {
         createdAt: item.ts,
         replyToMessageId: item.replyTo?.entryId,
         authorId: item.authorId,
+        agentName: item.agent?.name,
       }
     : {
         role: "bot",

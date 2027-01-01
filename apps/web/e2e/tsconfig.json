@@ -25,6 +25,7 @@
     "helpers.ts",
     "integration-setup.spec.ts",
     "knowledge-panel.spec.ts",
+    "mcp-agent-oauth.spec.ts",
     "message-grouping.spec.ts",
     "message-hover-actions.spec.ts",
     "model-settings.spec.ts",

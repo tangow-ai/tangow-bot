@@ -45,6 +45,13 @@ describe("smartReplyConversation", () => {
     const rows = [
       person("e1", "Hi"),
       person("e2", "Hello all", "u-ana"),
+      {
+        item: {
+          ...person("agent", "Check the time").item,
+          source: "channel" as const,
+          agent: { name: "Relay" },
+        },
+      },
       bot("e3", photo),
       bot("e4", { kind: "ask", text: "**Ça te va ?** 👍" }),
     ];
@@ -53,9 +60,15 @@ describe("smartReplyConversation", () => {
     expect(conversation.entries.map(({ id, senderId, text }) => ({ id, senderId, text }))).toEqual([
       { id: "e1", senderId: "self", text: "Hi" },
       { id: "e2", senderId: "user:u-ana", text: "Hello all" },
+      { id: "agent", senderId: "agent:Relay", text: "Check the time" },
       { id: "e4", senderId: "bot:b1", text: "Ça te va ?" },
     ]);
-    expect(conversation.names).toEqual({ self: "Sam", "user:u-ana": "Ana", "bot:b1": "Manta Run" });
+    expect(conversation.names).toEqual({
+      self: "Sam",
+      "agent:Relay": "Relay",
+      "user:u-ana": "Ana",
+      "bot:b1": "Manta Run",
+    });
   });
 
   it("does not pass what the voice said alone for the bot's words", () => {

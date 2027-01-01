@@ -1,0 +1,253 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Épargne et progression vers l’objectif.",
+    "layout": {
+      "background": "card",
+      "tree": {
+        "type": "vstack",
+        "align": "leading",
+        "spacing": 8,
+        "padding": 16,
+        "width": "fill",
+        "height": "fill",
+        "children": [
+          {
+            "type": "hstack",
+            "children": [
+              {
+                "type": "text",
+                "value": "Mon épargne",
+                "size": 13,
+                "weight": "semibold",
+                "color": "muted"
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "text",
+                "value": "+3,2 % cette année",
+                "size": 13,
+                "weight": "semibold",
+                "color": "success",
+                "private": true
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "value": "18 240 €",
+            "size": 34,
+            "weight": "bold",
+            "design": "rounded",
+            "color": "foreground",
+            "private": true,
+            "accent": true
+          },
+          {
+            "type": "progress",
+            "value": 0.73,
+            "private": true
+          },
+          {
+            "type": "hstack",
+            "children": [
+              {
+                "type": "text",
+                "value": "73 % de 25 000 €",
+                "size": 13,
+                "color": "muted",
+                "private": true
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "text",
+                "value": "reste 6 760 €",
+                "size": 13,
+                "color": "muted",
+                "private": true
+              }
+            ]
+          },
+          {
+            "type": "spacer"
+          },
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "icon",
+                "name": "calendar",
+                "size": 13,
+                "color": "muted"
+              },
+              {
+                "type": "text",
+                "value": "200 € versés le 5 du mois",
+                "size": 13,
+                "color": "foreground",
+                "private": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Épargne et progression vers l’objectif.",
+        "background": "card",
+        "tree": {
+          "type": "vstack",
+          "align": "leading",
+          "spacing": 8,
+          "padding": 16,
+          "width": "fill",
+          "height": "fill",
+          "children": [
+            {
+              "type": "hstack",
+              "children": [
+                {
+                  "size": 13,
+                  "weight": "semibold",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Mon épargne",
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 13,
+                  "weight": "semibold",
+                  "color": "success",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "+3,2 % cette année",
+                  "private": true,
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "spacing": 0,
+              "frameAlign": "center"
+            },
+            {
+              "size": 34,
+              "weight": "bold",
+              "color": "foreground",
+              "design": "rounded",
+              "tracking": 0,
+              "lines": 1,
+              "align": "leading",
+              "type": "text",
+              "value": "18 240 €",
+              "private": true,
+              "accent": true,
+              "frameAlign": "leading"
+            },
+            {
+              "type": "progress",
+              "value": 0.73,
+              "private": true,
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "children": [
+                {
+                  "size": 13,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "73 % de 25 000 €",
+                  "private": true,
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "spacer",
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 13,
+                  "weight": "regular",
+                  "color": "muted",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "reste 6 760 €",
+                  "private": true,
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "spacing": 0,
+              "frameAlign": "center"
+            },
+            {
+              "type": "spacer",
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "spacing": 6,
+              "children": [
+                {
+                  "type": "path",
+                  "width": 13,
+                  "height": 13,
+                  "viewBox": [24, 24],
+                  "d": "M8 2V5 M16 2V5 M5 3H19C20.105 3 21 3.895 21 5V19C21 20.105 20.105 21 19 21H5C3.895 21 3 20.105 3 19V5C3 3.895 3.895 3 5 3Z M3 9H21",
+                  "stroke": "muted",
+                  "strokeWidth": 1.0833333333333333,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 13,
+                  "weight": "regular",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "200 € versés le 5 du mois",
+                  "private": true,
+                  "frameAlign": "leading"
+                }
+              ],
+              "align": "center",
+              "frameAlign": "center"
+            }
+          ],
+          "frameAlign": "leading"
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}

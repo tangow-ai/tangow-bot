@@ -1,0 +1,18 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Départ",
+    "layout": {
+      "tree": {
+        "type": "path",
+        "d": "M0 0 C2 5 4 5"
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "errors": [
+      "layout.tree.d: Start with M x y. Use M/L (2 numbers), H/V (1), C (6), Q (4) or Z (0), coordinates within ±10000."
+    ]
+  }
+}

@@ -283,6 +283,7 @@ const TranscriptRow = memo(function TranscriptRow({
           <UserMessageActions
             message={message}
             previewMessageId={row.previewMessageId}
+            onReply={onReply}
             onEdit={onEdit}
           />
         ) : null}

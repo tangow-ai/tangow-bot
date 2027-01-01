@@ -286,11 +286,11 @@ export async function appendSessionEntryInTransaction(
       ? Prisma.sql`, ${insertFeedEvent(newFeed, at, Prisma.sql`FROM e`)}`
       : Prisma.empty;
   // A run writes nothing once cancelled, and nothing of its own once it finished in this session.
-  // The skills it learnt are written for it once it ended, however it ended. The checks read a
+  // The lines about its changes are written for it once it ended, however it ended. The checks read a
   // snapshot taken after the session lock, so they see a cancel or a finish that committed while
   // this append waited.
   const runScoped = /^(run|assistant|tool)\./.test(entry.type);
-  const afterTheRun = entry.type === "skill.learnt";
+  const afterTheRun = entry.type === "skill.learnt" || entry.type === "home_widget.deleted";
   const written = await tx.$queryRaw<Array<{ fed: boolean }>>`
     WITH e AS (
       INSERT INTO session_entries (id, "sessionId", seq, "parentId", type, payload, "botId", "runId", "createdAt")
@@ -490,15 +490,19 @@ export async function threadEventSeq(
   return nextEventSeq - 1;
 }
 
-/** The entry of a thread's main session that carries this clientNonce. */
+/** Grant-scoped agent requests can be retried after the person changes their primary bot. */
 export async function threadEntryByNonce(
   prisma: PrismaClient | Prisma.TransactionClient,
-  threadId: string,
+  scope: string | { userId: string },
   clientNonce: string,
 ): Promise<SessionEntry | undefined> {
+  const thread =
+    typeof scope === "string"
+      ? Prisma.sql`t.id = ${scope}`
+      : Prisma.sql`t."userId" = ${scope.userId} AND e.payload -> 'agent' IS NOT NULL`;
   const [row] = await prisma.$queryRaw<SessionEntryRow[]>`
     SELECT e.* FROM session_entries e JOIN threads t ON t."sessionId" = e."sessionId"
-    WHERE t.id = ${threadId} AND e.payload ->> 'clientNonce' = ${clientNonce}`;
+    WHERE ${thread} AND e.payload ->> 'clientNonce' = ${clientNonce}`;
   return row && sessionEntryFromRow(row);
 }
 
