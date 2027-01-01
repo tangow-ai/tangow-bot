@@ -1,0 +1,7 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {},
+  "expected": {
+    "errors": ["layout: Provide a layout with a tree or null to clear the widget."]
+  }
+}

@@ -92,6 +92,7 @@ import {
   AskDraftEdits,
   ProductEventSchema,
 } from "./events.js";
+import { HomeWidgetFrame } from "./home-widget.js";
 import { Id, IsoDate, MemoryScope } from "./ids.js";
 import {
   IntegrationProviderConfigSchema,
@@ -225,6 +226,19 @@ const HarnessAuthStateSchema = z.discriminatedUnion("status", [
 ]);
 export type HarnessAuthAction = z.infer<typeof HarnessAuthActionSchema>;
 export type HarnessAuthState = z.infer<typeof HarnessAuthStateSchema>;
+
+// Keep the recursive drawing schema out of the router's generated declaration.
+const homeWidgetFrames: z.ZodType<HomeWidgetFrame[]> = z.array(HomeWidgetFrame);
+
+const widgetPrimaryBot = z
+  .object({
+    botId: Id,
+    spaceId: Id,
+    threadId: Id,
+    avatarCharacter: z.string().nullable(),
+  })
+  .nullable()
+  .optional();
 
 export const appContract = {
   // Mobile 2026.11.0 and earlier ask this before every send and block on a 404. Remove once they are gone.
@@ -1064,6 +1078,40 @@ export const appContract = {
   },
   export: {
     bot: oc.input(botId).output(ExportManifestSchema),
+  },
+  homeWidget: {
+    list: oc.output(
+      z.object({
+        primaryBotName: z.string().nullable(),
+        widgets: z.array(z.object({ id: Id, title: z.string(), botName: z.string().nullable() })),
+      }),
+    ),
+    // Send the format the phone can render. Reuse a cached timeline only on explicit unchanged.
+    get: oc
+      .input(
+        z.object({ format: z.int().positive(), id: Id.optional(), knownVersionId: Id.optional() }),
+      )
+      .output(
+        z.union([
+          z.object({
+            format: z.int(),
+            versionId: Id,
+            unchanged: z.literal(true),
+            primaryBot: widgetPrimaryBot,
+          }),
+          z.object({
+            format: z.int(),
+            versionId: Id.nullable(),
+            frames: homeWidgetFrames,
+            primaryBot: widgetPrimaryBot,
+            setAt: IsoDate.nullable(),
+            expiresAt: IsoDate.nullable(),
+            threadId: Id.nullable(),
+            botId: Id.nullable(),
+            spaceId: Id.nullable(),
+          }),
+        ]),
+      ),
   },
   notifications: {
     registerPush: oc

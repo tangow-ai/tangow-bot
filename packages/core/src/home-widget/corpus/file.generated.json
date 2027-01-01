@@ -1,0 +1,235 @@
+{
+  "now": "2026-03-12T08:00:00.000Z",
+  "input": {
+    "summary": "Retrait prêt au comptoir B avant 19 h.",
+    "layout": {
+      "background": "card",
+      "tree": {
+        "type": "vstack",
+        "align": "leading",
+        "spacing": 6,
+        "padding": 16,
+        "width": "fill",
+        "height": "fill",
+        "frameAlign": "topLeading",
+        "children": [
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "align": "center",
+            "children": [
+              {
+                "type": "icon",
+                "name": "shopping-bag",
+                "size": 15,
+                "color": "success",
+                "accent": true
+              },
+              {
+                "type": "text",
+                "value": "Click and collect prêt",
+                "size": 15,
+                "weight": "semibold",
+                "color": "foreground"
+              }
+            ]
+          },
+          {
+            "type": "spacer"
+          },
+          {
+            "type": "text",
+            "value": "N° de retrait",
+            "size": 13,
+            "color": "muted"
+          },
+          {
+            "type": "text",
+            "value": "8841",
+            "size": 46,
+            "weight": "bold",
+            "design": "rounded",
+            "color": "foreground",
+            "private": true
+          },
+          {
+            "type": "spacer"
+          },
+          {
+            "type": "facts",
+            "items": [
+              {
+                "label": "Comptoir",
+                "value": "B"
+              },
+              {
+                "label": "Avant",
+                "value": "19 h"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expires_at": "2026-03-12T23:59:00.000Z"
+  },
+  "expected": {
+    "frames": [
+      {
+        "at": "2026-03-12T08:00:00.000Z",
+        "summary": "Retrait prêt au comptoir B avant 19 h.",
+        "background": "card",
+        "tree": {
+          "type": "vstack",
+          "align": "leading",
+          "spacing": 6,
+          "padding": 16,
+          "width": "fill",
+          "height": "fill",
+          "frameAlign": "topLeading",
+          "children": [
+            {
+              "type": "hstack",
+              "spacing": 6,
+              "align": "center",
+              "children": [
+                {
+                  "type": "path",
+                  "accent": true,
+                  "width": 15,
+                  "height": 15,
+                  "viewBox": [24, 24],
+                  "d": "M16 10C16 12.209 14.209 14 12 14 9.791 14 8 12.209 8 10 M3.103 6.034H20.897 M3.4 5.467C3.14 5.813 3 6.234 3 6.667V20C3 21.105 3.895 22 5 22H19C20.105 22 21 21.105 21 20V6.667C21 6.234 20.86 5.813 20.6 5.467L18.6 2.8C18.222 2.296 17.63 2 17 2H7C6.37 2 5.778 2.296 5.4 2.8Z",
+                  "stroke": "success",
+                  "strokeWidth": 1.25,
+                  "frameAlign": "center"
+                },
+                {
+                  "size": 15,
+                  "weight": "semibold",
+                  "color": "foreground",
+                  "design": "default",
+                  "tracking": 0,
+                  "lines": 1,
+                  "align": "leading",
+                  "type": "text",
+                  "value": "Click and collect prêt",
+                  "frameAlign": "leading"
+                }
+              ],
+              "frameAlign": "center"
+            },
+            {
+              "type": "spacer",
+              "frameAlign": "center"
+            },
+            {
+              "size": 13,
+              "weight": "regular",
+              "color": "muted",
+              "design": "default",
+              "tracking": 0,
+              "lines": 1,
+              "align": "leading",
+              "type": "text",
+              "value": "N° de retrait",
+              "frameAlign": "leading"
+            },
+            {
+              "size": 46,
+              "weight": "bold",
+              "color": "foreground",
+              "design": "rounded",
+              "tracking": 0,
+              "lines": 1,
+              "align": "leading",
+              "type": "text",
+              "value": "8841",
+              "private": true,
+              "frameAlign": "leading"
+            },
+            {
+              "type": "spacer",
+              "frameAlign": "center"
+            },
+            {
+              "type": "hstack",
+              "align": "top",
+              "spacing": 24,
+              "children": [
+                {
+                  "type": "vstack",
+                  "align": "leading",
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "size": 12,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Comptoir",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 17,
+                      "weight": "semibold",
+                      "color": "foreground",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "B",
+                      "private": false,
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "frameAlign": "leading"
+                },
+                {
+                  "type": "vstack",
+                  "align": "leading",
+                  "spacing": 2,
+                  "children": [
+                    {
+                      "size": 12,
+                      "weight": "regular",
+                      "color": "muted",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "Avant",
+                      "frameAlign": "leading"
+                    },
+                    {
+                      "size": 17,
+                      "weight": "semibold",
+                      "color": "foreground",
+                      "design": "default",
+                      "tracking": 0,
+                      "lines": 1,
+                      "align": "leading",
+                      "type": "text",
+                      "value": "19 h",
+                      "private": false,
+                      "frameAlign": "leading"
+                    }
+                  ],
+                  "frameAlign": "leading"
+                }
+              ],
+              "frameAlign": "center"
+            }
+          ]
+        }
+      }
+    ],
+    "expiresAt": "2026-03-12T23:59:00.000Z"
+  }
+}

@@ -1,8 +1,7 @@
-import * as SecureStore from "expo-secure-store";
 import { resetBotPage } from "./bot-page-state";
 import { stopLiveNotifications } from "./live-notifications";
-
-const SESSION_KEY = "tangow.session_token";
+import { SESSION_KEY } from "./session-keys";
+import * as SecureStore from "./session-store";
 
 /** In-memory gate so a failed SecureStore wipe cannot keep sending the old bearer. */
 let sessionInvalidated = false;
@@ -17,6 +16,7 @@ export async function saveSessionToken(token: string) {
   await SecureStore.setItemAsync(SESSION_KEY, token);
   sessionInvalidated = false;
   sessionFallback = undefined;
+  SecureStore.reloadHomeWidget();
 }
 
 /** Clears the session. Returns false only when SecureStore could neither delete nor overwrite. */
@@ -39,6 +39,8 @@ export async function clearSessionToken(): Promise<boolean> {
       sessionFallback = undefined;
       return false;
     }
+  } finally {
+    SecureStore.reloadHomeWidget();
   }
 }
 
