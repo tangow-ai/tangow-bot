@@ -367,6 +367,20 @@ describe("voice mode", () => {
       expect(markBotRead).not.toHaveBeenCalled();
     });
 
+    it("but not a reply that came during the pause, which the resumed voice never says", async () => {
+      const opened = await leave();
+      await act(async () => opened.onEnd({ reason: "lost" }));
+      await show({ unread: true });
+      await act(async () => voice.live?.resume());
+      const resumed: Opened = live.open.mock.lastCall?.[0];
+      await act(async () => resumed.onReady());
+      expect(voice.live?.phase).toBe("on");
+      expect(markBotRead).not.toHaveBeenCalled();
+      await show({ unread: false });
+      await show({ unread: true });
+      expect(markBotRead).toHaveBeenCalledExactlyOnceWith("A", "space");
+    });
+
     it("but not when the person marked it unread by hand", async () => {
       manuallyUnread.current.add("A");
       await leave({ unread: true });

@@ -51,10 +51,13 @@ export function useVoice({
   const detachedRef = useRef(detached);
   detachedRef.current = detached;
   const waiting = detached && ownThreadCards(spaces, liveBot.id).length > 0;
+  /** Something came while the voice was opening or paused: a resumed voice never says it. */
+  const unheard = useRef(false);
   function markReadWhileOn(bot: SpaceBot | undefined) {
-    if (!detached || mode.kind !== "live" || mode.phase !== "on") return;
-    if (!bot?.unread || manuallyUnread.current.has(bot.id)) return;
-    void markBotRead(bot.id, bot.spaceId).catch(() => undefined);
+    if (!bot?.unread) unheard.current = false;
+    else if (mode.kind !== "live" || mode.phase !== "on") unheard.current = true;
+    else if (detached && !unheard.current && !manuallyUnread.current.has(bot.id))
+      void markBotRead(bot.id, bot.spaceId).catch(() => undefined);
   }
   const markReadWhileOnRef = useRef(markReadWhileOn);
   markReadWhileOnRef.current = markReadWhileOn;
