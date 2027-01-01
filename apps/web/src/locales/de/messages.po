@@ -18,6 +18,10 @@ msgstr ""
 msgid "Black belt in to-do lists."
 msgstr "Schwarzer Gürtel in To-do-Listen."
 
+#: src/components/CrashScreen.tsx:33
+msgid "Reload"
+msgstr "Neu laden"
+
 #: src/lib/use-model-oauth-signin.ts
 msgid "Connected, but could not refresh"
 msgstr "Verbunden, aber die Ansicht konnte nicht aktualisiert werden"
@@ -129,6 +133,10 @@ msgstr "Füge den Befehl in ein Terminal ein. Im Browser kannst du dann die Bere
 #: ../../packages/chat-ui/src/external-agents.ts:45
 msgid "Read your memory"
 msgstr "Deine Erinnerungen lesen"
+
+#: src/components/CrashScreen.tsx:25
+msgid "Yikes, this screen just crashed"
+msgstr "Na super, die Anzeige ist abgestürzt"
 
 #. js-lingui-explicit-id
 #: ../../packages/chat-ui/src/external-agents.ts:46

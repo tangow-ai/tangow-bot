@@ -983,6 +983,8 @@ export const ZH_MESSAGES: Record<string, string> = {
   Subject: "主题",
   To: "收件人",
   "Try again": "重试",
+  "Yikes, this screen just crashed": "翻车了，页面崩了",
+  Reload: "重新加载",
   Undo: "撤销",
   "{app} is disconnected.": "{app} 已断开连接。",
   "Remove {address}": "移除 {address}",

@@ -29,6 +29,7 @@ How to write an entry:
 
 #### Fixed
 
+- On web, desktop, iPhone and Android, when a screen crashes, a clear line in your language and a Reload button take its place instead of a blank page or an app that closes.
 - On your phone, a notification about a run that failed now says what went wrong in one clear sentence instead of a technical error, and a bot whose helper bot fails gets the cause in plain words, so it no longer repeats the technical text to you.
 - On iOS 26, messages stay readable in light and dark mode even when the thread scrolls under the transparent header.
 - On web and desktop, when something can’t be saved, loaded or connected, you now read a plain sentence in your language instead of a technical error; debug mode adds the original error after the sentence.

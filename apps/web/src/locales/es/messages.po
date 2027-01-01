@@ -18,6 +18,10 @@ msgstr ""
 msgid "Black belt in to-do lists."
 msgstr "Cinturón negro en listas de tareas."
 
+#: src/components/CrashScreen.tsx:33
+msgid "Reload"
+msgstr "Recargar"
+
 #: src/lib/use-model-oauth-signin.ts
 msgid "Connected, but could not refresh"
 msgstr "Conectado, pero no se pudo actualizar"
@@ -129,6 +133,10 @@ msgstr "Pega el comando en una terminal. Se abrirá el navegador para que elijas
 #: ../../packages/chat-ui/src/external-agents.ts:45
 msgid "Read your memory"
 msgstr "Consultar tu memoria"
+
+#: src/components/CrashScreen.tsx:25
+msgid "Yikes, this screen just crashed"
+msgstr "No puede ser, la app se colgó"
 
 #. js-lingui-explicit-id
 #: ../../packages/chat-ui/src/external-agents.ts:46

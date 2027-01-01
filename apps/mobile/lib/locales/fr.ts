@@ -743,6 +743,8 @@ export const FR_MESSAGES: Record<string, string> = {
   "{app} is disconnected.": "{app} est déconnecté.",
   "Reconnect {app}": "Reconnecter {app}",
   "Try again": "Réessayer",
+  "Yikes, this screen just crashed": "Oh la boulette, l'affichage a planté",
+  Reload: "Recharger",
   From: "De",
   "Remove {address}": "Retirer {address}",
   "to {recipient}": "à {recipient}",

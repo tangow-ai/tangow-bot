@@ -18,6 +18,10 @@ msgstr ""
 msgid "Black belt in to-do lists."
 msgstr "Чёрный пояс по спискам дел."
 
+#: src/components/CrashScreen.tsx:33
+msgid "Reload"
+msgstr "Перезагрузить"
+
 #: src/lib/use-model-oauth-signin.ts
 msgid "Connected, but could not refresh"
 msgstr "Подключено, но обновить не удалось"
@@ -129,6 +133,10 @@ msgstr "Вставьте команду в терминал. В открывше
 #: ../../packages/chat-ui/src/external-agents.ts:45
 msgid "Read your memory"
 msgstr "Читать вашу память"
+
+#: src/components/CrashScreen.tsx:25
+msgid "Yikes, this screen just crashed"
+msgstr "Вот это поворот, приложение сломалось"
 
 #. js-lingui-explicit-id
 #: ../../packages/chat-ui/src/external-agents.ts:46
