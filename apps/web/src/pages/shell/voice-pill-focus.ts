@@ -1,8 +1,10 @@
 let wasInPill = false;
+let pressed = false;
 let leftForPill: HTMLElement | null = null;
 
 function noteFocus({ type, target }: Event) {
   wasInPill = target instanceof Element && target.closest(".rk-voice-pill") !== null;
+  if (type === "pointerdown") pressed = wasInPill;
   if (wasInPill || type !== "focusin" || !(target instanceof HTMLElement)) return;
   if (!target.closest('[role="dialog"], [role="alertdialog"], [aria-hidden="true"]'))
     leftForPill = target;
@@ -10,6 +12,7 @@ function noteFocus({ type, target }: Event) {
 if (typeof document !== "undefined") {
   document.addEventListener("focusin", noteFocus);
   document.addEventListener("pointerdown", noteFocus, true);
+  document.addEventListener("keydown", () => (pressed = false), true);
 }
 
 const isFocusLost = () => document.activeElement === document.body;
@@ -34,6 +37,9 @@ export function focusPillIfLost(element: HTMLElement | null) {
     pill.removeAttribute("tabindex");
   };
 }
+
+/** A finger or a mouse used the pill: a focus given to a field then would raise the keyboard. */
+export const wasPillPressed = () => pressed;
 
 /** Back to what the person left for the pill. False when that is gone, or cannot take the focus. */
 export function focusWhatPillTook() {

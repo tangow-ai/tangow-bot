@@ -15,7 +15,7 @@ import { botIdOf } from "../../lib/thread-items";
 import { speaker } from "../../lib/tts";
 import type { Roster } from "./use-roster";
 import { isWorking } from "./use-thread-view";
-import { focusWhatPillTook } from "./voice-pill-focus";
+import { focusWhatPillTook, wasPillPressed } from "./voice-pill-focus";
 
 type VoiceBot = { id: string; spaceId: string };
 
@@ -233,7 +233,7 @@ export function useVoice({
     if (!focusOwed.current || (covered && !lost)) return;
     focusOwed.current = false;
     if (!lost || hidden) return;
-    if (!conversationShown.current && (focusWhatPillTook() || away)) return;
+    if (!conversationShown.current && (wasPillPressed() || focusWhatPillTook() || away)) return;
     composerFocusRef.current?.focus();
   }, [mode.kind, covered]);
   useEffect(() => {

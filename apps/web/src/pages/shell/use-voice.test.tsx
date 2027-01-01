@@ -539,11 +539,12 @@ describe("voice mode", () => {
     };
     afterEach(() => document.body.replaceChildren());
 
-    async function endFromPill(change: Partial<Props>, dialog?: HTMLElement) {
+    async function endFromPill(change: Partial<Props>, dialog?: HTMLElement, press = false) {
       await show();
       await start();
       await show(change);
       const end = add('<div class="rk-voice-pill"><button></button></div>');
+      if (press) end.dispatchEvent(new Event("pointerdown", { bubbles: true }));
       end.focus();
       if (dialog) dialog.focus();
       end.remove();
@@ -555,6 +556,17 @@ describe("voice mode", () => {
       left.focus();
       await endFromPill({ away: true });
       expect(document.activeElement).toBe(left);
+    });
+
+    it("focuses nothing when a finger ended it, whatever conversation is shown", async () => {
+      const composer = vi.fn();
+      const left = add("<button></button>");
+      left.focus();
+      voice.composerFocusRef.current = { focus: composer };
+      await endFromPill({ inGroup: true }, undefined, true);
+      expect(document.activeElement).toBe(document.body);
+      expect(composer).not.toHaveBeenCalled();
+      await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" })));
     });
 
     it("waits for the dialog that holds the focus to close", async () => {
