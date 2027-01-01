@@ -330,6 +330,7 @@ export function voiceLoop(
       const arrival = arrivals++;
       const first = !requested.has(event.turnId) && (announced?.heard ?? event.turnId);
       const card = announced?.said && first === event.turnId ? announced : undefined;
+      const previous = announced;
       announced = undefined;
       requested.add(event.turnId);
       if (event.turnId === dropped) return session.answer(event.id, withheld);
@@ -379,7 +380,14 @@ export function voiceLoop(
       if ("waiting" in sent) {
         const waits = await latestRunAsk(prisma, sent.runId);
         const beforePause = await lastMessage(sent.runId);
-        await answer(referral(waits?.block), waits && { ...waits, beforePause });
+        const known = previous?.entryId === waits?.entryId ? previous : undefined;
+        if (known?.said) known.heard ??= event.turnId;
+        getLogger().info("live voice request refused by a waiting card", {
+          card: sent.waiting,
+          said: !!known?.said,
+          afterAnotherSentence: !!known?.heard && known.heard !== event.turnId,
+        });
+        await answer(referral(waits?.block), waits && { ...known, ...waits, beforePause });
       } else if (runId) {
         track(
           runId,

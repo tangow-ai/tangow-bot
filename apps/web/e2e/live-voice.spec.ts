@@ -12,7 +12,9 @@ import {
 import {
   answerScriptedVoice,
   botIsHeard,
+  endLiveVoice,
   hear,
+  holdVoiceStream,
   liveVoice,
   providerReceived,
   providerSends,
@@ -20,7 +22,7 @@ import {
   TEST_MICROPHONE,
 } from "./live-voice-peer";
 import { expect, test } from "./test";
-import { at, showThread } from "./thread-log";
+import { at, finishedRuns, showThread, threadEntries } from "./thread-log";
 
 function picture(width: number, height: number) {
   const tall = height > width;
@@ -1563,4 +1565,79 @@ test("the first voice says where it goes, until the bot's first reply", async ({
   await expectNoticePlaced(page, notice, "long thread");
   await captureBothThemes(page, testInfo, "voice-notice-long-thread");
   expect(sent.filter((body) => /go through|passent par/.test(body))).toEqual([]);
+});
+
+test("the conversation says why the voice stopped by itself, until the next message", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  await holdVoiceStream(page);
+  await signUpWithVoice(page);
+  const [chief] = await rpc<Bot[]>(page, "bots/list", undefined);
+  await createNamedBot(page, "Ana");
+  const disc = page.getByTestId("open-voice");
+  const resume = page.getByTestId("voice-pill").getByRole("button", { name: "Resume" });
+  const line = page.getByTestId("voice-line");
+  const announced = page.getByRole("status").filter({ hasText: /Voice stopped|La voix/ });
+  const limit = "Voice stopped after 30 minutes.";
+  const connected = () =>
+    expect.poll(async () => (await liveVoice(page)).connection).toBe("connected");
+
+  await page.goto(`/app/${chief!.id}`);
+  await page.getByPlaceholder(`Message ${chief!.name}`).fill("Water the ferns");
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(async () => finishedRuns(await threadEntries(page, { botId: chief!.id })).length, {
+      timeout: 30_000,
+    })
+    .toBe(1);
+
+  for (const [locale, name, reason, text] of [
+    ["fr", "Dan", "idle", "La voix s'est arrêtée après 2 minutes sans parole."],
+    ["fr", "Maximilien de la Tour", "limit", "La voix s'est arrêtée après 30 minutes."],
+    ["en", "Dan", "idle", "Voice stopped after 2 minutes without speech."],
+    ["en", "Dan", "limit", limit],
+  ] as const) {
+    await rpc(page, "bots/update", { botId: chief!.id, name });
+    await page.evaluate((value) => localStorage.setItem("tangow.uiLocale", value), locale);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.reload();
+    await expect(disc).toBeVisible();
+    await expect(line).toHaveCount(0);
+    await disc.click();
+    await connected();
+    await endLiveVoice(page, reason);
+    await expect(line).toHaveText(text);
+    await expect(announced).toHaveText(text);
+    const shot = `voice-stopped-${reason}-${locale}${name === "Dan" ? "" : "-long-name"}`;
+    await expectNoticePlaced(page, line, shot);
+    await captureSettled(page, testInfo, shot);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectNoticePlaced(page, line, `${shot}, phone`);
+    await captureSettled(page, testInfo, `${shot}-phone`);
+  }
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await resume.click();
+  await expect(line).toHaveCount(0);
+  await expect(announced).toHaveCount(0);
+  await connected();
+  await page.locator("aside").first().getByRole("button", { name: "Ana" }).click();
+  await expect(page.getByPlaceholder("Message Ana")).toBeVisible();
+  await openUserSettings(page);
+  await endLiveVoice(page, "limit");
+  await expect(announced).toHaveText(limit);
+  await page.keyboard.press("Escape");
+  await expect(line).toHaveCount(0);
+  await page.goBack();
+  await expect(line).toHaveText(limit);
+  await captureSettled(page, testInfo, "voice-stopped-back");
+
+  await page.getByPlaceholder("Message Dan").fill("Water them again");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("message-user-bubble").last()).toHaveText("Water them again");
+  await expect(line).toHaveCount(0);
+  await expect(announced).toHaveCount(0);
+  await expect(resume).toBeVisible();
+  await captureSettled(page, testInfo, "voice-stopped-message-sent");
 });
