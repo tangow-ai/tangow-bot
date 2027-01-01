@@ -47,7 +47,7 @@ The adapter ignores the text that the model writes in the call. The model rewrot
 
 A call with no new finished sentence is not a request. This keeps the barrier of the request loop: a poisoned text that makes the voice call the tool sends nothing.
 
-Every call must get an answer. In one trial, one call was left unanswered. The voice then made no call for the next six requests, and only said that it was working on them (measured in one session). The adapter therefore answers such a call itself, with "There was no new request." What the voice says after that answer is unknown.
+Every call must get an answer. In one trial, one call was left unanswered. The voice then made no call for the next six requests, and only said that it was working on them (measured in one session). The adapter therefore answers such a call itself, with "There is nothing else to pass on." What the voice says after that answer is unknown.
 
 The request loop in `voice-loop.ts` has the same duty. Section 6 says how slice 4b meets it.
 
@@ -81,7 +81,11 @@ The waiting phrase is dropped at the call, finished or not. If the request is th
 
 A request takes the last sentence whose transcript has ended since the previous call or `idle`. Its `turnId` and its text are those of that sentence.
 
-An earlier sentence keeps its own turn. The request loop writes it in the thread just before the request, as it does for OpenAI. The cost: the bot reads the earlier sentence as history and not in its prompt, and a run that is already working does not see it.
+The voice makes no call while another call waits for its answer. When the first call is answered, the pending calls arrive together (measured in one session). The adapter gives the last sentence to the first of them, and the others get the fixed answer. Two sentences said without a pause can also get one call, which takes the last one (measured in one session).
+
+The request loop therefore sends more than that sentence. Before it, the request carries each sentence that ended after an earlier request was sent and before its final answer, one per line, in the order spoken. A sentence that ends after that final answer is carried too, as long as an earlier carried sentence still waits for its call, so the order spoken is kept. A result, a card, a refusal and a failure are final answers. "Added to the work in progress. The result will follow." is not. This holds for any session with a `relay`. A sentence is carried once: if the send fails or a card refuses it, the sentence goes to the thread as history. Words dropped for a secret are never carried.
+
+Any other earlier sentence keeps its own turn. The request loop writes it in the thread just before the request, as it does for OpenAI. The cost: the bot reads that sentence as history and not in its prompt, and a run that is already working does not see it.
 
 A call made while the person's only new sentence is still open gets the fixed answer. The words are written in the thread when the sentence ends, but the bot does not act on them. If an earlier sentence has finished, the call takes that one, even when it was meant for the open one.
 
@@ -105,7 +109,8 @@ In 9 recorded interruptions, `idle` never came between the person's next sentenc
 
 ### Limits
 
-- **A request that is still open.** The provider sends no `idle` until it has its answer. What the voice answers alone meanwhile is written late, and can carry the bot's answer as its reply. If the voice then makes a call by itself, that small talk can be sent as a request. It holds only the person's own words.
+- **A request that is still open.** The provider sends no `idle` until it has its answer. What the voice answers alone meanwhile is written late, and can carry the bot's answer as its reply. The next request carries that small talk if the thread does not have it yet. If the voice makes a call by itself, the small talk can be sent alone. It holds only the person's own words.
+- **Sentences that are not carried.** The loop decides when it reads a sentence, and it reads nothing during a send. Sentences said during a slow send that then fails or meets a card are read after the final answer, so they go to the thread as history. Past 20,000 characters, the held sentences also go to the thread as history.
 - **A transcript that starts before the previous one stops.** The adapter keeps one open transcript per speaker, so the first sentence is lost. No trial showed it.
 - **A session that ends during a sentence.** The words of a sentence that is still open are lost.
 - **A session that the app or the server ends during a slow send.** The request loop stops reading, so sentences that finished meanwhile are lost. This is true of OpenAI too.
@@ -340,10 +345,10 @@ It runs after slice 6, on the web app, with a microphone, a Gemini key and no Ch
 4. **A result during speech (CA17).** Ask for something that takes about 20 seconds. Start a long sentence just before the result arrives. The voice must say the result when the person stops, and must not cut in.
 5. **A card during speech (CA19).** Ask for something that opens a question or an approval, then ask a general question whose answer is long. The card must open while the voice answers. The voice must finish its sentence, then say what waits on the screen.
 6. **A quick "no".** Repeat scenario 5 and say "no" before the voice speaks of the card. The card must stay open.
-7. **A second request during a run.** Ask for a long task, then for an addition. The second call gets "Added to the work in progress. The result will follow." Note what the voice says, and whether it makes the second call at all. Then ask for a third thing: the voice must still make a call.
+7. **Requests during a run.** Ask for a long task, then for two other things. No call is expected before the result. After it, both requests must reach the bot in one message. Then ask for one more thing: the voice must still make a call.
 8. **A secret.** Open a card that asks for a password. The microphone must be off. Close the card and speak again: the next request must work. The sentence "The message was not sent, because it may contain a secret." needs a modified app, so this trial does not replay it.
-9. **A call without new words.** Stay silent after an answer. If the voice makes a call by itself, it gets "There was no new request." Note what it says.
-10. **`idle` after an interruption.** Cut the voice off and make a request in the same breath. Do it five times. Each request must reach the bot. Note whether `idle` came between the sentence and its call: the call would then get "There was no new request."
+9. **A call without new words.** Stay silent after an answer. If the voice makes a call by itself, it gets "There is nothing else to pass on." Note what it says.
+10. **`idle` after an interruption.** Cut the voice off and make a request in the same breath. Do it five times. Each request must reach the bot. Note whether `idle` came between the sentence and its call: the call would then get "There is nothing else to pass on."
 11. **Two sentences.** Say two sentences with a short pause, then wait. Both must be in the thread, once each, and the bot must answer the second.
 12. **The end.** End the voice in the middle of an answer, then open it again. Then reload the page during a voice, and open it again.
 

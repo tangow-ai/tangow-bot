@@ -171,7 +171,7 @@ it("carries a spoken request up to the bot and its answer down to the app, in or
     await appendRunFinishedInTransaction(tx, run.id, { status: "completed" });
   });
   for (const [call_id, answer] of [
-    ["c2", "There was no new request."],
+    ["c2", "There is nothing else to pass on."],
     ["c1", "All done."],
   ]) {
     const event = (await stream.next()).value as LiveVoiceStreamEvent;
