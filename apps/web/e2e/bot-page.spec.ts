@@ -53,9 +53,9 @@ for (const theme of ["light", "dark"] as const) {
         await expect(page.getByRole("dialog")).toBeVisible();
       }
       await captureScreenshot(page, testInfo, `bot-page-${state.name}-${theme}`);
-      if (state.name === "activity") {
+      if (state.name === "activity" || state.name === "routines") {
         await page.setViewportSize({ width: 390, height: 844 });
-        await captureScreenshot(page, testInfo, `bot-page-activity-phone-${theme}`);
+        await captureScreenshot(page, testInfo, `bot-page-${state.name}-phone-${theme}`);
       }
     });
   }

@@ -723,9 +723,21 @@ export async function openRoutineSessionInTransaction(
 }
 
 /**
+ * Whether a routine answers its person alone: one they wrote or a wake, never one whose words came
+ * from elsewhere.
+ */
+export function routineReadsWakes(routine: {
+  internal: string | null;
+  untrustedPrompt: boolean;
+}): boolean {
+  return routine.internal !== null || !routine.untrustedPrompt;
+}
+
+/**
  * Close a run's log with how the run ended, and a routine run's mark in its thread with its final
- * words, `result`. A run that never wrote `run.started` has no log to close and a closed one stays
- * closed, so every way a run ends can call this. A cancel closes only a run still active, any other
+ * words, `result`. A run that ended before `run.started` has no log to close: it leaves a recap in
+ * its thread, or its routine's line when a routine failed. A closed log stays closed, so every way
+ * a run ends can call this. A cancel closes only a run still active, any other
  * ending only the run whose status already says so. Usage defaults to what the run recorded.
  */
 export async function appendRunFinishedInTransaction(
@@ -789,7 +801,7 @@ export async function appendRunFinishedInTransaction(
       if (ending.status !== "failed") return;
       const routine = await tx.routine.findUniqueOrThrow({
         where: { id: run.routineId },
-        select: { name: true, notify: true },
+        select: { name: true, notify: true, internal: true, untrustedPrompt: true },
       });
       await openRoutineSessionInTransaction(
         tx,
@@ -798,6 +810,9 @@ export async function appendRunFinishedInTransaction(
           routineId: run.routineId,
           name: routine.name,
           trigger: run.trigger,
+          ...(run.trigger === "routine" && routineReadsWakes(routine)
+            ? { readsWakes: true as const }
+            : {}),
           scheduledAt: run.createdAt.toISOString(),
           model: { provider: run.modelProvider ?? "", id: run.modelId ?? "" },
           ...(routine.notify ? { notify: true as const } : {}),
