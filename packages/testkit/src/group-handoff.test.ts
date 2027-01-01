@@ -19,6 +19,9 @@ it("leaves a message sent after a handoff to one run that can answer it", async 
         expect(await request.executeTool!("handoff_to_bot", handoff, "handoff")).toMatchObject({
           ok: true,
         });
+        expect(
+          await prisma.chatGroupPerson.findFirstOrThrow({ where: { groupId: group.id, userId } }),
+        ).toMatchObject({ unread: true });
         if (claimed.length === 0) await send("And the train?");
         claimed.push(await request.claimSteering!([]));
         yield { type: "done" };
