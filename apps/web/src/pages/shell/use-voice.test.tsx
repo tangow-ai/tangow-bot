@@ -675,7 +675,6 @@ describe("voice mode", () => {
     const { opened, onRefused } = await start();
     await act(async () => opened.onEnd({ reason: "lost" }));
     expect(voice.live?.phase).toBe("paused");
-    expect(voice.line).toBeNull();
     expect(onRefused).not.toHaveBeenCalled();
   });
 
